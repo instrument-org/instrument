@@ -1,4 +1,4 @@
-import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
+import { FilePicture } from "@/client/components/window/file-picture";
 import { segmentsOf } from "@/shared/window/host-path";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
@@ -172,7 +172,7 @@ function isNamelessHost(host: string): boolean {
  * for the page), else its site's icon from the app's store, else the site's
  * initial. The one way every surface draws a site: tabs, rows, chips,
  * menus. A page of a file on the computer has the icon it names on the
- * computer, else its file's type. A page with no web address (a fresh tab)
+ * computer, else its file's own mark (`FilePicture`). A page with no web address (a fresh tab)
  * has the globe.
  */
 export function PageFavicon({
@@ -246,9 +246,10 @@ export function PageFavicon({
       );
     }
     return (
-      <FileTypeIcon
+      <FilePicture
         className={cn("size-4 shrink-0", className)}
-        fileName={segmentsOf(filePath).at(-1) ?? filePath}
+        hostPath={filePath}
+        name={segmentsOf(filePath).at(-1) ?? filePath}
       />
     );
   }

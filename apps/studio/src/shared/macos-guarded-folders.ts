@@ -38,6 +38,24 @@ export function macosAsksBeforeReading(
 }
 
 /**
+ * Whether a path is in a folder macOS guards, or on a disk, so that reading it
+ * may put macOS's prompt up when nobody has answered for that folder. Told by
+ * the names in the path alone, in any case, as the disk compares them.
+ */
+export function isInMacosGuardedFolder(
+  hostPath: string,
+  { home }: { home: string },
+): boolean {
+  const folded = `${hostPath.toLowerCase()}/`;
+  return (
+    folded.startsWith("/volumes/") ||
+    MACOS_GUARDED_HOME_FOLDERS.some((name) =>
+      folded.startsWith(`${home}/${name}/`.toLowerCase()),
+    )
+  );
+}
+
+/**
  * Whether a file is in another app's container, where macOS may ask the person
  * to let this app into other apps' data before the system draws a thumbnail of
  * it, even of a file they dropped in, which plain reads may open.

@@ -276,6 +276,7 @@
       "browser-view/manager.ts",
       "browser-view/page-edits.ts"
     ],
+    "linkDarklineIfInstalled": ["lib/create-workspace-actor.ts"],
     "linkOfficeIfInstalled": ["lib/create-workspace-actor.ts"],
     "listApps": [
       "browser-view/browser-sites.ts",

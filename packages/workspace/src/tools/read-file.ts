@@ -116,7 +116,7 @@ const MEDIA_CONFIG: Record<
     label: "PDF",
     maxSize: 10 * 1024 * 1024,
     unreadableHint:
-      "Extract its text with a command-line tool or a script and read that.",
+      "Read it as Markdown with `darkline export FILE --to md --ocr auto`, which keeps its tables and recognizes scanned pages (`-p 3-5` for some pages).",
   },
   video: {
     feature: "inputVideo",

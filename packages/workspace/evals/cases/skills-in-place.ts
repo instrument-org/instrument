@@ -66,7 +66,7 @@ function filesUnder(root: string): string[] {
  * folder changed since its session began. The eval home's output folder
  * holds what other runs left.
  */
-function madeFiles({
+export function madeFiles({
   chatId,
   sessions,
 }: {

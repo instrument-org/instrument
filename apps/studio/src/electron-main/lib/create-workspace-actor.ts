@@ -95,6 +95,7 @@ import {
   ensurePythonBase,
   interruptTasksForQuit,
   killAllBackgroundProcesses,
+  linkDarklineIfInstalled,
   linkOfficeIfInstalled,
   loadChatIndex,
   localRecordsLayout,
@@ -437,6 +438,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // installed, since a launch may have made the `bin/` links anew.
   linkOfficeIfInstalled().catch((error: unknown) => {
     logger.warn("Could not link soffice", error);
+  });
+  linkDarklineIfInstalled().catch((error: unknown) => {
+    logger.warn("Could not link darkline", error);
   });
 
   // Quitting mid-dictation throws away what was said, which the person likely

@@ -68,6 +68,7 @@ import {
   glintingNewChatTabsAtom,
   groupOnScreenAtom,
   newScreenId,
+  useTabDrafts,
   useTabsAtom,
   useWindowTabs,
   windowTabsAtom,
@@ -180,14 +181,24 @@ function openEntry(
   return { ...own, kind: "tabs", title: "New Tab" };
 }
 
-/** The tab groups as this window lists them (`groupLists`). */
+/**
+ * The tab groups as this window lists them (`groupLists`). Every hook is read
+ * ahead of the lists, so the React Compiler keeps them until one of these
+ * changes: built among the calls, they would be new on every render of the
+ * window, and every sidebar row with them.
+ */
 export function useOpenGroups(): GroupLists {
+  const chats = useQuery(chatListOptions()).data;
+  const drafts = useTabDrafts();
+  const elsewhere = useTabGroupsElsewhere();
+  const listed = useAtomValue(windowTabGroupsAtom);
+  const state = useAtomValue(useTabsAtom());
   return groupLists({
-    chats: useQuery(chatListOptions()).data ?? [],
-    drafts: useAtomValue(draftsAtom),
-    elsewhere: useTabGroupsElsewhere(),
-    listed: useAtomValue(windowTabGroupsAtom) ?? [],
-    state: useAtomValue(useTabsAtom()),
+    chats: chats ?? [],
+    drafts,
+    elsewhere,
+    listed: listed ?? [],
+    state,
   });
 }
 

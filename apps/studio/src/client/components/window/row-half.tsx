@@ -2,7 +2,6 @@ import { visitIdOf } from "@/shared/window/tab-history";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { PageFavicon } from "@/client/components/favicon";
 import { ShimmerSweep } from "@/client/components/shimmer-sweep";
-import { draftsAtom } from "@/client/drafts/store";
 import { useGuest } from "@/client/hooks/use-browser-targets";
 import { hostPathOfFileUrl } from "@/shared/file-url";
 import { withoutPathQuotes } from "@/client/lib/path-text";
@@ -57,11 +56,11 @@ import {
 import { tabTitle } from "./tab-title";
 import { useTaskTitles } from "./task-titles";
 import { locationCrumbs, type TabLocation, tasksOfHref } from "./tab-location";
-import { useChatsUpIn } from "./window-tabs";
+import { useChatsUpIn, useTabDrafts } from "./window-tabs";
 
 /**
- * What the sidebar's rows read beyond the window's tabs: every chat, every
- * draft, and, for a picture of the rows, how pages' loads stand. The window
+ * What the sidebar's rows read beyond the window's tabs: every chat, the
+ * drafts the tabs name, and, for a picture of the rows, how pages' loads stand. The window
  * reads the live ones; a picture gives its own.
  */
 export interface RowSources {
@@ -73,14 +72,14 @@ export interface RowSources {
 
 export const RowSourcesContext = createContext<null | RowSources>(null);
 
-/** The rows' sources: a picture's own, else the window's chats and drafts. */
+/** The rows' sources: a picture's own, else the window's chats and its tabs' drafts. */
 export function useRowSources(): RowSources {
   const given = use(RowSourcesContext);
   const { data: chats = NO_CHATS } = useQuery({
     ...chatListOptions(),
     enabled: given === null,
   });
-  const drafts = useAtomValue(draftsAtom);
+  const drafts = useTabDrafts();
   return given ?? { chats, drafts };
 }
 

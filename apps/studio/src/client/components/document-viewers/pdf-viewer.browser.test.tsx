@@ -1,7 +1,7 @@
 import pdfiumWasmUrl from "@embedpdf/pdfium/pdfium.wasm?url";
 import { renderInBrowser } from "@/tests/render-browser";
-import { expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { cdp, page, userEvent } from "vitest/browser";
 
 import { PdfViewer } from "./pdf-viewer";
 
@@ -144,6 +144,103 @@ it("scrolls to the current search match", async () => {
   await vi.waitFor(() => {
     expect(viewport.scrollTop).toBeGreaterThan(pageHeight / 2);
   });
+});
+
+const slowDown = async (rate: number) => {
+  await cdp().send("Emulation.setCPUThrottlingRate", { rate });
+};
+const scroller = () =>
+  document.querySelector<HTMLElement>("[data-file-scroller]");
+/** The scroller of the document that opens after `not`, once its pages are laid out. */
+const opened = async (not?: HTMLElement) => {
+  await expect
+    .poll(
+      () => {
+        const found = scroller();
+        return found !== not && found
+          ? found.scrollHeight > found.clientHeight
+          : false;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+  const found = scroller();
+  if (!found) {
+    throw new Error("no document");
+  }
+  return found;
+};
+
+// Each address of a file opens the document again: one the file is written,
+// renamed or moved to.
+it("stays at the page, the scroll position and the zoom it was at when the file opens again", async () => {
+  // Slow enough that the file is written again in the frame it is scrolled in.
+  await slowDown(4);
+  onTestFinished(() => slowDown(1));
+  const at = (url: string) => (
+    <div className="relative flex flex-col" style={{ height: 400, width: 700 }}>
+      <PdfViewer atPage={2} filename="long.pdf" url={url} />
+    </div>
+  );
+  const screen = await renderInBrowser(at(pdfOf(9)));
+  const first = await opened();
+  await expect.poll(() => first.scrollTop).toBeGreaterThan(0);
+  const zoomIn = screen.getByRole("button", { name: "Zoom In" });
+  await userEvent.click(zoomIn);
+  await userEvent.click(zoomIn);
+  const zoom = screen.getByRole("button", { exact: true, name: "Zoom" });
+  const level = zoom.element().textContent;
+  const height = first.scrollHeight;
+  first.scrollTo({ behavior: "instant", left: 40, top: height * 0.6 + 123 });
+  await expect.poll(() => first.scrollTop).toBeGreaterThan(height * 0.6);
+  const { scrollLeft, scrollTop } = first;
+  await expect
+    .element(screen.getByRole("textbox", { name: "Current page" }))
+    .toHaveValue("6");
+
+  // Moved, and moved on before the document at the first address is up.
+  await screen.rerender(at(pdfOf(9)));
+  await screen.rerender(at(pdfOf(9)));
+  const second = await opened(first);
+  await expect.poll(() => second.scrollTop).toBeCloseTo(scrollTop, 0);
+  expect(second.scrollLeft).toBeCloseTo(scrollLeft, 0);
+  expect(zoom.element().textContent).toBe(level);
+
+  // Written with fewer pages, at a place it still has.
+  await screen.rerender(at(pdfOf(7)));
+  const third = await opened(second);
+  await expect.poll(() => third.scrollTop).toBeCloseTo(scrollTop, 0);
+
+  // And with fewer than that, at the last one.
+  await screen.rerender(at(pdfOf(3)));
+  const fourth = await opened(third);
+  await expect
+    .poll(() => fourth.scrollTop)
+    .toBeGreaterThan((fourth.scrollHeight / 3) * 1.9);
+});
+
+it("goes to a page asked for while the file is opening again, at the zoom it was at", async () => {
+  const at = (atPage: number, url: string) => (
+    <div className="relative flex flex-col" style={{ height: 400, width: 700 }}>
+      <PdfViewer atPage={atPage} filename="long.pdf" url={url} />
+    </div>
+  );
+  const screen = await renderInBrowser(at(2, pdfOf(9)));
+  const first = await opened();
+  await expect.poll(() => first.scrollTop).toBeGreaterThan(0);
+  await userEvent.click(screen.getByRole("button", { name: "Zoom In" }));
+  const zoom = screen.getByRole("button", { exact: true, name: "Zoom" });
+  const level = zoom.element().textContent;
+
+  const written = pdfOf(9);
+  await screen.rerender(at(2, written));
+  await screen.rerender(at(7, written));
+  const second = await opened(first);
+  await expect
+    .element(screen.getByRole("textbox", { name: "Current page" }))
+    .toHaveValue("7");
+  expect(second.scrollTop).toBeGreaterThan((second.scrollHeight / 9) * 5.5);
+  expect(zoom.element().textContent).toBe(level);
 });
 
 it("shows what a form's fields have in them", async () => {

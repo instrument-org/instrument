@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
+import { publisher } from "../../rpc/publisher";
 import { recordChanged } from "../record-changes";
 import {
   foldPath,
@@ -258,6 +259,7 @@ export async function updatePermissionSettings(
   const written = await updateJsonRecord(permissionsFile(), (record) =>
     change(PermissionSettingsSchema.parse(record)),
   );
+  publisher.publish("permissions.changed", null);
   return PermissionSettingsSchema.parse(written);
 }
 

@@ -1,4 +1,4 @@
-import { appendToPromptAtom } from "@/client/atoms/prompt-value";
+import { startMessageInPromptAtom } from "@/client/atoms/prompt-value";
 import { useSetAtom } from "jotai";
 
 import { type Chat } from "./chats";
@@ -13,13 +13,13 @@ export function useScheduleInBox(): (chat: Chat) => {
   label: string;
   run: () => void;
 } {
-  const putInBox = useSetAtom(appendToPromptAtom);
+  const putInBox = useSetAtom(startMessageInPromptAtom);
   return (chat) => ({
     label: chat.schedule ? "Change Schedule…" : "Schedule…",
     run: () => {
       putInBox({
         key: { chatId: chat.id, scope: "chat" },
-        update: chat.schedule ? "Change the schedule:" : "Schedule this chat:",
+        start: chat.schedule ? "Change the schedule:" : "Schedule this chat:",
       });
     },
   });

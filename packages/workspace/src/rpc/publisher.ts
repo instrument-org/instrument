@@ -211,6 +211,12 @@ export const publisher = new EventPublisherWithDropAlarm<{
   "chatgptAccount.changed": null;
   /** A Grok account signed in, out, refreshed or checked, or a sign-in started or ended. */
   "grokAccount.changed": null;
+  /**
+   * What the person allows on this computer changed (`permissions.json`): a
+   * rule in Settings, a card's answer, a reset. Carries no payload because
+   * every listener re-reads the settings.
+   */
+  "permissions.changed": null;
   /** The saved keys, the accounts or the connections turned off changed in the host. */
   "connections.changed": null;
   /**
@@ -243,6 +249,8 @@ export const publisher = new EventPublisherWithDropAlarm<{
    * deleted. Carries no payload because every listener re-reads the list.
    */
   "skill.changed": null;
+  /** A chat's working files went to the Trash from Settings › Storage. */
+  "workingFiles.trashed": { chatId: ChatId };
   /**
    * A project's folder or record changed on disk, by the app or anyone else
    * (`changesTo`). Carries no payload because every listener re-reads the list.

@@ -58,6 +58,7 @@ import { safe } from "@orpc/client";
 import { z } from "zod";
 
 import { AskTray } from "./ask-tray";
+import { ForgetTypedAnswers } from "./typed-answers";
 import { WindowContext } from "./context";
 import { askedFromTab } from "./open-ask";
 import { type BesideAsk, isShownByAgent } from "@/shared/window/beside-chat";
@@ -906,6 +907,7 @@ export function BrowserTabs({
 
   return (
     <div className="relative h-full min-h-0">
+      <ForgetTypedAnswers />
       {tabs.flatMap((tab) => {
         const filePath = hostPathOfFileUrl(tab.url);
         return filePath === undefined

@@ -523,7 +523,8 @@ export function AppFront({
   );
   // Remove leaves the page only with the service's last account.
   const onLastRemoved = accounts.length > 1 ? undefined : onToApps;
-  // Puts a line in the box to edit and send, on the end of what it has.
+  // Puts a line in the box to edit and send, on the end of what it has, where
+  // it goes in once however often it is pressed.
   const putInBox = (line: string) => {
     const box = boxRef.current;
     const token = appMentionToken(mention);
@@ -539,8 +540,7 @@ export function AppFront({
         (segment.app.slug === mention.slug ||
           accounts.some((each) => each.slug === segment.app.slug)),
     );
-    box.focusEnd();
-    box.insertText(hasChip ? line : `${token} ${line}`);
+    box.startMessage(hasChip ? line : `${token} ${line}`);
   };
   const openHome = () => {
     if (macApp !== undefined) {
@@ -1881,8 +1881,7 @@ function AppSetUp({
       `You’ve been signed out of ${name}.`
     ) : asksForFolder ? (
       CHOOSE_FOLDER_COPY
-    ) : asksMacos ||
-      (entry && computerSettingsPlatform(entry) === "win32") ? (
+    ) : asksMacos || (entry && computerSettingsPlatform(entry) === "win32") ? (
       bundledAppLine(name, asksMacos)
     ) : (
       gets

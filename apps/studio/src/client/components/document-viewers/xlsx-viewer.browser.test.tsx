@@ -215,7 +215,7 @@ it("saves numbers, dates and phone numbers as they were meant, and keeps a cell 
   const grid = await openBudget((xml) => xml);
   await userEvent.click(grid, { position: { x: 230, y: 75 } });
   for (const entry of ["1,250", "5%", "+1 555 123 4567"]) {
-    await userEvent.keyboard(`${entry}{Enter}{ArrowDown}`);
+    await userEvent.keyboard(`${entry}{Enter}`);
   }
   await finishAllBeforeLeaving();
   expect(await cellOnDisk("B3")).toBe("1250");
@@ -266,6 +266,83 @@ it("saves what is typed in an open cell when the app quits and when the workbook
   await expect.poll(() => cellOnDisk("B4")).toBe("92");
 });
 
+it("goes down a row on Return in an open cell, and up on Shift+Return", async () => {
+  const original = new Uint8Array(await (await fetch(budgetUrl)).arrayBuffer());
+  const merged = await withFirstSheet(original, (xml) =>
+    xml.replace(
+      "</sheetData>",
+      '</sheetData><mergeCells count="1"><mergeCell ref="B6:B8"/></mergeCells>',
+    ),
+  );
+  const screen = await renderInBrowser(
+    <div className="flex h-96 w-[48rem] flex-col">
+      <XlsxViewer
+        editable
+        filename="budget.xlsx"
+        hostPath="/shop/budget.xlsx"
+        url={URL.createObjectURL(new Blob([merged.slice()]))}
+      />
+    </div>,
+  );
+  const grid = screen.getByRole("grid");
+  await expect.element(grid).toBeVisible();
+  await userEvent.click(grid, { position: { x: 230, y: 75 } });
+  await userEvent.keyboard("91{Enter}92{Enter}93{Shift>}{Enter}{/Shift}94");
+  // Over the merged cell, then past the last row in use.
+  await userEvent.keyboard("{Enter}{ArrowDown}95{Enter}96{Enter}97{Enter}");
+  await userEvent.keyboard("98{Enter}99{Enter}");
+  await finishAllBeforeLeaving();
+
+  const saved: Record<string, unknown> = {};
+  for (const row of [3, 4, 5, 6, 9, 10, 11, 12]) {
+    saved[`B${row}`] = await cellOnDisk(`B${row}`);
+  }
+  expect(saved).toEqual({
+    B10: "97",
+    B11: "98",
+    B12: "99",
+    B3: "91",
+    B4: "94",
+    B5: "93",
+    B6: "95",
+    B9: "96",
+  });
+});
+
+it("stays in the cell it went on to when the value it left can't be saved", async () => {
+  const original = new Uint8Array(await (await fetch(budgetUrl)).arrayBuffer());
+  const guarded = await withFirstSheet(original, (xml) =>
+    xml.replace("</sheetData>", '</sheetData><sheetProtection sheet="1"/>'),
+  );
+  disk.bytes = guarded;
+  const screen = await renderInBrowser(
+    <div className="flex h-96 w-[48rem] flex-col">
+      <XlsxViewer
+        editable
+        filename="budget.xlsx"
+        hostPath="/shop/budget.xlsx"
+        url={URL.createObjectURL(new Blob([guarded.slice()]))}
+      />
+    </div>,
+  );
+  const grid = screen.getByRole("grid");
+  await expect.element(grid).toBeVisible();
+  await userEvent.click(grid, { position: { x: 230, y: 75 } });
+  await userEvent.keyboard("91{Enter}");
+  await finishAllBeforeLeaving();
+  const open = screen.getByRole("textbox");
+  // The row above reads as the file does once the refused value is taken back.
+  await expect
+    .poll(async () => {
+      await userEvent.keyboard("{ArrowUp}{F2}");
+      const above = (open.query() as HTMLTextAreaElement | null)?.value;
+      await userEvent.keyboard("{Escape}{ArrowDown}");
+      return above;
+    })
+    .toBe("30");
+  expect(disk.bytes).toBe(guarded);
+});
+
 it("goes on typing in the cell it was in after something else wrote the file, unless its row or column changed", async () => {
   const original = new Uint8Array(await (await load(budgetUrl)).arrayBuffer());
   const url = "/shop/budget.xlsx";
@@ -290,7 +367,7 @@ it("goes on typing in the cell it was in after something else wrote the file, un
   const grid = screen.getByRole("grid");
   await expect.element(grid).toBeVisible();
   await userEvent.click(grid, { position: { x: 230, y: 75 } });
-  await userEvent.keyboard("{ArrowDown}92{Enter}{ArrowUp}");
+  await userEvent.keyboard("{ArrowDown}92{Enter}{ArrowUp}{ArrowUp}");
   await finishAllBeforeLeaving();
   const withB4 = disk.bytes;
   expect(await cellOnDisk("B4")).toBe("92");
@@ -298,7 +375,7 @@ it("goes on typing in the cell it was in after something else wrote the file, un
   // In B3, while B4 is written.
   await writeFromOutside(original);
   await expect.element(grid).toHaveFocus();
-  await userEvent.keyboard("91{Enter}");
+  await userEvent.keyboard("91{Enter}{ArrowUp}");
   await finishAllBeforeLeaving();
   expect(await cellOnDisk("B3")).toBe("91");
 
@@ -352,7 +429,7 @@ it("goes on typing in the open cell when the file is moved, and saves it where i
   await userEvent.keyboard("9");
   await screen.rerender(at("/store/budget.xlsx"));
   await userEvent.keyboard("1{Enter}");
-  await userEvent.keyboard("{ArrowDown}92{Enter}");
+  await userEvent.keyboard("92{Enter}");
   await finishAllBeforeLeaving();
 
   expect(grid.element()).toBe(opened);
@@ -360,6 +437,58 @@ it("goes on typing in the open cell when the file is moved, and saves it where i
   expect(await cellOnDisk("B4")).toBe("92");
   expect(disk.path).toBe("/store/budget.xlsx");
 });
+
+it.each([
+  { filename: "budget.xlsx", opens: "to edit" },
+  { filename: "budget.xlsm", opens: "read only" },
+])(
+  "stays on the sheet and at the zoom it was at when $filename, open $opens, is moved and written",
+  async ({ filename }) => {
+    disk.bytes = new Uint8Array(await (await load(budgetUrl)).arrayBuffer());
+    vi.spyOn(window, "fetch").mockImplementation((input, init) =>
+      String(input).startsWith("http://computer.test/")
+        ? Promise.resolve(new Response(disk.bytes.slice()))
+        : load(input, init),
+    );
+    const at = (folder: string, query = "") => (
+      <div className="flex h-96 w-[48rem] flex-col">
+        <XlsxViewer
+          editable
+          filename={filename}
+          hostPath={`/${folder}/${filename}`}
+          url={`http://computer.test/${folder}/${filename}${query}`}
+        />
+      </div>
+    );
+    const screen = await renderInBrowser(at("shop", "?version=1"));
+    const grid = screen.getByRole("grid");
+    const zoom = screen.getByRole("button", { exact: true, name: "Zoom" });
+    const notes = screen.getByRole("button", { name: "Notes" });
+    await expect.element(grid).toBeVisible();
+    await userEvent.click(notes);
+    await userEvent.click(screen.getByRole("button", { name: "Zoom In" }));
+    await expect.element(zoom).not.toHaveTextContent("100%");
+    const level = zoom.element().textContent;
+    const stays = async () => {
+      await expect.element(grid).toBeVisible();
+      await expect.element(notes).toHaveAttribute("aria-current", "true");
+      await expect.element(zoom).toHaveTextContent(level);
+    };
+
+    await screen.rerender(at("store"));
+    await screen.rerender(at("store", "?version=1"));
+    await stays();
+
+    const was = grid.element();
+    disk.bytes = await withFirstSheet(disk.bytes, (xml) =>
+      xml.replace(">Item<", ">Name<"),
+    );
+    await screen.rerender(at("store", "?version=2"));
+    await takeInFileWrites(`/store/${filename}`);
+    await expect.poll(() => was.isConnected).toBe(false);
+    await stays();
+  },
+);
 
 it("reads a workbook too large to edit again when it is written, not when it is moved", async () => {
   const writer = new ZipWriter(new Uint8ArrayWriter(), { level: 0 });

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { usePlaces } from "../../test/helpers/use-places";
+import { publisher } from "../../rpc/publisher";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { withFolderLevel } from "../chat/drive-asks";
 import {
@@ -82,6 +83,20 @@ describe("permissions after a move", () => {
       expect(await reads(at("Disk", "Old taxes", "a.txt"))).toBe("never");
     },
   );
+
+  it("tell an open Permissions page once a rule moved, and only then", async () => {
+    await rule(at("Taxes"), "allow");
+    const heard: unknown[] = [];
+    const stop = publisher.subscribe("permissions.changed", (event) => {
+      heard.push(event);
+    });
+
+    await movePermissionPaths([{ from: at("Garden"), to: at("Yard") }]);
+    expect(heard).toHaveLength(0);
+    await movePermissionPaths([{ from: at("Taxes"), to: at("Old taxes") }]);
+    expect(heard).toHaveLength(1);
+    stop();
+  });
 
   it("leave the renamed folder's rule the one a new answer for it changes", async () => {
     const renamed = AbsolutePathSchema.parse(at("Old taxes"));

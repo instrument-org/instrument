@@ -7,6 +7,7 @@ import { dialogSurface } from "@/client/components/ui/dialog-surface";
 import { Input } from "@/client/components/ui/input";
 import { guestClipOf } from "@/client/hooks/use-browser-slot";
 import { cn, currentOs } from "@/client/lib/utils";
+import { typedInPrompts } from "@/client/components/window/typed-answers";
 import { rpcClient } from "@/client/rpc/client";
 import { type PageDialog, type PageDialogAnswer } from "@/shared/browser";
 import {
@@ -263,7 +264,7 @@ export function OverPage({
 
 /**
  * A page's dialog over the page (`OverPage` places it), which keeps what
- * was typed into a prompt while its panel is hidden.
+ * was typed into a prompt while its panel is hidden or gone (`typedInPrompts`).
  */
 export function PageDialogOver({
   dialog,
@@ -274,10 +275,19 @@ export function PageDialogOver({
   inFloatingHost?: boolean;
   isVisible: boolean;
 }) {
-  const [text, setText] = useState(dialog.defaultValue ?? "");
+  const [text, setText] = useState(
+    () => typedInPrompts.get(dialog.id) ?? dialog.defaultValue ?? "",
+  );
   return (
     <OverPage inFloatingHost={inFloatingHost} isVisible={isVisible}>
-      <PageDialogSheet dialog={dialog} setText={setText} text={text} />
+      <PageDialogSheet
+        dialog={dialog}
+        setText={(typed) => {
+          typedInPrompts.set(dialog.id, typed);
+          setText(typed);
+        }}
+        text={text}
+      />
     </OverPage>
   );
 }

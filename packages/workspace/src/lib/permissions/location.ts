@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { publisher } from "../../rpc/publisher";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { WINDOW_ID } from "../../schemas/window-id";
 import { getCurrentDate } from "../get-current-date";
@@ -108,6 +109,7 @@ async function updateLocationPermissions(
       },
     };
   });
+  publisher.publish("permissions.changed", null);
   const moved = new Set([
     ...Object.keys(before.chats),
     ...Object.keys(after.chats),

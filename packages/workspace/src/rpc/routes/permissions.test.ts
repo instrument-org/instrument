@@ -401,6 +401,34 @@ describe("permissions.answer", () => {
     return { chatId, own, task };
   }
 
+  it("says a folder allowed for every chat to what lists the permissions", async () => {
+    const { chatId, own } = await chatWithTask();
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
+    const [card] = await openAsks(chatId);
+    const page = new AbortController();
+    onTestFinished(() => {
+      page.abort();
+    });
+    const heard = await call(permissions.events.changed, undefined, {
+      context: context(),
+      signal: page.signal,
+    });
+    expect((await heard.next()).value).toEqual({ revision: 0 });
+
+    const next = heard.next();
+    await call(
+      permissions.answer,
+      { askId: card?.id ?? "", decision: "always", id: chatId },
+      { context: context() },
+    );
+
+    expect((await next).value).toEqual({ revision: 1 });
+  });
+
   it("wakes every session that asked on the card", async () => {
     const { chatId, own, task } = await chatWithTask();
     await recordAsk(

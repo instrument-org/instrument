@@ -7,7 +7,12 @@ import {
 import { type WindowTab } from "@/shared/window/window-tab";
 import { useGuest } from "@/client/hooks/use-browser-targets";
 import { getGuest, goGuest, onPageThumb } from "@/client/lib/browser-pool";
-import { fileUrlOf, hostPathOfFileUrl } from "@/shared/file-url";
+import {
+  fileUrlOf,
+  hostPathOfFileUrl,
+  movedHostAddress,
+} from "@/shared/file-url";
+import { pathAfterMoves } from "@/shared/window/host-path";
 import { mainClient } from "@/client/rpc/main-client";
 import { expandHomePath } from "@instrument-org/shared";
 import {
@@ -26,7 +31,11 @@ import { useWindow } from "./context";
 import { type PageHost, usePageHost } from "./page-hosts";
 import { matchScreen } from "@/shared/window/window-href";
 import { visitIdOf } from "@/shared/window/tab-history";
-import { useWindowTabs, windowTabsAtom } from "./window-tabs";
+import {
+  useWindowTabs,
+  useWindowTabsChange,
+  windowTabsAtom,
+} from "./window-tabs";
 
 /**
  * What a page drawn in a file tab's viewer moving means for the
@@ -388,7 +397,10 @@ function sameDocument(a: string, b: string) {
  * the surface (`drawnIn`), the one page the surface keeps, drawn into the
  * element handed to `setSlot`, and closed a while after `url` goes
  * (`PARKED_PAGE_MS`) or when the surface does. A tab handed to `release` outlives the surface, for a page that has
- * gone on to be a tab of the window's.
+ * gone on to be a tab of the window's. `followFile` takes the page along with
+ * its file, which another program renamed or moved, ahead of `url` saying so:
+ * the page stays up, and main loads it from there, or leaves it for what was
+ * typed in it.
  *
  * While the window's browser has not arrived (a window opening on a file),
  * the surface's page is left as it is, so a page kept from the last launch
@@ -408,6 +420,7 @@ export function useHostedPage({
 }) {
   const { browser } = useWindow();
   const { allTabs, close } = useWindowTabs();
+  const change = useWindowTabsChange();
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const hasBrowser = browser !== null;
   // The surface by the member it is kept under, a string the effects and
@@ -441,12 +454,17 @@ export function useHostedPage({
   // already up goes on to the next address in its own guest, rather than a
   // guest being made for each file a folder is walked through.
   const parked = useRef<number | undefined>(undefined);
+  // Where the page's file went, until `url` is there: what the guest says of
+  // its address can still be the old one then.
+  const fileMove = useRef<((address: string) => string) | undefined>(undefined);
   const showPage = useEffectEvent(() => {
     if (url !== undefined && !browser) {
       return;
     }
     window.clearTimeout(parked.current);
     parked.current = undefined;
+    const moved = fileMove.current;
+    fileMove.current = undefined;
     const current = pages.find(
       (tab) => tab.kind === "page" && tabIdsNow.current.includes(tab.id),
     );
@@ -464,8 +482,10 @@ export function useHostedPage({
         // A page kept from the last launch at this address is taken up as
         // it is. The guest's own address goes first, since one kept while
         // a file of another kind was shown is blank.
-        const shown =
+        const stood =
           getGuest(browserTargetOf(visitIdOf(current)))?.url() || current.url;
+        const shown =
+          stood === undefined ? undefined : (moved?.(stood) ?? stood);
         if (
           shown === undefined ||
           !sameDocument(shown, url) ||
@@ -550,6 +570,26 @@ export function useHostedPage({
   // strength, blank, over whatever the viewer is giving way to.
   usePageHost(member, { ...host, into: url === undefined ? null : slot });
   return {
+    followFile: (move: { from: string; to: string }) => {
+      const page = pages[0];
+      if (
+        page?.kind !== "page" ||
+        getFileType({ filename: move.to }) !== "html"
+      ) {
+        return;
+      }
+      const where = pathAfterMoves([move]);
+      const moved = (address: string) => movedHostAddress(address, where);
+      fileMove.current = moved;
+      if (page.url !== undefined) {
+        change("patchPage", page.id, { url: moved(page.url) });
+      }
+      void mainClient.browser.movePage
+        .call({ ...move, targetId: browserTargetOf(visitIdOf(page)) })
+        .catch(() => {
+          // The page stays as it is, and loads from there when next opened.
+        });
+    },
     release: (tabId: string) => {
       tabIdsNow.current = tabIdsNow.current.filter((id) => id !== tabId);
     },

@@ -1,3 +1,5 @@
+import { VIEWER_HOST } from "@/shared/viewers";
+import { APP_PROTOCOL } from "@instrument-org/shared";
 import { type WebContents } from "electron";
 
 import { openExternal } from "./open-external";
@@ -26,6 +28,20 @@ export function guardNavigation(contents: WebContents): void {
     // Vets the protocol before handing it to the OS, so a `file:` or custom
     // scheme dressed up as a link does not get to pick the program.
     void openExternal(url);
+  });
+  // A viewer's frame (`shared/viewers.ts`) goes nowhere of its own: the
+  // window's policy already refuses the web in a frame, and this refuses the
+  // rest it allows (a local server, mail and phone links), so the frame
+  // cannot carry the file it was handed out in an address.
+  contents.on("will-frame-navigate", (event) => {
+    const viewer = `${APP_PROTOCOL}://${VIEWER_HOST}/`;
+    if (
+      !event.isMainFrame &&
+      event.frame?.url.startsWith(viewer) === true &&
+      !event.url.startsWith(viewer)
+    ) {
+      event.preventDefault();
+    }
   });
 }
 

@@ -35,6 +35,7 @@ import { setup } from "./setup";
 import { updates } from "./updates";
 import { user } from "./user";
 import { utils } from "./utils";
+import { viewers } from "./viewers";
 import { window } from "./window";
 import { workspaces } from "./workspaces";
 
@@ -74,6 +75,7 @@ export const router = {
   updates,
   user,
   utils,
+  viewers,
   window,
   workspace: workspaceRouter,
   workspaces,

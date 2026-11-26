@@ -2,6 +2,7 @@ import {
   type FileSystemFileItem,
   type FileSystemItem,
 } from "@/client/components/extend/file-system";
+import { useViewerVersions } from "@/client/components/extension-viewer";
 import { instrumentFolderGlyphUrl } from "@/client/components/icons/folder-glyph";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import {
@@ -62,6 +63,7 @@ export function useListedItems({
   showHiddenFiles: boolean;
   workspaceFolder: string | undefined;
 }) {
+  const viewers = useViewerVersions();
   // A WebM or a 3GP is a video or a sound, which its name cannot tell. Each
   // one listed is read (`files.probeMedia`, kept per version), and one with
   // no picture is typed and drawn as a sound, as the viewer opens it.
@@ -104,7 +106,7 @@ export function useListedItems({
       metadata: { hostPath: entry.path },
       name: entry.name,
       path: recentKeys[index] ?? entry.name,
-      ...previewOf(entry, resolvedTheme),
+      ...previewOf(entry, resolvedTheme, viewers),
       openedAt: new Date(entry.openedAt).toISOString(),
       size: entry.size,
       ...(entry.modifiedAt === undefined
@@ -159,7 +161,7 @@ export function useListedItems({
             kind: "file",
             metadata: { hostPath: entry.path },
             path: `${prefix}${entry.name}`,
-            ...previewOf(entry, resolvedTheme),
+            ...previewOf(entry, resolvedTheme, viewers),
             size: entry.size,
             ...(entry.typeName === undefined
               ? {}
@@ -260,6 +262,8 @@ function previewOf(
     path: string;
   },
   theme: "dark" | "light",
+  /** The version of the viewer turned on for each extension that has one, which draws its files' pictures. */
+  viewers: Partial<Record<string, number>>,
 ): Pick<
   FileSystemFileItem,
   "previewAspectRatio" | "previewImageUrl" | "previewIsIcon" | "url"
@@ -267,6 +271,19 @@ function previewOf(
   const version = entry.modifiedAt;
   const url = getComputerFileUrl({ hostPath: entry.path, version });
   const extension = entry.name.split(".").at(-1)?.toLowerCase() ?? "";
+  const viewer = viewers[extension];
+  if (viewer !== undefined) {
+    return {
+      // Named by the viewer's version too, so a rewritten viewer draws it again.
+      previewImageUrl: getComputerThumbnailUrl({
+        hostPath: entry.path,
+        size: 512,
+        theme,
+        version: `${String(version)}-${String(viewer)}`,
+      }),
+      url,
+    };
+  }
   if (entry.package) {
     return {
       previewAspectRatio: 1,

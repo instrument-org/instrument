@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const createThumbnailFromPath = vi.fn();
 const renderPicture = vi.fn();
+const renderViewerPicture = vi.fn();
 
 vi.mock("electron", () => ({
   app: { getPath: () => "" },
@@ -24,7 +25,7 @@ vi.mock("electron", () => ({
   },
 }));
 
-vi.mock("./rendered-pictures", () => ({ renderPicture }));
+vi.mock("./rendered-pictures", () => ({ renderPicture, renderViewerPicture }));
 
 const { fileThumbnail, pruneThumbnails } = await import("./file-thumbnails");
 
@@ -64,6 +65,7 @@ beforeEach(async () => {
   await fs.writeFile(file, "# Notes");
   createThumbnailFromPath.mockReset();
   renderPicture.mockReset();
+  renderViewerPicture.mockReset();
   vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
 });
 
@@ -171,6 +173,43 @@ describe("fileThumbnail", () => {
     ]);
     expect(renderPicture).toHaveBeenCalledTimes(1);
     expect(createThumbnailFromPath).not.toHaveBeenCalled();
+  });
+
+  it("draws a file through the viewer turned on for it, again when the viewer changes", async () => {
+    const art = path.join(root, "lantern.px");
+    await fs.writeFile(art, "px");
+    renderViewerPicture.mockResolvedValue({
+      complete: true,
+      image: picture("art", { height: 1024, width: 1024 }),
+    });
+    const viewer = { entry: "index.html", id: "pixquare", version: 1 };
+    const viewerFor = () => Promise.resolve(viewer);
+    const first = await fileThumbnail(art, 512, { dir, viewerFor });
+    const kept = await fileThumbnail(art, 512, { dir, viewerFor });
+    viewer.version = 2;
+    await fileThumbnail(art, 512, { dir, viewerFor });
+    expect(first && { byViewer: first.byViewer, png: first.bytes.toString() })
+      .toMatchInlineSnapshot(`
+        {
+          "byViewer": true,
+          "png": "art 512x512",
+        }
+      `);
+    expect(kept?.bytes.toString()).toBe("art 512x512");
+    expect(renderViewerPicture).toHaveBeenCalledTimes(2);
+    expect(renderPicture).not.toHaveBeenCalled();
+  });
+
+  it("leaves a file to the system when its viewer fails, and does not mark it as having no picture", async () => {
+    const art = path.join(root, "lantern.px");
+    await fs.writeFile(art, "px");
+    renderViewerPicture.mockRejectedValue(new Error("did not draw"));
+    const viewerFor = () =>
+      Promise.resolve({ entry: "index.html", id: "pixquare", version: 1 });
+    expect(await fileThumbnail(art, 512, { dir, viewerFor })).toBeNull();
+    expect(await fileThumbnail(art, 512, { dir, viewerFor })).toBeNull();
+    expect(renderViewerPicture).toHaveBeenCalledTimes(2);
+    expect(createThumbnailFromPath).toHaveBeenCalledTimes(2);
   });
 
   it("draws a page again when it was photographed before it loaded", async () => {

@@ -46,6 +46,13 @@ const { openExternalLinkSpy } = vi.hoisted(() => ({
 
 vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
+    // No viewer an agent wrote, so every file shows as the app shows it.
+    viewers: {
+      list: {
+        key: () => ["viewers"],
+        queryOptions: () => ({ queryFn: () => [], queryKey: ["viewers"] }),
+      },
+    },
     files: {
       probeMedia: {
         queryOptions: () => ({ enabled: false, queryKey: ["probeMedia"] }),

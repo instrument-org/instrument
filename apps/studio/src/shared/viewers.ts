@@ -1,0 +1,303 @@
+import { APP_PROTOCOL } from "@instrument-org/shared";
+import { z } from "zod";
+
+/**
+ * Viewers an agent writes: one self-contained HTML file that draws a file
+ * type the app has no view of, turned on per computer by the person, and
+ * drawn in a file tab's viewer area (`extension-viewer.tsx`) and in the
+ * pictures of the file's cards (`rendered-pictures.ts`).
+ *
+ * Each lives in a folder of its own beside a skill (`viewers.ts` in the
+ * main process says where), as a `viewer.json` naming it and the extensions
+ * it opens, and an `index.html`. The app serves that one file and nothing
+ * else of the folder, on its own scheme's viewer host, framed sandboxed with
+ * scripts alone, so its origin is opaque and the policy it is served with
+ * keeps it off the network. It reaches the file it draws only through the
+ * bridge below.
+ */
+
+/** The manifest, `viewer.json`. Kept plain so it can follow a published shape later. */
+export const ViewerManifestSchema = z.object({
+  description: z.string().optional(),
+  /** Extensions it opens, without the dot: `["px"]`. */
+  extensions: z
+    .array(
+      z
+        .string()
+        .transform((extension) => extension.replace(/^\./, "").toLowerCase()),
+    )
+    .min(1),
+  name: z.string().min(1),
+});
+
+/** A viewer the workspace has, as the window lists it. */
+export interface ViewerInfo {
+  description?: string;
+  enabled: boolean;
+  extensions: string[];
+  /** Its folder, from the workspace's top: `Skills/pixquare/viewer`. */
+  folder: string;
+  /** Its skill's folder name, which is how it is named everywhere else. */
+  id: string;
+  name: string;
+  /** When its HTML was last written, so a frame of an older one loads again. */
+  version: number;
+}
+
+/** The host on the app's scheme a viewer's HTML is served from. */
+export const VIEWER_HOST = "viewer";
+
+/** A viewer's id: a folder name, never a path. */
+export const VIEWER_ID_PATTERN = /^[^./\\][^/\\]*$/;
+
+/** How long a viewer has to say it has drawn before the area goes back to the app. */
+export const VIEWER_READY_MS = 3000;
+
+/** Where a viewer's frame loads from. */
+export function viewerFrameUrl({
+  id,
+  mode,
+  theme,
+  version,
+}: {
+  id: string;
+  mode: ViewerMode;
+  theme: "dark" | "light";
+  version: number;
+}) {
+  return `${APP_PROTOCOL}://${VIEWER_HOST}/${encodeURIComponent(id)}/?mode=${mode}&theme=${theme}&v=${String(version)}`;
+}
+
+/** Whether the viewer is drawing a file tab or a card's picture. */
+type ViewerMode = "tab" | "thumbnail";
+
+/**
+ * The theme a viewer is drawn in: the app's tokens, under their own names
+ * and under the names MCP Apps gives a view (`--color-background-primary`
+ * and the rest), so a view written for either reads them.
+ */
+export const VIEWER_THEME_TOKENS = {
+  "--accent": "--accent",
+  "--accent-foreground": "--accent-foreground",
+  "--background": "--background",
+  "--border": "--border",
+  "--card": "--card",
+  "--card-foreground": "--card-foreground",
+  "--color-background-primary": "--card",
+  "--color-background-secondary": "--muted",
+  "--color-border-primary": "--border",
+  "--color-text-primary": "--foreground",
+  "--color-text-secondary": "--muted-foreground",
+  "--destructive": "--destructive",
+  "--font-mono": "--font-mono",
+  "--font-sans": "--font-sans",
+  "--foreground": "--foreground",
+  "--muted": "--muted",
+  "--muted-foreground": "--muted-foreground",
+  "--primary": "--primary",
+  "--primary-foreground": "--primary-foreground",
+  "--ring": "--ring",
+} as const;
+
+/** What the host tells a viewer about where it is drawn. */
+export interface ViewerHostContext {
+  displayMode: ViewerMode;
+  styles: { variables: Record<string, string> };
+  theme: "dark" | "light";
+}
+
+/** The file a viewer draws: its name, its bytes, and when it was written. */
+export interface ViewerFilePayload {
+  bytes: Uint8Array;
+  modified?: number;
+  name: string;
+}
+
+/**
+ * The bridge's script, put at the head of every viewer's HTML. It gives the
+ * viewer `window.instrument`:
+ *
+ * - `file()`: the file, `{ name, bytes, modified }`.
+ * - `ready()`: it has drawn; the app stops waiting.
+ * - `on("file", fn)`: the file was written; `fn` gets it again.
+ * - `on("theme", fn)`: the app's theme changed; the tokens are already set.
+ * - `mode`: `"tab"` or `"thumbnail"`.
+ *
+ * Underneath it speaks JSON-RPC 2.0 the way an MCP Apps view does: it asks
+ * `ui/initialize` and sets the `hostContext`'s style variables on its root,
+ * hears `ui/notifications/host-context-changed`, and sends
+ * `ui/notifications/initialized` for `ready()`. The file is this app's
+ * addition: `ui/file` asks for it and `ui/notifications/file` brings a new
+ * version, and `ui/notifications/error` reports an error the viewer threw.
+ *
+ * In a tab it talks over a port the window hands it once it loads. In the
+ * window that photographs cards there is no window around it, so that
+ * window sets `__instrumentViewerHost` (the context and the file) before the
+ * HTML is written and reads `__instrumentViewerResult` back.
+ */
+const VIEWER_BRIDGE_SCRIPT = String.raw`(() => {
+  const root = document.documentElement;
+  const local = window.__instrumentViewerHost;
+  const query = new URLSearchParams(location.search);
+  const mode = local ? "thumbnail" : query.get("mode") === "thumbnail" ? "thumbnail" : "tab";
+  const firstTheme = local ? local.context.theme : query.get("theme") === "dark" ? "dark" : "light";
+  const listeners = { file: [], theme: [] };
+  const pending = new Map();
+  const queue = [];
+  let port;
+  let nextId = 1;
+  let isReady = false;
+  let context = local ? local.context : undefined;
+  const applyContext = (next) => {
+    context = next;
+    root.style.colorScheme = next.theme;
+    root.dataset.theme = next.theme;
+    for (const [name, value] of Object.entries(next.styles.variables)) {
+      root.style.setProperty(name, value);
+    }
+  };
+  root.style.colorScheme = firstTheme;
+  root.dataset.theme = firstTheme;
+  if (local) applyContext(local.context);
+  const settle = (result) => {
+    if (local && !window.__instrumentViewerResult) window.__instrumentViewerResult = result;
+  };
+  const send = (message) => {
+    if (local) return;
+    if (port) port.postMessage(message);
+    else queue.push(message);
+  };
+  const notify = (method, params) => send({ jsonrpc: "2.0", method, params });
+  const request = (method, params) => {
+    if (local) {
+      if (method === "ui/file") return Promise.resolve(local.file);
+      if (method === "ui/initialize") return Promise.resolve({ hostContext: local.context });
+      return Promise.reject(new Error("Unknown method " + method));
+    }
+    return new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { reject, resolve });
+      send({ id, jsonrpc: "2.0", method, params });
+    });
+  };
+  const emit = (name, value) => {
+    for (const listener of listeners[name]) {
+      try { listener(value); } catch (error) { reportError(error); }
+    }
+  };
+  const reportError = (error) => {
+    const message = error instanceof Error ? error.message : String(error);
+    const stack = error instanceof Error && error.stack ? error.stack : undefined;
+    if (local) settle({ error: message });
+    else notify("ui/notifications/error", { message, stack });
+  };
+  addEventListener("error", (event) => {
+    reportError(event.error ?? event.message);
+  });
+  addEventListener("unhandledrejection", (event) => {
+    reportError(event.reason);
+  });
+  if (!local) {
+    addEventListener("message", function take(event) {
+      if (port || event.source !== parent || !event.ports[0]) return;
+      removeEventListener("message", take);
+      port = event.ports[0];
+      port.onmessage = ({ data }) => {
+        if (!data || data.jsonrpc !== "2.0") return;
+        if (data.id !== undefined && pending.has(data.id)) {
+          const { reject, resolve } = pending.get(data.id);
+          pending.delete(data.id);
+          if (data.error) reject(new Error(data.error.message));
+          else resolve(data.result);
+          return;
+        }
+        if (data.method === "ui/notifications/host-context-changed") {
+          applyContext(data.params);
+          emit("theme", data.params);
+        } else if (data.method === "ui/notifications/file") {
+          emit("file", data.params);
+        }
+      };
+      for (const message of queue.splice(0)) port.postMessage(message);
+    });
+  }
+  const initialized = request("ui/initialize", {
+    appCapabilities: {},
+    appInfo: { name: document.title || "viewer" },
+    protocolVersion: "2026-01-26",
+  }).then((result) => {
+    if (result && result.hostContext) applyContext(result.hostContext);
+  });
+  window.instrument = Object.freeze({
+    file: () => initialized.then(() => request("ui/file", {})),
+    mode,
+    on: (name, listener) => {
+      if (listeners[name]) listeners[name].push(listener);
+    },
+    ready: () => {
+      if (isReady) return;
+      isReady = true;
+      if (local) settle({ ready: true });
+      else notify("ui/notifications/initialized", {});
+    },
+    get theme() {
+      return context ? context.theme : firstTheme;
+    },
+  });
+})();`;
+
+/**
+ * Puts the bridge at the head of a viewer's HTML, ahead of any script of its
+ * own, after `before` where there is one (a policy written into the page).
+ * The bridge goes in on one line, so the line numbers in an error the viewer
+ * throws are its own file's.
+ */
+export function withViewerBridge(html: string, before = ""): string {
+  const tag = `${before}<script>${VIEWER_BRIDGE_SCRIPT.replaceAll(/\n\s*/g, " ")}</script>`;
+  const head = /<head(?:\s[^>]*)?>/i.exec(html);
+  if (head) {
+    const at = head.index + head[0].length;
+    return html.slice(0, at) + tag + html.slice(at);
+  }
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
+  if (doctype) {
+    return doctype[0] + tag + html.slice(doctype[0].length);
+  }
+  return tag + html;
+}
+
+/**
+ * What a viewer's HTML may do: its own inline scripts and styles, pictures
+ * and media it makes itself, and nothing from anywhere, no frames, forms or
+ * workers of its own.
+ */
+const VIEWER_POLICY = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline' 'wasm-unsafe-eval'",
+  "style-src 'unsafe-inline'",
+  "img-src data: blob:",
+  "media-src data: blob:",
+  "font-src data:",
+  "connect-src 'none'",
+  "frame-src 'none'",
+  "child-src 'none'",
+  "worker-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+];
+
+/**
+ * The policy a viewer's HTML is served with. `sandbox` makes its origin
+ * opaque even loaded on its own, outside the window's frame.
+ */
+export const VIEWER_CONTENT_SECURITY_POLICY = [
+  ...VIEWER_POLICY,
+  "sandbox allow-scripts",
+].join("; ");
+
+/**
+ * The same policy written into the page, for the window that photographs
+ * cards, which writes the HTML rather than loading it. A page cannot sandbox
+ * itself, so that window's own session keeps it off the network as well.
+ */
+export const VIEWER_META_POLICY = `<meta http-equiv="Content-Security-Policy" content="${VIEWER_POLICY.join("; ")}">`;

@@ -112,6 +112,9 @@ export const WorkspacePreferencesSchema = z.object({
   // Browser extensions whose button the person took out of the browser's
   // row, by id; the rest show there.
   unpinnedExtensions: z.array(z.string()).catch([]),
+  // Viewers an agent wrote (`Skills/<id>/viewer/`) the person turned on, by
+  // id; see `viewers.ts`. Per computer, since each one runs code.
+  viewers: z.array(z.string()).catch([]),
 });
 
 type WorkspacePreferences = z.output<typeof WorkspacePreferencesSchema>;

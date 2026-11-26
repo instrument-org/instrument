@@ -19,6 +19,7 @@ import {
 import { copyFileToClipboard, downloadFile } from "@/client/lib/file-actions";
 import { getLanguageFromFilePath } from "@/client/lib/file-extension-to-language";
 import { textToShow } from "@/shared/text-encoding";
+import { extensionOf } from "@/shared/rendered-kinds";
 import { flushFileWrites } from "@/client/lib/file-flush";
 import {
   type FileType,
@@ -68,6 +69,14 @@ import { useSyntaxHighlighting } from "../hooks/use-syntax-highlighting";
 import { AskSelection } from "./document-viewers/ask-selection";
 import { ViewerSurface } from "./document-viewers/viewer-surface";
 import { ViewerToolbarIntoContext } from "./document-viewers/viewer-toolbar-into";
+import {
+  BUILT_IN_VIEW,
+  ExtensionViewerFrame,
+  useSetViewerEnabled,
+  useViewAs,
+  useViewersFor,
+  ViewerOffer,
+} from "./extension-viewer";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { FileLoading } from "./file-loading";
 import { FilePreviewFallback } from "./file-preview-fallback";
@@ -97,6 +106,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
@@ -887,6 +897,11 @@ function richViewName(
   }
 }
 
+/** The app's own view of a file, as View as names it beside a viewer an agent wrote. */
+function builtInViewName(fileType: FileType): string {
+  return fileType === "unknown" ? "No preview" : "Standard view";
+}
+
 const fileViewerHeaderActionClassName = toolbarClassName({
   className: "h-7 gap-1.5 px-2 text-xs has-[>svg]:px-2",
   pressed: false,
@@ -1014,6 +1029,18 @@ export function FileViewer({
 
   const readType = useFileType(file);
   const fileType = readType ?? "unknown";
+  // A viewer an agent wrote for the file's type: drawn in place of the app's
+  // own view once the person has turned it on, and offered on a card over
+  // a file the app has no view of until then. A thumbnail never runs one.
+  const viewers = useViewersFor(filename, { skip: silent });
+  const [viewAs, setViewAs] = useViewAs(hostPath);
+  const setViewerEnabled = useSetViewerEnabled();
+  const extensionViewer =
+    viewers.enabled && viewAs !== BUILT_IN_VIEW ? viewers.enabled : undefined;
+  const offeredViewer =
+    viewers.enabled === undefined && fileType === "unknown"
+      ? viewers.offered[0]
+      : undefined;
   // The source is where a file with a view of its own goes to be edited as
   // its text; it is out of the way, in the menu, because the view is how the
   // file is meant to be read and edited.
@@ -1083,7 +1110,8 @@ export function FileViewer({
     fileActions.showDownload ||
     fileActions.showReveal ||
     richView !== undefined ||
-    showsFileText;
+    showsFileText ||
+    viewers.enabled !== undefined;
 
   const handleDownload = async () => {
     await downloadFile(file);
@@ -1121,11 +1149,40 @@ export function FileViewer({
     }
   };
 
-  const viewer: ViewerEntry = showsSource
-    ? SOURCE_VIEWER
-    : readType === undefined
-      ? READING_VIEWER
-      : VIEWERS[fileType];
+  const viewer: ViewerEntry = extensionViewer
+    ? {
+        hasToolbar: false,
+        render: ({ fallback }) => (
+          <ExtensionViewerFrame
+            fallback={fallback}
+            file={file}
+            key={`${extensionViewer.id}\0${String(extensionViewer.version)}`}
+            onShowWithout={() => {
+              setViewAs(BUILT_IN_VIEW);
+            }}
+            viewer={extensionViewer}
+          />
+        ),
+        scrolls: "self",
+      }
+    : offeredViewer
+      ? {
+          hasToolbar: false,
+          render: ({ fallback }) => (
+            <ViewerOffer
+              extension={extensionOf(filename)}
+              viewer={offeredViewer}
+            >
+              {fallback}
+            </ViewerOffer>
+          ),
+          scrolls: "container",
+        }
+      : showsSource
+        ? SOURCE_VIEWER
+        : readType === undefined
+          ? READING_VIEWER
+          : VIEWERS[fileType];
   const viewerContext: ViewerContext = {
     ...(atPage === undefined ? {} : { atPage }),
     editable,
@@ -1292,6 +1349,40 @@ export function FileViewer({
                 )}
                 <span>{showsSource ? `Show ${richView}` : "Edit source"}</span>
               </DropdownMenuItem>
+            )}
+            {viewers.enabled && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                  View as
+                </DropdownMenuLabel>
+                <DropdownMenuCheckboxItem
+                  checked={extensionViewer !== undefined}
+                  onCheckedChange={() => {
+                    setViewAs(viewers.enabled?.id ?? BUILT_IN_VIEW);
+                  }}
+                >
+                  <span>{viewers.enabled.name} viewer</span>
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={extensionViewer === undefined}
+                  onCheckedChange={() => {
+                    setViewAs(BUILT_IN_VIEW);
+                  }}
+                >
+                  <span>{builtInViewName(fileType)}</span>
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuItem
+                  onClick={() => {
+                    const id = viewers.enabled?.id;
+                    if (id !== undefined) {
+                      void setViewerEnabled(id, false);
+                    }
+                  }}
+                >
+                  <span>Turn off {viewers.enabled.name} viewer</span>
+                </DropdownMenuItem>
+              </>
             )}
             {showsFileText && (
               <DropdownMenuCheckboxItem

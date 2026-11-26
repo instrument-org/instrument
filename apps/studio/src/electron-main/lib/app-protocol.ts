@@ -5,6 +5,7 @@ import { DIRECTORY_ICON_HOST } from "@/shared/directory-icon";
 import { HOVER_PICTURE_HOST } from "@/shared/hover-pictures";
 import { hoverPictureBytes } from "@/electron-main/windows/hover-pictures";
 import { LIVE_PAGE_HOST } from "@/shared/live-page";
+import { VIEWER_HOST } from "@/shared/viewers";
 import { APP_PROTOCOL } from "@instrument-org/shared";
 import {
   app,
@@ -20,6 +21,7 @@ import path from "node:path";
 import { handleLivePageRequest } from "./live-page-frame";
 import { getResourcePath } from "./resource-path";
 import { type Deps as SiteIconDeps, siteIconFor } from "./site-icons";
+import { handleViewerRequest } from "./viewers";
 import {
   RENDERER_DOCUMENT_POLICY,
   RENDERER_HOST,
@@ -98,6 +100,9 @@ export function registerAppProtocol(ses: Session) {
       }
       case VENDOR_HOST: {
         return handleVendorRequest({ request, url });
+      }
+      case VIEWER_HOST: {
+        return handleViewerRequest({ request, url });
       }
       default: {
         // The person's file channel, whose host carries a per-launch token.

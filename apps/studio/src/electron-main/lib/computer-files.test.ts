@@ -133,12 +133,14 @@ describe("handleComputerFileRequest", () => {
   });
 
   it.each([
-    [true, "jpg", "public, max-age=31536000, immutable", "image/jpeg"],
-    [false, "png", "no-store", "image/png"],
+    [true, false, "jpg", "public, max-age=31536000, immutable", "image/jpeg"],
+    [false, false, "png", "no-store", "image/png"],
+    [true, true, "png", "no-cache", "image/png"],
   ] as const)(
-    "answers a versioned thumbnail drawn complete: %s as %s with %s",
-    async (complete, format, cacheControl, contentType) => {
+    "answers a versioned thumbnail drawn complete: %s, by a viewer: %s, as %s with %s",
+    async (complete, byViewer, format, cacheControl, contentType) => {
       vi.mocked(fileThumbnail).mockResolvedValueOnce({
+        byViewer,
         bytes: Buffer.from("picture"),
         complete,
         format,

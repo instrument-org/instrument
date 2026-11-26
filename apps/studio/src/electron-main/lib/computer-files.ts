@@ -205,10 +205,13 @@ app.all("/*", async (c) => {
     }
     // Drawn from the file as it is now, so only a caller naming the mtime it
     // listed is told to keep it. A page photographed before it finished
-    // loading is kept by nobody, so the next ask draws it again.
+    // loading is kept by nobody, so the next ask draws it again. One a
+    // viewer drew changes with the viewer, which the mtime does not name.
     const stats = await fs.stat(hostPath).catch(() => null);
     const versionMatches =
-      stats !== null && c.req.query("version") === String(stats.mtimeMs);
+      stats !== null &&
+      !drawn.byViewer &&
+      c.req.query("version") === String(stats.mtimeMs);
     let cacheControl = "no-store";
     if (drawn.complete) {
       cacheControl = versionMatches

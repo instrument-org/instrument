@@ -1,0 +1,154 @@
+import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
+import { extensionOf } from "@/shared/rendered-kinds";
+import {
+  VIEWER_CONTENT_SECURITY_POLICY,
+  VIEWER_ID_PATTERN,
+  type ViewerInfo,
+  ViewerManifestSchema,
+  withViewerBridge,
+} from "@/shared/viewers";
+import fs from "node:fs/promises";
+import path from "node:path";
+
+import { createScopedLogger } from "./electron-logger";
+import { getWorkspaceFolder } from "./get-workspace-folder";
+
+const log = createScopedLogger("Viewers");
+
+/**
+ * Where viewers live: `Skills/<id>/viewer/`, beside the skill that knows the
+ * format, holding `viewer.json` and `index.html`. The one place that says
+ * so; moving viewers elsewhere is a change here alone.
+ */
+const VIEWERS_PARENT = "Skills";
+const VIEWER_FOLDER = "viewer";
+const MANIFEST = "viewer.json";
+const ENTRY = "index.html";
+
+function viewerDir(id: string): string {
+  return path.join(getWorkspaceFolder(), VIEWERS_PARENT, id, VIEWER_FOLDER);
+}
+
+/** A viewer as it is on disk, and where its HTML is. */
+interface Viewer extends ViewerInfo {
+  entry: string;
+}
+
+/** Every viewer the workspace has, turned on or not; one that does not read is left out. */
+export async function listViewers(): Promise<Viewer[]> {
+  const parent = path.join(getWorkspaceFolder(), VIEWERS_PARENT);
+  const folders = await fs
+    .readdir(parent, { withFileTypes: true })
+    .catch(() => []);
+  const enabled = new Set(enabledViewerIds());
+  const read = await Promise.all(
+    folders
+      .filter(
+        (folder) => folder.isDirectory() && VIEWER_ID_PATTERN.test(folder.name),
+      )
+      .map(async ({ name: id }): Promise<undefined | Viewer> => {
+        const dir = viewerDir(id);
+        const manifest = await fs
+          .readFile(path.join(dir, MANIFEST), "utf8")
+          .catch(() => undefined);
+        if (manifest === undefined) {
+          return undefined;
+        }
+        let parsed;
+        try {
+          parsed = ViewerManifestSchema.safeParse(JSON.parse(manifest));
+        } catch {
+          parsed = undefined;
+        }
+        if (!parsed?.success) {
+          log.warn(`${id}/${VIEWER_FOLDER}/${MANIFEST} does not read`);
+          return undefined;
+        }
+        const entry = path.join(dir, ENTRY);
+        const stats = await fs.stat(entry).catch(() => undefined);
+        if (!stats?.isFile()) {
+          return undefined;
+        }
+        return {
+          ...(parsed.data.description === undefined
+            ? {}
+            : { description: parsed.data.description }),
+          enabled: enabled.has(id),
+          entry,
+          extensions: parsed.data.extensions,
+          folder: [VIEWERS_PARENT, id, VIEWER_FOLDER].join("/"),
+          id,
+          name: parsed.data.name,
+          version: stats.mtimeMs,
+        };
+      }),
+  );
+  return read
+    .filter((viewer) => viewer !== undefined)
+    .toSorted((a, b) => a.id.localeCompare(b.id));
+}
+
+/** The viewer turned on for a file's extension, if one is. The first by id wins. */
+export async function enabledViewerFor(
+  hostPath: string,
+): Promise<undefined | Viewer> {
+  const extension = extensionOf(hostPath);
+  if (extension === "" || enabledViewerIds().length === 0) {
+    return undefined;
+  }
+  const viewers = await listViewers();
+  return viewers.find(
+    (viewer) => viewer.enabled && viewer.extensions.includes(extension),
+  );
+}
+
+/** The viewers the person turned on in this workspace, on this computer. */
+function enabledViewerIds(): string[] {
+  return getWorkspacePreferences().get("viewers");
+}
+
+export function setViewerEnabled(id: string, enabled: boolean): void {
+  const others = enabledViewerIds().filter((entry) => entry !== id);
+  getWorkspacePreferences().set("viewers", enabled ? [...others, id] : others);
+}
+
+/**
+ * The viewer's HTML, with the bridge at its head, served on the app scheme's
+ * viewer host at `/<id>/`. Only a viewer the person turned on is served,
+ * and only its one file: there is no path into its folder.
+ */
+export async function handleViewerRequest({
+  request,
+  url,
+}: {
+  request: Request;
+  url: URL;
+}): Promise<Response> {
+  const [, id, rest] =
+    /^\/([^/]+)\/(.*)$/.exec(url.pathname) ?? ([] as string[]);
+  const decoded = id === undefined ? undefined : decodeURIComponent(id);
+  if (
+    request.method !== "GET" ||
+    decoded === undefined ||
+    !VIEWER_ID_PATTERN.test(decoded) ||
+    (rest !== "" && rest !== ENTRY) ||
+    !enabledViewerIds().includes(decoded)
+  ) {
+    return new Response(null, { status: 404 });
+  }
+  try {
+    const html = await fs.readFile(
+      path.join(viewerDir(decoded), ENTRY),
+      "utf8",
+    );
+    return new Response(withViewerBridge(html), {
+      headers: {
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": VIEWER_CONTENT_SECURITY_POLICY,
+        "Content-Type": "text/html; charset=utf-8",
+      },
+    });
+  } catch {
+    return new Response(null, { status: 404 });
+  }
+}

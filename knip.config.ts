@@ -31,6 +31,8 @@ const config: KnipConfig = {
         // A fixture too big to write by hand is written by its own script.
         "fixtures/workspaces/*/generate.ts!",
         ".agents/wireframe-kit/**/*.{ts,mjs}!",
+        // Run by hand to put a viewer and its samples into a workspace.
+        "fixtures/viewers/**/*.mjs!",
       ],
       ignoreBinaries: ["actionlint", "electron"],
       ignoreDependencies: [

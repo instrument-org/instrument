@@ -1,0 +1,5 @@
+{
+  "name": "Pixquare",
+  "description": "Shows the artwork, its layers and its frames.",
+  "extensions": ["px"]
+}

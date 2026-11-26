@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pixquare viewer</title>
+    <style>
+      :root {
+        --bg: var(--card, #fff);
+        --fg: var(--foreground, #1c1917);
+        --dim: var(--muted-foreground, #6d655f);
+        --line: var(--border, #e7e5e4);
+        --hover: var(--accent, #e7e5e4);
+        --well: var(--muted, #f5f5f4);
+        font: 13px/1.4 var(--font-sans, system-ui, sans-serif);
+        color: var(--fg);
+        background: var(--bg);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        border-radius: 6px;
+        padding: 4px 8px;
+        cursor: default;
+      }
+      button:hover {
+        background: var(--hover);
+      }
+      button:disabled {
+        opacity: 0.4;
+        background: none;
+      }
+      #app {
+        display: grid;
+        grid-template-columns: 1fr 220px;
+        grid-template-rows: 40px 1fr auto;
+        height: 100%;
+      }
+      #bar {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 8px;
+        border-bottom: 1px solid var(--line);
+        color: var(--dim);
+        white-space: nowrap;
+      }
+      #bar .grow {
+        flex: 1;
+      }
+      #bar .num {
+        font-variant-numeric: tabular-nums;
+        min-width: 3.5em;
+        text-align: center;
+      }
+      #stage {
+        grid-column: 1;
+        grid-row: 2;
+        position: relative;
+        overflow: auto;
+        display: grid;
+        place-items: center;
+        background-color: var(--well);
+        background-image:
+          linear-gradient(
+            45deg,
+            rgb(127 127 127 / 0.12) 25%,
+            transparent 25%,
+            transparent 75%,
+            rgb(127 127 127 / 0.12) 75%
+          ),
+          linear-gradient(
+            45deg,
+            rgb(127 127 127 / 0.12) 25%,
+            transparent 25%,
+            transparent 75%,
+            rgb(127 127 127 / 0.12) 75%
+          );
+        background-size: 16px 16px;
+        background-position:
+          0 0,
+          8px 8px;
+      }
+      #canvas {
+        image-rendering: pixelated;
+        box-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
+        margin: 24px;
+      }
+      #side {
+        grid-column: 2;
+        grid-row: 2 / 4;
+        border-left: 1px solid var(--line);
+        overflow: auto;
+        padding: 8px 6px;
+      }
+      #side h2 {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--dim);
+        margin: 2px 6px 6px;
+      }
+      .layer {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 6px;
+        border-radius: 6px;
+        user-select: none;
+      }
+      .layer:hover {
+        background: var(--hover);
+      }
+      .layer.off .name,
+      .layer.off canvas {
+        opacity: 0.4;
+      }
+      .layer .eye {
+        padding: 2px;
+        width: 22px;
+        height: 22px;
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      .layer canvas {
+        width: 24px;
+        height: 24px;
+        flex: none;
+        image-rendering: pixelated;
+        border-radius: 3px;
+        background: #fff;
+        outline: 1px solid var(--line);
+        object-fit: contain;
+      }
+      .layer .name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .layer .kind {
+        margin-left: auto;
+        color: var(--dim);
+        font-size: 11px;
+      }
+      #frames {
+        grid-column: 1;
+        grid-row: 3;
+        display: flex;
+        gap: 6px;
+        padding: 8px;
+        overflow-x: auto;
+        border-top: 1px solid var(--line);
+      }
+      #frames:empty {
+        display: none;
+      }
+      .frame {
+        flex: none;
+        padding: 2px;
+        border-radius: 6px;
+        outline: 1px solid var(--line);
+        background: var(--bg);
+      }
+      .frame.on {
+        outline: 2px solid var(--fg);
+      }
+      .frame canvas {
+        display: block;
+        width: 44px;
+        height: 44px;
+        image-rendering: pixelated;
+        object-fit: contain;
+      }
+      /* A card's picture: the artwork alone, as large as it fits. */
+      body.thumbnail #app {
+        display: block;
+      }
+      body.thumbnail #bar,
+      body.thumbnail #side,
+      body.thumbnail #frames {
+        display: none;
+      }
+      body.thumbnail #stage {
+        height: 100vh;
+        background: none;
+      }
+      body.thumbnail #canvas {
+        box-shadow: none;
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="bar">
+        <button id="prev" title="Previous frame" aria-label="Previous frame">
+          ‹
+        </button>
+        <button id="play" title="Play" aria-label="Play">▶</button>
+        <button id="next" title="Next frame" aria-label="Next frame">›</button>
+        <span id="frameLabel"></span>
+        <span>·</span>
+        <span id="size"></span>
+        <span class="grow"></span>
+        <button id="zoomOut" title="Zoom out" aria-label="Zoom out">−</button>
+        <span class="num" id="zoomLabel"></span>
+        <button id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+        <button id="fit">Fit</button>
+      </div>
+      <div id="stage"><canvas id="canvas"></canvas></div>
+      <div id="side">
+        <h2>Layers</h2>
+        <div id="layers"></div>
+      </div>
+      <div id="frames"></div>
+    </div>
+    <script>
+      // Pixquare .px reader, from https://docs.pixquare.art/pixquare-file/binary-specs.
+      // Little-endian records, each a fixed header whose first field is the content's
+      // size, so unknown trailing fields are skipped by size. Pixels are zlib streams
+      // with no Adler-32 trailer, so the 2-byte header is dropped and the rest inflated
+      // as raw deflate. Colors are R, G, B, A with premultiplied alpha.
+
+      const BLENDS = [
+        "source-over",
+        "multiply",
+        "screen",
+        "overlay",
+        "darken",
+        "lighten",
+        "color-dodge",
+        "color-burn",
+        "hard-light",
+        "soft-light",
+        "difference",
+        "exclusion",
+        "hue",
+        "saturation",
+        "color",
+        "luminosity",
+      ];
+      const ENTRY = { layer: 0, group: 1, reference: 2, tilemap: 3 };
+      const utf8 = new TextDecoder();
+
+      class Reader {
+        constructor(bytes, start = 0, end = bytes.length) {
+          this.bytes = bytes;
+          this.view = new DataView(
+            bytes.buffer,
+            bytes.byteOffset,
+            bytes.byteLength,
+          );
+          this.at = start;
+          this.end = end;
+        }
+        get left() {
+          return this.end - this.at;
+        }
+        need(n) {
+          if (this.at + n > this.end)
+            throw new RangeError(
+              `The file ends early (needed ${n} bytes at ${this.at})`,
+            );
+        }
+        u8() {
+          this.need(1);
+          return this.view.getUint8(this.at++);
+        }
+        u16() {
+          this.need(2);
+          const v = this.view.getUint16(this.at, true);
+          this.at += 2;
+          return v;
+        }
+        u32() {
+          this.need(4);
+          const v = this.view.getUint32(this.at, true);
+          this.at += 4;
+          return v;
+        }
+        u64() {
+          this.need(8);
+          const v = Number(this.view.getBigUint64(this.at, true));
+          this.at += 8;
+          return v;
+        }
+        f16() {
+          const h = this.u16();
+          const sign = h & 0x8000 ? -1 : 1,
+            exp = (h >> 10) & 0x1f,
+            frac = h & 0x3ff;
+          if (exp === 0) return sign * 2 ** -14 * (frac / 1024);
+          if (exp === 31) return frac ? NaN : sign * Infinity;
+          return sign * 2 ** (exp - 15) * (1 + frac / 1024);
+        }
+        take(n) {
+          this.need(n);
+          const v = this.bytes.subarray(this.at, this.at + n);
+          this.at += n;
+          return v;
+        }
+        text(n) {
+          return utf8.decode(this.take(n));
+        }
+        string() {
+          return this.text(this.u16());
+        }
+        list(read) {
+          const n = this.u64();
+          const out = [];
+          for (let i = 0; i < n; i++) out.push(read());
+          return out;
+        }
+        // A record: its header and its content, each read on its own, and this reader moved past both.
+        record(headerLength, wide = false) {
+          const start = this.at;
+          const size = wide
+            ? new Reader(this.bytes, start, this.end).u64()
+            : new Reader(this.bytes, start, this.end).u32();
+          const end = start + headerLength + size;
+          if (end > this.end)
+            throw new RangeError(
+              `A record runs past the end of the file (at ${start})`,
+            );
+          this.at = end;
+          return [
+            new Reader(this.bytes, start, start + headerLength),
+            new Reader(this.bytes, start + headerLength, end),
+          ];
+        }
+      }
+
+      function readEntry(r) {
+        const [h, c] = r.record(16);
+        h.u32();
+        const type = h.u8();
+        return { type, id: c.text(c.u8()) };
+      }
+
+      function readFrame(r) {
+        const [h, c] = r.record(32);
+        h.u32();
+        const idLength = h.u8(),
+          contentLength = h.u8();
+        const frame = {
+          id: c.text(idLength),
+          duration: c.u32(),
+          selected: c.u8(),
+          content: c.text(contentLength),
+        };
+        frame.opacity = c.left >= 2 ? c.f16() : 2;
+        return frame;
+      }
+
+      function readLayerFlags(c, item) {
+        item.opacity = c.f16();
+        item.visible = c.u8() !== 0;
+        c.u8();
+        c.u8();
+        c.u8(); // locked, selected, alpha locked
+        item.blend = c.left >= 2 ? c.u16() : 0;
+        return item;
+      }
+
+      function readLayer(r) {
+        const [h, c] = r.record(32);
+        h.u32();
+        const idLength = h.u8(),
+          nameLength = h.u8();
+        const layer = {
+          kind: "layer",
+          id: c.text(idLength),
+          name: c.text(nameLength),
+        };
+        layer.frames = c.list(() => readFrame(c));
+        return readLayerFlags(c, layer);
+      }
+
+      function readGroup(r) {
+        const [h, c] = r.record(32);
+        h.u32();
+        const idLength = h.u8(),
+          nameLength = h.u8();
+        const group = {
+          kind: "group",
+          id: c.text(idLength),
+          name: c.text(nameLength),
+        };
+        group.children = c.list(() => readEntry(c));
+        group.opacity = c.f16();
+        group.visible = c.u8() !== 0;
+        return group;
+      }
+
+      function readFrameContent(r) {
+        const [h, c] = r.record(32, true);
+        h.u64();
+        const idLength = h.u8(),
+          rawLength = h.u32(),
+          compressedLength = h.u32();
+        return {
+          id: c.text(idLength),
+          rawLength,
+          compressed: c.take(compressedLength),
+        };
+      }
+
+      function readTileset(r) {
+        const [, c] = r.record(32);
+        const tileset = {
+          id: c.string(),
+          name: c.string(),
+          width: c.u32(),
+          height: c.u32(),
+        };
+        tileset.tiles = c.list(() => c.take(c.u64()));
+        return tileset;
+      }
+
+      function readTilemapLayer(r) {
+        const [, c] = r.record(32);
+        const layer = {
+          kind: "tilemap",
+          id: c.string(),
+          tileset: c.string(),
+          name: c.string(),
+        };
+        layer.frames = c.list(() => readFrame(c));
+        return readLayerFlags(c, layer);
+      }
+
+      function readTilemapContent(r) {
+        const [, c] = r.record(32, true);
+        const content = {
+          id: c.string(),
+          tileWidth: c.u32(),
+          tileHeight: c.u32(),
+        };
+        const bytes = c.take(c.u64());
+        content.cells = new Uint16Array(bytes.length / 2);
+        const view = new DataView(
+          bytes.buffer,
+          bytes.byteOffset,
+          bytes.byteLength,
+        );
+        for (let i = 0; i < content.cells.length; i++)
+          content.cells[i] = view.getUint16(i * 2, true);
+        return content;
+      }
+
+      function parsePx(bytes) {
+        const header = new Reader(bytes, 0, 64);
+        header.u64();
+        const idLength = header.u8();
+        const r = new Reader(bytes, 64);
+        const art = { id: r.text(idLength), width: r.u32(), height: r.u32() };
+        art.root = r.list(() => readEntry(r));
+        art.groups = r.list(() => readGroup(r));
+        art.layers = r.list(() => readLayer(r));
+        art.contents = r.list(() => readFrameContent(r));
+        art.palette = r.list(() => r.take(4));
+        r.list(() => r.record(32)); // reference layers: tracing pictures, not the artwork
+        r.list(() => r.take(r.u64())); // their PNGs
+        r.list(() => r.record(16)); // symmetry lines
+        r.list(() => r.record(16)); // tags
+        art.tilesets = r.list(() => readTileset(r));
+        art.tilemapLayers = r.list(() => readTilemapLayer(r));
+        art.tilemapContents = r.list(() => readTilemapContent(r));
+        art.indexed = r.left >= 1 ? r.u8() === 1 : false;
+        art.byId = new Map(
+          [...art.groups, ...art.layers, ...art.tilemapLayers].map((item) => [
+            item.id,
+            item,
+          ]),
+        );
+        art.contentById = new Map(
+          art.contents.map((content) => [content.id, content]),
+        );
+        art.tilemapById = new Map(
+          art.tilemapContents.map((content) => [content.id, content]),
+        );
+        art.tilesetById = new Map(
+          art.tilesets.map((tileset) => [tileset.id, tileset]),
+        );
+        art.frameCount = Math.max(
+          1,
+          ...[...art.layers, ...art.tilemapLayers].map(
+            (layer) => layer.frames.length,
+          ),
+        );
+        return art;
+      }
+
+      async function inflate(compressed) {
+        const stream = new Blob([compressed.subarray(2)])
+          .stream()
+          .pipeThrough(new DecompressionStream("deflate-raw"));
+        return new Uint8Array(await new Response(stream).arrayBuffer());
+      }
+
+      // Premultiplied pixels (or palette indexes) to a canvas of their own.
+      function toCanvas(raw, width, height, palette, indexed) {
+        const image = new ImageData(width, height);
+        const out = image.data;
+        for (let p = 0; p < width * height; p++) {
+          let r, g, b, a;
+          if (indexed) {
+            const index = raw[p];
+            if (index === 255 || !palette[index]) continue;
+            [r, g, b, a] = palette[index];
+          } else {
+            r = raw[p * 4];
+            g = raw[p * 4 + 1];
+            b = raw[p * 4 + 2];
+            a = raw[p * 4 + 3];
+          }
+          if (a === 0) continue;
+          const scale = a === 255 ? 1 : 255 / a;
+          out[p * 4] = Math.min(255, Math.round(r * scale));
+          out[p * 4 + 1] = Math.min(255, Math.round(g * scale));
+          out[p * 4 + 2] = Math.min(255, Math.round(b * scale));
+          out[p * 4 + 3] = a;
+        }
+        const canvas = new OffscreenCanvas(width, height);
+        canvas.getContext("2d").putImageData(image, 0, 0);
+        return canvas;
+      }
+
+      // Each cel's picture, decoded once: frames often share one.
+      const cels = new Map();
+      function celOf(art, layer, frameIndex) {
+        const frame =
+          layer.frames[Math.min(frameIndex, layer.frames.length - 1)];
+        if (!frame) return Promise.resolve(null);
+        const key = `${layer.kind}:${frame.content}`;
+        if (!cels.has(key))
+          cels.set(
+            key,
+            layer.kind === "tilemap"
+              ? drawTilemap(art, layer, frame)
+              : drawCel(art, frame),
+          );
+        return cels.get(key);
+      }
+
+      async function drawCel(art, frame) {
+        const content = art.contentById.get(frame.content);
+        if (!content) return null;
+        const raw = await inflate(content.compressed);
+        return toCanvas(raw, art.width, art.height, art.palette, art.indexed);
+      }
+
+      const tiles = new Map();
+      async function drawTilemap(art, layer, frame) {
+        const map = art.tilemapById.get(frame.content);
+        const tileset = art.tilesetById.get(layer.tileset);
+        if (!map || !tileset) return null;
+        const canvas = new OffscreenCanvas(art.width, art.height);
+        const context = canvas.getContext("2d");
+        const columns = Math.floor(art.width / map.tileWidth);
+        for (let cell = 0; cell < map.cells.length; cell++) {
+          const index = map.cells[cell];
+          if (index === 0xffff || !tileset.tiles[index]) continue;
+          const key = `${tileset.id}:${index}`;
+          if (!tiles.has(key)) {
+            tiles.set(
+              key,
+              inflate(tileset.tiles[index]).then((raw) =>
+                toCanvas(
+                  raw,
+                  tileset.width,
+                  tileset.height,
+                  art.palette,
+                  false,
+                ),
+              ),
+            );
+          }
+          context.drawImage(
+            await tiles.get(key),
+            (cell % columns) * map.tileWidth,
+            Math.floor(cell / columns) * map.tileHeight,
+          );
+        }
+        return canvas;
+      }
+
+      // The artwork at one frame, bottom entry first, groups passing their opacity down.
+      async function composite(art, frameIndex, hidden, target) {
+        const context = target.getContext("2d");
+        context.clearRect(0, 0, target.width, target.height);
+        const draw = async (entries, opacity) => {
+          for (const entry of entries) {
+            const item = art.byId.get(entry.id);
+            if (!item || hidden.has(item.id) || !item.visible) continue;
+            if (item.kind === "group") {
+              await draw(item.children, opacity * item.opacity);
+              continue;
+            }
+            const cel = await celOf(art, item, frameIndex);
+            if (!cel) continue;
+            const frame =
+              item.frames[Math.min(frameIndex, item.frames.length - 1)];
+            context.globalAlpha = Math.max(
+              0,
+              Math.min(
+                1,
+                (frame.opacity > 1 ? item.opacity : frame.opacity) * opacity,
+              ),
+            );
+            context.globalCompositeOperation =
+              BLENDS[item.blend] ?? "source-over";
+            context.drawImage(cel, 0, 0);
+          }
+        };
+        await draw(art.root, 1);
+        context.globalAlpha = 1;
+        context.globalCompositeOperation = "source-over";
+      }
+
+      // ---- The view ----
+
+      const $ = (id) => document.getElementById(id);
+      const canvas = $("canvas");
+      const state = {
+        art: null,
+        frame: 0,
+        zoom: 0,
+        hidden: new Set(),
+        playing: false,
+        timer: 0,
+        fitted: true,
+      };
+
+      function fitZoom() {
+        const stage = $("stage");
+        const room = Math.min(
+          (stage.clientWidth - 48) / state.art.width,
+          (stage.clientHeight - 48) / state.art.height,
+        );
+        return Math.max(1, Math.floor(room));
+      }
+
+      function applyZoom() {
+        if (instrument.mode === "thumbnail") {
+          const fit = Math.min(
+            innerWidth / state.art.width,
+            innerHeight / state.art.height,
+          );
+          canvas.style.width = `${state.art.width * fit}px`;
+          canvas.style.height = `${state.art.height * fit}px`;
+          return;
+        }
+        if (state.fitted) state.zoom = fitZoom();
+        canvas.style.width = `${state.art.width * state.zoom}px`;
+        canvas.style.height = `${state.art.height * state.zoom}px`;
+        $("zoomLabel").textContent = `${state.zoom * 100}%`;
+      }
+
+      async function render() {
+        await composite(state.art, state.frame, state.hidden, canvas);
+        $("frameLabel").textContent =
+          `Frame ${state.frame + 1} of ${state.art.frameCount}`;
+        for (const [index, element] of [...$("frames").children].entries())
+          element.classList.toggle("on", index === state.frame);
+      }
+
+      function layerRows(entries, depth, rows) {
+        for (const entry of [...entries].reverse()) {
+          const item = state.art.byId.get(entry.id);
+          if (!item) continue;
+          rows.push({ item, depth });
+          if (item.kind === "group") layerRows(item.children, depth + 1, rows);
+        }
+        return rows;
+      }
+
+      async function buildLayers() {
+        const list = $("layers");
+        const pictures = [];
+        list.replaceChildren();
+        for (const { item, depth } of layerRows(state.art.root, 0, [])) {
+          const row = document.createElement("div");
+          const shown = item.visible && !state.hidden.has(item.id);
+          row.className = `layer${shown ? "" : " off"}`;
+          row.style.paddingLeft = `${6 + depth * 14}px`;
+          const eye = document.createElement("button");
+          eye.className = "eye";
+          eye.textContent = shown ? "◉" : "○";
+          eye.title = shown ? "Hide layer" : "Show layer";
+          eye.setAttribute(
+            "aria-label",
+            `${shown ? "Hide" : "Show"} ${item.name}`,
+          );
+          eye.onclick = async () => {
+            // A layer the file hides is shown by taking it off the file's say: kept in this view only.
+            if (shown) state.hidden.add(item.id);
+            else {
+              state.hidden.delete(item.id);
+              item.visible = true;
+            }
+            void buildFrames();
+            await buildLayers();
+            await render();
+          };
+          const thumb = document.createElement("canvas");
+          thumb.width = state.art.width;
+          thumb.height = state.art.height;
+          const name = document.createElement("span");
+          name.className = "name";
+          name.textContent = item.name || "Untitled";
+          row.append(eye, thumb, name);
+          if (item.kind !== "layer") {
+            const kind = document.createElement("span");
+            kind.className = "kind";
+            kind.textContent = item.kind === "group" ? "Group" : "Tiles";
+            row.append(kind);
+          }
+          list.append(row);
+          if (item.kind !== "group") pictures.push([item, thumb]);
+        }
+        // The rows are all up before any picture is drawn, so a second build
+        // started meanwhile replaces this one whole.
+        for (const [item, thumb] of pictures) {
+          const cel = await celOf(state.art, item, state.frame);
+          if (cel) thumb.getContext("2d").drawImage(cel, 0, 0);
+        }
+      }
+
+      async function buildFrames() {
+        const strip = $("frames");
+        strip.replaceChildren();
+        if (state.art.frameCount < 2) return;
+        for (let index = 0; index < state.art.frameCount; index++) {
+          const button = document.createElement("button");
+          button.className = "frame";
+          button.title = `Frame ${index + 1}`;
+          const small = document.createElement("canvas");
+          small.width = state.art.width;
+          small.height = state.art.height;
+          button.append(small);
+          button.onclick = () => {
+            stop();
+            state.frame = index;
+            void render();
+          };
+          strip.append(button);
+        }
+        // Drawn after the strip is up, so the canvas shows first.
+        for (const [index, button] of [...strip.children].entries()) {
+          await composite(state.art, index, state.hidden, button.firstChild);
+        }
+      }
+
+      function durationOf(frameIndex) {
+        const layer = state.art.layers[0] ?? state.art.tilemapLayers[0];
+        return Math.max(20, layer?.frames[frameIndex]?.duration || 100);
+      }
+
+      function stop() {
+        state.playing = false;
+        clearTimeout(state.timer);
+        $("play").textContent = "▶";
+        $("play").title = "Play";
+      }
+
+      function play() {
+        state.playing = true;
+        $("play").textContent = "❚❚";
+        $("play").title = "Pause";
+        const step = async () => {
+          if (!state.playing) return;
+          state.frame = (state.frame + 1) % state.art.frameCount;
+          await render();
+          state.timer = setTimeout(step, durationOf(state.frame));
+        };
+        state.timer = setTimeout(step, durationOf(state.frame));
+      }
+
+      async function show(file, { keep = false } = {}) {
+        const art = parsePx(file.bytes);
+        if (!keep) {
+          state.hidden.clear();
+          state.frame = 0;
+          state.fitted = true;
+        }
+        cels.clear();
+        tiles.clear();
+        state.art = art;
+        state.frame = Math.min(state.frame, art.frameCount - 1);
+        canvas.width = art.width;
+        canvas.height = art.height;
+        $("size").textContent = `${art.width} × ${art.height}`;
+        for (const id of ["prev", "play", "next"])
+          $(id).disabled = art.frameCount < 2;
+        applyZoom();
+        await render();
+        if (instrument.mode !== "thumbnail") {
+          void buildLayers();
+          void buildFrames();
+        }
+      }
+
+      $("prev").onclick = () => {
+        stop();
+        state.frame =
+          (state.frame - 1 + state.art.frameCount) % state.art.frameCount;
+        void render();
+      };
+      $("next").onclick = () => {
+        stop();
+        state.frame = (state.frame + 1) % state.art.frameCount;
+        void render();
+      };
+      $("play").onclick = () => (state.playing ? stop() : play());
+      $("zoomIn").onclick = () => {
+        state.fitted = false;
+        state.zoom = Math.min(
+          64,
+          state.zoom + Math.max(1, Math.floor(state.zoom / 4)),
+        );
+        applyZoom();
+      };
+      $("zoomOut").onclick = () => {
+        state.fitted = false;
+        state.zoom = Math.max(
+          1,
+          state.zoom - Math.max(1, Math.floor(state.zoom / 4)),
+        );
+        applyZoom();
+      };
+      $("fit").onclick = () => {
+        state.fitted = true;
+        applyZoom();
+      };
+      addEventListener("resize", () => state.art && applyZoom());
+
+      if (instrument.mode === "thumbnail")
+        document.body.classList.add("thumbnail");
+      instrument.on("file", (file) => void show(file, { keep: true }));
+      instrument
+        .file()
+        .then(show)
+        .then(() => instrument.ready());
+    </script>
+  </body>
+</html>

@@ -172,6 +172,7 @@ import {
   sidePanelViewAtom,
   useSidePanel,
 } from "./side-panel-state";
+import { useGroupTab } from "./group-tab";
 import { useWindowTabs } from "./window-tabs";
 import { isChatTab } from "./tab-model";
 import { useProjectShift } from "./use-project-shift";
@@ -417,7 +418,8 @@ export function SidePanelHere({
  * does (`bookmarkClicks`): a click in place, Back returning, a Cmd-click in
  * a new tab, a drag to wherever it goes. A chat that is all its group shows
  * keeps its place: anything but a chat opens on the other side of it, which
- * takes the keyboard and so the picks after it. A chat open in a tab group
+ * takes the keyboard and so the picks after it. Add an app opens the Apps
+ * page in a new tab group instead. A chat open in a tab group
  * brings that group up instead, with its panel open. All chats and All
  * bookmarks show the whole list in the panel, with Back to the rest,
  * sliding in and back out as the sidebar steps into a project.
@@ -490,6 +492,19 @@ export function SidePanel({
       appWindow.openScreen(href, askedOfBookmark(asked));
     }
   };
+  // The Apps page wants the room of a group of its own, so Add an app opens
+  // it in a new tab group after this one, which closing hands back.
+  const from = useGroupTab()?.id;
+  const openAppsPage: OpenAddress = (href, asked) => {
+    if (asked === undefined) {
+      appWindow.openScreen(href, {
+        into: "group",
+        ...(from === undefined ? {} : { from }),
+      });
+    } else {
+      openScreen(href, asked);
+    }
+  };
   const home = () => {
     setView("home");
   };
@@ -533,6 +548,7 @@ export function SidePanel({
                 setView("apps");
               }}
               open={open}
+              openAppsPage={openAppsPage}
               openScreen={openScreen}
             />
             <ChatsSection
@@ -557,7 +573,13 @@ export function SidePanel({
             />
           </PanelScroll>
         )}
-        {view === "apps" && <AllApps open={open} openScreen={openScreen} />}
+        {view === "apps" && (
+          <AllApps
+            open={open}
+            openAppsPage={openAppsPage}
+            openScreen={openScreen}
+          />
+        )}
         {view === "chats" && <AllChats group={group} open={openScreen} />}
         {view === "files" && <AllFiles open={openScreen} />}
         {view === "bookmarks" && (
@@ -694,10 +716,13 @@ function MoreRow({
 function AppsSection({
   onAll,
   open,
+  openAppsPage,
   openScreen,
 }: {
   onAll: () => void;
   open: OpenAddress;
+  /** Opens the Apps page, where an app is added. */
+  openAppsPage: OpenAddress;
   openScreen: OpenAddress;
 }) {
   const apps = useOwnApps().toSorted((a, b) => a.name.localeCompare(b.name));
@@ -710,7 +735,7 @@ function AppsSection({
             EMPTY_SLOT,
             "hover:bg-foreground/6 hover:text-foreground",
           )}
-          {...bookmarkClicks(APPS_HREF, openScreen)}
+          {...bookmarkClicks(APPS_HREF, openAppsPage)}
           type="button"
         >
           <PlusIcon className="size-4 shrink-0" />
@@ -835,9 +860,12 @@ function AppMenu({
 /** Every app of the person's by name, then the way to the Apps page, where another is added. */
 function AllApps({
   open,
+  openAppsPage,
   openScreen,
 }: {
   open: OpenAddress;
+  /** Opens the Apps page, where an app is added. */
+  openAppsPage: OpenAddress;
   openScreen: OpenAddress;
 }) {
   const apps = useOwnApps().toSorted((a, b) => a.name.localeCompare(b.name));
@@ -861,17 +889,17 @@ function AllApps({
           </button>
         </AppMenu>
       ))}
-      <AddAppRow openScreen={openScreen} />
+      <AddAppRow openAppsPage={openAppsPage} />
     </PanelScroll>
   );
 }
 
-/** Opens the Apps page, where a new app is found and connected. */
-function AddAppRow({ openScreen }: { openScreen: OpenAddress }) {
+/** Opens the Apps page in a new tab group (`openAppsPage`), where a new app is found and connected. */
+function AddAppRow({ openAppsPage }: { openAppsPage: OpenAddress }) {
   return (
     <button
       className={cn(ROW, "text-muted-foreground")}
-      {...bookmarkClicks(APPS_HREF, openScreen)}
+      {...bookmarkClicks(APPS_HREF, openAppsPage)}
       type="button"
     >
       <PlusIcon className="size-4 shrink-0" />

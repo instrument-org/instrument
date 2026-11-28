@@ -433,7 +433,6 @@ describe("instrumentAgent", () => {
     for (const named of [
       "Every command starts in your work folder, `$INSTRUMENT_WORK`",
       "`$INSTRUMENT_FILES`",
-      "Throwaway files go in `$TMPDIR`",
       "`$INSTRUMENT_SKILL_DIR` is its folder",
     ]) {
       expect(prompt).toContain(named);
@@ -467,15 +466,15 @@ describe("instrumentAgent", () => {
 
   it("keeps the rules the chat and the worker each had", () => {
     for (const kept of [
-      "then do it in the same reply: a reply with no tool call ends your turn",
+      "one short line before your first call, in the same reply as the call",
       "instrument memory save <name> <<'EOF'",
       "the save and the start go in one command, the save first",
       "name scratch files and folders after the job",
       "Nothing of theirs is deleted or overwritten unless they said so",
       "each piece of work in a folder named for it in the user's words",
-      "IMPORTANT: Never fabricate a URL.",
+      "Never fabricate a URL.",
       "links it the first time",
-      "Every call carries an `activity`",
+      "heading changes when the objective does",
       "```files fence",
       "```message fence",
     ]) {

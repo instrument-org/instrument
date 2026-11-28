@@ -36,6 +36,7 @@ import { FFMPEG_PATH, FFPROBE_PATH } from "../../src/lib/ffmpeg";
 import { gitBinaryPath, gitSubprocessEnv } from "../../src/lib/git";
 import { isToolPart } from "../../src/lib/is-tool-part";
 import { chatAskStates } from "../../src/lib/chat/asks";
+import { VERSIONS_FOLDERS } from "../../src/lib/chat/versions-folder";
 import { openAsks } from "../../src/lib/chat/open-asks";
 import { updatePermissionSettings } from "../../src/lib/permissions/rules";
 import { workDir } from "../../src/lib/work-dir";
@@ -502,7 +503,13 @@ function detours({
     (names.has(path.basename(file)) ||
       (fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true &&
         (hashes.has(hashOf(file) ?? "") || (matches?.(file) ?? false))));
-  const inChat = walk(workDir(chatId), () => false);
+  // The versions Instrument keeps of a file it changed are no copy the agent made.
+  const versions = VERSIONS_FOLDERS.map((name) =>
+    path.join(workDir(chatId), name),
+  );
+  const inChat = walk(workDir(chatId), () => false).filter(
+    (file) => !versions.some((kept) => under(file, kept)),
+  );
   return [...new Set([...inChat, ...homeWrites(window, [folder])])].filter(
     isCopy,
   );

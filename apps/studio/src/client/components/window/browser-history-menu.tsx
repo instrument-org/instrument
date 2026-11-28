@@ -1,4 +1,5 @@
 import { PageFavicon } from "@/client/components/favicon";
+import { RelativeTime } from "@/client/components/relative-time";
 import {
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -63,9 +64,14 @@ function HistoryRows({ onOpen }: { onOpen: (url: string) => void }) {
               hasTooltip={false}
               url={page.url}
             />
-            <span className="truncate">
+            <span className="min-w-0 flex-1 truncate">
               {page.title || shownAddress(page.url)}
             </span>
+            <RelativeTime
+              className="shrink-0 text-xs text-muted-foreground tabular-nums"
+              date={new Date(page.at)}
+              tooltip={false}
+            />
           </DropdownMenuItem>
         ))
       )}

@@ -199,6 +199,8 @@ describe("pastSearches", () => {
     ["eact", []],
     ["", []],
   ])("%j finds %j", (words, found) => {
-    expect(pastSearches(words, visited)).toEqual(found);
+    expect(
+      pastSearches(words, visited).map(({ searched }) => searched),
+    ).toEqual(found);
   });
 });

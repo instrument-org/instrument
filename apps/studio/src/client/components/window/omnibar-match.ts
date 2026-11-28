@@ -11,6 +11,8 @@ export interface KnownPage {
 
 /** A page a field can offer to open: a bookmark, or one the person visited, with the icon it last announced. */
 export interface OfferedPage extends KnownPage {
+  /** When the person last visited it, epoch ms; absent for a bookmark never opened. */
+  at?: number | undefined;
   favicon: string | undefined;
 }
 
@@ -128,9 +130,13 @@ export function matchNames<T>(
 /**
  * The person's earlier web searches the typed words start, or start a word
  * of, read from the results pages among `pages` (newest first), each once
- * whatever its case. Not the words themselves, which the first row searches.
+ * whatever its case, with when its newest results page was visited. Not the
+ * words themselves, which the first row searches.
  */
-export function pastSearches(words: string, pages: KnownPage[]): string[] {
+export function pastSearches(
+  words: string,
+  pages: (KnownPage & { at?: number | undefined })[],
+): { at: number | undefined; searched: string }[] {
   const lower = words.trim().toLowerCase();
   if (lower === "") {
     return [];
@@ -150,7 +156,7 @@ export function pastSearches(words: string, pages: KnownPage[]): string[] {
       return [];
     }
     seen.add(key);
-    return [searched];
+    return [{ at: page.at, searched }];
   });
 }
 

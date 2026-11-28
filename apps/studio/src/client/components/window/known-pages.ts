@@ -18,8 +18,10 @@ import { type OfferedPage } from "./omnibar-match";
 export function useKnownPages({ enabled }: { enabled: boolean }) {
   const visited = useRecentPages({ enabled });
   const bookmarks = useAtomValue(bookmarksAtom);
+  const lastVisits = new Map(visited.map((page) => [page.url, page.at]));
   const bookmarkPages: OfferedPage[] = unique(
     bookmarks.map((bookmark) => ({
+      at: lastVisits.get(bookmark.url),
       favicon: undefined,
       title: bookmark.title,
       url: bookmark.url,
@@ -31,6 +33,7 @@ export function useKnownPages({ enabled }: { enabled: boolean }) {
     visited
       .filter((page) => !bookmarked.has(page.url))
       .map((page) => ({
+        at: page.at,
         favicon: page.favicon,
         title: page.title,
         url: page.url,

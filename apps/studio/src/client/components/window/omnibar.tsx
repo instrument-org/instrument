@@ -1,6 +1,7 @@
 import { useDebouncedValue } from "@/client/hooks/use-debounced-value";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { PageFavicon } from "@/client/components/favicon";
+import { RelativeTime } from "@/client/components/relative-time";
 import { noteTypedPage } from "@/client/hooks/use-browser-history";
 import {
   type AddressTarget,
@@ -14,6 +15,8 @@ import {
   FileTypeIcon,
 } from "@/client/components/extend/file-system";
 import { RECENTS_ROOT } from "@/client/components/window/computer-page";
+import { activityLabel } from "@/client/components/window/chats";
+import { useMinuteClock } from "@/client/components/window/use-minute-clock";
 import { useWindow } from "@/client/components/window/context";
 import {
   addressCompletion,
@@ -691,6 +694,16 @@ function useOmnibarRows({
     const project = chats?.find((chat) => chat.id === id)?.project;
     return project === undefined ? undefined : projectNames.get(project);
   };
+  // A chat's row ends with the day it was last talked in, as the chat list's.
+  const now = useMinuteClock();
+  const endingOfChat = (id: string) => {
+    const chat = chats?.find((each) => each.id === id);
+    return chat === undefined ? undefined : (
+      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+        {activityLabel(new Date(chat.lastUserMessageAt), now)}
+      </span>
+    );
+  };
 
   const { openAddress } = open;
   if (words === "") {
@@ -698,9 +711,13 @@ function useOmnibarRows({
   }
   // The places kept as bookmarks that the words name, which come before
   // anything but what Enter does with them.
+  const lastVisits = new Map(offered.map((page) => [page.url, page.at]));
   const markRows = matchBookmarks(words, bookmarks)
     .slice(0, PER_KIND_SHOWN)
-    .map((bookmark) => bookmarkRow(bookmark, { openAddress }));
+    .map((bookmark) => ({
+      ...bookmarkRow(bookmark, { openAddress }),
+      ending: visitTime(lastVisits.get(bookmark.url)),
+    }));
   const isBookmarked = (url: string) =>
     bookmarks.some((bookmark) => sameAddress(bookmark.url, url));
 
@@ -855,7 +872,8 @@ function useOmnibarRows({
     ? pastSearches(whole, offered)
         .slice(0, PER_KIND_SHOWN)
         .map(
-          (searched): OmniRow => ({
+          ({ at, searched }): OmniRow => ({
+            ending: visitTime(at),
             fill: searched,
             icon: <ClockCounterClockwiseIcon className="size-4" />,
             id: `searched:${searched}`,
@@ -878,6 +896,7 @@ function useOmnibarRows({
     return {
       detail: where,
       detailRanges: whereRanges ?? null,
+      ending: visitTime(row.page.at),
       fill: row.page.url,
       icon: <PageFavicon favicon={row.page.favicon} url={row.page.url} />,
       id: `page:${row.page.url}`,
@@ -924,6 +943,7 @@ function useOmnibarRows({
     chatTitles: shell?.chatTitles,
     isBookmarked,
     openAddress,
+    endingOfChat,
     projectOfChat,
   });
   return {
@@ -952,11 +972,14 @@ function appPlaceRows(
   words: string,
   {
     chatTitles,
+    endingOfChat,
     isBookmarked,
     openAddress,
     projectOfChat,
   }: {
     chatTitles: ReadonlyMap<string, string> | undefined;
+    /** What a chat's row ends with: the day it was last talked in. */
+    endingOfChat: (id: string) => ReactNode;
     isBookmarked: (address: string) => boolean;
     openAddress: (address: string) => void;
     /** The name of the project a chat is filed under, which its row says. */
@@ -980,8 +1003,10 @@ function appPlaceRows(
     address: string,
     icon: ReactNode,
     detail?: string,
+    ending?: ReactNode,
   ): OmniRow => ({
     detail,
+    ending,
     icon,
     id: `place:${id}`,
     name,
@@ -1020,6 +1045,7 @@ function appPlaceRows(
         chatAddressOf(id),
         <AppMark app="chat" className="size-4" />,
         projectOfChat(id),
+        endingOfChat(id),
       ),
     );
   return [
@@ -1050,6 +1076,17 @@ function matchBookmarks(
  * A place kept as a bookmark as a row, worn as the bar wears it: its mark
  * and its name, after it the folder a file or a folder is in.
  */
+/** How long ago a page was last visited, at the end of its row. */
+function visitTime(at: number | undefined) {
+  return at === undefined ? undefined : (
+    <RelativeTime
+      className="shrink-0 text-xs text-muted-foreground tabular-nums"
+      date={new Date(at)}
+      tooltip={false}
+    />
+  );
+}
+
 function bookmarkRow(
   bookmark: Bookmark,
   { openAddress }: { openAddress: (address: string) => void },

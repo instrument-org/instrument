@@ -8,11 +8,13 @@ import { type PageRow } from "./page-rows";
 /**
  * A row of what typed words could open, under the address field and under a
  * new tab's box: its mark, its name, cut short first, and where it lives in
- * muted words, each with what the words matched in bold. The lit row is
+ * muted words, each with what the words matched in bold, and what it ends
+ * with, such as when it was last visited. The lit row is
  * marked with the key that opens it; the pointer only tints a row, so Return
  * never opens one it happens to be over.
  */
 export function ResultRow({
+  ending,
   icon,
   id,
   isLit,
@@ -22,6 +24,7 @@ export function ResultRow({
   where,
   whereRanges = null,
 }: {
+  ending?: ReactNode;
   icon: ReactNode;
   id?: string;
   isLit: boolean;
@@ -68,6 +71,7 @@ export function ResultRow({
           </span>
         ) : null}
       </span>
+      {ending}
       {isLit && <Kbd aria-hidden>↵</Kbd>}
     </button>
   );

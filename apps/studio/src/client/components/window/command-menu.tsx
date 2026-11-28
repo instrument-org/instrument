@@ -2,6 +2,7 @@ import { SystemThemeIcon } from "@/client/components/icons/system-theme-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
+import { RelativeTime } from "@/client/components/relative-time";
 import { chatNotesAtom } from "@/client/atoms/chat-notes";
 import { commandMenuOpenAtom } from "@/client/atoms/command-menu";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
@@ -98,12 +99,14 @@ import {
   webSearchLabel,
   webSearchUrl,
 } from "@/client/lib/resolve-url-or-search";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { typedAddress } from "@/client/lib/typed-address";
 import { cn } from "@/client/lib/utils";
 import {
   bareAddress,
   folderNameOf,
   isSearchWords,
+  pastSearches,
 } from "@/client/components/window/omnibar-match";
 import { foldWords, MATCH_STEPS, NO_MATCH } from "@/shared/name-match";
 import { rememberedPick } from "@/shared/remembered-picks";
@@ -212,7 +215,7 @@ const COMMAND_MENU_PLACEHOLDER = "Search or type an address";
 type Item = {
   chord?: ShortcutAccelerator;
   detail?: string | undefined;
-  /** What a chat's row ends with: its marks and the day it was last talked to. */
+  /** What a row ends with: a chat's marks and the day it was last talked to, or when a page was last visited. */
   ending?: ReactNode;
   /** The tab group the row is drawn as, as the sidebar draws it, in place of its icon and label. */
   groupRow?: OpenGroupRow;
@@ -729,6 +732,27 @@ export function useCommandMenuRows({
     },
     type: "item",
   };
+  // Earlier searches the words start, under the web search, newest first.
+  const pastSearchItems: Item[] = pastSearches(words, recentPages)
+    .slice(0, 3)
+    .map(({ at, searched }) => ({
+      ending:
+        at === undefined ? undefined : (
+          <RelativeTime
+            className="min-w-10 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums"
+            date={new Date(at)}
+            tooltip={false}
+          />
+        ),
+      icon: <ClockCounterClockwiseIcon />,
+      id: `searched:${searched}`,
+      label: searched,
+      ranges: null,
+      run: () => {
+        openPage(webSearchUrl(searched));
+      },
+      type: "item",
+    }));
   const nearest = missed?.kind === "missing" ? missed.nearest : undefined;
   const pathSection: { items: Item[]; label: string }[] =
     typedPath === undefined
@@ -1100,7 +1124,7 @@ export function useCommandMenuRows({
           ...((address === undefined ||
             (address.kind === "page" && address.doubt === "host")) &&
           isSearchWords(words)
-            ? [{ items: [webSearchItem], label: "" }]
+            ? [{ items: [webSearchItem, ...pastSearchItems], label: "" }]
             : []),
           {
             items: chatsByMeaning.chats.map((chat) => chatItem(chat, null)),
@@ -1168,12 +1192,26 @@ export function useCommandMenuRows({
     }
   }
 
+  // A page's row ends with how long ago it was last visited.
   function pageItem(
-    page: { favicon?: string | undefined; title: string; url: string },
+    page: {
+      at?: number | undefined;
+      favicon?: string | undefined;
+      title: string;
+      url: string;
+    },
     ranges: null | number[],
   ): Item {
     return {
       detail: page.title ? whereOfAddress(page.url) : undefined,
+      ending:
+        page.at === undefined ? undefined : (
+          <RelativeTime
+            className="min-w-10 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums"
+            date={new Date(page.at)}
+            tooltip={false}
+          />
+        ),
       icon: <PageFavicon favicon={page.favicon} url={page.url} />,
       id: `page:${page.url}`,
       label: page.title || bareAddress(page.url),

@@ -295,9 +295,10 @@ describe("the field with the caret brought by the keyboard", () => {
 // Earlier searches come back from their results pages in history, under the
 // words typed, rather than as the pages themselves.
 describe("words searched before", () => {
-  it("are offered as those searches, newest first, each once", async () => {
+  it("are offered as those searches, newest first, each once, with when", async () => {
     answers.set("history.live.recent", [
       {
+        at: Date.now() - 2 * 24 * 60 * 60 * 1000,
         title: "rust lifetimes - Google Search",
         url: "https://www.google.com/search?q=rust+lifetimes",
       },
@@ -315,7 +316,7 @@ describe("words searched before", () => {
     await userEvent.fill(page.getByRole("combobox"), "rust");
 
     await expect
-      .element(page.getByRole("option", { name: "rust lifetimes" }))
+      .element(page.getByRole("option", { name: /^rust lifetimes/ }))
       .toBeVisible();
     await expect
       .element(page.getByRole("option", { name: "learn rust" }))
@@ -328,7 +329,7 @@ describe("words searched before", () => {
     ).toMatchInlineSnapshot(`
       [
         "Search the web for “rust”↵",
-        "rust lifetimes",
+        "rust lifetimes2 days ago",
         "learn rust",
       ]
     `);

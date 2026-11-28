@@ -13,6 +13,8 @@ import { chatListOptions } from "./chat-list-query";
 import { type Chat, type Project } from "./chats";
 import { useKnownPages } from "./known-pages";
 import { type Named, usageOf } from "./name-search";
+import { searchedWordsOf } from "@/client/lib/resolve-url-or-search";
+
 import { bareAddress, folderNameOf, type OfferedPage } from "./omnibar-match";
 import { whereOfAddress } from "./row-text";
 import { useShell } from "./shell-context";
@@ -264,7 +266,10 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
         );
       })
       .map((page) => ({ isPinned: true, page })),
-    ...recentPages.map((page) => ({ isPinned: false, page })),
+    // A results page is listed as the search it made, under Web.
+    ...recentPages
+      .filter((page) => searchedWordsOf(page.url) === undefined)
+      .map((page) => ({ isPinned: false, page })),
   ]
     .filter(({ page }) => !shownUrls.has(page.url))
     .map(({ isPinned, page }) => {

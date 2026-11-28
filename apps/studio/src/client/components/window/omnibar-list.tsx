@@ -8,6 +8,8 @@ export interface OmniRow {
   detail?: string | undefined;
   /** What to draw bold in `detail` and in `name`, as pairs of offsets, or null. */
   detailRanges?: null | number[];
+  /** What the row ends with: when it was last visited or talked in. */
+  ending?: ReactNode;
   /**
    * What the field says while the row is picked with the arrows, and what Tab
    * writes into it to go on typing from there: a page's address, a folder's
@@ -76,6 +78,7 @@ export function OmniList({
           onOpen={() => {
             onRun(row);
           }}
+          ending={row.ending}
           where={row.detail}
           whereRanges={row.detailRanges ?? null}
         />

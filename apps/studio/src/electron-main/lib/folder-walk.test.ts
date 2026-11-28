@@ -130,6 +130,24 @@ describe("walkFolder", () => {
     });
   });
 
+  it("stops inside one folder bigger than the cap", async () => {
+    const big = path.join(root, "big");
+    await fs.mkdir(big);
+    await Promise.all(
+      Array.from({ length: 40 }, (_, at) =>
+        fs.writeFile(path.join(big, `f${String(at).padStart(2, "0")}`), ""),
+      ),
+    );
+    const walk = await walkFolder(big, { maxEntries: 4, skips: new Set() });
+    expect(walk?.entries.map((entry) => entry.name)).toEqual([
+      "f00",
+      "f01",
+      "f02",
+      "f03",
+    ]);
+    expect(walk?.truncated).toBe(true);
+  });
+
   it("is complete when the cap is exactly what there is", async () => {
     const walk = await walkFolder(root, { maxEntries: 5, skips: new Set() });
     expect(walk?.truncated).toBe(false);

@@ -383,7 +383,7 @@ function ViewerFailed({
     "Fix the viewer so it shows this file. Keep it one self-contained index.html, read only.",
   ].join("\n\n");
   return (
-    <div className="flex size-full flex-col items-center justify-center gap-2 overflow-auto p-6">
+    <div className="flex size-full flex-col items-center justify-center gap-2 overflow-auto scroll-fade-y p-6">
       <div className="w-full max-w-md rounded-xl border border-border bg-muted/40 p-4">
         <p className="text-sm font-medium">
           The {viewer.name} viewer couldn’t show this file

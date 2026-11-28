@@ -1,3 +1,4 @@
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import {
   Tooltip,
   TooltipContent,
@@ -85,7 +86,10 @@ export function RowActionBar({
                   {action.icon}
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="bottom">{action.label}</TooltipContent>
+              <TooltipContent className="flex items-center gap-2" side="bottom">
+                {action.label}
+                {action.chord && <ShortcutKeys accelerator={action.chord} />}
+              </TooltipContent>
             </Tooltip>
           ))}
         </IconContext.Provider>

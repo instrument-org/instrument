@@ -1,8 +1,11 @@
 import { cn } from "@/client/lib/utils";
+import { type ShortcutAccelerator } from "@/shared/shortcuts";
 import { type ReactNode, type SyntheticEvent } from "react";
 
 /** One thing a row offers from its edge and its menu alike: what it is called, its mark, and what it does. */
 export interface RowAction {
+  /** The chord that does the same, given only where it acts on this row's own tab or group. */
+  chord?: ShortcutAccelerator | undefined;
   /** Offered only in developer mode, and drawn in its color so it reads as such. */
   developerMode?: boolean;
   icon: ReactNode;

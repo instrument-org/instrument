@@ -807,8 +807,11 @@ export function GroupRow({
   // page the sidebar also has a button for (Activity) is told apart from
   // that button.
   const label = `${groupTitleOf(layout, held, names) ?? entry.title} tab group`;
+  // The chord closes the group on screen, so only that row shows it.
+  const closeChord = isUp ? WINDOW_SHORTCUTS.closeGroup.accelerator : undefined;
   const close = onClose && {
-    label: "Close Tab Group",
+    chord: closeChord,
+    label: WINDOW_SHORTCUTS.closeGroup.label,
     run: () => {
       onClose(entry.group);
     },
@@ -917,6 +920,7 @@ export function GroupRow({
       label={label}
       wrap={(trigger) => (
         <GroupRowMenu
+          closeChord={closeChord}
           menu={menu}
           naming={
             sides && chatOfTab(leadTabOf(sides, held)) === undefined

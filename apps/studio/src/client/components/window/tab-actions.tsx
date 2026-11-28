@@ -11,7 +11,6 @@ import { getGuest } from "@/client/lib/browser-pool";
 import { revealInFileManager } from "@/client/lib/show-in-files";
 import { toast } from "@/client/lib/toast";
 import { osConventions } from "@/client/lib/utils";
-import { type ShortcutAccelerator } from "@/shared/shortcuts";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { expandHomePath } from "@instrument-org/shared";
 import { browserTargetOf } from "@instrument-org/workspace/client";
@@ -31,10 +30,7 @@ import { useBookmarkEdits } from "./bookmark-edits";
 import { matchScreen } from "./window-href";
 
 /** One thing a tab offers, in its own menu and in the command menu alike. */
-export type TabAction = RowAction & {
-  /** The chord that does the same for the tab up with the keyboard. */
-  chord?: ShortcutAccelerator;
-};
+export type TabAction = RowAction;
 
 /**
  * What any tab offers for the address it stands at, in the order its menu

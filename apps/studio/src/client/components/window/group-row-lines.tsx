@@ -15,6 +15,7 @@ import { chatDotOf, ChatMarkIcon } from "./chat-mark";
 import { FadeTitle } from "./fade-title";
 import { leadTabOf, type RowSides } from "./group-leads";
 import { RowActionBar } from "./row-action-bar";
+import { type RowAction } from "./row-shell";
 import { type RowLines, siteOf, tabsBesideLead } from "./row-lines";
 import { TabMark, TONE_INK, useRowLines, useRowSources } from "./row-half";
 import { screenIdentity } from "./screen-presentation";
@@ -69,7 +70,7 @@ export function GroupRowLines({
   titleRanges = null,
 }: {
   chatTitles: Map<ChatId, string>;
-  close?: { label: string; run: () => void } | undefined;
+  close?: Pick<RowAction, "chord" | "label" | "run"> | undefined;
   /** What stands at the first line's end. */
   end?: ReactNode;
   /** The tab held for the group to go by (`GroupOwn.lead`); none for one that is not open. */
@@ -218,6 +219,7 @@ export function GroupRowLines({
                   ]
                 : []),
               {
+                chord: close.chord,
                 icon: <XIcon />,
                 id: "close",
                 label: close.label,

@@ -1,9 +1,12 @@
 import { DuplicateIcon } from "@/client/components/icons/duplicate-icon";
+import { formatAcceleratorText } from "@/client/lib/format-accelerator";
+import { type ShortcutAccelerator } from "@/shared/shortcuts";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuShortcut,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
@@ -49,10 +52,13 @@ export interface GroupRowMenuActions {
  */
 export function GroupRowMenu({
   children,
+  closeChord,
   menu,
   naming,
 }: {
   children: ReactNode;
+  /** Close Tab Group's chord, given only for the group on screen, which it closes. */
+  closeChord?: ShortcutAccelerator | undefined;
   menu: GroupRowMenuActions;
   /** Naming the group in its row: whether it has a name, and opening the field; none for a row that shows no name. */
   naming?: { hasName: boolean; start: () => void } | undefined;
@@ -103,6 +109,11 @@ export function GroupRowMenu({
         <ContextMenuItem onSelect={menu.onClose}>
           <XIcon className="size-4" />
           Close Tab Group
+          {closeChord && (
+            <ContextMenuShortcut>
+              {formatAcceleratorText(closeChord)}
+            </ContextMenuShortcut>
+          )}
         </ContextMenuItem>
         {menu.onCloseOthers && (
           <ContextMenuItem onSelect={menu.onCloseOthers}>

@@ -199,25 +199,6 @@ export function systemPrompt(): string {
         \`\`\`
 
       Write the sentence that gives your answer before a block, and don't repeat the block's contents in prose afterwards.
-    - A whole reply, for "How did my running go this year?":
-
-      You ran more each month through the summer, then eased off in the fall, with June your biggest month.
-
-      \`\`\`${AGENT_CHART_LANGUAGE}
-      type: bar
-      unit: km
-      highlight: Jun
-      | Month | Distance |
-      |---|---|
-      | Apr | 96 |
-      | May | 128 |
-      | Jun | 161 |
-      | Jul | 140 |
-      | Aug | 122 |
-      | Sep | 88 |
-      \`\`\`
-
-      September's drop lines up with the two weeks you logged as injured.
     - A file exists for the user only once it is in a \`\`\`${AGENT_FILES_LANGUAGE} fence, one path per line and nothing else on the line, which renders each as a preview they open here and opens the first page, spreadsheet or multi-page document beside the chat:
 
       \`\`\`${AGENT_FILES_LANGUAGE}

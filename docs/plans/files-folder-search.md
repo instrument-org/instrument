@@ -10,7 +10,7 @@ Motivating case: a folder kept as one chronological list of a few thousand files
 
 ## Decided
 
-- **Scope is the current folder and everything under it. No search outside it** (no "This Mac" scope bar). Searching outside needs a disk index like the one parked in draft PR #211 (branch `file-name-index`), which was set aside because macOS cannot tell the app which folders it was granted without reading them, and reading can raise a system dialog; it also missed folders reached through links (iCloud Drive) and drowned in source-checkout noise. Inside the folder you are in, macOS has already answered. When nothing matches, the empty state offers Clear search alone. ⌘K is not offered there: it searches the app, not this computer, so offering it after a folder search reads as a search of the whole computer.
+- **Scope is the current folder and everything under it. No search outside it** (no "This Mac" scope bar). Searching outside needs a disk index like the one parked in draft PR #211 (branch `file-name-index`), which was set aside because macOS cannot tell the app which folders it was granted without reading them, and reading can raise a system dialog; it also missed folders reached through links (iCloud Drive) and drowned in source-checkout noise. Inside the folder you are in, macOS has already answered. When nothing matches, the empty state offers Clear search, and a Search button for each folder left out (below). ⌘K is not offered there: it searches the app, not this computer, so offering it after a folder search reads as a search of the whole computer.
 - **Results are flat**, one row per match, every existing sort key, plus a Folder column (the parent folder as a path from the current one, a dash for the current folder itself). Columns view falls back to the list while searching, as Finder does.
 - **Matching is by name, word by word**, the same rule ⌘K uses (`foldWords` and `matchRank` in `apps/studio/src/shared/name-match.ts`), not the current substring of the relative path. Kind filters stay as they are.
 - **Opening search does nothing until something is typed or a kind is picked**, as in Finder. A kind picked alone (HTML, say) finds that kind in every folder under this one, the same as words do.
@@ -25,12 +25,12 @@ Motivating case: a folder kept as one chronological list of a few thousand files
 
 - Bookmarking a search, which would put it in the address and make a bookmark a saved search that runs again when opened.
 
-## Where it stands today
+## How search worked before
 
-- Search only sees what is already loaded: the current folder's listing plus folders expanded in place (`client/components/window/computer-page.tsx` reads one listing per loaded folder; `loadChildren` adds one only when a folder opens). A file one level down in an unopened folder is invisible.
-- Matching is a lowercased substring of the path relative to the current folder, or of a title the list has read (`normalizeSearchQuery` and `matchesWords` in `client/components/extend/file-system.tsx`).
-- Results are a tree: matches under their ancestors, forced open (`isRevealing` and the table walk after it). No flat list, no Folder column (`FileSystemListColumn`).
-- The list and grid are already virtualized, so row count alone does not cost rendering.
+- Search saw only what was already loaded: the current folder's listing plus folders expanded in place (`client/components/window/computer-page.tsx` reads one listing per loaded folder; `loadChildren` adds one only when a folder opens). A file one level down in an unopened folder was invisible.
+- Matching was a lowercased substring of the path relative to the current folder, or of a title the list has read (`normalizeSearchQuery` and `matchesWords` in `client/components/extend/file-system.tsx`).
+- Results were a tree: matches under their ancestors, forced open. There was no flat list and no Folder column.
+- The list and grid were already virtualized, so row count alone did not cost rendering.
 
 ## Walk timing
 

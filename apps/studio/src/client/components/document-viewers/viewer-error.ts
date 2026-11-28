@@ -37,12 +37,16 @@ export class PdfOpenError extends Error {
  */
 export const ViewerErrorContext = createContext<unknown>(undefined);
 
-/** The line the fallback card shows under the filename. */
+/**
+ * The line the fallback card shows under the file's facts, for a failure the
+ * file itself explains; undefined for any other, where the card alone says
+ * there is no preview.
+ */
 export function describeViewerError(error: unknown) {
   if (error instanceof PdfOpenError && error.reason === "password") {
     return "This PDF is password protected";
   }
-  return "Preview unavailable in Instrument";
+  return undefined;
 }
 
 /**

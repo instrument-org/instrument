@@ -5,7 +5,8 @@ import { type ReactNode, useState } from "react";
 
 /**
  * The picture the system makes of a file, as the Finder shows it, or
- * `fallback` where it has none.
+ * `fallback` where it has none. `fallback` stands in while the picture is
+ * drawn too, so a file with none never flashes an empty box first.
  */
 export function SystemPicture({
   className,
@@ -23,18 +24,26 @@ export function SystemPicture({
     theme: resolvedTheme,
   });
   const [failed, setFailed] = useState<string>();
+  const [loaded, setLoaded] = useState<string>();
   if (!picture || failed === picture) {
     return fallback;
   }
+  const isLoaded = loaded === picture;
   return (
-    <img
-      alt=""
-      className={cn("object-contain", className)}
-      draggable={false}
-      onError={() => {
-        setFailed(picture);
-      }}
-      src={picture}
-    />
+    <>
+      {isLoaded ? null : fallback}
+      <img
+        alt=""
+        className={cn("object-contain", className, !isLoaded && "hidden")}
+        draggable={false}
+        onError={() => {
+          setFailed(picture);
+        }}
+        onLoad={() => {
+          setLoaded(picture);
+        }}
+        src={picture}
+      />
+    </>
   );
 }

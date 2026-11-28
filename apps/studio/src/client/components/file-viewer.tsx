@@ -1125,7 +1125,6 @@ export function FileViewer({
         fallbackExtension={fileType === "image" ? "jpg" : "bin"}
         file={file}
         filename={filename}
-        onDownload={fileActions.showDownload ? handleDownload : undefined}
       />
     ),
     file,
@@ -1337,7 +1336,6 @@ export function FileViewer({
             fallbackExtension={mediaErrorType}
             file={file}
             filename={filename}
-            onDownload={fileActions.showDownload ? handleDownload : undefined}
           />
         </div>
       ) : viewer.scrolls === "self" ? (

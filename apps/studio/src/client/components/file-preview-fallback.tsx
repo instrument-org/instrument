@@ -1,25 +1,36 @@
 import { type ViewerFile } from "@/client/atoms/viewer-file";
+import { folderOf } from "@/client/components/window/host-path";
+import { locationCrumbs } from "@/client/components/window/tab-location";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
-import { cn } from "@/client/lib/utils";
-import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
+import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
+import { osConventions } from "@/client/lib/utils";
+import { rpcClient } from "@/client/rpc/client";
+import { WINDOW_ID } from "@instrument-org/workspace/client";
+import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext } from "react";
 
 import {
   describeViewerError,
   ViewerErrorContext,
 } from "./document-viewers/viewer-error";
-import { FileTypeIcon, formatByteSize } from "./extend/file-system";
+import {
+  FileTypeIcon,
+  formatByteSize,
+  formatTimestamp,
+  itemKindLabel,
+} from "./extend/file-system";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { OpenFileButton } from "./open-file-button";
 import { SystemPicture } from "./system-picture";
-import { Button } from "./ui/button";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger,
 } from "./ui/context-menu";
 import { contextMenuComponents } from "./ui/menu-components";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { VersionTag } from "./version-tag";
 
 /**
@@ -31,94 +42,118 @@ export const ShownVersionContext = createContext<
   { line: string; name: string; number: number; size: number } | undefined
 >(undefined);
 
+/**
+ * A file nothing in the app can draw, shown as Quick Look shows one it has
+ * no preview of: the system's picture of it, or a blank page with its
+ * extension, beside its name and facts, and under them the one way out,
+ * opening it in the app the system would use. A file no app opens says so
+ * rather than offering an Open that leads nowhere. Save as and Show in Files
+ * are on the file's menu. Narrower than 480px, as beside a chat, the picture
+ * stands over the facts and the button runs across.
+ */
 export function FilePreviewFallback({
   fallbackExtension,
   file,
   filename,
-  onDownload,
 }: {
   fallbackExtension?: string;
   file?: ViewerFile;
   filename: string;
-  onDownload?: () => void;
 }) {
   const openControl = useFileOpenControl(file);
-  // Without a resolved app association, opening could dead-end in an OS
-  // error, so only promote open over save-as when an app is known.
-  const canOpen = openControl.showOpen;
   // Set when a document viewer threw and this card stands in for it.
-  const description = describeViewerError(useContext(ViewerErrorContext));
-  // A version shows what tells it from the others: the system's picture of
-  // it where there is one, its number and line, and its size.
+  const problem = describeViewerError(useContext(ViewerErrorContext));
+  // A version shows what tells it from the others: its number and line, and
+  // its size, which the copy on disk would not say.
   const version = useContext(ShownVersionContext);
-  const icon = (
-    <div className="flex h-20 w-16 items-center justify-center rounded-lg bg-accent text-muted-foreground">
-      <FileTypeIcon
-        className="size-5"
-        fallbackExtension={fallbackExtension}
-        fileName={filename}
-      />
-    </div>
+  const facts = useFileFacts(version ? undefined : file);
+  const name = version?.name ?? filename;
+  const page = (
+    <BlankPage fallbackExtension={fallbackExtension} filename={name} />
   );
+  const kind = itemKindLabel({
+    name,
+    ...(facts?.mimeType ? { contentType: facts.mimeType } : {}),
+  });
+  const size = formatByteSize(version?.size ?? facts?.size);
+  const modifiedAt = facts?.modifiedAt ?? file?.modifiedAt;
+  const modified =
+    modifiedAt === undefined
+      ? null
+      : formatTimestamp(new Date(modifiedAt).toISOString());
 
   const content = (
-    <div className="flex w-full max-w-md flex-col items-center justify-center gap-4 p-8 text-center text-foreground">
-      {version && file ? (
-        <SystemPicture
-          className="max-h-36 max-w-60 rounded-lg shadow-xs ring-1 ring-border"
-          fallback={icon}
-          hostPath={file.hostPath}
-        />
-      ) : (
-        icon
-      )}
-      <div>
-        <p className="max-w-72 text-sm font-medium break-all">
-          {version?.name ?? filename}
-        </p>
-        {version && (
-          <p className="mt-1 flex max-w-72 items-center justify-center gap-1.5 text-xs text-muted-foreground">
-            <VersionTag className="h-4 text-[11px]" number={version.number} />
-            <span className="truncate">{version.line}</span>
-          </p>
-        )}
-        <p
-          className={cn(
-            "text-xs text-muted-foreground",
-            version ? "mt-0.5" : "mt-1",
+    <div className="@container/file-card flex w-full justify-center p-8">
+      <div className="flex w-full max-w-xl flex-col items-center gap-5 text-center @[480px]/file-card:flex-row @[480px]/file-card:items-start @[480px]/file-card:gap-8 @[480px]/file-card:text-left">
+        <div className="flex shrink-0 justify-center">
+          {file ? (
+            <SystemPicture
+              // A shadow that follows the picture's own outline, since the
+              // system's picture of a type it does not know is its icon.
+              className="max-h-40 max-w-48 drop-shadow-md"
+              fallback={page}
+              hostPath={file.hostPath}
+            />
+          ) : (
+            page
           )}
-        >
-          {version
-            ? `${formatByteSize(version.size) ?? ""} · ${description}`
-            : description}
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {canOpen ? (
-          <OpenFileButton
-            control={
-              version
-                ? {
-                    ...openControl,
-                    openLabel: openControl.appName
-                      ? `Open v${String(version.number)} With ${openControl.appName}`
-                      : `Open v${String(version.number)}`,
+        </div>
+        <div className="flex w-full min-w-0 flex-col items-center @[480px]/file-card:flex-1 @[480px]/file-card:items-start">
+          <h2 className="text-lg/6 font-semibold break-words text-foreground">
+            {name}
+          </h2>
+          {version && (
+            <p className="mt-1.5 flex max-w-full items-center gap-1.5 text-sm text-muted-foreground">
+              <VersionTag className="h-4 text-[11px]" number={version.number} />
+              <span className="truncate">{version.line}</span>
+            </p>
+          )}
+          <p className="mt-1 text-sm text-muted-foreground">
+            {[kind, size].filter(Boolean).join(" · ")}
+          </p>
+          {modified && !version && (
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Modified {modified}
+            </p>
+          )}
+          {file && !version && <FolderChip hostPath={file.hostPath} />}
+          {problem && (
+            <p className="mt-2 text-sm text-muted-foreground">{problem}</p>
+          )}
+          {file && (
+            <div className="mt-4 w-full border-t pt-4">
+              {openControl.isPending ? (
+                // Held at the button's height while the app is looked up, so
+                // nothing moves when it arrives.
+                <div className="h-8" />
+              ) : openControl.showOpen ? (
+                <OpenFileButton
+                  className="flex-1 @[480px]/file-card:flex-none"
+                  control={
+                    version
+                      ? {
+                          ...openControl,
+                          openLabel: openControl.appName
+                            ? `Open v${String(version.number)} With ${openControl.appName}`
+                            : `Open v${String(version.number)}`,
+                        }
+                      : openControl
                   }
-                : openControl
-            }
-            file={file}
-            iconClassName="size-5"
-            labeled
-            size="sm"
-          />
-        ) : (
-          onDownload && (
-            <Button onClick={onDownload} size="sm">
-              <ArrowLineDownIcon className="size-4" />
-              Save as…
-            </Button>
-          )
-        )}
+                  file={file}
+                  groupClassName="w-full @[480px]/file-card:w-fit"
+                  iconClassName="size-5"
+                  labeled
+                  size="sm"
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No app on {osConventions().thisComputer} opens this kind of
+                  file.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -131,6 +166,97 @@ export function FilePreviewFallback({
     <FilePreviewFallbackContextMenu file={file}>
       {content}
     </FilePreviewFallbackContextMenu>
+  );
+}
+
+/** What the disk says of the file now: its size, when it was written, its type. */
+function useFileFacts(file: ViewerFile | undefined) {
+  const { data } = useQuery(
+    rpcClient.workspace.computer.describe.queryOptions({
+      input: file ? { id: WINDOW_ID, paths: [file.hostPath] } : skipToken,
+    }),
+  );
+  return data?.[0];
+}
+
+/**
+ * The file as the Finder draws a type it has no picture of: a page with a
+ * turned corner and its extension at the foot. A name with none carries the
+ * glyph for its type instead.
+ */
+function BlankPage({
+  fallbackExtension,
+  filename,
+}: {
+  fallbackExtension?: string;
+  filename: string;
+}) {
+  const dot = filename.lastIndexOf(".");
+  const extension = dot > 0 ? filename.slice(dot + 1).toUpperCase() : "";
+  return (
+    <div className="relative h-36 w-28 drop-shadow-sm">
+      <svg
+        aria-hidden
+        className="absolute inset-0 size-full"
+        preserveAspectRatio="none"
+        viewBox="0 0 112 144"
+      >
+        <path
+          className="fill-gray-100 stroke-gray-300"
+          d="M6 0.5 H86 L111.5 26 V138 a5.5 5.5 0 0 1 -5.5 5.5 H6 A5.5 5.5 0 0 1 0.5 138 V6 A5.5 5.5 0 0 1 6 0.5 Z"
+        />
+        <path
+          className="fill-gray-300"
+          d="M86 0.5 V20 a6 6 0 0 0 6 6 H111.5 Z"
+        />
+      </svg>
+      <div className="absolute inset-x-2 bottom-5 flex justify-center text-gray-500">
+        {extension ? (
+          <span className="truncate text-sm font-semibold tracking-wide">
+            {extension}
+          </span>
+        ) : (
+          <FileTypeIcon
+            className="size-6"
+            fallbackExtension={fallbackExtension}
+            fileName={filename}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The folder the file is in, which shows the file there when pressed. */
+function FolderChip({ hostPath }: { hostPath: string }) {
+  const places = useQuery(rpcClient.workspace.computer.places.queryOptions());
+  const folder = locationCrumbs(
+    { kind: "folder", path: folderOf(hostPath) },
+    {
+      home: window.api.homeDir,
+      ...(places.data ? { volumes: places.data.volumes } : {}),
+    },
+  ).at(-1)?.label;
+  if (!folder) {
+    return null;
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          aria-label={`${showInFolderLabel()}: ${folder}`}
+          className="mt-2 inline-flex max-w-full cursor-default items-center gap-1.5 rounded-md bg-foreground/6 px-2 py-0.5 text-sm text-muted-foreground outline-none hover:bg-foreground/9 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          onClick={() => {
+            void showInFolder(hostPath, { kind: "file" });
+          }}
+          type="button"
+        >
+          <FolderSimpleIcon className="size-3.5 shrink-0" />
+          <span className="truncate">{folder}</span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{showInFolderLabel()}</TooltipContent>
+    </Tooltip>
   );
 }
 

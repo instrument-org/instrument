@@ -21,19 +21,19 @@ describe("viewer errors", () => {
       report: null,
     },
     {
-      description: "Preview unavailable in Instrument",
+      description: undefined,
       error: pdfError(PdfErrorCode.WrongFormat, "format"),
       name: "not a PDF",
       report: null,
     },
     {
-      description: "Preview unavailable in Instrument",
+      description: undefined,
       error: pdfError(PdfErrorCode.Security, "other"),
       name: "any other PDFium failure",
       report: { pdfErrorCode: PdfErrorCode.Security },
     },
     {
-      description: "Preview unavailable in Instrument",
+      description: undefined,
       error: new Error("chunk failed to load"),
       name: "an error from another viewer",
       report: {},

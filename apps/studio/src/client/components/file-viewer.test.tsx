@@ -38,6 +38,12 @@ vi.mock("@/client/lib/computer-file-url", () => ({
     () => "instrument://computer-test/artwork.psd?thumbnail=1024&version=123",
   ),
 }));
+// The card for a file with no preview asks the system for its picture in the
+// app's theme.
+vi.mock("./theme-provider", async (importOriginal) => ({
+  ...(await importOriginal()),
+  useTheme: () => ({ resolvedTheme: "light" }),
+}));
 // The chip a blocked image stands behind hands its URL to the system browser;
 // the spy is that seam.
 const { openExternalLinkSpy } = vi.hoisted(() => ({
@@ -60,6 +66,17 @@ vi.mock("@/client/rpc/client", () => ({
       },
       showFileInFolder: {
         mutationOptions: (options: object) => options,
+      },
+    },
+    // The card for a file with no preview asks the disk for its facts.
+    workspace: {
+      computer: {
+        describe: {
+          queryOptions: () => ({ enabled: false, queryKey: ["describe"] }),
+        },
+        places: {
+          queryOptions: () => ({ enabled: false, queryKey: ["places"] }),
+        },
       },
     },
   },
@@ -240,8 +257,9 @@ describe("FileViewer Photoshop preview", () => {
 
     fireEvent.error(screen.getByRole("img", { name: file.filename }));
 
-    expect(screen.getByText("Preview unavailable in Instrument")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save as…" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: file.filename })).toBeTruthy();
+    // Save as and Show in Files are on the file's menu, not on the card.
+    expect(screen.getByRole("button", { name: "More actions" })).toBeTruthy();
   });
 });
 
@@ -263,7 +281,7 @@ describe("FileViewer for a file with no extension", () => {
     renderWithProviders(<FileViewer file={file} />);
 
     expect(await screen.findByText("Plans for the year")).toBeTruthy();
-    expect(screen.queryByText("Preview unavailable in Instrument")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "2024" })).toBeNull();
   });
 
   it("opens UTF-8 text in the text editor", async () => {
@@ -277,8 +295,6 @@ describe("FileViewer for a file with no extension", () => {
     serve(new Uint8Array([0x7f, 0x45, 0x4c, 0x46, 0x02, 0x01, 0x00, 0x00]));
     renderWithProviders(<FileViewer file={file} />);
 
-    expect(
-      await screen.findByText("Preview unavailable in Instrument"),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "2024" })).toBeTruthy();
   });
 });

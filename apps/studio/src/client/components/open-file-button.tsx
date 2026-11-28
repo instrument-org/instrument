@@ -24,6 +24,7 @@ export function OpenFileButton({
   className,
   control,
   file,
+  groupClassName,
   iconClassName,
   labeled = false,
   onClick,
@@ -33,6 +34,8 @@ export function OpenFileButton({
   className?: string;
   control: FileOpenControl;
   file: FileRef | undefined;
+  /** The labeled button's group, with its caret, as a whole. */
+  groupClassName?: string;
   iconClassName?: string;
   labeled?: boolean;
   onClick?: ComponentProps<typeof Button>["onClick"];
@@ -78,7 +81,10 @@ export function OpenFileButton({
   }
 
   return (
-    <ButtonGroup aria-label={control.openLabel} className="max-w-full">
+    <ButtonGroup
+      aria-label={control.openLabel}
+      className={cn("max-w-full", groupClassName)}
+    >
       <Button
         aria-label={control.openLabel}
         className={cn(

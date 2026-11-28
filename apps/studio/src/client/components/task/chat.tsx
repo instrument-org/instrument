@@ -60,7 +60,10 @@ import {
 import { reachModel } from "@/client/lib/model-status";
 import { createMessageOptions } from "@/client/lib/message-sends";
 import { cn, osConventions } from "@/client/lib/utils";
-import { PermissionAsksFoot } from "@/client/components/permission-asks";
+import {
+  PermissionAsksFoot,
+  type PickedSend,
+} from "@/client/components/permission-asks";
 import {
   QuestionDock,
   useQuestionDock,
@@ -948,6 +951,39 @@ export function ChatConversation({
     );
   };
 
+  /**
+   * Sends the files the person chose on a card as their message to the
+   * chat's own conversation: no words, the files copied into the chat, and
+   * the card named, which the transcript draws as a line saying what was
+   * added. Settles once the message is written.
+   */
+  const sendPicked = ({ files, picked }: PickedSend) =>
+    new Promise<void>((resolve, reject) => {
+      if (!selectedModelURI) {
+        toast.error("Couldn't send your message", {
+          action: { label: "Choose a model", onClick: chooseModel },
+          description: "Choose a model first.",
+        });
+        reject(new Error("No model chosen"));
+        return;
+      }
+      setIsFollowingSubmit(true);
+      slideToSentRef.current();
+      const layout = layoutContext();
+      sendMessage(
+        {
+          files,
+          id,
+          ...(layout ? { layout } : {}),
+          modelChoice: sentChoice,
+          modelURI: selectedModelURI,
+          picked,
+          prompt: "",
+        },
+        { onError: reject, onSuccess: () => resolve() },
+      );
+    });
+
   const stop = () => {
     // Before the model has answered, Stop takes the message back into the
     // box: the likeliest reason to stop that early is to change what was
@@ -1392,7 +1428,11 @@ export function ChatConversation({
             >
               {/* Inside the column rather than above it, so it is exactly as wide
               as the composer it belongs to. */}
-              <PermissionAsksFoot chatId={id} sendMessage={sendNextStep} />
+              <PermissionAsksFoot
+                chatId={id}
+                sendMessage={sendNextStep}
+                sendPicked={sendPicked}
+              />
               <QuestionDock dock={questionDock} />
               {isArchived ? (
                 <ArchivedFoot chatId={id} />

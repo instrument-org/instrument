@@ -67,8 +67,8 @@ export interface ComposerPlaces {
   onOpenWeb: () => void;
 }
 
-/** The actions a chat's plus draws as its two attach buttons rather than as rows. */
-const ATTACH_ACTIONS = new Set(["add-files", "work-in-folder"]);
+/** The actions a chat's plus draws among what it attaches, after the places. */
+const ATTACH_ACTIONS = new Set(["add-files", "add-photos", "work-in-folder"]);
 
 /**
  * The plus button and everything it offers: what the composer can be given,

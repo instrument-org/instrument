@@ -68,7 +68,7 @@ import {
   isBorrowedPath,
   splitTransferItems,
 } from "@/client/lib/transfer-items";
-import { cn } from "@/client/lib/utils";
+import { cn, currentOs } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type AIGatewayModelURI,
@@ -89,6 +89,7 @@ import { DesktopIcon } from "@phosphor-icons/react/Desktop";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
+import { ImageIcon } from "@phosphor-icons/react/Image";
 import { ChatTextIcon } from "@phosphor-icons/react/ChatText";
 import { useQuery } from "@tanstack/react-query";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
@@ -774,6 +775,31 @@ export const PromptInput = ({
     }
   };
 
+  // What the Photos picker hands over is taken as a paste is: written into
+  // the draft's own folder, so it outlasts a relaunch and goes with the
+  // message as a copy.
+  const handlePhotosPick = async () => {
+    const [error, photos] = await safe(
+      rpcClient.mac.choosePhotos.call({ title: "Choose Photos" }),
+    );
+    if (error || photos === null) {
+      toast.error("Couldn’t open Photos", { cause: error ?? undefined });
+      return;
+    }
+    processFiles(
+      photos.map(
+        ({ content, filename, mimeType }) =>
+          new File(
+            [Uint8Array.from(atob(content), (c) => c.codePointAt(0) ?? 0)],
+            filename,
+            {
+              type: mimeType,
+            },
+          ),
+      ),
+    );
+  };
+
   const handleFolderPick = async () => {
     const [error, result] = await safe(
       rpcClient.utils.showFolderPicker.call({}),
@@ -904,6 +930,19 @@ export const PromptInput = ({
         fileInputRef.current?.click();
       },
     },
+    // Apple's Photos picker, which only a Mac has.
+    ...(currentOs() === "mac"
+      ? [
+          {
+            icon: ImageIcon,
+            id: "add-photos",
+            label: places ? "Attach photos" : "Add photos",
+            onSelect: () => {
+              void handlePhotosPick();
+            },
+          },
+        ]
+      : []),
     {
       icon: FolderIcon,
       id: "work-in-folder",

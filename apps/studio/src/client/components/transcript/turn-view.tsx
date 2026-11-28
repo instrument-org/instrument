@@ -32,6 +32,7 @@ import {
 import { AssistantMessage } from "../assistant-message";
 import { AssistantMessagesFooter } from "../assistant-messages-footer";
 import { SentFileChips } from "../sent-file-chips";
+import { PickedFilesLine } from "./picked-files-line";
 import { SessionMarkdown } from "../session-markdown";
 import { CommandCard } from "../task/command-card";
 import { ChatSeparatorRow } from "../chat-separator";
@@ -266,11 +267,23 @@ function OpenerView({
   isWaiting: boolean;
   opener: TurnOpener;
 }) {
-  const { chips, files, folders, fromChat, notes, seen, text } = opener;
+  const { chips, files, folders, fromChat, notes, picked, seen, text } = opener;
   const editing = use(MessageEditingContext);
   const { message } = opener;
   if (editing?.editing === message.id) {
     return <EditMessageBox chatId={chatId} editing={editing} opener={opener} />;
+  }
+  // Files chosen on a card answer it, in the agent's column where the card
+  // was, rather than standing as words of the person's.
+  if (picked && files.length > 0) {
+    return (
+      <div className="flex flex-col gap-1">
+        <PickedFilesLine chatId={chatId} files={files} picked={picked} />
+        {notes.map((part) => (
+          <NoteRow chatId={chatId} key={part.metadata.id} part={part} />
+        ))}
+      </div>
+    );
   }
   const versions =
     editing &&

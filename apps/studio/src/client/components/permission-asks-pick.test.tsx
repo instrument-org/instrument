@@ -1,0 +1,283 @@
+import { renderWithProviders } from "@/tests/render";
+import {
+  ChatIdSchema,
+  DeviceIdSchema,
+  StoreId,
+} from "@instrument-org/workspace/client";
+import { fireEvent, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { installWindowStubs } from "../../tests/window-stubs";
+import { PermissionAsksFoot } from "./permission-asks";
+
+const calls = vi.hoisted(() => ({
+  asks: [] as Record<string, unknown>[],
+  choosePhotos: vi.fn(),
+  declineAll: vi.fn(),
+  dismiss: vi.fn(),
+  showFilesPicker: vi.fn(),
+}));
+
+/** The calls the cards make, recorded rather than sent, and the pickers' answers. */
+vi.mock("@/client/rpc/client", () => {
+  const mutation = (mutationFn: (input: unknown) => unknown) => ({
+    mutationOptions: (options: object) => ({ ...options, mutationFn }),
+  });
+  return {
+    rpcClient: {
+      mac: {
+        appIcon: {
+          queryOptions: () => ({
+            queryFn: () => ({ url: null }),
+            queryKey: ["app-icon"],
+          }),
+        },
+        choosePhotos: { call: calls.choosePhotos },
+      },
+      utils: { showFilesPicker: { call: calls.showFilesPicker } },
+      workspace: {
+        chats: {
+          live: {
+            asks: {
+              experimental_liveOptions: () => ({
+                queryFn: () => calls.asks,
+                queryKey: ["asks"],
+              }),
+            },
+          },
+        },
+        permissions: {
+          answer: mutation(() => Promise.resolve()),
+          declineAll: mutation((input) => {
+            calls.declineAll(input);
+            return Promise.resolve();
+          }),
+          dismiss: mutation((input) => {
+            calls.dismiss(input);
+            return Promise.resolve();
+          }),
+          retry: mutation(() => Promise.resolve()),
+        },
+      },
+    },
+  };
+});
+
+// The folder's row reads the computer's places, which these cards do not need.
+vi.mock("@/client/components/folder-row", () => ({ FolderRow: () => null }));
+
+const chatId = ChatIdSchema.parse("test-chat");
+const FOLDER = "/Users/someone/Documents";
+
+function pickAsk({
+  here = true,
+  id = "pick-0",
+  of = "files",
+  what = "your signed lease",
+}: {
+  here?: boolean;
+  id?: string;
+  of?: "files" | "photos";
+  what?: string;
+} = {}) {
+  return {
+    askedAt: new Date(0),
+    askers: [{ at: new Date(0), sessionId: StoreId.newSessionId() }],
+    computer: "Office Mac",
+    device: DeviceIdSchema.parse("dev_MAC00000"),
+    here,
+    id,
+    kind: "pick",
+    messageId: StoreId.newMessageId(),
+    of,
+    partId: StoreId.newPartId(),
+    what,
+  };
+}
+
+function folderAsk() {
+  return {
+    answerable: true,
+    askedAt: new Date(0),
+    askers: [
+      {
+        at: new Date(0),
+        reason: "To find last year's price sheet.",
+        sessionId: StoreId.newSessionId(),
+      },
+    ],
+    computer: "Office Mac",
+    device: DeviceIdSchema.parse("dev_MAC00000"),
+    here: true,
+    id: "folder-0",
+    kind: "folder",
+    status: "open",
+    target: FOLDER,
+  };
+}
+
+function show(asks: Record<string, unknown>[]) {
+  calls.asks.length = 0;
+  calls.asks.push(...asks);
+  const sendPicked = vi.fn(() => Promise.resolve());
+  renderWithProviders(
+    <PermissionAsksFoot chatId={chatId} sendPicked={sendPicked} />,
+  );
+  return { sendPicked };
+}
+
+beforeEach(() => {
+  for (const mock of [
+    calls.choosePhotos,
+    calls.declineAll,
+    calls.dismiss,
+    calls.showFilesPicker,
+  ]) {
+    mock.mockReset();
+  }
+});
+
+afterEach(installWindowStubs);
+
+describe("a card asking to choose files", () => {
+  it("opens the open panel and sends what was chosen as the card's", async () => {
+    const picked = {
+      filename: "Lease.pdf",
+      mimeType: "application/pdf",
+      path: "/Users/someone/Lease.pdf",
+      size: 9,
+    };
+    calls.showFilesPicker.mockResolvedValue([picked]);
+    const { sendPicked } = show([pickAsk()]);
+
+    expect(await screen.findByText("Choose your signed lease")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Choose files…" }));
+
+    await vi.waitFor(() => {
+      expect(sendPicked).toHaveBeenCalledWith({
+        files: [picked],
+        picked: { ask: "pick-0", card: "pick", of: "files" },
+      });
+    });
+    expect(calls.showFilesPicker).toHaveBeenCalledWith({
+      message: "Choose your signed lease",
+    });
+  });
+
+  it("sends nothing when the panel is canceled", async () => {
+    calls.showFilesPicker.mockResolvedValue([]);
+    const { sendPicked } = show([pickAsk()]);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Choose files…" }),
+    );
+
+    await vi.waitFor(() => {
+      expect(calls.showFilesPicker).toHaveBeenCalled();
+    });
+    expect(sendPicked).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Choose files…" })).toBeDefined();
+  });
+
+  it("opens the Photos picker for photos and sends their bytes", async () => {
+    calls.choosePhotos.mockResolvedValue([
+      {
+        content: "aGk=",
+        filename: "Receipt.jpg",
+        mimeType: "image/jpeg",
+        size: 2,
+      },
+    ]);
+    const { sendPicked } = show([
+      pickAsk({ of: "photos", what: "the receipt photo" }),
+    ]);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Choose photos…" }),
+    );
+
+    await vi.waitFor(() => {
+      expect(sendPicked).toHaveBeenCalledWith({
+        files: [{ content: "aGk=", filename: "Receipt.jpg" }],
+        picked: { ask: "pick-0", card: "pick", of: "photos" },
+      });
+    });
+  });
+
+  it("skips the card as a Stop would", async () => {
+    show([pickAsk()]);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+
+    await vi.waitFor(() => {
+      expect(calls.dismiss).toHaveBeenCalledWith({
+        askId: "pick-0",
+        id: chatId,
+      });
+    });
+  });
+
+  it("has no picker on another computer, and says which one", async () => {
+    show([pickAsk({ here: false })]);
+
+    expect(
+      await screen.findByText("You can choose files on Office Mac."),
+    ).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Choose files…" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Skip" })).toBeDefined();
+  });
+
+  it("skips every card at once over a stack of them", async () => {
+    show([pickAsk(), pickAsk({ id: "pick-1", what: "the old lease" })]);
+
+    expect(await screen.findByText("1 of 2")).toBeDefined();
+    expect(
+      screen.queryByRole("button", { name: "Don’t allow any" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Skip all" }));
+
+    await vi.waitFor(() => {
+      expect(calls.declineAll).toHaveBeenCalledWith({ id: chatId });
+    });
+  });
+});
+
+describe("a folder's card", () => {
+  it("chooses files from the folder in place of opening it", async () => {
+    const picked = {
+      filename: "Prices 2025.xlsx",
+      mimeType:
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      path: `${FOLDER}/Prices 2025.xlsx`,
+      size: 12,
+    };
+    calls.showFilesPicker.mockResolvedValue([picked]);
+    const { sendPicked } = show([folderAsk()]);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Choose files…" }),
+    );
+
+    await vi.waitFor(() => {
+      expect(sendPicked).toHaveBeenCalledWith({
+        files: [picked],
+        picked: { ask: "folder-0", card: "folder", of: "files" },
+      });
+    });
+    expect(calls.showFilesPicker).toHaveBeenCalledWith({
+      message: "Choose files from “Documents”",
+      startingAt: FOLDER,
+    });
+  });
+
+  it("offers no files to choose where nothing can send them", async () => {
+    calls.asks.length = 0;
+    calls.asks.push(folderAsk());
+    renderWithProviders(<PermissionAsksFoot chatId={chatId} />);
+
+    expect(
+      await screen.findByRole("button", { name: "Allow in this chat" }),
+    ).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Choose files…" })).toBeNull();
+  });
+});

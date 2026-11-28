@@ -8,9 +8,11 @@ import { toast } from "@/client/lib/toast";
 import {
   askTargetName,
   type ChatId,
+  type FileUpload,
   type SessionMessageDataPart,
   WAIT_CARD_WORDS,
 } from "@instrument-org/workspace/client";
+import { safe } from "@orpc/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
@@ -22,6 +24,7 @@ import { cn, currentOs, osConventions } from "@/client/lib/utils";
 import { ArrowBendUpRightIcon } from "@phosphor-icons/react/ArrowBendUpRight";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/Check";
+import { FilesIcon } from "@phosphor-icons/react/Files";
 import { QuestionIcon } from "@phosphor-icons/react/Question";
 import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
@@ -45,6 +48,21 @@ type Ask = Exclude<
   NonNullable<ReturnType<typeof useChatAsks>>[number],
   { kind: "pick" | "question" | "sign-in" }
 >;
+type PickAsk = Extract<
+  NonNullable<ReturnType<typeof useChatAsks>>[number],
+  { kind: "pick" }
+>;
+/** A card the dock draws: a permission card, or one asking the person to choose files. */
+type DockAsk = Ask | PickAsk;
+
+/**
+ * What a card sends once the person chose files on it: the files, and the
+ * card they were chosen on, as an ordinary message of theirs.
+ */
+export type PickedSend = {
+  files: FileUpload.Input[];
+  picked: SessionMessageDataPart.PickedFiles;
+};
 
 /** Everything the chat waits on the person for. */
 function useChatAsks(chatId: ChatId) {
@@ -55,12 +73,16 @@ function useChatAsks(chatId: ChatId) {
   ).data;
 }
 
-/** The chat's open permission cards; its questions, sign-ins and pick cards are drawn apart. */
+/** The chat's open permission cards and cards asking to choose files; its questions and sign-ins are drawn apart. */
 function useAsks(chatId: ChatId) {
   return useChatAsks(chatId)?.filter(
-    (ask): ask is Ask =>
-      ask.kind !== "question" && ask.kind !== "sign-in" && ask.kind !== "pick",
+    (ask): ask is DockAsk => ask.kind !== "question" && ask.kind !== "sign-in",
   );
+}
+
+/** Whether this device can answer a card: a card asking to choose files only on its own computer. */
+function answerableHere(ask: DockAsk): boolean {
+  return ask.kind === "pick" ? ask.here : ask.answerable;
 }
 
 const onAnswerError = {
@@ -110,14 +132,17 @@ function signInLine(target: string): string | undefined {
 export function PermissionAsksFoot({
   chatId,
   sendMessage,
+  sendPicked,
 }: {
   chatId: ChatId;
   /** Sends words as the person's own message, as the reply box would. */
   sendMessage?: (prompt: string) => void;
+  /** Sends files chosen on a card as the person's own message; settles once it is written. */
+  sendPicked?: (send: PickedSend) => Promise<void>;
 }) {
   // Sorting is stable, so each group stays oldest first.
   const asks = useAsks(chatId)?.toSorted(
-    (a, b) => Number(b.answerable) - Number(a.answerable),
+    (a, b) => Number(answerableHere(b)) - Number(answerableHere(a)),
   );
   return (
     <ComposerDock first={asks?.[0]}>
@@ -138,13 +163,24 @@ export function PermissionAsksFoot({
             {waiting > 0 ? (
               <div className="absolute inset-x-3 bottom-1 h-6 rounded-b-2xl border border-border bg-card shadow-xs" />
             ) : null}
-            <PermissionAskCard
-              ask={first}
-              chatId={chatId}
-              key={first.id}
-              sendMessage={sendMessage}
-              stack={stack}
-            />
+            {first.kind === "pick" ? (
+              <PickAskCard
+                ask={first}
+                chatId={chatId}
+                key={first.id}
+                sendPicked={sendPicked}
+                stack={stack}
+              />
+            ) : (
+              <PermissionAskCard
+                ask={first}
+                chatId={chatId}
+                key={first.id}
+                sendMessage={sendMessage}
+                sendPicked={sendPicked}
+                stack={stack}
+              />
+            )}
           </div>
         );
       }}
@@ -156,13 +192,15 @@ function PermissionAskCard({
   ask,
   chatId,
   sendMessage,
+  sendPicked,
   stack,
 }: {
   ask: Ask;
   chatId: ChatId;
   sendMessage: ((prompt: string) => void) | undefined;
+  sendPicked: ((send: PickedSend) => Promise<void>) | undefined;
   /** Every open ask, this one first, for the count and the no to all. */
-  stack: readonly Ask[];
+  stack: readonly DockAsk[];
 }) {
   const answer = useMutation(
     rpcClient.workspace.permissions.answer.mutationOptions(onAnswerError),
@@ -173,7 +211,12 @@ function PermissionAskCard({
   const dismiss = useMutation(
     rpcClient.workspace.permissions.dismiss.mutationOptions(onAnswerError),
   );
-  const busy = answer.isPending || declineAll.isPending || dismiss.isPending;
+  const chooseFiles = useChooseFiles(sendPicked);
+  const busy =
+    answer.isPending ||
+    declineAll.isPending ||
+    dismiss.isPending ||
+    chooseFiles.isPending;
   const isFolder = ask.kind === "folder";
   const refused = ask.status === "macos-refused";
   const asking = ask.status === "macos-asking";
@@ -222,25 +265,17 @@ function PermissionAskCard({
     pending: dismiss.isPending,
   };
 
-  // The count, and a no to every card, when more than this one is up.
-  const stackControls =
-    stack.length > 1 ? (
-      <div className="-mt-1 -mr-1 flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-        {`1 of ${stack.length}`}
-        {/* In words, since it answers every card in the stack. */}
-        <Button
-          className="-my-1.5 text-muted-foreground"
-          disabled={busy}
-          onClick={() => {
-            declineAll.mutate({ id: chatId });
-          }}
-          size="sm"
-          variant="ghost"
-        >
-          Don’t allow any
-        </Button>
-      </div>
-    ) : null;
+  const stackControls = (
+    <StackControls
+      busy={busy}
+      onDeclineAll={() => {
+        declineAll.mutate({ id: chatId });
+      }}
+      stack={stack}
+    >
+      Don’t allow any
+    </StackControls>
+  );
 
   if (ask.kind === "admin") {
     return (
@@ -365,6 +400,25 @@ function PermissionAskCard({
               <AnswerButton {...choice("always")} variant="outline">
                 Always allow
               </AnswerButton>
+              {/* Copies of a few files from the folder, which stays closed. */}
+              {isFolder && ask.here && chooseFiles.isAvailable ? (
+                <AnswerButton
+                  disabled={false}
+                  held={busy}
+                  onClick={() => {
+                    chooseFiles.choose({
+                      of: "files",
+                      picked: { ask: ask.id, card: "folder", of: "files" },
+                      startingAt: ask.target,
+                      title: `Choose files from ${name}`,
+                    });
+                  }}
+                  pending={chooseFiles.isPending}
+                  variant="outline"
+                >
+                  Choose files…
+                </AnswerButton>
+              ) : null}
             </>
           )}
           <AnswerButton
@@ -376,6 +430,203 @@ function PermissionAskCard({
           </AnswerButton>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * The count, and a no to every card, when more than the one shown is up. In
+ * words, since it answers every card in the stack.
+ */
+function StackControls({
+  busy,
+  children,
+  onDeclineAll,
+  stack,
+}: {
+  busy: boolean;
+  children: string;
+  onDeclineAll: () => void;
+  stack: readonly DockAsk[];
+}) {
+  if (stack.length < 2) {
+    return null;
+  }
+  return (
+    <div className="-mt-1 -mr-1 flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+      {`1 of ${stack.length}`}
+      <Button
+        className="-my-1.5 text-muted-foreground"
+        disabled={busy}
+        onClick={onDeclineAll}
+        size="sm"
+        variant="ghost"
+      >
+        {children}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Opens the system's open panel or the Photos picker for a card, and sends
+ * what the person chose as their message. Choosing nothing sends nothing and
+ * leaves the card as it was; so does a send that fails, which the chat says.
+ */
+function useChooseFiles(
+  sendPicked: ((send: PickedSend) => Promise<void>) | undefined,
+) {
+  const [isPending, setIsPending] = useState(false);
+  const pick = async ({
+    of,
+    startingAt,
+    title,
+  }: {
+    of: "files" | "photos";
+    startingAt?: string;
+    title: string;
+  }): Promise<FileUpload.Input[]> => {
+    if (of === "files") {
+      return rpcClient.utils.showFilesPicker.call({
+        message: title,
+        ...(startingAt === undefined ? {} : { startingAt }),
+      });
+    }
+    const photos = await rpcClient.mac.choosePhotos.call({ title });
+    if (photos === null) {
+      throw new Error("This build has no Photos picker.");
+    }
+    return photos.map(({ content, filename }) => ({ content, filename }));
+  };
+  const choose = (asked: {
+    of: "files" | "photos";
+    picked: SessionMessageDataPart.PickedFiles;
+    startingAt?: string;
+    title: string;
+  }) => {
+    if (sendPicked === undefined || isPending) {
+      return;
+    }
+    setIsPending(true);
+    void (async () => {
+      const [error, files] = await safe(pick(asked));
+      if (error) {
+        toast.error(
+          asked.of === "photos"
+            ? "Couldn’t open Photos"
+            : "Couldn’t open the file picker",
+          { cause: error },
+        );
+        setIsPending(false);
+        return;
+      }
+      if (files.length === 0) {
+        setIsPending(false);
+        return;
+      }
+      // Held once sent: the card goes as the message is written.
+      const [failed] = await safe(sendPicked({ files, picked: asked.picked }));
+      if (failed) {
+        setIsPending(false);
+      }
+    })();
+  };
+  return { choose, isAvailable: sendPicked !== undefined, isPending };
+}
+
+/**
+ * A card the agent put up asking the person to choose files or photos
+ * themselves (`pick_files`): its mark beside what to choose, then the button
+ * that opens the system's open panel or the Photos picker, and Skip. What
+ * they choose is sent as their message, which moves the card past. Only the
+ * computer that asked opens the picker, so another one draws the card
+ * without its button and says where it waits.
+ */
+function PickAskCard({
+  ask,
+  chatId,
+  sendPicked,
+  stack,
+}: {
+  ask: PickAsk;
+  chatId: ChatId;
+  sendPicked: ((send: PickedSend) => Promise<void>) | undefined;
+  /** Every open ask, this one first, for the count and the skip to all. */
+  stack: readonly DockAsk[];
+}) {
+  const declineAll = useMutation(
+    rpcClient.workspace.permissions.declineAll.mutationOptions(onAnswerError),
+  );
+  const dismiss = useMutation(
+    rpcClient.workspace.permissions.dismiss.mutationOptions(onAnswerError),
+  );
+  const chooseFiles = useChooseFiles(sendPicked);
+  const busy =
+    declineAll.isPending || dismiss.isPending || chooseFiles.isPending;
+  const title = `Choose ${ask.what}`;
+  return (
+    <div
+      className="relative animate-in rounded-2xl border border-border bg-card p-3 shadow-xs duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none"
+      data-pick-ask={ask.id}
+    >
+      <div className="flex items-start gap-3">
+        <span className="grid size-8 shrink-0 place-items-center">
+          {ask.of === "photos" ? (
+            <MacAppIcon app="Photos" />
+          ) : (
+            <FilesIcon className="size-6 text-muted-foreground" />
+          )}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-h-8 items-center justify-between gap-3">
+            <p className="text-sm font-medium">{title}</p>
+            <StackControls
+              busy={busy}
+              onDeclineAll={() => {
+                declineAll.mutate({ id: chatId });
+              }}
+              stack={stack}
+            >
+              Skip all
+            </StackControls>
+          </div>
+          {ask.here ? null : (
+            <p className="text-[13px] text-muted-foreground">
+              {`You can choose ${ask.of} on ${ask.computer}.`}
+            </p>
+          )}
+          <div className="mt-2 flex items-center gap-2">
+            {ask.here && chooseFiles.isAvailable ? (
+              <AnswerButton
+                disabled={false}
+                held={busy}
+                onClick={() => {
+                  chooseFiles.choose({
+                    of: ask.of,
+                    picked: { ask: ask.id, card: "pick", of: ask.of },
+                    title,
+                  });
+                }}
+                pending={chooseFiles.isPending}
+              >
+                {ask.of === "photos" ? "Choose photos…" : "Choose files…"}
+              </AnswerButton>
+            ) : null}
+            <AnswerButton
+              className="text-muted-foreground"
+              disabled={false}
+              held={busy}
+              onClick={() => {
+                dismiss.mutate({ askId: ask.id, id: chatId });
+              }}
+              pending={dismiss.isPending}
+              variant="ghost"
+            >
+              Skip
+            </AnswerButton>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

@@ -494,6 +494,7 @@
     ],
     "react/exhaustive-deps": "error",
     "react/rules-of-hooks": "error",
+    "studio/bold-icons": "error",
     "studio/no-raw-anchor": "error",
     "studio/no-raw-webview": "error",
     "studio/no-router-link": "error",

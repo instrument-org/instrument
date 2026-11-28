@@ -10,7 +10,7 @@ export function ThumbnailsIcon({ className }: { className?: string }) {
       fill="none"
       stroke="currentColor"
       strokeLinejoin="round"
-      strokeWidth={20}
+      strokeWidth={24}
       viewBox="0 0 256 256"
     >
       <g fill="currentColor" stroke="none">

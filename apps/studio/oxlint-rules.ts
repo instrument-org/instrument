@@ -187,6 +187,92 @@ const noTitleUnderTooltip = defineRule({
   },
 });
 
+// Phosphor weights lighter than the app's bold.
+const lightWeights = new Set(["light", "regular", "thin"]);
+
+/** The string literals an attribute's value can come to. */
+function stringsOf(node: ESTree.Node | null | undefined): string[] {
+  if (!node) {
+    return [];
+  }
+  if (node.type === "Literal") {
+    return typeof node.value === "string" ? [node.value] : [];
+  }
+  if (node.type === "JSXExpressionContainer") {
+    return node.expression.type === "JSXEmptyExpression"
+      ? []
+      : stringsOf(node.expression);
+  }
+  if (node.type === "ConditionalExpression") {
+    return [...stringsOf(node.consequent), ...stringsOf(node.alternate)];
+  }
+  if (node.type === "LogicalExpression") {
+    return [...stringsOf(node.left), ...stringsOf(node.right)];
+  }
+  return [];
+}
+
+/**
+ * Icons are Phosphor's bold weight, which `ICON_CONTEXT_VALUE` sets for the
+ * whole app; a sidebar row's hover controls are the one place drawn regular,
+ * and `RowActionBar` sets that for everything in it. So an icon names no
+ * lighter weight, and an icon drawn by hand on Phosphor's 256 grid strokes at
+ * 24 units, the bold weight's, to sit beside them.
+ */
+const boldIcons = defineRule({
+  create(context) {
+    return {
+      JSXAttribute(node) {
+        if (
+          node.name.type === "JSXIdentifier" &&
+          node.name.name === "weight" &&
+          stringsOf(node.value).some((value) => lightWeights.has(value))
+        ) {
+          context.report({ messageId: "lightWeight", node });
+        }
+      },
+      JSXOpeningElement(node) {
+        if (node.name.type !== "JSXIdentifier" || node.name.name !== "svg") {
+          return;
+        }
+        const attribute = (name: string) => {
+          for (const each of node.attributes) {
+            if (
+              each.type === "JSXAttribute" &&
+              each.name.type === "JSXIdentifier" &&
+              each.name.name === name
+            ) {
+              return each;
+            }
+          }
+          return undefined;
+        };
+        if (!stringsOf(attribute("viewBox")?.value).includes("0 0 256 256")) {
+          return;
+        }
+        const stroke = attribute("strokeWidth");
+        const value =
+          stroke?.value?.type === "JSXExpressionContainer"
+            ? stroke.value.expression
+            : stroke?.value;
+        if (stroke && value?.type === "Literal" && Number(value.value) !== 24) {
+          context.report({ messageId: "strokeWidth", node: stroke });
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      lightWeight:
+        'Icons are bold (lib/icon-context.ts), and a sidebar row\'s hover controls get regular from RowActionBar. Leave weight out, or pass "fill" for an on state.',
+      strokeWidth:
+        "An icon on Phosphor's 256 grid strokes at 24 units, its bold weight, to match the app's other icons.",
+    },
+    schema: [],
+    type: "suggestion",
+  },
+});
+
 const noRouterLink = defineRule({
   create(context) {
     return {
@@ -1488,6 +1574,7 @@ const scrollFade = defineRule({
 export default definePlugin({
   meta: { name: "studio" },
   rules: {
+    "bold-icons": boldIcons,
     "no-either-command-key": noEitherCommandKey,
     "no-loose-timers": noLooseTimers,
     "no-os-words": noOsWords,

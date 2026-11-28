@@ -605,7 +605,7 @@ function Timeline({
             >
               <Icon
                 className={cn("size-3.5 shrink-0", !isCurrent && "opacity-60")}
-                weight={isCurrent ? "fill" : "regular"}
+                weight={isCurrent ? "fill" : undefined}
               />
               <span className="min-w-0 flex-1 truncate">{name}</span>
               {entry.mark.phase !== undefined && (

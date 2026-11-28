@@ -17,6 +17,7 @@ export function RailMegaphoneIcon({ className }: { className?: string }) {
       stroke="currentColor"
       strokeLinecap="round"
       strokeLinejoin="round"
+      // oxlint-disable-next-line studio/bold-icons -- three parallel lines read heavy; see above
       strokeWidth={14}
       viewBox="0 0 256 256"
     >

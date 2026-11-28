@@ -209,7 +209,7 @@ export function GroupRowLines({
                     {
                       icon: (
                         <PushPinIcon
-                          weight={pin.isPinned ? "fill" : "regular"}
+                          weight={pin.isPinned ? "fill" : undefined}
                         />
                       ),
                       id: "pin",

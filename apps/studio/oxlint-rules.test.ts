@@ -502,3 +502,33 @@ new RuleTester({
     `<TooltipTrigger asChild><Section title="Apps" /></TooltipTrigger>;`,
   ],
 });
+
+const boldIconsRule = plugin.rules["bold-icons"];
+if (!boldIconsRule) {
+  throw new Error("The plugin has no studio/bold-icons rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("bold-icons", boldIconsRule, {
+  invalid: [
+    ...[
+      `const i = <StarIcon weight="regular" />;`,
+      `const i = <StarIcon weight={kept ? "fill" : "regular"} />;`,
+      `const i = <PinIcon weight={pinned && "thin"} />;`,
+      `const i = <PinIcon weight={"light"} />;`,
+    ].map((code) => ({ code, errors: [{ messageId: "lightWeight" }] })),
+    ...[
+      `const i = <svg strokeWidth={16} viewBox="0 0 256 256" />;`,
+      `const i = <svg strokeWidth="20" viewBox="0 0 256 256" />;`,
+    ].map((code) => ({ code, errors: [{ messageId: "strokeWidth" }] })),
+  ],
+  valid: [
+    `const i = <StarIcon />;`,
+    `const i = <StarIcon weight="bold" />;`,
+    `const i = <StarIcon weight={kept ? "fill" : undefined} />;`,
+    `const i = <svg strokeWidth={24} viewBox="0 0 256 256" />;`,
+    `const i = <svg viewBox="0 0 256 256" />;`,
+    `const i = <svg strokeWidth={2} viewBox="0 0 24 24" />;`,
+  ],
+});

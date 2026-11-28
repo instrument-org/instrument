@@ -163,6 +163,7 @@ export function ComposerAddMenu({
           size="sm"
           variant="ghost"
         >
+          {/* oxlint-disable-next-line studio/bold-icons -- the composer's large plus, regular as first drawn */}
           <PlusIcon className="size-5" weight="regular" />
         </Button>
       </DropdownMenuTrigger>

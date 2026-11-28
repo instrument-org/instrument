@@ -531,3 +531,61 @@ it("writes dictated words as the plain words the person said", () => {
     ]
   `);
 });
+
+it("writes a card asking to choose files, and the files chosen on it", () => {
+  const picking = foldChat([
+    log(DEVICE_A, [
+      header(0, { device: DEVICE_A, id: chatSession }),
+      messageRecord(1, userMessage(chatSession, messageId(1), at(0))),
+      partRecord(
+        2,
+        textPart(chatSession, messageId(1), partId(1), "Find my lease.", at(0)),
+      ),
+      messageRecord(3, assistantMessage(chatSession, messageId(2), at(100))),
+      partRecord(
+        4,
+        SessionMessagePart.coerce({
+          input: { of: "files", what: "your signed lease" },
+          metadata: {
+            createdAt: at(100),
+            id: partId(2),
+            messageId: messageId(2),
+            sessionId: chatSession,
+          },
+          output: { state: "asked" },
+          state: "output-available",
+          toolCallId: "call-pick",
+          type: "tool-pick_files",
+        }),
+      ),
+      messageRecord(5, userMessage(chatSession, messageId(3), at(200))),
+      partRecord(
+        6,
+        SessionMessagePart.coerce({
+          data: {
+            files: [
+              {
+                filename: "Lease.pdf",
+                filePath: "attachments/Lease.pdf",
+                mimeType: "application/pdf",
+                modifiedAt: 0,
+                size: 9,
+              },
+            ],
+            picked: { ask: partId(2), card: "pick", of: "files" },
+          },
+          metadata: {
+            createdAt: at(200),
+            id: partId(3),
+            messageId: messageId(3),
+            sessionId: chatSession,
+          },
+          type: "data-attachments",
+        }),
+      ),
+    ]),
+  ]);
+  const written = render(picking) ?? "";
+  expect(written).toContain("Asked you to choose your signed lease.");
+  expect(written).toContain("You added 1 file: Lease.pdf");
+});

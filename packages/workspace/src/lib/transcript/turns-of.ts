@@ -98,6 +98,12 @@ export interface TurnOpener {
   message: TranscriptMessage;
   notes: SessionMessagePart.DataPart[];
   /**
+   * The card its files were picked on, for a message sent by choosing them
+   * there, which is drawn as a line saying what was added rather than as the
+   * person's own message.
+   */
+  picked?: SessionMessageDataPart.PickedFiles;
+  /**
    * What was beside the chat as it was sent, when that is not what was there
    * at the last message that had something: named over the first message
    * sent beside it, and not again until it is something else.
@@ -603,6 +609,9 @@ function openerOf(
       case "data-attachments": {
         opener.files = part.data.files;
         opener.folders = part.data.folders ?? [];
+        if (part.data.picked) {
+          opener.picked = part.data.picked;
+        }
         break;
       }
       case "data-fromChat": {

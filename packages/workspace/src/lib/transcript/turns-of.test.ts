@@ -152,6 +152,37 @@ describe("turnsOf", () => {
     `);
   });
 
+  it("opens a turn with files chosen on a card, naming the card", () => {
+    const picked = { ask: "part-1", card: "pick", of: "photos" } as const;
+    const [turn] = turnsOf(
+      [
+        message("user", (id) => [
+          {
+            data: {
+              files: [
+                {
+                  filename: "receipt.jpg",
+                  filePath: "attachments/receipt.jpg",
+                  mimeType: "image/jpeg",
+                  modifiedAt: 0,
+                  size: 3,
+                },
+              ],
+              picked,
+            },
+            metadata: meta(id),
+            type: "data-attachments",
+          } as SessionMessagePart.Type,
+        ]),
+      ],
+      { isRunning: true },
+    );
+    expect(turn?.opener?.picked).toEqual(picked);
+    expect(turn?.opener?.files.map((file) => file.filename)).toEqual([
+      "receipt.jpg",
+    ]);
+  });
+
   it("gathers calls under the activity that names them, one row per activity", () => {
     const [turn] = turnsOf(
       [

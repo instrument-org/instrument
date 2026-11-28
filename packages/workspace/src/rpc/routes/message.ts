@@ -44,7 +44,7 @@ import { newMessage } from "../../lib/new-message";
 import { attendChatArrivals } from "../../lib/records/take-arrivals";
 import { setChatProject } from "../../lib/chat/chats";
 import { noteWindowSend } from "../../lib/chat/window-sends";
-import { computerName, thisDevice } from "../../lib/chat/asks";
+import { computerName, dismissAsk, thisDevice } from "../../lib/chat/asks";
 
 import { updateSessionTitle } from "../../lib/update-session-title";
 import { FileUpload } from "../../schemas/file-upload";
@@ -114,6 +114,12 @@ const create = base
       /** What was chosen for the model, `null` for its defaults; left out, the chat's stands. */
       modelChoice: ModelChoiceSchema.nullable().optional(),
       modelURI: AIGatewayModelURI.Schema,
+      /**
+       * The card the files were picked on, for a message the person sent by
+       * choosing files there: copied into the chat, and a folder's card
+       * they chose from is let go, the folder staying closed.
+       */
+      picked: SessionMessageDataPart.PickedFilesSchema.optional(),
       prompt: z.string(),
       sessionId: StoreId.SessionSchema.optional(),
       /** The project id for the chat this message opens, when it opens one. */
@@ -136,6 +142,7 @@ const create = base
         layout,
         modelChoice,
         modelURI,
+        picked,
         prompt,
         sessionId,
         project,
@@ -216,6 +223,7 @@ const create = base
           ...(layout ? { layout } : {}),
           modelChoice,
           modelURI,
+          ...(picked ? { picked } : {}),
           prompt,
           sessionId: finalSessionId,
           chatId,
@@ -272,6 +280,13 @@ const create = base
           if (result?.isErr()) {
             throw toORPCError(result.error, errors);
           }
+        }
+        // Files chosen on a folder's card answer it in place of the folder:
+        // the card goes as a Stop would take it, waking nobody, since this
+        // message is what the agent reads next. A pick card is moved past by
+        // the message itself.
+        if (picked?.card === "folder") {
+          await dismissAsk(chatId, picked.ask);
         }
         context.workspaceConfig.lookUpSentLinkTitles?.(prompt);
         // Before the turn it starts, which may look at that window. A message

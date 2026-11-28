@@ -376,6 +376,7 @@ function toolStep(
   const sites = stepSites(part.type, input, output, status);
   const putsUpCard =
     (part.type === "tool-ask_permission" && output.state === "asked") ||
+    (part.type === "tool-pick_files" && output.state === "asked") ||
     (part.type === "tool-bash" && (output.asks?.length ?? 0) > 0);
   const startsTask =
     part.type === "tool-bash" && input.command !== undefined

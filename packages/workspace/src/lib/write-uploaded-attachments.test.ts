@@ -45,8 +45,9 @@ afterEach(async () => {
   await fs.rm(root, { force: true, recursive: true });
 });
 
-async function attach(files: FileUpload.Type[]) {
+async function attach(files: FileUpload.Type[], { copied = false } = {}) {
   const result = await writeUploadedAttachments({
+    copied,
     files,
     messageId: StoreId.newMessageId(),
     recordDir,
@@ -95,6 +96,25 @@ describe("writeUploadedAttachments", () => {
 
     expect(attached?.filePath).toBe(path.join(outsideDir, "photo.jpg"));
     await expect(attachmentsIn(recordDir)).resolves.toEqual([]);
+  });
+
+  // A file chosen on a card is handed over as a copy: the folder it is in
+  // stays closed to the chat, so the agent reads the copy and never the file.
+  it("copies a file chosen on a card into the chat's attachments", async () => {
+    const file = await writeSourceFile(path.join(outsideDir, "photo.jpg"));
+
+    const [attached] = await attach([file], { copied: true });
+
+    expect(attached?.filePath).toBe(
+      `${CHAT_FOLDER_NAMES.attachments}/photo.jpg`,
+    );
+    await expect(attachmentsIn(recordDir)).resolves.toEqual(["photo.jpg"]);
+    await expect(
+      fs.readFile(
+        path.join(recordDir, CHAT_FOLDER_NAMES.attachments, "photo.jpg"),
+        "utf8",
+      ),
+    ).resolves.toBe(CONTENT);
   });
 
   // The user's way of saying "this one": reveal a file the chat has already

@@ -70,6 +70,7 @@ const VISIBLE = new Set<string>([
   "text",
   `tool-${TOOL_NAMES.choose}`,
   `tool-${TOOL_NAMES.connectApp}`,
+  `tool-${TOOL_NAMES.pickFiles}`,
 ]);
 
 const WEEKDAYS = [
@@ -103,6 +104,15 @@ const ConnectInputSchema = z.union([
   // A call recorded before one call could name several apps.
   z.object({ reason: z.string().optional(), slug: z.string() }),
 ]);
+
+/** What a `pick_files` card asked for. */
+const PickInputSchema = z.object({ what: z.string() });
+
+/** How many files or photos were picked, as the line that adds them says it. */
+function pickedCount(count: number, of: "files" | "photos"): string {
+  const noun = of === "photos" ? "photo" : "file";
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
 
 /** One line the fold holds: a call, or a thought when there is no call. */
 interface WorkLine {
@@ -263,6 +273,13 @@ function visibleBlock(part: SessionMessagePart.Type): string | undefined {
       return `${part.filename ?? "A file"} (${part.mediaType})`;
     }
     case "data-attachments": {
+      const { picked } = part.data;
+      if (picked) {
+        const names = part.data.files.map((file) => file.filename);
+        return names.length === 0
+          ? undefined
+          : `You added ${pickedCount(names.length, picked.of)}: ${names.join(", ")}`;
+      }
       const sent = [
         ...part.data.files.map((file) => file.filename),
         ...(part.data.folders ?? []).map((folder) => folder.path),
@@ -394,6 +411,12 @@ function card(part: SessionMessagePart.ToolPart): string | undefined {
         ].join("\n"),
       )
       .join("\n\n");
+  }
+  if (part.type === `tool-${TOOL_NAMES.pickFiles}`) {
+    const asked = PickInputSchema.safeParse(part.input);
+    return asked.success
+      ? `Asked you to choose ${asked.data.what}.`
+      : undefined;
   }
   const asked = ConnectInputSchema.safeParse(part.input);
   if (!asked.success) {

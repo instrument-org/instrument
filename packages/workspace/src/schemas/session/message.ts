@@ -48,6 +48,7 @@ import {
 import { isToolPart } from "../../lib/is-tool-part";
 import { jobEventModelNote } from "../../model-text/notes/job-event-model-text";
 import { maxStepsModelNote } from "../../model-text/notes/max-steps-model-text";
+import { pickedFilesModelLine } from "../../model-text/notes/picked-files-model-text";
 import { outputLimitModelNote } from "../../model-text/notes/output-limit-model-text";
 import { memoryModelNote } from "../../model-text/notes/memory-model-text";
 import { setupNewsModelNote } from "../../model-text/notes/setup-news-model-text";
@@ -838,9 +839,12 @@ const USER_TURN_NOTES = [
           `- \`${file.agentPath ?? attachmentPathForModel(file.filePath, options)}\` (${formatBytes(file.size)})`,
       )
       .join("\n");
+    const intro = data.picked
+      ? pickedFilesModelLine(data.picked)
+      : "The user uploaded these files with this message. They are now available at the paths listed below.";
     return dedent`
       <uploaded_files>
-      The user uploaded these files with this message. They are now available at the paths listed below. Assume they are directly relevant to the user's request.
+      ${intro} Assume they are directly relevant to the user's request.
       ${attachmentDescriptions}
       </uploaded_files>
     `;

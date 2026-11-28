@@ -35,6 +35,7 @@ import * as nativeSandboxRefusals from "./commands/package-scope-note";
 import * as outputLimit from "./notes/output-limit-model-text";
 import * as pageTakeover from "./notes/page-takeover-model-text";
 import * as permissionAnswer from "./notes/permission-answer-model-text";
+import * as pickedFiles from "./notes/picked-files-model-text";
 import * as project from "./notes/project-model-text";
 import * as questionAnswer from "./notes/question-answer-model-text";
 import { ChatWrites } from "../lib/chat-writes";
@@ -402,6 +403,14 @@ describe.skipIf(WINDOWS)("the rollover notice", () => {
       ),
       withNotes: contextRolloverNotice("Notes.", notesPath),
     }).toMatchSnapshot();
+  });
+});
+
+describe.skipIf(WINDOWS)("the line over files chosen on a card", () => {
+  it.each(["folder", "pick"] as const)("%s", (card) => {
+    expect(
+      pickedFiles.pickedFilesModelLine({ ask: "ask", card, of: "files" }),
+    ).toMatchSnapshot();
   });
 });
 

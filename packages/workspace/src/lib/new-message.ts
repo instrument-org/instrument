@@ -58,6 +58,7 @@ export async function newMessage({
   layout,
   modelChoice,
   modelURI,
+  picked,
   prompt,
   sessionId,
   chatId,
@@ -82,6 +83,12 @@ export async function newMessage({
   /** What the composer chose for the model, `null` for its defaults; left out, the chat's stands. */
   modelChoice?: ModelChoice | null;
   modelURI: AIGatewayModelURI.Type;
+  /**
+   * The card the files were picked on, for a message sent by choosing them
+   * there: each file is copied into the chat rather than granted where it
+   * lies; see the attachments part.
+   */
+  picked?: SessionMessageDataPart.PickedFiles;
   prompt: string;
   sessionId: StoreId.Session;
   chatId: ChatId;
@@ -198,6 +205,7 @@ export async function newMessage({
 
   if ((files && files.length > 0) || (folders && folders.length > 0)) {
     const uploadResult = await writeUploadedAttachments({
+      copied: picked !== undefined,
       files,
       messageId,
       recordDir: chatDir(chatId),
@@ -219,7 +227,9 @@ export async function newMessage({
       return err(sentFolders.error);
     }
 
-    for (const file of files ?? []) {
+    // A picked file is a copy in the chat's own folder: the file it came
+    // from stays closed.
+    for (const file of picked ? [] : (files ?? [])) {
       if ("path" in file) {
         await grantFile({ chatId, path: file.path });
       }
@@ -230,14 +240,18 @@ export async function newMessage({
 
     const { part } = uploadResult.value;
     parts.push(
-      part.type === "data-attachments" && sentFolders.value.length > 0
+      part.type === "data-attachments" &&
+        (sentFolders.value.length > 0 || picked)
         ? {
             ...part,
             data: {
               ...part.data,
-              folders: sentFolders.value.map((folder) => ({
-                path: folder.path,
-              })),
+              ...(sentFolders.value.length > 0 && {
+                folders: sentFolders.value.map((folder) => ({
+                  path: folder.path,
+                })),
+              }),
+              ...(picked && { picked }),
             },
           }
         : part,
@@ -436,9 +450,9 @@ export async function newMessage({
   // The composer sending is what picks the chat's model; a task's message
   // runs on the chat's and picks nothing.
   if (isChat) {
-    const picked = await setChatModel(chatId, modelURI);
-    if (picked.isErr()) {
-      return picked;
+    const modelSet = await setChatModel(chatId, modelURI);
+    if (modelSet.isErr()) {
+      return modelSet;
     }
     if (modelChoice !== undefined) {
       const chosen = await setChatModelChoice(chatId, modelChoice);

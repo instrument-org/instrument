@@ -2395,6 +2395,10 @@ exports[`the exported text constants > workspaceInstructions 1`] = `{}`;
 
 exports[`the exported text constants > xGuide 1`] = `{}`;
 
+exports[`the line over files chosen on a card > folder 1`] = `"The user chose these files on the folder's card instead of letting you use the folder, which stays closed. Copies of them are at the paths listed below; ask for the folder again only if the work needs more of it."`;
+
+exports[`the line over files chosen on a card > pick 1`] = `"The user chose these on the card you put up with pick_files. Copies of them are at the paths listed below."`;
+
 exports[`the notes a stored data part renders > actions 1`] = `
 [
   [

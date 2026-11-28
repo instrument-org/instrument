@@ -343,30 +343,37 @@ const allowThroughProtectionRoute = base
 /**
  * Says not now to every permission card the chat has open that this
  * device can answer: every one of this computer's, and another computer's
- * that need not be answered on its own screen.
+ * that need not be answered on its own screen. The cards asking the person
+ * to choose files, stacked with them, are skipped as each one's Skip
+ * would (`dismissAsk`).
  */
 const declineAll = base
   .input(z.object({ id: ChatIdSchema }))
   .output(z.void())
   .handler(async ({ context, input }) => {
     const device = thisDevice();
-    const asks = (await chatAskStates(input.id)).filter(
+    const states = (await chatAskStates(input.id)).filter(
+      (state) => state.live,
+    );
+    const asks = states.filter(
       (state) =>
-        state.live &&
         state.ask.kind === "permission" &&
         (state.ask.device === device || answerableElsewhere(state)),
     );
-    await Promise.all(
-      asks.map(({ ask }) =>
+    const picks = states.filter((state) => state.ask.kind === "pick");
+    await Promise.all([
+      ...asks.map(({ ask }) =>
         answerAsk(input.id, ask.id, "declined", context.workspaceRef),
       ),
-    );
+      ...picks.map(({ ask }) => dismissAsk(input.id, ask.id)),
+    ]);
   });
 
 /**
  * Lets go of a permission card this device cannot answer, another
  * computer's waiting there (`dismissAsk`), so no card is left up with
- * nothing to press.
+ * nothing to press; and a card asking the person to choose files, whose
+ * Skip it is.
  */
 const dismiss = base
   .input(z.object({ askId: z.string(), id: ChatIdSchema }))

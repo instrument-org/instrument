@@ -1,5 +1,10 @@
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { expect, it } from "vitest";
+
+import { AbsolutePathSchema } from "../schemas/paths";
 
 import { SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
@@ -7,7 +12,9 @@ import { chatFor } from "../test/helpers/chat-record";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { closeAsksOf, recordAsk } from "./chat/asks";
+import { chatGrants } from "./chat/grants";
 import { newMessage } from "./new-message";
+import { isTypedByUser } from "./typed-by-user";
 
 const modelURI = AIGatewayModelURI.Schema.parse(
   "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
@@ -45,4 +52,51 @@ it("tells the agent a card to run a command as administrator is still up", async
   );
   await closeAsksOf(chatId, undefined);
   expect(await send()).not.toContain("is still up");
+});
+
+it("sends files chosen on a card as copies, grants nothing, and says which card", async () => {
+  createMockChatConfig(ChatIdSchema.parse("new-message-picked"));
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), "picked-"));
+  const lease = path.join(outside, "lease.pdf");
+  await fs.writeFile(lease, "the lease");
+
+  const message = (
+    await newMessage({
+      chatId,
+      files: [
+        {
+          filename: "lease.pdf",
+          mimeType: "application/pdf",
+          path: AbsolutePathSchema.parse(lease),
+          size: 9,
+        },
+      ],
+      modelURI,
+      picked: { ask: "part-1", card: "pick", of: "files" },
+      prompt: "",
+      sessionId,
+    })
+  )._unsafeUnwrap();
+  if (!message || !("role" in message)) throw new Error("expected a message");
+
+  const attachments = message.parts.find(
+    (part) => part.type === "data-attachments",
+  );
+  expect(attachments?.data).toMatchObject({
+    files: [{ filePath: "attachments/lease.pdf" }],
+    picked: { ask: "part-1", card: "pick", of: "files" },
+  });
+  expect(await chatGrants(chatId)).toEqual([]);
+  // The person's own message, which moves the card past.
+  expect(isTypedByUser(message)).toBe(true);
+  expect(
+    SessionMessage.toUIMessages([message])
+      .flatMap(({ parts }) => parts)
+      .flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .join("\n"),
+  ).toContain(
+    "The user chose these on the card you put up with pick_files. Copies of them are at the paths listed below.",
+  );
 });

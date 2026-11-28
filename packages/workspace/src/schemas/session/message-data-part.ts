@@ -353,9 +353,27 @@ export namespace SessionMessageDataPart {
 
   export type SentFolderDataPart = z.output<typeof SentFolderDataPartSchema>;
 
+  /**
+   * The card the files were picked on, for a message the person sent by
+   * choosing files on one rather than writing: the ask, by its id, whether it
+   * was the agent's card asking for files (`pick`) or a folder's card, where
+   * they chose files from it in place of opening it (`folder`), and which
+   * picker it opened. The files are copies in the chat's `attachments/`. An
+   * older build strips the field and draws the message as any with
+   * attachments.
+   */
+  export const PickedFilesSchema = z.object({
+    ask: z.string(),
+    card: z.enum(["folder", "pick"]),
+    of: z.enum(["files", "photos"]),
+  });
+
+  export type PickedFiles = z.output<typeof PickedFilesSchema>;
+
   export const FileAttachmentsDataPartSchema = z.object({
     files: z.array(FileAttachmentDataPartSchema),
     folders: z.array(SentFolderDataPartSchema).optional(),
+    picked: PickedFilesSchema.optional(),
   });
 
   export type FileAttachmentsDataPart = z.output<

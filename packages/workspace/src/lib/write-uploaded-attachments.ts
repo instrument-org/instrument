@@ -39,11 +39,14 @@ interface PreparedUploadedFile {
 }
 
 export async function writeUploadedAttachments({
+  copied = false,
   files,
   messageId,
   recordDir,
   sessionId,
 }: {
+  /** Every file copied into the chat's `attachments/`, one attached by path too. */
+  copied?: boolean;
   files?: FileUpload.Type[];
   /** The chat's record folder, where pasted bytes land. */
   recordDir: ChatDir;
@@ -55,6 +58,7 @@ export async function writeUploadedAttachments({
 
     if (files && files.length > 0) {
       const preparedFiles = yield* await prepareUploadedFiles({
+        copied,
         files,
         recordDir,
       });
@@ -74,7 +78,7 @@ export async function writeUploadedAttachments({
           );
         }
         // A file pasted into a draft, copied out of the folder that is about
-        // to go.
+        // to go, or one the person picked on a card.
         if (!preparedFile.inPlace && "path" in preparedFile.input) {
           const from = preparedFile.input.path;
           yield* ResultAsync.fromPromise(
@@ -199,9 +203,11 @@ async function getUniqueFilename(
 }
 
 function prepareUploadedFiles({
+  copied,
   files,
   recordDir,
 }: {
+  copied: boolean;
   files: FileUpload.Type[];
   recordDir: ChatDir;
 }) {
@@ -227,8 +233,10 @@ function prepareUploadedFiles({
       // What they pasted into a draft is the exception. The app wrote that
       // file itself, into the draft's own folder, and sending the draft takes
       // that folder away, so a message left pointing at it would point at
-      // nothing. It is copied into the chat like the bytes it came from.
-      if ("path" in file && !pastedIntoADraft(file.path)) {
+      // nothing. It is copied into the chat like the bytes it came from. So
+      // is a file picked on a card, which gives the chat a copy and leaves
+      // the original closed.
+      if ("path" in file && !copied && !pastedIntoADraft(file.path)) {
         yield* await validatePathUpload({ file });
 
         preparedFiles.push({

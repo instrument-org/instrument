@@ -280,6 +280,7 @@ export {
 export { watchFolder } from "./lib/folder-watch";
 export { chatSessions, chatStartedWithApp, chatTitle } from "./lib/chat-info";
 export { osName } from "./lib/get-system-info";
+export { getMimeType } from "./lib/get-mime-type";
 export { serveStaticFile } from "./logic/server/serve-static";
 export {
   type WorkspaceActorRef,

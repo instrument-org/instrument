@@ -16,6 +16,7 @@ import {
   openAdminCommands,
   openPermissionAsks,
   recordAsk,
+  recordPick,
 } from "../../lib/chat/asks";
 import { driveAsks, driveOwedAsks } from "../../lib/chat/drive-asks";
 import { chatGrants } from "../../lib/chat/grants";
@@ -51,6 +52,7 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
 import { type WorkspaceRPCContext } from "../base";
+import { message } from "./message";
 import { permissions } from "./permissions";
 
 // What macOS answers a look inside a folder, which a test sets.
@@ -458,6 +460,64 @@ describe("permissions.answer", () => {
     expect((await chatDenials(chatId)).map((denial) => denial.target)).toEqual(
       expect.arrayContaining(["/Users/me/Pantry", "Contacts"]),
     );
+  });
+
+  it("skips a card asking to choose files with the rest", async () => {
+    const { chatId, own } = await chatWithTask();
+    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    await recordPick(
+      {
+        chatId,
+        messageId: StoreId.newMessageId(),
+        partId: StoreId.newPartId(),
+        sessionId: own,
+      },
+      { of: "files", what: "the signed lease" },
+    );
+    expect((await openAsks(chatId)).map((ask) => ask.kind)).toEqual(
+      expect.arrayContaining(["folder", "pick"]),
+    );
+
+    await call(permissions.declineAll, { id: chatId }, { context: context() });
+
+    expect(await openAsks(chatId)).toEqual([]);
+  });
+
+  it("lets a folder's card go, closed and unanswered, for files chosen on it", async () => {
+    const { chatId, own } = await chatWithTask();
+    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    const [card] = await openAsks(chatId);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "chosen-"));
+    const list = path.join(dir, "list.txt");
+    fs.writeFileSync(list, "eggs");
+    const sentBefore = sent.length;
+
+    await call(
+      message.create,
+      {
+        files: [
+          {
+            filename: "list.txt",
+            mimeType: "text/plain",
+            path: AbsolutePathSchema.parse(list),
+            size: 4,
+          },
+        ],
+        id: chatId,
+        modelURI: AIGatewayModelURI.Schema.parse(
+          "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
+        ),
+        picked: { ask: card?.id ?? "", card: "folder", of: "files" },
+        prompt: "",
+      },
+      { context: context() },
+    );
+
+    expect(await openAsks(chatId)).toEqual([]);
+    expect(await chatGrants(chatId)).toEqual([]);
+    expect(await chatDenials(chatId)).toEqual([]);
+    // The message the files went in, and no note of an answer besides.
+    expect(wokenSince(sentBefore)).toEqual([{ answer: [], sessionId: own }]);
   });
 
   it("retries only a card macOS refused", async () => {

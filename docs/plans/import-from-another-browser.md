@@ -1,6 +1,6 @@
 # Plan: import bookmarks and extensions from another browser
 
-Status: open. Not started. Waiting on a go to build the setup step; the macOS access check (step 1) is done.
+Status: open. Not started. Waiting on a go to build the setup step; the macOS access check (step 1) is done and the way in is decided.
 
 Someone arriving with years of bookmarks in Chrome should find them in Instrument's browser on the first launch. They pick their browser, then one of two ways in:
 
@@ -64,6 +64,6 @@ A module `electron-main/browser-import/`:
 3. The setup step's screens, then the apps step's bookmark suggestions and the side panel's set-up row.
 4. Windows and Linux. Their folders have no prompt. Check on the Windows test host whether a running Chrome holds its files locked.
 
-## Open questions
+## Decided
 
-- On a Mac, is the direct way the open-panel pick (one dialog, every kind of data, lasting access) or Chrome's AppleScript (one prompt, bookmarks only, no file access)?
+- On a Mac, the direct way is the open-panel pick of the browser's folder: one dialog, bookmarks and extensions alike, and access that lasts. Chrome's AppleScript reads bookmarks alone and needs Chrome running, so it isn't used.

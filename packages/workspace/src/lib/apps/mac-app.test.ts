@@ -40,6 +40,8 @@ vi.mock("./guide-hand-off", async (importOriginal) => ({
   appGuideHandedOver: () => true,
 }));
 
+const PHOTOS = { bundleId: "com.apple.Photos", name: "Photos" };
+
 let scratch: string;
 let standIn: ReturnType<typeof macAppsStandIn>;
 let config: ReturnType<typeof getWorkspaceConfig>;
@@ -199,6 +201,69 @@ describe("a call to a Mac app", () => {
       { bundleId: "com.apple.AddressBook", name: "Contacts" },
       "allowed",
     );
+  }, 30_000);
+
+  // Photos' search controls Photos, which macOS asks about under Automation
+  // apart from the library, so its card goes up before the search runs.
+  it.each([
+    ["not-asked", "macos-asking"],
+    ["denied", "macos-refused"],
+  ] as const)(
+    "raises Automation's card before a Photos search macOS answers %s",
+    async (answer, status) => {
+      const asked: unknown[] = [];
+      const chat = await chatWith(`mac-app-photos-${answer}`, "apple-photos", {
+        macAppAccess: (_app, options) => {
+          asked.push(options);
+          return Promise.resolve(options.automation ? answer : "allowed");
+        },
+      });
+      const { asks, result } = await chat.exec(
+        `instrument app call apple-photos find_photos '{"search": "boarding pass"}'`,
+      );
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain("control");
+      expect(asked).toEqual([
+        { request: false },
+        { automation: true, request: false },
+      ]);
+      expect(standIn.calls()).toEqual([]);
+      const cards = await openPermissionAsks(chat.chatId);
+      expect(cards).toMatchObject([
+        { automation: true, kind: "app", status, target: "Photos" },
+      ]);
+      expect(asks).toEqual(cards.map((card) => card.id));
+      // Finding by date needs the library alone, which macOS allows.
+      const byDate = await chat.exec(
+        `instrument app call apple-photos find_photos '{"from": "today"}'`,
+      );
+      expect(byDate.result.exitCode).toBe(0);
+      expect(byDate.asks).toEqual([]);
+      noteMacAppAnswer(PHOTOS, "allowed", { automation: true });
+    },
+    30_000,
+  );
+
+  // macOS couldn't say ahead of the search, so the search is what finds
+  // out, and its refusal names Automation.
+  it("raises Automation's card when a Photos search is refused", async () => {
+    const chat = await chatWith("mac-app-photos-refused", "apple-photos", {
+      macAppAccess: () => Promise.resolve("unknown"),
+    });
+    standIn.refuse(["apple-photos"]);
+    const { result } = await chat.exec(
+      `instrument app call apple-photos find_photos '{"search": "boarding pass"}'`,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(await openPermissionAsks(chat.chatId)).toMatchObject([
+      {
+        automation: true,
+        kind: "app",
+        status: "macos-refused",
+        target: "Photos",
+      },
+    ]);
+    noteMacAppAnswer(PHOTOS, "allowed", { automation: true });
   }, 30_000);
 
   // Mail reads an attachment outside every sandbox, so the path is held to

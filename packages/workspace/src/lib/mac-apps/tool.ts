@@ -8,12 +8,14 @@ export class ToolRefusal extends Error {}
 /**
  * macOS keeping Instrument out of the app: the privacy setting is off,
  * Automation was refused, or an Apple Event timed out the way one does
- * while macOS's own prompt is up.
+ * while macOS's own prompt is up. `automation` when it was a script's
+ * Apple Event, which macOS asks about under Automation.
  */
 export class MacosRefused extends Error {
   constructor(
     readonly reason: "denied" | "timed-out",
     message: string,
+    readonly automation = false,
   ) {
     super(message);
   }
@@ -36,6 +38,13 @@ export interface ToolContext {
 export interface MacAppTool {
   /** Its arguments by name, in the order its schema lists them, and whether each may be left out. */
   args: { name: string; optional: boolean }[];
+  /**
+   * The arguments that, given, have the tool control the app through its
+   * scripting (Photos' search), which macOS asks about under Automation,
+   * apart from the privacy setting of the app's data the rest of the tool
+   * reads by. The app-call path asks macOS about both before the call.
+   */
+  automation: string[];
   call: (args: unknown, context: ToolContext) => Promise<ToolAnswer>;
   description: string;
   /**
@@ -61,6 +70,7 @@ export function defineTool<
   In extends z.ZodRawShape,
   Out extends z.ZodRawShape,
 >(spec: {
+  automation?: (keyof In & string)[];
   description: string;
   files?: (keyof In & string)[];
   folders?: (keyof In & string)[];
@@ -80,6 +90,7 @@ export function defineTool<
       name,
       optional: z.safeParse(schema, undefined).success,
     })),
+    automation: spec.automation ?? [],
     call: async (args, context) => {
       const parsed = input.safeParse(args);
       if (!parsed.success) {
@@ -210,6 +221,7 @@ export async function runScript(
       throw new MacosRefused(
         "denied",
         `macOS keeps Instrument from controlling ${app.name}.`,
+        true,
       );
     }
     case -1712: {
@@ -219,6 +231,7 @@ export async function runScript(
       throw new MacosRefused(
         "timed-out",
         `${app.name} took too long to answer. It may be busy or showing a dialog; try again, or ask the person to look at ${app.name}.`,
+        true,
       );
     }
     case -600:

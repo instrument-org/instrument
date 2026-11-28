@@ -9,6 +9,7 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { z } from "zod";
 
@@ -110,17 +111,20 @@ const APP_DATA_KINDS: Record<string, DataKind> = {
  * Where macOS stands on the app reaching `target`: Calendar, Reminders,
  * Contacts, Photos and Music by their data's privacy settings (the helper), any other app by
  * whether it may be controlled (the module, since the app's own process
- * holds the Apple Events entitlement). `request` raises the prompt nobody
+ * holds the Apple Events entitlement), and one of the first five too with
+ * `automation` (Photos' search). `request` raises the prompt nobody
  * answered yet and waits for the answer. A running app alone is answered
- * for under Automation, so one that is closed is `unknown`.
+ * for under Automation, so one that is closed is `unknown`, except one
+ * asked about with `automation`, which is opened hidden first.
  */
 export async function macAppAccess(
   target: { bundleId: string; name: string },
-  { request }: { request: boolean },
+  { automation, request }: { automation?: true; request: boolean },
 ): Promise<"allowed" | "denied" | "not-asked" | "unknown"> {
-  const kind = Object.hasOwn(APP_DATA_KINDS, target.bundleId)
-    ? APP_DATA_KINDS[target.bundleId]
-    : undefined;
+  const kind =
+    !automation && Object.hasOwn(APP_DATA_KINDS, target.bundleId)
+      ? APP_DATA_KINDS[target.bundleId]
+      : undefined;
   if (kind !== undefined) {
     const { status } = await dataAccess(kind, { request });
     switch (status) {
@@ -139,6 +143,33 @@ export async function macAppAccess(
   if (!native) {
     return "unknown";
   }
+  let status = await automationStatus(native, target.bundleId, request);
+  if (automation && status === "not-running") {
+    // The call this asks ahead of would open the app anyway; opened hidden
+    // and in the background, it takes nobody's focus.
+    await execFileAsync("/usr/bin/open", ["-g", "-j", "-b", target.bundleId]);
+    for (
+      let tries = 0;
+      status === "not-running" && tries < LAUNCH_POLLS;
+      tries++
+    ) {
+      await sleep(LAUNCH_POLL_MS);
+      status = await automationStatus(native, target.bundleId, request);
+    }
+  }
+  return status === "not-running" ? "unknown" : status;
+}
+
+/** How often, and how many times, an app opened to be asked about is looked for. */
+const LAUNCH_POLL_MS = 250;
+const LAUNCH_POLLS = 20;
+
+/** The module's answer on whether the app may control `bundleId`. */
+async function automationStatus(
+  native: MacModule,
+  bundleId: string,
+  request: boolean,
+): Promise<"allowed" | "denied" | "not-asked" | "not-running" | "unknown"> {
   const answer = z
     .union([
       z.object({
@@ -154,15 +185,10 @@ export async function macAppAccess(
     ])
     .parse(
       JSON.parse(
-        await native.automationStatus(
-          target.bundleId,
-          request ? "request" : "",
-        ),
+        await native.automationStatus(bundleId, request ? "request" : ""),
       ),
     );
-  return "error" in answer || answer.status === "not-running"
-    ? "unknown"
-    : answer.status;
+  return "error" in answer ? "unknown" : answer.status;
 }
 
 /**

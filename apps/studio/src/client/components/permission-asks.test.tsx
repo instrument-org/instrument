@@ -21,6 +21,8 @@ const device = DeviceIdSchema.parse("dev_MAC00000");
 
 function showAsks(
   asks: {
+    /** About macOS's Automation permission for the app. */
+    automation?: true;
     /** Set for a card another computer raised, which this one shows. */
     elsewhere?: {
       answerable: boolean;
@@ -46,10 +48,18 @@ function showAsks(
     }).queryKey,
     asks.map(
       (
-        { elsewhere, kind = "folder", reason, status = "open", target },
+        {
+          automation,
+          elsewhere,
+          kind = "folder",
+          reason,
+          status = "open",
+          target,
+        },
         index,
       ) => ({
         answerable: elsewhere?.answerable ?? true,
+        ...(automation && { automation }),
         ...(elsewhere?.answered && { answered: elsewhere.answered }),
         askedAt: new Date(index),
         askers: [
@@ -201,6 +211,24 @@ describe("PermissionAsksFoot", () => {
     expect(
       await screen.findByText(
         "Your Mac prevented Instrument from using Reminders",
+      ),
+    ).toBeDefined();
+    expect(buttons()).toEqual(["Open System Settings", "Don’t allow"]);
+  });
+
+  it("says controlling an app is what macOS refused, for Automation", async () => {
+    showAsks([
+      {
+        automation: true,
+        kind: "app",
+        status: "macos-refused",
+        target: "Photos",
+      },
+    ]);
+
+    expect(
+      await screen.findByText(
+        "Instrument needs access to control Photos to search it.",
       ),
     ).toBeDefined();
     expect(buttons()).toEqual(["Open System Settings", "Don’t allow"]);

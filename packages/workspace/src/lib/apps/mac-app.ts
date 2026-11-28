@@ -90,6 +90,21 @@ export async function withWritableFolders(
 }
 
 /**
+ * Whether a call of the tool with these arguments controls the app through
+ * its scripting (Photos' search), which macOS asks about under Automation
+ * apart from the app's data.
+ */
+export function callNeedsAutomation(
+  app: MacAppDefinition,
+  tool: string,
+  args: Record<string, unknown>,
+): boolean {
+  const automation =
+    app.tools.find((each) => each.name === tool)?.automation ?? [];
+  return automation.some((name) => args[name] !== undefined);
+}
+
+/**
  * The card for what a Mac app's tool result says of macOS, raised once the
  * server named its refusal: refused outright, or an Apple Event that timed
  * out while macOS's prompt was up, which macOS is asked about now. Undefined
@@ -113,9 +128,10 @@ export async function macosRefusalCard({
     }
     return undefined;
   }
+  const { automation } = refusal;
   if (refusal.reason === "denied") {
-    noteMacAppAnswer(app, "denied");
-    return macosAppCard(asker, app, { known: "denied" });
+    noteMacAppAnswer(app, "denied", { automation });
+    return macosAppCard(asker, app, { automation, known: "denied" });
   }
-  return macosAppCard(asker, app);
+  return macosAppCard(asker, app, { automation });
 }

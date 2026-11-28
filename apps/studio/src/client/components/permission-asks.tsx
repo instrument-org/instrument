@@ -294,7 +294,10 @@ function PermissionAskCard({
         </p>
       ) : reason || refused ? (
         <p className="mt-0.5 text-[13px] text-muted-foreground">
-          {reason ?? `Instrument needs access to ${name} to finish your task.`}
+          {reason ??
+            (ask.automation
+              ? `Instrument needs access to control ${name} to search it.`
+              : `Instrument needs access to ${name} to finish your task.`)}
         </p>
       ) : null}
       {isFolder ? (
@@ -738,9 +741,10 @@ function hostOf(url: string | undefined): string {
 
 /** The pane of Privacy & Security where what a card asks for is allowed. */
 function privacyPane(ask: Ask) {
-  return ask.kind === "folder"
-    ? ("FilesAndFolders" as const)
-    : privacyPaneForApp(ask.target);
+  if (ask.kind === "folder") {
+    return "FilesAndFolders" as const;
+  }
+  return ask.automation ? "Automation" : privacyPaneForApp(ask.target);
 }
 
 /**

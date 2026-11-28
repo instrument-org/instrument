@@ -1405,7 +1405,7 @@ async function macosKeepsOut(
   }
   const status = macAppStatus(
     { bundleId, name: ask.target },
-    { request: true },
+    { automation: ask.automation, request: true },
   );
   const watched = watchMacosPrompt(status, onAsking);
   const answer = await status;

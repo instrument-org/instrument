@@ -61,18 +61,6 @@ const SEARCH_SCRIPT = `on run argv
 	return out
 end run`;
 
-/**
- * Why a search can't run, said for the agent. Automation is its own
- * permission, apart from the library's: without it the rest of the app
- * still works, so the agent is pointed there instead of at a card.
- */
-const SEARCH_ERRORS: Record<number, string> = {
-  [-1743]:
-    "macOS keeps Instrument from searching in Photos: that takes Photos under System Settings, Privacy & Security, Automation, Instrument. Without it, find photos by date, album or favorites instead, and tell the person how to turn search on.",
-  [-1712]:
-    "Photos didn't answer the search in time. macOS may be asking the person whether Instrument can control Photos; say so and try again once they answer.",
-};
-
 export const PHOTOS_APP: MacAppDefinition = {
   about:
     "Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It only reads: it copies photos into a folder and never changes the library.",
@@ -95,6 +83,7 @@ export const PHOTOS_APP: MacAppDefinition = {
       }),
     }),
     defineTool({
+      automation: ["search"],
       description: `Photos and videos, newest first, with each one's id, date, size, place and file name. search runs Photos' own search (people, places, things in the picture, text in it, as Photos' search field does) and the rest narrow it. A date is ${DATE_WORDS}.`,
       input: {
         album: z
@@ -134,12 +123,10 @@ export const PHOTOS_APP: MacAppDefinition = {
           search === undefined
             ? undefined
             : (
-                await runScript(
-                  context,
-                  SEARCH_SCRIPT,
-                  [search, String(MAX_SEARCH)],
-                  SEARCH_ERRORS,
-                )
+                await runScript(context, SEARCH_SCRIPT, [
+                  search,
+                  String(MAX_SEARCH),
+                ])
               )
                 .split("\n")
                 .filter((id) => id.length > 0);

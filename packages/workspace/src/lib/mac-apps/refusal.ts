@@ -9,6 +9,11 @@ import { z } from "zod";
 export const MACOS_REFUSAL_META = "tryinstrument.com/macos-refusal";
 
 const MacosRefusalSchema = z.object({
+  /**
+   * Refused under Automation, controlling the app by its scripting, where
+   * that is a permission apart from the app's data's (Photos' search).
+   */
+  automation: z.literal(true).optional(),
   /** The app macOS refused, by its bundle id. */
   bundleId: z.string().min(1),
   /**

@@ -236,6 +236,12 @@ const AskBaseSchema = z.object({
  */
 export const AskRecordSchema = z.discriminatedUnion("kind", [
   AskBaseSchema.extend({
+    /**
+     * About macOS's Automation permission for the app, which a Mac app whose
+     * data has a privacy setting of its own (Photos) needs apart from it to
+     * be controlled by its scripts (Photos' search).
+     */
+    automation: z.literal(true).optional(),
     kind: z.literal("permission"),
     on: SessionMessageDataPart.PermissionOnSchema,
     /** The waited-on page as it was when the agent asked, for the card and the note that answers it. */

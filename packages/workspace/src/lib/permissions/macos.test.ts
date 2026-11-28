@@ -19,7 +19,7 @@ vi.mock(import("../workspace-config"), () => ({
 
 /** A config with only the Mac keys these read. */
 function macConfig(config: {
-  macAppAccess?: () => Promise<"allowed">;
+  macAppAccess?: () => Promise<"allowed" | "denied" | "unknown">;
   macosPromptOnScreen?: () => Promise<boolean>;
 }) {
   // `as`: a config with the keys this reads, not a whole one.
@@ -88,6 +88,17 @@ describe("macAppStatus", () => {
       ),
     ).toBe("pending");
     expect(onScreen).toHaveBeenCalled();
+  });
+
+  // Photos' library and controlling Photos are two permissions, so the
+  // answer last seen for one never stands for the other.
+  it("keeps the last answer about Automation apart from the app's data", async () => {
+    const photos = { bundleId: "com.apple.Photos", name: "Photos" };
+    macConfig({ macAppAccess: () => Promise.resolve("denied") });
+    expect(await macAppStatus(photos, { automation: true })).toBe("denied");
+    macConfig({ macAppAccess: () => Promise.resolve("unknown") });
+    expect(await macAppStatus(photos)).toBe("unknown");
+    expect(await macAppStatus(photos, { automation: true })).toBe("denied");
   });
 });
 

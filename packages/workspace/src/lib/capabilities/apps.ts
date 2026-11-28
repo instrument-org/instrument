@@ -12,6 +12,7 @@ import {
 import { isMcpManifest } from "../apps/manifest";
 import {
   bundledMacApp,
+  callNeedsAutomation,
   macosRefusalCard,
   withReadableFiles,
   withWritableFolders,
@@ -444,11 +445,20 @@ function firstSentence(text: string): string {
 
 /**
  * `apps.call`'s gate: the app connected, an MCP app, and for one of the
- * Mac's own apps, macOS letting Instrument in. Where macOS says no, or has
- * not been asked yet, its card goes up and the call is not made. An X app
- * needs a Grok plan signed in here instead, before its guide is handed over.
+ * Mac's own apps, macOS letting Instrument in, under Automation too for a
+ * call that controls the app by its scripting (Photos' search). Where
+ * macOS says no, or has not been asked yet, its card goes up and the call
+ * is not made. An X app needs a Grok plan signed in here instead, before
+ * its guide is handed over.
  */
-async function callGate(slug: string, ctx: CapabilityContext): Promise<Gate> {
+async function callGate(
+  {
+    app: slug,
+    args,
+    tool,
+  }: { app: string; args: Record<string, unknown>; tool: string },
+  ctx: CapabilityContext,
+): Promise<Gate> {
   const app = await connectedApp(slug, "tools", ctx.role);
   if ("kind" in app) {
     return app;
@@ -463,7 +473,12 @@ async function callGate(slug: string, ctx: CapabilityContext): Promise<Gate> {
     return xGuideGate(app, ctx);
   }
   const macApp = bundledMacApp(app.manifest);
-  const card = macApp ? await macosAppCard(ctx.asker, macApp) : undefined;
+  const card = macApp
+    ? ((await macosAppCard(ctx.asker, macApp)) ??
+      (callNeedsAutomation(macApp, tool, args)
+        ? await macosAppCard(ctx.asker, macApp, { automation: true })
+        : undefined))
+    : undefined;
   return card ? { ...card, kind: "card" } : mcpGuideGate(app, ctx);
 }
 
@@ -595,7 +610,7 @@ async function xToolsListing(
 }
 
 export const appsCall = defineCapability({
-  gate: ({ app }, ctx) => callGate(app, ctx),
+  gate: (input, ctx) => callGate(input, ctx),
   input: z.object({
     app: AppField,
     tool: z

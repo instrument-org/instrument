@@ -183,9 +183,11 @@ export type MacosAskStatus = SystemWait;
  * is open on. One ask per thing: asking again while it is up raises
  * nothing new, and another session that asks joins it, to be woken with
  * its answer too. `status` raises it, or turns the one already up, into
- * one about the system's own answer (macOS, or Windows' ransomware
- * protection, with the `programs` it blocked), for a thing the person's
- * rules already allow. A tab's ask carries its `page`. Answers its id.
+ * one about the system's own answer (macOS, with `automation` for its
+ * Automation permission where an app's data has a setting of its own, or
+ * Windows' ransomware protection, with the `programs` it blocked), for a
+ * thing the person's rules already allow. A tab's ask carries its `page`.
+ * Answers its id.
  */
 export async function recordAsk(
   asker: Asker & { reason?: string; title?: string },
@@ -194,6 +196,7 @@ export async function recordAsk(
   extra?:
     | {
         allowed: "allowed" | "always";
+        automation?: true;
         programs?: string[];
         status: MacosAskStatus;
       }
@@ -221,7 +224,8 @@ export async function recordAsk(
         ask.device === thisDevice() &&
         ask.kind === "permission" &&
         ask.on === kind &&
-        ask.target === target,
+        ask.target === target &&
+        ask.automation === system?.automation,
     );
     const waiting = system && {
       allowed: system.allowed,
@@ -232,6 +236,7 @@ export async function recordAsk(
       await askWriter(asker.chatId).ask(asker.chatId, sessionId, {
         askedAt: joining.at,
         askers: [joining],
+        ...(system?.automation && { automation: true }),
         device: thisDevice(),
         id,
         kind: "permission",
@@ -536,6 +541,7 @@ async function permissionAskOf(
     answerable: here || answerableElsewhere(state),
     askedAt: ask.askedAt,
     askers,
+    ...(ask.automation && { automation: true }),
     ...(away?.kind === "permission" && {
       away: { by: await computerName(away.device), decision: away.decision },
     }),

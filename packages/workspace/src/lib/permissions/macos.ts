@@ -238,43 +238,67 @@ const MACOS_PERMISSION_APPS: ReadonlySet<string> = new Set([
  * Raises the chat's card for what macOS says about `app`, which the
  * person's rules already allow, when it keeps the app out: refused, with
  * the way to the setting, or not asked yet, which the card has macOS ask
- * beside it. Answers the card's id and what the agent is told instead of
- * running into it, or undefined when macOS lets the app in or can't say.
+ * beside it. `automation` asks about controlling the app, which an app
+ * whose data has a privacy setting of its own (Photos) needs apart from
+ * it for its scripts (Photos' search). Answers the card's id and what the
+ * agent is told instead of running into it, or undefined when macOS lets
+ * the app in or can't say.
  */
 export async function macosAppCard(
   asker: Asker,
   app: MacApp,
-  { known }: { known?: "denied" } = {},
+  { automation, known }: { automation?: true; known?: "denied" } = {},
 ): Promise<{ askId: string; message: string } | undefined> {
   // A command asks this while its script runs, where just-bash keeps
   // timers from being set; asking macOS sets the app's own.
   const macStatus =
-    known ?? (await DefenseInDepthBox.runTrustedAsync(() => macAppStatus(app)));
+    known ??
+    (await DefenseInDepthBox.runTrustedAsync(() =>
+      macAppStatus(app, { automation }),
+    ));
   if (macStatus !== "denied" && macStatus !== "not-asked") {
     return undefined;
   }
   const askId = await recordAsk(asker, "app", app.name, {
     allowed: "allowed",
+    automation,
     status: macStatus === "denied" ? "macos-refused" : "macos-asking",
   });
+  // What macOS keeps the app from, and what the card opens to let it.
+  const [keeps, uses, setting] = automation
+    ? [
+        `from controlling ${app.name}, which its search needs,`,
+        `controls ${app.name}, which its search needs`,
+        "Automation in System Settings",
+      ]
+    : [`out of ${app.name},`, `uses ${app.name}`, "the setting"];
   return {
     askId,
     message:
       macStatus === "denied"
-        ? `macOS itself keeps ${APP_NAME} out of ${app.name}, not the person's settings. They now see a card ${ABOVE_REPLY_BOX} that opens the setting, and their answer wakes you; stop here and say what you're waiting for.`
-        : `macOS asks the person before ${APP_NAME} first uses ${app.name}. They now see a card ${ABOVE_REPLY_BOX}, beside the system's prompt, and their answer wakes you; stop here and say what you're waiting for.`,
+        ? `macOS itself keeps ${APP_NAME} ${keeps} not the person's settings. They now see a card ${ABOVE_REPLY_BOX} that opens ${setting}, and their answer wakes you; stop here and say what you're waiting for.`
+        : `macOS asks the person before ${APP_NAME} first ${uses}. They now see a card ${ABOVE_REPLY_BOX}, beside the system's prompt, and their answer wakes you; stop here and say what you're waiting for.`,
   };
 }
 
-/** What macOS last said about each app, by bundle id, for when it can't say now. */
+/**
+ * What macOS last said about each app, by bundle id, and apart from it
+ * about controlling an app whose data has a setting of its own, for when
+ * it can't say now.
+ */
 const lastAnswers = new Map<string, "allowed" | "denied">();
+
+function answerKey(app: MacApp, automation: true | undefined): string {
+  return automation ? `${app.bundleId} automation` : app.bundleId;
+}
 
 /** Records what a command just learned of macOS's answer for `app`. */
 export function noteMacAppAnswer(
   app: MacApp,
   answer: "allowed" | "denied",
+  { automation }: { automation?: true } = {},
 ): void {
-  lastAnswers.set(app.bundleId, answer);
+  lastAnswers.set(answerKey(app, automation), answer);
 }
 
 /**
@@ -288,17 +312,23 @@ const MACOS_STATUS_PATIENCE_MS = 10_000;
  * Where macOS stands on the app reaching `app`, or the last answer seen
  * when macOS can't say now (an app it answers for only while it runs).
  * `request` raises the system's prompt when nobody has answered it, and
- * waits for their answer.
+ * waits for their answer. `automation` asks about controlling an app whose
+ * data has a setting of its own (Photos), in place of that setting.
  */
 export async function macAppStatus(
   app: MacApp,
-  { request = false }: { request?: boolean } = {},
+  {
+    automation,
+    request = false,
+  }: { automation?: true; request?: boolean } = {},
 ): Promise<"allowed" | "denied" | "not-asked" | "unknown"> {
   const access = getWorkspaceConfig().macAppAccess;
   if (access === undefined || !MACOS_PERMISSION_APPS.has(app.bundleId)) {
     return "unknown";
   }
-  const asked = access(app, { request }).catch(() => "unknown" as const);
+  const asked = access(app, { automation, request }).catch(
+    () => "unknown" as const,
+  );
   // macOS holds a check that asks nothing for as long as its own prompt for
   // the app is up, so one waiting while that prompt is on screen is it.
   const answer = request
@@ -313,9 +343,9 @@ export async function macAppStatus(
         sleep(MACOS_STATUS_PATIENCE_MS).then(() => "unknown" as const),
       ]);
   if (answer === "allowed" || answer === "denied") {
-    noteMacAppAnswer(app, answer);
+    noteMacAppAnswer(app, answer, { automation });
   }
   return answer === "unknown"
-    ? (lastAnswers.get(app.bundleId) ?? "unknown")
+    ? (lastAnswers.get(answerKey(app, automation)) ?? "unknown")
     : answer;
 }

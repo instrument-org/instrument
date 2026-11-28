@@ -72,6 +72,8 @@ export type ClosedTab = z.output<typeof ClosedTabSchema>;
 const PermissionAskSchema = z.object({
   /** The yes the person gave, kept while the ask waits on the system. */
   allowed: z.enum(["allowed", "always"]).optional(),
+  /** About macOS's Automation permission for the app, apart from its data's. */
+  automation: z.literal(true).optional(),
   /**
    * The answer it has: the one its computer took, or else the first fresh
    * one given, which its computer takes next. `by` names the computer that

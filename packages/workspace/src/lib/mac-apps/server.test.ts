@@ -249,22 +249,32 @@ describe("Photos", () => {
     expect(result.structuredContent).toEqual({ photos: [] });
   });
 
-  it("points a search macOS refuses at Automation, without the library's card", async () => {
-    const { backend } = searching({
-      exitCode: 1,
-      stderr:
-        "execution error: Not authorized to send Apple events to Photos. (-1743)",
-      stdout: "",
-    });
-    const client = await connect("apple-photos", backend);
-    const result = await client.callTool({
-      arguments: { search: "dog" },
-      name: "find_photos",
-    });
-    expect(result.isError).toBe(true);
-    expect(macosRefusalIn(result._meta)).toBeUndefined();
-    expect(JSON.stringify(result.content)).toContain("Automation");
-  });
+  // Automation is a permission apart from the library's, so the refusal
+  // names it and the card that goes up points there.
+  it.each([
+    ["Not authorized to send Apple events to Photos. (-1743)", "denied"],
+    ["Photos got an error: AppleEvent timed out. (-1712)", "timed-out"],
+  ])(
+    "names Automation in a search macOS refuses: %s",
+    async (error, reason) => {
+      const { backend } = searching({
+        exitCode: 1,
+        stderr: `execution error: ${error}`,
+        stdout: "",
+      });
+      const client = await connect("apple-photos", backend);
+      const result = await client.callTool({
+        arguments: { search: "dog" },
+        name: "find_photos",
+      });
+      expect(result.isError).toBe(true);
+      expect(macosRefusalIn(result._meta)).toEqual({
+        automation: true,
+        bundleId: "com.apple.Photos",
+        reason,
+      });
+    },
+  );
 });
 
 describe("Music", () => {

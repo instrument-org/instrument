@@ -2,6 +2,7 @@ import { getWorkspacePreferences } from "@/electron-main/stores/workspace/prefer
 import { extensionOf } from "@/shared/rendered-kinds";
 import {
   VIEWER_CONTENT_SECURITY_POLICY,
+  VIEWER_ICON_PATH,
   VIEWER_ID_PATTERN,
   type ViewerInfo,
   ViewerManifestSchema,
@@ -17,8 +18,9 @@ const log = createScopedLogger("Viewers");
 
 /**
  * Where viewers live: `Skills/<id>/viewer/`, beside the skill that knows the
- * format, holding `viewer.json` and `index.html`. The one place that says
- * so; moving viewers elsewhere is a change here alone.
+ * format, holding `viewer.json`, `index.html` and the icon the manifest
+ * names, if any. The one place that says so; moving viewers elsewhere is a
+ * change here alone.
  */
 const VIEWERS_PARENT = "Skills";
 const VIEWER_FOLDER = "viewer";
@@ -29,9 +31,10 @@ function viewerDir(id: string): string {
   return path.join(getWorkspaceFolder(), VIEWERS_PARENT, id, VIEWER_FOLDER);
 }
 
-/** A viewer as it is on disk, and where its HTML is. */
+/** A viewer as it is on disk, and where its HTML and its icon are. */
 interface Viewer extends ViewerInfo {
   entry: string;
+  icon?: string;
 }
 
 /** Every viewer the workspace has, turned on or not; one that does not read is left out. */
@@ -69,6 +72,14 @@ export async function listViewers(): Promise<Viewer[]> {
         if (!stats?.isFile()) {
           return undefined;
         }
+        const icon =
+          parsed.data.icon === undefined
+            ? undefined
+            : path.join(dir, parsed.data.icon);
+        const iconStats =
+          icon === undefined
+            ? undefined
+            : await fs.stat(icon).catch(() => undefined);
         return {
           ...(parsed.data.description === undefined
             ? {}
@@ -77,6 +88,9 @@ export async function listViewers(): Promise<Viewer[]> {
           entry,
           extensions: parsed.data.extensions,
           folder: [VIEWERS_PARENT, id, VIEWER_FOLDER].join("/"),
+          ...(icon !== undefined && iconStats?.isFile()
+            ? { icon, iconVersion: iconStats.mtimeMs }
+            : {}),
           id,
           name: parsed.data.name,
           version: stats.mtimeMs,
@@ -114,8 +128,9 @@ export function setViewerEnabled(id: string, enabled: boolean): void {
 
 /**
  * The viewer's HTML, with the bridge at its head, served on the app scheme's
- * viewer host at `/<id>/`. Only a viewer the person turned on is served,
- * and only its one file: there is no path into its folder.
+ * viewer host at `/<id>/`, and its icon at `/<id>/icon`. Only a viewer the
+ * person turned on is served, and only those two files: there is no path
+ * into its folder.
  */
 export async function handleViewerRequest({
   request,
@@ -131,10 +146,13 @@ export async function handleViewerRequest({
     request.method !== "GET" ||
     decoded === undefined ||
     !VIEWER_ID_PATTERN.test(decoded) ||
-    (rest !== "" && rest !== ENTRY) ||
+    (rest !== "" && rest !== ENTRY && rest !== VIEWER_ICON_PATH) ||
     !enabledViewerIds().includes(decoded)
   ) {
     return new Response(null, { status: 404 });
+  }
+  if (rest === VIEWER_ICON_PATH) {
+    return viewerIcon(decoded);
   }
   try {
     const html = await fs.readFile(
@@ -146,6 +164,28 @@ export async function handleViewerRequest({
         "Cache-Control": "no-store",
         "Content-Security-Policy": VIEWER_CONTENT_SECURITY_POLICY,
         "Content-Type": "text/html; charset=utf-8",
+      },
+    });
+  } catch {
+    return new Response(null, { status: 404 });
+  }
+}
+
+/** The icon a turned-on viewer's manifest names, as an SVG or PNG under the viewer's policy. */
+async function viewerIcon(id: string): Promise<Response> {
+  const icon = (await listViewers()).find((viewer) => viewer.id === id)?.icon;
+  if (icon === undefined) {
+    return new Response(null, { status: 404 });
+  }
+  try {
+    return new Response(await fs.readFile(icon), {
+      headers: {
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": VIEWER_CONTENT_SECURITY_POLICY,
+        "Content-Type": icon.toLowerCase().endsWith(".svg")
+          ? "image/svg+xml"
+          : "image/png",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch {

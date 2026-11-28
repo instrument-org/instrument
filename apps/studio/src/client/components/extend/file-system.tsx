@@ -10,6 +10,7 @@ import {
 } from "@/client/components/toolbar-control";
 import { displayLocale } from "@/client/lib/display-locale";
 import { useSeenSrc } from "@/client/lib/use-seen-src";
+import { useViewerIcon } from "@/client/atoms/viewer-icons";
 import {
   FileThumbnail,
   useNaturalAspectRatio,
@@ -1456,6 +1457,18 @@ export function FileTypeIcon({
   fallbackExtension?: string;
   fileName: string;
 }) {
+  // A viewer the person turned on for the type draws its own icon.
+  const viewerIcon = useViewerIcon(fileName);
+  if (viewerIcon !== undefined) {
+    return (
+      <img
+        alt=""
+        className={cn("shrink-0 object-contain", className)}
+        draggable={false}
+        src={viewerIcon}
+      />
+    );
+  }
   return (
     <FileTypeGlyph
       className={className}

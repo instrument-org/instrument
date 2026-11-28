@@ -116,11 +116,17 @@ export function buildSessionFrontMatter(
 export async function getSessionMarkdown({
   frontMatter,
   includeContextMessages = true,
+  inherited = true,
   sessionId,
   chatId,
 }: {
   frontMatter?: Record<string, unknown>;
   includeContextMessages?: boolean;
+  /**
+   * For a task, the chat's messages it was started from, ahead of its own;
+   * `false` renders its own alone.
+   */
+  inherited?: boolean;
   sessionId: StoreId.Session;
   chatId: ChatId;
 }): Promise<string> {
@@ -128,6 +134,7 @@ export async function getSessionMarkdown({
   const messages = await ChatReads.transcript({
     bytes: true,
     chatId,
+    inherited,
     sessionId,
   });
   if (session.isErr() || messages.isErr()) {

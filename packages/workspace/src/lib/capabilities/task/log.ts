@@ -84,8 +84,11 @@ async function renderTranscript({
   // which imports the bash tool, which imports this command, so a static import
   // would close a cycle that leaves the registry half-built when it is read.
   const { getSessionMarkdown } = await import("../../session-to-markdown");
+  // The task's own messages: the chat's that it was started from are the
+  // reader's own conversation, and a new task's tail would be them.
   return getSessionMarkdown({
     includeContextMessages: false,
+    inherited: false,
     sessionId,
     chatId,
   });

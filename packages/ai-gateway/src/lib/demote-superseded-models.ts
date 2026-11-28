@@ -30,11 +30,14 @@ const VERSIONED_ON_THEIR_OWN = new Set(["claude-fable"]);
  * 1. A later release of its own series. `deepseek-v4-flash-0731` supersedes the
  *    0423 build beside it and the `-latest` alias pointing at the same weights.
  * 2. A later generation of its family, whatever tier that generation landed in,
- *    where a generation is a version two of the family's lines have reached.
+ *    where a generation is a whole version two of the family's lines have
+ *    reached.
  *    Claude Haiku 4.5 is what Anthropic shipped for the 4.5 generation and the
  *    lineup has since moved to 5, so it is last generation's small model rather
  *    than this one's. That is the same reading, applied across a family's tiers
- *    instead of within one.
+ *    instead of within one. A point release starts no generation: GPT-6.2 Sol
+ *    and Astra leave GPT-6 Luna and GPT-6.1 Terra as OpenAI's current smaller
+ *    tiers.
  *
  * Both hold for a model released after this build without anyone touching a
  * floor, which is the point: the floors say which families are worth
@@ -90,7 +93,8 @@ export function demoteSupersededModels(
     const generation = familyGeneration.get(release.family) ?? release.version;
     if (
       (newest && outranksRelease(newest, release)) ||
-      (release.version < generation && !isVersionedOnItsOwn(release))
+      (Math.trunc(release.version) < generation &&
+        !isVersionedOnItsOwn(release))
     ) {
       return {
         ...model,
@@ -118,8 +122,8 @@ function isRankedAgainstTheList(model: AIGatewayModel.Type): boolean {
 }
 
 /**
- * The version each family's lineup has moved to, read as the highest version
- * two of its lines have both reached.
+ * The whole version each family's lineup has moved to, read as the highest
+ * one two of its lines have both reached.
  *
  * One line does not move a lineup on its own. Anthropic shipping Fable 5.1
  * leaves Opus 5 and Sonnet 5 as that generation's flagship and workhorse, and
@@ -127,8 +131,7 @@ function isRankedAgainstTheList(model: AIGatewayModel.Type): boolean {
  * of a third tier. Two lines standing at 5 is the lineup standing at 5.
  *
  * When no two lines share a version there is no shared generation to read, so
- * the newest release speaks for the family. That is what carries Gemini, whose
- * Pro, Flash, and Flash Lite have each stopped at a different version.
+ * the newest release speaks for the family.
  */
 function readGenerationByFamily(
   releases: Iterable<ModelRelease>,
@@ -137,7 +140,7 @@ function readGenerationByFamily(
   for (const release of releases) {
     versionsByFamily.set(release.family, [
       ...(versionsByFamily.get(release.family) ?? []),
-      release.version,
+      Math.trunc(release.version),
     ]);
   }
 

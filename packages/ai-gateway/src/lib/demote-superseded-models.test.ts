@@ -134,6 +134,8 @@ describe("demoteSupersededModels", () => {
       ]),
     ).toMatchInlineSnapshot(`
       [
+        "gemini-3.1-pro-preview",
+        "gemini-3.5-flash-lite",
         "gemini-3.7-flash",
       ]
     `);
@@ -150,6 +152,25 @@ describe("demoteSupersededModels", () => {
       [
         "gemini-3.7-flash",
         "gemini-3.7-pro",
+      ]
+    `);
+  });
+
+  it("keeps smaller tiers a point release behind the family", () => {
+    expect(
+      stillRecommended([
+        createModel("openai/gpt-5.6-terra"),
+        createModel("openai/gpt-6-luna"),
+        createModel("openai/gpt-6.1-terra"),
+        createModel("openai/gpt-6.2-astra"),
+        createModel("openai/gpt-6.2-sol"),
+      ]),
+    ).toMatchInlineSnapshot(`
+      [
+        "gpt-6-luna",
+        "gpt-6.1-terra",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol",
       ]
     `);
   });

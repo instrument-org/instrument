@@ -593,6 +593,7 @@ function BlockedByMacos({
     | "Calendars"
     | "Contacts"
     | "FilesAndFolders"
+    | "Media"
     | "Photos"
     | "Reminders";
 }) {

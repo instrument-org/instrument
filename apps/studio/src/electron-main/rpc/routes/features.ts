@@ -34,6 +34,7 @@ const openPrivacySettings = base
         "Camera",
         "Contacts",
         "FilesAndFolders",
+        "Media",
         "Microphone",
         "Photos",
         "Reminders",

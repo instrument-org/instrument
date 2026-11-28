@@ -3,12 +3,12 @@ import CoreServices
 import EventKit
 import Foundation
 
-// Calendar, Reminders, Contacts, and Photos through Apple's own frameworks. Every
+// Calendar, Reminders, Contacts, Photos and Music through Apple's own frameworks. Every
 // answer is one line of JSON on stdout; a failure is a sentence on stderr
 // and a non-zero exit.
 //
 //   instrument-mac contacts [--search <words>] [--limit <n>]
-//   instrument-mac access calendars|reminders|contacts|photos [--request]
+//   instrument-mac access calendars|reminders|contacts|photos|music [--request]
 //   instrument-mac calendars
 //   instrument-mac lists
 //   instrument-mac events [--from <date>] [--to <date>] [--calendar <name>] [--search <words>] [--limit <n>]
@@ -18,6 +18,8 @@ import Foundation
 //   instrument-mac albums
 //   instrument-mac photos [--from <date>] [--to <date>] [--album <name>] [--favorites] [--kind photo|video] [--ids <id,id>] [--oldest] [--limit <n>]
 //   instrument-mac export --to <folder> --ids <id,id> [--size large|original]
+//   instrument-mac playlists
+//   instrument-mac songs [--search <words>] [--artist <a>] [--album <a>] [--genre <g>] [--kind <k>] [--playlist <name>] [--sort added|played|plays] [--limit <n>]
 //   instrument-mac icloud-folders
 //   instrument-mac finder-favorites
 //
@@ -364,8 +366,10 @@ case "access":
     emit(["kind": kind, "status": names[status] ?? "unknown"])
   case "photos":
     emit(["kind": kind, "status": await photosAccess(request: request)])
+  case "music":
+    emit(["kind": kind, "status": await musicAccess(request: request)])
   default:
-    fail("access takes calendars, reminders, contacts, or photos.")
+    fail("access takes calendars, reminders, contacts, photos, or music.")
   }
 
 case "contacts":
@@ -419,6 +423,14 @@ case "photos":
 case "export":
   await requirePhotosAccess()
   emit(await exportAnswer())
+
+case "playlists":
+  await requireMusicAccess()
+  emit(playlistsAnswer())
+
+case "songs":
+  await requireMusicAccess()
+  emit(songsAnswer())
 
 // The app folders the Finder shows at the top of iCloud Drive: every app's
 // container the system has not flagged hidden, by the app's own name, at its

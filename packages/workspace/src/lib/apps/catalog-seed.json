@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-11-28T16:07:54.697Z",
-  "entriesHash": "eb808b0690691894",
+  "revision": "2026-11-28T18:05:36.917Z",
+  "entriesHash": "c70c267da5c0fb05",
   "entries": [
     {
       "slug": "activecampaign",
@@ -406,6 +406,32 @@
       "family": "apple",
       "tier": "featured",
       "rank": 20
+    },
+    {
+      "slug": "apple-music",
+      "name": "Apple Music",
+      "tagline": "Songs and playlists in this Mac's Music library.",
+      "examples": [
+        "What have I been listening to most this month?",
+        "Which songs are on my running playlist?",
+        "Find everything I have by Nina Simone"
+      ],
+      "description": "The Mac's own Music library, with its playlists, plays and ratings. macOS asks once before Instrument reads your music.",
+      "domain": "apple.com",
+      "authMethods": [],
+      "interfaces": [
+        {
+          "format": "mac-app",
+          "name": "Music",
+          "bundleId": "com.apple.Music",
+          "limits": "It lists playlists and finds songs by search, artist, album, genre or playlist, with plays, ratings and when each was played. It can't play music or change the library."
+        }
+      ],
+      "category": "life",
+      "aliases": ["itunes", "music library", "apple music library"],
+      "family": "apple",
+      "tier": "listed",
+      "rank": 45
     },
     {
       "slug": "apple-photos",

@@ -64,6 +64,7 @@ export function platformGuidance(platform: string): string | undefined {
     case "darwin": {
       return [
         `The Mac's own ${MAC_APPS.map((app) => app.name).join(", ")} are apps like any other (${MAC_APPS.map((app) => `\`${app.server}\``).join(", ")}), set up from \`${APP_COMMAND.name} catalog\`.`,
+        `To find a file by what is in it or about it (words inside a PDF or document, its kind, when it was made) rather than by name, ask Spotlight: \`mdfind -onlyin ~ 'boarding pass'\`, or a query such as \`mdfind -onlyin ~ 'kMDItemContentType == com.adobe.pdf && kMDItemContentCreationDate > $time.today(-7)'\`. It answers across the home folder in a second, and lists only what you may read: a folder this chat can't open is left out with no error, so before saying a file isn't there, ask for the folder it would be in.`,
         adminSettingsGuidance(
           "the Mac's own bash, not your shell",
           "[Open Date & Time settings](x-apple.systempreferences:com.apple.Date-Time-Settings.extension), and a Privacy & Security pane by its anchor, `x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone`",

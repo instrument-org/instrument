@@ -100,6 +100,7 @@ interface MacModule {
 /** The Mac's own apps whose data has privacy settings of its own, by bundle id. */
 const APP_DATA_KINDS: Record<string, DataKind> = {
   "com.apple.AddressBook": "contacts",
+  "com.apple.Music": "music",
   "com.apple.Photos": "photos",
   "com.apple.iCal": "calendars",
   "com.apple.reminders": "reminders",
@@ -107,7 +108,7 @@ const APP_DATA_KINDS: Record<string, DataKind> = {
 
 /**
  * Where macOS stands on the app reaching `target`: Calendar, Reminders,
- * Contacts and Photos by their data's privacy settings (the helper), any other app by
+ * Contacts, Photos and Music by their data's privacy settings (the helper), any other app by
  * whether it may be controlled (the module, since the app's own process
  * holds the Apple Events entitlement). `request` raises the prompt nobody
  * answered yet and waits for the answer. A running app alone is answered
@@ -415,7 +416,12 @@ export async function requestNotifications(): Promise<{
   return "error" in answer ? { error: answer.error, granted: false } : answer;
 }
 
-export type DataKind = "calendars" | "contacts" | "photos" | "reminders";
+export type DataKind =
+  | "calendars"
+  | "contacts"
+  | "music"
+  | "photos"
+  | "reminders";
 
 const DataAccessSchema = z.object({
   status: z.enum([

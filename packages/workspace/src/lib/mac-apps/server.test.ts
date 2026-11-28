@@ -267,6 +267,34 @@ describe("Photos", () => {
   });
 });
 
+describe("Music", () => {
+  it.each([
+    ["list_playlists", {}, ["playlists"]],
+    ["find_songs", {}, ["songs", "--limit", "50"]],
+    [
+      "find_songs",
+      { kind: "music video", playlist: "Running", sort: "plays" },
+      [
+        "songs",
+        "--kind",
+        "music video",
+        "--playlist",
+        "Running",
+        "--sort",
+        "plays",
+        "--limit",
+        "50",
+      ],
+    ],
+  ])("%s %j", async (tool, args, expected) => {
+    const { backend, helper } = recording(ok("[]"));
+    const client = await connect("apple-music", backend);
+    const result = await client.callTool({ arguments: args, name: tool });
+    expect(result.isError).toBeFalsy();
+    expect(helper).toEqual([expected]);
+  });
+});
+
 describe("a stopped call", () => {
   it("aborts the helper's run when the caller's signal does", async () => {
     let started: () => void = () => {};

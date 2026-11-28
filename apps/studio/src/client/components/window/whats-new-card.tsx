@@ -25,7 +25,7 @@ export function WhatsNewCard() {
   }
   const content = updateCardOf({
     from: update.from,
-    now: releases.dataUpdatedAt || Date.now(),
+    now: releases.dataUpdatedAt,
     releases: releases.data?.releases,
     restarted: update.restarted,
     to: update.to,

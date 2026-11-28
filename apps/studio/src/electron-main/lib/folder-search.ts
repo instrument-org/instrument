@@ -59,12 +59,12 @@ export function walkForSearch({
     signal: controller.signal,
     ...(skips ? { skips } : {}),
   }).catch(() => null);
-  const walk = { controller, walked };
-  walks.set(walkId, walk);
+  const started = { controller, walked };
+  walks.set(walkId, started);
   // A walk that could not read `root` or stalled, as it does while macOS's
   // privacy prompt for the folder is up, is walked again on the next keystroke.
   void walked.then((result) => {
-    if ((!result || result.stalled) && walks.get(walkId) === walk) {
+    if ((!result || result.stalled) && walks.get(walkId) === started) {
       walks.delete(walkId);
     }
   });

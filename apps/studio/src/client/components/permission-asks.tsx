@@ -1294,11 +1294,13 @@ export function PermissionAnswerNote({
           : data.answer !== "declined" && data.through === "macos"
             ? // oxlint-disable-next-line studio/no-os-words -- only macOS's own prompt writes through: macos
               `Your Mac now lets Instrument use ${shown}.`
-            : data.answer === "allowed"
-              ? `You allowed ${shown} in this chat.`
-              : data.answer === "always"
-                ? `You allowed ${shown} for every chat.`
-                : `You didn’t allow ${shown} in this chat.`}
+            : data.answer === "allowed" && data.home
+              ? "You allowed your home folder in this chat."
+              : data.answer === "allowed"
+                ? `You allowed ${shown} in this chat.`
+                : data.answer === "always"
+                  ? `You allowed ${shown} for every chat.`
+                  : `You didn’t allow ${shown} in this chat.`}
       </span>
       {data.answer === "always" ? (
         // Where an answer for every chat is taken back.

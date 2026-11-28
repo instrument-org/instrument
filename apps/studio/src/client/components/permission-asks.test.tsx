@@ -548,6 +548,27 @@ describe("an admin command's card", () => {
   });
 });
 
+describe("a home file's answer row", () => {
+  it.each([
+    [{}, "You allowed “notes.txt” in this chat."],
+    [{ home: true }, "You allowed your home folder in this chat."],
+  ] as const)("reads %o as %s", (given, line) => {
+    render(
+      <PermissionAnswerNote
+        data={{
+          answer: "allowed",
+          ask: "ask-1",
+          file: true,
+          kind: "folder",
+          target: "/Users/sam/notes.txt",
+          ...given,
+        }}
+      />,
+    );
+    expect(screen.getByText(line)).toBeDefined();
+  });
+});
+
 describe("an admin command's answer row", () => {
   const command = "systemsetup -settimezone America/New_York";
 

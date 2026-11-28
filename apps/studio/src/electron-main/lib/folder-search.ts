@@ -32,7 +32,7 @@ const walks = new Map<
  * search starts and kept for its every keystroke after: `root` itself, with
  * the folders it steps over left out, and then each of `also` (folders the
  * person let the search into) on its own, listed under `root` as where they
- * are. Null when `root` cannot be read.
+ * are. Null when `root` cannot be read. A walk that stalled is not kept.
  */
 export function walkForSearch({
   also,
@@ -59,7 +59,15 @@ export function walkForSearch({
     signal: controller.signal,
     ...(skips ? { skips } : {}),
   }).catch(() => null);
-  walks.set(walkId, { controller, walked });
+  const walk = { controller, walked };
+  walks.set(walkId, walk);
+  // A walk that could not read `root` or stalled, as it does while macOS's
+  // privacy prompt for the folder is up, is walked again on the next keystroke.
+  void walked.then((result) => {
+    if ((!result || result.stalled) && walks.get(walkId) === walk) {
+      walks.delete(walkId);
+    }
+  });
   for (const [oldest, walk] of walks) {
     if (walks.size <= WALKS_KEPT) break;
     walk.controller.abort();
@@ -78,7 +86,7 @@ async function walkAll({
   root: string;
   signal: AbortSignal;
   skips?: ReadonlySet<string>;
-}): Promise<null | Walked> {
+}): Promise<null | (Walked & { stalled: boolean })> {
   const [walk, ...more] = await Promise.all([
     walkFolder(root, { signal, ...(skips ? { skips } : {}) }),
     ...also.map((folder) => walkFolder(folder, { signal, skips: new Set() })),
@@ -105,6 +113,7 @@ async function walkAll({
   return {
     entries: entries.map((entry) => ({ entry, name: foldName(entry.name) })),
     notSearched: walk.notSearched.filter((folder) => !walkedInto.has(folder)),
+    stalled: [walk, ...more].some((each) => each?.stalledAt !== undefined),
   };
 }
 

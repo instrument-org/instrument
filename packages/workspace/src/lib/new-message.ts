@@ -23,6 +23,7 @@ import { layoutParts } from "./group-layout-parts";
 import { goesUnsaid } from "./state-notes";
 import { readWorkspaceInstructions } from "./workspace-instructions";
 import { detectDateChange } from "./date-change";
+import { detectDiskSpaceChange } from "./disk-space";
 import { detectEnvironmentChange } from "./environment";
 import { ChatReads } from "./chat-reads";
 import { detectMessageGap } from "./message-gap";
@@ -277,6 +278,19 @@ export async function newMessage({
   const dateChange = detectDateChange({ history, messageId, sessionId });
   if (dateChange) {
     parts.push(dateChange);
+  }
+
+  // A disk the chat writes to running low is something no command shows
+  // until one fails, so it is said once it crosses the line, and once again
+  // when it has room.
+  const diskSpace = await detectDiskSpaceChange({
+    chatId,
+    history,
+    messageId,
+    sessionId,
+  });
+  if (diskSpace) {
+    parts.push(diskSpace);
   }
 
   // The session context names the computer it started on and is never

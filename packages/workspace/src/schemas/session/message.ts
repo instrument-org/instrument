@@ -28,6 +28,7 @@ import { asksModelNote } from "../../model-text/notes/asks-model-text";
 import { folderChangesModelNote } from "../../model-text/notes/folder-changes-model-text";
 import { backgroundProcessesModelNote } from "../../model-text/notes/background-processes-model-text";
 import { dateChangeModelNote } from "../../model-text/notes/date-change-model-text";
+import { diskSpaceModelNote } from "../../model-text/notes/disk-space-model-text";
 import { environmentChangeModelNote } from "../../model-text/context/environment-model-text";
 import {
   undoneChatsModelNote,
@@ -845,6 +846,7 @@ const USER_TURN_NOTES = [
     `;
   }),
   noted("dateChange", ({ data }) => dateChangeModelNote(data)),
+  noted("diskSpace", ({ data }) => diskSpaceModelNote(data)),
   noted("environmentChange", ({ data }) => environmentChangeModelNote(data)),
   noted("messageGap", ({ data }) => messageGapModelNote(data)),
   noted("backgroundProcesses", ({ data }) =>

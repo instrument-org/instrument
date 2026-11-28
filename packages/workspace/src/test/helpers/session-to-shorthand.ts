@@ -170,6 +170,12 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-dateChange": {
       return `<data-dateChange date="${part.data.date}" />`;
     }
+    case "data-diskSpace": {
+      const disks = part.data.disks
+        .map((disk) => `${disk.folder}:${disk.low ? "low" : "ok"}`)
+        .join(" ");
+      return `<data-diskSpace disks="${disks}" />`;
+    }
     case "data-environmentChange": {
       const facts = Object.entries(part.data)
         .map(([fact, value]) => `${fact}="${value}"`)

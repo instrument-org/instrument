@@ -21,6 +21,9 @@ import {
   withAppGuideHandOffs,
 } from "../lib/apps/guide-hand-off";
 import { ampersandUse } from "../lib/background-ampersand";
+import { disksAfterFailure } from "../lib/disk-space";
+import { diskSpaceLine } from "../model-text/notes/disk-space-model-text";
+import { DiskSpaceSchema } from "../schemas/disk-space";
 import {
   type BackgroundProcessInfo,
   type BackgroundRunHandle,
@@ -256,6 +259,11 @@ const bashOutputSchema = z.object({
   command: z.string(),
   commands: z.array(z.string()),
   durationMs: z.number().default(0),
+  /**
+   * The disks the chat writes to, named beside a call that exited non-zero
+   * when one was nearly full or its output said a disk was full.
+   */
+  diskSpace: z.array(DiskSpaceSchema).optional(),
   /** Absent when the command was still running when the call returned. */
   exitCode: z.number().optional(),
   /** The cards the call's commands raised for the person to answer, by their ids. */
@@ -748,6 +756,10 @@ const bashCapability = defineCapability({
         const jobsEnded = endedJobsOf(sessionId);
         const pageDownloads =
           pageDownloadsNote({ sessionId })?.trimEnd().split("\n") ?? [];
+        const diskSpace =
+          outcome.exitCode === 0
+            ? []
+            : await disksAfterFailure(chatId, outcome.output);
 
         return ok({
           ...(guidesShown.length > 0 ? { appGuides: guidesShown } : {}),
@@ -756,6 +768,7 @@ const bashCapability = defineCapability({
           ...(browserSkill ? { browserSkill } : {}),
           command: input.command,
           commands,
+          ...(diskSpace.length > 0 ? { diskSpace } : {}),
           durationMs,
           exitCode: outcome.exitCode,
           ...(handOffs.length > 0 ? { handOffs } : {}),
@@ -936,6 +949,7 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       ...(output.browserNews ? ["", ...output.browserNews] : []),
       ...(output.jobsEnded ? ["", ...output.jobsEnded] : []),
       ...(output.pageDownloads ? ["", ...output.pageDownloads] : []),
+      ...(output.diskSpace ? ["", ...output.diskSpace.map(diskSpaceLine)] : []),
     ];
     // Ahead of the page, since whether the user sees it is what a reply
     // about it turns on.

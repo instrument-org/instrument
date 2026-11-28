@@ -5,6 +5,7 @@ import { BookmarkChangeSchema } from "../bookmark-change";
 
 import { ChatIdSchema } from "../chat-id";
 import { DeviceIdSchema } from "../device-id";
+import { DiskSpaceSchema } from "../disk-space";
 import { EnvironmentChangeSchema } from "../environment";
 import { LayoutChangeSchema, LayoutSnapshotSchema } from "../group-layout";
 import {
@@ -42,6 +43,7 @@ export namespace SessionMessageDataPart {
     "chatChanges",
     "contextRollover",
     "dateChange",
+    "diskSpace",
     "environmentChange",
     "fileChanges",
     "fileVersions",
@@ -174,6 +176,7 @@ export namespace SessionMessageDataPart {
     // summarizing compaction it would be describing.
     contextRollover: { author: "any", cadence: "event", shown: "dev" },
     dateChange: { author: "any", cadence: "event", shown: "dev" },
+    diskSpace: { author: "any", cadence: "diff", shown: "dev" },
     environmentChange: { author: "any", cadence: "diff", shown: "dev" },
     // Retired, and shown to everyone rather than to developers, which is the
     // opposite of where it ended up before it was deleted. It was demoted to
@@ -1787,6 +1790,18 @@ export namespace SessionMessageDataPart {
   export type DateChangeDataPart = z.output<typeof DateChangeDataPartSchema>;
 
   /**
+   * The disks the chat works on whose free space crossed a line since the
+   * session was last told, measured when the message was sent: one that fell
+   * low (`lowDiskBelow`), or one told low that has room again. Each at what it
+   * had then; `low` is which way it crossed.
+   */
+  const DiskSpaceDataPartSchema = z.object({
+    disks: z.array(DiskSpaceSchema.extend({ low: z.boolean() })).min(1),
+  });
+
+  export type DiskSpaceDataPart = z.output<typeof DiskSpaceDataPartSchema>;
+
+  /**
    * The facts about the computer that differ from what the session was last
    * told, each at its new value, written to the user message sent after the
    * change: the chat moved to another computer, the OS updated, the time zone
@@ -2101,6 +2116,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.requestNote]: RequestNoteDataPartSchema,
     [NameSchema.enum.contextRollover]: ContextRolloverDataPartSchema,
     [NameSchema.enum.dateChange]: DateChangeDataPartSchema,
+    [NameSchema.enum.diskSpace]: DiskSpaceDataPartSchema,
     [NameSchema.enum.environmentChange]: EnvironmentChangeDataPartSchema,
     [NameSchema.enum.fileChanges]: FileChangesDataPartSchema,
     [NameSchema.enum.fileVersions]: FileVersionsDataPartSchema,

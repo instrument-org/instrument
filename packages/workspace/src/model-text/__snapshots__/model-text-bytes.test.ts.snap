@@ -2216,6 +2216,8 @@ exports[`the exported text constants > contextBudgetNotice 1`] = `{}`;
 
 exports[`the exported text constants > dateChange 1`] = `{}`;
 
+exports[`the exported text constants > diskSpace 1`] = `{}`;
+
 exports[`the exported text constants > environmentModelText 1`] = `{}`;
 
 exports[`the exported text constants > folderChanges 1`] = `{}`;
@@ -2567,6 +2569,21 @@ exports[`the notes a stored data part renders > dateChange 1`] = `
     "
 <instrument-system-note>
 Today is now Friday, November 6, 2026. This supersedes the current date in the system information above; that date is when this session began.
+</instrument-system-note>",
+  ],
+]
+`;
+
+exports[`the notes a stored data part renders > diskSpace 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-diskSpace",
+    "</user_message>",
+    "
+<instrument-system-note>
+The disk holding \`/Users/mac-user/.instrument/work/default/chat\` is low on space: 3.2 GB free of 494 GB.
 </instrument-system-note>",
   ],
 ]

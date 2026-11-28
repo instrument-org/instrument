@@ -18,6 +18,7 @@ import * as browserStatus from "./notes/browser-status-model-text";
 import * as buildFoldersText from "./context/build-folders-text";
 import * as contextBudgetNotice from "./request/context-budget-notice";
 import * as dateChange from "./notes/date-change-model-text";
+import * as diskSpace from "./notes/disk-space-model-text";
 import * as environmentModelText from "./context/environment-model-text";
 import * as folderChanges from "./notes/folder-changes-model-text";
 import * as fromChat from "./notes/from-chat-model-text";
@@ -200,6 +201,7 @@ const MODULES = {
   buildFoldersText,
   contextBudgetNotice,
   dateChange,
+  diskSpace,
   environmentModelText,
   folderChanges,
   fromChat,

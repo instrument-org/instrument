@@ -123,6 +123,7 @@ const MARK_OF_PART: Record<
   "data-chatContext": "chats",
   "data-contextRollover": "cut",
   "data-dateChange": "time",
+  "data-diskSpace": "computer",
   "data-environmentChange": "computer",
   "data-fileChanges": "file",
   "data-folderChanges": "folder",
@@ -275,6 +276,16 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-dateChange": {
       return named("Today's date", part.data.date);
+    }
+    case "data-diskSpace": {
+      return named(
+        "Disk space",
+        someOf(
+          part.data.disks.map(
+            (disk) => `${disk.low ? "low" : "no longer low"} at ${disk.folder}`,
+          ),
+        ),
+      );
     }
     case "data-environmentChange": {
       const [name, value] = Object.entries(part.data)[0] ?? [];

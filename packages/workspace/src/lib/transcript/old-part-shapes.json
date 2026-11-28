@@ -172,6 +172,21 @@
   },
   {
     "data": {
+      "disks": [
+        {
+          "folder": "/Users/mac-user/.instrument/work/default/chat",
+          "free": 3435973836.8,
+          "low": true,
+          "total": 530428461056
+        }
+      ]
+    },
+    "note": "as written on 2026-11-28",
+    "reads": "data-diskSpace",
+    "type": "data-diskSpace"
+  },
+  {
+    "data": {
       "computer": "A test computer"
     },
     "note": "as written on 2026-11-06",

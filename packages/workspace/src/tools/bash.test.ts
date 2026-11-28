@@ -93,6 +93,32 @@ describe("BashTool toModelOutput", () => {
     `);
   });
 
+  it("names the disk beside a failed command when it was nearly full", () => {
+    expect(
+      renderedText({
+        diskSpace: [
+          {
+            folder: "/Users/mac-user/.instrument/work/default/chat",
+            free: 212 * 1024 ** 2,
+            total: 494 * 1024 ** 3,
+          },
+        ],
+        exitCode: 1,
+        output: "ffmpeg: Error writing trailer: No space left on device\n",
+      }),
+    ).toMatchInlineSnapshot(`
+      "Exit code: 1
+
+      Command output:
+
+      ffmpeg: Error writing trailer: No space left on device
+
+      The disk holding \`/Users/mac-user/.instrument/work/default/chat\` has 212 MB free of 494 GB.
+
+      Duration: 0 ms"
+    `);
+  });
+
   it("leaves what answered each command out of the model's view", () => {
     const output = { command: "sort a", commands: ["sort"], output: "a\n" };
     expect(

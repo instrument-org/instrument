@@ -52,6 +52,16 @@ export const DATA_PART_SAMPLES = {
   chatContext: { chats: [], sentAt: 0 },
   contextRollover: { droppedMessages: 4, retainedUserMessages: 2 },
   dateChange: { date: "2026-11-06" },
+  diskSpace: {
+    disks: [
+      {
+        folder: "/Users/mac-user/.instrument/work/default/chat",
+        free: 3.2 * 1024 ** 3,
+        low: true,
+        total: 494 * 1024 ** 3,
+      },
+    ],
+  },
   environmentChange: { computer: "A test computer" },
   fileChanges: { files: [] },
   folderChanges: { added: [{ path: "/work/notes" }], removed: [] },

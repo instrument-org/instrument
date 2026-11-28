@@ -1,13 +1,17 @@
 import {
   dataAccess,
   notificationStatus,
+  pickPhotos,
   requestNotifications,
 } from "@/electron-main/lib/mac-native";
 import { getMacAppIconUrl } from "@/electron-main/lib/file-open-target";
 import { refreshNotificationsForSetup } from "@/electron-main/lib/setup-facts";
 import { showTestNotification } from "@/electron-main/lib/test-notification";
 import { base } from "@/electron-main/rpc/base";
-import { appBundleId } from "@instrument-org/workspace/electron";
+import { appBundleId, getMimeType } from "@instrument-org/workspace/electron";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { z } from "zod";
 
 /**
@@ -71,4 +75,50 @@ const appIcon = base
     };
   });
 
-export const mac = { access, appIcon, notifications };
+/**
+ * Apple's Photos picker (`pickPhotos`): the photos and videos the person
+ * chose, as bytes a message or a draft takes the way it takes a paste, in
+ * the order chosen. Empty when they cancel; null where there is no picker,
+ * off macOS or in a build without the helper. The copies the picker wrote
+ * go once read.
+ */
+const choosePhotos = base
+  .input(z.object({ title: z.string().min(1) }))
+  .output(
+    z
+      .array(
+        z.object({
+          content: z.string(),
+          filename: z.string(),
+          mimeType: z.string(),
+          size: z.number(),
+        }),
+      )
+      .nullable(),
+  )
+  .handler(async ({ input }) => {
+    const folder = await fs.mkdtemp(
+      path.join(os.tmpdir(), "instrument-photos-"),
+    );
+    try {
+      const picked = await pickPhotos({ folder, title: input.title });
+      if (picked === undefined) {
+        return null;
+      }
+      return await Promise.all(
+        picked.map(async (file) => {
+          const bytes = await fs.readFile(file.path);
+          return {
+            content: bytes.toString("base64"),
+            filename: file.name,
+            mimeType: getMimeType(file.name),
+            size: bytes.byteLength,
+          };
+        }),
+      );
+    } finally {
+      await fs.rm(folder, { force: true, recursive: true });
+    }
+  });
+
+export const mac = { access, appIcon, choosePhotos, notifications };

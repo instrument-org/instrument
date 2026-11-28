@@ -503,6 +503,37 @@ export async function finderFavorites(): Promise<string[] | undefined> {
 }
 
 /**
+ * Apple's Photos picker, from the helper, in a window over the app: the
+ * person chooses any number of photos and videos, and copies of them are
+ * written into `folder`. Takes no Photos permission. Answers the copies, in
+ * the order chosen, none when the person cancels; undefined in a build
+ * without the helper.
+ */
+export async function pickPhotos({
+  folder,
+  title,
+}: {
+  folder: string;
+  title: string;
+}): Promise<{ name: string; path: string }[] | undefined> {
+  const helper = macHelperBinPath();
+  if (helper === undefined) {
+    return undefined;
+  }
+  const { stdout } = await execFileAsync(
+    helper,
+    ["pick-photos", "--to", folder, "--title", title],
+    // As long as a person may take to choose, and to copy long videos.
+    { maxBuffer: 16 * 1024 * 1024, timeout: 60 * 60_000 },
+  );
+  return z
+    .object({
+      files: z.array(z.object({ name: z.string(), path: z.string() })),
+    })
+    .parse(JSON.parse(stdout)).files;
+}
+
+/**
  * What the Finder knows about a folder's entries beyond what `stat` says:
  * packages, hidden extensions, hidden entries and aliases. Nothing off macOS
  * or in a build without the module, which leaves the listing as `stat` has it.

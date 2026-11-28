@@ -22,6 +22,7 @@ import Foundation
 //   instrument-mac songs [--search <words>] [--artist <a>] [--album <a>] [--genre <g>] [--kind <k>] [--playlist <name>] [--sort added|played|plays] [--limit <n>]
 //   instrument-mac icloud-folders
 //   instrument-mac finder-favorites
+//   instrument-mac pick-photos --to <folder> [--title <t>]
 //
 // A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30
 // (local time), with an optional Z or offset. A calendar or list is named
@@ -490,8 +491,14 @@ case "finder-favorites":
     }
   ])
 
+// Apple's Photos picker, for the person to choose photos to hand over:
+// copies of what they choose, written into --to. No Photos permission.
+case "pick-photos":
+  guard let to = given["to"], !to.isEmpty else { fail("pick-photos takes --to <folder>.") }
+  pickPhotos(to: URL(fileURLWithPath: to), title: given["title"] ?? "Choose Photos")
+
 default:
   fail(
-    "\(command) is not a command: calendars, lists, events, reminders, add-event, add-reminder, contacts, albums, photos, export, icloud-folders, finder-favorites, or access."
+    "\(command) is not a command: calendars, lists, events, reminders, add-event, add-reminder, contacts, albums, photos, export, icloud-folders, finder-favorites, pick-photos, or access."
   )
 }

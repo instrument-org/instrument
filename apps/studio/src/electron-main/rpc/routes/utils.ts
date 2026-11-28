@@ -43,6 +43,7 @@ import {
 import { osConventionsFor } from "@/shared/os-conventions";
 import { THIRD_PARTY_LICENSES_DIR_NAME } from "@/shared/third-party-licenses";
 import { ExceptionEventSchema } from "@instrument-org/shared/exceptions";
+import { getMimeType } from "@instrument-org/workspace/electron";
 import { eventIterator } from "@orpc/server";
 import {
   app,
@@ -719,6 +720,53 @@ const showFolderPicker = base
     return selectedPath ? { path: selectedPath } : null;
   });
 
+/**
+ * The system's open panel for files, any number at once, on the window that
+ * asked: what the person chose, each as a file a message can carry, and
+ * nothing when they cancel.
+ */
+const showFilesPicker = base
+  .input(
+    z.object({
+      /** A line the panel shows above the file list, as the folder picker's does. */
+      message: z.string().min(1).optional(),
+      /** Where the panel opens. */
+      startingAt: HostPathSchema.optional(),
+    }),
+  )
+  .output(
+    z.array(
+      z.object({
+        filename: z.string(),
+        mimeType: z.string(),
+        path: z.string(),
+        size: z.number(),
+      }),
+    ),
+  )
+  .handler(async ({ context, input }) => {
+    const parentWindow = getCallingWindow(context.webContentsId);
+    const options = {
+      ...(input.startingAt ? { defaultPath: input.startingAt } : {}),
+      ...(input.message ? { message: input.message } : {}),
+      properties: ["openFile", "multiSelections"] as const,
+    } satisfies Electron.OpenDialogOptions;
+    const result = await (parentWindow
+      ? dialog.showOpenDialog(parentWindow, options)
+      : dialog.showOpenDialog(options));
+    if (result.canceled) {
+      return [];
+    }
+    return Promise.all(
+      result.filePaths.map(async (filePath) => ({
+        filename: path.basename(filePath),
+        mimeType: getMimeType(filePath),
+        path: filePath,
+        size: (await fs.stat(filePath)).size,
+      })),
+    );
+  });
+
 export const utils = {
   approveWindowClose,
   browserOpenTarget,
@@ -746,6 +794,7 @@ export const utils = {
   shareText,
   showContextMenu,
   showFileInFolder,
+  showFilesPicker,
   showFolderPicker,
   showTrafficLights,
   syncZoom,

@@ -327,6 +327,49 @@ describe("notices", () => {
     expect(notices.updateCard()).toMatchObject({ to: "2.0.0-beta.108" });
   });
 
+  it("puts a quiet notice in the bell while a disk is low, once each time it runs low", async () => {
+    const GB = 1024 ** 3;
+    const disk = (free: number) => ({
+      folder: "/workspace",
+      free: free * GB,
+      total: 500 * GB,
+    });
+    const notices = await load();
+
+    notices.noteDiskSpace([disk(80)]);
+    expect(notices.listNotices()).toEqual([]);
+
+    notices.noteDiskSpace([disk(3.2)]);
+    const [low] = notices.listNotices();
+    expect(low).toMatchObject({
+      body: "3.2 GB of 500 GB is free. Chats can fail to save files until you free up space.",
+      severity: "info",
+      title: "Your disk is almost full",
+    });
+    expect(notices.claimNoticeToast(low?.id ?? "")).toBe(false);
+
+    // Still low, and over the line but under twice it: the same notice,
+    // with the space as it is now.
+    notices.noteDiskSpace([disk(7)]);
+    expect(notices.listNotices()).toMatchObject([
+      { body: expect.stringContaining("7.0 GB"), id: low?.id },
+    ]);
+
+    notices.dismissNotice(low?.id ?? "");
+    notices.noteDiskSpace([disk(2)]);
+    expect(notices.listNotices()).toEqual([]);
+
+    // Runs low again later: a new notice, whatever was done with the last.
+    notices.noteDiskSpace([disk(12)]);
+    vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ["Date"] });
+    notices.noteDiskSpace([disk(4)]);
+    vi.useRealTimers();
+    expect(notices.listNotices()).toMatchObject([
+      { title: "Your disk is almost full" },
+    ]);
+    expect(notices.listNotices()[0]?.id).not.toBe(low?.id);
+  });
+
   it("warns loudly while the agent's programs have no sandbox, and comes back with the next build", async () => {
     const notices = await load();
     sandbox.off = "user-namespaces-closed";

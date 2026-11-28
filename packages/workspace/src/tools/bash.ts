@@ -21,7 +21,7 @@ import {
   withAppGuideHandOffs,
 } from "../lib/apps/guide-hand-off";
 import { ampersandUse } from "../lib/background-ampersand";
-import { disksAfterFailure } from "../lib/disk-space";
+import { disksAfterFailure } from "../lib/chat-disk-space";
 import { diskSpaceLine } from "../model-text/notes/disk-space-model-text";
 import { DiskSpaceSchema } from "../schemas/disk-space";
 import {

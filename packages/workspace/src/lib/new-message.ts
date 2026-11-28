@@ -23,7 +23,7 @@ import { layoutParts } from "./group-layout-parts";
 import { goesUnsaid } from "./state-notes";
 import { readWorkspaceInstructions } from "./workspace-instructions";
 import { detectDateChange } from "./date-change";
-import { detectDiskSpaceChange } from "./disk-space";
+import { detectDiskSpaceChange } from "./chat-disk-space";
 import { detectEnvironmentChange } from "./environment";
 import { ChatReads } from "./chat-reads";
 import { detectMessageGap } from "./message-gap";

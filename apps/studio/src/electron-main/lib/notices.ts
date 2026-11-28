@@ -25,6 +25,12 @@ import {
 import { modelNameFromURI, readModelURI } from "@instrument-org/ai-gateway";
 import { APP_NAME, BROWSER_SANDBOX_OFF_URL } from "@instrument-org/shared";
 import {
+  diskSizeText,
+  type DiskSpace,
+  diskSpaceOf,
+  isLowOnSpace,
+} from "@instrument-org/workspace/disk-space";
+import {
   nativeSandboxOff,
   type SandboxOff,
 } from "@instrument-org/workspace/electron";
@@ -32,6 +38,10 @@ import { app } from "electron";
 import path from "node:path";
 
 import { createScopedLogger } from "./electron-logger";
+import {
+  getWorkspaceFolder,
+  workspaceWorkFoldersDir,
+} from "./get-workspace-folder";
 
 const log = createScopedLogger("Notices");
 
@@ -121,11 +131,28 @@ export function fetchNotices(): Promise<void> {
   return inFlight;
 }
 
+/** How often the disks are measured again: cheap, and space goes slowly. */
+const DISK_CHECK_MS = 10 * 60 * 1000;
+
 /**
  * Asks at launch and then every `pollAfter` seconds, and again when the
- * window comes back after the answer has gone stale.
+ * window comes back after the answer has gone stale. Measures the disks
+ * holding the workspace and its chats' work folders at launch and every few
+ * minutes, for the notice that one is almost full (`noteDiskSpace`).
  */
 export function startNotices() {
+  const checkDisks = async () => {
+    try {
+      noteDiskSpace(
+        await diskSpaceOf([getWorkspaceFolder(), workspaceWorkFoldersDir()]),
+      );
+    } catch (error) {
+      log.warn("Could not measure the disks", error);
+    }
+  };
+  void checkDisks();
+  setInterval(() => void checkDisks(), DISK_CHECK_MS).unref();
+
   const schedule = () => {
     clearTimeout(pollTimer);
     const seconds = Math.max(
@@ -164,7 +191,10 @@ export function listNotices(now = Date.now()): BellNotice[] {
   if (chromiumSandboxOff()) {
     all.push(browserSandboxOffNotice());
   }
-  const { chatsLeftBehind, startedOver } = getNoticesStore().store;
+  const { chatsLeftBehind, diskLow, startedOver } = getNoticesStore().store;
+  if (diskLow) {
+    all.push(diskLowNotice(diskLow));
+  }
   if (chatsLeftBehind) {
     all.push(chatsLeftBehindNotice(chatsLeftBehind));
   }
@@ -453,6 +483,62 @@ function startedOverNotice({
     severity: "important",
     title: "Your chats weren't in your folder",
   };
+}
+
+/** The page of the system's settings that frees up space, where there is one. */
+const STORAGE_SETTINGS: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: "x-apple.systempreferences:com.apple.settings.Storage",
+  win32: "ms-settings:storagesense",
+};
+
+/**
+ * A disk the app writes to is low on space. Only a dot on the bell, never a
+ * toast: it says so once each time the disk runs low, and goes by itself once
+ * there is room again. Its id carries when it ran low, so dismissing it holds
+ * until then.
+ */
+function diskLowNotice({
+  at,
+  free,
+  total,
+}: NonNullable<NoticesStore["diskLow"]>): Omit<BellNotice, "seen"> {
+  const storage = STORAGE_SETTINGS[process.platform];
+  return {
+    ...(storage && { action: { label: "Manage Storage", url: storage } }),
+    body: `${diskSizeText(free)} of ${diskSizeText(total)} is free. Chats can fail to save files until you free up space.`,
+    id: `disk-low-${at}`,
+    kind: "announcement",
+    publishedAt: new Date(at).toISOString(),
+    severity: "info",
+    title: "Your disk is almost full",
+  };
+}
+
+/**
+ * Records the disks the app writes to as just measured: the lowest one that
+ * is low on space, or none once every one has room again. A disk counted
+ * low stays low until it has twice the line free (`isLowOnSpace`).
+ */
+export function noteDiskSpace(disks: readonly DiskSpace[]): void {
+  const held = getNoticesStore().store.diskLow;
+  const low = disks
+    .filter((disk) => isLowOnSpace(disk, held !== undefined))
+    .toSorted((a, b) => a.free - b.free)
+    .at(0);
+  if (low === undefined) {
+    if (held) {
+      getNoticesStore().delete("diskLow");
+    }
+    return;
+  }
+  if (held?.free === low.free && held.total === low.total) {
+    return;
+  }
+  getNoticesStore().set("diskLow", {
+    at: held?.at ?? Date.now(),
+    free: low.free,
+    total: low.total,
+  });
 }
 
 /** Records that the launch opened `dir` with no `.instrument/` in it. */

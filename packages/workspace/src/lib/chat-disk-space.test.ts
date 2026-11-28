@@ -12,7 +12,8 @@ import { chatFor } from "../test/helpers/chat-record";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { writeMessage } from "../test/helpers/told-history";
 import { ChatReads } from "./chat-reads";
-import { diskSpaceChanges, diskSpaceOf, disksAfterFailure } from "./disk-space";
+import { diskSpaceChanges, disksAfterFailure } from "./chat-disk-space";
+import { diskSpaceOf } from "./disk-space";
 
 const GB = 1024 ** 3;
 const sessionId = StoreId.newSessionId();

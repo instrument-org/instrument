@@ -1792,7 +1792,7 @@ export namespace SessionMessageDataPart {
   /**
    * The disks the chat works on whose free space crossed a line since the
    * session was last told, measured when the message was sent: one that fell
-   * low (`lowDiskBelow`), or one told low that has room again. Each at what it
+   * low (`isLowOnSpace`), or one told low that has room again. Each at what it
    * had then; `low` is which way it crossed.
    */
   const DiskSpaceDataPartSchema = z.object({

@@ -35,6 +35,15 @@ const NoticesStoreSchema = z.object({
     .object({ at: z.number(), count: z.number().min(1) })
     .optional()
     .catch(undefined),
+  /**
+   * A disk the app writes to that is low on space, as last measured, and
+   * since when. One slot: the lowest such disk, cleared once it has room
+   * again, so the next time it runs low is a new notice.
+   */
+  diskLow: z
+    .object({ at: z.number(), free: z.number(), total: z.number() })
+    .optional()
+    .catch(undefined),
   etag: z.string().optional(),
   /**
    * The last workspace folder a launch opened with no `.instrument/` in it,

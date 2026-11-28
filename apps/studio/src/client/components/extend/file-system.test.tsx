@@ -980,6 +980,44 @@ describe("FileSystem", () => {
       expect(screen.queryByText(/searched/)).toBeNull();
     });
 
+    it("names a match's folder in a place the sidebar names by that name", () => {
+      // Wide enough for the table, whose Folder column a search adds.
+      const width = vi
+        .spyOn(HTMLElement.prototype, "clientWidth", "get")
+        .mockReturnValue(1200);
+      onTestFinished(() => {
+        width.mockRestore();
+      });
+      renderWithProviders(
+        <FileSystem
+          defaultSearch="plan"
+          defaultView="columns"
+          items={FOLDERS}
+          searchResults={{
+            items: [
+              {
+                kind: "file",
+                path: "Library/Mobile Documents/com~apple~CloudDocs/Wireframes/plan.html",
+              },
+              { kind: "file", path: "deep/plan.txt" },
+            ],
+            asks: [],
+            places: [
+              {
+                name: "iCloud Drive",
+                path: "Library/Mobile Documents/com~apple~CloudDocs/",
+              },
+            ],
+          }}
+          searchResultsPending={false}
+        />,
+      );
+
+      expect(screen.getByText("iCloud Drive/Wireframes")).toBeTruthy();
+      expect(screen.getByText("deep")).toBeTruthy();
+      expect(screen.queryByText(/Mobile Documents/)).toBeNull();
+    });
+
     it("names the folders it stepped over when nothing is found, with a way into each", () => {
       const onAllowFolder = vi.fn(() => Promise.resolve());
       const onOpenPrivacySettings = vi.fn();

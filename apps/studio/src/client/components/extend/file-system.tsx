@@ -505,6 +505,11 @@ export type FileSystemProps = {
       searchIn?: boolean;
     }>;
     items: readonly FileSystemItem[];
+    /**
+     * The places under the folder searched that the Folder column names the
+     * way the sidebar does (iCloud Drive), by path the way `items` has them.
+     */
+    places?: readonly SearchPlace[];
   };
   /** Called to let the search into a folder it stepped over, by its `hostPath`; the search reads again once it settles. */
   onAllowFolder?: (hostPath: string) => Promise<unknown>;
@@ -3563,6 +3568,7 @@ export function FileSystem({
     };
   });
   const viewProps: FileSystemViewProps = {
+    ...(searchResults?.places ? { searchPlaces: searchResults.places } : {}),
     attachedStagePaths,
     besideClosing,
     besideOpenPath,
@@ -4572,6 +4578,8 @@ type TreeExpansion = {
 };
 
 type FileSystemViewProps = {
+  /** The places a search's Folder column names; see `searchResults.places`. */
+  searchPlaces?: readonly SearchPlace[];
   besideOpenPath: string | undefined;
   /** Pooled paths currently attached to the DOM (reveal instantly). */
   attachedStagePaths: string[];
@@ -4821,6 +4829,8 @@ function FileSystemStatusBar({
   );
 }
 type FolderAsks = NonNullable<FileSystemProps["searchResults"]>["asks"];
+/** A place the sidebar names, under the folder a search started from. */
+type SearchPlace = { name: string; path: string };
 
 /**
  * A search that found nothing, and the folders it stepped over, each with a
@@ -5590,8 +5600,14 @@ function listCellText(
   {
     currentPath = "",
     isDayNamed = false,
+    places = [],
     short = false,
-  }: { currentPath?: string; isDayNamed?: boolean; short?: boolean } = {},
+  }: {
+    currentPath?: string;
+    isDayNamed?: boolean;
+    places?: readonly SearchPlace[] | undefined;
+    short?: boolean;
+  } = {},
 ) {
   const formatDate = (value: string | undefined) =>
     short ? formatShortListDate(value, { isDayNamed }) : formatListDate(value);
@@ -5600,10 +5616,17 @@ function listCellText(
       return formatDate(entry.createdAt);
     }
     case "folder": {
-      // The folder searched itself is no folder below it.
-      return (
-        entry.parentPath.slice(currentPath.length).replace(/\/$/, "") || "--"
-      );
+      // A place the sidebar names is said by that name, the rest of the way
+      // after it; the folder searched itself is no folder below it.
+      const place = places
+        .filter((each) => entry.parentPath.startsWith(each.path))
+        .toSorted((a, b) => b.path.length - a.path.length)[0];
+      return place
+        ? `${place.name}/${entry.parentPath.slice(place.path.length)}`.replace(
+            /\/$/,
+            "",
+          )
+        : entry.parentPath.slice(currentPath.length).replace(/\/$/, "") || "--";
     }
     case "kind": {
       return entryKindLabel(entry);
@@ -5849,6 +5872,7 @@ function FileSystemTableView({
   renderUnreadable,
   rowGestures,
   isSearching,
+  searchPlaces,
   selectedPath,
   selection,
   sort,
@@ -6446,6 +6470,7 @@ function FileSystemTableView({
                         >
                           {listCellText(entry, column.key, {
                             currentPath,
+                            places: searchPlaces,
                             // Its group's heading names the day by the
                             // date this column shows.
                             isDayNamed:

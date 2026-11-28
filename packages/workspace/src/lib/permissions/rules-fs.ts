@@ -250,7 +250,7 @@ function homeRefusal(
     last === undefined
       ? ""
       : `, such as ${examples.length > 0 ? `${examples.join(", ")} or ${last}` : last}`;
-  return `${shown(home)} is the home folder, which can't be asked for whole. You can already list it and read the files directly in it. To look inside one of its folders that asks first${named}, ask for that one. If none of them is likely, call ${TOOL_NAMES.pickFiles}.`;
+  return `${shown(home)} is the home folder, which can't be asked for whole. You can already list it and read the files directly in it; to change one of those files, ask for that file. To look inside one of its folders that asks first${named}, ask for that one. If none of them is likely, call ${TOOL_NAMES.pickFiles}.`;
 }
 
 /**

@@ -90,7 +90,7 @@ describe("ask_permission", () => {
           "state": "refused",
         },
         "~": {
-          "message": ""~" is the home folder, which can't be asked for whole. You can already list it and read the files directly in it. To look inside one of its folders that asks first, such as "~/Documents", "~/Desktop" or "~/Downloads", ask for that one. If none of them is likely, call pick_files.",
+          "message": ""~" is the home folder, which can't be asked for whole. You can already list it and read the files directly in it; to change one of those files, ask for that file. To look inside one of its folders that asks first, such as "~/Documents", "~/Desktop" or "~/Downloads", ask for that one. If none of them is likely, call pick_files.",
           "state": "refused",
           "why": "Instrument never asks for your whole home folder or a whole disk.",
         },

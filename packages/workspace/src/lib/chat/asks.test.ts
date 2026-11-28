@@ -125,10 +125,10 @@ it("never asks for the home folder whole, and asks for a file directly in it alo
           sessionId: StoreId.newSessionId(),
         },
       },
-      spell: (hostPath) => hostPath.replace(home, "~"),
+      spell: (spelled) => spelled.replace(home, "~"),
     });
   expect(refusalFor(home, true)).toBe(
-    `"~" is the home folder, which can't be asked for whole. You can already list it and read the files directly in it. To look inside one of its folders that asks first, such as "~/Documents", "~/Desktop" or "~/Downloads", ask for that one. If none of them is likely, call pick_files.`,
+    `"~" is the home folder, which can't be asked for whole. You can already list it and read the files directly in it; to change one of those files, ask for that file. To look inside one of its folders that asks first, such as "~/Documents", "~/Desktop" or "~/Downloads", ask for that one. If none of them is likely, call pick_files.`,
   );
   expect(refusalFor(path.join(home, "notes.md"), false)).toBe(
     `"~/notes.md" needs the person's yes. If the work needs it, ask for "~/notes.md" with ask_permission.`,

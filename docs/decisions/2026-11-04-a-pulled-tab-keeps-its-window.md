@@ -1,5 +1,7 @@
 # A pulled tab keeps its window
 
+> Partly superseded by [The spare window opens with the first tab pulled off its row](2026-11-28-the-spare-window-opens-with-the-first-tab-pulled.md) (2026-11-28): no hidden renderer runs until a session first pulls a tab off its row.
+
 ## Context
 
 Each window is its own renderer, a tab's state lives in that renderer, and a `<webview>` cannot change renderers without reloading. So a tab torn off into a new renderer loses what a person cares about most, the words typed into its page, and the new window takes a moment to draw, which a picture of it can only partly hide.

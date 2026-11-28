@@ -169,6 +169,7 @@ vi.mock("@/electron-main/windows/app-window", () => ({
       (window) => window.name === id,
     ),
   appWindowIdOfWindow: (window: { name: string }) => window.name,
+  canTakeSpareWindow: () => state.spare !== null,
   cascadedBounds: () => ({ ...BOUNDS, x: 126, y: 126 }),
   closeEmptiedWindow,
   getAppWindows: () => state.appWindows,
@@ -185,7 +186,8 @@ vi.mock("@/electron-main/windows/app-window", () => ({
     key: string,
     landing: unknown,
   ) => {
-    if (!state.listening) {
+    const isSpareNotUp = state.spare?.window === window && !state.spare.isUp;
+    if (!state.listening || isSpareNotUp) {
       return false;
     }
     state.sent.push({ key, landing, to: window.name });
@@ -314,6 +316,20 @@ function moveTo(point: { x: number; y: number }, isOffRow = true) {
   vi.advanceTimersByTime(8);
 }
 
+/** The spare as a drag that found none waiting has it: opened only now, its page still loading. */
+function openedOnlyNow() {
+  const { spare } = state;
+  if (!spare) {
+    throw new Error("No spare is set up");
+  }
+  spare.isUp = false;
+  return {
+    comeUp: () => {
+      spare.isUp = true;
+    },
+  };
+}
+
 /** Lets what waits on a window having drawn go through. */
 async function settle() {
   await vi.advanceTimersByTimeAsync(500);
@@ -373,13 +389,34 @@ afterEach(async () => {
 });
 
 describe("a tab being dragged", () => {
-  it("costs no window along its row, and shows no picture", () => {
+  it("costs no window along its row, and shows no picture", async () => {
     expect(press()).toEqual({ collapsesOffRow: true });
     moveTo({ x: 400, y: 120 }, false);
 
     expect(picture.show).not.toHaveBeenCalled();
     expect(tabsOf("spare")).toBeUndefined();
     expect(spareWindow.visible).toBe(false);
+
+    expect(await letGo()).toEqual({ kind: "none" });
+    expect(state.taken).toBe(0);
+    expect(returnSpareWindow).not.toHaveBeenCalled();
+  });
+
+  it("takes the spare as it first leaves its row, and only once", () => {
+    press();
+    expect(state.taken).toBe(0);
+
+    moveTo(IN_THE_OPEN);
+    expect(state.taken).toBe(1);
+    moveTo({ x: 200, y: 120 }, false);
+    moveTo(IN_THE_OPEN);
+    expect(state.taken).toBe(1);
+  });
+
+  it("is refused where no spare can open", () => {
+    state.spare = null;
+    expect(press()).toEqual({ collapsesOffRow: false });
+    expect(openTabPicture).not.toHaveBeenCalled();
   });
 
   it("off its row, has its picture follow the pointer, with nothing else moving", () => {
@@ -403,6 +440,7 @@ describe("a tab being dragged", () => {
       isFirst = false;
     };
     press(withUsedPage());
+    moveTo(IN_THE_OPEN);
 
     expect(spareWindow.bounds).toEqual(from.bounds);
   });
@@ -491,6 +529,45 @@ describe("a tab let go in the open", () => {
       selectedId: "c",
       tabs: [asTab("b"), asTab("c")],
     });
+  });
+
+  it("waits for a spare opened only now to come up, with its picture standing in and nothing of the spare shown", async () => {
+    const spare = openedOnlyNow();
+    press();
+    moveTo(IN_THE_OPEN);
+    const end = endTabCarry({ canceled: false });
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(picture.growTo).toHaveBeenCalled();
+    expect(picture.close).not.toHaveBeenCalled();
+    expect(adoptSpareWindow).not.toHaveBeenCalled();
+    expect(spareWindow.opacity).toBe(0);
+
+    spare.comeUp();
+    await settle();
+    await expect(end).resolves.toEqual({ kind: "losesTab" });
+    expect(adoptSpareWindow).toHaveBeenCalledWith(state.spare);
+    expect(spareWindow.opacity).toBe(1);
+    expect(picture.close).toHaveBeenCalled();
+  });
+
+  it("with a used page, leaves its window as it is until a spare opened only now is up to stand in its place", async () => {
+    const spare = openedOnlyNow();
+    press(withUsedPage());
+    moveTo(IN_THE_OPEN);
+    const end = endTabCarry({ canceled: false });
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(spareWindow.moveTop).not.toHaveBeenCalled();
+    expect(spareWindow.opacity).toBe(0);
+    expect(tabsOf("from")).toEqual(["a", "b"]);
+    expect(from.bounds).toEqual(BOUNDS);
+
+    spare.comeUp();
+    await settle();
+    await expect(end).resolves.toEqual({ kind: "keepsTab" });
+    expect(spareWindow.moveTop).toHaveBeenCalled();
+    expect(tabsOf("from")).toEqual(["a"]);
   });
 
   it("goes full screen as the window it came from stands, which stays", async () => {
@@ -731,6 +808,41 @@ describe("a tab group's tab", () => {
       },
     ]);
     expect(adoptSpareWindow).toHaveBeenCalledWith(state.spare);
+  });
+
+  it("let go before a spare opened only now is up, waits for its page, with its picture standing in", async () => {
+    const spare = openedOnlyNow();
+    press(groupTab());
+    moveTo(IN_THE_OPEN);
+    const end = endTabCarry({ canceled: false });
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(state.sent).toEqual([]);
+    expect(picture.growTo).toHaveBeenCalled();
+    expect(picture.close).not.toHaveBeenCalled();
+    expect(adoptSpareWindow).not.toHaveBeenCalled();
+    expect(spareWindow.opacity).toBe(0);
+
+    spare.comeUp();
+    await vi.advanceTimersByTimeAsync(1500);
+    await expect(end).resolves.toEqual({ kind: "losesTab" });
+    expect(state.sent).toHaveLength(1);
+    expect(adoptSpareWindow).toHaveBeenCalledWith(state.spare);
+    expect(spareWindow.opacity).toBe(1);
+    expect(picture.close).toHaveBeenCalled();
+  });
+
+  it("goes back when a spare opened only now never comes up", async () => {
+    openedOnlyNow();
+    press(groupTab());
+    moveTo(IN_THE_OPEN);
+    const end = endTabCarry({ canceled: false });
+    await vi.advanceTimersByTimeAsync(12_000);
+
+    await expect(end).resolves.toEqual({ kind: "none" });
+    expect(adoptSpareWindow).not.toHaveBeenCalled();
+    expect(returnSpareWindow).toHaveBeenCalledTimes(1);
+    expect(picture.close).toHaveBeenCalled();
   });
 
   it("as its window's only tab, takes its window there, which closes once it lands", async () => {
@@ -1248,6 +1360,8 @@ describe("a tab moved from a menu", () => {
     expect(state.sent).toEqual([
       { id: "other", index: undefined, tab: asTab("a") },
     ]);
+    expect(state.taken).toBe(0);
+    expect(closeEmptiedWindow).not.toHaveBeenCalled();
   });
 
   it("with a used page takes on that window's strip, with the tab at its end", async () => {
@@ -1262,7 +1376,7 @@ describe("a tab moved from a menu", () => {
     await expect(
       moveTab(moving(), { id: "gone", kind: "window" }),
     ).resolves.toEqual({ kind: "none" });
-    expect(returnSpareWindow).toHaveBeenCalledTimes(1);
+    expect(state.taken).toBe(0);
   });
 });
 

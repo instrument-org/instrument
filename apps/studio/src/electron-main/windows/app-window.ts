@@ -110,6 +110,7 @@ import {
   windowWithGroupNamed,
 } from "@/electron-main/windows/tab-showing";
 import { windowsMayOpen } from "@/electron-main/windows/launch";
+import { createWaitingSpare } from "@/electron-main/windows/waiting-spare";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import { trackWindowBounds } from "@/electron-main/windows/window-bounds";
 import { folderHref } from "@/shared/computer-href";
@@ -139,10 +140,11 @@ const askingToClose = new Set<BrowserWindow>();
 const agreedToClose = new Set<BrowserWindow>();
 
 /**
- * A window kept booted and out of sight, on none of the lists above, for a tab's
- * drag to put the tabs it leaves behind in, or the tab itself. It is an ordinary
- * app window, which stands on a tab of its own until it is given others, as a
- * window coming back from a launch does.
+ * A window out of sight, on none of the lists above, for a tab's drag to put
+ * the tabs it leaves behind in, or the tab itself. It is an ordinary app
+ * window, which stands on a tab of its own until it is given others, as a
+ * window coming back from a launch does. The first drag to need one opens it,
+ * and from then one is kept booted (`waitingSpare`).
  */
 export interface SpareWindow {
   id: string;
@@ -155,10 +157,20 @@ export interface SpareWindow {
 
 /** Every spare window not yet adopted: the one waiting, and any a drag has taken. */
 const spares = new Set<SpareWindow>();
-let waitingSpare: SpareWindow | null = null;
-let spareTimer: NodeJS.Timeout | undefined;
-/** How long after a window opens, or the last spare goes, the next one starts. */
-const SPARE_DELAY_MS = 4000;
+const waitingSpare = createWaitingSpare({
+  canOpen: () => !isSetupUp() && getAppWindows().length > 0,
+  // An agent's instance keeps to the windows it is driving; a drag opens one.
+  keepsOne: () => !isDrivenInstance(),
+  open: openSpareWindow,
+  watchForStale: (renew) => {
+    powerMonitor.on("resume", renew);
+    app.on("child-process-gone", (_event, details) => {
+      if (details.type === "GPU") {
+        renew();
+      }
+    });
+  },
+});
 
 /** The windows a launch brings back once setup is out of the way. */
 let waitingForSetup: string[] = [];
@@ -779,46 +791,9 @@ function spareOf(webContentsId: number) {
   return [...spares].find((spare) => spare.webContentsId === webContentsId);
 }
 
-/**
- * Starts the waiting spare again. A window kept out of sight for hours is the
- * one likeliest to come back blank after the computer sleeps or the GPU
- * process goes, and a drag finding it so would put a blank window up.
- */
-function renewSpare() {
-  // Closing it starts another (the window's `closed`).
-  if (waitingSpare && !waitingSpare.window.isDestroyed()) {
-    waitingSpare.window.destroy();
-  }
-}
-
-let watchingForStaleSpares = false;
-
-function watchForStaleSpares() {
-  if (watchingForStaleSpares) {
-    return;
-  }
-  watchingForStaleSpares = true;
-  powerMonitor.on("resume", renewSpare);
-  app.on("child-process-gone", (_event, details) => {
-    if (details.type === "GPU") {
-      renewSpare();
-    }
-  });
-}
-
-/** Starts a spare window before long, if there is not one. */
-function keepSpareReady() {
-  // An agent's instance keeps to the windows it is driving; a drag opens one.
-  if (isDrivenInstance()) {
-    return;
-  }
-  watchForStaleSpares();
-  clearTimeout(spareTimer);
-  spareTimer = setTimeout(() => {
-    if (!waitingSpare && !isSetupUp() && getAppWindows().length > 0) {
-      waitingSpare = openSpareWindow();
-    }
-  }, SPARE_DELAY_MS);
+/** Whether a drag can have a spare window: none opens while setup is up. */
+export function canTakeSpareWindow() {
+  return !isSetupUp();
 }
 
 /**
@@ -826,14 +801,13 @@ function keepSpareReady() {
  * now, which reads what the drag writes for it as it loads.
  */
 export function takeSpareWindow(): SpareWindow | null {
-  if (isSetupUp()) {
+  if (!canTakeSpareWindow()) {
     return null;
   }
-  if (!waitingSpare?.isUp) {
+  const taken = waitingSpare.take();
+  if (!taken) {
     return openSpareWindow();
   }
-  const taken = waitingSpare;
-  waitingSpare = null;
   taken.window.setBackgroundColor(getBackgroundColor());
   setTrafficLightForZoom(taken.window, getAppZoom(), WINDOW_CARD_GAP);
   syncCaptionOverlay(taken.window, getAppZoom());
@@ -848,9 +822,9 @@ export function returnSpareWindow(taken: SpareWindow) {
   if (taken.window.isDestroyed()) {
     return;
   }
-  if (waitingSpare) {
+  if (!waitingSpare.takeBack(taken)) {
     taken.window.destroy();
-    keepSpareReady();
+    waitingSpare.keepReady();
     return;
   }
   taken.window.setIgnoreMouseEvents(false);
@@ -858,7 +832,6 @@ export function returnSpareWindow(taken: SpareWindow) {
   for (const key of windowKeptKeys(taken.id)) {
     tellWindowKeptState(taken.id, taken.window.webContents, key, undefined);
   }
-  waitingSpare = taken;
 }
 
 /** A spare window that now holds tabs of the person's: a window like any other from here. */
@@ -893,7 +866,7 @@ export function adoptSpareWindow(adopted: SpareWindow) {
   if (keepsOffScreen()) {
     putOnScreen(window, { maximized: false });
   }
-  keepSpareReady();
+  waitingSpare.keepReady();
 }
 
 /** Closes a window all of whose tabs went elsewhere. */
@@ -1176,7 +1149,7 @@ function createAppWindow(
     inFront = [window, ...inFront];
     rememberWindowInFront(id);
     publisher.publish("windows.changed", null);
-    keepSpareReady();
+    waitingSpare.keepReady();
   }
 
   const tracked = trackWindowBounds(window, id, {
@@ -1308,10 +1281,7 @@ function createAppWindow(
     if (closedSpare) {
       spares.delete(closedSpare);
     }
-    if (waitingSpare?.window === window) {
-      waitingSpare = null;
-      keepSpareReady();
-    }
+    waitingSpare.closed(window);
     openWindows.delete(id);
     inFront = inFront.filter((each) => each !== window);
     if (comingToFront === window) {
@@ -1510,7 +1480,7 @@ function watchSetup() {
       createAppWindow(id);
     }
     asks.release();
-    keepSpareReady();
+    waitingSpare.keepReady();
   });
 }
 

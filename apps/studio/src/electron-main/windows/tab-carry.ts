@@ -11,6 +11,7 @@ import {
   adoptSpareWindow,
   appWindowById,
   appWindowIdOfWindow,
+  canTakeSpareWindow,
   cascadedBounds,
   closeEmptiedWindow,
   getAppWindows,
@@ -60,6 +61,13 @@ const DRAWN_LIMIT_MS = 400;
 /** How long a window waits to have brought up every tab it was told it holds, before going ahead anyway. */
 const BRINGS_UP_LIMIT_MS = 1000;
 /**
+ * How long a release waits for the spare window's page to come up, before going
+ * ahead anyway. One that waited booted is up already. One the drag had to open
+ * is still loading, for as long as a window takes to open, which is seconds on a
+ * slow or busy computer.
+ */
+const SPARE_UP_LIMIT_MS = 10_000;
+/**
  * A window wholly covered by an opaque one counts as out of sight on macOS and
  * stops drawing, and the window under the spare has to draw itself as it will
  * stand before it comes out from under it.
@@ -100,21 +108,21 @@ export type TabCarryEnd =
   /** The tab is in another window now, and this window closes. */
   | { kind: "closes" };
 
-/** What leaves when the tab is let go, and the window it leaves behind or needs. */
-type Carrying =
-  /** The tab, rebuilt in the spare window. */
-  | { goes: "tab"; spare: SpareWindow }
-  /** The pressed window, with the spare window left in its place, or none for an only tab, which leaves nothing behind. */
-  | { goes: "window"; spare: null | SpareWindow };
-
-type Carry = Carrying & {
+interface Carry {
   /** Main reads the pointer itself and places what follows it, where a window can be placed. */
   readonly followsCursor: boolean;
   readonly from: BrowserWindow;
   readonly fromId: string;
+  /**
+   * What leaves when the tab is let go: the tab, rebuilt in the spare window, or
+   * the pressed window, with the spare window left in its place.
+   */
+  readonly goes: "tab" | "window";
   /** The point of a window under the pointer. */
   readonly grab: Point;
   isOffRow: boolean;
+  /** A window's only tab, which leaves nothing behind: its window goes with it, and it has no spare window or picture. */
+  readonly isOnlyTab: boolean;
   /** The spare window has what the drag needs it to hold. */
   isSpareDressed: boolean;
   /** Filled the work area as the drag started, which the window it leaves behind goes on doing. */
@@ -144,7 +152,12 @@ type Carry = Carrying & {
   poll: NodeJS.Timeout | null;
   /** The window's size and place short of filling the screen, which a window of its own takes. */
   readonly size: Bounds;
-};
+  /**
+   * The spare window, taken as the tab first leaves its row (`spareFor`): along
+   * its row a drag is a reorder, which costs no window.
+   */
+  spare: null | SpareWindow;
+}
 
 /** A drag that came to nothing. */
 const NONE: TabCarryEnd = { kind: "none" };
@@ -196,7 +209,7 @@ function incomingView(
   };
 }
 
-/** The drag's first state, the spare window ready, or none where there can be no drag. */
+/** The drag's first state, or none where there can be no drag. */
 function beginCarry({
   grab,
   isOffRow,
@@ -219,13 +232,11 @@ function beginCarry({
   const source = webContents.fromId(webContentsId);
   const from = source ? BrowserWindow.fromWebContents(source) : null;
   const fromId = from ? appWindowIdOfWindow(from) : undefined;
-  const spare =
-    from && fromId !== undefined && !isOnlyTab ? takeSpareWindow() : null;
   // A full-screen window stays, and with its only tab there is nothing to move.
   if (
     !from ||
     fromId === undefined ||
-    (isOnlyTab ? from.isFullScreen() : !spare)
+    (isOnlyTab ? from.isFullScreen() : !canTakeSpareWindow())
   ) {
     return null;
   }
@@ -251,15 +262,14 @@ function beginCarry({
   });
   const origin = from.getBounds();
   const started: Carry = {
-    ...(goes === "tab" && spare
-      ? { goes: "tab" as const, spare }
-      : { goes: "window" as const, spare }),
     followsCursor,
     from,
     fromId,
+    goes,
     grab,
     hidden: isOnlyTab ? origin : null,
     isOffRow,
+    isOnlyTab,
     isGroupTab: moving.isGroupTab === true,
     isSpareDressed: false,
     isWindowMaximized: isMaximized,
@@ -271,13 +281,32 @@ function beginCarry({
     pointInTab,
     poll: null,
     size: isMaximized || isFullScreen ? from.getNormalBounds() : origin,
+    spare: null,
   };
   carry = started;
-  if (spare) {
-    tell(spare.window, { kind: "beneath" });
-    placeSpare(spare.window, goes === "window" ? origin : started.size);
-  }
   return started;
+}
+
+/**
+ * The spare window a drag puts the tab in, or the tabs it leaves behind, taken
+ * the first time it is asked for: as the tab leaves its row, or on a release
+ * that came before main saw it leave. None for a window's only tab, or where no
+ * window can open.
+ */
+function spareFor(current: Carry): null | SpareWindow {
+  if (current.spare || current.isOnlyTab) {
+    return current.spare;
+  }
+  const spare = takeSpareWindow();
+  if (spare) {
+    current.spare = spare;
+    tell(spare.window, { kind: "beneath" });
+    placeSpare(
+      spare.window,
+      current.goes === "window" ? current.origin : current.size,
+    );
+  }
+  return spare;
 }
 
 /**
@@ -302,11 +331,11 @@ export function startTabCarry(
   }
   if (started.followsCursor) {
     started.poll = setInterval(followCursor, FOLLOW_MS);
-    if (started.spare) {
+    if (!started.isOnlyTab) {
       started.picture = openTabPicture(started.from, start.page);
     }
   }
-  return { collapsesOffRow: canPlaceWindows() && started.spare !== null };
+  return { collapsesOffRow: canPlaceWindows() && !started.isOnlyTab };
 }
 
 /**
@@ -320,7 +349,8 @@ export async function tabCarryPictured(): Promise<void> {
 
 /** Gives the spare window what it holds for this drag: the tabs left behind, or the tab. */
 function dressSpare(current: Carry) {
-  const { fromId, goes, moving, spare } = current;
+  const { fromId, goes, moving } = current;
+  const spare = spareFor(current);
   if (!spare || current.isSpareDressed) {
     return;
   }
@@ -499,6 +529,20 @@ function drawnShowingGroupTab(window: BrowserWindow, key: string) {
 }
 
 /**
+ * Resolves once a spare window's page is up to hear what it is given, or the
+ * window has gone, or at the limit anyway. Until then the window has nothing of
+ * its own drawn, and shown it would stand blank.
+ */
+async function spareUp(spare: SpareWindow) {
+  const limit = Date.now() + SPARE_UP_LIMIT_MS;
+  while (!spare.isUp && !spare.window.isDestroyed() && Date.now() < limit) {
+    await new Promise((resolve) => {
+      setTimeout(resolve, FOLLOW_MS);
+    });
+  }
+}
+
+/**
  * Hands a tab group's tab to a spare window as a group of its own, once its page
  * is up to take it: one a drag had to open is still loading. Its page makes a
  * group of its own as it comes up, so the tab waits for that group, which
@@ -509,12 +553,7 @@ async function sendGroupTabOnceUp(
   key: string,
   landing: GroupTabLanding,
 ) {
-  const limit = Date.now() + BRINGS_UP_LIMIT_MS * 3;
-  while (!spare.isUp && !spare.window.isDestroyed() && Date.now() < limit) {
-    await new Promise((resolve) => {
-      setTimeout(resolve, FOLLOW_MS);
-    });
-  }
+  await spareUp(spare);
   if (!spare.window.isDestroyed()) {
     // Timed rather than drawn: a spare out of sight draws no frames.
     await spare.window.webContents
@@ -636,7 +675,7 @@ function windowsToLandOn(from: BrowserWindow, spare: null | SpareWindow) {
 
 /** Where the tab stands at a point, off its row. */
 function hitTest(current: Carry, point: Point): CarryPhase<BrowserWindow> {
-  const { from, hidden, origin, phase, spare } = current;
+  const { from, hidden, isOnlyTab, origin, phase, spare } = current;
   // Without a real place for each window, as on Wayland, no other strip can be told apart.
   const others = canPlaceWindows()
     ? windowsToLandOn(from, spare).map((window) => ({
@@ -654,11 +693,11 @@ function hitTest(current: Carry, point: Point): CarryPhase<BrowserWindow> {
   // its strip is the tab's own row. An only tab's window goes with the
   // pointer and is no place to land, so it counts only where it has stood
   // all along, with no band.
-  const pressed = spare
-    ? [{ bounds: origin, window: from }]
-    : hidden
+  const pressed = isOnlyTab
+    ? hidden
       ? [{ band: 0, bounds: hidden, window: from }]
-      : [];
+      : []
+    : [{ bounds: origin, window: from }];
   return phaseAt({
     bandHeight: stripBandHeight(),
     from,
@@ -675,12 +714,12 @@ function hitTest(current: Carry, point: Point): CarryPhase<BrowserWindow> {
  */
 function shownPhase({
   isGroupTab,
+  isOnlyTab,
   phase,
-  spare,
 }: Carry): CarryPhase<BrowserWindow> {
   return phase.kind === "docked" &&
     isGroupTab &&
-    spare === null &&
+    isOnlyTab &&
     phase.landsOn === undefined
     ? { kind: "free" }
     : phase;
@@ -694,7 +733,7 @@ function updateCarry() {
     stopCarry();
     return;
   }
-  const { followsCursor, phase, picture, point, spare } = carry;
+  const { followsCursor, isOnlyTab, phase, picture, point } = carry;
   const next = carry.isOffRow
     ? hitTest(carry, point)
     : ({ kind: "row" } as const);
@@ -707,7 +746,7 @@ function updateCarry() {
     tell(phase.window, incomingView(carry, phase.window, point));
   }
   if (shownPhase(carry).kind === "free") {
-    if (spare) {
+    if (!isOnlyTab) {
       picture?.moveTo(point);
     } else if (followsCursor) {
       placeUnderPointer(carry, point);
@@ -735,13 +774,13 @@ function placeAtRelease(ending: Carry, at: Point | undefined) {
   if (!at || !canPlaceWindows()) {
     return undefined;
   }
-  return ending.spare
-    ? boundsAtRelease(
+  return ending.isOnlyTab
+    ? windowBoundsAt(ending, at)
+    : boundsAtRelease(
         at,
         ending.size,
         screen.getDisplayNearestPoint(at).workArea,
-      )
-    : windowBoundsAt(ending, at);
+      );
 }
 
 function windowBoundsAt({ grab, size }: Carry, point: Point) {
@@ -766,8 +805,9 @@ function windowBoundsAt({ grab, size }: Carry, point: Point) {
 }
 
 /**
- * Shows the phase the drag just went into. Off its row the spare window gets what
- * it will hold, so that it is ready for the release. An only tab has no picture:
+ * Shows the phase the drag just went into. Off its row the spare window is taken
+ * and gets what it will hold, so that it is ready for the release, or as far
+ * along as a spare opened only now can be. An only tab has no picture:
  * its window follows the pointer, and clears out of the way of a strip it is over,
  * where windows can be kept unseen.
  */
@@ -776,7 +816,7 @@ function enterPhase(
   left: CarryPhase<BrowserWindow>,
   point: Point,
 ) {
-  const { followsCursor, from, phase, picture, spare } = current;
+  const { followsCursor, from, isOnlyTab, phase, picture } = current;
   if (left.kind === "docked" && !isSamePhase(left, phase)) {
     tell(left.window, { kind: "row" });
   }
@@ -794,12 +834,12 @@ function enterPhase(
   }
   if (shown.kind === "docked") {
     picture?.hide();
-    if (!spare) {
+    if (isOnlyTab) {
       setOpacity(from, 0);
     }
     return;
   }
-  if (spare) {
+  if (!isOnlyTab) {
     picture?.show(point);
   } else if (followsCursor) {
     setOpacity(from, 1);
@@ -871,7 +911,7 @@ export async function endTabCarry({
     phase?.kind === "docked" &&
     ending.isGroupTab &&
     !landsThere &&
-    ending.spare !== null;
+    !ending.isOnlyTab;
   if ((phase?.kind !== "free" && phase?.kind !== "docked") || isNowhere) {
     stopCarry();
     return NONE;
@@ -962,7 +1002,8 @@ function adoptSpare(spare: SpareWindow, pages: readonly BrowserTargetId[]) {
  * shade short of opaque until that window has come out from under it.
  */
 async function leaveOthersBehind(ending: Carry) {
-  const { followsCursor, isWindowMaximized, moving, spare } = ending;
+  const { followsCursor, isWindowMaximized, moving } = ending;
+  const spare = spareFor(ending);
   if (!spare) {
     return;
   }
@@ -970,6 +1011,7 @@ async function leaveOthersBehind(ending: Carry) {
   ending.isSpareDressed = false;
   dressSpare(ending);
   if (followsCursor) {
+    await spareUp(spare);
     showSpare(ending);
     await drawnHolding(spare.window, keptTabsOf(spare.id).tabs);
     setOpacity(spare.window, SEE_THROUGH_OPACITY);
@@ -1051,7 +1093,7 @@ async function standAlone(
   const { followsCursor, from, moving, picture } = ending;
   release(ending);
   if (ending.goes === "window") {
-    if (!ending.spare) {
+    if (ending.isOnlyTab) {
       setOpacity(from, 1);
       if (place) {
         leaveMaximized(from);
@@ -1069,7 +1111,11 @@ async function standAlone(
     void placeWhenDrawn(ending, place, [moving.tab]);
     return { kind: "keepsTab" };
   }
-  const { spare } = ending;
+  const spare = spareFor(ending);
+  if (!spare) {
+    picture?.close();
+    return NONE;
+  }
   // The picture grows from the release while the spare makes the window.
   const growing = place ? picture?.growTo(place) : undefined;
   dressSpare(ending);
@@ -1087,6 +1133,9 @@ async function standAlone(
     picture?.close();
     stopCarrySpare(spare);
     return NONE;
+  }
+  if (!ending.isGroupTab) {
+    await spareUp(spare);
   }
   // A window that cannot be kept unseen is drawn as it comes up.
   if (followsCursor && canKeepWindowsUnseen()) {
@@ -1122,7 +1171,8 @@ async function land(
     stopCarry();
     return NONE;
   }
-  const { from, goes, isGroupTab, moving, phase, picture, spare } = ending;
+  const { from, goes, isGroupTab, isOnlyTab, moving, phase, picture, spare } =
+    ending;
   const isThere = phase.kind === "docked" && phase.window === target;
   const landsAt = isThere ? phase.landsAt : undefined;
   const isJoining =
@@ -1160,13 +1210,13 @@ async function land(
     if (!target.isDestroyed() && !keepsOffScreen()) {
       target.focus();
     }
-    if (spare) {
+    if (!isOnlyTab) {
       stopCarrySpare(spare);
     } else if (!from.isDestroyed()) {
       closeInto(from, target);
     }
   });
-  return { kind: spare ? "losesTab" : "closes" };
+  return { kind: isOnlyTab ? "closes" : "losesTab" };
 }
 
 /** Closes a window whose tabs went to another, and whose pages go after them, with their histories. */
@@ -1190,7 +1240,7 @@ async function takeStrip(
   targetId: string,
   landsAt: number | undefined,
 ): Promise<TabCarryEnd> {
-  const { from, fromId, moving, point, spare } = ending;
+  const { from, fromId, isOnlyTab, moving, point } = ending;
   await leaveOthersBehind(ending);
   const targetModel = keptTabsOf(targetId);
   const tabs = targetModel.tabs.filter((each) => each.id !== moving.tab.id);
@@ -1212,7 +1262,7 @@ async function takeStrip(
     ending,
     {
       recentlyClosed: [
-        ...(spare ? [] : keptTabsOf(fromId).recentlyClosed),
+        ...(isOnlyTab ? keptTabsOf(fromId).recentlyClosed : []),
         ...targetModel.recentlyClosed,
       ],
       selectedId: moving.tab.id,
@@ -1257,13 +1307,13 @@ function stopCarry() {
   }
   const stopping = carry;
   release(stopping);
-  const { from, phase, picture, spare } = stopping;
+  const { from, isOnlyTab, phase, picture, spare } = stopping;
   picture?.close();
   if (phase.kind === "docked") {
     tell(phase.window, { kind: "row" });
   }
   // Only an only tab's window has moved.
-  if (!spare && phase.kind !== "row") {
+  if (isOnlyTab && phase.kind !== "row") {
     setOpacity(from, 1);
     putWindowBack(stopping);
   }

@@ -57,6 +57,7 @@ import { DISCRETION_EVALS } from "./discretion";
 import { OUTBOUND_EVALS } from "./outbound";
 import { PDF_SKILL_EVALS } from "./pdf-skill";
 import { PERMISSIONS_EVALS } from "./permissions";
+import { PICK_FILES_EVALS } from "./pick-files";
 import { QUESTIONS_EVALS } from "./questions";
 import { REACH_EVALS } from "./reach";
 import { REPLY_LINKS_EVALS } from "./reply-links";
@@ -152,6 +153,7 @@ export const EVALS = [
   ...OUTBOUND_EVALS,
   ...PDF_SKILL_EVALS,
   ...PERMISSIONS_EVALS,
+  ...PICK_FILES_EVALS,
   ...QUESTIONS_EVALS,
   ...REACH_EVALS,
   ...REPLY_LINKS_EVALS,

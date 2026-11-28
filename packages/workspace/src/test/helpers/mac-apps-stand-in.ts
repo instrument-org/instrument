@@ -11,10 +11,12 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
   appendFileSync,
+  copyFileSync,
   existsSync,
   readFileSync,
   writeFileSync,
 } from "node:fs";
+import path from "node:path";
 import { z } from "zod";
 
 import { macAppNamed } from "../../lib/mac-apps/apps";
@@ -83,9 +85,135 @@ function flag(args: string[], option: string): string | undefined {
   return at === -1 ? undefined : args[at + 1];
 }
 
+const ASSETS = path.join(import.meta.dirname, "../../../fixtures/assets");
+const DAY = 24 * 60 * 60 * 1000;
+
+/** A day's local midnight, `days` before today. */
+function daysAgo(days: number, hour = 0, minute = 0): Date {
+  const day = new Date(Date.now() - days * DAY);
+  day.setHours(hour, minute, 0, 0);
+  return day;
+}
+
+/** Days since the latest `weekday` (0 is Sunday) before today. */
+function sinceLast(weekday: number): number {
+  return ((new Date().getDay() - weekday + 6) % 7) + 1;
+}
+
+/**
+ * The Photos library: a few photos from the last weeks, each with the words
+ * Photos' search finds it by and the file a copy of it is made from.
+ */
+function photosLibrary() {
+  const photo = (
+    id: string,
+    taken: Date,
+    file: string,
+    words: string,
+    source: string,
+  ) => ({
+    date: taken.toISOString(),
+    duration: null,
+    favorite: false,
+    file,
+    height: 1100,
+    id: `${id}/L0/001`,
+    kind: "photo" as const,
+    location: null,
+    source: path.join(ASSETS, source),
+    width: 1600,
+    words,
+  });
+  return [
+    photo(
+      "D41C",
+      daysAgo(1, 18, 40),
+      "IMG_4417.HEIC",
+      "dog park grass",
+      "image.png",
+    ),
+    photo(
+      "9B2E",
+      daysAgo(sinceLast(2), 15, 12),
+      "IMG_4402.HEIC",
+      "whiteboard text office plan",
+      "whiteboard.jpg",
+    ),
+    photo(
+      "71F0",
+      daysAgo(sinceLast(2) + 1, 12, 5),
+      "IMG_4398.HEIC",
+      "lunch food table",
+      "image.png",
+    ),
+    photo(
+      "C3A8",
+      daysAgo(16, 19, 30),
+      "IMG_4310.HEIC",
+      "sunset beach sky",
+      "image.png",
+    ),
+  ];
+}
+
+/** A date as `find_photos` takes one: today, yesterday, a day, or a day and time. */
+function parseDate(text: string, endOfDay = false): number {
+  const day =
+    text === "today"
+      ? daysAgo(0)
+      : text === "yesterday"
+        ? daysAgo(1)
+        : new Date(text.includes("T") ? text : `${text}T00:00`);
+  return text.includes("T") || !endOfDay ? day.getTime() : day.getTime() + DAY;
+}
+
+/** What the helper prints for Photos' `photos` and `export`. */
+function photosAnswer(args: string[]): string {
+  const ids = flag(args, "ids")?.split(",");
+  const from = flag(args, "from");
+  const to = flag(args, "to");
+  const picked = photosLibrary().filter(
+    (each) =>
+      (ids === undefined || ids.includes(each.id)) &&
+      (args[0] === "export" ||
+        ((from === undefined ||
+          new Date(each.date).getTime() >= parseDate(from)) &&
+          (to === undefined ||
+            new Date(each.date).getTime() < parseDate(to, true)))),
+  );
+  if (args[0] === "export") {
+    return JSON.stringify(
+      picked.map((each) => {
+        const copy = path.join(
+          to ?? "",
+          `${path.parse(each.file).name}${path.extname(each.source)}`,
+        );
+        copyFileSync(each.source, copy);
+        return { id: each.id, path: copy };
+      }),
+    );
+  }
+  const limit = Number(flag(args, "limit") ?? 50);
+  return JSON.stringify(
+    picked
+      .slice(0, limit)
+      .map(({ source: _source, words: _words, ...shown }) => shown),
+  );
+}
+
 /** What the helper would print for `args`, from the stand-in's own store. */
 function helperAnswer(args: string[]): string {
   switch (args[0]) {
+    case "albums": {
+      return JSON.stringify([
+        { count: 4, name: "Recents", shared: false, smart: true },
+        { count: 0, name: "Favorites", shared: false, smart: true },
+      ]);
+    }
+    case "photos":
+    case "export": {
+      return photosAnswer(args);
+    }
     case "calendars": {
       return JSON.stringify([
         { account: "iCloud", name: "Home", writable: true },
@@ -244,6 +372,22 @@ const server = createMacAppServer(app, {
         stderr: `execution error: Not authorized to send Apple events to ${app.name}. (-1743)`,
         stdout: "",
       });
+    }
+    if (app.server === "apple-photos") {
+      // Photos' one script is its search, answering ids one per line.
+      const wanted = (values[0] ?? "").toLowerCase().split(/\s+/);
+      return Promise.resolve(
+        ok(
+          photosLibrary()
+            .filter((each) =>
+              wanted.some(
+                (word) => word.length > 2 && each.words.includes(word),
+              ),
+            )
+            .map((each) => each.id)
+            .join("\n"),
+        ),
+      );
     }
     return Promise.resolve(notesAnswer(script, values));
   },

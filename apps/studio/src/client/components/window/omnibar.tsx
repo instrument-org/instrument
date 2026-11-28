@@ -1072,10 +1072,6 @@ function matchBookmarks(
   });
 }
 
-/**
- * A place kept as a bookmark as a row, worn as the bar wears it: its mark
- * and its name, after it the folder a file or a folder is in.
- */
 /** How long ago a page was last visited, at the end of its row. */
 function visitTime(at: number | undefined) {
   return at === undefined ? undefined : (
@@ -1087,6 +1083,10 @@ function visitTime(at: number | undefined) {
   );
 }
 
+/**
+ * A place kept as a bookmark as a row, worn as the bar wears it: its mark
+ * and its name, after it the folder a file or a folder is in.
+ */
 function bookmarkRow(
   bookmark: Bookmark,
   { openAddress }: { openAddress: (address: string) => void },

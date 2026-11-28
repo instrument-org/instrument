@@ -9,7 +9,7 @@ description: Run, write, or read Instrument agent evals (`pnpm eval`) against re
 
 The harness is the agents' own tool. Nobody runs evals by hand, so it serves whatever check you need next: when a behavior cannot be expressed as a case (a state the run never reaches, a wait it cannot script, an assertion with no helper), change the harness until it can, rather than recording the behavior as untested.
 
-Writing a case or extending the harness needs no ask, but running one does: propose the run (cases, models, why, rough cost) and wait for the go-ahead, then run one model, few cases, serially. A subagent never runs an eval; it writes the case and stops.
+Writing a case or extending the harness needs no ask, but running one does: propose the run (cases, models, why, rough cost) and wait for the go-ahead, then run one model, few cases, serially. A subagent runs an eval only when its brief carries the user's go-ahead for that run (which cases, which models, rough cost), and stays inside it; without one it writes the case and stops.
 
 `pnpm eval` also exists at the repo root, so none of these need a `cd` first.
 

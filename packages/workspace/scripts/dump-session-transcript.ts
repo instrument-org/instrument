@@ -1,5 +1,6 @@
 import "./lib/define-globals-apply";
 
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -8,8 +9,11 @@ import { chatAddressOf } from "@instrument-org/shared";
 import { TASKS_DIR_NAME } from "../src/constants";
 import { getSessionMarkdown } from "../src/lib/session-to-markdown";
 import { ChatReads } from "../src/lib/chat-reads";
-import { chatStartedWithApp } from "../src/lib/chat-info";
-import { chatDir, loadChatIndex } from "../src/lib/record-folders";
+import {
+  chatDir,
+  chatSessionIn,
+  loadChatIndex,
+} from "../src/lib/record-folders";
 import {
   ChatRecords,
   installChatRecords,
@@ -29,22 +33,40 @@ const { positionals, values } = parseArgs({
   },
 });
 
-const inputPath = positionals[0];
-const outputPath = values.output;
+// pnpm runs a package's script in the package's folder, so a relative path
+// is read against the folder it was typed in.
+const typedIn = process.env.INIT_CWD ?? process.cwd();
+const inputPath =
+  positionals[0] === undefined
+    ? undefined
+    : path.resolve(typedIn, positionals[0]);
+const outputPath =
+  values.output === undefined
+    ? undefined
+    : path.resolve(typedIn, values.output);
 // A chat's store holds its own session and each task's, so this names one;
 // the chat's own is the default.
 const wantedSessionId = values.session;
 
+/** Ends the run with a message and no stack, for the digest to pass on. */
+function fail(message: string): never {
+  process.stderr.write(`${message}\n`);
+  process.exit(1);
+}
+
 if (!inputPath) {
-  throw new Error(
+  fail(
     [
-      "Usage: pnpm run script:dump-session-transcript <task-dir>",
+      "Usage: pnpm run script:dump-session-transcript <chat-dir>",
       "  [--output <file>] [--session <id>]",
     ].join("\n"),
   );
 }
+if (!existsSync(inputPath)) {
+  fail(`No folder at ${inputPath}`);
+}
 
-const dir = ChatDirSchema.parse(chatFolderInWorkspace(path.resolve(inputPath)));
+const dir = ChatDirSchema.parse(chatFolderInWorkspace(inputPath));
 
 // Chats are found by scanning the workspace's `.instrument/chats/`.
 const rootDir = workspaceOfRecord(dir);
@@ -56,6 +78,10 @@ const workspaceConfig = createStubWorkspaceConfig({
   tasksDir: path.join(rootDir, TASKS_DIR_NAME),
 });
 setWorkspaceConfig(workspaceConfig);
+// The index passes over a log still only in the cloud (iCloud Drive), and
+// would then know no chat by this id; reading the named chat's own session
+// brings its log down first.
+await chatSessionIn(dir);
 await loadChatIndex();
 // Every read of a chat goes through the records a workspace puts in place as
 // it opens; this script opens none, so it puts its own there. It only reads.
@@ -73,7 +99,7 @@ const sessionsResult = await ChatReads.sessions({
   includeChildSessions: true,
 });
 if (sessionsResult.isErr()) {
-  throw new Error(
+  fail(
     `Failed to read the sessions of ${dir}: ${sessionsResult.error.message}`,
   );
 }
@@ -91,7 +117,7 @@ const rootSession = wantedSessionId
   ? sessionsResult.value.find((session) => session.id === wantedSessionId)
   : rootSessions[0];
 if (!rootSession) {
-  throw new Error(
+  fail(
     wantedSessionId
       ? `No session ${wantedSessionId} in ${dir}`
       : `No root session found in ${dir}`,
@@ -103,16 +129,19 @@ const markdown = await getSessionMarkdown({
     chat: chatAddressOf(chatId),
     source: dir,
     sourceType: "task-directory",
-    startedWithApp: (await chatStartedWithApp(chatId)) ?? "unknown",
+    startedWithApp: (
+      await ChatReads.startedWithApp({ chatId, sessionId: rootSession.id })
+    ).unwrapOr("unknown"),
     transcriptGeneratedAt: new Date().toISOString(),
   },
+  markInherited: true,
   sessionId: rootSession.id,
   chatId,
 });
 
 if (outputPath) {
-  await fs.writeFile(path.resolve(outputPath), markdown, "utf8");
-  process.stdout.write(`Wrote transcript to ${path.resolve(outputPath)}\n`);
+  await fs.writeFile(outputPath, markdown, "utf8");
+  process.stdout.write(`Wrote transcript to ${outputPath}\n`);
 } else {
   process.stdout.write(markdown);
 }

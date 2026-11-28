@@ -113,10 +113,14 @@ export function buildSessionFrontMatter(
   };
 }
 
+/** Where a task's own messages begin in its transcript. */
+const TASK_STARTS_HEADING = "## Task starts here";
+
 export async function getSessionMarkdown({
   frontMatter,
   includeContextMessages = true,
   inherited = true,
+  markInherited = false,
   sessionId,
   chatId,
 }: {
@@ -127,6 +131,11 @@ export async function getSessionMarkdown({
    * `false` renders its own alone.
    */
   inherited?: boolean;
+  /**
+   * For a task: a heading where its own messages begin, after the chat's
+   * that it was started from, and front matter counting its own alone.
+   */
+  markInherited?: boolean;
   sessionId: StoreId.Session;
   chatId: ChatId;
 }): Promise<string> {
@@ -140,6 +149,14 @@ export async function getSessionMarkdown({
   if (session.isErr() || messages.isErr()) {
     throw new Error(`Session ${sessionId} not found`);
   }
+  let ownMessageIds: Set<string> | undefined;
+  if (markInherited && session.value.parentId) {
+    const own = await ChatReads.messageIds({ chatId, sessionId });
+    if (own.isErr()) {
+      throw new Error(`Session ${sessionId} not found`);
+    }
+    ownMessageIds = new Set(own.value);
+  }
   return sessionToMarkdown(
     {
       ...session.value,
@@ -151,7 +168,7 @@ export async function getSessionMarkdown({
       ),
       messages: messages.value,
     },
-    { frontMatter, includeContextMessages },
+    { frontMatter, includeContextMessages, ownMessageIds },
   );
 }
 
@@ -290,9 +307,12 @@ export async function sessionToMarkdown(
   {
     frontMatter,
     includeContextMessages = true,
+    ownMessageIds,
   }: {
     frontMatter?: Record<string, unknown>;
     includeContextMessages?: boolean;
+    /** A task's own messages, the rest being the chat's it started from. */
+    ownMessageIds?: ReadonlySet<string>;
   } = {},
 ): Promise<string> {
   const contextMessages = rootSession.messages.filter(
@@ -327,6 +347,8 @@ export async function sessionToMarkdown(
   }
 
   let userTurn = 0;
+  let inheritedCount = 0;
+  let ownStarted = false;
   const toolCounter = { count: 0 };
   const renderedToolCallIds = new Set<string>();
   for (const [index, sourceMessage] of orderedMessages.entries()) {
@@ -352,6 +374,20 @@ export async function sessionToMarkdown(
         "",
       );
       continue;
+    }
+
+    if (ownMessageIds && !ownStarted) {
+      if (ownMessageIds.has(sourceMessage.id)) {
+        ownStarted = true;
+        if (inheritedCount > 0) {
+          parts.push(
+            `${TASK_STARTS_HEADING} (above: the chat's ${inheritedCount === 1 ? "message" : `${inheritedCount} messages`} up to where it started this task)`,
+            "",
+          );
+        }
+      } else {
+        inheritedCount++;
+      }
     }
 
     if (sourceMessage.role === "assistant") {
@@ -392,7 +428,17 @@ export async function sessionToMarkdown(
 
   const combinedFrontMatter = {
     ...frontMatter,
-    ...buildSessionFrontMatter(rootSession),
+    ...buildSessionFrontMatter(
+      ownMessageIds
+        ? {
+            ...rootSession,
+            messages: rootSession.messages.filter((message) =>
+              ownMessageIds.has(message.id),
+            ),
+          }
+        : rootSession,
+    ),
+    ...(inheritedCount > 0 ? { inheritedMessageCount: inheritedCount } : {}),
   };
 
   const yamlLines = Object.entries(combinedFrontMatter).flatMap(

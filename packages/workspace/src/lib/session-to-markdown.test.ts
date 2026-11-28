@@ -318,6 +318,28 @@ describe("session diagnostics", () => {
     `);
   });
 
+  it("marks where a task's own messages begin and counts only those", async () => {
+    const markdown = await sessionToMarkdown(session, {
+      includeContextMessages: false,
+      ownMessageIds: new Set([assistantMessageId]),
+    });
+    const lines = markdown.split("\n");
+    expect(lines.filter((line) => line.startsWith("## ")))
+      .toMatchInlineSnapshot(`
+      [
+        "## User (Turn 1) @ 2026-07-24T10:00:02.000Z",
+        "## Task starts here (above: the chat's message up to where it started this task)",
+        "## Assistant (User Turn 1, Step 2) @ 2026-07-24T10:00:03.000Z",
+      ]
+    `);
+    expect(lines.find((line) => line.startsWith("userMessageCount:"))).toBe(
+      "userMessageCount: 0",
+    );
+    expect(
+      lines.find((line) => line.startsWith("inheritedMessageCount:")),
+    ).toBe("inheritedMessageCount: 1");
+  });
+
   it("keeps empty persisted assistant steps visible", async () => {
     const emptyAssistantSession = Session.WithMessagesAndPartsSchema.parse({
       ...session,

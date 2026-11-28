@@ -233,7 +233,7 @@ const served = [
 ].join(", ");
 
 const body = `<div class="wrap">
-<p class="kicker">${esc([m.app, served].filter(Boolean).join(" · "))}</p>
+<p class="kicker">${esc([m.startedWithApp ?? m.app, served].filter(Boolean).join(" · "))}</p>
 <h1 class="h">${esc(name)}</h1>
 <p class="lead">${dur(totalWork)} of work, ${actions} actions${fails ? `, <span class="badtxt">${fails} failed</span>` : ""}${children.length ? `, ${children.length} ${children.length === 1 ? "task" : "tasks"} started` : ""}.</p>
 <div class="chat">${conversation(root, children.flatMap(childTurns))}</div>

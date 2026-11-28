@@ -59,9 +59,13 @@ export function loadChildren(root) {
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   return tasks.map((task) => {
     const id = task.handle ? `${task.handle} ${task.id}` : task.id;
-    const md = exportSession(chatDir, task.id);
-    const p = parseTranscript(md);
-    return { id, file: md, p, a: analyze(p) };
+    try {
+      const md = exportSession(chatDir, task.id);
+      const p = parseTranscript(md);
+      return { id, file: md, p, a: analyze(p) };
+    } catch (error) {
+      return { id, missing: error.message };
+    }
   });
 }
 
@@ -75,20 +79,30 @@ export function exportSession(chatDir, sessionId) {
   const cache = path.join(process.env.TMPDIR ?? "/tmp", "transcript-digest");
   fs.mkdirSync(cache, { recursive: true });
   const md = path.join(cache, `${sessionId ?? path.basename(chatDir)}.md`);
-  execFileSync(
-    "pnpm",
-    [
-      "--silent",
-      "--filter",
-      "@instrument-org/workspace",
-      "run",
-      "script:dump-session-transcript",
-      path.resolve(chatDir),
-      ...(sessionId ? ["--session", sessionId] : []),
-      "--output",
-      md,
-    ],
-    { cwd: REPO, stdio: "ignore" },
-  );
+  try {
+    execFileSync(
+      "pnpm",
+      [
+        "--silent",
+        "--filter",
+        "@instrument-org/workspace",
+        "run",
+        "script:dump-session-transcript",
+        path.resolve(chatDir),
+        ...(sessionId ? ["--session", sessionId] : []),
+        "--output",
+        md,
+      ],
+      { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    );
+  } catch (error) {
+    // The exporter's own message is the last thing it printed.
+    const said = String(error.stderr ?? "")
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .findLast((l) => !l.startsWith("at ") && !l.startsWith("Node.js"));
+    throw new Error(said ?? error.message);
+  }
   return md;
 }

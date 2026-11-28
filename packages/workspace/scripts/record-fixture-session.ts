@@ -36,6 +36,7 @@ import { TASKS_DIR_NAME } from "../src/constants";
 import { listChildTasks } from "../src/lib/chat/children";
 import { readPermissionSettings } from "../src/lib/permissions/rules";
 import {
+  chatSessionIn,
   loadChatIndex,
   placeChat,
   resolveChat,
@@ -250,6 +251,8 @@ async function recordChat({
       tasksDir: AbsolutePathSchema.parse(path.join(rootDir, TASKS_DIR_NAME)),
     }),
   );
+  // Brings a log still only in the cloud down, which the index passes over.
+  await chatSessionIn(chatDir);
   await loadChatIndex();
   const chatId = ChatIdSchema.parse(path.basename(chatDir));
   const folderPaths = (

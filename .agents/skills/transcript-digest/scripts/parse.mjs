@@ -26,6 +26,7 @@ export function parseTranscript(file) {
   const events = [];
   let cur = null; // the event whose body lines we are collecting
   let fence = null; // open fence marker inside a body, so embedded headings are ignored
+  let taskStartLine = null;
   const push = (e) => {
     events.push(e);
     cur = e;
@@ -45,7 +46,13 @@ export function parseTranscript(file) {
       continue;
     }
     let m;
-    if ((m = l.match(/^## User \(Turn (\d+)\) @ (\S+)/))) {
+    if (l.startsWith("## Task starts here")) {
+      // A task's export opens with the chat's conversation it was started
+      // from; everything above this heading is that, not the task's work.
+      for (const e of events) e.inherited = true;
+      taskStartLine = i + 1;
+      cur = null;
+    } else if ((m = l.match(/^## User \(Turn (\d+)\) @ (\S+)/))) {
       push({ kind: "user", turn: +m[1], at: t(m[2]), line: i + 1 });
     } else if (
       (m = l.match(
@@ -66,7 +73,7 @@ export function parseTranscript(file) {
       });
     } else if (
       (m = l.match(
-        /^### Tool Call (\d+): (\S+)( \*\(incomplete: ([^)]*)\)\*)? @ (\S+)(?: \+(\S+))?/,
+        /^### Tool Call (\d+): (\S+)(?: \*\((?:incomplete: ([^)]*)|(failed))\)\*)? @ (\S+)(?: \+(\S+))?(?: \(ran for the last ([^)]+)\))?/,
       ))
     ) {
       const step = [...events].reverse().find((e) => e.kind === "step");
@@ -74,9 +81,13 @@ export function parseTranscript(file) {
         kind: "call",
         n: +m[1],
         name: m[2],
-        incomplete: m[4] ?? null,
+        incomplete: m[3] ?? null,
+        failed: !!m[4],
         at: t(m[5]),
+        // From when the model began writing the call; `ran` is the command
+        // alone, after the arguments finished streaming.
         dur: m[6] ? ms(m[6]) : null,
+        ran: m[7] ? ms(m[7]) : null,
         line: i + 1,
         step,
       };
@@ -106,8 +117,22 @@ export function parseTranscript(file) {
         }
       e.ttfc = e.meta.timeToFirstChunk ? ms(e.meta.timeToFirstChunk) : null;
       e.gen = e.meta.generationDuration ? ms(e.meta.generationDuration) : null;
+      // A step that failed carries the provider's error as a JSON fence.
+      const err = body.match(/^\*\*Assistant error:\*\*\n+(`{3,})json\n([\s\S]*?)\n\1$/m);
+      if (err) {
+        try {
+          const v = JSON.parse(err[2]);
+          e.error = {
+            message: v?.message ?? v?.data?.error?.message ?? null,
+            reason: v?.reason ?? null,
+          };
+        } catch {
+          e.error = { message: err[2].slice(0, 200), reason: null };
+        }
+      }
       e.say = body
         .replace(/^\*Response metadata.*$/m, "")
+        .replace(/^\*\*Assistant error:\*\*$/m, "")
         .replace(/```[\s\S]*?```/g, "")
         .trim();
     } else if (e.kind === "call") {
@@ -136,7 +161,10 @@ export function parseTranscript(file) {
         "";
     } else if (e.kind === "result") {
       e.chars = body.length;
-      e.error = /^> \*\*Error:\*\*/m.test(body);
+      // `> ` in 1.x exports; `**Error (JSON):**` and `*Execution denied*`
+      // for a tool that is not bash, which gives no exit code.
+      e.error =
+        /^(?:> )?\*\*Error(?: \(JSON\))?:\*\*|^\*Execution denied/m.test(body);
       const ex = body.match(/Exit code: (\d+)/);
       e.exit = ex ? +ex[1] : null;
       e.truncated = /\[Output truncated/.test(body);
@@ -154,7 +182,7 @@ export function parseTranscript(file) {
         .trim();
     }
   }
-  return { file, meta, events, lineCount: lines.length };
+  return { file, meta, events, lineCount: lines.length, taskStartLine };
 }
 
 const fmt = (x) =>
@@ -170,7 +198,8 @@ export { fmt };
 // Timing for each step: model time, tool time, and what is left before the
 // next event. Left-over time after the last step of a turn is the user's.
 export function analyze(p) {
-  const { events, meta } = p;
+  const { meta } = p;
+  const events = p.events.filter((e) => !e.inherited);
   const timeline = events.filter((e) => e.kind === "user" || e.kind === "step");
   const end = t(meta.transcriptGeneratedAt ?? "") || null;
   const flags = [];
@@ -220,12 +249,13 @@ export function analyze(p) {
         `Step ${e.turn}.${e.step} read nothing from cache (${input} input tokens, ${e.meta.provider ?? "?"}${e.meta.modelUri?.includes("providerConfigId=") ? ` ${e.meta.modelUri.split("providerConfigId=")[1].split("&")[0]}` : ""})`,
       );
     const fr = e.meta.finishReason;
+    // `superseded`: the user sent a message mid-turn, which ends the step.
     if (fr && !["tool-calls", "stop"].includes(fr))
       flag(
         "finish",
-        "bad",
+        e.error?.reason === "superseded" ? "info" : "bad",
         e,
-        `Step ${e.turn}.${e.step} ended with finishReason=${fr}`,
+        `Step ${e.turn}.${e.step} ended with finishReason=${fr}${e.error?.reason ? ` (${e.error.reason})` : ""}${e.error?.message ? `: ${short(e.error.message, 160)}` : ""}`,
       );
     if (!e.endsTurn && e.gap > 30000)
       flag(
@@ -243,19 +273,27 @@ export function analyze(p) {
           c,
           `Tool call ${c.n} (${c.name}) never finished: ${c.incomplete}`,
         );
-      if (r?.error || (r?.exit != null && r.exit !== 0))
+      if (failedCall(c))
         flag(
           "error",
           "bad",
           c,
-          `Tool call ${c.n} (${c.name}) failed${r.exit != null ? ` with exit ${r.exit}` : ""}: ${short(c.label)}`,
+          `Tool call ${c.n} (${c.name}) failed${r?.exit != null ? ` with exit ${r.exit}` : ""}: ${short(c.label)}`,
         );
-      if (c.dur != null && c.dur > 20000)
+      const ran = c.ran ?? c.dur;
+      if (ran != null && ran > 20000)
         flag(
           "slow-tool",
           "warn",
           c,
-          `Tool call ${c.n} (${c.name}) ran ${fmt(c.dur)}: ${short(c.label)}`,
+          `Tool call ${c.n} (${c.name}) ran ${fmt(ran)}: ${short(c.label)}`,
+        );
+      if (c.ran != null && c.dur - c.ran > 20000)
+        flag(
+          "slow-args",
+          "info",
+          c,
+          `Tool call ${c.n} (${c.name}) took the model ${fmt(c.dur - c.ran)} to write: ${short(c.label)}`,
         );
       if (r && r.chars > 25000)
         flag(
@@ -316,9 +354,9 @@ export function analyze(p) {
     for (const c of s.calls) {
       const b = (byTool[c.name] ??= { calls: 0, ms: 0, chars: 0, fails: 0 });
       b.calls++;
-      b.ms += c.dur ?? 0;
+      b.ms += c.ran ?? c.dur ?? 0;
       b.chars += c.result?.chars ?? 0;
-      if (c.result?.error || (c.result?.exit ?? 0) !== 0) b.fails++;
+      if (failedCall(c)) b.fails++;
     }
   const userWait = timeline
     .filter((e, k) => e.kind === "user" && k > 0)
@@ -332,6 +370,15 @@ export function analyze(p) {
   const sevRank = { bad: 0, warn: 1, info: 2 };
   flags.sort((a, b) => sevRank[a.sev] - sevRank[b.sev] || a.line - b.line);
   return { steps, timeline, flags, buckets, byTool, userWait, end };
+}
+
+/** A call that ended in an error, by its heading, its result or its exit. */
+export function failedCall(c) {
+  return (
+    c.failed ||
+    !!c.result?.error ||
+    (c.result?.exit != null && c.result.exit !== 0)
+  );
 }
 
 function short(s, n = 90) {

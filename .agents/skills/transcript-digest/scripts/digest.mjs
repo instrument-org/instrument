@@ -9,9 +9,19 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { exportSession, loadChildren } from "./children.mjs";
-import { analyze, fmt, groupFlags, parseTranscript, short } from "./parse.mjs";
+import {
+  analyze,
+  failedCall,
+  fmt,
+  groupFlags,
+  parseTranscript,
+  short,
+} from "./parse.mjs";
 
-const args = process.argv.slice(2);
+// `--session=<id>` reads as `--session <id>`.
+const args = process.argv
+  .slice(2)
+  .flatMap((a) => (a.startsWith("--session=") ? ["--session", a.slice(10)] : [a]));
 const sessionAt = args.indexOf("--session");
 const sessionId = sessionAt === -1 ? undefined : args[sessionAt + 1];
 const input = args.find(
@@ -23,8 +33,26 @@ if (!input) {
   );
   process.exit(2);
 }
+if (!fs.existsSync(input)) {
+  console.error(`No file or folder at ${input}`);
+  process.exit(1);
+}
 const rendered = fs.statSync(input).isDirectory();
-const file = rendered ? exportSession(input, sessionId) : input;
+if (sessionId && !rendered) {
+  console.error(
+    "--session picks a session from a chat's records folder; an exported transcript holds one already.",
+  );
+  process.exit(2);
+}
+let file = input;
+if (rendered) {
+  try {
+    file = exportSession(input, sessionId);
+  } catch (error) {
+    console.error(`Could not export the session: ${error.message}`);
+    process.exit(1);
+  }
+}
 const asJson = args.includes("--json");
 
 const main = load(file);
@@ -36,6 +64,7 @@ if (asJson) {
       {
         ...(rendered ? { file } : {}),
         ...toJson(main),
+        taskStartLine: main.p.taskStartLine,
         duplicates: rendered ? [] : duplicates(file, main.p.meta.sessionId),
         children: children.map((c) => ({
           id: c.id,
@@ -57,6 +86,8 @@ if (asJson) {
       "",
     );
   out.push(...render(main));
+  if (args.includes("--children") && children.length === 0)
+    out.push("", "No tasks: the chat started none.");
   for (const c of children) {
     out.push(
       "",
@@ -117,6 +148,7 @@ function toJson({ p, a }) {
       model: e.model,
       tools: e.tools,
       finishReason: e.meta.finishReason ?? null,
+      error: e.error ?? null,
       served: e.meta.served ?? null,
       inputTokens: +e.meta.inputTokens || null,
       calls: e.calls.map((c) => ({
@@ -125,9 +157,10 @@ function toJson({ p, a }) {
         explanation: c.args.explanation ?? null,
         label: short(c.label, 300),
         dur: c.dur,
+        ran: c.ran,
         incomplete: c.incomplete,
         exit: c.result?.exit ?? null,
-        error: !!c.result?.error,
+        error: failedCall(c),
         chars: c.result?.chars ?? 0,
         line: c.line,
       })),
@@ -145,13 +178,20 @@ function render({ p, a }) {
   const providers = [
     ...new Set(a.steps.map((s) => s.meta.provider).filter(Boolean)),
   ].join(", ");
+  const models = [...new Set((m.modelsUsed ?? []).map((x) => x.modelId))];
+  // `startedWithApp` from script:dump-session-transcript, `app` from the
+  // app's own export in builds that had one.
   log(
-    `# ${m.title}  (${p.lineCount} lines, ${(m.modelsUsed ?? []).map((x) => x.modelId).join(", ")}${providers ? ` via ${providers}` : ""}${served ? `, served ${served}` : ""}, app ${m.app ?? "?"})`,
+    `# ${m.title}  (${p.lineCount} lines, ${models.join(", ")}${providers ? ` via ${providers}` : ""}${served ? `, served ${served}` : ""}, started on ${m.startedWithApp ?? m.app ?? "?"})`,
   );
   log(
     `${a.steps.length} model steps, ${m.toolCallCount} tool calls, ${m.userMessageCount} user messages. Active ${fmt(m.activeDurationMs)}, model ${fmt(m.aiGenerationDurationMs)}. ${m.usage?.inputTokens ?? "?"} input tokens (${Math.round((100 * (m.usage?.cacheReadTokens ?? 0)) / (m.usage?.inputTokens || 1))}% cache read), ${m.usage?.outputTokens ?? "?"} output.`,
   );
   log(`Chat folder: ${m.chatDir ?? m.taskDir ?? m.source}`);
+  if (p.taskStartLine)
+    log(
+      `Task starts at L${p.taskStartLine}; above it, ${m.inheritedMessageCount ?? "the"} messages of the chat it was started from, left out below.`,
+    );
   log();
   log("## Where the time went (inside turns)");
   const tot = Object.values(a.buckets).reduce((x, y) => x + y, 0) || 1;
@@ -197,11 +237,11 @@ function render({ p, a }) {
       const r = c.result;
       const st = c.incomplete
         ? `INCOMPLETE ${c.incomplete}`
-        : r?.error || (r?.exit ?? 0) !== 0
+        : failedCall(c)
           ? `FAIL${r?.exit != null ? " " + r.exit : ""}`
           : "ok";
       log(
-        `        #${c.n} ${c.name} ${fmt(c.dur)} ${st} ${Math.round((r?.chars ?? 0) / 1000)}k: ${short(c.label, 130)}`,
+        `        #${c.n} ${c.name} ${fmt(c.ran ?? c.dur)} ${st} ${Math.round((r?.chars ?? 0) / 1000)}k: ${short(c.label, 130)}`,
       );
     }
   }

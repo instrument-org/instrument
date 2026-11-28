@@ -13,7 +13,7 @@ import {
   type ViewerInfo,
 } from "@/shared/viewers";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { atom, useAtom } from "jotai";
+import { atom, useAtom, useAtomValue, useSetAtom } from "jotai";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
 import { Button } from "./ui/button";
@@ -30,12 +30,13 @@ import { Button } from "./ui/button";
 
 const VIEWERS_POLL_MS = 3000;
 
-/** The viewers for a file's type: the one turned on, and those that are not. */
+/** The viewers for a file's type: the one turned on, and those that are not and were not put off with Not now. */
 export function useViewersFor(
   filename: string,
   { skip = false }: { skip?: boolean } = {},
 ) {
   const extension = extensionOf(filename);
+  const notNow = useAtomValue(notNowAtom);
   const query = useQuery({
     ...rpcClient.viewers.list.queryOptions(),
     enabled: !skip && extension !== "",
@@ -50,7 +51,9 @@ export function useViewersFor(
         );
   return {
     enabled: matching.find((viewer) => viewer.enabled),
-    offered: matching.filter((viewer) => !viewer.enabled),
+    offered: matching.filter(
+      (viewer) => !viewer.enabled && !notNow.has(viewer.id),
+    ),
   };
 }
 
@@ -92,10 +95,29 @@ export function useViewAs(hostPath: string) {
   ] as const;
 }
 
+/**
+ * Turns a viewer on or off. Turning one on drops any file of its types the
+ * person had put on the app's own view, so its files show through it.
+ */
 export function useSetViewerEnabled() {
   const queryClient = useQueryClient();
-  return async (id: string, enabled: boolean) => {
+  const setViewAs = useSetAtom(viewAsAtom);
+  return async (
+    { extensions, id }: Pick<ViewerInfo, "extensions" | "id">,
+    enabled: boolean,
+  ) => {
     await rpcClient.viewers.setEnabled.call({ enabled, id });
+    if (enabled) {
+      setViewAs((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(
+            ([hostPath, view]) =>
+              view !== BUILT_IN_VIEW ||
+              !extensions.includes(extensionOf(hostPath)),
+          ),
+        ),
+      );
+    }
     await queryClient.invalidateQueries({
       queryKey: rpcClient.viewers.list.key(),
     });
@@ -155,7 +177,8 @@ export function ExtensionViewerFrame({
 }: {
   fallback: ReactNode;
   file: ViewerFile;
-  onShowWithout: () => void;
+  /** Switches the file to the app's own view; left out where the app has none. */
+  onShowWithout?: (() => void) | undefined;
   viewer: ViewerInfo;
 }) {
   const { resolvedTheme } = useTheme();
@@ -343,7 +366,8 @@ function ViewerFailed({
   failure: Failure;
   fallback: ReactNode;
   file: ViewerFile;
-  onShowWithout: () => void;
+  /** Switches the file to the app's own view; left out where the app has none. */
+  onShowWithout?: (() => void) | undefined;
   viewer: ViewerInfo;
 }) {
   const ask = useAskInNewChat();
@@ -381,9 +405,11 @@ function ViewerFailed({
               Fix the viewer
             </Button>
           )}
-          <Button onClick={onShowWithout} size="sm" variant="ghost">
-            View without it
-          </Button>
+          {onShowWithout && (
+            <Button onClick={onShowWithout} size="sm" variant="ghost">
+              View without it
+            </Button>
+          )}
         </div>
       </div>
       {fallback}
@@ -404,59 +430,43 @@ function useAskInNewChat() {
 }
 
 /**
- * The card that turns a viewer on, over the file as it shows with none.
- * Turning one on is the person's press on this computer: an agent can write
- * a viewer but never switch it on.
+ * The part of a file's empty state that turns a viewer on: what the viewer
+ * shows, Turn on and Not now. Turning one on is the person's press on this
+ * computer: an agent can write a viewer but never switch it on.
  */
-export function ViewerOffer({
-  children,
-  extension,
-  viewer,
-}: {
-  children: ReactNode;
-  extension: string;
-  viewer: ViewerInfo;
-}) {
-  const [notNow, setNotNow] = useAtom(notNowAtom);
+export function ViewerOffer({ viewer }: { viewer: ViewerInfo }) {
+  const setNotNow = useSetAtom(notNowAtom);
   const setEnabled = useSetViewerEnabled();
-  if (notNow.has(viewer.id)) {
-    return children;
-  }
   return (
-    <div className="flex size-full flex-col items-center justify-center gap-2 overflow-auto p-6">
-      <div className="w-full max-w-md rounded-xl border border-border bg-background p-4 shadow-xs">
-        <p className="text-sm font-medium">
-          Open .{extension} files with the {viewer.name} viewer?
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {viewer.description ? `${viewer.description} ` : ""}It can’t change
-          files or use the internet.
-        </p>
-        <p className="mt-2 font-mono text-xs text-muted-foreground">
-          {viewer.folder}
-        </p>
-        <div className="mt-3 flex gap-2">
-          <Button
-            onClick={() => {
-              void setEnabled(viewer.id, true);
-            }}
-            size="sm"
-          >
-            Turn on
-          </Button>
-          <Button
-            className="text-muted-foreground"
-            onClick={() => {
-              setNotNow((current) => new Set(current).add(viewer.id));
-            }}
-            size="sm"
-            variant="ghost"
-          >
-            Not now
-          </Button>
-        </div>
+    <div className="flex flex-col items-center gap-3">
+      <div>
+        <p className="text-sm">The {viewer.name} viewer can show this file.</p>
+        {viewer.description && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {viewer.description}
+          </p>
+        )}
       </div>
-      {children}
+      <div className="flex gap-2">
+        <Button
+          onClick={() => {
+            void setEnabled(viewer, true);
+          }}
+          size="sm"
+        >
+          Turn on
+        </Button>
+        <Button
+          className="text-muted-foreground"
+          onClick={() => {
+            setNotNow((current) => new Set(current).add(viewer.id));
+          }}
+          size="sm"
+          variant="ghost"
+        >
+          Not now
+        </Button>
+      </div>
     </div>
   );
 }

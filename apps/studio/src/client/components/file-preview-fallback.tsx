@@ -35,11 +35,14 @@ export function FilePreviewFallback({
   fallbackExtension,
   file,
   filename,
+  offer,
   onDownload,
 }: {
   fallbackExtension?: string;
   file?: ViewerFile;
   filename: string;
+  /** A viewer that can show the file, offered under its name; the file's own actions step back beside it. */
+  offer?: ReactNode;
   onDownload?: () => void;
 }) {
   const openControl = useFileOpenControl(file);
@@ -93,6 +96,7 @@ export function FilePreviewFallback({
             : description}
         </p>
       </div>
+      {offer}
       <div className="flex flex-wrap items-center justify-center gap-2">
         {canOpen ? (
           <OpenFileButton
@@ -109,10 +113,15 @@ export function FilePreviewFallback({
             file={file}
             iconClassName="size-5"
             size="sm"
+            variant={offer ? "outline" : "default"}
           />
         ) : (
           onDownload && (
-            <Button onClick={onDownload} size="sm">
+            <Button
+              onClick={onDownload}
+              size="sm"
+              variant={offer ? "outline" : "default"}
+            >
               <ArrowLineDownIcon className="size-4" />
               Save as…
             </Button>

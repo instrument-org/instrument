@@ -19,7 +19,6 @@ import {
 import { copyFileToClipboard, downloadFile } from "@/client/lib/file-actions";
 import { getLanguageFromFilePath } from "@/client/lib/file-extension-to-language";
 import { textToShow } from "@/shared/text-encoding";
-import { extensionOf } from "@/shared/rendered-kinds";
 import { flushFileWrites } from "@/client/lib/file-flush";
 import {
   type FileType,
@@ -897,11 +896,6 @@ function richViewName(
   }
 }
 
-/** The app's own view of a file, as View as names it beside a viewer an agent wrote. */
-function builtInViewName(fileType: FileType): string {
-  return fileType === "unknown" ? "No preview" : "Standard view";
-}
-
 const fileViewerHeaderActionClassName = toolbarClassName({
   className: "h-7 gap-1.5 px-2 text-xs has-[>svg]:px-2",
   pressed: false,
@@ -1030,8 +1024,8 @@ export function FileViewer({
   const readType = useFileType(file);
   const fileType = readType ?? "unknown";
   // A viewer an agent wrote for the file's type: drawn in place of the app's
-  // own view once the person has turned it on, and offered on a card over
-  // a file the app has no view of until then. A thumbnail never runs one.
+  // own view once the person has turned it on, and offered in the empty state
+  // of a file the app has no view of until then. A thumbnail never runs one.
   const viewers = useViewersFor(filename, { skip: silent });
   const [viewAs, setViewAs] = useViewAs(hostPath);
   const setViewerEnabled = useSetViewerEnabled();
@@ -1157,32 +1151,23 @@ export function FileViewer({
             fallback={fallback}
             file={file}
             key={`${extensionViewer.id}\0${String(extensionViewer.version)}`}
-            onShowWithout={() => {
-              setViewAs(BUILT_IN_VIEW);
-            }}
+            onShowWithout={
+              fileType === "unknown"
+                ? undefined
+                : () => {
+                    setViewAs(BUILT_IN_VIEW);
+                  }
+            }
             viewer={extensionViewer}
           />
         ),
         scrolls: "self",
       }
-    : offeredViewer
-      ? {
-          hasToolbar: false,
-          render: ({ fallback }) => (
-            <ViewerOffer
-              extension={extensionOf(filename)}
-              viewer={offeredViewer}
-            >
-              {fallback}
-            </ViewerOffer>
-          ),
-          scrolls: "container",
-        }
-      : showsSource
-        ? SOURCE_VIEWER
-        : readType === undefined
-          ? READING_VIEWER
-          : VIEWERS[fileType];
+    : showsSource
+      ? SOURCE_VIEWER
+      : readType === undefined
+        ? READING_VIEWER
+        : VIEWERS[fileType];
   const viewerContext: ViewerContext = {
     ...(atPage === undefined ? {} : { atPage }),
     editable,
@@ -1195,6 +1180,7 @@ export function FileViewer({
         fallbackExtension={fileType === "image" ? "jpg" : "bin"}
         file={file}
         filename={filename}
+        offer={offeredViewer && <ViewerOffer viewer={offeredViewer} />}
         onDownload={fileActions.showDownload ? handleDownload : undefined}
       />
     ),
@@ -1353,30 +1339,36 @@ export function FileViewer({
             {viewers.enabled && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                  View as
-                </DropdownMenuLabel>
-                <DropdownMenuCheckboxItem
-                  checked={extensionViewer !== undefined}
-                  onCheckedChange={() => {
-                    setViewAs(viewers.enabled?.id ?? BUILT_IN_VIEW);
-                  }}
-                >
-                  <span>{viewers.enabled.name} viewer</span>
-                </DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem
-                  checked={extensionViewer === undefined}
-                  onCheckedChange={() => {
-                    setViewAs(BUILT_IN_VIEW);
-                  }}
-                >
-                  <span>{builtInViewName(fileType)}</span>
-                </DropdownMenuCheckboxItem>
+                {/* Two views to pick between only where the app has one of
+                    its own; a file it can't show has the viewer alone. */}
+                {fileType !== "unknown" && (
+                  <>
+                    <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                      View as
+                    </DropdownMenuLabel>
+                    <DropdownMenuCheckboxItem
+                      checked={extensionViewer !== undefined}
+                      onCheckedChange={() => {
+                        setViewAs(viewers.enabled?.id ?? BUILT_IN_VIEW);
+                      }}
+                    >
+                      <span>{viewers.enabled.name} viewer</span>
+                    </DropdownMenuCheckboxItem>
+                    <DropdownMenuCheckboxItem
+                      checked={extensionViewer === undefined}
+                      onCheckedChange={() => {
+                        setViewAs(BUILT_IN_VIEW);
+                      }}
+                    >
+                      <span>Standard view</span>
+                    </DropdownMenuCheckboxItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 <DropdownMenuItem
                   onClick={() => {
-                    const id = viewers.enabled?.id;
-                    if (id !== undefined) {
-                      void setViewerEnabled(id, false);
+                    if (viewers.enabled) {
+                      void setViewerEnabled(viewers.enabled, false);
                     }
                   }}
                 >

@@ -11,6 +11,7 @@ import {
 } from "./file-open-target/candidate-policy";
 import {
   enumerateDarwinCandidates,
+  findDarwinInstalledApps,
   renderDarwinBundleIcon,
   renderDarwinIcons,
   resolveDarwinTarget,
@@ -135,6 +136,33 @@ export function getMacAppIconUrl(bundleId: string): Promise<null | string> {
   void pending.catch(() => {
     if (macAppIcons.get(bundleId) === pending) {
       macAppIcons.delete(bundleId);
+    }
+  });
+  return pending;
+}
+
+const installedMacApps = new Map<string, Promise<Set<string>>>();
+
+/**
+ * Which of the bundle identifiers name an app installed on this Mac, asked
+ * of Launch Services, which needs no permission and touches no app's data.
+ * Empty off macOS. Asked once per session for the same identifiers, in one
+ * helper process; a failure is dropped so the next ask tries again.
+ */
+export function getInstalledMacApps(bundleIds: string[]): Promise<Set<string>> {
+  if (process.platform !== "darwin" || bundleIds.length === 0) {
+    return Promise.resolve(new Set());
+  }
+  const key = bundleIds.toSorted().join("\n");
+  const cached = installedMacApps.get(key);
+  if (cached) {
+    return cached;
+  }
+  const pending = findDarwinInstalledApps(bundleIds);
+  installedMacApps.set(key, pending);
+  void pending.catch(() => {
+    if (installedMacApps.get(key) === pending) {
+      installedMacApps.delete(key);
     }
   });
   return pending;

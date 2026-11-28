@@ -6,6 +6,7 @@ import {
 } from "@/electron-main/lib/app-protocol";
 import {
   APP_ICON_SIZE,
+  getInstalledMacApps,
   getMacAppIconUrl,
 } from "@/electron-main/lib/file-open-target";
 import { directoryIconFor } from "@/electron-main/lib/directory-icons";
@@ -41,7 +42,9 @@ import {
   pendingAppUpdate,
   catalogEntryMacApp,
   catalogEntriesFromBrowser,
+  catalogEntriesOnThisMac,
   catalogEntryForApp,
+  catalogMacBundleIds,
   catalogKeyHelp,
   getAppCatalog,
   isMcpManifest,
@@ -474,6 +477,25 @@ const catalogByMeaning = base
 const fromBrowser = base
   .output(z.array(z.object({ host: z.string(), slug: z.string() })))
   .handler(async () => catalogEntriesFromBrowser(await usedInBrowser()));
+
+/**
+ * The directory's services whose app for macOS is installed here, most used
+ * first, each by its slug and that app's icon: asked of Launch Services when
+ * the Apps page asks, once per session, and never stored. Empty off macOS.
+ */
+const onThisMac = base
+  .output(z.array(z.object({ icon: z.string().optional(), slug: z.string() })))
+  .handler(async () => {
+    const installed = await getInstalledMacApps(catalogMacBundleIds()).catch(
+      () => new Set<string>(),
+    );
+    return Promise.all(
+      catalogEntriesOnThisMac(installed).map(async ({ bundleId, slug }) => {
+        const icon = await getMacAppIconUrl(bundleId).catch(() => null);
+        return icon === null ? { slug } : { icon, slug };
+      }),
+    );
+  });
 
 /**
  * What the banner over a page offers to connect, when it offers anything
@@ -1299,6 +1321,7 @@ export const apps = {
   list,
   live,
   markWebSignedIn,
+  onThisMac,
   read,
   remove,
   setAccount,

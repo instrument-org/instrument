@@ -12,7 +12,7 @@ import { PageSection } from "@/client/components/window/page-section";
 import { useDebouncedValue } from "@/client/hooks/use-debounced-value";
 import { useFindTarget } from "@/client/hooks/use-find-target";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
-import { cn } from "@/client/lib/utils";
+import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import {
   APP_CATEGORIES,
@@ -130,6 +130,7 @@ export function AppsHome({ onOpenApp }: { onOpenApp: (slug: string) => void }) {
   };
   const { connect } = useConnectFromDirectory();
   const fromBrowser = useFromBrowser(listed, mineOf, listData !== undefined);
+  const onThisMac = useOnThisMac(listed, mineOf, listData !== undefined);
   const tileFor = (entry: CatalogEntry) => (
     <CatalogTile
       entry={entry}
@@ -370,11 +371,25 @@ export function AppsHome({ onOpenApp }: { onOpenApp: (slug: string) => void }) {
               </div>
             </PageSection>
           ) : null}
+          {typed === "" && onThisMac.length > 0 ? (
+            <PageSection title={`On this ${osConventions().computerKind}`}>
+              <div className="divide-y divide-border rounded-xl bg-card shadow-xs">
+                {onThisMac.map(({ entry, icon }) => (
+                  <SuggestionRow
+                    entry={entry}
+                    icon={icon}
+                    key={entry.slug}
+                    line={entry.tagline}
+                  />
+                ))}
+              </div>
+            </PageSection>
+          ) : null}
           {typed === "" && fromBrowser.length > 0 ? (
             <PageSection title="From this browser">
               <div className="divide-y divide-border rounded-xl bg-card shadow-xs">
                 {fromBrowser.map(({ entry, host }) => (
-                  <FromBrowserRow entry={entry} host={host} key={entry.slug} />
+                  <SuggestionRow entry={entry} key={entry.slug} line={host} />
                 ))}
               </div>
             </PageSection>
@@ -569,20 +584,48 @@ function useFromBrowser(
   });
 }
 
-/** A service used in the in-app browser: its icon, its name over the host it was used on, and the Connect its page has. */
-function FromBrowserRow({
+/**
+ * The directory's services whose app for macOS is installed here and that
+ * are not set up, most used first, each with that app's icon where it has
+ * one. Read once the workspace's apps are, so a service already here never
+ * shows before going; empty off macOS.
+ */
+function useOnThisMac(
+  listed: CatalogEntry[],
+  mineOf: (entry: CatalogEntry) => App[],
+  isListRead: boolean,
+): { entry: CatalogEntry; icon: string | undefined }[] {
+  const installed = useQuery(
+    rpcClient.apps.onThisMac.queryOptions({
+      enabled: isListRead,
+      staleTime: Number.POSITIVE_INFINITY,
+    }),
+  ).data;
+  return (installed ?? []).flatMap(({ icon, slug }) => {
+    const entry = listed.find((candidate) => candidate.slug === slug);
+    return entry === undefined || mineOf(entry).length > 0
+      ? []
+      : [{ entry, icon }];
+  });
+}
+
+/** A service to connect: its icon, its name over a line about it, and the Connect its page has. */
+function SuggestionRow({
   entry,
-  host,
+  icon,
+  line,
 }: {
   entry: CatalogEntry;
-  host: string;
+  /** Drawn in place of the directory's icon for the service. */
+  icon?: string;
+  line: string;
 }) {
   const { connect, isConnecting } = useConnectFromDirectory();
   return (
     <div className="flex items-center gap-3 p-4">
       <AppIcon
         className="size-9 rounded-lg p-0"
-        icon={entry.icon}
+        icon={icon ?? entry.icon}
         name={entry.name}
         site={`https://${entry.domain}`}
       />
@@ -591,7 +634,7 @@ function FromBrowserRow({
           {entry.name}
         </span>
         <span className="block truncate text-[13px] leading-snug text-muted-foreground">
-          {host}
+          {line}
         </span>
       </span>
       <Button

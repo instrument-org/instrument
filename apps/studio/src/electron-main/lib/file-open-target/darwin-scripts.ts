@@ -189,3 +189,24 @@ function run(argv) {
   return JSON.stringify(result);
 }
 `;
+
+// Answers which of the bundle identifiers in argv Launch Services finds an
+// app for, as JSON, from its own database alone: no app is opened, read or
+// sent an event, so nothing asks the person for permission. An app in the
+// Trash is not installed.
+export const DARWIN_INSTALLED_APPS_SCRIPT = `
+ObjC.import("AppKit");
+function run(argv) {
+  const ws = $.NSWorkspace.sharedWorkspace;
+  const installed = [];
+  for (const bundleId of argv) {
+    try {
+      const appPath = ws.URLForApplicationWithBundleIdentifier(bundleId).path.js;
+      if (appPath && !appPath.includes("/.Trash/")) {
+        installed.push(bundleId);
+      }
+    } catch {}
+  }
+  return JSON.stringify({ installed: installed });
+}
+`;

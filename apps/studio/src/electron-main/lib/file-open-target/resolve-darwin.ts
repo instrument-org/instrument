@@ -6,6 +6,7 @@ import {
   DARWIN_BUNDLE_ICON_SCRIPT,
   DARWIN_CANDIDATES_SCRIPT,
   DARWIN_ICONS_SCRIPT,
+  DARWIN_INSTALLED_APPS_SCRIPT,
   DARWIN_RESOLVE_SCRIPT,
   ICON_RENDER_SIZE,
 } from "./darwin-scripts";
@@ -66,6 +67,26 @@ export async function renderDarwinBundleIcon(bundleId: string, size: number) {
     maxBuffer: 8 * 1024 * 1024,
   });
   return DarwinBundleIconSchema.parse(JSON.parse(stdout));
+}
+
+const DarwinInstalledAppsSchema = z.object({
+  installed: z.array(z.string()),
+});
+
+// Which of the bundle identifiers Launch Services finds an app for, in one
+// interpreter however many are asked.
+export async function findDarwinInstalledApps(bundleIds: string[]) {
+  const stdout = await runThrottledHelper({
+    args: [
+      "-l",
+      "JavaScript",
+      "-e",
+      DARWIN_INSTALLED_APPS_SCRIPT,
+      ...bundleIds,
+    ],
+    file: "osascript",
+  });
+  return new Set(DarwinInstalledAppsSchema.parse(JSON.parse(stdout)).installed);
 }
 
 // Renders one icon per app path in a single interpreter, returning raw base64.

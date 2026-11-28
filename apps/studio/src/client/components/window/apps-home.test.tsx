@@ -1,3 +1,4 @@
+import { osConventions } from "@/client/lib/utils";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +14,7 @@ const served = vi.hoisted(() => ({
   catalog: [] as unknown[],
   connect: vi.fn(),
   fromBrowser: [] as { host: string; slug: string }[],
+  onThisMac: [] as { icon?: string; slug: string }[],
 }));
 vi.mock("@/client/rpc/client", () => {
   const live = (key: string, read: () => unknown) => ({
@@ -33,6 +35,13 @@ vi.mock("@/client/rpc/client", () => {
             enabled,
             queryFn: () => served.fromBrowser,
             queryKey: ["fromBrowser"],
+          }),
+        },
+        onThisMac: {
+          queryOptions: ({ enabled }: { enabled: boolean }) => ({
+            enabled,
+            queryFn: () => served.onThisMac,
+            queryKey: ["onThisMac"],
           }),
         },
         live: {
@@ -236,5 +245,69 @@ describe("AppsHome from this browser", () => {
       );
     });
     expect(screen.queryByText("From this browser")).toBeNull();
+  });
+});
+
+describe("AppsHome on this computer", () => {
+  const heading = `On this ${osConventions().computerKind}`;
+  const slack: typeof figma = {
+    ...figma,
+    category: "tasks",
+    domain: "slack.com",
+    name: "Slack",
+    slug: "slack",
+    tagline: "Channels and messages.",
+  };
+  beforeEach(() => {
+    served.apps = [];
+    served.catalog = [figma, slack];
+    served.connect.mockClear();
+    served.fromBrowser = [];
+    served.onThisMac = [
+      { icon: "icon://slack-app", slug: "slack" },
+      { slug: "figma" },
+    ];
+  });
+
+  it("lists the services whose app is installed and not set up, by the app's icon, each connecting from the directory", async () => {
+    served.apps = [
+      {
+        name: "Figma",
+        service: "figma",
+        slug: "figma",
+        status: "connected",
+        type: "mcp",
+      },
+    ];
+    renderWithProviders(<AppsHome onOpenApp={vi.fn()} />);
+
+    await screen.findByText(heading);
+    expect(screen.getAllByRole("button", { name: "Connect" })).toHaveLength(1);
+    expect(
+      document.querySelector('img[src="icon://slack-app"]'),
+    ).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect(served.connect).toHaveBeenCalledWith(slack);
+  });
+
+  it("shows no section when every installed app's service is set up", async () => {
+    served.onThisMac = [{ slug: "figma" }];
+    served.apps = [
+      {
+        name: "Figma",
+        service: "figma",
+        slug: "figma",
+        status: "connected",
+        type: "mcp",
+      },
+    ];
+    const { queryClient } = renderWithProviders(
+      <AppsHome onOpenApp={vi.fn()} />,
+    );
+
+    await waitFor(() => {
+      expect(queryClient.getQueryState(["onThisMac"])?.status).toBe("success");
+    });
+    expect(screen.queryByText(heading)).toBeNull();
   });
 });

@@ -113,6 +113,7 @@ extend-exclude = [
   # Minified bundles, whose two-letter names read as misspellings; a write
   # would break them.
   ".agents/skills/studio-walkthrough/vendor/",
+  "fixtures/viewers/photoshop/viewer/index.html",
   # Recorded agent sessions and the documents they produced. The text is model
   # output and extracted PDF glyph runs, not prose anyone maintains.
   "fixtures/workspaces/**/session.json",

@@ -21,6 +21,7 @@
     "docs/**",
     "fixtures/workspaces/**/session.json",
     "fixtures/workspaces/**/files/",
+    "fixtures/viewers/photoshop/viewer/index.html",
     "**/__snapshots__/",
     ".agents/",
     ".claude/skills/"

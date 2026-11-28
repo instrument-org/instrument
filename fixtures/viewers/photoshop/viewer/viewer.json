@@ -1,0 +1,6 @@
+{
+  "name": "Photoshop",
+  "description": "Shows the image, its layers and its groups.",
+  "extensions": ["psd", "psb"],
+  "icon": "icon.svg"
+}

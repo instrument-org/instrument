@@ -170,7 +170,7 @@ export interface Turn {
   startedAt: Date;
   /** The line a side call wrote for the Worked row, once it has. */
   summary?: string;
-  /** How long its work took, up to the words it ended on. */
+  /** How long its work took, up to the words it ended on; a turn of only words and thinking, up to its end. */
   workedMs: number;
 }
 
@@ -561,7 +561,7 @@ function buildTurn(
     sources,
     startedAt,
     ...(summary !== undefined && { summary }),
-    workedMs: workedMs(rows, startedAt),
+    workedMs: workedMs(rows, startedAt, endedAt),
   };
 }
 
@@ -1237,14 +1237,21 @@ function lastEventAt(messages: readonly TranscriptMessage[]): Date | undefined {
   return latest;
 }
 
-/** How long the turn worked: from its start to the end of its last activity. */
-function workedMs(rows: readonly TurnRow[], startedAt: Date): number {
+/**
+ * How long the turn worked: from its start to the end of its last activity,
+ * or, in a turn with no activity that ended (only words and thinking), to
+ * the turn's own end.
+ */
+function workedMs(
+  rows: readonly TurnRow[],
+  startedAt: Date,
+  endedAt: Date | undefined,
+): number {
   const ends = rows.flatMap((row) =>
     row.kind === "activity" && row.endedAt ? [row.endedAt.getTime()] : [],
   );
-  return ends.length === 0
-    ? 0
-    : Math.max(0, Math.max(...ends) - startedAt.getTime());
+  const end = ends.length === 0 ? endedAt?.getTime() : Math.max(...ends);
+  return end === undefined ? 0 : Math.max(0, end - startedAt.getTime());
 }
 
 function unique<T>(values: readonly T[]): T[] {

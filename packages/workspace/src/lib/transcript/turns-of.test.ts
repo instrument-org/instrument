@@ -565,6 +565,21 @@ describe("turnsOf", () => {
     expect(turn?.live?.kind).toBe("thinking");
   });
 
+  it("counts a turn of only words to its end", () => {
+    const [turn] = turnsOf(
+      [
+        typed("Thanks"),
+        message("assistant", (id) => [said(id, "Glad it helped.")]),
+      ],
+      { isRunning: false },
+    );
+    expect(turn?.endedAt).toBeDefined();
+    expect(turn?.workedMs).toBe(
+      (turn?.endedAt?.getTime() ?? 0) - (turn?.startedAt.getTime() ?? 0),
+    );
+    expect(turn?.workedMs).toBeGreaterThan(0);
+  });
+
   it("leaves a message cut across with nothing done but words as it was said", () => {
     const [cut] = turnsOf(
       [

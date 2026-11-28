@@ -1,6 +1,6 @@
 # Plan: find a file anywhere on the computer by name, for the person and the agent
 
-Status: open. Not started; the source it rests on is measured (below).
+Status: open. Built: steps 1 and 2, for Files only; the rest is not started.
 
 ## What we want
 
@@ -16,7 +16,7 @@ It must never put up a system dialog, and it must never show a name from a folde
 The app keeps no index of its own. On macOS it asks Spotlight, and on Windows it asks Windows Search. The reasons are measured in [Spotlight answers only for folders the asking app can read](../findings/spotlight-search-follows-folder-permissions.md):
 
 - **No dialogs.** Run as the signed app on a clean VM, a Spotlight query that names no folder raised no dialog.
-- **It follows the app's permissions.** It returned nothing from Desktop, Documents or Downloads before macOS was asked. After the person allowed Documents, it returned what Documents had. So it shows exactly what the app may read, which is what both the person and the agent should see.
+- **It follows the app's permissions.** It returned nothing from Desktop, Documents or Downloads before macOS was asked. After the person allowed Documents, it returned what Documents had. So it shows only what the app may read, and of that only what Spotlight has indexed, which is what both the person and the agent should see.
 - **Speed.** A whole-Mac query took 58 to 88 ms on the VM and about 650 ms on a busy Mac. On Windows, Windows Search answered name queries in a median of 74 ms over one open connection.
 - **Nothing to keep up to date.** The system indexes in the background and pays for it.
 
@@ -31,7 +31,7 @@ What an index of the app's own, tried and set aside, would add instead: a copy o
 ## Steps
 
 1. **macOS route.** Add a main-process route that runs Spotlight for the typed words with no folder named, caps the result count, and returns name, path, kind and date modified. Measure it on the VM before and after allowing Documents, as the finding did.
-2. **Files.** From the home folder or the top of the disk, fill in the guarded folders the walk steps over with the route's matches from them. Those are exactly the folders macOS has allowed.
+2. **Files.** From the home folder or the top of the disk, fill in the guarded folders the walk steps over with the route's matches from them. Those are exactly the folders macOS has allowed. Built, in `apps/studio/src/electron-main/lib/spotlight-matches.ts`.
 3. **Command menu.** Add a Files section that uses the route.
 4. **The agent.** Expose the route as a read-only command that returns paths, filtered by the agent's read rules.
 5. **Windows.** Query Windows Search's `SYSTEMINDEX` through one open connection, with the same result shape.

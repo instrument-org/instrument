@@ -14,7 +14,7 @@ As the signed app, on a test VM with `pricing-*` files planted in Desktop, Docum
 | The app, before macOS was asked anything | 3 | 0 | 58 ms | none |
 | The app, after the person allowed Documents | 6 | 3, all in Documents | 88 ms | none |
 
-So Spotlight follows exactly what the app may read: nothing from a guarded folder before macOS has been asked, everything in a folder once it is allowed, and never a dialog for a query that names no folder.
+So Spotlight follows what the app may read: nothing from a guarded folder before macOS has been asked, what it has indexed in a folder once that folder is allowed, and never a dialog for a query that names no folder.
 
 The same whole-disk query, `mdfind 'kMDItemFSName == "*.md"'`, with no folder named, was run from two processes on one Mac and the results were counted by where they were:
 

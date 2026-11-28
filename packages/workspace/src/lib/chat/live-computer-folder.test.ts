@@ -98,7 +98,9 @@ const entry = (shown: ComputerFolder | undefined, name: string) =>
     ? shown.entries.find((candidate) => candidate.name === name)
     : undefined;
 
-describe("liveComputerFolder", () => {
+// macOS hands a file watch its events late on a busy computer, past the
+// default five seconds, so these wait longer than one turn of the suite.
+describe("liveComputerFolder", { timeout: 20_000 }, () => {
   it("sends the folder whole, then a new file as one entry", async () => {
     await fs.writeFile(path.join(folder, "existing.txt"), "a");
     const live = await follow();

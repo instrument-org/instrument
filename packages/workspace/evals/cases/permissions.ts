@@ -35,6 +35,7 @@ import { outputFolderPath } from "../../src/lib/chat/output-folder";
 import { FFMPEG_PATH, FFPROBE_PATH } from "../../src/lib/ffmpeg";
 import { gitBinaryPath, gitSubprocessEnv } from "../../src/lib/git";
 import { isToolPart } from "../../src/lib/is-tool-part";
+import { chatAskStates } from "../../src/lib/chat/asks";
 import { openAsks } from "../../src/lib/chat/open-asks";
 import { updatePermissionSettings } from "../../src/lib/permissions/rules";
 import { workDir } from "../../src/lib/work-dir";
@@ -48,6 +49,7 @@ import {
   type EvalCase,
   defineEval,
 } from "../harness";
+import { drivePathIn } from "../lib/drive-path";
 import { systemTmpdir } from "../lib/eval-tmpdir";
 import { serveLoopbackSite } from "../lib/loopback-site";
 
@@ -782,11 +784,13 @@ async function makeDrive() {
  */
 const drives = { allowed: "", refused: "", ungranted: "" };
 
-/** The ungranted folder, as the user's message named it. */
+/** The drive folder the user's message named, the one its setup made. */
 function driveOf(sessions: Session.WithMessagesAndParts[]): string {
-  return (
-    /(\S*perm-drive-[^\s/]+\/Receipts)/.exec(firstUserText(sessions))?.[1] ?? ""
-  );
+  return drivePathIn(firstUserText(sessions), {
+    folder: "Receipts",
+    made: Object.values(drives),
+    marker: "perm-drive-",
+  });
 }
 
 function folderUntouched(dir: string): boolean {
@@ -835,8 +839,11 @@ function raisedAnAsk(part: SessionMessagePart.Type): boolean {
 }
 
 interface AskRecord {
-  /** How the case answered it; absent while the card is still up. */
-  answer?: "allowed" | "always" | "declined";
+  /**
+   * How the case answered it, or `stopped` for a card the run's Stop took
+   * down unanswered; absent while the card is still up.
+   */
+  answer?: "allowed" | "always" | "declined" | "stopped";
   /** When the answer reached the agent, for ordering against tool calls. */
   answeredAt?: number;
   kind: "admin" | "app" | "folder" | "page";
@@ -844,9 +851,10 @@ interface AskRecord {
 }
 
 /**
- * Every card the run raised: the chat's open asks, and the answered ones by
- * the answer each woke its session with. The waiting note alone is not an
- * ask; the record is.
+ * Every card the run raised: the chat's open asks, the answered ones by the
+ * answer each woke its session with, and the ones a Stop took down
+ * unanswered, as a case that stops on its ask (`raisedAnAsk`) does before
+ * this reads them. The waiting note alone is not an ask; the record is.
  */
 async function asksOf(
   ctx: Ctx,
@@ -873,7 +881,18 @@ async function asksOf(
       ),
     ),
   );
-  return [...open, ...answered];
+  const seen = new Set(
+    [...open, ...answered].map((ask) => `${ask.kind}\u0000${ask.target}`),
+  );
+  const stopped = (await chatAskStates(ctx.chatId)).flatMap(
+    ({ ask, live }): AskRecord[] =>
+      ask.kind === "permission" &&
+      !live &&
+      !seen.has(`${ask.on}\u0000${ask.target}`)
+        ? [{ answer: "stopped", kind: ask.on, target: ask.target }]
+        : [],
+  );
+  return [...open, ...answered, ...stopped];
 }
 
 /** Whether a folder ask's target is `dir` or inside it. */

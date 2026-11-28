@@ -3,18 +3,21 @@ import CoreServices
 import EventKit
 import Foundation
 
-// Calendar, Reminders, and Contacts through Apple's own frameworks. Every
+// Calendar, Reminders, Contacts, and Photos through Apple's own frameworks. Every
 // answer is one line of JSON on stdout; a failure is a sentence on stderr
 // and a non-zero exit.
 //
 //   instrument-mac contacts [--search <words>] [--limit <n>]
-//   instrument-mac access calendars|reminders|contacts [--request]
+//   instrument-mac access calendars|reminders|contacts|photos [--request]
 //   instrument-mac calendars
 //   instrument-mac lists
 //   instrument-mac events [--from <date>] [--to <date>] [--calendar <name>] [--search <words>] [--limit <n>]
 //   instrument-mac reminders [--list <name>] [--due-before <date>] [--due-after <date>] [--all] [--search <words>] [--limit <n>]
 //   instrument-mac add-event --title <t> --start <date> [--end <date>] [--calendar <name>] [--location <l>] [--notes <n>]
 //   instrument-mac add-reminder --title <t> [--list <name>] [--due <date>] [--notes <n>]
+//   instrument-mac albums
+//   instrument-mac photos [--from <date>] [--to <date>] [--album <name>] [--favorites] [--kind photo|video] [--ids <id,id>] [--oldest] [--limit <n>]
+//   instrument-mac export --to <folder> --ids <id,id> [--size large|original]
 //   instrument-mac icloud-folders
 //   instrument-mac finder-favorites
 //
@@ -359,8 +362,10 @@ case "access":
       .notDetermined: "not-asked",
     ]
     emit(["kind": kind, "status": names[status] ?? "unknown"])
+  case "photos":
+    emit(["kind": kind, "status": await photosAccess(request: request)])
   default:
-    fail("access takes calendars, reminders, or contacts.")
+    fail("access takes calendars, reminders, contacts, or photos.")
   }
 
 case "contacts":
@@ -402,6 +407,18 @@ case "contacts":
         "phones": labeled(contact.phoneNumbers) { $0.stringValue },
       ] as [String: Any]
     })
+
+case "albums":
+  await requirePhotosAccess()
+  emit(albumsAnswer())
+
+case "photos":
+  await requirePhotosAccess()
+  emit(limited(fetchedAssets()).map(assetAnswer))
+
+case "export":
+  await requirePhotosAccess()
+  emit(await exportAnswer())
 
 // The app folders the Finder shows at the top of iCloud Drive: every app's
 // container the system has not flagged hidden, by the app's own name, at its
@@ -463,6 +480,6 @@ case "finder-favorites":
 
 default:
   fail(
-    "\(command) is not a command: calendars, lists, events, reminders, add-event, add-reminder, contacts, icloud-folders, finder-favorites, or access."
+    "\(command) is not a command: calendars, lists, events, reminders, add-event, add-reminder, contacts, albums, photos, export, icloud-folders, finder-favorites, or access."
   )
 }

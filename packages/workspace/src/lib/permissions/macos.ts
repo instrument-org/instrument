@@ -219,7 +219,7 @@ export async function lookAsTheApp(
 
 /**
  * The apps the app reaches through a permission macOS keeps: Calendar,
- * Reminders and Contacts by their data's privacy settings (the helper), and
+ * Reminders, Contacts and Photos by their data's privacy settings (the helper), and
  * Mail, Notes and Messages by controlling them (the app's scripts). Asking
  * macOS about any other app would raise a prompt nothing needs.
  */
@@ -227,6 +227,7 @@ const MACOS_PERMISSION_APPS: ReadonlySet<string> = new Set([
   "com.apple.AddressBook",
   "com.apple.MobileSMS",
   "com.apple.Notes",
+  "com.apple.Photos",
   "com.apple.iCal",
   "com.apple.mail",
   "com.apple.reminders",

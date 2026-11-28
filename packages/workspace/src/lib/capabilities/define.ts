@@ -61,6 +61,12 @@ export interface CapabilityContext {
    */
   readableFile: (named: string) => Promise<string>;
   /**
+   * A folder the call names for an app to write into outside every sandbox,
+   * as the absolute path the chat may write: held to the folder rules as
+   * the shell's own commands hold a path. Throws what it refuses.
+   */
+  writableFolder: (named: string) => Promise<string>;
+  /**
    * A file the command line names, read through the shell that ran it and
    * held to the chat's rules; absent where no shell names files (a script).
    */

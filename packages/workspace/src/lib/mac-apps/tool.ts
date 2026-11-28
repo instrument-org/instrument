@@ -44,6 +44,12 @@ export interface MacAppTool {
    * hands over as absolute paths.
    */
   files: string[];
+  /**
+   * The arguments that name a folder the app writes into outside every
+   * sandbox, which the app-call path holds to the chat's folder rules for
+   * writing before the call and hands over as absolute paths.
+   */
+  folders: string[];
   input: z.ZodObject;
   name: string;
   output: z.ZodObject;
@@ -57,6 +63,7 @@ export function defineTool<
 >(spec: {
   description: string;
   files?: (keyof In & string)[];
+  folders?: (keyof In & string)[];
   input: In;
   name: string;
   output: Out;
@@ -93,6 +100,7 @@ export function defineTool<
     },
     description: spec.description,
     files: spec.files ?? [],
+    folders: spec.folders ?? [],
     input,
     name: spec.name,
     output,

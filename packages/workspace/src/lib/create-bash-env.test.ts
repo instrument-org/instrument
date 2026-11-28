@@ -5,6 +5,7 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { AbsolutePathSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
+import { MAC_APPS } from "./mac-apps/apps";
 import { createBashDescription, createLocalBashEnv } from "./create-bash-env";
 import { chatDir } from "./record-folders";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
@@ -114,7 +115,7 @@ describe("osascript", () => {
       "osascript: AppleScript you write doesn't run here.",
     );
     expect(result.stderr).toContain(
-      "Calendar, Contacts, Mail, Messages, Notes, Reminders are apps",
+      `${MAC_APPS.map((app) => app.name).join(", ")} are apps`,
     );
   });
 });

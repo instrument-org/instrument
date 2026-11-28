@@ -315,9 +315,9 @@ export interface WorkspaceConfig {
    */
   isRefusedFile?: (hostPath: string) => Promise<boolean>;
   /**
-   * Where macOS stands on the app reaching a Mac app: Calendar, Reminders
-   * and Contacts by their own privacy settings, any other app by whether it
-   * may be controlled. `request` raises the system's prompt when nobody has
+   * Where macOS stands on the app reaching a Mac app: Calendar, Reminders,
+   * Contacts and Photos by their own privacy settings, any other app by
+   * whether it may be controlled. `request` raises the system's prompt when nobody has
    * answered it, and waits for the answer. `unknown` where macOS can't say
    * now (an app it only answers for while it runs); absent off macOS.
    */

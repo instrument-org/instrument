@@ -1,4 +1,5 @@
 import { CALENDAR_APP, CONTACTS_APP, REMINDERS_APP } from "./helper-apps";
+import { PHOTOS_APP } from "./photos-app";
 import { MAIL_APP, MESSAGES_APP, NOTES_APP } from "./script-apps";
 import { type MacAppDefinition } from "./tool";
 
@@ -12,6 +13,7 @@ export const MAC_APPS: readonly MacAppDefinition[] = [
   MAIL_APP,
   MESSAGES_APP,
   NOTES_APP,
+  PHOTOS_APP,
   REMINDERS_APP,
 ];
 

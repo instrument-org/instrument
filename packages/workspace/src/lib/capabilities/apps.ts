@@ -14,6 +14,7 @@ import {
   bundledMacApp,
   macosRefusalCard,
   withReadableFiles,
+  withWritableFolders,
 } from "../apps/mac-app";
 import { macosRefusalIn } from "../mac-apps/refusal";
 import { macosAppCard } from "../permissions/macos";
@@ -626,17 +627,20 @@ export const appsCall = defineCapability({
       );
     }
     const macApp = bundledMacApp(manifest);
-    // A file a Mac app reads is read outside every sandbox, so it is held
-    // to the chat's folders first and handed over by its full path.
+    // A file a Mac app reads, or a folder it writes into, is reached
+    // outside every sandbox, so it is held to the chat's folders first and
+    // handed over by its full path.
     const sent = macApp
-      ? await withReadableFiles(macApp, tool, args, ctx.readableFile).catch(
-          (error: unknown) => {
+      ? await withReadableFiles(macApp, tool, args, ctx.readableFile)
+          .then((read) =>
+            withWritableFolders(macApp, tool, read, ctx.writableFolder),
+          )
+          .catch((error: unknown) => {
             throw new CapabilityFailure(
               error instanceof Error ? error.message : String(error),
               "refused",
             );
-          },
-        )
+          })
       : args;
     const keys = await keysFor(app.slug, manifest, ctx.role);
     const redact = await redactorFor(app.slug, manifest, keys);

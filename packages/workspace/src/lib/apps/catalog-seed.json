@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-11-27T23:27:11.455Z",
-  "entriesHash": "8763a677f54b3f48",
+  "revision": "2026-11-28T16:07:54.697Z",
+  "entriesHash": "eb808b0690691894",
   "entries": [
     {
       "slug": "activecampaign",
@@ -406,6 +406,32 @@
       "family": "apple",
       "tier": "featured",
       "rank": 20
+    },
+    {
+      "slug": "apple-photos",
+      "name": "Apple Photos",
+      "tagline": "Photos and videos in this Mac's library, iCloud Photos included.",
+      "examples": [
+        "Find the photos from my trip to Lisbon",
+        "Which screenshots did I take this week?",
+        "Pull my favorite photos of the dog into a folder"
+      ],
+      "description": "The Mac's own Photos library, iCloud Photos included. macOS asks once before Instrument reads your photos, and again before it searches in Photos.",
+      "domain": "apple.com",
+      "authMethods": [],
+      "interfaces": [
+        {
+          "format": "mac-app",
+          "name": "Photos",
+          "bundleId": "com.apple.Photos",
+          "limits": "It lists albums, finds photos and videos by search, date, album or favorite, and copies them into a folder. It can't change, delete or add to the library."
+        }
+      ],
+      "category": "files",
+      "aliases": ["iphoto", "icloud photos", "photo library"],
+      "family": "apple",
+      "tier": "listed",
+      "rank": 44
     },
     {
       "slug": "apple-reminders",

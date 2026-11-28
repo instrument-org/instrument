@@ -114,6 +114,43 @@ async function readableFile(
   return hostPathOf(resolved);
 }
 
+/**
+ * A folder named for an app to write into outside every sandbox, as the
+ * absolute path the chat may write: held to the folder rules for writing,
+ * as the shell's own commands hold a path, and to them again where a link
+ * leads; then it has to be a folder. A shell resolves it from its folder; a
+ * script names it by its full path.
+ */
+async function writableFolder(
+  named: string,
+  layout: WorkspaceFsLayout | undefined,
+  shell: FileLook,
+): Promise<string> {
+  if (layout === undefined) {
+    throw new Error(`${named}: no folder rules here to write by.`);
+  }
+  if (shell === undefined && !nodePath.isAbsolute(named)) {
+    throw new Error(`${named}: a script names a folder by its full path.`);
+  }
+  const resolved = shell ? shell.fs.resolvePath(shell.cwd, named) : named;
+  const refusal = unsandboxedOperandRefusal(layout, resolved, "write");
+  if (refusal !== undefined) {
+    throw new Error(`${named}: Permission denied\n${refusal}`);
+  }
+  const found = shell
+    ? await shellFileKind(shell, resolved)
+    : await stat(hostPathOf(resolved)).then(
+        (each) => (each.isDirectory() ? "folder" : "file"),
+        () => "none",
+      );
+  if (found !== "folder") {
+    throw new Error(
+      `no folder at ${named}; make it with mkdir -p ${named}, then try again.`,
+    );
+  }
+  return hostPathOf(resolved);
+}
+
 /** What is at a path the command line names, from the shell's folder. */
 async function shellPath(
   shell: NonNullable<FileLook>,
@@ -206,6 +243,7 @@ export function capabilityContexts(
     ...(model === undefined ? {} : { model }),
     modelWindow,
     readableFile: (named) => readableFile(named, layout, shell),
+    writableFolder: (named) => writableFolder(named, layout, shell),
     ...(readShellFile === undefined ? {} : { readShellFile }),
     remainingYieldMs,
     role,

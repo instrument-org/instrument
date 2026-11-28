@@ -35,6 +35,7 @@ const openPrivacySettings = base
         "Contacts",
         "FilesAndFolders",
         "Microphone",
+        "Photos",
         "Reminders",
       ]),
     }),

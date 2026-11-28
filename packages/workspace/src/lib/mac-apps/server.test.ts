@@ -162,6 +162,111 @@ describe("the helper apps' arguments", () => {
   });
 });
 
+describe("Photos", () => {
+  /** A backend whose script answers `found` and whose helper answers `[]`. */
+  function searching(found: RunResult) {
+    const helper: string[][] = [];
+    const scripts: string[][] = [];
+    const backend: MacAppBackend = {
+      helper: (args) => {
+        helper.push(args);
+        return Promise.resolve(ok("[]"));
+      },
+      script: (_script, values) => {
+        scripts.push(values);
+        return Promise.resolve(found);
+      },
+    };
+    return { backend, helper, scripts };
+  }
+
+  it.each([
+    ["list_albums", {}, ["albums"]],
+    [
+      "find_photos",
+      { favorites: true, from: "2026-11-01", kind: "photo" },
+      [
+        "photos",
+        "--favorites",
+        "--from",
+        "2026-11-01",
+        "--kind",
+        "photo",
+        "--limit",
+        "50",
+      ],
+    ],
+    [
+      "export_photos",
+      { ids: ["A/L0/001", "B/L0/001"], size: "original", to: "/tmp/out" },
+      [
+        "export",
+        "--ids",
+        "A/L0/001,B/L0/001",
+        "--size",
+        "original",
+        "--to",
+        "/tmp/out",
+      ],
+    ],
+  ])("%s", async (tool, args, expected) => {
+    const { backend, helper } = recording(ok("[]"));
+    const client = await connect("apple-photos", backend);
+    const result = await client.callTool({ arguments: args, name: tool });
+    expect(result.isError).toBeFalsy();
+    expect(helper).toEqual([expected]);
+  });
+
+  it("finds by Photos' own search, then reads what it found", async () => {
+    const { backend, helper, scripts } = searching(ok("A/L0/001\nB/L0/001"));
+    const client = await connect("apple-photos", backend);
+    await client.callTool({
+      arguments: { kind: "photo", search: "boarding pass" },
+      name: "find_photos",
+    });
+    expect(scripts).toEqual([["boarding pass", "500"]]);
+    expect(helper).toEqual([
+      [
+        "photos",
+        "--kind",
+        "photo",
+        "--ids",
+        "A/L0/001,B/L0/001",
+        "--limit",
+        "50",
+      ],
+    ]);
+  });
+
+  it("answers an empty search without asking the library", async () => {
+    const { backend, helper } = searching(ok(""));
+    const client = await connect("apple-photos", backend);
+    const result = await client.callTool({
+      arguments: { search: "Lisbon" },
+      name: "find_photos",
+    });
+    expect(helper).toEqual([]);
+    expect(result.structuredContent).toEqual({ photos: [] });
+  });
+
+  it("points a search macOS refuses at Automation, without the library's card", async () => {
+    const { backend } = searching({
+      exitCode: 1,
+      stderr:
+        "execution error: Not authorized to send Apple events to Photos. (-1743)",
+      stdout: "",
+    });
+    const client = await connect("apple-photos", backend);
+    const result = await client.callTool({
+      arguments: { search: "dog" },
+      name: "find_photos",
+    });
+    expect(result.isError).toBe(true);
+    expect(macosRefusalIn(result._meta)).toBeUndefined();
+    expect(JSON.stringify(result.content)).toContain("Automation");
+  });
+});
+
 describe("a stopped call", () => {
   it("aborts the helper's run when the caller's signal does", async () => {
     let started: () => void = () => {};

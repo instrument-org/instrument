@@ -17,7 +17,7 @@ import { z } from "zod";
  * Off macOS, every status is `unsupported`.
  */
 
-const DataKindSchema = z.enum(["calendars", "contacts", "reminders"]);
+const DataKindSchema = z.enum(["calendars", "contacts", "photos", "reminders"]);
 
 const notifications = {
   /** Never asked, allowed, provisional, or denied; `unsupported` where it cannot be known. */

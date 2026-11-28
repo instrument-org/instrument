@@ -356,6 +356,7 @@ const config: Configuration = {
       NSContactsUsageDescription: `${APP_NAME} looks people up in your contacts when you ask it to, like an email address or a birthday.`,
       NSCalendarsFullAccessUsageDescription: `${APP_NAME} reads and adds to your calendars when you ask it to, like checking tomorrow or adding a meeting.`,
       NSCalendarsUsageDescription: `${APP_NAME} reads and adds to your calendars when you ask it to, like checking tomorrow or adding a meeting.`,
+      NSPhotoLibraryUsageDescription: `${APP_NAME} finds and copies your photos when you ask it to, like the pictures from a trip.`,
       NSRemindersFullAccessUsageDescription: `${APP_NAME} reads and adds to your reminders when you ask it to, like what is due today or a new reminder.`,
       NSRemindersUsageDescription: `${APP_NAME} reads and adds to your reminders when you ask it to, like what is due today or a new reminder.`,
       // Asked the first time a task controls each app, named in the ask.

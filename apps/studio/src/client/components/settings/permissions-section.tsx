@@ -593,6 +593,7 @@ function BlockedByMacos({
     | "Calendars"
     | "Contacts"
     | "FilesAndFolders"
+    | "Photos"
     | "Reminders";
 }) {
   const open = useMutation(

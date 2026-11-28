@@ -67,6 +67,29 @@ export async function withReadableFiles(
 }
 
 /**
+ * The arguments with each folder argument of the tool (where Photos copies
+ * go) resolved by `writableFolder`, which holds it to the chat's folder
+ * rules for writing and throws what it refuses: the app writes there
+ * outside every sandbox.
+ */
+export async function withWritableFolders(
+  app: MacAppDefinition,
+  tool: string,
+  args: Record<string, unknown>,
+  writableFolder: (named: string) => Promise<string>,
+): Promise<Record<string, unknown>> {
+  const folders = app.tools.find((each) => each.name === tool)?.folders ?? [];
+  const resolved = { ...args };
+  for (const name of folders) {
+    const given: unknown = resolved[name];
+    if (typeof given === "string") {
+      resolved[name] = await writableFolder(given);
+    }
+  }
+  return resolved;
+}
+
+/**
  * The card for what a Mac app's tool result says of macOS, raised once the
  * server named its refusal: refused outright, or an Apple Event that timed
  * out while macOS's prompt was up, which macOS is asked about now. Undefined

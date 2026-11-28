@@ -1,3 +1,4 @@
+import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -13,7 +14,6 @@ import {
   HoverCardTrigger,
 } from "@/client/components/ui/hover-card";
 import { Spinner } from "@/client/components/ui/spinner";
-import { useWindow } from "@/client/components/window/context";
 import { useMinuteClock } from "@/client/components/window/use-minute-clock";
 import {
   formatAbsoluteTime,
@@ -28,6 +28,7 @@ import {
 } from "@/client/components/use-install-update";
 import { rpcClient } from "@/client/rpc/client";
 import { type Notice } from "@/shared/notices";
+import { SCREENS } from "@/shared/instrument-screens";
 import { APP_NAME } from "@instrument-org/shared";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
@@ -539,7 +540,6 @@ function UpdateReadyCardBody({
 }) {
   // Mounting again on each open refetches notes that have gone stale.
   const { data: notes, isPending } = useQuery(notesQuery(version));
-  const { openScreen } = useWindow();
   const now = useMinuteClock();
   const asksForPassword = useInstallAsksForPassword();
   const installsUnattended = useInstallsUnattended();
@@ -599,7 +599,7 @@ function UpdateReadyCardBody({
         <Button
           className="px-0 text-brand-text"
           onClick={() => {
-            openScreen("/release-notes", { newTab: "reuseBlank" });
+            openBuiltInPage(SCREENS["release-notes"].href);
           }}
           size="sm"
           variant="link"

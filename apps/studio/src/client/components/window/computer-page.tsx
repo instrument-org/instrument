@@ -607,6 +607,22 @@ export function ComputerPage({
     ...walkedMatches,
     ...(spotlight.data ?? []).filter((entry) => !walkedPaths.has(entry.path)),
   ];
+  // The places below the folder searched that the sidebar names, such as
+  // iCloud Drive in the home folder, which the Folder column says by name.
+  const searchRoot = walkedFrom.replace(/[\\/]+$/, "");
+  const searchPlaces = (places.data?.volumes ?? []).flatMap((volume) =>
+    volume.path.startsWith(`${searchRoot}/`) ||
+    volume.path.startsWith(`${searchRoot}\\`)
+      ? [
+          {
+            name: volume.name,
+            path: `${current}${volume.path
+              .slice(searchRoot.length + 1)
+              .replaceAll("\\", "/")}/`,
+          },
+        ]
+      : [],
+  );
   const searchItems = searchMatches.map((entry): FileSystemItem => {
     const stamps = {
       createdAt: new Date(entry.createdAt).toISOString(),
@@ -2861,6 +2877,7 @@ export function ComputerPage({
                     ? {
                         searchResults: {
                           items: searchItems,
+                          places: searchPlaces,
                           // A folder Spotlight found something in is one the
                           // system already lets the app read.
                           asks: folderSearch.data.asks

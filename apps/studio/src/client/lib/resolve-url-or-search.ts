@@ -45,6 +45,25 @@ export function webSearchUrl(words: string): string {
   return SEARCH_ENGINES[searchEngine].results + encodeURIComponent(words);
 }
 
+/**
+ * The words a page searched the web for, when it is a results page of any
+ * engine the app offers, so searches made before a switch of engine count.
+ */
+export function searchedWordsOf(url: string): string | undefined {
+  let page: URL;
+  try {
+    page = new URL(url);
+  } catch {
+    return undefined;
+  }
+  const isResults = Object.values(SEARCH_ENGINES).some(({ results }) => {
+    const engine = new URL(results);
+    return engine.host === page.host && engine.pathname === page.pathname;
+  });
+  const words = isResults ? page.searchParams.get("q")?.trim() : undefined;
+  return words || undefined;
+}
+
 /** What a row that searches the web for typed words says, in every field that offers one. */
 export function webSearchLabel(words: string): string {
   return `Search the web for “${words}”`;

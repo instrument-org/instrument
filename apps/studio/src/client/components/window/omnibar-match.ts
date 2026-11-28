@@ -1,6 +1,7 @@
 import { segmentsOf } from "@/client/components/window/host-path";
 import { isPathLike } from "@/client/lib/typed-path";
 import { boundedFuzzy } from "@/client/lib/bounded-fuzzy";
+import { searchedWordsOf } from "@/client/lib/resolve-url-or-search";
 
 /** A page the field can offer again: one the browser showed, or a bookmark. */
 export interface KnownPage {
@@ -122,6 +123,35 @@ export function matchNames<T>(
     )
     .sort((a, b) => a.rank - b.rank)
     .map((entry) => entry.item);
+}
+
+/**
+ * The person's earlier web searches the typed words start, or start a word
+ * of, read from the results pages among `pages` (newest first), each once
+ * whatever its case. Not the words themselves, which the first row searches.
+ */
+export function pastSearches(words: string, pages: KnownPage[]): string[] {
+  const lower = words.trim().toLowerCase();
+  if (lower === "") {
+    return [];
+  }
+  const seen = new Set<string>();
+  return pages.flatMap((page) => {
+    const searched = searchedWordsOf(page.url);
+    if (searched === undefined) {
+      return [];
+    }
+    const key = searched.toLowerCase();
+    if (
+      key === lower ||
+      seen.has(key) ||
+      !(key.startsWith(lower) || key.includes(` ${lower}`))
+    ) {
+      return [];
+    }
+    seen.add(key);
+    return [searched];
+  });
 }
 
 /**

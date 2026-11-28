@@ -20,6 +20,7 @@ import {
   bareAddress,
   isSearchWords,
   matchEntries,
+  pastSearches,
   pathQuery,
 } from "@/client/components/window/omnibar-match";
 import {
@@ -49,6 +50,7 @@ import {
 } from "@/client/lib/locate-typed-path";
 import { type TypedPath, typedFileName } from "@/client/lib/typed-path";
 import {
+  searchedWordsOf,
   webSearchLabel,
   webSearchUrl,
 } from "@/client/lib/resolve-url-or-search";
@@ -74,6 +76,7 @@ import {
   isInstrumentAddress,
 } from "@instrument-org/shared";
 import { WINDOW_ID } from "@instrument-org/workspace/client";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { CodeIcon } from "@phosphor-icons/react/Code";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
@@ -846,9 +849,29 @@ function useOmnibarRows({
         },
       }
     : searchRow;
+  // Earlier searches the words start, read from their results pages, which
+  // list here as those searches rather than as pages.
+  const searchedRows = wantsSuggestions
+    ? pastSearches(whole, offered)
+        .slice(0, PER_KIND_SHOWN)
+        .map(
+          (searched): OmniRow => ({
+            fill: searched,
+            icon: <ClockCounterClockwiseIcon className="size-4" />,
+            id: `searched:${searched}`,
+            name: searched,
+            run: () => {
+              open.openSite(webSearchUrl(searched));
+            },
+          }),
+        )
+    : [];
+  const searchedNames = new Set(
+    searchedRows.map((row) => row.name.toLowerCase()),
+  );
   const foundRows = pageRows({
     leaveOut: site && (known?.url ?? site.url),
-    pages: offered,
+    pages: offered.filter((page) => searchedWordsOf(page.url) === undefined),
     words,
   }).map((row): OmniRow => {
     const { name, nameRanges, where, whereRanges } = pageRowText(row);
@@ -868,7 +891,9 @@ function useOmnibarRows({
   const suggestionRows = wantsSuggestions
     ? (suggestions.data ?? [])
         .filter(
-          (suggestion) => suggestion.toLowerCase() !== whole.toLowerCase(),
+          (suggestion) =>
+            suggestion.toLowerCase() !== whole.toLowerCase() &&
+            !searchedNames.has(suggestion.toLowerCase()),
         )
         .slice(0, PER_KIND_SHOWN)
         .map((suggestion): OmniRow => {
@@ -908,6 +933,7 @@ function useOmnibarRows({
       // A name whose ending no site has.
       ...(site?.doubt === "host" ? [searchRow] : []),
       ...markRows,
+      ...searchedRows,
       ...appRows,
       ...foundRows,
       ...suggestionRows,

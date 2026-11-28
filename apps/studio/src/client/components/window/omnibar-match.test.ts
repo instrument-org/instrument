@@ -7,6 +7,7 @@ import {
   hostPathOf,
   matchEntries,
   matchNames,
+  pastSearches,
   pathQuery,
 } from "./omnibar-match";
 
@@ -171,5 +172,33 @@ describe("isSearchWords", () => {
     ["x".repeat(201), false],
   ])("%s → %s", (words, expected) => {
     expect(isSearchWords(words)).toBe(expected);
+  });
+});
+
+describe("pastSearches", () => {
+  const visited = [
+    {
+      title: "React hooks - Google Search",
+      url: "https://www.google.com/search?q=React+hooks&sca_esv=1",
+    },
+    {
+      title: "react hooks at DuckDuckGo",
+      url: "https://duckduckgo.com/?q=react+hooks&ia=web",
+    },
+    {
+      title: "Bing",
+      url: "https://www.bing.com/search?form=QBLH&q=learn+react",
+    },
+    { title: "Inbox", url: "https://mail.google.com/mail/u/0/?q=react" },
+    { title: "Google", url: "https://www.google.com/search?q=" },
+  ];
+  it.each([
+    ["re", ["React hooks", "learn react"]],
+    ["REACT H", ["React hooks"]],
+    ["react hooks", []],
+    ["eact", []],
+    ["", []],
+  ])("%j finds %j", (words, found) => {
+    expect(pastSearches(words, visited)).toEqual(found);
   });
 });

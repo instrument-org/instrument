@@ -8,10 +8,15 @@ import { editField } from "./omnibar-field";
 
 /** What each folder's listing answers, by its path; every other query stays pending. */
 const listings = vi.hoisted(() => new Map<string, unknown>());
+/** What other queries answer, by their procedure's path. */
+const answers = vi.hoisted(() => new Map<string, unknown>());
 
 vi.mock("@/client/rpc/client", () => {
   const pending = () => new Promise(() => undefined);
   const answer = (path: string[], input: unknown) => {
+    if (answers.has(path.join("."))) {
+      return Promise.resolve(answers.get(path.join(".")));
+    }
     const folder =
       path.join(".") === "workspace.computer.list" &&
       typeof input === "object" &&
@@ -85,6 +90,7 @@ vi.mock("./context", async (importOriginal) => ({
 
 afterEach(() => {
   listings.clear();
+  answers.clear();
   installWindowStubs();
 });
 
@@ -283,5 +289,48 @@ describe("the field with the caret brought by the keyboard", () => {
       .element(page.getByText("Trip to Lisbon"))
       .not.toBeInTheDocument();
     await expect.element(field).toHaveValue("l");
+  });
+});
+
+// Earlier searches come back from their results pages in history, under the
+// words typed, rather than as the pages themselves.
+describe("words searched before", () => {
+  it("are offered as those searches, newest first, each once", async () => {
+    answers.set("history.live.recent", [
+      {
+        title: "rust lifetimes - Google Search",
+        url: "https://www.google.com/search?q=rust+lifetimes",
+      },
+      {
+        title: "Rust Lifetimes at DuckDuckGo",
+        url: "https://duckduckgo.com/?q=Rust+Lifetimes&ia=web",
+      },
+      {
+        title: "learn rust - Google Search",
+        url: "https://www.google.com/search?q=learn+rust",
+      },
+    ]);
+    await renderInBrowser(<Omnibar location={{ kind: "newTab" }} />);
+
+    await userEvent.fill(page.getByRole("combobox"), "rust");
+
+    await expect
+      .element(page.getByRole("option", { name: "rust lifetimes" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("option", { name: "learn rust" }))
+      .toBeVisible();
+    expect(
+      page
+        .getByRole("option")
+        .elements()
+        .map((row) => row.textContent),
+    ).toMatchInlineSnapshot(`
+      [
+        "Search the web for “rust”↵",
+        "rust lifetimes",
+        "learn rust",
+      ]
+    `);
   });
 });

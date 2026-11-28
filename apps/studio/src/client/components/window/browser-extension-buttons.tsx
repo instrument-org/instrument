@@ -533,7 +533,7 @@ function PinButton({
         size="icon-sm"
         variant="ghost"
       >
-        <PushPinIcon className="size-3.5" weight={pinned ? "fill" : "regular"} />
+        <PushPinIcon className="size-3.5" weight={pinned ? "fill" : "bold"} />
       </Button>
     </ToolbarTooltip>
   );

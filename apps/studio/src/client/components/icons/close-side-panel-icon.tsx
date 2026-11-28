@@ -1,7 +1,7 @@
 /**
  * Closing the side panel: a window with its panel ruled off at the right
  * and an arrow pushing toward it, the way Chrome draws Close side panel.
- * Drawn to Phosphor's grid (a 256 box and 16-unit round strokes) so it sits
+ * Drawn to Phosphor's grid (a 256 box and 24-unit round strokes) so it sits
  * with the row's other marks; Phosphor's sidebar alone is the app's own
  * sidebar toggle, which this must not read as.
  */
@@ -14,7 +14,7 @@ export function CloseSidePanelIcon({ className }: { className?: string }) {
       stroke="currentColor"
       strokeLinecap="round"
       strokeLinejoin="round"
-      strokeWidth={16}
+      strokeWidth={24}
       viewBox="0 0 256 256"
     >
       <rect height="160" rx="16" width="192" x="32" y="48" />

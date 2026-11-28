@@ -1,6 +1,6 @@
 /**
  * An app with no icon of its own to show: an app icon's rounded tile with a
- * highlight in its corner. Drawn to Phosphor's grid (a 256 box and 16-unit
+ * highlight in its corner. Drawn to Phosphor's grid (a 256 box and 24-unit
  * round strokes).
  */
 export function GenericAppIcon({ className }: { className?: string }) {
@@ -12,7 +12,7 @@ export function GenericAppIcon({ className }: { className?: string }) {
       stroke="currentColor"
       strokeLinecap="round"
       strokeLinejoin="round"
-      strokeWidth={16}
+      strokeWidth={24}
       viewBox="0 0 256 256"
     >
       <rect height="192" rx="56" width="192" x="32" y="32" />

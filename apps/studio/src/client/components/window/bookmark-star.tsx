@@ -61,9 +61,7 @@ export function requestBookmarkTab() {
     // A star its narrow row folded away still answers, through the field
     // it stands in, and shows again with its card.
     const shown =
-      element?.dataset.rowFold === undefined
-        ? element
-        : element.parentElement;
+      element?.dataset.rowFold === undefined ? element : element.parentElement;
     if (!shown?.checkVisibility({ visibilityProperty: true })) {
       continue;
     }
@@ -202,7 +200,7 @@ export function BookmarkStar({
               ref={button}
               type="button"
             >
-              <StarIcon className="size-4" weight={kept ? "fill" : "regular"} />
+              <StarIcon className="size-4" weight={kept ? "fill" : "bold"} />
             </button>
           </PopoverAnchor>
         </ToolbarTooltip>

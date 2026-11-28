@@ -1,7 +1,7 @@
 /**
  * The chat list's row densities, each drawn as one row: a rounded box holding
  * as many lines as the row shows, so the box is shorter for fewer lines.
- * Drawn to Phosphor's grid (a 256 box and 16-unit round strokes) so they sit
+ * Drawn to Phosphor's grid (a 256 box and 24-unit round strokes) so they sit
  * with the menu's other marks.
  */
 function RowDensityIcon({
@@ -19,7 +19,7 @@ function RowDensityIcon({
       stroke="currentColor"
       strokeLinecap="round"
       strokeLinejoin="round"
-      strokeWidth={16}
+      strokeWidth={24}
       viewBox="0 0 256 256"
     >
       {children}

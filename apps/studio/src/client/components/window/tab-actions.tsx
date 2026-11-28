@@ -66,10 +66,7 @@ export function useTabActionsFor(): (
         : [
             {
               icon: (
-                <StarIcon
-                  className="size-4"
-                  weight={kept ? "fill" : "regular"}
-                />
+                <StarIcon className="size-4" weight={kept ? "fill" : "bold"} />
               ),
               id: "bookmark",
               label: kept ? "Remove from Bookmarks" : "Add to Bookmarks",

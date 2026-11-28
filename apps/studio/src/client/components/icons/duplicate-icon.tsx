@@ -1,7 +1,7 @@
 /**
  * A second one of the thing, made in place: Phosphor's Copy with a plus in
  * the front sheet, the way macOS draws Duplicate. Drawn to Phosphor's grid (a
- * 256 box and 16-unit round strokes).
+ * 256 box and 24-unit round strokes).
  */
 export function DuplicateIcon({ className }: { className?: string }) {
   return (
@@ -12,7 +12,7 @@ export function DuplicateIcon({ className }: { className?: string }) {
       stroke="currentColor"
       strokeLinecap="round"
       strokeLinejoin="round"
-      strokeWidth={16}
+      strokeWidth={24}
       viewBox="0 0 256 256"
     >
       <path d="M88 88V48a8 8 0 0 1 8-8h112a8 8 0 0 1 8 8v112a8 8 0 0 1-8 8h-40" />

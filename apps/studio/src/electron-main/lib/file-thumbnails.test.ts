@@ -212,6 +212,21 @@ describe("fileThumbnail", () => {
     expect(createThumbnailFromPath).toHaveBeenCalledTimes(2);
   });
 
+  it("leaves a file its viewer fails on with no picture when the viewer has an icon", async () => {
+    const art = path.join(root, "lantern.px");
+    await fs.writeFile(art, "px");
+    renderViewerPicture.mockRejectedValue(new Error("did not draw"));
+    const viewerFor = () =>
+      Promise.resolve({
+        entry: "index.html",
+        icon: "icon.svg",
+        id: "pixquare",
+        version: 1,
+      });
+    expect(await fileThumbnail(art, 512, { dir, viewerFor })).toBeNull();
+    expect(createThumbnailFromPath).not.toHaveBeenCalled();
+  });
+
   it("draws a page again when it was photographed before it loaded", async () => {
     const page = path.join(root, "page.html");
     await fs.writeFile(page, "<p>hi</p>");

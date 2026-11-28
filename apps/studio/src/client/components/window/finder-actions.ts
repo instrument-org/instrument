@@ -3,8 +3,11 @@ import {
   type FileSystemFileItem,
   type FileSystemItem,
 } from "@/client/components/extend/file-system";
-import { isMacOS } from "@/client/lib/utils";
-import { rpcClient } from "@/client/rpc/client";
+import { useWorkspaceFolder } from "@/client/lib/output-folder";
+import { currentOs, isMacOS } from "@/client/lib/utils";
+import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { keptInPlaceReason } from "@/shared/instrument-folders";
+import { expandHomePath } from "@instrument-org/shared";
 import { type ComputerRefusal } from "@instrument-org/workspace/client";
 import { ORPCError } from "@orpc/client";
 import { spokenMessage, toast } from "@/client/lib/toast";
@@ -64,6 +67,65 @@ export function undoFailed(error: unknown) {
     return;
   }
   fileActionFailed("Couldn't undo that", error);
+}
+
+/**
+ * Puts back each journal entry, the last first, stopping at the first that
+ * cannot come back. One already put back another way is passed over.
+ */
+export async function undoInTurn(
+  journalIds: readonly string[],
+  onUndone: (undone: RPCOutput["files"]["undo"]) => void,
+) {
+  for (const journalId of journalIds.toReversed()) {
+    const undone = await rpcClient.files.undo
+      .call({ journalId })
+      .catch((error: unknown) => {
+        if (error instanceof ORPCError && error.code === "NOTHING_TO_UNDO") {
+          return null;
+        }
+        throw error;
+      });
+    if (undone) {
+      onUndone(undone);
+    }
+  }
+}
+
+/**
+ * Why Files never trashes, renames, duplicates or moves an item, or
+ * undefined when it may: one of the computer's own folders, or one of the
+ * folders Instrument runs on in `workspace` (`keptInPlaceReason`, which the
+ * files routes also check).
+ */
+function keptInPlaceOf(
+  item: FileSystemItem | string,
+  workspace: string | undefined,
+): string | undefined {
+  const hostPath = typeof item === "string" ? item : hostPathOfItem(item);
+  if (hostPath === "") {
+    return undefined;
+  }
+  const home = window.api.homeDir;
+  return keptInPlaceReason(expandHomePath(hostPath, home), {
+    home,
+    os: currentOs(),
+    workspace,
+  });
+}
+
+/**
+ * Why Files leaves an item where it is, by the workspace the window runs on
+ * (`keptInPlaceOf`).
+ */
+export function useKeptInPlace() {
+  const workspace = useWorkspaceFolder();
+  return (item: FileSystemItem | string) => keptInPlaceOf(item, workspace);
+}
+
+/** Says an action was left undone, and why the folder stays where it is. */
+export function keptInPlaceToast(title: string, reason: string) {
+  toast.error(title, { description: reason });
 }
 
 /** What Windows' ransomware protection kept out, from a files route's error. */

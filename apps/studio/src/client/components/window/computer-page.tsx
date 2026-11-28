@@ -79,7 +79,6 @@ import {
   folderHref,
   RECENTS_ROOT,
 } from "@/shared/computer-href";
-import { keptInPlaceReason } from "@/shared/instrument-folders";
 import { NO_FAVORITE_CHANGES, favoritePlaces } from "@/shared/favorite-places";
 import { expandHomePath, folderNameFromPath } from "@instrument-org/shared";
 import {
@@ -96,7 +95,6 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ORPCError } from "@orpc/client";
 import {
   getDefaultStore,
   useAtom,
@@ -145,7 +143,6 @@ import {
   relativeHostPath,
   segmentsOf,
 } from "./host-path";
-import { useClashQuestions } from "./clash-dialog";
 import { createPasteTarget } from "./paste-target";
 import { toastWithUndo, withdrawUndoOffer } from "./undo-offers";
 
@@ -164,12 +161,14 @@ import {
   fileTabOf,
   filesToPaste,
   hostPathOfItem,
-  placedMessage,
-  protectionBlocked,
+  keptInPlaceToast,
   refusalLine,
   rowPress,
   undoFailed,
+  undoInTurn,
+  useKeptInPlace,
 } from "./finder-actions";
+import { usePlaceInto } from "./place-into";
 /**
  * How many folders' layouts are kept. Past it the one left alone longest goes
  * back to opening the way a folder never set does.
@@ -955,165 +954,27 @@ export function ComputerPage({
       );
     }
   };
-  const clashQuestions = useClashQuestions();
   // Copies things into a folder of this computer, as a drop from outside or
   // a paste does, or moves the Finder's own rows there, as a drop of them
-  // does. Any name already taken there is asked about first, every one
-  // before anything is touched, so stopping leaves everything as it was;
-  // then it happens in one go, with one Undo for all of it.
-  const placeInto = async (
-    mode: "copy" | "move",
-    sources: { hostPath: string; isFolder: boolean }[],
-    /** The folder, and its prefix under the root where it is under it, as a place of the sidebar may not be. */
-    into: { hostPath: string; prefix?: string },
-    how: { numbersInPlace?: boolean } = {},
-  ) => {
-    if (sources.length === 0) {
-      return;
-    }
-    const kept =
-      mode === "move"
-        ? sources.map((source) => keptInPlace(source.hostPath)).find(Boolean)
-        : undefined;
-    if (kept) {
-      keptInPlaceToast("Couldn't move that", kept);
-      return;
-    }
-    const paths = sources.map((source) => source.hostPath);
-    const folderName = nameOf(into.hostPath);
-    // What was there already is asked about before anything is put there.
-    const askAndPlace = async () => {
-      const { clashes } = await rpcClient.files.clashes.call({
-        folder: into.hostPath,
-        op: mode,
-        paths,
-      });
-      const resolutions =
-        clashes.length === 0
-          ? {}
-          : await clashQuestions.ask(clashes, {
-              folder: folderName,
-              verb: mode === "move" ? "moving" : "copying",
-            });
-      if (resolutions === null) {
-        return null;
-      }
-      const route = mode === "move" ? "moveInto" : "copyInto";
-      return rpcClient.files[route].call({
-        ...how,
-        folder: into.hostPath,
-        paths,
-        // What each Replace was shown in its way, so it replaces only that.
-        replacing: Object.fromEntries(
-          clashes.flatMap((clash) =>
-            resolutions[clash.path] === "replace"
-              ? [[clash.path, clash.with.identity]]
-              : [],
+  // does (`usePlaceInto`). What lands in the folder on screen is selected
+  // once the re-read lists it.
+  const placing = usePlaceInto({
+    focus: focusBrowser,
+    onPlaced: ({ folders, into: { prefix }, placed }) => {
+      if (prefix !== undefined && prefix === onScreen) {
+        selectWhenListed(
+          placed.map(
+            (each) =>
+              `${prefix}${nameOf(each.path)}${folders.has(each.from) ? "/" : ""}`,
           ),
-        ),
-        resolutions,
-      });
-    };
-    let outcome: Awaited<ReturnType<typeof askAndPlace>>;
-    try {
-      outcome = await askAndPlace();
-    } catch (error) {
-      fileActionFailed(
-        mode === "move" ? "Couldn't move that" : "Couldn't copy that",
-        error,
-      );
-      reread();
-      return;
-    }
-    if (outcome === null) {
-      focusBrowser();
-      reread();
-      return;
-    }
-    const { failure, journalId, placed, protection, skipped, trashed } =
-      outcome;
-    const folders = new Set(
-      sources.flatMap((source) => (source.isFolder ? [source.hostPath] : [])),
-    );
-    const { prefix } = into;
-    if (prefix !== undefined && prefix === onScreen && placed.length > 0) {
-      selectWhenListed(
-        placed.map(
-          (each) =>
-            `${prefix}${nameOf(each.path)}${folders.has(each.from) ? "/" : ""}`,
-        ),
-      );
-    }
-    focusBrowser();
-    const message = placedMessage({
-      folderName,
-      placed,
-      skipped: skipped.filter((each) => each.why === "answered").length,
-    });
-    // What a Replace put in the Trash cannot be put back from here, so
-    // that toast shows where it went instead of offering Undo. Showing it
-    // is the Mac's: the Finder reveals it, or opens the Trash.
-    const [firstTrashed] = trashed;
-    if (message && firstTrashed) {
-      toast(message, {
-        action: isMacOS()
-          ? {
-              label: "Show in Trash",
-              onClick: () => {
-                void rpcClient.files.showInTrash
-                  .call({
-                    inTrash: firstTrashed.inTrash,
-                  })
-                  .catch((error: unknown) => {
-                    toast.error("Couldn't show the Trash", { cause: error });
-                  });
-              },
-            }
-          : undefined,
-      });
-    } else if (message) {
-      toastWithUndo(
-        message,
-        journalId === null
-          ? null
-          : {
-              journalIds: [journalId],
-              undo: () => {
-                void undoJournaled([journalId]);
-              },
-            },
-      );
-    }
-    // Said apart from what was done, so nothing that stopped short or was
-    // passed over goes unmentioned.
-    const changed = skipped.filter((each) => each.why === "changed");
-    const [first] = changed;
-    if (first) {
-      toast(
-        changed.length === 1
-          ? `“${nameOf(first.source)}” changed before it could be put there, so it was left where it was.`
-          : `${changed.length.toString()} items changed before they could be put there, so they were left where they were.`,
-      );
-    }
-    const there = skipped.filter((each) => each.why === "already-there");
-    const [firstThere] = there;
-    if (firstThere) {
-      toast(
-        there.length === 1
-          ? `“${nameOf(firstThere.source)}” is already in “${folderName}”.`
-          : `${there.length.toString()} of these are already in “${folderName}”.`,
-      );
-    }
-    if (protection) {
-      protectionBlocked(protection);
-    } else if (failure) {
-      toast.error(
-        mode === "move" ? "Couldn't finish moving" : "Couldn't finish copying",
-        { description: failure },
-      );
-    }
-    reread();
-  };
+        );
+      }
+    },
+    undo: (journalIds) => {
+      void undoJournaled(journalIds);
+    },
+  });
+  const { placeInto } = placing;
   const copyInto = (
     sources: { hostPath: string; isFolder: boolean }[],
     into: { hostPath: string; prefix?: string },
@@ -3174,7 +3035,7 @@ export function ComputerPage({
                 />
               </div>
             </ContextMenuTrigger>
-            {clashQuestions.dialog}
+            {placing.dialog}
             <FolderMenu
               {...menuActionsFor(menuItem)}
               isRecents={isRecents}
@@ -3234,29 +3095,6 @@ function ICloudAccessBanner() {
   );
 }
 // oxlint-enable studio/no-os-words
-
-/**
- * Puts back each journal entry, the last first, stopping at the first that
- * cannot come back. One already put back another way is passed over.
- */
-async function undoInTurn(
-  journalIds: readonly string[],
-  onUndone: (undone: RPCOutput["files"]["undo"]) => void,
-) {
-  for (const journalId of journalIds.toReversed()) {
-    const undone = await rpcClient.files.undo
-      .call({ journalId })
-      .catch((error: unknown) => {
-        if (error instanceof ORPCError && error.code === "NOTHING_TO_UNDO") {
-          return null;
-        }
-        throw error;
-      });
-    if (undone) {
-      onUndone(undone);
-    }
-  }
-}
 
 /**
  * Moves each path to the Trash in turn, so a failure stops short of the rest
@@ -3349,42 +3187,6 @@ function macosAsksFirst(hostPath: string) {
       },
     ) || /^\/Volumes\/[^/]+/.test(at)
   );
-}
-
-/**
- * Why Files never trashes, renames, duplicates or moves an item, or
- * undefined when it may: one of the computer's own folders, or one of the
- * folders Instrument runs on in `workspace` (`keptInPlaceReason`, which the
- * files routes also check).
- */
-function keptInPlaceOf(
-  item: FileSystemItem | string,
-  workspace: string | undefined,
-): string | undefined {
-  const hostPath = typeof item === "string" ? item : hostPathOfItem(item);
-  if (hostPath === "") {
-    return undefined;
-  }
-  const home = window.api.homeDir;
-  return keptInPlaceReason(expandHomePath(hostPath, home), {
-    home,
-    os: currentOs(),
-    workspace,
-  });
-}
-
-/**
- * Why Files leaves an item where it is, by the workspace the window runs on
- * (`keptInPlaceOf`).
- */
-function useKeptInPlace() {
-  const workspace = useWorkspaceFolder();
-  return (item: FileSystemItem | string) => keptInPlaceOf(item, workspace);
-}
-
-/** Says an action was left undone, and why the folder stays where it is. */
-function keptInPlaceToast(title: string, reason: string) {
-  toast.error(title, { description: reason });
 }
 
 /** What can move into `folder`: nothing already there, and no folder into itself. */

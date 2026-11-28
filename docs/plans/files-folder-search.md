@@ -118,6 +118,8 @@ Onboarding's folder in Documents did not open the rest of Documents: macOS asked
 
 On the Linux test VM (no folders guarded), a home search for "pricing" listed all its matches, Documents included, in 1.0 s, and one with no match showed only Clear search.
 
+On the Windows ARM test VM (the x64 preview under emulation, a fresh local user), a home search for "pricing" listed all five planted files, Desktop included, in 2.8 s with no prompt; "invoice" showed "AppData wasn’t searched." with Search AppData, which moved the search into AppData and found the file planted there. That walk took about 11 s under emulation.
+
 ## Measure before calling it done
 
 - Typing latency on a native Windows machine with a home search, now that AppData is stepped over.

@@ -13,7 +13,11 @@ import { chatHref, newChatHref } from "./window-href";
 const calls = vi.hoisted(() => ({
   chat: "2026-11-13-sent-at-once",
   create: vi.fn((_message: unknown) => Promise.resolve({})),
+  listed: vi.fn((_input: unknown) => Promise.resolve([] as unknown[])),
+  router: true,
+  trash: vi.fn((_input: unknown) => Promise.resolve({})),
   turn: vi.fn<(href: string) => void>(),
+  warn: vi.fn(),
 }));
 
 vi.mock("@/client/rpc/client", () => ({
@@ -22,16 +26,23 @@ vi.mock("@/client/rpc/client", () => ({
       chats: {
         ensure: { call: () => Promise.resolve({ id: calls.chat }) },
         session: { queryKey: () => ["session"] },
+        trash: { call: calls.trash },
       },
       message: {
         create: { mutationOptions: () => ({ mutationFn: calls.create }) },
+        list: { call: calls.listed },
       },
     },
   },
 }));
 
 vi.mock("@/client/lib/group-tab-router-registry", () => ({
-  getGroupTabRouter: () => ({ history: { replace: calls.turn } }),
+  getGroupTabRouter: () =>
+    calls.router ? { history: { replace: calls.turn } } : undefined,
+}));
+
+vi.mock("@/client/lib/logger", () => ({
+  logger: { debug: vi.fn(), error: vi.fn(), warn: calls.warn },
 }));
 
 const MODEL = AIGatewayModelURI.Schema.parse(
@@ -172,5 +183,72 @@ describe("the words a chat was started with", () => {
       drafts()?.sentStored(second);
     });
     expect(words()).toEqual([null, null]);
+  });
+});
+
+describe("a first send that fails", () => {
+  function send() {
+    let drafts: ReturnType<typeof useDrafts> | undefined;
+    const { store } = renderWithProviders(
+      <Drafts
+        onDrafts={(current) => {
+          drafts = current;
+        }}
+      />,
+    );
+    const id = store.set(makeNewChatDraftAtom, {
+      tabId: TAB.id,
+      words: "Plan the trip",
+    });
+    drafts?.startChat(id, { modelURI: MODEL, prompt: "Plan the trip" }, TAB.id);
+  }
+
+  it("takes away the chat it made when nothing was stored in it", async () => {
+    calls.create.mockRejectedValueOnce(new Error("no model"));
+    calls.listed.mockResolvedValueOnce([]);
+    calls.trash.mockClear();
+    send();
+    await waitFor(() => {
+      expect(calls.trash).toHaveBeenCalledWith({ id: calls.chat });
+    });
+  });
+
+  it("keeps the chat when the send stored its message before failing", async () => {
+    calls.create.mockRejectedValueOnce(new Error("no model"));
+    calls.listed.mockResolvedValueOnce([{ id: "message" }]);
+    calls.trash.mockClear();
+    send();
+    await waitFor(() => {
+      expect(calls.listed).toHaveBeenCalled();
+    });
+    await act(() => Promise.resolve());
+    expect(calls.trash).not.toHaveBeenCalled();
+  });
+});
+
+describe("a tab that can't be turned into its chat", () => {
+  it("says so in the log", async () => {
+    calls.router = false;
+    calls.warn.mockClear();
+    let drafts: ReturnType<typeof useDrafts> | undefined;
+    const { store } = renderWithProviders(
+      <Drafts
+        onDrafts={(current) => {
+          drafts = current;
+        }}
+      />,
+    );
+    const id = store.set(makeNewChatDraftAtom, {
+      tabId: "gone",
+      words: "Plan the trip",
+    });
+    drafts?.startChat(id, { modelURI: MODEL, prompt: "Plan the trip" }, "gone");
+    await waitFor(() => {
+      expect(calls.warn).toHaveBeenCalledWith(
+        "Couldn't turn the tab into the chat",
+        expect.objectContaining({ tab: "gone" }),
+      );
+    });
+    calls.router = true;
   });
 });

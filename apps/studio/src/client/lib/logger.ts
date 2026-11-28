@@ -12,6 +12,10 @@ export const logger = {
       console.debug(`[${APP_NAME_SLUG}]`, ...msg);
     }
   },
+  warn: (...msg: unknown[]) => {
+    forwardRendererLog("warn", msg);
+    console.warn(`[${APP_NAME_SLUG}]`, ...msg);
+  },
   error: (...error: unknown[]) => {
     forwardRendererLog("error", error);
     console.error(`[${APP_NAME_SLUG}]`, ...error);

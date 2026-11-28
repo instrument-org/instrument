@@ -28,6 +28,7 @@ import { useAtomValue, useSetAtom, useStore } from "jotai";
 import ms from "ms";
 import { useEffect, useState } from "react";
 import { finishBeforeLeaving } from "@/client/lib/before-leaving";
+import { logger } from "@/client/lib/logger";
 import { toast } from "@/client/lib/toast";
 import { ulid } from "ulid";
 
@@ -393,6 +394,7 @@ export function useDrafts({
         turnTab(sentFrom, newChatHref(id));
         setSent((current) => withoutKey(current, chatId));
         toast.error("Couldn't start the chat", { cause: failed.error });
+        void trashIfEmpty(chatId, sessionId);
       }
       opened();
       setStartingIds((current) => withoutId(current, id));
@@ -416,7 +418,15 @@ export function useDrafts({
     const tab = windowTabs.allTabs.find((entry) => entry.id === tabId);
     if (tab?.kind === "screen") {
       windowTabs.replace(tabId, { ...tab, history: undefined, href });
+      return;
     }
+    // Seen once on a test Mac and never reproduced: the chat was made and
+    // answered while its tab stayed on New Tab. Said in the log so a report
+    // shows whether this is the way it happens.
+    logger.warn("Couldn't turn the tab into the chat", {
+      href,
+      tab: tab?.kind ?? "gone",
+    });
   };
   return {
     arrivedId: arrived?.chatId,
@@ -453,4 +463,23 @@ function withoutKey<K, T>(map: ReadonlyMap<K, T>, key: K): ReadonlyMap<K, T> {
   const next = new Map(map);
   next.delete(key);
   return next;
+}
+
+/**
+ * Takes away the chat a first send made before failing, once it is sure the
+ * send stored nothing in it: the draft is back in its tab, so the chat would
+ * otherwise sit in the list with no words.
+ */
+async function trashIfEmpty(chatId: ChatId, sessionId: StoreId.Session) {
+  try {
+    const messages = await rpcClient.workspace.message.list.call({
+      id: chatId,
+      sessionId,
+    });
+    if (messages.length === 0) {
+      await rpcClient.workspace.chats.trash.call({ id: chatId });
+    }
+  } catch (error) {
+    logger.error("Couldn't take away the chat a failed send left", error);
+  }
 }

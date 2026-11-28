@@ -171,6 +171,13 @@ const setSuggestNextMessage = base
     getWorkspacePreferences().set("suggestNextMessage", input.enabled);
   });
 
+/** Whether a banner over a service's web app offers to connect it. */
+const setSuggestApps = base
+  .input(z.object({ enabled: z.boolean() }))
+  .handler(({ input }) => {
+    getWorkspacePreferences().set("suggestApps", input.enabled);
+  });
+
 /** Where words typed into the address field are searched. */
 const setSearchEngine = base
   .input(z.object({ engine: SearchEngineIdSchema }))
@@ -360,6 +367,7 @@ export const preferences = {
   setShareActionsWithChats,
   setShowBookmarksBar,
   setSearchEngine,
+  setSuggestApps,
   setSuggestNextMessage,
   setSuggestSearches,
   setTheme,

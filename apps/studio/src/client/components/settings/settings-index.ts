@@ -138,6 +138,12 @@ export const SETTINGS_INDEX = [
     title: "Suggest a next message",
   },
   {
+    detail: "Offer to connect an app when you visit its site.",
+    id: "suggest-apps",
+    tab: "Apps",
+    title: "Suggest apps",
+  },
+  {
     detail: "A log on this computer to send with a problem report",
     id: "diagnostic-log",
     tab: "Support",

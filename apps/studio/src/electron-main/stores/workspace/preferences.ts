@@ -105,6 +105,9 @@ export const WorkspacePreferencesSchema = z.object({
   // A next message offered in a chat's empty box once it settles; see
   // next-message.ts in the workspace package.
   suggestNextMessage: z.boolean().catch(true),
+  // A banner over a page on the web app of a service the directory connects
+  // by a sign-in, offering to connect it; see `connect-banner.ts`.
+  suggestApps: z.boolean().catch(true),
   // Words in the address field sent to the search engine as they are typed,
   // for what it would finish them as.
   suggestSearches: z.boolean().catch(true),

@@ -9,7 +9,11 @@ import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { useQuery } from "@tanstack/react-query";
+import { settingAnchor } from "@/client/components/settings/settings-index";
+import { Switch } from "@/client/components/ui/switch";
+import { toast } from "@/client/lib/toast";
+import { APP_NAME } from "@instrument-org/shared";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
 
@@ -74,7 +78,44 @@ export function AppsSection() {
           ))}
         </Card>
       )}
+      <SuggestApps />
     </div>
+  );
+}
+
+/** Whether a banner over a service's web app offers to connect it. */
+function SuggestApps() {
+  const { data: preferences } = useQuery(
+    rpcClient.preferences.live.get.experimental_liveOptions(),
+  );
+  const setSuggestApps = useMutation(
+    rpcClient.preferences.setSuggestApps.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn't change that setting", { cause: error });
+      },
+    }),
+  );
+  return (
+    <Card className="p-4">
+      <label
+        className="flex items-start justify-between gap-4"
+        {...settingAnchor("suggest-apps")}
+      >
+        <span className="space-y-1">
+          <span className="block text-sm font-medium">Suggest apps</span>
+          <span className="block text-xs text-muted-foreground">
+            {APP_NAME} can offer to connect an app when you visit its site.
+          </span>
+        </span>
+        <Switch
+          checked={preferences?.suggestApps !== false}
+          disabled={setSuggestApps.isPending}
+          onCheckedChange={(enabled) => {
+            setSuggestApps.mutate({ enabled });
+          }}
+        />
+      </label>
+    </Card>
   );
 }
 

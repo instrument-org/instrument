@@ -40,6 +40,7 @@ import {
 import { ScreenToolsRow, useRowSlots } from "./row-slots";
 import { PlanSignInBar } from "./plan-sign-in";
 import { SiteSignInBar } from "./site-sign-in";
+import { ConnectBanner } from "./connect-banner";
 import { BrowserExtensionButtons } from "./browser-extension-buttons";
 import { PageAgentOverlay } from "./page-agent-overlay";
 import { computerTabOf } from "./file-tabs";
@@ -486,6 +487,7 @@ export function GroupItem({
             {sidePanel}
             <SiteSignInBar tabId={up.id} />
             <PlanSignInBar tabId={up.id} />
+            <ConnectBanner onOpen={openHere} tabId={up.id} url={up.url} />
           </>
         }
       >

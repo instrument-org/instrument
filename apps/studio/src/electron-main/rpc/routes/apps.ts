@@ -17,6 +17,12 @@ import {
   setAppCredentials,
 } from "@/electron-main/stores/workspace/app-credentials";
 import { appOAuthStore } from "@/electron-main/stores/workspace/app-oauth";
+import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
+import {
+  noteConnectBannerHost,
+  readConnectBannerHosts,
+} from "@/electron-main/stores/workspace/state";
+import { connectBannerEntry } from "@/electron-main/lib/connect-banner";
 import {
   AppConnectionSchema,
   appHomeFor,
@@ -468,6 +474,56 @@ const catalogByMeaning = base
 const fromBrowser = base
   .output(z.array(z.object({ host: z.string(), slug: z.string() })))
   .handler(async () => catalogEntriesFromBrowser(await usedInBrowser()));
+
+/**
+ * What the banner over a page offers to connect, when it offers anything
+ * (`connectBannerEntry`): the directory's service, by its slug, as it is
+ * drawn, and the host it is offered on.
+ */
+const connectBannerAt = base
+  .input(z.object({ url: z.string() }))
+  .output(
+    z
+      .object({
+        host: z.string(),
+        icon: z.string().optional(),
+        name: z.string(),
+        site: z.string(),
+        slug: z.string(),
+      })
+      .nullable(),
+  )
+  .handler(async ({ input }) => {
+    const { apps: present } = await listApps();
+    const entry = connectBannerEntry({
+      address: input.url,
+      hostsShownOn: readConnectBannerHosts(),
+      isOn: getWorkspacePreferences().get("suggestApps"),
+      servicesWithApps: new Set(
+        present.flatMap(
+          (app) => catalogEntryForApp(app.slug, app.manifest)?.slug ?? [],
+        ),
+      ),
+    });
+    if (entry === undefined) {
+      return null;
+    }
+    const icon = await catalogIconFor(entry);
+    return {
+      host: new URL(input.url).hostname,
+      ...(icon === undefined ? {} : { icon }),
+      name: entry.name,
+      site: `https://${entry.domain}`,
+      slug: entry.slug,
+    };
+  });
+
+/** The banner offering to connect an app showed on a host, so it never shows there again. */
+const connectBannerShown = base
+  .input(z.object({ host: z.string().min(1) }))
+  .handler(({ input }) => {
+    noteConnectBannerHost(input.host);
+  });
 
 /** A directory entry with the icon it is drawn with. */
 async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
@@ -1234,6 +1290,8 @@ export const apps = {
   allow,
   cancelOAuth,
   catalogByMeaning,
+  connectBannerAt,
+  connectBannerShown,
   disconnect,
   dismiss,
   fromBrowser,

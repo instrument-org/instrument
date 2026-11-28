@@ -50,6 +50,12 @@ export const AGENT_SETTINGS = {
       "After each reply, a few next messages the user might send are offered under it, which adds a little to their AI usage.",
     title: "Suggest a next message",
   },
+  "suggest-apps": {
+    changeable: true,
+    detail:
+      "On a site the app directory has an app for, one the user has not connected, a banner at the top of the page offers to connect it, once per site.",
+    title: "Suggest apps",
+  },
   "search-engine": {
     changeable: true,
     detail:

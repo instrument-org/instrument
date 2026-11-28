@@ -239,6 +239,12 @@ const ACCESS: Record<AgentSettingId, Access> = {
       getWorkspacePreferences().set("suggestNextMessage", on);
     },
   ),
+  "suggest-apps": onOff(
+    () => getWorkspacePreferences().get("suggestApps"),
+    (on) => {
+      getWorkspacePreferences().set("suggestApps", on);
+    },
+  ),
   "suggest-searches": onOff(() =>
     getWorkspacePreferences().get("suggestSearches"),
   ),

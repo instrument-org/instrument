@@ -18,6 +18,10 @@ import { z } from "zod";
  * machine-wide state is in `machine/state.ts`.
  */
 export const WorkspaceStateSchema = z.object({
+  // The hosts the banner offering to connect an app has shown on, which it
+  // never shows on again (`connect-banner.ts`). Kept with this computer's
+  // browser history rather than in the workspace.
+  connectBannerHosts: z.array(z.string()).catch([]),
   // The connection this computer settled on for each model a chat names
   // through another computer's connection (`routeModel`), so it always goes
   // through the same one here. This computer's alone, which is why it is
@@ -88,6 +92,19 @@ export function readSetupRecord(): SetupRecord {
 
 export function writeSetupRecord(record: SetupRecord): void {
   getWorkspaceState().set("setup", record);
+}
+
+/** The hosts the banner offering to connect an app has shown on. */
+export function readConnectBannerHosts(): string[] {
+  return getWorkspaceState().get("connectBannerHosts");
+}
+
+/** Notes that the banner offering to connect an app showed on a host. */
+export function noteConnectBannerHost(host: string): void {
+  const hosts = readConnectBannerHosts();
+  if (!hosts.includes(host)) {
+    getWorkspaceState().set("connectBannerHosts", [...hosts, host]);
+  }
 }
 
 /** What the person picked for what they typed in a search, oldest first. */

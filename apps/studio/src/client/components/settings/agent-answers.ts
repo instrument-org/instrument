@@ -79,6 +79,7 @@ export const SETTING_ANSWERS = {
   "new-skill": {
     not: "starts a chat that writes a skill, which the agent does in any chat",
   },
+  "suggest-apps": "suggest-apps",
   "suggest-next-message": "suggest-next-message",
   "suggest-searches": READ_ONLY,
   theme: "theme",

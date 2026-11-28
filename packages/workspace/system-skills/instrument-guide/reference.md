@@ -49,6 +49,8 @@ The AI models Instrument can use: your ChatGPT, Claude or Grok plan, or a provid
 
 The services Instrument works in for you, and connecting another.
 
+- **Suggest apps** (`suggest-apps`): Offer to connect an app when you visit its site. You can change it.
+
 ### Memory (`memory`)
 
 What Instrument remembers about you, one file per memory, which you can search, open, forget, or add to from another AI.

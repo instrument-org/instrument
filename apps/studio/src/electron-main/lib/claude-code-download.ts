@@ -282,7 +282,9 @@ async function downloadTo(
 
 async function fetchOk(url: string) {
   // Electron's network stack, so a system proxy applies as it does to the app.
-  const response = await net.fetch(url);
+  // Kept out of its cache: what is downloaded is unpacked into the install
+  // folder, and a copy in the cache would never be read.
+  const response = await net.fetch(url, { cache: "no-store" });
   if (!response.ok) {
     throw new Error(`${url} answered ${response.status}`);
   }

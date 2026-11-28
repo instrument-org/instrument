@@ -101,6 +101,10 @@ import {
 } from "./lib/app-session";
 import { warnIfRunningX64BuildUnderARM64Translation } from "./lib/arm64-translation-warning";
 import { logBootMark, timeBootStep, timeBootStepSync } from "./lib/boot-timing";
+import {
+  compileCacheFolder,
+  removeOtherBuildsCompileCache,
+} from "./lib/compile-cache";
 import { mainEnteredAt, readyAt } from "./lib/launch-clock";
 import { registerFileDragHandler } from "./lib/file-drag";
 import { warmCommonFileOpenTargets } from "./lib/file-open-target";
@@ -130,10 +134,7 @@ import { servePageEditorBoot } from "./page-editor/sessions";
 import { startNetworkStatus } from "./lib/network-status";
 import { platformApiQueryClient } from "./platform-api/client";
 import { initializeRPC } from "./rpc/initialize";
-import {
-  freezeMainOnSignal,
-  startFreezeWatchdog,
-} from "./lib/freeze-watchdog";
+import { freezeMainOnSignal, startFreezeWatchdog } from "./lib/freeze-watchdog";
 import { watchMainThreadStalls } from "./lib/main-thread-stalls";
 import { watchProcessCpu } from "./lib/process-cpu";
 
@@ -489,8 +490,17 @@ async function bootstrapPrimaryInstance() {
   // here rather than at exit, so it does not depend on how the process ends.
   // Not sooner: the first write after an update takes a couple hundred
   // milliseconds of this thread, which the window's own files are served from.
+  // Another build's entries are never read again, so they go once this
+  // build's are down.
   setTimeout(() => {
     void timeBootStep("flushCompileCache", () => module.flushCompileCache());
+    if (module.getCompileCacheDir()) {
+      void removeOtherBuildsCompileCache(
+        compileCacheFolder(app.getPath("userData"), app.getVersion()),
+      ).catch((error: unknown) => {
+        console.error("Could not remove other builds' compile cache", error);
+      });
+    }
   }, 5000);
 
   // Nothing waits on this. It resolves once the GPU process has finished

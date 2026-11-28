@@ -4,11 +4,11 @@
 // app, so the cache covers the app's own bundle: what has to come before
 // `ready`, the first window, then the rest. Whatever this file imports
 // statically loads before the cache is on, so it imports nothing of the app's
-// but the launch's clock.
+// but the launch's clock and the cache's own folder.
 import { app, safeStorage } from "electron";
 import module from "node:module";
-import path from "node:path";
 
+import { compileCacheFolder } from "./lib/compile-cache";
 import { noteReady } from "./lib/launch-clock";
 
 enableCompileCache();
@@ -58,8 +58,9 @@ if (gotTheLock) {
 
 /**
  * Keeps V8's compiled code for the main process's modules between launches,
- * in `Compile Cache` under the app's userData, flushed a few seconds into
- * the launch (`index.ts`) and again by Node at exit. The folder is read
+ * in this build's folder of `Compile Cache` under the app's userData, flushed
+ * a few seconds into the launch (`index.ts`), which also removes every other
+ * build's, and again by Node at exit. The folder is read
  * before `setup-environment` settles userData, which a packaged build's
  * default already is, short of the `ELECTRON_USER_DATA_DIR` override that
  * file also honors.
@@ -76,9 +77,9 @@ function enableCompileCache() {
   }
   try {
     module.enableCompileCache(
-      path.join(
+      compileCacheFolder(
         process.env.ELECTRON_USER_DATA_DIR ?? app.getPath("userData"),
-        "Compile Cache",
+        app.getVersion(),
       ),
     );
   } catch {

@@ -64,6 +64,12 @@ export function FilePreviewFallback({
     </div>
   );
 
+  // A viewer on offer says what it can show, which "unavailable" would contradict.
+  const shown = offer ? undefined : description;
+  const detail = version
+    ? [formatByteSize(version.size), shown].filter(Boolean).join(" · ")
+    : shown;
+
   const content = (
     <div className="flex w-full max-w-md flex-col items-center justify-center gap-4 p-8 text-center text-foreground">
       {version && file ? (
@@ -85,16 +91,16 @@ export function FilePreviewFallback({
             <span className="truncate">{version.line}</span>
           </p>
         )}
-        <p
-          className={cn(
-            "text-xs text-muted-foreground",
-            version ? "mt-0.5" : "mt-1",
-          )}
-        >
-          {version
-            ? `${formatByteSize(version.size) ?? ""} · ${description}`
-            : description}
-        </p>
+        {detail && (
+          <p
+            className={cn(
+              "text-xs text-muted-foreground",
+              version ? "mt-0.5" : "mt-1",
+            )}
+          >
+            {detail}
+          </p>
+        )}
       </div>
       {offer}
       <div className="flex flex-wrap items-center justify-center gap-2">

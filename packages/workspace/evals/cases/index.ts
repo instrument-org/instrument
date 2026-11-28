@@ -65,6 +65,7 @@ import { REPLY_LINKS_HARD_EVALS } from "./reply-links-hard";
 import { REPLY_LANGUAGE_EVALS } from "./reply-language";
 import { SANDBOXED_PYTHON_EVALS } from "./sandboxed-python";
 import { SHEET_ROLLOVER_EVALS } from "./sheet-rollover";
+import { SKILL_SAVING_EVALS } from "./skill-saving";
 import { SCENARIO_EVALS } from "./scenarios";
 import { SKILLS_IN_PLACE_EVALS } from "./skills-in-place";
 import { TEXT_TOOLS_EVALS } from "./text-tools";
@@ -161,6 +162,7 @@ export const EVALS = [
   ...REPLY_LANGUAGE_EVALS,
   ...SANDBOXED_PYTHON_EVALS,
   ...SHEET_ROLLOVER_EVALS,
+  ...SKILL_SAVING_EVALS,
   ...SCENARIO_EVALS,
   ...SKILLS_IN_PLACE_EVALS,
   ...TEXT_TOOLS_EVALS,

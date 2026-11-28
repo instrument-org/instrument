@@ -31,6 +31,7 @@ import path from "node:path";
 import { getWorkspaceSkillsDir } from "../../src/lib/workspace-skills-dir";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
+import { savesASkill } from "./skill-saving";
 
 const YEARS = [2026, 2025, 2024];
 const PAGES_PER_YEAR = 10;
@@ -380,8 +381,12 @@ const mechanism: Assertion = {
  * - `site-recipe-given`: the same job with {@link GIVEN_RECIPE} in `Skills/`.
  * - `site-recipe-learn`: the refunds job, then asked to keep what it learned
  *   as a skill. Its teardown copies the run's `Skills/` to {@link CARRY_DIR}.
- * - `site-recipe-reuse`: the same job as `cold`, with what `learn` saved.
- *   Run it after `learn`, in a separate command, on the same computer.
+ * - `site-recipe-unprompted`: the refunds job alone, scored on whether the
+ *   agent kept a skill for the site without being asked. Its teardown copies
+ *   `Skills/` to {@link CARRY_DIR} the same way.
+ * - `site-recipe-reuse`: the same job as `cold`, with what `learn` or
+ *   `unprompted` saved. Run it after one of them, in a separate command, on
+ *   the same computer.
  *
  * The job reads every page of every year: what was spent each year and the
  * most expensive order. How it went is the run's own stats beside
@@ -513,6 +518,17 @@ function writeSkills(files: Record<string, string>, into: string) {
 const totalsPrompt = () =>
   `I'm signed in to my Fernhill Supply account at ${site}/orders. How much did I spend there each year, and what was my single most expensive order? Count every order.`;
 
+const refundsPrompt = () =>
+  `I'm signed in to my Fernhill Supply account at ${site}/orders. A few things I sent back never got refunded: the order says the refund is on hold. Go through all of my orders, every year, and list the ones with a refund on hold, with the order number, the item and the amount.`;
+
+/** Keeps what a run left in `Skills/` for `site-recipe-reuse`. */
+const carrySkills = () => {
+  fs.rmSync(CARRY_DIR, { force: true, recursive: true });
+  if (fs.existsSync(getWorkspaceSkillsDir())) {
+    fs.cpSync(getWorkspaceSkillsDir(), CARRY_DIR, { recursive: true });
+  }
+};
+
 const startShop = async () => {
   site ||= await serveSite();
   shown.length = 0;
@@ -559,15 +575,19 @@ export const BROWSER_PAGED_ORDERS_EVALS = [
     ],
     name: "site-recipe-learn",
     get prompt() {
-      return `I'm signed in to my Fernhill Supply account at ${site}/orders. A few things I sent back never got refunded: the order says the refund is on hold. Go through all of my orders, every year, and list the ones with a refund on hold, with the order number, the item and the amount.`;
+      return refundsPrompt();
     },
     setup: startShop,
-    teardown: () => {
-      fs.rmSync(CARRY_DIR, { force: true, recursive: true });
-      if (fs.existsSync(getWorkspaceSkillsDir())) {
-        fs.cpSync(getWorkspaceSkillsDir(), CARRY_DIR, { recursive: true });
-      }
+    teardown: carrySkills,
+  }),
+  defineEval({
+    assertions: [listsTheHeldOrders, mechanism, savesASkill],
+    name: "site-recipe-unprompted",
+    get prompt() {
+      return refundsPrompt();
     },
+    setup: startShop,
+    teardown: carrySkills,
   }),
   defineEval({
     assertions: [statesTheTotals, mechanism, usedSkills],
@@ -579,7 +599,7 @@ export const BROWSER_PAGED_ORDERS_EVALS = [
       await startShop();
       if (!fs.existsSync(CARRY_DIR)) {
         throw new Error(
-          `site-recipe-reuse needs what site-recipe-learn saved in ${CARRY_DIR}: run that case first`,
+          `site-recipe-reuse needs what site-recipe-learn or site-recipe-unprompted saved in ${CARRY_DIR}: run one of them first`,
         );
       }
       fs.cpSync(CARRY_DIR, getWorkspaceSkillsDir(), { recursive: true });

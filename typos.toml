@@ -55,6 +55,8 @@ C07R4FUL073 = "C07R4FUL073"
 rebuilded = "rebuilded"
 
 [default.extend-words]
+# Akamai Bot Manager's `_abck` cookie, matched by the site probe's vendor table.
+abck = "abck"
 # AsyncLocalStorage, as the comments that compare against it write it.
 als = "als"
 # axe-core, the accessibility audit library.

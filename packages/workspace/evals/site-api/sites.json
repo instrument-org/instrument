@@ -1,0 +1,121 @@
+[
+  {
+    "id": "wikipedia",
+    "page": "https://en.wikipedia.org/wiki/SQLite",
+    "url": "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=sqlite&format=json",
+    "kind": "json",
+    "expect": "\"search\""
+  },
+  {
+    "id": "hn-algolia",
+    "page": "https://hn.algolia.com/?q=sqlite",
+    "url": "https://hn.algolia.com/api/v1/search?query=sqlite",
+    "kind": "json",
+    "expect": "\"hits\""
+  },
+  {
+    "id": "reddit",
+    "page": "https://www.reddit.com/r/programming/",
+    "url": "https://www.reddit.com/r/programming/",
+    "kind": "html",
+    "expect": "shreddit-post"
+  },
+  {
+    "id": "linkedin",
+    "page": "https://www.linkedin.com/jobs/search?keywords=engineer",
+    "url": "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=engineer&start=25",
+    "kind": "html",
+    "expect": "base-card"
+  },
+  {
+    "id": "nike",
+    "page": "https://www.nike.com/w/mens-shoes-nik1zy7ok",
+    "url": "https://www.nike.com/w/mens-shoes-nik1zy7ok",
+    "kind": "html",
+    "expect": "product-card"
+  },
+  {
+    "id": "walmart",
+    "page": "https://www.walmart.com/",
+    "url": "https://www.walmart.com/search?q=coffee",
+    "kind": "html",
+    "expect": "searchResult"
+  },
+  {
+    "id": "zillow",
+    "page": "https://www.zillow.com/",
+    "url": "https://www.zillow.com/seattle-wa/",
+    "kind": "html",
+    "expect": "listResults"
+  },
+  {
+    "id": "bestbuy",
+    "page": "https://www.bestbuy.com/",
+    "url": "https://www.bestbuy.com/site/searchpage.jsp?st=tv",
+    "kind": "html",
+    "expect": "skuId"
+  },
+  {
+    "id": "indeed",
+    "page": "https://www.indeed.com/",
+    "url": "https://www.indeed.com/jobs?q=nurse",
+    "kind": "html",
+    "expect": "job_seen_beacon"
+  },
+  {
+    "id": "glassdoor",
+    "page": "https://www.glassdoor.com/",
+    "url": "https://www.glassdoor.com/Job/index.htm",
+    "kind": "html",
+    "expect": "jobListings"
+  },
+  {
+    "id": "stockx",
+    "page": "https://stockx.com/",
+    "url": "https://stockx.com/search?s=jordan",
+    "kind": "html",
+    "expect": "__NEXT_DATA__"
+  },
+  {
+    "id": "ticketmaster",
+    "page": "https://www.ticketmaster.com/",
+    "url": "https://www.ticketmaster.com/search?q=taylor",
+    "kind": "html",
+    "expect": "__NEXT_DATA__"
+  },
+  {
+    "id": "airbnb",
+    "page": "https://www.airbnb.com/",
+    "url": "https://www.airbnb.com/s/Seattle/homes",
+    "kind": "html",
+    "expect": "StaysSearch"
+  },
+  {
+    "id": "goodreads",
+    "page": "https://www.goodreads.com/",
+    "url": "https://www.goodreads.com/search?q=piranesi",
+    "kind": "html",
+    "expect": "Susanna Clarke"
+  },
+  {
+    "id": "amazon",
+    "page": "https://www.amazon.com/",
+    "url": "https://www.amazon.com/s?k=coffee",
+    "kind": "html",
+    "expect": "data-asin"
+  },
+  {
+    "id": "etsy",
+    "page": "https://www.etsy.com/",
+    "url": "https://www.etsy.com/search?q=mug",
+    "kind": "html",
+    "expect": "listing-link"
+  },
+  {
+    "id": "yelp",
+    "page": "https://www.yelp.com/",
+    "url": "https://www.yelp.com/search?find_desc=coffee&find_loc=Seattle",
+    "kind": "html",
+    "expect": "businessName"
+  }
+]

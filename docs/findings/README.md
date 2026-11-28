@@ -98,6 +98,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Preloading a route's code does not pay in a desktop app](route-preloading-does-not-pay.md): closed as working-as-designed, measured 2026-10-10.
 - [Sandboxd deadlocks at 64 approvals in flight, and the app could send 64](sandboxd-deadlocks-at-64-approvals.md): contained: Node's file thread pool is 16 (`apps/studio/src/electron-main/thread-pool.ts`) and reads of workspace files are capped at 8 open at once (`package...
 - [The search backend returns more per result than we forwarded](search-result-fields-we-discard.md): fixed for what was fixable.
+- [Which clients get a site's data: the in-app browser against scripted HTTP](site-reads-by-client.md): measured once, 2026-11-28, from one home connection on one Mac in one evening.
 - [Why the spell checker is `typos` and not `cspell`](spelling-check-cost-versus-signal.md): resolved.
 - [Spotlight answers only for folders the asking app can read](spotlight-search-follows-folder-permissions.md): open.
 - [Syncing a data folder through third-party file sync: upper bound and painful truths](syncing-a-data-folder-through-file-sync.md): research.

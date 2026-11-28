@@ -115,6 +115,9 @@ export const WorkspacePreferencesSchema = z.object({
   // Viewers an agent wrote (`Skills/<id>/viewer/`) the person turned on, by
   // id; see `viewers.ts`. Per computer, since each one runs code.
   viewers: z.array(z.string()).catch([]),
+  // Of those, the ones the person turned on to change the files they open,
+  // as their manifest said they would, by id.
+  viewersThatEdit: z.array(z.string()).catch([]),
 });
 
 type WorkspacePreferences = z.output<typeof WorkspacePreferencesSchema>;

@@ -13,12 +13,18 @@ import { z } from "zod";
  * The app serves those files and nothing else of the folder, on its own
  * scheme's viewer host, the HTML framed sandboxed with scripts alone, so its
  * origin is opaque and the policy it is served with keeps it off the network.
- * It reaches the file it draws only through the bridge below.
+ * It reaches the file it draws only through the bridge below, and writes it
+ * only where its manifest says it edits and the person turned it on knowing
+ * that: through the bridge's save, which writes nothing but the file it was
+ * handed, and only while that is still the version it was handed
+ * (`viewer-saves.ts`).
  */
 
 /** The manifest, `viewer.json`. Kept plain so it can follow a published shape later. */
 export const ViewerManifestSchema = z.object({
   description: z.string().optional(),
+  /** Whether it changes the files it opens, through the bridge's `save`. */
+  edits: z.boolean().optional().catch(undefined),
   /** Extensions it opens, without the dot: `["px"]`. */
   extensions: z
     .array(
@@ -42,6 +48,13 @@ export const ViewerManifestSchema = z.object({
 /** A viewer the workspace has, as the window lists it. */
 export interface ViewerInfo {
   description?: string;
+  /** Whether its manifest says it changes the files it opens. */
+  edits: boolean;
+  /**
+   * Whether the person turned it on here, for what its manifest says it does
+   * now: one turned on to show files that has since said it edits them is
+   * off until the person turns it on again.
+   */
   enabled: boolean;
   extensions: string[];
   /** Its folder, from the workspace's top: `Skills/pixquare/viewer`. */
@@ -131,29 +144,52 @@ export interface ViewerHostContext {
   theme: "dark" | "light";
 }
 
-/** The file a viewer draws: its name, its bytes, and when it was written. */
+/**
+ * The file a viewer draws: its name, its bytes, when it was written, and
+ * the SHA-256 of its bytes in hex, which a save names as the version it
+ * changes.
+ */
 export interface ViewerFilePayload {
   bytes: Uint8Array;
+  hash: string;
   modified?: number;
   name: string;
 }
+
+/** What a viewer's save wrote: the new version's hash and when it was written. */
+export interface ViewerSaveResult {
+  hash: string;
+  modified: number;
+}
+
+/** Why a save was refused, on the error the bridge's `save` rejects with as `reason`. */
+export type ViewerSaveRefusalReason = "changed" | "failed" | "not-allowed";
 
 /**
  * The bridge's script, put at the head of every viewer's HTML. It gives the
  * viewer `window.instrument`:
  *
- * - `file()`: the file, `{ name, bytes, modified }`.
+ * - `file()`: the file, `{ name, bytes, modified, hash }`.
  * - `ready()`: it has drawn; the app stops waiting.
  * - `on("file", fn)`: the file was written; `fn` gets it again.
  * - `on("theme", fn)`: the app's theme changed; the tokens are already set.
  * - `mode`: `"tab"` or `"thumbnail"`.
+ * - `canSave`: whether `save` may write, known once `file()` resolves: a
+ *   viewer whose manifest says it edits, turned on, drawn in a tab.
+ * - `save(bytes, file)`: writes `bytes` over the file, where `file` is the
+ *   one the edit started from (or its `hash`). Resolves `{ hash, modified }`,
+ *   the version now on disk, which the next save names; rejects with an
+ *   error whose `reason` is `"changed"` when the file was written since,
+ *   so the viewer can offer to open it again.
  *
  * Underneath it speaks JSON-RPC 2.0 the way an MCP Apps view does: it asks
  * `ui/initialize` and sets the `hostContext`'s style variables on its root,
  * hears `ui/notifications/host-context-changed`, and sends
  * `ui/notifications/initialized` for `ready()`. The file is this app's
  * addition: `ui/file` asks for it and `ui/notifications/file` brings a new
- * version, and `ui/notifications/error` reports an error the viewer threw.
+ * version, `ui/save` writes it (`{ bytes, base }`, `base` the hash it
+ * changes; offered as `hostCapabilities.save`), and `ui/notifications/error`
+ * reports an error the viewer threw.
  *
  * In a tab it talks over a port the window hands it once it loads. In the
  * window that photographs cards there is no window around it, so that
@@ -173,6 +209,7 @@ const VIEWER_BRIDGE_SCRIPT = String.raw`(() => {
   let nextId = 1;
   let isReady = false;
   let context = local ? local.context : undefined;
+  let capabilities = {};
   const applyContext = (next) => {
     context = next;
     root.style.colorScheme = next.theme;
@@ -232,8 +269,11 @@ const VIEWER_BRIDGE_SCRIPT = String.raw`(() => {
         if (data.id !== undefined && pending.has(data.id)) {
           const { reject, resolve } = pending.get(data.id);
           pending.delete(data.id);
-          if (data.error) reject(new Error(data.error.message));
-          else resolve(data.result);
+          if (data.error) {
+            const error = new Error(data.error.message);
+            if (data.error.data && data.error.data.reason) error.reason = data.error.data.reason;
+            reject(error);
+          } else resolve(data.result);
           return;
         }
         if (data.method === "ui/notifications/host-context-changed") {
@@ -252,6 +292,7 @@ const VIEWER_BRIDGE_SCRIPT = String.raw`(() => {
     protocolVersion: "2026-01-26",
   }).then((result) => {
     if (result && result.hostContext) applyContext(result.hostContext);
+    if (result && result.hostCapabilities) capabilities = result.hostCapabilities;
   });
   window.instrument = Object.freeze({
     file: () => initialized.then(() => request("ui/file", {})),
@@ -267,6 +308,17 @@ const VIEWER_BRIDGE_SCRIPT = String.raw`(() => {
     },
     get theme() {
       return context ? context.theme : firstTheme;
+    },
+    get canSave() {
+      return !local && Boolean(capabilities.save);
+    },
+    save: (bytes, file) => {
+      const base = file && typeof file === "object" ? file.hash : file;
+      if (!(bytes instanceof Uint8Array) || typeof base !== "string") {
+        return Promise.reject(new TypeError("save(bytes, file) takes a Uint8Array and the file the edit started from"));
+      }
+      if (local) return Promise.reject(new Error("A thumbnail can't save"));
+      return initialized.then(() => request("ui/save", { base, bytes }));
     },
   });
 })();`;

@@ -2,6 +2,8 @@ import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useTheme } from "@/client/components/theme-provider";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
+import { toast, spokenMessage } from "@/client/lib/toast";
+import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { rpcClient } from "@/client/rpc/client";
 import { extensionOf } from "@/shared/rendered-kinds";
 import {
@@ -11,7 +13,10 @@ import {
   type ViewerFilePayload,
   type ViewerHostContext,
   type ViewerInfo,
+  type ViewerSaveRefusalReason,
+  type ViewerSaveResult,
 } from "@/shared/viewers";
+import { ORPCError } from "@orpc/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { atom, useAtom, useAtomValue, useSetAtom } from "jotai";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
@@ -25,7 +30,9 @@ import { Button } from "./ui/button";
  * menu, find) stays the app's. A viewer that throws, or has not said it has
  * drawn within {@link VIEWER_READY_MS}, gives the area back: the file shows
  * as it would with no viewer, under a line saying what went wrong and a way
- * to have it fixed.
+ * to have it fixed. A viewer that edits saves through the frame's port too,
+ * only ever over the file it was handed, each save said in a toast with
+ * Undo.
  */
 
 const VIEWERS_POLL_MS = 3000;
@@ -96,17 +103,19 @@ export function useViewAs(hostPath: string) {
 }
 
 /**
- * Turns a viewer on or off. Turning one on drops any file of its types the
- * person had put on the app's own view, so its files show through it.
+ * Turns a viewer on or off, for what the person was shown it does: one that
+ * edits is turned on to edit, as its offer says. Turning one on drops any
+ * file of its types the person had put on the app's own view, so its files
+ * show through it.
  */
 export function useSetViewerEnabled() {
   const queryClient = useQueryClient();
   const setViewAs = useSetAtom(viewAsAtom);
   return async (
-    { extensions, id }: Pick<ViewerInfo, "extensions" | "id">,
+    { edits, extensions, id }: Pick<ViewerInfo, "edits" | "extensions" | "id">,
     enabled: boolean,
   ) => {
-    await rpcClient.viewers.setEnabled.call({ enabled, id });
+    await rpcClient.viewers.setEnabled.call({ edits, enabled, id });
     if (enabled) {
       setViewAs((current) =>
         Object.fromEntries(
@@ -148,11 +157,78 @@ async function readFile(file: ViewerFile): Promise<ViewerFilePayload> {
   }
   const version = /[?&]version=([^&]*)/.exec(file.url)?.[1];
   const modified = Number(version);
+  const bytes = new Uint8Array(await response.arrayBuffer());
   return {
-    bytes: new Uint8Array(await response.arrayBuffer()),
+    bytes,
+    hash: await hashOf(bytes),
     ...(Number.isFinite(modified) ? { modified } : {}),
     name: file.filename,
   };
+}
+
+/** SHA-256 in hex, as a save names the version it changes (`viewer-saves.ts`). */
+async function hashOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
+}
+
+/** Why the route refused a save, as the viewer is told it. */
+function reasonOf(error: unknown): ViewerSaveRefusalReason {
+  if (error instanceof ORPCError && error.code === "CHANGED") {
+    return "changed";
+  }
+  if (error instanceof ORPCError && error.code === "NOT_ALLOWED") {
+    return "not-allowed";
+  }
+  return "failed";
+}
+
+const SAVE_ERROR_CODES = ["CHANGED", "FORBIDDEN", "NOT_ALLOWED", "REFUSED"];
+
+/**
+ * Saves the bytes a viewer sent over the file its frame was handed, then
+ * says so in a toast whose Undo puts back what the save replaced.
+ */
+async function saveThroughViewer({
+  base,
+  bytes,
+  file,
+  viewer,
+}: {
+  base: string;
+  bytes: Uint8Array<ArrayBuffer>;
+  file: ViewerFile;
+  viewer: ViewerInfo;
+}): Promise<ViewerSaveResult> {
+  const saved = await rpcClient.viewers.save.call({
+    base,
+    bytes: new Blob([bytes]),
+    id: viewer.id,
+    path: file.hostPath,
+  });
+  toast(`“${file.filename}” saved`, {
+    action: {
+      label: UNDO_LABEL,
+      onClick: () => {
+        rpcClient.viewers.restore
+          .call({ base: saved.hash, copy: saved.kept, path: file.hostPath })
+          .then(
+            () => {
+              toast("Undone");
+            },
+            (error: unknown) => {
+              toast.error("Couldn’t undo the save", {
+                cause: error,
+                description: spokenMessage(error, SAVE_ERROR_CODES),
+              });
+            },
+          );
+      },
+    },
+  });
+  return { hash: saved.hash, modified: saved.modified };
 }
 
 type Message = {
@@ -194,9 +270,9 @@ export function ExtensionViewerFrame({
   const [isReady, setIsReady] = useState(false);
   const [failure, setFailure] = useState<Failure>();
   // Read by the port's handler, which outlives renders.
-  const latest = useRef({ file, isReady, theme: resolvedTheme });
+  const latest = useRef({ file, isReady, theme: resolvedTheme, viewer });
   useEffect(() => {
-    latest.current = { file, isReady, theme: resolvedTheme };
+    latest.current = { file, isReady, theme: resolvedTheme, viewer };
   });
 
   useEffect(() => {
@@ -218,9 +294,17 @@ export function ExtensionViewerFrame({
     const answer = (id: number | string, result: unknown) => {
       port.postMessage({ id, jsonrpc: "2.0", result });
     };
-    const refuse = (id: number | string, message: string) => {
+    const refuse = (
+      id: number | string,
+      message: string,
+      reason?: ViewerSaveRefusalReason,
+    ) => {
       port.postMessage({
-        error: { code: -32_000, message },
+        error: {
+          code: -32_000,
+          ...(reason === undefined ? {} : { data: { reason } }),
+          message,
+        },
         id,
         jsonrpc: "2.0",
       });
@@ -233,8 +317,10 @@ export function ExtensionViewerFrame({
       if (id !== undefined) {
         switch (method) {
           case "ui/initialize": {
+            const { viewer: shown } = latest.current;
             answer(id, {
-              hostCapabilities: {},
+              hostCapabilities:
+                shown.edits && shown.enabled ? { save: {} } : {},
               hostContext: hostContext(latest.current.theme),
               hostInfo: { name: "Instrument" },
               protocolVersion: "2026-01-26",
@@ -248,6 +334,48 @@ export function ExtensionViewerFrame({
               },
               (error: unknown) => {
                 refuse(id, String(error));
+              },
+            );
+            return;
+          }
+          case "ui/save": {
+            // What the frame sent, which may be anything.
+            const { base, bytes } = (params ?? {}) as {
+              base?: unknown;
+              bytes?: unknown;
+            };
+            const { file: shownFile, viewer: shown } = latest.current;
+            if (!shown.edits || !shown.enabled) {
+              refuse(id, "This viewer can’t change files", "not-allowed");
+              return;
+            }
+            if (
+              !(bytes instanceof Uint8Array) ||
+              !(bytes.buffer instanceof ArrayBuffer) ||
+              typeof base !== "string"
+            ) {
+              refuse(id, "ui/save takes { bytes, base }", "failed");
+              return;
+            }
+            saveThroughViewer({
+              base,
+              bytes: new Uint8Array(
+                bytes.buffer,
+                bytes.byteOffset,
+                bytes.length,
+              ),
+              file: shownFile,
+              viewer: shown,
+            }).then(
+              (saved) => {
+                answer(id, saved);
+              },
+              (error: unknown) => {
+                refuse(
+                  id,
+                  error instanceof Error ? error.message : String(error),
+                  reasonOf(error),
+                );
               },
             );
             return;
@@ -440,7 +568,10 @@ export function ViewerOffer({ viewer }: { viewer: ViewerInfo }) {
   return (
     <div className="flex flex-col items-center gap-3">
       <div>
-        <p className="text-sm">The {viewer.name} viewer can show this file.</p>
+        <p className="text-sm">
+          The {viewer.name} viewer can {viewer.edits ? "show and edit" : "show"}{" "}
+          this file.
+        </p>
         {viewer.description && (
           <p className="mt-1 text-xs text-muted-foreground">
             {viewer.description}

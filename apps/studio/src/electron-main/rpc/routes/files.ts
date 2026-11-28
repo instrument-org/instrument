@@ -51,6 +51,7 @@ import {
 import { folderItemCount, folderSize } from "@/electron-main/lib/folder-size";
 import { probeMedia } from "@/electron-main/lib/media-probe";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
+import { oneWriterAt, writeWhole } from "@/electron-main/lib/write-whole";
 import { base } from "@/electron-main/rpc/base";
 import {
   allowThroughProtection as allowProgramsThroughProtection,
@@ -68,7 +69,7 @@ import { StoryboardSchema } from "@/shared/video-storyboard";
 import { resolveThroughAliases } from "@instrument-org/workspace/electron";
 import { eventIterator, ORPCError } from "@orpc/server";
 import { clipboard, ClipboardItem, shell, webContents } from "electron";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -942,58 +943,6 @@ function versionOf(text: string) {
 }
 
 /**
- * Writes a file whole or not at all: into a new file beside it, then renamed
- * over it, so a crash or a full disk mid-write leaves the old text rather
- * than half of the new. The file keeps its permissions, and a link is
- * written through to the file it points at.
- */
-async function writeWhole(filePath: string, content: Uint8Array) {
-  const target = await fs.realpath(filePath).catch(() => filePath);
-  const mode = await fs.stat(target).then(
-    (stats) => stats.mode & 0o7777,
-    () => null,
-  );
-  const staging = path.join(
-    path.dirname(target),
-    `.${path.basename(target)}.${randomUUID().slice(0, 8)}.tmp`,
-  );
-  try {
-    await fs.writeFile(staging, content);
-    if (mode !== null) {
-      await fs.chmod(staging, mode);
-    }
-    await fs.rename(staging, target);
-  } catch (error) {
-    await fs.rm(staging, { force: true });
-    throw error;
-  }
-}
-
-/**
- * Each file's writes in turn, keyed by the file a link resolves to, so two
- * editors holding the same version cannot both pass the check before either
- * lands: the second sees the first's text and gets it back to merge. This
- * orders the app's own writers only; anything else writing the file can
- * still slip in between.
- */
-const writeChains = new Map<string, Promise<unknown>>();
-
-async function oneWriterAt<T>(filePath: string, work: () => Promise<T>) {
-  const key = await fs.realpath(filePath).catch(() => path.resolve(filePath));
-  const run = (writeChains.get(key) ?? Promise.resolve()).then(work, work);
-  const settled = run.catch(() => {
-    // The caller hears the failure through `run`; the next write still goes.
-  });
-  writeChains.set(key, settled);
-  void settled.then(() => {
-    if (writeChains.get(key) === settled) {
-      writeChains.delete(key);
-    }
-  });
-  return run;
-}
-
-/**
  * The person's own edit to a text file they have open, written only when the
  * file on disk is still the version the editor started from. When the agent
  * (or anything else) wrote in between, nothing is written and the current text
@@ -1187,16 +1136,19 @@ const folderItemCountRoute = base
  * file channel, which refuses it by the same rule (`refused-files.ts`), by
  * the path asked for and by where its aliases lead.
  */
-async function isClosed(asked: string, filePath: string): Promise<boolean> {
+export async function isClosed(
+  asked: string,
+  filePath: string,
+): Promise<boolean> {
   return isRefusedByName(asked) || (await isRefusedFile(filePath));
 }
 
 /**
- * A text file's path with every Finder alias on it followed, so an editor
- * opened on an alias reads and writes the file it leads to, the way the
- * computer-file channel serves it.
+ * A file's path with every Finder alias on it followed, so an editor or a
+ * viewer opened on an alias reads and writes the file it leads to, the way
+ * the computer-file channel serves it.
  */
-function followAliases(hostPath: string): Promise<string> {
+export function followAliases(hostPath: string): Promise<string> {
   return resolveThroughAliases(hostPath, resolveAlias);
 }
 

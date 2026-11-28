@@ -35,6 +35,9 @@ export const RPC_ERROR_CODES = {
   CANNOT_TRASH: "fault",
   CANNOT_UNDO: "expected",
   CANNOT_WRITE: "fault",
+  // A viewer's save over a file written since it opened it, which the
+  // viewer offers to open again.
+  CHANGED: "expected",
   CONFLICT: "expected",
   ERROR_OPENING_FILE: "expected",
   FETCH_ERROR: "fault",
@@ -47,9 +50,13 @@ export const RPC_ERROR_CODES = {
   NAME_INVALID: "expected",
   NAME_IN_USE: "expected",
   NOT_A_FOLDER: "expected",
+  // A viewer's save its manifest or the person never allowed.
+  NOT_ALLOWED: "expected",
   NOTHING_TO_UNDO: "expected",
   // A system folder, or the workspace's own, that Files leaves in place.
   PROTECTED: "expected",
+  // A viewer's save of nothing, or of a file that is gone.
+  REFUSED: "expected",
   UNSAVEABLE_ENCODING: "expected",
   UNSUPPORTED_PLATFORM: "expected",
   UNSUPPORTED_TYPE: "expected",

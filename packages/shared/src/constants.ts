@@ -267,6 +267,11 @@ export const WORKSPACE_MACHINE_ENTRIES = {
   skillFolders: "skill-folders.json",
   /** What the app remembers about the workspace on this computer. */
   state: "state.json",
+  /**
+   * What a viewer's save wrote over, a folder per file, kept so the person
+   * can put it back (`viewer-saves.ts` in the app).
+   */
+  viewerVersions: "viewer-versions",
   /** The window's size and place, and where the person left off in it. */
   window: "window",
   /**

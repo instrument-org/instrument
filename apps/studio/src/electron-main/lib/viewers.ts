@@ -44,6 +44,7 @@ export async function listViewers(): Promise<Viewer[]> {
     .readdir(parent, { withFileTypes: true })
     .catch(() => []);
   const enabled = new Set(enabledViewerIds());
+  const editing = new Set(getWorkspacePreferences().get("viewersThatEdit"));
   const read = await Promise.all(
     folders
       .filter(
@@ -80,11 +81,13 @@ export async function listViewers(): Promise<Viewer[]> {
           icon === undefined
             ? undefined
             : await fs.stat(icon).catch(() => undefined);
+        const edits = parsed.data.edits === true;
         return {
           ...(parsed.data.description === undefined
             ? {}
             : { description: parsed.data.description }),
-          enabled: enabled.has(id),
+          edits,
+          enabled: enabled.has(id) && (!edits || editing.has(id)),
           entry,
           extensions: parsed.data.extensions,
           folder: [VIEWERS_PARENT, id, VIEWER_FOLDER].join("/"),
@@ -121,9 +124,39 @@ function enabledViewerIds(): string[] {
   return getWorkspacePreferences().get("viewers");
 }
 
-export function setViewerEnabled(id: string, enabled: boolean): void {
+/**
+ * Turns a viewer on or off. `edits` is whether the person was told it
+ * changes the files it opens: a viewer whose manifest says so is on only
+ * when they were.
+ */
+export function setViewerEnabled(
+  id: string,
+  enabled: boolean,
+  edits = false,
+): void {
+  const preferences = getWorkspacePreferences();
   const others = enabledViewerIds().filter((entry) => entry !== id);
-  getWorkspacePreferences().set("viewers", enabled ? [...others, id] : others);
+  preferences.set("viewers", enabled ? [...others, id] : others);
+  const editing = preferences
+    .get("viewersThatEdit")
+    .filter((entry) => entry !== id);
+  preferences.set(
+    "viewersThatEdit",
+    enabled && edits ? [...editing, id] : editing,
+  );
+}
+
+/** The viewer `id` where it may save `hostPath`: turned on, saying it edits, and opening its type. */
+export async function viewerThatSaves(
+  id: string,
+  hostPath: string,
+): Promise<undefined | Viewer> {
+  const viewer = (await listViewers()).find((each) => each.id === id);
+  return viewer?.enabled &&
+    viewer.edits &&
+    viewer.extensions.includes(extensionOf(hostPath))
+    ? viewer
+    : undefined;
 }
 
 /**

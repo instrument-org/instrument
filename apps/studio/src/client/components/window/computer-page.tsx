@@ -603,10 +603,11 @@ export function ComputerPage({
   );
   const walkedMatches = folderSearch.data?.matches ?? [];
   const walkedPaths = new Set(walkedMatches.map((entry) => entry.path));
-  const searchItems = [
+  const searchMatches = [
     ...walkedMatches,
     ...(spotlight.data ?? []).filter((entry) => !walkedPaths.has(entry.path)),
-  ].map((entry): FileSystemItem => {
+  ];
+  const searchItems = searchMatches.map((entry): FileSystemItem => {
     const stamps = {
       createdAt: new Date(entry.createdAt).toISOString(),
       updatedAt: new Date(entry.modifiedAt).toISOString(),
@@ -638,7 +639,7 @@ export function ComputerPage({
         entry.package ? [entry.path] : [],
       ),
     ),
-    ...walkedMatches.flatMap((entry) => (entry.package ? [entry.path] : [])),
+    ...searchMatches.flatMap((entry) => (entry.package ? [entry.path] : [])),
   ]);
   // A search's matches from beyond what is listed are found by path too, so
   // what is done to the selection reaches them.

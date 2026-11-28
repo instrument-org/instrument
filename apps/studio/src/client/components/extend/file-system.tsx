@@ -3604,7 +3604,7 @@ export function FileSystem({
     renderUnreadable,
     rootTitle: title,
     rowGestures,
-    searchQuery,
+    isSearching,
     selectedEntry,
     selectedPath,
     selection,
@@ -4640,7 +4640,8 @@ type FileSystemViewProps = {
   rootTitle: string;
   /** What every row's press, click and double-click go through. */
   rowGestures: RowGestures;
-  searchQuery: string;
+  /** Whether a search (words or a kind) is on, which lists its matches flat. */
+  isSearching: boolean;
   /** The one of the selection the keyboard is on, the last picked. */
   selectedEntry: FileSystemEntry | null;
   selectedPath: null | string;
@@ -5847,7 +5848,7 @@ function FileSystemTableView({
   renderNameField,
   renderUnreadable,
   rowGestures,
-  searchQuery,
+  isSearching,
   selectedPath,
   selection,
   sort,
@@ -5874,7 +5875,7 @@ function FileSystemTableView({
   };
   // A search lists its matches flat, from wherever they are, so no folder
   // opens in place while it is on.
-  const isFlat = searchQuery !== "";
+  const isFlat = isSearching;
   // The rows on screen, in order. A folder opened whose contents are still
   // being read shows nothing under it at first, as the Finder's does, so a
   // quick read (or an empty folder) moves no row; only a read slow enough to

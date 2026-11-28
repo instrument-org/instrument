@@ -162,6 +162,13 @@ export async function walkFolder(
             (entry.isDirectory() && !SKIPPED_FOLDER_NAMES.has(entry.name))),
       )
       .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    // Only as many are stat'd as the walk still has room for, and one more
+    // to tell the cap was reached.
+    const room = maxEntries - walk.entries.length + 1;
+    if (listed.length > room) {
+      walk.truncated = true;
+      listed.length = room;
+    }
     const found: {
       enter?: string;
       entry: WalkedEntry;

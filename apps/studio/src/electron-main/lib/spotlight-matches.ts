@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 
+import { STALLED, withinStall } from "./folder-size";
 import { PACKAGE_EXTENSIONS, type WalkedEntry } from "./folder-walk";
 
 /** The most matches one search takes from Spotlight. */
@@ -92,8 +93,17 @@ export async function spotlightMatches(
   });
   const entries = await Promise.all(
     paths.map(async (at): Promise<WalkedEntry | undefined> => {
-      const stats = await fs.lstat(at).catch(() => null);
-      if (!stats || !(stats.isFile() || stats.isDirectory())) {
+      // A path on a mount that stops answering is left out, as one that
+      // cannot be read is.
+      const stats = await withinStall(
+        fs.lstat(at).catch(() => null),
+        SPOTLIGHT_MS,
+      );
+      if (
+        stats === STALLED ||
+        !stats ||
+        !(stats.isFile() || stats.isDirectory())
+      ) {
         return undefined;
       }
       const isPackage =

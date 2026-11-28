@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-11-28T18:05:36.917Z",
-  "entriesHash": "c70c267da5c0fb05",
+  "revision": "2026-11-28T23:25:34.358Z",
+  "entriesHash": "ff4158e465983dc5",
   "entries": [
     {
       "slug": "activecampaign",
@@ -90,6 +90,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.FormaGrid.Airtable"],
       "category": "data",
       "tier": "featured",
       "rank": 16,
@@ -116,6 +117,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.akiflow.akiflow"],
       "category": "tasks",
       "tier": "listed",
       "registryName": "com.akiflow/akiflow",
@@ -294,6 +296,7 @@
           "limits": "It lists calendars and events and adds events; it can't change or delete an event."
         }
       ],
+      "macBundleIds": ["com.apple.iCal"],
       "category": "calendar",
       "aliases": ["ical"],
       "family": "apple",
@@ -325,6 +328,7 @@
           "limits": "It looks people up by name, company, email or phone; it can't add or change a contact."
         }
       ],
+      "macBundleIds": ["com.apple.AddressBook"],
       "category": "mail",
       "aliases": ["address book"],
       "family": "apple",
@@ -346,6 +350,7 @@
           "limits": "It lists, searches, and reads messages, opens a new message in Mail for the person to send, sends one, and moves messages between mailboxes. It can't flag a message or save its attachments, and a reply goes out as a new message rather than in its thread."
         }
       ],
+      "macBundleIds": ["com.apple.mail"],
       "category": "mail",
       "family": "apple",
       "tier": "listed",
@@ -371,6 +376,7 @@
           "limits": "Sending works once the person connects Messages. Reading past messages does not: Messages' scripting cannot read its history. On macOS 27.3 or later the person can let Instrument into the Messages folder alone (~/Library/Messages, whose chat.db is the history): in System Settings, Privacy & Security, Files & Folders, Instrument, they press + and pick that folder, and macOS asks for their password. Before 27.3 the only ways are Full Disk Access for Instrument (to read the Messages database, and with it every file) or Accessibility (to drive its window). Tell the user which applies before trying, and let them decide; never reach for any of them on your own."
         }
       ],
+      "macBundleIds": ["com.apple.MobileSMS"],
       "category": "mail",
       "aliases": ["imessage", "text messages", "sms"],
       "family": "apple",
@@ -402,6 +408,7 @@
           "limits": "It lists, searches, reads, creates, and adds to notes. It can't delete or move a note, open a locked one, or add to one that has attachments."
         }
       ],
+      "macBundleIds": ["com.apple.Notes"],
       "category": "notes",
       "family": "apple",
       "tier": "featured",
@@ -427,6 +434,7 @@
           "limits": "It lists playlists and finds songs by search, artist, album, genre or playlist, with plays, ratings and when each was played. It can't play music or change the library."
         }
       ],
+      "macBundleIds": ["com.apple.Music"],
       "category": "life",
       "aliases": ["itunes", "music library", "apple music library"],
       "family": "apple",
@@ -453,6 +461,7 @@
           "limits": "It lists albums, finds photos and videos by search, date, album or favorite, and copies them into a folder. It can't change, delete or add to the library."
         }
       ],
+      "macBundleIds": ["com.apple.Photos"],
       "category": "files",
       "aliases": ["iphoto", "icloud photos", "photo library"],
       "family": "apple",
@@ -479,6 +488,7 @@
           "limits": "It lists reminders and reminder lists and adds reminders; it can't complete, change, or delete one."
         }
       ],
+      "macBundleIds": ["com.apple.reminders"],
       "category": "tasks",
       "family": "apple",
       "tier": "featured",
@@ -525,6 +535,7 @@
           "keySteps": "Create a personal access token, name it Instrument, and copy it."
         }
       ],
+      "macBundleIds": ["com.electron.asana"],
       "home": "https://app.asana.com",
       "category": "tasks",
       "tier": "featured",
@@ -763,6 +774,7 @@
           "auth": "token"
         }
       ],
+      "macBundleIds": ["com.box.desktop"],
       "docsUrl": "https://developer.box.com/reference/",
       "home": "https://app.box.com",
       "apiGuide": {
@@ -1025,6 +1037,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.canva.CanvaDesktop"],
       "home": "https://www.canva.com",
       "category": "design",
       "tier": "featured",
@@ -1052,6 +1065,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["io.capacities.app"],
       "category": "notes",
       "tier": "listed",
       "examples": [
@@ -1075,6 +1089,7 @@
       "domain": "chatgpt.com",
       "authMethods": [],
       "interfaces": [],
+      "macBundleIds": ["com.openai.chat", "com.openai.codex"],
       "home": "https://chatgpt.com",
       "category": "ai",
       "aliases": ["openai", "gpt"],
@@ -1125,6 +1140,7 @@
       "domain": "claude.ai",
       "authMethods": [],
       "interfaces": [],
+      "macBundleIds": ["com.anthropic.claudefordesktop"],
       "home": "https://claude.ai",
       "category": "ai",
       "aliases": ["anthropic"],
@@ -1217,6 +1233,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.clickup.desktop-app"],
       "home": "https://app.clickup.com",
       "category": "tasks",
       "tier": "listed",
@@ -1472,6 +1489,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.lukilabs.lukiapp"],
       "category": "notes",
       "tier": "listed",
       "registryName": "do.craft.mcp/server",
@@ -1535,6 +1553,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.linguee.DeepLCopyTranslator"],
       "category": "ai",
       "tier": "listed",
       "examples": [
@@ -1601,6 +1620,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.descript.beachcube"],
       "category": "design",
       "tier": "listed",
       "examples": [
@@ -1687,6 +1707,7 @@
           "auth": "none"
         }
       ],
+      "macBundleIds": ["com.jgraph.drawio.desktop"],
       "category": "design",
       "tier": "listed",
       "registryName": "io.draw/mcp",
@@ -1726,6 +1747,7 @@
           }
         }
       ],
+      "macBundleIds": ["com.getdropbox.dropbox"],
       "home": "https://www.dropbox.com/home",
       "category": "files",
       "tier": "featured",
@@ -1788,6 +1810,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.evernote.Evernote"],
       "category": "notes",
       "tier": "listed",
       "examples": [
@@ -1955,6 +1978,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.fastmail.mac.Fastmail"],
       "category": "mail",
       "tier": "listed",
       "examples": [
@@ -1985,6 +2009,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["video.fathom.electron"],
       "home": "https://fathom.video",
       "category": "calendar",
       "tier": "listed",
@@ -2026,6 +2051,7 @@
           }
         }
       ],
+      "macBundleIds": ["com.figma.Desktop"],
       "home": "https://www.figma.com/files",
       "category": "design",
       "tier": "featured",
@@ -2121,6 +2147,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.framer.electron"],
       "category": "stores",
       "tier": "listed",
       "examples": [
@@ -2154,6 +2181,7 @@
           "keySteps": "An admin opens API Tokens, creates a token with access to resources, and copies it; it is shown once."
         }
       ],
+      "macBundleIds": ["com.frontapp.Front"],
       "docsUrl": "https://dev.frontapp.com/reference/introduction",
       "home": "https://app.frontapp.com",
       "apiGuide": {
@@ -2218,6 +2246,7 @@
       "domain": "gemini.google.com",
       "authMethods": [],
       "interfaces": [],
+      "macBundleIds": ["com.google.GeminiMacOS"],
       "home": "https://gemini.google.com",
       "category": "ai",
       "aliases": ["google gemini", "bard"],
@@ -2271,6 +2300,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.github.GitHubClient"],
       "docsUrl": "https://docs.github.com",
       "home": "https://github.com",
       "apiGuide": {
@@ -2541,6 +2571,7 @@
           "authorizationEndpoint": "https://accounts.google.com/o/oauth2/v2/auth"
         }
       ],
+      "macBundleIds": ["com.google.drivefs"],
       "category": "files",
       "family": "google",
       "tier": "featured",
@@ -2697,6 +2728,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.granola.app"],
       "category": "calendar",
       "tier": "listed",
       "rank": 23,
@@ -3293,6 +3325,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["ai.krisp.krispMac"],
       "category": "calendar",
       "tier": "listed",
       "examples": [
@@ -3339,6 +3372,7 @@
           "auth": "api_key"
         }
       ],
+      "macBundleIds": ["com.linear"],
       "docsUrl": "https://linear.app/developers",
       "home": "https://linear.app",
       "category": "tasks",
@@ -3463,6 +3497,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["org.memlabs.Mem"],
       "category": "notes",
       "tier": "listed",
       "rank": 293,
@@ -3600,6 +3635,7 @@
       "domain": "copilot.microsoft.com",
       "authMethods": [],
       "interfaces": [],
+      "macBundleIds": ["com.microsoft.m365copilot"],
       "home": "https://copilot.microsoft.com",
       "category": "ai",
       "aliases": ["copilot", "bing chat"],
@@ -3647,6 +3683,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.electron.realtimeboard"],
       "home": "https://miro.com/app",
       "category": "design",
       "tier": "listed",
@@ -3750,6 +3787,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.monday.desktop"],
       "category": "tasks",
       "aliases": ["monday.com"],
       "tier": "featured",
@@ -3920,6 +3958,7 @@
           "auth": "api_key"
         }
       ],
+      "macBundleIds": ["notion.id"],
       "docsUrl": "https://developers.notion.com",
       "home": "https://app.notion.com",
       "category": "notes",
@@ -3966,6 +4005,7 @@
           "authorizationEndpoint": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
         }
       ],
+      "macBundleIds": ["com.microsoft.OneDrive", "com.microsoft.OneDrive-mac"],
       "category": "files",
       "aliases": ["sharepoint", "excel", "word", "powerpoint"],
       "family": "microsoft",
@@ -4098,6 +4138,7 @@
           "authorizationEndpoint": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
         }
       ],
+      "macBundleIds": ["com.microsoft.Outlook"],
       "category": "mail",
       "aliases": ["microsoft outlook", "hotmail", "outlook.com"],
       "family": "microsoft",
@@ -4360,6 +4401,7 @@
       "domain": "perplexity.ai",
       "authMethods": [],
       "interfaces": [],
+      "macBundleIds": ["ai.perplexity.macv3"],
       "home": "https://www.perplexity.ai",
       "category": "ai",
       "aliases": ["pplx"],
@@ -4456,6 +4498,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.postmanlabs.mac"],
       "home": "https://web.postman.co",
       "category": "developer",
       "tier": "listed",
@@ -4614,6 +4657,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["io.raindrop.mac", "io.raindrop.macapp"],
       "category": "files",
       "tier": "listed",
       "examples": [
@@ -4800,6 +4844,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.electron.replit"],
       "category": "developer",
       "tier": "listed",
       "examples": [
@@ -4869,6 +4914,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.roam-research.desktop-app"],
       "category": "notes",
       "tier": "listed",
       "examples": [
@@ -5256,6 +5302,7 @@
           "auth": "token"
         }
       ],
+      "macBundleIds": ["com.tinyspeck.slackmacgap"],
       "docsUrl": "https://docs.slack.dev",
       "home": "https://app.slack.com",
       "category": "mail",
@@ -5284,6 +5331,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.sonos.macController2"],
       "category": "life",
       "tier": "listed",
       "examples": [
@@ -5314,6 +5362,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.spotify.client"],
       "docsUrl": "https://developer.spotify.com",
       "home": "https://open.spotify.com",
       "category": "life",
@@ -5536,6 +5585,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.superhuman.electron", "com.superhuman.mail"],
       "home": "https://mail.superhuman.com",
       "category": "mail",
       "tier": "listed",
@@ -5597,6 +5647,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["inc.tana.desktop"],
       "category": "notes",
       "tier": "listed",
       "examples": [
@@ -5669,6 +5720,7 @@
           }
         }
       ],
+      "macBundleIds": ["com.microsoft.teams2"],
       "category": "mail",
       "aliases": ["microsoft teams"],
       "family": "microsoft",
@@ -5736,6 +5788,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.TickTick.task.mac"],
       "category": "tasks",
       "tier": "listed",
       "examples": [
@@ -5844,6 +5897,7 @@
           "auth": "api_key"
         }
       ],
+      "macBundleIds": ["com.todoist.mac.Todoist"],
       "docsUrl": "https://developer.todoist.com",
       "home": "https://app.todoist.com",
       "category": "tasks",
@@ -5878,6 +5932,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.atlassian.trello"],
       "category": "tasks",
       "family": "atlassian",
       "tier": "featured",
@@ -6110,6 +6165,7 @@
           "keySteps": "Copy your secret API key."
         }
       ],
+      "macBundleIds": ["macos-wakatime.WakaTime"],
       "docsUrl": "https://wakatime.com/developers",
       "home": "https://wakatime.com/dashboard",
       "apiGuide": {
@@ -6207,6 +6263,7 @@
           "auth": "oauth"
         }
       ],
+      "macBundleIds": ["com.whimsical.desktop"],
       "category": "design",
       "tier": "listed",
       "registryName": "com.whimsical/mcp",
@@ -6452,6 +6509,7 @@
           }
         }
       ],
+      "macBundleIds": ["us.zoom.xos"],
       "category": "calendar",
       "tier": "featured",
       "rank": 31,

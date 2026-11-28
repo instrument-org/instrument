@@ -154,6 +154,14 @@ const AppCatalogEntrySchema = z.object({
       runtime: z.enum(["node", "python"]).optional(),
     }),
   ),
+  /**
+   * The bundle ids the vendor's own app for macOS goes by, its older or App
+   * Store builds included: what tells the Apps page that the person has the
+   * service's app on this Mac. It describes only, and has no say in how the
+   * service connects; the Mac's own app as a way in is an interface
+   * (`format: "mac-app"`).
+   */
+  macBundleIds: z.array(z.string()).optional(),
   name: z.string(),
   /**
    * Position in public usage (the better of Zapier's app popularity and the

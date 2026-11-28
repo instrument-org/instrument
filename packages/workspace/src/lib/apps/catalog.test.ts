@@ -447,6 +447,22 @@ describe("applyServedAppCatalog", () => {
     expect(getAppCatalog()).toHaveLength(seed.entries.length);
   });
 
+  // The served seed reaches every build installed, older ones included, so a
+  // field added to an entry must leave it readable by a build that predates it.
+  it("reads an entry with a field this build does not know, leaving the field out", () => {
+    expect(
+      applyServedAppCatalog({
+        entries: [{ ...slack, aFieldFromLater: ["x"], tagline: "Served." }],
+        entriesHash: "",
+        revision: later,
+      }),
+    ).toBe("used");
+    expect(getAppCatalog()).toEqual([
+      expect.not.objectContaining({ aFieldFromLater: expect.anything() }),
+    ]);
+    expect(getAppCatalog()[0]?.tagline).toBe("Served.");
+  });
+
   it("keeps the built-in entry for one this build cannot read, and drops one it has no copy of", () => {
     expect(
       applyServedAppCatalog({

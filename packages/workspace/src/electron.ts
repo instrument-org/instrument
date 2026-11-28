@@ -43,6 +43,10 @@ export {
   catalogEntryOfferedAt,
   type UsedAddress,
 } from "./lib/apps/from-browser";
+export {
+  catalogEntriesOnThisMac,
+  catalogMacBundleIds,
+} from "./lib/apps/on-this-mac";
 export { type AppSetting, type AppSettings } from "./lib/app-settings";
 export { type AppEvent, appChanged } from "./lib/apps/changed";
 export { parseRecordFileName } from "./lib/records/file-names";

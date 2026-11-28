@@ -43,7 +43,7 @@
       #app {
         display: grid;
         grid-template-columns: 1fr 220px;
-        grid-template-rows: 40px 1fr auto;
+        grid-template-rows: 40px auto auto 1fr auto;
         height: 100%;
       }
       #bar {
@@ -66,7 +66,7 @@
       }
       #stage {
         grid-column: 1;
-        grid-row: 2;
+        grid-row: 4;
         position: relative;
         overflow: auto;
         display: grid;
@@ -99,7 +99,7 @@
       }
       #side {
         grid-column: 2;
-        grid-row: 2 / 4;
+        grid-row: 4 / 6;
         border-left: 1px solid var(--line);
         overflow: auto;
         padding: 8px 6px;
@@ -155,7 +155,7 @@
       }
       #frames {
         grid-column: 1;
-        grid-row: 3;
+        grid-row: 5;
         display: flex;
         gap: 6px;
         padding: 8px;
@@ -182,11 +182,84 @@
         image-rendering: pixelated;
         object-fit: contain;
       }
+      button.on {
+        background: var(--hover);
+        color: var(--fg);
+      }
+      #edit[hidden],
+      #tools[hidden],
+      #notice[hidden] {
+        display: none;
+      }
+      #tools {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 8px;
+        border-bottom: 1px solid var(--line);
+        white-space: nowrap;
+        overflow-x: auto;
+      }
+      #tools .grow {
+        flex: 1;
+      }
+      #tools .note {
+        color: var(--dim);
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #swatches {
+        display: flex;
+        gap: 3px;
+      }
+      .swatch {
+        width: 18px;
+        height: 18px;
+        padding: 0;
+        border-radius: 4px;
+        outline: 1px solid var(--line);
+      }
+      .swatch.on {
+        outline: 2px solid var(--fg);
+      }
+      #color {
+        width: 26px;
+        height: 22px;
+        padding: 0;
+        border: 0;
+        background: none;
+      }
+      #notice {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        background: var(--well);
+        border-bottom: 1px solid var(--line);
+      }
+      #notice span {
+        flex: 1;
+      }
+      #notice button {
+        outline: 1px solid var(--line);
+      }
+      body.editing #canvas {
+        cursor: crosshair;
+        touch-action: none;
+      }
+      .layer.picked {
+        outline: 2px solid var(--fg);
+        outline-offset: -2px;
+      }
       /* A card's picture: the artwork alone, as large as it fits. */
       body.thumbnail #app {
         display: block;
       }
       body.thumbnail #bar,
+      body.thumbnail #tools,
+      body.thumbnail #notice,
       body.thumbnail #side,
       body.thumbnail #frames {
         display: none;
@@ -217,6 +290,22 @@
         <span class="num" id="zoomLabel"></span>
         <button id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
         <button id="fit">Fit</button>
+        <button id="edit" hidden>Edit</button>
+      </div>
+      <div id="tools" hidden>
+        <button id="pencil" class="on" title="Pencil (B)">Pencil</button>
+        <button id="eraser" title="Eraser (E)">Eraser</button>
+        <input id="color" type="color" title="Any color" value="#ffffff" />
+        <div id="swatches"></div>
+        <span class="note" id="target"></span>
+        <span class="grow"></span>
+        <button id="undo" title="Undo (⌘Z)" disabled>Undo</button>
+        <button id="save" title="Save (⌘S)" disabled>Save</button>
+        <button id="done">Done</button>
+      </div>
+      <div id="notice" hidden>
+        <span id="noticeText"></span>
+        <button id="reload">Open the new version</button>
       </div>
       <div id="stage"><canvas id="canvas"></canvas></div>
       <div id="side">
@@ -403,16 +492,24 @@
         return group;
       }
 
+      // Where its record starts and ends in the file, and where its pixels
+      // start, so a save can put new pixels in it and leave the rest as it is.
       function readFrameContent(r) {
+        const start = r.at;
         const [h, c] = r.record(32, true);
         h.u64();
         const idLength = h.u8(),
           rawLength = h.u32(),
           compressedLength = h.u32();
+        const id = c.text(idLength);
+        const pixelsAt = c.at;
         return {
-          id: c.text(idLength),
+          id,
           rawLength,
           compressed: c.take(compressedLength),
+          start,
+          pixelsAt,
+          end: r.at,
         };
       }
 
@@ -555,10 +652,91 @@
       }
 
       async function drawCel(art, frame) {
-        const content = art.contentById.get(frame.content);
-        if (!content) return null;
-        const raw = await inflate(content.compressed);
+        const raw = await rawOf(art, frame.content);
+        if (!raw) return null;
         return toCanvas(raw, art.width, art.height, art.palette, art.indexed);
+      }
+
+      // Each content's pixels, inflated once; the editor changes them in place.
+      const raws = new Map();
+      function rawOf(art, contentId) {
+        const content = art.contentById.get(contentId);
+        if (!content) return Promise.resolve(null);
+        if (!raws.has(contentId))
+          raws.set(contentId, inflate(content.compressed));
+        return raws.get(contentId);
+      }
+
+      // ---- Writing ----
+      // A save changes only the pixels of the contents drawn on: each such
+      // record gets the new pixels, its header's sizes, and the file header's
+      // size moves by the difference. Every other byte is the file's own.
+
+      async function deflate(raw) {
+        const stream = new Blob([raw])
+          .stream()
+          .pipeThrough(new CompressionStream("deflate-raw"));
+        const body = new Uint8Array(await new Response(stream).arrayBuffer());
+        // A zlib header, and no Adler-32 trailer, as Pixquare writes.
+        const out = new Uint8Array(body.length + 2);
+        out.set([0x78, 0x9c]);
+        out.set(body, 2);
+        return out;
+      }
+
+      async function writePx(bytes, art, changed) {
+        const pieces = [];
+        let at = 0;
+        let grown = 0;
+        const contents = art.contents
+          .filter((content) => changed.has(content.id))
+          .sort((a, b) => a.start - b.start);
+        for (const content of contents) {
+          const raw = changed.get(content.id);
+          if (raw.length !== content.rawLength)
+            throw new Error(`${content.id} has the wrong number of pixels`);
+          const compressed = await deflate(raw);
+          const header = bytes.slice(content.start, content.start + 32);
+          const id = bytes.subarray(content.start + 32, content.pixelsAt);
+          const after = bytes.subarray(
+            content.pixelsAt + content.compressed.length,
+            content.end,
+          );
+          const size = id.length + compressed.length + after.length;
+          const view = new DataView(header.buffer);
+          view.setBigUint64(0, BigInt(size), true);
+          view.setUint32(9, raw.length, true);
+          view.setUint32(13, compressed.length, true);
+          pieces.push(
+            bytes.subarray(at, content.start),
+            header,
+            id,
+            compressed,
+            after,
+          );
+          grown += 32 + size - (content.end - content.start);
+          at = content.end;
+        }
+        pieces.push(bytes.subarray(at));
+        const out = new Uint8Array(
+          pieces.reduce((n, piece) => n + piece.length, 0),
+        );
+        let offset = 0;
+        for (const piece of pieces) {
+          out.set(piece, offset);
+          offset += piece.length;
+        }
+        const view = new DataView(out.buffer);
+        view.setBigUint64(0, view.getBigUint64(0, true) + BigInt(grown), true);
+        // Read back before it goes anywhere: every record parses, and each
+        // changed content inflates to exactly the pixels drawn.
+        const check = parsePx(out);
+        for (const [id, raw] of changed) {
+          const back = await inflate(check.contentById.get(id).compressed);
+          if (back.length !== raw.length || back.some((v, i) => v !== raw[i]))
+            throw new Error(`${id} did not read back as drawn`);
+        }
+        return out;
       }
 
       const tiles = new Map();
@@ -641,6 +819,17 @@
         playing: false,
         timer: 0,
         fitted: true,
+        // The file as last opened or saved: what a save names as the version it changes.
+        file: null,
+        editing: false,
+        tool: "pencil",
+        // Premultiplied RGBA, or a palette index in an indexed file.
+        color: [255, 255, 255, 255],
+        layer: null,
+        undo: [],
+        // Pixels as last opened or saved, by content id, for the ones drawn on since.
+        saved: new Map(),
+        saving: false,
       };
 
       function fitZoom() {
@@ -693,7 +882,18 @@
         for (const { item, depth } of layerRows(state.art.root, 0, [])) {
           const row = document.createElement("div");
           const shown = item.visible && !state.hidden.has(item.id);
-          row.className = `layer${shown ? "" : " off"}`;
+          row.className = `layer${shown ? "" : " off"}${
+            state.editing && state.layer === item ? " picked" : ""
+          }`;
+          if (state.editing && item.kind === "layer") {
+            row.title = "Draw on this layer";
+            row.onclick = (event) => {
+              if (event.target.closest(".eye")) return;
+              state.layer = item;
+              void buildLayers();
+              updateTools();
+            };
+          }
           row.style.paddingLeft = `${6 + depth * 14}px`;
           const eye = document.createElement("button");
           eye.className = "eye";
@@ -754,6 +954,7 @@
             stop();
             state.frame = index;
             void render();
+            updateTools();
           };
           strip.append(button);
         }
@@ -788,7 +989,9 @@
         state.timer = setTimeout(step, durationOf(state.frame));
       }
 
-      async function show(file, { keep = false } = {}) {
+      // `keep` holds the view (frame, zoom, hidden layers); `saved`, a file
+      // this viewer just saved, holds the undo steps too.
+      async function show(file, { keep = false, saved = false } = {}) {
         const art = parsePx(file.bytes);
         if (!keep) {
           state.hidden.clear();
@@ -797,6 +1000,13 @@
         }
         cels.clear();
         tiles.clear();
+        raws.clear();
+        state.file = file;
+        if (!saved) state.undo = [];
+        state.saved.clear();
+        state.layer = state.layer && art.byId.get(state.layer.id);
+        if (state.layer?.kind !== "layer") state.layer = null;
+        $("notice").hidden = true;
         state.art = art;
         state.frame = Math.min(state.frame, art.frameCount - 1);
         canvas.width = art.width;
@@ -807,10 +1017,336 @@
         applyZoom();
         await render();
         if (instrument.mode !== "thumbnail") {
+          $("edit").hidden = !instrument.canSave;
           void buildLayers();
           void buildFrames();
+          if (state.editing) {
+            pickDefaultLayer();
+            void buildSwatches();
+            updateTools();
+          }
         }
       }
+
+      // ---- Editing ----
+      // A mode the person enters with Edit. Pencil and eraser change the
+      // picked layer's cel at the frame shown; a cel several frames share
+      // changes on all of them, as it does in Pixquare. Save writes the file
+      // through the app, which refuses it when the file changed since.
+
+      const hex = (rgba) =>
+        "#" +
+        rgba
+          .slice(0, 3)
+          .map((v) => v.toString(16).padStart(2, "0"))
+          .join("");
+
+      function isDirty() {
+        return state.saved.size > 0;
+      }
+
+      function frameOf(layer) {
+        return layer.frames[Math.min(state.frame, layer.frames.length - 1)];
+      }
+
+      function pickDefaultLayer() {
+        if (state.layer) return;
+        const rows = layerRows(state.art.root, 0, []);
+        state.layer =
+          rows.find(({ item }) => item.kind === "layer" && item.visible)
+            ?.item ??
+          rows.find(({ item }) => item.kind === "layer")?.item ??
+          null;
+      }
+
+      function updateTools() {
+        if (!state.editing) return;
+        const layer = state.layer;
+        const frame = layer && frameOf(layer);
+        const sharing = frame
+          ? layer.frames.filter((each) => each.content === frame.content).length
+          : 0;
+        $("target").textContent = !layer
+          ? "No pixel layer to draw on"
+          : `${layer.name || "Untitled"}, frame ${state.frame + 1}` +
+            (sharing > 1 ? ` (shared by ${sharing} frames)` : "");
+        $("pencil").classList.toggle("on", state.tool === "pencil");
+        $("eraser").classList.toggle("on", state.tool === "eraser");
+        $("undo").disabled = state.undo.length === 0 || state.saving;
+        $("save").disabled = !isDirty() || state.saving;
+        $("save").textContent = state.saving ? "Saving…" : "Save";
+        for (const swatch of $("swatches").children)
+          swatch.classList.toggle(
+            "on",
+            swatch.dataset.color === String(state.color),
+          );
+      }
+
+      // The file's palette, or where it has none, the colors of the cel drawn on.
+      async function buildSwatches() {
+        const list = $("swatches");
+        list.replaceChildren();
+        let colors = state.art.palette.map((entry, index) =>
+          state.art.indexed ? index : [...entry],
+        );
+        if (colors.length === 0 && state.layer) {
+          const raw = await rawOf(state.art, frameOf(state.layer).content);
+          const seen = new Map();
+          for (let p = 0; raw && p < raw.length && seen.size < 16; p += 4) {
+            if (raw[p + 3] === 0) continue;
+            const color = [...raw.subarray(p, p + 4)];
+            seen.set(String(color), color);
+          }
+          colors = [...seen.values()];
+        }
+        $("color").hidden = state.art.indexed;
+        for (const color of colors) {
+          const rgba = state.art.indexed
+            ? [...state.art.palette[color]]
+            : color;
+          const button = document.createElement("button");
+          button.className = "swatch";
+          button.dataset.color = String(color);
+          button.title = hex(rgba);
+          button.style.background = `rgb(${rgba[0]} ${rgba[1]} ${rgba[2]} / ${rgba[3] / 255})`;
+          button.onclick = () => {
+            state.color = color;
+            state.tool = "pencil";
+            updateTools();
+          };
+          list.append(button);
+        }
+        if (state.art.indexed && typeof state.color !== "number")
+          state.color = 0;
+        updateTools();
+      }
+
+      function setEditing(on) {
+        state.editing = on;
+        document.body.classList.toggle("editing", on);
+        $("tools").hidden = !on;
+        $("edit").classList.toggle("on", on);
+        if (on) {
+          stop();
+          pickDefaultLayer();
+          void buildSwatches();
+        }
+        void buildLayers();
+        applyZoom();
+        updateTools();
+      }
+
+      function pixelAt(event) {
+        const box = canvas.getBoundingClientRect();
+        return [
+          Math.floor(
+            ((event.clientX - box.left) / box.width) * state.art.width,
+          ),
+          Math.floor(
+            ((event.clientY - box.top) / box.height) * state.art.height,
+          ),
+        ];
+      }
+
+      // Sets one pixel of `raw`, as the tool and color say.
+      function paint(raw, x, y) {
+        const { width, height, indexed } = state.art;
+        if (x < 0 || y < 0 || x >= width || y >= height) return;
+        const p = y * width + x;
+        if (indexed) {
+          raw[p] = state.tool === "eraser" ? 255 : state.color;
+          return;
+        }
+        raw.set(state.tool === "eraser" ? [0, 0, 0, 0] : state.color, p * 4);
+      }
+
+      let stroke = null;
+      // Whether the button is down now: the cel's pixels can still be on
+      // their way when it comes up again.
+      let pressed = false;
+      async function beginStroke(event) {
+        if (!state.editing || !state.layer || event.button !== 0) return;
+        const contentId = frameOf(state.layer).content;
+        const raw = await rawOf(state.art, contentId);
+        if (!raw) return;
+        canvas.setPointerCapture(event.pointerId);
+        if (!state.saved.has(contentId))
+          state.saved.set(contentId, raw.slice());
+        state.undo.push({ contentId, before: raw.slice() });
+        stroke = { contentId, raw, last: pixelAt(event) };
+        paint(raw, ...stroke.last);
+        await redraw(contentId);
+        if (!pressed) endStroke();
+      }
+
+      async function moveStroke(event) {
+        if (!stroke || !(event.buttons & 1)) return;
+        const [x1, y1] = pixelAt(event);
+        let [x0, y0] = stroke.last;
+        if (x0 === x1 && y0 === y1) return;
+        // Every pixel on the way, so a quick stroke leaves no gaps.
+        const dx = Math.abs(x1 - x0),
+          dy = -Math.abs(y1 - y0);
+        const sx = x0 < x1 ? 1 : -1,
+          sy = y0 < y1 ? 1 : -1;
+        let error = dx + dy;
+        for (;;) {
+          paint(stroke.raw, x0, y0);
+          if (x0 === x1 && y0 === y1) break;
+          const twice = 2 * error;
+          if (twice >= dy) {
+            error += dy;
+            x0 += sx;
+          }
+          if (twice <= dx) {
+            error += dx;
+            y0 += sy;
+          }
+        }
+        stroke.last = [x1, y1];
+        await redraw(stroke.contentId);
+      }
+
+      function endStroke() {
+        if (!stroke) return;
+        const { contentId, raw } = stroke;
+        stroke = null;
+        const before = state.undo.at(-1).before;
+        if (raw.every((v, i) => v === before[i])) state.undo.pop();
+        forgetIfSaved(contentId);
+        updateTools();
+        void buildLayers();
+        void buildFrames();
+      }
+
+      // A content drawn back to how it was saved is not a change.
+      function forgetIfSaved(contentId) {
+        const saved = state.saved.get(contentId);
+        if (!saved) return;
+        void raws.get(contentId).then((raw) => {
+          if (raw.every((v, i) => v === saved[i])) {
+            state.saved.delete(contentId);
+            updateTools();
+          }
+        });
+      }
+
+      async function redraw(contentId) {
+        const raw = await rawOf(state.art, contentId);
+        const { width, height, palette, indexed } = state.art;
+        for (const key of [...cels.keys()])
+          if (key === `layer:${contentId}`)
+            cels.set(
+              key,
+              Promise.resolve(toCanvas(raw, width, height, palette, indexed)),
+            );
+        await render();
+      }
+
+      async function undo() {
+        const step = state.undo.pop();
+        if (!step) return;
+        const raw = await rawOf(state.art, step.contentId);
+        if (!state.saved.has(step.contentId))
+          state.saved.set(step.contentId, raw.slice());
+        raw.set(step.before);
+        forgetIfSaved(step.contentId);
+        await redraw(step.contentId);
+        updateTools();
+        void buildLayers();
+        void buildFrames();
+      }
+
+      function notice(text) {
+        $("noticeText").textContent = text;
+        $("notice").hidden = false;
+      }
+
+      async function save() {
+        if (!isDirty() || state.saving) return;
+        state.saving = true;
+        updateTools();
+        try {
+          const changed = new Map();
+          for (const contentId of state.saved.keys())
+            changed.set(contentId, await rawOf(state.art, contentId));
+          const bytes = await writePx(state.file.bytes, state.art, changed);
+          const written = await instrument.save(bytes, state.file);
+          state.saving = false;
+          // What is on disk now, opened as if read: the next save changes it.
+          await show(
+            { ...state.file, bytes, ...written },
+            { keep: true, saved: true },
+          );
+          // A change heard while saving that was this save is already shown.
+          if (newest && newest.hash !== written.hash) heardChange(newest);
+          else newest = null;
+        } catch (error) {
+          state.saving = false;
+          updateTools();
+          notice(
+            error.reason === "changed"
+              ? "The file changed since you started editing, so your changes weren’t saved."
+              : `Couldn’t save: ${error.message}`,
+          );
+          $("reload").hidden = error.reason !== "changed";
+        }
+      }
+
+      // The newest version of the file, which a change on disk brought.
+      let newest = null;
+      async function reload() {
+        const file = newest ?? (await instrument.file());
+        newest = null;
+        await show(file, { keep: true });
+      }
+
+      $("edit").onclick = () => setEditing(!state.editing);
+      $("done").onclick = () => setEditing(false);
+      $("pencil").onclick = () => {
+        state.tool = "pencil";
+        updateTools();
+      };
+      $("eraser").onclick = () => {
+        state.tool = "eraser";
+        updateTools();
+      };
+      $("color").oninput = (event) => {
+        const value = event.target.value;
+        state.color = [1, 3, 5]
+          .map((i) => parseInt(value.slice(i, i + 2), 16))
+          .concat(255);
+        state.tool = "pencil";
+        updateTools();
+      };
+      $("undo").onclick = () => void undo();
+      $("save").onclick = () => void save();
+      $("reload").onclick = () => void reload();
+      canvas.addEventListener("pointerdown", (event) => {
+        pressed = true;
+        void beginStroke(event);
+      });
+      canvas.addEventListener("pointermove", (event) => void moveStroke(event));
+      for (const type of ["pointerup", "pointercancel"])
+        canvas.addEventListener(type, () => {
+          pressed = false;
+          endStroke();
+        });
+      addEventListener("keydown", (event) => {
+        if (!state.editing) return;
+        const command = event.metaKey || event.ctrlKey;
+        if (command && event.key === "z") {
+          event.preventDefault();
+          void undo();
+        } else if (command && event.key === "s") {
+          event.preventDefault();
+          void save();
+        } else if (!command && event.key === "b") {
+          $("pencil").click();
+        } else if (!command && event.key === "e") {
+          $("eraser").click();
+        }
+      });
 
       $("prev").onclick = () => {
         stop();
@@ -848,7 +1384,24 @@
 
       if (instrument.mode === "thumbnail")
         document.body.classList.add("thumbnail");
-      instrument.on("file", (file) => void show(file, { keep: true }));
+      // A new version on disk: this viewer's own save coming back is already
+      // shown; anything else is shown at once unless there are changes not
+      // saved, which it would throw away, so it waits for the person.
+      function heardChange(file) {
+        if (file.hash === state.file?.hash) return;
+        if (state.saving) {
+          newest = file;
+          return;
+        }
+        if (isDirty()) {
+          newest = file;
+          notice("This file changed on disk since you started editing.");
+          $("reload").hidden = false;
+          return;
+        }
+        void show(file, { keep: true });
+      }
+      instrument.on("file", heardChange);
       instrument
         .file()
         .then(show)

@@ -1,6 +1,7 @@
 {
   "name": "Pixquare",
-  "description": "Shows the artwork, its layers and its frames.",
+  "description": "Shows the artwork, its layers and its frames, and draws on them with a pencil and eraser.",
   "extensions": ["px"],
-  "icon": "icon.svg"
+  "icon": "icon.svg",
+  "edits": true
 }

@@ -1107,7 +1107,9 @@ describe("permissions.answer", () => {
       await owner().catchUp(chatId);
       const [given] = await openAsks(chatId);
       const taken =
-        given?.kind === "question" ? undefined : given?.answered?.taken;
+        given?.kind === "question" || given?.kind === "pick"
+          ? undefined
+          : given?.answered?.taken;
       expect(taken).toBe(false);
       // What the quit left: the answer on the card, nothing granted.
       await changeAsk(chatId, card.id, ({ ask, pending }) =>

@@ -4,6 +4,7 @@ import { type SessionMessageDataPart } from "../../schemas/session/message-data-
 import { adminAnswerText } from "./admin-command-model-text";
 import { systemNote } from "./system-note";
 import { WAIT_CARD_WORDS } from "../../lib/screen-words";
+import { TOOL_NAMES } from "../../tools/name";
 
 /**
  * The note a permission answer wakes the agent with: what the person said
@@ -21,7 +22,9 @@ export function permissionAnswerModelNote(
   const what = data.kind === "app" ? data.target : `the folder ${data.target}`;
   const said =
     data.answer === "declined"
-      ? `The person said not now to ${what}. Carry on without it, and say in a line what you skipped because of it.`
+      ? data.kind === "folder"
+        ? `The person said not now to ${what}. If you needed only a file or a few in it, call ${TOOL_NAMES.pickFiles} now so they can choose those themselves, rather than asking in words. Otherwise carry on without it, and say in a line what you skipped because of it.`
+        : `The person said not now to ${what}. Carry on without it, and say in a line what you skipped because of it.`
       : data.through === "windows-protection"
         ? `The person let ${APP_NAME} through Windows ransomware protection for ${what}. Run again what needed it.`
         : data.through === "macos"

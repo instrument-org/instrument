@@ -15,7 +15,8 @@ const LOG_RECORDS = {
   message:
     "a message, with its `role` and `id`; its words are in the `part` records that name it",
   part: "a piece of a message, which `part.metadata.messageId` names: `text` and `reasoning` hold words, `tool-<name>` a call with its `input` and `output`, `file` a file. The newest record of a part's id is the one that stands. A path the app wrote that starts `workspace:/` is from the workspace's top level",
-  retract: "the `messages` it names are no longer in the session; with `edited`, the user edited that message, and these are it and what followed it, kept as an earlier version of the conversation",
+  retract:
+    "the `messages` it names are no longer in the session; with `edited`, the user edited that message, and these are it and what followed it, kept as an earlier version of the conversation",
   rollover:
     "the context window was reset after message `after`; `windows` says, by model, whether that still holds (`lifted` when the model has room for everything). The newest record stands",
   session:
@@ -23,7 +24,7 @@ const LOG_RECORDS = {
   sites:
     "the hosts the session's browser has been on, oldest first, in `visited`; the newest record stands",
   stop: "the turn was stopped, `by` saying who: `person`, `agent` (the chat's agent stopping its task) or `app` (it quit)",
-  ask: "something the chat waits on the person for, whole in `ask`: a `permission` for a folder, app or tab (`on`, `target`), a `question` (a `choose` call), or a `sign-in` (a `connect_app` call), written by the computer it belongs to (`ask.device`) and only there; the newest record of an ask's `id` stands, and its `stage` says where it is: `open`, `taken` (the answer it took), `waiting` on the system with the yes given, or `closed` with its `outcome` and whether its askers were `woken`",
+  ask: "something the chat waits on the person for, whole in `ask`: a `permission` for a folder, app or tab (`on`, `target`), a `question` (a `choose` call), a `sign-in` (a `connect_app` call), or a `pick` (a `pick_files` call: files or photos for the person to choose on its computer, moved past by the message carrying them), written by the computer it belongs to (`ask.device`) and only there; the newest record of an ask's `id` stands, and its `stage` says where it is: `open`, `taken` (the answer it took), `waiting` on the system with the yes given, or `closed` with its `outcome` and whether its askers were `woken`",
   answer:
     "a device's answer to the ask `ask` names, the device being the log's, in `given`: a permission's `allowed`, `always` or `declined`, a question's replies, a sign-in's Not now, the first fresh one in the logs winning, or `stopped`, a Stop that took the `askers` entries it names (each a `sessionId` and the `at` the ask gave it) off it",
 } satisfies Record<LogRecord["t"], string>;

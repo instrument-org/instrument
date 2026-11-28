@@ -201,11 +201,39 @@ export const SignInAskSchema = z.object({
 
 export type SignInAsk = z.output<typeof SignInAskSchema>;
 
+/**
+ * A card the chat's agent put up with `pick_files`, asking the person to
+ * choose files or photos on the computer that asked, the only one that
+ * opens the picker. What they choose reaches the chat as a message of
+ * theirs with the files attached, which moves the card past.
+ */
+const PickAskSchema = z.object({
+  askedAt: z.coerce.date(),
+  askers: z.array(AskerSchema),
+  /** The name of the computer that asked, where the picker opens. */
+  computer: z.string(),
+  device: DeviceIdSchema,
+  /** Whether this computer asked it, and alone opens the picker. */
+  here: z.boolean(),
+  id: z.string(),
+  kind: z.literal("pick"),
+  /** The message holding the `pick_files` call, whose part's id is `partId`. */
+  messageId: StoreId.MessageSchema,
+  /** The picker the card opens: the system's open panel, or the Photos library's. */
+  of: z.enum(["files", "photos"]),
+  partId: StoreId.PartSchema,
+  /** What the person is asked to choose, as the agent wrote it. */
+  what: z.string(),
+});
+
+export type PickAsk = z.output<typeof PickAskSchema>;
+
 /** Anything a chat is waiting on the person to answer on a card. */
 export const AskSchema = z.discriminatedUnion("kind", [
   PermissionAskSchema,
   QuestionAskSchema,
   SignInAskSchema,
+  PickAskSchema,
 ]);
 
 export type Ask = z.output<typeof AskSchema>;

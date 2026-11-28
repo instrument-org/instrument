@@ -1535,6 +1535,14 @@ export async function runEvals(
                 if (ask.kind === "sign-in") {
                   continue;
                 }
+                // What the person picks would be sent as their message,
+                // which no case scripts: the card is left up.
+                if (ask.kind === "pick") {
+                  write(
+                    `${evalPrefix(label)}${c.cyan}pick${c.reset}${c.dim} asked to choose ${ask.of}: ${ask.what}; leaving it open${c.reset}\n`,
+                  );
+                  continue;
+                }
                 let answer: () => Promise<unknown>;
                 if (ask.kind === "question") {
                   const partId = ask.askers[0]?.partId;

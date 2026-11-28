@@ -43,7 +43,7 @@ type Decision =
   | "without-admin";
 type Ask = Exclude<
   NonNullable<ReturnType<typeof useChatAsks>>[number],
-  { kind: "question" | "sign-in" }
+  { kind: "pick" | "question" | "sign-in" }
 >;
 
 /** Everything the chat waits on the person for. */
@@ -55,10 +55,11 @@ function useChatAsks(chatId: ChatId) {
   ).data;
 }
 
-/** The chat's open permission cards; its questions and sign-ins draw under their calls. */
+/** The chat's open permission cards; its questions, sign-ins and pick cards are drawn apart. */
 function useAsks(chatId: ChatId) {
   return useChatAsks(chatId)?.filter(
-    (ask): ask is Ask => ask.kind !== "question" && ask.kind !== "sign-in",
+    (ask): ask is Ask =>
+      ask.kind !== "question" && ask.kind !== "sign-in" && ask.kind !== "pick",
   );
 }
 

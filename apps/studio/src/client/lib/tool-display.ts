@@ -7,6 +7,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { type Icon } from "@phosphor-icons/react";
 import { EyeIcon } from "@phosphor-icons/react/Eye";
+import { FilesIcon } from "@phosphor-icons/react/Files";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { ImageIcon } from "@phosphor-icons/react/Image";
 import { LockKeyIcon } from "@phosphor-icons/react/LockKey";
@@ -29,6 +30,7 @@ const TOOL_STREAMING_DISPLAY_NAMES_WITH_VALUE: Record<
   generate_image: "Generating",
   load_skill: "Loading skill",
   offer_feedback: toolWorkingLabel("offer_feedback"),
+  pick_files: toolWorkingLabel("pick_files"),
   read_file: "Reading",
   unavailable: toolWorkingLabel("unavailable"),
   web_fetch: "Reading",
@@ -61,6 +63,7 @@ const TOOL_SUMMARY_PHRASES: Record<
   },
   load_skill: { singular: "loaded a skill" },
   offer_feedback: { singular: "offered to send feedback" },
+  pick_files: { singular: "asked to choose files" },
   read_file: {
     plural: (count) => `read ${count} files`,
     singular: "read a file",
@@ -86,6 +89,7 @@ export const TOOL_ICONS: Record<ToolName, Icon | undefined> = {
   generate_image: ImageIcon,
   load_skill: CubeIcon,
   offer_feedback: MegaphoneSimpleIcon,
+  pick_files: FilesIcon,
   read_file: EyeIcon,
   unavailable: WrenchIcon,
   web_fetch: GlobeIcon,

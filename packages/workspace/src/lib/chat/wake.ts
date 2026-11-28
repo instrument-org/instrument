@@ -614,6 +614,9 @@ export function cardNamed(card: Ask): string {
   if (card.kind === "sign-in") {
     return `sign-in: ${card.apps.map((app) => app.name).join(", ")}`;
   }
+  if (card.kind === "pick") {
+    return `${card.of} to choose: ${card.what}`;
+  }
   const what = card.kind === "folder" ? shellPath(card.target) : card.target;
   return `${card.kind}: ${what}`;
 }

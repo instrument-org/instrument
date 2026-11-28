@@ -4,6 +4,7 @@ import { type AskAnswer, type AskRecord } from "../../schemas/ask";
 import { DeviceIdSchema } from "../../schemas/device-id";
 import { StoreId } from "../../schemas/store-id";
 import { askStates } from "./ask-states";
+import { answerableElsewhere } from "./asks";
 
 const owner = DeviceIdSchema.parse("dev_0WNER000");
 const phone = DeviceIdSchema.parse("dev_PH0NE000");
@@ -251,6 +252,28 @@ describe("askStates", () => {
         "permission true",
       ]
     `);
+  });
+
+  it("lets the message carrying what the person picked move a pick card past, answerable only on its computer", () => {
+    const asked = StoreId.newMessageId();
+    const pick: AskRecord = {
+      askedAt: at(0),
+      askers: [{ at: at(0), partId: StoreId.newPartId(), sessionId: own }],
+      device: owner,
+      id: "p",
+      kind: "pick",
+      messageId: asked,
+      of: "files",
+      partId: StoreId.newPartId(),
+      stage: { is: "open" },
+      what: "your signed lease",
+    };
+    const states = (typed: StoreId.Message) =>
+      askStates({ answers: [], asks: [pick], movedPast: { typed }, now: NOW });
+    const [up] = states(asked);
+    expect(up?.live).toBe(true);
+    expect(up && answerableElsewhere(up)).toBe(false);
+    expect(states(StoreId.newMessageId())[0]?.live).toBe(false);
   });
 
   it("marks a question written past as answered in the reply, and one stopped past as not", () => {

@@ -65,6 +65,7 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
       "permission" as const,
       "question" as const,
       "sign-in" as const,
+      "pick" as const,
     ),
     newSet: fc.boolean(),
     t: fc.constant("raise" as const),
@@ -210,6 +211,17 @@ class World {
         partId: StoreId.newPartId(),
         questions: ["Which?"],
         set,
+      });
+      return;
+    }
+    if (kind === "pick") {
+      this.asks.push({
+        ...base,
+        kind,
+        messageId,
+        of: "files",
+        partId: StoreId.newPartId(),
+        what: "the lease",
       });
       return;
     }

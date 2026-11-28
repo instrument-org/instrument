@@ -420,7 +420,7 @@ describe("session.stop", () => {
         target:
           ask.kind === "question"
             ? ask.question
-            : ask.kind === "sign-in"
+            : ask.kind === "sign-in" || ask.kind === "pick"
               ? ask.partId
               : ask.target,
       })),

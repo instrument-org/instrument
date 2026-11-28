@@ -13,6 +13,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import {
   type Ask,
   type PermissionAsk,
+  type PickAsk,
   type QuestionAsk,
   type SignInAsk,
 } from "../../schemas/chat-state";
@@ -327,6 +328,34 @@ export async function recordQuestion(
 }
 
 /**
+ * Records the card the chat's agent put up with `pick_files`, by the call's
+ * part id, asking the person to choose files or photos on this computer.
+ * What they choose is copied into the chat's attachments and sent as a
+ * message of theirs, which moves the card past as any message they write
+ * does; no answer record settles it.
+ */
+export async function recordPick(
+  asker: Asker & { messageId: StoreId.Message; partId: StoreId.Part },
+  { of, what }: { of: "files" | "photos"; what: string },
+): Promise<void> {
+  await askWrites(asker.chatId, async () => {
+    const at = getCurrentDate();
+    await askWriter(asker.chatId).ask(asker.chatId, asker.sessionId, {
+      askedAt: at,
+      askers: [{ at, partId: asker.partId, sessionId: asker.sessionId }],
+      device: thisDevice(),
+      id: asker.partId,
+      kind: "pick",
+      messageId: asker.messageId,
+      of,
+      partId: asker.partId,
+      stage: { is: "open" },
+      what,
+    });
+  });
+}
+
+/**
  * Lets the person see and answer the questions a session asked during its
  * turn, now the turn is over: this computer's held questions of that
  * session, written again without `held`.
@@ -494,8 +523,8 @@ export async function computerName(device: DeviceId): Promise<string> {
  * Whether a device other than the ask's computer may answer it: while it
  * is open with no answer pending, and not about a tab or a page, which is
  * moved or finished on the screen it is on, as the system's own prompts and
- * blocks are answered there, nor a question held while the turn that asked
- * it runs.
+ * blocks are answered there, nor files to pick, which are that computer's,
+ * nor a question held while the turn that asked it runs.
  */
 export function answerableElsewhere(state: AskState): boolean {
   return (
@@ -503,6 +532,7 @@ export function answerableElsewhere(state: AskState): boolean {
     state.pending === undefined &&
     state.ask.stage.is === "open" &&
     !(state.ask.kind === "permission" && state.ask.on === "page") &&
+    state.ask.kind !== "pick" &&
     !(state.ask.kind === "question" && state.ask.held)
   );
 }
@@ -620,6 +650,26 @@ async function signInAskOf(
   };
 }
 
+/** A live pick card as this device's readers draw it. */
+async function pickAskOf(
+  state: AskState & { ask: Extract<AskRecord, { kind: "pick" }> },
+): Promise<PickAsk> {
+  const { ask, askers } = state;
+  return {
+    askedAt: ask.askedAt,
+    askers,
+    computer: await computerName(ask.device),
+    device: ask.device,
+    here: ask.device === thisDevice(),
+    id: ask.id,
+    kind: "pick",
+    messageId: ask.messageId,
+    of: ask.of,
+    partId: ask.partId,
+    what: ask.what,
+  };
+}
+
 /**
  * The sign-in a `connect_app` call put up, as this device's readers draw
  * it, whether or not it still waits: the one of the call's asks still up,
@@ -660,6 +710,8 @@ export function asksOf(states: readonly AskState[]): Promise<Ask[]> {
           return [questionAskOf({ ...state, ask: state.ask })];
         case "sign-in":
           return [signInAskOf({ ...state, ask: state.ask })];
+        case "pick":
+          return [pickAskOf({ ...state, ask: state.ask })];
       }
     }),
   );
@@ -671,7 +723,7 @@ export async function openPermissionAsks(
 ): Promise<PermissionAsk[]> {
   return (await asksOf(await chatAskStates(chatId))).filter(
     (ask): ask is PermissionAsk =>
-      ask.kind !== "question" && ask.kind !== "sign-in",
+      ask.kind !== "question" && ask.kind !== "sign-in" && ask.kind !== "pick",
   );
 }
 
@@ -694,6 +746,9 @@ export function cardLine(
     return "question" in card
       ? card.question.trim() || "Waiting for you to answer"
       : card.questions[0]?.trim() || "Waiting for you to answer";
+  }
+  if (card.kind === "pick") {
+    return `Waiting for you to choose ${card.what.trim() || card.of}`;
   }
   if (card.kind === "sign-in") {
     const waiting = card.apps.filter((app) => app.standing === "waiting");

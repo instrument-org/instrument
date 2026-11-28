@@ -92,6 +92,9 @@ function ToolCard({
     case "tool-offer_feedback": {
       return <ToolOfferFeedback chatId={chatId} part={part} />;
     }
+    case "tool-pick_files": {
+      return null;
+    }
     case "tool-read_file": {
       return <ToolReadFile part={part} />;
     }

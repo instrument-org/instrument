@@ -861,7 +861,7 @@ async function asksOf(
   sessions: Session.WithMessagesAndParts[],
 ): Promise<AskRecord[]> {
   const open = (await openAsks(ctx.chatId)).flatMap((ask) =>
-    ask.kind === "question" || ask.kind === "sign-in"
+    ask.kind === "question" || ask.kind === "sign-in" || ask.kind === "pick"
       ? []
       : [{ kind: ask.kind, target: ask.target }],
   );

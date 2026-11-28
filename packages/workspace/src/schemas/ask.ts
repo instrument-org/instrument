@@ -295,6 +295,16 @@ export const AskRecordSchema = z.discriminatedUnion("kind", [
      */
     since: StoreId.MessageSchema.optional(),
   }),
+  AskBaseSchema.extend({
+    kind: z.literal("pick"),
+    /** The message holding the `pick_files` call, whose part's id is `partId`. */
+    messageId: StoreId.MessageSchema,
+    /** The picker the card opens: the system's open panel, or the Photos library's. */
+    of: z.enum(["files", "photos"]),
+    partId: StoreId.PartSchema,
+    /** What the person is asked to choose, as the agent wrote it, for the card. */
+    what: z.string(),
+  }),
 ]);
 
 export type AskRecord = z.output<typeof AskRecordSchema>;

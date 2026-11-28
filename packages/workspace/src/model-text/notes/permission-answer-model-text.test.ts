@@ -30,7 +30,7 @@ describe("permissionAnswerModelNote", () => {
   it.each([
     [
       { answer: "declined", kind: "folder", target: "/Users/mac-user/Pantry" },
-      "The person said not now to the folder /Users/mac-user/Pantry. Carry on without it",
+      "The person said not now to the folder /Users/mac-user/Pantry. If you needed only a file or a few in it, call pick_files now so they can choose those themselves, rather than asking in words. Otherwise carry on without it",
     ],
     [
       { answer: "declined", kind: "app", target: "Mail", through: "macos" },

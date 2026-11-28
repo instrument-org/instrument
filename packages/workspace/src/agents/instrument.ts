@@ -82,6 +82,7 @@ export const instrumentAgent = setupAgent({
     "GenerateImage",
     "LoadSkill",
     "OfferFeedback",
+    "PickFiles",
     "ReadFile",
     "WebFetch",
     "WebSearch",
@@ -290,7 +291,8 @@ export const instrumentAgent = setupAgent({
 /**
  * The turn ends once a task has been created or steered and the user has
  * heard a line, or at once once the user has been asked for a folder, an
- * app or a tab, or asked a question or to connect an app on a card: the
+ * app or a tab, or asked a question, to connect an app or to choose files
+ * on a card: the
  * next word about it comes from the wake, and every model given the chance
  * narrates the hand-off a second time. A step that handed off to a task
  * before saying anything gets one more step, for the line.
@@ -309,7 +311,7 @@ export async function shouldContinueAfterHandingOff({
     return shouldContinueWithToolCalls({ messages });
   }
   // A permission card and a sign-in card say why they ask themselves, and a
-  // question's card is the whole of the ask, so the turn ends on the call
+  // question's card and a pick card are the whole of the ask, so the turn ends on the call
   // with no step after it for a line, which could land after the answer.
   if (
     last.parts.some(
@@ -320,6 +322,9 @@ export async function shouldContinueAfterHandingOff({
         (part.type === "tool-choose" &&
           part.state === "output-available" &&
           "asked" in part.output) ||
+        (part.type === "tool-pick_files" &&
+          part.state === "output-available" &&
+          part.output.state === "asked") ||
         (part.type === "tool-connect_app" &&
           part.state === "output-available" &&
           askedOnCard(part.output).length > 0) ||

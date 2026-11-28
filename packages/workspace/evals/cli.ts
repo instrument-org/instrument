@@ -370,6 +370,7 @@ function printSummary({
     [
       "",
       `${c.dim}┌─ Eval Results ──────────────────────────────────────${c.reset}`,
+      ...erroredLines(rollup),
       `${c.dim}│${c.reset}  ${c.dim}Workspace  :${c.reset} ${workspaceRootDir}`,
       `${c.dim}│${c.reset}  ${c.dim}Results    :${c.reset} ${relativeOutputDir}`,
       ...(rollup.modelURIs.length > 0
@@ -383,11 +384,6 @@ function printSummary({
       ...(rollup.stoppedTasks > 0
         ? [
             `${c.dim}│${c.reset}  ${c.dim}Stopped    :${c.reset} ${c.yellow}${rollup.stoppedTasks}/${rollup.tasks} ended deliberately${c.reset}`,
-          ]
-        : []),
-      ...(rollup.erroredTasks > 0
-        ? [
-            `${c.dim}│${c.reset}  ${c.dim}Failed     :${c.reset} ${c.red}${rollup.erroredTasks}/${rollup.tasks} did not finish${c.reset}`,
           ]
         : []),
       ...(assertions.total > 0
@@ -837,13 +833,16 @@ async function runCasesApart(caseNames: readonly string[]): Promise<number> {
     [
       "",
       `${c.dim}┌─ Trials ────────────────────────────────────────────${c.reset}`,
+      ...erroredLines(combined),
       ...trials.map(({ caseName, model, rollup, trial }) => {
         const unit = [caseName, model]
           .filter((part) => part !== undefined)
           .map((part) => ` ${part}`)
           .join("");
         return rollup
-          ? `${c.dim}│${c.reset}  trial ${trial}${unit}: ${rollup.assertions.passed}/${rollup.assertions.total} assertions passed${unscoredNote(rollup.assertions.unscored)}`
+          ? rollup.errored.length > 0 && rollup.assertions.total === 0
+            ? `${c.dim}│${c.reset}  trial ${trial}${unit}: ${c.red}errored${c.reset}`
+            : `${c.dim}│${c.reset}  trial ${trial}${unit}: ${rollup.assertions.passed}/${rollup.assertions.total} assertions passed${unscoredNote(rollup.assertions.unscored)}`
           : `${c.dim}│${c.reset}  trial ${trial}${unit}: ${c.yellow}no report${c.reset}`;
       }),
       `${c.dim}│${c.reset}  all: ${passed}/${total} assertions passed${unscoredNote(combined.assertions.unscored)}`,
@@ -851,7 +850,7 @@ async function runCasesApart(caseNames: readonly string[]): Promise<number> {
       `${c.dim}├─ Spread, min / median / max ────────────────────────${c.reset}`,
       ...combined.spread.map(
         (one) =>
-          `${c.dim}│${c.reset}  ${c.cyan}${one.caseName}${c.reset} ${c.dim}(${one.trials} trials, ${one.assertions.passed}/${one.assertions.total} passed)${c.reset}${unscoredNote(one.assertions.unscored)}\n${c.dim}│${c.reset}    cost ${range(one.costUSD, formatCost)}   tokens ${range(one.tokens, formatNumber)}`,
+          `${c.dim}│${c.reset}  ${c.cyan}${one.caseName}${c.reset} ${c.dim}(${one.trials} trials, ${one.assertions.passed}/${one.assertions.total} passed)${c.reset}${unscoredNote(one.assertions.unscored)}${one.errored > 0 ? `, ${c.red}${one.errored} errored${c.reset}` : ""}\n${c.dim}│${c.reset}    cost ${range(one.costUSD, formatCost)}   tokens ${range(one.tokens, formatNumber)}`,
       ),
       `${c.dim}└─────────────────────────────────────────────────────${c.reset}`,
       `${c.dim}Results:${c.reset} ./${path.relative(process.cwd(), outputDir)}`,
@@ -862,6 +861,22 @@ async function runCasesApart(caseNames: readonly string[]): Promise<number> {
     await emitReport(`${JSON.stringify(combined)}\n`);
   }
   return trials.some((each) => each.exitCode !== 0) ? 1 : 0;
+}
+
+/**
+ * The runs a model request failed in, first in a summary: their assertions
+ * are counted nowhere, so a pass rate under them says nothing about them.
+ */
+function erroredLines(rollup: Rollup): string[] {
+  return rollup.errored.length === 0
+    ? []
+    : [
+        `${c.dim}│${c.reset}  ${c.dim}Errored    :${c.reset} ${c.red}${rollup.errored.length}/${rollup.tasks} did not finish, left out of the pass rate${c.reset}`,
+        ...rollup.errored.map(
+          (run) =>
+            `${c.dim}│${c.reset}    ${c.red}${run.label}${c.reset} ${c.dim}${run.reason} (${run.outputDir})${c.reset}`,
+        ),
+      ];
 }
 
 /** How many assertions reached no verdict, when any did. */

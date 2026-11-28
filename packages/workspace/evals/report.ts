@@ -66,7 +66,16 @@ import { StoreId } from "../src/schemas/store-id";
 import { type ChatId } from "../src/schemas/chat-id";
 
 export interface RollupSummary {
-  /** `total` and `pass_rate` are over the scored ones, leaving `unscored` out. */
+  /**
+   * Runs a model request failed in, or that ended between a call and its
+   * running, first because nothing below counts them: their assertions
+   * measure a run that never happened, so none is in `assertions`.
+   */
+  errored: ErroredRun[];
+  /**
+   * Over the runs not `errored`. `total` and `pass_rate` are over the scored
+   * ones, leaving `unscored` out.
+   */
   assertions: {
     failed: number;
     pass_rate: number;
@@ -79,7 +88,7 @@ export interface RollupSummary {
   costSource?: CostSource;
   /** The runs' model requests, searches apart. See `CompletedRun.costUSD`. */
   costUSD?: number;
-  /** Tasks where at least one model request failed (rate limit, credits, ...). */
+  /** How many runs are `errored`. */
   erroredTasks: number;
   modelURIs: string[];
   /** What this run measured, for a reader who has only the directory. */
@@ -101,6 +110,14 @@ export interface RollupSummary {
   tasks: number;
 }
 
+/** A run left out of the pass rate, with where to read why. */
+interface ErroredRun {
+  label: string;
+  outputDir: string;
+  /** The first failed request's first line, or the call it never made. */
+  reason: string;
+}
+
 /** What one run produced, in the form a caller can act on without re-reading. */
 interface RunReport {
   assertions: AssertionResult[];
@@ -108,6 +125,13 @@ interface RunReport {
   cost: RunCost;
   costSource?: CostSource;
   costUSD?: number;
+  /**
+   * A model request failed, or the run ended between a call and its
+   * running: its assertions are reported here and counted nowhere else.
+   */
+  errored: boolean;
+  /** Why it is `errored`, as `ErroredRun.reason`. */
+  errorReason?: string;
   /** Model requests that genuinely failed. A deliberate stop is not one. */
   erroredRequests: number;
   failed: number;
@@ -145,6 +169,35 @@ export function countAssertions(results: readonly AssertionResult[]): {
     (result) => result.passed && !result.unscored,
   ).length;
   return { failed: results.length - passed - unscored, passed, unscored };
+}
+
+/**
+ * The assertions of every run that is not errored, added up: an errored
+ * run's results describe a run that never happened, so a refused request
+ * that left nothing to check never reads as a pass.
+ */
+export function scoredAssertions(
+  results: readonly Pick<
+    RunReport,
+    "errored" | "failed" | "passed" | "unscored"
+  >[],
+): RollupSummary["assertions"] {
+  const scored = results.filter((result) => !result.errored);
+  const passed = scored.reduce((sum, result) => sum + result.passed, 0);
+  const failed = scored.reduce((sum, result) => sum + result.failed, 0);
+  return {
+    failed,
+    pass_rate: passed + failed > 0 ? passed / (passed + failed) : 0,
+    passed,
+    total: passed + failed,
+    unscored: scored.reduce((sum, result) => sum + result.unscored, 0),
+  };
+}
+
+function erroredRuns(results: readonly RunReport[]): ErroredRun[] {
+  return results.flatMap(({ errorReason, errored, label, outputDir }) =>
+    errored ? [{ label, outputDir, reason: errorReason ?? "" }] : [],
+  );
 }
 
 /**
@@ -252,6 +305,7 @@ export async function generateReport({
   if (tasks.length === 0) {
     write("No tasks found in workspace.\n");
     return {
+      errored: [],
       assertions: { failed: 0, pass_rate: 0, passed: 0, total: 0, unscored: 0 },
       cost: addRunCosts([]),
       erroredTasks: 0,
@@ -271,10 +325,6 @@ export async function generateReport({
     `${c.dim}Generating report for${c.reset} ${c.yellow}${tasks.length}${c.reset} ${c.dim}task(s)...${c.reset}\n`,
   );
 
-  let rollupPassed = 0;
-  let rollupFailed = 0;
-  let rollupUnscored = 0;
-  let rollupErroredTasks = 0;
   let rollupStoppedTasks = 0;
   const rollupPromptDigests = new Set<string>();
   // Prices for runs this process did not watch, fetched once per model.
@@ -380,8 +430,14 @@ export async function generateReport({
       sessionWithParts.isOk() ? sessionWithParts.value.messages : [],
     );
     const neverRan = stoppedBy === undefined && unfinished.length > 0;
-    if (apiErrors.length > 0 || neverRan) {
-      rollupErroredTasks += 1;
+    const errored = apiErrors.length > 0 || neverRan;
+    const errorReason =
+      apiErrors.length > 0
+        ? `${String(apiErrors.length)} model request(s) failed: ${apiErrors[0]?.message.split("\n")[0] ?? ""}`
+        : neverRan
+          ? `ended before running ${unfinished.map((call) => call.type).join(", ")}`
+          : undefined;
+    if (errored) {
       await fs.writeFile(
         path.join(taskOutputDir, "errors.json"),
         JSON.stringify(
@@ -545,13 +601,11 @@ export async function generateReport({
       }
       const { failed, passed, unscored } = countAssertions(assertionResults);
       const total = passed + failed;
-      rollupPassed += passed;
-      rollupFailed += failed;
-      rollupUnscored += unscored;
 
       const assertionsOutput = {
         assertion_results: assertionResults,
         summary: {
+          ...(errored && { errored: true }),
           failed,
           pass_rate: total > 0 ? passed / total : 0,
           passed,
@@ -574,8 +628,11 @@ export async function generateReport({
         return `    ${icon} ${r.text} ${c.dim}—${c.reset} ${truncate(r.evidence)}`;
       });
       const passColor = passed === total ? c.green : c.yellow;
+      const tally = errored
+        ? `${c.red}errored, not counted${c.reset}`
+        : `${passColor}${passed}/${total} passed${c.reset}${unscored > 0 ? ` ${c.yellow}${unscored} unscored${c.reset}` : ""}`;
       write(
-        `  ${c.dim}[${c.reset}${label}${c.dim}]${c.reset} ${passColor}${passed}/${total} passed${c.reset}${unscored > 0 ? ` ${c.yellow}${unscored} unscored${c.reset}` : ""}\n${lines.join("\n")}\n`,
+        `  ${c.dim}[${c.reset}${label}${c.dim}]${c.reset} ${tally}\n${lines.join("\n")}\n`,
       );
     } else {
       write(`  ${c.dim}[${c.reset}${label}${c.dim}]${c.reset}\n`);
@@ -600,6 +657,8 @@ export async function generateReport({
       cost,
       costSource: costSourceOf(cost),
       costUSD,
+      errorReason,
+      errored,
       erroredRequests: apiErrors.length,
       ...countAssertions(assertionResults),
       label,
@@ -618,20 +677,15 @@ export async function generateReport({
     });
   }
 
-  const rollupTotal = rollupPassed + rollupFailed;
   const rollupCost = addRunCosts(results.map((result) => result.cost));
+  const errored = erroredRuns(results);
   const rollup: RollupSummary = {
-    assertions: {
-      failed: rollupFailed,
-      pass_rate: rollupTotal > 0 ? rollupPassed / rollupTotal : 0,
-      passed: rollupPassed,
-      total: rollupTotal,
-      unscored: rollupUnscored,
-    },
+    errored,
+    assertions: scoredAssertions(results),
     cost: rollupCost,
     costSource: costSourceOf(rollupCost),
     costUSD: modelCostUSD(rollupCost),
-    erroredTasks: rollupErroredTasks,
+    erroredTasks: errored.length,
     modelURIs: [...rollupModelURIs],
     provenance: {
       generatedAt: new Date().toISOString(),
@@ -702,11 +756,14 @@ interface Range {
 
 /** One case on one model across every trial that reported it. */
 interface CaseSpread {
+  /** Over the trials not errored. */
   assertions: { passed: number; total: number; unscored: number };
   caseName: string;
   /** Over the trials that could price their model requests. */
   costUSD?: Range;
   modelURI?: string;
+  /** Trials left out of `assertions`, a model request having failed. */
+  errored: number;
   /** Trials that hit a cap or a case stop, by what stopped them. */
   stopped: Partial<Record<RunStop, number>>;
   /** This task plus every task it started, where known. */
@@ -754,15 +811,9 @@ function spreadOf(results: readonly RunReport[]): CaseSpread[] {
         stopped[result.stoppedBy] = (stopped[result.stoppedBy] ?? 0) + 1;
       }
     }
+    const { passed, total, unscored } = scoredAssertions(group);
     return {
-      assertions: {
-        passed: group.reduce((sum, result) => sum + result.passed, 0),
-        total: group.reduce(
-          (sum, result) => sum + result.passed + result.failed,
-          0,
-        ),
-        unscored: group.reduce((sum, result) => sum + result.unscored, 0),
-      },
+      assertions: { passed, total, unscored },
       caseName: first?.caseName ?? "",
       costUSD: rangeOf(
         group.flatMap((result) =>
@@ -771,6 +822,7 @@ function spreadOf(results: readonly RunReport[]): CaseSpread[] {
             : [result.costUSD + (result.searchCostUSD ?? 0)],
         ),
       ),
+      errored: group.filter((result) => result.errored).length,
       modelURI: first?.modelURI,
       stopped,
       tokens: rangeOf(
@@ -805,34 +857,15 @@ export function combineTrials(
       trial,
     })),
   );
-  const passed = rollups.reduce(
-    (sum, { rollup }) => sum + rollup.assertions.passed,
-    0,
-  );
-  const failed = rollups.reduce(
-    (sum, { rollup }) => sum + rollup.assertions.failed,
-    0,
-  );
-  const unscored = rollups.reduce(
-    (sum, { rollup }) => sum + rollup.assertions.unscored,
-    0,
-  );
   const cost = addRunCosts(results.map((result) => result.cost));
+  const errored = erroredRuns(results);
   return {
-    assertions: {
-      failed,
-      pass_rate: passed + failed > 0 ? passed / (passed + failed) : 0,
-      passed,
-      total: passed + failed,
-      unscored,
-    },
+    errored,
+    assertions: scoredAssertions(results),
     cost,
     costSource: costSourceOf(cost),
     costUSD: modelCostUSD(cost),
-    erroredTasks: rollups.reduce(
-      (sum, { rollup }) => sum + rollup.erroredTasks,
-      0,
-    ),
+    erroredTasks: errored.length,
     modelURIs: [...new Set(rollups.flatMap(({ rollup }) => rollup.modelURIs))],
     provenance: {
       generatedAt: new Date().toISOString(),

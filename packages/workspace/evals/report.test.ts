@@ -7,6 +7,7 @@ import {
   combineTrials,
   countAssertions,
   type RollupSummary,
+  scoredAssertions,
   unfinishedCalls,
 } from "./report";
 
@@ -62,24 +63,37 @@ describe("unfinishedCalls", () => {
 
 /**
  * A trial's report holding one run of `caseName`, with one assertion that
- * passed, failed, or (`unscored`) reached no verdict.
+ * passed, failed, or (`unscored`) reached no verdict, in a run that may have
+ * `errored`.
  */
 function trialReport(
   caseName: string,
-  run: { costUSD?: number; passed: number; tokens: number; unscored?: 1 },
+  run: {
+    costUSD?: number;
+    errored?: true;
+    passed: number;
+    tokens: number;
+    unscored?: 1;
+  },
 ): RollupSummary {
   const failed = run.unscored ? 0 : 1 - run.passed;
   const unscored = run.unscored ?? 0;
+  const errored = run.errored ?? false;
   return {
-    assertions: {
-      failed,
-      pass_rate: run.passed,
-      passed: run.passed,
-      total: run.passed + failed,
-      unscored,
-    },
+    errored: errored
+      ? [{ label: `${caseName}/m`, outputDir: `${caseName}/m`, reason: "403" }]
+      : [],
+    assertions: errored
+      ? { failed: 0, pass_rate: 0, passed: 0, total: 0, unscored: 0 }
+      : {
+          failed,
+          pass_rate: run.passed,
+          passed: run.passed,
+          total: run.passed + failed,
+          unscored,
+        },
     cost: { ...emptyRunCost(), billedSteps: 1, billedUSD: run.costUSD ?? 0 },
-    erroredTasks: 0,
+    erroredTasks: errored ? 1 : 0,
     modelURIs: ["m"],
     provenance: { generatedAt: "", systemPromptSha256: ["abc"] },
     results: [
@@ -89,7 +103,9 @@ function trialReport(
         chatId: "c",
         cost: emptyRunCost(),
         costUSD: run.costUSD,
-        erroredRequests: 0,
+        errorReason: errored ? "403" : undefined,
+        errored,
+        erroredRequests: errored ? 1 : 0,
         failed,
         label: `${caseName}/m`,
         modelURI: "m",
@@ -147,6 +163,7 @@ describe("combineTrials", () => {
         assertions: { passed: 2, total: 3, unscored: 0 },
         caseName: "a",
         costUSD: { max: 0.3, median: 0.2, min: 0.1 },
+        errored: 0,
         modelURI: "m",
         stopped: {},
         tokens: { max: 300, median: 200, min: 100 },
@@ -195,5 +212,58 @@ describe("combineTrials with an unscored trial", () => {
       total: 1,
       unscored: 1,
     });
+  });
+});
+
+describe("a trial whose model request was refused", () => {
+  // A refused request that wrote nothing passed every check that looks for
+  // something wrong, which read as 4 of 4 passed.
+  const combined = combineTrials([
+    {
+      exitCode: 0,
+      rollup: trialReport("a", { passed: 1, tokens: 1 }),
+      trial: 1,
+    },
+    {
+      exitCode: 1,
+      rollup: trialReport("a", { errored: true, passed: 1, tokens: 1 }),
+      trial: 2,
+    },
+  ]);
+
+  it("is left out of the pass rate", () => {
+    expect(combined.assertions).toEqual({
+      failed: 0,
+      pass_rate: 1,
+      passed: 1,
+      total: 1,
+      unscored: 0,
+    });
+    expect(combined.spread[0]).toMatchObject({
+      assertions: { passed: 1, total: 1 },
+      errored: 1,
+      trials: 2,
+    });
+  });
+
+  it("is listed first in the summary, under its trial", () => {
+    expect(Object.keys(combined)[0]).toBe("errored");
+    expect(combined.errored).toEqual([
+      {
+        label: "a/m",
+        outputDir: path.join("trial-2", "a", "m"),
+        reason: "403",
+      },
+    ]);
+    expect(combined.erroredTasks).toBe(1);
+  });
+
+  it("counts nothing of an errored run's own results", () => {
+    expect(
+      scoredAssertions([
+        { errored: true, failed: 0, passed: 4, unscored: 0 },
+        { errored: false, failed: 1, passed: 1, unscored: 1 },
+      ]),
+    ).toEqual({ failed: 1, pass_rate: 0.5, passed: 1, total: 2, unscored: 1 });
   });
 });

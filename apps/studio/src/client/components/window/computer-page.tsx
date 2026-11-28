@@ -121,7 +121,7 @@ import { giveKeyboardTo } from "@/client/lib/page-keyboard";
 import { pictureHoldingKeyboard } from "@/client/lib/picture-keys";
 
 import { openInNewWindow } from "./app-tabs";
-import { useWindow } from "./context";
+import { type OpenOptions, useWindow } from "./context";
 import { DROP_LOOK } from "./drag/tone";
 import { carriesFiles, whenUnheard } from "./drag/native-drag";
 import { filesOfDrop } from "./drag/held-tabs";
@@ -2140,6 +2140,13 @@ export function ComputerPage({
     },
     openInNewWindow: (place: string) => {
       openScreen(folderHref(place), { into: "window" });
+    },
+    openPlace: (place: string, options?: OpenOptions) => {
+      if (options) {
+        openScreen(folderHref(place), options);
+      } else {
+        rootTo(place === homePath ? "~" : place);
+      }
     },
     rootTo: (folder: string) => {
       rootTo(folder);

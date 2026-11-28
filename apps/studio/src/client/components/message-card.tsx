@@ -95,7 +95,7 @@ export function MessageActions({
       staleTime: Infinity,
     }),
   );
-  // Named and marked the way every "Open in" names the browser.
+  // Named and marked the way every Open With names the browser.
   const browser = useOpenInApp(
     kind === "email" ? { url: GMAIL_HOME } : undefined,
   );

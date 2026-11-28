@@ -66,8 +66,8 @@ export function useOpenInApp(target: OpenInAppTarget | undefined) {
       iconUrl: fileTarget.appName ? fileTarget.iconUrl : null,
       isPending: fileTarget.isPending,
       label: fileTarget.appName
-        ? `Open in ${fileTarget.appName}`
-        : "Open in default app",
+        ? `Open With ${fileTarget.appName}`
+        : "Open With Default App",
       open: () => {
         if (file.reveal === undefined) {
           openFile(file);
@@ -82,7 +82,7 @@ export function useOpenInApp(target: OpenInAppTarget | undefined) {
     appName,
     iconUrl: appName ? (browser.data?.iconUrl ?? null) : null,
     isPending: url !== undefined && browser.isPending,
-    label: appName ? `Open in ${appName}` : "Open in browser",
+    label: appName ? `Open With ${appName}` : "Open With Default Browser",
     open: () => {
       if (url !== undefined) {
         openLink.mutate({ url });

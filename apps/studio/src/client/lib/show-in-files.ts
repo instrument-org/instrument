@@ -80,14 +80,20 @@ export async function showInFolder(
 
 /**
  * What a control that shows a file or folder where it lives is called in this
- * window. In Files, a file is shown in the folder it is in, and a folder is
- * opened itself, so the two are named for what each does.
+ * window: Show in Files where the window has Files of its own, and the
+ * system's file manager's name elsewhere.
  */
-export function showInFolderLabel(kind: "file" | "folder") {
-  if (!hasFilesView()) {
-    return osConventions().showInFileManager;
-  }
-  return kind === "file" ? "Show in Folder" : "Open in Files";
+export function showInFolderLabel() {
+  return hasFilesView() ? "Show in Files" : osConventions().showInFileManager;
+}
+
+/**
+ * What a menu row that opens the folder it is about is called in this
+ * window: Open where Files opens it here, as every row that keeps a thing in
+ * the app is, and the system's file manager's name elsewhere.
+ */
+export function openFolderLabel() {
+  return hasFilesView() ? "Open" : osConventions().showInFileManager;
 }
 
 /** A project's own folder, `Projects/<Name>/` at the top of the workspace kept in `rootDir`. */

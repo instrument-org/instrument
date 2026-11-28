@@ -507,12 +507,9 @@ function DrawingPreviewCard({
               />
             )}
             <OpenFileButton
-              className="max-w-44"
               control={openControl}
-              dropdownClassName="h-6 rounded-lg"
               file={file}
               iconClassName="size-3.5 shrink-0"
-              labelClassName="truncate"
               onClick={(e) => {
                 e.stopPropagation();
               }}
@@ -632,12 +629,9 @@ function VideoPreviewCard({
               />
             )}
             <OpenFileButton
-              className="max-w-44"
               control={openControl}
-              dropdownClassName="h-6 rounded-lg"
               file={file}
               iconClassName="size-3.5 shrink-0"
-              labelClassName="truncate"
               onClick={(e) => {
                 e.stopPropagation();
               }}

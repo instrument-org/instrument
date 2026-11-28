@@ -1163,7 +1163,7 @@ function LoadErrorNotice({
             size="sm"
             variant="outline"
           >
-            Open in Files
+            Show in Files
           </Button>
         )}
         {typed && (

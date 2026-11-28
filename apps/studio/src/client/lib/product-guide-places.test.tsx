@@ -285,7 +285,7 @@ const LISTS: Record<string, string> = {
   "Loading apps…": "<apps that open it>",
   "No closed tabs": "<tabs and groups closed lately>",
   "No pages yet": "<recent pages>",
-  "/ (<skill>, Open in Files)": "<skill>",
+  "/ (<skill>, Show in Files)": "<skill>",
   "/ (<skill>, Your workspace)": "<skill>",
 };
 
@@ -1044,8 +1044,7 @@ const SECTIONS: {
             <PlaceMenu
               favorite={{ isFavorite: true, onToggle: none }}
               hostPath="/Users/mac-user/Documents"
-              onOpenInNewTab={none}
-              onOpenInNewWindow={none}
+              onOpen={none}
             />,
           ),
       ],

@@ -814,7 +814,7 @@ function ProjectOwnFolder({
           onClick={open}
           variant="ghost"
         >
-          Open in Files
+          Show in Files
           <ArrowUpRightIcon className="size-3.5" />
         </Button>
       </div>

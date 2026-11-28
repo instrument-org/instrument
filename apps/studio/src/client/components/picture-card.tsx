@@ -506,10 +506,8 @@ function PictureLine({
         <OpenFileButton
           className="h-6 rounded-md px-1.5 text-foreground has-[>svg]:px-1.5"
           control={openControl}
-          dropdownClassName="h-6 rounded-md"
           file={file}
           iconClassName="size-3.5 shrink-0"
-          labelClassName="hidden @md/picture-line:inline"
           size="xs"
           variant="ghost"
         />

@@ -1,5 +1,8 @@
 import { CopyIcon } from "@phosphor-icons/react/Copy";
-import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
+import {
+  RevealInFolderIcon,
+  ShowInFolderIcon,
+} from "@/client/components/icons/reveal-in-folder";
 import { Button } from "@/client/components/ui/button";
 import {
   ContextMenu,
@@ -16,9 +19,15 @@ import {
 import { FolderTrail } from "@/client/components/folder-trail";
 import { FolderMark } from "@/client/components/window/folder-mark";
 import { folderLabel } from "@/client/lib/path-utils";
-import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
+import {
+  hasFilesView,
+  openFolderLabel,
+  revealInFileManager,
+  showInFolder,
+  showInFolderLabel,
+} from "@/client/lib/show-in-files";
 import { toast } from "@/client/lib/toast";
-import { cn } from "@/client/lib/utils";
+import { cn, osConventions } from "@/client/lib/utils";
 import { ArrowElbowDownRightIcon } from "@phosphor-icons/react/ArrowElbowDownRight";
 import { type ReactNode } from "react";
 
@@ -43,7 +52,7 @@ export async function copyFolderPath(hostPath: string) {
  * A folder wherever a list names one: its mark and its own name over its
  * path, the control the list needs at the end, and one menu that opens it in
  * Files first and copies its path, then whatever the list adds. A row with
- * `onOpen` opens on a click; one without shows Open in Files under the
+ * `onOpen` opens on a click; one without shows Show in Files under the
  * pointer. One with `actions` off is only a picture of the folder, for a
  * dialog asking about it, where the folder may not be there yet. A place
  * that is more than one folder, or that names itself, passes its own `mark`
@@ -137,7 +146,7 @@ export function FolderRow({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
-                    aria-label={`${showInFolderLabel("folder")}: ${label}`}
+                    aria-label={`${showInFolderLabel()}: ${label}`}
                     className="opacity-0 group-hover/folder-row:opacity-100 focus-visible:opacity-100"
                     onClick={openInFiles}
                     size="icon-sm"
@@ -146,7 +155,7 @@ export function FolderRow({
                     <ShowInFolderIcon className="size-4" kind="folder" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>{showInFolderLabel("folder")}</TooltipContent>
+                <TooltipContent>{showInFolderLabel()}</TooltipContent>
               </Tooltip>
             </>
           )}
@@ -156,8 +165,15 @@ export function FolderRow({
       <ContextMenuContent>
         <ContextMenuItem onClick={openInFiles}>
           <ShowInFolderIcon className="size-4" kind="folder" />
-          <span>{showInFolderLabel("folder")}</span>
+          <span>{openFolderLabel()}</span>
         </ContextMenuItem>
+        {hasFilesView() ? (
+          <ContextMenuItem onClick={() => void revealInFileManager(path)}>
+            <RevealInFolderIcon className="size-4" />
+            <span>{osConventions().showInFileManager}</span>
+          </ContextMenuItem>
+        ) : null}
+        <ContextMenuSeparator />
         <ContextMenuItem onClick={() => void copyFolderPath(path)}>
           <CopyIcon className="size-4" />
           <span>Copy Path</span>

@@ -295,7 +295,7 @@ describe("the command menu's actions for the tab in front", () => {
         "# This page",
         "Add to Bookmarks",
         "Copy URL",
-        "Open in browser",
+        "Open With Default Browser",
         "Reload",
         "Find in Page",
         "New Tab Group",
@@ -312,6 +312,7 @@ describe("the command menu's actions for the tab in front", () => {
 
   it("lists a file's", async () => {
     front.tab = FILE_TAB;
+    Object.assign(window.api, { windowType: "app" });
     renderWithProviders(<MenuRows words="" />);
 
     await screen.findByText("# This file");
@@ -321,7 +322,8 @@ describe("the command menu's actions for the tab in front", () => {
         "All chats",
         "# This file",
         "Add to Bookmarks",
-        "Open in default app",
+        "Open With Default App",
+        "Show in Files",
         "Show in Finder",
         "Copy Path",
         "New Tab Group",
@@ -329,6 +331,7 @@ describe("the command menu's actions for the tab in front", () => {
         "Settings",
       ]
     `);
+    Object.assign(window.api, { windowType: undefined });
   });
 
   it("lists none for a tab that is no chat, page or file", () => {

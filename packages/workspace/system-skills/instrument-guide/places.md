@@ -25,8 +25,8 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## A website's tab
 
-- More actions, the ⋮ at the toolbar's right end: History › [<recent pages>; Show All History], Bookmarks › [Bookmark this tab… (⌘D / Ctrl+D), Bookmark all tabs… (⇧⌘D / Ctrl+Shift+D), Show bookmarks bar (⇧⌘B / Ctrl+Shift+B), Bookmark manager (⌥⌘B / Ctrl+Shift+O)], Clear browsing data…; Zoom out, 100% › [50%, 75%, 100%, 125%, 150%, 200%, 300%, 400%], Zoom in; Print… (⌘P / Ctrl+P), Find in page (⌘F / Ctrl+F), Save page as…, Copy URL, Share… (Mac only), Open in <default browser>; Extensions › [Manage extensions, Chrome Web Store]; View as › [Actual size; Mobile (390×844), Tablet (820×1180), Desktop (1440×900)], Hard reload, Developer tools
-- Downloads, in the toolbar once something was downloaded: Downloads, Clear, Show in Folder, Remove from list
+- More actions, the ⋮ at the toolbar's right end: History › [<recent pages>; Show All History], Bookmarks › [Bookmark this tab… (⌘D / Ctrl+D), Bookmark all tabs… (⇧⌘D / Ctrl+Shift+D), Show bookmarks bar (⇧⌘B / Ctrl+Shift+B), Bookmark manager (⌥⌘B / Ctrl+Shift+O)], Clear browsing data…; Zoom out, 100% › [50%, 75%, 100%, 125%, 150%, 200%, 300%, 400%], Zoom in; Print… (⌘P / Ctrl+P), Find in page (⌘F / Ctrl+F), Save page as…, Copy URL, Share… (Mac only), Open With <default browser>; Extensions › [Manage extensions, Chrome Web Store]; View as › [Actual size; Mobile (390×844), Tablet (820×1180), Desktop (1440×900)], Hard reload, Developer tools
+- Downloads, in the toolbar once something was downloaded: Downloads, Clear, Show in Files, Remove from list
 - Ad blocking, the shield at the toolbar's right: Block ads and trackers (<site>), Settings
 - Ad blocking's row on the Extensions page: Show in the row, Turn off ad blocking
 
@@ -62,11 +62,11 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## Files
 
-- Right-click a file: Open (⌘O / Enter), Open in Split, Open in New Tab, Open in New Tab Group, Open in New Window, Move to Recycle Bin (Del, Windows only), Open in (Mac only) › [<apps that open it>; Finder]; Move to Trash (⌘⌫ / Del, Mac and Linux only); Rename (↩ / F2), Cut (Ctrl+X, Windows and Linux only), Copy (⌘C / Ctrl+C), Duplicate (⌘D), Preview (Space), Properties (Alt+Enter, Windows and Linux only), Info (⌘I, Mac only); Add to Bookmarks, Copy Path (⌥⌘C / Ctrl+Shift+C), Show in File Manager (Linux only), Show in File Explorer (Windows only)
+- Right-click a file: Open (⌘O / Enter), Open in Split, Open in New Tab, Open in New Tab Group, Open in New Window, Move to Recycle Bin (Del, Windows only); Open With (Mac only) › [<apps that open it>; Show in Finder]; Move to Trash (⌘⌫ / Del, Mac and Linux only); Rename (↩ / F2), Cut (Ctrl+X, Windows and Linux only), Copy (⌘C / Ctrl+C), Duplicate (⌘D), Preview (Space), Properties (Alt+Enter, Windows and Linux only), Info (⌘I, Mac only); Add to Bookmarks, Copy Path (⌥⌘C / Ctrl+Shift+C), Show in File Manager (Linux only), Show in File Explorer (Windows only)
 - A folder also has: Add to Favorites
 - Right-click the empty space: New Folder (⇧⌘N / Ctrl+Shift+N); Paste into “<folder>” (⌘V / Ctrl+V), Move into “<folder>” (⌥⌘V, Mac only)
-- Right-click a place in the sidebar or the address: Open in New Tab, Open in New Window, Show in File Manager (Linux only), Show in File Explorer (Windows only), Open in (Mac only) › [<apps that open it>; Finder]; Copy, Copy Path; Remove from Favorites
-- Right-click a file in a chat: Open in (Mac only) › [<apps that open it>; Finder]; Copy, Save as…; Show in Folder
+- Right-click a place in the sidebar or the address: Open, Open in Split, Open in New Tab, Open in New Tab Group, Open in New Window, Show in File Manager (Linux only), Show in File Explorer (Windows only); Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Copy Path; Remove from Favorites
+- Right-click a file in a chat: Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Save as…; Show in Files
 
 ## Apps
 
@@ -76,8 +76,8 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## Settings
 
-- Skills, top to bottom: Skills, New skill, Can’t load, <skill> (This folder has no SKILL.md), Fix in chat, Search skills, Your skills, Open in Files, <skill>, More for <skill>
-- ⋯ on a skill of the user's own: Open in Files, Move to Recycle Bin… (Windows only); Move to Trash… (Mac and Linux only)
+- Skills, top to bottom: Skills, New skill, Can’t load, <skill> (This folder has no SKILL.md), Fix in chat, Search skills, Your skills, Show in Files, <skill>, More for <skill>
+- ⋯ on a skill of the user's own: Show in Files, Move to Recycle Bin… (Windows only); Move to Trash… (Mac and Linux only)
 
 ## Command menu
 

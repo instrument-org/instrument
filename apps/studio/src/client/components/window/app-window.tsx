@@ -996,7 +996,7 @@ function WindowShell({
       setStudioDriveOpenPage(undefined);
     };
   });
-  // Show in Folder, from anywhere in the window, opens Files beside the tab
+  // Show in Files, from anywhere in the window, opens Files beside the tab
   // up in the group on screen, read at the moment it is asked, as a click in
   // a chat opens what it names; with no group up, as a tab of its own.
   useLayoutEffect(() => {

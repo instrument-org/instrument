@@ -92,9 +92,9 @@ const SendTargetSchema = z.object({
 /**
  * The app a message card's Send menu hands a `mailto:` link to, with its name
  * and icon, so the menu says where a draft will land. On macOS it is found the
- * way the default browser is for "Open in", so the two read alike; null where
+ * way the default browser is for Open With, so the two read alike; null where
  * the platform cannot say (Linux). The browser row asks for the browser the
- * way every "Open in" does.
+ * way every Open With does.
  */
 const sendTargets = base
   .output(z.object({ mail: SendTargetSchema.nullable() }))
@@ -275,7 +275,7 @@ const browserOpenTarget = base
   )
   .handler(() => getBrowserOpenTarget());
 
-// The system file manager, for its row in an "Open in" list: its path, so the
+// The system file manager, for its row in an Open With list: its path, so the
 // list can leave it out where it is already a candidate, and its icon. Null
 // fields where the platform cannot say; callers draw a folder glyph.
 const fileManagerApp = base
@@ -287,7 +287,7 @@ const fileManagerApp = base
   )
   .handler(() => getFileManagerApp());
 
-// Every app that can open the file, for an "Open with" picker. The system's own
+// Every app that can open the file, for an Open With picker. The system's own
 // choice carries `isDefault`; its position in the list is not meaningful.
 // Empty on non-macOS platforms, which lack a portable enumeration.
 const fileOpenCandidates = base

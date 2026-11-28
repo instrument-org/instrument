@@ -143,7 +143,7 @@ export function SkillList({
                     variant="outline"
                   >
                     <ShowInFolderIcon kind="folder" />
-                    {showInFolderLabel("folder")}
+                    {showInFolderLabel()}
                   </Button>
                 ) : null}
               </div>
@@ -312,8 +312,11 @@ function SkillRow({
         </span>
       </span>
       {opens ? (
-        <span aria-hidden className="shrink-0 self-center text-xs text-muted-foreground opacity-0 group-focus-within/skill-row:opacity-100 group-hover/skill-row:opacity-100 @max-sm/app-content:hidden">
-          {showInFolderLabel("folder")}
+        <span
+          aria-hidden
+          className="shrink-0 self-center text-xs text-muted-foreground opacity-0 group-focus-within/skill-row:opacity-100 group-hover/skill-row:opacity-100 @max-sm/app-content:hidden"
+        >
+          {showInFolderLabel()}
         </span>
       ) : null}
     </>
@@ -331,7 +334,7 @@ function SkillRow({
           onClick={() => {
             onOpen(skill);
           }}
-          title={showInFolderLabel("folder")}
+          title={showInFolderLabel()}
           type="button"
         >
           {content}

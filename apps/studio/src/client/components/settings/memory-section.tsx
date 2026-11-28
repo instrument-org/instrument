@@ -989,7 +989,7 @@ function RevealFolder({ dir }: { dir: string }) {
       {...settingAnchor("memory-folder")}
     >
       <ShowInFolderIcon className="size-4" kind="folder" />
-      {showInFolderLabel("folder")}
+      {showInFolderLabel()}
     </Button>
   );
 }

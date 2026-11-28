@@ -249,7 +249,7 @@ function DownloadRow({ download }: { download: Download }) {
             </ToolbarTooltip>
           )}
         {openable && (
-          <ToolbarTooltip label={showInFolderLabel("file")}>
+          <ToolbarTooltip label={showInFolderLabel()}>
             <Button
               className="size-7"
               onClick={() => {

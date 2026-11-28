@@ -8,7 +8,7 @@ import { type Project } from "./chats";
  * What scrolls in under a project's name over its chats: the start of the
  * instructions every chat under it follows, so what Instrument knows about
  * the project is in view without opening it. Under them, Edit for its
- * details, and Open in Files for its folder, where the agent's work for it is
+ * details, and Show in Files for its folder, where the agent's work for it is
  * kept.
  */
 export function ProjectBanner({
@@ -52,7 +52,7 @@ export function ProjectBanner({
           }}
           type="button"
         >
-          Open in Files
+          Show in Files
         </button>
       </div>
     </div>

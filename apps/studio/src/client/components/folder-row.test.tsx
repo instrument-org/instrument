@@ -34,12 +34,13 @@ describe("FolderRow", () => {
 
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
       .toMatchInlineSnapshot(`
-      [
-        "Open in Files",
-        "Copy Path",
-        "Remove",
-      ]
-    `);
+        [
+          "Open",
+          "Show in Finder",
+          "Copy Path",
+          "Remove",
+        ]
+      `);
     fireEvent.click(screen.getByRole("menuitem", { name: "Copy Path" }));
     expect(writeText).toHaveBeenCalledWith("/Users/sam/Documents/Taxes");
     Object.assign(window.api, { windowType: undefined });

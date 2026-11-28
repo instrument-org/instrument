@@ -7,13 +7,16 @@ import {
 import { useOpenFileWith } from "@/client/hooks/use-open-file";
 import { hasFilesView, revealInFileManager } from "@/client/lib/show-in-files";
 import { osConventions } from "@/client/lib/utils";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { type ReactElement } from "react";
 
 import { IconWithFallback } from "./icon-with-fallback";
 import { RevealInFolderIcon } from "./icons/reveal-in-folder";
+import { ToolbarTooltip } from "./toolbar-tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import {
@@ -23,27 +26,33 @@ import {
 import { MenuScrollArea } from "./ui/menu-scroll-area";
 import { Spinner } from "./ui/spinner";
 
-type FileRef = Pick<ViewerFile, "hostPath">;
+/**
+ * A file or folder handed to another app. `reveal` is an item inside a folder
+ * `hostPath`, which Show in Finder selects in place of the folder itself.
+ */
+type FileRef = Pick<ViewerFile, "hostPath"> & { reveal?: string };
+
+/** What every way out of the app is called, the Finder's word for it. */
+export const OPEN_WITH_LABEL = "Open With";
 
 /**
- * The "Open in" submenu: every app that can open the file, the one the system
- * would use first. Where a menu also offers the default on its own row, it
- * asks for the others alone, under "Open with". Candidates are fetched
- * lazily: the query only runs once the submenu content mounts (opens).
+ * The Open With submenu: every app that can open the file, the one the system
+ * would use first, and under them Show in Finder. The one list of apps every
+ * menu offers, so a file leaves the app the same way wherever it is.
+ * Candidates are fetched lazily: the query only runs once the submenu content
+ * mounts (opens).
  *
  * Given others, the menu is for all of them together, as the Finder's is for
  * a selection: it lists the apps every one of them opens in, and the app
  * picked opens them all.
  */
-export function OpenInMenu({
+export function OpenWithMenu({
   file,
   menuComponents,
-  onlyAlternatives = false,
   others = [],
 }: {
   file: FileRef;
   menuComponents: MenuComponents;
-  onlyAlternatives?: boolean;
   /** The rest of a selection the file is opened with. */
   others?: readonly FileRef[];
 }) {
@@ -52,15 +61,14 @@ export function OpenInMenu({
   return (
     <Sub>
       <SubTrigger>
-        <GenericAppIcon className="size-4" />
-        <span>{onlyAlternatives ? "Open with" : "Open in"}</span>
+        <ArrowSquareOutIcon className="size-4" />
+        <span>{OPEN_WITH_LABEL}</span>
       </SubTrigger>
       <SubContent className="flex min-w-52 flex-col p-0">
         <MenuScrollArea className="max-h-80">
           <OpenWithCandidates
             files={[file, ...others]}
             menuComponents={menuComponents}
-            omitDefault={onlyAlternatives}
           />
         </MenuScrollArea>
         {/* The file manager shows one file where it is; several have no one place. */}
@@ -72,37 +80,46 @@ export function OpenInMenu({
   );
 }
 
+/**
+ * The same Open With list, dropped from a control of its own: the app icon
+ * and caret at the end of the address field, and over a reply's file card.
+ */
 export function OpenWithDropdown({
   align = "end",
   children,
   file,
   onOpenChange,
-  withFileManager = true,
+  tooltip,
 }: {
   align?: "start" | "end";
   children: ReactElement;
   file: FileRef;
   onOpenChange?: (open: boolean) => void;
-  /** Left off where the file manager is the app the trigger beside it opens. */
-  withFileManager?: boolean;
+  /** What the trigger says when pointed at, which also names it. */
+  tooltip?: string;
 }) {
+  const trigger = <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>;
   return (
     <DropdownMenu {...(onOpenChange ? { onOpenChange } : {})}>
-      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+      {tooltip ? (
+        <ToolbarTooltip label={tooltip}>{trigger}</ToolbarTooltip>
+      ) : (
+        trigger
+      )}
       <DropdownMenuContent align={align} className="flex min-w-52 flex-col p-0">
+        <DropdownMenuLabel className="px-3 pt-2 pb-1 text-xs font-normal text-muted-foreground">
+          {OPEN_WITH_LABEL}
+        </DropdownMenuLabel>
         <MenuScrollArea className="max-h-80">
           <OpenWithCandidates
             files={[file]}
             menuComponents={dropdownMenuComponents}
-            omitDefault
           />
         </MenuScrollArea>
-        {withFileManager ? (
-          <FileManagerFooter
-            file={file}
-            menuComponents={dropdownMenuComponents}
-          />
-        ) : null}
+        <FileManagerFooter
+          file={file}
+          menuComponents={dropdownMenuComponents}
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -124,44 +141,29 @@ function FileManagerFooter({
   if (!hasFilesView()) {
     return null;
   }
-  const { Separator } = menuComponents;
+  const { Item, Separator } = menuComponents;
   return (
     <div className="shrink-0 px-1 pb-1">
       <Separator className="mt-0" />
-      <FileManagerItem file={file} menuComponents={menuComponents} />
+      <Item
+        onClick={() => {
+          void revealInFileManager(file.reveal ?? file.hostPath);
+        }}
+      >
+        <RevealInFolderIcon className="size-5" />
+        <span className="truncate">{osConventions().showInFileManager}</span>
+      </Item>
     </div>
-  );
-}
-
-function FileManagerItem({
-  file,
-  menuComponents,
-}: {
-  file: FileRef;
-  menuComponents: MenuComponents;
-}) {
-  const { Item } = menuComponents;
-  return (
-    <Item
-      onClick={() => {
-        void revealInFileManager(file.hostPath);
-      }}
-    >
-      <RevealInFolderIcon className="size-5" />
-      <span className="truncate">{osConventions().fileManager}</span>
-    </Item>
   );
 }
 
 function OpenWithCandidates({
   files,
   menuComponents,
-  omitDefault = false,
 }: {
   /** One file, or several to open together in the app picked. */
   files: readonly FileRef[];
   menuComponents: MenuComponents;
-  omitDefault?: boolean;
 }) {
   const { Item } = menuComponents;
   const { apps, isError, isPending } = useSharedFileOpenCandidates(files, {
@@ -174,16 +176,12 @@ function OpenWithCandidates({
   const listed = hasFilesView()
     ? apps.filter((candidate) => candidate.appPath !== fileManager?.appPath)
     : apps;
-  // Beside a control that already launches the default app, only the
-  // alternatives are listed; otherwise the default leads. Match on the flag
-  // rather than on position: the resolver orders by Launch Services
-  // preference, which is not a guarantee.
-  const candidates = omitDefault
-    ? listed.filter((candidate) => !candidate.isDefault)
-    : [
-        ...listed.filter((candidate) => candidate.isDefault),
-        ...listed.filter((candidate) => !candidate.isDefault),
-      ];
+  // The default leads. Match on the flag rather than on position: the
+  // resolver orders by Launch Services preference, which is not a guarantee.
+  const candidates = [
+    ...listed.filter((candidate) => candidate.isDefault),
+    ...listed.filter((candidate) => !candidate.isDefault),
+  ];
 
   if (isPending) {
     return (

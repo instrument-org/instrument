@@ -163,7 +163,7 @@ function FolderGroup({
                     className="size-4 text-muted-foreground"
                     kind="folder"
                   />
-                  <span>{showInFolderLabel("folder")}</span>
+                  <span>{showInFolderLabel()}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {

@@ -1,18 +1,25 @@
 import { renderWithProviders } from "@/tests/render";
 import { skipToken } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OpenInAppButton } from "./open-in-app";
 
-const { browserTarget, fileTarget, openExternalLink, openPath } = vi.hoisted(
-  () => ({
-    browserTarget: vi.fn<() => Promise<unknown>>(),
-    fileTarget: vi.fn<() => Promise<unknown>>(),
-    openExternalLink: vi.fn(),
-    openPath: vi.fn(),
-  }),
-);
+const {
+  browserTarget,
+  fileCandidates,
+  fileTarget,
+  openExternalLink,
+  openFileWith,
+  openPath,
+} = vi.hoisted(() => ({
+  browserTarget: vi.fn<() => Promise<unknown>>(),
+  fileCandidates: vi.fn<() => Promise<unknown>>(),
+  fileTarget: vi.fn<() => Promise<unknown>>(),
+  openExternalLink: vi.fn(),
+  openFileWith: vi.fn(),
+  openPath: vi.fn(),
+}));
 
 vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
@@ -29,7 +36,11 @@ vi.mock("@/client/rpc/client", () => ({
         queryOptions: () => ({ queryFn: skipToken, queryKey: ["fileManager"] }),
       },
       fileOpenCandidates: {
-        queryOptions: () => ({ queryFn: skipToken, queryKey: ["candidates"] }),
+        queryOptions: ({ input, ...rest }: { input: unknown }) => ({
+          ...rest,
+          queryFn: input === skipToken ? skipToken : fileCandidates,
+          queryKey: ["candidates", input],
+        }),
       },
       fileOpenTarget: {
         queryOptions: ({ input, ...rest }: { input: unknown }) => ({
@@ -44,6 +55,12 @@ vi.mock("@/client/rpc/client", () => ({
           mutationFn: openExternalLink,
         }),
       },
+      openFileWith: {
+        mutationOptions: (options: object) => ({
+          ...options,
+          mutationFn: openFileWith,
+        }),
+      },
       openPath: {
         mutationOptions: (options: object) => ({
           ...options,
@@ -56,10 +73,24 @@ vi.mock("@/client/rpc/client", () => ({
 
 beforeEach(() => {
   browserTarget.mockReset();
+  fileCandidates.mockReset();
   fileTarget.mockReset();
   openExternalLink.mockReset();
+  openFileWith.mockReset();
   openPath.mockReset();
 });
+
+afterEach(() => {
+  onPlatform("darwin");
+});
+
+/** The platform `isMacOS()` reads, for the length of one test. */
+function onPlatform(platform: string) {
+  Object.defineProperty(window, "electron", {
+    configurable: true,
+    value: { process: { platform } },
+  });
+}
 
 describe("OpenInAppButton", () => {
   it("names the default browser for a site and opens the page there", async () => {
@@ -72,7 +103,7 @@ describe("OpenInAppButton", () => {
     );
 
     const button = await screen.findByRole("button", {
-      name: "Open in Safari",
+      name: "Open With Safari",
     });
     expect(button.querySelector("img")?.getAttribute("src")).toBe(
       "instrument-icon://safari.png",
@@ -88,22 +119,74 @@ describe("OpenInAppButton", () => {
     );
   });
 
-  it("names the file's app and opens the file there", async () => {
+  it("lists the apps that open a file on the Mac, the default first", async () => {
     fileTarget.mockResolvedValue({
       appName: "Preview",
       iconUrl: "instrument-icon://preview.png",
+    });
+    fileCandidates.mockResolvedValue({
+      apps: [
+        {
+          appName: "TextEdit",
+          appPath: "/System/Applications/TextEdit.app",
+          iconUrl: null,
+          isDefault: false,
+        },
+        {
+          appName: "Preview",
+          appPath: "/System/Applications/Preview.app",
+          iconUrl: null,
+          isDefault: true,
+        },
+      ],
     });
     renderWithProviders(
       <OpenInAppButton target={{ hostPath: "/Users/casey/report.pdf" }} />,
     );
 
+    const button = await screen.findByRole("button", {
+      name: "Open With Preview",
+    });
+    fireEvent.keyDown(button, { key: "Enter" });
+    await screen.findByRole("menuitem", { name: "TextEdit" });
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
+      .toMatchInlineSnapshot(`
+        [
+          "Preview",
+          "TextEdit",
+        ]
+      `);
+    expect(screen.getByText("Open With")).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Preview" }));
+    await waitFor(
+      () => {
+        expect(openFileWith.mock.calls[0]?.[0]).toEqual({
+          appPath: "/System/Applications/Preview.app",
+          filePath: "/Users/casey/report.pdf",
+        });
+      },
+      { interval: 1 },
+    );
+    expect(openPath).not.toHaveBeenCalled();
+  });
+
+  it("opens a file in its app where the system lists no others", async () => {
+    onPlatform("win32");
+    fileTarget.mockResolvedValue({
+      appName: "Photos",
+      iconUrl: "instrument-icon://photos.png",
+    });
+    renderWithProviders(
+      <OpenInAppButton target={{ hostPath: "C:\\Users\\casey\\report.png" }} />,
+    );
+
     fireEvent.click(
-      await screen.findByRole("button", { name: "Open in Preview" }),
+      await screen.findByRole("button", { name: "Open With Photos" }),
     );
     await waitFor(
       () => {
         expect(openPath.mock.calls[0]?.[0]).toEqual({
-          filepath: "/Users/casey/report.pdf",
+          filepath: "C:\\Users\\casey\\report.png",
         });
       },
       { interval: 1 },
@@ -117,7 +200,7 @@ describe("OpenInAppButton", () => {
     );
 
     const button = await screen.findByRole("button", {
-      name: "Open in browser",
+      name: "Open With Default Browser",
     });
     expect(button.querySelector("img")).toBeNull();
     expect(button.querySelector("svg")).not.toBeNull();

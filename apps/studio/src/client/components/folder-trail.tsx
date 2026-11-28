@@ -17,7 +17,7 @@ import {
   hasFilesView,
   revealInFileManager,
   showInFolder,
-  showInFolderLabel,
+  openFolderLabel,
 } from "@/client/lib/show-in-files";
 import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
@@ -78,7 +78,7 @@ function FolderPartMenu({
           void showInFolder(hostPath, { kind: "folder" });
         }}
       >
-        {showInFolderLabel("folder")}
+        {openFolderLabel()}
       </ContextMenuItem>
       {hasFilesView() ? (
         <ContextMenuItem
@@ -192,8 +192,18 @@ export function FolderTrail({
               void showInFolder(hostPath, { kind: "folder" });
             }}
           >
-            {showInFolderLabel("folder")}
+            {openFolderLabel()}
           </ContextMenuItem>
+          {hasFilesView() ? (
+            <ContextMenuItem
+              onClick={() => {
+                void revealInFileManager(hostPath);
+              }}
+            >
+              {osConventions().showInFileManager}
+            </ContextMenuItem>
+          ) : null}
+          <ContextMenuSeparator />
           <ContextMenuItem
             onClick={() => {
               void copyText(hostPath);

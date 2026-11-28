@@ -1,14 +1,22 @@
 import { type WindowTab } from "@/client/atoms/window";
 import { useAddBookmark, useBookmarkActions } from "@/client/bookmarks/actions";
 import { addressOfTab } from "@/client/bookmarks/address";
-import { RevealInFolderIcon } from "@/client/components/icons/reveal-in-folder";
+import {
+  RevealInFolderIcon,
+  ShowInFolderIcon,
+} from "@/client/components/icons/reveal-in-folder";
 import { openPageFind } from "@/client/hooks/use-browser-find";
 import {
   openInAppTargetOfUrl,
   useOpenInApp,
 } from "@/client/hooks/use-open-in-app";
 import { getGuest } from "@/client/lib/browser-pool";
-import { revealInFileManager } from "@/client/lib/show-in-files";
+import {
+  hasFilesView,
+  revealInFileManager,
+  showInFolder,
+  showInFolderLabel,
+} from "@/client/lib/show-in-files";
 import { toast } from "@/client/lib/toast";
 import { osConventions } from "@/client/lib/utils";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
@@ -185,6 +193,18 @@ export function useFrontTabActions({
       actions: [
         ...own,
         leave,
+        ...(hasFilesView()
+          ? [
+              {
+                icon: <ShowInFolderIcon className="size-4" kind="file" />,
+                id: "show-in-files",
+                label: showInFolderLabel(),
+                run: () => {
+                  void showInFolder(filePath, { kind: "file" });
+                },
+              },
+            ]
+          : []),
         {
           icon: <RevealInFolderIcon className="size-4" />,
           id: "show-in-file-manager",

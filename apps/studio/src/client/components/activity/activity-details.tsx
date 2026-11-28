@@ -83,7 +83,7 @@ function openLabel(action: ListedAction | undefined) {
   }
 }
 
-/** The file a row is about, which Show in Folder shows. */
+/** The file a row is about, which Show in Files shows. */
 function fileOf(action: ListedAction): string | undefined {
   switch (action.kind) {
     case "file":
@@ -146,7 +146,7 @@ export function ActivityDetails({
                 size="sm"
                 variant="ghost"
               >
-                {showInFolderLabel("file")}
+                {showInFolderLabel()}
               </Button>
             ) : null}
           </>

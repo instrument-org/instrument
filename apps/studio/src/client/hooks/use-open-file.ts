@@ -18,7 +18,7 @@ export function useOpenFile() {
   };
 }
 
-// Opens a file with a specific chosen application ("Open with").
+// Opens a file with a specific chosen application ("Open With").
 export function useOpenFileWith() {
   const openFileWithMutation = useMutation(
     rpcClient.utils.openFileWith.mutationOptions({

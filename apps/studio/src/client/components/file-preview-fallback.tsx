@@ -101,13 +101,14 @@ export function FilePreviewFallback({
                 ? {
                     ...openControl,
                     openLabel: openControl.appName
-                      ? `Open v${String(version.number)} in ${openControl.appName}`
+                      ? `Open v${String(version.number)} With ${openControl.appName}`
                       : `Open v${String(version.number)}`,
                   }
                 : openControl
             }
             file={file}
             iconClassName="size-5"
+            labeled
             size="sm"
           />
         ) : (

@@ -140,7 +140,7 @@ function NoSkills({
             variant="outline"
           >
             <ShowInFolderIcon kind="folder" />
-            {showInFolderLabel("folder")}
+            {showInFolderLabel()}
           </Button>
         )}
       </div>
@@ -340,7 +340,7 @@ function SkillMenu({ skill }: { skill: Skill }) {
             }}
           >
             <ShowInFolderIcon className="size-4" kind="folder" />
-            <span>{showInFolderLabel("folder")}</span>
+            <span>{showInFolderLabel()}</span>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem

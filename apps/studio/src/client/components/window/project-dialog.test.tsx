@@ -234,7 +234,7 @@ describe("ProjectDialog", () => {
     );
 
     await screen.findByLabelText("Users › me › Instrument › Projects › Garden");
-    fireEvent.click(screen.getByRole("button", { name: "Open in Files" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show in Files" }));
 
     expect(showProjectInFiles).toHaveBeenCalledWith({ name: "Garden" });
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -257,7 +257,7 @@ describe("ProjectDialog", () => {
 
     await screen.findByLabelText("Users › me › Instrument › Projects › Garden");
     fireEvent.change(nameField(), { target: { value: "Greenhouse" } });
-    fireEvent.click(screen.getByRole("button", { name: "Open in Files" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show in Files" }));
     expect(showProjectInFiles).not.toHaveBeenCalled();
 
     fireEvent.click(
@@ -266,7 +266,7 @@ describe("ProjectDialog", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(nameField()).toMatchObject({ value: "Greenhouse" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Open in Files" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show in Files" }));
     fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(showProjectInFiles).toHaveBeenCalledWith({ name: "Garden" });

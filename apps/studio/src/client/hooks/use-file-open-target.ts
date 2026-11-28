@@ -66,7 +66,7 @@ export function useFileOpenCandidates(
   };
 }
 
-// Default-app name and icon for a file, for "Open in {app}" affordances.
+// Default-app name and icon for a file, for "Open With {app}" affordances.
 // Resolution is cached per file type in the main process (and persisted across
 // runs); the query is cached per file here.
 export function useFileOpenTarget(file: FileRef | undefined) {
@@ -81,7 +81,7 @@ export function useFileOpenTarget(file: FileRef | undefined) {
     appName,
     iconUrl: data?.iconUrl ?? null,
     isPending,
-    openLabel: appName ? `Open in ${appName}` : "Open",
+    openLabel: appName ? `Open With ${appName}` : "Open",
     opensUnnamed,
     showOpen,
     showOpenWith: showOpen && isMacOS(),

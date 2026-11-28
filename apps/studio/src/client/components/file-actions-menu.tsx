@@ -138,9 +138,6 @@ export function FileActionsMenuItems({
       )}
       {showOpenIn && (
         <OpenInAppMenuItems
-          // A file Studio cannot show is opened elsewhere to be seen at
-          // all, so its app keeps a row of its own.
-          defaultRow={getFileType(file) === "unknown"}
           menuComponents={menuComponents}
           target={{ hostPath: file.hostPath }}
         />
@@ -184,7 +181,7 @@ export function FileActionsMenuItems({
       {fileActions.showReveal && (
         <Item onClick={handleRevealInFolder}>
           <ShowInFolderIcon className="size-4" kind="file" />
-          <span>{showInFolderLabel("file")}</span>
+          <span>{showInFolderLabel()}</span>
         </Item>
       )}
     </>

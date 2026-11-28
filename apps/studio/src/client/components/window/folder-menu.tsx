@@ -11,7 +11,7 @@ import { NewTabIcon } from "@/client/components/icons/new-tab-icon";
 import { RevealInFolderIcon } from "@/client/components/icons/reveal-in-folder";
 import { IconWithFallback } from "@/client/components/icon-with-fallback";
 import { OpenTargetIcon } from "@/client/components/open-target-icon";
-import { OpenInMenu } from "@/client/components/open-with-menu";
+import { OpenWithMenu } from "@/client/components/open-with-menu";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
   ContextMenuContent,
@@ -339,26 +339,24 @@ export function FolderMenuItems({
           {/* Open is drawn as where the file goes: an app runs, and a file
               with no viewer here comes up in the app the computer picks for
               it, so neither looks like it opens in this window. */}
-          {(item.kind === "file" || several) && (
-            <Item onClick={onOpen}>
-              {!opensOutside ? (
-                <FolderOpenIcon className="size-4" />
-              ) : opensOutside === "app" && item.kind === "file" ? (
-                <IconWithFallback
-                  className="size-4"
-                  fallback={<AppWindowIcon className="size-4" />}
-                  src={item.previewImageUrl ?? null}
-                />
-              ) : file ? (
-                <OpenTargetIcon className="size-4" file={file} />
-              ) : (
-                <AppWindowIcon className="size-4" />
-              )}
-              <span>{opensOutside === "file" ? openLabel : "Open"}</span>
-              {/* The key opens the one row the keyboard is on. */}
-              {several ? null : <Shortcut>{keys.open}</Shortcut>}
-            </Item>
-          )}
+          <Item onClick={onOpen}>
+            {!opensOutside ? (
+              <FolderOpenIcon className="size-4" />
+            ) : opensOutside === "app" && item.kind === "file" ? (
+              <IconWithFallback
+                className="size-4"
+                fallback={<AppWindowIcon className="size-4" />}
+                src={item.previewImageUrl ?? null}
+              />
+            ) : file ? (
+              <OpenTargetIcon className="size-4" file={file} />
+            ) : (
+              <AppWindowIcon className="size-4" />
+            )}
+            <span>{opensOutside === "file" ? openLabel : "Open"}</span>
+            {/* The key opens the one row the keyboard is on. */}
+            {several ? null : <Shortcut>{keys.open}</Shortcut>}
+          </Item>
           {onOpenInSplit ? (
             <Item onClick={onOpenInSplit}>
               <SquareSplitHorizontalIcon className="size-4" />
@@ -391,21 +389,26 @@ export function FolderMenuItems({
                 lookup has answered. Elsewhere the one row hands the file to
                 whichever program the system has chosen for it. */}
           {openIn ? (
-            <OpenInMenu
-              file={openIn}
-              menuComponents={menuComponents}
-              onlyAlternatives={opensOutside === "file"}
-              others={openInOthers}
-            />
+            <>
+              <Separator />
+              <OpenWithMenu
+                file={openIn}
+                menuComponents={menuComponents}
+                others={openInOthers}
+              />
+            </>
           ) : file && showOpen && !opensUnnamed && !opensOutside ? (
-            <Item
-              onClick={() => {
-                openFile(file);
-              }}
-            >
-              <OpenTargetIcon className="size-4" file={file} />
-              <span>{openLabel}</span>
-            </Item>
+            <>
+              <Separator />
+              <Item
+                onClick={() => {
+                  openFile(file);
+                }}
+              >
+                <OpenTargetIcon className="size-4" file={file} />
+                <span>{openLabel}</span>
+              </Item>
+            </>
           ) : null}
           <Separator />
           <Item
@@ -471,8 +474,8 @@ export function FolderMenuItems({
                 <span>Copy Path</span>
                 {keys.copyPath ? <Shortcut>{keys.copyPath}</Shortcut> : null}
               </Item>
-              {/* The Open in list already offers the Finder, so a row of its
-                    own would name it twice. */}
+              {/* The Open With list already offers the Finder, so a row of
+                    its own would name it twice. */}
               {openIn ? null : (
                 <Item onClick={onReveal}>
                   <RevealInFolderIcon className="size-4" />

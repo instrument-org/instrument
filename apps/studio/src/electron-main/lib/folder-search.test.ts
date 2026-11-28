@@ -84,6 +84,20 @@ describe("folder search", () => {
     expect(walked.notSearched).toEqual([]);
   });
 
+  it("walks again when the folder could not be read", async () => {
+    const later = path.join(root, "Later");
+    const walkId = `${later}:again`;
+    expect(await walkForSearch({ also: [], root: later, walkId })).toBeNull();
+    await fs.mkdir(later);
+    await fs.writeFile(path.join(later, "pricing-late.md"), "");
+    const walked = await walkForSearch({ also: [], root: later, walkId });
+    if (!walked) throw new Error("not walked");
+
+    expect(found(matchWalked(walked, { query: "late" }))).toEqual([
+      "/pricing-late.md",
+    ]);
+  });
+
   it("keeps the walk for a search's every keystroke", async () => {
     const walkId = `${root}:kept`;
     const first = await walkForSearch({ also: [], root, walkId });

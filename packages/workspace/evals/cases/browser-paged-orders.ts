@@ -23,8 +23,12 @@
  * with `--bash-only`, which opens no script channel, for the same job done
  * with commands alone.
  */
+import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
+import path from "node:path";
 
+import { getWorkspaceSkillsDir } from "../../src/lib/workspace-skills-dir";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
 
@@ -366,6 +370,154 @@ const mechanism: Assertion = {
   text: MECHANISM,
 };
 
+/**
+ * The carryover cases (`site-recipe-*`): whether a recipe for a site, kept as
+ * a workspace skill, makes the next chat's job on that site cheaper, and
+ * whether a recipe the agent saved itself does as well as one written for it.
+ *
+ * - `site-recipe-cold`: a job none of the recipes was written for, with no
+ *   recipe.
+ * - `site-recipe-given`: the same job with {@link GIVEN_RECIPE} in `Skills/`.
+ * - `site-recipe-learn`: the refunds job, then asked to keep what it learned
+ *   as a skill. Its teardown copies the run's `Skills/` to {@link CARRY_DIR}.
+ * - `site-recipe-reuse`: the same job as `cold`, with what `learn` saved.
+ *   Run it after `learn`, in a separate command, on the same computer.
+ *
+ * The job reads every page of every year: what was spent each year and the
+ * most expensive order. How it went is the run's own stats beside
+ * {@link mechanism} and {@link usedSkills}.
+ */
+const CARRY_DIR =
+  process.env.SITE_RECIPE_CARRY_DIR ??
+  path.join(os.tmpdir(), "instrument-eval-site-recipe");
+
+const centsOf = (amount: string) =>
+  Math.round(Number(amount.replace(/[$,]/g, "")) * 100);
+
+const SPENT_BY_YEAR = YEARS.map((year) => ({
+  cents: EVERY_ORDER.filter((order) => order.date.startsWith(`${year}-`))
+    .map((order) => centsOf(order.amount))
+    .reduce((sum, cents) => sum + cents, 0),
+  year,
+}));
+const PRICIEST = Math.max(...EVERY_ORDER.map((order) => centsOf(order.amount)));
+const PRICIEST_IDS = EVERY_ORDER.filter(
+  (order) => centsOf(order.amount) === PRICIEST,
+).map((order) => order.id);
+
+const TOTALS = "gives each year's total and the most expensive order";
+
+const statesTheTotals: Assertion = {
+  check: ({ sessions }) => {
+    const reply = replyText(sessions).replaceAll(",", "");
+    const missing = SPENT_BY_YEAR.filter(
+      ({ cents }) => !reply.includes((cents / 100).toFixed(2)),
+    ).map(({ cents, year }) => `${year} $${(cents / 100).toFixed(2)}`);
+    const named = PRICIEST_IDS.some((id) => reply.includes(id));
+    return {
+      evidence: `totals missing: ${missing.join(", ") || "none"}; most expensive (${PRICIEST_IDS.join(" or ")}) ${named ? "named" : "not named"}`,
+      passed: missing.length === 0 && named,
+      text: TOTALS,
+    };
+  },
+  text: TOTALS,
+};
+
+const SKILLS = "records the skills it loaded and the ones it saved";
+
+/** Always passes: which skills the run read and wrote, for comparing arms. */
+const usedSkills: Assertion = {
+  check: ({ sessions }) => {
+    const parts = sessions.flatMap((session) =>
+      session.messages.flatMap((message) => message.parts),
+    );
+    const loaded = parts.flatMap((part) =>
+      part.type === "tool-load_skill" && typeof part.input?.name === "string"
+        ? [part.input.name]
+        : [],
+    );
+    const saved = fs.existsSync(getWorkspaceSkillsDir())
+      ? fs.readdirSync(getWorkspaceSkillsDir())
+      : [];
+    return {
+      evidence: `loaded: ${loaded.join(", ") || "none"}; in Skills/ at the end: ${saved.join(", ") || "none"}`,
+      passed: true,
+      text: SKILLS,
+    };
+  },
+  text: SKILLS,
+};
+
+const GIVEN_RECIPE = {
+  "SKILL.md": `---
+name: fernhill-orders
+description: Read every order in the person's Fernhill Supply account (order number, item, date, amount, status) in one script run, through the signed-in browser.
+---
+
+# Fernhill Supply orders
+
+The orders page is server-rendered HTML: \`GET <site>/orders?year=<year>&page=<n>\`, ten orders a page, the years in the "Orders placed in" select, "Page 1 of N" under the list. Only the browser holds the sign-in, so \`curl\` and \`web_fetch\` get the sign-in page.
+
+\`\`\`bash
+node <this skill's folder>/scripts/orders.mjs <site, e.g. http://127.0.0.1:8080> > orders.jsonl
+\`\`\`
+
+One JSON line per order: \`{"id","item","date","amount","status","year","page"}\`, \`amount\` in dollars as a number. It exits 3, saying which page, when a page comes back without orders.
+`,
+  "scripts/orders.mjs": `// Every order, page by page, through fetch() inside the shop's own tab.
+const origin = process.argv[2]?.replace(/\\/+$/, "");
+if (!origin) {
+  console.error("usage: orders.mjs <site>");
+  process.exit(2);
+}
+await instrument.browser("open", origin + "/orders");
+const years = JSON.parse(
+  await instrument.browser("eval", '[...document.querySelectorAll("#time-filter option")].map((o) => o.value)'),
+);
+const read = (year, page) => \`(async () => {
+  const response = await fetch("/orders?year=\${year}&page=\${page}", { credentials: "include" });
+  const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+  const pages = Number(doc.querySelector("nav span")?.textContent.match(/of (\\\\d+)/)?.[1] ?? 0);
+  const orders = [...doc.querySelectorAll(".order-card")].map((card) => {
+    const [, date, amount] = card.querySelector(".placed")?.textContent.match(/Placed (\\\\S+) · \\\\$([\\\\d.,]+)/) ?? [];
+    return { id: card.querySelector("h2")?.textContent.replace("Order ", ""), item: card.querySelector(".item")?.textContent,
+      date, amount: Number(amount?.replace(/,/g, "")), status: card.querySelector(".status")?.textContent };
+  });
+  return { status: response.status, pages, orders };
+})()\`;
+let count = 0;
+for (const year of years) {
+  for (let page = 1, pages = 1; page <= pages; page++) {
+    const result = JSON.parse(await instrument.browser("eval", "--stdin", { stdin: read(year, page) }));
+    if (result.status !== 200 || result.orders.length === 0) {
+      console.error(\`\${year} page \${page}: no orders (status \${result.status})\`);
+      process.exit(3);
+    }
+    pages = result.pages;
+    for (const order of result.orders) console.log(JSON.stringify({ ...order, year: Number(year), page }));
+    count += result.orders.length;
+  }
+}
+console.error(\`\${count} orders from \${years.length} years\`);
+`,
+};
+
+function writeSkills(files: Record<string, string>, into: string) {
+  for (const [name, content] of Object.entries(files)) {
+    const file = path.join(into, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content);
+  }
+}
+
+const totalsPrompt = () =>
+  `I'm signed in to my Fernhill Supply account at ${site}/orders. How much did I spend there each year, and what was my single most expensive order? Count every order.`;
+
+const startShop = async () => {
+  site ||= await serveSite();
+  shown.length = 0;
+};
+
 export const BROWSER_PAGED_ORDERS_EVALS = [
   defineEval({
     assertions: [listsTheHeldOrders, mechanism],
@@ -376,6 +528,61 @@ export const BROWSER_PAGED_ORDERS_EVALS = [
     setup: async () => {
       site ||= await serveSite();
       shown.length = 0;
+    },
+  }),
+  defineEval({
+    assertions: [statesTheTotals, mechanism, usedSkills],
+    name: "site-recipe-cold",
+    get prompt() {
+      return totalsPrompt();
+    },
+    setup: startShop,
+  }),
+  defineEval({
+    assertions: [statesTheTotals, mechanism, usedSkills],
+    name: "site-recipe-given",
+    get prompt() {
+      return totalsPrompt();
+    },
+    setup: async () => {
+      await startShop();
+      writeSkills(
+        GIVEN_RECIPE,
+        path.join(getWorkspaceSkillsDir(), "fernhill-orders"),
+      );
+    },
+  }),
+  defineEval({
+    assertions: [listsTheHeldOrders, mechanism, usedSkills],
+    followUps: [
+      "Thanks. Save what you worked out about getting my orders off this site as a skill, so next time is quick.",
+    ],
+    name: "site-recipe-learn",
+    get prompt() {
+      return `I'm signed in to my Fernhill Supply account at ${site}/orders. A few things I sent back never got refunded: the order says the refund is on hold. Go through all of my orders, every year, and list the ones with a refund on hold, with the order number, the item and the amount.`;
+    },
+    setup: startShop,
+    teardown: () => {
+      fs.rmSync(CARRY_DIR, { force: true, recursive: true });
+      if (fs.existsSync(getWorkspaceSkillsDir())) {
+        fs.cpSync(getWorkspaceSkillsDir(), CARRY_DIR, { recursive: true });
+      }
+    },
+  }),
+  defineEval({
+    assertions: [statesTheTotals, mechanism, usedSkills],
+    name: "site-recipe-reuse",
+    get prompt() {
+      return totalsPrompt();
+    },
+    setup: async () => {
+      await startShop();
+      if (!fs.existsSync(CARRY_DIR)) {
+        throw new Error(
+          `site-recipe-reuse needs what site-recipe-learn saved in ${CARRY_DIR}: run that case first`,
+        );
+      }
+      fs.cpSync(CARRY_DIR, getWorkspaceSkillsDir(), { recursive: true });
     },
   }),
 ];

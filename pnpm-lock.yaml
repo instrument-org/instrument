@@ -228,9 +228,6 @@ importers:
       radashi:
         specifier: ^12.6.0
         version: 12.6.0
-      read-pkg:
-        specifier: ^9.0.1
-        version: 9.0.1
       semver:
         specifier: ^7.7.2
         version: 7.8.5
@@ -691,6 +688,9 @@ importers:
       react-markdown:
         specifier: ^10.1.0
         version: 10.1.0(@types/react@19.3.0)(react@19.3.0)(supports-color@10.1.0)
+      read-pkg:
+        specifier: ^9.0.1
+        version: 9.0.1
       rehype-katex:
         specifier: ^7.0.1
         version: 7.0.1

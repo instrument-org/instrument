@@ -286,7 +286,9 @@ it("describes a freeze by its length, the part of it starved, and CPU", () => {
       frozenMs: 3_000_000,
       starvedMs: 2_820_000,
     }),
-  ).toBe("3000 s, 2820 s of it with the whole app starved, CPU 2% user and 0% system");
+  ).toBe(
+    "3000 s, 2820 s of it with the whole app starved, CPU 2% user and 0% system",
+  );
 });
 
 it("reads a marker an earlier build wrote, with no starved time", () => {
@@ -335,6 +337,7 @@ describe("runFreezeWatchdog", () => {
     const posted: FreezeRecovered[] = [];
     runFreezeWatchdog(
       {
+        beatAt: new SharedArrayBuffer(BigInt64Array.BYTES_PER_ELEMENT),
         beats: buffer,
         held: new SharedArrayBuffer(BigInt64Array.BYTES_PER_ELEMENT),
         logFile: { format: "text", path: logPath },
@@ -343,6 +346,8 @@ describe("runFreezeWatchdog", () => {
         version: "2.0.9",
       },
       (message) => posted.push(message),
+      () =>
+        "stack: spin (index.js:3:9) < listOnTimeout (node:internal/timers:605:17)",
     );
 
     vi.advanceTimersByTime(10_000);
@@ -350,7 +355,7 @@ describe("runFreezeWatchdog", () => {
 
     vi.advanceTimersByTime(1_000);
     expect(fs.readFileSync(logPath, "utf8")).toBe(
-      "[2026-11-14T12:00:11.000Z] [warn] (mainThread) Main thread frozen for 10 s, CPU 100% user and 0% system, and counting\n",
+      "[2026-11-14T12:00:11.000Z] [warn] (mainThread) Main thread frozen for 10 s, CPU 100% user and 0% system, and counting; stack: spin (index.js:3:9) < listOnTimeout (node:internal/timers:605:17)\n",
     );
     expect(readFreezeMarker(markerPath)).toEqual({
       cpu: { system: 0, user: 100 },
@@ -391,6 +396,7 @@ describe("runFreezeWatchdog", () => {
     const logPath = path.join(dir, "dev.jsonl");
     runFreezeWatchdog(
       {
+        beatAt: new SharedArrayBuffer(BigInt64Array.BYTES_PER_ELEMENT),
         beats: new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT),
         held: new SharedArrayBuffer(BigInt64Array.BYTES_PER_ELEMENT),
         logFile: { format: "json", path: logPath },
@@ -399,12 +405,13 @@ describe("runFreezeWatchdog", () => {
         version: "2.0.9",
       },
       () => {},
+      () => "JavaScript out of reach",
     );
 
     vi.advanceTimersByTime(11_000);
     expect(JSON.parse(fs.readFileSync(logPath, "utf8"))).toEqual({
       level: "warn",
-      msg: "Main thread frozen for 10 s, CPU 0% user and 0% system, and counting",
+      msg: "Main thread frozen for 10 s, CPU 0% user and 0% system, and counting; JavaScript out of reach",
       scope: "mainThread",
       time: "2026-11-14T12:00:11.000Z",
     });

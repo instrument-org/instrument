@@ -1,4 +1,5 @@
-import { webContents } from "electron";
+import { app, webContents } from "electron";
+import { execFile } from "node:child_process";
 
 import { createScopedLogger } from "./electron-logger";
 import { liveFileWatches } from "./watch-host-file";
@@ -23,6 +24,8 @@ let countGuests: () => GuestCounts = () => ({ asleep: 0, live: 0, shown: 0 });
 let timer: NodeJS.Timeout | undefined;
 let lastAt = 0;
 let lastLine = "";
+/** Whether a stall asked for a line since the last one. */
+let afterStall = false;
 
 /** Where the guest counts come from: the browser view manager, once it is made. */
 export function countGuestsWith(count: () => GuestCounts) {
@@ -40,9 +43,9 @@ export function noteDrawn(
 
 /**
  * Logs what the windows draw and keep alive (groups drawn, screens kept,
- * guest pages live and asleep, files watched) once the counts settle after a
- * change, a minute apart at most, and only when the line differs from the
- * last one.
+ * guest pages live and asleep, files watched) and the memory the app's
+ * processes use (`describeMemory`), once the counts settle after a change, a
+ * minute apart at most, and only when the counts differ from the last line's.
  */
 export function noteLoad() {
   if (timer) {
@@ -52,15 +55,122 @@ export function noteLoad() {
     () => {
       timer = undefined;
       const line = loadLine();
-      if (line !== lastLine) {
+      if (line !== lastLine || afterStall) {
+        afterStall = false;
         lastLine = line;
         lastAt = Date.now();
-        log.info(line);
+        void readMemory().then((memory) => {
+          log.info(`${line} ${memory}`);
+        });
       }
     },
     Math.max(SETTLE_MS, lastAt + MIN_GAP_MS - Date.now()),
   );
   timer.unref();
+}
+
+/**
+ * Logs the load after the main thread stalled, whatever the counts, still a
+ * minute apart at most, so the stall can be read against the memory.
+ */
+export function noteLoadAfterStall() {
+  afterStall = true;
+  noteLoad();
+}
+
+/** One of the app's processes: Electron's type for it and its resident memory. */
+type ProcessMemory = { residentKb: number; type: string };
+
+/** The memory key each of Electron's process types is summed under. */
+const MEMORY_KEYS: Record<string, string> = {
+  Browser: "mainMB",
+  GPU: "gpuMB",
+  Tab: "renderersMB",
+  Utility: "utilityMB",
+};
+
+/**
+ * The app's memory as `key=value` words, in megabytes: resident memory summed
+ * by process type, the main process's footprint, which also counts what the
+ * system compressed or swapped out (so a footprint well above `mainMB` is
+ * main memory that has to be brought back before it is used), the system's
+ * free memory and used swap, and on macOS its memory pressure level (1
+ * normal, 2 warning, 4 critical). A reading the platform does not give is
+ * left out.
+ */
+export function describeMemory(read: {
+  freeKb: number;
+  mainFootprintKb?: number;
+  pressure?: number;
+  processes: readonly ProcessMemory[];
+  swapUsedKb?: number;
+}) {
+  const residentKb = new Map<string, number>();
+  for (const { residentKb: resident, type } of read.processes) {
+    const key = MEMORY_KEYS[type] ?? "otherMB";
+    residentKb.set(key, (residentKb.get(key) ?? 0) + resident);
+  }
+  const megabytes = (kb: number) => String(Math.round(kb / 1024));
+  const words = [...Object.values(MEMORY_KEYS), "otherMB"].flatMap((key) => {
+    const kb = residentKb.get(key);
+    return kb === undefined ? [] : [`${key}=${megabytes(kb)}`];
+  });
+  if (read.mainFootprintKb !== undefined) {
+    words.push(`mainFootprintMB=${megabytes(read.mainFootprintKb)}`);
+  }
+  words.push(`freeMB=${megabytes(read.freeKb)}`);
+  if (read.swapUsedKb !== undefined) {
+    words.push(`swapUsedMB=${megabytes(read.swapUsedKb)}`);
+  }
+  if (read.pressure !== undefined) {
+    words.push(`memoryPressure=${String(read.pressure)}`);
+  }
+  return words.join(" ");
+}
+
+/**
+ * Used swap and the memory pressure level out of what `sysctl -n
+ * vm.swapusage kern.memorystatus_vm_pressure_level` prints on macOS.
+ */
+export function parseMacMemory(text: string) {
+  const used = /used = ([\d.]+)M/.exec(text)?.[1];
+  const level = /^(\d+)$/m.exec(text)?.[1];
+  return {
+    pressure: level === undefined ? undefined : Number(level),
+    swapUsedKb: used === undefined ? undefined : Number(used) * 1024,
+  };
+}
+
+/** macOS keeps used swap and its pressure level where only `sysctl` reads them. */
+function readMacMemory(): Promise<ReturnType<typeof parseMacMemory>> {
+  return new Promise((resolve) => {
+    execFile(
+      "/usr/sbin/sysctl",
+      ["-n", "vm.swapusage", "kern.memorystatus_vm_pressure_level"],
+      { timeout: 2_000 },
+      (error, stdout) => {
+        resolve(parseMacMemory(error ? "" : stdout));
+      },
+    );
+  });
+}
+
+async function readMemory() {
+  const system = process.getSystemMemoryInfo();
+  const [main, mac] = await Promise.all([
+    process.getProcessMemoryInfo().catch(() => undefined),
+    process.platform === "darwin" ? readMacMemory() : undefined,
+  ]);
+  return describeMemory({
+    freeKb: system.free,
+    mainFootprintKb: main?.private,
+    pressure: mac?.pressure,
+    processes: app.getAppMetrics().map((metric) => ({
+      residentKb: metric.memory.workingSetSize,
+      type: metric.type,
+    })),
+    swapUsedKb: mac ? mac.swapUsedKb : system.swapTotal - system.swapFree,
+  });
 }
 
 function loadLine() {

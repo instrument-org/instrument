@@ -1,12 +1,16 @@
 import { parentPort, workerData } from "node:worker_threads";
 
 import {
+  type FreezeRecovered,
   type FreezeWatchdogData,
   runFreezeWatchdog,
 } from "./main-thread-freezes";
+import { runStackSampler, type StackTaken } from "./main-thread-stacks";
 
 // The worker `startFreezeWatchdog` starts. `workerData` is what that call
 // built, typed there.
-runFreezeWatchdog(workerData as FreezeWatchdogData, (message) => {
+const data = workerData as FreezeWatchdogData;
+const post = (message: FreezeRecovered | StackTaken) => {
   parentPort?.postMessage(message);
-});
+};
+runFreezeWatchdog(data, post, runStackSampler(data, post).describe);

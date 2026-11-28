@@ -135,7 +135,11 @@ import { startNetworkStatus } from "./lib/network-status";
 import { platformApiQueryClient } from "./platform-api/client";
 import { initializeRPC } from "./rpc/initialize";
 import { freezeMainOnSignal, startFreezeWatchdog } from "./lib/freeze-watchdog";
-import { watchMainThreadStalls } from "./lib/main-thread-stalls";
+import { noteLoadAfterStall } from "./lib/load-note";
+import {
+  noteAppInFront,
+  watchMainThreadStalls,
+} from "./lib/main-thread-stalls";
 import { watchProcessCpu } from "./lib/process-cpu";
 
 /**
@@ -465,7 +469,22 @@ async function bootstrapPrimaryInstance() {
 
   registerFileDragHandler();
 
-  watchMainThreadStalls({ onTick: startFreezeWatchdog().beat });
+  const freezeWatchdog = startFreezeWatchdog();
+  watchMainThreadStalls({
+    onStall: noteLoadAfterStall,
+    onTick: freezeWatchdog.beat,
+    stackOf: freezeWatchdog.stackOf,
+  });
+  noteAppInFront(BrowserWindow.getFocusedWindow() !== null);
+  app.on("browser-window-focus", () => {
+    noteAppInFront(true);
+  });
+  app.on("browser-window-blur", () => {
+    // After the focus moving to another of the app's windows lands.
+    setTimeout(() => {
+      noteAppInFront(BrowserWindow.getFocusedWindow() !== null);
+    });
+  });
   if (!app.isPackaged || APP_FLAVOR.kind === "preview") {
     freezeMainOnSignal();
   }

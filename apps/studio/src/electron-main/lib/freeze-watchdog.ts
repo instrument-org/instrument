@@ -12,28 +12,46 @@ import {
   type FreezeRecovered,
   type FreezeWatchdogData,
 } from "./main-thread-freezes";
+import { type MainStack, type StackTaken } from "./main-thread-stacks";
 
 const log = createScopedLogger("mainThread");
 
+/** How many stacks wait for the stall monitor to ask for them. */
+const STACKS_KEPT = 8;
+
 /**
  * Starts the worker that notices a frozen main thread (`main-thread-freezes.ts`)
- * and gives back the heartbeat it watches, for a timer on the main thread to
- * call. The worker is unref'd, so it never keeps the app from exiting.
+ * and takes a stalled one's stack (`main-thread-stacks.ts`), and gives back
+ * the heartbeat it watches, for a timer on the main thread to call. The
+ * worker is unref'd, so it never keeps the app from exiting.
+ *
+ * `beat` gives back the count before it, which is what the counter stood at
+ * through any stall the beat ends, and `stackOf` the stack the worker took
+ * while it stood there.
  *
  * A freeze that ends is logged once more from here, through the alarms gate,
  * with how long it lasted; its start was logged by the worker. The time the
  * worker finds the whole process held is what `heldMs` reads from then on.
  */
-export function startFreezeWatchdog(): { beat: () => void } {
+export function startFreezeWatchdog(): {
+  beat: () => number;
+  stackOf: (beats: number) => MainStack | undefined;
+} {
   const buffer = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
   const beats = new Int32Array(buffer);
+  const beatAtBuffer = new SharedArrayBuffer(BigInt64Array.BYTES_PER_ELEMENT);
+  const beatAt = new BigInt64Array(beatAtBuffer);
+  Atomics.store(beatAt, 0, process.hrtime.bigint());
   const heldBuffer = new SharedArrayBuffer(BigInt64Array.BYTES_PER_ELEMENT);
   const held = new BigInt64Array(heldBuffer);
   measureHoldsWith(() => Number(Atomics.load(held, 0)));
+  const stacks = new Map<number, MainStack>();
+  let noStacks: MainStack | undefined;
   try {
     const worker = createFreezeWorker({
       name: "freeze-watchdog",
       workerData: {
+        beatAt: beatAtBuffer,
         beats: buffer,
         held: heldBuffer,
         logFile: getLogFileForWorkers(),
@@ -43,7 +61,21 @@ export function startFreezeWatchdog(): { beat: () => void } {
       } satisfies FreezeWatchdogData,
     });
     worker.unref();
-    worker.on("message", (message: FreezeRecovered) => {
+    worker.on("message", (message: FreezeRecovered | StackTaken) => {
+      if ("stack" in message) {
+        if ("failed" in message.stack) {
+          noStacks = message.stack;
+          log.warn(
+            `Could not take the main thread's stack: ${message.stack.failed}`,
+          );
+          return;
+        }
+        if (stacks.size >= STACKS_KEPT) {
+          stacks.clear();
+        }
+        stacks.set(message.stack.beats, message.stack);
+        return;
+      }
       alarms.raise(
         "main-thread-freeze",
         () =>
@@ -63,7 +95,13 @@ export function startFreezeWatchdog(): { beat: () => void } {
   }
   return {
     beat: () => {
-      Atomics.add(beats, 0, 1);
+      Atomics.store(beatAt, 0, process.hrtime.bigint());
+      return Atomics.add(beats, 0, 1);
+    },
+    stackOf: (count) => {
+      const stack = stacks.get(count);
+      stacks.delete(count);
+      return stack ?? noStacks;
     },
   };
 }

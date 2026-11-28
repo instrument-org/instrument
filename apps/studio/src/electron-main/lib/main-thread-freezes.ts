@@ -239,6 +239,8 @@ export type FreezeLogFile = { format: "json" | "text"; path: string };
 
 /** What main hands the worker. Every field crosses to the worker by copy, the counter by sharing. */
 export type FreezeWatchdogData = {
+  /** One `BigInt64Array` slot main keeps `process.hrtime.bigint()` of its last beat in. */
+  beatAt: SharedArrayBuffer;
   /** One `Int32Array` slot main adds one to from its timer. */
   beats: SharedArrayBuffer;
   /** One `BigInt64Array` slot the worker keeps the process's total held milliseconds in. */
@@ -255,11 +257,13 @@ export type FreezeRecovered = { recovered: Freeze };
 /**
  * The worker's loop: checks main's counter every `FREEZE_CHECK_MS`, logs a
  * freeze and keeps its marker while it lasts, and on recovery takes the
- * marker away and tells main. Runs until the process ends.
+ * marker away and tells main. Runs until the process ends. `describeStack`
+ * says where main is stuck, as far as the stack sampler knows.
  */
 export function runFreezeWatchdog(
   data: FreezeWatchdogData,
   post: (message: FreezeRecovered) => void,
+  describeStack: () => string,
 ) {
   const beats = new Int32Array(data.beats);
   const held = new BigInt64Array(data.held);
@@ -299,7 +303,7 @@ export function runFreezeWatchdog(
         if (logged <= MAX_LOGGED_FREEZES) {
           appendLine(
             data.logFile,
-            `Main thread frozen for ${describeFreeze(found.freeze)}, and counting`,
+            `Main thread frozen for ${describeFreeze(found.freeze)}, and counting; ${describeStack()}`,
           );
         } else if (logged === MAX_LOGGED_FREEZES + 1) {
           appendLine(

@@ -1070,7 +1070,25 @@ export function ComputerPage({
         .queryKey,
     });
   };
-  const recheckRoot = useEffectEvent(rereadRoot);
+  // Asks whether the folder is back before reading it: a read of a listing
+  // that never had one goes back to loading until it fails again, which
+  // flashed the loading state in place of this one every few seconds.
+  const recheckRoot = useEffectEvent(() => {
+    if (!rootHostPath) {
+      return;
+    }
+    void rpcClient.files.missing
+      .call({ paths: [rootHostPath] })
+      .then(({ missing }) => {
+        if (!missing.includes(rootHostPath)) {
+          rereadRoot();
+        }
+      })
+      .catch(() => {
+        // The next tick asks again, and the page already says the folder
+        // is gone, so a failed check has nothing new to show.
+      });
+  });
   const isRootNotFoundShown = useIsActiveTab() && isRootNotFound;
   useEffect(() => {
     if (!isRootNotFoundShown) {

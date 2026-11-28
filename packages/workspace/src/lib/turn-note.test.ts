@@ -1,19 +1,27 @@
 import { describe, expect, it } from "vitest";
 
 import { type SessionMessage } from "../schemas/session/message";
-import { type SessionMessagePart } from "../schemas/session/message-part";
+import { SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { MID_TURN_NOTE } from "./chat/mid-turn";
 import { systemNoteBody } from "../model-text/notes/system-note";
-import { TURN_NOTE } from "../model-text/request/turn-notes";
-import { cutOffAtOutputLimit, opensTypedTurn } from "./turn-note";
+import { SKILL_NOTE, TURN_NOTE } from "../model-text/request/turn-notes";
+import { cutOffAtOutputLimit, opensTypedTurn, skillNoteDue } from "./turn-note";
 
 const sessionId = StoreId.newSessionId();
 const createdAt = new Date("2026-10-07T12:00:00Z");
 
 function message(
   role: "assistant" | "user",
-  parts: ("midTurn" | "text" | "tool" | "wake")[],
+  parts: (
+    | "failed"
+    | "loaded"
+    | "midTurn"
+    | "saved"
+    | "text"
+    | "tool"
+    | "wake"
+  )[],
   extra: {
     error?: boolean;
     finishReason?: "length" | "stop";
@@ -39,20 +47,44 @@ function message(
       case "text": {
         return { metadata: meta(), state: "done", text: "Hi.", type: "text" };
       }
+      case "loaded": {
+        return SessionMessagePart.coerce({
+          input: { name: "shop" },
+          metadata: { ...meta(), toolName: "load_skill" },
+          output: {
+            content:
+              "This skill's folder is `/Users/mac-user/Instrument/Skills/shop`.",
+            name: "shop",
+          },
+          state: "output-available",
+          toolCallId: StoreId.ToolCallSchema.parse(
+            `call_${StoreId.newPartId()}`,
+          ),
+          type: "tool-load_skill",
+        });
+      }
+      case "failed":
+      case "saved":
       case "tool": {
+        const command =
+          kind === "saved"
+            ? 'mkdir -p "$INSTRUMENT_WORKSPACE_SKILLS/shop"'
+            : kind === "failed"
+              ? "python3 read.py"
+              : "ls";
         return {
-          input: { command: "ls", explanation: "Listing", yieldMs: 1000 },
+          input: { command, explanation: "Working", yieldMs: 1000 },
           metadata: { ...meta(), endedAt: createdAt },
           output: {
-            command: "ls",
-            commands: ["ls"],
+            command,
+            commands: [command],
             durationMs: 0,
-            exitCode: 0,
+            exitCode: kind === "failed" ? 1 : 0,
             omittedBytes: 0,
             output: "",
           },
           state: "output-available",
-          toolCallId: `call-${id}`,
+          toolCallId: `call-${StoreId.newPartId()}`,
           type: "tool-bash",
         };
       }
@@ -172,5 +204,54 @@ describe("cutOffAtOutputLimit", () => {
     ["the first step of a turn", [asked], false],
   ])("%s", (_, messages, expected) => {
     expect(cutOffAtOutputLimit(messages)).toBe(expected);
+  });
+});
+
+describe("skillNoteDue", () => {
+  const asked = message("user", ["text"]);
+  const step = (...parts: ("failed" | "loaded" | "saved" | "tool")[]) =>
+    message("assistant", parts);
+
+  it.each<[string, SessionMessage.WithParts[], boolean]>([
+    ["a turn of two calls", [asked, step("tool"), step("tool")], false],
+    [
+      "a turn of five calls",
+      [asked, step("tool", "tool"), step("tool", "tool"), step("tool")],
+      true,
+    ],
+    [
+      "a turn whose failed call a later one got past",
+      [asked, step("tool"), step("failed"), step("tool")],
+      true,
+    ],
+    ["a turn whose last call failed", [asked, step("tool", "failed")], false],
+    [
+      "a turn of five calls that saved a skill",
+      [asked, step("tool", "tool", "tool", "tool"), step("saved")],
+      false,
+    ],
+    [
+      "a turn of five calls that worked from a saved skill",
+      [asked, step("loaded", "tool"), step("tool", "tool", "tool")],
+      false,
+    ],
+    [
+      "a turn that worked from a saved skill and got past a failed call",
+      [asked, step("loaded", "failed"), step("tool")],
+      true,
+    ],
+    [
+      "calls before the turn's message",
+      [step("tool", "tool", "tool", "tool", "tool"), asked],
+      false,
+    ],
+  ])("%s", (_, messages, expected) => {
+    expect(skillNoteDue(messages)).toBe(expected);
+  });
+
+  it("asks for a skill only when the job taught something lasting", () => {
+    expect(systemNoteBody(SKILL_NOTE)).toMatchInlineSnapshot(
+      `"If this job has had you learn how something of the user's works (a site's pages and requests, a file format's layout and encoding, a tool's flags), save what you learned as a skill in \`$INSTRUMENT_WORKSPACE_SKILLS\` before you reply, or fix the skill you loaded. Otherwise carry on."`,
+    );
   });
 });

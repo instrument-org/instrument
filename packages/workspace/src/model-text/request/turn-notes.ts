@@ -1,3 +1,4 @@
+import { FOLDER_VARIABLES as V } from "../../constants";
 import { systemNote } from "../notes/system-note";
 
 /**
@@ -19,4 +20,15 @@ export const TURN_NOTE = systemNote`
  */
 export const LENGTH_NOTE = systemNote`
   Your last reply was cut off at the output limit, mid-word. Carry on from exactly where it stops, without repeating what is already there and without starting over. Write less at a time.
+`;
+
+/**
+ * What each step is sent with once a turn has done enough to have learned
+ * something lasting (`skillNoteDue`): the prompt's own rule to save it as a
+ * skill, which models follow when asked but do not recall mid-job. Read on
+ * the steps that come before the reply, so a save is part of the turn the
+ * user watches and nothing is said when there is nothing to keep.
+ */
+export const SKILL_NOTE = systemNote`
+  If this job has had you learn how something of the user's works (a site's pages and requests, a file format's layout and encoding, a tool's flags), save what you learned as a skill in \`$${V.workspaceSkills}\` before you reply, or fix the skill you loaded. Otherwise carry on.
 `;

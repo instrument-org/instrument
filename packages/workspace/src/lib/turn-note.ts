@@ -1,4 +1,9 @@
-import { TURN_NOTE, LENGTH_NOTE } from "../model-text/request/turn-notes";
+import {
+  LENGTH_NOTE,
+  SKILL_NOTE,
+  TURN_NOTE,
+} from "../model-text/request/turn-notes";
+import { FOLDER_VARIABLES, SKILLS_FOLDER_NAME } from "../constants";
 import { joinedMidTurn } from "./chat/mid-turn";
 import { givenEndOfTurnNote } from "./end-of-turn-checks";
 import { type SessionMessage } from "../schemas/session/message";
@@ -7,6 +12,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { sessionRole } from "./chat/children";
 import { ChatReads } from "./chat-reads";
 import { isTypedByUser } from "./typed-by-user";
+import { isToolPart } from "./is-tool-part";
 
 /**
  * Whether the next step opens a turn the user typed: the turn's message is
@@ -47,12 +53,74 @@ export function cutOffAtOutputLimit(
   );
 }
 
+/** Tool calls in one turn after which a step carries `SKILL_NOTE`. */
+const SKILL_NOTE_AFTER_CALLS = 5;
+
+/**
+ * Whether the next step carries `SKILL_NOTE`: a call failed and a later one
+ * worked, or the turn has run at least `SKILL_NOTE_AFTER_CALLS` tool calls
+ * without loading one of the workspace's own skills, and no call has named
+ * the workspace's skills folder yet.
+ * Read from the turn's own steps, so a turn that saved a skill stops
+ * carrying it.
+ */
+export function skillNoteDue(messages: SessionMessage.WithParts[]): boolean {
+  const start = messages.findLastIndex((message) => message.role === "user");
+  const calls = messages
+    .slice(start + 1)
+    .filter(
+      (message) =>
+        message.role === "assistant" &&
+        message.metadata.error === undefined &&
+        !message.metadata.synthetic,
+    )
+    .flatMap((message) => message.parts.filter(isToolPart));
+  const touchedSkills = calls.some((part) => {
+    const input = JSON.stringify(part.input ?? {});
+    return (
+      input.includes(FOLDER_VARIABLES.workspaceSkills) ||
+      input.includes(`/${SKILLS_FOLDER_NAME}/`)
+    );
+  });
+  if (touchedSkills) {
+    return false;
+  }
+  const failed = calls.findIndex(
+    (part) =>
+      part.state === "output-error" ||
+      (part.type === "tool-bash" &&
+        part.state === "output-available" &&
+        (part.output.exitCode ?? 0) !== 0),
+  );
+  const recovered =
+    failed !== -1 &&
+    calls
+      .slice(failed + 1)
+      .some(
+        (part) =>
+          part.state === "output-available" &&
+          (part.type !== "tool-bash" || (part.output.exitCode ?? 0) === 0),
+      );
+  // A turn that worked from one of the workspace's own skills is asked
+  // only when a call failed, which is when that skill may be wrong.
+  const usedSavedSkill = calls.some(
+    (part) =>
+      part.type === "tool-load_skill" &&
+      part.state === "output-available" &&
+      JSON.stringify(part.output).includes(`/${SKILLS_FOLDER_NAME}/`),
+  );
+  return (
+    recovered || (!usedSavedSkill && calls.length >= SKILL_NOTE_AFTER_CALLS)
+  );
+}
+
 /**
  * The note a session's next step carries, read from its stored transcript:
  * `LENGTH_NOTE` on a step that carries on a reply the output limit cut off,
  * the end-of-turn checks' note on the step that corrects a reply failing one
  * (the note `endOfTurnNote` gave when it decided the turn goes on, never
- * judged again), `TURN_NOTE` on the first step of a chat's typed turn,
+ * judged again), `SKILL_NOTE` once the turn has done enough to have learned
+ * something lasting, `TURN_NOTE` on the first step of a chat's typed turn,
  * otherwise none.
  */
 export async function turnNoteFor({
@@ -62,7 +130,11 @@ export async function turnNoteFor({
   sessionId: StoreId.Session;
   chatId: ChatId;
 }): Promise<
-  undefined | { kind: "correction" | "output-limit" | "turn"; text: string }
+  | undefined
+  | {
+      kind: "correction" | "output-limit" | "skill" | "turn";
+      text: string;
+    }
 > {
   const messages = await ChatReads.modelHistory({ chatId, sessionId });
   if (messages.isErr()) {
@@ -77,6 +149,9 @@ export async function turnNoteFor({
   });
   if (correction !== undefined) {
     return { kind: "correction", text: correction };
+  }
+  if (skillNoteDue(messages.value)) {
+    return { kind: "skill", text: SKILL_NOTE };
   }
   return sessionRole(chatId, sessionId) === "chat" &&
     opensTypedTurn(messages.value)

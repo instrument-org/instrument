@@ -1,6 +1,6 @@
 # A site recipe saved as a skill carries over, without a budget
 
-**Status:** measured 2026-11-28 on Claude Haiku 5.5, three runs an arm on a stand-in site and one pair on a real one. Open: nothing in a saved recipe limits how many requests it makes. Rerun the stand-in arms with `pnpm eval run site-recipe`, `site-recipe-learn` before `site-recipe-reuse` in a separate command.
+**Status:** measured 2026-11-28 on Claude Haiku 5.5, three runs an arm on a stand-in site and one pair on a real one. The agent now saves a skill without being asked (below). Open: nothing in a saved recipe limits how many requests it makes. Rerun the stand-in arms with `pnpm eval run site-recipe`, `site-recipe-learn` or `site-recipe-unprompted` before `site-recipe-reuse` in a separate command, and the saving cases with `pnpm eval run skill-save`.
 
 ## Why this is here
 
@@ -18,7 +18,7 @@ The `site-recipe-*` cases in `evals/cases/browser-paged-orders.ts` use that file
 
 - **A recipe roughly halves the job here**, and the one the agent saved itself did nearly as well as the written one. The no-recipe runs already used `fetch()` from the page as the browser guide teaches, so the saving is the discovery steps and nothing else; a site that takes longer to work out saves more.
 - **All three saved recipes were a `SKILL.md` alone**, no script, and the next chat found and loaded each one by its description without being told.
-- **What they kept that they should not have:** all three named the run's own port, which the next run did not have; the next chat used the open tab and ignored it. One told the next chat to fetch every order's own page with `Promise.all`, 300 requests at once, where the list pages already had every field. Only one wrote down a limit ("Keep reads gentle: one fetch per list page").
+- **What they kept that they should not have:** all three named the run's own port, which the next run did not have; the next chat used the open tab and ignored it. That is the stand-in's doing, since its port changes every run and a real site's address does not. One told the next chat to fetch every order's own page with `Promise.all`, 300 requests at once, where the list pages already had every field. Only one wrote down a limit ("Keep reads gentle: one fetch per list page").
 
 ## The real site
 
@@ -30,3 +30,20 @@ One pair on a job board, in a clean-room Studio's in-app browser, the person's o
 ## What it says about keeping recipes
 
 A skill is a good enough container: the agent writes one when asked, and the next chat finds it. What a recipe for a site lacks is a limit. A pace per request was kept and still tripped the site, because the recipe turned one search into twenty. A recipe needs a budget for the whole job and a note of when the site last challenged it, and it should keep the site's shape (paths, parameters, markup) rather than a run's particulars (a port, a role).
+
+## Saving without being asked
+
+Unless the user asked, the agent saved nothing. The prompt's one line about writing a skill made it the user's to ask for, and once that line said to save one unasked, the model still did not: asked about the line it quoted it and said it applied, then never recalled it mid-job.
+
+| Where the rule was | Saved when it should (shop, bank exports) | Saved when it should not (recipe, Word document) |
+| --- | --- | --- |
+| Skills section, "took working out" | 0 of 6 | 0 of 3 |
+| Skills section, "had you learn how it works" | 0 of 6 | 0 of 3 |
+| The finishing checklist in Doing the work | 0 of 6 | 0 of 3 |
+| `SKILL_NOTE` on the turn's later steps | 6 of 6 | 0 of 6 |
+
+`SKILL_NOTE` (`lib/turn-note.ts`) goes on each step's request once a turn has run five tool calls or got past a failed one, until a call names the skills folder. It is placed after the cache breakpoints and never stored, so it costs a few tokens a step and a save is a step of the turn the user watches; a job with nothing to keep carries on as it would. A turn that worked from one of the workspace's own skills gets it only after a failed call: with the count alone, two of three such turns stopped to edit a skill that had worked.
+
+With that narrowing, two of three chats given a skill another chat saved unasked did the totals job in 5 steps and about 225K tokens, as the written recipe did. The third took 8 steps, following its skill's advice to read each of the 300 orders' own pages. None of the saved skills wrote a request budget, which the browser guide asks for only in its `--ref instrument` reference.
+
+Hermes Agent gets the same result with a review that runs after the turn in a session of its own, out of the user's sight. That is not done here, since its spend and its writes would be invisible.

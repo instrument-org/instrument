@@ -2109,7 +2109,14 @@ export namespace SessionMessageDataPart {
    * shows the first of a run of them.
    */
   const RequestNoteDataPartSchema = z.object({
-    kind: z.enum(["budget", "correction", "output-limit", "rollover", "turn"]),
+    kind: z.enum([
+      "budget",
+      "correction",
+      "output-limit",
+      "rollover",
+      "skill",
+      "turn",
+    ]),
     /** A budget notice's context budget status, which says when to record the next. */
     status: z.string().optional(),
     text: z.string(),

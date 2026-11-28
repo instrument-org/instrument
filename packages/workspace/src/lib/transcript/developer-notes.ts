@@ -216,6 +216,7 @@ const REQUEST_NOTE_NAMES: Record<
   correction: "Correction",
   "output-limit": "Output limit note",
   rollover: "Rollover notice",
+  skill: "Skill note",
   turn: "Turn note",
 };
 

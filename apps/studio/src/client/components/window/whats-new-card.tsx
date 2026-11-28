@@ -40,7 +40,7 @@ export function WhatsNewCard() {
   const frame = "h-28 w-full rounded-lg bg-foreground/4 object-cover";
   return (
     <div className="px-2 pt-2">
-      <div className="relative rounded-xl bg-popover p-2.5 shadow-xs ring-1 ring-foreground/6">
+      <div className="relative rounded-xl bg-popover p-2.5 shadow-float-sm ring-1 ring-foreground/6">
         <button
           aria-label="Close"
           className={

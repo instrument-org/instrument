@@ -642,6 +642,7 @@ export function NewChatView({
           }
           autoFocus={takesCaret}
           commands={commands}
+          draftFor={staging.draftId}
           draftKey={key}
           hasAttachmentsLead={markedCount > 0 || draftLinksOf(draft).length > 0}
           isLoading={false}

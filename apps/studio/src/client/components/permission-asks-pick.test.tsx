@@ -179,15 +179,14 @@ describe("a card asking to choose files", () => {
     expect(screen.getByRole("button", { name: "Choose files…" })).toBeDefined();
   });
 
-  it("opens the Photos picker for photos and sends their bytes", async () => {
-    calls.choosePhotos.mockResolvedValue([
-      {
-        content: "aGk=",
-        filename: "Receipt.jpg",
-        mimeType: "image/jpeg",
-        size: 2,
-      },
-    ]);
+  it("opens the Photos picker for photos and sends them by path", async () => {
+    const receipt = {
+      filename: "Receipt.jpg",
+      mimeType: "image/jpeg",
+      path: "/tmp/instrument-photos/pick-1/Receipt.jpg",
+      size: 2,
+    };
+    calls.choosePhotos.mockResolvedValue([receipt]);
     const { sendPicked } = show([
       pickAsk({ of: "photos", what: "the receipt photo" }),
     ]);
@@ -198,7 +197,7 @@ describe("a card asking to choose files", () => {
 
     await vi.waitFor(() => {
       expect(sendPicked).toHaveBeenCalledWith({
-        files: [{ content: "aGk=", filename: "Receipt.jpg" }],
+        files: [receipt],
         picked: { ask: "pick-0", card: "pick", of: "photos" },
       });
     });

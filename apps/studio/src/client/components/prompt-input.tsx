@@ -262,6 +262,8 @@ interface PromptInputProps {
   onStop?: () => void;
   /** Whether the box is dictating, from the press until the words land, each time that changes. */
   onDictatingChange?: (dictating: boolean) => void;
+  /** The draft a file the box takes in is moved into, made if there is none yet; without it, the file stays where it was written. */
+  draftFor?: () => string | undefined;
   /** What the box holds besides the words, each time that changes after it first draws. */
   onItemsChange?: (items: AttachedItem[]) => void;
   /**
@@ -321,6 +323,7 @@ export const PromptInput = ({
   keyboardHome = false,
   autoResizeMaxHeight,
   className,
+  draftFor,
   draftKey,
   hasAttachmentsLead = false,
   id,
@@ -775,29 +778,38 @@ export const PromptInput = ({
     }
   };
 
-  // What the Photos picker hands over is taken as a paste is: written into
-  // the draft's own folder, so it outlasts a relaunch and goes with the
-  // message as a copy.
+  // What the Photos picker hands over is kept by its path, as files added
+  // from the open panel are: moved into the draft's own folder where the box
+  // writes into one, so it outlasts a relaunch and goes with the message.
   const handlePhotosPick = async () => {
+    const draftId = draftFor?.();
     const [error, photos] = await safe(
-      rpcClient.mac.choosePhotos.call({ title: "Choose Photos" }),
+      rpcClient.mac.choosePhotos.call({
+        title: "Choose Photos",
+        ...(draftId === undefined ? {} : { draftId }),
+      }),
     );
     if (error || photos === null) {
       toast.error("Couldn’t open Photos", { cause: error ?? undefined });
       return;
     }
-    processFiles(
-      photos.map(
-        ({ content, filename, mimeType }) =>
-          new File(
-            [Uint8Array.from(atob(content), (c) => c.codePointAt(0) ?? 0)],
-            filename,
-            {
-              type: mimeType,
-            },
-          ),
-      ),
+    const added = photos.map(
+      ({ filename, mimeType, path, size }) =>
+        ({
+          id: ulid(),
+          mimeType,
+          name: filename,
+          path,
+          size,
+          type: "file",
+        }) satisfies AttachedItem,
     );
+    setAttachedItems((prev) => {
+      const held = new Set(
+        prev.flatMap((item) => ("path" in item ? [item.path] : [])),
+      );
+      return [...prev, ...added.filter((item) => !held.has(item.path))];
+    });
   };
 
   const handleFolderPick = async () => {

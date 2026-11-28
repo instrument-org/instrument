@@ -766,6 +766,32 @@ describe("a paste into a draft", () => {
     ]);
   });
 
+  it("moves files main wrote into the draft's folder, numbering a name it has", async () => {
+    const { apply, store } = await open();
+    apply({ draft: draft("d4"), type: "create" });
+    await store.stage({
+      content: PNG,
+      draftId: "d4",
+      itemId: "a",
+      name: "IMG_1.jpg",
+    });
+    const picked = fs.mkdtempSync(path.join(os.tmpdir(), "draft-store-pick-"));
+    const photo = path.join(picked, "IMG_1.jpg");
+    const video = path.join(picked, "IMG_2.mov");
+    fs.writeFileSync(photo, "photo");
+    fs.writeFileSync(video, "a video");
+
+    const moved = await store.stageFiles("d4", [photo, video]);
+
+    expect(moved.map((file) => path.relative(root, file.path))).toEqual([
+      ".instrument/drafts/2026-10-19/IMG_1 2.jpg",
+      ".instrument/drafts/2026-10-19/IMG_2.mov",
+    ]);
+    expect(moved.map((file) => file.size)).toEqual([5, 7]);
+    expect(fs.readdirSync(picked)).toEqual([]);
+    fs.rmSync(picked, { force: true, recursive: true });
+  });
+
   it.each(["../escape.png", "a/b.png", "..", ""])(
     "refuses %j as a name",
     async (name) => {

@@ -126,6 +126,9 @@ export function useDraftStaging({
       };
     },
 
+    /** The draft the box writes into, made if there is none yet. */
+    draftId: () => draftFor(true),
+
     /** Everything the box holds now, with what has no file behind it written one. */
     keepItems: (items: AttachedItem[]) => {
       const draftId = draftFor(items.length > 0);

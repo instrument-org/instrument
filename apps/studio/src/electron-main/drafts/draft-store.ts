@@ -135,6 +135,8 @@ export function createDraftStore({
   const acks: Record<string, number> = {};
   /** By draft and pasted item: where its bytes were written, so a second stage of one item writes over the first. */
   const staged = new Map<string, string>();
+  /** Files moved into drafts so far, which numbers each one's key in `staged`. */
+  let movedCount = 0;
   /** Every file holding each draft, as the latest look at the folder found them. */
   let seen = new Map<string, DraftOnDisk[]>();
   /**
@@ -592,6 +594,46 @@ export function createDraftStore({
     },
 
     /**
+     * Moves files main wrote elsewhere (the Photos picker's copies) into a
+     * draft's own folder, each under its own name, numbered where the folder
+     * has one already, as a paste is. Answers where each went, in order.
+     */
+    async stageFiles(
+      draftId: string,
+      files: readonly string[],
+    ): Promise<{ path: string; size: number }[]> {
+      const draft = drafts.find((entry) => entry.id === draftId);
+      if (draft === undefined) {
+        throw new Error(`No draft ${draftId} to add files to`);
+      }
+      const where = write(draft, { force: true });
+      if (where === undefined) {
+        throw new Error(`Could not make a folder for draft ${draft.id}`);
+      }
+      const moved: { path: string; size: number }[] = [];
+      for (const from of files) {
+        const item = `${draft.id}/file-${(movedCount++).toString()}`;
+        const pasted = new Set(
+          [...staged.values()]
+            .filter((other) => path.dirname(other) === where.dir)
+            .map((other) => path.basename(other)),
+        );
+        const file = path.join(
+          where.dir,
+          freeNameIn(where.dir, path.basename(from), pasted),
+        );
+        staged.set(item, file);
+        await moveFile(from, file);
+        if (!staged.has(item)) {
+          await moveToTrash(file);
+          throw new Error(`Draft ${draftId} was thrown away`);
+        }
+        moved.push({ path: file, size: (await fs.promises.stat(file)).size });
+      }
+      return moved;
+    },
+
+    /**
      * Moves a file or folder in a draft's folder to the Trash, for a chip the
      * person took off: it may be their only copy of something they dragged
      * in. Anything else, a file the draft names where it lies above all, is
@@ -699,4 +741,17 @@ function unreachable(id: string): never {
 function textOf(file: DraftFile): string {
   const { others: _others, ...own } = file;
   return renderDraftFile(own);
+}
+
+/** Moves a file, by a copy and a removal where the two are on different volumes. */
+async function moveFile(from: string, to: string): Promise<void> {
+  try {
+    await fs.promises.rename(from, to);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EXDEV") {
+      throw error;
+    }
+    await fs.promises.copyFile(from, to);
+    await fs.promises.rm(from, { force: true });
+  }
 }

@@ -496,7 +496,7 @@ function useChooseFiles(
     if (photos === null) {
       throw new Error("This build has no Photos picker.");
     }
-    return photos.map(({ content, filename }) => ({ content, filename }));
+    return photos;
   };
   const choose = (asked: {
     of: "files" | "photos";

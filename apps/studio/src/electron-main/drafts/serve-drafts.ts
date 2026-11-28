@@ -148,6 +148,17 @@ function tellWindows(snapshot: DraftsSnapshot) {
 }
 
 /**
+ * Moves files main wrote (the Photos picker's copies) into a draft's own
+ * folder, where they go with its message; answers where each went.
+ */
+export function stageFilesIntoDraft(
+  draftId: string,
+  files: readonly string[],
+): Promise<{ path: string; size: number }[]> {
+  return getStore().stageFiles(draftId, files);
+}
+
+/**
  * Answers the windows about the drafts: all of them, synchronously, for a
  * preload that is loading; each batch of ops a window sends, answered once it
  * is on disk; bytes pasted into a draft; and a file taken out of one. Every

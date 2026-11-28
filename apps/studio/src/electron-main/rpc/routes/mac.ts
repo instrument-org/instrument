@@ -7,6 +7,7 @@ import {
 import { getMacAppIconUrl } from "@/electron-main/lib/file-open-target";
 import { refreshNotificationsForSetup } from "@/electron-main/lib/setup-facts";
 import { showTestNotification } from "@/electron-main/lib/test-notification";
+import { stageFilesIntoDraft } from "@/electron-main/drafts/serve-drafts";
 import { base } from "@/electron-main/rpc/base";
 import { appBundleId, getMimeType } from "@instrument-org/workspace/electron";
 import fs from "node:fs/promises";
@@ -75,50 +76,87 @@ const appIcon = base
     };
   });
 
+/** Where the Photos picker's copies are written, a folder for each time it opens. */
+const PICKED_PHOTOS = path.join(os.tmpdir(), "instrument-photos");
+
+/** How long the picker's copies are kept for a card's message to copy them. */
+const PICKED_PHOTOS_KEPT_MS = 60 * 60_000;
+
+/** Takes away the picker's earlier copies once no message could still be copying them. */
+async function clearOldPickedPhotos() {
+  const entries = await fs.readdir(PICKED_PHOTOS).catch(() => []);
+  await Promise.all(
+    entries.map(async (entry) => {
+      const at = path.join(PICKED_PHOTOS, entry);
+      const stats = await fs.stat(at).catch(() => undefined);
+      if (stats && Date.now() - stats.mtimeMs > PICKED_PHOTOS_KEPT_MS) {
+        await fs.rm(at, { force: true, recursive: true });
+      }
+    }),
+  );
+}
+
 /**
  * Apple's Photos picker (`pickPhotos`): the photos and videos the person
- * chose, as bytes a message or a draft takes the way it takes a paste, in
- * the order chosen. Empty when they cancel; null where there is no picker,
- * off macOS or in a build without the helper. The copies the picker wrote
- * go once read.
+ * chose, by path, in the order chosen, which a message takes as it takes
+ * files from the open panel. Given a draft, they are moved into its own
+ * folder, so they last as long as it does and go with its message; otherwise
+ * they are left where the picker wrote them for an hour. Empty when the
+ * person cancels; null where there is no picker, off macOS or in a build
+ * without the helper.
  */
 const choosePhotos = base
-  .input(z.object({ title: z.string().min(1) }))
+  .input(z.object({ draftId: z.string().optional(), title: z.string().min(1) }))
   .output(
     z
       .array(
         z.object({
-          content: z.string(),
           filename: z.string(),
           mimeType: z.string(),
+          path: z.string(),
           size: z.number(),
         }),
       )
       .nullable(),
   )
   .handler(async ({ input }) => {
-    const folder = await fs.mkdtemp(
-      path.join(os.tmpdir(), "instrument-photos-"),
+    await clearOldPickedPhotos();
+    await fs.mkdir(PICKED_PHOTOS, { recursive: true });
+    const folder = await fs.mkdtemp(path.join(PICKED_PHOTOS, "pick-"));
+    const picked = await pickPhotos({ folder, title: input.title }).catch(
+      async (error: unknown) => {
+        await fs.rm(folder, { force: true, recursive: true });
+        throw error;
+      },
     );
-    try {
-      const picked = await pickPhotos({ folder, title: input.title });
-      if (picked === undefined) {
-        return null;
-      }
-      return await Promise.all(
-        picked.map(async (file) => {
-          const bytes = await fs.readFile(file.path);
-          return {
-            content: bytes.toString("base64"),
-            filename: file.name,
-            mimeType: getMimeType(file.name),
-            size: bytes.byteLength,
-          };
-        }),
-      );
-    } finally {
+    if (picked === undefined || picked.length === 0) {
       await fs.rm(folder, { force: true, recursive: true });
+      return picked === undefined ? null : [];
     }
+    if (input.draftId !== undefined) {
+      try {
+        const moved = await stageFilesIntoDraft(
+          input.draftId,
+          picked.map((file) => file.path),
+        );
+        return moved.map((file) => ({
+          filename: path.basename(file.path),
+          mimeType: getMimeType(file.path),
+          path: file.path,
+          size: file.size,
+        }));
+      } finally {
+        await fs.rm(folder, { force: true, recursive: true });
+      }
+    }
+    return Promise.all(
+      picked.map(async (file) => ({
+        filename: file.name,
+        mimeType: getMimeType(file.name),
+        path: file.path,
+        size: (await fs.stat(file.path)).size,
+      })),
+    );
   });
 
 export const mac = { access, appIcon, choosePhotos, notifications };

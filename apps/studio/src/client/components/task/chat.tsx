@@ -1086,6 +1086,7 @@ export function ChatConversation({
       autoResizeMaxHeight={CONVERSATION_COMPOSER_MAX_HEIGHT}
       keyboardHome
       className="relative z-10"
+      draftFor={staging.draftId}
       draftKey={draftKey}
       hasAttachmentsLead={
         asks?.pills != null || draftLinksOf(replyDraft).length > 0

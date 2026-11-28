@@ -598,7 +598,9 @@ export function reachOf(
       if (target.startsWith(`${prefix}.`)) {
         held = depth + 1;
       }
-    } else if (target === root || target.startsWith(prefix)) {
+    } else if (target === root || (!rule.file && target.startsWith(prefix))) {
+      // A file's rule holds that path alone, as the Seatbelt profile's
+      // `literal` does, so nothing made under its name later is opened.
       held = depth;
     }
     if (held === undefined) {

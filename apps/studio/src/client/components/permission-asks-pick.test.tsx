@@ -11,6 +11,7 @@ import { installWindowStubs } from "../../tests/window-stubs";
 import { PermissionAsksFoot } from "./permission-asks";
 
 const calls = vi.hoisted(() => ({
+  answer: vi.fn(),
   asks: [] as Record<string, unknown>[],
   choosePhotos: vi.fn(),
   declineAll: vi.fn(),
@@ -47,7 +48,10 @@ vi.mock("@/client/rpc/client", () => {
           },
         },
         permissions: {
-          answer: mutation(() => Promise.resolve()),
+          answer: mutation((input) => {
+            calls.answer(input);
+            return Promise.resolve();
+          }),
           declineAll: mutation((input) => {
             calls.declineAll(input);
             return Promise.resolve();
@@ -128,6 +132,7 @@ function show(asks: Record<string, unknown>[]) {
 
 beforeEach(() => {
   for (const mock of [
+    calls.answer,
     calls.choosePhotos,
     calls.declineAll,
     calls.dismiss,
@@ -278,5 +283,38 @@ describe("a folder's card", () => {
       await screen.findByRole("button", { name: "Allow in this chat" }),
     ).toBeDefined();
     expect(screen.queryByRole("button", { name: "Choose files…" })).toBeNull();
+  });
+});
+
+describe("a card asking for one file in the home folder", () => {
+  const fileAsk = {
+    ...folderAsk(),
+    file: true,
+    id: "file-0",
+    target: "/Users/someone/notes.txt",
+  };
+
+  it("asks to change the file, with the whole home folder as the smaller choice", async () => {
+    show([fileAsk]);
+
+    expect(
+      await screen.findByText("Can Instrument change this file?"),
+    ).toBeDefined();
+    expect(
+      screen.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["Allow in this chat", "Allow whole home folder", "Don’t allow"]);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Allow whole home folder" }),
+    );
+
+    await vi.waitFor(() => {
+      expect(calls.answer).toHaveBeenCalledWith({
+        askId: "file-0",
+        decision: "allowed",
+        home: true,
+        id: chatId,
+      });
+    });
   });
 });

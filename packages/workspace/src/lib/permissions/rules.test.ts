@@ -405,6 +405,101 @@ describe.runIf(process.platform !== "win32")("an allow above the home", () => {
   });
 });
 
+describe("a card's yes to one file directly in the home folder", () => {
+  const notes = inHome("notes.txt");
+  const rules = rulesFor({
+    grants: [
+      {
+        grantedAt: new Date(0),
+        kind: "file",
+        path: AbsolutePathSchema.parse(notes),
+        source: "card",
+      },
+    ],
+    home,
+    settings,
+  });
+
+  it.each([
+    [notes, "allow"],
+    [inHome("notes.txt_backup"), "ask"],
+    [inHome("notes.txt.d/x"), "ask"],
+    [inHome("notes.txt/x"), "ask"],
+    [inHome("other.txt"), "ask"],
+  ] as const)("write %s is %s", (target, level) => {
+    expect(reachOf(rules, target, "write").level).toBe(level);
+  });
+});
+
+describe("a card's yes to the whole home folder", () => {
+  const base = rulesFor({
+    grants: [
+      {
+        grantedAt: new Date(0),
+        path: AbsolutePathSchema.parse(home),
+        source: "card",
+      },
+    ],
+    home,
+    settings,
+  });
+  // The app's own data, as the layout's rules close it in every chat.
+  const rules: Rules = {
+    ...base,
+    rules: [
+      ...base.rules,
+      {
+        appData: true,
+        level: "never",
+        path: inHome(".instrument"),
+        source: "system",
+      },
+    ],
+  };
+
+  it.each([
+    [inHome("notes.txt"), "allow"],
+    [inHome("Projects/plan.md"), "allow"],
+    [inHome("Desktop/a.png"), "ask"],
+    [inHome("Documents/a.md"), "ask"],
+    [inHome("Downloads/a.zip"), "ask"],
+    [inHome(".ssh/config"), "ask"],
+    [inHome(".netrc"), "ask"],
+    [inHome(".zshrc"), "never"],
+    [inHome(".bashrc"), "never"],
+    [inHome(".instrument/work/a.md"), "never"],
+  ] as const)("write %s is %s", (target, level) => {
+    expect(reachOf(rules, target, "write").level).toBe(level);
+  });
+
+  it.runIf(process.platform === "darwin").each([
+    [inHome("Library/Preferences/x.plist"), "ask"],
+    [inHome("Library/Keychains/login.keychain-db"), "never"],
+    [inHome("Library/Cookies/Cookies.binarycookies"), "never"],
+    [inHome("Library/LaunchAgents/x.plist"), "never"],
+    [inHome("Pictures/Photos Library.photoslibrary/database/x"), "ask"],
+    [inHome("Music/Music/Media/a.m4a"), "ask"],
+    [inHome("Movies/TV/a.mov"), "ask"],
+    [
+      nodePath.join(
+        inHome("Library/Mobile Documents/com~apple~CloudDocs"),
+        "a.md",
+      ),
+      "ask",
+    ],
+    ["/Volumes/Backup/a.md", "ask"],
+  ] as const)("on a Mac, write %s is %s", (target, level) => {
+    expect(reachOf(rules, target, "write").level).toBe(level);
+  });
+
+  it.runIf(process.platform === "linux").each([
+    [inHome(".config/app/settings.json"), "ask"],
+    [inHome(".config/google-chrome/Default/Cookies"), "never"],
+  ] as const)("on Linux, write %s is %s", (target, level) => {
+    expect(reachOf(rules, target, "write").level).toBe(level);
+  });
+});
+
 describe("reachOf at one depth", () => {
   const ssh = {
     level: "ask",

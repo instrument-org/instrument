@@ -90,7 +90,7 @@ describe("ask_permission", () => {
           "state": "refused",
         },
         "~": {
-          "message": ""~" is directly in "~", which can't be asked for whole. Work in your work folder, or a folder the person names.",
+          "message": ""~" is the home folder, which can't be asked for whole. You can already list it and read the files directly in it. To look inside one of its folders that asks first, such as "~/Documents", "~/Desktop" or "~/Downloads", ask for that one. If none of them is likely, call pick_files.",
           "state": "refused",
           "why": "Instrument never asks for your whole home folder or a whole disk.",
         },
@@ -113,9 +113,10 @@ describe("ask_permission", () => {
           "target": "~/Music",
         },
         "~/notes.md": {
-          "message": ""~/notes.md" is directly in "~", which can't be asked for whole. Work in your work folder, or a folder the person names.",
-          "state": "refused",
-          "why": "Instrument never asks for your whole home folder or a whole disk.",
+          "agentTarget": "~/notes.md",
+          "kind": "folder",
+          "state": "asked",
+          "target": "~/notes.md",
         },
       }
     `);
@@ -138,6 +139,18 @@ describe("ask_permission", () => {
         kind: "folder",
         status: "open",
         target: path.join(home, "Desktop"),
+      }),
+    ]);
+  });
+
+  it("puts up a card for one file directly in the home folder", async () => {
+    const chatId = await chatNamed("ask-permission-home-file");
+    await ask(chatId, "folder", "~/notes.md");
+    expect(await openAsks(chatId)).toEqual([
+      expect.objectContaining({
+        file: true,
+        kind: "folder",
+        target: path.join(home, "notes.md"),
       }),
     ]);
   });

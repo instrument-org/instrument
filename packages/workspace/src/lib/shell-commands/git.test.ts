@@ -165,12 +165,9 @@ describe("createGitCommand arg policy", () => {
       ["clone", "https://example.com/r.git", "newproj"],
       `"~/newproj" needs the person's yes first.`,
     ],
-    [
-      ["add", "notes.txt"],
-      `"~/notes.txt" is directly in "~", which can't be asked for whole.`,
-    ],
+    [["add", "notes.txt"], `"~/notes.txt" needs the person's yes first.`],
   ])(
-    "asks for a new repository directly in the home folder: %j",
+    "asks for a new repository or a file directly in the home folder: %j",
     async (args, refusal) => {
       const home = realpathSync(mkdtempSync(path.join(tmpdir(), "git-home-")));
       const homeCommand = createGitCommand({

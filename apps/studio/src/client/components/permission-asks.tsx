@@ -2,6 +2,7 @@ import { MacAppIcon } from "@/client/components/mac-app-icon";
 import { PageFavicon } from "@/client/components/favicon";
 import { rpcClient } from "@/client/rpc/client";
 import { FolderRow } from "@/client/components/folder-row";
+import { FileTypeIcon } from "@/client/components/extend/file-system";
 import { isInside, segmentsOf } from "@/client/components/window/host-path";
 import { agentNamedTab } from "@/client/components/window/hosted-page";
 import { toast } from "@/client/lib/toast";
@@ -245,15 +246,30 @@ function PermissionAskCard({
   // there, in place of the answers.
   const elsewhere = ask.answerable ? undefined : elsewhereLine(ask);
   const holds = isFolder ? signInLine(ask.target) : undefined;
-  const pending = answer.isPending ? answer.variables.decision : undefined;
+  const pending = answer.isPending ? answer.variables : undefined;
   const choice = (decision: Decision) => ({
     disabled: false,
     held: busy,
     onClick: () => {
       answer.mutate({ askId: ask.id, decision, id: chatId });
     },
-    pending: pending === decision,
+    pending: pending?.decision === decision && pending.home !== true,
   });
+  // A card for one file directly in the home folder also offers the whole
+  // home folder, for a person tired of being asked file by file.
+  const wholeHome = {
+    disabled: false,
+    held: busy,
+    onClick: () => {
+      answer.mutate({
+        askId: ask.id,
+        decision: "allowed",
+        home: true,
+        id: chatId,
+      });
+    },
+    pending: pending?.home === true,
+  };
   // What a card waiting on another computer offers in place of the answers,
   // since that computer may never come back to take one.
   const letGo = {
@@ -339,6 +355,9 @@ function PermissionAskCard({
       {isFolder ? (
         <FolderRow
           className="mt-2.5 rounded-xl bg-muted/50 px-3 py-2"
+          {...(ask.file && {
+            mark: <FileTypeIcon className="size-6" fileName={ask.target} />,
+          })}
           path={ask.target}
         />
       ) : (
@@ -397,11 +416,21 @@ function PermissionAskCard({
               <AnswerButton {...choice("allowed")}>
                 Allow in this chat
               </AnswerButton>
-              <AnswerButton {...choice("always")} variant="outline">
-                Always allow
-              </AnswerButton>
+              {ask.file ? (
+                <AnswerButton
+                  {...wholeHome}
+                  className="text-muted-foreground"
+                  variant="ghost"
+                >
+                  Allow whole home folder
+                </AnswerButton>
+              ) : (
+                <AnswerButton {...choice("always")} variant="outline">
+                  Always allow
+                </AnswerButton>
+              )}
               {/* Copies of a few files from the folder, which stays closed. */}
-              {isFolder && ask.here && chooseFiles.isAvailable ? (
+              {isFolder && !ask.file && ask.here && chooseFiles.isAvailable ? (
                 <AnswerButton
                   disabled={false}
                   held={busy}
@@ -958,9 +987,11 @@ function cardTitle(ask: Ask, name: string): string {
     case "windows-blocked":
       return `Windows is blocking Instrument from changing ${name}`;
     default:
-      return ask.kind === "folder"
-        ? "Can Instrument use this folder?"
-        : "Can Instrument use this app?";
+      return ask.file
+        ? "Can Instrument change this file?"
+        : ask.kind === "folder"
+          ? "Can Instrument use this folder?"
+          : "Can Instrument use this app?";
   }
 }
 

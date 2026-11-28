@@ -103,6 +103,7 @@ const askPermissionCapability = defineCapability({
           { chatId, partId, reason: input.reason, sessionId },
           input.kind,
           decided.target,
+          decided.file && { file: true },
         );
         return ok(askedFor(input.kind, decided.target));
       },
@@ -179,7 +180,7 @@ type Decided =
       state: "allowed";
       target: string;
     }
-  | { state: "ask"; target: string };
+  | { file?: true; state: "ask"; target: string };
 
 /**
  * How long the look inside a folder is waited for with no macOS prompt on
@@ -270,7 +271,11 @@ async function folderToAsk(
       target: shellPath(hostPath),
     };
   }
-  return { state: "ask", target: decided.folder };
+  return {
+    ...(decided.file && { file: true }),
+    state: "ask",
+    target: decided.folder,
+  };
 }
 
 /** The app a card asks for by `given`, or why none can. */

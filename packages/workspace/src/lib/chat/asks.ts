@@ -187,7 +187,8 @@ export type MacosAskStatus = SystemWait;
  * one about the system's own answer (macOS, with `automation` for its
  * Automation permission where an app's data has a setting of its own, or
  * Windows' ransomware protection, with the `programs` it blocked), for a
- * thing the person's rules already allow. A tab's ask carries its `page`.
+ * thing the person's rules already allow. A tab's ask carries its `page`,
+ * and a folder ask for one file directly in the home folder `file`.
  * Answers its id.
  */
 export async function recordAsk(
@@ -201,10 +202,12 @@ export async function recordAsk(
         programs?: string[];
         status: MacosAskStatus;
       }
-    | { page: NonNullable<PermissionAskRecord["page"]> },
+    | { page: NonNullable<PermissionAskRecord["page"]> }
+    | { file: true },
 ): Promise<string> {
   const system = extra && "status" in extra ? extra : undefined;
   const page = extra && "page" in extra ? extra.page : undefined;
+  const file = extra && "file" in extra ? extra.file : undefined;
   const joining = {
     at: getCurrentDate(),
     ...(asker.partId && { partId: asker.partId }),
@@ -239,6 +242,7 @@ export async function recordAsk(
         askers: [joining],
         ...(system?.automation && { automation: true }),
         device: thisDevice(),
+        ...(file && { file }),
         id,
         kind: "permission",
         on: kind,
@@ -572,6 +576,7 @@ async function permissionAskOf(
     askedAt: ask.askedAt,
     askers,
     ...(ask.automation && { automation: true }),
+    ...(ask.file && { file: true }),
     ...(away?.kind === "permission" && {
       away: { by: await computerName(away.device), decision: away.decision },
     }),

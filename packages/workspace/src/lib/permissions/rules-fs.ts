@@ -5,7 +5,11 @@ import { homedir } from "node:os";
 import nodePath from "node:path";
 
 import { FOLDER_VARIABLES } from "../../constants";
-import { canonicalizeThroughMissing, withoutDataVolume } from "../host-path";
+import {
+  canonicalizeThroughMissing,
+  hostPathWithin,
+  withoutDataVolume,
+} from "../host-path";
 import {
   accountCanWrite,
   isMacosPrivate,
@@ -29,6 +33,8 @@ import {
   type Rules,
 } from "./rules";
 import { PERMISSION_LEVEL_WORDS } from "../screen-words";
+import { TOOL_NAMES } from "../../tools/name";
+import { placePaths } from "./places";
 
 /**
  * What the agent reads when the rules keep it from a path, naming the folder
@@ -108,6 +114,9 @@ export function ruleRefusal({
  * The folder a card opens to reach `hostPath`, or why no card can: the home
  * folder, a disk's root, and a folder holding the app's own data beyond a
  * workspace's `.instrument/` are never asked for whole. `onDisk` takes the nearest folder that exists.
+ * A file directly in the home folder, there or not yet, is asked for alone
+ * (`file`), and a folder there that the card would otherwise pass over is
+ * asked for itself.
  */
 function askableFolder({
   hostPath,
@@ -123,7 +132,7 @@ function askableFolder({
   rule: Reach["rule"];
   rules: Rules;
   shown: (hostPath: string) => string;
-}): { folder: string } | { refusal: string; why: string } {
+}): { file?: true; folder: string } | { refusal: string; why: string } {
   let folder = folderToAskFor({ hostPath, isDirectory, rule, rules });
   while (onDisk && !existsSync(folder) && folder !== nodePath.dirname(folder)) {
     folder = nodePath.dirname(folder);
@@ -139,7 +148,20 @@ function askableFolder({
     }
     folder = nodePath.join(folder, next);
   }
-  // The home folder or the disk whole is never the thing to ask for.
+  // The home folder or the disk whole is never the thing to ask for. A path
+  // directly in the home folder is asked for itself.
+  const inHome = hostPathWithin(rules.home, hostPath);
+  if (inHome === "/") {
+    return {
+      refusal: homeRefusal(rules.home, shown),
+      why: `${APP_NAME} never asks for your whole home folder or a whole disk.`,
+    };
+  }
+  if (folder === rules.home && inHome?.split("/").length === 2) {
+    return existsSync(hostPath) && statSync(hostPath).isDirectory()
+      ? { folder: hostPath }
+      : { file: true, folder: hostPath };
+  }
   if (folder === rules.home || isClosedDiskRoot(folder)) {
     return {
       refusal: `${shown(hostPath)} is directly in ${shown(folder)}, which can't be asked for whole. Work in your work folder, or a folder the person names.`,
@@ -174,7 +196,7 @@ export function folderAsk({
   shown: (hostPath: string) => string;
 }):
   | { allowed: true }
-  | { allowed: false; folder: string }
+  | { allowed: false; file?: true; folder: string }
   | { inSettings?: boolean; refusal: string; why?: string } {
   const reach = reachOf(rules, hostPath, "write");
   if (reach.level === "allow") {
@@ -207,7 +229,28 @@ export function folderAsk({
     rules,
     shown,
   });
-  return "refusal" in asked ? asked : { allowed: false, folder: asked.folder };
+  return "refusal" in asked ? asked : { allowed: false, ...asked };
+}
+
+/**
+ * What the agent reads when it asks for the home folder itself: what it
+ * already reaches there, and the folders in it that ask, named as the
+ * places on this computer are.
+ */
+function homeRefusal(
+  home: string,
+  shown: (hostPath: string) => string,
+): string {
+  const asking = (["documents", "desktop", "downloads"] as const).flatMap(
+    (id) => placePaths(home).find((place) => place.id === id)?.paths ?? [],
+  );
+  const examples = asking.map(shown);
+  const last = examples.pop();
+  const named =
+    last === undefined
+      ? ""
+      : `, such as ${examples.length > 0 ? `${examples.join(", ")} or ${last}` : last}`;
+  return `${shown(home)} is the home folder, which can't be asked for whole. You can already list it and read the files directly in it. To look inside one of its folders that asks first${named}, ask for that one. If none of them is likely, call ${TOOL_NAMES.pickFiles}.`;
 }
 
 /**

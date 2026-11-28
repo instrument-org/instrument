@@ -104,6 +104,8 @@ const PermissionAskSchema = z.object({
   /** The name of the computer the ask belongs to. */
   computer: z.string(),
   device: DeviceIdSchema,
+  /** A folder ask for one file directly in the home folder, which `target` names. */
+  file: z.literal(true).optional(),
   /** The last answer taken that could not be carried out, and why. */
   failed: z
     .object({ decision: PermissionDecisionSchema, message: z.string() })

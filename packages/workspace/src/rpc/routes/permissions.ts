@@ -284,6 +284,8 @@ const answer = base
     z.object({
       askId: z.string(),
       decision: PermissionDecisionSchema,
+      /** A yes to the whole home folder, on a card asking for one file in it. */
+      home: z.boolean().optional(),
       id: ChatIdSchema,
     }),
   )
@@ -294,6 +296,7 @@ const answer = base
       input.askId,
       input.decision,
       context.workspaceRef,
+      input.home,
     );
   });
 

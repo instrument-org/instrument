@@ -91,6 +91,11 @@ export function isAdminDecisionHereOnly(decision: PermissionDecision): boolean {
 const GivenSchema = z.discriminatedUnion("kind", [
   z.object({
     decision: PermissionDecisionSchema,
+    /**
+     * A yes to the whole home folder in this chat, given on a card asking
+     * for one file in it, which opens that file too.
+     */
+    home: z.literal(true).optional(),
     kind: z.literal("permission"),
   }),
   z.object({
@@ -242,6 +247,11 @@ export const AskRecordSchema = z.discriminatedUnion("kind", [
      * be controlled by its scripts (Photos' search).
      */
     automation: z.literal(true).optional(),
+    /**
+     * A folder ask whose target is one file directly in the home folder,
+     * which no card asks for whole: a yes opens that file alone.
+     */
+    file: z.literal(true).optional(),
     kind: z.literal("permission"),
     on: SessionMessageDataPart.PermissionOnSchema,
     /** The waited-on page as it was when the agent asked, for the card and the note that answers it. */

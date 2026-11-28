@@ -1,4 +1,5 @@
 import { isFreshAsk } from "@instrument-org/shared";
+import nodePath from "node:path";
 import { ORPCError } from "@orpc/server";
 
 import { type WorkspaceActorRef } from "../../machines/workspace";
@@ -56,7 +57,7 @@ import {
 import { isWorking } from "./activity";
 import { listChatIds } from "./chat-records";
 import { chatAskStatesOf } from "./chats";
-import { grantFolder } from "./grants";
+import { grantFile, grantFolder } from "./grants";
 import { wakeChatForApp } from "./wake";
 import { enqueueWake, saveNote, type WakePart } from "./wake-queue";
 import { askWindow } from "./window-tab";
@@ -387,14 +388,17 @@ async function carryOut(
   if (ask.on === "admin") {
     return { look: startAdminRun(chatId, ask, answer, workspaceRef) };
   }
+  const home = "home" in answer && answer.home === true;
   try {
-    await grant(chatId, ask, answer.decision);
+    await grant(chatId, ask, answer.decision, home);
   } catch (error) {
     await failTaken(chatId, ask.id, answer, error);
     throw error;
   }
   // Wrapped, so awaiting the carrying out does not wait for the look.
-  return { look: startLook(chatId, ask, answer.decision, workspaceRef) };
+  return {
+    look: startLook(chatId, ask, answer.decision, workspaceRef, home),
+  };
 }
 
 /**
@@ -501,6 +505,8 @@ function startLook(
   ask: PermissionAskRecord,
   decision: "allowed" | "always",
   workspaceRef: WorkspaceActorRef,
+  /** The yes was to the whole home folder, given on a card for one file in it. */
+  home = false,
 ): Promise<void> {
   const running = looks.get(ask.id);
   if (running) {
@@ -550,6 +556,8 @@ function startLook(
             stage: closedStage(
               permissionOutcome({
                 answer: decision,
+                ...(ask.file && { file: true }),
+                ...(home && { home: true }),
                 kind: ask.on,
                 target: ask.target,
                 ...(from === "windows-blocked" && {
@@ -1069,6 +1077,8 @@ export async function answerAsk(
   askId: string,
   decision: PermissionDecision,
   workspaceRef: WorkspaceActorRef,
+  /** A yes to the whole home folder, on a card asking for one file in it. */
+  home = false,
 ): Promise<void> {
   const state = (await chatAskStates(chatId)).find(
     ({ ask, live }) => live && ask.id === askId,
@@ -1088,6 +1098,17 @@ export async function answerAsk(
   if (ask.on === "admin" && decision === "always") {
     throw new ORPCError("BAD_REQUEST", {
       message: "A command can only be allowed to run once.",
+    });
+  }
+  // A file is opened in this chat alone, and so is the home folder.
+  if (ask.on === "folder" && ask.file && decision === "always") {
+    throw new ORPCError("BAD_REQUEST", {
+      message: "A file can only be allowed in this chat.",
+    });
+  }
+  if (home && !(ask.on === "folder" && ask.file && decision === "allowed")) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: "Only a card for a file in the home folder can allow it whole.",
     });
   }
   if (ask.on !== "admin" && isAdminOnlyDecision(decision)) {
@@ -1113,7 +1134,11 @@ export async function answerAsk(
           : `That request needs answering on ${await computerName(ask.device)}.`,
       });
     }
-    await appendAnswer(chatId, askId, { decision, kind: "permission" });
+    await appendAnswer(chatId, askId, {
+      decision,
+      ...(home && { home: true }),
+      kind: "permission",
+    });
     return;
   }
   // A yes on an ask waiting on the system is the system's to answer; the
@@ -1127,7 +1152,11 @@ export async function answerAsk(
   const joins = ask.stage.is === "taken" && yes;
   const given = joins
     ? undefined
-    : await appendAnswer(chatId, askId, { decision, kind: "permission" });
+    : await appendAnswer(chatId, askId, {
+        decision,
+        ...(home && { home: true }),
+        kind: "permission",
+      });
   await driveAsks(chatId, workspaceRef);
   // A yes joining one already under way waits for its look, and its wake.
   const running = yes ? looks.get(askId) : undefined;
@@ -1337,17 +1366,35 @@ export function withFolderLevel(
   };
 }
 
-/** Lets the chat use what the ask is for, and every chat with Always allow. */
+/**
+ * Lets the chat use what the ask is for, and every chat with Always allow.
+ * A card for one file directly in the home folder opens that file alone in
+ * this chat, and with `home` the whole home folder too; the places in it
+ * keep their own rules.
+ */
 async function grant(
   chatId: ChatId,
   ask: PermissionAskRecord,
   decision: "allowed" | "always",
+  home = false,
 ): Promise<void> {
   const { on, target } = ask;
   if (on === "page" || on === "admin") {
     return;
   }
   await setDenied(chatId, on, target, false);
+  if (on === "folder" && ask.file) {
+    await grantFile({ chatId, path: target, source: "card" });
+    if (home) {
+      // The folder the file is directly in.
+      await grantFolder({
+        chatId,
+        path: nodePath.dirname(target),
+        source: "card",
+      });
+    }
+    return;
+  }
   if (on === "folder") {
     await grantFolder({ chatId, path: target, source: "card" });
     if (decision === "always") {
@@ -1392,6 +1439,10 @@ async function macosKeepsOut(
   Exclude<SystemWait, "macos-asking" | "windows-blocked"> | undefined
 > {
   if (process.platform !== "darwin") {
+    return undefined;
+  }
+  // The home folder's own files are no folder macOS guards.
+  if (ask.on === "folder" && ask.file) {
     return undefined;
   }
   if (ask.on === "folder") {

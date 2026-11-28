@@ -1406,6 +1406,10 @@ export namespace SessionMessageDataPart {
       "ran-by-hand",
       "without-admin",
     ]),
+    /** The folder ask was for one file directly in the home folder, which `target` names. */
+    file: z.literal(true).optional(),
+    /** The yes was to the whole home folder, the file asked for included. */
+    home: z.literal(true).optional(),
     kind: PermissionOnSchema,
     /** A waited-on page as it stood when answered. */
     page: z.object({ title: z.string(), url: z.string() }).optional(),

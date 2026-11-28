@@ -388,6 +388,90 @@ describe("permissions.answer", () => {
       "using Contacts needs the person's yes first.",
     );
   });
+  describe("a card for one file directly in the home folder", () => {
+    const home = "/Users/me";
+    const notes = `${home}/notes.txt`;
+    async function fileCard() {
+      const { chatId, own } = await chatWithTask();
+      await recordAsk({ chatId, sessionId: own }, "folder", notes, {
+        file: true,
+      });
+      const [card] = await openAsks(chatId);
+      expect(card).toMatchObject({ file: true, kind: "folder", target: notes });
+      return { card, chatId, own };
+    }
+
+    it("opens that file alone in the chat", async () => {
+      const { card, chatId, own } = await fileCard();
+      const sentBefore = sent.length;
+
+      await call(
+        permissions.answer,
+        { askId: card?.id ?? "", decision: "allowed", id: chatId },
+        { context: context() },
+      );
+
+      expect(await chatGrants(chatId)).toEqual([
+        expect.objectContaining({ kind: "file", path: notes, source: "card" }),
+      ]);
+      expect(wokenSince(sentBefore)).toEqual([
+        { answer: ["allowed"], sessionId: own },
+      ]);
+    });
+
+    it("opens the whole home folder too on the home folder's choice", async () => {
+      const { card, chatId } = await fileCard();
+
+      await call(
+        permissions.answer,
+        { askId: card?.id ?? "", decision: "allowed", home: true, id: chatId },
+        { context: context() },
+      );
+
+      const grants = await chatGrants(chatId);
+      expect(grants).toEqual([
+        expect.objectContaining({ kind: "file", path: notes, source: "card" }),
+        expect.objectContaining({ path: home, source: "card" }),
+      ]);
+      expect(grants[1]?.kind).toBeUndefined();
+      expect((await readPermissionSettings()).folders).toEqual([]);
+    });
+
+    it("refuses Always allow for a file", async () => {
+      const { card, chatId } = await fileCard();
+
+      await expect(
+        call(
+          permissions.answer,
+          { askId: card?.id ?? "", decision: "always", id: chatId },
+          { context: context() },
+        ),
+      ).rejects.toThrow("A file can only be allowed in this chat.");
+      expect(await chatGrants(chatId)).toEqual([]);
+    });
+
+    it("refuses the home folder's choice on a folder's card", async () => {
+      const { chatId, own } = await chatWithTask();
+      await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+      const [card] = await openAsks(chatId);
+
+      await expect(
+        call(
+          permissions.answer,
+          {
+            askId: card?.id ?? "",
+            decision: "allowed",
+            home: true,
+            id: chatId,
+          },
+          { context: context() },
+        ),
+      ).rejects.toThrow(
+        "Only a card for a file in the home folder can allow it whole.",
+      );
+    });
+  });
+
   it("wakes the askers of a declined card when the refusal cannot be kept", async () => {
     const { chatId, own, task } = await chatWithTask();
     await recordAsk({ chatId, sessionId: task }, "folder", "/Users/me/Pantry");
@@ -1366,8 +1450,8 @@ describe("permissions.answer", () => {
         ({ id }) => id === task,
       );
       expect(
-        history?.messages.flatMap((message) =>
-          message.parts.flatMap((part) =>
+        history?.messages.flatMap((entry) =>
+          entry.parts.flatMap((part) =>
             part.type === "data-permissionAnswer"
               ? [{ answer: part.data.answer, ask: part.data.ask }]
               : [],
@@ -1395,8 +1479,8 @@ describe("permissions.answer", () => {
       expect(wokenSince(sentBefore)).toEqual([]);
       const notes = (await owner().read(chatId)).chat.sessions
         .find(({ id }) => id === task)
-        ?.messages.filter((message) =>
-          message.parts.some((part) => part.type === "data-permissionAnswer"),
+        ?.messages.filter((entry) =>
+          entry.parts.some((part) => part.type === "data-permissionAnswer"),
         );
       expect(notes).toHaveLength(1);
     });
@@ -1498,8 +1582,8 @@ describe("permissions.answer", () => {
       expect(sent.slice(sentBefore)).toEqual([]);
       const notes = (await owner().read(chatId)).chat.sessions
         .find(({ id }) => id === task)
-        ?.messages.filter((message) =>
-          message.parts.some((part) => part.type === "data-permissionAnswer"),
+        ?.messages.filter((entry) =>
+          entry.parts.some((part) => part.type === "data-permissionAnswer"),
         );
       expect(notes).toHaveLength(1);
     });

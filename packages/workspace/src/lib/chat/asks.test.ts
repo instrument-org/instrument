@@ -111,21 +111,28 @@ it("stops counting a session as waiting once it asks with a call that ends its t
   ]);
 });
 
-it("never asks for the home folder whole", () => {
+it("never asks for the home folder whole, and asks for a file directly in it alone", () => {
   const home = os.homedir();
-  const refusal = ruleRefusal({
-    hostPath: path.join(home, "notes.md"),
-    op: "write",
-    rules: {
-      ...rulesFor({ home, settings }),
-      asker: {
-        chatId: ChatIdSchema.parse("asks-test"),
-        sessionId: StoreId.newSessionId(),
+  const refusalFor = (hostPath: string, isDirectory: boolean) =>
+    ruleRefusal({
+      hostPath,
+      isDirectory,
+      op: "write",
+      rules: {
+        ...rulesFor({ home, settings }),
+        asker: {
+          chatId: ChatIdSchema.parse("asks-test"),
+          sessionId: StoreId.newSessionId(),
+        },
       },
-    },
-    spell: (hostPath) => hostPath,
-  });
-  expect(refusal).toMatch(/which can't be asked for whole\./);
+      spell: (hostPath) => hostPath.replace(home, "~"),
+    });
+  expect(refusalFor(home, true)).toBe(
+    `"~" is the home folder, which can't be asked for whole. You can already list it and read the files directly in it. To look inside one of its folders that asks first, such as "~/Documents", "~/Desktop" or "~/Downloads", ask for that one. If none of them is likely, call pick_files.`,
+  );
+  expect(refusalFor(path.join(home, "notes.md"), false)).toBe(
+    `"~/notes.md" needs the person's yes. If the work needs it, ask for "~/notes.md" with ask_permission.`,
+  );
 });
 
 it.each([

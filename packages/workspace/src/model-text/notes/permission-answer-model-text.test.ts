@@ -21,6 +21,25 @@ describe("permissionAnswerModelNote", () => {
       },
       "The person let Instrument through Windows ransomware protection for the folder C:/Users/windows-user/Documents.",
     ],
+    [
+      {
+        answer: "allowed",
+        file: true,
+        kind: "folder",
+        target: "/Users/mac-user/notes.txt",
+      },
+      "The person allowed the file /Users/mac-user/notes.txt in this chat.",
+    ],
+    [
+      {
+        answer: "allowed",
+        file: true,
+        home: true,
+        kind: "folder",
+        target: "/Users/mac-user/notes.txt",
+      },
+      "The person allowed their whole home folder in this chat, /Users/mac-user/notes.txt included. The folders in it that ask first still ask.",
+    ],
   ] as const)("tells who let the app in: %o", (data, said) => {
     expect(permissionAnswerModelNote(data)).toContain(said);
   });
@@ -31,6 +50,15 @@ describe("permissionAnswerModelNote", () => {
     [
       { answer: "declined", kind: "folder", target: "/Users/mac-user/Pantry" },
       "The person said not now to the folder /Users/mac-user/Pantry. If you needed only a file or a few in it, call pick_files now so they can choose those themselves, rather than asking in words. Otherwise carry on without it",
+    ],
+    [
+      {
+        answer: "declined",
+        file: true,
+        kind: "folder",
+        target: "/Users/mac-user/notes.txt",
+      },
+      "The person said not now to the file /Users/mac-user/notes.txt. Carry on without it",
     ],
     [
       { answer: "declined", kind: "app", target: "Mail", through: "macos" },

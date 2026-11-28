@@ -600,6 +600,80 @@ describe.runIf(seatbeltAvailable())("a wrapped command on this Mac", () => {
   });
 });
 
+describe.runIf(seatbeltAvailable())(
+  "a card's yes in the home folder on this Mac",
+  () => {
+    const home = realpathSync(
+      mkdtempSync(path.join(os.tmpdir(), "native-sandbox-home-")),
+    );
+    const documents = path.join(home, "Documents");
+    const keys = path.join(home, ".ssh");
+    const startup = path.join(home, ".zshrc");
+    mkdirSync(documents);
+    mkdirSync(keys);
+    const notes = path.join(home, "notes.txt");
+    for (const file of [
+      notes,
+      `${notes}_backup`,
+      path.join(documents, "a.md"),
+      path.join(keys, "config"),
+      startup,
+    ]) {
+      writeFileSync(file, "x");
+    }
+    const places: Rule[] = [
+      { level: "ask", path: documents, place: "documents", source: "place" },
+      { level: "ask", path: keys, place: "passwords", source: "place" },
+      { level: "never", path: startup, source: "system" },
+    ];
+    const fileOnly = reachOver(home, [
+      ...places,
+      { file: true, level: "allow", path: notes, source: "grant" },
+    ]);
+    const wholeHome = reachOver(home, [
+      ...places,
+      { level: "allow", path: home, source: "grant" },
+    ]);
+
+    async function append(reach: NativeReach, target: string) {
+      const spawned = wrapNativeCommand(
+        "/bin/sh",
+        ["-c", `echo y >> '${target}'`],
+        reach,
+      );
+      return (await execa(spawned.file, argsOf(spawned), { reject: false }))
+        .exitCode === 0
+        ? "changed"
+        : "refused";
+    }
+
+    it.each([
+      ["the file", notes, "changed"],
+      ["a file whose name starts with it", `${notes}_backup`, "refused"],
+      ["a new file beside it", path.join(home, "new.txt"), "refused"],
+      ["a file in a place that asks", path.join(documents, "a.md"), "refused"],
+    ])(
+      "with one file allowed, appends to %s: %s",
+      async (_name, target, result) => {
+        expect(await append(fileOnly, target)).toBe(result);
+      },
+    );
+
+    it.each([
+      ["a file directly in it", notes, "changed"],
+      ["a new file directly in it", path.join(home, "new.txt"), "changed"],
+      ["a file in a place that asks", path.join(documents, "a.md"), "refused"],
+      ["a sign-in folder", path.join(keys, "config"), "refused"],
+      ["a startup file", startup, "refused"],
+    ])(
+      "with the home folder allowed, appends to %s: %s",
+      async (_name, target, result) => {
+        expect(await append(wholeHome, target)).toBe(result);
+      },
+    );
+  },
+);
+
 describe.runIf(seatbeltAvailable())("a listed place on this Mac", () => {
   const home = realpathSync(
     mkdtempSync(path.join(os.tmpdir(), "native-sandbox-listed-")),
@@ -968,6 +1042,27 @@ describe.skipIf(onWindows)("bwrapArgs", () => {
     for (const link of planted) {
       rmSync(link, { force: true });
     }
+    rmSync(home, { force: true, recursive: true });
+  });
+
+  it("binds the home folder writable on a card's yes, with the places in it still closed", () => {
+    const home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "bwrap-")));
+    const documents = path.join(home, "Documents");
+    const keys = path.join(home, ".ssh");
+    mkdirSync(documents);
+    mkdirSync(keys);
+    const args = bwrapArgs(
+      reachOver(home, [
+        { level: "ask", path: documents, place: "documents", source: "place" },
+        { level: "ask", path: keys, place: "passwords", source: "place" },
+        { level: "allow", path: home, source: "grant" },
+      ]),
+    ).join(" ");
+    const bound = args.indexOf(`--bind ${home} ${home}`);
+    expect(bound).toBeGreaterThan(-1);
+    expect(args.indexOf(`--tmpfs ${documents}`)).toBeGreaterThan(bound);
+    expect(args.indexOf(`--tmpfs ${keys}`)).toBeGreaterThan(bound);
+    expect(args).not.toContain(`--ro-bind ${home} ${home}`);
     rmSync(home, { force: true, recursive: true });
   });
 

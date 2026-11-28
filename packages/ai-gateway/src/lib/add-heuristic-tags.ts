@@ -38,7 +38,9 @@ const DEFAULT_MODELS_BY_CONFIG_TYPE: Partial<
   cerebras: /^gpt-oss-120b$/,
   "chatgpt-account": GPT_SOL,
   "claude-account": /^claude-sonnet-/,
-  google: /^gemini-\d+(?:\.\d+)?-flash$/,
+  // Gemini 3 led with Flash; Gemini 4 names its models for elements, and Neon
+  // is the one Google puts forward for coding and agent work.
+  google: /^gemini-\d+(?:\.\d+)?-(?:flash|neon)$/,
   "grok-account": GROK_RELEASE,
   groq: /^gpt-oss-120b$/,
   openai: GPT_SOL,
@@ -98,6 +100,13 @@ const RECOMMENDED_FLOORS: [prefix: string, floor: number][] = [
 ];
 
 /**
+ * Releases their author has replaced with a sibling it does not number as a
+ * later version, which `demoteSupersededModels` cannot read off the id: Google
+ * names each Gemini 4 model for an element, and Neon replaced Argon.
+ */
+const REPLACED_BY_A_SIBLING = new Set(["gemini-4-argon"]);
+
+/**
  * Lines this app can drive a coding turn with whatever version they name, which
  * is how an alias carrying no release at all (`claude-opus-latest`) stays
  * usable instead of reading as a model we cannot run.
@@ -129,6 +138,10 @@ export function addHeuristicTags(
   const dynamicTags = getDynamicTags(canonicalId);
 
   let tags = [...model.tags, ...dynamicTags, ...staticTags];
+
+  if (REPLACED_BY_A_SIBLING.has(canonicalId)) {
+    tags = tags.filter((tag) => tag !== "recommended");
+  }
 
   if (isLegacy(canonicalId)) {
     tags = [...tags.filter((tag) => tag !== "recommended"), "legacy"];

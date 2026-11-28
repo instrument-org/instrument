@@ -118,6 +118,8 @@ describe("addHeuristicTags", () => {
     { expected: ["coding", "recommended"], modelId: "gemini-3.5-flash" },
     { expected: ["coding", "recommended"], modelId: "gemini-3.7-flash" },
     { expected: ["coding", "recommended"], modelId: "gemini-4" },
+    { expected: ["coding", "recommended"], modelId: "gemini-4-neon" },
+    { expected: ["coding"], modelId: "gemini-4-argon" },
     { expected: [], modelId: "grok-3" },
     { expected: [], modelId: "grok-4" },
     { expected: [], modelId: "grok-4.3" },
@@ -287,6 +289,8 @@ describe("addHeuristicTags", () => {
     expect(tagsOf("google/gemini-3.8-flash")).toContain("default");
     expect(tagsOf("google/gemini-3.8-flash-tts")).not.toContain("default");
     expect(tagsOf("google/gemini-3.5-flash-lite")).not.toContain("default");
+    expect(tagsOf("google/gemini-4-neon")).toContain("default");
+    expect(tagsOf("google/gemini-4-hydrogen")).not.toContain("default");
   });
 
   it.each([
@@ -414,6 +418,18 @@ describe("the default a provider's list leads with", () => {
         "gemini-3.8-flash-tts",
       ],
       expected: "gemini-3.8-flash",
+      type: "google",
+    },
+    {
+      ids: [
+        "gemini-3.7-pro",
+        "gemini-3.8-flash",
+        "gemini-4-argon",
+        "gemini-4-carbon",
+        "gemini-4-hydrogen",
+        "gemini-4-neon",
+      ],
+      expected: "gemini-4-neon",
       type: "google",
     },
   ] as const)("on $type is $expected alone", ({ expected, ids, type }) => {

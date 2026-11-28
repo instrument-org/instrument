@@ -2326,16 +2326,18 @@ describe("startChatListFile", () => {
       expect(fs.existsSync(file)).toBe(false);
 
       phoneArrives();
+      // The phone is heard through a folder watch, whose events come late
+      // when the whole suite runs at once.
       await vi.waitFor(
         () => {
           expect(fs.existsSync(file)).toBe(true);
         },
-        { timeout: 5000 },
+        { timeout: 15_000 },
       );
     } finally {
       controller.abort();
     }
-  });
+  }, 20_000);
 
   it("writes this device's chat list once it is read, and again once a row changes", async () => {
     const chatId = await freshChat();

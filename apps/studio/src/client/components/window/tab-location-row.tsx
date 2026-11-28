@@ -566,7 +566,7 @@ function Field({
       );
     const part = open ? (
       <button
-        className="flex cursor-default items-center rounded px-1 py-0.5 text-muted-foreground group-hover/field:text-foreground/70 hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground"
+        className="flex cursor-default items-center rounded px-1 py-0.5 text-muted-foreground hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground"
         onAuxClick={gestures?.onAuxClick}
         onClick={(event) => {
           // A click with Command or Shift opens the part in a tab of its
@@ -602,8 +602,7 @@ function Field({
         className={cn(
           "flex items-center px-1 select-text",
           isCount && "rounded-md bg-foreground/8 font-medium",
-          // A part with nowhere to go, before the last, is a place
-          // the window cannot open: it reads as the lead it is.
+          // Every part above where you are is quiet.
           !isHere && "text-muted-foreground",
           menu && "rounded data-[state=open]:bg-foreground/8",
         )}
@@ -620,6 +619,7 @@ function Field({
       part
     );
   };
+  const isPath = location.kind === "file" || location.kind === "folder";
   return (
     <>
       {chip ? (
@@ -633,18 +633,17 @@ function Field({
         className="-mx-1 flex-1"
         // A file's or folder's name loses its middle, as the Finder cuts
         // one; a title keeps its start.
-        cutsAtEnd={() => location.kind !== "file" && location.kind !== "folder"}
+        cutsAtEnd={() => !isPath}
+        // A path's folders are names alone, the chip or the lead mark being
+        // its one mark, so they fold into ··· rather than to marks.
+        foldsUnmarked={isPath}
         labelClassName="px-1"
         labels={crumbs.map((crumb) => crumb.label)}
-        mark={(at) => {
-          const crumb = crumbs[at];
-          if (at === crumbs.length - 1) {
-            return itemMark;
-          }
-          return crumb?.path === undefined ? null : (
-            <FolderMark path={crumb.path} />
-          );
-        }}
+        mark={(at) => (at === crumbs.length - 1 ? itemMark : null)}
+        // Where you are reads loud, every folder above it quiet.
+        nameClassName={(at) =>
+          isPath && at === crumbs.length - 1 ? "font-medium" : undefined
+        }
         part={(at, content) => {
           const crumb = crumbs[at];
           return crumb ? crumbAt(crumb, at, content) : null;
@@ -831,9 +830,9 @@ function FieldChip({
 
 /**
  * The location's own mark where it sits beside its name: the app's icon, the
- * file's or folder's mark, still dragged out from there, a task's box, and a
- * stack for several picked. The top of the computer has none, and nor does a
- * place the chip already marks (a chat, a built-in page).
+ * file's mark, still dragged out from there, a task's box, and a stack for
+ * several picked. A folder has none, being a name in a trail of names, and
+ * nor does a place the chip already marks (a chat, a built-in page).
  */
 function locationItemMark(location: TabLocation): ReactNode {
   if (
@@ -846,12 +845,9 @@ function locationItemMark(location: TabLocation): ReactNode {
     return null;
   }
   if (location.kind === "folder") {
-    if (location.path === COMPUTER_ROOT) {
-      return null;
-    }
-    if (location.picked !== undefined) {
-      return <FilesIcon className="size-3.5 shrink-0 text-muted-foreground" />;
-    }
+    return location.picked === undefined ? null : (
+      <FilesIcon className="size-3.5 shrink-0 text-muted-foreground" />
+    );
   }
   return <LocationMark location={location} />;
 }

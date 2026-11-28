@@ -49,4 +49,32 @@ describe("fitTrail", () => {
     });
     expect(fits[0]?.kind).not.toBe("folded");
   });
+
+  // The same folders with no marks: each an 8px pad and its name, folding
+  // into one 20px ··· between two separators.
+  const unmarked = sizes.map(() => ({ gap: 0, markOnly: 8, name: 100 }));
+  it.each([
+    [600, "whole, whole, whole, whole, whole"],
+    [400, "cut 55, cut 55, cut 55, cut 55, whole"],
+    // The middle folds into one ···, which costs a separator less per fold.
+    [300, "cut 63, folded, folded, cut 63, whole"],
+    [230, "folded, folded, folded, cut 74, whole"],
+    [150, "folded, folded, folded, folded, whole"],
+    [100, "folded, folded, folded, folded, cut 62"],
+  ])("with no marks, at %ipx: %s", (width, expected) => {
+    expect(
+      fitTrail(unmarked, {
+        ellipsis: 20,
+        floor: 40,
+        hasMark: unmarked.map(() => false),
+        reserve: 0,
+        separator: 10,
+        width,
+      })
+        .map((fit) =>
+          fit.kind === "cut" ? `cut ${Math.round(fit.width)}` : fit.kind,
+        )
+        .join(", "),
+    ).toBe(expected);
+  });
 });

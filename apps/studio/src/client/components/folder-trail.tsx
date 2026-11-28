@@ -1,5 +1,4 @@
 import { FoldingTrail } from "@/client/components/window/folding-trail";
-import { FolderMark } from "@/client/components/window/folder-mark";
 import { isInside } from "@/client/components/window/host-path";
 import { locationCrumbs } from "@/client/components/window/tab-location";
 import {
@@ -63,7 +62,7 @@ async function copyText(text: string) {
 /**
  * What can be done to one folder along a path: opening it, showing it in
  * the system's file manager when Files is what opens it, and copying its
- * path, named, since a folded part shows only its mark.
+ * path, named, since a folded part shows only ···.
  */
 function FolderPartMenu({
   hostPath,
@@ -108,9 +107,10 @@ const BREAK_AFTER = /(?<=[-_.\s])/;
 /**
  * A folder's path as a person reads it, the way Files' location bar names
  * it: from the place it is in (iCloud Drive, a disk, or the home folder by
- * its own name), then each folder, each with its mark and carets between.
- * Always one line: short of room it gives way as the Finder's path bar does
- * (`FoldingTrail`), and pointing at a folder shows its whole name. `wrap`
+ * its own name), then each folder, with carets between and no mark on any:
+ * what it sits in has the one mark. Always one line: short of room it gives
+ * way as the Finder's path bar does (`FoldingTrail`), the folders in its
+ * middle folding into ···, and pointing at a folder shows its whole name. `wrap`
  * shows the whole of it instead, onto as many lines as it takes, for a place
  * whose point is to say where something is (Info, Activity's details).
  */
@@ -215,13 +215,9 @@ export function FolderTrail({
     >
       <FoldingTrail
         className="flex-1"
+        foldsUnmarked
         labels={labels}
-        mark={(at) => {
-          const crumbPath = crumbs[at]?.path;
-          return crumbPath === undefined ? null : (
-            <FolderMark path={crumbPath} />
-          );
-        }}
+        mark={() => null}
         onShortChange={setIsShort}
         part={(at, content) => {
           const crumbPath = crumbs[at]?.path;

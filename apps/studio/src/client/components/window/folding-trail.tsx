@@ -90,37 +90,95 @@ function foldStages(count: number) {
   return stages;
 }
 
+/** What a trail's parts are measured with, beyond each part's own size. */
+type TrailMeasure = {
+  /** The width of the ··· a run of folded parts with no mark shows, or none, when such a part never folds. */
+  ellipsis?: number | undefined;
+  hasMark: boolean[];
+  separator: number;
+};
+
+/** The width a part's name is shown at. */
+function shownWidth(fit: PartFit, size: PartSize) {
+  if (fit.kind === "whole") {
+    return size.name;
+  }
+  return fit.kind === "cut" ? fit.width : 0;
+}
+
+/**
+ * Whether the part at `index` is folded with no mark of its own, and so is
+ * drawn as part of a ··· rather than as itself.
+ */
+function foldsAway(fits: PartFit[], hasMark: boolean[], index: number) {
+  return fits[index]?.kind === "folded" && hasMark[index] !== true;
+}
+
+/**
+ * The width the parts take shown as `fits` say, the separators between them
+ * included: a folded part is its mark, and each run of folded parts with no
+ * mark one ··· between two separators.
+ */
+function trailWidth(
+  sizes: PartSize[],
+  fits: PartFit[],
+  { ellipsis = 0, hasMark, separator }: TrailMeasure,
+) {
+  return sizes.reduce((total, size, index) => {
+    const before = index > 0 ? separator : 0;
+    const fit = fits[index] ?? { kind: "whole" };
+    if (foldsAway(fits, hasMark, index)) {
+      return index > 0 && foldsAway(fits, hasMark, index - 1)
+        ? total
+        : total + before + ellipsis;
+    }
+    return (
+      total +
+      before +
+      size.markOnly +
+      (fit.kind === "folded" ? 0 : size.gap + shownWidth(fit, size))
+    );
+  }, 0);
+}
+
 /**
  * How each part is shown in `width` pixels: names shortened first, longest
- * first, then folded to their marks stage by stage, then the last name cut.
- * A part with no mark never folds.
+ * first, then folded stage by stage, then the last name cut. A part folds to
+ * its mark, and with no mark into a ··· it shares with the folded parts
+ * beside it, or, with no `ellipsis` to measure that by, never folds.
  */
 export function fitTrail(
   sizes: PartSize[],
   {
+    ellipsis,
     floor,
     hasMark,
     reserve,
     separator,
     width,
-  }: {
+  }: TrailMeasure & {
     /** The narrowest a name is cut to before its part folds. */
     floor: number;
-    hasMark: boolean[];
     reserve: number;
-    separator: number;
     width: number;
   },
 ): PartFit[] {
   const count = sizes.length;
   const last = count - 1;
-  const room = width - reserve - separator * Math.max(0, count - 1);
+  const room = width - reserve;
+  const measure = { ellipsis, hasMark, separator };
+  const folds = (index: number) =>
+    hasMark[index] === true || ellipsis !== undefined;
+  const nameless: PartFit = { kind: "cut", width: 0 };
   for (const stage of foldStages(count)) {
-    const folded = new Set(stage.filter((index) => hasMark[index]));
-    const fixed = sizes.reduce(
-      (total, size, index) =>
-        total + size.markOnly + (folded.has(index) ? 0 : size.gap),
-      0,
+    const folded = new Set(stage.filter(folds));
+    // Everything but the names: marks, gaps, separators and the ···.
+    const fixed = trailWidth(
+      sizes,
+      sizes.map((_, index) =>
+        folded.has(index) ? { kind: "folded" } : nameless,
+      ),
+      measure,
     );
     const lastName = sizes[last]?.name ?? 0;
     const shrinking = sizes
@@ -145,27 +203,23 @@ export function fitTrail(
     }
   }
   // Everything that folds has folded: the last name takes what is left.
-  const folded = new Set(
-    foldStages(count)
-      .at(-1)
-      ?.filter((index) => hasMark[index]),
-  );
-  const others = sizes.reduce(
-    (total, size, index) =>
-      index === last
-        ? total
-        : total +
-          size.markOnly +
-          (folded.has(index) ? 0 : size.gap + Math.min(size.name, floor)),
-    0,
+  const folded = new Set(foldStages(count).at(-1)?.filter(folds));
+  const others = trailWidth(
+    sizes,
+    sizes.map((size, index): PartFit => {
+      if (index === last) {
+        return nameless;
+      }
+      return folded.has(index)
+        ? { kind: "folded" }
+        : { kind: "cut", width: Math.min(size.name, floor) };
+    }),
+    measure,
   );
   const lastSize = sizes[last];
   return sizes.map((size, index) => {
     if (index === last && lastSize) {
-      const given = Math.max(
-        Math.min(lastSize.name, floor),
-        room - others - lastSize.markOnly - lastSize.gap,
-      );
+      const given = Math.max(Math.min(lastSize.name, floor), room - others);
       return given < lastSize.name
         ? { kind: "cut", width: given }
         : { kind: "whole" };
@@ -179,58 +233,38 @@ export function fitTrail(
   });
 }
 
-/** The width a part's name is shown at. */
-function shownWidth(fit: PartFit, size: PartSize) {
-  if (fit.kind === "whole") {
-    return size.name;
-  }
-  return fit.kind === "cut" ? fit.width : 0;
-}
-
 /**
- * How each part is shown while the one at `pointed` shows its whole name:
- * the last name gives up the room it grows by, down to the floor, so the
+ * How each part is shown while the ones in `pointed` show their whole names:
+ * the last name gives up the room they grow by, down to the floor, so the
  * trail's end stays in its box. The parts before it keep their widths, so
  * nothing moves under the pointer.
  */
 function fitPointed(
   fits: PartFit[],
   sizes: PartSize[],
-  pointed: number,
+  pointed: Set<number>,
   {
     floor,
     reserve,
-    separator,
     width,
-  }: { floor: number; reserve: number; separator: number; width: number },
+    ...measure
+  }: TrailMeasure & { floor: number; reserve: number; width: number },
 ): PartFit[] {
   const last = sizes.length - 1;
   const lastSize = sizes[last];
   const lastFit = fits[last];
-  const pointedSize = sizes[pointed];
-  const pointedFit = fits[pointed];
-  if (
-    pointed === last ||
-    !lastSize ||
-    !lastFit ||
-    !pointedSize ||
-    !pointedFit
-  ) {
+  if (pointed.size === 0 || pointed.has(last) || !lastSize || !lastFit) {
     return fits;
   }
-  const shown = (fit: PartFit, size: PartSize) =>
-    size.markOnly +
-    (fit.kind === "folded" ? 0 : size.gap + shownWidth(fit, size));
-  const used = sizes.reduce(
-    (total, size, index) =>
-      total + shown(fits[index] ?? { kind: "whole" }, size),
-    reserve + separator * last,
-  );
+  const used = reserve + trailWidth(sizes, fits, measure);
   const grows =
-    pointedSize.markOnly +
-    pointedSize.gap +
-    pointedSize.name -
-    shown(pointedFit, pointedSize);
+    reserve +
+    trailWidth(
+      sizes,
+      fits.map((fit, index) => (pointed.has(index) ? { kind: "whole" } : fit)),
+      measure,
+    ) -
+    used;
   const lastWidth = shownWidth(lastFit, lastSize);
   const given = Math.max(
     Math.min(lastSize.name, floor),
@@ -243,28 +277,35 @@ function fitPointed(
     : fits;
 }
 
+/** What a run of folded parts with no mark shows in their place. */
+const ELLIPSIS = "···";
+
 /**
  * A trail of names on one line, a path or the parts of a place, that gives
  * way the way a folder window's path bar does as its box narrows: the names
  * shorten first, cut in their middles, longest first; then every folder
- * between the first and the one before the last folds to its mark at once,
- * then the first, then the one before the last, so the marks still count the
- * folders; and last of all the last name is cut. Pointing at a part shows its
- * whole name in place, growing out of its mark or its cut, and the last name
- * gives up the room it takes.
+ * between the first and the one before the last folds at once, then the
+ * first, then the one before the last; and last of all the last name is cut.
+ * A part with a mark folds to it, so the marks still count the folders; with
+ * `foldsUnmarked`, the parts with none fold together into one ···. Pointing
+ * at a part shows its whole name in place, growing out of its mark or its
+ * cut, and pointing at a ··· shows the names it stands for until the pointer
+ * leaves the trail; the last name gives up the room they take.
  *
- * Each part is its mark (`mark`, which may be none, and then it never folds)
- * and its name, wrapped by `part` in whatever it is pressed as, with the
- * separator before it when it is not the first. The parts are measured off a
- * copy drawn out of sight, so `labelClassName` is a part's padding for that
- * measure, and `reserve` is room the trail takes beyond its parts.
+ * Each part is its mark (`mark`, which may be none) and its name, wrapped by
+ * `part` in whatever it is pressed as, with the separator before it when it
+ * is not the first. The parts are measured off a copy drawn out of sight, so
+ * `labelClassName` is a part's padding for that measure, `nameClassName` a
+ * name's own type, and `reserve` is room the trail takes beyond its parts.
  */
 export function FoldingTrail({
   className,
   cutsAtEnd,
+  foldsUnmarked = false,
   labelClassName,
   labels,
   mark,
+  nameClassName,
   onShortChange,
   part,
   reserve = 0,
@@ -273,11 +314,15 @@ export function FoldingTrail({
   className?: string;
   /** Whether a part's name, once cut, ends in an ellipsis rather than losing its middle: a title, which reads from its start. */
   cutsAtEnd?: (index: number) => boolean;
+  /** Whether parts with no mark fold too, each run of them into one ···; otherwise they never fold. */
+  foldsUnmarked?: boolean;
   /** Each part's padding, measured with its mark and name. */
   labelClassName?: string;
   labels: string[];
   /** The mark a part shows before its name, and folds to. */
   mark: (index: number) => ReactNode;
+  /** A part's name's own type, such as its weight, measured with it. */
+  nameClassName?: (index: number) => string | undefined;
   /** Told whether any part is cut or folded, each time that changes. */
   onShortChange?: (isShort: boolean) => void;
   /** The part at an index, keyed, given its mark and name, with the separator before it when it is not the first. */
@@ -290,10 +335,13 @@ export function FoldingTrail({
   const natural = useRef<HTMLSpanElement>(null);
   const trail = labels.join("/");
   const [fits, setFits] = useState<{
-    font?: TextFont;
+    /** The font each part's name is drawn in, for cutting it to a width. */
+    fonts?: TextFont[];
     /** What `fitPointed` needs to make room for a pointed part. */
     measured?: {
+      ellipsis: number | undefined;
       floor: number;
+      hasMark: boolean[];
       separator: number;
       sizes: PartSize[];
       width: number;
@@ -306,6 +354,9 @@ export function FoldingTrail({
     trail,
   });
   const [pointedAt, setPointedAt] = useState<number | null>(null);
+  // The first part of the ··· the pointer opened, which stays open until the
+  // pointer leaves the trail, so the parts after it never slide under it.
+  const [openRun, setOpenRun] = useState<number | null>(null);
   // The part whose growing or shrinking animates; a box being resized
   // follows the pointer at once.
   const [moving, setMoving] = useState<number[]>([]);
@@ -315,7 +366,6 @@ export function FoldingTrail({
     if (!element || !copy) {
       return;
     }
-    const font = fontOf(element);
     const fontSize =
       Number.parseFloat(getComputedStyle(element).fontSize) || 13;
     // Measured again on every fit: a part's mark can arrive after its name
@@ -343,22 +393,30 @@ export function FoldingTrail({
       );
       const separatorOf = copy.querySelector<HTMLElement>("[data-separator]");
       const separatorWidth = separatorOf ? layoutWidth(separatorOf) : 0;
+      const ellipsisOf = copy.querySelector<HTMLElement>("[data-ellipsis]");
       const measured = {
+        ellipsis: ellipsisOf ? layoutWidth(ellipsisOf) : undefined,
         // About four letters and the ellipsis: shorter than that, a cut
         // name says less than the folder's mark does.
         floor: fontSize * 4,
+        hasMark,
         separator: separatorWidth,
         sizes,
         width: layoutWidth(element),
       };
       setFits({
-        font,
+        fonts: crumbs.map((crumb) =>
+          fontOf(crumb.querySelector("[data-crumb-name]") ?? element),
+        ),
         measured,
-        parts: fitTrail(sizes, { ...measured, hasMark, reserve }),
-        // The copy draws one separator, and the trail one between each two
-        // parts.
+        parts: fitTrail(sizes, { ...measured, reserve }),
+        // The copy draws one separator and the ···, and the trail a
+        // separator between each two parts.
         total:
-          layoutWidth(copy) + separatorWidth * (crumbs.length - 2) + reserve,
+          layoutWidth(copy) -
+          (measured.ellipsis ?? 0) +
+          separatorWidth * (crumbs.length - 2) +
+          reserve,
         trail,
       });
     };
@@ -372,7 +430,7 @@ export function FoldingTrail({
     return () => {
       observer.disconnect();
     };
-  }, [reserve, trail]);
+  }, [foldsUnmarked, reserve, trail]);
   const current = fits.trail === trail ? fits : undefined;
   // Past the point where even the marks fit, the head of the trail goes
   // off its start, so where you are stays in view. Not while a part is
@@ -392,6 +450,18 @@ export function FoldingTrail({
   useEffect(() => {
     tellShort(isShort);
   }, [isShort]);
+  const marks = labels.map((_, index) => mark(index));
+  const hasMarks = marks.map((one) => one !== null && one !== undefined);
+  const unpointed = current?.parts ?? [];
+  const isAway = (index: number) => foldsAway(unpointed, hasMarks, index);
+  // The first part of the run of parts folded into the same ··· as this one.
+  const runStart = (index: number) => {
+    let start = index;
+    while (start > 0 && isAway(start - 1)) {
+      start -= 1;
+    }
+    return start;
+  };
   const point = (index: number | null) => {
     setMoving(
       [pointedAt, index, labels.length - 1].filter(
@@ -399,10 +469,26 @@ export function FoldingTrail({
       ),
     );
     setPointedAt(index);
+    if (index === null) {
+      setOpenRun(null);
+    } else if (isAway(index)) {
+      setOpenRun(runStart(index));
+    }
   };
+  // The parts shown whole for the pointer: the one it is on, and every part
+  // of a ··· it opened.
+  const pointed = new Set(
+    labels
+      .map((_, index) => index)
+      .filter(
+        (index) =>
+          index === pointedAt ||
+          (openRun !== null && isAway(index) && runStart(index) === openRun),
+      ),
+  );
   const parts =
-    current?.measured && pointedAt !== null
-      ? fitPointed(current.parts, current.measured.sizes, pointedAt, {
+    current?.measured && pointed.size > 0
+      ? fitPointed(current.parts, current.measured.sizes, pointed, {
           ...current.measured,
           reserve,
         })
@@ -424,16 +510,46 @@ export function FoldingTrail({
       }
     >
       {labels.map((label, index) => {
+        const isPointed = pointed.has(index);
+        if (isAway(index) && !isPointed) {
+          if (runStart(index) !== index) {
+            return null;
+          }
+          const folded = labels.filter(
+            (_, at) => at >= index && isAway(at) && runStart(at) === index,
+          );
+          return (
+            <span
+              className="flex min-w-0 shrink-0 items-center"
+              key={`${String(index)}:${ELLIPSIS}`}
+              onPointerEnter={() => {
+                point(index);
+              }}
+            >
+              {index > 0 ? separator : null}
+              <span
+                aria-hidden
+                className={cn(
+                  "flex items-center whitespace-pre text-muted-foreground",
+                  labelClassName,
+                )}
+              >
+                {ELLIPSIS}
+              </span>
+              <span className="sr-only">{folded.join(" › ")}</span>
+            </span>
+          );
+        }
         const fit = parts?.[index] ?? { kind: "whole" };
-        const isPointed = pointedAt === index;
         const isEndCut = fit.kind === "cut" && cutsAtEnd?.(index) === true;
+        const font = current?.fonts?.[index];
         const shown =
           isPointed || fit.kind === "whole" || isEndCut
             ? label
-            : fit.kind === "folded" || !current?.font
+            : fit.kind === "folded" || !font
               ? ""
-              : fitMiddle(label, fit.width - 0.5, current.font);
-        const markOf = mark(index);
+              : fitMiddle(label, fit.width - 0.5, font);
+        const markOf = marks[index];
         const content = (
           <>
             {markOf}
@@ -441,8 +557,9 @@ export function FoldingTrail({
               aria-hidden={shown === label ? undefined : true}
               className={cn(
                 "overflow-hidden whitespace-pre",
+                nameClassName?.(index),
                 isEndCut && !isPointed && "text-ellipsis",
-                markOf !== null && markOf !== undefined && "ml-1",
+                hasMarks[index] && "ml-1",
                 !isPointed && fit.kind === "folded" && "ml-0",
                 moving.includes(index) &&
                   "transition-[width,margin] duration-200 ease-out",
@@ -480,8 +597,8 @@ export function FoldingTrail({
       >
         <span className="flex w-max items-center" ref={natural}>
           {labels.map((label, index) => {
-            const markOf = mark(index);
-            const hasMark = markOf !== null && markOf !== undefined;
+            const markOf = marks[index];
+            const hasMark = hasMarks[index] === true;
             return (
               <span
                 className={cn("flex items-center", labelClassName)}
@@ -494,7 +611,11 @@ export function FoldingTrail({
                   </span>
                 ) : null}
                 <span
-                  className={cn("whitespace-pre", hasMark && "ml-1")}
+                  className={cn(
+                    "whitespace-pre",
+                    nameClassName?.(index),
+                    hasMark && "ml-1",
+                  )}
                   data-crumb-name=""
                 >
                   {label}
@@ -505,6 +626,14 @@ export function FoldingTrail({
           <span className="flex" data-separator="">
             {separator}
           </span>
+          {foldsUnmarked ? (
+            <span
+              className={cn("flex items-center whitespace-pre", labelClassName)}
+              data-ellipsis=""
+            >
+              {ELLIPSIS}
+            </span>
+          ) : null}
         </span>
       </span>
     </span>

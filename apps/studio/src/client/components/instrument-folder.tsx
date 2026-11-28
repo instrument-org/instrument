@@ -128,9 +128,9 @@ function DestinationLine({
 /**
  * A destination as one row, the same in setup's Location card, the move
  * confirmation and the questions: a folder, its whole path, what it already
- * is, and `end` (Change, or Show in a question). In setup the breadcrumb
- * supplies the icons and emphasizes the destination. A `path` with no
- * `destination` is one not looked at yet, which says nothing under it.
+ * is, and `end` (Change, or Show in a question). The folder's mark is the
+ * row's one mark, and in setup the path emphasizes the destination. A `path`
+ * with no `destination` is one not looked at yet, which says nothing under it.
  */
 export function DestinationRow({
   appearance,
@@ -153,16 +153,14 @@ export function DestinationRow({
 }) {
   return (
     <div className={cn("flex min-w-0 items-center gap-3 p-3", className)}>
-      {appearance !== "setup" && (
-        <span
-          className={cn(
-            "flex w-7 shrink-0 justify-center",
-            dim && "opacity-45 grayscale",
-          )}
-        >
-          <FileSystemFolderGlyph className="h-5 w-auto shrink-0" />
-        </span>
-      )}
+      <span
+        className={cn(
+          "flex w-7 shrink-0 justify-center",
+          dim && "opacity-45 grayscale",
+        )}
+      >
+        <FileSystemFolderGlyph className="h-5 w-auto shrink-0" />
+      </span>
       <span
         className={cn(
           "flex min-w-0 flex-1 flex-col gap-0.5",

@@ -87,4 +87,49 @@ describe("FoldingTrail", () => {
       .toBeLessThanOrEqual(1);
     expect(lastName()).toMatch(/^Phase .*…/);
   });
+
+  it("folds parts with no mark into one ···, which shows their names while pointed at", async () => {
+    const labels = [
+      "mac-user",
+      "Documents",
+      "Clients",
+      "Harbor Desk",
+      "Pricing",
+      "Instrument",
+    ];
+    await document.fonts.ready;
+    const screen = await renderInBrowser(
+      <div className="flex text-sm" style={{ width: 200 }}>
+        <FoldingTrail
+          foldsUnmarked
+          labels={labels}
+          mark={() => null}
+          part={(_, content) => <span className="flex">{content}</span>}
+          separator={<span className="px-1">›</span>}
+        />
+      </div>,
+    );
+    const trail = screen.container.firstElementChild?.firstElementChild;
+    const ellipsis = () =>
+      [...(trail?.querySelectorAll("[aria-hidden]") ?? [])].filter(
+        (each) => each.textContent === "···",
+      );
+    // The names drawn in the trail, not the copy it is measured against.
+    const shownNames = () =>
+      [
+        ...(trail?.querySelectorAll(".whitespace-pre:not([data-crumb-name])") ??
+          []),
+      ].map((each) => each.textContent);
+    await expect.poll(() => ellipsis().length).toBe(1);
+    expect(shownNames()).not.toContain("Clients");
+    const folded = ellipsis()[0];
+    if (!folded) {
+      throw new Error("no ··· rendered");
+    }
+
+    await userEvent.hover(folded);
+
+    await expect.poll(shownNames).toContain("Clients");
+    expect(ellipsis()).toHaveLength(0);
+  });
 });

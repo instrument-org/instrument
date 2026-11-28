@@ -103,7 +103,7 @@ export function catalogEntriesFromBrowser(
  * runs here, the Mac's own app, or a site signed in to on the web, whose
  * connection rests on the person's word.
  */
-export function connectsBySignIn(entry: AppCatalogEntry): boolean {
+function connectsBySignIn(entry: AppCatalogEntry): boolean {
   const way = catalogWayIn(entry);
   if (way.kind === "mcp") {
     return way.auth === undefined || way.auth === "none";

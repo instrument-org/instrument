@@ -30,3 +30,7 @@ A drag also took its spare at the press, before anything said the tab would leav
 - The first tab a session lets go in the open can stand as a picture for as long as a window takes to open, less the time it was held off its row. In a development build on a fast computer, driven off screen, a release straight after leaving the row was answered in about 0.8 s, against 0.35 s for one held three seconds, by which time the spare was up. A window that takes more than ten seconds to open sends a tab group's tab back to its row.
 - The first Move Tab to New Window of a session waits for a window to open, as New Window does.
 - Dragging a tab from one window's strip to another's takes it off its row on the way, so that too starts keeping a spare.
+
+## Implementation
+
+- `60402e623`: the spare taken as the tab leaves its row, the keep-ready rule, and the wait on a release.

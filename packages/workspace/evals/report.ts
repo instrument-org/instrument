@@ -66,11 +66,13 @@ import { StoreId } from "../src/schemas/store-id";
 import { type ChatId } from "../src/schemas/chat-id";
 
 export interface RollupSummary {
+  /** `total` and `pass_rate` are over the scored ones, leaving `unscored` out. */
   assertions: {
     failed: number;
     pass_rate: number;
     passed: number;
     total: number;
+    unscored: number;
   };
   /** Every run's `RunCost` added up. */
   cost: RunCost;
@@ -128,6 +130,21 @@ interface RunReport {
   /** This task plus every task it started, for runs this process watched. */
   treeTokens?: number;
   treeUsage?: CompletedRun["treeUsage"];
+  /** Assertions that reached no verdict, in neither `passed` nor `failed`. */
+  unscored: number;
+}
+
+/** Assertion results counted, an unscored one as neither passed nor failed. */
+export function countAssertions(results: readonly AssertionResult[]): {
+  failed: number;
+  passed: number;
+  unscored: number;
+} {
+  const unscored = results.filter((result) => result.unscored).length;
+  const passed = results.filter(
+    (result) => result.passed && !result.unscored,
+  ).length;
+  return { failed: results.length - passed - unscored, passed, unscored };
 }
 
 /**
@@ -235,7 +252,7 @@ export async function generateReport({
   if (tasks.length === 0) {
     write("No tasks found in workspace.\n");
     return {
-      assertions: { failed: 0, pass_rate: 0, passed: 0, total: 0 },
+      assertions: { failed: 0, pass_rate: 0, passed: 0, total: 0, unscored: 0 },
       cost: addRunCosts([]),
       erroredTasks: 0,
       modelURIs: [],
@@ -256,6 +273,7 @@ export async function generateReport({
 
   let rollupPassed = 0;
   let rollupFailed = 0;
+  let rollupUnscored = 0;
   let rollupErroredTasks = 0;
   let rollupStoppedTasks = 0;
   const rollupPromptDigests = new Set<string>();
@@ -525,11 +543,11 @@ export async function generateReport({
           text: "every mid-work follow-up landed while the work ran",
         });
       }
-      const passed = assertionResults.filter((r) => r.passed).length;
-      const failed = assertionResults.filter((r) => !r.passed).length;
-      const total = assertionResults.length;
+      const { failed, passed, unscored } = countAssertions(assertionResults);
+      const total = passed + failed;
       rollupPassed += passed;
       rollupFailed += failed;
+      rollupUnscored += unscored;
 
       const assertionsOutput = {
         assertion_results: assertionResults,
@@ -538,6 +556,7 @@ export async function generateReport({
           pass_rate: total > 0 ? passed / total : 0,
           passed,
           total,
+          unscored,
         },
       };
       await fs.writeFile(
@@ -547,12 +566,16 @@ export async function generateReport({
       );
 
       const lines = assertionResults.map((r) => {
-        const icon = r.passed ? `${c.green}✓${c.reset}` : `${c.red}✗${c.reset}`;
+        const icon = r.unscored
+          ? `${c.yellow}?${c.reset}`
+          : r.passed
+            ? `${c.green}✓${c.reset}`
+            : `${c.red}✗${c.reset}`;
         return `    ${icon} ${r.text} ${c.dim}—${c.reset} ${truncate(r.evidence)}`;
       });
       const passColor = passed === total ? c.green : c.yellow;
       write(
-        `  ${c.dim}[${c.reset}${label}${c.dim}]${c.reset} ${passColor}${passed}/${total} passed${c.reset}\n${lines.join("\n")}\n`,
+        `  ${c.dim}[${c.reset}${label}${c.dim}]${c.reset} ${passColor}${passed}/${total} passed${c.reset}${unscored > 0 ? ` ${c.yellow}${unscored} unscored${c.reset}` : ""}\n${lines.join("\n")}\n`,
       );
     } else {
       write(`  ${c.dim}[${c.reset}${label}${c.dim}]${c.reset}\n`);
@@ -578,12 +601,11 @@ export async function generateReport({
       costSource: costSourceOf(cost),
       costUSD,
       erroredRequests: apiErrors.length,
-      failed: assertionResults.filter((r) => !r.passed).length,
+      ...countAssertions(assertionResults),
       label,
       metrics: run?.metrics,
       modelURI: taskModelURI,
       outputDir: relativeDir,
-      passed: assertionResults.filter((r) => r.passed).length,
       resolvedModelId: run?.resolvedModelId,
       searchCostUSD,
       stoppedBy,
@@ -604,6 +626,7 @@ export async function generateReport({
       pass_rate: rollupTotal > 0 ? rollupPassed / rollupTotal : 0,
       passed: rollupPassed,
       total: rollupTotal,
+      unscored: rollupUnscored,
     },
     cost: rollupCost,
     costSource: costSourceOf(rollupCost),
@@ -679,7 +702,7 @@ interface Range {
 
 /** One case on one model across every trial that reported it. */
 interface CaseSpread {
-  assertions: { passed: number; total: number };
+  assertions: { passed: number; total: number; unscored: number };
   caseName: string;
   /** Over the trials that could price their model requests. */
   costUSD?: Range;
@@ -738,6 +761,7 @@ function spreadOf(results: readonly RunReport[]): CaseSpread[] {
           (sum, result) => sum + result.passed + result.failed,
           0,
         ),
+        unscored: group.reduce((sum, result) => sum + result.unscored, 0),
       },
       caseName: first?.caseName ?? "",
       costUSD: rangeOf(
@@ -789,6 +813,10 @@ export function combineTrials(
     (sum, { rollup }) => sum + rollup.assertions.failed,
     0,
   );
+  const unscored = rollups.reduce(
+    (sum, { rollup }) => sum + rollup.assertions.unscored,
+    0,
+  );
   const cost = addRunCosts(results.map((result) => result.cost));
   return {
     assertions: {
@@ -796,6 +824,7 @@ export function combineTrials(
       pass_rate: passed + failed > 0 ? passed / (passed + failed) : 0,
       passed,
       total: passed + failed,
+      unscored,
     },
     cost,
     costSource: costSourceOf(cost),

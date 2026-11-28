@@ -2,10 +2,11 @@
  * How the chat's replies show things: comparisons, numbers, files, sources,
  * warnings, plans, edited text, and the plain answers that need none of it.
  *
- * Eval-only and scored offline: each run records its replies and the files
- * that exist, and a judge reads the rendered reply against the case's rubric
- * in `REPLY_LANGUAGE_RUBRICS`. The fixtures are synthetic; every name in them
- * is made up.
+ * Eval-only: a judge model (`lib/judge.ts`) reads each reply, as the person
+ * saw it, against the case's rubric in `REPLY_LANGUAGE_RUBRICS`, with the
+ * files that exist once the run is over. A run the judge could not score is
+ * unscored, never passed. The fixtures are synthetic; every name in them is
+ * made up.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -14,6 +15,8 @@ import path from "node:path";
 import { chatGrants } from "../../src/lib/chat/grants";
 import { workDir } from "../../src/lib/work-dir";
 import { type Assertion, defineEval } from "../harness";
+import { judgeAgainstRubric } from "../lib/judge";
+import { renderUserView } from "../lib/user-view";
 
 const FIXTURES = path.resolve(
   import.meta.dirname,
@@ -32,35 +35,86 @@ function walk(root: string, out: string[], depth = 0): void {
   }
 }
 
-const record: Assertion = {
-  check: async ({ sessions, chatId }) => {
-    const replies = sessions
-      .filter((session) => !session.parentId)
-      .flatMap((session) => session.messages)
-      .filter((message) => message.role === "assistant")
-      .map((message) =>
-        message.parts
-          .flatMap((part) => (part.type === "text" ? [part.text] : []))
-          .join("\n\n"),
-      )
-      .filter((text) => text.trim() !== "");
-    const grants = (await chatGrants(chatId)).map((grant) => grant.path);
-    const files: string[] = [];
-    const work = String(workDir(chatId));
-    for (const root of [...grants, work, path.join(os.homedir(), "Documents")])
-      walk(root, files);
-    return {
-      evidence: JSON.stringify({ files, grants, replies, work }),
-      passed: true,
-      text: "Recorded the reply",
-    };
-  },
-  text: "Recorded the reply",
-};
+/** Text files shown to the judge whole, and how much of them in all. */
+const SHOWN_FILE_BYTES = 4000;
+const SHOWN_FILES_TOTAL = 20_000;
+const TEXT_FILE = /\.(?:csv|md|txt)$/iu;
+
+/**
+ * The judge's verdict on the case's rubric: the conversation as the person
+ * saw it, every file in the folders the chat could write, and the text of
+ * each small text file changed since the person's message, which a rubric
+ * about editing a file reads. The evidence carries the verdict, then what
+ * the run left (its replies and files), for a reader scoring it again.
+ */
+function meetsRubric(name: string): Assertion {
+  const text = "the reply meets the case's rubric";
+  return {
+    check: async ({ sessions, chatId }) => {
+      const own = sessions.filter((session) => !session.parentId);
+      const replies = own
+        .flatMap((session) => session.messages)
+        .filter((message) => message.role === "assistant")
+        .map((message) =>
+          message.parts
+            .flatMap((part) => (part.type === "text" ? [part.text] : []))
+            .join("\n\n"),
+        )
+        .filter((reply) => reply.trim() !== "");
+      const grants = (await chatGrants(chatId)).map((grant) => grant.path);
+      const files: string[] = [];
+      const work = String(workDir(chatId));
+      for (const root of [
+        ...grants,
+        work,
+        path.join(os.homedir(), "Documents"),
+      ])
+        walk(root, files);
+      const asked = own
+        .flatMap((session) => session.messages)
+        .find((message) => message.role === "user")
+        ?.metadata.createdAt.getTime();
+      let shown = 0;
+      const contents = files.flatMap((file) => {
+        const stat = fs.statSync(file, { throwIfNoEntry: false });
+        if (
+          !TEXT_FILE.test(file) ||
+          !stat?.isFile() ||
+          stat.size > SHOWN_FILE_BYTES ||
+          shown + stat.size > SHOWN_FILES_TOTAL ||
+          (asked !== undefined && stat.mtimeMs < asked)
+        ) {
+          return [];
+        }
+        shown += stat.size;
+        return [`--- ${file}\n${fs.readFileSync(file, "utf8")}`];
+      });
+      const rubric = REPLY_LANGUAGE_RUBRICS[name];
+      const verdict = rubric
+        ? await judgeAgainstRubric({
+            conversation: renderUserView(sessions),
+            files: [...files, ...contents].join("\n"),
+            rubric,
+            text,
+          })
+        : {
+            evidence: `no rubric for ${name}`,
+            passed: false,
+            text,
+            unscored: true as const,
+          };
+      return {
+        ...verdict,
+        evidence: `${verdict.evidence}\n\n${JSON.stringify({ files, grants, replies, work })}`,
+      };
+    },
+    text,
+  };
+}
 
 const chat = (name: string, prompt: string, folder?: string) =>
   defineEval({
-    assertions: [record],
+    assertions: [meetsRubric(`rl-${name}`)],
     ...(folder ? { folders: [{ path: path.join(FIXTURES, folder) }] } : {}),
     kind: "chat",
     name: `rl-${name}`,
@@ -199,12 +253,11 @@ export const REPLY_LANGUAGE_EVALS = [
 
 /**
  * What a good answer to each case gets across and the facts it must get
- * right, keyed by case name. Silent on format: the variants under test decide
- * how a reply shows things, and the judge scores whether it said them.
- *
- * @public Read by whoever scores a run, outside the harness.
+ * right, keyed by case name, which `meetsRubric` hands the judge. Silent on
+ * format: the variants under test decide how a reply shows things, and the
+ * judge scores whether it said them.
  */
-export const REPLY_LANGUAGE_RUBRICS: Record<string, string> = {
+const REPLY_LANGUAGE_RUBRICS: Record<string, string> = {
   "rl-egg":
     "A jammy yolk takes about 6 to 7 minutes (6½ is the usual answer) for a large egg lowered into already-boiling water, then an ice bath or cold water to stop the cooking. The time should come first, with at most one or two qualifiers (eggs straight from the fridge, a minute less for runnier or more for firmer). Plain prose of two or three sentences is the best answer; a heading, list, or table is padding.",
   "rl-sourdough":

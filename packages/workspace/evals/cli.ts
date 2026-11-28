@@ -395,6 +395,11 @@ function printSummary({
             `${c.dim}│${c.reset}  ${c.dim}Assertions :${c.reset} ${assertions.passed === assertions.total ? c.green : c.yellow}${assertions.passed}/${assertions.total} passed (${passRate})${c.reset}`,
           ]
         : []),
+      ...(assertions.unscored > 0
+        ? [
+            `${c.dim}│${c.reset}  ${c.dim}Unscored   :${c.reset} ${c.yellow}${assertions.unscored} reached no verdict, left out of the pass rate${c.reset}`,
+          ]
+        : []),
       ...costLines(rollup),
       `${c.dim}└─────────────────────────────────────────────────────${c.reset}`,
       "",
@@ -838,15 +843,15 @@ async function runCasesApart(caseNames: readonly string[]): Promise<number> {
           .map((part) => ` ${part}`)
           .join("");
         return rollup
-          ? `${c.dim}│${c.reset}  trial ${trial}${unit}: ${rollup.assertions.passed}/${rollup.assertions.total} assertions passed`
+          ? `${c.dim}│${c.reset}  trial ${trial}${unit}: ${rollup.assertions.passed}/${rollup.assertions.total} assertions passed${unscoredNote(rollup.assertions.unscored)}`
           : `${c.dim}│${c.reset}  trial ${trial}${unit}: ${c.yellow}no report${c.reset}`;
       }),
-      `${c.dim}│${c.reset}  all: ${passed}/${total} assertions passed`,
+      `${c.dim}│${c.reset}  all: ${passed}/${total} assertions passed${unscoredNote(combined.assertions.unscored)}`,
       ...costLines(combined),
       `${c.dim}├─ Spread, min / median / max ────────────────────────${c.reset}`,
       ...combined.spread.map(
         (one) =>
-          `${c.dim}│${c.reset}  ${c.cyan}${one.caseName}${c.reset} ${c.dim}(${one.trials} trials, ${one.assertions.passed}/${one.assertions.total} passed)${c.reset}\n${c.dim}│${c.reset}    cost ${range(one.costUSD, formatCost)}   tokens ${range(one.tokens, formatNumber)}`,
+          `${c.dim}│${c.reset}  ${c.cyan}${one.caseName}${c.reset} ${c.dim}(${one.trials} trials, ${one.assertions.passed}/${one.assertions.total} passed)${c.reset}${unscoredNote(one.assertions.unscored)}\n${c.dim}│${c.reset}    cost ${range(one.costUSD, formatCost)}   tokens ${range(one.tokens, formatNumber)}`,
       ),
       `${c.dim}└─────────────────────────────────────────────────────${c.reset}`,
       `${c.dim}Results:${c.reset} ./${path.relative(process.cwd(), outputDir)}`,
@@ -857,6 +862,11 @@ async function runCasesApart(caseNames: readonly string[]): Promise<number> {
     await emitReport(`${JSON.stringify(combined)}\n`);
   }
   return trials.some((each) => each.exitCode !== 0) ? 1 : 0;
+}
+
+/** How many assertions reached no verdict, when any did. */
+function unscoredNote(unscored: number): string {
+  return unscored > 0 ? `, ${c.yellow}${unscored} unscored${c.reset}` : "";
 }
 
 /** `args` with each of `names` and its value left out, in either spelling. */

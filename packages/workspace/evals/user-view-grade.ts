@@ -14,17 +14,16 @@
  * slug starts `holdout-` are tabulated apart, since they are kept back from
  * whoever tunes the agent's prompt.
  *
- * The grader is Haiku 5.5 through OpenRouter, the key read from this shell
- * or the package's `.env`, never printed.
+ * The grader is the harness's judge (`lib/judge.ts`).
  */
-import dotenv from "dotenv";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import * as _ from "radashi";
 
+import { askJudge, JUDGE_MODEL, openRouterKey } from "./lib/judge";
+
 const PACKAGE_DIR = path.resolve(import.meta.dirname, "..");
-const GRADER_MODEL = "anthropic/claude-haiku-5.5";
 
 const CRITERIA = {
   meant:
@@ -67,23 +66,6 @@ if (!matrixArg) {
 }
 const matrixDir = path.resolve(matrixArg);
 
-function openRouterKey(): string {
-  const fromEnv = process.env.APP_OPENROUTER_API_KEY;
-  if (fromEnv) {
-    return fromEnv;
-  }
-  const file = path.join(PACKAGE_DIR, ".env");
-  const key = fs.existsSync(file)
-    ? dotenv.parse(fs.readFileSync(file)).APP_OPENROUTER_API_KEY
-    : undefined;
-  if (!key) {
-    throw new Error(
-      "The grader needs APP_OPENROUTER_API_KEY, in this shell or the package's .env.",
-    );
-  }
-  return key;
-}
-
 /** The run's `user-view.md`, under its results folder, if it wrote one. */
 function userViewOf(resultsDir: string, slug: string): string | undefined {
   const caseDir = path.resolve(PACKAGE_DIR, resultsDir, `handoff-${slug}`);
@@ -119,42 +101,9 @@ async function grade(
   userView: string,
   key: string,
 ): Promise<RunGrade["grades"]> {
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const response = await fetch(
-      "https://openrouter.ai/api/v1/chat/completions",
-      {
-        body: JSON.stringify({
-          messages: [{ content: PROMPT(userView), role: "user" }],
-          model: GRADER_MODEL,
-          response_format: { type: "json_object" },
-          temperature: 0,
-        }),
-        headers: {
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json",
-        },
-        method: "POST",
-      },
-    );
-    if (!response.ok) {
-      await new Promise((resolve) => setTimeout(resolve, 5000 * attempt));
-      continue;
-    }
-    const body = (await response.json()) as {
-      choices?: { message?: { content?: string } }[];
-    };
-    const content = body.choices?.[0]?.message?.content ?? "";
-    const json = /\{[\s\S]*\}/.exec(content)?.[0];
-    if (!json) {
-      continue;
-    }
-    try {
-      return JSON.parse(json) as RunGrade["grades"];
-    } catch {
-      continue;
-    }
-  }
-  return {};
+  const answer = await askJudge(PROMPT(userView), { key });
+  // The judge's JSON, shaped as the prompt asked.
+  return "json" in answer ? (answer.json as RunGrade["grades"]) : {};
 }
 
 function rate(runs: RunGrade[], criterion: Criterion): string {
@@ -192,6 +141,11 @@ function table(title: string, runs: RunGrade[]): string {
 
 async function main() {
   const key = openRouterKey();
+  if (!key) {
+    throw new Error(
+      "The grader needs APP_OPENROUTER_API_KEY, in this shell or the package's .env.",
+    );
+  }
   const runsDir = path.join(matrixDir, "runs");
   const records = fs
     .readdirSync(runsDir)
@@ -235,7 +189,7 @@ async function main() {
     JSON.stringify(graded, null, 2),
   );
   const markdown = [
-    `# User-view grades (${GRADER_MODEL})`,
+    `# User-view grades (${JUDGE_MODEL})`,
     "",
     table("Tuning cases", kept),
     table("Holdout cases", held),

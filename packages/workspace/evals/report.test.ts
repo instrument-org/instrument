@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import { type SessionMessage } from "../src/schemas/session/message";
 import { emptyRunCost } from "./lib/run-cost";
-import { combineTrials, type RollupSummary, unfinishedCalls } from "./report";
+import {
+  combineTrials,
+  countAssertions,
+  type RollupSummary,
+  unfinishedCalls,
+} from "./report";
 
 /** One assistant message holding `parts`, as a session's history holds it. */
 function message(parts: unknown[]): SessionMessage.WithParts {
@@ -55,17 +60,23 @@ describe("unfinishedCalls", () => {
   });
 });
 
-/** A trial's report holding one run of `caseName`. */
+/**
+ * A trial's report holding one run of `caseName`, with one assertion that
+ * passed, failed, or (`unscored`) reached no verdict.
+ */
 function trialReport(
   caseName: string,
-  run: { costUSD?: number; passed: number; tokens: number },
+  run: { costUSD?: number; passed: number; tokens: number; unscored?: 1 },
 ): RollupSummary {
+  const failed = run.unscored ? 0 : 1 - run.passed;
+  const unscored = run.unscored ?? 0;
   return {
     assertions: {
-      failed: 1 - run.passed,
+      failed,
       pass_rate: run.passed,
       passed: run.passed,
-      total: 1,
+      total: run.passed + failed,
+      unscored,
     },
     cost: { ...emptyRunCost(), billedSteps: 1, billedUSD: run.costUSD ?? 0 },
     erroredTasks: 0,
@@ -79,13 +90,14 @@ function trialReport(
         cost: emptyRunCost(),
         costUSD: run.costUSD,
         erroredRequests: 0,
-        failed: 1 - run.passed,
+        failed,
         label: `${caseName}/m`,
         modelURI: "m",
         outputDir: `${caseName}/m`,
         passed: run.passed,
         totalTokens: run.tokens,
         trial: 1,
+        unscored,
       },
     ],
     stoppedTasks: 0,
@@ -132,7 +144,7 @@ describe("combineTrials", () => {
   it("gives each case's spread across its trials", () => {
     expect(combined.spread).toEqual([
       {
-        assertions: { passed: 2, total: 3 },
+        assertions: { passed: 2, total: 3, unscored: 0 },
         caseName: "a",
         costUSD: { max: 0.3, median: 0.2, min: 0.1 },
         modelURI: "m",
@@ -142,5 +154,46 @@ describe("combineTrials", () => {
       },
     ]);
     expect(combined.assertions).toMatchObject({ passed: 2, total: 3 });
+  });
+});
+
+describe("countAssertions", () => {
+  it("counts an unscored result as neither passed nor failed", () => {
+    expect(
+      countAssertions([
+        { evidence: "", passed: true, text: "a" },
+        { evidence: "", passed: false, text: "b" },
+        { evidence: "no verdict", passed: false, text: "c", unscored: true },
+      ]),
+    ).toEqual({ failed: 1, passed: 1, unscored: 1 });
+  });
+});
+
+describe("combineTrials with an unscored trial", () => {
+  it("keeps the unscored trial out of the pass rate and counts it apart", () => {
+    const combined = combineTrials([
+      {
+        exitCode: 0,
+        rollup: trialReport("a", { passed: 1, tokens: 1 }),
+        trial: 1,
+      },
+      {
+        exitCode: 0,
+        rollup: trialReport("a", { passed: 0, tokens: 1, unscored: 1 }),
+        trial: 2,
+      },
+    ]);
+    expect(combined.assertions).toEqual({
+      failed: 0,
+      pass_rate: 1,
+      passed: 1,
+      total: 1,
+      unscored: 1,
+    });
+    expect(combined.spread[0]?.assertions).toEqual({
+      passed: 1,
+      total: 1,
+      unscored: 1,
+    });
   });
 });

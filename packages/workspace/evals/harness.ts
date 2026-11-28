@@ -179,6 +179,11 @@ export interface AssertionResult {
   evidence: string;
   passed: boolean;
   text: string;
+  /**
+   * The check reached no verdict (a judge with no key, or one that failed),
+   * so it counts neither as passed nor failed, and stays out of pass rates.
+   */
+  unscored?: true;
 }
 
 function evalPrefix(name: string): string {

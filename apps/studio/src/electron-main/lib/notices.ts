@@ -148,15 +148,10 @@ export function startNotices() {
 
 /** The notices the bell shows: not dismissed and not past their end. */
 export function listNotices(now = Date.now()): BellNotice[] {
-  const { installFailed, marks, notices, updated } = getNoticesStore().store;
+  const { installFailed, marks, notices } = getNoticesStore().store;
   const all: Omit<BellNotice, "seen">[] = notices.filter(
     (notice) => !notice.id.startsWith(STUCK_BUILD_PREFIX),
   );
-  // Only while it's still the build running, so a later downgrade or a
-  // simulated bump in development doesn't leave it behind.
-  if (updated && updated.to === app.getVersion()) {
-    all.push(updatedNotice(updated));
-  }
   if (installFailed && installFailed.from === app.getVersion()) {
     all.push(installFailedNotice(installFailed));
   }
@@ -199,40 +194,31 @@ export function stuckBuildNotice(now = Date.now()) {
 }
 
 /**
- * The notice for an update this computer launched into, which the app makes
- * itself. Its id carries when, so the same version installed again after a
- * downgrade is new rather than already dismissed.
+ * The update this computer launched into, for the What's new card at the
+ * foot of the sidebar, until it's dismissed. Its id carries when, so the same
+ * version installed again after a downgrade is new rather than already
+ * dismissed. Only while it's still the build running, so a later downgrade
+ * or a simulated bump in development doesn't leave it behind.
  */
-export function updatedNotice({
-  asked,
-  at,
-  from,
-  restarted,
-  to,
-}: NonNullable<NoticesStore["updated"]>): Omit<BellNotice, "seen"> {
+export function updateCard(): null | {
+  from: string;
+  id: string;
+  restarted: boolean;
+  to: string;
+} {
+  const { marks, updated } = getNoticesStore().store;
+  if (!updated || updated.to !== app.getVersion()) {
+    return null;
+  }
+  const id = updatedNoticeId(updated);
+  if (marks[id]?.dismissedAt) {
+    return null;
+  }
   return {
-    // The page opens on the versions between the one left and this one.
-    action: {
-      href: `/release-notes?since=${encodeURIComponent(from)}`,
-      label: "What's new",
-    },
-    // A restart the person may have watched happen says why, so it does not
-    // read as a crash.
-    ...(restarted
-      ? {
-          body: `You're on version ${to} now.`,
-          title: `${APP_NAME} restarted to finish updating`,
-        }
-      : {
-          body: `See what's changed since version ${from}.`,
-          title: `${APP_NAME} updated to ${to}`,
-        }),
-    id: updatedNoticeId({ at, to }),
-    kind: "update",
-    publishedAt: new Date(at).toISOString(),
-    // An install the person asked for is one they are waiting to see land,
-    // and a restart in view is one they saw.
-    severity: asked || restarted ? "important" : "info",
+    from: updated.from,
+    id,
+    restarted: updated.restarted === true,
+    to: updated.to,
   };
 }
 
@@ -497,8 +483,8 @@ export function noteChatsLeftBehind(count: number): void {
 
 /**
  * Records that this computer launched into a newer build, replacing whatever
- * update it recorded before, so the bell holds one at most. One the person
- * has not seen or dismissed yet hands on the version it counted from, so
+ * update it recorded before, so the What's new card shows one at most. One the
+ * person has not seen or dismissed yet hands on the version it counted from, so
  * several updates in a row read as one change since the last notes they saw.
  */
 export function noteUpdate({

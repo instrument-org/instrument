@@ -74,10 +74,11 @@ const NoticesStoreSchema = z.object({
     .optional()
     .catch(undefined),
   /**
-   * The last update this computer launched into, and whether the person asked
-   * for it or the app restarted for it in view of them, which is when it
-   * toasts. One slot, so a newer update takes the place of one whose notice
-   * was never read, keeping where that one counted from.
+   * The last update this computer launched into, for the What's new card,
+   * and whether the person asked for it (which older builds toast) or the
+   * app restarted for it in view of them (which the card says). One slot, so
+   * a newer update takes the place of one whose card was never dismissed,
+   * keeping where that one counted from.
    */
   updated: z
     .object({

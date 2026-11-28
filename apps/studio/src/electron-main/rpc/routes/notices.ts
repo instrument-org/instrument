@@ -6,6 +6,7 @@ import {
   markNoticesSeen,
   signedOutAccounts,
   stuckBuildNotice,
+  updateCard,
 } from "@/electron-main/lib/notices";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -30,6 +31,12 @@ const live = {
       changes: [changes],
       read: () => stuckBuildNotice() ?? null,
     });
+  }),
+  // The update this computer launched into, for the What's new card at the
+  // sidebar's foot; null once it's dismissed.
+  updateCard: base.handler(async function* ({ signal }) {
+    const changes = publisher.subscribe("notices.updated", { signal });
+    yield* liveRead({ changes: [changes], read: () => updateCard() });
   }),
   // The accounts signed out without the person asking, so the composer can
   // ask them to sign in again rather than to pick another model.

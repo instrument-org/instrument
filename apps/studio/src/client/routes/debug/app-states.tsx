@@ -126,7 +126,7 @@ function RouteComponent() {
             />
           </StateRow>
           <StateRow
-            description="Puts the note you get after an update installs in the bell."
+            description="Shows the What's new card you get after an update installs."
             id="update-just-updated"
           >
             <StateButton

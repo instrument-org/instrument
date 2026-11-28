@@ -5,6 +5,7 @@ import {
   planPage,
   PICTURES_WAIT_MS,
   type Release,
+  updateCardOf,
   versionLabel,
   whatsNewOf,
 } from "./release-notes";
@@ -253,5 +254,83 @@ describe("whatsNewOf", () => {
         ),
       ),
     ).toBe("## Fixes and polish\n\n- Shortened dates show in full on hover.");
+  });
+});
+
+describe("updateCardOf", () => {
+  const READY = "<!-- whats-new\nstatus: ready\n-->";
+  const PENDING = "<!-- whats-new\nstatus: pending\n-->";
+  const ZOOM = `<!-- [![Zoom into pictures](${MEDIA}/zoom.jpg)](${MEDIA}/zoom.mp4) -->`;
+  const releases = (body: string) => [
+    release("2.0.10", body),
+    release("2.0.9", "A small release.\n\n## Chats\n\n- One."),
+  ];
+  const card = (
+    body: string,
+    { now = PUBLISHED + 60_000, restarted = false, list = releases(body) } = {},
+  ) =>
+    updateCardOf({
+      from: "2.0.9",
+      now,
+      releases: list,
+      restarted,
+      to: "2.0.10",
+    });
+
+  it("leads with a picture, else names the features, else gives the summary", () => {
+    const shown = (body: string, now = PUBLISHED + 60_000) => {
+      const content = card(body, { now });
+      return content && { ...content, media: content.media?.video };
+    };
+    expect({
+      noFeatures: shown("A small release.\n\n## Chats\n\n- One."),
+      picture: shown(NOTES(READY, { zoom: ZOOM })),
+      picturesNeverCame: shown(
+        NOTES(PENDING),
+        PUBLISHED + PICTURES_WAIT_MS + 1,
+      ),
+      words: shown(NOTES(READY)),
+    }).toMatchInlineSnapshot(`
+      {
+        "noFeatures": {
+          "line": "A small release.",
+          "media": undefined,
+          "title": "Updated to 2.0.10",
+        },
+        "picture": {
+          "line": "Click a large picture to zoom in where you clicked. Plus Find in chats.",
+          "media": "https://releases.tryinstrument.com/whats-new/2.0.10/zoom.mp4",
+          "title": "Zoom into pictures",
+        },
+        "picturesNeverCame": {
+          "line": "Zoom into pictures and Find in chats.",
+          "media": undefined,
+          "title": "What's new in 2.0.10",
+        },
+        "words": {
+          "line": "Zoom into pictures and Find in chats.",
+          "media": undefined,
+          "title": "What's new in 2.0.10",
+        },
+      }
+    `);
+  });
+
+  it("waits while pictures are on their way", () => {
+    expect(card(NOTES(PENDING))).toBeNull();
+  });
+
+  it("says why the app restarted, without waiting", () => {
+    expect(card(NOTES(PENDING), { restarted: true })).toMatchObject({
+      line: "You're on 2.0.10 now.",
+      title: "Instrument restarted to finish updating",
+    });
+  });
+
+  it("names the version when the release notes didn't load", () => {
+    expect(card("", { list: [] })).toMatchObject({
+      line: "See what's changed since version 2.0.9.",
+      title: "Updated to 2.0.10",
+    });
   });
 });

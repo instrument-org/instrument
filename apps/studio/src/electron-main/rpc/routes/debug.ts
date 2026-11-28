@@ -130,8 +130,8 @@ const trigger = {
       },
     });
   }),
-  // Records an update into the running build, which the bell lists as soon
-  // as it's recorded.
+  // Records an update into the running build, which the What's new card
+  // shows as soon as it's recorded.
   testUpdatedNotice: devOnly.handler(() => {
     noteUpdate({ from: "0.0.0-simulated", to: app.getVersion() });
   }),

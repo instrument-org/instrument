@@ -57,6 +57,7 @@ import { HelpMenu } from "./help-menu";
 import { sidebarTopInset } from "./inbox-toggle";
 import { type Project } from "./chats";
 import { NotificationsBell } from "./notifications-bell";
+import { WhatsNewCard } from "./whats-new-card";
 import { ProjectBanner } from "./project-banner";
 import { projectColor } from "./project-colors";
 import { projectTint } from "./project-tint";
@@ -404,6 +405,7 @@ export function GroupSidebar({
             {room?.gap === 0 && <ListDropLine top={room.top} />}
           </GroupList>
         </div>
+        <WhatsNewCard />
         {/* The foot, the account, set off from the groups by its one line. */}
         <div className="flex shrink-0 flex-col border-t border-border/60">
           <SidebarFoot

@@ -1,4 +1,5 @@
 import { type RPCOutput } from "@/client/rpc/client";
+import { APP_NAME } from "@instrument-org/shared";
 
 export type Release = RPCOutput["releases"]["list"]["releases"][number];
 
@@ -169,4 +170,77 @@ export function whatsNewOf(
     status === "pending" &&
     now - Date.parse(release.publishedAt) < PICTURES_WAIT_MS;
   return { features, waiting };
+}
+
+/** What the What's new card at the sidebar's foot shows. */
+export type UpdateCardContent = {
+  line: string;
+  media: FeatureMedia | undefined;
+  title: string;
+};
+
+const listOf = (items: string[]) =>
+  new Intl.ListFormat("en", { type: "conjunction" }).format(items);
+
+/**
+ * The What's new card for an update from `from` to `to`, from the releases
+ * between them, newest first. It leads with the first feature that has a
+ * picture or video, else names the features, else gives the release's
+ * opening line. A restart the person may have watched happen says why, so it
+ * doesn't read as a crash. Null while a release's media is on its way, so
+ * the card comes up once with its picture.
+ */
+export function updateCardOf({
+  from,
+  now,
+  releases,
+  restarted,
+  to,
+}: {
+  from: string;
+  now: number;
+  releases: Release[] | undefined;
+  restarted: boolean;
+  to: string;
+}): null | UpdateCardContent {
+  const label = versionLabel(to).replace(/^Version /, "");
+  if (restarted) {
+    return {
+      line: `You're on ${label} now.`,
+      media: undefined,
+      title: `${APP_NAME} restarted to finish updating`,
+    };
+  }
+  const between = releases
+    ? planPage(releases, { current: to, since: from, staged: undefined }).full
+    : [];
+  const whatsNew = between.map((release) => whatsNewOf(release, now));
+  if (whatsNew.some((each) => each?.waiting)) {
+    return null;
+  }
+  const features = whatsNew.flatMap((each) => each?.features ?? []);
+  const lead = features.find((feature) => feature.media);
+  if (lead) {
+    const rest = features
+      .filter((feature) => feature !== lead)
+      .map((feature) => feature.title);
+    return {
+      line: rest.length > 0 ? `${lead.line} Plus ${listOf(rest)}.` : lead.line,
+      media: lead.media,
+      title: lead.title,
+    };
+  }
+  if (features.length > 0) {
+    return {
+      line: `${listOf(features.map((feature) => feature.title))}.`,
+      media: undefined,
+      title: `What's new in ${label}`,
+    };
+  }
+  const summary = between.find((release) => release.version === to)?.summary;
+  return {
+    line: summary ?? `See what's changed since version ${from}.`,
+    media: undefined,
+    title: `Updated to ${label}`,
+  };
 }

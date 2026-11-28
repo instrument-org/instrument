@@ -256,57 +256,40 @@ describe("notices", () => {
     const [warning] = notices.listNotices();
     expect(notices.claimNoticeToast(warning?.id ?? "")).toBe(true);
   });
-  it("lists only the last update this computer launched into, counting from the last one read", async () => {
+  it("cards only the last update this computer launched into, counting from the last one dismissed", async () => {
     const notices = await load();
     env.version = "2.0.0-beta.60";
     notices.noteUpdate({ from: "2.0.0-beta.58", to: "2.0.0-beta.60" });
     env.version = "2.0.0-beta.61";
     notices.noteUpdate({ from: "2.0.0-beta.60", to: "2.0.0-beta.61" });
 
-    // Neither was read, so the one notice covers both.
-    expect(notices.listNotices()).toMatchObject([
-      {
-        action: {
-          href: "/release-notes?since=2.0.0-beta.58",
-          label: "What's new",
-        },
-        body: "See what's changed since version 2.0.0-beta.58.",
-        kind: "update",
-        seen: false,
-        severity: "info",
-        title: "Instrument updated to 2.0.0-beta.61",
-      },
-    ]);
+    // Neither was dismissed, so the one card covers both, and the bell
+    // doesn't list it.
+    expect(notices.updateCard()).toMatchObject({
+      from: "2.0.0-beta.58",
+      restarted: false,
+      to: "2.0.0-beta.61",
+    });
+    expect(notices.listNotices()).toEqual([]);
 
     // Running another build, the update no longer describes this one.
     env.version = "2.0.0-beta.60";
-    expect(notices.listNotices()).toEqual([]);
+    expect(notices.updateCard()).toBeNull();
   });
 
-  it.each([
-    ["seen", "markNoticesSeen"],
-    ["dismissed", "dismissNotice"],
-  ] as const)(
-    "counts from the version just left once the last update was %s",
-    async (_, read) => {
-      const notices = await load();
-      env.version = "2.0.0-beta.60";
-      notices.noteUpdate({ from: "2.0.0-beta.58", to: "2.0.0-beta.60" });
-      const id = notices.listNotices()[0]?.id ?? "";
-      if (read === "markNoticesSeen") {
-        notices.markNoticesSeen([id]);
-      } else {
-        notices.dismissNotice(id);
-      }
-      env.version = "2.0.0-beta.61";
-      notices.noteUpdate({ from: "2.0.0-beta.60", to: "2.0.0-beta.61" });
-      expect(notices.listNotices()).toMatchObject([
-        { body: "See what's changed since version 2.0.0-beta.60." },
-      ]);
-    },
-  );
+  it("counts from the version just left once the last card was dismissed, and shows it no more", async () => {
+    const notices = await load();
+    env.version = "2.0.0-beta.60";
+    notices.noteUpdate({ from: "2.0.0-beta.58", to: "2.0.0-beta.60" });
+    notices.dismissNotice(notices.updateCard()?.id ?? "");
+    expect(notices.updateCard()).toBeNull();
 
-  it("says why the app restarted in view of the person, once, as a toast", async () => {
+    env.version = "2.0.0-beta.61";
+    notices.noteUpdate({ from: "2.0.0-beta.60", to: "2.0.0-beta.61" });
+    expect(notices.updateCard()).toMatchObject({ from: "2.0.0-beta.60" });
+  });
+
+  it("says when the app restarted in view of the person", async () => {
     const notices = await load();
     env.version = "2.0.0-beta.61";
     notices.noteUpdate({
@@ -314,34 +297,7 @@ describe("notices", () => {
       restarted: true,
       to: "2.0.0-beta.61",
     });
-    const [updated] = notices.listNotices();
-    expect(updated).toMatchObject({
-      action: {
-        href: "/release-notes?since=2.0.0-beta.60",
-        label: "What's new",
-      },
-      body: "You're on version 2.0.0-beta.61 now.",
-      severity: "important",
-      title: "Instrument restarted to finish updating",
-    });
-    expect(notices.claimNoticeToast(updated?.id ?? "")).toBe(true);
-    expect(notices.claimNoticeToast(updated?.id ?? "")).toBe(false);
-  });
-
-  it("toasts an update the person asked for, and keeps one that landed on quit in the bell", async () => {
-    const notices = await load();
-    env.version = "2.0.0-beta.61";
-    notices.noteUpdate({ from: "2.0.0-beta.60", to: "2.0.0-beta.61" });
-    expect(notices.listNotices()).toMatchObject([{ severity: "info" }]);
-
-    notices.noteUpdate({
-      asked: true,
-      from: "2.0.0-beta.60",
-      to: "2.0.0-beta.61",
-    });
-    const [updated] = notices.listNotices();
-    expect(updated?.severity).toBe("important");
-    expect(notices.claimNoticeToast(updated?.id ?? "")).toBe(true);
+    expect(notices.updateCard()).toMatchObject({ restarted: true });
   });
 
   it("says an install the person asked for didn't land, until an update does", async () => {
@@ -367,9 +323,8 @@ describe("notices", () => {
       from: "2.0.0-beta.106",
       to: "2.0.0-beta.108",
     });
-    expect(notices.listNotices()).toMatchObject([
-      { title: "Instrument updated to 2.0.0-beta.108" },
-    ]);
+    expect(notices.listNotices()).toEqual([]);
+    expect(notices.updateCard()).toMatchObject({ to: "2.0.0-beta.108" });
   });
 
   it("warns loudly while the agent's programs have no sandbox, and comes back with the next build", async () => {
@@ -429,17 +384,6 @@ describe("notices", () => {
         "runProgramsWithoutSandbox: false",
       ]),
     });
-  });
-
-  it("keeps an update dismissed, and never toasts it", async () => {
-    const notices = await load();
-    notices.noteUpdate({ from: "2.0.0-beta.57", to: "2.0.0-beta.58" });
-    const [updated] = notices.listNotices();
-
-    expect(notices.claimNoticeToast(updated?.id ?? "")).toBe(false);
-    notices.dismissNotice(updated?.id ?? "");
-
-    expect(notices.listNotices()).toEqual([]);
   });
 
   describe("a folder opened with its .instrument taken out", () => {

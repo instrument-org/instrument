@@ -52,8 +52,8 @@ interface MarkRun {
  * the person names the group, the field for it (`nameField`) stands there.
  * A row that can be pinned (`pin`) shows Pin just before the X under the
  * pointer, the X keeping the line's end on every row; a pinned row wears a
- * filled pin in that same place at rest, so nothing moves as the pointer
- * arrives and the filled pin is the one that unpins.
+ * filled pin at the line's end at rest, which steps aside for the X as the
+ * pointer comes onto the row, and the filled pin is the one that unpins.
  */
 export function GroupRowLines({
   chatTitles,
@@ -227,17 +227,14 @@ export function GroupRowLines({
             isHeld={isCloseShown}
             resting={
               pin?.isPinned && (
-                // The pin in Pin's place, with the X's room left empty after it.
-                <span className="-my-0.5 flex items-center gap-0.5 text-foreground/45">
-                  <span className="grid size-6 place-items-center">
-                    <PushPinIcon
-                      aria-label="Pinned"
-                      className="size-4"
-                      role="img"
-                      weight="fill"
-                    />
-                  </span>
-                  <span className="size-6" />
+                // In the X's place, a 24px box as a starred chat's star is.
+                <span className="-my-0.5 grid size-6 place-items-center text-foreground/45">
+                  <PushPinIcon
+                    aria-label="Pinned"
+                    className="size-4"
+                    role="img"
+                    weight="fill"
+                  />
                 </span>
               )
             }

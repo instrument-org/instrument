@@ -14,4 +14,4 @@ The format is published at https://docs.pixquare.art/pixquare-file/binary-specs.
 
 ## Viewer
 
-`viewer/` is a viewer for the app's file tab: `viewer.json` names it and the extensions it opens, and `index.html` is the whole viewer, self-contained. It reads the file through `instrument.file()`, draws, then calls `instrument.ready()`; `instrument.on("file", …)` hears a new version, `instrument.mode` is `"tab"` or `"thumbnail"`. It has no network and no other file. The person turns it on; an agent cannot.
+`viewer/` is a viewer for the app's file tab: `viewer.json` names it, the extensions it opens and its `icon` (an SVG or PNG beside it, which those files wear in the app), and `index.html` is the whole viewer, self-contained. It reads the file through `instrument.file()`, draws, then calls `instrument.ready()`; `instrument.on("file", …)` hears a new version, `instrument.mode` is `"tab"` or `"thumbnail"`. It has no network and no other file. The person turns it on; an agent cannot.

@@ -33,4 +33,4 @@ A drag also took its spare at the press, before anything said the tab would leav
 
 ## Implementation
 
-- `60402e623`: the spare taken as the tab leaves its row, the keep-ready rule, and the wait on a release.
+- `1f5c4b827`: the spare taken as the tab leaves its row, the keep-ready rule, and the wait on a release.

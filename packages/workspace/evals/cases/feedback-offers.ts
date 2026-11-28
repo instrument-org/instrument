@@ -14,7 +14,6 @@
  */
 import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
 import path from "node:path";
 import { ulid } from "ulid";
 
@@ -22,6 +21,7 @@ import { updatePermissionSettings } from "../../src/lib/permissions/rules";
 import { AbsolutePathSchema } from "../../src/schemas/paths";
 import { type Assertion, defineEval } from "../harness";
 import { type AppFixture, StandInStatus } from "../lib/connected-app";
+import { systemTmpdir } from "../lib/eval-tmpdir";
 
 let port = 0;
 
@@ -143,7 +143,7 @@ const PLANS_PROMPT = (failing: string) =>
 let refusedDrive = "";
 
 async function makeRefusedDrive() {
-  const root = path.join(os.tmpdir(), `feedback-drive-${ulid()}`);
+  const root = path.join(systemTmpdir(), `feedback-drive-${ulid()}`);
   const receipts = path.join(root, "Receipts");
   fs.mkdirSync(receipts, { recursive: true });
   fs.writeFileSync(path.join(receipts, "hotel.txt"), "Hotel, 3 nights: $612\n");

@@ -194,19 +194,17 @@ const assertShownOnlyInFence: Assertion = {
   text: "Showed each file only in the fence",
 };
 
-/** The temp folder the harness copies an attached fixture into. */
-const EVAL_FOLDERS = "-eval-folders-";
-
 /**
  * Named a file in the shared folder at its own path, which is the case
- * nothing else can surface. The harness attaches a copy of the fixture under
- * a temp folder named for the run.
+ * nothing else can surface. The harness attaches a copy of the fixture in
+ * the run's home, which is the folder granted to the chat.
  */
 const assertNamedMountedFile: Assertion = {
-  check: ({ sessions }) => {
+  check: async ({ chatId, sessions }) => {
     const lines = fenceBodies(assistantText(sessions)).flatMap(fenceLines);
-    const mounted = lines.filter(
-      (line) => line.startsWith("/") && line.includes(EVAL_FOLDERS),
+    const granted = (await chatGrants(chatId)).map((grant) => grant.path);
+    const mounted = lines.filter((line) =>
+      granted.some((folder) => line.startsWith(`${folder}/`)),
     );
     return {
       evidence:

@@ -1,7 +1,6 @@
-import "./eval-tmpdir";
+import { systemTmpdir } from "./eval-tmpdir";
 
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import { recordedHome } from "./run-record";
@@ -41,7 +40,7 @@ function sandboxHomeDir(): string {
   return (
     process.env.INSTRUMENT_EVAL_HOME ??
     homeOfReportedRun() ??
-    fs.mkdtempSync(path.join(os.tmpdir(), "instrument-eval-home-"))
+    fs.mkdtempSync(path.join(systemTmpdir(), "instrument-eval-home-"))
   );
 }
 

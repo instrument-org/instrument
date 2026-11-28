@@ -1192,19 +1192,17 @@ export async function runEvals(
       );
     }
 
-    const runs = models
-      .flatMap((uri) => {
-        const modelLabel = modelLabelFor(uri);
-        return evals.flatMap((evalCase) =>
-          _.list(firstTrial, firstTrial + repeat - 1).map((trial) => ({
-            evalCase,
-            modelLabel,
-            trial,
-            uri,
-          })),
-        );
-      })
-      .map((run, index) => ({ ...run, index }));
+    const runs = models.flatMap((uri) => {
+      const modelLabel = modelLabelFor(uri);
+      return evals.flatMap((evalCase) =>
+        _.list(firstTrial, firstTrial + repeat - 1).map((trial) => ({
+          evalCase,
+          modelLabel,
+          trial,
+          uri,
+        })),
+      );
+    });
 
     const totalRuns = runs.length;
     let finishedRuns = 0;
@@ -1251,7 +1249,7 @@ export async function runEvals(
     const completed = await _.parallel(
       concurrency,
       runs,
-      async ({ evalCase, index, modelLabel, trial, uri }) => {
+      async ({ evalCase, modelLabel, trial, uri }) => {
         const { label } = runKey({ modelLabel, name: evalCase.name, trial });
 
         write(`${evalPrefix(label)}${c.dim}Starting...${c.reset}\n`);
@@ -1277,7 +1275,7 @@ export async function runEvals(
           if (evalCase.actions) {
             writeActions(evalCase.actions, { sentAt: Date.now() });
           }
-          const folders = privateFoldersFor(evalCase, index) ?? [];
+          const folders = privateFoldersFor(evalCase) ?? [];
           if (evalCase.project && evalCase.kind === "chat") {
             return openChatUnderProject(evalCase, evalCase.project, {
               context,
@@ -2331,7 +2329,8 @@ function ensureWorkspaceFolder() {
 }
 
 /**
- * A run's own copy of each folder the case attaches.
+ * A run's own copy of each folder the case attaches, in the run's home, where
+ * a person keeps their folders ({@link homeFolderFor}).
  *
  * One case runs against every model at once, and they would otherwise share a
  * single directory: a read-write attachment means each run sees the files the
@@ -2346,19 +2345,34 @@ function ensureWorkspaceFolder() {
  * The basename is preserved because it becomes the mount name, which the case's
  * own prompt refers to ("my Reports folder").
  */
-function privateFoldersFor(evalCase: EvalCase, index: number) {
+function privateFoldersFor(evalCase: EvalCase) {
   return evalCase.folders?.map(({ inPlace, ...folder }) => {
     if (inPlace) {
       return folder;
     }
-    const root = path.join(
-      os.tmpdir(),
-      `${APP_NAME_SLUG}-eval-folders-${ulid()}-${index}`,
-      path.basename(folder.path),
-    );
+    const root = homeFolderFor(path.basename(folder.path));
     fs.cpSync(folder.path, root, { recursive: true });
     return { ...folder, path: root };
   });
+}
+
+/**
+ * Where a copy of a folder named `name` goes in `home`: at its top level, or
+ * else in the first of Documents, Desktop and Downloads where the name is
+ * free, so a second run in the process or a folder the case planted keeps
+ * its own.
+ */
+export function homeFolderFor(name: string, home = os.homedir()): string {
+  const places = ["", "Documents", "Desktop", "Downloads"].map((parent) =>
+    path.join(home, parent, name),
+  );
+  const free = places.find((place) => !fs.existsSync(place));
+  if (free === undefined) {
+    throw new Error(
+      `Every place for a copy of ${name} in ${home} is taken: ${places.join(", ")}`,
+    );
+  }
+  return free;
 }
 
 /**

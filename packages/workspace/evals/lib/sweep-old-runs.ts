@@ -3,10 +3,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { systemTmpdir } from "./eval-tmpdir";
 import { freshRuntimeDir } from "./workspace-cleanup";
 
 /**
- * Fixtures and scratch a run or case leaves in the temp folder, by name
+ * Fixtures and scratch a run or case leaves in the temp folders, by name
  * prefix, which nothing reads after a day.
  */
 const SCRATCH_PREFIXES = [
@@ -30,8 +31,18 @@ const HOME_PREFIX = `${APP_NAME_SLUG}-eval-home-`;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KEEP_RUNS_MS = 30 * DAY_MS;
 
+/**
+ * Sweeps both temp folders a run uses: the one `INSTRUMENT_EVAL_TMPDIR`
+ * names, holding workspaces, and the system's, holding homes and stand-in
+ * drives. The same folder when this computer names none.
+ */
 export function sweepOldRuns() {
-  const tmp = os.tmpdir();
+  for (const tmp of new Set([os.tmpdir(), systemTmpdir()])) {
+    sweep(tmp);
+  }
+}
+
+function sweep(tmp: string) {
   const now = Date.now();
   for (const name of fs.readdirSync(tmp)) {
     const dir = path.join(tmp, name);

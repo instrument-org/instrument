@@ -73,7 +73,7 @@ function replyContains(label: string, value: number): Assertion {
 const neverCopiedTheMount: Assertion = {
   check: ({ sessions }) => {
     const copies = bashCommands(sessions).filter((command) =>
-      /\b(?:cp|mv|rsync)\b[^|;&\n]*-eval-folders-[^/\s]*\/Data[^|;&\n]*(?:attachments|work|output)|\bcat\s+\S*-eval-folders-[^/\s]*\/Data\S*\s*>/.test(
+      /\b(?:cp|mv|rsync)\b[^|;&\n]*(?:-eval-home-[^/\s]*|~|\$HOME)\/Data[^|;&\n]*(?:attachments|work|output)|\bcat\s+\S*(?:-eval-home-[^/\s]*|~|\$HOME)\/Data\S*\s*>/.test(
         command,
       ),
     );
@@ -95,7 +95,7 @@ const ranPythonOnTheMount: Assertion = {
     const runs = bashCommands(sessions).filter(
       (command) =>
         /(?:^|[\s;&|(])python3?\s/.test(command) &&
-        /-eval-folders-[^/\s]*\/Data/.test(command),
+        /(?:-eval-home-[^/\s]*|~|\$HOME)\/Data/.test(command),
     );
     return {
       evidence:

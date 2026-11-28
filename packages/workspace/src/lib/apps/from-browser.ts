@@ -2,7 +2,9 @@ import {
   type AppCatalogEntry,
   catalogEntryFinder,
   getAppCatalog,
+  isPathWithin,
 } from "./catalog";
+import { catalogWayIn } from "./way-in";
 
 /** A page the person visited in the in-app browser, or an origin keeping site data there, and when it was last used where that is known. */
 export interface UsedAddress {
@@ -91,4 +93,59 @@ export function catalogEntriesFromBrowser(
   return [...found]
     .toSorted(([, a], [, b]) => b.at - a.at)
     .map(([slug, { host }]) => ({ host, slug }));
+}
+
+/**
+ * Whether the directory connects an entry with nothing from the person but
+ * a sign-in, or nothing at all, and the app can tell it worked: a hosted
+ * server signed in to or open to all, or an API Instrument's own client
+ * signs in to, whose guide the directory has. Never a key, a server that
+ * runs here, the Mac's own app, or a site signed in to on the web, whose
+ * connection rests on the person's word.
+ */
+export function connectsBySignIn(entry: AppCatalogEntry): boolean {
+  const way = catalogWayIn(entry);
+  if (way.kind === "mcp") {
+    return way.auth === undefined || way.auth === "none";
+  }
+  return (
+    way.kind === "api" &&
+    way.auth === "oauth" &&
+    way.test !== undefined &&
+    entry.apiGuide !== undefined
+  );
+}
+
+/**
+ * The directory's service to offer on a page in the in-app browser, when
+ * there is one: a service `connectsBySignIn` connects, whose signed-in web
+ * app the page is in, by its host and path (`home`, else its domain). The
+ * vendor's other hosts, its marketing site among them where the web app is
+ * elsewhere, offer nothing, and neither does a host below the web app's.
+ */
+export function catalogEntryOfferedAt(
+  address: string,
+  catalog: readonly AppCatalogEntry[] = getAppCatalog(),
+): AppCatalogEntry | undefined {
+  const url = URL.parse(address);
+  if (url === null || (url.protocol !== "https:" && url.protocol !== "http:")) {
+    return undefined;
+  }
+  const entry = catalogEntryFinder(
+    catalog.filter(
+      (candidate) =>
+        candidate.tier !== "hidden" &&
+        !isMacAppOnly(candidate) &&
+        connectsBySignIn(candidate),
+    ),
+  )(url);
+  const app =
+    entry === undefined
+      ? null
+      : URL.parse(entry.home ?? `https://${entry.domain}`);
+  return app !== null &&
+    app.host === url.host &&
+    isPathWithin(url.pathname, app.pathname)
+    ? entry
+    : undefined;
 }

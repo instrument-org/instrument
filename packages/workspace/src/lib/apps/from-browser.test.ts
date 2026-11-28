@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { type AppCatalogEntry } from "./catalog";
-import { catalogEntriesFromBrowser } from "./from-browser";
+import {
+  catalogEntriesFromBrowser,
+  catalogEntryOfferedAt,
+} from "./from-browser";
 
 /** A directory entry with only what matching reads set. */
 function entry(
@@ -10,10 +13,12 @@ function entry(
   {
     formats = ["mcp"],
     home,
+    interfaces = formats.map((format) => ({ format, name: slug })),
     tier = "listed",
   }: {
     formats?: string[];
     home?: string;
+    interfaces?: AppCatalogEntry["interfaces"];
     tier?: AppCatalogEntry["tier"];
   } = {},
 ): AppCatalogEntry {
@@ -23,7 +28,7 @@ function entry(
     description: "",
     domain,
     ...(home === undefined ? {} : { home }),
-    interfaces: formats.map((format) => ({ format, name: slug })),
+    interfaces,
     name: slug,
     slug,
     tagline: "",
@@ -135,5 +140,150 @@ describe("catalogEntriesFromBrowser", () => {
       { host: "mail.search.example", slug: "search-mail" },
       { host: "calendar.search.example", slug: "search-calendar" },
     ]);
+  });
+});
+
+/** A hosted server signed in to, or with `auth`, wanting that instead. */
+function mcp(endpoint: string, auth?: string) {
+  return {
+    ...(auth === undefined ? {} : { auth }),
+    endpoint,
+    format: "mcp",
+    name: "MCP",
+  };
+}
+
+/**
+ * A made-up directory of the ways in: services signed in to (one with its
+ * web app on a host of its own, one whose web app is a path of its
+ * marketing site, one at its bare domain), one open to all, an API
+ * Instrument's own client signs in to, and those the banner never offers.
+ */
+const WAYS_IN = [
+  entry("chatter", "chatter.example", {
+    home: "https://app.chatter.example",
+    interfaces: [mcp("https://mcp.chatter.example/mcp")],
+  }),
+  entry("boards", "boards.example", {
+    home: "https://boards.example/app",
+    interfaces: [mcp("https://mcp.boards.example/mcp")],
+  }),
+  entry("tickets", "tickets.example", {
+    interfaces: [mcp("https://mcp.tickets.example/mcp")],
+  }),
+  entry("weather", "weather.example", {
+    home: "https://www.weather.example",
+    interfaces: [mcp("https://mcp.weather.example/mcp", "none")],
+  }),
+  {
+    ...entry("mailbox", "mailbox.example", {
+      home: "https://mail.mailbox.example",
+      interfaces: [
+        {
+          auth: "oauth-client",
+          authorizationEndpoint: "https://accounts.mailbox.example/auth",
+          clientId: "client",
+          endpoint: "https://api.mailbox.example/v1",
+          format: "openapi",
+          name: "API",
+          tokenExchange: "api" as const,
+        },
+      ],
+    }),
+    apiGuide: { conventions: "", endpoints: "", test: "/me" },
+  },
+  entry("keyed", "keyed.example", {
+    home: "https://app.keyed.example",
+    interfaces: [
+      {
+        ...mcp("https://mcp.keyed.example/mcp", "api_key"),
+        keyPage: "https://app.keyed.example/keys",
+      },
+    ],
+  }),
+  entry("website", "website.example", {
+    home: "https://app.website.example",
+    interfaces: [],
+  }),
+  entry("runs-here", "runs-here.example", {
+    home: "https://app.runs-here.example",
+    interfaces: [
+      { format: "mcp-local", name: "Local", package: "runs-here-mcp" },
+    ],
+  }),
+  entry("unlisted", "unlisted.example", {
+    interfaces: [mcp("https://mcp.unlisted.example/mcp")],
+    tier: "hidden",
+  }),
+];
+
+describe("catalogEntryOfferedAt", () => {
+  it.each([
+    [
+      "a web app on a host of its own",
+      "https://app.chatter.example/a/inbox",
+      "chatter",
+    ],
+    ["not its marketing site", "https://chatter.example/pricing", undefined],
+    ["not its marketing site's www", "https://www.chatter.example/", undefined],
+    [
+      "not a host below its web app's",
+      "https://eu.app.chatter.example/",
+      undefined,
+    ],
+    [
+      "a web app that is a path of its site",
+      "https://boards.example/app/b/1",
+      "boards",
+    ],
+    ["not the rest of that site", "https://boards.example/pricing", undefined],
+    [
+      "not a path that only starts the same",
+      "https://boards.example/apple",
+      undefined,
+    ],
+    [
+      "a service at its bare domain",
+      "https://tickets.example/acme/1",
+      "tickets",
+    ],
+    ["not its domain's www", "https://www.tickets.example/", undefined],
+    ["a server open to all", "https://www.weather.example/today", "weather"],
+    [
+      "an API its own client signs in to",
+      "https://mail.mailbox.example/inbox",
+      "mailbox",
+    ],
+    ["no service opened with a key", "https://app.keyed.example/", undefined],
+    [
+      "no service signed in to on the web",
+      "https://app.website.example/",
+      undefined,
+    ],
+    ["no server that runs here", "https://app.runs-here.example/", undefined],
+    ["no hidden entry", "https://unlisted.example/", undefined],
+    [
+      "nothing on a page that is not on the web",
+      "file:///app.chatter.example",
+      undefined,
+    ],
+    [
+      "nothing for words that are not an address",
+      "app.chatter.example",
+      undefined,
+    ],
+  ])("offers %s", (_, address, slug) => {
+    expect(catalogEntryOfferedAt(address, WAYS_IN)?.slug).toBe(slug);
+  });
+
+  it.each([
+    ["https://app.intercom.com/a/inbox", "intercom"],
+    ["https://www.intercom.com/", undefined],
+    ["https://linear.app/acme/issue/ENG-1", "linear"],
+    ["https://mail.google.com/mail/u/0/", "gmail"],
+    ["https://www.figma.com/files", undefined],
+    ["https://app.slack.com/client", undefined],
+  ])("in the shipped directory, offers %s as %s", (address, slug) => {
+    expect(catalogEntryOfferedAt(address)?.slug).toBe(slug);
   });
 });

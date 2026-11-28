@@ -485,7 +485,7 @@ export function findCatalogEntry(
  * `/spreadsheets/d/abc` is within `/spreadsheets/`, `/spreadsheetsfoo` is
  * not, and every path is within `/`.
  */
-function isPathWithin(pathname: string, appPath: string): boolean {
+export function isPathWithin(pathname: string, appPath: string): boolean {
   const path = appPath.replace(/\/+$/, "");
   return path === "" || pathname === path || pathname.startsWith(`${path}/`);
 }

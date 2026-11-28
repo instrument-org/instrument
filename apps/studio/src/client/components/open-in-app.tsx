@@ -55,7 +55,7 @@ export function OpenInAppButton({
             align="end"
             file={file}
             onOpenChange={setMenuOpen}
-            tooltip={app.label}
+            tooltip="Open With"
           >
             <button
               className={cn(

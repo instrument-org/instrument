@@ -145,7 +145,7 @@ describe("OpenInAppButton", () => {
     );
 
     const button = await screen.findByRole("button", {
-      name: "Open With Preview",
+      name: "Open With",
     });
     fireEvent.keyDown(button, { key: "Enter" });
     await screen.findByRole("menuitem", { name: "TextEdit" });

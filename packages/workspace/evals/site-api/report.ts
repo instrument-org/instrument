@@ -16,11 +16,18 @@ type Call = {
   challenge: string | null;
   ms: number;
 };
-type Row = Record<
-  string,
-  { calls: Call[]; page?: { title: string; challenge: string | null } }
-> & {
+type TierRow = {
+  calls: Call[];
+  page?: { title: string; challenge: string | null };
+};
+/** A site's tiers by name, beside the bot vendors seen (`vendors`). */
+type Row = { [tier: string]: TierRow | string[] | undefined } & {
   vendors?: string[];
+};
+
+const callsIn = (row: Row, tier: string) => {
+  const cell = row[tier];
+  return Array.isArray(cell) ? undefined : cell?.calls;
 };
 
 const dirs = process.argv.slice(2);
@@ -54,23 +61,24 @@ const median = (values: number[]) => {
 };
 
 const tiers = TIERS.filter((tier) =>
-  Object.values(results).some((row) => row[tier]),
+  Object.values(results).some((row) => callsIn(row, tier)),
 );
 const lines = [
   `| site | vendor | ${tiers.join(" | ")} |`,
   `| --- | --- | ${tiers.map(() => "---").join(" | ")} |`,
 ];
-const totals = Object.fromEntries(
+const totals = new Map(
   tiers.map((tier) => [tier, { ok: 0, all: 0, sites: 0 }]),
 );
 for (const [site, row] of Object.entries(results)) {
   const cells = tiers.map((tier) => {
-    const calls = row[tier]?.calls;
-    if (!calls) return "";
+    const calls = callsIn(row, tier);
+    const total = totals.get(tier);
+    if (!calls || !total) return "";
     const good = calls.filter(ok);
-    totals[tier].ok += good.length;
-    totals[tier].all += calls.length;
-    if (good.length === calls.length) totals[tier].sites += 1;
+    total.ok += good.length;
+    total.all += calls.length;
+    if (good.length === calls.length) total.sites += 1;
     const ms = median(good.map((call) => call.ms));
     return `${good.length}/${calls.length}${ms === undefined ? "" : ` · ${ms}ms`}`;
   });
@@ -80,10 +88,10 @@ for (const [site, row] of Object.entries(results)) {
 }
 lines.push(
   `| **all** | | ${tiers
-    .map(
-      (tier) =>
-        `**${totals[tier].ok}/${totals[tier].all}** · ${totals[tier].sites} sites clean`,
-    )
+    .map((tier) => {
+      const total = totals.get(tier) ?? { ok: 0, all: 0, sites: 0 };
+      return `**${total.ok}/${total.all}** · ${total.sites} sites clean`;
+    })
     .join(" | ")} |`,
 );
 console.log(lines.join("\n"));

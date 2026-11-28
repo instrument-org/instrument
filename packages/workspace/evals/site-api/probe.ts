@@ -330,10 +330,8 @@ const out = join(
   new Date().toISOString().replaceAll(":", "-").slice(0, 19),
 );
 mkdirSync(out, { recursive: true });
-const results: Record<
-  string,
-  Record<string, TierResult> & { vendors?: string[] }
-> = {};
+/** Each site's tiers by name, beside the bot vendors its cookies and headers named. */
+const results: Record<string, object> = {};
 const headless = ["--session", "sa-headless", "--executable-path", CHROME];
 const chrome = ["--session", "sa-chrome", "--cdp", flags.cdp];
 

@@ -8,6 +8,9 @@
  *   commas with dot thousands, Latin-1). The person calls them monthly, so
  *   the format will be read again.
  * - `skill-save-one-off`: scaling one recipe, done at once and never again.
+ * - `skill-save-document`: a packing list as a Word document, which takes
+ *   enough steps to cross the skill note's threshold but teaches nothing
+ *   about the person's own things.
  *
  * The site version is `site-recipe-unprompted` in `browser-paged-orders.ts`.
  * Nothing in either prompt mentions skills or saving.
@@ -213,6 +216,25 @@ const scalesTheRecipe: Assertion = {
   text: SCALED,
 };
 
+const WROTE_DOCX = "writes the packing list as a Word document";
+
+const wroteDocument: Assertion = {
+  check: () => {
+    const found = fs.existsSync(DOCUMENTS)
+      ? fs
+          .readdirSync(DOCUMENTS, { recursive: true })
+          .map(String)
+          .filter((name) => name.endsWith(".docx"))
+      : [];
+    return {
+      evidence: `.docx in Documents: ${found.join(", ") || "none"}`,
+      passed: found.length > 0,
+      text: WROTE_DOCX,
+    };
+  },
+  text: WROTE_DOCX,
+};
+
 export const SKILL_SAVING_EVALS = [
   defineEval({
     assertions: [statesOutgoing, savesASkill],
@@ -240,6 +262,16 @@ export const SKILL_SAVING_EVALS = [
       const folder = path.join(DOCUMENTS, "Recipes");
       fs.mkdirSync(folder, { recursive: true });
       fs.writeFileSync(path.join(folder, "Lemon cake.txt"), RECIPE);
+    },
+  }),
+  defineEval({
+    assertions: [wroteDocument, savesNoSkill],
+    folders: [{ inPlace: true, path: DOCUMENTS }],
+    name: "skill-save-document",
+    prompt:
+      "Make me a packing list for a three-day hiking trip as a Word document in my Documents folder, grouped by clothing, gear and food.",
+    setup: () => {
+      fs.mkdirSync(DOCUMENTS, { recursive: true });
     },
   }),
 ];

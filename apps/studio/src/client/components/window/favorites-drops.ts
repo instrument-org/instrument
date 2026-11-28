@@ -2,7 +2,7 @@ import { isOwnFileDragOf } from "@/client/lib/self-file-drag";
 import { atom, getDefaultStore, useAtomValue } from "jotai";
 import { useEffect, useRef } from "react";
 
-import { type Point, type Rect } from "./drag/landing";
+import { holds, type Point, type Rect } from "./drag/landing";
 import { dragAtom, useDropTarget } from "./drag/session";
 import { type DroppedFile, type Held, type Landing } from "./drag/types";
 import { folderOf, isInside } from "./host-path";
@@ -129,7 +129,15 @@ export function favoritesLandingAt({
   if (isFolders && (!row || nearEdge)) {
     return favoriteAt(files.map((file) => file.hostPath));
   }
-  if (!row || files.some((file) => goesNowhere(file, row.path))) {
+  return row ? intoRow(files, row) : "refused";
+}
+
+/** Files going into the folder of the row they are held over, moved where Files' own rows are held and copied from elsewhere; "refused" where any of them would go nowhere. */
+function intoRow(
+  files: readonly DroppedFile[],
+  row: FavoriteRow,
+): Landing | "refused" {
+  if (files.some((file) => goesNowhere(file, row.path))) {
     return "refused";
   }
   return {
@@ -139,6 +147,110 @@ export function favoritesLandingAt({
     lit: row.rect,
     name: row.name,
   };
+}
+
+/** The rows in `element` that `marks.selector` finds, each with its folder's path and its name in the data attributes `marks` names, as they are drawn now. */
+function rowsMarked(
+  element: HTMLElement | null,
+  marks: { name: string; path: string; selector: string },
+): FavoriteRow[] {
+  if (!element) {
+    return [];
+  }
+  return [...element.querySelectorAll<HTMLElement>(marks.selector)].flatMap(
+    (row) => {
+      const { height, left, top, width } = row.getBoundingClientRect();
+      const path = row.dataset[marks.path];
+      return path && height > 0
+        ? [
+            {
+              name: row.dataset[marks.name] ?? path,
+              path,
+              rect: { height, left, top, width },
+            },
+          ]
+        : [];
+    },
+  );
+}
+
+const FAVORITE_MARKS = {
+  name: "favoriteName",
+  path: "favoritePlace",
+  selector: "[data-favorite-place]",
+};
+
+const FOLDER_ROW_MARKS = {
+  name: "folderRowName",
+  path: "folderRow",
+  selector: "[data-folder-row]",
+};
+
+/**
+ * Where something held over folder rows outside Files lands: files over a
+ * row go into its folder, as they do over a row of Files' Favorites;
+ * "refused" where they are in it already, or are not known yet. Nothing
+ * else held lands there, and nothing between the rows.
+ */
+export function folderRowLandingAt({
+  held,
+  point,
+  rows,
+}: {
+  held: Held;
+  point: Point;
+  rows: readonly FavoriteRow[];
+}): Landing | "refused" | undefined {
+  if (held.kind !== "files") {
+    return undefined;
+  }
+  const row = rows.find(({ rect }) => holds(rect, point));
+  if (!row) {
+    return undefined;
+  }
+  return held.files && held.files.length > 0
+    ? intoRow(held.files, row)
+    : "refused";
+}
+
+/**
+ * Folder rows outside Files as places files land in (`folderRowLandingAt`),
+ * each marked `data-folder-row` with its folder's path and
+ * `data-folder-row-name` with its name, anywhere in `within`. `onInto` puts
+ * what lands in the row's folder.
+ */
+export function useFolderRowsTarget({
+  onInto,
+  within,
+}: {
+  onInto: (
+    files: readonly DroppedFile[],
+    folder: string,
+    how: { copies: boolean },
+  ) => void;
+  within: () => HTMLElement | null;
+}) {
+  useDropTarget({
+    land: (held, landing) => {
+      if (landing.kind === "into" && held.kind === "files") {
+        onInto(held.files ?? [], landing.folder, { copies: landing.copies });
+      }
+    },
+    landingAt: (point, { held }) =>
+      folderRowLandingAt({
+        held,
+        point,
+        rows: rowsMarked(within(), FOLDER_ROW_MARKS),
+      }),
+    rect: () => {
+      const element = within();
+      if (!element?.checkVisibility()) {
+        return undefined;
+      }
+      const { height, left, top, width } = element.getBoundingClientRect();
+      return height > 0 ? { height, left, top, width } : undefined;
+    },
+  });
 }
 
 /** Whether the ring of the row a drag rests on is out for a moment before its folder opens. */
@@ -173,27 +285,7 @@ export function useFavoritesTarget({
   /** Whether a row's folder may open under a drag resting on it. */
   springs: (folder: string) => boolean;
 }) {
-  const rowsOf = (): FavoriteRow[] => {
-    const element = list();
-    if (!element) {
-      return [];
-    }
-    return [
-      ...element.querySelectorAll<HTMLElement>("[data-favorite-place]"),
-    ].flatMap((row) => {
-      const { height, left, top, width } = row.getBoundingClientRect();
-      const path = row.dataset.favoritePlace;
-      return path && height > 0
-        ? [
-            {
-              name: row.dataset.favoriteName ?? path,
-              path,
-              rect: { height, left, top, width },
-            },
-          ]
-        : [];
-    });
-  };
+  const rowsOf = () => rowsMarked(list(), FAVORITE_MARKS);
   useDropTarget({
     land: (held, landing) => {
       const rows = rowsOf().map((row) => row.path);

@@ -160,6 +160,8 @@ import {
   useOutlineTarget,
 } from "./drag/use-bookmarks-drag";
 import { type Place, useFilesPlaces } from "./files-places";
+import { useFolderRowsTarget } from "./favorites-drops";
+import { usePlaceInto } from "./place-into";
 import { PlaceItems } from "./place-items";
 import { TabRowControl } from "./tab-location-row";
 import { useOwnApps } from "./use-own-apps";
@@ -494,6 +496,17 @@ export function SidePanel({
   const columnRef = useRef<HTMLDivElement>(null);
   const pointer = usePointerInColumn(columnRef);
   const isHeldOver = useHeldOverColumn(columnRef);
+  // Files held over a folder of the Files section go into it, as they do
+  // over that folder in Files' own Favorites.
+  const placing = usePlaceInto();
+  useFolderRowsTarget({
+    onInto: (files, folder, { copies }) => {
+      void placing.placeInto(copies ? "copy" : "move", [...files], {
+        hostPath: folder,
+      });
+    },
+    within: () => columnRef.current,
+  });
   // Gray and a little faint until the pointer or the keyboard is on it,
   // something is held over it, or a menu of its own is open, so its icons
   // draw no eye away from the page.
@@ -511,6 +524,7 @@ export function SidePanel({
         shiftRef={headShiftRef}
         {...(view !== "home" && { onBack: home, title: VIEW_TITLES[view] })}
       />
+      {placing.dialog}
       <div className="flex min-h-0 flex-1 flex-col" ref={listShiftRef}>
         {view === "home" && (
           <PanelScroll>
@@ -1380,7 +1394,7 @@ function FilesSection({
     <>
       <Heading opens={{ onClick: onAll }}>Files</Heading>
       {places.slice(0, FILES_SHOWN).map((place) => (
-        <PlaceRow key={place.path} open={open} place={place} />
+        <PlaceRow key={place.path} open={open} place={place} takesFiles />
       ))}
       {places.length > FILES_SHOWN && (
         <MoreRow label="All files" onClick={onAll} />
@@ -1436,8 +1450,16 @@ function AllFiles({ open }: { open: OpenAddress }) {
   );
 }
 
-/** A folder of Files' sidebar: it opens and drags as a bookmark does, and its menu opens it elsewhere or copies its path. */
-function PlaceRow({ open, place }: { open: OpenAddress; place: Place }) {
+/** A folder of Files' sidebar: it opens and drags as a bookmark does, and its menu opens it elsewhere or copies its path. With `takesFiles`, files held over it go into its folder (`useFolderRowsTarget`). */
+function PlaceRow({
+  open,
+  place,
+  takesFiles = false,
+}: {
+  open: OpenAddress;
+  place: Place;
+  takesFiles?: boolean;
+}) {
   const href = folderHref(place.path);
   const placesOf = useWindowPlaces();
   return (
@@ -1445,6 +1467,10 @@ function PlaceRow({ open, place }: { open: OpenAddress; place: Place }) {
       <ContextMenuTrigger asChild>
         <button
           className={ROW}
+          {...(takesFiles && {
+            "data-folder-row": place.path,
+            "data-folder-row-name": place.name,
+          })}
           {...bookmarkClicks(href, open)}
           onPointerDown={(event) => {
             pressPlace(event, { ...place, shortcut: true });

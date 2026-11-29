@@ -359,7 +359,8 @@ export function handleTaskCdpClient(
 
   /**
    * Gives a page of this connection's that went somewhere its tab in the
-   * chat, right after the chat's tab and behind, under the page's own id so
+   * chat, placed beside the chat's tab as the window places an agent's page,
+   * behind unless what is up there is the agent's own, under the page's own id so
    * nothing loads again, and keeps it as one an agent opened. A window that
    * does not answer leaves it waiting for its next navigation.
    */

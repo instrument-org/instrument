@@ -41,24 +41,13 @@ describe("a page the draft names, at the send", () => {
     expect(pagesForChat(asked, [page("t", theirs.url ?? "")])).toEqual([]);
   });
 
-  it("opens right after the chat's tab, behind it, leaving the person's tab where it is", () => {
-    const openBehind = vi.fn(() => StoreId.newTabId());
+  it("opens beside the chat's tab as a Cmd-click there does, leaving the person's tab where it is", () => {
+    const openBeside = vi.fn(() => ({ front: false, id: StoreId.newTabId() }));
     for (const url of pagesForChat(asked, [])) {
-      pageToChat({
-        browser: { openBehind },
-        chatTab: { group: "group:1", id: "chat" },
-        url,
-      });
+      pageToChat({ browser: { openBeside }, chatTab: "chat", url });
     }
-    expect(openBehind.mock.calls).toEqual([
-      [
-        theirs.url,
-        {
-          after: "chat",
-          from: { reason: "link", tab: "chat" },
-          group: "group:1",
-        },
-      ],
+    expect(openBeside.mock.calls).toEqual([
+      [theirs.url, { chatTab: "chat", gesture: "background" }],
     ]);
   });
 });

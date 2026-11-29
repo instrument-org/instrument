@@ -1628,7 +1628,7 @@ describe("a setting clicked in a chat", () => {
     expect(screens(store.get(windowTabsAtom).tabs)).toEqual([[ROW, 1]]);
   });
 
-  it("opens right after a chat on the right, in its side", () => {
+  it("opens across from a chat on the right, on the left", () => {
     const { result, store } = windowOnTwoSides(inChat);
     act(() => {
       result.current.windowTabs.moveTo({
@@ -1641,13 +1641,16 @@ describe("a setting clicked in a chat", () => {
     act(() => {
       result.current.openers.openScreen(LINK, asked);
     });
-    const right = result.current.windowTabs.layoutOf(GROUP).sides[1]?.tabs;
-    expect(right?.map((tab) => tab.id === CHAT_TAB).indexOf(true)).toBe(0);
-    expect(right?.[1]).toMatchObject({ href: ROW });
-    expect(screens(store.get(windowTabsAtom).tabs)).toEqual([[ROW, 1]]);
+    const layout = result.current.windowTabs.layoutOf(GROUP);
+    expect(layout.sides[0]?.up).toBe(
+      layout.sides[0]?.tabs.find(
+        (tab) => tab.kind === "screen" && tab.href === ROW,
+      )?.id,
+    );
+    expect(screens(store.get(windowTabsAtom).tabs)).toEqual([[ROW, 0]]);
   });
 
-  it("opens behind on a Command-click", () => {
+  it("opens behind across from the chat on a Command-click", () => {
     const { result, store } = windowOnTwoSides(inChat);
     act(() => {
       result.current.openers.openScreen(LINK, {
@@ -1657,7 +1660,7 @@ describe("a setting clicked in a chat", () => {
         show: false,
       });
     });
-    expect(screens(store.get(windowTabsAtom).tabs)).toEqual([[ROW, 0]]);
+    expect(screens(store.get(windowTabsAtom).tabs)).toEqual([[ROW, 1]]);
     expect(result.current.windowTabs.active?.id).toBe(CHAT_TAB);
   });
 });

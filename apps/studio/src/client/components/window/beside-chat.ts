@@ -119,118 +119,104 @@ function tabsShowSame(a: WindowTab, b: WindowTab): boolean {
 }
 
 /**
- * Where something the person opens in a chat lands, as a browser would put
- * it, with one exception:
+ * The side across from a chat's tab, where what opens from the chat goes so
+ * the chat stays in view: the left for a chat on the right, else the right,
+ * made where the group has one side. Its tabs, none when it is to be made.
+ */
+function acrossFrom(
+  layout: GroupLayout,
+  chatTab: string,
+): { side: 0 | 1; tabs: readonly WindowTab[]; up: string | undefined } {
+  const side = sideIndexOf(layout, chatTab) === 1 ? 0 : 1;
+  const across = layout.sides.length === 2 ? layout.sides[side] : undefined;
+  return { side, tabs: across?.tabs ?? [], up: across?.up };
+}
+
+/** The tab a side has alone when it is an unwritten New Tab, which an open takes the place of. */
+function onlyHomeTab(tabs: readonly WindowTab[]): WindowTab | undefined {
+  const only = tabs.length === 1 ? tabs[0] : undefined;
+  return only !== undefined && isHomeTab(only) ? only : undefined;
+}
+
+/**
+ * Where something the person opens in a chat lands: across from the chat
+ * (`acrossFrom`), so the chat stays in view.
  *
- * - A plain click in a chat on the left side (or the only side) opens on the
- *   right side, made where there is none, in place of an unwritten New Tab
- *   that is all that side has, else right after the tab up there; a tab
- *   there already showing the same thing (`tabsShowSame`) comes up
- *   instead.
- * - Everything else is a new tab right after the chat's tab, in its side:
- *   in front, except for a Cmd-click or a middle click, which waits behind.
+ * - A plain click comes up there, in place of an unwritten New Tab that is
+ *   all that side has, else right after the tab up there; a tab there
+ *   already showing the same thing (`tabsShowSame`) comes up instead.
+ * - Open in New Tab and a Shift-click always open a new tab right after
+ *   the tab up there, in front.
+ * - A Cmd-click or a middle click opens one there waiting behind. A chat
+ *   alone keeps it on its own side, right after the chat, since a side made
+ *   for it would be up.
  */
 function personPlacementOf(
   layout: GroupLayout,
   { chatTab, gesture }: { chatTab: string; gesture: ChatGesture },
   opening: WindowTab,
 ): BesidePlacement {
-  const chatSide = sideIndexOf(layout, chatTab) ?? 0;
-  if (gesture !== "click" || chatSide === 1) {
-    return {
-      after: chatTab,
-      front: gesture !== "background",
-      kind: "insert",
-      side: chatSide,
-    };
+  const across = acrossFrom(layout, chatTab);
+  if (gesture === "background") {
+    return layout.sides.length === 1
+      ? { after: chatTab, front: false, kind: "insert", side: 0 }
+      : { after: across.up, front: false, kind: "insert", side: across.side };
   }
-  const right = layout.sides.length === 2 ? (layout.sides[1]?.tabs ?? []) : [];
-  const same = right.find((tab) => tabsShowSame(tab, opening));
-  if (same !== undefined) {
-    return { kind: "show", tab: same.id };
+  if (gesture === "click") {
+    const same = across.tabs.find((tab) => tabsShowSame(tab, opening));
+    if (same !== undefined) {
+      return { kind: "show", tab: same.id };
+    }
+    const blank = onlyHomeTab(across.tabs);
+    if (blank !== undefined) {
+      return { kind: "replace", tab: blank.id };
+    }
   }
-  const only = right.length === 1 ? right[0] : undefined;
-  if (only !== undefined && isHomeTab(only)) {
-    return { kind: "replace", tab: only.id };
-  }
-  return {
-    after: layout.sides.length === 2 ? layout.sides[1]?.up : undefined,
-    front: true,
-    kind: "insert",
-    side: 1,
-  };
+  return { after: across.up, front: true, kind: "insert", side: across.side };
 }
 
 /**
- * Where what a chat's agent opens lands: a page it opens, or what it shows.
- * Never in place of the chat, and never to its left.
+ * Where what a chat's agent opens lands, a page it opens or what it shows:
+ * across from the chat (`acrossFrom`), so the chat stays in view.
  *
- * - Its later pages go right after its previous one, in that side.
- * - Chat on the right: right after the chat, in its side.
- * - Chat on the left, or alone: the other side, made when there is none,
- *   in place of an unwritten New Tab that is all that side has, else as that
- *   side's last tab.
+ * - Its later pages go right after its previous one there.
+ * - Else in place of an unwritten New Tab that is all that side has, else
+ *   as that side's last tab.
  *
- * It comes to the front on the chat's side only when shown. On the other
- * side it never comes up while the keyboard is there, and otherwise comes
+ * It never comes up while the keyboard is on that side, and otherwise comes
  * up when shown or when what is up there is the agent's own page, so a tab
- * the person has up stays up.
+ * the person has up stays up. A side made for it is up.
  */
 export function agentPlacementOf(
   layout: GroupLayout,
   { chatTab, isShown = false, previous }: BesideAsk,
 ): BesidePlacement {
-  const chatSide = sideIndexOf(layout, chatTab) ?? 0;
-  const tabs = layout.sides.flatMap((side) => side.tabs);
-  const chatTabEntry = tabs.find((tab) => tab.id === chatTab);
-  const chat = chatTabEntry === undefined ? undefined : chatOfTab(chatTabEntry);
-  const isOwnUp = (side: 0 | 1) => {
-    const up = layout.sides[side]?.up;
-    const upTab = tabs.find((tab) => tab.id === up);
-    return chat !== undefined && upTab?.openedBy === chat;
-  };
-  const isFront = (side: 0 | 1) =>
-    side === chatSide
-      ? isShown
-      : layout.focused !== side && (isShown || isOwnUp(side));
-  // Never to the left of a chat on the right, wherever the last page went:
-  // not on the left, and not before the chat in its own strip.
-  const after =
-    previous === undefined ? undefined : sideIndexOf(layout, previous);
-  const strip = layout.sides[chatSide]?.tabs ?? [];
-  const isBeforeChat =
-    after === chatSide &&
-    strip.findIndex((tab) => tab.id === previous) <
-      strip.findIndex((tab) => tab.id === chatTab);
-  if (
-    previous !== undefined &&
-    after !== undefined &&
-    after >= chatSide &&
-    !(chatSide === 1 && isBeforeChat)
-  ) {
-    return {
-      after: previous,
-      front: isFront(after),
-      kind: "insert",
-      side: after,
-    };
-  }
+  const across = acrossFrom(layout, chatTab);
   if (layout.sides.length === 1) {
     return { after: undefined, front: true, kind: "insert", side: 1 };
   }
-  if (chatSide === 1) {
-    return { after: chatTab, front: isFront(1), kind: "insert", side: 1 };
+  const chatTabEntry = layout.sides
+    .flatMap((side) => side.tabs)
+    .find((tab) => tab.id === chatTab);
+  const chat = chatTabEntry === undefined ? undefined : chatOfTab(chatTabEntry);
+  const upTab = across.tabs.find((tab) => tab.id === across.up);
+  const isOwnUp = chat !== undefined && upTab?.openedBy === chat;
+  const front = layout.focused !== across.side && (isShown || isOwnUp);
+  if (
+    previous !== undefined &&
+    across.tabs.some((tab) => tab.id === previous)
+  ) {
+    return { after: previous, front, kind: "insert", side: across.side };
   }
-  const right = layout.sides[1]?.tabs ?? [];
-  const only = right.length === 1 ? right[0] : undefined;
-  if (only !== undefined && isHomeTab(only)) {
-    return { kind: "replace", tab: only.id };
+  const blank = onlyHomeTab(across.tabs);
+  if (blank !== undefined) {
+    return { kind: "replace", tab: blank.id };
   }
   return {
-    after: right.at(-1)?.id,
-    front: isFront(1),
+    after: across.tabs.at(-1)?.id,
+    front,
     kind: "insert",
-    side: 1,
+    side: across.side,
   };
 }
 

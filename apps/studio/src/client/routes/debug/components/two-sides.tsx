@@ -479,7 +479,7 @@ function Amounts() {
         main={group(MAIN, [
           [chat("m-chat", "roof"), ...roofPages("m-"), site("m-long", "long")],
         ])}
-        note="Pages a chat's agent opens go right after the chat's tab, behind it."
+        note="Pages a chat's agent opens go across from the chat; these were moved beside it."
       />
     </Section>
   );

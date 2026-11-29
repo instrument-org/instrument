@@ -153,28 +153,28 @@ describe("where an agent's open from its chat lands", () => {
       { after: "blank", front: true, kind: "insert", side: 1 },
     ],
     [
-      "C: chat on the right, a page it shows opens right after it, in front",
+      "C: chat on the right, a page it shows goes last on the left, in front",
       windowOf([page("a"), onRight(chatTab), page("b", 1)], "chat", "a"),
       SHOWN,
-      { after: "chat", front: true, kind: "insert", side: 1 },
+      { after: "a", front: true, kind: "insert", side: 0 },
     ],
     [
-      "C: in front even with the keyboard on the left",
+      "C: with the keyboard on the left, behind",
       windowOf([page("a"), onRight(chatTab)], "a", "chat"),
       SHOWN,
-      { after: "chat", front: true, kind: "insert", side: 1 },
+      { after: "a", front: false, kind: "insert", side: 0 },
     ],
     [
-      "C: an agent's page stays behind",
+      "C: an agent's page waits behind the person's tab on the left",
       windowOf([page("a"), onRight(chatTab)], "chat", "a"),
       AGENT,
-      { after: "chat", front: false, kind: "insert", side: 1 },
+      { after: "a", front: false, kind: "insert", side: 0 },
     ],
     [
-      "C: nothing opens to the left of it, an unwritten New Tab there included",
+      "C: an unwritten New Tab that is all the left has is replaced",
       windowOf([newTab("blank"), onRight(chatTab)], "chat", "blank"),
       AGENT,
-      { after: "chat", front: false, kind: "insert", side: 1 },
+      { kind: "replace", tab: "blank" },
     ],
     [
       "the agent's next page goes after its last, on the right, behind the person's tab",
@@ -197,22 +197,26 @@ describe("where an agent's open from its chat lands", () => {
       { after: "mine", front: true, kind: "insert", side: 1 },
     ],
     [
-      "the agent's next page goes after its last, beside a chat on the right, behind",
+      "the agent's next page goes after its last, across from a chat on the right",
+      windowOf(
+        [page("mine", undefined, CHAT), page("a"), onRight(chatTab)],
+        "chat",
+        "a",
+      ),
+      { ...AGENT, previous: "mine" },
+      { after: "mine", front: false, kind: "insert", side: 0 },
+    ],
+    [
+      "the agent's last page after a chat on the right, on its side, never takes the next",
       windowOf([page("a"), onRight(chatTab), page("mine", 1)], "chat", "a"),
       { ...AGENT, previous: "mine" },
-      { after: "mine", front: false, kind: "insert", side: 1 },
+      { after: "a", front: false, kind: "insert", side: 0 },
     ],
     [
-      "the agent's last page left of a chat on the right never takes the next",
-      windowOf([page("mine"), onRight(chatTab)], "chat", "mine"),
-      { ...AGENT, previous: "mine" },
-      { after: "chat", front: false, kind: "insert", side: 1 },
-    ],
-    [
-      "the agent's last page before a chat on the right, in its strip, never takes the next",
+      "the agent's last page before a chat on the right, on its side, never takes the next",
       windowOf([page("a"), page("mine", 1), onRight(chatTab)], "chat", "a"),
       { ...AGENT, previous: "mine" },
-      { after: "chat", front: false, kind: "insert", side: 1 },
+      { after: "a", front: false, kind: "insert", side: 0 },
     ],
     [
       "an agent's last page that closed leaves the rule as it is",
@@ -257,7 +261,7 @@ describe("opening beside a chat", () => {
     expect(right?.tabs[0]?.past).toBeUndefined();
   });
 
-  it("leaves what is up on the chat's side up when it waits behind", () => {
+  it("leaves what the person has up on the left up when an agent's page waits behind", () => {
     const { front, state } = openBesideChat(
       windowOf([page("a"), onRight(chatTab)], "chat", "a"),
       agentOpened,
@@ -265,22 +269,21 @@ describe("opening beside a chat", () => {
     );
     const layout = groupLayoutOf(state, G);
     expect(front).toBe(false);
+    expect(layout.sides[0]?.up).toBe("a");
+    expect(layout.sides[0]?.tabs.map((tab) => tab.id)).toEqual(["a", "opened"]);
     expect(layout.sides[1]?.up).toBe("chat");
-    expect(layout.sides[1]?.tabs.map((tab) => tab.id)).toEqual([
-      "chat",
-      "opened",
-    ]);
   });
 
-  it("brings it up on the chat's side for a click, never in the chat's place", () => {
+  it("brings a click up across from a chat on the right, the chat staying up", () => {
     const { state } = openBesideChat(
       windowOf([page("a"), onRight(chatTab)], "chat", "a"),
       opened,
       PERSON,
     );
     const layout = groupLayoutOf(state, G);
-    expect(layout.sides[1]?.up).toBe("opened");
-    expect(state.tabs.some((tab) => tab.id === "chat")).toBe(true);
+    expect(layout.sides[0]?.up).toBe("opened");
+    expect(layout.sides[1]?.up).toBe("chat");
+    expect(layout.focused).toBe(0);
   });
 
   it("takes the keyboard to the right with what a click brings up there", () => {
@@ -362,25 +365,25 @@ function landingOf(state: WindowTabs, id: string): string {
 }
 
 /**
- * The one rule for what the person opens in a chat: only a plain click in a
- * chat on the left (or alone) goes to the other side; everything else is a
- * browser's new tab right after the chat, in front unless asked to wait.
+ * The one rule for what the person opens in a chat: across from the chat,
+ * right after the tab up there, in front unless asked to wait; a chat alone
+ * keeps what waits behind on its own side.
  */
 const EXPECTED: Record<ChatGesture, Record<keyof typeof POSITIONS, string>> = {
   background: {
     alone: "L, behind, keyboard L, after chat",
-    left: "L, behind, keyboard L, after chat",
-    right: "R, behind, keyboard R, after chat",
+    left: "R, behind, keyboard L, after a",
+    right: "L, behind, keyboard R, after a",
   },
   click: {
     alone: "R, up, keyboard R, after -",
     left: "R, up, keyboard R, after a",
-    right: "R, up, keyboard R, after chat",
+    right: "L, up, keyboard L, after a",
   },
   newTab: {
-    alone: "L, up, keyboard L, after chat",
-    left: "L, up, keyboard L, after chat",
-    right: "R, up, keyboard R, after chat",
+    alone: "R, up, keyboard R, after -",
+    left: "R, up, keyboard R, after a",
+    right: "L, up, keyboard L, after a",
   },
 };
 
@@ -482,7 +485,20 @@ describe("what the person opens in a chat", () => {
     expect(id).toBe("opened");
   });
 
-  it("never reuses a tab from a chat on the right", () => {
+  it("brings up the same thing across from a chat on the right", () => {
+    const { id } = openBesideChat(
+      windowOf(
+        [{ ...TARGETS.file, id: "same" }, page("a"), onRight(chatTab)],
+        "chat",
+        "a",
+      ),
+      TARGETS.file,
+      PERSON,
+    );
+    expect(id).toBe("same");
+  });
+
+  it("never reuses a tab on the chat's own side", () => {
     const { id } = openBesideChat(
       windowOf(
         [page("a"), onRight(chatTab), { ...TARGETS.file, id: "same", side: 1 }],
@@ -537,15 +553,15 @@ describe("a draft asked from an app's page", () => {
     ]);
   });
 
-  it("opens a tab right after an app's page on the right side", () => {
+  it("opens a tab across from an app's page on the right side", () => {
     const { state } = openBesideChat(
       windowOf([page("a"), onRight(appTab)], "app", "a"),
       draft,
       ASKED,
     );
     expect(sidesOf(state)).toEqual([
-      { tabs: ["a"], up: "a" },
-      { tabs: ["app", "draft"], up: "draft" },
+      { tabs: ["a", "draft"], up: "draft" },
+      { tabs: ["app"], up: "app" },
     ]);
   });
 });

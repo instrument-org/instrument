@@ -27,7 +27,8 @@ export function pagesForChat(
 
 /**
  * How a page a draft names reaches its chat at the send: by its address, as
- * a new tab right after the chat's own, waiting there behind it. The
+ * a new tab waiting behind, placed as a Cmd-click in the chat places one
+ * (`openBesideChat`): across from the chat, or after it when alone. The
  * person's own tab showing it stays where it is. Sign-ins come along, since
  * every tab shares one browser session; what was typed into the person's
  * page and where it was scrolled to do not.
@@ -37,14 +38,10 @@ export function pageToChat({
   chatTab,
   url,
 }: {
-  browser: Pick<BrowserTabsHandle, "openBehind"> | null;
-  /** The chat's tab, which the page opens right after. */
-  chatTab: { group: string; id: string };
+  browser: Pick<BrowserTabsHandle, "openBeside"> | null;
+  /** The chat's tab, which the page opens beside. */
+  chatTab: string;
   url: string;
 }): void {
-  browser?.openBehind(url, {
-    after: chatTab.id,
-    from: { reason: "link", tab: chatTab.id },
-    group: chatTab.group,
-  });
+  browser?.openBeside(url, { chatTab, gesture: "background" });
 }

@@ -249,8 +249,8 @@ export function useOpeners({
       : { after: tab.id, group: tab.group, isBeside: opensBeside(tab) };
   };
   /**
-   * Where what a chat's agent opens goes: right after the chat's tab the
-   * person last sent from (`chatTab`), in that tab's group, or why nothing
+   * Where what a chat's agent opens goes: beside the chat's tab the person
+   * last sent from (`chatTab`, `agentPlacementOf`), in that tab's group, or why nothing
    * opens (`agentChatTabOf`). An agent never makes a group.
    */
   const agentPlaceOf = (chat: ChatId | undefined) =>

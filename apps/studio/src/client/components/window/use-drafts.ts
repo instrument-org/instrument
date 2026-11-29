@@ -340,8 +340,8 @@ export function useDrafts({
       );
       // The tab the draft was written in is the chat from here, in place,
       // where back does not go to the draft it was. Each web page the draft
-      // names by its address, and no tab of its group shows, opens right
-      // after it (`pageToChat`).
+      // names by its address, and no tab of its group shows, opens beside
+      // it, behind (`pageToChat`).
       turnTab(sentFrom, chatHref(chatId));
       const openTabs: string[] = [];
       const chatTab = windowTabs.allTabs.find((tab) => tab.id === sentFrom);
@@ -356,7 +356,7 @@ export function useDrafts({
           ...(browser === null ? [] : pages),
         );
         for (const url of pages.toReversed()) {
-          pageToChat({ browser, chatTab: { group, id: sentFrom }, url });
+          pageToChat({ browser, chatTab: sentFrom, url });
         }
       }
       // Each send settles on its own: the mutation observer follows only the

@@ -249,10 +249,10 @@ export function createStandInWindow(chrome?: SharedChrome) {
 
   /**
    * A page the chat opens, placed against the chat's tab as the app's
-   * `besidePlacementOf` does: after the chat's last page; else, with the
-   * chat on the right, right after it on its side, up only when shown; else
-   * on the right side, made when there is none, up unless the keyboard is
-   * there. Answers whether it waits behind.
+   * `besidePlacementOf` does: across from the chat (the left for a chat on
+   * the right, else the right, made when there is none), after the chat's
+   * last page there, else as that side's last tab, up when shown or over its own
+   * page, never while the keyboard is there. Answers whether it waits behind.
    */
   const placed = (tab: StandInTab, show: boolean): boolean => {
     if (!layout) {
@@ -265,30 +265,28 @@ export function createStandInWindow(chrome?: SharedChrome) {
       kind: tab.kind === "page" ? "website" : "file",
       title: tab.at,
     };
-    const chatSide =
+    const across =
       layout.sides.findIndex((side) =>
         side.tabs.some((each) => each.isThisChat),
       ) === 1
-        ? 1
-        : 0;
-    const after =
-      previous !== undefined && (sideOf(previous) ?? -1) >= chatSide
-        ? previous
-        : chatSide === 1
-          ? layout.sides[1]?.tabs.find((each) => each.isThisChat)?.id
-          : layout.sides[1]?.tabs.at(-1)?.id;
+        ? 0
+        : 1;
     if (layout.sides.length === 1) {
       layout.sides.push({ tabs: [] });
     }
-    const side = after === undefined ? 1 : (sideOf(after) ?? 1);
-    const strip = layout.sides[side]?.tabs ?? [];
+    const strip = layout.sides[across]?.tabs ?? [];
+    const after =
+      previous !== undefined && strip.some((each) => each.id === previous)
+        ? previous
+        : strip.at(-1)?.id;
     const at =
       after === undefined
         ? strip.length
         : strip.findIndex((each) => each.id === after) + 1;
+    const isOwnUp = strip.find((each) => each.isUp)?.byAgent === true;
     strip.splice(at, 0, entry);
     previous = tab.id;
-    const isFront = side === chatSide ? show : layout.focused !== side;
+    const isFront = layout.focused !== across && (show || isOwnUp);
     if (isFront || strip.length === 1) {
       raise(tab.id);
     }

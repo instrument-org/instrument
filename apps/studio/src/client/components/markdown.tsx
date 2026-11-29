@@ -20,6 +20,7 @@ import {
   APP_NAME_SLUG,
   APP_PROTOCOL,
   filePathOfInstrumentLink,
+  appAddressOfOpenPageLink,
   instrumentLinkOf,
 } from "@instrument-org/shared";
 import {
@@ -946,13 +947,19 @@ const MarkdownLink = ({
 // goes, so one with a noun the app has no screen for is dropped as any unknown
 // scheme is, rather than reaching the OS as a link to nothing. The one noun
 // that names no screen, `file`, is reduced to its path the way a `file:` URL
-// is, so it reaches `ChatFileLink` too.
+// is, so it reaches `ChatFileLink` too. A link to the website's open page
+// that carries such an address (release notes write them, since GitHub drops
+// the app's scheme) becomes that address, so it opens and looks like one.
 const markdownUrlTransform: UrlTransform = (url, key, node) => {
   if (key === "src" && node.tagName === "img" && url.startsWith("data:")) {
     return url;
   }
   if (key === "href" && instrumentLinkOf(url)) {
     return url;
+  }
+  const appAddress = key === "href" ? appAddressOfOpenPageLink(url) : undefined;
+  if (appAddress !== undefined) {
+    return appAddress;
   }
   if (key === "href" && isSettingsLink(url)) {
     return url;

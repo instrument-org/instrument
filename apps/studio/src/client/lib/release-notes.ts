@@ -74,9 +74,13 @@ export function detailOf({ body, summary }: Release) {
 /** What shows a feature: a picture, or a looping video and its poster. */
 type FeatureMedia = { poster: string; video: string | undefined };
 
+/** A link to try a feature, the one ending its bullet in the notes. */
+export type FeatureLink = { href: string; label: string };
+
 /** One feature a release's What's new section leads with. */
 export type Feature = {
   line: string;
+  link: FeatureLink | undefined;
   /** Its picture or video, once the release's media is in. */
   media: FeatureMedia | undefined;
   title: string;
@@ -99,6 +103,10 @@ const WHATS_NEW_MEDIA = "https://releases.tryinstrument.com/whats-new/";
 const WHATS_NEW_HEADING = /^##\s+What's new\s*$/im;
 const NEXT_SECTION = /^##\s/m;
 const FEATURE = /^[-*]\s+\*\*(?<title>.+?)\.?\*\*\s*(?<line>.*)$/;
+/** A Markdown link ending a feature's line, which the page shows as a button. */
+const TRAILING_LINK =
+  /\s*\[(?<label>[^\]]+)\]\((?<href>https:\/\/[^)\s]+)\)\s*$/;
+const ANY_LINK = /\[(?<label>[^\]]+)\]\([^)\s]+\)/g;
 const NOTE = /<!--\s*whats-new\b(?<note>[\s\S]*?)-->/;
 /**
  * `<!-- [![alt](poster)](video) -->` or `<!-- ![alt](picture) -->`, on a line
@@ -154,8 +162,16 @@ export function whatsNewOf(
     const line = raw.trim();
     const match = FEATURE.exec(line)?.groups;
     if (match?.title) {
+      const text = match.line?.trim() ?? "";
+      const link = TRAILING_LINK.exec(text);
+      const { href, label } = link?.groups ?? {};
       features.push({
-        line: match.line?.trim() ?? "",
+        // Read as plain text, so any other link keeps only its words.
+        line: (link ? text.slice(0, link.index) : text).replace(
+          ANY_LINK,
+          "$<label>",
+        ),
+        link: href && label ? { href, label } : undefined,
         media: undefined,
         title: match.title,
         version: release.version,
@@ -175,6 +191,7 @@ export function whatsNewOf(
 /** What the What's new card at the sidebar's foot shows. */
 export type UpdateCardContent = {
   line: string;
+  link?: FeatureLink;
   media: FeatureMedia | undefined;
   title: string;
 };
@@ -226,6 +243,7 @@ export function updateCardOf({
       .map((feature) => feature.title);
     return {
       line: rest.length > 0 ? `${lead.line} Plus ${listOf(rest)}.` : lead.line,
+      ...(lead.link && { link: lead.link }),
       media: lead.media,
       title: lead.title,
     };
@@ -233,6 +251,10 @@ export function updateCardOf({
   if (features.length > 0) {
     return {
       line: `${listOf(features.map((feature) => feature.title))}.`,
+      ...(features.length === 1 &&
+        features[0]?.link && {
+          link: features[0].link,
+        }),
       media: undefined,
       title: `What's new in ${label}`,
     };

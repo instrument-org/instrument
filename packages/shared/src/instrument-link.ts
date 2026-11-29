@@ -1,4 +1,4 @@
-import { APP_NAME_SLUG, APP_PROTOCOL } from "./constants";
+import { APP_DOMAIN, APP_NAME_SLUG, APP_PROTOCOL } from "./constants";
 import { expandHomePath } from "./folder-paths";
 
 // The one reading of an `instrument://` address, for the window that opens
@@ -73,6 +73,31 @@ const SCHEMES = new Set([`${APP_NAME_SLUG}:`, `${APP_PROTOCOL}:`]);
 /** Whether an address is the app's own, whether or not it names anything. */
 export function isInstrumentAddress(url: string): boolean {
   return URL.canParse(url) && SCHEMES.has(new URL(url).protocol);
+}
+
+/**
+ * The app's own address a link to the website's open page carries after its
+ * `#` (`https://tryinstrument.com/open#screen/help` is
+ * `instrument://screen/help`), for a link that names something in the
+ * window. Release notes link that way because GitHub drops an
+ * `instrument://` link. Undefined for any other link, and for one whose
+ * address this build cannot read, which stays a link to the website.
+ */
+export function appAddressOfOpenPageLink(url: string): string | undefined {
+  if (!URL.canParse(url)) {
+    return undefined;
+  }
+  const parsed = new URL(url);
+  const host = parsed.host.toLowerCase();
+  if (
+    parsed.protocol !== "https:" ||
+    (host !== APP_DOMAIN && host !== `www.${APP_DOMAIN}`) ||
+    parsed.pathname.replace(/\/+$/, "") !== "/open"
+  ) {
+    return undefined;
+  }
+  const address = `${APP_NAME_SLUG}://${parsed.hash.slice(1)}`;
+  return instrumentLinkOf(address) ? address : undefined;
 }
 
 /**

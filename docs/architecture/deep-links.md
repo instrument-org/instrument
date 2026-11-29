@@ -6,6 +6,8 @@ An `instrument://` address names something in the app. Inside the window it is a
 
 Each build answers to its own scheme (`appProtocolOf` in [`constants.ts`](../../packages/shared/src/constants.ts)): `instrument` for the app people install, `instrument-local` for development and `instrument-preview-<name>` for a preview, so a link never reaches a build it was not meant for. A reply always writes `instrument://`, and every build reads that as its own inside the window.
 
+Inside the window, a link to the website's open page carrying an address of a noun (`https://tryinstrument.com/open#screen/help`) is read as that address (`appAddressOfOpenPageLink` in [`instrument-link.ts`](../../packages/shared/src/instrument-link.ts)), so it opens and looks like one; any other link to the page stays a web link. Release notes link features that way, since GitHub shows an `instrument://` link as plain text, and the website hands the same address to the app (`screen`, `settings`, `app` and `skill`) or offers the download. A link ending a feature's bullet in the notes' What's new is that feature's button on the What's new page and the sidebar's card (`whatsNewOf` in [`release-notes.ts`](../../apps/studio/src/client/lib/release-notes.ts)).
+
 ## The links
 
 | Address | Opens |

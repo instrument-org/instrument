@@ -1,4 +1,5 @@
 import { openBuiltInPage } from "@/client/atoms/page-requests";
+import { FeatureLinkButton } from "@/client/components/help/feature-card";
 import { updateCardOf } from "@/client/lib/release-notes";
 import { rpcClient } from "@/client/rpc/client";
 import { SCREENS } from "@/shared/instrument-screens";
@@ -78,18 +79,27 @@ export function WhatsNewCard() {
         <p className="mt-0.5 line-clamp-3 px-0.5 text-xs leading-4 text-foreground/70">
           {content.line}
         </p>
-        <button
-          className="mt-2 px-0.5 text-[12.5px] font-medium text-brand-text hover:underline"
-          onClick={() => {
-            openBuiltInPage(
-              `${SCREENS["release-notes"].href}?since=${encodeURIComponent(update.from)}`,
-            );
-            close();
-          }}
-          type="button"
-        >
-          See what's new
-        </button>
+        <div className="mt-2 flex flex-wrap gap-x-3 px-0.5">
+          {content.link && (
+            <FeatureLinkButton
+              className="text-[12.5px]"
+              link={content.link}
+              onOpen={close}
+            />
+          )}
+          <button
+            className="text-[12.5px] font-medium text-brand-text hover:underline"
+            onClick={() => {
+              openBuiltInPage(
+                `${SCREENS["release-notes"].href}?since=${encodeURIComponent(update.from)}`,
+              );
+              close();
+            }}
+            type="button"
+          >
+            See what's new
+          </button>
+        </div>
       </div>
     </div>
   );

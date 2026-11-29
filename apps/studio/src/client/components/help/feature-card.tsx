@@ -1,4 +1,7 @@
-import { type Feature } from "@/client/lib/release-notes";
+import { useOpenGestures } from "@/client/hooks/use-open-target";
+import { type Feature, type FeatureLink } from "@/client/lib/release-notes";
+import { openTargetOfHref } from "@/client/lib/open-target";
+import { cn } from "@/client/lib/utils";
 
 /** A feature a release leads with: its video or picture once there is one, its name, and its line. */
 export function FeatureCard({ feature }: { feature: Feature }) {
@@ -24,6 +27,41 @@ export function FeatureCard({ feature }: { feature: Feature }) {
       <p className="mt-0.5 text-sm leading-5 text-foreground/75">
         {feature.line}
       </p>
+      {feature.link && (
+        <FeatureLinkButton className="mt-1.5 text-sm" link={feature.link} />
+      )}
     </section>
+  );
+}
+
+/**
+ * A feature's link to try it, named by the notes' own words: a screen of the
+ * app opens here, and anything else opens as a link in a reply would.
+ */
+export function FeatureLinkButton({
+  className,
+  link,
+  onOpen,
+}: {
+  className?: string;
+  link: FeatureLink;
+  onOpen?: () => void;
+}) {
+  const gestures = useOpenGestures(
+    openTargetOfHref(link.href) ?? { kind: "page", url: link.href },
+  );
+  return (
+    <button
+      className={cn("font-medium text-brand-text hover:underline", className)}
+      onAuxClick={gestures.onAuxClick}
+      onClick={(event) => {
+        gestures.onClick(event);
+        onOpen?.();
+      }}
+      onContextMenu={gestures.onContextMenu}
+      type="button"
+    >
+      {link.label}
+    </button>
   );
 }

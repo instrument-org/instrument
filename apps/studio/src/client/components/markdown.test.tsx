@@ -397,6 +397,29 @@ describe("Markdown links", () => {
 
     expect(openScreen).toHaveBeenCalledWith("/tasks/ses_01J9TASK");
   });
+
+  it("opens a website open-page link to a screen at that screen", () => {
+    const openScreen = vi.fn();
+    const context = {
+      ask: vi.fn(),
+      browser: null,
+      openPage: vi.fn(),
+      openPath: vi.fn(),
+      openScreen,
+    } satisfies WindowContextValue;
+    renderWithProviders(
+      <WindowContext value={context}>
+        <Markdown
+          markdown="[Open Settings](https://tryinstrument.com/open#settings/skills)"
+          chatId={TASK_ID}
+        />
+      </WindowContext>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Open Settings" }));
+
+    expect(openScreen).toHaveBeenCalledWith("/settings/skills");
+  });
 });
 
 // A fence is reached through its `pre`, because that is the only element that

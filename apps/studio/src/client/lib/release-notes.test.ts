@@ -190,6 +190,7 @@ describe("whatsNewOf", () => {
         "features": [
           {
             "line": "Click a large picture to zoom in where you clicked.",
+            "link": undefined,
             "media": {
               "poster": "https://releases.tryinstrument.com/whats-new/2.0.10/zoom.jpg",
               "video": "https://releases.tryinstrument.com/whats-new/2.0.10/zoom.mp4",
@@ -199,6 +200,7 @@ describe("whatsNewOf", () => {
           },
           {
             "line": "Press Command-F to find words in a chat.",
+            "link": undefined,
             "media": {
               "poster": "https://releases.tryinstrument.com/whats-new/2.0.10/find.jpg",
               "video": undefined,
@@ -243,6 +245,35 @@ describe("whatsNewOf", () => {
     expect(
       whatsNewOf(release("2.0.9", "A small release.\n\n## Chats\n\n- One."), 0),
     ).toBeNull();
+  });
+
+  it("takes the link ending a feature's line as its link, and other links as their words", () => {
+    const notes = `Help.
+
+## What's new
+
+- **Help.** The ? opens [Help](https://tryinstrument.com/open#screen/help) for you. [Open Help](https://tryinstrument.com/open#screen/help)
+- **Files.** Search every folder. [Open Files](instrument://screen/files)
+`;
+    expect(
+      whatsNewOf(release("2.0.10", notes), PUBLISHED)?.features.map(
+        ({ line, link }) => ({ line, link }),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        {
+          "line": "The ? opens Help for you.",
+          "link": {
+            "href": "https://tryinstrument.com/open#screen/help",
+            "label": "Open Help",
+          },
+        },
+        {
+          "line": "Search every folder. Open Files",
+          "link": undefined,
+        },
+      ]
+    `);
   });
 
   it("leaves the section out of the notes shown under each version", () => {
@@ -314,6 +345,17 @@ describe("updateCardOf", () => {
         },
       }
     `);
+  });
+
+  it("carries the lead feature's link", () => {
+    const body = NOTES(READY, { zoom: ZOOM }).replace(
+      "where you clicked.",
+      "where you clicked. [Try it](https://tryinstrument.com/open#screen/files)",
+    );
+    expect(card(body)?.link).toEqual({
+      href: "https://tryinstrument.com/open#screen/files",
+      label: "Try it",
+    });
   });
 
   it("waits while pictures are on their way", () => {

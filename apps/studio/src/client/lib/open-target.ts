@@ -1,5 +1,6 @@
 import { instrumentAddressOf } from "@/shared/instrument-screens";
 import {
+  appAddressOfOpenPageLink,
   filePathOfInstrumentLink,
   instrumentLinkOf,
   onlyPathOfFilesLink,
@@ -79,7 +80,7 @@ export function openTargetOfHref(
   if (!href || href.startsWith("#")) {
     return undefined;
   }
-  const link = instrumentLinkOf(href);
+  const link = instrumentLinkOf(appAddressOfOpenPageLink(href) ?? href);
   if (link) {
     return { href: link.href, kind: "screen" };
   }

@@ -20,6 +20,14 @@ it.each([
   ],
   ["plan.md", { kind: "path", path: "/notes/plan.md" }],
   ["../up.md", { kind: "path", path: "/up.md" }],
+  [
+    "https://tryinstrument.com/open#screen/help",
+    { href: "/screen/help", kind: "screen" },
+  ],
+  [
+    "https://tryinstrument.com/open#someday/thing",
+    { kind: "page", url: "https://tryinstrument.com/open#someday/thing" },
+  ],
   ["https://example.com/x", { kind: "page", url: "https://example.com/x" }],
   ["mailto:a@b.c", { kind: "page", url: "mailto:a@b.c" }],
   ["//example.com/x", { kind: "page", url: "//example.com/x" }],

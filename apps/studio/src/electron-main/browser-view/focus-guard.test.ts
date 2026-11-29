@@ -263,6 +263,17 @@ describe("createFocusGuard", () => {
     expect(restoreHostFocus).not.toHaveBeenCalled();
   });
 
+  it("says where the person holds the keyboard relative to a guest", () => {
+    const guard = makeGuard();
+    expect(guard.personHoldsElsewhere(TARGET_ID)).toBe(false);
+    guard.claimHost();
+    expect(guard.personHoldsElsewhere(TARGET_ID)).toBe(true);
+    guard.personTookGuest(TARGET_ID);
+    expect(guard.personHoldsElsewhere(TARGET_ID)).toBe(false);
+    guard.personTookGuest(browserTargetOf(StoreId.newTabId()));
+    expect(guard.personHoldsElsewhere(TARGET_ID)).toBe(true);
+  });
+
   it("forgetTarget clears every guard and a later settle cannot revive them", () => {
     const guard = makeGuard();
     const settle = guard.armCommand(TARGET_ID, true, true);

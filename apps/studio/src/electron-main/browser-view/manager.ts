@@ -831,10 +831,30 @@ function createBrowserViewManager(): BrowserViewManager {
           (line) => log.warn(line),
         );
       }
+      // A page on screen an agent drove that the person did not put the
+      // keyboard in, which an agent's command kept it in: the person took
+      // any page they meant to type into, which moves where they hold it.
+      if (
+        byPerson &&
+        entry.shown &&
+        entry.hasAgentInput &&
+        focusGuard.personHoldsElsewhere(targetId) &&
+        (input.type === "rawKeyDown" || input.type === "keyDown")
+      ) {
+        alarms.raise(
+          "browser:key-in-agent-page",
+          () =>
+            `Keyboard taken: a key went to an agent's page the person did not put it in targetId=${targetId} asleep=${String(entry.asleep)}`,
+          (line) => log.warn(line),
+        );
+      }
       if (isPersonUse(input.type, focusGuard.isGuarded(targetId))) {
         notePersonUsedTab(targetId, () => keptOpenerOfTab(targetId));
       }
       if (byPerson && input.type === "mouseDown") {
+        // A press takes the page's keyboard even where the window fires no
+        // focus for it, its element already being the focused one.
+        focusGuard.personTookGuest(targetId);
         publisher.publish("browser.page-pressed", { targetId });
       }
       if (

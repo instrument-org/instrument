@@ -181,6 +181,9 @@ export function createFocusGuard({
         navigationGuards.add(targetId);
       }
     },
+    // Whether the person last put the keyboard somewhere other than this
+    // guest: the host or another page.
+    personHoldsElsewhere,
     // The person took this guest's keyboard (no agent command held it).
     personTookGuest(targetId: BrowserTargetId) {
       personHolds = targetId;

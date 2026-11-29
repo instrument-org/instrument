@@ -130,11 +130,11 @@
   {
     "id": 9,
     "question": "How do I open the page I'm looking at in Safari instead?",
-    "answer": "The default browser's icon button at the end of the address field, beside the star, or ⋮ (More actions) › Open in Safari. Either is correct (it opens the computer's default browser).",
+    "answer": "The default browser's icon button at the end of the address field, beside the star, or ⋮ (More actions) › Open With Safari. Either is correct (it opens the computer's default browser).",
     "readOff": [
       {
         "file": "apps/studio/src/client/hooks/use-open-in-app.ts",
-        "text": "`Open in ${appName}` : \"Open in browser\""
+        "text": "`Open With ${appName}` : \"Open With Default Browser\""
       },
       {
         "file": "apps/studio/src/client/components/window/browser-page-menu.tsx",

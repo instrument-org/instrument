@@ -139,7 +139,7 @@ function isoWithOffset(date: Date): string {
 }
 
 /** An agent's date, `2026-10-06` as local midnight or a full ISO time, as an Apple date in nanoseconds. */
-export function appleNanos(text: string, name: string): bigint {
+function appleNanos(text: string, name: string): bigint {
   const day = /^(\d{4})-(\d\d)-(\d\d)$/.exec(text);
   const date = day
     ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]))
@@ -234,7 +234,7 @@ interface Person {
   name: null | string;
 }
 
-export interface MessageSummary {
+interface MessageSummary {
   date: null | string;
   from: string;
   fromName: null | string;
@@ -348,7 +348,7 @@ export function listConversations(
   return found;
 }
 
-export interface Reaction {
+interface Reaction {
   from: string;
   fromName: null | string;
   reaction: string;

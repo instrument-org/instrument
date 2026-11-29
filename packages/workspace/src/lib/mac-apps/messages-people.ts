@@ -21,7 +21,7 @@ export function handleKey(handle: string): string {
 }
 
 /** Whether what the agent wrote is a phone number or an email rather than a name. */
-export function isHandleSpelling(text: string): boolean {
+function isHandleSpelling(text: string): boolean {
   return text.includes("@") || text.replace(/\D/g, "").length >= 7;
 }
 

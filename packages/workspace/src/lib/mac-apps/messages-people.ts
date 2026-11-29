@@ -10,19 +10,47 @@ import { type ToolContext, ToolRefusal } from "./tool";
  * reading Messages never raises Contacts' own prompt.
  */
 
-/** A handle as it compares: an email by its lowercase spelling, a phone number by its last ten digits. */
+/** A tag Messages puts after some numbers, as `+15551234567(smsft)`. */
+const HANDLE_TAG = /\([a-z_]+\)$/;
+
+/** Spelled as a phone number: digits, with `+`, spaces, dashes, dots or parentheses. */
+const isPhoneSpelling = (text: string) =>
+  /^[+\d\s().-]+$/.test(text) && /\d/.test(text);
+
+/**
+ * A handle as it compares: an email by its lowercase spelling, a phone
+ * number or short code by its digits with any leading trunk 0 dropped, and
+ * anything else as it is.
+ */
 export function handleKey(handle: string): string {
-  const trimmed = handle.trim().toLowerCase();
-  if (trimmed.includes("@")) {
+  const trimmed = handle.trim().toLowerCase().replace(HANDLE_TAG, "");
+  if (trimmed.includes("@") || !isPhoneSpelling(trimmed)) {
     return trimmed;
   }
   const digits = trimmed.replace(/\D/g, "");
-  return digits.length >= 7 ? digits.slice(-10) : trimmed;
+  return digits.replace(/^0+/, "") || digits;
 }
 
-/** Whether what the agent wrote is a phone number or an email rather than a name. */
+/**
+ * Whether two handle keys are one person: the same key, or phone numbers
+ * where one, of seven digits or more, ends the other, so `06 12 34 56 78`
+ * is `+33 6 12 34 56 78` and `(615) 555-0100` is `+1 615 555 0100`. A short
+ * code matches only itself.
+ */
+export function sameHandle(a: string, b: string): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (!/^\d+$/.test(a) || !/^\d+$/.test(b)) {
+    return false;
+  }
+  const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
+  return shorter.length >= 7 && longer.endsWith(shorter);
+}
+
+/** Whether what the agent wrote is a phone number, short code or email rather than a name. */
 function isHandleSpelling(text: string): boolean {
-  return text.includes("@") || text.replace(/\D/g, "").length >= 7;
+  return text.includes("@") || isPhoneSpelling(text.trim());
 }
 
 export type People =
@@ -78,14 +106,15 @@ export function nameOf(people: People, handle: string): null | string {
   }
   const key = handleKey(handle);
   return (
-    people.contacts.find((contact) => contact.handles.includes(key))?.name ??
-    null
+    people.contacts.find((contact) =>
+      contact.handles.some((each) => sameHandle(each, key)),
+    )?.name ?? null
   );
 }
 
 /**
- * The handle keys `with` stands for: itself where it is a phone number or an
- * email, else every handle of each contact whose name or nickname has all
+ * The handle keys `with` stands for: itself where it is a phone number, a
+ * short code or an email, else every handle of each contact whose name or nickname has all
  * its words. A name with Contacts out of reach, or one no contact has, is a
  * refusal saying so.
  */

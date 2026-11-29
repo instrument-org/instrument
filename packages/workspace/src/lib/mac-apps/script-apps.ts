@@ -700,6 +700,27 @@ const HistoryMessageSchema = z.object({
   unsent: z.boolean(),
 });
 
+/** The most messages or conversations one history call returns. */
+const HISTORY_MAX = 500;
+
+const HistoryLimit = z
+  .int()
+  .positive()
+  .max(HISTORY_MAX)
+  .optional()
+  .meta({
+    description: `At most this many, ${DEFAULT_LIMIT} by default and ${HISTORY_MAX} at most.`,
+  });
+
+/** How many messages on one side, for read_conversation. */
+const Side = (description: string) =>
+  z
+    .int()
+    .nonnegative()
+    .max(HISTORY_MAX)
+    .optional()
+    .meta({ description: `${description}; ${HISTORY_MAX} at most.` });
+
 const Chat = z.int().positive().optional().meta({
   description: "One conversation, by the id list_conversations gives.",
 });
@@ -754,7 +775,7 @@ export const MESSAGES_APP: MacAppDefinition = {
           description:
             "Only conversations whose last message is someone else's.",
         }),
-        limit: Limit,
+        limit: HistoryLimit,
         name: z.string().min(1).optional().meta({
           description: "Only groups whose name has these words.",
         }),
@@ -814,7 +835,7 @@ export const MESSAGES_APP: MacAppDefinition = {
         has: z.enum(["attachment", "link"]).optional().meta({
           description: "Only messages with an attachment, or with a link.",
         }),
-        limit: Limit,
+        limit: HistoryLimit,
         since: HistoryDate("From this date"),
         text: z.string().min(1).optional().meta({
           description: "Only messages whose text has this, in any case.",
@@ -847,25 +868,17 @@ export const MESSAGES_APP: MacAppDefinition = {
       description:
         "One conversation in order, oldest first, for the context around a message: around a message by its id, around a date, or its latest messages. Each message as search_messages gives it.",
       input: {
-        after: z
-          .int()
-          .nonnegative()
-          .optional()
-          .meta({
-            description: `How many messages after the message or date, ${DEFAULT_LIMIT / 2} by default.`,
-          }),
+        after: Side(
+          `How many messages after the message or date, ${DEFAULT_LIMIT / 2} by default`,
+        ),
         around: z.int().positive().optional().meta({
           description:
             "A message's id, from search_messages; its conversation is read unless chat or with names one.",
         }),
         at: HistoryDate("Around this date"),
-        before: z
-          .int()
-          .nonnegative()
-          .optional()
-          .meta({
-            description: `How many messages before it, or the latest this many where neither around nor at is given; ${DEFAULT_LIMIT / 2} by default.`,
-          }),
+        before: Side(
+          `How many messages before it, or the latest this many where neither around nor at is given; ${DEFAULT_LIMIT / 2} by default`,
+        ),
         chat: Chat,
         with: z.string().min(1).optional().meta({
           description:

@@ -1,6 +1,8 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -11,7 +13,7 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { type RunResult } from "./backend";
 import * as messagesHistory from "./messages-history";
 import { appleDate, linksIn, messagesAccessRefusal } from "./messages-history";
-import { handleKey } from "./messages-people";
+import { handleKey, sameHandle } from "./messages-people";
 import { MESSAGES_APP } from "./script-apps";
 import { createMacAppServer } from "./server";
 
@@ -114,6 +116,15 @@ const CONTACTS = [
     nickname: "Rob",
     organization: null,
     phones: [],
+  },
+  {
+    birthday: null,
+    emails: [],
+    jobTitle: null,
+    name: "Camille Roux",
+    nickname: null,
+    organization: null,
+    phones: [{ label: "mobile", value: "06 12 34 56 78" }],
   },
 ];
 
@@ -416,11 +427,27 @@ describe("reaching the history", () => {
 
 describe("the pieces", () => {
   it.each([
-    [SCOTT, "6155550100"],
-    ["+1 (615) 555-0100", "6155550100"],
+    [SCOTT, "16155550100"],
+    ["+1 (615) 555-0100", "16155550100"],
+    ["06 12 34 56 78", "612345678"],
+    ["+16155550100(smsft)", "16155550100"],
     ["Robin@Example.com ", "robin@example.com"],
+    ["urn:biz:2c9f1a07-11aa-4e2b", "urn:biz:2c9f1a07-11aa-4e2b"],
   ])("handleKey(%s) is %s", (handle, key) => {
     expect(handleKey(handle)).toBe(key);
+  });
+
+  it.each([
+    ["+33 6 12 34 56 78", "06 12 34 56 78", true],
+    ["+1 615 555 0100", "(615) 555-0100", true],
+    ["+16155550100(smsft)", "+16155550100", true],
+    ["Robin@Example.com", "robin@example.com", true],
+    ["12345", "12345", true],
+    ["12345", "+44 12345", false],
+    ["+16155550100", "+16155550199", false],
+    ["robin@example.com", "rob@example.com", false],
+  ])("sameHandle(%s, %s) is %s", (a, b, same) => {
+    expect(sameHandle(handleKey(a), handleKey(b))).toBe(same);
   });
 
   it("finds each link once, without trailing punctuation", () => {
@@ -436,5 +463,124 @@ describe("the pieces", () => {
     const read = appleDate(815_000_000_000) ?? "";
     expect(read).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/);
     expect(Date.parse(read)).toBe(Date.parse("2026-10-29T20:53:20Z"));
+  });
+});
+
+describe("edge cases on a real history's shapes", () => {
+  let edges = "";
+
+  beforeEach(() => {
+    edges = path.join(dir.path, "edges.db");
+    writeMessagesDatabase(edges, {
+      chats: [
+        { handles: [1] },
+        { handles: [2] },
+        { handles: [3] },
+        { handles: [1, 2], name: "50% club" },
+        { handles: [1, 3], name: "500 club" },
+      ],
+      handles: ["+33612345678", "12345", "+15551230000(smsft)"],
+      messages: [
+        { at: "2026-11-01T12:00:00Z", chat: 1, from: 1, text: "bonjour" },
+        { at: "2026-11-01T13:00:00Z", chat: 2, from: 2, text: "code 1234" },
+        { at: "2026-11-01T14:00:00Z", chat: 3, from: 3, text: "tagged" },
+        { at: "2019-01-01T12:00:00Z", chat: 1, from: 1, text: "old" },
+        {
+          at: "2026-11-02T12:00:00Z",
+          attachments: [
+            {
+              file: "~/Library/Messages/Attachments/ab/01/AB12.pluginPayloadAttachment",
+              mime: "",
+              name: "AB12.pluginPayloadAttachment",
+            },
+          ],
+          chat: 1,
+          from: 1,
+          text: "https://example.com/a",
+        },
+        { at: "2026-11-03T12:00:00Z", chat: 4, from: 2, text: "deal" },
+        { at: "2026-11-04T12:00:00Z", chat: 5, from: 3, text: "other deal" },
+      ],
+    });
+    // Older macOS stored dates in seconds.
+    const older = new DatabaseSync(edges);
+    older.exec(
+      "UPDATE message SET date = date / 1000000000 WHERE ROWID = 4; UPDATE chat_message_join SET message_date = message_date / 1000000000 WHERE message_id = 4",
+    );
+    older.close();
+  });
+
+  async function idsOf(tool: string, args: Record<string, unknown>) {
+    const result = await call(tool, args, { file: edges });
+    expect(result.isError).toBeFalsy();
+    return (result.structuredContent as { messages: Message[] }).messages.map(
+      ({ id }) => id,
+    );
+  }
+
+  it.each([
+    [{ with: "Camille Roux" }, [5, 1, 4]],
+    [{ with: "06 12 34 56 78" }, [5, 1, 4]],
+    [{ with: "12345" }, [6, 2]],
+    [{ with: "+1 555 123 0000" }, [7, 3]],
+    [{ chat: 1, since: "2026-01-01" }, [5, 1]],
+    [{ chat: 1, until: "2020-01-01" }, [4]],
+    [{ has: "attachment" }, []],
+  ])("search_messages finds %o", async (args, ids) => {
+    expect(await idsOf("search_messages", args)).toEqual(ids);
+  });
+
+  it("keeps a link's preview out of the attachments and the link in", async () => {
+    const result = await call(
+      "search_messages",
+      { has: "link" },
+      { file: edges },
+    );
+    const [message] = (result.structuredContent as { messages: Message[] })
+      .messages;
+    expect(message?.links).toEqual(["https://example.com/a"]);
+    expect(message?.attachments).toEqual([]);
+  });
+
+  it("reads around an old message stored in seconds", async () => {
+    expect(
+      await idsOf("read_conversation", { after: 1, around: 4, before: 0 }),
+    ).toEqual([4, 1]);
+  });
+
+  it("matches a group's name literally", async () => {
+    const result = await call(
+      "list_conversations",
+      { name: "50%" },
+      { file: edges },
+    );
+    const { conversations } = result.structuredContent as {
+      conversations: { id: number }[];
+    };
+    expect(conversations.map(({ id }) => id)).toEqual([4]);
+  });
+
+  it("refuses more than 500 at once", async () => {
+    const result = await call(
+      "search_messages",
+      { limit: 501 },
+      { file: edges },
+    );
+    expect(result.isError).toBe(true);
+  });
+
+  it("tells a damaged database from a refused one", async () => {
+    const damaged = path.join(dir.path, "damaged.db");
+    writeFileSync(
+      damaged,
+      "not a database at all, just some words".repeat(200),
+    );
+    const result = await call("list_conversations", {}, { file: damaged });
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([
+      expect.objectContaining({
+        text: expect.stringContaining("could not be read just now"),
+      }),
+    ]);
   });
 });

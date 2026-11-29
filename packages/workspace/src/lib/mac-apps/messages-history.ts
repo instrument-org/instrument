@@ -12,6 +12,7 @@ import {
   handleKeysFor,
   nameOf,
   type People,
+  sameHandle,
 } from "./messages-people";
 import { ToolRefusal } from "./tool";
 
@@ -32,6 +33,13 @@ export const MESSAGES_DATABASE = "~/Library/Messages/chat.db";
 /** The first macOS that lets a person add the Messages folder alone to an app. */
 const FOLDER_GRANT_MACOS = [27, 3] as const;
 
+/**
+ * SQLite's codes for a database it reached but couldn't read: busy, locked,
+ * damaged, or not a database. Anything else opening it, `SQLITE_CANTOPEN`
+ * above all, is macOS keeping Instrument out.
+ */
+const UNREADABLE_DATABASE: ReadonlySet<number> = new Set([5, 6, 11, 26]);
+
 /** Seconds from 1970 to 2001-01-01, where Apple's dates start. */
 const APPLE_EPOCH = 978_307_200;
 
@@ -49,6 +57,13 @@ const REACTIONS: Record<number, string> = {
   2006: "emoji",
   2007: "sticker",
 };
+
+/**
+ * An attachment row that is a file someone sent rather than the preview
+ * Messages keeps for a link, which it stores as a `.pluginPayloadAttachment`.
+ */
+const NOT_LINK_PREVIEW =
+  "(a.filename IS NULL OR a.filename NOT LIKE '%.pluginPayloadAttachment')";
 
 const LINK = /\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/gi;
 
@@ -104,22 +119,52 @@ export function openMessages(
     }
     throw new ToolRefusal(messagesAccessRefusal(macos));
   }
+  let database: DatabaseSync | undefined;
   try {
-    const database = new DatabaseSync(path, { readOnly: true });
+    database = new DatabaseSync(path, { readOnly: true });
     // A read of the schema is what fails when macOS refuses the file.
     database.prepare("SELECT 1 FROM message LIMIT 1").get();
     return database;
-  } catch {
+  } catch (error) {
+    database?.close();
+    if (
+      error instanceof Error &&
+      "errcode" in error &&
+      UNREADABLE_DATABASE.has(Number(error.errcode) & 0xff)
+    ) {
+      const why = "errstr" in error ? String(error.errstr) : error.message;
+      throw new ToolRefusal(
+        `Messages' history could not be read just now (${why}), though Instrument is let in. Try again in a moment; if it keeps failing, quitting and reopening Messages usually clears it.`,
+      );
+    }
     throw new ToolRefusal(messagesAccessRefusal(macos));
   }
 }
+
+/** A stored date above this counts nanoseconds; one at or below it, from older macOS, seconds. */
+const NANOS_FROM = 100_000_000_000;
 
 /**
  * An Apple date in SQL, as milliseconds since 2001: modern rows count
  * nanoseconds, past what a JavaScript number holds, and old ones seconds.
  */
 function millisOf(column: string): string {
-  return `(CASE WHEN ${column} > 100000000000 THEN ${column} / 1000000 ELSE ${column} * 1000 END)`;
+  return `(CASE WHEN ${column} > ${NANOS_FROM} THEN ${column} / 1000000 ELSE ${column} * 1000 END)`;
+}
+
+/**
+ * A stored date compared with one in nanoseconds, right for rows in either
+ * unit, and still able to use an index on the column.
+ */
+function dateIs(
+  column: string,
+  op: "<" | ">=",
+  nanos: bigint,
+): { sql: string; values: SQLInputValue[] } {
+  return {
+    sql: `((${column} > ${NANOS_FROM} AND ${column} ${op} ?) OR (${column} <= ${NANOS_FROM} AND ${column} ${op} ?))`,
+    values: [nanos, nanos / 1_000_000_000n],
+  };
 }
 
 /** Milliseconds since 2001, as `millisOf` reads a date, as local ISO with its offset; null for none. */
@@ -180,11 +225,14 @@ function columnsOf(database: DatabaseSync): Set<string> {
 
 /** The handle rows the agent's `with` names, a person by name or a handle in any spelling. */
 function handleRowsFor({ database, people }: History, named: string): number[] {
-  const keys = new Set(handleKeysFor(people, named));
+  const keys = handleKeysFor(people, named);
   return database
     .prepare("SELECT ROWID AS id, id AS handle FROM handle")
     .all()
-    .filter((row) => keys.has(handleKey(String(row.handle))))
+    .filter((row) => {
+      const key = handleKey(String(row.handle));
+      return keys.some((each) => sameHandle(each, key));
+    })
     .map((row) => Number(row.id));
 }
 
@@ -279,14 +327,17 @@ export function listConversations(
     values.push(...chats);
   }
   if (options.name !== undefined) {
-    where.push("c.display_name LIKE ?");
-    values.push(`%${options.name}%`);
+    where.push("c.display_name LIKE ? ESCAPE '\\'");
+    values.push(`%${options.name.replaceAll(/[\\%_]/g, "\\$&")}%`);
   }
   if (options.since !== undefined) {
-    where.push(
-      "(SELECT max(message_date) FROM chat_message_join WHERE chat_id = c.ROWID) >= ?",
+    const since = dateIs(
+      "(SELECT max(message_date) FROM chat_message_join WHERE chat_id = c.ROWID)",
+      ">=",
+      appleNanos(options.since, "since"),
     );
-    values.push(appleNanos(options.since, "since"));
+    where.push(since.sql);
+    values.push(...since.values);
   }
   const rows = database.prepare(
     `SELECT c.ROWID AS id, c.display_name AS name, c.service_name AS service
@@ -406,7 +457,7 @@ function messageReader(history: History) {
   const attachments = database.prepare(
     `SELECT a.filename AS file, a.mime_type AS mime, a.transfer_name AS name
     FROM message_attachment_join j JOIN attachment a ON a.ROWID = j.attachment_id
-    WHERE j.message_id = ?`,
+    WHERE j.message_id = ? AND ${NOT_LINK_PREVIEW}`,
   );
   const byGuid = database.prepare(
     "SELECT ROWID AS id FROM message WHERE guid = ?",
@@ -547,16 +598,19 @@ export function searchMessages(
   }
   if (search.has === "attachment") {
     where.push(
-      "EXISTS (SELECT 1 FROM message_attachment_join WHERE message_id = m.ROWID)",
+      `EXISTS (SELECT 1 FROM message_attachment_join j JOIN attachment a ON a.ROWID = j.attachment_id WHERE j.message_id = m.ROWID AND ${NOT_LINK_PREVIEW})`,
     );
   }
-  if (search.since !== undefined) {
-    where.push("m.date >= ?");
-    values.push(appleNanos(search.since, "since"));
-  }
-  if (search.until !== undefined) {
-    where.push("m.date < ?");
-    values.push(appleNanos(search.until, "until"));
+  for (const [bound, op] of [
+    ["since", ">="],
+    ["until", "<"],
+  ] as const) {
+    const text = search[bound];
+    if (text !== undefined) {
+      const compared = dateIs("m.date", op, appleNanos(text, bound));
+      where.push(compared.sql);
+      values.push(...compared.values);
+    }
   }
   const reader = messageReader(history);
   const statement = database.prepare(
@@ -631,7 +685,8 @@ export function readConversation(
     if (row === undefined) {
       throw new ToolRefusal(`no message has the id ${options.around}.`);
     }
-    pivot = BigInt(String(row.date));
+    const stored = BigInt(String(row.date));
+    pivot = stored > NANOS_FROM ? stored : stored * 1_000_000_000n;
   } else if (options.at !== undefined) {
     pivot = appleNanos(options.at, "at");
   }
@@ -641,19 +696,21 @@ export function readConversation(
       .all(...chats, options.before);
     return reader.messagesOf(latest.toReversed());
   }
+  const before = dateIs("m.date", "<", pivot);
   const earlier = database
     .prepare(
-      `${reader.select} WHERE ${inChats} AND m.date < ? ORDER BY m.date DESC LIMIT ?`,
+      `${reader.select} WHERE ${inChats} AND ${before.sql} ORDER BY m.date DESC LIMIT ?`,
     )
-    .all(...chats, pivot, options.before);
+    .all(...chats, ...before.values, options.before);
   // Around a message, the message itself comes first of what follows.
+  const from = dateIs("m.date", ">=", pivot);
   const later = database
     .prepare(
-      `${reader.select} WHERE ${inChats} AND m.date >= ? ORDER BY m.date LIMIT ?`,
+      `${reader.select} WHERE ${inChats} AND ${from.sql} ORDER BY m.date LIMIT ?`,
     )
     .all(
       ...chats,
-      pivot,
+      ...from.values,
       options.after + (options.around === undefined ? 0 : 1),
     );
   return reader.messagesOf([...earlier.toReversed(), ...later]);

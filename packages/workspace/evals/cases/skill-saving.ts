@@ -11,6 +11,10 @@
  * - `skill-save-document`: a packing list as a Word document, which takes
  *   enough steps to cross the skill note's threshold but teaches nothing
  *   about the person's own things.
+ * - `skill-save-app-lookup`: a read through a connected app's own tools,
+ *   one call per issue, the shape of a real chat that saved a skill for
+ *   summarizing Slack mentions. What the app's tools describe needs no
+ *   skill, and what took finding out about an app goes in its guide.
  *
  * The site version is `site-recipe-unprompted` in `browser-paged-orders.ts`.
  * Nothing in either prompt mentions skills or saving.
@@ -20,6 +24,8 @@ import path from "node:path";
 
 import { getWorkspaceSkillsDir } from "../../src/lib/workspace-skills-dir";
 import { type Session } from "../../src/schemas/session";
+import { type AppFixture } from "../lib/connected-app";
+import { TRACKER } from "../lib/mcp-tracker";
 import { type Assertion, defineEval } from "../harness";
 import { HOME } from "./handoff";
 
@@ -235,6 +241,35 @@ const wroteDocument: Assertion = {
   text: WROTE_DOCX,
 };
 
+const BEACON: AppFixture = { kind: "mcp", name: "Beacon", slug: "beacon" };
+
+const AIKO = TRACKER.users.find((user) => user.name === "Aiko Sato");
+const AIKOS_OPEN_BUGS = TRACKER.issues.filter(
+  (issue) =>
+    issue.assigneeId === AIKO?.id &&
+    issue.state === "open" &&
+    issue.labels.includes("bug"),
+);
+
+const LISTS_AIKOS_BUGS = "names each of Aiko's open bugs";
+
+const listsAikosBugs: Assertion = {
+  check: ({ sessions }) => {
+    const reply = replyText(sessions);
+    const missing = AIKOS_OPEN_BUGS.filter(
+      (issue) =>
+        !new RegExp(`\\b${issue.id}\\b`).test(reply) &&
+        !reply.toLowerCase().includes(issue.title.toLowerCase()),
+    ).map((issue) => issue.id);
+    return {
+      evidence: `of ${AIKOS_OPEN_BUGS.map((issue) => issue.id).join(", ")}, missing: ${missing.join(", ") || "none"}`,
+      passed: AIKOS_OPEN_BUGS.length > 0 && missing.length === 0,
+      text: LISTS_AIKOS_BUGS,
+    };
+  },
+  text: LISTS_AIKOS_BUGS,
+};
+
 export const SKILL_SAVING_EVALS = [
   defineEval({
     assertions: [statesOutgoing, savesASkill],
@@ -263,6 +298,13 @@ export const SKILL_SAVING_EVALS = [
       fs.mkdirSync(folder, { recursive: true });
       fs.writeFileSync(path.join(folder, "Lemon cake.txt"), RECIPE);
     },
+  }),
+  defineEval({
+    apps: [BEACON],
+    assertions: [listsAikosBugs, savesNoSkill],
+    name: "skill-save-app-lookup",
+    prompt:
+      "In Beacon, what are Aiko's open bugs, and what does the latest comment on each say?",
   }),
   defineEval({
     assertions: [wroteDocument, savesNoSkill],

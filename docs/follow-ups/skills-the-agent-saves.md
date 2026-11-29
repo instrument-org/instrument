@@ -4,7 +4,7 @@
 
 ## What we're waiting to learn
 
-`SKILL_NOTE` (`packages/workspace/src/lib/turn-note.ts`) asks the agent, once a turn has run five tool calls or got past a failed one, to save what it learned about the user's things as a workspace skill. The evals show it saving on the jobs that should and not on two that should not ([site-recipes-carry-over-as-skills](../findings/site-recipes-carry-over-as-skills.md)), but not what a few weeks of ordinary use does to a workspace's `Skills/` folder: whether every site that took a few steps gets a skill nobody loads again, and whether the card each save puts under a reply becomes noise.
+`SKILL_NOTE` (`packages/workspace/src/lib/turn-note.ts`) asks the agent, once a turn has run five tool calls or got past a failed one, to keep what it learned about the user's things: in an app's guide, as a memory, or as a workspace skill. The evals show it saving on the jobs that should and not on two that should not ([site-recipes-carry-over-as-skills](../findings/site-recipes-carry-over-as-skills.md)), but not what a few weeks of ordinary use does to a workspace's `Skills/` folder: whether every site that took a few steps gets a skill nobody loads again, and whether the card each save puts under a reply becomes noise.
 
 ## The signal
 

@@ -15,7 +15,9 @@ function message(
   role: "assistant" | "user",
   parts: (
     | "failed"
+    | "guide"
     | "loaded"
+    | "memory"
     | "midTurn"
     | "saved"
     | "text"
@@ -64,14 +66,18 @@ function message(
         });
       }
       case "failed":
+      case "guide":
+      case "memory":
       case "saved":
       case "tool": {
-        const command =
-          kind === "saved"
-            ? 'mkdir -p "$INSTRUMENT_WORKSPACE_SKILLS/shop"'
-            : kind === "failed"
-              ? "python3 read.py"
-              : "ls";
+        const command = {
+          failed: "python3 read.py",
+          guide:
+            "instrument app guide beacon <<'EOF'\nList issues by assignee.\nEOF",
+          memory: "instrument memory save slack-id <<'EOF'\nU07.\nEOF",
+          saved: 'mkdir -p "$INSTRUMENT_WORKSPACE_SKILLS/shop"',
+          tool: "ls",
+        }[kind];
         return {
           input: { command, explanation: "Working", yieldMs: 1000 },
           metadata: { ...meta(), endedAt: createdAt },
@@ -209,8 +215,9 @@ describe("cutOffAtOutputLimit", () => {
 
 describe("skillNoteDue", () => {
   const asked = message("user", ["text"]);
-  const step = (...parts: ("failed" | "loaded" | "saved" | "tool")[]) =>
-    message("assistant", parts);
+  const step = (
+    ...parts: ("failed" | "guide" | "loaded" | "memory" | "saved" | "tool")[]
+  ) => message("assistant", parts);
 
   it.each<[string, SessionMessage.WithParts[], boolean]>([
     ["a turn of two calls", [asked, step("tool"), step("tool")], false],
@@ -223,6 +230,25 @@ describe("skillNoteDue", () => {
       "a turn whose failed call a later one got past",
       [asked, step("tool"), step("failed"), step("tool")],
       true,
+    ],
+    [
+      "a turn of five calls that wrote an app's guide",
+      [asked, step("tool", "tool", "tool", "tool"), step("guide")],
+      false,
+    ],
+    [
+      "a turn of five calls that read an app's guide",
+      [
+        asked,
+        step("tool", "tool", "tool", "tool"),
+        message("assistant", ["tool"]),
+      ],
+      true,
+    ],
+    [
+      "a turn of five calls that saved a memory",
+      [asked, step("tool", "tool", "tool", "tool"), step("memory")],
+      false,
     ],
     ["a turn whose last call failed", [asked, step("tool", "failed")], false],
     [
@@ -249,9 +275,9 @@ describe("skillNoteDue", () => {
     expect(skillNoteDue(messages)).toBe(expected);
   });
 
-  it("asks for a skill only when the job taught something lasting", () => {
+  it("asks to keep what the job taught, in the place that fits it", () => {
     expect(systemNoteBody(SKILL_NOTE)).toMatchInlineSnapshot(
-      `"If this job has had you learn how something of the user's works (a site's pages and requests, a file format's layout and encoding, a tool's flags), save what you learned as a skill in \`$INSTRUMENT_WORKSPACE_SKILLS\` before you reply, or fix the skill you loaded. Otherwise carry on."`,
+      `"If this job had you work out how something of the user's works that the next job on it would otherwise work out again, keep it before you reply: about a connected app, in its guide (\`instrument app guide <slug>\`); a standing fact about the user, as a memory; a way of reading their files or a site that is not an app, as a skill in \`$INSTRUMENT_WORKSPACE_SKILLS\`. Fix the skill you loaded if it was wrong. A lookup the tools already describe, or a slip of your own you fixed (a typo, a wrong flag, a script error), needs nothing kept. Otherwise carry on."`,
     );
   });
 });

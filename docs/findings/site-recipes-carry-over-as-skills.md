@@ -42,8 +42,23 @@ Unless the user asked, the agent saved nothing. The prompt's one line about writ
 | The finishing checklist in Doing the work | 0 of 6 | 0 of 3 |
 | `SKILL_NOTE` on the turn's later steps | 6 of 6 | 0 of 6 |
 
-`SKILL_NOTE` (`lib/turn-note.ts`) goes on each step's request once a turn has run five tool calls or got past a failed one, until a call names the skills folder. It is placed after the cache breakpoints and never stored, so it costs a few tokens a step and a save is a step of the turn the user watches; a job with nothing to keep carries on as it would. A turn that worked from one of the workspace's own skills gets it only after a failed call: with the count alone, two of three such turns stopped to edit a skill that had worked.
+`SKILL_NOTE` (`lib/turn-note.ts`) goes on each step's request once a turn has run five tool calls or got past a failed one, until a call names the skills folder, writes an app's guide, or saves a memory. It is placed after the cache breakpoints and never stored, so it costs a few tokens a step and a save is a step of the turn the user watches; a job with nothing to keep carries on as it would. A turn that worked from one of the workspace's own skills gets it only after a failed call: with the count alone, two of three such turns stopped to edit a skill that had worked.
 
 With that narrowing, two of three chats given a skill another chat saved unasked did the totals job in 5 steps and about 225K tokens, as the written recipe did. The third took 8 steps, following its skill's advice to read each of the 300 orders' own pages. None of the saved skills wrote a request budget, which the browser guide asks for only in its `--ref instrument` reference.
+
+## Too eager, then retuned
+
+The first wording of the note named a skill as the only place to keep anything, and Haiku 5.5 follows the note literally. A real chat on a connected Slack app saved two skills in seven minutes, one of them for what the app's own tool descriptions already said. `skill-save-app-lookup` (a Beacon tracker read, one call per issue) reproduced it: a skill in 3 of 3 runs, saved on the step right after the note first came.
+
+The note now names three places: what took finding out about a connected app goes in its guide, a standing fact about the user is a memory, and only a way of reading their files or a site that is not an app is a skill. It also says a lookup the tools already describe, or a slip of the agent's own, needs nothing kept. Measured on Haiku 5.5, three runs each:
+
+| Case | Should save | Saved |
+| --- | --- | --- |
+| `skill-save-app-lookup` | no | 0 of 3 |
+| `skill-save-document` | no | 0 of 3 |
+| `skill-save-bank-export` | yes | 3 of 3 |
+| `site-recipe-unprompted` | yes | 1 of 3 |
+
+The refunds prompt reads as a one-time errand, and twice the agent treated it as a lookup; the bank prompt says the exports come monthly. That trade is deliberate. Neither threshold separates the cases: the bank job finishes in 4 calls and reaches the note only through its failed parse, and the shop took 7 or 8 calls against the app lookup's 6 or 7. No case yet has the agent's own slips (a typo, a bad flag) in an app job, which is what the real Slack chat had.
 
 Hermes Agent gets the same result with a review that runs after the turn in a session of its own, out of the user's sight. That is not done here, since its spend and its writes would be invisible.

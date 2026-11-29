@@ -4,6 +4,8 @@ import {
   TURN_NOTE,
 } from "../model-text/request/turn-notes";
 import { FOLDER_VARIABLES, SKILLS_FOLDER_NAME } from "../constants";
+import { APP_COMMAND } from "../model-text/commands/app-command";
+import { MEMORY_COMMAND } from "../model-text/commands/memory-command";
 import { joinedMidTurn } from "./chat/mid-turn";
 import { givenEndOfTurnNote } from "./end-of-turn-checks";
 import { type SessionMessage } from "../schemas/session/message";
@@ -57,12 +59,26 @@ export function cutOffAtOutputLimit(
 const SKILL_NOTE_AFTER_CALLS = 5;
 
 /**
+ * Whether a call kept what the turn learned: it named the workspace's skills
+ * folder, wrote an app's guide, or saved a memory. `SKILL_NOTE` names all
+ * three, so a turn that kept it in one stops being asked.
+ */
+function keptWhatItLearned(input: string): boolean {
+  return (
+    input.includes(FOLDER_VARIABLES.workspaceSkills) ||
+    input.includes(`/${SKILLS_FOLDER_NAME}/`) ||
+    new RegExp(`${APP_COMMAND.name} guide [\\w-]+ *<`).test(input) ||
+    new RegExp(`\\| *${APP_COMMAND.name} guide `).test(input) ||
+    input.includes(`${MEMORY_COMMAND.name} save `)
+  );
+}
+
+/**
  * Whether the next step carries `SKILL_NOTE`: a call failed and a later one
  * worked, or the turn has run at least `SKILL_NOTE_AFTER_CALLS` tool calls
- * without loading one of the workspace's own skills, and no call has named
- * the workspace's skills folder yet.
- * Read from the turn's own steps, so a turn that saved a skill stops
- * carrying it.
+ * without loading one of the workspace's own skills, and no call has kept
+ * what the turn learned yet. Read from the turn's own steps, so a turn that
+ * kept it stops carrying it.
  */
 export function skillNoteDue(messages: SessionMessage.WithParts[]): boolean {
   const start = messages.findLastIndex((message) => message.role === "user");
@@ -75,14 +91,9 @@ export function skillNoteDue(messages: SessionMessage.WithParts[]): boolean {
         !message.metadata.synthetic,
     )
     .flatMap((message) => message.parts.filter(isToolPart));
-  const touchedSkills = calls.some((part) => {
-    const input = JSON.stringify(part.input ?? {});
-    return (
-      input.includes(FOLDER_VARIABLES.workspaceSkills) ||
-      input.includes(`/${SKILLS_FOLDER_NAME}/`)
-    );
-  });
-  if (touchedSkills) {
+  if (
+    calls.some((part) => keptWhatItLearned(JSON.stringify(part.input ?? {})))
+  ) {
     return false;
   }
   const failed = calls.findIndex(

@@ -208,7 +208,7 @@ const replyBox = ({ ph = "Talk to Instrument", text = "", chips = "", model = "C
       : `<span class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-foreground/70 ring-1 ring-black/10"><i class="ph ph-stack text-[13px]"></i>Project<i class="ph ph-caret-down text-[11px]"></i></span>`
     : "";
   return `
-  <div class="flex flex-col rounded-[18px] bg-card px-3 pt-3 pb-2 shadow-[0_1px_2px_rgb(0_0_0/0.05),0_4px_12px_-4px_rgb(0_0_0/0.08)] ring-1 ring-black/6">
+  <div class="flex flex-col rounded-[18px] bg-[light-dark(var(--color-card),#282524)] px-3 pt-3 pb-2 shadow-[0_1px_2px_rgb(0_0_0/0.05),0_4px_12px_-4px_rgb(0_0_0/0.08)] ring-1 ring-black/6">
     ${chips ? `<div class="flex flex-wrap items-center gap-1.5 pb-2">${chips}</div>` : ""}
     <div class="min-h-12 text-sm leading-6 ${text ? "" : "text-muted-foreground"}">${text || ph}</div>
     <div class="flex items-end justify-between gap-2 pt-2">

@@ -8,8 +8,8 @@
 
 // The ground a step lighter than gray-200, and the card (`--pane`) a hair below the
 // background, so a row in the card's own white stands out (globals.css).
-const GROUND = "bg-[light-dark(#f2f1f0,#161312)]";
-const PANE = "[--color-background:light-dark(#f7f7f6,#141210)]";
+const GROUND = "bg-[light-dark(#f2f1f0,#151312)]";
+const PANE = "[--color-background:light-dark(#f7f7f6,#1b1917)]";
 /** The window's lights as macOS draws them over the sidebar's top left. */
 const trafficLights = `<div class="flex w-20 shrink-0 items-center gap-2 pl-3"><span class="size-3 rounded-full bg-[#ff5f57]"></span><span class="size-3 rounded-full bg-[#febc2e]"></span><span class="size-3 rounded-full bg-[#28c840]"></span></div>`;
 
@@ -39,7 +39,7 @@ const groupRow = (g, { up = false, hover = false } = {}) => {
   const mark = g.tab ? tabMark(g.tab, "size-4 text-[8px]") : `<i class="ph ph-chat-circle text-[15px]"></i>`;
   const tail = (g.more ?? []).map((t) => tabMark(t, "size-3.5 text-[7px]")).join("");
   return `
-  <div class="relative flex shrink-0 flex-col rounded-lg px-2.5 py-1.5 ${up ? "bg-card shadow-xs ring-1 ring-black/[0.04]" : hover ? "bg-foreground/5" : ""}">
+  <div class="relative flex shrink-0 flex-col rounded-lg px-2.5 py-1.5 ${up ? "bg-[light-dark(var(--color-card),#282524)] shadow-xs ring-1 ring-black/[0.04]" : hover ? "bg-foreground/5" : ""}">
     <div class="flex h-5 min-w-0 items-center gap-2">
       <span class="relative grid w-4 shrink-0 place-items-center text-foreground/65">${mark}${g.unread ? `<span class="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-brand-600"></span>` : ""}</span>
       <span class="min-w-0 flex-1 overflow-hidden text-[13px] leading-5 whitespace-nowrap ${fadeEnd} ${g.unread ? "font-semibold text-foreground" : "font-medium text-foreground/85"}">${g.title}</span>
@@ -56,7 +56,7 @@ const groupRow = (g, { up = false, hover = false } = {}) => {
 /** A project's row in the sidebar's Projects: its mark and name on its tint. */
 const sidebarProject = (p) => {
   const t = typeof p === "string" ? projectByName(p) : p;
-  return `<div class="flex h-9 items-center gap-1.5 rounded-lg pl-1.5 text-sm font-medium text-(--project-tint-ink) bg-(--project-tint-surface)/45" style="${projectTint(t.color)}"><span class="grid size-6 shrink-0 place-items-center rounded-md bg-background text-[13px] shadow-xs">${t.emoji || t.name[0]}</span><span class="min-w-0 flex-1 truncate">${t.name}</span></div>`;
+  return `<div class="flex h-9 items-center gap-1.5 rounded-lg pl-1.5 text-sm font-medium text-(--project-tint-ink) bg-[light-dark(color-mix(in_oklab,var(--project-tint-surface)_45%,transparent),color-mix(in_oklab,var(--project-tint-surface)_20%,transparent))]" style="${projectTint(t.color)}"><span class="grid size-6 shrink-0 place-items-center rounded-md bg-background text-[13px] shadow-xs">${t.emoji || t.name[0]}</span><span class="min-w-0 flex-1 truncate">${t.name}</span></div>`;
 };
 
 /**

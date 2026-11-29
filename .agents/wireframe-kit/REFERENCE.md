@@ -143,7 +143,7 @@ These frames are the desktop's size, so a state that uses them spreads `DESKTOP`
 | --- | --- |
 | `macDesktop({ bar, windows, dock, over, wallpaper })` | The 1512x982 desktop: wallpaper, menu bar, Dock, `windows` and `over` placed absolutely |
 | `placed(html, { left, top, w, h, scale })` | A true-size frame (`appWindow`, `setupWin`, `browserWindow`, `finderWindow`) scaled into place, 0.8 default |
-| `menuBar({ app, menus, extra, lit })`, `menuBarPanel(inner, { right, w, h })` | The menu bar, with Instrument's glyph among the status items, and a panel hanging from it |
+| `menuBar({ app, menus })` | The menu bar, the frontmost app's name and menus, then the status items and clock |
 | `dock({ apps, running, mark })`, `macNotification({ title, sub, body, time })` | The Dock and a notification banner |
 | `finderWindow({ title, items, pick })`, `contextMenu(items, { left, top })` | The person's own Finder window and the Mac's right-click menu, as opposed to Studio's Files and `menu` |
 | `browserWindow({ url, tabs, body })` | Someone else's browser, for the website and anything seen before installing |

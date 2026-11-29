@@ -161,10 +161,13 @@ const PROJECT_COLORS = [
 const projectTint = (color) => {
   const pale = PROJECT_COLORS.indexOf(color) > -1 && PROJECT_COLORS.indexOf(color) < 8;
   const c = pale ? 0.09 : 0.16;
+  // The utility's levels per theme, [lightness, chroma scale] light then dark (globals.css).
+  const level = (light, dark) =>
+    `light-dark(oklch(from ${color} ${light[0]} ${(c * light[1]).toFixed(3)} h),oklch(from ${color} ${dark[0]} ${(c * dark[1]).toFixed(3)} h))`;
   return [
-    `--project-tint-surface:oklch(from ${color} 0.93 ${(c * 0.42).toFixed(3)} h)`,
-    `--project-tint-edge:oklch(from ${color} 0.86 ${(c * 0.7).toFixed(3)} h)`,
-    `--project-tint-ink:oklch(from ${color} 0.48 ${(c * 0.95).toFixed(3)} h)`,
+    `--project-tint-surface:${level([0.93, 0.42], [0.38, 0.75])}`,
+    `--project-tint-edge:${level([0.86, 0.7], [0.46, 0.9])}`,
+    `--project-tint-ink:${level([0.48, 0.95], [0.84, 0.7])}`,
     `--project-tint-base:oklch(from ${color} ${pale ? 0.8 : 0.56} ${c} h)`,
   ].join(";");
 };

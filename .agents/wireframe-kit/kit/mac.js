@@ -13,15 +13,11 @@ const placed = (
     <div class="absolute top-0 left-0 origin-top-left" style="width:${w}px;height:${h}px;transform:scale(${scale})">${html}</div>
   </div>`;
 
-/** The Instrument mark as it sits in the menu bar: a small monochrome two-bar glyph. */
-const menuBarGlyph = `<span class="flex w-3.5 flex-col gap-[3px]"><span class="block h-[3px] rounded-full bg-current"></span><span class="block h-[3px] rounded-full bg-current"></span></span>`;
 
-/** The 24px menu bar. `app` is the frontmost app's bold name; `extra` puts Instrument's glyph among the status items, `lit` draws it pressed. */
+/** The 24px menu bar. `app` is the frontmost app's bold name. */
 const menuBar = ({
   app = "Instrument",
   menus = ["File", "Edit", "View", "Window", "Help"],
-  extra = false,
-  lit = false,
   time = "Fri Oct 2  9:41 AM",
 } = {}) => `
   <div class="absolute inset-x-0 top-0 z-30 flex h-6 items-center gap-4 bg-white/45 px-4 text-[13px] text-black backdrop-blur-xl">
@@ -29,14 +25,9 @@ const menuBar = ({
     <span class="font-semibold">${app}</span>
     ${menus.map((m) => `<span>${m}</span>`).join("")}
     <span class="flex-1"></span>
-    ${extra ? `<span class="grid h-5 w-7 place-items-center rounded ${lit ? "bg-black/15" : ""}">${menuBarGlyph}</span>` : ""}
     <i class="ph ph-battery-high text-[16px]"></i><i class="ph ph-wifi-high text-[15px]"></i><i class="ph ph-magnifying-glass text-[14px]"></i><i class="ph ph-toggle-left text-[15px]"></i>
     <span class="tabular-nums">${time}</span>
   </div>`;
-
-/** A panel hanging from Instrument's menu bar glyph, right-aligned under it. */
-const menuBarPanel = (inner, { right = 236, w = 360, h = 420 } = {}) => `
-  <div class="absolute top-7 z-40 flex flex-col overflow-hidden rounded-xl border border-black/10 bg-[#f6f5f3]/95 text-foreground shadow-2xl backdrop-blur-xl [color-scheme:light]" style="right:${right}px;width:${w}px;height:${h}px">${inner}</div>`;
 
 /** Dock icons: a key names one below, anything else is drawn as a plain rounded square. */
 const DOCK_APPS = {

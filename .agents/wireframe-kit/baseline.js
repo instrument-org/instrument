@@ -291,16 +291,6 @@ const states = [
     body: macDesktop({ windows: placed(appWindow(), { left: 120, top: 70 }) }),
   },
   {
-    title: "Menu bar extra",
-    note: "Instrument's icon sits with the other status items in the menu bar, and its panel stays open while another app is in front.",
-    ...D,
-    body: macDesktop({
-      bar: menuBar({ app: "Mail", menus: ["File", "Edit", "View", "Mailbox", "Message"], extra: true, lit: true }),
-      windows: placed(finderWindow(), { left: 140, top: 110, w: 900, h: 560, scale: 1 }),
-      over: menuBarPanel(`<div class="flex h-11 items-center gap-2 border-b border-black/10 px-3 text-[13px] font-medium">${brandMark("size-5")}Instrument</div><div class="flex-1 space-y-2 p-3">${groupRow(GROUPS[0])}${groupRow(GROUPS[1])}</div><div class="p-2.5">${replyBox()}</div>`),
-    }),
-  },
-  {
     title: "Notification",
     note: "Instrument's notifications show up as a banner over whatever app is in front.",
     ...D,

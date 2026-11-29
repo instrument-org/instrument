@@ -1,6 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -228,8 +229,8 @@ describe("search_messages", () => {
     const [message] = await messagesOf("search_messages", {
       has: "attachment",
     });
-    expect(message?.attachments[0]?.file).toMatch(
-      /^\/.+\/Library\/Messages\/Attachments\/ab\/01\/IMG_1\.heic$/,
+    expect(message?.attachments[0]?.file).toBe(
+      `${os.homedir()}/Library/Messages/Attachments/ab/01/IMG_1.heic`,
     );
     expect(message?.attachments[0]?.mime).toBe("image/heic");
     expect(message?.text).toBe("");

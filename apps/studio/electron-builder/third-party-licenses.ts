@@ -41,9 +41,9 @@ const CHECKED_IN_LICENSES_DIR = path.join(STUDIO_DIR, "licenses");
 
 // The upstream versions the checked-in texts and source pointers were taken
 // for. Each is compared with what is installed when the app is packaged.
-const DUGITE_NATIVE_TAG = "v2.56.0-2";
-const GIT_TAG = "v2.56.0";
-const MINGIT_TAG = "v2.56.0.windows.4";
+const DUGITE_NATIVE_TAG = "v2.56.1";
+const GIT_TAG = "v2.56.1";
+const MINGIT_TAG = "v2.56.1.windows.1";
 const VSCODE_RIPGREP_VERSION = "1.18.0";
 const RIPGREP_TAG = "15.0.0";
 

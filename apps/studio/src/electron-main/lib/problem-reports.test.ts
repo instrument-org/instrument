@@ -148,7 +148,7 @@ describe("problem reports", () => {
     };
   });
 
-  it("leaves a session that exited normally out of the bell, whatever it survived", () => {
+  it("leaves a session that exited normally out of Help, whatever it survived", () => {
     ended({ crashRecord: crashEvent(), dumps: 2, unclean: false });
 
     expect(reports.listPendingProblems()).toEqual([]);
@@ -227,7 +227,7 @@ describe("problem reports", () => {
     ]);
   });
 
-  it("leaves a hang out of the bell in development, where stopping the dev server ends every session", () => {
+  it("leaves a hang out of Help in development, where stopping the dev server ends every session", () => {
     electronApp.isPackaged = false;
     ended({});
     ended({ dumps: 1 });
@@ -335,7 +335,7 @@ describe("problem reports", () => {
     expect(events[0]?.exceptions.at(-1)?.value).toBe(expected);
   });
 
-  it("takes an account learned after launch out of a waiting problem, in what the bell shows", async () => {
+  it("takes an account learned after launch out of a waiting problem, in what Help shows", async () => {
     const message = "Sync for Robin Okafor <robin@example.org> failed";
     ended({ crashRecord: crashEvent(THROW, message) });
     // Recorded before the account was known, so it is still there on disk.
@@ -353,7 +353,7 @@ describe("problem reports", () => {
     expect(shown?.events?.[0]?.exceptions.at(-1)?.value).toBe(expected);
   });
 
-  it("sends a waiting problem automatically as the bell would show it", async () => {
+  it("sends a waiting problem automatically as Help would show it", async () => {
     const send = vi.fn((_url: URL, _init: RequestInit) =>
       Promise.resolve(Response.json({ id: "r1" })),
     );

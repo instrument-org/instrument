@@ -13,7 +13,7 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import { z } from "zod";
 
 const live = {
-  // The notices from us the bell shows.
+  // The notices from us Help shows.
   list: base.handler(async function* ({ signal }) {
     const changes = publisher.subscribe("notices.updated", { signal });
     // How loud a signed-out account's notice is follows the default model.

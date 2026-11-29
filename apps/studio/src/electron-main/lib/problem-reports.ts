@@ -78,7 +78,7 @@ export function listPendingProblems(): PendingProblem[] {
 }
 
 /**
- * The waiting problems as the bell offers them and a report sends them,
+ * The waiting problems as Help offers them and a report sends them,
  * redacted again with everyone signed in now. A problem is recorded at
  * launch, before the Instrument account has been asked who it is, so what
  * was taken out then may have missed an account; what the dialog shows is
@@ -161,7 +161,7 @@ export type EndedSession = {
 };
 
 /**
- * Turns how the last session ended into a problem for the bell, or nothing.
+ * Turns how the last session ended into a problem for Help, or nothing.
  *
  * Only a session that never exited counts. A throw or a crash dump from a
  * session that went on to quit normally was survived, and the person saw
@@ -245,8 +245,8 @@ export async function sendPendingAutomatically() {
   }
   const { people, unknownAccount } = await signedInPeople();
   if (unknownAccount) {
-    // Sent now, the report could still name the account; it waits in the
-    // bell, where it is redacted again once the account is known.
+    // Sent now, the report could still name the account; it waits in
+    // Help, where it is redacted again once the account is known.
     log.info("Holding reports back until the account is known");
     return;
   }

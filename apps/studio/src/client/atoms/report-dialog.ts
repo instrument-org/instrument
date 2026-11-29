@@ -20,7 +20,7 @@ export type ReportRequest = FeedbackRequest | ProblemReportRequest;
 export type FeedbackRequest = {
   /** Captures attached as it opens, as from a capture's own thumbnail. */
   captures?: readonly Capture[];
-  /** The chat the feedback is about; none from the Help menu or a new draft. */
+  /** The chat the feedback is about; none from Help or a new draft. */
   chatId?: ChatId;
   kind: "feedback";
   onSent?: () => void;
@@ -57,7 +57,7 @@ export type ProblemReportRequest = {
   /** Crashes and app errors offer to send without asking from now on. */
   offerAlwaysSend: boolean;
   onSent?: () => void;
-  /** The waiting problem this answers, which leaves the bell once sent. */
+  /** The waiting problem this answers, which leaves Help once sent. */
   pending?: string;
   reportTitle: string;
   surface: string;

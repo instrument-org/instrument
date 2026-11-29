@@ -127,7 +127,7 @@ export function sidebarBounds(width: number): RailBounds {
 
 /**
  * The sidebar of tab groups down the window's left: the window's own row at
- * its top (past the traffic lights, the bell; the update pill at its end),
+ * its top (past the traffic lights, the update pill at its end),
  * the projects, the pinned groups, a plain line, New, the
  * rest under it, newest first; at its foot, the account, History and Help. Opening a project takes the list over,
  * under its banner. A row dragged within the list lands where it is let

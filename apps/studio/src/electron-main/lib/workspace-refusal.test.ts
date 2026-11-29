@@ -73,7 +73,7 @@ describe("inspectWorkspaceFolder", () => {
     ).toEqual({ kind: "lost", reason: "missing" });
   });
 
-  it("opens a picked folder with nothing the app kept in it, as a new workspace the bell tells of", () => {
+  it("opens a picked folder with nothing the app kept in it, as a new workspace Help tells of", () => {
     const emptied = path.join(root, "Emptied");
     fs.mkdirSync(emptied);
     expect(

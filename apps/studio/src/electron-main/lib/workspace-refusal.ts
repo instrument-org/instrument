@@ -55,7 +55,7 @@ const RETRY_WAIT_MS = 200;
  *   was read;
  * - `no-records`: the folder is there with no `.instrument/` in it, so what
  *   the app kept there was taken out. It opens as a new workspace there, and
- *   the bell says so.
+ *   Help says so.
  *
  * One pinned for the process is the pin's to place, and is made where it
  * isn't; one whose record is there but can't be read is lost like any

@@ -297,12 +297,12 @@
   },
   {
     "id": 21,
-    "question": "What is the bell at the top of the sidebar for?",
-    "answer": "Notifications: notices from Instrument (for example being signed out of a plan) and problems such as errors or crashes it can report. A dot means something new. (It is not the list of finished chats/tasks.)",
+    "question": "What is the ? at the bottom of the sidebar for?",
+    "answer": "Help: a page to ask about Instrument, send feedback or reach support, with what needs the person (an update ready, notices from Instrument such as being signed out, crashes it can report), news from the Instrument team and what's new. A dot means something waits there. (It is not the list of finished chats/tasks.)",
     "readOff": [
       {
-        "file": "apps/studio/src/client/components/window/notifications-bell.tsx",
-        "text": "Notifications, something new"
+        "file": "apps/studio/src/client/components/window/help-button.tsx",
+        "text": "Help, something new"
       }
     ]
   },

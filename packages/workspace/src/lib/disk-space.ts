@@ -7,7 +7,7 @@ import { shellPath } from "./shell-path";
 /**
  * How much room the disks the app writes to have, and when one counts as
  * low, for both what a chat is told (`chat-disk-space.ts`) and the app's
- * bell. Nothing here reads a chat, so the app takes it without the rest of
+ * Help page. Nothing here reads a chat, so the app takes it without the rest of
  * the package.
  */
 

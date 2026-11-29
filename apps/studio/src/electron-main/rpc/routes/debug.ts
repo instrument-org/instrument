@@ -136,9 +136,9 @@ const trigger = {
   testUpdatedNotice: devOnly.handler(() => {
     noteUpdate({ from: "0.0.0-simulated", to: app.getVersion() });
   }),
-  // Puts a notice from the service into the bell, as a stuck build's (which
+  // Puts a notice from the service into Help, as a stuck build's (which
   // the Update pill shows instead) or as an important one that toasts from
-  // the bell, so both show without the service sending them.
+  // the corner over the ?, so both show without the service sending them.
   simulateServiceNotice: devOnly
     .input(z.object({ kind: z.enum(["stuck-build", "important"]) }))
     .handler(({ input }) => {
@@ -164,8 +164,8 @@ const trigger = {
         },
       ]);
     }),
-  // Puts every kind of notification in the bell at once, for working on how
-  // the bell draws them. The app's own notices are made the way they are in
+  // Puts every kind of notice in Help at once, for working on how
+  // Help draws them. The app's own notices are made the way they are in
   // use, so they carry their real words: a crash and a hang from an earlier
   // session, a restart to finish updating, an install that failed, the
   // sandbox off for programs and for web pages, chats left behind, a folder
@@ -179,7 +179,7 @@ const trigger = {
     getProblemsStore().set("pending", [
       {
         count: 1,
-        details: "Simulated crash for the bell.",
+        details: "Simulated crash for Help.",
         fingerprint: `simulated-crash-${now}`,
         firstAt: now - 3 * 60_000,
         kind: "crash",
@@ -188,7 +188,7 @@ const trigger = {
       },
       {
         count: 2,
-        details: "Simulated hang for the bell.",
+        details: "Simulated hang for Help.",
         fingerprint: `simulated-hang-${now}`,
         firstAt: now - 26 * 60 * 60_000,
         kind: "hang",
@@ -244,10 +244,10 @@ const trigger = {
     publisher.publish("notices.updated", null);
   }),
   // Reports the sandbox as off for a reason, or as it is with none, so the
-  // bell's notice and Settings' warning show on a computer whose sandbox
+  // Help's notice and Settings' warning show on a computer whose sandbox
   // works. Nothing about how commands are held changes.
   // Reports web pages as running without Chromium's sandbox, as an AppImage
-  // on Ubuntu does, so the bell's notice shows anywhere.
+  // on Ubuntu does, so Help's notice shows anywhere.
   simulateChromiumSandboxOff: devOnly
     .input(z.object({ off: z.boolean() }))
     .handler(({ input }) => {

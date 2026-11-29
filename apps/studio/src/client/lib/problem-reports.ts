@@ -117,7 +117,7 @@ export function restoreUnsentFeedback() {
 
 /**
  * Feedback the person starts: from a chat's menu or a slash command in its
- * reply box, about that chat, or from the Help menu or a new draft, with no
+ * reply box, about that chat, or from Help or a new draft, with no
  * chat to send.
  */
 export function feedbackReport(
@@ -126,12 +126,12 @@ export function feedbackReport(
   return { ...request, kind: "feedback" };
 }
 
-/** Feedback from the Help menu, about no chat in particular. */
+/** Feedback from Help, about no chat in particular. */
 export function helpMenuReport(): FeedbackRequest {
   return feedbackReport({ surface: "help-menu" });
 }
 
-/** A crash or hang from an earlier session, waiting in the bell. */
+/** A crash or hang from an earlier session, waiting in Help. */
 export function pendingProblemReport(
   problem: PendingProblem,
 ): ProblemReportRequest {

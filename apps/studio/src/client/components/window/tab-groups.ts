@@ -1054,7 +1054,7 @@ export function useTabGroupActions() {
 
   /**
    * Brings forward a chat asked for from outside the window's own clicks (a
-   * notification, the bell, a link from another app, its address): the tab
+   * notification, Help, a link from another app, its address): the tab
    * on it the person last sent from comes up in its group, here or in the
    * window that has it, and a chat with no tab opens as a group of its own
    * (`openChat`). With `replace`, the window's address it was asked at is

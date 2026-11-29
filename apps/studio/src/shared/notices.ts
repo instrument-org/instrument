@@ -29,7 +29,7 @@ export const NoticeSchema = z.object({
   kind: z.enum(["account", "update", "whats-new", "announcement", "security"]),
   publishedAt: z.iso.datetime(),
   /**
-   * How loud it is: `info` is a dot on the bell, `important` adds one toast,
+   * How loud it is: `info` is a dot on the ?, `important` adds one toast,
    * `critical` adds one toast that stays until it's closed.
    */
   severity: z.enum(["info", "important", "critical"]),

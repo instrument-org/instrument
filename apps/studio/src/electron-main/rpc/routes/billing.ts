@@ -56,8 +56,8 @@ let lastTrouble: string | undefined;
 /**
  * What the account's plan, trial and usage stand at. A read that finds a
  * payment failed or a trial over, where the last one didn't, asks for the
- * bell's notices at once: the service sends the account notice for it, and
- * otherwise the bell would only hear at its next poll, hours away.
+ * notices at once: the service sends the account notice for it, and
+ * otherwise Help would only hear at its next poll, hours away.
  */
 async function readStatus() {
   const read = await platformApiRpcClient.billing.status.call();

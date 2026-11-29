@@ -20,7 +20,7 @@ interface PublisherEvents {
   // The notices from us changed: a fetch brought new ones, or one was seen,
   // dismissed or toasted.
   "notices.updated": null;
-  // The problems from earlier sessions waiting in the bell changed: one was
+  // The problems from earlier sessions waiting in Help changed: one was
   // found at start, sent, or dismissed.
   "problems.updated": null;
   // The in-app browser's download list changed: a download began, moved

@@ -1,4 +1,4 @@
-// What a launch says about the restart and the version before it: the bell's
+// What a launch says about the restart and the version before it: Help's
 // notices and the action log, written once the first window is up. Apart from
 // the machine state store they read, which the first window reads too.
 import { noteInstalledUpdate } from "@/electron-main/lib/actions";
@@ -15,8 +15,8 @@ import { app } from "electron";
  * Read once at launch: the marker the restart before this launch left, which
  * is then forgotten, and the attempts, which are forgotten too once the
  * version changed, since an attempt that changed it landed. A restart that
- * came back on the same version for the last attempt it gets is said in the
- * bell, as an install the person asked for would be.
+ * came back on the same version for the last attempt it gets is said in
+ * Help, as an install the person asked for would be.
  */
 export function takeRelaunchMarker():
   | { at: number; inView?: boolean; view: RelaunchView }
@@ -46,7 +46,7 @@ export function takeRelaunchMarker():
 
 // Compares the version we last launched with the version running now. A
 // strictly-newer running version means the app was updated since the last
-// launch, which the bell's notices say, with a toast when the person asked for
+// launch, which Help's notices say, with a toast when the person asked for
 // that install. Any change of version goes in the action log too. An install they asked for that left an older version running
 // failed after the app quit, where nothing else could say so. Persists the
 // current version so the next launch has a baseline.

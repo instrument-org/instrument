@@ -156,7 +156,7 @@ export type FeedbackDescription = {
 };
 
 /**
- * A problem from an earlier session waiting in the bell until it is sent or
+ * A problem from an earlier session waiting in Help until it is sent or
  * dismissed. Repeats of one fingerprint are counted rather than listed.
  */
 export const PendingProblemSchema = z.object({

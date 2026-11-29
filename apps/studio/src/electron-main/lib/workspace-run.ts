@@ -33,7 +33,7 @@ export type WorkspaceRun =
 
 let run: undefined | WorkspaceRun;
 
-// The folder this launch opened with no `.instrument/` in it, for the bell.
+// The folder this launch opened with no `.instrument/` in it, for Help.
 let openedWithoutRecords: string | undefined;
 
 /** Records that the launch opened `dir` with nothing the app kept there (`no-records`). */

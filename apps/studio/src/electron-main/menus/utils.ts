@@ -262,7 +262,7 @@ export function createEditMenu(): MenuItemConstructorOptions {
  * `shortcutGuide` is the row that opens the keyboard shortcut guide and `reportProblem` opens the
  * report dialog, which only the app window draws once setup is done; a
  * window without them leaves both out, and Support is its way to reach us.
- * The order matches the app rail's Help menu.
+ * The order matches the links on the app's Help page.
  */
 export function createHelpMenu({
   reportProblem,

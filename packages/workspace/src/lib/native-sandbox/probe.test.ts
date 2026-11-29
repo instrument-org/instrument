@@ -190,7 +190,7 @@ describe("the sandbox probe on Linux", () => {
     expect(nativeSandboxOff()).toBe("no-bubblewrap");
   });
 
-  // The bell lists its notices from the moment the window opens, before the
+  // Help lists its notices from the moment the window opens, before the
   // workspace has a config to probe with, and a listing then threw
   // (e5fc86cbc). Nothing runs a command before then.
   it("reports nothing before the workspace has started", async () => {

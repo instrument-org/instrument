@@ -375,7 +375,7 @@ async function bootstrapPrimaryInstance() {
     logger.info(`Back from an automatic restart, window ${relaunchView}`);
   }
   comeBackAsLeft(relaunchView);
-  // Detect whether the app was updated since the last launch so the bell can
+  // Detect whether the app was updated since the last launch so Help can
   // say so.
   await timeBootStep("checkRecentVersionBump", () => {
     checkRecentVersionBump({
@@ -534,10 +534,10 @@ async function bootstrapPrimaryInstance() {
   void startAuthCallbackServer();
 
   // A crash from the last session goes out now when the person chose to send
-  // error reports without asking; otherwise it waits in the bell.
+  // error reports without asking; otherwise it waits in Help.
   void sendPendingAutomatically();
 
-  // Notices from us for this build and account, for the bell.
+  // Notices from us for this build and account, for Help.
   startNotices();
 
   // The app directory as we serve it now, in place of the one built in.

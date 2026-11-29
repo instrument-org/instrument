@@ -354,7 +354,7 @@ async function convertChatDatabases(deviceId: DeviceId, rootDir: string) {
     // A chat whose conversation sits in the database alone would open with
     // nothing in it, and a message sent there would keep every later launch
     // from converting it, so it stays out of the list until one does, and
-    // the bell says so rather than leaving the person to wonder where it
+    // Help says so rather than leaving the person to wonder where it
     // went.
     withholdChats(converted.onDatabaseAlone);
     noteChatsLeftBehind(converted.left.length);

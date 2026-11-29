@@ -2,7 +2,7 @@ import fs from "node:fs";
 
 /**
  * Where crash and hang diagnostics are kept: the session and freeze markers,
- * the crash record, the crash dumps, the stored exceptions and the bell's
+ * the crash record, the crash dumps, the stored exceptions and Help's
  * pending problems. The userData root, unless `INSTRUMENT_DIAGNOSTICS_DIR`
  * (development builds only) names a folder of the instance's own, which
  * studio-drive sets for an instance on the developer's application data, so

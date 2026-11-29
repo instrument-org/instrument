@@ -122,7 +122,7 @@ describe("the launch decision", () => {
     );
   });
 
-  it("opens a folder whose .instrument was taken out, noting it for the bell", () => {
+  it("opens a folder whose .instrument was taken out, noting it for Help", () => {
     const dir = path.join(home, "Instrument");
     placedBefore(dir, "01PLACED");
     fs.rmSync(workspaceLayout(dir).dataDir, { recursive: true });

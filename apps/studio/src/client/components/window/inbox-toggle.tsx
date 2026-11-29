@@ -26,7 +26,7 @@ const ALERT_DOT = {
 /**
  * Puts the sidebar of tab groups away and brings it back. While it is away
  * the button carries one dot for what waits in it (a pill in its top row, the
- * bell's dot), in that thing's color, so opening it shows what the dot meant.
+ * ?'s dot), in that thing's color, so opening it shows what the dot meant.
  */
 function InboxToggle() {
   const [isOpen, setOpen] = useAtom(sidebarOpenAtom);

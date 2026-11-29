@@ -13,7 +13,7 @@ const DEFAULT_POLL_SECONDS = 6 * 60 * 60;
 const NoticeMarksSchema = z.object({
   /** Gone for good; showing it again takes a new id. */
   dismissedAt: z.number().optional(),
-  /** The bell was opened with it in, so its dot went. */
+  /** Help was up with it in, so its dot went. */
   seenAt: z.number().optional(),
   /** It toasted, which a notice does once, ever. */
   toastedAt: z.number().optional(),
@@ -21,8 +21,8 @@ const NoticeMarksSchema = z.object({
 
 /**
  * The notices from us on this computer, whichever workspace is open: the
- * reports service's last answer, kept so a failed ask never empties the
- * bell, the ETag and wait it came with, the last update this computer installed,
+ * reports service's last answer, kept so a failed ask never empties
+ * Help, the ETag and wait it came with, the last update this computer installed,
  * and what was done with each notice.
  */
 const NoticesStoreSchema = z.object({

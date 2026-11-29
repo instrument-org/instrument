@@ -58,7 +58,7 @@ function capturesReportFile(
 }
 
 const live = {
-  // The problems from earlier sessions waiting in the bell, read again when
+  // The problems from earlier sessions waiting in Help, read again when
   // an account signs in or out, since that changes what they leave out.
   pending: base.handler(async function* ({ signal }) {
     const changes = [
@@ -111,7 +111,7 @@ const describe = base
 
 /**
  * Sends a report. `pending` names the waiting problem it answers, which
- * leaves the bell once it's sent; `alwaysSend` is the dialog's checkbox,
+ * leaves Help once it's sent; `alwaysSend` is the dialog's checkbox,
  * which sends crashes and app errors without asking from then on.
  */
 const send = base
@@ -215,7 +215,7 @@ const sendFeedback = base
     }
   });
 
-/** Takes a waiting problem out of the bell without sending it. */
+/** Takes a waiting problem out of Help without sending it. */
 const dismiss = base
   .input(z.object({ fingerprint: z.string() }))
   .handler(({ input }) => {

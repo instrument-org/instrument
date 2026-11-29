@@ -31,7 +31,10 @@ import {
 import { AppMenuButton } from "@/client/components/window/app-menu";
 import { AppKeys } from "@/client/components/window/app-keys";
 import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
-import { waitingLine } from "@/client/components/window/apps-home";
+import {
+  firstConnectNeed,
+  waitingLine,
+} from "@/client/components/window/apps-home";
 import { useConnectFromDirectory } from "@/client/components/window/use-connect-from-directory";
 import { useSetUpThenSignIn } from "@/client/components/window/use-set-up-then-sign-in";
 import {
@@ -547,6 +550,10 @@ function AppSetUp({
       : "failed"
     : undefined;
   const several = (app?.keys.length ?? 0) > 1;
+  // Never connected on this computer: what it takes is asked for at once,
+  // with nothing to try again.
+  const isUntested = app?.status === "untested";
+  const firstNeed = isUntested ? firstConnectNeed(app) : undefined;
   // A test that failed with a key stored may be the key, which nobody but the
   // person can replace, so it can be pasted again as well as tried again.
   const rejectedKey =
@@ -558,6 +565,7 @@ function AppSetUp({
       : isWeb
         ? "web"
         : asksForSignIn(app) ||
+            firstNeed === "sign-in" ||
             (isFailed && app.authKind === "oauth" && !app.hasCredential)
           ? "sign-in"
           : undefined;
@@ -574,7 +582,10 @@ function AppSetUp({
     slug,
   });
   const isAi = entry?.category === "ai";
-  const asksForKey = app?.status === "needs-key" || rejectedKey;
+  const asksForKey =
+    app?.status === "needs-key" || rejectedKey || firstNeed === "key";
+  const asksGoAhead =
+    app?.status === "needs-approval" || firstNeed === "go-ahead";
   const gets = isAi
     ? `Instrument can then look through your chats and use ${name} for you.`
     : `Instrument can then work in ${name} for you.`;
@@ -591,11 +602,13 @@ function AppSetUp({
         ? several
           ? `Add keys from ${name}`
           : `Add a key from ${name}`
-        : app.status === "needs-approval" && !isBundled
+        : asksGoAhead && !isBundled
           ? `Allow ${name} to run on ${osConventions().thisComputer}`
           : app.status === "stale"
             ? `${name} changed since it last connected`
-            : signInKind === "web" || app.connection?.error
+            : signInKind === "web" ||
+                firstNeed === "sign-in" ||
+                app.connection?.error
               ? `Sign in to ${name}`
               : `Connect ${name}`;
   const line =
@@ -618,6 +631,12 @@ function AppSetUp({
       "Try again, or let Instrument look for another way."
     ) : app?.status === "stale" ? (
       "Try again to connect it as it is now."
+    ) : app?.elsewhere !== undefined ? (
+      // "Connected on Sam's MacBook Air as sam@example.com."
+      `${app.elsewhere.charAt(0).toUpperCase()}${app.elsewhere.slice(1)}.`
+    ) : app?.status === "needs-sign-in" &&
+      app.connection?.connectedAt !== undefined ? (
+      `You’ve been signed out of ${name}.`
     ) : isBundled ? (
       `macOS will ask you once before Instrument uses ${name}.`
     ) : (
@@ -634,11 +653,17 @@ function AppSetUp({
       size="sm"
       variant={rejectedKey ? "outline" : "brand"}
     >
-      {test.isPending ? "Trying…" : "Try again"}
+      {isUntested
+        ? test.isPending
+          ? "Connecting…"
+          : "Connect"
+        : test.isPending
+          ? "Trying…"
+          : "Try again"}
     </Button>
   );
   const runs =
-    app?.status === "needs-approval" ? (
+    app !== undefined && asksGoAhead ? (
       <ConnectControls
         kind="run"
         {...(isBundled && { label: "Connect" })}

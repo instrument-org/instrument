@@ -58,6 +58,7 @@ import {
   removeLocalServer,
   catalogSignInKind,
   catalogWayIn,
+  connectedElsewhere,
   setUpFromDirectory,
   askMacosForBundledApp,
   bundledMacApp,
@@ -158,6 +159,11 @@ const AppListItemBaseSchema = z.object({
    * back with the key, so the user approves the place along with the secret.
    */
   credentialOrigin: z.string(),
+  /**
+   * Where the app is connected on the workspace's other computers while it
+   * isn't here, as words: "connected on Sam's MacBook Air as sam@example.com".
+   */
+  elsewhere: z.string().optional(),
   /** API base URL, MCP server URL, or the package a local server runs from. */
   endpoint: z.string(),
   hasCredential: z.boolean(),
@@ -347,14 +353,21 @@ const AppListSchema = z.object({
 const list = base.output(AppListSchema).handler(async () => {
   const { apps, invalid } = await listApps();
   const connections = await appConnectionStore.list();
+  const elsewhere = await connectedElsewhere(apps);
   return {
     apps: await Promise.all(
       apps.map(async (app) => {
         const connection = connections[app.slug];
+        const status = statusOf(connection, app.manifestHash);
+        const elsewhereClause =
+          status === "connected" ? undefined : elsewhere.get(app.slug);
         const listed = {
           ...(app.manifest.account ? { account: app.manifest.account } : {}),
           connection,
           credentialOrigin: credentialOrigin(app.manifest),
+          ...(elsewhereClause === undefined
+            ? {}
+            : { elsewhere: elsewhereClause }),
           hasCredential: getAppCredentials(app.slug).length > 0,
           keys: shownKeys(app.slug, app.manifest),
           home: appHomeFor(app.slug, app.manifest),
@@ -363,7 +376,7 @@ const list = base.output(AppListSchema).handler(async () => {
           ...withService(catalogEntryForApp(app.slug, app.manifest)?.slug),
           site: appSiteFor(app.slug, app.manifest),
           slug: app.slug,
-          status: statusOf(connection, app.manifestHash),
+          status,
         };
         const { manifest } = app;
         switch (manifest.type) {

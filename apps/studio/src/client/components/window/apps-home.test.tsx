@@ -98,6 +98,12 @@ describe("CatalogTile", () => {
     // read as connected.
     ["a failed one as not connected", ["failed"], "Could not connect"],
     ["several by how many", ["connected", "failed"], "2 accounts"],
+    // Set up on another computer, whose sign-in stays there.
+    [
+      "an untested one by the sign-in it needs",
+      ["untested"],
+      "Needs a sign-in",
+    ],
   ] as const)("says %s, and opens its page", (_, statuses, line) => {
     const onOpen = vi.fn();
     renderWithProviders(
@@ -105,6 +111,7 @@ describe("CatalogTile", () => {
         entry={figma}
         mine={statuses.map((status) => ({
           authKind: "oauth",
+          hasCredential: false,
           slug: "figma",
           status,
           type: "mcp",

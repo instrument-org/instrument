@@ -751,7 +751,9 @@ export function CatalogTile({
 }: {
   entry: CatalogEntry;
   /** The workspace's own apps that are this service, connected first, when it has any. */
-  mine: (Pick<App, "slug" | "status" | "type"> & { authKind?: string })[];
+  mine: (Pick<App, "hasCredential" | "slug" | "status" | "type"> & {
+    authKind?: string;
+  })[];
   onOpen: (slug: string) => void;
 }) {
   const app = mine[0];
@@ -945,7 +947,8 @@ function UnlistedTile({
 
 /** What an app not yet connected is waiting for, in a few words under its name. */
 export function waitingLine(
-  app: Pick<App, "status"> & { connection?: { error?: string | undefined } },
+  app: Pick<App, "status"> &
+    FirstConnectNeeds & { connection?: { error?: string | undefined } },
 ): string {
   switch (app.status) {
     case "declined": {
@@ -971,9 +974,50 @@ export function waitingLine(
       return "Changed since tested";
     }
     default: {
-      return "Not tested yet";
+      switch (firstConnectNeed(app)) {
+        case "go-ahead": {
+          return "Needs your go-ahead";
+        }
+        case "key": {
+          return "Needs a key";
+        }
+        case "sign-in": {
+          return "Needs a sign-in";
+        }
+        case "test": {
+          return "Not connected";
+        }
+      }
     }
   }
+}
+
+type FirstConnectNeeds = {
+  authKind?: string;
+  hasCredential: boolean;
+  type: App["type"];
+};
+
+/**
+ * What an app never connected on this computer takes from the person first:
+ * one set up on another computer of the workspace, or by a chat that ended
+ * before it tested it. Its sign-in and keys stay on the computer they were
+ * given on, so here it asks for them again; only an app with nothing to give
+ * (or a credential already here) is just tested.
+ */
+export function firstConnectNeed(
+  app: FirstConnectNeeds,
+): "go-ahead" | "key" | "sign-in" | "test" {
+  if (app.type === "web") {
+    return "sign-in";
+  }
+  if (app.type === "mcp-local") {
+    return "go-ahead";
+  }
+  if (app.hasCredential || app.authKind === "none") {
+    return "test";
+  }
+  return app.authKind === "oauth" ? "sign-in" : "key";
 }
 
 /** Whether the words are some app's own name, slug, or alias. */

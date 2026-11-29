@@ -28,6 +28,7 @@ import {
   stopCapture,
   systemRefusal,
 } from "@/electron-main/browser-view/page-capture";
+import { pageHangs } from "@/electron-main/browser-view/page-hangs";
 import {
   listPageMedia,
   pageMediaChanged,
@@ -272,6 +273,13 @@ const live = {
         publisher.subscribe("browser.page-dialogs-changed", { signal }),
       ],
       read: () => pageDialogs.list(),
+    });
+  }),
+  // The tabs whose page stopped answering the person.
+  pageHangs: base.handler(async function* ({ signal }) {
+    yield* liveRead({
+      changes: [publisher.subscribe("browser.page-hangs-changed", { signal })],
+      read: () => pageHangs.list(),
     });
   }),
   // The sign-ins tabs' pages are waiting on, oldest first.
@@ -567,6 +575,20 @@ const answerPageDialog = base
   )
   .handler(({ input }) => {
     pageDialogs.answer(input.id, input.answer);
+  });
+
+/** Wait on a page that stopped responding: it gets its time again. */
+const waitForHungPage = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) => {
+    pageHangs.wait(input.targetId);
+  });
+
+/** Reload on a page that stopped responding, which ends its renderer. */
+const reloadHungPage = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) => {
+    pageHangs.reload(input.targetId);
   });
 
 /**
@@ -890,9 +912,11 @@ export const browser = {
   askSystemForCapture,
   continueDespiteCertificate,
   pausePageCapture,
+  reloadHungPage,
   reloadPageForCapture,
   setPageCaptureSetting,
   stopPageCapture,
+  waitForHungPage,
   downloads,
   events,
   lastLoad,

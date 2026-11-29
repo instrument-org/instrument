@@ -36,6 +36,9 @@ interface PublisherEvents {
   // person sees the question, as Chromium shows each such tab in turn.
   "browser.show-page": { targetId: BrowserTargetId };
   "browser.sign-ins-changed": null;
+  // A tab's page stopped answering the person, answered again, or the
+  // person chose Wait on it.
+  "browser.page-hangs-changed": null;
   // A tab's page started or stopped using the microphone or camera, was
   // refused them, or left for another page.
   "browser.capture-changed": null;

@@ -113,6 +113,10 @@ import {
   useState,
 } from "react";
 import { PageCaptureMark } from "@/client/components/window/page-capture-mark";
+import {
+  PageHangCard,
+  useGuestPageHang,
+} from "@/client/components/window/browser-page-hang";
 import { createPortal } from "react-dom";
 import { tabCarryViewAtom } from "@/client/components/window/tab-carry-view";
 
@@ -262,6 +266,8 @@ export function BrowserPanel({
   const signIn = useGuestSignIn(active ? targetId : null);
   // The page's own alert, confirm, prompt or leave question, over the page.
   const pageDialog = useGuestPageDialog(active ? targetId : null);
+  // The page stopped answering the person, shown only while its tab is.
+  const pageHang = useGuestPageHang(active && isVisible ? targetId : null);
 
   // A page under an overlay stays in view, since the dim layer stacks over it,
   // but stops being the Cmd+F target: the overlay's own host claims the single
@@ -986,6 +992,7 @@ export function BrowserPanel({
           {pageDialog && (
             <PageDialogSheet dialog={pageDialog} key={pageDialog.id} />
           )}
+          {pageHang && !pageDialog && <PageHangCard targetId={targetId} />}
           {signIn ? (
             <SignInSheet key={signIn.id} signIn={signIn} />
           ) : loadError?.certificate ? (

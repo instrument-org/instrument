@@ -113,6 +113,7 @@ import {
   takePageDialogs,
 } from "./page-dialogs";
 import { readMemoryLevel } from "./memory-level";
+import { isWatchedInput, pageHangs } from "./page-hangs";
 import { isCapturing } from "./page-capture";
 import {
   isEdited,
@@ -721,6 +722,7 @@ function createBrowserViewManager(): BrowserViewManager {
     // an empty page. History compares the list as the commit left it,
     // before the blank start goes, and settles on it after.
     guest.on("did-navigate", (_event, url, httpResponseCode) => {
+      pageHangs.forget(guest.id);
       if (!lastLoads.get(entry)?.errorCode) {
         lastLoads.set(entry, { httpResponseCode, url });
       }
@@ -855,6 +857,33 @@ function createBrowserViewManager(): BrowserViewManager {
           (line) => log.warn(line),
         );
       }
+      // A person's press or key the page takes too long to answer puts up
+      // the card that offers Wait and Reload. Reload ends the
+      // renderer, as Chrome's own Exit page does: a renderer stuck in its
+      // main thread takes no reload, and every page sharing the process is
+      // stuck on that same thread.
+      if (isWatchedInput(input.type) && !focusGuard.isGuarded(targetId)) {
+        pageHangs.pressed(guest.id, targetId, {
+          counts: () =>
+            entry.shown &&
+            !entry.asleep &&
+            !pageDialogs.oldestOf(guest.id) &&
+            !guest.isDevToolsOpened(),
+          // Runtime.evaluate waits its turn on the main thread rather than
+          // interrupting the script running there, as most commands do.
+          ping: async () => {
+            await guest.debugger.sendCommand("Runtime.evaluate", {
+              expression: "0",
+            });
+          },
+          reload: () => {
+            log.info(
+              `page not responding, renderer ended targetId=${targetId}`,
+            );
+            guest.forcefullyCrashRenderer();
+          },
+        });
+      }
       if (isPersonUse(input.type, focusGuard.isGuarded(targetId))) {
         notePersonUsedTab(targetId, () => keptOpenerOfTab(targetId));
       }
@@ -913,6 +942,7 @@ function createBrowserViewManager(): BrowserViewManager {
     );
 
     guest.on("destroyed", () => {
+      pageHangs.forget(guest.id);
       if (entries.get(targetId) !== entry) {
         return;
       }
@@ -921,6 +951,7 @@ function createBrowserViewManager(): BrowserViewManager {
       notifyEntriesChanged();
     });
     guest.on("render-process-gone", () => {
+      pageHangs.forget(guest.id);
       if (entries.get(targetId) !== entry) {
         return;
       }

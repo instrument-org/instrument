@@ -11,6 +11,11 @@ import { Spinner } from "@/client/components/ui/spinner";
 import { AiAppAccounts } from "@/client/components/window/ai-app-accounts";
 import { XAppAccounts } from "@/client/components/window/x-app-accounts";
 import { AppCapabilities } from "@/client/components/window/app-capabilities";
+import {
+  AppAskBox,
+  AppRecentChats,
+  useAppRecentChats,
+} from "@/client/components/window/app-ask";
 import { AppIcon } from "@/client/components/window/app-icon";
 import {
   AccountRow,
@@ -33,10 +38,14 @@ import {
   AppInspector,
   type InspectorReading,
 } from "@/client/components/window/app-inspector";
-import { visitsWithin } from "@/client/components/window/app-visits";
 import { ConnectControls } from "@/client/components/window/connect-controls";
 import { useWindow } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
+import {
+  useTabsAtom,
+  useWindowTabs,
+} from "@/client/components/window/window-tabs";
+import { type PromptInputRef } from "@/client/components/prompt-input";
 import {
   FixWithInstrumentButton,
   useFixConnection,
@@ -44,11 +53,8 @@ import {
 import { SignInWaitingLine } from "@/client/components/window/sign-in-button";
 import { useSiteSignIn } from "@/client/components/window/site-sign-in";
 import { useTabSurface } from "@/client/components/window/tab-surface";
-import { PageSection } from "@/client/components/window/page-section";
 import { signInsWaitingAtom } from "@/client/components/window/use-sign-in-landing";
-import { VisitedPageRows } from "@/client/components/window/visited-page-rows";
 import { useModalBack } from "@/client/hooks/use-modal-back";
-import { useRecentPages } from "@/client/hooks/use-browser-history";
 import { planOfApp } from "@/client/lib/ai-apps";
 import { appMentionToken } from "@/client/lib/app-mention";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
@@ -58,21 +64,19 @@ import { toast } from "@/client/lib/toast";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAppTest } from "@/client/components/window/use-app-test";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
 type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
 
-/** How many of the pages visited in the app its front lists. */
-const VISITS_SHOWN = 12;
-
 /**
- * An app's page, which is its front: where you have been in it lately, out
- * of the window's own browsing held to the app's site, with the app itself
- * one labeled button away. Before it is connected, one card with the one
- * control that connects it. Connected, its accounts, requests to make of it,
- * and a menu for what it can do and for taking it away.
+ * An app's page, which is its front: a box to ask the app something, which
+ * turns the tab into the chat, and the chats that named it, with the app
+ * itself one labeled button away. Before any chat has, a few requests to
+ * make of it, which a press puts in the box. Before it is connected, one card
+ * with the one control that connects it. Connected, its accounts and a menu
+ * for what it can do and for taking it away.
  */
 
 export function AppFront({
@@ -88,7 +92,19 @@ export function AppFront({
 }) {
   const { ask: askWindow, browser, openPage, openScreen } = useWindow();
   // A line asked here opens its draft beside the app's page in its group.
-  const groupTabId = useGroupTab()?.id;
+  const groupTab = useGroupTab();
+  const groupTabId = groupTab?.id;
+  // The box stands on a page alone in its tab: beside a chat, that chat's
+  // own box is the place to ask, and a line goes to a draft beside it.
+  const windowTabs = useWindowTabs();
+  const boxTabId =
+    groupTabId !== undefined && windowTabs.besideOf(groupTabId) === undefined
+      ? groupTabId
+      : undefined;
+  const groupProject =
+    useAtomValue(useTabsAtom()).groups?.[groupTab?.group ?? ""]?.project;
+  const boxRef = useRef<PromptInputRef>(null);
+  const recentChats = useAppRecentChats(slug);
   const ask = (line: string) => {
     askWindow(line, { from: groupTabId });
   };
@@ -159,14 +175,6 @@ export function AppFront({
     screen: "apps" as const,
   };
   useTabSurface("view", reportsScreen ? screen : null);
-  // The pages the window has shown on the app's site, newest first: the
-  // best place to start in an app is where you already were in it.
-  const visited = useRecentPages();
-  const visits = visitsWithin(visited, [{ home, name, site }]).slice(
-    0,
-    VISITS_SHOWN,
-  );
-
   if (list.isPending || catalog.isPending) {
     return (
       <div className="flex h-full items-center justify-center">
@@ -250,20 +258,6 @@ export function AppFront({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {isConnected ? (
-              <Button
-                className="text-foreground"
-                onClick={() => {
-                  ask(
-                    `What can you do with ${appMentionToken({ name, slug })} for me?`,
-                  );
-                }}
-                size="sm"
-                variant="outline"
-              >
-                Ask about {name}
-              </Button>
-            ) : null}
             {/* The site is a site whether or not the app is connected, so
               the way to it is always here, except for an AI, whose sign-in
               is the way there. */}
@@ -339,13 +333,42 @@ export function AppFront({
           </AccountsCard>
         ) : null}
 
-        <ThingsToDo
-          isConnected={isConnected}
-          lines={examples}
-          onAsk={(example) => {
-            ask(`${appMentionToken({ name, slug })}: ${example}`);
-          }}
-        />
+        {boxTabId === undefined ? null : (
+          <div className="mt-8">
+            <AppAskBox
+              inputRef={boxRef}
+              name={name}
+              projectId={groupProject}
+              slug={slug}
+              tabId={boxTabId}
+            />
+          </div>
+        )}
+
+        {/* The lines are for a first ask: once the app has chats, they are
+          what to come back to. */}
+        {recentChats.length === 0 ? (
+          <ThingsToDo
+            lines={examples}
+            onPick={(example) => {
+              const token = appMentionToken({ name, slug });
+              const box = boxRef.current;
+              if (box) {
+                box.swapIn({
+                  items: box.snapshot().items,
+                  prompt: `${token} ${example}`,
+                });
+                box.focusEnd();
+              } else {
+                ask(`${token}: ${example}`);
+              }
+            }}
+          />
+        ) : (
+          <div className="mt-8">
+            <AppRecentChats chats={recentChats} onOpen={openScreen} />
+          </div>
+        )}
 
         {isConnected && app.keys.length > 0 ? (
           <div className="mt-8">
@@ -355,17 +378,6 @@ export function AppFront({
               origin={app.credentialOrigin}
               slug={slug}
             />
-          </div>
-        ) : null}
-
-        {/* Where you have been in the app, laid out the way the browser's
-          start page lays out its own: the quick way back into a service is
-          the page you were on. */}
-        {visits.length > 0 && macApp === undefined ? (
-          <div className="mt-8">
-            <PageSection title="Recent pages">
-              <VisitedPageRows isCompact onOpen={openPage} visits={visits} />
-            </PageSection>
           </div>
         ) : null}
 

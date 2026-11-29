@@ -139,38 +139,37 @@ export function RowMenu({
   );
 }
 
-/** Requests a person might make of the app, pressable once it is connected. */
+/**
+ * Requests a person might make of the app, under its box: a press hands the
+ * line to `onPick`, which puts it in the box to edit and send, so a line
+ * never sends anything on its own.
+ */
 export function ThingsToDo({
-  isConnected,
   lines,
-  onAsk,
+  onPick,
 }: {
-  isConnected: boolean;
   lines: readonly string[];
-  onAsk: (line: string) => void;
+  onPick: (line: string) => void;
 }) {
   if (lines.length === 0) {
     return null;
   }
   return (
-    <section className={cn("mt-8", !isConnected && "opacity-50")}>
-      <h2 className="mb-2.5 text-[13px] font-medium text-muted-foreground">
-        Things to do
-      </h2>
-      <div className="flex flex-col items-start gap-2">
-        {lines.map((line) => (
-          <AskButton
-            disabled={!isConnected}
-            key={line}
-            onClick={() => {
-              onAsk(line);
-            }}
-          >
-            {line}
-          </AskButton>
-        ))}
-      </div>
-    </section>
+    <div className="mt-3 flex flex-col items-start">
+      {lines.map((line) => (
+        <button
+          className="-mx-1 flex h-7 max-w-full items-center gap-1.5 rounded-md px-1 text-left text-[13px] text-muted-foreground hover:text-foreground"
+          key={line}
+          onClick={() => {
+            onPick(line);
+          }}
+          type="button"
+        >
+          <ArrowBendDownRightIcon className="size-3.5 shrink-0" />
+          <span className="truncate">{line}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

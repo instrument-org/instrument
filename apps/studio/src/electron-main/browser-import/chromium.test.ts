@@ -110,6 +110,7 @@ describe("readChromiumFolder", () => {
               manifest: { name: "Dark theme", theme: {} },
             },
             not_an_extension_id: { location: 1 },
+            ["g".repeat(32)]: { ack_external: true },
           },
         },
       },

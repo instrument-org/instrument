@@ -181,7 +181,13 @@ async function readExtensions(
     Object.entries(settings).map(async ([id, entry]) => {
       const location =
         typeof entry.location === "number" ? entry.location : undefined;
-      if (!/^[a-p]{32}$/.test(id) || (location && COMPONENT.has(location))) {
+      // An entry with no location is one Chrome keeps for an extension it
+      // offered and never installed, such as Google Docs Offline.
+      if (
+        !/^[a-p]{32}$/.test(id) ||
+        location === undefined ||
+        COMPONENT.has(location)
+      ) {
         return undefined;
       }
       const { folder, manifest } = await manifestOf(profileFolder, entry);
@@ -205,14 +211,11 @@ async function readExtensions(
 }
 
 function skipOf(
-  location: number | undefined,
+  location: number,
   entry: Record<string, unknown>,
   manifest: Record<string, unknown> | undefined,
   reasons: Set<number>,
 ): ExtensionSkip | undefined {
-  if (location === undefined) {
-    return "notWebStore";
-  }
   if (UNPACKED.has(location)) {
     return "unpacked";
   }

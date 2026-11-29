@@ -1,6 +1,6 @@
 # Plan: import bookmarks and extensions from another browser
 
-Status: open. Not started. Waiting on a go to build the setup step; the macOS access check (step 1) is done and the way in is decided.
+Status: open. The Chromium reader and its bookmark ops are built (`electron-main/browser-import/`), with a developer-mode probe (`debug.browserImportProbe`); the HTML parser and the setup step wait on a go.
 
 Someone arriving with years of bookmarks in Chrome should find them in Instrument's browser on the first launch. They pick their browser, then one of two ways in:
 
@@ -59,8 +59,10 @@ A module `electron-main/browser-import/`:
 
    The open-panel pick grants access. With the same probe, picking `Google/Chrome` in an `NSOpenPanel` (opened on `Application Support`, so it is one click on Chrome and Open) let it list the folder and read `Local State`, `Default/Bookmarks`, `Default/History` and `Default/Preferences`, by the picked URL and by the plain path alike. The access outlasts a relaunch and a reboot, with no panel. Files & Folders then lists the app with a "Google Chrome" switch that reads off while reads succeed, so that switch does not show what the pick granted. The signed app's `stat` of `Local State` answers with no prompt.
 
+   Checked again in a Developer ID preview build through Electron's `dialog.showOpenDialog`, with Chrome 158 holding a profile with bookmarks and two Web Store extensions: reading the folder before the pick fails with `EPERM` and macOS posts a "Data Access Blocked" notification naming the app, so the setup step reads nothing there before the pick. After picking `Google/Chrome`, the whole profile reads, and it still reads after the app relaunches. Given Chrome's folder as `defaultPath`, the panel opened on `Application Support` with `Google` selected, so the pick took two clicks before Import; opening it on `Google` instead is untried.
+
    Chrome's AppleScript also reads bookmarks: `bookmarks bar` and `other bookmarks`, their `bookmark folder`s and `bookmark item`s (title and URL). One Automation prompt covers it; 444 bookmarks took 15 seconds read item by item. Right after Chrome launches it answers "Could not load bookmark model" until its bookmarks load, so a read retries. Creating a bookmark through it (`make new bookmark item`) crashes Chrome 158, which the import never needs.
-2. The readers, the HTML parser and apply, with fixture tests.
+2. The readers, the HTML parser and apply, with fixture tests. Done for Chromium (`chromium.ts`, `bookmark-ops.ts`); the HTML parser is not built.
 3. The setup step's screens, then the apps step's bookmark suggestions and the side panel's set-up row.
 4. Windows and Linux. Their folders have no prompt. Check on the Windows test host whether a running Chrome holds its files locked.
 

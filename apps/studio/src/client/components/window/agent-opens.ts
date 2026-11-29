@@ -2,6 +2,7 @@ import { settingsHrefOf } from "@/client/components/settings/settings-href";
 import { settingsTargetOf } from "@/client/components/settings/settings-index";
 import { isScreenName, SCREENS } from "@/shared/instrument-screens";
 import { instrumentLinkOf } from "@instrument-org/shared";
+import { type LayoutTab } from "@instrument-org/workspace/client";
 
 /**
  * Where what an agent opens may go. An agent never makes a tab group: its
@@ -95,4 +96,31 @@ export function noTabAt(address: string): string {
     return `${address} is the chat list, which shows in the side panel and in no tab; \`instrument chats list\` reads it.`;
   }
   return `${address} names no tab: a chat, an app, a task, a built-in page, a part of Settings or a setting opens as one, by the address \`instrument window list\` prints.`;
+}
+
+/**
+ * Why `instrument window read` reads nothing from a tab that is no page, and
+ * what reads what it shows: an app's own commands for Instrument's page about
+ * an app, a path for a file or a folder.
+ */
+export function notAPageToRead(tab: LayoutTab): string {
+  switch (tab.kind) {
+    case "builtIn": {
+      const link = instrumentLinkOf(tab.address);
+      return link?.kind === "app"
+        ? `tab ${tab.id} is Instrument's page about the app ${link.name}, not the app itself, and has no text to read. Reach the app with \`instrument app tools ${link.name}\` and \`instrument app call ${link.name} <tool> '<json>'\`; \`instrument app guide ${link.name}\` is its guide.`
+        : `tab ${tab.id} is Instrument's own ${tab.title} page, which has no text to read; \`instrument window look\` shows it.`;
+    }
+    case "chat": {
+      return `tab ${tab.id} is a chat, which has no page to read.`;
+    }
+    case "file":
+    case "folder": {
+      return `tab ${tab.id} shows ${tab.address}; read it by that path.`;
+    }
+    case "newChat":
+    case "website": {
+      return `tab ${tab.id} is not a page.`;
+    }
+  }
 }

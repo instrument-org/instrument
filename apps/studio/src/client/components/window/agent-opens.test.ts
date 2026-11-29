@@ -6,6 +6,7 @@ import {
   agentChatTabOf,
   NO_CHAT,
   NO_CHAT_TAB,
+  notAPageToRead,
   pageOpenPlaceOf,
   tabHrefOfAppAddress,
 } from "./agent-opens";
@@ -191,5 +192,39 @@ describe("an app address an agent opens", () => {
     ["instrument://new-chat", undefined],
   ])("%s opens at %s", (address, href) => {
     expect(tabHrefOfAppAddress(address)).toBe(href);
+  });
+});
+
+describe("notAPageToRead", () => {
+  it.each([
+    [
+      {
+        address: "instrument://app/apple-messages",
+        id: "tab_1",
+        kind: "builtIn",
+        title: "Messages",
+      },
+      "tab tab_1 is Instrument's page about the app apple-messages, not the app itself, and has no text to read. Reach the app with `instrument app tools apple-messages` and `instrument app call apple-messages <tool> '<json>'`; `instrument app guide apple-messages` is its guide.",
+    ],
+    [
+      {
+        address: "instrument://screen/shortcuts",
+        id: "tab_2",
+        kind: "builtIn",
+        title: "Shortcuts",
+      },
+      "tab tab_2 is Instrument's own Shortcuts page, which has no text to read; `instrument window look` shows it.",
+    ],
+    [
+      {
+        address: "/Users/mac-user/Notes",
+        id: "tab_3",
+        kind: "folder",
+        title: "Notes",
+      },
+      "tab tab_3 shows /Users/mac-user/Notes; read it by that path.",
+    ],
+  ] as const)("%o", (tab, said) => {
+    expect(notAPageToRead(tab)).toBe(said);
   });
 });

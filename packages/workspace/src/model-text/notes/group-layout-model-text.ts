@@ -147,7 +147,11 @@ export function isChatAlone(data: SessionMessageDataPart.GroupLayoutDataPart) {
 export function layoutTabName(tab: LayoutTab): string {
   switch (tab.kind) {
     case "builtIn": {
-      return `[app] ${tab.title}`;
+      // Instrument's page about a connected app names the app's slug, so it
+      // reads as a page about the app and the slug is at hand for its commands.
+      return tab.address.startsWith("instrument://app/")
+        ? `[app] ${tab.title} · ${tab.address}`
+        : `[app] ${tab.title}`;
     }
     case "chat": {
       return `[chat] ${stripMarkdown(tab.title)}`;

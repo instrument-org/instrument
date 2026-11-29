@@ -4,6 +4,7 @@ import { type LayoutTab } from "../../schemas/group-layout";
 import {
   groupLayoutModelNote,
   layoutChangesModelNote,
+  layoutTabName,
   tabGroupModelNote,
   tabPlace,
 } from "./group-layout-model-text";
@@ -53,6 +54,13 @@ const SETTINGS: LayoutTab = {
   id: "tab_01SET",
   kind: "builtIn",
   title: "Settings",
+};
+
+const MESSAGES_PAGE: LayoutTab = {
+  address: "instrument://app/apple-messages",
+  id: "tab_01MSG",
+  kind: "builtIn",
+  title: "Messages",
 };
 
 const GROUP = { id: "group_prices" };
@@ -334,5 +342,13 @@ describe("tabGroupModelNote", () => {
       you (showing) · zendesk.com/pricing [tab_01ZEN] (showing)
       </instrument-system-note>"
     `);
+  });
+});
+
+describe("an app's page", () => {
+  it("names the app it is about by its address", () => {
+    expect(layoutTabName(MESSAGES_PAGE)).toBe(
+      "[app] Messages · instrument://app/apple-messages",
+    );
   });
 });

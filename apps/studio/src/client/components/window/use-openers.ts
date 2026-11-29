@@ -83,6 +83,7 @@ import { newScreenId, type useWindowTabs, windowTabsAtom } from "./window-tabs";
 import {
   agentChatTabOf,
   noTabAt,
+  notAPageToRead,
   pageOpenPlaceOf,
   tabHrefOfAppAddress,
 } from "./agent-opens";
@@ -1664,7 +1665,7 @@ export function useOpeners({
         const named = agentIdOf(tab);
         if (pageId === undefined) {
           return {
-            error: `tab ${named} is not a page; read what it shows by its path.`,
+            error: notAPageToRead(describedTab({ names, windowTabs }, tab)),
           };
         }
         const text = await browser?.readPageText(pageId);

@@ -93,7 +93,8 @@ function tabLine(
         : `${tab.title} · ${tab.address}`
       : tab.kind !== "chat" &&
           tab.kind !== "newChat" &&
-          isInstrumentAddress(tab.address)
+          isInstrumentAddress(tab.address) &&
+          !layoutTabName(tab).endsWith(tab.address)
         ? `${layoutTabName(tab)} · ${tab.address}`
         : layoutTabName(tab);
   const link = tab.kind === "chat" ? tab.address : tabAddressOf(tab.id);

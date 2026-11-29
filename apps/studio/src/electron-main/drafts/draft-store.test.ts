@@ -837,7 +837,7 @@ describe("a paste into a draft", () => {
     ]);
   });
 
-  it("goes to the Trash when its draft is thrown away as it is written", async () => {
+  it("leaves nothing in the workspace when its draft is thrown away as it is written", async () => {
     const { apply, store } = await open();
     apply({ draft: draft("d5", { words: "see this" }), type: "create" });
     const pasting = store.stage({
@@ -849,11 +849,10 @@ describe("a paste into a draft", () => {
     apply({ id: "d5", type: "remove" });
 
     await expect(pasting).rejects.toThrow();
-    // The move to the Trash can finish several turns of the event loop after
-    // the paste rejects, more on a busy runner.
-    await vi.waitFor(() => {
-      expect(trashed()).toContain("a.png");
-    });
+    // Whether the write opened the file before the removal is up to the
+    // thread pool: opened first, the file keeps the folder and goes to the
+    // Trash; not yet, the removal takes the empty folder and the write fails.
+    expect(trashed().filter((name) => name !== "a.png")).toEqual([]);
     expect(tree()).toEqual([]);
   });
 });

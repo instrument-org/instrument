@@ -200,10 +200,19 @@ function putKeyboardIn(home: HTMLElement): boolean {
  */
 export function notePersonInPage(guest: HTMLElement) {
   lastPlace = guest;
+  hasPersonsPageLostKeyboard = false;
   if (document.activeElement === guest) {
     tellWindowKeyboardLeft();
   }
 }
+
+/**
+ * Whether the page a person was in has blurred since it last took the
+ * keyboard. An agent's press in another page takes the keyboard from it
+ * without that page ever being focused here, so the person's page blurs
+ * while the window still names it, or nothing, as focused.
+ */
+let hasPersonsPageLostKeyboard = false;
 
 /**
  * Gives the keyboard back from a page an agent's command put it in. Main
@@ -211,17 +220,31 @@ export function notePersonInPage(guest: HTMLElement) {
  * meanwhile, so nothing moves unless a page has it, and a page the person
  * put it in keeps it. It goes back where the page borrowed it from, the
  * element or nothing, which the window never heard it leave; with no loan
- * out, to where a person last had it.
+ * out, to where a person last had it. A page the person was in that lost
+ * the keyboard with nothing here focused in its place is blurred and
+ * focused again, since only focus on its element moves the keyboard back
+ * into it.
  */
 export function returnKeyboardFromAgent() {
   const held = document.activeElement;
-  if (
-    held?.tagName === "WEBVIEW" &&
-    held !== lastPlace &&
-    !returnLentKeyboard()
-  ) {
-    returnKeyboardToWindow();
+  if (held?.tagName === "WEBVIEW" && held !== lastPlace) {
+    if (!returnLentKeyboard()) {
+      returnKeyboardToWindow();
+    }
+    return;
   }
+  const page = lastPlace;
+  if (
+    page?.tagName !== "WEBVIEW" ||
+    !hasPersonsPageLostKeyboard ||
+    (held !== page && held !== null && held !== document.body)
+  ) {
+    return;
+  }
+  if (held === page) {
+    page.blur();
+  }
+  returnKeyboardToWindow();
 }
 
 /**
@@ -706,7 +729,23 @@ export function installKeyboardHome() {
       ) {
         lastPlace = event.target;
       }
+      if (event.target === lastPlace) {
+        hasPersonsPageLostKeyboard = false;
+      }
       rememberHome();
+    },
+    { signal },
+  );
+  document.addEventListener(
+    "focusout",
+    (event) => {
+      if (
+        event.target === lastPlace &&
+        event.target instanceof HTMLElement &&
+        event.target.tagName === "WEBVIEW"
+      ) {
+        hasPersonsPageLostKeyboard = true;
+      }
     },
     { signal },
   );
@@ -764,5 +803,6 @@ export function installKeyboardHome() {
     controller.abort();
     endLoans();
     lastPlace = null;
+    hasPersonsPageLostKeyboard = false;
   };
 }

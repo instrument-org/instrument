@@ -433,6 +433,37 @@ describe("the keyboard given back from a page", () => {
     expect(at()).toBe("Page");
   });
 
+  it("focuses a page the person put it in again once it blurs with no other page focused", () => {
+    const { page } = windowWithPages();
+    notePersonInPage(page);
+    page.focus();
+    let focuses = 0;
+    page.addEventListener("focus", () => {
+      focuses += 1;
+    });
+    returnKeyboardFromAgent();
+    expect(focuses).toBe(0);
+
+    // An agent's press in a parked page takes the keyboard in the browser
+    // process: the person's page blurs and stays the active element.
+    page.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    returnKeyboardFromAgent();
+    expect(at()).toBe("Page");
+    expect(focuses).toBe(1);
+
+    returnKeyboardFromAgent();
+    expect(focuses).toBe(1);
+  });
+
+  it("goes back to the page a person was in when the window holds nothing", () => {
+    const { page } = windowWithPages();
+    notePersonInPage(page);
+    page.focus();
+    page.blur();
+    returnKeyboardFromAgent();
+    expect(at()).toBe("Page");
+  });
+
   it("stays on nothing, where a person let go of it", () => {
     const { rename } = windowWithPages();
     rename.focus();

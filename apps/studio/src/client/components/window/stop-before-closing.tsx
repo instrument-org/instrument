@@ -60,7 +60,7 @@ export function useStopBeforeClosing() {
   const [shown, setShown] = useState<Asking>();
   const [isOpen, setOpen] = useState(false);
 
-  // Pages asked "Leave site?" one close at a time, as each comes up in turn.
+  // Pages asked whether to leave, one close at a time, as each comes up in turn.
   const leaving = useRef<Promise<unknown>>(Promise.resolve());
 
   /**

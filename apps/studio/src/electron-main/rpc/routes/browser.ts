@@ -553,7 +553,7 @@ const answerSignIn = base
 
 /**
  * A close of these tabs the person asked for: each page among them that asks
- * before it goes is brought up and asked "Leave site?". True to close.
+ * before it goes is brought up and asked whether to leave. True to close.
  */
 const askBeforeClosingPages = base
   .input(z.object({ targetIds: z.array(BrowserTargetIdSchema) }))

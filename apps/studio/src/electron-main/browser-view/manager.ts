@@ -203,7 +203,7 @@ export interface BrowserViewManager {
   // A close the person asked for, of these tabs' pages or of every page one
   // window (`hostId`) or the app shows: each page that may ask is brought up
   // in its window and asked, one at a time, as Chromium does. True to close;
-  // false once one page's "Leave site?" was answered Cancel.
+  // false once one page's leave question was answered Stay on Page.
   askBeforeClosingPages: (
     closing:
       | { hostId: number }

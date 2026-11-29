@@ -69,7 +69,7 @@ export interface PageDialog {
   /** What a `prompt` offers as the answer before anything is typed. */
   defaultValue?: string;
   id: string;
-  /** `leave` and `reload` are a page's `beforeunload` asking before it goes, as "Leave site?" and "Reload site?". */
+  /** `leave` and `reload` are a page's `beforeunload` asking before it goes, for a navigation or close and for a reload. */
   kind: "alert" | "confirm" | "leave" | "prompt" | "reload";
   message: string;
   /** The host of the page asking, with its port when not the default. */
@@ -77,7 +77,7 @@ export interface PageDialog {
   targetId: BrowserTargetId;
 }
 
-/** An answer to a page's dialog: OK (or Leave), with what was typed into a `prompt`, or Cancel. */
+/** An answer to a page's dialog: OK (or Leave Page), with what was typed into a `prompt`, or Cancel. */
 export type PageDialogAnswer =
   | { accept: false }
   | { accept: true; text?: string };

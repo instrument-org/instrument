@@ -1814,7 +1814,7 @@ export function useOpeners({
     }
   };
 
-  /** A page main is about to ask "Leave site?" for, up in its window so the person sees the question. */
+  /** A page main is about to ask whether to leave for, up in its window so the person sees the question. */
   const showPage = (targetId: string) => {
     const tab = windowTabs.allTabs.find((each) => each.id === targetId);
     if (!tab) {

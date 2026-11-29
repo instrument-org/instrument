@@ -39,22 +39,28 @@ export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
   const answer = (given: PageDialogAnswer) => {
     mutate({ answer: given, id: dialog.id });
   };
-  // Chromium's own words for a page that holds its going up.
+  // Worded as Safari asks when a page holds its going up.
   const going =
     dialog.kind === "leave"
-      ? { button: "Leave", title: "Leave site?" }
+      ? {
+          accept: "Leave Page",
+          message: "Are you sure you want to leave this page?",
+        }
       : dialog.kind === "reload"
-        ? { button: "Reload", title: "Reload site?" }
+        ? {
+            accept: "Reload Page",
+            message: "Are you sure you want to reload this page?",
+          }
         : undefined;
-  const title = going?.title ?? `${dialog.site} says`;
+  const title = `From “${dialog.site}”:`;
   return (
     <div
-      className="absolute inset-0 z-20 flex items-start justify-center p-6"
+      className="absolute inset-0 z-20 flex items-center justify-center p-6"
       role="presentation"
     >
       <form
         aria-label={title}
-        className="w-full max-w-md space-y-4 rounded-xl border bg-popover p-5 shadow-float-lg"
+        className="w-full max-w-72 space-y-4 rounded-2xl border bg-popover p-5 shadow-float-lg"
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
@@ -72,9 +78,9 @@ export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
         role="dialog"
       >
         <div className="space-y-1">
-          <p className="font-medium break-words">{title}</p>
-          <p className="text-sm break-words whitespace-pre-wrap text-muted-foreground">
-            {going ? "Changes you made may not be saved." : dialog.message}
+          <p className="text-sm font-semibold break-words">{title}</p>
+          <p className="text-sm break-words whitespace-pre-wrap">
+            {going?.message ?? dialog.message}
           </p>
         </div>
         {dialog.kind === "prompt" && (
@@ -88,27 +94,26 @@ export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
             value={text}
           />
         )}
-        <div className="flex justify-end gap-2">
+        <div className="flex gap-2 *:flex-1">
           {dialog.kind !== "alert" && (
             <Button
               disabled={isPending}
               onClick={() => {
                 answer({ accept: false });
               }}
-              size="sm"
               type="button"
-              variant="outline"
+              variant="secondary"
             >
-              Cancel
+              {going ? "Stay on Page" : "Cancel"}
             </Button>
           )}
           <Button
             autoFocus={dialog.kind !== "prompt"}
             disabled={isPending}
-            size="sm"
             type="submit"
+            variant="brand"
           >
-            {going?.button ?? "OK"}
+            {going?.accept ?? "OK"}
           </Button>
         </div>
       </form>

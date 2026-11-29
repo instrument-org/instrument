@@ -447,7 +447,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           if (is.dev && !isQuitGuardForcedInDev()) {
             return Promise.resolve(true);
           }
-          // Then each page that holds its close up asks "Leave site?" in its
+          // Then each page that holds its close up asks whether to leave in its
           // tab, one at a time, as Chromium does on quit.
           return confirmQuitWhileDictating()
             .then((quit) => quit && confirmQuitWithRunningWork())

@@ -454,7 +454,7 @@ const PageListenersSchema = z.object({
 
 /**
  * Runs a page's `beforeunload` for a close the person asked for and, when
- * the page asks, asks "Leave site?" in its tab, as Chromium does before it
+ * the page asks, asks whether to leave in its tab, as Chromium does before it
  * closes a tab or a window. True to close. The close itself is left to the
  * caller: a guest's own close would go ahead whatever the page says, so it
  * is always called off here (`-before-unload-fired`, Electron's internal

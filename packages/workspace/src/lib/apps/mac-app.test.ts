@@ -203,6 +203,21 @@ describe("a call to a Mac app", () => {
     );
   }, 30_000);
 
+  // Reading Messages' history reads its folder, which macOS guards apart
+  // from controlling Messages, so no Automation card goes up before it.
+  it("asks macOS nothing before reading Messages' history", async () => {
+    const chat = await chatWith("mac-app-messages-history", "apple-messages", {
+      macAppAccess: () => Promise.resolve("denied"),
+    });
+    const { asks, result } = await chat.exec(
+      `instrument app call apple-messages list_conversations '{}'`,
+    );
+    expect(asks).toEqual([]);
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      "never been signed in",
+    );
+  }, 30_000);
+
   // Photos' search controls Photos, which macOS asks about under Automation
   // apart from the library, so its card goes up before the search runs.
   it.each([

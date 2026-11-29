@@ -46,7 +46,7 @@ const ReminderSchema = z.object({
 
 const LabeledSchema = z.object({ label: z.string(), value: z.string() });
 
-const ContactSchema = z.object({
+export const ContactSchema = z.object({
   birthday: z.string().nullable(),
   emails: z.array(LabeledSchema),
   jobTitle: z.string().nullable(),

@@ -93,6 +93,11 @@ export async function withWritableFolders(
   return resolved;
 }
 
+/** Whether the tool reaches the app through what macOS asks about for it (`MacAppTool.reachesApp`). */
+export function toolReachesApp(app: MacAppDefinition, tool: string): boolean {
+  return app.tools.find((each) => each.name === tool)?.reachesApp ?? true;
+}
+
 /**
  * Whether a call of the tool with these arguments controls the app through
  * its scripting (Photos' search), which macOS asks about under Automation

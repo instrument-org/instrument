@@ -42,41 +42,77 @@ export function attributedBody(text: string): Uint8Array {
 }
 
 /** An ISO time as Messages stores a date: nanoseconds since 2001. */
-export function appleNanosOf(iso: string): bigint {
+function appleNanosOf(iso: string): bigint {
   return (
     BigInt(Math.round(Date.parse(iso) / 1000 - APPLE_EPOCH)) * 1_000_000_000n
   );
 }
 
+/** The columns of `message` that macOS added in later releases, left out of an older database. */
+const NEWER_COLUMNS = [
+  "date_edited INTEGER DEFAULT 0",
+  "date_retracted INTEGER DEFAULT 0",
+  "thread_originator_guid TEXT",
+  "associated_message_emoji TEXT",
+];
+
 /** The tables and columns of Messages' `chat.db` that its reader reads. */
-const SCHEMA = `
+function schema(older: boolean): string {
+  const message = [
+    "ROWID INTEGER PRIMARY KEY AUTOINCREMENT",
+    "guid TEXT UNIQUE NOT NULL",
+    "text TEXT",
+    "attributedBody BLOB",
+    "handle_id INTEGER DEFAULT 0",
+    "date INTEGER",
+    "date_read INTEGER DEFAULT 0",
+    "date_delivered INTEGER DEFAULT 0",
+    "is_from_me INTEGER DEFAULT 0",
+    "is_read INTEGER DEFAULT 0",
+    "is_audio_message INTEGER DEFAULT 0",
+    "item_type INTEGER DEFAULT 0",
+    "associated_message_guid TEXT",
+    "associated_message_type INTEGER DEFAULT 0",
+    "cache_has_attachments INTEGER DEFAULT 0",
+    ...(older ? [] : NEWER_COLUMNS),
+  ];
+  return `
 CREATE TABLE handle (ROWID INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, service TEXT NOT NULL);
 CREATE TABLE chat (ROWID INTEGER PRIMARY KEY AUTOINCREMENT, guid TEXT, style INTEGER, chat_identifier TEXT, service_name TEXT, display_name TEXT);
-CREATE TABLE message (ROWID INTEGER PRIMARY KEY AUTOINCREMENT, guid TEXT, text TEXT, attributedBody BLOB, handle_id INTEGER DEFAULT 0, date INTEGER, is_from_me INTEGER DEFAULT 0, item_type INTEGER DEFAULT 0, associated_message_type INTEGER DEFAULT 0, cache_has_attachments INTEGER DEFAULT 0);
+CREATE TABLE message (${message.join(", ")});
 CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER, message_date INTEGER DEFAULT 0, PRIMARY KEY (chat_id, message_id));
 CREATE TABLE chat_handle_join (chat_id INTEGER, handle_id INTEGER, UNIQUE (chat_id, handle_id));
 CREATE TABLE attachment (ROWID INTEGER PRIMARY KEY AUTOINCREMENT, guid TEXT, filename TEXT, mime_type TEXT, transfer_name TEXT, total_bytes INTEGER DEFAULT 0);
 CREATE TABLE message_attachment_join (message_id INTEGER, attachment_id INTEGER, UNIQUE (message_id, attachment_id));
 `;
+}
 
 export interface FixtureMessage {
+  at: string;
   /** Attachments by file path, mime type and name. */
   attachments?: { file: string; mime: string; name: string }[];
+  audio?: boolean;
   /** The text kept only in `attributedBody`, as most messages on recent macOS are. */
   body?: string;
   chat: number;
-  /** A reaction to another message. */
-  reaction?: boolean;
-  at: string;
+  edited?: boolean;
   /** The sender's handle row, or undefined for the person's own message. */
   from?: number;
+  /** A reaction to the message at this row: its type (2000 loved, 3000 a love taken back), and an emoji for 2006. */
+  reaction?: { emoji?: string; to: number; type: number };
+  /** When it was read: the person reading someone's, or someone reading the person's. */
+  read?: string;
+  /** The row of the message this one answers inline. */
+  replyTo?: number;
   text?: string;
+  unsent?: boolean;
 }
 
 /**
  * A `chat.db` at `file`, in Messages' own WAL mode, with the handles, chats
  * (each its handle rows and display name) and messages given. Rows are
- * numbered from 1 in the order given.
+ * numbered from 1 in the order given; `older` leaves out the columns later
+ * macOS added.
  */
 export function writeMessagesDatabase(
   file: string,
@@ -84,11 +120,13 @@ export function writeMessagesDatabase(
     chats: { handles: number[]; name?: string }[];
     handles: string[];
     messages: FixtureMessage[];
+    older?: boolean;
   },
 ): void {
+  const older = fixture.older === true;
   const database = new DatabaseSync(file);
   database.exec("PRAGMA journal_mode = WAL");
-  database.exec(SCHEMA);
+  database.exec(schema(older));
   for (const handle of fixture.handles) {
     database
       .prepare("INSERT INTO handle (id, service) VALUES (?, 'iMessage')")
@@ -113,20 +151,36 @@ export function writeMessagesDatabase(
   fixture.messages.forEach((message, index) => {
     const id = index + 1;
     const date = appleNanosOf(message.at);
+    const values: Record<string, null | number | bigint | string | Uint8Array> =
+      {
+        associated_message_guid:
+          message.reaction === undefined ? null : `p:0/m${message.reaction.to}`,
+        associated_message_type: message.reaction?.type ?? 0,
+        attributedBody:
+          message.body === undefined ? null : attributedBody(message.body),
+        cache_has_attachments: message.attachments ? 1 : 0,
+        date,
+        date_read: message.read === undefined ? 0 : appleNanosOf(message.read),
+        guid: `m${id}`,
+        handle_id: message.from ?? 0,
+        is_audio_message: message.audio ? 1 : 0,
+        is_from_me: message.from === undefined ? 1 : 0,
+        is_read: message.read === undefined ? 0 : 1,
+        text: message.text ?? null,
+        ...(!older && {
+          associated_message_emoji: message.reaction?.emoji ?? null,
+          date_edited: message.edited ? date + 60_000_000_000n : 0,
+          date_retracted: message.unsent ? date + 60_000_000_000n : 0,
+          thread_originator_guid:
+            message.replyTo === undefined ? null : `m${message.replyTo}`,
+        }),
+      };
+    const names = Object.keys(values);
     database
       .prepare(
-        "INSERT INTO message (guid, text, attributedBody, handle_id, date, is_from_me, associated_message_type, cache_has_attachments) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        `INSERT INTO message (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
       )
-      .run(
-        `m${id}`,
-        message.text ?? null,
-        message.body === undefined ? null : attributedBody(message.body),
-        message.from ?? 0,
-        date,
-        message.from === undefined ? 1 : 0,
-        message.reaction ? 2000 : 0,
-        message.attachments ? 1 : 0,
-      );
+      .run(...Object.values(values));
     database
       .prepare("INSERT INTO chat_message_join VALUES (?, ?, ?)")
       .run(message.chat, id, date);

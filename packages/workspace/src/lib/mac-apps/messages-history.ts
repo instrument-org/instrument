@@ -1,8 +1,18 @@
 import { statSync } from "node:fs";
 import os from "node:os";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import {
+  DatabaseSync,
+  type SQLInputValue,
+  type SQLOutputValue,
+} from "node:sqlite";
 
 import { attributedBodyText } from "./attributed-body";
+import {
+  handleKey,
+  handleKeysFor,
+  nameOf,
+  type People,
+} from "./messages-people";
 import { ToolRefusal } from "./tool";
 
 /**
@@ -10,6 +20,10 @@ import { ToolRefusal } from "./tool";
  * Messages' scripting can't read conversations, so the database is the one
  * way in, and macOS protects its folder: Instrument reads it only once the
  * person has let it in (`messagesAccessRefusal`).
+ *
+ * Columns newer macOS added (edits, unsends, inline replies, emoji
+ * reactions) are read where the database has them and left empty where it
+ * doesn't.
  */
 
 /** Where Messages keeps its history on this Mac. */
@@ -21,10 +35,27 @@ const FOLDER_GRANT_MACOS = [27, 3] as const;
 /** Seconds from 1970 to 2001-01-01, where Apple's dates start. */
 const APPLE_EPOCH = 978_307_200;
 
-/** Reactions and other messages about a message, which are not messages of their own. */
-const ABOUT_ANOTHER = "m.associated_message_type BETWEEN 2000 AND 3999";
+/** A reaction or its removal, which is a row about another message rather than a message. */
+const REACTION = "m.associated_message_type BETWEEN 2000 AND 3999";
+
+/** What each reaction type is, by `associated_message_type`; its removal is 1000 more. */
+const REACTIONS: Record<number, string> = {
+  2000: "loved",
+  2001: "liked",
+  2002: "disliked",
+  2003: "laughed",
+  2004: "emphasized",
+  2005: "questioned",
+  2006: "emoji",
+  2007: "sticker",
+};
 
 const LINK = /\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/gi;
+
+/** The mark Messages puts in a message's text where an attachment sits. */
+const ATTACHMENT_MARK = "\uFFFC";
+
+type Row = Record<string, SQLOutputValue>;
 
 /** The path with a leading `~` made the home folder. */
 function expandHome(file: string): string {
@@ -91,9 +122,9 @@ function millisOf(column: string): string {
   return `(CASE WHEN ${column} > 100000000000 THEN ${column} / 1000000 ELSE ${column} * 1000 END)`;
 }
 
-/** Milliseconds since 2001, as `millisOf` reads a date, as local ISO with its offset. */
+/** Milliseconds since 2001, as `millisOf` reads a date, as local ISO with its offset; null for none. */
 export function appleDate(value: unknown): null | string {
-  if (typeof value !== "number" || value === 0) {
+  if (typeof value !== "number" || value <= 0) {
     return null;
   }
   return isoWithOffset(new Date(value + APPLE_EPOCH * 1000));
@@ -123,90 +154,204 @@ export function appleNanos(text: string, name: string): bigint {
   );
 }
 
-/**
- * Whether a handle, as Messages stores it (`+16155550100`, an email), is
- * the one the agent named: an email by its lowercase spelling, a phone
- * number by its last ten digits, so `(615) 555-0100` finds `+16155550100`.
- */
-export function isHandle(stored: string, named: string): boolean {
-  if (named.includes("@") || stored.includes("@")) {
-    return stored.trim().toLowerCase() === named.trim().toLowerCase();
-  }
-  const digits = (text: string) => text.replace(/\D/g, "").slice(-10);
-  const wanted = digits(named);
-  return wanted.length >= 7 && digits(stored) === wanted;
-}
-
 /** The web addresses in a message's text, each once. */
 export function linksIn(text: string): string[] {
   return [...new Set(text.match(LINK) ?? [])];
 }
 
-/** The handles Messages has, by row, for matching the agent's spelling in code. */
-function handlesNamed(database: DatabaseSync, named: string): number[] {
+/** `?, ?, ?` for a list of values. */
+const marks = (values: unknown[]) => values.map(() => "?").join(", ");
+
+/** One history being read: the database, and the people Contacts names in it. */
+export interface History {
+  database: DatabaseSync;
+  people: People;
+}
+
+/** The message columns this database has, so a column newer macOS added reads as empty here. */
+function columnsOf(database: DatabaseSync): Set<string> {
+  return new Set(
+    database
+      .prepare("SELECT name FROM pragma_table_info('message')")
+      .all()
+      .map((row) => String(row.name)),
+  );
+}
+
+/** The handle rows the agent's `with` names, a person by name or a handle in any spelling. */
+function handleRowsFor({ database, people }: History, named: string): number[] {
+  const keys = new Set(handleKeysFor(people, named));
   return database
     .prepare("SELECT ROWID AS id, id AS handle FROM handle")
     .all()
-    .filter((row) => isHandle(String(row.handle), named))
+    .filter((row) => keys.has(handleKey(String(row.handle))))
     .map((row) => Number(row.id));
 }
 
-export interface Conversation {
-  /** The chat's id in Messages, which `search_messages` takes as `chat`. */
-  id: number;
-  lastMessage: null | string;
-  messages: number;
-  /** The group's name, where the person or a member gave it one. */
+/**
+ * The chats `with` names: every conversation that person is in, or with
+ * `oneToOne` only those with them alone (Messages keeps an iMessage and an
+ * SMS conversation with one person apart).
+ */
+function chatsWith(
+  history: History,
+  named: string,
+  oneToOne: boolean,
+): number[] {
+  const handles = handleRowsFor(history, named);
+  if (handles.length === 0) {
+    return [];
+  }
+  return history.database
+    .prepare(
+      `SELECT DISTINCT chat_id AS id FROM chat_handle_join WHERE handle_id IN (${marks(handles)})${
+        oneToOne
+          ? " AND chat_id IN (SELECT chat_id FROM chat_handle_join GROUP BY chat_id HAVING count(*) = 1)"
+          : ""
+      }`,
+    )
+    .all(...handles)
+    .map((row) => Number(row.id));
+}
+
+/** A row's words: the `text` column, or the `attributedBody` most messages on recent macOS keep them in. */
+function textOf(row: Row): string {
+  if (typeof row.text === "string" && row.text !== "") {
+    return row.text.replaceAll(ATTACHMENT_MARK, "").trim();
+  }
+  return row.body instanceof Uint8Array
+    ? (attributedBodyText(row.body) ?? "")
+    : "";
+}
+
+/** Who sent a row: `me`, or their handle. */
+const senderOf = (row: Row) =>
+  row.mine === 1 ? "me" : String(row.sender ?? "unknown");
+
+/** A person in a conversation: their handle, and their name where Contacts has them. */
+interface Person {
+  handle: string;
   name: null | string;
-  participants: string[];
+}
+
+export interface MessageSummary {
+  date: null | string;
+  from: string;
+  fromName: null | string;
+  text: string;
+}
+
+export interface Conversation {
+  /** The last message is someone else's, so the person hasn't answered it. */
+  awaitingReply: boolean;
+  /** The chat's id in Messages, which the other tools take as `chat`. */
+  id: number;
+  lastMessage: MessageSummary | null;
+  messages: number;
+  /** The group's name, where someone gave it one. */
+  name: null | string;
+  participants: Person[];
   service: null | string;
+  /** Messages from others the person hasn't read. */
+  unread: number;
 }
 
 /** Conversations, most recently active first. */
 export function listConversations(
-  database: DatabaseSync,
-  options: { handle?: string; limit: number; name?: string },
+  history: History,
+  options: {
+    awaitingReply?: boolean;
+    limit: number;
+    name?: string;
+    since?: string;
+    with?: string;
+  },
 ): Conversation[] {
+  const { database, people } = history;
   const where: string[] = [];
   const values: SQLInputValue[] = [];
-  if (options.handle !== undefined) {
-    const handles = handlesNamed(database, options.handle);
-    if (handles.length === 0) {
+  if (options.with !== undefined) {
+    const chats = chatsWith(history, options.with, false);
+    if (chats.length === 0) {
       return [];
     }
-    where.push(
-      `c.ROWID IN (SELECT chat_id FROM chat_handle_join WHERE handle_id IN (${handles.map(() => "?").join(",")}))`,
-    );
-    values.push(...handles);
+    where.push(`c.ROWID IN (${marks(chats)})`);
+    values.push(...chats);
   }
   if (options.name !== undefined) {
     where.push("c.display_name LIKE ?");
     values.push(`%${options.name}%`);
   }
-  values.push(options.limit);
-  const rows = database
-    .prepare(
-      `SELECT c.ROWID AS id, c.display_name AS name, c.service_name AS service,
-        (SELECT group_concat(h.id, char(31)) FROM chat_handle_join j JOIN handle h ON h.ROWID = j.handle_id WHERE j.chat_id = c.ROWID) AS participants,
-        (SELECT ${millisOf("max(message_date)")} FROM chat_message_join WHERE chat_id = c.ROWID) AS last,
-        (SELECT count(*) FROM chat_message_join WHERE chat_id = c.ROWID) AS messages
-      FROM chat c
-      ${where.length > 0 ? `WHERE ${where.join(" AND ")}` : ""}
-      ORDER BY last IS NULL, last DESC
-      LIMIT ?`,
-    )
-    .all(...values);
-  return rows.map((row) => ({
-    id: Number(row.id),
-    lastMessage: appleDate(row.last),
-    messages: Number(row.messages),
-    name: typeof row.name === "string" && row.name !== "" ? row.name : null,
-    participants:
-      typeof row.participants === "string"
-        ? row.participants.split("\u001f")
-        : [],
-    service: typeof row.service === "string" ? row.service : null,
-  }));
+  if (options.since !== undefined) {
+    where.push(
+      "(SELECT max(message_date) FROM chat_message_join WHERE chat_id = c.ROWID) >= ?",
+    );
+    values.push(appleNanos(options.since, "since"));
+  }
+  const rows = database.prepare(
+    `SELECT c.ROWID AS id, c.display_name AS name, c.service_name AS service
+    FROM chat c
+    ${where.length > 0 ? `WHERE ${where.join(" AND ")}` : ""}
+    ORDER BY (SELECT max(message_date) FROM chat_message_join WHERE chat_id = c.ROWID) DESC`,
+  );
+  const participants = database.prepare(
+    "SELECT h.id AS handle FROM chat_handle_join j JOIN handle h ON h.ROWID = j.handle_id WHERE j.chat_id = ? ORDER BY h.ROWID",
+  );
+  const last = database.prepare(
+    `SELECT m.text, m.attributedBody AS body, ${millisOf("m.date")} AS date, m.is_from_me AS mine, h.id AS sender
+    FROM chat_message_join j JOIN message m ON m.ROWID = j.message_id
+    LEFT JOIN handle h ON h.ROWID = m.handle_id
+    WHERE j.chat_id = ? AND NOT (${REACTION}) AND m.item_type = 0
+    ORDER BY j.message_date DESC LIMIT 1`,
+  );
+  const counts = database.prepare(
+    `SELECT count(*) AS messages, sum(m.is_read = 0 AND m.is_from_me = 0) AS unread
+    FROM chat_message_join j JOIN message m ON m.ROWID = j.message_id
+    WHERE j.chat_id = ? AND NOT (${REACTION}) AND m.item_type = 0`,
+  );
+  const found: Conversation[] = [];
+  for (const row of rows.iterate(...values)) {
+    const id = Number(row.id);
+    const latest = last.get(id);
+    const from = latest === undefined ? undefined : senderOf(latest);
+    const lastMessage =
+      latest === undefined || from === undefined
+        ? null
+        : {
+            date: appleDate(latest.date),
+            from,
+            fromName: from === "me" ? null : nameOf(people, from),
+            text: textOf(latest),
+          };
+    const awaitingReply = lastMessage !== null && lastMessage.from !== "me";
+    if (options.awaitingReply === true && !awaitingReply) {
+      continue;
+    }
+    const counted = counts.get(id);
+    found.push({
+      awaitingReply,
+      id,
+      lastMessage,
+      messages: Number(counted?.messages ?? 0),
+      name: typeof row.name === "string" && row.name !== "" ? row.name : null,
+      participants: participants.all(id).map((each) => {
+        const handle = String(each.handle);
+        return { handle, name: nameOf(people, handle) };
+      }),
+      service: typeof row.service === "string" ? row.service : null,
+      unread: Number(counted?.unread ?? 0),
+    });
+    if (found.length >= options.limit) {
+      break;
+    }
+  }
+  return found;
+}
+
+export interface Reaction {
+  from: string;
+  fromName: null | string;
+  reaction: string;
 }
 
 export interface HistoryMessage {
@@ -215,44 +360,178 @@ export interface HistoryMessage {
     mime: null | string;
     name: null | string;
   }[];
-  chat: number | null;
+  /** A voice message, whose recording is its attachment. */
+  audio: boolean;
+  chat: null | number;
   date: null | string;
+  /** For the person's own message, when it reached them. */
+  delivered: null | string;
+  edited: boolean;
   /** The handle that sent it, or `me`. */
   from: string;
+  fromName: null | string;
+  /** The message's id in Messages, which `read_conversation` takes as `around`. */
+  id: number;
   links: string[];
+  reactions: Reaction[];
+  /** For the person's own message, when the other side read it; for someone else's, when the person did. */
+  read: null | string;
+  /** The message this one answers inline, by its id. */
+  replyTo: null | number;
   text: string;
+  /** Unsent by whoever sent it; its text is gone. */
+  unsent: boolean;
+}
+
+/** What turns matching rows into messages: the columns this database has, read once per call. */
+function messageReader(history: History) {
+  const { database, people } = history;
+  const columns = columnsOf(database);
+  const column = (name: string, fallback = "NULL") =>
+    columns.has(name) ? `m.${name}` : fallback;
+  const dateColumn = (name: string) =>
+    columns.has(name) ? millisOf(`m.${name}`) : "NULL";
+  const select = `SELECT m.ROWID AS id, m.guid, m.text, m.attributedBody AS body,
+      ${millisOf("m.date")} AS date, m.is_from_me AS mine, h.id AS sender, cmj.chat_id AS chat,
+      ${dateColumn("date_read")} AS read, ${dateColumn("date_delivered")} AS delivered,
+      ${dateColumn("date_edited")} AS edited, ${dateColumn("date_retracted")} AS unsent,
+      ${column("is_audio_message", "0")} AS audio, ${column("thread_originator_guid")} AS origin
+    FROM message m
+    LEFT JOIN handle h ON h.ROWID = m.handle_id
+    LEFT JOIN chat_message_join cmj ON cmj.message_id = m.ROWID`;
+  const attachments = database.prepare(
+    `SELECT a.filename AS file, a.mime_type AS mime, a.transfer_name AS name
+    FROM message_attachment_join j JOIN attachment a ON a.ROWID = j.attachment_id
+    WHERE j.message_id = ?`,
+  );
+  const byGuid = database.prepare(
+    "SELECT ROWID AS id FROM message WHERE guid = ?",
+  );
+
+  /** The reactions standing on each message, by its guid: each added in order, a removal taking one back. */
+  function reactionsOn(rows: Row[]): Map<string, Reaction[]> {
+    if (rows.length === 0 || !columns.has("associated_message_guid")) {
+      return new Map();
+    }
+    const chats = [
+      ...new Set(
+        rows.map((row) => row.chat).filter((chat) => typeof chat === "number"),
+      ),
+    ];
+    const earliest = Math.min(...rows.map((row) => Number(row.date ?? 0)));
+    const guids = new Set(rows.map((row) => String(row.guid)));
+    const reactions = database
+      .prepare(
+        `SELECT m.associated_message_guid AS target, m.associated_message_type AS type,
+          ${column("associated_message_emoji")} AS emoji, m.is_from_me AS mine, h.id AS sender
+        FROM message m
+        LEFT JOIN handle h ON h.ROWID = m.handle_id
+        LEFT JOIN chat_message_join cmj ON cmj.message_id = m.ROWID
+        WHERE ${REACTION} AND ${millisOf("m.date")} >= ?${chats.length > 0 ? ` AND cmj.chat_id IN (${marks(chats)})` : ""}
+        ORDER BY m.date`,
+      )
+      .all(earliest, ...chats);
+    const standing = new Map<string, Map<string, Reaction>>();
+    for (const reaction of reactions) {
+      // `p:0/<guid>` for a part of a message, `bp:<guid>` for a whole one.
+      const target = String(reaction.target ?? "").replace(/^[^/]*\/|^bp:/, "");
+      if (!guids.has(target)) {
+        continue;
+      }
+      const type = Number(reaction.type);
+      const added = type < 3000;
+      const kind = added ? type : type - 1000;
+      const from = senderOf(reaction);
+      const key = `${from}\u001f${kind}`;
+      const on = standing.get(target) ?? new Map<string, Reaction>();
+      standing.set(target, on);
+      if (added) {
+        on.set(key, {
+          from,
+          fromName: from === "me" ? null : nameOf(people, from),
+          reaction:
+            kind === 2006 && typeof reaction.emoji === "string"
+              ? reaction.emoji
+              : (REACTIONS[kind] ?? "reacted"),
+        });
+      } else {
+        on.delete(key);
+      }
+    }
+    return new Map([...standing].map(([guid, on]) => [guid, [...on.values()]]));
+  }
+
+  /** The rows as messages, reactions and inline replies resolved. */
+  function messagesOf(rows: Row[]): HistoryMessage[] {
+    const reactions = reactionsOn(rows);
+    return rows.map((row) => {
+      const text = textOf(row);
+      const mine = row.mine === 1;
+      const from = senderOf(row);
+      const origin =
+        typeof row.origin === "string" && row.origin !== ""
+          ? byGuid.get(row.origin)
+          : undefined;
+      return {
+        attachments: attachments.all(Number(row.id)).map((file) => ({
+          file: typeof file.file === "string" ? expandHome(file.file) : null,
+          mime: typeof file.mime === "string" ? file.mime : null,
+          name: typeof file.name === "string" ? file.name : null,
+        })),
+        audio: row.audio === 1,
+        chat: typeof row.chat === "number" ? row.chat : null,
+        date: appleDate(row.date),
+        delivered: mine ? appleDate(row.delivered) : null,
+        edited: appleDate(row.edited) !== null,
+        from,
+        fromName: mine ? null : nameOf(people, from),
+        id: Number(row.id),
+        links: linksIn(text),
+        reactions: reactions.get(String(row.guid)) ?? [],
+        read: appleDate(row.read),
+        replyTo: origin === undefined ? null : Number(origin.id),
+        text,
+        unsent: appleDate(row.unsent) !== null,
+      };
+    });
+  }
+
+  return { messagesOf, select };
 }
 
 export interface MessageSearch {
   chat?: number;
   /** Only the person's own messages (true), or only others' (false). */
   fromMe?: boolean;
-  handle?: string;
+  /** Only messages with a link, or with an attachment. */
+  has?: "attachment" | "link";
   limit: number;
   since?: string;
   text?: string;
   until?: string;
+  with?: string;
 }
 
 /** Messages newest first, their text read from `attributedBody` where the `text` column is empty. */
 export function searchMessages(
-  database: DatabaseSync,
+  history: History,
   search: MessageSearch,
 ): HistoryMessage[] {
-  const where = [`NOT (${ABOUT_ANOTHER})`, "m.item_type = 0"];
+  const { database } = history;
+  const where = [`NOT (${REACTION})`, "m.item_type = 0"];
   const values: SQLInputValue[] = [];
-  if (search.handle !== undefined) {
-    const handles = handlesNamed(database, search.handle);
+  if (search.with !== undefined) {
+    const handles = handleRowsFor(history, search.with);
     if (handles.length === 0) {
       return [];
     }
-    const marks = handles.map(() => "?").join(",");
-    // A one-to-one chat with them holds the person's replies too, whose
-    // handle is not theirs.
+    const oneToOne = chatsWith(history, search.with, true);
+    // Their messages anywhere, and the person's own in a conversation with
+    // them alone, which answer them.
     where.push(
-      `(m.handle_id IN (${marks}) OR cmj.chat_id IN (SELECT chat_id FROM chat_handle_join WHERE handle_id IN (${marks}) AND chat_id IN (SELECT chat_id FROM chat_handle_join GROUP BY chat_id HAVING count(*) = 1)))`,
+      `(m.handle_id IN (${marks(handles)})${oneToOne.length > 0 ? ` OR cmj.chat_id IN (${marks(oneToOne)})` : ""})`,
     );
-    values.push(...handles, ...handles);
+    values.push(...handles, ...oneToOne);
   }
   if (search.chat !== undefined) {
     where.push("cmj.chat_id = ?");
@@ -262,6 +541,11 @@ export function searchMessages(
     where.push("m.is_from_me = ?");
     values.push(search.fromMe ? 1 : 0);
   }
+  if (search.has === "attachment") {
+    where.push(
+      "EXISTS (SELECT 1 FROM message_attachment_join WHERE message_id = m.ROWID)",
+    );
+  }
   if (search.since !== undefined) {
     where.push("m.date >= ?");
     values.push(appleNanos(search.since, "since"));
@@ -270,47 +554,103 @@ export function searchMessages(
     where.push("m.date < ?");
     values.push(appleNanos(search.until, "until"));
   }
+  const reader = messageReader(history);
   const statement = database.prepare(
-    `SELECT m.ROWID AS id, m.text, m.attributedBody AS body, ${millisOf("m.date")} AS date, m.is_from_me AS mine,
-      h.id AS sender, cmj.chat_id AS chat
-    FROM message m
-    LEFT JOIN handle h ON h.ROWID = m.handle_id
-    LEFT JOIN chat_message_join cmj ON cmj.message_id = m.ROWID
-    WHERE ${where.join(" AND ")}
-    ORDER BY m.date DESC`,
-  );
-  const attachments = database.prepare(
-    `SELECT a.filename AS file, a.mime_type AS mime, a.transfer_name AS name
-    FROM message_attachment_join j JOIN attachment a ON a.ROWID = j.attachment_id
-    WHERE j.message_id = ?`,
+    `${reader.select} WHERE ${where.join(" AND ")} ORDER BY m.date DESC`,
   );
   const wanted = search.text?.toLowerCase();
-  const found: HistoryMessage[] = [];
+  const rows: Row[] = [];
   for (const row of statement.iterate(...values)) {
-    const text =
-      typeof row.text === "string" && row.text !== ""
-        ? row.text.replaceAll("\uFFFC", "").trim()
-        : row.body instanceof Uint8Array
-          ? (attributedBodyText(row.body) ?? "")
-          : "";
+    const text = textOf(row);
     if (wanted !== undefined && !text.toLowerCase().includes(wanted)) {
       continue;
     }
-    found.push({
-      attachments: attachments.all(Number(row.id)).map((file) => ({
-        file: typeof file.file === "string" ? expandHome(file.file) : null,
-        mime: typeof file.mime === "string" ? file.mime : null,
-        name: typeof file.name === "string" ? file.name : null,
-      })),
-      chat: typeof row.chat === "number" ? row.chat : null,
-      date: appleDate(row.date),
-      from: row.mine === 1 ? "me" : String(row.sender ?? "unknown"),
-      links: linksIn(text),
-      text,
-    });
-    if (found.length >= search.limit) {
+    if (search.has === "link" && linksIn(text).length === 0) {
+      continue;
+    }
+    rows.push(row);
+    if (rows.length >= search.limit) {
       break;
     }
   }
-  return found;
+  return reader.messagesOf(rows);
+}
+
+/**
+ * A stretch of one conversation, oldest first: around one message, around
+ * a date, or its latest messages. `with` names the person's one-to-one
+ * conversations, merged where Messages keeps an iMessage and an SMS one
+ * apart.
+ */
+export function readConversation(
+  history: History,
+  options: {
+    after: number;
+    around?: number;
+    at?: string;
+    before: number;
+    chat?: number;
+    with?: string;
+  },
+): HistoryMessage[] {
+  const { database } = history;
+  let chats: number[];
+  if (options.chat !== undefined) {
+    chats = [options.chat];
+  } else if (options.with !== undefined) {
+    chats = chatsWith(history, options.with, true);
+    if (chats.length === 0) {
+      return [];
+    }
+  } else if (options.around !== undefined) {
+    const owner = database
+      .prepare(
+        "SELECT chat_id AS id FROM chat_message_join WHERE message_id = ?",
+      )
+      .get(options.around);
+    if (owner === undefined) {
+      throw new ToolRefusal(`no message has the id ${options.around}.`);
+    }
+    chats = [Number(owner.id)];
+  } else {
+    throw new ToolRefusal(
+      "read_conversation takes chat, with, or around: which conversation to read.",
+    );
+  }
+  const reader = messageReader(history);
+  const inChats = `NOT (${REACTION}) AND m.item_type = 0 AND cmj.chat_id IN (${marks(chats)})`;
+  let pivot: bigint | undefined;
+  if (options.around !== undefined) {
+    const row = database
+      .prepare("SELECT CAST(date AS TEXT) AS date FROM message WHERE ROWID = ?")
+      .get(options.around);
+    if (row === undefined) {
+      throw new ToolRefusal(`no message has the id ${options.around}.`);
+    }
+    pivot = BigInt(String(row.date));
+  } else if (options.at !== undefined) {
+    pivot = appleNanos(options.at, "at");
+  }
+  if (pivot === undefined) {
+    const latest = database
+      .prepare(`${reader.select} WHERE ${inChats} ORDER BY m.date DESC LIMIT ?`)
+      .all(...chats, options.before);
+    return reader.messagesOf(latest.toReversed());
+  }
+  const earlier = database
+    .prepare(
+      `${reader.select} WHERE ${inChats} AND m.date < ? ORDER BY m.date DESC LIMIT ?`,
+    )
+    .all(...chats, pivot, options.before);
+  // Around a message, the message itself comes first of what follows.
+  const later = database
+    .prepare(
+      `${reader.select} WHERE ${inChats} AND m.date >= ? ORDER BY m.date LIMIT ?`,
+    )
+    .all(
+      ...chats,
+      pivot,
+      options.after + (options.around === undefined ? 0 : 1),
+    );
+  return reader.messagesOf([...earlier.toReversed(), ...later]);
 }

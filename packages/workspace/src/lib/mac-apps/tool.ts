@@ -63,6 +63,14 @@ export interface MacAppTool {
   name: string;
   output: z.ZodObject;
   readOnly: boolean;
+  /**
+   * Whether the tool reaches the app through what macOS asks about for it
+   * (its data's privacy setting, or Automation for a scripted app). False
+   * for one that reads a file the app keeps (Messages' history), which
+   * macOS guards by its folder instead, so the app-call path asks nothing
+   * of macOS before it.
+   */
+  reachesApp: boolean;
 }
 
 /** A tool from its schemas and what it runs, its input parsed strictly so a misspelled key is named. */
@@ -78,6 +86,7 @@ export function defineTool<
   name: string;
   output: Out;
   readOnly: boolean;
+  reachesApp?: false;
   run: (
     input: z.output<z.ZodObject<In>>,
     context: ToolContext,
@@ -115,6 +124,7 @@ export function defineTool<
     input,
     name: spec.name,
     output,
+    reachesApp: spec.reachesApp ?? true,
     readOnly: spec.readOnly,
   };
 }

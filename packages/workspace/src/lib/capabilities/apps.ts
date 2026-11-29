@@ -13,6 +13,7 @@ import { isMcpManifest } from "../apps/manifest";
 import {
   bundledMacApp,
   callNeedsAutomation,
+  toolReachesApp,
   macosRefusalCard,
   withReadableFiles,
   withWritableFolders,
@@ -473,12 +474,13 @@ async function callGate(
     return xGuideGate(app, ctx);
   }
   const macApp = bundledMacApp(app.manifest);
-  const card = macApp
-    ? ((await macosAppCard(ctx.asker, macApp)) ??
-      (callNeedsAutomation(macApp, tool, args)
-        ? await macosAppCard(ctx.asker, macApp, { automation: true })
-        : undefined))
-    : undefined;
+  const card =
+    macApp && toolReachesApp(macApp, tool)
+      ? ((await macosAppCard(ctx.asker, macApp)) ??
+        (callNeedsAutomation(macApp, tool, args)
+          ? await macosAppCard(ctx.asker, macApp, { automation: true })
+          : undefined))
+      : undefined;
   return card ? { ...card, kind: "card" } : mcpGuideGate(app, ctx);
 }
 

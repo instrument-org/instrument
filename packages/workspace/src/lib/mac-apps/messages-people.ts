@@ -1,0 +1,114 @@
+import { z } from "zod";
+
+import { ContactSchema } from "./helper-apps";
+import { type ToolContext, ToolRefusal } from "./tool";
+
+/**
+ * Who a handle in Messages is, from Contacts. Messages knows people only by
+ * phone number and email, so names come from the person's contacts, read
+ * through the helper only where Instrument is already allowed into them:
+ * reading Messages never raises Contacts' own prompt.
+ */
+
+/** A handle as it compares: an email by its lowercase spelling, a phone number by its last ten digits. */
+export function handleKey(handle: string): string {
+  const trimmed = handle.trim().toLowerCase();
+  if (trimmed.includes("@")) {
+    return trimmed;
+  }
+  const digits = trimmed.replace(/\D/g, "");
+  return digits.length >= 7 ? digits.slice(-10) : trimmed;
+}
+
+/** Whether what the agent wrote is a phone number or an email rather than a name. */
+export function isHandleSpelling(text: string): boolean {
+  return text.includes("@") || text.replace(/\D/g, "").length >= 7;
+}
+
+export type People =
+  | {
+      available: true;
+      contacts: { handles: string[]; name: string; nickname: null | string }[];
+    }
+  | { available: false; why: string };
+
+const AccessSchema = z.object({ status: z.string() });
+
+/** The person's contacts by their handles, or why there are none to read. */
+export async function readPeople(context: ToolContext): Promise<People> {
+  const { helper } = context.backend;
+  const unavailable = (status: string): People => ({
+    available: false,
+    why: `Contacts is ${status} for Instrument, so people show as phone numbers and emails. Connecting Contacts (apple-contacts) lets macOS ask the person.`,
+  });
+  if (helper === undefined) {
+    return unavailable("out of reach in this build");
+  }
+  const access = await helper(["access", "contacts"], context.signal);
+  const status =
+    access.exitCode === 0
+      ? AccessSchema.safeParse(JSON.parse(access.stdout)).data?.status
+      : undefined;
+  if (status !== "allowed") {
+    return unavailable(
+      status === "not-asked" ? "not set up" : (status ?? "unreadable"),
+    );
+  }
+  const listed = await helper(["contacts"], context.signal);
+  if (listed.exitCode !== 0) {
+    return unavailable("unreadable");
+  }
+  const contacts = z.array(ContactSchema).parse(JSON.parse(listed.stdout));
+  return {
+    available: true,
+    contacts: contacts.map((contact) => ({
+      handles: [...contact.phones, ...contact.emails].map(({ value }) =>
+        handleKey(value),
+      ),
+      name: contact.name,
+      nickname: contact.nickname,
+    })),
+  };
+}
+
+/** A handle's name in the person's contacts, or null. */
+export function nameOf(people: People, handle: string): null | string {
+  if (!people.available) {
+    return null;
+  }
+  const key = handleKey(handle);
+  return (
+    people.contacts.find((contact) => contact.handles.includes(key))?.name ??
+    null
+  );
+}
+
+/**
+ * The handle keys `with` stands for: itself where it is a phone number or an
+ * email, else every handle of each contact whose name or nickname has all
+ * its words. A name with Contacts out of reach, or one no contact has, is a
+ * refusal saying so.
+ */
+export function handleKeysFor(people: People, named: string): string[] {
+  if (isHandleSpelling(named)) {
+    return [handleKey(named)];
+  }
+  if (!people.available) {
+    throw new ToolRefusal(
+      `"${named}" is a name, and ${people.why.charAt(0).toLowerCase()}${people.why.slice(1)} Pass their phone number or email instead, or ask the person to connect Contacts.`,
+    );
+  }
+  const words = named.toLowerCase().split(/\s+/).filter(Boolean);
+  const keys = people.contacts
+    .filter((contact) => {
+      const text = `${contact.name} ${contact.nickname ?? ""}`.toLowerCase();
+      return words.every((word) => text.includes(word));
+    })
+    .flatMap((contact) => contact.handles);
+  if (keys.length === 0) {
+    throw new ToolRefusal(
+      `no contact is named "${named}". search_contacts in apple-contacts finds people by part of a name; or pass a phone number or email.`,
+    );
+  }
+  return [...new Set(keys)];
+}

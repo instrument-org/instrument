@@ -8,10 +8,13 @@ import {
   parseRecordWithText,
 } from "./records";
 import {
+  type History,
   listConversations,
   openMessages,
+  readConversation,
   searchMessages,
 } from "./messages-history";
+import { readPeople } from "./messages-people";
 import { MAIL_SCRIPTS, MESSAGES_SCRIPTS, NOTES_SCRIPTS } from "./scripts";
 import {
   defineTool,
@@ -673,9 +676,72 @@ export const NOTES_APP: MacAppDefinition = {
 
 // Messages
 
+/** Who sent a message, or a reaction: a handle, or me, with their name where Contacts has them. */
+const SENDER = {
+  from: z.string(),
+  fromName: z.string().nullable(),
+};
+
+const HistoryMessageSchema = z.object({
+  attachments: z.array(
+    z.object({
+      file: z.string().nullable(),
+      mime: z.string().nullable(),
+      name: z.string().nullable(),
+    }),
+  ),
+  audio: z.boolean(),
+  chat: z.number().nullable(),
+  date: z.string().nullable(),
+  delivered: z.string().nullable(),
+  edited: z.boolean(),
+  ...SENDER,
+  id: z.number(),
+  links: z.array(z.string()),
+  reactions: z.array(z.object({ ...SENDER, reaction: z.string() })),
+  read: z.string().nullable(),
+  replyTo: z.number().nullable(),
+  text: z.string(),
+  unsent: z.boolean(),
+});
+
+const Chat = z.int().positive().optional().meta({
+  description: "One conversation, by the id list_conversations gives.",
+});
+
+const HistoryDate = (what: string) =>
+  z
+    .string()
+    .min(1)
+    .optional()
+    .meta({ description: `${what}, as 2026-10-06 or 2026-10-06T14:30.` });
+
+/**
+ * Runs `read` over Messages' history and the person's contacts, and says
+ * in the answer when names are missing because Contacts is out of reach.
+ */
+async function readHistory<T extends Record<string, unknown>>(
+  context: ToolContext,
+  read: (history: History) => T,
+): Promise<{ structured: T; text: string }> {
+  const { backend } = context;
+  const database = openMessages(backend.messagesDatabase, backend.macosVersion);
+  try {
+    const people = await readPeople(context);
+    const structured = read({ database, people });
+    const text = JSON.stringify(structured, null, 2);
+    return {
+      structured,
+      text: people.available ? text : `${text}\n\n${people.why}`,
+    };
+  } finally {
+    database.close();
+  }
+}
+
 export const MESSAGES_APP: MacAppDefinition = {
   about:
-    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history, so reading it needs the person to let Instrument in once; a refused read says how for this Mac's macOS. When the work needs past messages and a read is refused, tell the person that first, in a sentence, before any screenshot, export or file-picker fallback, and let them choose. Messages knows people by phone number or email, not by name: find someone's in Contacts (apple-contacts) first.",
+    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history, so reading it needs the person to let Instrument in once; a refused read says how for this Mac's macOS. When the work needs past messages and a read is refused, tell the person that first, in a sentence, before any screenshot, export or file-picker fallback, and let them choose. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. Attachments are files on this Mac, by their full paths.",
   bundleId: "com.apple.MobileSMS",
   name: "Messages",
   server: "apple-messages",
@@ -683,120 +749,145 @@ export const MESSAGES_APP: MacAppDefinition = {
   tools: [
     defineTool({
       description:
-        "Conversations in Messages, most recently active first: each its id, the handles in it, the group's name if it has one, its last message's date and how many messages it has.",
+        "Conversations, most recently active first: each its id, the people in it, the group's name if it has one, its last message, how many messages it has and how many the person hasn't read, and whether it awaits a reply from them.",
       input: {
-        handle: z.string().min(1).optional().meta({
+        awaiting_reply: z.boolean().optional().meta({
           description:
-            "Only conversations with this phone number or email, in any spelling.",
+            "Only conversations whose last message is someone else's.",
         }),
         limit: Limit,
         name: z.string().min(1).optional().meta({
           description: "Only groups whose name has these words.",
+        }),
+        since: HistoryDate("Only conversations active since this date"),
+        with: z.string().min(1).optional().meta({
+          description:
+            "Only conversations with this person, by name as Contacts has it or a phone number or email.",
         }),
       },
       name: "list_conversations",
       output: {
         conversations: z.array(
           z.object({
+            awaitingReply: z.boolean(),
             id: z.number(),
-            lastMessage: z.string().nullable(),
+            lastMessage: z
+              .object({
+                ...SENDER,
+                date: z.string().nullable(),
+                text: z.string(),
+              })
+              .nullable(),
             messages: z.number(),
             name: z.string().nullable(),
-            participants: z.array(z.string()),
+            participants: z.array(
+              z.object({ handle: z.string(), name: z.string().nullable() }),
+            ),
             service: z.string().nullable(),
+            unread: z.number(),
           }),
         ),
       },
+      reachesApp: false,
       readOnly: true,
-      run: async (input, { backend }) => {
-        const database = openMessages(
-          backend.messagesDatabase,
-          backend.macosVersion,
-        );
-        try {
-          return {
-            structured: {
-              conversations: listConversations(database, {
-                ...(input.handle !== undefined && { handle: input.handle }),
-                limit: input.limit ?? DEFAULT_LIMIT,
-                ...(input.name !== undefined && { name: input.name }),
-              }),
-            },
-          };
-        } finally {
-          database.close();
-        }
-      },
+      run: (input, context) =>
+        readHistory(context, (history) => ({
+          conversations: listConversations(history, {
+            ...(input.awaiting_reply !== undefined && {
+              awaitingReply: input.awaiting_reply,
+            }),
+            limit: input.limit ?? DEFAULT_LIMIT,
+            ...(input.name !== undefined && { name: input.name }),
+            ...(input.since !== undefined && { since: input.since }),
+            ...(input.with !== undefined && { with: input.with }),
+          }),
+        })),
     }),
     defineTool({
       description:
-        "Past messages, newest first: each its date, who sent it (a handle, or me), its text, the links in it and its attachments' files. Reactions are left out.",
+        "Past messages, newest first, across conversations or in one: each its id, date, sender, text, links, attachments, reactions, the message it replies to inline, whether it was edited or unsent, and when it was delivered and read.",
       input: {
-        chat: z.int().positive().optional().meta({
-          description: "One conversation, by the id list_conversations gives.",
-        }),
+        chat: Chat,
         from_me: z.boolean().optional().meta({
           description:
             "true for only the person's own messages, false for only others'.",
         }),
-        handle: z.string().min(1).optional().meta({
-          description:
-            "Messages from this phone number or email, in any spelling, and the person's replies in their one-to-one conversation.",
+        has: z.enum(["attachment", "link"]).optional().meta({
+          description: "Only messages with an attachment, or with a link.",
         }),
         limit: Limit,
-        since: z.string().min(1).optional().meta({
-          description: "From this date, as 2026-10-06 or 2026-10-06T14:30.",
-        }),
+        since: HistoryDate("From this date"),
         text: z.string().min(1).optional().meta({
           description: "Only messages whose text has this, in any case.",
         }),
-        until: z.string().min(1).optional().meta({
-          description: "Before this date, as 2026-10-06 or 2026-10-06T14:30.",
+        until: HistoryDate("Before this date"),
+        with: z.string().min(1).optional().meta({
+          description:
+            "A person, by name as Contacts has it or a phone number or email: their messages anywhere, and the person's replies in their one-to-one conversation.",
         }),
       },
       name: "search_messages",
-      output: {
-        messages: z.array(
-          z.object({
-            attachments: z.array(
-              z.object({
-                file: z.string().nullable(),
-                mime: z.string().nullable(),
-                name: z.string().nullable(),
-              }),
-            ),
-            chat: z.number().nullable(),
-            date: z.string().nullable(),
-            from: z.string(),
-            links: z.array(z.string()),
-            text: z.string(),
-          }),
-        ),
-      },
+      output: { messages: z.array(HistoryMessageSchema) },
+      reachesApp: false,
       readOnly: true,
-      run: async (input, { backend }) => {
-        const database = openMessages(
-          backend.messagesDatabase,
-          backend.macosVersion,
-        );
-        try {
-          return {
-            structured: {
-              messages: searchMessages(database, {
-                ...(input.chat !== undefined && { chat: input.chat }),
-                ...(input.from_me !== undefined && { fromMe: input.from_me }),
-                ...(input.handle !== undefined && { handle: input.handle }),
-                limit: input.limit ?? DEFAULT_LIMIT,
-                ...(input.since !== undefined && { since: input.since }),
-                ...(input.text !== undefined && { text: input.text }),
-                ...(input.until !== undefined && { until: input.until }),
-              }),
-            },
-          };
-        } finally {
-          database.close();
-        }
+      run: (input, context) =>
+        readHistory(context, (history) => ({
+          messages: searchMessages(history, {
+            ...(input.chat !== undefined && { chat: input.chat }),
+            ...(input.from_me !== undefined && { fromMe: input.from_me }),
+            ...(input.has !== undefined && { has: input.has }),
+            limit: input.limit ?? DEFAULT_LIMIT,
+            ...(input.since !== undefined && { since: input.since }),
+            ...(input.text !== undefined && { text: input.text }),
+            ...(input.until !== undefined && { until: input.until }),
+            ...(input.with !== undefined && { with: input.with }),
+          }),
+        })),
+    }),
+    defineTool({
+      description:
+        "One conversation in order, oldest first, for the context around a message: around a message by its id, around a date, or its latest messages. Each message as search_messages gives it.",
+      input: {
+        after: z
+          .int()
+          .nonnegative()
+          .optional()
+          .meta({
+            description: `How many messages after the message or date, ${DEFAULT_LIMIT / 2} by default.`,
+          }),
+        around: z.int().positive().optional().meta({
+          description:
+            "A message's id, from search_messages; its conversation is read unless chat or with names one.",
+        }),
+        at: HistoryDate("Around this date"),
+        before: z
+          .int()
+          .nonnegative()
+          .optional()
+          .meta({
+            description: `How many messages before it, or the latest this many where neither around nor at is given; ${DEFAULT_LIMIT / 2} by default.`,
+          }),
+        chat: Chat,
+        with: z.string().min(1).optional().meta({
+          description:
+            "A person, by name as Contacts has it or a phone number or email: their one-to-one conversation.",
+        }),
       },
+      name: "read_conversation",
+      output: { messages: z.array(HistoryMessageSchema) },
+      reachesApp: false,
+      readOnly: true,
+      run: (input, context) =>
+        readHistory(context, (history) => ({
+          messages: readConversation(history, {
+            after: input.after ?? DEFAULT_LIMIT / 2,
+            ...(input.around !== undefined && { around: input.around }),
+            ...(input.at !== undefined && { at: input.at }),
+            before: input.before ?? DEFAULT_LIMIT / 2,
+            ...(input.chat !== undefined && { chat: input.chat }),
+            ...(input.with !== undefined && { with: input.with }),
+          }),
+        })),
     }),
     defineTool({
       description:

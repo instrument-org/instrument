@@ -2,6 +2,7 @@ import { BorderSweep } from "@/client/components/shimmer-sweep";
 import { Button } from "@/client/components/ui/button";
 import { useTargetsAgentActivity } from "@/client/hooks/use-target-agent-activity";
 import { toast } from "@/client/lib/toast";
+import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
   browserTargetOf,
@@ -10,60 +11,73 @@ import {
 } from "@instrument-org/workspace/client";
 import { CursorClickIcon } from "@phosphor-icons/react/CursorClick";
 import { HandIcon } from "@phosphor-icons/react/Hand";
-import { QuestionIcon } from "@phosphor-icons/react/Question";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { type WindowTab } from "@/client/atoms/window";
 
+import { usePageWait } from "./page-wait";
 import { agentIdOf } from "./tab-history";
 
 /**
+ * The overlay's box, its bottom corners cut to the side card's own
+ * (`WINDOW_CARD`), which the page fills to its foot: the glow and the arc
+ * inherit them, so their edges follow the card's corners rather than run on
+ * square past them.
+ */
+const OVER_PAGE = "pointer-events-none absolute inset-0 z-10 rounded-b-[18px]";
+
+/**
  * What a chat's page says about the agent over the page itself: while the
- * chat waits on the person there (`instrument window wait`), an amber glow and
- * a pill saying so, and the card above the reply box has Done; while its agent
- * is using the page, a glow, the arc round its edge and a chip with Take over,
- * which stops the chat and hands the page to the person. Nothing otherwise.
+ * chat waits on the person there (`instrument window wait`), an amber glow
+ * until they are in the page, whose banner (`PageWaitBanner`) says what to
+ * do; while its agent is using the page, a glow, the arc round its edge and a
+ * chip with Take over, which stops the chat and hands the page to the
+ * person. Nothing otherwise.
  */
 export function PageAgentOverlay({
   askingChat,
+  hasKeyboard,
   tab,
 }: {
   /** The chat that may be waiting on the person in the page: the one that opened it, else the chat up in its group. */
   askingChat: ChatId | undefined;
+  /** Whether the page's side has the keyboard: the person is in the page, where the waiting glow steps aside. */
+  hasKeyboard: boolean;
   /** The page's tab: its own id is the page's, and agents name it by its agent id. */
   tab: WindowTab;
 }) {
   const target = browserTargetOf(tab.id);
   // The chat whose running turn used the page, which Take over stops.
   const usingChat = useTargetsAgentActivity([target]).get(target);
-  const asker = askingChat ?? usingChat;
-  return asker === undefined ? null : (
-    <Overlay asker={asker} tabId={agentIdOf(tab)} usingChat={usingChat} />
+  const tabId = agentIdOf(tab);
+  const isWaiting = usePageWait(askingChat ?? usingChat, tabId) !== undefined;
+  if (isWaiting) {
+    return (
+      // The fade is the box's, since the glow's own opacity breathes.
+      <div
+        className={cn(
+          OVER_PAGE,
+          "transition-opacity duration-300",
+          hasKeyboard && "opacity-0",
+        )}
+        data-page-wait-glow={hasKeyboard ? "away" : "shown"}
+      >
+        <div className="page-glow" data-tone="waiting" />
+      </div>
+    );
+  }
+  return usingChat === undefined ? null : (
+    <UsingOverlay tabId={tabId} usingChat={usingChat} />
   );
 }
 
-function Overlay({
-  asker,
+function UsingOverlay({
   tabId,
   usingChat,
 }: {
-  asker: ChatId;
-  /** The page's tab, by the id agents name it by, which a wait and a take over name it by too. */
+  /** The page's tab, by the id agents name it by, which a take over names it by too. */
   tabId: string;
-  usingChat: ChatId | undefined;
+  usingChat: ChatId;
 }) {
-  const { data: asks } = useQuery(
-    rpcClient.workspace.chats.live.asks.experimental_liveOptions({
-      input: { id: asker },
-    }),
-  );
-  const waiting = asks?.find(
-    (ask) =>
-      ask.kind === "page" && ask.target === tabId && ask.status === "open",
-  );
-  const isWaiting = waiting !== undefined;
-  const waitingFor =
-    (waiting?.kind === "page" && waiting.askers[0]?.title) ||
-    "Instrument is waiting for you";
   const takeOver = useMutation(
     rpcClient.workspace.session.takeOver.mutationOptions({
       onError: (error) => {
@@ -72,27 +86,8 @@ function Overlay({
     }),
   );
 
-  if (isWaiting) {
-    return (
-      <div className="pointer-events-none absolute inset-0 z-10">
-        <div className="page-glow" data-tone="waiting" />
-        <div className="absolute inset-x-0 bottom-4 flex justify-center">
-          <span
-            className="flex h-8 items-center gap-1.5 rounded-full border border-warning-300 bg-warning-100 px-3.5 text-[12.5px] font-medium text-warning-900 shadow-md dark:border-transparent dark:bg-warning-300 dark:text-warning-900"
-            role="status"
-          >
-            <QuestionIcon className="size-3.5" />
-            {waitingFor}
-          </span>
-        </div>
-      </div>
-    );
-  }
-  if (usingChat === undefined) {
-    return null;
-  }
   return (
-    <div className="pointer-events-none absolute inset-0 z-10">
+    <div className={OVER_PAGE}>
       <div className="page-glow" />
       <BorderSweep />
       <div className="absolute inset-x-0 bottom-4 flex justify-center">

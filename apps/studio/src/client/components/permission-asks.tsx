@@ -19,7 +19,6 @@ import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { useOpenSettings } from "@/client/components/window/use-open-settings";
 import { useWindowTabs } from "@/client/components/window/window-tabs";
-import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { cn, currentOs, osConventions } from "@/client/lib/utils";
 import { ArrowBendUpRightIcon } from "@phosphor-icons/react/ArrowBendUpRight";
@@ -887,8 +886,8 @@ function ChoiceLink({
 /**
  * A page of the chat's the agent handed the person (`instrument window
  * wait`): the page's mark in a tile, what the agent asks them to do and why,
- * then Done and Skip. Pressing the mark or the words brings that tab up in
- * its group.
+ * then Done and Skip, with Show Page while the page is out of sight. Pressing
+ * the mark or the words brings that tab up in its group too.
  */
 function PageWaitCard({
   ask,
@@ -908,6 +907,16 @@ function PageWaitCard({
   const title =
     asker?.title ||
     `Waiting for you on ${hostOf(ask.page?.url) || "this page"}`;
+  // The ask names the tab by the id agents name it by.
+  const tab = agentNamedTab(windowTabs.allTabs, ask.target);
+  const showPage = () => {
+    windowTabs.select(tab?.id ?? ask.target);
+  };
+  // Whether the page is on screen now: its group is, and its side has it up.
+  const isShowing =
+    tab?.group !== undefined &&
+    tab.group === windowTabs.groupOnScreen &&
+    windowTabs.layoutOf(tab.group).sides.some((side) => side.up === tab.id);
   return (
     <div className="relative animate-in rounded-2xl border border-border bg-card p-3 shadow-xs duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none">
       {/* Narrow, the reason runs under the icon rather than beside it, so
@@ -915,12 +924,7 @@ function PageWaitCard({
       <button
         className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5 text-left outline-none"
         data-page-wait={ask.target}
-        onClick={() => {
-          // The ask names the tab by the id agents name it by.
-          windowTabs.select(
-            agentNamedTab(windowTabs.allTabs, ask.target)?.id ?? ask.target,
-          );
-        }}
+        onClick={showPage}
         type="button"
       >
         <span className="row-span-2 grid size-9 place-items-center rounded-lg border border-border bg-background @max-sm/asks:row-span-1">
@@ -953,11 +957,18 @@ function PageWaitCard({
           </AnswerButton>
         </div>
       ) : (
-        <div className="mt-3 flex flex-wrap items-center gap-2 pl-12 @max-sm/asks:pl-0">
-          <span className="mr-auto flex items-center gap-1.5 text-[13px] whitespace-nowrap text-muted-foreground">
-            <ArrowRightIcon className="size-3.5 shrink-0" />
-            Finish on the page beside the chat.
-          </span>
+        <div className="mt-3 flex flex-wrap items-center justify-end gap-2 pl-12 @max-sm/asks:pl-0">
+          {isShowing ? null : (
+            <AnswerButton
+              className="mr-auto text-muted-foreground"
+              disabled={false}
+              onClick={showPage}
+              pending={false}
+              variant="ghost"
+            >
+              Show Page
+            </AnswerButton>
+          )}
           <AnswerButton {...done}>{WAIT_CARD_WORDS.done}</AnswerButton>
           <AnswerButton
             {...skip}

@@ -2433,6 +2433,20 @@ code:has(> [data-stream-word]) {
     --shimmer-base: #2e9e79;
   }
 
+  /* The amber sibling, for the icon of a page waiting on the person: off the
+   * warning ramp the page's waiting glow is drawn in, a dark base under a
+   * bright glint as the green has. */
+  .waiting-shiny-icon {
+    --shimmer-base: var(--warning-700);
+    --shimmer-glint: var(--warning-300);
+    color: var(--shimmer-base);
+  }
+
+  .dark .waiting-shiny-icon {
+    --shimmer-base: var(--warning-300);
+    --shimmer-glint: var(--warning-50);
+  }
+
   .icon-glint {
     position: absolute;
     inset: 0;
@@ -2455,11 +2469,13 @@ code:has(> [data-stream-word]) {
   }
 
   /* A page the agent is using, or waiting on the person in (`PageAgentOverlay`):
-   * a soft glow inside its edges. The shadow is painted once; only the layer's
-   * opacity breathes, so the GPU fades it and nothing repaints. */
+   * a soft glow inside its edges, cut to the overlay's corners. The shadow is
+   * painted once; only the layer's opacity breathes, so the GPU fades it and
+   * nothing repaints. */
   .page-glow {
     position: absolute;
     inset: 0;
+    border-radius: inherit;
     pointer-events: none;
     box-shadow:
       inset 0 0 0 2px var(--page-glow-edge),

@@ -36,6 +36,8 @@ import { DeleteChatDialog } from "./delete-chat-dialog";
 import { useTabPictures } from "./hover-pictures";
 import { useFileTabTitles } from "./file-tab-titles";
 import { CaptureTabIcon, usePageCaptures } from "./page-capture-mark";
+import { usePageWaits } from "./page-wait";
+import { agentIdOf } from "./tab-history";
 import { computerTabOf } from "./file-tabs";
 import { isInVersionsFolder, VersionTabMark } from "./file-versions";
 import { type ScreenNames, screenIdentity } from "./screen-presentation";
@@ -150,6 +152,23 @@ export function PaneTabs({
         : [{ chat: named.chat, id: named.task }];
     }),
   );
+  // The pages a chat waits on the person in, asked of the chat the page's
+  // banner asks: the one whose agent opened it, else the chat up in its group.
+  const waiting = usePageWaits(
+    tabs.flatMap((tab) => {
+      if (tab.kind !== "page") {
+        return [];
+      }
+      const chat =
+        tab.openedBy ??
+        (tab.group === undefined
+          ? undefined
+          : chatsUp[groups.split("\n").indexOf(tab.group)]);
+      return chat === undefined
+        ? []
+        : [{ chat, id: tab.id, tabAgentId: agentIdOf(tab) }];
+    }),
+  );
   const [menu, setMenu] = useState<{ key: string; x: number; y: number }>();
   const [spaceMenu, setSpaceMenu] = useState<{ x: number; y: number }>();
   // What a row of the menu does once the menu has let go of the keyboard,
@@ -161,7 +180,8 @@ export function PaneTabs({
   const tabOf = (key: string) => tabs.find((tab) => stripKeyOf(tab) === key);
   // Worked out after the hooks, so the React Compiler keeps the tabs as drawn
   // until one of these changes.
-  const chatUpIn = (group: string) => chatsUp[groups.split("\n").indexOf(group)];
+  const chatUpIn = (group: string) =>
+    chatsUp[groups.split("\n").indexOf(group)];
   const names = {
     appsBySlug,
     chatTitles,
@@ -191,10 +211,7 @@ export function PaneTabs({
       tooltip = tabTooltip("", named);
     }
     // The tab up on its side is there to look at.
-    const picture =
-      tab.id === chosenId
-        ? undefined
-        : pictures.get(tab.id);
+    const picture = tab.id === chosenId ? undefined : pictures.get(tab.id);
     const chat = chatOfTab(tab);
     const listed =
       chat === undefined ? undefined : chats?.find((each) => each.id === chat);
@@ -209,8 +226,13 @@ export function PaneTabs({
               targetId === browserTargetOf(tab.id),
           )
         : undefined;
+    // A page a chat waits on the person in wears the asking bubble in place
+    // of its favicon, as the page's banner does.
+    const isWaiting = waiting.has(tab.id);
     if (capture) {
       icon = <CaptureTabIcon paused={capture.paused} using={capture.using} />;
+    } else if (isWaiting) {
+      icon = <ChatAskIcon className="size-3.5 shrink-0" />;
     } else if (tab.kind === "page") {
       icon = (
         <PageFavicon
@@ -282,9 +304,17 @@ export function PaneTabs({
             ),
           }
         : {}),
+      ...(isWaiting && !capture
+        ? {
+            glintIcon: <ChatAskIcon className="size-3.5 shrink-0" />,
+            isWaiting: true,
+          }
+        : {}),
       icon,
+      // A page waiting on the person is not at work: its bubble glints instead.
       isWorking:
-        isScreenWorking || (tab.kind === "page" && drivenIds.has(tab.id)),
+        !isWaiting &&
+        (isScreenWorking || (tab.kind === "page" && drivenIds.has(tab.id))),
       key: named.key,
       title: short.get(named.key) ?? named.title,
       ...(tooltip || picture !== undefined

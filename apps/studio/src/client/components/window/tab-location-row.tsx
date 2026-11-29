@@ -190,7 +190,10 @@ export function TabLocationRow({
       // up its words for its mark when the row is narrow, and a group, so
       // its controls fold only where its menu lists them (`ROW_FOLDS`).
       className={cn(
-        "group/tabrow @container/tabrow flex h-10 shrink-0 items-center gap-1.5 border-b border-border bg-background px-1.5",
+        "group/tabrow @container/tabrow flex h-10 shrink-0 items-center gap-1.5 border-b border-border bg-background pr-1.5",
+        // The sidebar toggle's slot brings its own inset, so the toggle
+        // stands where it does at the start of a strip.
+        top?.lead ? "pl-0" : "pl-1.5",
         top && PANE_TOP_ROW,
         className,
       )}

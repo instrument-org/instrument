@@ -723,7 +723,7 @@ function ListDropLine({
 function NewRow({ onNew }: { onNew: () => void }) {
   return (
     <button
-      className="flex h-9 w-full shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-foreground/70 hover:bg-foreground/5 hover:text-foreground"
+      className="flex h-9 w-full shrink-0 items-center gap-2 rounded-lg px-2.5 text-[13px] font-medium text-foreground/70 hover:bg-foreground/5 hover:text-foreground"
       onClick={onNew}
       type="button"
     >

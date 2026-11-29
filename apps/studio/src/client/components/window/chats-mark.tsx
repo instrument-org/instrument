@@ -163,7 +163,7 @@ export function RecentChatRow({
         <ChatMarkIcon
           dot={chatDotOf(chat)}
           icon={
-            <span className="grid size-3.5 shrink-0 place-items-center [&_svg]:size-3.5">
+            <span className="grid h-3.5 w-4 shrink-0 place-items-center [&_svg]:size-3.5">
               {isAsking(chat) ? (
                 <ChatAskIcon />
               ) : (

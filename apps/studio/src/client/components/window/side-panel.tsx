@@ -646,7 +646,7 @@ const ROW =
 
 /** A section with nothing in it yet: a dashed slot with an icon, set apart from the heading over it. */
 const EMPTY_SLOT =
-  "flex min-h-9 w-full shrink-0 cursor-default items-center gap-2 rounded-lg border border-dashed border-foreground/15 px-2.5 py-2 text-left text-[13px] text-muted-foreground";
+  "flex min-h-9 w-full shrink-0 cursor-default items-center gap-2 rounded-lg border border-dashed border-foreground/15 py-2 pr-2.5 pl-1.75 text-left text-[13px] text-muted-foreground";
 
 /** A row that shows more of a section in the panel. */
 function MoreRow({
@@ -664,7 +664,9 @@ function MoreRow({
       onClick={onClick}
       type="button"
     >
-      <ArrowRightIcon className="size-3.5 shrink-0" />
+      <span className="grid size-4 shrink-0 place-items-center">
+        <ArrowRightIcon className="size-3.5" />
+      </span>
       {label}
     </button>
   );

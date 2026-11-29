@@ -354,7 +354,12 @@ export function ChatRow({
           tabIndex={0}
         >
           <div className="min-w-0 flex-1">
-            <div className="flex h-5 items-center gap-1.5">
+            <div
+              className={cn(
+                "flex h-5 items-center",
+                isPlain ? "gap-2" : "gap-1.5",
+              )}
+            >
               {mark && (
                 <span className="flex shrink-0 text-foreground/65">{mark}</span>
               )}

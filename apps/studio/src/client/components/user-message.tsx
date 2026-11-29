@@ -130,7 +130,7 @@ export function MessageBubble({
           with Copy in the room beside it, showing while the pointer is on the
           row and holding its place either way, so the bubble never moves. */}
       <div className="group/bubble-row flex w-full items-end justify-end gap-1">
-        <div className="flex shrink-0 items-center pb-0.5 opacity-0 group-hover/bubble-row:opacity-100 focus-within:opacity-100">
+        <div className="flex shrink-0 items-center pb-1.75 opacity-0 group-hover/bubble-row:opacity-100 focus-within:opacity-100">
           {onEdit && (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -177,7 +177,9 @@ export function MessageBubble({
                 className={cn(
                   // A quote's card sits past the words on three sides.
                   "has-data-quote:-mx-2 has-data-quote:-mt-0.5 has-data-quote:px-2",
-                  isExpanded ? "max-h-400 overflow-y-auto scroll-fade-y" : "overflow-hidden",
+                  isExpanded
+                    ? "max-h-400 overflow-y-auto scroll-fade-y"
+                    : "overflow-hidden",
                 )}
                 data-slot="user-message-content"
                 ref={contentRef}

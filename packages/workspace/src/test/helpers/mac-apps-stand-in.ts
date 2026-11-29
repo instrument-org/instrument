@@ -352,6 +352,7 @@ function notesAnswer(script: string, values: string[]): RunResult {
 }
 
 const server = createMacAppServer(app, {
+  messagesDatabase: "/nonexistent/chat.db",
   helper: (args) => {
     logged({ helper: args });
     return Promise.resolve(

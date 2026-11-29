@@ -15,6 +15,9 @@ const RS = "\u001e";
 
 const ok = (stdout: string): RunResult => ({ exitCode: 0, stderr: "", stdout });
 
+/** Where a backend that never reads Messages' history says it is. */
+const NO_HISTORY = "/nonexistent/chat.db";
+
 /** A backend that answers `answer` to every run and keeps what it was asked. */
 function recording(answer: RunResult) {
   const helper: string[][] = [];
@@ -24,6 +27,7 @@ function recording(answer: RunResult) {
       helper.push(args);
       return Promise.resolve(answer);
     },
+    messagesDatabase: NO_HISTORY,
     script: (script, values) => {
       scripts.push({ script, values });
       return Promise.resolve(answer);
@@ -172,6 +176,7 @@ describe("Photos", () => {
         helper.push(args);
         return Promise.resolve(ok("[]"));
       },
+      messagesDatabase: NO_HISTORY,
       script: (_script, values) => {
         scripts.push(values);
         return Promise.resolve(found);
@@ -318,6 +323,7 @@ describe("a stopped call", () => {
         started();
         return new Promise(() => {});
       },
+      messagesDatabase: NO_HISTORY,
       script: () => Promise.resolve(ok("")),
     };
     const client = await connect("apple-calendar", backend);
@@ -597,6 +603,7 @@ describe("macOS refusing the app", () => {
 
   it("says a build without the helper has no way in", async () => {
     const client = await connect("apple-contacts", {
+      messagesDatabase: NO_HISTORY,
       script: () => Promise.resolve(ok("")),
     });
     const result = await client.callTool({

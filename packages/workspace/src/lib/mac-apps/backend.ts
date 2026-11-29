@@ -1,5 +1,8 @@
 import { execFile } from "node:child_process";
+import { readFileSync } from "node:fs";
 import os from "node:os";
+
+import { MESSAGES_DATABASE } from "./messages-history";
 
 /** What one run of the helper or of a script answered. */
 export interface RunResult {
@@ -16,6 +19,10 @@ export interface RunResult {
 export interface MacAppBackend {
   /** One helper command, or undefined in a build without the helper. */
   helper?: (args: string[], signal?: AbortSignal) => Promise<RunResult>;
+  /** This Mac's macOS version, as `27.3`, where it could be read. */
+  macosVersion?: string;
+  /** Messages' history database, which Messages' tools read directly. */
+  messagesDatabase: string;
   /** One of the app's scripts, with the values it reads as `on run argv`. */
   script: (
     script: string,
@@ -89,11 +96,30 @@ function run(
  * past whose `--` nothing reads as an option.
  */
 export function systemBackend(helperPath: string | undefined): MacAppBackend {
+  const macosVersion = readMacosVersion();
   return {
     ...(helperPath !== undefined && {
       helper: (args, signal) => run(helperPath, args, signal),
     }),
+    ...(macosVersion !== undefined && { macosVersion }),
+    messagesDatabase: MESSAGES_DATABASE,
     script: (script, values, signal) =>
       run(OSASCRIPT_PATH, ["-e", script, "--", ...values], signal),
   };
+}
+
+/** This Mac's macOS version from the system's own record of it, or undefined off a Mac. */
+function readMacosVersion(): string | undefined {
+  try {
+    // oxlint-disable-next-line studio/no-sync-content-read -- a system file on local disk, read once at start
+    const plist = readFileSync(
+      "/System/Library/CoreServices/SystemVersion.plist",
+      "utf8",
+    );
+    return /<key>ProductVersion<\/key>\s*<string>([^<]+)<\/string>/.exec(
+      plist,
+    )?.[1];
+  } catch {
+    return undefined;
+  }
 }

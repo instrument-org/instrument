@@ -7,6 +7,11 @@ import {
   parseRecords,
   parseRecordWithText,
 } from "./records";
+import {
+  listConversations,
+  openMessages,
+  searchMessages,
+} from "./messages-history";
 import { MAIL_SCRIPTS, MESSAGES_SCRIPTS, NOTES_SCRIPTS } from "./scripts";
 import {
   defineTool,
@@ -670,12 +675,129 @@ export const NOTES_APP: MacAppDefinition = {
 
 export const MESSAGES_APP: MacAppDefinition = {
   about:
-    "Messages on this Mac, which sends iMessages, and texts through the person's iPhone. Messages' scripting can't read conversations, so nothing here reads them. On macOS 27.3 or later the person can let Instrument into the Messages folder alone (~/Library/Messages, whose chat.db is the history): in System Settings, Privacy & Security, Files & Folders, Instrument, they press + and pick that folder, and macOS asks for their password. Say so when the work needs past messages and let them decide; once they have, ask for that folder like any other. Before 27.3 the only ways are Full Disk Access or Accessibility for Instrument, which you never reach for on your own.",
+    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history, so reading it needs the person to let Instrument in once; a refused read says how for this Mac's macOS. When the work needs past messages and a read is refused, tell the person that first, in a sentence, before any screenshot, export or file-picker fallback, and let them choose. Messages knows people by phone number or email, not by name: find someone's in Contacts (apple-contacts) first.",
   bundleId: "com.apple.MobileSMS",
   name: "Messages",
   server: "apple-messages",
   through: "script",
   tools: [
+    defineTool({
+      description:
+        "Conversations in Messages, most recently active first: each its id, the handles in it, the group's name if it has one, its last message's date and how many messages it has.",
+      input: {
+        handle: z.string().min(1).optional().meta({
+          description:
+            "Only conversations with this phone number or email, in any spelling.",
+        }),
+        limit: Limit,
+        name: z.string().min(1).optional().meta({
+          description: "Only groups whose name has these words.",
+        }),
+      },
+      name: "list_conversations",
+      output: {
+        conversations: z.array(
+          z.object({
+            id: z.number(),
+            lastMessage: z.string().nullable(),
+            messages: z.number(),
+            name: z.string().nullable(),
+            participants: z.array(z.string()),
+            service: z.string().nullable(),
+          }),
+        ),
+      },
+      readOnly: true,
+      run: async (input, { backend }) => {
+        const database = openMessages(
+          backend.messagesDatabase,
+          backend.macosVersion,
+        );
+        try {
+          return {
+            structured: {
+              conversations: listConversations(database, {
+                ...(input.handle !== undefined && { handle: input.handle }),
+                limit: input.limit ?? DEFAULT_LIMIT,
+                ...(input.name !== undefined && { name: input.name }),
+              }),
+            },
+          };
+        } finally {
+          database.close();
+        }
+      },
+    }),
+    defineTool({
+      description:
+        "Past messages, newest first: each its date, who sent it (a handle, or me), its text, the links in it and its attachments' files. Reactions are left out.",
+      input: {
+        chat: z.int().positive().optional().meta({
+          description: "One conversation, by the id list_conversations gives.",
+        }),
+        from_me: z.boolean().optional().meta({
+          description:
+            "true for only the person's own messages, false for only others'.",
+        }),
+        handle: z.string().min(1).optional().meta({
+          description:
+            "Messages from this phone number or email, in any spelling, and the person's replies in their one-to-one conversation.",
+        }),
+        limit: Limit,
+        since: z.string().min(1).optional().meta({
+          description: "From this date, as 2026-10-06 or 2026-10-06T14:30.",
+        }),
+        text: z.string().min(1).optional().meta({
+          description: "Only messages whose text has this, in any case.",
+        }),
+        until: z.string().min(1).optional().meta({
+          description: "Before this date, as 2026-10-06 or 2026-10-06T14:30.",
+        }),
+      },
+      name: "search_messages",
+      output: {
+        messages: z.array(
+          z.object({
+            attachments: z.array(
+              z.object({
+                file: z.string().nullable(),
+                mime: z.string().nullable(),
+                name: z.string().nullable(),
+              }),
+            ),
+            chat: z.number().nullable(),
+            date: z.string().nullable(),
+            from: z.string(),
+            links: z.array(z.string()),
+            text: z.string(),
+          }),
+        ),
+      },
+      readOnly: true,
+      run: async (input, { backend }) => {
+        const database = openMessages(
+          backend.messagesDatabase,
+          backend.macosVersion,
+        );
+        try {
+          return {
+            structured: {
+              messages: searchMessages(database, {
+                ...(input.chat !== undefined && { chat: input.chat }),
+                ...(input.from_me !== undefined && { fromMe: input.from_me }),
+                ...(input.handle !== undefined && { handle: input.handle }),
+                limit: input.limit ?? DEFAULT_LIMIT,
+                ...(input.since !== undefined && { since: input.since }),
+                ...(input.text !== undefined && { text: input.text }),
+                ...(input.until !== undefined && { until: input.until }),
+              }),
+            },
+          };
+        } finally {
+          database.close();
+        }
+      },
+    }),
     defineTool({
       description:
         "Send a message to one person, as an iMessage, or as a text with sms, which needs their iPhone to forward texts to this Mac. Send only what the person asked you to send, worded as they saw it.",

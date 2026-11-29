@@ -12,7 +12,7 @@ import {
   enableContentBlocking,
 } from "./content-blocking";
 import { routeGuestDownloads } from "./downloads";
-import { mayOpenInAnotherApp } from "./external-app-links";
+import { lastWindowInputAt, mayOpenInAnotherApp } from "./external-app-links";
 import { askToOpenInAnotherApp } from "./external-app-prompt";
 import {
   enableBrowserExtensions,
@@ -130,8 +130,8 @@ export function configureGuestSession(profileDir: string): Session {
   // window's pages are told again once its exit animation ends
   // (`full-screen-exit.ts`). A page no slot is showing is still taken back
   // out (`leaveFullScreen` in `browser-pool.ts`). A link to another app (`slack://`) goes to that app
-  // when a person just used the tab and says yes, or said its site always
-  // may. The microphone and camera are decided in `page-capture.ts`: a site
+  // when a person just used the tab, or the window showing it while no agent
+  // was at work there, and says yes, or said its site always may. The microphone and camera are decided in `page-capture.ts`: a site
   // told always or never, an ask at the omnibar's mark after a person's
   // click in the tab, and refused otherwise.
   guestSession.setPermissionRequestHandler(
@@ -174,12 +174,18 @@ export function configureGuestSession(profileDir: string): Session {
         callback(permission === "clipboard-sanitized-write");
         return;
       }
-      if (!mayOpenInAnotherApp(guests.get(wc.id))) {
+      const externalURL =
+        "externalURL" in details ? (details.externalURL ?? "") : "";
+      const record = guests.get(wc.id);
+      const windowInputAt = lastWindowInputAt(wc.hostWebContents?.id);
+      if (!mayOpenInAnotherApp(record, windowInputAt)) {
+        const now = Date.now();
+        log.info(
+          `link to another app refused guest=${wc.id} scheme=${URL.parse(externalURL)?.protocol ?? "none"} role=${record?.role ?? "none"} tabInputAgoMs=${record?.userInputAt ? now - record.userInputAt : "never"} windowInputAgoMs=${windowInputAt ? now - windowInputAt : "never"}`,
+        );
         callback(false);
         return;
       }
-      const externalURL =
-        "externalURL" in details ? (details.externalURL ?? "") : "";
       askToOpenInAnotherApp(wc, externalURL, details.requestingUrl).then(
         callback,
         () => {

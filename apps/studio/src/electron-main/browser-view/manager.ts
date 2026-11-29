@@ -71,7 +71,9 @@ import { attachGuestInteractions } from "./guest-interactions";
 import { forgetRasterBudget } from "./guest-surface";
 import {
   isPersonUse,
+  forgetWindowInput,
   noteUserInput,
+  noteWindowInput,
   USER_INPUT_WINDOW_MS,
 } from "./external-app-links";
 import { resyncPagesAfterFullScreen } from "./full-screen-exit";
@@ -1082,7 +1084,13 @@ function createBrowserViewManager(): BrowserViewManager {
         frontHost = host;
       });
     }
+    // A click in the window's own page (a link in a chat) is what lets the
+    // tab it opens hand its launch link to another app.
+    host.on("input-event", (_event, input) => {
+      noteWindowInput(host.id, input.type);
+    });
     host.once("destroyed", () => {
+      forgetWindowInput(host.id);
       liveHosts.delete(host);
       spareChecks.delete(host.id);
       forgetRasterBudget(host.id);

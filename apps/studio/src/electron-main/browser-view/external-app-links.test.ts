@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  forgetWindowInput,
   isPersonUse,
+  lastWindowInputAt,
   mayOpenInAnotherApp,
   noteUserInput,
+  noteWindowInput,
   USER_INPUT_WINDOW_MS,
 } from "./external-app-links";
 
@@ -27,11 +30,64 @@ describe("handing a page's link to another app", () => {
     ["no input ever", "webview", 0, 1000, false],
     ["a popup the page opened", "popup", 1000, 1500, false],
   ] as const)("%s: %s", (_case, role, userInputAt, now, allowed) => {
-    expect(mayOpenInAnotherApp({ role, userInputAt }, now)).toBe(allowed);
+    expect(
+      mayOpenInAnotherApp({ entry: null, role, userInputAt }, 0, now),
+    ).toBe(allowed);
   });
 
+  // A link clicked in a chat opens a launch page that fires its app's link
+  // as it loads, before anyone touches the page.
+  it.each([
+    ["a click in the window just now", "webview", 9000, 0, true],
+    [
+      "a click in the window too long ago",
+      "webview",
+      9999 - USER_INPUT_WINDOW_MS,
+      0,
+      false,
+    ],
+    ["the window never used", "webview", 0, 0, false],
+    ["an agent at work in the tab", "webview", 9000, 9500, false],
+    [
+      "an agent done with the tab",
+      "webview",
+      9000,
+      9999 - USER_INPUT_WINDOW_MS,
+      true,
+    ],
+    ["a popup the page opened", "popup", 9000, 0, false],
+  ] as const)(
+    "%s: %s",
+    (_case, role, windowInputAt, lastAgentCommandAt, allowed) => {
+      expect(
+        mayOpenInAnotherApp(
+          { entry: { lastAgentCommandAt }, role, userInputAt: 0 },
+          windowInputAt,
+          10_000,
+        ),
+      ).toBe(allowed);
+    },
+  );
+
   it("refuses a contents with no record", () => {
-    expect(mayOpenInAnotherApp(undefined)).toBe(false);
+    expect(mayOpenInAnotherApp(undefined, Date.now())).toBe(false);
+  });
+});
+
+describe("recording a person's input in a window", () => {
+  it.each([
+    ["mouseDown", 500],
+    ["rawKeyDown", 500],
+    ["mouseMove", 0],
+    ["mouseWheel", 0],
+  ] as const)("%s records %s", (type, recorded) => {
+    noteWindowInput(7, type, 500);
+    expect(lastWindowInputAt(7)).toBe(recorded);
+    forgetWindowInput(7);
+  });
+
+  it("answers 0 for a guest with no window", () => {
+    expect(lastWindowInputAt(undefined)).toBe(0);
   });
 });
 

@@ -1,5 +1,6 @@
 import type { InputEvent } from "electron";
 
+import type { BrowserEntry } from "./entry";
 import type { GuestRecord } from "./guest-registry";
 
 /**
@@ -49,20 +50,65 @@ export function noteUserInput(
   return false;
 }
 
+// When a person last clicked, tapped or pressed a key in each app window's
+// own page, by its webContents id.
+const inputAtByWindow = new Map<number, number>();
+
+/**
+ * Records a person's click, tap or key press in an app window's own page:
+ * its chat, sidebar or address field, where a link opened into a tab is
+ * clicked. An agent's input reaches a tab's guest and never this page, so
+ * all of it is a person's.
+ */
+export function noteWindowInput(
+  hostId: number,
+  type: InputEvent["type"],
+  now = Date.now(),
+) {
+  if (ACTIVATING_INPUT.has(type)) {
+    inputAtByWindow.set(hostId, now);
+  }
+}
+
+/** When a person last used the app window's own page, or 0 if never. */
+export function lastWindowInputAt(hostId: number | undefined): number {
+  return hostId === undefined ? 0 : (inputAtByWindow.get(hostId) ?? 0);
+}
+
+/** Drops a closed window's record of input. */
+export function forgetWindowInput(hostId: number) {
+  inputAtByWindow.delete(hostId);
+}
+
 /**
  * Whether a page may offer a link the browser cannot open itself (`slack://`,
  * `zoommtg://`, any scheme an installed app registered) to the app that
  * handles it, which `askToOpenInAnotherApp` then puts to the person. Any
  * scheme goes, but only from a tab's guest and only just after a person used
- * it. Electron drops the request's user gesture before the session's
- * permission handler sees it, so the guest's own record of input is what
- * stands in for one.
+ * it, or used the window showing it while no agent was at work in the tab:
+ * a link clicked in a chat opens a launch page that fires its app's link as
+ * it loads, before anyone touches the page. Electron drops the request's
+ * user gesture before the session's permission handler sees it, so these
+ * records of input are what stand in for one.
  */
 export function mayOpenInAnotherApp(
-  record: Pick<GuestRecord, "role" | "userInputAt"> | undefined,
+  record:
+    | (Pick<GuestRecord, "role" | "userInputAt"> & {
+        entry: null | Pick<BrowserEntry, "lastAgentCommandAt">;
+      })
+    | undefined,
+  windowInputAt: number,
   now = Date.now(),
 ): boolean {
-  return personJustUsedTab(record, now);
+  if (personJustUsedTab(record, now)) {
+    return true;
+  }
+  return (
+    record?.role === "webview" &&
+    windowInputAt > 0 &&
+    now - windowInputAt <= USER_INPUT_WINDOW_MS &&
+    now - (record.entry?.lastAgentCommandAt ?? 0) > USER_INPUT_WINDOW_MS
+  );
 }
 
 /**

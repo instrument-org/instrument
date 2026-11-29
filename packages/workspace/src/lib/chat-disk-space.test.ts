@@ -14,6 +14,7 @@ import { writeMessage } from "../test/helpers/told-history";
 import { ChatReads } from "./chat-reads";
 import { diskSpaceChanges, disksAfterFailure } from "./chat-disk-space";
 import { diskSpaceOf } from "./disk-space";
+import { shellPath } from "./shell-path";
 
 const GB = 1024 ** 3;
 const sessionId = StoreId.newSessionId();
@@ -105,7 +106,7 @@ describe("diskSpaceOf", () => {
   it("measures a disk once however many of its folders are named", async () => {
     const disks = await diskSpaceOf([root, path.join(root, TASKS_DIR_NAME)]);
     expect(disks).toHaveLength(1);
-    expect(disks[0]?.folder).toBe(root);
+    expect(disks[0]?.folder).toBe(shellPath(root));
     expect(disks[0]?.free).toBeGreaterThan(0);
     expect(disks[0]?.total).toBeGreaterThanOrEqual(disks[0]?.free ?? 0);
   });
@@ -113,7 +114,7 @@ describe("diskSpaceOf", () => {
   it("measures a folder not made yet at its nearest parent", async () => {
     const disks = await diskSpaceOf([path.join(root, "not", "made", "yet")]);
     expect(disks).toMatchObject([
-      { folder: path.join(root, "not", "made", "yet") },
+      { folder: shellPath(path.join(root, "not", "made", "yet")) },
     ]);
   });
 });

@@ -481,7 +481,8 @@ export function filesOfCommand(
     const files = (params as undefined | { files?: unknown })?.files;
     return {
       op: "read",
-      paths: Array.isArray(files) ? files.map(String) : [String(files)],
+      // Chromium refuses files that are not an array, so only those are checked.
+      paths: Array.isArray(files) ? files.map(String) : [],
     };
   }
   return undefined;

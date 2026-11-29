@@ -125,7 +125,8 @@ it("never asks for the home folder whole, and asks for a file directly in it alo
           sessionId: StoreId.newSessionId(),
         },
       },
-      spell: (spelled) => spelled.replace(home, "~"),
+      // Separators as macOS and Linux write them, so one text holds on Windows too.
+      spell: (spelled) => spelled.replace(home, "~").replaceAll("\\", "/"),
     });
   expect(refusalFor(home, true)).toBe(
     `"~" is the home folder, which can't be asked for whole. You can already list it and read the files directly in it; to change one of those files, ask for that file. To look inside one of its folders that asks first, such as "~/Documents", "~/Desktop" or "~/Downloads", ask for that one. If none of them is likely, call pick_files.`,

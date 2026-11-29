@@ -233,6 +233,17 @@ const threeGroups = async (/** @type {any} */ h, /** @type {string} */ up) => {
   h.after(() => h.oneGroup());
 };
 
+/** Names the group up through its sidebar row's Name Tab Group, as a person does. */
+const nameUpGroup = async (/** @type {any} */ h, /** @type {string} */ name) => {
+  await h.app.click({ selector: 'nav[aria-label="Tab groups"] [data-group-row][data-up]' }, "group row", { button: "right" });
+  await wait(400);
+  await h.app.eval(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim() === "Name Tab Group").click()`);
+  await wait(400);
+  await h.app.type(name);
+  await h.app.words.press("Enter");
+  await wait(400);
+};
+
 /** The window at 900 by 720 for one state, where the side panel has no room beside a group, then back at 1280 by 800. */
 const narrowWindow = async (/** @type {any} */ h) => {
   await h.app.cdp.send("Emulation.setDeviceMetricsOverride", { width: 900, height: 720, deviceScaleFactor: 1, mobile: false });
@@ -1046,6 +1057,58 @@ export const STATES = {
       if (await h.app.eval(`!!document.querySelector('[aria-label="Close Side Panel"]')`)) await h.app.words.button("Close Side Panel").click();
       await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
       await wait(600);
+      h.after(async () => {
+        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+        await h.oneGroup();
+      });
+    },
+  },
+  "tg-named-strip-no-sidebar": {
+    about: "tg-pages-strip-no-sidebar with the group named Competitor pricing from its row's Name Tab Group: the name's chip leads the strip.",
+    themes: ["light", "dark"],
+    run: async (h) => {
+      const { omnibar, press } = h.app.words;
+      await h.bookmarksBar(false);
+      await h.bookmarks();
+      await h.chatAlone(h.chats.pricing);
+      await press("Meta+n");
+      await omnibar.go("https://www.zendesk.com/pricing");
+      await press("Meta+t");
+      await omnibar.go("https://www.intercom.com/pricing");
+      await press("Meta+t");
+      await omnibar.go("https://www.g2.com/categories/help-desk");
+      await wait(800);
+      if (await h.app.eval(`!!document.querySelector('[aria-label="Close Side Panel"]')`)) await h.app.words.button("Close Side Panel").click();
+      await nameUpGroup(h, "Competitor pricing");
+      await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
+      await wait(600);
+      h.after(async () => {
+        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+        await h.oneGroup();
+      });
+    },
+  },
+  "tg-named-strip-renaming": {
+    about: "tg-named-strip-no-sidebar with the chip pressed: the name field in its place, the name selected.",
+    themes: ["light"],
+    run: async (h) => {
+      const { omnibar, press } = h.app.words;
+      await h.bookmarksBar(false);
+      await h.bookmarks();
+      await h.chatAlone(h.chats.pricing);
+      await press("Meta+n");
+      await omnibar.go("https://www.zendesk.com/pricing");
+      await press("Meta+t");
+      await omnibar.go("https://www.intercom.com/pricing");
+      await press("Meta+t");
+      await omnibar.go("https://www.g2.com/categories/help-desk");
+      await wait(800);
+      if (await h.app.eval(`!!document.querySelector('[aria-label="Close Side Panel"]')`)) await h.app.words.button("Close Side Panel").click();
+      await nameUpGroup(h, "Competitor pricing");
+      await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
+      await wait(600);
+      await h.app.click({ selector: 'button[aria-label^="Rename tab group"]' });
+      await wait(400);
       h.after(async () => {
         if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
         await h.oneGroup();

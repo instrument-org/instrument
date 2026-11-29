@@ -444,9 +444,6 @@ body {
   --accent-foreground: var(--gray-800);
   --destructive: var(--error-500);
   --border: var(--gray-200);
-  /* Outlines the whole window against an unknown desktop background, so it is
-   * pitched darker than `--border`, which only has to separate two of our own
-   * surfaces. Against a white window behind it, `--border` is nearly invisible. */
   --input: var(--gray-200);
   --ring: var(--gray-400);
   --sidebar: var(--background);

@@ -44,6 +44,9 @@ const toolPartId = StoreId.PartSchema.parse("prt_01J00000000000000000000006");
 const maxStepsPartId = StoreId.PartSchema.parse(
   "prt_01J00000000000000000000007",
 );
+const requestNotePartId = StoreId.PartSchema.parse(
+  "prt_01J00000000000000000000009",
+);
 
 const session = Session.WithMessagesAndPartsSchema.parse({
   createdAt: new Date("2026-07-24T10:00:00.000Z"),
@@ -338,6 +341,41 @@ describe("session diagnostics", () => {
     expect(
       lines.find((line) => line.startsWith("inheritedMessageCount:")),
     ).toBe("inheritedMessageCount: 1");
+  });
+
+  it("shows the note a step's request went out with", async () => {
+    const notedSession = Session.WithMessagesAndPartsSchema.parse({
+      ...session,
+      messages: session.messages.map((message) =>
+        message.role === "assistant"
+          ? {
+              ...message,
+              parts: [
+                {
+                  data: {
+                    kind: "skill",
+                    text: "\n<instrument-system-note>\nSave what you learned.\n</instrument-system-note>\n",
+                  },
+                  metadata: {
+                    createdAt: new Date("2026-07-24T10:00:02.500Z"),
+                    id: requestNotePartId,
+                    messageId: assistantMessageId,
+                    sessionId,
+                  },
+                  type: "data-requestNote",
+                },
+                ...message.parts,
+              ],
+            }
+          : message,
+      ),
+    });
+
+    const markdown = await sessionToMarkdown(notedSession);
+    expect(markdown).toContain(
+      "### Request Note: skill\n\n*Sent with this step's request, after the conversation above it.*\n\n```markdown\n<instrument-system-note>\nSave what you learned.\n</instrument-system-note>\n```",
+    );
+    expect(markdown).not.toContain("### Persisted Data: requestNote");
   });
 
   it("keeps empty persisted assistant steps visible", async () => {

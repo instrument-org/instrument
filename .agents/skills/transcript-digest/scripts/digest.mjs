@@ -147,6 +147,7 @@ function toJson({ p, a }) {
       ttfc: e.ttfc,
       model: e.model,
       tools: e.tools,
+      notes: e.notes,
       finishReason: e.meta.finishReason ?? null,
       error: e.error ?? null,
       served: e.meta.served ?? null,
@@ -232,6 +233,7 @@ function render({ p, a }) {
     log(
       `L${e.line}  ${e.turn}.${e.step}  wall ${fmt(e.wall)}  ttfc ${fmt(e.ttfc)}  in ${e.meta.inputTokens ?? "?"}  ${e.meta.finishReason ?? ""}`,
     );
+    if (e.notes.length > 0) log(`        sent with: ${e.notes.join(", ")} note`);
     if (e.say) log(`        says: ${short(e.say, 160)}`);
     for (const c of e.calls) {
       const r = c.result;

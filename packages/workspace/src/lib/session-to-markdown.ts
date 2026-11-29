@@ -7,6 +7,7 @@ import {
   type ToolResultPart,
   type UserModelMessage,
 } from "ai";
+import { ok } from "neverthrow";
 import { alphabetical } from "radashi";
 
 import { type Session } from "../schemas/session";
@@ -17,6 +18,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { TOOLS_FOR_MODEL_OUTPUT } from "../tools/all";
 import { ChatReads } from "./chat-reads";
 import { shownTitle } from "./chat/shown-title";
+import { isDeveloperNotePart } from "./data-part-visibility";
 import { isToolPart } from "./is-tool-part";
 import { getUsageSummaryFromMessages } from "./usage-summary-compute";
 import { utcStamp } from "./utc-stamp";
@@ -117,6 +119,7 @@ export function buildSessionFrontMatter(
 const TASK_STARTS_HEADING = "## Task starts here";
 
 export async function getSessionMarkdown({
+  developerNotes = false,
   frontMatter,
   includeContextMessages = true,
   inherited = true,
@@ -124,6 +127,12 @@ export async function getSessionMarkdown({
   sessionId,
   chatId,
 }: {
+  /**
+   * The parts kept for a developer alone, such as the note a step's request
+   * went out with, for an export a developer reads. An agent reading a
+   * transcript would take such a note as said to it.
+   */
+  developerNotes?: boolean;
   frontMatter?: Record<string, unknown>;
   includeContextMessages?: boolean;
   /**
@@ -146,9 +155,18 @@ export async function getSessionMarkdown({
     inherited,
     sessionId,
   });
-  if (session.isErr() || messages.isErr()) {
+  const developerHistory = developerNotes
+    ? await ChatReads.developerHistory({ chatId, sessionId })
+    : ok([]);
+  if (session.isErr() || messages.isErr() || developerHistory.isErr()) {
     throw new Error(`Session ${sessionId} not found`);
   }
+  const developerParts = new Map(
+    developerHistory.value.map((message) => [
+      message.id,
+      message.parts.filter(isDeveloperNotePart),
+    ]),
+  );
   let ownMessageIds: Set<string> | undefined;
   if (markInherited && session.value.parentId) {
     const own = await ChatReads.messageIds({ chatId, sessionId });
@@ -166,7 +184,17 @@ export async function getSessionMarkdown({
         session.value.title,
         messages.value.find((message) => message.role === "user"),
       ),
-      messages: messages.value,
+      messages: messages.value.map((message) => {
+        const notes = developerParts.get(message.id) ?? [];
+        return notes.length === 0
+          ? message
+          : {
+              ...message,
+              parts: [...message.parts, ...notes].toSorted((a, b) =>
+                a.metadata.id < b.metadata.id ? -1 : 1,
+              ),
+            };
+      }),
     },
     { frontMatter, includeContextMessages, ownMessageIds },
   );
@@ -958,6 +986,17 @@ function renderPersistedAssistantParts(
         title: part.title,
         type: "document",
       });
+      continue;
+    }
+    if (part.type === "data-requestNote") {
+      lines.push(
+        "",
+        `### Request Note: ${part.data.kind}`,
+        "",
+        "*Sent with this step's request, after the conversation above it.*",
+        "",
+        fenceText(part.data.text.trim(), "markdown"),
+      );
       continue;
     }
     if (isDataPart(part)) {

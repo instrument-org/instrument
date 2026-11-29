@@ -385,6 +385,7 @@ export async function generateReport({
     claimedDirs.add(relativeDir);
 
     const markdown = await getSessionMarkdown({
+      developerNotes: true,
       includeContextMessages,
       sessionId: rootSession.id,
       chatId,

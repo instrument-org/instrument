@@ -125,6 +125,7 @@ if (!rootSession) {
 }
 
 const markdown = await getSessionMarkdown({
+  developerNotes: true,
   frontMatter: {
     chat: chatAddressOf(chatId),
     source: dir,

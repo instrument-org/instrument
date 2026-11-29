@@ -70,6 +70,7 @@ export function parseTranscript(file) {
         at: t(m[3]),
         line: i + 1,
         calls: [],
+        notes: [],
       });
     } else if (
       (m = l.match(
@@ -93,6 +94,12 @@ export function parseTranscript(file) {
       };
       step?.calls.push(call);
       push(call);
+    } else if ((m = l.match(/^### Request Note: (\S+)/))) {
+      // The note this step's request went out with, which the model read and
+      // the conversation never shows.
+      const step = events.findLast((e) => e.kind === "step");
+      step?.notes.push(m[1]);
+      push({ kind: "note", note: m[1], line: i + 1, step });
     } else if ((m = l.match(/^### Tool Result (\d+): (\S+)/))) {
       const call = events.findLast((e) => e.kind === "call" && e.n === +m[1]);
       const r = { kind: "result", n: +m[1], name: m[2], line: i + 1, call };

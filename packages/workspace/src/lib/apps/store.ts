@@ -1,14 +1,20 @@
-import { APP_NAME } from "@instrument-org/shared";
+import { APP_NAME, WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { err, ok, type Result } from "neverthrow";
 import { createHash } from "node:crypto";
+import path from "node:path";
 import { omit } from "radashi";
 import { z } from "zod";
 
 import { type DeviceId, DeviceIdSchema } from "../records/device-id";
 import { heldStore, type WorkspacePlace } from "../synced-store/held-stores";
-import { type SyncedStore } from "../synced-store/synced-store";
+import {
+  openSyncedStore,
+  type SyncedStore,
+} from "../synced-store/synced-store";
 import { type SyncedOp } from "../synced-store/synced-record";
 import { macAppNamed } from "../mac-apps/apps";
+import { getWorkspaceConfig } from "../workspace-config";
+import { publisher } from "../../rpc/publisher";
 import { APP_COMMAND } from "../../model-text/commands/app-command";
 import { macAppGuide } from "../../model-text/guides/mac-app-guide";
 import {
@@ -40,6 +46,12 @@ import { isXApp } from "./x-site";
  * `instrument app` command, the Apps page, the launch that takes in the
  * folders earlier builds kept, and a Grok plan sign-in, which sets up X
  * where no app is on its site (`grokPlanSignedInHere`).
+ *
+ * A new app starts in this computer's own store (`localAppsStore`), of the
+ * same shape and never synced, and moves to the workspace's once it
+ * connects (`shareConnectedApp`), so one set up and left before connecting
+ * reaches no other computer. Every read here looks in both, the workspace's
+ * first, so an app is found by its slug wherever it is.
  */
 
 /** The store's file name, before `.jsonl`. */
@@ -48,6 +60,7 @@ const APPS_DOMAIN = "apps";
 const APP_PREFIX = "app/";
 const ICON_PREFIX = "icon/";
 const SIGN_IN_PREFIX = "sign-in/";
+const TO_SET_UP_PREFIX = "to-set-up/";
 
 /**
  * An app's value in the store. Loose, so a field a newer build adds goes
@@ -71,6 +84,8 @@ const AppIconValueSchema = z.object({
 export type AppIconValue = z.output<typeof AppIconValueSchema>;
 
 export interface AppInfo {
+  /** Kept on this computer alone: set up here and not connected yet. */
+  local?: true;
   manifest: AppManifest;
   /** What the connection record is pinned to: the manifest as the store has it. */
   manifestHash: string;
@@ -89,26 +104,74 @@ export function appsStore(place?: WorkspacePlace): Promise<SyncedStore> {
   return heldStore(APPS_DOMAIN, place);
 }
 
+/** This computer's own stores, by folder, each opened on first use. */
+const localStores = new Map<string, Promise<SyncedStore>>();
+
+/**
+ * This computer's own apps store, in the workspace's machine folder: the
+ * apps set up here that have not connected yet, and the services the person
+ * means to set up here (`to-set-up/<service>`). Only this computer writes
+ * it and no other reads it, so nothing in it is watched.
+ */
+export function localAppsStore(): Promise<SyncedStore> {
+  const { deviceId, workspaceMachineDir } = getWorkspaceConfig();
+  const devicesDir = path.join(
+    workspaceMachineDir,
+    WORKSPACE_MACHINE_ENTRIES.localApps,
+  );
+  let store = localStores.get(devicesDir);
+  if (!store) {
+    store = openSyncedStore({
+      device: deviceId,
+      devicesDir,
+      domain: APPS_DOMAIN,
+      watch: false,
+    });
+    localStores.set(devicesDir, store);
+    // A store that failed to open is opened again by the next caller.
+    store.catch(() => {
+      if (localStores.get(devicesDir) === store) {
+        localStores.delete(devicesDir);
+      }
+    });
+  }
+  return store;
+}
+
+/**
+ * The store that has the app: the workspace's, or this computer's own while
+ * the app has not connected.
+ */
+async function storeHolding(slug: AppSlug): Promise<SyncedStore | undefined> {
+  const workspace = await appsStore();
+  if (workspace.get(appKey(slug)) !== undefined) {
+    return workspace;
+  }
+  const local = await localAppsStore();
+  return local.get(appKey(slug)) === undefined ? undefined : local;
+}
+
+/** Whether the app is this computer's alone, set up here and not connected yet. */
+export async function isLocalApp(slug: AppSlug): Promise<boolean> {
+  return (await storeHolding(slug)) === (await localAppsStore());
+}
+
 /**
  * Makes the changes `make` answers for the store as it is, after every write
- * asked for before it has landed.
+ * asked for before it has landed: the workspace's store unless `into` names
+ * this computer's.
  */
 async function writeApps<T>(
   make: (store: SyncedStore) => { ops: SyncedOp[]; result: T },
+  into?: SyncedStore,
 ): Promise<T> {
-  const store = await appsStore();
+  const store = into ?? (await appsStore());
   return store.exclusive(async () => {
     await store.caughtUp();
     const { ops, result } = make(store);
     await store.apply(ops);
     return result;
   });
-}
-
-/** Makes changes that do not depend on what the store has. */
-async function setKeys(ops: SyncedOp[]): Promise<void> {
-  const store = await appsStore();
-  await store.exclusive(() => store.apply(ops));
 }
 
 function appValueOf(value: unknown): AppValue | undefined {
@@ -165,10 +228,21 @@ export async function listApps(): Promise<{
   apps: AppInfo[];
   invalid: { message: string; slug: string }[];
 }> {
-  const store = await appsStore();
+  const workspace = await appsStore();
+  const local = await localAppsStore();
   const apps: AppInfo[] = [];
   const invalid: { message: string; slug: string }[] = [];
-  for (const [key, raw] of store.entries(APP_PREFIX)) {
+  const entries = [
+    ...[...workspace.entries(APP_PREFIX)].map(
+      ([key, raw]) => [key, raw, false] as const,
+    ),
+    // One the workspace has too, set up on another computer meanwhile, is
+    // the workspace's.
+    ...[...local.entries(APP_PREFIX)].flatMap(([key, raw]) =>
+      workspace.get(key) === undefined ? [[key, raw, true] as const] : [],
+    ),
+  ];
+  for (const [key, raw, isLocal] of entries) {
     const slug = key.slice(APP_PREFIX.length);
     const value = appValueOf(raw);
     if (!value) {
@@ -177,7 +251,10 @@ export async function listApps(): Promise<{
     }
     const read = readValue(slug, value);
     if (read.kind === "app") {
-      apps.push(appInfoOf(value.name, read.app));
+      apps.push({
+        ...appInfoOf(value.name, read.app),
+        ...(isLocal && { local: true as const }),
+      });
     } else if (read.kind === "invalid") {
       invalid.push({ message: read.message, slug });
     }
@@ -202,7 +279,8 @@ export async function loadApp(
     });
   }
   const slug = slugResult.data;
-  const value = appValueOf((await appsStore()).get(appKey(slug)));
+  const store = await storeHolding(slug);
+  const value = appValueOf(store?.get(appKey(slug)));
   if (!value) {
     return err({
       message: `No app is "${slug}". \`${APP_COMMAND.name} list\` lists the apps set up here.`,
@@ -211,7 +289,10 @@ export async function loadApp(
   }
   const read = readValue(slug, value);
   return read.kind === "app"
-    ? ok(appInfoOf(value.name, read.app))
+    ? ok({
+        ...appInfoOf(value.name, read.app),
+        ...(store === (await localAppsStore()) && { local: true as const }),
+      })
     : err({
         message:
           read.kind === "invalid" ? read.message : `"${slug}" is not an app.`,
@@ -221,7 +302,7 @@ export async function loadApp(
 
 /** The app's guide, or nothing where it has none. */
 export async function readAppGuide(slug: AppSlug): Promise<null | string> {
-  const value = appValueOf((await appsStore()).get(appKey(slug)));
+  const value = appValueOf((await storeHolding(slug))?.get(appKey(slug)));
   const guide = value?.guide.trim() ?? "";
   return guide === "" ? null : `${guide}\n`;
 }
@@ -233,27 +314,30 @@ export async function readAppGuide(slug: AppSlug): Promise<null | string> {
 export async function readAppSetup(
   slug: AppSlug,
 ): Promise<Record<string, unknown> | undefined> {
-  return appValueOf((await appsStore()).get(appKey(slug)))?.setup;
+  return appValueOf((await storeHolding(slug))?.get(appKey(slug)))?.setup;
 }
 
 /** Writes the app's guide, keeping everything else about it. */
 export async function writeAppGuide(slug: AppSlug, guide: string) {
-  await writeApps((store) => {
-    const value = appValueOf(store.get(appKey(slug)));
-    if (!value) {
-      throw new Error(`No app is "${slug}", so there is no guide to write.`);
-    }
-    return {
-      ops: [
-        {
-          key: appKey(slug),
-          t: "set",
-          value: { ...value, guide: guide.trim() },
-        },
-      ],
-      result: undefined,
-    };
-  });
+  await writeApps(
+    (store) => {
+      const value = appValueOf(store.get(appKey(slug)));
+      if (!value) {
+        throw new Error(`No app is "${slug}", so there is no guide to write.`);
+      }
+      return {
+        ops: [
+          {
+            key: appKey(slug),
+            t: "set",
+            value: { ...value, guide: guide.trim() },
+          },
+        ],
+        result: undefined,
+      };
+    },
+    await storeHolding(slug),
+  );
 }
 
 /**
@@ -265,31 +349,34 @@ export async function writeAppSetup(
   slug: AppSlug,
   setup: Record<string, unknown>,
 ): Promise<AppManifest> {
-  return writeApps((store) => {
-    const value = appValueOf(store.get(appKey(slug)));
-    if (!value) {
-      throw new Error(`No app is "${slug}", so there is no setup to write.`);
-    }
-    const read = appFileOf(
-      { ...omit(setup, ["id"]), id: slug },
-      { guide: value.guide, what: "The setup" },
-    );
-    if (read.kind !== "app") {
-      throw new Error(
-        read.kind === "invalid" ? read.message : "the setup names no app.",
+  return writeApps(
+    (store) => {
+      const value = appValueOf(store.get(appKey(slug)));
+      if (!value) {
+        throw new Error(`No app is "${slug}", so there is no setup to write.`);
+      }
+      const read = appFileOf(
+        { ...omit(setup, ["id"]), id: slug },
+        { guide: value.guide, what: "The setup" },
       );
-    }
-    return {
-      ops: [
-        {
-          key: appKey(slug),
-          t: "set",
-          value: appValue({ app: read.app, kept: value, name: value.name }),
-        },
-      ],
-      result: read.app.manifest,
-    };
-  });
+      if (read.kind !== "app") {
+        throw new Error(
+          read.kind === "invalid" ? read.message : "the setup names no app.",
+        );
+      }
+      return {
+        ops: [
+          {
+            key: appKey(slug),
+            t: "set",
+            value: appValue({ app: read.app, kept: value, name: value.name }),
+          },
+        ],
+        result: read.app.manifest,
+      };
+    },
+    await storeHolding(slug),
+  );
 }
 
 /**
@@ -420,6 +507,16 @@ export async function writeApp({
   replacesGuide?: boolean;
   slug: AppSlug;
 }): Promise<string> {
+  // An app already in the workspace's store is written there; a new one
+  // waits in this computer's own until it connects.
+  const workspace = await appsStore();
+  const local = await localAppsStore();
+  const into = workspace.get(appKey(slug)) === undefined ? local : workspace;
+  const other = into === local ? workspace : local;
+  const takenElsewhere = [...other.entries(APP_PREFIX)].flatMap(
+    ([key, value]) =>
+      key === appKey(slug) ? [] : [appValueOf(value)?.name ?? ""],
+  );
   return writeApps((store) => {
     const here = appValueOf(store.get(appKey(slug)));
     // Keys of the old setup this build reads are the new manifest's to say,
@@ -427,9 +524,12 @@ export async function writeApp({
     const kept = Object.fromEntries(
       Object.entries(here?.setup ?? {}).filter(([key]) => !isOwnSetupKey(key)),
     );
-    const taken = [...store.entries(APP_PREFIX)].flatMap(([key, value]) =>
-      key === appKey(slug) ? [] : [appValueOf(value)?.name ?? ""],
-    );
+    const taken = [
+      ...takenElsewhere,
+      ...[...store.entries(APP_PREFIX)].flatMap(([key, value]) =>
+        key === appKey(slug) ? [] : [appValueOf(value)?.name ?? ""],
+      ),
+    ];
     const named = here?.name ?? unusedAppName(name, taken);
     const keptGuide = here === undefined || replacesGuide ? "" : here.guide;
     return {
@@ -451,10 +551,13 @@ export async function writeApp({
       ],
       result: named,
     };
-  });
+  }, into);
 }
 
-/** Takes the app, its icon and every computer's sign-in for it out of the store. */
+/**
+ * Takes the app, its icon and every computer's sign-in for it out of the
+ * workspace's store, and out of this computer's own.
+ */
 export async function removeApp(slug: AppSlug): Promise<void> {
   await writeApps((store) => ({
     ops: [
@@ -466,6 +569,110 @@ export async function removeApp(slug: AppSlug): Promise<void> {
     ],
     result: undefined,
   }));
+  const local = await localAppsStore();
+  await writeApps(
+    () => ({
+      ops: [
+        { key: appKey(slug), t: "del" },
+        { key: appIconKey(slug), t: "del" },
+      ],
+      result: undefined,
+    }),
+    local,
+  );
+}
+
+/**
+ * Moves an app set up on this computer to the workspace's store once it
+ * connects, its icon with it, so every computer has it from then on. An app
+ * another computer put under the same slug meanwhile stays as it is: it is
+ * the workspace's, and this computer's connection, pinned to the setup it
+ * was made on, reads as changed until it is tested again.
+ */
+export async function shareConnectedApp(slug: AppSlug): Promise<void> {
+  const local = await localAppsStore();
+  const value = local.get(appKey(slug));
+  if (value === undefined) {
+    return;
+  }
+  const icon = local.get(appIconKey(slug));
+  await writeApps((store) => ({
+    ops:
+      store.get(appKey(slug)) === undefined
+        ? [
+            { key: appKey(slug), t: "set", value },
+            ...(icon === undefined
+              ? []
+              : [{ key: appIconKey(slug), t: "set" as const, value: icon }]),
+          ]
+        : [],
+    result: undefined,
+  }));
+  await writeApps(
+    () => ({
+      ops: [
+        { key: appKey(slug), t: "del" },
+        { key: appIconKey(slug), t: "del" },
+      ],
+      result: undefined,
+    }),
+    local,
+  );
+}
+
+/**
+ * The directory's services the person means to set up on this computer,
+ * by slug, oldest first: picked in setup, or put aside for later, and kept
+ * until the service is connected or the person drops it.
+ */
+export async function listServicesToSetUp(): Promise<string[]> {
+  const local = await localAppsStore();
+  return [...local.entries(TO_SET_UP_PREFIX)]
+    .map(([key, value]) => ({
+      addedAt: z.object({ addedAt: z.number() }).safeParse(value).data?.addedAt,
+      service: key.slice(TO_SET_UP_PREFIX.length),
+    }))
+    .toSorted((a, b) => (a.addedAt ?? 0) - (b.addedAt ?? 0))
+    .map(({ service }) => service);
+}
+
+/** Adds services to those the person means to set up here; one already there keeps its place. */
+export async function addServicesToSetUp(services: string[]): Promise<void> {
+  const local = await localAppsStore();
+  await writeApps(
+    (store) => ({
+      ops: services.flatMap((service) =>
+        store.get(`${TO_SET_UP_PREFIX}${service}`) === undefined
+          ? [
+              {
+                key: `${TO_SET_UP_PREFIX}${service}`,
+                t: "set" as const,
+                value: { addedAt: Date.now() },
+              },
+            ]
+          : [],
+      ),
+      result: undefined,
+    }),
+    local,
+  );
+  publisher.publish("app.updated", null);
+}
+
+/** Takes a service off those the person means to set up here. */
+export async function dropServiceToSetUp(service: string): Promise<void> {
+  const local = await localAppsStore();
+  await writeApps(
+    (store) => ({
+      ops:
+        store.get(`${TO_SET_UP_PREFIX}${service}`) === undefined
+          ? []
+          : [{ key: `${TO_SET_UP_PREFIX}${service}`, t: "del" as const }],
+      result: undefined,
+    }),
+    local,
+  );
+  publisher.publish("app.updated", null);
 }
 
 /**
@@ -545,7 +752,7 @@ export async function readAppIcon(
   slug: AppSlug,
 ): Promise<AppIconValue | undefined> {
   const parsed = AppIconValueSchema.safeParse(
-    (await appsStore()).get(appIconKey(slug)),
+    (await storeHolding(slug))?.get(appIconKey(slug)),
   );
   return parsed.success ? parsed.data : undefined;
 }
@@ -555,7 +762,10 @@ export async function writeAppIcon(
   slug: AppSlug,
   icon: AppIconValue,
 ): Promise<void> {
-  await setKeys([{ key: appIconKey(slug), t: "set", value: icon }]);
+  const store = (await storeHolding(slug)) ?? (await appsStore());
+  await store.exclusive(() =>
+    store.apply([{ key: appIconKey(slug), t: "set", value: icon }]),
+  );
 }
 
 /**
@@ -563,12 +773,12 @@ export async function writeAppIcon(
  * changes when any of it does: what a chat's agent is told an app changed by.
  */
 export async function appFingerprint(slug: AppSlug): Promise<string> {
-  const store = await appsStore();
+  const store = await storeHolding(slug);
   return createHash("sha256")
     .update(
       JSON.stringify([
-        store.get(appKey(slug)) ?? null,
-        store.get(appIconKey(slug)) ?? null,
+        store?.get(appKey(slug)) ?? null,
+        store?.get(appIconKey(slug)) ?? null,
       ]),
     )
     .digest("base64url");
@@ -597,6 +807,7 @@ async function writeManifest(
   slug: AppSlug,
   manifest: AppManifest,
 ): Promise<AppManifest> {
+  const into = await storeHolding(slug);
   await writeApps((store) => {
     const value = appValueOf(store.get(appKey(slug)));
     const read = value ? readValue(slug, value) : undefined;
@@ -617,6 +828,6 @@ async function writeManifest(
       ],
       result: undefined,
     };
-  });
+  }, into);
   return manifest;
 }

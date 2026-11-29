@@ -1,4 +1,4 @@
-import { appKey, appsStore } from "../../lib/apps/store";
+import { appKey, appsStore, localAppsStore } from "../../lib/apps/store";
 import { AppSlugSchema } from "../../lib/apps/manifest";
 
 /**
@@ -23,10 +23,14 @@ export async function seedApp(
   ]);
 }
 
-/** Takes every app and icon out of the apps store, for a test that starts with none. */
+/**
+ * Takes every app and icon out of the apps store and this computer's own,
+ * for a test that starts with none.
+ */
 export async function forgetApps(): Promise<void> {
-  const store = await appsStore();
-  await store.apply(
-    [...store.entries().keys()].map((key) => ({ key, t: "del" as const })),
-  );
+  for (const store of [await appsStore(), await localAppsStore()]) {
+    await store.apply(
+      [...store.entries().keys()].map((key) => ({ key, t: "del" as const })),
+    );
+  }
 }

@@ -11,9 +11,10 @@ import {
 import { applyServedAppCatalog, resetServedAppCatalog } from "./catalog";
 import seed from "./catalog-seed.json";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { seedApp } from "../../test/helpers/seed-app";
+import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { createMemoryAppsConfig } from "./memory-config";
 import { setUpFromDirectory } from "./set-up";
+import { recordConnection } from "./connection";
 import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
 
@@ -31,8 +32,9 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
+  await forgetApps();
 });
 
 async function manifestOf(slug: string) {
@@ -66,6 +68,7 @@ describe("setUpFromDirectory", () => {
 
   it("sets a second account up beside the first", async () => {
     await setUpFromDirectory({ slug: "notion" });
+    await recordConnection("notion", { status: "connected" });
 
     expect(await setUpFromDirectory({ slug: "notion" })).toEqual({
       kind: "set-up",
@@ -93,6 +96,7 @@ describe("setUpFromDirectory", () => {
     });
     onTestFinished(resetServedAppCatalog);
     await setUpFromDirectory({ slug: "google-drive" });
+    await recordConnection("google-drive", { status: "connected" });
     await setUpFromDirectory({ slug: "google-drive" });
 
     expect(await manifestOf("google-drive")).toMatchObject({
@@ -102,6 +106,15 @@ describe("setUpFromDirectory", () => {
     expect(await manifestOf("google-drive-2")).toMatchObject({
       service: "google-drive",
       signIn: expect.stringContaining("/AddSession?"),
+    });
+  });
+
+  it("opens an app set up here and not yet connected rather than setting up another", async () => {
+    await setUpFromDirectory({ slug: "notion" });
+
+    expect(await setUpFromDirectory({ slug: "notion" })).toEqual({
+      kind: "set-up",
+      slug: "notion",
     });
   });
 

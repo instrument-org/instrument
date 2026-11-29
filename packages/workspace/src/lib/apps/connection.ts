@@ -9,8 +9,17 @@ import { z } from "zod";
 
 import { getWorkspaceConfig } from "../workspace-config";
 import { appChanged } from "./changed";
-import { type AppManifest, type AppSlug } from "./manifest";
-import { listApps, loadApp, publishSignIn, setAppAccount } from "./store";
+import { catalogEntryForApp } from "./catalog";
+import { type AppManifest, type AppSlug, AppSlugSchema } from "./manifest";
+import {
+  dropServiceToSetUp,
+  isLocalApp,
+  listApps,
+  loadApp,
+  publishSignIn,
+  setAppAccount,
+  shareConnectedApp,
+} from "./store";
 
 /**
  * Where an app stands on this computer. `connected` is the only state a call
@@ -228,6 +237,10 @@ export async function readConnection(
  * app so every list of apps re-reads. The sites a sign-in left cookies on are
  * the exception: they are only the write that names them, so any other
  * write, connected or not, leaves none.
+ *
+ * Every way an app connects ends here, so this is where an app set up on
+ * this computer joins the workspace's store, and where its service leaves
+ * those the person meant to set up.
  */
 export async function recordConnection(
   slug: string,
@@ -256,6 +269,17 @@ export async function recordConnection(
     updatedAt: Date.now(),
   };
   await apps.connections.set(slug, next);
+  const appSlug = AppSlugSchema.safeParse(slug);
+  if (appSlug.success && next.status === "connected") {
+    await shareConnectedApp(appSlug.data);
+    const loaded = await loadApp(appSlug.data);
+    const service = loaded.isOk()
+      ? catalogEntryForApp(appSlug.data, loaded.value.manifest)?.slug
+      : undefined;
+    if (service !== undefined) {
+      await dropServiceToSetUp(service);
+    }
+  }
   await publishStanding(slug, next);
   await appChanged(slug);
   return next;
@@ -277,11 +301,19 @@ export async function publishAppSignIns(): Promise<void> {
   }
 }
 
-function publishStanding(
+/**
+ * Publishes where the app stands here, for an app in the workspace's store:
+ * one still this computer's alone is nothing the others have.
+ */
+async function publishStanding(
   slug: string,
   connection: AppConnection,
 ): Promise<void> {
-  return publishSignIn(getWorkspaceConfig().deviceId, slug, {
+  const appSlug = AppSlugSchema.safeParse(slug);
+  if (appSlug.success && (await isLocalApp(appSlug.data))) {
+    return;
+  }
+  await publishSignIn(getWorkspaceConfig().deviceId, slug, {
     ...(connection.account === undefined
       ? {}
       : { account: connection.account }),

@@ -201,6 +201,13 @@ export const WORKSPACE_MACHINE_ENTRIES = {
   actions: "actions",
   /** The local servers of connected apps, as installed. */
   appServers: "app-servers",
+  /**
+   * The apps this computer set up that have not connected yet, and the
+   * services the person means to set up here: a store shaped like the
+   * workspace's `apps` (`local-apps/<device>/apps.jsonl`), never synced. An app
+   * moves to the workspace's store once it connects.
+   */
+  localApps: "local-apps",
   /** The Chromium profiles of the app and its browser, history, page pictures, downloads. */
   browser: "browser",
   /**

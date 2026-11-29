@@ -4,15 +4,20 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { DeviceIdSchema, newDeviceId } from "../records/device-id";
+import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { getWorkspaceConfig } from "../workspace-config";
 import { workspaceLayout } from "../workspace-layout";
+import { recordConnection } from "./connection";
 import { findAppIcon, setAppIcon } from "./icon";
 import { AppManifestSchema, AppSlugSchema } from "./manifest";
 import {
+  addServicesToSetUp,
   appFingerprint,
   appKey,
   appsStore,
+  dropServiceToSetUp,
   listApps,
+  listServicesToSetUp,
   loadApp,
   publishSignIn,
   readAppGuide,
@@ -108,25 +113,64 @@ describe("listing the apps", () => {
 });
 
 describe("writing an app", () => {
-  it("lands as a line in this device's own file of the apps store", async () => {
+  it("lands in this computer's own file until it connects, then in the workspace's", async () => {
     await writeApp({
       guide: "Mine.",
       manifest: AppManifestSchema.parse(drafts),
       name: "Drafts",
       slug,
     });
-    const { deviceId, rootDir } = getWorkspaceConfig();
-    const file = path.join(
+    const { deviceId, rootDir, workspaceMachineDir } = getWorkspaceConfig();
+    // The last line naming the app: an icon can follow it.
+    const lastLine = async (file: string) =>
+      (await fs.readFile(file, "utf8"))
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as { key?: string })
+        .findLast((line) => line.key === "app/drafts");
+    const local = path.join(
+      workspaceMachineDir,
+      WORKSPACE_MACHINE_ENTRIES.localApps,
+      deviceId,
+      "apps.jsonl",
+    );
+    const shared = path.join(
       workspaceLayout(rootDir).devicesDir,
       deviceId,
       "apps.jsonl",
     );
-    const lines = (await fs.readFile(file, "utf8")).trim().split("\n");
-    expect(JSON.parse(lines.at(-1) ?? "{}")).toMatchObject({
+    const line = {
       key: "app/drafts",
       t: "set",
       value: { guide: "Mine.", name: "Drafts", setup: drafts },
+    };
+    expect(await lastLine(local)).toMatchObject(line);
+    expect((await appsStore()).get(appKey(slug))).toBeUndefined();
+    expect((await loadApp(slug))._unsafeUnwrap().local).toBe(true);
+
+    await recordConnection(slug, { status: "connected" });
+
+    expect(await lastLine(shared)).toMatchObject(line);
+    expect(await lastLine(local)).toMatchObject({
+      key: "app/drafts",
+      t: "del",
     });
+    expect((await loadApp(slug))._unsafeUnwrap().local).toBeUndefined();
+  });
+
+  it("keeps the services to set up in order, dropping one once its app connects", async () => {
+    await addServicesToSetUp(["linear", "notion"]);
+    await addServicesToSetUp(["figma"]);
+    expect(await listServicesToSetUp()).toEqual(["linear", "notion", "figma"]);
+
+    await seedApp("notion", {
+      name: "Notion",
+      setup: { type: "web", url: "https://www.notion.so" },
+    });
+    await recordConnection("notion", { status: "connected" });
+    await dropServiceToSetUp("figma");
+
+    expect(await listServicesToSetUp()).toEqual(["linear"]);
   });
 
   it("numbers the name when another app already has it", async () => {

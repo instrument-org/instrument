@@ -1,7 +1,7 @@
 import { osConventions } from "@/client/lib/utils";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppsHome, CatalogTile } from "./apps-home";
 
@@ -13,8 +13,10 @@ const served = vi.hoisted(() => ({
   apps: [] as unknown[],
   catalog: [] as unknown[],
   connect: vi.fn(),
+  dropToSetUp: vi.fn(),
   fromBrowser: [] as { host: string; slug: string }[],
   onThisMac: [] as { icon?: string; slug: string }[],
+  toSetUp: [] as string[],
 }));
 vi.mock("@/client/rpc/client", () => {
   const live = (key: string, read: () => unknown) => ({
@@ -29,6 +31,9 @@ vi.mock("@/client/rpc/client", () => {
             queryFn: () => [],
             queryKey: ["meaning"],
           }),
+        },
+        dropToSetUp: {
+          mutationOptions: () => ({ mutationFn: served.dropToSetUp }),
         },
         fromBrowser: {
           queryOptions: ({ enabled }: { enabled: boolean }) => ({
@@ -46,7 +51,11 @@ vi.mock("@/client/rpc/client", () => {
         },
         live: {
           catalog: live("catalog", () => served.catalog),
-          list: live("list", () => ({ apps: served.apps, invalid: [] })),
+          list: live("list", () => ({
+            apps: served.apps,
+            invalid: [],
+            toSetUp: served.toSetUp,
+          })),
         },
       },
     },
@@ -325,5 +334,63 @@ describe("AppsHome on this computer", () => {
       expect(queryClient.getQueryState(["onThisMac"])?.status).toBe("success");
     });
     expect(screen.queryByText(heading)).toBeNull();
+  });
+});
+
+describe("AppsHome services to set up", () => {
+  const slack: typeof figma = {
+    ...figma,
+    category: "tasks",
+    domain: "slack.com",
+    name: "Slack",
+    slug: "slack",
+    tagline: "Channels and messages.",
+  };
+  beforeEach(() => {
+    served.catalog = [figma, slack];
+    served.dropToSetUp.mockClear();
+    served.fromBrowser = [];
+    served.onThisMac = [{ icon: "icon://slack-app", slug: "slack" }];
+    served.toSetUp = ["slack"];
+  });
+  afterEach(() => {
+    served.toSetUp = [];
+  });
+
+  it("lists a service put aside under To set up alone, and leaves its app waiting here out of Your apps", async () => {
+    served.apps = [
+      {
+        local: true,
+        name: "Slack",
+        service: "slack",
+        slug: "slack",
+        status: "needs-sign-in",
+        type: "web",
+      },
+    ];
+    const onOpenApp = vi.fn();
+    renderWithProviders(<AppsHome onOpenApp={onOpenApp} />);
+
+    await screen.findByText("To set up");
+    expect(
+      screen.queryByText(`On this ${osConventions().computerKind}`),
+    ).toBeNull();
+    expect(screen.queryByText("Your apps")).toBeNull();
+    // The first is the row; the directory's tile for Slack follows it.
+    const [row] = screen.getAllByRole("button", {
+      name: /Channels and messages/,
+    });
+    if (!row) {
+      throw new Error("no row for Slack");
+    }
+    fireEvent.click(row);
+    expect(onOpenApp).toHaveBeenCalledWith("slack");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove Slack from list" }),
+    );
+    await waitFor(() => {
+      expect(served.dropToSetUp).toHaveBeenCalled();
+    });
+    expect(served.dropToSetUp.mock.calls[0]?.[0]).toEqual({ service: "slack" });
   });
 });

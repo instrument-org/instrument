@@ -1,5 +1,6 @@
 import { useDecisionModelAvailable } from "@/client/hooks/use-decision";
 import { FieldKeys } from "@/client/components/field-keys";
+import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { Button } from "@/client/components/ui/button";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { AppIcon } from "@/client/components/window/app-icon";
@@ -23,7 +24,8 @@ import {
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { useQuery } from "@tanstack/react-query";
+import { XIcon } from "@phosphor-icons/react/X";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ComponentProps, useDeferredValue, useRef, useState } from "react";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
@@ -84,6 +86,7 @@ export function AppsHome({ onOpenApp }: { onOpenApp: (slug: string) => void }) {
     own,
     popular,
     rest,
+    toSetUp,
   } = useDirectory();
   const [query, setQuery] = useState("");
 
@@ -130,8 +133,18 @@ export function AppsHome({ onOpenApp }: { onOpenApp: (slug: string) => void }) {
     setQuery("");
   };
   const { connect } = useConnectFromDirectory();
-  const fromBrowser = useFromBrowser(listed, mineOf, listData !== undefined);
-  const onThisMac = useOnThisMac(listed, mineOf, listData !== undefined);
+  // A service put aside to set up is listed there alone.
+  const isPutAside = (entry: CatalogEntry) =>
+    toSetUp.some((each) => each.slug === entry.slug);
+  const fromBrowser = useFromBrowser(
+    listed,
+    mineOf,
+    listData !== undefined,
+  ).filter(({ entry }) => !isPutAside(entry));
+  const onThisMac = useOnThisMac(listed, mineOf, listData !== undefined).filter(
+    ({ entry }) => !isPutAside(entry),
+  );
+  const dropToSetUp = useMutation(rpcClient.apps.dropToSetUp.mutationOptions());
   const tileFor = (entry: CatalogEntry) => (
     <CatalogTile
       entry={entry}
@@ -372,6 +385,25 @@ export function AppsHome({ onOpenApp }: { onOpenApp: (slug: string) => void }) {
               </div>
             </PageSection>
           ) : null}
+          {typed === "" && toSetUp.length > 0 ? (
+            <PageSection title="To set up">
+              <div className="divide-y divide-border rounded-xl bg-card shadow-xs">
+                {toSetUp.map((entry) => (
+                  <SuggestionRow
+                    entry={entry}
+                    key={entry.slug}
+                    line={entry.tagline}
+                    onOpen={() => {
+                      onOpenApp(entry.slug);
+                    }}
+                    onRemove={() => {
+                      dropToSetUp.mutate({ service: entry.slug });
+                    }}
+                  />
+                ))}
+              </div>
+            </PageSection>
+          ) : null}
           {typed === "" && onThisMac.length > 0 ? (
             <PageSection title={`On this ${osConventions().computerKind}`}>
               <div className="divide-y divide-border rounded-xl bg-card shadow-xs">
@@ -512,7 +544,9 @@ function useDirectory() {
   const catalog = useQuery(
     rpcClient.apps.live.catalog.experimental_liveOptions(),
   ).data;
-  const apps = list?.apps ?? NO_APPS;
+  // One set up here and not connected yet is the service's page's alone, so
+  // its rows and tiles keep offering the service.
+  const apps = (list?.apps ?? NO_APPS).filter((app) => app.local !== true);
   // Connected first, since theirs are the fronts worth opening; the ones
   // still being set up follow, each saying what it waits for.
   const own = [
@@ -553,6 +587,12 @@ function useDirectory() {
       mineOf(entry).length === 0,
   );
   const rest = more.filter((entry) => entry.tier !== "featured");
+  // Put aside to set up here, in the order the person put them there, while
+  // nothing of the service is connected.
+  const toSetUp = (list?.toSetUp ?? []).flatMap((slug) => {
+    const entry = listed.find((candidate) => candidate.slug === slug);
+    return entry !== undefined && mineOf(entry).length === 0 ? [entry] : [];
+  });
   const categories = APP_CATEGORIES.filter(({ id }) =>
     rest.some((entry) => entry.category === id),
   );
@@ -567,6 +607,7 @@ function useDirectory() {
     own,
     popular,
     rest,
+    toSetUp,
   };
 }
 
@@ -630,18 +671,26 @@ function SuggestionRow({
   icon,
   line,
   onOpen,
+  onRemove,
 }: {
   entry: CatalogEntry;
   /** Drawn in place of the directory's icon for the service. */
   icon?: string;
   line: string;
   onOpen: () => void;
+  /** Takes the row off the list, for one the person put there. */
+  onRemove?: () => void;
 }) {
   const href = `/apps/${entry.slug}`;
   const { onContextMenu, opening } = useOpenGestures({ href, kind: "screen" });
-  return (
+  const row = (
     <button
-      className="flex w-full items-center gap-3 p-4 text-left first:rounded-t-xl last:rounded-b-xl hover:bg-muted/50"
+      className={cn(
+        "flex w-full items-center gap-3 p-4 text-left",
+        onRemove
+          ? "min-w-0 flex-1"
+          : "first:rounded-t-xl last:rounded-b-xl hover:bg-muted/50",
+      )}
       {...opening(onOpen)}
       onContextMenu={onContextMenu}
       onPointerDown={(event) => {
@@ -663,8 +712,29 @@ function SuggestionRow({
           {line}
         </span>
       </span>
-      <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" />
+      {onRemove ? null : (
+        <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" />
+      )}
     </button>
+  );
+  if (!onRemove) {
+    return row;
+  }
+  return (
+    <div className="group/row flex items-center pr-3 first:rounded-t-xl last:rounded-b-xl hover:bg-muted/50">
+      {row}
+      <ToolbarTooltip label="Remove from list">
+        <Button
+          aria-label={`Remove ${entry.name} from list`}
+          className="size-7 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
+          onClick={onRemove}
+          size="icon-sm"
+          variant="ghost"
+        >
+          <XIcon />
+        </Button>
+      </ToolbarTooltip>
+    </div>
   );
 }
 

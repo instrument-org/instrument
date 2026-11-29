@@ -49,8 +49,11 @@ import {
   catalogKeyHelp,
   getAppCatalog,
   isMcpManifest,
+  addServicesToSetUp,
+  dropServiceToSetUp,
   listApps,
   listMcpTools,
+  listServicesToSetUp,
   loadApp,
   nameAppAccount,
   pendingMcpOAuthSlug,
@@ -169,6 +172,8 @@ const AppListItemBaseSchema = z.object({
   hasCredential: z.boolean(),
   /** The keys its setup asks for, in its order, with what may be shown of the one saved. */
   keys: z.array(AppKeySchema),
+  /** Set up on this computer and not connected yet: no other computer has it, and Your apps leaves it out. */
+  local: z.boolean().optional(),
   /** The signed-in web app, for the page's primary action. */
   home: z.string().optional(),
   /** The app's own icon, else its Mac app's for a local server that drives one, else the directory's; drawn in place of the site's. */
@@ -348,6 +353,8 @@ function withService(service: string | undefined): { service?: string } {
 const AppListSchema = z.object({
   apps: z.array(AppListItemSchema),
   invalid: z.array(z.object({ message: z.string(), slug: z.string() })),
+  /** The directory's services the person means to set up on this computer, oldest first. */
+  toSetUp: z.array(z.string()),
 });
 
 const list = base.output(AppListSchema).handler(async () => {
@@ -370,6 +377,7 @@ const list = base.output(AppListSchema).handler(async () => {
             : { elsewhere: elsewhereClause }),
           hasCredential: getAppCredentials(app.slug).length > 0,
           keys: shownKeys(app.slug, app.manifest),
+          ...(app.local && { local: true }),
           home: appHomeFor(app.slug, app.manifest),
           ...(await iconFor(app)),
           name: app.name,
@@ -424,6 +432,7 @@ const list = base.output(AppListSchema).handler(async () => {
       }),
     ),
     invalid,
+    toSetUp: await listServicesToSetUp(),
   };
 });
 
@@ -1369,6 +1378,20 @@ const remove = base
     await appChanged(input.slug);
   });
 
+/** Puts services aside to set up on this computer later, as setup's app step does. */
+const addToSetUp = base
+  .input(z.object({ services: z.array(z.string()) }))
+  .handler(async ({ input }) => {
+    await addServicesToSetUp(input.services);
+  });
+
+/** Takes a service off those put aside to set up later. */
+const dropToSetUp = base
+  .input(z.object({ service: z.string() }))
+  .handler(async ({ input }) => {
+    await dropServiceToSetUp(input.service);
+  });
+
 /** The red/green loop, from the app's page. */
 const test = base
   .input(z.object({ slug: AppSlugSchema }))
@@ -1382,6 +1405,7 @@ const test = base
   });
 
 export const apps = {
+  addToSetUp,
   allow,
   cancelOAuth,
   catalogByMeaning,
@@ -1389,6 +1413,7 @@ export const apps = {
   connectBannerShown,
   disconnect,
   dismiss,
+  dropToSetUp,
   fromBrowser,
   inspect,
   list,

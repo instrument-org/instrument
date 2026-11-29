@@ -67,6 +67,16 @@ export async function setUpFromDirectory({
   if (already) {
     return { kind: "set-up", slug: already.slug };
   }
+  // One set up on this computer and left before it connected is taken up
+  // again, rather than joined by a second.
+  const waiting = present.find(
+    (app) =>
+      app.local === true &&
+      catalogEntryForApp(app.slug, app.manifest)?.slug === entry.slug,
+  );
+  if (waiting) {
+    return { kind: "set-up", slug: waiting.slug };
+  }
   const fields = serviceManifestFields(entry, {
     anotherAccount: present.some(
       (app) => catalogEntryForApp(app.slug, app.manifest)?.slug === entry.slug,

@@ -68,6 +68,13 @@ export function useSetUpThenSignIn({
           stop();
           onNeedsAgent?.();
         } else if (result.slug !== slug) {
+          // An app of the service already waiting here, or another
+          // account's: its own page starts the sign-in this press asked for.
+          if (startsIn !== undefined) {
+            setSignInsDue((current) =>
+              new Map(current).set(result.slug, startsIn),
+            );
+          }
           stop();
           openScreen(`/apps/${result.slug}`);
         }

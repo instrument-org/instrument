@@ -106,77 +106,79 @@ describe("bookmarks a window asks for before they are read", () => {
   it.skipIf(process.platform === "win32")(
     "are none, marked loading, and a change waits for the read",
     async () => {
-    main.folder = fs.realpathSync(
-      fs.mkdtempSync(path.join(os.tmpdir(), "bookmarks-held-")),
-    );
-    const { devicesDir } = workspaceLayout(main.folder);
-    const { bytes, name } = await anotherDevicesFile();
-    // The other device's file a FIFO, so reading it waits until it is
-    // written, as a synced folder's file can after a restart. Opening waits
-    // on another device's file for 10 s at most, far longer than this holds
-    // it; this device's own file would hold it for good, but every write
-    // after the read goes to it.
-    const fifo = path.join(devicesDir, THERE, name);
-    fs.mkdirSync(path.dirname(fifo), { recursive: true });
-    execFileSync("mkfifo", [fifo]);
-    cleanUp = () => {
-      endWaitingRead(fifo);
-      fs.rmSync(main.folder, { force: true, recursive: true });
-    };
-    const ownFile = path.join(devicesDir, HERE, name);
+      main.folder = fs.realpathSync(
+        fs.mkdtempSync(path.join(os.tmpdir(), "bookmarks-held-")),
+      );
+      const { devicesDir } = workspaceLayout(main.folder);
+      const { bytes, name } = await anotherDevicesFile();
+      // The other device's file a FIFO, so reading it waits until it is
+      // written, as a synced folder's file can after a restart. Opening waits
+      // on another device's file for 10 s at most, far longer than this holds
+      // it; this device's own file would hold it for good, but every write
+      // after the read goes to it.
+      const fifo = path.join(devicesDir, THERE, name);
+      fs.mkdirSync(path.dirname(fifo), { recursive: true });
+      execFileSync("mkfifo", [fifo]);
+      cleanUp = () => {
+        endWaitingRead(fifo);
+        fs.rmSync(main.folder, { force: true, recursive: true });
+      };
+      const ownFile = path.join(devicesDir, HERE, name);
 
-    serveBookmarks();
-    const opening = openBookmarks(HERE);
-    const load = () => {
-      const event: { returnValue?: unknown } = {};
-      main.handlers.get(BOOKMARKS_CHANNEL.load)?.(event);
-      return event.returnValue as BookmarksSnapshot;
-    };
-    expect(load()).toEqual({
-      acks: {},
-      bookmarks: [],
-      folders: [],
-      loading: true,
-    });
+      serveBookmarks();
+      const opening = openBookmarks(HERE);
+      const load = () => {
+        const event: { returnValue?: unknown } = {};
+        main.handlers.get(BOOKMARKS_CHANNEL.load)?.(event);
+        return event.returnValue as BookmarksSnapshot;
+      };
+      expect(load()).toEqual({
+        acks: {},
+        bookmarks: [],
+        folders: [],
+        loading: true,
+      });
 
-    const batch: BookmarkOpBatch = {
-      client: "window",
-      ops: [
-        {
-          bookmark: {
-            id: "new",
-            order: 1,
-            title: "New",
-            url: "https://new.example/",
+      const batch: BookmarkOpBatch = {
+        client: "window",
+        ops: [
+          {
+            bookmark: {
+              id: "new",
+              order: 1,
+              title: "New",
+              url: "https://new.example/",
+            },
+            type: "add",
           },
-          type: "add",
-        },
-      ],
-      seq: 1,
-    };
-    let isApplied = false;
-    const applying = Promise.resolve(
-      main.handlers.get(BOOKMARKS_CHANNEL.apply)?.({}, batch),
-    ).then(() => {
-      isApplied = true;
-    });
-    await sleep(300);
-    // Held: nothing written, nothing told, the read still waiting.
-    expect(isApplied).toBe(false);
-    expect(fs.existsSync(ownFile)).toBe(false);
-    expect(main.told).toEqual([]);
-    expect(load().loading).toBe(true);
+        ],
+        seq: 1,
+      };
+      let isApplied = false;
+      const applying = Promise.resolve(
+        main.handlers.get(BOOKMARKS_CHANNEL.apply)?.({}, batch),
+      ).then(() => {
+        isApplied = true;
+      });
+      await sleep(300);
+      // Held: nothing written, nothing told, the read still waiting.
+      expect(isApplied).toBe(false);
+      expect(fs.existsSync(ownFile)).toBe(false);
+      expect(main.told).toEqual([]);
+      expect(load().loading).toBe(true);
 
-    await fs.promises.writeFile(fifo, bytes);
-    await opening;
-    await applying;
+      await fs.promises.writeFile(fifo, bytes);
+      await opening;
+      await applying;
 
-    const read = load();
-    expect(read.loading).toBeUndefined();
-    expect(read.bookmarks.map((each) => each.id)).toEqual(["kept", "new"]);
-    expect(main.told.map((each) => each.bookmarks.length)).toEqual([1, 2]);
-    expect(main.told.every((each) => each.loading === undefined)).toBe(true);
-    expect(fs.readFileSync(ownFile, "utf8")).toContain("https://new.example/");
+      const read = load();
+      expect(read.loading).toBeUndefined();
+      expect(read.bookmarks.map((each) => each.id)).toEqual(["kept", "new"]);
+      expect(main.told.map((each) => each.bookmarks.length)).toEqual([1, 2]);
+      expect(main.told.every((each) => each.loading === undefined)).toBe(true);
+      expect(fs.readFileSync(ownFile, "utf8")).toContain(
+        "https://new.example/",
+      );
     },
   );
 });

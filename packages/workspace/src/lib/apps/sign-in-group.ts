@@ -39,9 +39,7 @@ function standingOf(
  * keeps. The app's own connection is its site's, which the row neither
  * asks for nor writes.
  */
-function planStanding(
-  row: CardApp,
-): SignInProgress[number]["standing"] {
+function planStanding(row: CardApp): SignInProgress[number]["standing"] {
   if (grokPlanSignedIn()) {
     return "connected";
   }

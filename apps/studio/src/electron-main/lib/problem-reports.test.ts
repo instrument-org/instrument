@@ -214,7 +214,12 @@ describe("problem reports", () => {
   it("records a freeze in development too, where its marker says the session really froze", () => {
     electronApp.isPackaged = false;
     ended({
-      freeze: { cpu: { system: 0, user: 0 }, frozenMs: 12_000, startedAt: 0, starvedMs: 0 },
+      freeze: {
+        cpu: { system: 0, user: 0 },
+        frozenMs: 12_000,
+        startedAt: 0,
+        starvedMs: 0,
+      },
     });
 
     expect(reports.listPendingProblems()).toMatchObject([

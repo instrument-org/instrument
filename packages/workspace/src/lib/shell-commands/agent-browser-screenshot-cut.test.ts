@@ -49,7 +49,9 @@ describe("cutScreenshotNote", () => {
   });
 
   it("says a screenshot as tall as one gets may stop short of the page", async () => {
-    expect(await noteFor(2560, MAX_SCREENSHOT_PIXELS)).toMatchInlineSnapshot(`"The screenshot is 16384 pixels tall, the most one has: anything of the page past that is not in it. For the rest, capture an element lower down (\`screenshot <selector>\`), scroll and capture the viewport, or \`pdf\` the page."`);
+    expect(await noteFor(2560, MAX_SCREENSHOT_PIXELS)).toMatchInlineSnapshot(
+      `"The screenshot is 16384 pixels tall, the most one has: anything of the page past that is not in it. For the rest, capture an element lower down (\`screenshot <selector>\`), scroll and capture the viewport, or \`pdf\` the page."`,
+    );
   });
 
   it("names both sides when both are at the most", async () => {

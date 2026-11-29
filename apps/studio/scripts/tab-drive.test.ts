@@ -10,7 +10,9 @@ it("names only rules the model or the driver describes", () => {
     "utf8",
   );
   const used = new Set(
-    [...run.matchAll(/(?:broke\(|rule: )"(\w+)"/g)].map(([, rule]) => rule ?? ""),
+    [...run.matchAll(/(?:broke\(|rule: )"(\w+)"/g)].map(
+      ([, rule]) => rule ?? "",
+    ),
   );
   const known = { ...modelRules(), ...APP_RULES };
   expect([...used].filter((rule) => !(rule in known))).toEqual([]);

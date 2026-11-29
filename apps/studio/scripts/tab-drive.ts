@@ -92,7 +92,11 @@ function drive(args: string[], timeoutMs = 300_000) {
   return new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => {
       child.kill();
-      reject(new Error(`studio-drive ${args[0] ?? ""} took over ${String(timeoutMs / 1000)}s`));
+      reject(
+        new Error(
+          `studio-drive ${args[0] ?? ""} took over ${String(timeoutMs / 1000)}s`,
+        ),
+      );
     }, timeoutMs);
     child.on("error", reject);
     child.on("exit", (code) => {
@@ -103,7 +107,11 @@ function drive(args: string[], timeoutMs = 300_000) {
       if (code === 0) {
         resolve(stdout);
       } else {
-        reject(new Error(`studio-drive ${args[0] ?? ""} failed: ${stderr || stdout}`));
+        reject(
+          new Error(
+            `studio-drive ${args[0] ?? ""} failed: ${stderr || stdout}`,
+          ),
+        );
       }
     });
   });
@@ -169,13 +177,16 @@ async function main() {
     );
     const run = RunSchema.parse(
       JSON.parse(
-        await drive([
-          "run",
-          path.join(STUDIO, "scripts/tab-drive-run.ts"),
-          ...WORKSPACE,
-          "--args",
-          `@${argsFile}`,
-        ], (Number(values.seconds) + 240) * 1000).catch((error: unknown) => {
+        await drive(
+          [
+            "run",
+            path.join(STUDIO, "scripts/tab-drive-run.ts"),
+            ...WORKSPACE,
+            "--args",
+            `@${argsFile}`,
+          ],
+          (Number(values.seconds) + 240) * 1000,
+        ).catch((error: unknown) => {
           const steps = fs.existsSync(progress)
             ? fs.readFileSync(progress, "utf8").trim().split("\n").slice(-5)
             : [];

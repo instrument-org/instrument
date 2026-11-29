@@ -171,7 +171,11 @@ export async function settled({
   timeoutMs = 10_000,
 }: { quietMs?: number; timeoutMs?: number } = {}) {
   const start = performance.now();
-  const before: Renders = { byComponent: new Map(byComponent), commits, fibers };
+  const before: Renders = {
+    byComponent: new Map(byComponent),
+    commits,
+    fibers,
+  };
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve, 25));
     const now = performance.now();

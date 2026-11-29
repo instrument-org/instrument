@@ -136,9 +136,9 @@ describe("the bar over a sign-in page", () => {
     renderBars();
 
     await waitFor(() => {
-      expect(mocks.startWebSignIn.mock.calls.map(([input]) => input)).toEqual(
-        [{ loadsSignIn: false, slug: "notes", tab: "tab-1" }],
-      );
+      expect(mocks.startWebSignIn.mock.calls.map(([input]) => input)).toEqual([
+        { loadsSignIn: false, slug: "notes", tab: "tab-1" },
+      ]);
     });
   });
 
@@ -262,9 +262,9 @@ describe("opening a site's sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(showTab).toHaveBeenCalledWith("tab-2");
     await waitFor(() => {
-      expect(mocks.startWebSignIn.mock.calls.map(([input]) => input)).toEqual(
-        [{ loadsSignIn: false, slug: "notes", tab: "tab-2" }],
-      );
+      expect(mocks.startWebSignIn.mock.calls.map(([input]) => input)).toEqual([
+        { loadsSignIn: false, slug: "notes", tab: "tab-2" },
+      ]);
     });
   });
 

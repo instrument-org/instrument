@@ -231,9 +231,8 @@ describe("tabsBesideLead", () => {
 });
 
 it("says the way to a file, outermost folder first", () => {
-  expect(
-    placeLines("prices.csv", ["mac-user", "Downloads"]),
-  ).toMatchInlineSnapshot(`
+  expect(placeLines("prices.csv", ["mac-user", "Downloads"]))
+    .toMatchInlineSnapshot(`
     {
       "line": "mac-user › Downloads",
       "strong": false,

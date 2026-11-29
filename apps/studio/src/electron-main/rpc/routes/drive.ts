@@ -130,7 +130,12 @@ const menuKey = driven
 
 /** Sizes the window's content, which stays wherever it is off screen. */
 const resize = driven
-  .input(z.object({ height: z.number().int().min(200), width: z.number().int().min(300) }))
+  .input(
+    z.object({
+      height: z.number().int().min(200),
+      width: z.number().int().min(300),
+    }),
+  )
   .handler(({ context, input }) => {
     context.window.setContentSize(input.width, input.height);
   });

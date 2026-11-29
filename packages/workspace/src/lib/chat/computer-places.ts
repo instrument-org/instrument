@@ -247,19 +247,21 @@ async function cloudPlaces(home: string): Promise<ComputerPlace[]> {
     process.platform === "darwin" ? await cloudStoragePlaces(home) : [];
   const fromEnvironment =
     process.platform === "win32"
-      ? await usedOneDrives([
-          process.env.OneDriveConsumer,
-          process.env.OneDriveCommercial,
-          process.env.OneDrive,
-        ]
-          .filter((folder): folder is string => Boolean(folder))
-          .map(
-            (folder): ComputerPlace => ({
-              kind: "cloud",
-              name: path.basename(folder),
-              path: folder,
-            }),
-          ))
+      ? await usedOneDrives(
+          [
+            process.env.OneDriveConsumer,
+            process.env.OneDriveCommercial,
+            process.env.OneDrive,
+          ]
+            .filter((folder): folder is string => Boolean(folder))
+            .map(
+              (folder): ComputerPlace => ({
+                kind: "cloud",
+                name: path.basename(folder),
+                path: folder,
+              }),
+            ),
+        )
       : [];
   const inHome: ComputerPlace[] = [
     { kind: "cloud", name: "Dropbox", path: path.join(home, "Dropbox") },
@@ -524,9 +526,7 @@ async function usedOneDrives(
   const used = await Promise.all(
     places.map(async (place) => {
       const names = await fs.readdir(place.path).catch(() => []);
-      return names.some((name) => !isSystemClutter(name))
-        ? place
-        : undefined;
+      return names.some((name) => !isSystemClutter(name)) ? place : undefined;
     }),
   );
   return used.filter((place) => place !== undefined);

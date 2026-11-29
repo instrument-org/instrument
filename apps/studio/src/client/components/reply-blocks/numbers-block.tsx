@@ -40,28 +40,28 @@ export function NumbersBlock({
           )}
           data-slot="numbers"
         >
-        {figures.map((figure, index) => (
-          <div className="flex min-w-0 flex-col" key={index}>
-            <dt className="text-[0.8125em] text-muted-foreground">
-              {markdown.inline(figure.label)}
-            </dt>
-            <dd
-              className={cn(
-                "mt-[0.125em]",
-                figure.isWords
-                  ? "leading-snug"
-                  : "text-[1.5em] leading-tight font-medium tracking-tight tabular-nums",
-              )}
-            >
-              {markdown.inline(figure.value)}
-            </dd>
-            {figure.note && (
-              <dd className="mt-[0.25em] text-[0.8125em] leading-snug text-muted-foreground">
-                {markdown.inline(figure.note)}
+          {figures.map((figure, index) => (
+            <div className="flex min-w-0 flex-col" key={index}>
+              <dt className="text-[0.8125em] text-muted-foreground">
+                {markdown.inline(figure.label)}
+              </dt>
+              <dd
+                className={cn(
+                  "mt-[0.125em]",
+                  figure.isWords
+                    ? "leading-snug"
+                    : "text-[1.5em] leading-tight font-medium tracking-tight tabular-nums",
+                )}
+              >
+                {markdown.inline(figure.value)}
               </dd>
-            )}
-          </div>
-        ))}
+              {figure.note && (
+                <dd className="mt-[0.25em] text-[0.8125em] leading-snug text-muted-foreground">
+                  {markdown.inline(figure.note)}
+                </dd>
+              )}
+            </div>
+          ))}
         </dl>
       </div>
       {rest.length > 0 && markdown.block(rest.join("\n"))}

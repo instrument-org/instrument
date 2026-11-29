@@ -76,9 +76,7 @@ export function NewChatProjectButton({
             aria-label={picked ? `Project: ${picked.name}` : "Project"}
             className={cn(
               "flex h-full max-w-48 min-w-0 items-center gap-1.5 rounded-full pl-2.5",
-              picked
-                ? "pr-1"
-                : "pr-2.5 hover:text-foreground",
+              picked ? "pr-1" : "pr-2.5 hover:text-foreground",
               "@max-sm/composer:w-7 @max-sm/composer:justify-center @max-sm/composer:px-0",
             )}
             type="button"

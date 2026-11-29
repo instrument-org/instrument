@@ -81,9 +81,7 @@ export function signInCookieSites({
   /** The addresses the sign-in's tabs loaded in their main frame. */
   pages: Iterable<string>;
 }): SignInCookieSite[] {
-  const own = new Set(
-    [...appAddresses, ...firstLoad].flatMap(siteOfAddress),
-  );
+  const own = new Set([...appAddresses, ...firstLoad].flatMap(siteOfAddress));
   const loaded = new Set(
     [...pages].flatMap(siteOfAddress).filter((site) => !own.has(site)),
   );

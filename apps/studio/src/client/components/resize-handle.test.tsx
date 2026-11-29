@@ -1,6 +1,14 @@
 import { ResizeHandle } from "@/client/components/resize-handle";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 // jsdom implements PointerEvent but not pointer capture; the handle only asks
 // for it and checks whether it still holds it.

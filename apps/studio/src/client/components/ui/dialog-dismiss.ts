@@ -29,7 +29,9 @@ export function shakeInPlace(element: HTMLElement) {
     return;
   }
   element.animate(
-    [0, -10, 10, -7, 7, -3, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+    [0, -10, 10, -7, 7, -3, 0].map((x) => ({
+      transform: `translateX(${x}px)`,
+    })),
     { duration: 400, easing: "ease-out" },
   );
 }

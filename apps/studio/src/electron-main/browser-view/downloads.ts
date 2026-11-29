@@ -470,7 +470,11 @@ function saveForExtension(item: DownloadItem, ask: ExtensionDownloadAsk) {
         return false;
       }
     })();
-  if (!hasFolder || ask.saveAs || (isTaken && ask.conflictAction === "prompt")) {
+  if (
+    !hasFolder ||
+    ask.saveAs ||
+    (isTaken && ask.conflictAction === "prompt")
+  ) {
     item.setSaveDialogOptions({ defaultPath: wanted });
     return trackDownload(item, null, { asked: true });
   }

@@ -70,7 +70,9 @@ export async function convertChatSettingsFiles({
   } catch (error) {
     // A workspace with no chats has none to carry; one whose chats could not
     // be listed is left whole, so the launch does not take it as done.
-    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+    if (
+      !(error instanceof Error && "code" in error && error.code === "ENOENT")
+    ) {
       converted.left.push({
         reason: String(error),
         where: path.basename(chatsDir),

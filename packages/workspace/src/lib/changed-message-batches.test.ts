@@ -36,7 +36,10 @@ function partUpdated(messageId: StoreId.Message, session = sessionId) {
 }
 
 function start(signal: AbortSignal) {
-  const batches = changedMessageBatches({ id: chatId, live: true, sessionId }, signal);
+  const batches = changedMessageBatches(
+    { id: chatId, live: true, sessionId },
+    signal,
+  );
   return { batches, first: batches.next() };
 }
 

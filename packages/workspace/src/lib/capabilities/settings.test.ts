@@ -129,9 +129,8 @@ describe("instrument settings", () => {
         title: "Block ads",
         value: { label: value, value },
       }) satisfies AppSetting;
-    expect(
-      settingsSet.text({ after: blockAds("on"), before: blockAds("off") }),
-    ).toMatchInlineSnapshot(`
+    expect(settingsSet.text({ after: blockAds("on"), before: blockAds("off") }))
+      .toMatchInlineSnapshot(`
       "Block ads is on. It was off.
       Pages already open change once reloaded."
     `);

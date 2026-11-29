@@ -69,14 +69,10 @@ const connectAppCapability = defineCapability({
       .meta({
         description: `The apps to connect: the \`id\` each was set up under with \`${APP_COMMAND.name} new\`. Every app the work needs goes in one call, one card for them all.`,
       }),
-    signedIn: z
-      .array(z.string())
-      .max(MAX_APPS_PER_CARD)
-      .optional()
-      .meta({
-        description:
-          "Web apps among `slugs` whose site you opened in a tab of this chat and saw signed in: each is recorded as signed in on this computer, with no row on the card.",
-      }),
+    signedIn: z.array(z.string()).max(MAX_APPS_PER_CARD).optional().meta({
+      description:
+        "Web apps among `slugs` whose site you opened in a tab of this chat and saw signed in: each is recorded as signed in on this computer, with no row on the card.",
+    }),
   }),
   name: "apps.connect",
   summary: "Asks the person to connect apps on one card; the turn ends on it.",

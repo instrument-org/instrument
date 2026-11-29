@@ -413,27 +413,21 @@ function Paged() {
 it.each([
   { name: "a page of older turns loads", pages: 1 },
   { name: "the last page loads and the loader goes", pages: 2 },
-])(
-  "keeps the reader's place at the very top when $name",
-  async ({ pages }) => {
-    await renderInBrowser(<Paged />);
-    await frames(100);
-    for (let page = 1; page <= pages; page++) {
-      viewport().dispatchEvent(
-        new WheelEvent("wheel", { bubbles: true, deltaY: -40 }),
-      );
-      viewport().scrollTop = 0;
-      await frames(50);
-      const reading = document.querySelector("[data-turn]");
-      const before = reading?.getBoundingClientRect().top;
-      loadOlder();
-      const seen = await frames(100);
-      // Painted in place from the first frame, without a step.
-      expect(new Set(seen.map(({ scrollTop }) => scrollTop)).size).toBe(1);
-      expect(reading?.getBoundingClientRect().top).toBeCloseTo(
-        before ?? NaN,
-        0,
-      );
-    }
-  },
-);
+])("keeps the reader's place at the very top when $name", async ({ pages }) => {
+  await renderInBrowser(<Paged />);
+  await frames(100);
+  for (let page = 1; page <= pages; page++) {
+    viewport().dispatchEvent(
+      new WheelEvent("wheel", { bubbles: true, deltaY: -40 }),
+    );
+    viewport().scrollTop = 0;
+    await frames(50);
+    const reading = document.querySelector("[data-turn]");
+    const before = reading?.getBoundingClientRect().top;
+    loadOlder();
+    const seen = await frames(100);
+    // Painted in place from the first frame, without a step.
+    expect(new Set(seen.map(({ scrollTop }) => scrollTop)).size).toBe(1);
+    expect(reading?.getBoundingClientRect().top).toBeCloseTo(before ?? NaN, 0);
+  }
+});

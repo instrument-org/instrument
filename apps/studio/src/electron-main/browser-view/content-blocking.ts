@@ -308,10 +308,7 @@ export function isBlocking() {
  * for the workspace, no agent turned it off in the page's tab, and the person
  * did not turn it off on the page's site, or on `pageSite` when given.
  */
-function isBlockingIn(
-  webContentsId: number | undefined,
-  pageSite?: string,
-) {
+function isBlockingIn(webContentsId: number | undefined, pageSite?: string) {
   if (!isBlocking()) {
     return false;
   }
@@ -320,8 +317,7 @@ function isBlockingIn(
   }
   const site = pageSite ?? pages.get(webContentsId)?.site;
   return (
-    !isExempt(webContentsId) &&
-    (site === undefined || !sitesOff().has(site))
+    !isExempt(webContentsId) && (site === undefined || !sitesOff().has(site))
   );
 }
 

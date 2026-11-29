@@ -532,7 +532,10 @@ describe("memory pressure", () => {
 
     expect(
       lines.map((line) =>
-        line.replace(/targetId=(\S+)/, (_, id: BrowserTargetId) => `page=${names.get(id)}`),
+        line.replace(
+          /targetId=(\S+)/,
+          (_, id: BrowserTargetId) => `page=${names.get(id)}`,
+        ),
       ),
     ).toMatchInlineSnapshot(`
       [
@@ -559,7 +562,9 @@ describe("memory pressure", () => {
     const { browser, closed } = makeBrowser();
     browser.memoryLevel = () => {
       const next = readings.shift() ?? "normal";
-      return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+      return next instanceof Error
+        ? Promise.reject(next)
+        : Promise.resolve(next);
     };
     const actor = createActor(windowBrowserLogic, {
       input: {

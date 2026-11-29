@@ -402,9 +402,9 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
         )(),
       )
       .catch((error: unknown) => error);
-    expect(
-      await getWorkspaceConfig().apps.connections.get(slug),
-    ).toMatchObject({ status: "needs-sign-in" });
+    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
+      { status: "needs-sign-in" },
+    );
     return String(failure);
   }
 
@@ -417,7 +417,9 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
   });
 
   it("hands a sign-in the API refuses after a refresh to the chat from a task", async () => {
-    expect(await requestRefusedAfterRefresh("task")).toMatchInlineSnapshot(`"CapabilityFailure: "outlook-refused-task" had its sign-in or key refused, so it needs the user again. Setting up and connecting apps is the chat's. End your last message with a needs fence naming the app and what it needs (set up, connected, or changed); the chat does it and sends you on."`);
+    expect(await requestRefusedAfterRefresh("task")).toMatchInlineSnapshot(
+      `"CapabilityFailure: "outlook-refused-task" had its sign-in or key refused, so it needs the user again. Setting up and connecting apps is the chat's. End your last message with a needs fence naming the app and what it needs (set up, connected, or changed); the chat does it and sends you on."`,
+    );
   });
 
   it("keeps the sign-in and names the web when the token route is down", async () => {

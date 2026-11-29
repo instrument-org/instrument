@@ -173,9 +173,7 @@ export function tabToClose(
   }
   const ref = parseAgentBrowserArgs([...args]).subArgs[2]?.value;
   return parseTabList(json)?.data.tabs.find((tab) =>
-    ref === undefined
-      ? tab.active
-      : ref === tab.targetId || ref === tab.tabId,
+    ref === undefined ? tab.active : ref === tab.targetId || ref === tab.tabId,
   )?.targetId;
 }
 

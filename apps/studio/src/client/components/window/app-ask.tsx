@@ -29,7 +29,8 @@ const RECENT_CHATS_SHOWN = 5;
  * The box on an app's page: a new chat's composer with the app already named
  * at its head, as if picked from the @ menu. What it sends starts a chat in
  * this tab, the page turning into the chat the way a new tab's box does
- * (`startChat`), filed as a new chat in this group would be.
+ * (`startChat`), filed as a new chat in this group would be, with back going
+ * to the page.
  */
 export function AppAskBox({
   inputRef,
@@ -89,7 +90,7 @@ export function AppAskBox({
           words: sending.prompt,
         };
         createDraft(draft);
-        shell.startChat(draft.id, sending, tabId);
+        shell.startChat(draft.id, sending, tabId, { fromPage: true });
         // The page comes back to this tab with an empty box.
         setWords({ key, words: "" });
       }}

@@ -268,9 +268,16 @@ export function useDrafts({
    * marked. A send that fails brings the draft back up with what it held.
    * `sentFrom` is the tab the draft was written in, which becomes its chat,
    * named by the screen sending it since a draft made in the same press is
-   * not in the tab's address yet.
+   * not in the tab's address yet. `fromPage` is for a box on a page the tab
+   * shows (Help, an app's page): the chat is then a step on in the tab's
+   * history, so back goes to the page.
    */
-  const startChat = (id: string, send: DraftSend, sentFrom: string) => {
+  const startChat = (
+    id: string,
+    send: DraftSend,
+    sentFrom: string,
+    { fromPage = false }: { fromPage?: boolean } = {},
+  ) => {
     // Read from the store rather than this render: a new chat's draft can be
     // made in the same press that sends it.
     const draft = store.get(draftsAtom).find((entry) => entry.id === id);
@@ -339,10 +346,11 @@ export function useDrafts({
         }),
       );
       // The tab the draft was written in is the chat from here, in place,
-      // where back does not go to the draft it was. Each web page the draft
+      // where back does not go to the draft it was, only to a page the box
+      // was on. Each web page the draft
       // names by its address, and no tab of its group shows, opens beside
       // it, behind (`pageToChat`).
-      turnTab(sentFrom, chatHref(chatId));
+      turnTab(sentFrom, chatHref(chatId), { push: fromPage });
       const openTabs: string[] = [];
       const chatTab = windowTabs.allTabs.find((tab) => tab.id === sentFrom);
       if (chatTab?.group !== undefined) {
@@ -408,11 +416,16 @@ export function useDrafts({
       settleSent(chatId, { isAnswered: true });
     })();
   };
-  /** A tab sent to another address in place, its history's step replaced rather than added to. */
-  const turnTab = (tabId: string, href: string) => {
+  /** A tab sent to another address in place, its history's step replaced, or with `push` a step added. */
+  const turnTab = (
+    tabId: string,
+    href: string,
+    { push = false }: { push?: boolean } = {},
+  ) => {
     const router = getGroupTabRouter(tabId);
     if (router) {
-      router.history.replace(href);
+      if (push) router.history.push(href);
+      else router.history.replace(href);
       return;
     }
     const tab = windowTabs.allTabs.find((entry) => entry.id === tabId);

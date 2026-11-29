@@ -145,6 +145,9 @@ function useAppMenu({
   };
 
   const isConnected = app.status === "connected";
+  // One of the Mac's own apps, of which a Mac has one, reaching every
+  // account added to it: there is no account of its own to name or add.
+  const isMacApp = app.type === "mcp-local" && app.bundled;
   const isBrowsable =
     isConnected && (app.type === "mcp" || app.type === "mcp-local");
 
@@ -204,7 +207,7 @@ function useAppMenu({
         </Item>
       )}
       {scope === "all" ? <Separator /> : null}
-      {scope === "page" ? null : (
+      {scope === "page" || isMacApp ? null : (
         <Item
           onSelect={() => {
             wantsToName.current = true;
@@ -213,7 +216,7 @@ function useAppMenu({
           {app.account ? "Rename account…" : "Name account…"}
         </Item>
       )}
-      {entry && scope === "all" ? (
+      {entry && scope === "all" && !isMacApp ? (
         <Item
           disabled={isConnecting}
           onSelect={() => {

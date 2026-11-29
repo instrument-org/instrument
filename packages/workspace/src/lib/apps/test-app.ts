@@ -2,7 +2,9 @@ import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME } from "@instrument-org/shared";
 
 import { APP_COMMAND } from "../../model-text/commands/app-command";
+import { macAppStatus } from "../permissions/macos";
 import { getWorkspaceConfig } from "../workspace-config";
+import { bundledMacApp } from "./mac-app";
 import {
   type AppConnection,
   isConnected,
@@ -186,6 +188,17 @@ export async function runAppTest({
   const keys = lookup.kind === "ok" ? lookup.keys : [];
   let missing: "approval" | "key" | "sign-in" | undefined;
   let keyRefused = false;
+
+  // One of the Mac's own apps answers only while macOS lets the app in,
+  // which the person can take back in System Settings at any time.
+  const macApp = bundledMacApp(app.manifest);
+  if (macApp !== undefined && (await macAppStatus(macApp)) === "denied") {
+    checks.push({
+      name: "macos",
+      ...failure(`macOS is keeping ${APP_NAME} out of ${macApp.name}.`),
+    });
+    return finish(report());
+  }
   if (app.manifest.auth.kind === "none") {
     checks.push({
       detail: "No credential required (auth kind is none).",

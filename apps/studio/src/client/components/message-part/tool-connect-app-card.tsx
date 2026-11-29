@@ -491,6 +491,8 @@ function ConnectRow({
             })}
             askedIn={askedIn}
             kind={kind}
+            {...(app?.type === "mcp-local" &&
+              app.bundled && { label: "Connect" })}
             name={row.name}
             runs={row.runs}
             slug={row.slug}

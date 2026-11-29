@@ -13,7 +13,8 @@ const skillSnap = typeof window === "undefined" ? undefined : window.snap;
 /**
  * A frame from the library state `state` (INDEX.md lists them; `<name>.dark` for dark),
  * edited by `edit($)` as the skill's snap() does, with the window's lights drawn over
- * it, since macOS draws them over the web contents and a capture has none. In Node,
+ * it, since macOS draws them over the web contents and a capture has none, unless the
+ * sidebar is hidden, when the app hides them. In Node,
  * where build.mjs checks a part, it only names the state for the build to add.
  * @param {string} state
  * @param {(($: any) => void)} [edit]
@@ -23,8 +24,19 @@ function snap(state, edit) {
     const s = __snapHost.use(state);
     return `<div class="snap" data-snap="${state}" style="width:${s.w}px;height:${s.h}px"></div>`;
   }
+  // The app hides the lights while its sidebar is hidden (inbox-toggle.tsx), which a
+  // capture shows as the toggle reading Show the sidebar.
+  let isSidebarHidden = false;
+  const drawn = skillSnap(state, ($) => {
+    try {
+      $({ role: "button", text: "Show the sidebar" });
+      isSidebarHidden = true;
+    } catch {}
+    edit?.($);
+  });
+  if (isSidebarHidden) return drawn;
   const lights = `<div aria-hidden="true" style="position:absolute;left:0;top:0;height:40px;display:flex;align-items:center;pointer-events:none;z-index:2">${trafficLights}</div>`;
-  return skillSnap(state, edit).replace(/<\/div>$/, `${lights}</div>`);
+  return drawn.replace(/<\/div>$/, `${lights}</div>`);
 }
 /** A state's size, for a frame's `w` and `h`: `{ ...snap.size("chat"), body: snap("chat") }`. */
 snap.size = (/** @type {string} */ state) => {

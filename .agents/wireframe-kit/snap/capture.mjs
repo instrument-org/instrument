@@ -983,6 +983,109 @@ export const STATES = {
       });
     },
   },
+  "tg-page-alone-no-sidebar": {
+    about: "tg-page-alone with the sidebar hidden: the page's toolbar starts at the window's left edge.",
+    themes: ["light", "dark"],
+    run: async (h) => {
+      await h.bookmarksBar(false);
+      await h.bookmarks();
+      await h.chatAlone(h.chats.pricing);
+      await h.app.words.press("Meta+n");
+      await h.app.words.omnibar.go("https://www.intercom.com/pricing");
+      await wait(800);
+      await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
+      await wait(600);
+      h.after(async () => {
+        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+        await h.oneGroup();
+      });
+    },
+  },
+  "tg-pages-strip-no-sidebar": {
+    about: "Tab groups: a new group from ⌘N of three pages (Zendesk and Intercom pricing, G2's help desk category) in one side's tab strip, G2 up, with the sidebar hidden and no side panel.",
+    themes: ["light", "dark"],
+    run: async (h) => {
+      const { omnibar, press } = h.app.words;
+      await h.bookmarksBar(false);
+      await h.bookmarks();
+      await h.chatAlone(h.chats.pricing);
+      await press("Meta+n");
+      await omnibar.go("https://www.zendesk.com/pricing");
+      await press("Meta+t");
+      await omnibar.go("https://www.intercom.com/pricing");
+      await press("Meta+t");
+      await omnibar.go("https://www.g2.com/categories/help-desk");
+      await wait(800);
+      if (await h.app.eval(`!!document.querySelector('[aria-label="Close Side Panel"]')`)) await h.app.words.button("Close Side Panel").click();
+      await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
+      await wait(600);
+      h.after(async () => {
+        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+        await h.oneGroup();
+      });
+    },
+  },
+  "tg-pages-strip-no-sidebar-narrow": {
+    about: "tg-pages-strip-no-sidebar in a window 900 by 720 with a fourth page (Wikipedia on help desks), so the strip is crowded.",
+    themes: ["light"],
+    run: async (h) => {
+      const { omnibar, press } = h.app.words;
+      await h.bookmarksBar(false);
+      await h.bookmarks();
+      await h.chatAlone(h.chats.pricing);
+      await narrowWindow(h);
+      await press("Meta+n");
+      await omnibar.go("https://www.zendesk.com/pricing");
+      await press("Meta+t");
+      await omnibar.go("https://www.intercom.com/pricing");
+      await press("Meta+t");
+      await omnibar.go("https://www.g2.com/categories/help-desk");
+      await press("Meta+t");
+      await omnibar.go("https://en.wikipedia.org/wiki/Help_desk");
+      await wait(800);
+      if (await h.app.eval(`!!document.querySelector('[aria-label="Close Side Panel"]')`)) await h.app.words.button("Close Side Panel").click();
+      await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
+      await wait(600);
+      h.after(async () => {
+        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+        await h.oneGroup();
+      });
+    },
+  },
+  "tg-chat-pages-no-sidebar": {
+    about: "tg-page-beside-chat with the sidebar hidden: the chat's head holds the toggle, the pages' strip on the right.",
+    themes: ["light"],
+    run: async (h) => {
+      const { omnibar, press } = h.app.words;
+      await h.bookmarksBar(false);
+      await h.bookmarks();
+      await h.chatAlone(h.chats.pricing);
+      await omnibar.go("https://www.zendesk.com/pricing");
+      await press("Meta+t");
+      await omnibar.go("https://www.intercom.com/pricing");
+      await wait(800);
+      if (await h.app.eval(`!!document.querySelector('[aria-label="Close Side Panel"]')`)) await h.app.words.button("Close Side Panel").click();
+      await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
+      await wait(600);
+      h.after(async () => {
+        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+      });
+    },
+  },
+  "tg-chat-alone-no-sidebar": {
+    about: "tg-chat-alone with the sidebar hidden: the chat's head starts at the window's left edge.",
+    themes: ["light"],
+    run: async (h) => {
+      await h.bookmarksBar(false);
+      await h.bookmarks();
+      await h.chatAlone(h.chats.pricing);
+      await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
+      await wait(600);
+      h.after(async () => {
+        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+      });
+    },
+  },
   "tg-bookmarks-page": {
     about: "Tab groups: a new group on the Bookmarks page (Bookmark manager): its search, the bar's bookmarks and All Bookmarks as an outline.",
     themes: ["light"],

@@ -1,10 +1,19 @@
+import { sidebarProjectAtom } from "@/client/atoms/tab-groups";
 import { useWindow } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
+import { ShellContext } from "@/client/components/window/shell-context";
+import {
+  useTabsAtom,
+  useWindowTabs,
+} from "@/client/components/window/window-tabs";
+import { createDraftAtom } from "@/client/drafts/store";
 import { appMentionToken } from "@/client/lib/app-mention";
 import { rpcClient } from "@/client/rpc/client";
 import { type SignInDestination } from "@/client/components/window/use-sign-in-landing";
 import { useMutation } from "@tanstack/react-query";
-import { atom, useSetAtom } from "jotai";
+import { atom, useAtomValue, useSetAtom, useStore } from "jotai";
+import { useContext } from "react";
+import { ulid } from "ulid";
 import { toast } from "@/client/lib/toast";
 
 /**
@@ -21,12 +30,51 @@ export const signInsDueAtom = atom<ReadonlyMap<string, SignInDestination>>(
  * Connect on a service the directory lists: set up from the directory's
  * own way in, with no conversation, and open the app's page, which starts
  * the sign-in there and then, or asks for the key. A way in the directory
- * cannot finish alone goes to the agent instead, as a request the person
- * sends, opened beside the tab it was asked from.
+ * cannot finish alone goes to the agent instead: the press already said
+ * what to ask, so a page alone in its tab turns into that chat, as its own
+ * box's send does, and anywhere else the request waits in a draft beside it.
  */
 export function useConnectFromDirectory() {
-  const { ask, openScreen } = useWindow();
-  const from = useGroupTab()?.id;
+  const { ask, chatId, openScreen } = useWindow();
+  const groupTab = useGroupTab();
+  const from = groupTab?.id;
+  const shell = useContext(ShellContext);
+  const store = useStore();
+  const createDraft = useSetAtom(createDraftAtom);
+  const windowTabs = useWindowTabs();
+  const groupProject =
+    useAtomValue(useTabsAtom()).groups?.[groupTab?.group ?? ""]?.project;
+  const askAgent = (prompt: string) => {
+    const modelURI = shell?.defaultModelURI;
+    if (
+      shell === null ||
+      modelURI === undefined ||
+      chatId !== undefined ||
+      from === undefined ||
+      windowTabs.besideOf(from) !== undefined
+    ) {
+      ask(prompt, { from });
+      return;
+    }
+    const filed = groupProject ?? store.get(sidebarProjectAtom);
+    const now = Date.now();
+    const id = ulid();
+    createDraft({
+      createdAt: now,
+      id,
+      ...(shell.projects.some((project) => project.id === filed)
+        ? { projectId: filed }
+        : {}),
+      updatedAt: now,
+      words: prompt,
+    });
+    shell.startChat(
+      id,
+      { modelChoice: shell.defaultModelChoice, modelURI, prompt },
+      from,
+      { fromPage: true },
+    );
+  };
   const setSignInsDue = useSetAtom(signInsDueAtom);
   // Settled here rather than in `mutate`'s own callbacks, which never run
   // once the pressed control is gone: a row offering a service leaves the
@@ -55,16 +103,17 @@ export function useConnectFromDirectory() {
         }
         openScreen(`/apps/${result.slug}`);
       } else {
-        ask(
+        askAgent(
           another
             ? `Connect another ${appMentionToken(entry)} account`
             : `Connect ${appMentionToken(entry)}`,
-          { from },
         );
       }
     },
   });
   return {
+    /** Asks the agent to connect what the directory cannot, as a press that set nothing up does. */
+    askAgent,
     connect: (
       entry: { name: string; slug: string },
       { another = false }: { another?: boolean } = {},

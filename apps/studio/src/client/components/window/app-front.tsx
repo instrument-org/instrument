@@ -527,9 +527,7 @@ function AppSetUp({
   name: string;
   slug: string;
 }) {
-  const { ask } = useWindow();
-  const groupTabId = useGroupTab()?.id;
-  const { connect, isConnecting } = useConnectFromDirectory();
+  const { askAgent, connect, isConnecting } = useConnectFromDirectory();
   const test = useAppTest(name);
   const openPrivacySettings = useMutation(
     rpcClient.features.openPrivacySettings.mutationOptions(),
@@ -577,7 +575,7 @@ function AppSetUp({
     kind: signInKind ?? "sign-in",
     name,
     onNeedsAgent: () => {
-      ask(`Connect ${appMentionToken({ name, slug })}`, { from: groupTabId });
+      askAgent(`Connect ${appMentionToken({ name, slug })}`);
     },
     slug,
   });

@@ -160,6 +160,8 @@ It does not cover type errors, tests in another package that import what you edi
 
 The tests are here for the agents working in this repo: they are how a change gets checked without booting the app, and people rarely read them. So they should be fast, reliable, and able to express whatever an agent needs to check. Grow them when that helps. A test that flakes, is brittle, or slows the work down is yours to fix, rewrite, or delete, as long as no real regression is hidden in the process. When the suite itself is getting in the way, say so.
 
+Before giving a flaking test more time (a longer timeout, a `vi.waitFor`), read the code it drives and settle whether the state it failed on is a slow one or a different ordering. A different ordering that the product accepts gets an assertion that holds in every ordering; one it doesn't is a bug in the code, not the test.
+
 - Run one file, a directory, or a whole package **from the repo root**, with the package-relative path: `pnpm --filter @instrument-org/workspace exec vitest run [src/path/to/file.test.ts]` (`@instrument-org/studio` for `apps/studio`).
 - Never `cd packages/<name> && …`: the shell keeps its working directory, so the next one fails. Where a command has to run inside a package, `cd` to its absolute path.
 - Prefer `toMatchInlineSnapshot` so expected output stays visible in the test file. Generate it empty and let the run fill it in.

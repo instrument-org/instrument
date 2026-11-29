@@ -1,6 +1,6 @@
 diff --git a/dist/chrome-extension-api.preload.js b/dist/chrome-extension-api.preload.js
 index 67d3be4b5026069ec4ae73c1fc6e661f8a19098e..f1534e7f3ed1ad70915ec157db465d29b1840f1a 100644
---- a/dist/chrome-extension-api.preload.js	
+--- a/dist/chrome-extension-api.preload.js
 +++ b/dist/chrome-extension-api.preload.js
 @@ -55,12 +55,11 @@
        if (options.serialize) {
@@ -232,8 +232,8 @@ index 67d3be4b5026069ec4ae73c1fc6e661f8a19098e..f1534e7f3ed1ad70915ec157db465d29
      if (!process.contextIsolated) {
        console.warn(`injectExtensionAPIs: context isolation disabled in ${location.href}`);
 diff --git a/dist/cjs/index.js b/dist/cjs/index.js
-index a91ca8fd07194abb081e9bb35fad0060fefddf91..ebfa7c9c3eea49e3395b84bbfb030e942119a365 100644
---- a/dist/cjs/index.js	
+index a91ca8fd07194abb081e9bb35fad0060fefddf91..75917b151a3135791ef6eb930dccdc392f13258a 100644
+--- a/dist/cjs/index.js
 +++ b/dist/cjs/index.js
 @@ -602,6 +602,10 @@ var BrowserActionAPI = class {
      if (!tab) {
@@ -312,7 +312,53 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..ebfa7c9c3eea49e3395b84bbfb030e94
        }
      };
      this.keepAlive = keepAlive;
-@@ -1993,6 +2005,7 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
+@@ -1878,6 +1890,10 @@ var NativeMessagingHost = class {
+       this.sender.send(`crx-native-msg-${this.connectionId}-disconnect`);
+     }
+     this.sender = void 0;
++    // As in Chrome, a one-off message whose host goes away unanswered fails
++    // rather than waiting forever.
++    this.rejectResponse?.(new Error("Native host has exited."));
++    this.resolveResponse = this.rejectResponse = void 0;
+   }
+   async launch(application, extensionId) {
+     const config = await readNativeMessagingHostConfig(application);
+@@ -1941,10 +1957,12 @@ var NativeMessagingHost = class {
+     this.process.stdin.write(buffer);
+   }
+   sendAndReceive(message) {
+-    this.send(message);
+-    return new Promise((resolve) => {
++    const response = new Promise((resolve, reject) => {
+       this.resolveResponse = resolve;
++      this.rejectResponse = reject;
+     });
++    this.send(message);
++    return response;
+   }
+ };
+ 
+@@ -1976,8 +1994,17 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
+         application,
+         false
+       );
+-      await host.ready;
+-      return await host.sendAndReceive(message);
++      // Chrome starts a host for each one-off message and ends it once the
++      // reply is in; a host left running here stays for the app's lifetime.
++      try {
++        await host.ready;
++        if (!host.connected) {
++          throw new Error("Specified native messaging host not found.");
++        }
++        return await host.sendAndReceive(message);
++      } finally {
++        host.destroy();
++      }
+     };
+     this.openOptionsPage = async ({ extension }) => {
+       const manifest = getExtensionManifest(extension);
+@@ -1993,6 +2020,7 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
      handle("runtime.connectNative", this.connectNative, { permission: "nativeMessaging" });
      handle("runtime.disconnectNative", this.disconnectNative, { permission: "nativeMessaging" });
      handle("runtime.openOptionsPage", this.openOptionsPage);
@@ -320,7 +366,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..ebfa7c9c3eea49e3395b84bbfb030e94
      handle("runtime.sendNativeMessage", this.sendNativeMessage, { permission: "nativeMessaging" });
    }
  };
-@@ -2273,7 +2286,13 @@ var RoutingDelegate = class _RoutingDelegate {
+@@ -2273,7 +2301,13 @@ var RoutingDelegate = class _RoutingDelegate {
      this.onRouterMessage = async (event, extensionId, handlerName, ...args) => {
        d8(`received '${handlerName}'`, args);
        const observer = this.sessionMap.get(getSessionFromEvent(event));
@@ -335,7 +381,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..ebfa7c9c3eea49e3395b84bbfb030e94
      };
      this.onRemoteMessage = async (event, sessionPartition, handlerName, ...args) => {
        d8(`received remote '${handlerName}' for '${sessionPartition}'`, args);
-@@ -2629,9 +2648,10 @@ var PermissionsAPI = class {
+@@ -2629,9 +2663,10 @@ var PermissionsAPI = class {
    }
    processExtension(extension) {
      const manifest = extension.manifest;
@@ -348,7 +394,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..ebfa7c9c3eea49e3395b84bbfb030e94
      });
    }
  };
-@@ -2773,6 +2793,22 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends import_no
+@@ -2773,6 +2808,22 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends import_no
      this.checkWebContentsArgument(tab);
      this.ctx.store.removeTab(tab);
    }
@@ -372,8 +418,8 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..ebfa7c9c3eea49e3395b84bbfb030e94
    selectTab(tab) {
      this.checkWebContentsArgument(tab);
 diff --git a/dist/esm/index.mjs b/dist/esm/index.mjs
-index 43929222572e4d6875cc192aca0750da79d8ff14..c55793e3acaaed2192f3d11e012ada1408d489da 100644
---- a/dist/esm/index.mjs	
+index 43929222572e4d6875cc192aca0750da79d8ff14..98b5a543c811af90a4f174ddd687465721255882 100644
+--- a/dist/esm/index.mjs
 +++ b/dist/esm/index.mjs
 @@ -565,6 +565,10 @@ var BrowserActionAPI = class {
      if (!tab) {
@@ -452,7 +498,53 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..c55793e3acaaed2192f3d11e012ada14
        }
      };
      this.keepAlive = keepAlive;
-@@ -1956,6 +1968,7 @@ var RuntimeAPI = class extends EventEmitter3 {
+@@ -1841,6 +1853,10 @@ var NativeMessagingHost = class {
+       this.sender.send(`crx-native-msg-${this.connectionId}-disconnect`);
+     }
+     this.sender = void 0;
++    // As in Chrome, a one-off message whose host goes away unanswered fails
++    // rather than waiting forever.
++    this.rejectResponse?.(new Error("Native host has exited."));
++    this.resolveResponse = this.rejectResponse = void 0;
+   }
+   async launch(application, extensionId) {
+     const config = await readNativeMessagingHostConfig(application);
+@@ -1904,10 +1920,12 @@ var NativeMessagingHost = class {
+     this.process.stdin.write(buffer);
+   }
+   sendAndReceive(message) {
+-    this.send(message);
+-    return new Promise((resolve) => {
++    const response = new Promise((resolve, reject) => {
+       this.resolveResponse = resolve;
++      this.rejectResponse = reject;
+     });
++    this.send(message);
++    return response;
+   }
+ };
+ 
+@@ -1939,8 +1957,17 @@ var RuntimeAPI = class extends EventEmitter3 {
+         application,
+         false
+       );
+-      await host.ready;
+-      return await host.sendAndReceive(message);
++      // Chrome starts a host for each one-off message and ends it once the
++      // reply is in; a host left running here stays for the app's lifetime.
++      try {
++        await host.ready;
++        if (!host.connected) {
++          throw new Error("Specified native messaging host not found.");
++        }
++        return await host.sendAndReceive(message);
++      } finally {
++        host.destroy();
++      }
+     };
+     this.openOptionsPage = async ({ extension }) => {
+       const manifest = getExtensionManifest(extension);
+@@ -1956,6 +1983,7 @@ var RuntimeAPI = class extends EventEmitter3 {
      handle("runtime.connectNative", this.connectNative, { permission: "nativeMessaging" });
      handle("runtime.disconnectNative", this.disconnectNative, { permission: "nativeMessaging" });
      handle("runtime.openOptionsPage", this.openOptionsPage);
@@ -460,7 +552,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..c55793e3acaaed2192f3d11e012ada14
      handle("runtime.sendNativeMessage", this.sendNativeMessage, { permission: "nativeMessaging" });
    }
  };
-@@ -2236,7 +2249,13 @@ var RoutingDelegate = class _RoutingDelegate {
+@@ -2236,7 +2264,13 @@ var RoutingDelegate = class _RoutingDelegate {
      this.onRouterMessage = async (event, extensionId, handlerName, ...args) => {
        d8(`received '${handlerName}'`, args);
        const observer = this.sessionMap.get(getSessionFromEvent(event));
@@ -475,7 +567,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..c55793e3acaaed2192f3d11e012ada14
      };
      this.onRemoteMessage = async (event, sessionPartition, handlerName, ...args) => {
        d8(`received remote '${handlerName}' for '${sessionPartition}'`, args);
-@@ -2592,9 +2611,10 @@ var PermissionsAPI = class {
+@@ -2592,9 +2626,10 @@ var PermissionsAPI = class {
    }
    processExtension(extension) {
      const manifest = extension.manifest;
@@ -488,7 +580,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..c55793e3acaaed2192f3d11e012ada14
      });
    }
  };
-@@ -2736,6 +2756,22 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends EventEmit
+@@ -2736,6 +2771,22 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends EventEmit
      this.checkWebContentsArgument(tab);
      this.ctx.store.removeTab(tab);
    }
@@ -513,7 +605,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..c55793e3acaaed2192f3d11e012ada14
      this.checkWebContentsArgument(tab);
 diff --git a/dist/types/browser/impl.d.ts b/dist/types/browser/impl.d.ts
 index 28dcab4817e9a14057da54b4e37bd48878aa678c..949fb067ee4ab7614765489379095729510b24fd 100644
---- a/dist/types/browser/impl.d.ts	
+--- a/dist/types/browser/impl.d.ts
 +++ b/dist/types/browser/impl.d.ts
 @@ -12,4 +12,14 @@ export interface ChromeExtensionImpl {
      createWindow?(details: chrome.windows.CreateData): Promise<Electron.BaseWindow>;
@@ -532,7 +624,7 @@ index 28dcab4817e9a14057da54b4e37bd48878aa678c..949fb067ee4ab7614765489379095729
  }
 diff --git a/dist/types/browser/index.d.ts b/dist/types/browser/index.d.ts
 index b5295a5e9f69736026f89d621cd70ca0329b9e4a..124c6574c6a9c0a465197318542f1450a7830413 100644
---- a/dist/types/browser/index.d.ts	
+--- a/dist/types/browser/index.d.ts
 +++ b/dist/types/browser/index.d.ts
 @@ -1,6 +1,7 @@
  /// <reference types="node" />

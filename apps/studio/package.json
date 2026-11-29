@@ -227,7 +227,7 @@
     "jotai": "^2.14.0",
     "jsdom": "^30.1.2",
     "jsonc-parser": "3.3.1",
-    "katex": "^0.16.27",
+    "katex": "^0.19.1",
     "lucide-react": "^1.35.0",
     "magic-string": "0.30.21",
     "marked": "^18.1.0",

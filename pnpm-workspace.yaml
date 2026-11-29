@@ -81,6 +81,11 @@ overrides:
   # better-auth merges options with defu; 6.1.4 lets a __proto__ key in the
   # defaults pollute the prototype.
   defu: ^6.1.7
+  # One KaTeX for everything: Crepe's editor stylesheet comes from its own
+  # KaTeX, and 0.18 renamed the layout classes (`.base` to `.katex-base`), so
+  # markup from another version renders against rules it does not match.
+  # rehype-katex, micromark-extension-math and mermaid still ask for ^0.16.
+  katex: ^0.19.1
   # neverthrow 8.2.0 lists rollup's Linux x64 binary as an optional dependency
   # by mistake (supermacro/neverthrow#602), so a Linux x64 install put a build
   # tool's native module in the packaged app. Rollup keeps its own.

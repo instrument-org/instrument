@@ -159,7 +159,13 @@ async function inflateBounded({
  * in `Access-Control-Expose-Headers`, since the renderer reads them from
  * another origin. Without that the reader cannot see that partial reads are
  * available and gives up on them.
+ *
+ * Every member name is accepted, `../` and absolute ones included: the viewer
+ * only shows names and reads members into memory, never onto disk, so a name
+ * that would escape an extraction folder is still one worth listing.
  */
 function openArchive(url: string) {
-  return new ZipReader(new HttpRangeReader(url));
+  return new ZipReader(new HttpRangeReader(url), {
+    filenameValidation: "tolerant",
+  });
 }

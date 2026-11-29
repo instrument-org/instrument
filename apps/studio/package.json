@@ -203,7 +203,7 @@
     "@vitejs/plugin-react": "catalog:",
     "@vitest/browser-playwright": "^5.0.5",
     "@xmldom/xmldom": "0.9.12",
-    "@zip.js/zip.js": "^2.8.14",
+    "@zip.js/zip.js": "^2.25.0",
     "babel-plugin-react-compiler": "^1.0.0",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",

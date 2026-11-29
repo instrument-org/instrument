@@ -700,6 +700,53 @@ describe("Markdown half-written constructs", () => {
     expect(container.querySelector("strong")).toBeNull();
     expect(container.textContent).toContain("**half written");
   });
+
+  // Every prefix of the message, drawn as it arrives, shows no more of each
+  // markup character than the finished message does: a marker shown for a
+  // token as characters reads as the text stuttering.
+  const MARKUP = "*_~[]`()<>!#".split("");
+  const markupCounts = (text: string) =>
+    MARKUP.map((mark) => text.split(mark).length - 1);
+
+  it.each([
+    "See **[Lisbon guide](https://example.com/lisbon)** for more.",
+    "See *[Lisbon guide](https://example.com/lisbon)* for more.",
+    "See _[Lisbon guide](https://example.com/lisbon)_ for more.",
+    "See [**Lisbon guide**](https://example.com/lisbon) for more.",
+    "See [the `pnpm fix` docs](https://example.com/fix) for more.",
+    "**Bold with `code` inside** and *italic with **bold** inside*.",
+    "- **Item one:** see [docs](https://example.com)\n- **Item two:** done",
+    "1. **Step:** run `pnpm fix`\n2. Then **[open it](https://example.com)**",
+    "## A **bold** heading with [a link](https://example.com)",
+    "> **Note:** read [this](https://example.com) first.",
+    "| Name | Link |\n| --- | --- |\n| **A** | [x](https://example.com) |",
+    "Here is an image ![alt text](https://example.com/a.png) inline.",
+    "Autolink <https://example.com> and https://example.com/bare too.",
+  ])("streams %j without showing its markup", (markdown) => {
+    const { container, rerender } = renderWithProviders(
+      <Markdown markdown={markdown} />,
+    );
+    const finished = markupCounts(container.textContent ?? "");
+    const leaks = [];
+    for (let end = 1; end <= markdown.length; end++) {
+      rerender(<Markdown isStreaming markdown={markdown.slice(0, end)} />);
+      const shown = container.textContent ?? "";
+      if (markupCounts(shown).some((count, at) => count > finished[at]!)) {
+        leaks.push(shown);
+      }
+    }
+
+    expect(leaks).toEqual([]);
+  });
+
+  it("bolds a link the writer bolded while its address arrives", () => {
+    const strong = rendered(
+      "See **[Lisbon guide](https://example.com/lis",
+      true,
+    ).querySelector("strong");
+
+    expect(strong?.textContent).toBe("Lisbon guide");
+  });
 });
 
 // react-markdown under the name the stylesheet looks for.

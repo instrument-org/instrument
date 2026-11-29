@@ -3,7 +3,10 @@ import {
   isTimelineEntry,
   parseTimeline,
 } from "@instrument-org/workspace/client";
-import remend from "remend";
+import {
+  closeArrivingMarkdown,
+  withoutArrivingInlineOpener,
+} from "@/client/lib/arriving-inline-opener";
 
 import { parseTimelineGroups } from "./parse-timeline-groups";
 import { useReplyMarkdown } from "./reply-markdown-context";
@@ -79,7 +82,7 @@ export function TimelineBlock({
                   isArriving &&
                     groupIndex === lastGroup &&
                     index === entries.length - 1
-                    ? remend(what)
+                    ? closeArrivingMarkdown(withoutArrivingInlineOpener(what))
                     : what,
                 )}
               </div>

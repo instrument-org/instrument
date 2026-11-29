@@ -1,5 +1,8 @@
 import { cn } from "@/client/lib/utils";
-import remend from "remend";
+import {
+  closeArrivingMarkdown,
+  withoutArrivingInlineOpener,
+} from "@/client/lib/arriving-inline-opener";
 
 import { MarkdownTable } from "../markdown-table";
 import {
@@ -38,7 +41,9 @@ export function OptionsBlock({
       : undefined;
   const arrivingCell = arrivingRow?.findLastIndex((cell) => cell !== "") ?? -1;
   if (arrivingRow && arrivingCell !== -1) {
-    arrivingRow[arrivingCell] = remend(arrivingRow[arrivingCell] ?? "");
+    arrivingRow[arrivingCell] = closeArrivingMarkdown(
+      withoutArrivingInlineOpener(arrivingRow[arrivingCell] ?? ""),
+    );
   }
 
   if (!options || options.table.rows.length === 0) {

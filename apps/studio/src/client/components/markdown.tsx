@@ -65,7 +65,6 @@ import rehypeSlug from "rehype-slug";
 import remarkBreaks from "remark-breaks";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkGfm from "remark-gfm";
-import remend from "remend";
 
 import { useHashLinkScroll } from "../hooks/use-hash-link-scroll";
 import { useOpenExternalLink } from "../hooks/use-open-external-link";
@@ -85,7 +84,10 @@ import {
   isMermaidLanguage,
   prefetchMermaid,
 } from "../lib/mermaid";
-import { withoutArrivingInlineOpener } from "../lib/arriving-inline-opener";
+import {
+  closeArrivingMarkdown,
+  withoutArrivingInlineOpener,
+} from "../lib/arriving-inline-opener";
 import { withoutArrivingTableHead } from "../lib/arriving-table-head";
 import { rehypeAnimateWords } from "../lib/rehype-animate-words";
 import { remarkDropBreakAfterBr } from "../lib/remark-drop-break-after-br";
@@ -1715,12 +1717,13 @@ export const Markdown = memo(
                 key={index}
                 markdown={
                   // `remend` closes what the text stops in the middle of -- an
-                  // unterminated fence, a bold with only its opening `**`. Only
+                  // unterminated fence, a bold with only its opening `**`; see
+                  // `closeArrivingMarkdown`. Only
                   // the last block can be stopped in the middle of anything, and
                   // the repair walks the whole string it is given once per
                   // construct it knows, several of those walks quadratically.
                   index === blocks.length - 1
-                    ? remend(
+                    ? closeArrivingMarkdown(
                         withoutArrivingInlineOpener(
                           withoutArrivingTableHead(block),
                         ),

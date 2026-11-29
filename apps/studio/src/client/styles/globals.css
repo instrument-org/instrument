@@ -1725,6 +1725,39 @@ code:has(> [data-stream-word]) {
   }
 }
 
+/* A task's name opening into its card's second line once the call names it;
+ * see `task-card.tsx`, which takes the class off when it has run. The title
+ * arrival's wash, over a width growing from nothing so the time after it moves
+ * along rather than jumping. The width runs to the whole line, past where the
+ * name stops, so the push is over early and the wash finishes on its own. */
+@utility task-name-arrival {
+  animation: task-name-arrival 600ms ease-out backwards;
+  display: inline-block;
+  mask-image: linear-gradient(to right, black 0 33%, transparent 66% 100%);
+  mask-repeat: no-repeat;
+  mask-size: 300% 100%;
+  overflow: hidden;
+  vertical-align: bottom;
+  white-space: pre;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    display: inline;
+    mask-image: none;
+  }
+}
+
+@keyframes task-name-arrival {
+  from {
+    mask-position: 100% 0;
+    max-width: 0;
+  }
+  to {
+    mask-position: 0 0;
+    max-width: 100%;
+  }
+}
+
 /* The inbox row a draft just became; see `chat-row.tsx`, which puts the
  * class on that row alone. It slides down into its place. Its ground is left
  * alone, so the row never reads as the open one. */

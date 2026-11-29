@@ -9,7 +9,7 @@ import { PauseCircleIcon } from "@phosphor-icons/react/PauseCircle";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { AnimatePresence } from "motion/react";
-import { type ReactNode, use } from "react";
+import { type ReactNode, use, useState } from "react";
 
 import { ShimmerSweep } from "../shimmer-sweep";
 import { Badges } from "./activity-row";
@@ -68,17 +68,29 @@ export function TaskCardRow({
   showsWork?: boolean;
   startedAt: Date;
 }) {
+  // The starting card and the live one are separate components, so what the
+  // starting one showed is kept here, where it outlasts the swap.
+  const [sawCall] = useState(sessionId === undefined);
+  const [callName, setCallName] = useState(name);
+  if (name !== undefined && name !== callName) {
+    setCallName(name);
+  }
   return sessionId === undefined ? (
     <StartingTaskCard name={name} startedAt={startedAt} />
   ) : (
     <LiveTaskCard
       {...(from && { from })}
+      {...(sawCall && { seenStarting: { hasTitle: callName !== undefined } })}
+      {...(callName !== undefined && { name: callName })}
       sessionId={sessionId}
       showsWork={showsWork}
       startedAt={startedAt}
     />
   );
 }
+
+/** What a card showed when it was first seen with its task known. */
+type SeenAs = { hasTitle: boolean; working: boolean };
 
 /** The card of a task whose call has not made it yet. */
 function StartingTaskCard({
@@ -89,11 +101,13 @@ function StartingTaskCard({
   startedAt: Date;
 }) {
   const now = useTicking(true);
+  const [hadName] = useState(name !== undefined);
   return (
     <TaskCardFace
       disabled
       firstLine="Starting"
       isWorking
+      nameArrives={name !== undefined && !hadName}
       span={now - startedAt.getTime()}
       {...(name !== undefined && { title: name })}
     />
@@ -102,11 +116,17 @@ function StartingTaskCard({
 
 function LiveTaskCard({
   from,
+  name,
+  seenStarting,
   sessionId,
   showsWork,
   startedAt,
 }: {
   from?: StoreId.Message;
+  /** The name its call gave, until the task's own title is known. */
+  name?: string;
+  /** What the starting card showed, when this row was on screen as one. */
+  seenStarting?: { hasTitle: boolean };
   sessionId: StoreId.Session;
   showsWork: boolean;
   startedAt: Date;
@@ -124,7 +144,17 @@ function LiveTaskCard({
   const isTaskBeside = useIsTaskBeside(sessionId);
   const isCardAway = isPageAway || isTaskBeside;
   const cardOpens = useCardOpens(card !== undefined && !isCardAway);
-  const title = facts?.title;
+  const title = facts?.title ?? name;
+  // Nothing arrives on a card that loads already in its state: only a change
+  // after the card was first seen, with its task known or starting, does.
+  const [seenAs, setSeenAs] = useState<SeenAs | undefined>(() =>
+    seenStarting
+      ? { hasTitle: seenStarting.hasTitle, working: true }
+      : facts && { hasTitle: true, working: facts.working },
+  );
+  if (!seenAs && facts) {
+    setSeenAs({ hasTitle: true, working: facts.working });
+  }
   const firstLine = isWorking
     ? (facts?.step ?? "Starting")
     : (facts?.ended ?? title ?? "Task");
@@ -135,8 +165,11 @@ function LiveTaskCard({
     <TaskCardFace
       badges={turn && <Badges apps={turn.apps} sites={turn.sites} />}
       disabled={facts?.gone === true}
+      easesTint={seenAs?.working === true}
       firstLine={firstLine}
       isWorking={isWorking}
+      markArrives={!isWorking && seenAs?.working === true}
+      nameArrives={title !== undefined && seenAs?.hasTitle === false}
       mark={
         facts?.failed ? (
           <WarningIcon className="text-warning-600 size-3.5 shrink-0" />
@@ -179,9 +212,12 @@ function TaskCardFace({
   badges,
   children,
   disabled,
+  easesTint = false,
   firstLine,
   isWorking,
   mark,
+  markArrives = false,
+  nameArrives = false,
   onOpen,
   onStop,
   span,
@@ -190,21 +226,32 @@ function TaskCardFace({
   badges?: ReactNode;
   children?: ReactNode;
   disabled: boolean;
+  /** Whether the tint fades to flat as the task finishes, rather than going at once. */
+  easesTint?: boolean;
   firstLine: string;
   isWorking: boolean;
   /** What a finished task wears after its first line. */
   mark?: ReactNode;
+  /** Whether the mark settles in, taking the working dots' place. */
+  markArrives?: boolean;
+  /** Whether the name opens into the second line, pushing the time along. */
+  nameArrives?: boolean;
   onOpen?: () => void;
   onStop?: () => void;
   span: number | undefined;
   /** Absent until the task's name is known, which the second line then leaves out. */
   title?: string;
 }) {
+  // The arrival's layout comes off once it has run, so a long name truncates
+  // with the rest of the line.
+  const [isNameSettled, setIsNameSettled] = useState(false);
   return (
     <div className="flex max-w-115 flex-col gap-2">
       <div
         className={cn(
           "group/task flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5",
+          easesTint &&
+            "transition-[background-color,border-color] duration-300 ease-out motion-reduce:transition-none",
           isWorking
             ? "border-brand-600/40 bg-brand-500/10"
             : "border-transparent bg-foreground/5 dark:bg-muted/60",
@@ -233,15 +280,30 @@ function TaskCardFace({
                 <span className="brand-shiny-text">
                   <WorkingDots />
                 </span>
+              ) : markArrives && mark ? (
+                <span className="flex shrink-0 animate-in duration-300 ease-out fade-in-0 zoom-in-75 motion-reduce:animate-none">
+                  {mark}
+                </span>
               ) : (
                 mark
               )}
               {badges}
             </span>
             <span className="block truncate text-xs text-muted-foreground tabular-nums">
-              {["Task", title, span !== undefined && formatRoughSpan(span)]
-                .filter(Boolean)
-                .join(" · ")}
+              Task
+              {title && (
+                <span
+                  className={cn(
+                    nameArrives && !isNameSettled && "task-name-arrival",
+                  )}
+                  onAnimationEnd={() => {
+                    setIsNameSettled(true);
+                  }}
+                >
+                  {` · ${title}`}
+                </span>
+              )}
+              {span !== undefined && ` · ${formatRoughSpan(span)}`}
             </span>
           </span>
         </button>

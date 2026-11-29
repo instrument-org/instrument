@@ -137,3 +137,64 @@ describe("TaskCardRow for a task sent more work", () => {
     }).toStrictEqual({ finished: 1, handedOn: 0 });
   });
 });
+
+describe("TaskCardRow arrivals", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const row = (task: ChildTask | undefined, props: { name?: string }) => (
+    <TranscriptRecordsContext
+      value={transcriptRecords({ tasks: task ? [task] : [] })}
+    >
+      <TaskCardRow
+        {...props}
+        {...(task && { sessionId })}
+        startedAt={minutesAgo(1)}
+      />
+    </TranscriptRecordsContext>
+  );
+  const arrivals = () => ({
+    mark: document.querySelector(".zoom-in-75") !== null,
+    name: document.querySelector(".task-name-arrival") !== null,
+    tint: document.querySelector(".duration-300.ease-out.rounded-2xl") !== null,
+  });
+  const single = (working: boolean): ChildTask => {
+    const task = resumed(working);
+    return { ...task, slices: task.slices.slice(1) };
+  };
+
+  it("draws a card already finished as it is, with nothing arriving", () => {
+    renderWithProviders(row(single(false), {}));
+    expect(arrivals()).toStrictEqual({ mark: false, name: false, tint: false });
+  });
+
+  it("settles the mark and the tint when a task it watched working finishes", () => {
+    const { rerender } = renderWithProviders(row(single(true), {}));
+    rerender(row(single(false), {}));
+    expect(arrivals()).toStrictEqual({ mark: true, name: false, tint: true });
+  });
+
+  it("opens the name in when the call names the task after the card is up", () => {
+    const { rerender } = renderWithProviders(row(undefined, {}));
+    rerender(row(undefined, { name: "Pricing" }));
+    expect(arrivals().name).toBe(true);
+  });
+
+  it("opens the name in when the task arrives on a card that had none", () => {
+    const { rerender } = renderWithProviders(row(undefined, {}));
+    rerender(row(single(true), {}));
+    expect(arrivals().name).toBe(true);
+  });
+
+  it("keeps a name the starting card already showed still as the task arrives", () => {
+    const { rerender } = renderWithProviders(
+      row(undefined, { name: "Pricing" }),
+    );
+    rerender(row(single(true), {}));
+    expect(arrivals().name).toBe(false);
+  });
+});

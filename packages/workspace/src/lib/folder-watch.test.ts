@@ -157,8 +157,10 @@ describe("watchFolder", () => {
 
   it("keeps one watch for every listener, until the last stops", async () => {
     await write("tidy/SKILL.md", "one\n");
-    const first = listen();
-    const second = listen();
+    // A short read, so a change the system reports late under load is
+    // still heard in time.
+    const first = listen({ recheckMs: 300 });
+    const second = listen({ recheckMs: 300 });
     await settled();
     first.stop();
 

@@ -1267,6 +1267,67 @@ export const STATES = {
       h.after(() => h.oneGroup());
     },
   },
+  "tg-history-popover": {
+    about: "tg-page-alone-panel with the sidebar's History button pressed: Recently Closed over the sidebar's foot, the tab groups closed lately and Show All History.",
+    themes: ["light"],
+    run: async (h) => {
+      await threeGroups(h, h.chats.pricing);
+      for (const id of [h.chats.soc2, h.chats.board]) {
+        const { title } = await h.app.rpc("workspace.chats.byId", { id });
+        await h.app.words.group(title).menu("Close Tab Group");
+        await wait(400);
+      }
+      await h.app.words.press("Meta+n");
+      await h.app.words.omnibar.go("https://www.intercom.com/pricing");
+      await wait(800);
+      await h.sidePanel();
+      await h.app.click({ selector: 'button[aria-label="History"]' });
+      await wait(600);
+      h.after(async () => {
+        await h.app.press("Escape");
+        await h.oneGroup();
+      });
+    },
+  },
+  "tg-history-page": {
+    about: "Tab groups: History's page as Show History opens it, All shown: its search, the filters, Recently closed over the day's rows. The side panel beside it.",
+    themes: ["light"],
+    run: async (h) => {
+      await h.bookmarksBar(false);
+      await h.bookmarks({ all: true });
+      await h.chatAlone(h.chats.pricing);
+      await h.app.words.press("Meta+n");
+      await h.app.words.omnibar.go("https://www.intercom.com/pricing");
+      await wait(800);
+      await h.sidePanel();
+      await h.app.words.press("Meta+y");
+      await wait(1500);
+      h.after(() => h.oneGroup());
+    },
+  },
+  "tg-history-page-row-menu": {
+    about: "tg-history-page filtered to Websites with a row's menu open: where it opens, More from and Remove from History.",
+    themes: ["light"],
+    run: async (h) => {
+      await h.bookmarksBar(false);
+      await h.bookmarks({ all: true });
+      await h.chatAlone(h.chats.pricing);
+      await h.app.words.press("Meta+n");
+      await h.app.words.omnibar.go("https://www.intercom.com/pricing");
+      await wait(800);
+      await h.sidePanel();
+      await h.app.words.press("Meta+y");
+      await wait(1500);
+      await h.app.click({ selector: 'nav[aria-label="History"] button', text: "Websites" });
+      await wait(700);
+      await h.app.click({ selector: '[aria-label^="Select Intercom"]' }, "row", { button: "right" });
+      await wait(500);
+      h.after(async () => {
+        await h.app.press("Escape");
+        await h.oneGroup();
+      });
+    },
+  },
 };
 
 export default async (app, args) => {

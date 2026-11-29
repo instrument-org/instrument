@@ -1880,6 +1880,7 @@ describe("agent-browser routing", () => {
         ["AGENT_BROWSER_CONFIG", "/task/agent-browser.json"],
         ["AGENT_BROWSER_INIT_SCRIPTS", "/Users/sam/secrets/hook.js"],
         ["AGENT_BROWSER_EXTENSIONS", "/Users/sam/ext"],
+        ["AGENT_BROWSER_ENGINE", "firefox"],
       ],
     );
 
@@ -1893,6 +1894,7 @@ describe("agent-browser routing", () => {
     expect(env.AGENT_BROWSER_CONFIG).toBeUndefined();
     expect(env.AGENT_BROWSER_INIT_SCRIPTS).toBeUndefined();
     expect(env.AGENT_BROWSER_EXTENSIONS).toBeUndefined();
+    expect(env.AGENT_BROWSER_ENGINE).toBeUndefined();
     expect(env.AGENT_BROWSER_PROVIDER).toBe("instrument");
     expect(env.AGENT_BROWSER_PLUGINS).not.toContain("evil");
   });
@@ -2013,6 +2015,19 @@ describe("isExternalBrowserInvocation", () => {
     {
       args: ["--engine", "obscura", "--executable-path", "/o", "open", "x"],
       external: true,
+    },
+    // Firefox is launched here or attached to, never reached through the
+    // provider, so the engine alone selects a browser outside the app.
+    { args: ["--engine", "firefox", "open", "x"], external: true },
+    { args: ["--engine", "Firefox", "open", "x"], external: true },
+    {
+      args: ["--engine", "firefox", "--provider", "instrument", "open", "x"],
+      external: true,
+    },
+    // The CLI takes the last value given.
+    {
+      args: ["--engine", "firefox", "--engine", "chrome", "open", "x"],
+      external: false,
     },
     // A non-targeting value flag's value is never read as a flag itself.
     { args: ["--args", "--cdp", "open", "x"], external: false },

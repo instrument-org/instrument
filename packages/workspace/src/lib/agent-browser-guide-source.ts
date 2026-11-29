@@ -37,6 +37,9 @@ export const LEFT_OUT_SECTIONS = [
   // `--allowed-domains`, which is refused, and a reference the addendum's
   // own rules stand in for.
   "## Working safely",
+  // `connect`, `--cdp` and `--auto-connect`, all refused: the app's browser
+  // is the only one.
+  "### Attach to a running browser",
 ] as const;
 
 /**
@@ -46,7 +49,9 @@ export const LEFT_OUT_SECTIONS = [
  */
 export const LEFT_OUT_PARAGRAPHS = [
   // Points at the references table and the other skills, both left out.
-  "agent-browser drives Chrome over CDP from the command line.",
+  "agent-browser drives Chrome over CDP",
+  // `--engine firefox`, which is refused: the app's browser is the only one.
+  "Pass `--engine firefox`",
   // "Take a screenshot only when the user asks for one", where the addendum
   // has a page the agent made checked with one, and has one taken whenever
   // how the page looks matters.

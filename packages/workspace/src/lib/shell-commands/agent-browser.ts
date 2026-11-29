@@ -136,8 +136,9 @@ export function agentBrowserCommandDescription() {
 // Flags rejected because the harness owns what they set: daemon session
 // identity, config/plugin-registry discovery, and anything the CLI keeps for
 // the session beyond the command that passed it. Connection targeting (--cdp,
-// --auto-connect, --provider, --profile, --state, --restore*) is refused as a
-// reach for a browser outside the app (see isExternalBrowserInvocation).
+// --auto-connect, --provider, --profile, --state, --restore*, --engine
+// firefox) is refused as a reach for a browser outside the app (see
+// isExternalBrowserInvocation).
 export const BLOCKED_FLAGS = new Set([
   "--action-policy", // Kept in the session's settings file until `close`, like --allowed-domains; its path would also be read outside the folder rules.
   "--allowed-domains", // Kept in the session's settings file until `close`, which only the workspace runs, so one command would narrow every later one.
@@ -177,6 +178,11 @@ const EXTERNAL_STATE_FLAGS = new Set([
   "--restore-save",
   "--state",
 ]);
+
+// The `--engine` value that drives a Firefox on this computer, launched or
+// attached to, where every other engine only picks what a local launch starts
+// and the injected provider outranks that.
+const FIREFOX_ENGINE = "firefox";
 
 // Subcommands rejected because they don't apply to our proxied target or
 // duplicate workspace-managed features. CLI-side check; action-policy only
@@ -1244,6 +1250,7 @@ export function createAgentBrowserCommand({
       AGENT_BROWSER_EXTENSIONS: undefined,
       AGENT_BROWSER_FLOWS_DIR: undefined,
       AGENT_BROWSER_DOWNLOAD_PATH: downloadPath, // Passed to Chrome via CDP setDownloadBehavior, which requires an absolute path.
+      AGENT_BROWSER_ENGINE: undefined,
       AGENT_BROWSER_IDLE_TIMEOUT_MS,
       AGENT_BROWSER_INIT_SCRIPTS: undefined,
       AGENT_BROWSER_NAMESPACE: undefined,
@@ -1772,6 +1779,7 @@ export function isExternalBrowserInvocation(args: string[]): boolean {
   let providerName: string | undefined;
   let hasCdp = false;
   let hasAutoConnect = false;
+  let hasFirefoxEngine = false;
   let hasStateFlag = false;
   for (const { name, value } of globalFlags) {
     switch (name) {
@@ -1785,6 +1793,13 @@ export function isExternalBrowserInvocation(args: string[]): boolean {
         hasCdp = true;
         break;
       }
+      case "--engine": {
+        // Firefox is launched on this computer or attached to over WebDriver
+        // BiDi, never reached through a provider, so the CLI refuses it
+        // beside the injected one with an error naming `--provider`.
+        hasFirefoxEngine = value?.toLowerCase() === FIREFOX_ENGINE;
+        break;
+      }
       case "--provider": {
         providerName = value;
         break;
@@ -1796,7 +1811,7 @@ export function isExternalBrowserInvocation(args: string[]): boolean {
       }
     }
   }
-  if (hasCdp || hasAutoConnect) {
+  if (hasCdp || hasAutoConnect || hasFirefoxEngine) {
     return true;
   }
   if (providerName !== undefined) {

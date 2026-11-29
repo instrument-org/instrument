@@ -55,7 +55,7 @@ export interface CdpMethodRule {
 }
 
 /** The agent-browser release whose commands this table was read from. */
-export const CDP_METHODS_READ_FROM = "0.44.0";
+export const CDP_METHODS_READ_FROM = "0.45.0";
 
 const TARGET_TREE =
   "the guest's debugger would answer with every Electron target (the app window, DevTools), so the bridge answers with the tabs the task holds";
@@ -198,6 +198,7 @@ export const CDP_METHODS = {
     sender: "bridge",
     why: "sent when a connection closes, to put the page back",
   },
+  "Network.setBypassServiceWorker": {},
   "Network.setCookies": {},
   "Network.setExtraHTTPHeaders": {
     why: "also sent by the bridge when a connection closes, to put the page back",
@@ -263,6 +264,9 @@ export const CDP_METHODS = {
     why: "recorded, and taken back when the connection closes, so nothing the agent left runs on the person's later loads in the tab",
   },
   "Runtime.callFunctionOn": {},
+  "Runtime.disable": {
+    why: "passed through, though main shares the guest's one debugger session: agent-browser sends it and Runtime.enable straight after, to have a same-site frame's context reported again for `eval` in it, and the cycle keeps object ids and scripts still awaiting, and drops only the bindings `expose` added for the page's later loads",
+  },
   "Runtime.enable": {},
   "Runtime.evaluate": {
     main: "wrapped",

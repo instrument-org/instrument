@@ -1,3 +1,5 @@
+import { Markdown } from "@/client/components/markdown";
+import { Prose } from "@/client/components/prose";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { type Feature, type FeatureLink } from "@/client/lib/release-notes";
 import { openTargetOfHref } from "@/client/lib/open-target";
@@ -24,9 +26,13 @@ export function FeatureCard({ feature }: { feature: Feature }) {
         media && <img alt="" className={frame} src={media.poster} />
       )}
       <h3 className="text-[15px] font-semibold">{feature.title}</h3>
-      <p className="mt-0.5 text-sm leading-5 text-foreground/75">
-        {feature.line}
-      </p>
+      <Prose
+        className="mt-0.5 text-foreground/75 prose-p:my-0"
+        headings="session"
+        size="sm"
+      >
+        <Markdown markdown={feature.line} />
+      </Prose>
       {feature.link && (
         <FeatureLinkButton className="mt-1.5 text-sm" link={feature.link} />
       )}

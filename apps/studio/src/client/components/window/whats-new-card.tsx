@@ -1,5 +1,7 @@
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { FeatureLinkButton } from "@/client/components/help/feature-card";
+import { Markdown } from "@/client/components/markdown";
+import { Prose } from "@/client/components/prose";
 import { updateCardOf } from "@/client/lib/release-notes";
 import { rpcClient } from "@/client/rpc/client";
 import { SCREENS } from "@/shared/instrument-screens";
@@ -76,9 +78,13 @@ export function WhatsNewCard() {
         >
           {content.title}
         </div>
-        <p className="mt-0.5 line-clamp-3 px-0.5 text-xs leading-4 text-foreground/70">
-          {content.line}
-        </p>
+        <Prose
+          className="mt-0.5 line-clamp-3 px-0.5 leading-4 text-foreground/70 prose-p:my-0"
+          headings="card"
+          size="xs"
+        >
+          <Markdown markdown={content.line} />
+        </Prose>
         <div className="mt-2 flex flex-wrap gap-x-3 px-0.5">
           {content.link && (
             <FeatureLinkButton

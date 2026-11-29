@@ -247,7 +247,7 @@ describe("whatsNewOf", () => {
     ).toBeNull();
   });
 
-  it("takes the link ending a feature's line as its link, and other links as their words", () => {
+  it("takes the link ending a feature's line as its link, and leaves other links in the line", () => {
     const notes = `Help.
 
 ## What's new
@@ -262,14 +262,14 @@ describe("whatsNewOf", () => {
     ).toMatchInlineSnapshot(`
       [
         {
-          "line": "The ? opens Help for you.",
+          "line": "The ? opens [Help](https://tryinstrument.com/open#screen/help) for you.",
           "link": {
             "href": "https://tryinstrument.com/open#screen/help",
             "label": "Open Help",
           },
         },
         {
-          "line": "Search every folder. Open Files",
+          "line": "Search every folder. [Open Files](instrument://screen/files)",
           "link": undefined,
         },
       ]

@@ -79,6 +79,7 @@ export type FeatureLink = { href: string; label: string };
 
 /** One feature a release's What's new section leads with. */
 export type Feature = {
+  /** Its line as the notes write it, in Markdown. */
   line: string;
   link: FeatureLink | undefined;
   /** Its picture or video, once the release's media is in. */
@@ -106,7 +107,6 @@ const FEATURE = /^[-*]\s+\*\*(?<title>.+?)\.?\*\*\s*(?<line>.*)$/;
 /** A Markdown link ending a feature's line, which the page shows as a button. */
 const TRAILING_LINK =
   /\s*\[(?<label>[^\]]+)\]\((?<href>https:\/\/[^)\s]+)\)\s*$/;
-const ANY_LINK = /\[(?<label>[^\]]+)\]\([^)\s]+\)/g;
 const NOTE = /<!--\s*whats-new\b(?<note>[\s\S]*?)-->/;
 /**
  * `<!-- [![alt](poster)](video) -->` or `<!-- ![alt](picture) -->`, on a line
@@ -166,11 +166,7 @@ export function whatsNewOf(
       const link = TRAILING_LINK.exec(text);
       const { href, label } = link?.groups ?? {};
       features.push({
-        // Read as plain text, so any other link keeps only its words.
-        line: (link ? text.slice(0, link.index) : text).replace(
-          ANY_LINK,
-          "$<label>",
-        ),
+        line: link ? text.slice(0, link.index) : text,
         link: href && label ? { href, label } : undefined,
         media: undefined,
         title: match.title,

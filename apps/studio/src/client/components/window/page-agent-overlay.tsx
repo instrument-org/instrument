@@ -1,5 +1,6 @@
 import { BorderSweep } from "@/client/components/shimmer-sweep";
 import { Button } from "@/client/components/ui/button";
+import { shakeInPlace } from "@/client/components/ui/dialog-dismiss";
 import { useTargetsAgentActivity } from "@/client/hooks/use-target-agent-activity";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
@@ -12,6 +13,7 @@ import {
 import { CursorClickIcon } from "@phosphor-icons/react/CursorClick";
 import { HandIcon } from "@phosphor-icons/react/Hand";
 import { useMutation } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { type WindowTab } from "@/client/atoms/window";
 
 import { usePageWait } from "./page-wait";
@@ -32,6 +34,12 @@ const OVER_PAGE = "pointer-events-none absolute inset-0 z-10 rounded-b-[18px]";
  * do; while its agent is using the page, a glow, the arc round its edge and a
  * chip with Take over, which stops the chat and hands the page to the
  * person. Nothing otherwise.
+ *
+ * While the agent uses the page, presses, scrolls and right clicks meant for
+ * the page stop at the overlay, so nothing the person does lands under the
+ * agent or shows a hover there; a press shakes the chip, whose Take over is
+ * the one way in. The waiting glow lets everything through, since there the
+ * person is meant to act.
  */
 export function PageAgentOverlay({
   askingChat,
@@ -86,13 +94,46 @@ function UsingOverlay({
     }),
   );
 
+  const over = useRef<HTMLDivElement>(null);
+  const chip = useRef<HTMLDivElement>(null);
+  // A press on the page stops in the window's capture, ahead of the side
+  // taking the keyboard for it (which would then send the keyboard into the
+  // page) and of the window's own press handling. The chip takes its presses.
+  useEffect(() => {
+    const refuse = (event: Event) => {
+      const { target } = event;
+      if (
+        !(target instanceof Node) ||
+        !over.current?.contains(target) ||
+        chip.current?.contains(target)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type === "pointerdown" && chip.current) {
+        shakeInPlace(chip.current);
+      }
+    };
+    const types = ["pointerdown", "mousedown", "contextmenu"] as const;
+    for (const type of types) {
+      window.addEventListener(type, refuse, { capture: true });
+    }
+    return () => {
+      for (const type of types) {
+        window.removeEventListener(type, refuse, { capture: true });
+      }
+    };
+  }, []);
+
   return (
-    <div className={OVER_PAGE}>
+    <div className={cn(OVER_PAGE, "pointer-events-auto")} ref={over}>
       <div className="page-glow" />
       <BorderSweep />
       <div className="absolute inset-x-0 bottom-4 flex justify-center">
         <div
-          className="pointer-events-auto flex h-8 items-center gap-1 rounded-full border border-border bg-background/95 pr-1 pl-3 text-[12.5px] shadow-md"
+          className="flex h-8 items-center gap-1 rounded-full border border-border bg-background/95 pr-1 pl-3 text-[12.5px] shadow-md"
+          ref={chip}
           role="status"
         >
           <CursorClickIcon className="size-3.5 text-muted-foreground" />

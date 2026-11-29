@@ -1,3 +1,4 @@
+import { RightClickMenu } from "@/client/components/window/right-click-menu";
 import { WindowZoomRoot } from "@/client/components/window/window-zoom-root";
 import { resolveComputerFileBase } from "@/client/lib/computer-file-url";
 import { ICON_CONTEXT_VALUE } from "@/client/lib/icon-context";
@@ -19,6 +20,7 @@ export function App() {
       <IconContext.Provider value={ICON_CONTEXT_VALUE}>
         <WindowZoomRoot>
           <RouterProvider router={router} />
+          <RightClickMenu />
         </WindowZoomRoot>
       </IconContext.Provider>
     </QueryClientProvider>

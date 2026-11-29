@@ -1,8 +1,11 @@
 import { noteDrawn as noteLoadDrawn } from "@/electron-main/lib/load-note";
+import { asksOfOutsideLink } from "@/electron-main/lib/outside-links";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { outsideOpensOf } from "@/electron-main/windows/app-window-asks";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import {
+  askWindow,
   mergeAllWindows,
   openNewAppWindow,
   otherAppWindows,
@@ -53,6 +56,8 @@ const AskSchema = z.discriminatedUnion("type", [
   z.object({
     group: z.string().optional(),
     hrefs: z.array(z.string()),
+    left: z.array(z.string()).optional(),
+    right: z.array(z.string()).optional(),
     type: z.literal("openGroup"),
   }),
   z.object({ count: z.number(), type: z.literal("notOpened") }),
@@ -333,6 +338,23 @@ const endTabCarry = base
   )
   .handler(({ input }) => endCarry(input));
 
+/**
+ * An `instrument://` link clicked in the window that none of its screens
+ * opens, a `files` link naming several tabs above all: read as a link from
+ * outside is, and put up in the window it was clicked in.
+ */
+const openLink = base
+  .input(z.object({ url: z.string() }))
+  .handler(async ({ context, input }) => {
+    const window = getCallingWindow(context.webContentsId);
+    if (!window) {
+      return;
+    }
+    for (const ask of outsideOpensOf(await asksOfOutsideLink(input.url))) {
+      askWindow(window, ask);
+    }
+  });
+
 /** Whether the asking window is the one to open the person's recent chats as tab groups: the first ever to ask in this workspace. */
 const takeRecentChats = base.output(z.boolean()).handler(() => {
   if (getKeptState("groups", RECENT_CHATS_KEY) !== undefined) {
@@ -352,6 +374,7 @@ export const window = {
   moveTab,
   noteDrawn,
   noteTabCarry,
+  openLink,
   placeGroupTabCarry,
   placeTabCarry,
   openNew,

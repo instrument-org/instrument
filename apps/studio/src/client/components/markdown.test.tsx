@@ -303,6 +303,17 @@ describe("Markdown links", () => {
     );
   });
 
+  it("keeps a link that opens several tabs as one tab group", () => {
+    const href =
+      "instrument://files?group=Compare&left=%2FUsers%2Fsam%2Fa.md&right=https%3A%2F%2Fexample.com";
+    renderMarkdown(`[Compare](${href})`);
+
+    expect(screen.getByRole("link", { name: "Compare" })).toHaveProperty(
+      "href",
+      href,
+    );
+  });
+
   // A change only an administrator can make is the person's, through a link
   // to the pane where they make it.
   it("keeps a link to a settings pane", () => {

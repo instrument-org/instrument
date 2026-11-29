@@ -450,7 +450,6 @@ describe("asksOfOutsideLink with several files", () => {
           "/Users/mac-user/Work/plan.md",
           "/Users/mac-user/.ssh/id_ed25519",
           "/Users/mac-user/Downloads/page.html",
-          "https://example.com/page.html",
           "/Users/mac-user/Work/gone.md",
           "/Users/mac-user/Work",
           "/Users/mac-user/Work/page.html",
@@ -793,8 +792,8 @@ describe("openOutsideLink", () => {
       ],
       ["a page with a query", "instrument://page/weekly?from=mail", false],
       [
-        "a files link naming only a web address",
-        "instrument://files?path=https%3A%2F%2Fexample.com",
+        "a files link naming only a tab group",
+        "instrument://files?path=instrument%3A%2F%2Fgroup%2Fg_1",
         false,
       ],
       ["an open link with no path", "instrument://open", false],
@@ -906,8 +905,8 @@ describe("createLinkGate", () => {
 
 // What a link from outside opens: several files, folders and pages as one
 // new tab group, a tab each in the order written, the first up; one alone as
-// a screen, which comes up where a tab shows it; a chat where it is open,
-// never in a group.
+// a screen, which comes up where a tab shows it; a chat on its own where it
+// is open, and in the group where the link names it among its tabs.
 describe("what a link opens", () => {
   const opens = async (url: string) =>
     outsideOpensOf(
@@ -1065,6 +1064,98 @@ describe("what a link opens", () => {
     ],
   ])("%s", async (_label, url, expected) => {
     expect((await opens(url)).map(tabHrefOfAsk)).toEqual(expected);
+  });
+
+  it("puts each tab on the side the link named, web pages and screens with files", async () => {
+    expect(
+      await opens(
+        "instrument://files?group=Pricing%20check&left=~%2FWork&right=https%3A%2F%2Fwww.zendesk.com%2Fpricing&right=instrument%3A%2F%2Fchat%2Fses_01J9&left=~%2FWork%2Fplan.md&right=~%2FGone%2Fq4.xlsx",
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        {
+          "group": "Pricing check",
+          "hrefs": [],
+          "left": [
+            "/files?path=&root=%2FUsers%2Fmac-user%2FWork",
+            "/files?file=%2FUsers%2Fmac-user%2FWork%2Fplan.md&path=&root=~",
+          ],
+          "right": [
+            "https://www.zendesk.com/pricing",
+            "/chats/ses_01J9",
+            "/files?file=%2FUsers%2Fmac-user%2FGone%2Fq4.xlsx&path=&root=~&fromLink=true",
+          ],
+          "type": "openGroup",
+        },
+      ]
+    `);
+  });
+
+  it("keeps web pages and screens on one side where the link names none", async () => {
+    expect(
+      await opens(
+        "instrument://files?path=~%2FWork%2Fplan.md&path=https%3A%2F%2Fexample.com&path=instrument%3A%2F%2Fapp%2Fgithub",
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        {
+          "hrefs": [
+            "/files?file=%2FUsers%2Fmac-user%2FWork%2Fplan.md&path=&root=~",
+            "https://example.com/",
+            "/apps/github",
+          ],
+          "type": "openGroup",
+        },
+      ]
+    `);
+  });
+
+  it("keeps the right side named where the link names no other", async () => {
+    expect(
+      await opens(
+        "instrument://files?right=https%3A%2F%2Fa.com&right=https%3A%2F%2Fb.com",
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        {
+          "hrefs": [],
+          "right": [
+            "https://a.com/",
+            "https://b.com/",
+          ],
+          "type": "openGroup",
+        },
+      ]
+    `);
+  });
+
+  it("opens one web page as a group of its own, never as a screen", async () => {
+    expect(await opens("instrument://files?path=https%3A%2F%2Fexample.com"))
+      .toMatchInlineSnapshot(`
+      [
+        {
+          "hrefs": [
+            "https://example.com/",
+          ],
+          "type": "openGroup",
+        },
+      ]
+    `);
+  });
+
+  it("brings up a chat named alone where it is open", async () => {
+    expect(
+      await opens(
+        "instrument://files?right=instrument%3A%2F%2Fchat%2Fses_01J9",
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        {
+          "href": "/chats/ses_01J9",
+          "type": "openScreen",
+        },
+      ]
+    `);
   });
 });
 

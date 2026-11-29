@@ -6,6 +6,7 @@ import { keyboardSide } from "@/client/lib/keyboard-place";
 import {
   APP_NAME,
   isSameGroupName,
+  isWebAddress,
   OUTSIDE_FILES_MAX,
 } from "@instrument-org/shared";
 import {
@@ -144,6 +145,7 @@ import {
   agentCloseKeeps,
   draftOfTab,
   isBlankNewTab,
+  isChatTab,
   isHomeTab,
   isSplit,
   isNewChatTab,
@@ -1691,11 +1693,22 @@ function WindowShell({
       },
       // Several at once are always one new group, a tab each in the order
       // handed over, on one side, with the first up, even where a tab already
-      // shows one of them. A link that names a group joins this
-      // window's group with that name, the one up last of several: each tab
-      // not in it yet goes at the end of its right side, or its one side, and
-      // the first of them comes up and lights, the group keeping its place.
-      openGroup: (hrefs, groupName) => {
+      // shows one of them; what a link put on a side goes there, each side's
+      // first up. A link that names a group joins this window's group with
+      // that name, the one up last of several: each tab not in it yet goes
+      // on its side, or at the end of the right side, or of its one side,
+      // and the first of them comes up and lights, the group keeping its
+      // place. A web page never joins a group with a chat in it, where the
+      // chat's agent would have it in front of it: the tabs make a group of
+      // their own under the name.
+      openGroup: ({ group: groupName, hrefs, left = [], right = [] }) => {
+        const asked = [
+          ...hrefs.map((href) => ({ href, side: undefined })),
+          ...left.map((href) => ({ href, side: 0 as const })),
+          ...right.map((href) => ({ href, side: 1 as const })),
+        ];
+        const hasPage = asked.some(({ href }) => isWebAddress(href));
+        const open = store.get(windowTabsAtom);
         const joined =
           groupName === undefined
             ? undefined
@@ -1704,37 +1717,68 @@ function WindowShell({
                   const name = windowTabs.groupOwn[group]?.name;
                   return name !== undefined && isSameGroupName(name, groupName);
                 })
+                .filter(
+                  (group) =>
+                    !hasPage ||
+                    !open.tabs.some(
+                      (tab) => tab.group === group && isChatTab(tab),
+                    ),
+                )
                 .toSorted(
                   (a, b) =>
                     (windowTabs.groupOwn[b]?.shownAt ?? 0) -
                     (windowTabs.groupOwn[a]?.shownAt ?? 0),
                 )[0];
-        if (joined !== undefined) {
-          const { sides } = windowTabs.layoutOf(joined);
-          const side = sides.length > 1 ? 1 : 0;
-          let after = sides[side]?.tabs.at(-1)?.id;
-          const shown = hrefs.map((href) => {
+        // Each tab right after the last one put on its side.
+        const placeAll = (group: string, sideOf: (side?: 0 | 1) => 0 | 1) => {
+          const after = new Map<0 | 1, string | undefined>(
+            ([0, 1] as const).map((side) => [
+              side,
+              windowTabs.layoutOf(group).sides[side]?.tabs.at(-1)?.id,
+            ]),
+          );
+          const firsts = new Map<0 | 1, string>();
+          const shown = asked.map(({ href, side: named }) => {
+            const side = sideOf(named);
             const showing = tabShowing(
               store.get(windowTabsAtom),
-              [joined],
+              [group],
               href,
               { exact: true },
             );
-            if (showing) {
-              return showing.id;
+            const id =
+              showing?.id ??
+              (isWebAddress(href)
+                ? browser?.open(href, { after: after.get(side), group, side })
+                : windowTabs.openScreen(href, {
+                    after: after.get(side),
+                    group,
+                    side,
+                  }));
+            if (id !== undefined) {
+              if (showing === undefined) {
+                after.set(side, id);
+              }
+              if (!firsts.has(side)) {
+                firsts.set(side, id);
+              }
             }
-            const id = windowTabs.openScreen(href, {
-              after,
-              group: joined,
-              side,
-            });
-            after = id ?? after;
             return id;
           });
-          const first = shown.find((id) => id !== undefined);
+          // The left side's first last, so the keyboard ends up there.
+          for (const side of [1, 0] as const) {
+            const first = firsts.get(side);
+            if (first !== undefined) {
+              windowTabs.select(first);
+            }
+          }
+          return shown.find((id) => id !== undefined);
+        };
+        if (joined !== undefined) {
+          const sides = windowTabs.layoutOf(joined).sides.length;
+          const first = placeAll(joined, (side) => side ?? (sides > 1 ? 1 : 0));
           groups.show(joined);
           if (first !== undefined) {
-            windowTabs.select(first);
             lightTab(
               store.get(windowTabsAtom).tabs.find((tab) => tab.id === first),
             );
@@ -1746,12 +1790,9 @@ function WindowShell({
             if (groupName !== undefined) {
               windowTabs.setGroupOwn(group, { name: groupName });
             }
-            const [first] = hrefs.map((href) =>
-              windowTabs.openScreen(href, { group }),
-            );
-            if (first !== undefined) {
-              windowTabs.select(first);
-            }
+            // A group made of the right side's tabs alone has them as its one side.
+            const onLeft = asked.some(({ side }) => side !== 1);
+            placeAll(group, (side) => (onLeft ? (side ?? 0) : 0));
           },
         });
       },

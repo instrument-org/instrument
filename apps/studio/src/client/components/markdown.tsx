@@ -22,6 +22,7 @@ import {
   filePathOfInstrumentLink,
   appAddressOfOpenPageLink,
   instrumentLinkOf,
+  outsideLinkOf,
 } from "@instrument-org/shared";
 import {
   AGENT_CHART_LANGUAGE,
@@ -960,6 +961,10 @@ const markdownUrlTransform: UrlTransform = (url, key, node) => {
   const appAddress = key === "href" ? appAddressOfOpenPageLink(url) : undefined;
   if (appAddress !== undefined) {
     return appAddress;
+  }
+  // Several tabs at once, a new tab group's link, which main reads.
+  if (key === "href" && outsideLinkOf(url)?.kind === "files") {
+    return url;
   }
   if (key === "href" && isSettingsLink(url)) {
     return url;

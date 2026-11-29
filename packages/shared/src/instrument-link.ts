@@ -132,10 +132,16 @@ export function onlyPathOfFilesLink(
   home: string | undefined,
 ): string | undefined {
   const link = outsideLinkOf(url);
-  const [only] = link?.kind === "files" ? link.paths : [];
-  if (only === undefined || link?.kind !== "files" || link.paths.length > 1) {
+  const [tab, ...others] = link?.kind === "files" ? link.tabs : [];
+  if (
+    tab?.kind !== "path" ||
+    tab.side !== undefined ||
+    others.length > 0 ||
+    link?.kind !== "files"
+  ) {
     return undefined;
   }
+  const only = tab.path;
   const expanded = expandHomePath(only, home);
   return /[\\/]$/.test(only) && !/[\\/]$/.test(expanded)
     ? `${expanded}/`
@@ -152,16 +158,29 @@ export type OutsideLink =
   | { href: string; kind: "screen" }
   | { kind: "file"; path: string }
   /**
-   * The paths to open, in the order written, and how many past the cap were
+   * The tabs to open, in the order written, and how many past the cap were
    * left; `group` is the name of the tab group they belong in.
    */
-  | { group?: string; kind: "files"; notOpened: number; paths: string[] }
+  | { group?: string; kind: "files"; notOpened: number; tabs: OutsideTab[] }
   | { kind: "new"; project?: string; words: string }
   /**
    * A hosted page by its id, the label of its `<id>.instrument.page` host,
    * and the link token that leads its path, where the page has one.
    */
   | { id: string; kind: "page"; token?: string };
+
+/**
+ * One tab a `files` link names: a path (spelled as the link has it, which
+ * the opener still checks), a web page, or a screen of the app by its
+ * route. `side` is the side of the group the link put it on, where it
+ * named one; without it, the window places it as it places every tab from
+ * outside.
+ */
+export type OutsideTab = { side?: "left" | "right" } & (
+  | { href: string; kind: "screen" }
+  | { kind: "path"; path: string }
+  | { kind: "web"; url: string }
+);
 
 /**
  * What a link from outside may lead with besides a noun: a file's path,
@@ -186,14 +205,32 @@ export function isOutsideLinkHost(host: string): boolean {
 /** The longest words a `new` link may bring; a longer one opens nothing. */
 export const OUTSIDE_WORDS_MAX = 2000;
 
-/** The most paths one `files` link opens; the rest are counted, not opened. */
+/** The most tabs one `files` link opens; the rest are counted, not opened. */
 export const OUTSIDE_FILES_MAX = 20;
 
 /** The longest name a tab group may have, which a `files` link's `group` may name; a longer one names none. */
 export const GROUP_NAME_MAX = 80;
 
-/** A web address, which a `files` link never opens: it takes only paths. */
+/** A web address, which a `files` link opens as a page in a tab. */
 const WEB_ADDRESS = /^https?:/i;
+
+/** Whether an address is a web page's rather than a screen's route or a path. */
+export function isWebAddress(address: string): boolean {
+  return WEB_ADDRESS.test(address);
+}
+
+/**
+ * The kinds of thing a `files` link's tab may name by its address: each one
+ * a screen a tab stands at. Settings, a skill, a memory and a project open
+ * outside the tabs, and a tab group or a tab is no screen, so none of them
+ * is a tab.
+ */
+const TAB_KINDS = new Set<InstrumentLinkKind>([
+  "app",
+  "chat",
+  "screen",
+  "task",
+]);
 
 /**
  * A hosted page's id, which is one DNS label of its host: lowercase letters,
@@ -297,32 +334,68 @@ function pageOf(
 }
 
 /**
- * The paths a `files` link names, each written whole in a `path` parameter:
- * once each, in the order written, up to `OUTSIDE_FILES_MAX`. A web address
- * or an empty one is not a path and counts for nothing; what is past the cap
- * is counted for the person to be told. A `group` parameter is the name of
- * the tab group they belong in (`plainGroupName`).
+ * The tabs a `files` link names, in the order written: each `path`
+ * parameter one the window places, and each `left` or `right` one on that
+ * side of the group. A value is a path, a web address, or the address of
+ * a screen a tab stands at (`TAB_KINDS`); `instrument://file/<path>` is a
+ * path. Each tab is opened once, up to `OUTSIDE_FILES_MAX`; what is past
+ * the cap is counted for the person to be told, and a value that is none of
+ * those counts for nothing. A `group` parameter is the name of the tab
+ * group they belong in (`plainGroupName`).
  */
 function filesOf(
   params: URLSearchParams,
 ): Extract<OutsideLink, { kind: "files" }> | undefined {
-  const paths = [
-    ...new Set(
-      params
-        .getAll("path")
-        .filter((path) => path !== "" && !WEB_ADDRESS.test(path)),
-    ),
-  ];
-  if (paths.length === 0) {
+  const seen = new Set<string>();
+  const tabs: OutsideTab[] = [];
+  for (const [key, value] of params) {
+    if (key !== "path" && key !== "left" && key !== "right") {
+      continue;
+    }
+    const tab = tabOf(value);
+    if (tab === undefined) {
+      continue;
+    }
+    const placed: OutsideTab = key === "path" ? tab : { ...tab, side: key };
+    const written = JSON.stringify(placed);
+    if (!seen.has(written)) {
+      seen.add(written);
+      tabs.push(placed);
+    }
+  }
+  if (tabs.length === 0) {
     return undefined;
   }
   const group = plainGroupName(params.get("group") ?? "");
   return {
     ...(group === undefined ? {} : { group }),
     kind: "files",
-    notOpened: Math.max(0, paths.length - OUTSIDE_FILES_MAX),
-    paths: paths.slice(0, OUTSIDE_FILES_MAX),
+    notOpened: Math.max(0, tabs.length - OUTSIDE_FILES_MAX),
+    tabs: tabs.slice(0, OUTSIDE_FILES_MAX),
   };
+}
+
+/** What one value of a `files` link opens as a tab, or undefined for none. */
+function tabOf(value: string): OutsideTab | undefined {
+  if (value === "") {
+    return undefined;
+  }
+  if (WEB_ADDRESS.test(value)) {
+    return URL.canParse(value)
+      ? { kind: "web", url: new URL(value).href }
+      : undefined;
+  }
+  const link = instrumentLinkOf(value);
+  if (link) {
+    return TAB_KINDS.has(link.kind)
+      ? { href: link.href, kind: "screen" }
+      : undefined;
+  }
+  const path = filePathOfInstrumentLink(value);
+  if (path !== undefined) {
+    return { kind: "path", path };
+  }
+  return isInstrumentAddress(value) ? undefined : { kind: "path", path: value };
 }
 
 /**

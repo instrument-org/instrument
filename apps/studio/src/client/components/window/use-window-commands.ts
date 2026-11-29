@@ -129,8 +129,8 @@ export function useWindowCommands(
     openFile: (hostPath: string) => void;
     /** A screen by its route, from outside the app, so in no tab yet. */
     openScreen: (href: string) => void;
-    /** Files, folders and pages from outside the app, as one new tab group of a tab each, the first up, or into the group with the name a link gave (`groupName`). */
-    openGroup: (hrefs: readonly string[], groupName?: string) => void;
+    /** Files, folders and pages from outside the app, as one new tab group of a tab each, the first up, with any a link put on a side there, or into the group with the name a link gave. */
+    openGroup: (ask: GroupAsk) => void;
     /** The tab up to a window of its own. */
     moveTabToNewWindow: () => void;
     /** A new tab on the other side of the group on screen, made where it has one side. */
@@ -605,6 +605,16 @@ function openOrCloseCommandMenu() {
   }
 }
 
+/**
+ * A new tab group asked for from outside the window: a tab at each address,
+ * with `left` and `right` on that side, in the group named `group` where
+ * there is one (`AppWindowAsk` in main's `app-window-asks.ts`).
+ */
+export type GroupAsk = Omit<
+  Extract<RPCOutput["window"]["takePending"][number], { type: "openGroup" }>,
+  "type"
+>;
+
 /** Puts up what something outside the window asked for: a file, a screen by its route, a new tab group of files, files left unopened, a page or a link not opened said, a new chat's words, or a new chat. */
 function answer(
   handlers: {
@@ -614,7 +624,7 @@ function answer(
     newChat: () => void;
     newChatFromLink: (words: string, projectId?: string) => void;
     openFile: (hostPath: string) => void;
-    openGroup: (hrefs: readonly string[], groupName?: string) => void;
+    openGroup: (ask: GroupAsk) => void;
     openScreen: (href: string) => void;
   },
   ask: RPCOutput["window"]["takePending"][number],
@@ -649,7 +659,8 @@ function answer(
       break;
     }
     case "openGroup": {
-      handlers.openGroup(ask.hrefs, ask.group);
+      const { type: _type, ...group } = ask;
+      handlers.openGroup(group);
       break;
     }
   }

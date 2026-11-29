@@ -28,6 +28,7 @@ import {
   isInWorkspacePath,
   WINDOW_ID,
 } from "@instrument-org/workspace/client";
+import { isInstrumentAddress } from "@instrument-org/shared";
 import { safe } from "@orpc/client";
 import { useContext } from "react";
 import { toast } from "@/client/lib/toast";
@@ -490,6 +491,16 @@ function useDestinationsFor(): (
             id: "openBrowser",
             label: opens,
             run: () => {
+              // An app address none of the window's screens opens (several
+              // tabs in one `files` link) is the app's to read, not the OS's.
+              if (isInstrumentAddress(url)) {
+                rpcClient.window.openLink
+                  .call({ url })
+                  .catch((error: unknown) => {
+                    toast.error("Couldn't open that link", { cause: error });
+                  });
+                return;
+              }
               openExternalLink(url, { addReferral });
             },
           },

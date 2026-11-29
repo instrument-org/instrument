@@ -1,4 +1,5 @@
 import { fileHref } from "@/shared/computer-href";
+import { isWebAddress } from "@instrument-org/shared";
 
 /**
  * What something outside the window asks it to put up: a screen by its
@@ -17,11 +18,19 @@ export type AppWindowAsk =
    * A new tab group with a tab at each address, in the order given, all on
    * one side with the first up: what several files, folders and pages handed
    * over together from outside open as (`outsideOpensOf`), even where a tab
-   * already shows one of them. With a `group`, the name of the group a
-   * link put them in, they join the group with that name instead, where there
-   * is one, and a group they make takes the name.
+   * already shows one of them. `left` and `right` are tabs a link put on
+   * that side of the group, each side's first up. An address is a screen's
+   * route or a web page's. With a `group`, the name of the group a link put
+   * them in, they join the group with that name instead, where there is
+   * one, and a group they make takes the name.
    */
-  | { group?: string; hrefs: string[]; type: "openGroup" }
+  | {
+      group?: string;
+      hrefs: string[];
+      left?: string[];
+      right?: string[];
+      type: "openGroup";
+    }
   /** How many paths past its cap a link to several files left unopened, said. */
   | { count: number; type: "notOpened" }
   /**
@@ -81,26 +90,27 @@ export function outsideOpensOf(
   asked: readonly AppWindowAsk[],
   named?: string,
 ): AppWindowAsk[] {
-  const hrefs: string[] = [];
   const word =
     named ??
     asked.find(
       (ask): ask is Extract<AppWindowAsk, { type: "openGroup" }> =>
         ask.type === "openGroup" && ask.group !== undefined,
     )?.group;
-  const group: AppWindowAsk = {
-    ...(word === undefined ? {} : { group: word }),
-    hrefs,
-    type: "openGroup",
+  const sides = {
+    hrefs: [] as string[],
+    left: [] as string[],
+    right: [] as string[],
   };
   const opens: AppWindowAsk[] = [];
-  const intoGroup = (href: string) => {
-    if (hrefs.length === 0) {
+  let group: Extract<AppWindowAsk, { type: "openGroup" }> | undefined;
+  const intoGroup = (href: string, side: keyof typeof sides = "hrefs") => {
+    if (group === undefined) {
+      group = { type: "openGroup", hrefs: sides.hrefs };
       opens.push(group);
     }
     // Two asks in one hand-over may name the same address.
-    if (!hrefs.includes(href)) {
-      hrefs.push(href);
+    if (!sides[side].includes(href)) {
+      sides[side].push(href);
     }
   };
   for (const ask of asked) {
@@ -112,16 +122,33 @@ export function outsideOpensOf(
       for (const href of ask.hrefs) {
         intoGroup(href);
       }
+      for (const href of ask.left ?? []) {
+        intoGroup(href, "left");
+      }
+      for (const href of ask.right ?? []) {
+        intoGroup(href, "right");
+      }
     } else {
       opens.push(ask);
     }
   }
-  const [only] = hrefs;
-  return hrefs.length === 1 && only !== undefined && word === undefined
-    ? opens.map((ask) =>
-        ask === group ? { href: only, type: "openScreen" } : ask,
-      )
-    : opens;
+  const made: AppWindowAsk = {
+    ...(word === undefined ? {} : { group: word }),
+    hrefs: sides.hrefs,
+    ...(sides.left.length === 0 ? {} : { left: sides.left }),
+    ...(sides.right.length === 0 ? {} : { right: sides.right }),
+    type: "openGroup",
+  };
+  const [only, ...others] = [...sides.hrefs, ...sides.left, ...sides.right];
+  // One screen alone, in no named group, comes up where a tab shows it.
+  const one =
+    only !== undefined &&
+    others.length === 0 &&
+    word === undefined &&
+    !isWebAddress(only)
+      ? ({ href: only, type: "openScreen" } as const)
+      : undefined;
+  return opens.map((ask) => (ask === group ? (one ?? made) : ask));
 }
 
 /**

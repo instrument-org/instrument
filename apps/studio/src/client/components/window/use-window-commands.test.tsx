@@ -111,7 +111,10 @@ describe("useWindowCommands", () => {
     stream.push({ group: "New tab row", hrefs, type: "openGroup" });
     await vi.waitFor(
       () => {
-        expect(handlers.openGroup).toHaveBeenCalledWith(hrefs, "New tab row");
+        expect(handlers.openGroup).toHaveBeenCalledWith({
+          group: "New tab row",
+          hrefs,
+        });
       },
       { interval: 1 },
     );

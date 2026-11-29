@@ -340,6 +340,9 @@ describe("outsideLinkOf", () => {
     // Written by the website as `encodeURIComponent` writes each path.
     const filesLink = (...paths: string[]) =>
       `instrument://files?${paths.map((each) => `path=${encodeURIComponent(each)}`).join("&")}`;
+    // The tabs a link names by paths alone.
+    const pathTabs = (...paths: string[]) =>
+      paths.map((path) => ({ kind: "path", path }));
 
     it.each([
       ["a space", "/Users/mac-user/My Notes/a.md"],
@@ -352,7 +355,7 @@ describe("outsideLinkOf", () => {
       expect(outsideLinkOf(filesLink(written))).toEqual({
         kind: "files",
         notOpened: 0,
-        paths: [written],
+        tabs: pathTabs(written),
       });
     });
 
@@ -362,7 +365,7 @@ describe("outsideLinkOf", () => {
       ).toEqual({
         kind: "files",
         notOpened: 0,
-        paths: ["/Users/mac-user/a b.md"],
+        tabs: pathTabs("/Users/mac-user/a b.md"),
       });
     });
 
@@ -380,26 +383,38 @@ describe("outsideLinkOf", () => {
         {
           "kind": "files",
           "notOpened": 0,
-          "paths": [
-            "/Users/mac-user/b.md",
-            "/Users/mac-user/a.md",
-            "/Users/mac-user/Notes",
+          "tabs": [
+            {
+              "kind": "path",
+              "path": "/Users/mac-user/b.md",
+            },
+            {
+              "kind": "path",
+              "path": "/Users/mac-user/a.md",
+            },
+            {
+              "kind": "path",
+              "path": "/Users/mac-user/Notes",
+            },
           ],
         }
       `);
     });
 
-    it("leaves out web addresses and empty paths", () => {
+    it("leaves out empty values and addresses that are no tab's", () => {
       expect(
         outsideLinkOf(
-          `${filesLink("https://example.com/a.html", "/Users/mac-user/a.md", "HTTP://example.com")}&path=`,
+          `${filesLink("/Users/mac-user/a.md", "instrument://group/g_1", "instrument://settings/models", "instrument://nothing/x")}&path=&right=`,
         ),
       ).toMatchInlineSnapshot(`
         {
           "kind": "files",
           "notOpened": 0,
-          "paths": [
-            "/Users/mac-user/a.md",
+          "tabs": [
+            {
+              "kind": "path",
+              "path": "/Users/mac-user/a.md",
+            },
           ],
         }
       `);
@@ -413,7 +428,7 @@ describe("outsideLinkOf", () => {
       expect(outsideLinkOf(filesLink(...paths, paths[0] ?? ""))).toEqual({
         kind: "files",
         notOpened: 3,
-        paths: paths.slice(0, OUTSIDE_FILES_MAX),
+        tabs: pathTabs(...paths.slice(0, OUTSIDE_FILES_MAX)),
       });
     });
 
@@ -426,7 +441,7 @@ describe("outsideLinkOf", () => {
         group: "New tab row",
         kind: "files",
         notOpened: 0,
-        paths: ["/a.md"],
+        tabs: pathTabs("/a.md"),
       });
     });
 
@@ -437,7 +452,7 @@ describe("outsideLinkOf", () => {
     ])("names no group for a word %s", (_case, word) => {
       expect(
         outsideLinkOf(`instrument://files?path=%2Fa.md&group=${word}`),
-      ).toEqual({ kind: "files", notOpened: 0, paths: ["/a.md"] });
+      ).toEqual({ kind: "files", notOpened: 0, tabs: pathTabs("/a.md") });
     });
 
     it.each([
@@ -447,7 +462,7 @@ describe("outsideLinkOf", () => {
         {
           kind: "files",
           notOpened: 0,
-          paths: ["/Users/mac-user/wireframes/a.html"],
+          tabs: pathTabs("/Users/mac-user/wireframes/a.html"),
         },
       ],
       [
@@ -457,17 +472,87 @@ describe("outsideLinkOf", () => {
           group: "Browser sound",
           kind: "files",
           notOpened: 0,
-          paths: ["~/wireframes/a.html"],
+          tabs: pathTabs("~/wireframes/a.html"),
         },
       ],
       [
         "the host capitalized",
         "instrument://Open/?path=%2Fa.md&path=%2Fb.md",
-        { kind: "files", notOpened: 0, paths: ["/a.md", "/b.md"] },
+        { kind: "files", notOpened: 0, tabs: pathTabs("/a.md", "/b.md") },
       ],
     ])("reads open as files, with %s", (_case, url, expected) => {
       expect(outsideLinkOf(url)).toEqual(expected);
       expect(outsideLinkOf(url.replace(/open/i, "files"))).toEqual(expected);
+    });
+
+    it("reads web pages, screens and sides, in the order written", () => {
+      expect(
+        outsideLinkOf(
+          "instrument://files?group=Pricing%20check&left=~%2FPricing%2F&right=https%3A%2F%2Fwww.zendesk.com%2Fpricing&path=instrument%3A%2F%2Fchat%2Fc_8f2k&right=instrument%3A%2F%2Ffile%2FUsers%2Fmac-user%2Fq4.xlsx&left=instrument%3A%2F%2Fapp%2Fgithub&left=HTTP%3A%2F%2Fexample.com",
+        ),
+      ).toMatchInlineSnapshot(`
+        {
+          "group": "Pricing check",
+          "kind": "files",
+          "notOpened": 0,
+          "tabs": [
+            {
+              "kind": "path",
+              "path": "~/Pricing/",
+              "side": "left",
+            },
+            {
+              "kind": "web",
+              "side": "right",
+              "url": "https://www.zendesk.com/pricing",
+            },
+            {
+              "href": "/chats/c_8f2k",
+              "kind": "screen",
+            },
+            {
+              "kind": "path",
+              "path": "/Users/mac-user/q4.xlsx",
+              "side": "right",
+            },
+            {
+              "href": "/apps/github",
+              "kind": "screen",
+              "side": "left",
+            },
+            {
+              "kind": "web",
+              "side": "left",
+              "url": "http://example.com/",
+            },
+          ],
+        }
+      `);
+    });
+
+    it("opens a tab once per side, and the same tab on each side once each", () => {
+      expect(
+        outsideLinkOf(
+          "instrument://files?right=https%3A%2F%2Fa.com&right=https%3A%2F%2Fa.com%2F&left=https%3A%2F%2Fa.com",
+        ),
+      ).toMatchInlineSnapshot(`
+        {
+          "kind": "files",
+          "notOpened": 0,
+          "tabs": [
+            {
+              "kind": "web",
+              "side": "right",
+              "url": "https://a.com/",
+            },
+            {
+              "kind": "web",
+              "side": "left",
+              "url": "https://a.com/",
+            },
+          ],
+        }
+      `);
     });
 
     it.each([
@@ -475,10 +560,6 @@ describe("outsideLinkOf", () => {
       ["open with no path", "instrument://open"],
       ["open with a path under it", "instrument://open/Users/a.md"],
       ["open with the website's fragment", "instrument://open#/Users/a.md"],
-      [
-        "only web addresses",
-        "instrument://files?path=https%3A%2F%2Fexample.com",
-      ],
       ["a path under the verb", "instrument://files/Users?path=%2Fa.md"],
       ["another parameter", "instrument://files?file=%2FUsers%2Fa.md"],
     ])("opens nothing for %s", (_case, url) => {

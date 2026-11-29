@@ -1,6 +1,7 @@
 import {
   isInstrumentAddress,
   isOutsideLinkHost,
+  type OutsideTab,
   outsideLinkOf,
   PAGES_DOMAIN,
 } from "@instrument-org/shared";
@@ -10,7 +11,11 @@ import path from "node:path";
 
 import { folderHref, missingPathHref } from "@/shared/computer-href";
 
-import { type AppWindowAsk, outsideOpensOf } from "../windows/app-window-asks";
+import {
+  type AppWindowAsk,
+  outsideOpensOf,
+  tabHrefOfAsk,
+} from "../windows/app-window-asks";
 import { hostPathOfUrlPath } from "./computer-files";
 import { isFromInternet } from "./download-mark";
 import { logger } from "./electron-logger";
@@ -143,9 +148,24 @@ export async function asksOfOutsideLink(
       return ask ? [ask] : [];
     }
     case "files": {
+      if (
+        link.tabs.some((tab) => tab.kind !== "path" || tab.side !== undefined)
+      ) {
+        return outsideOpensOf(
+          [
+            await groupOfTabs(link.tabs, checks),
+            ...(link.notOpened > 0
+              ? [{ count: link.notOpened, type: "notOpened" } as const]
+              : []),
+          ],
+          link.group,
+        );
+      }
       const asks = new Map<string, AppWindowAsk>();
       for (const ask of await Promise.all(
-        link.paths.map((each) => askOfPath(each, checks)),
+        link.tabs.flatMap((tab) =>
+          tab.kind === "path" ? [askOfPath(tab.path, checks)] : [],
+        ),
       )) {
         // Two spellings of one path ask for the same thing.
         if (ask) {
@@ -162,6 +182,41 @@ export async function asksOfOutsideLink(
       return [await askOfPage(link, checks)];
     }
   }
+}
+
+/**
+ * The tab group a link with a side named, a web page or a screen of the app
+ * opens: each tab at its address, on the side the link put it, with paths
+ * judged as `askOfPath` judges them and left out where it opens nothing.
+ */
+async function groupOfTabs(
+  tabs: readonly OutsideTab[],
+  checks: PathChecks,
+): Promise<AppWindowAsk> {
+  const placed = await Promise.all(
+    tabs.map(async (tab) => {
+      const href =
+        tab.kind === "path"
+          ? await askOfPath(tab.path, checks).then((ask) =>
+              ask === undefined ? undefined : tabHrefOfAsk(ask),
+            )
+          : tab.kind === "web"
+            ? tab.url
+            : tab.href;
+      return { href, side: tab.side };
+    }),
+  );
+  const on = (side: OutsideTab["side"]) =>
+    placed.flatMap((tab) =>
+      tab.side === side && tab.href !== undefined ? [tab.href] : [],
+    );
+  const [left, right] = [on("left"), on("right")];
+  return {
+    hrefs: on(undefined),
+    ...(left.length === 0 ? {} : { left }),
+    ...(right.length === 0 ? {} : { right }),
+    type: "openGroup",
+  };
 }
 
 /**

@@ -191,63 +191,83 @@ function useAppMenu({
     }),
   );
 
-  const items = ({ Item, Separator }: MenuComponents) => (
-    <>
-      {isBrowsable && onInspect ? (
-        <Item onSelect={onInspect}>See what Instrument can do</Item>
-      ) : null}
-      {scope === "account" ? null : (
+  const items = ({ Item, Separator }: MenuComponents) => {
+    const check = [
+      isBrowsable && onInspect ? (
+        <Item key="inspect" onSelect={onInspect}>
+          See what Instrument can do
+        </Item>
+      ) : null,
+      scope === "account" ? null : (
         <Item
           disabled={test.isPending}
+          key="check"
           onSelect={() => {
             test.mutate({ slug });
           }}
         >
           Check connection
         </Item>
-      )}
-      {scope === "all" ? <Separator /> : null}
-      {scope === "page" || isMacApp ? null : (
+      ),
+    ];
+    const accounts = [
+      scope === "page" || isMacApp ? null : (
         <Item
+          key="name"
           onSelect={() => {
             wantsToName.current = true;
           }}
         >
           {app.account ? "Rename account…" : "Name account…"}
         </Item>
-      )}
-      {entry && scope === "all" && !isMacApp ? (
+      ),
+      entry && scope === "all" && !isMacApp ? (
         <Item
           disabled={isConnecting}
+          key="another"
           onSelect={() => {
             connect(entry, { another: true });
           }}
         >
           Connect another account
         </Item>
-      ) : null}
-      <Separator />
-      {scope !== "page" && (isConnected || app.hasCredential) ? (
+      ) : null,
+    ];
+    const leave = [
+      scope !== "page" && (isConnected || app.hasCredential) ? (
         <Item
           disabled={disconnect.isPending}
+          key="disconnect"
           onSelect={() => {
             disconnect.mutate({ slug });
           }}
         >
           Disconnect
         </Item>
-      ) : null}
+      ) : null,
       <Item
         disabled={remove.isPending}
+        key="remove"
         onSelect={() => {
           remove.mutate({ slug });
         }}
         variant="destructive"
       >
         Remove
-      </Item>
-    </>
-  );
+      </Item>,
+    ];
+    // A line goes only between groups that show something, so a menu with
+    // nothing above Disconnect opens on it.
+    return [check, accounts, leave]
+      .map((group) => group.filter((item) => item !== null))
+      .filter((group) => group.length > 0)
+      .map((group, index) => (
+        <Fragment key={index}>
+          {index > 0 ? <Separator /> : null}
+          {group}
+        </Fragment>
+      ));
+  };
 
   const dialog = (
     <AccountDialog

@@ -542,6 +542,14 @@ export function NewChatView({
           isCentered ? "max-w-2xl" : "max-w-3xl pb-3",
         )}
         onKeyDownCapture={(event) => {
+          // React carries keys up from a portal too, so a key typed into the
+          // Project list's field would reach the box's list here first.
+          if (
+            !(event.target instanceof Node) ||
+            !event.currentTarget.contains(event.target)
+          ) {
+            return;
+          }
           // Backspace in an empty box takes the project off, the way a
           // token comes out of a search field.
           if (

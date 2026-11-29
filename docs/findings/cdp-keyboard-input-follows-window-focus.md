@@ -1,6 +1,6 @@
 # CDP keyboard input goes to the focused widget, not the target you sent it on
 
-**Status:** fixed for typing: text and keys go to the guest itself, or to a cross-origin frame on its own session, without taking the window's focus (`keyboard-without-focus.ts`); chords with Control, Alt or Meta, IME and a few edge cases still reclaim focus. An agent's click hands focus back as soon as its press lands, under focus emulation. Last updated 2026-11-15.
+**Status:** fixed for typing: text and keys go to the guest itself, or to a cross-origin frame on its own session, without taking the window's focus (`keyboard-without-focus.ts`); chords with Control, Alt or Meta, IME and a few edge cases still reclaim focus. From agent-browser 0.45.0 a chord presses its modifiers as keys of their own around it, so Shift on its own is carried too, keeping `press Shift+Enter` and `Shift+Tab` off the window's focus. An agent's click hands focus back as soon as its press lands, under focus emulation. Last updated 2026-11-29.
 
 ## Symptom
 

@@ -1,6 +1,6 @@
 # agent-browser's network-idle wait reported success when it timed out
 
-**Status:** fixed upstream. From agent-browser 0.44.0 a load-state wait that runs out fails and names the state and the time it was given. The wrapper (`agent-browser-wait.ts`) keeps the five-second timeout it gives an uncapped `wait --load networkidle`, and still answers that timeout as a loaded page whose network stayed busy.
+**Status:** fixed upstream. From agent-browser 0.44.0 a load-state wait that runs out fails and names the state and the time it was given. The wrapper (`agent-browser-wait.ts`) keeps the five-second timeout it gives an uncapped `wait --load networkidle`, and still answers that timeout as a loaded page whose network stayed busy. Checked 2026-11-29: the load-state wait is unchanged at 0.45.0.
 
 ## Symptom
 

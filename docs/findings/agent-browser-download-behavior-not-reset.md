@@ -1,6 +1,6 @@
 # agent-browser `download` never restores the browser's download behavior
 
-**Status:** moot here. The external browser this was about was removed in a122c799b, and the wrapper refuses `--cdp`, `--auto-connect` and the other reaches outside the app (`isExternalBrowserInvocation` in `shell-commands/agent-browser.ts`); the in-app guest's authorization is cleared by `downloads.ts`. Upstream, `handle_download` restores the configured download behavior after `download` since #2027 (in v0.39.4, the pin), but skips a CDP connection, which is the case described below, so the upstream gap is still open; the fix below was never filed. Checked 2026-10-29.
+**Status:** moot here. The external browser this was about was removed in a122c799b, and the wrapper refuses `--cdp`, `--auto-connect` and the other reaches outside the app (`isExternalBrowserInvocation` in `shell-commands/agent-browser.ts`); the in-app guest's authorization is cleared by `downloads.ts`. Upstream, `handle_download` restores the configured download behavior after `download` since #2027, and at v0.45.0 (the pin) refuses `download` outright over `--cdp`, `--auto-connect` or a provider, so the case described below no longer arises there either; the fix below was never filed. Checked 2026-11-29.
 
 ## Issue
 

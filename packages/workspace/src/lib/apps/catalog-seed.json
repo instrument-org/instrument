@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-11-29T16:39:43.363Z",
-  "entriesHash": "4a11053042866e54",
+  "revision": "2026-11-29T16:58:05.586Z",
+  "entriesHash": "22105d74c7fd4f8d",
   "entries": [
     {
       "slug": "activecampaign",
@@ -26,11 +26,7 @@
       ],
       "category": "marketing",
       "tier": "listed",
-      "examples": [
-        "How did my last campaign do?",
-        "Which deals are open?",
-        "Who signed up this week?"
-      ],
+      "examples": ["How did my last campaign do?", "Who signed up this week?"],
       "docsUrl": "https://github.com/ActiveCampaign/activecampaign-plugin"
     },
     {
@@ -68,11 +64,7 @@
       "slug": "airtable",
       "name": "Airtable",
       "tagline": "Bases, tables, and records.",
-      "examples": [
-        "What bases do I have?",
-        "Which records changed this week?",
-        "Summarize my most recently edited base"
-      ],
+      "examples": ["What does each of my bases keep track of?"],
       "description": "You can ask questions, create and update records, and analyze your data—all through conversation.",
       "domain": "airtable.com",
       "authMethods": [
@@ -178,8 +170,7 @@
       "home": "https://www.alltrails.com",
       "category": "life",
       "tier": "listed",
-      "rank": 175,
-      "examples": ["Find a dog-friendly trail under 5 miles"]
+      "rank": 175
     },
     {
       "slug": "amplitude",
@@ -272,7 +263,6 @@
       "rank": 34,
       "registryName": "io.github.apolloio/apollo-mcp",
       "examples": [
-        "What does Apollo know about my company?",
         "Which of my sequences is doing best?",
         "Who replied to my outreach this week?"
       ]
@@ -310,7 +300,6 @@
       "tagline": "People from every account added to this Mac.",
       "examples": [
         "Which contacts are missing a phone number?",
-        "Whose birthday is coming up?",
         "Find contacts that look like duplicates"
       ],
       "description": "The Mac's own Contacts app, with every account added to it, iCloud and Google ones included. macOS asks once before Instrument reads your contacts.",
@@ -389,8 +378,7 @@
       "tagline": "Notes and folders on this Mac and iCloud.",
       "examples": [
         "What did I write down this week?",
-        "Summarize my most recent note",
-        "Which notes did I change today?"
+        "Summarize my most recent note"
       ],
       "description": "The Mac's own Notes app, with the notes synced to this Mac, iCloud's included. macOS asks once before Instrument controls Notes.",
       "domain": "apple.com",
@@ -414,7 +402,7 @@
       "name": "Apple Music",
       "tagline": "Songs and playlists in this Mac's Music library.",
       "examples": [
-        "What have I been listening to most this month?",
+        "What have I been listening to lately?",
         "Which songs have I played the most?",
         "What did I add to my library lately?"
       ],
@@ -441,9 +429,8 @@
       "name": "Apple Photos",
       "tagline": "Photos and videos in this Mac's library, iCloud Photos included.",
       "examples": [
-        "Find my photos from last weekend",
-        "Which screenshots did I take this week?",
-        "Find my favorite photos from this year"
+        "Where did I take the most photos this year?",
+        "Which screenshots did I take this week?"
       ],
       "description": "The Mac's own Photos library, iCloud Photos included. macOS asks once before Instrument reads your photos, and again before it searches in Photos.",
       "domain": "apple.com",
@@ -597,8 +584,7 @@
       "rank": 137,
       "examples": [
         "Which deals have gone quiet lately?",
-        "Who did I talk to most recently?",
-        "What’s in my pipeline this month?"
+        "Who did I talk to most recently?"
       ]
     },
     {
@@ -615,8 +601,7 @@
       "rank": 189,
       "examples": [
         "What should I listen to next?",
-        "What's on my wish list?",
-        "Which books in my library haven't I started?"
+        "Which books in my library haven’t I started?"
       ]
     },
     {
@@ -739,7 +724,6 @@
       "rank": 215,
       "examples": [
         "Which of my links got the most clicks?",
-        "How did my links do this week?",
         "What links have I made lately?"
       ]
     },
@@ -780,11 +764,7 @@
       "category": "files",
       "tier": "listed",
       "rank": 14,
-      "examples": [
-        "What files did I work on this week?",
-        "What’s been shared with me recently?",
-        "Summarize the newest file shared with me"
-      ],
+      "examples": ["What files did I work on this week?"],
       "signIn": "https://account.box.com/login"
     },
     {
@@ -814,8 +794,7 @@
       "rank": 197,
       "examples": [
         "How much did I spend this month?",
-        "Which of my expenses still need a receipt?",
-        "Where does most of our money go?"
+        "Which of my expenses still need a receipt?"
       ]
     },
     {
@@ -895,8 +874,7 @@
       "tier": "listed",
       "examples": [
         "What’s scheduled this week?",
-        "Which posts did best last month?",
-        "How did my last posts do?"
+        "Which posts did best last month?"
       ],
       "home": "https://publish.buffer.com",
       "docsUrl": "https://developers.buffer.com/guides/integrations/mcp.html"
@@ -1001,7 +979,6 @@
       "tagline": "Designs, brand kits, and exports.",
       "examples": [
         "What designs did I make recently?",
-        "Find my most recent presentation",
         "What’s in my Canva folders?"
       ],
       "description": "Make Canva a native part of your AI workflow—an AI-powered design agent that helps you create polished visuals faster, with less friction.",
@@ -1052,11 +1029,7 @@
       "macBundleIds": ["io.capacities.app"],
       "category": "notes",
       "tier": "listed",
-      "examples": [
-        "What did I write in my daily notes this week?",
-        "Find my notes from last week",
-        "What tasks are open?"
-      ],
+      "examples": ["What did I write in my daily notes this week?"],
       "home": "https://app.capacities.io",
       "docsUrl": "https://docs.capacities.io/developer/model-context-protocol"
     },
@@ -1066,7 +1039,7 @@
       "tagline": "Chats, projects, and memory.",
       "examples": [
         "Import what ChatGPT remembers about me",
-        "Find an old ChatGPT chat",
+        "What have I asked ChatGPT about most?",
         "Back up all my ChatGPT chats"
       ],
       "description": "Work in your ChatGPT account on OpenAI's site: find and read past chats, export them, and read what it remembers about you.",
@@ -1117,7 +1090,7 @@
       "tagline": "Chats, projects, and artifacts.",
       "examples": [
         "Import what Claude remembers about me",
-        "Find an old Claude chat",
+        "What have I asked Claude about most?",
         "Back up all my Claude chats"
       ],
       "description": "Work in your Claude account on Anthropic's site: find and read past chats, export them, and read what it remembers about you.",
@@ -1157,11 +1130,7 @@
       "category": "sales",
       "tier": "listed",
       "rank": 66,
-      "examples": [
-        "What tables do I have?",
-        "Summarize my most recent table",
-        "Which rows in my latest table lack emails?"
-      ]
+      "examples": ["What tables do I have?", "Summarize my most recent table"]
     },
     {
       "slug": "clerk",
@@ -1189,11 +1158,7 @@
       "tier": "listed",
       "rank": 418,
       "registryName": "io.github.clerk/mcp-server",
-      "examples": [
-        "How do I add sign-in to my app?",
-        "How do I protect an API route?",
-        "How do I get the signed-in user?"
-      ],
+      "examples": ["How many people signed up for my apps this week?"],
       "docsUrl": "https://clerk.com/docs/guides/ai/mcp/clerk-mcp-server"
     },
     {
@@ -1310,7 +1275,6 @@
       "tier": "listed",
       "registryName": "com.cloudflare.mcp/mcp",
       "examples": [
-        "Are any of my workers throwing errors?",
         "How much traffic did my sites get today?",
         "Which domains are on my account?"
       ]
@@ -1439,11 +1403,7 @@
       ],
       "home": "https://dashboard.convex.dev",
       "category": "developer",
-      "tier": "listed",
-      "examples": [
-        "How do I add Convex to my project?",
-        "How do I scale a Convex app for more traffic?"
-      ]
+      "tier": "listed"
     },
     {
       "slug": "craft",
@@ -1472,11 +1432,7 @@
       "registryName": "do.craft.mcp/server",
       "home": "https://docs.craft.do",
       "rank": 222,
-      "examples": [
-        "What’s on today’s daily note?",
-        "What did I write this week?",
-        "Find my most recent documents"
-      ]
+      "examples": ["What did I write this week?"]
     },
     {
       "slug": "crossbeam",
@@ -1541,7 +1497,7 @@
       "name": "DeepSeek",
       "tagline": "Chats.",
       "examples": [
-        "Find an old DeepSeek chat",
+        "What have I asked DeepSeek about most?",
         "Back up all my DeepSeek chats"
       ],
       "description": "Work in your DeepSeek account on DeepSeek's site: find and read past chats, and export them.",
@@ -1598,7 +1554,7 @@
       "examples": [
         "What projects do I have?",
         "How long is my latest recording?",
-        "Make a short clip from my latest video"
+        "Summarize what I said in my latest recording"
       ],
       "home": "https://web.descript.com",
       "docsUrl": "https://help.descript.com/api-and-mcp/mcp-custom"
@@ -1627,7 +1583,7 @@
       "category": "files",
       "tier": "listed",
       "examples": [
-        "Who viewed my deck this week?",
+        "Who viewed my documents this week?",
         "Which pages did people spend the most time on?",
         "What documents have I shared?"
       ],
@@ -1691,7 +1647,6 @@
       "tagline": "Files and folders, searched and read.",
       "examples": [
         "What files did I change this week?",
-        "Summarize the newest file shared with me",
         "Find my most recent PDFs"
       ],
       "description": "Dropbox's MCP server searches a Dropbox, reads what it finds, and follows the sharing a file already carries.",
@@ -1749,7 +1704,7 @@
       "registryName": "io.elevenlabs/mcp",
       "home": "https://elevenlabs.io/app",
       "rank": 108,
-      "examples": ["What voices can I use?"],
+      "examples": ["How many credits do I have left this month?"],
       "signIn": "https://elevenlabs.io/app/sign-in"
     },
     {
@@ -1776,11 +1731,7 @@
       "macBundleIds": ["com.evernote.Evernote"],
       "category": "notes",
       "tier": "listed",
-      "examples": [
-        "What did I save this week?",
-        "Find my notes from last month",
-        "What tasks are due?"
-      ],
+      "examples": ["What did I save this week?"],
       "home": "https://www.evernote.com/client/web",
       "docsUrl": "https://dev.evernote.com/mcp/faq"
     },
@@ -1881,7 +1832,6 @@
       "rank": 362,
       "examples": [
         "Did my latest build finish?",
-        "What updates did I ship this week?",
         "Which builds failed recently?"
       ]
     },
@@ -1970,7 +1920,6 @@
       "registryName": "ai.fathom.api/mcp",
       "examples": [
         "Summarize my last meeting",
-        "What action items came out of today’s meetings?",
         "What did I commit to this week?"
       ]
     },
@@ -1978,11 +1927,6 @@
       "slug": "figma",
       "name": "Figma",
       "tagline": "Design files, components, and variables.",
-      "examples": [
-        "Describe the frame I have selected",
-        "What components does this file use?",
-        "What fonts and colors are in this design?"
-      ],
       "description": "Figma is worked on its site in Instrument's browser: the user signs in at figma.com there, which works on every plan, free Starter included. Figma's hosted MCP server (mcp.figma.com) takes only clients on Figma's own MCP catalog and refuses to register any other (a bare 403 at its registration endpoint), so it is not a way in from here. The Figma desktop app also runs an MCP server at http://127.0.0.1:3845/mcp with no sign-in, but only for a Dev or Full seat on a paid plan (Professional, Organization, Enterprise, Education or Government); a free Starter account, or a View or Collab seat, cannot turn it on, so offer it only when the user says they have such a seat. To turn it on: open a Design file in the up-to-date desktop app, select nothing, switch to Dev Mode (the toolbar toggle, or Shift D), and click Enable desktop MCP server in the MCP server section of the right sidebar. Then `instrument app new figma-desktop --name 'Figma desktop' --mcp http://127.0.0.1:3845/mcp --auth none`; it answers only while the desktop app is open with a Design file.",
       "domain": "figma.com",
       "authMethods": [
@@ -2180,11 +2124,7 @@
       "slug": "gemini",
       "name": "Gemini",
       "tagline": "Chats and Gems.",
-      "examples": [
-        "Find an old Gemini chat",
-        "List my Gems",
-        "Back up all my Gemini chats"
-      ],
+      "examples": ["Find an old Gemini chat", "Back up all my Gemini chats"],
       "description": "Work in your Gemini account on Google's site: find and read past chats, export them, and use your Gems.",
       "domain": "gemini.google.com",
       "authMethods": [],
@@ -2311,12 +2251,7 @@
       ],
       "category": "developer",
       "tier": "listed",
-      "registryName": "io.globalping/mcp",
-      "examples": [
-        "How fast does my site load around the world?",
-        "Ping my site from a few countries",
-        "Check how my domain resolves worldwide"
-      ]
+      "registryName": "io.globalping/mcp"
     },
     {
       "slug": "gmail",
@@ -2480,8 +2415,7 @@
       "tagline": "Files, Docs, Sheets, and Slides.",
       "examples": [
         "What files did I work on last week?",
-        "Summarize the newest doc shared with me",
-        "Find files shared with me this month"
+        "Summarize the newest doc shared with me"
       ],
       "description": "Google's file storage and the Docs, Sheets, and Slides editors. Reached through the Google Drive API after you sign in with Google, or on the web.",
       "apiGuide": {
@@ -2644,8 +2578,7 @@
       "registryName": "io.github.grafana/mcp-grafana",
       "examples": [
         "Which alerts are firing right now?",
-        "What dashboards do I have?",
-        "What looks unusual in the last hour?"
+        "What dashboards do I have?"
       ]
     },
     {
@@ -2676,7 +2609,7 @@
       "examples": [
         "Summarize my last meeting",
         "What did I promise to follow up on this week?",
-        "What came up in my meetings today?"
+        "What came up in my meetings this week?"
       ]
     },
     {
@@ -2716,7 +2649,7 @@
       "tagline": "Chats and projects.",
       "examples": [
         "Import what Grok remembers about me",
-        "Find an old Grok chat",
+        "What have I asked Grok about most?",
         "Back up all my Grok chats"
       ],
       "description": "Work in your Grok account on xAI's site: find and read past chats, export them, and read what it remembers about you.",
@@ -2818,7 +2751,6 @@
       "rank": 181,
       "examples": [
         "What projects did I work on recently?",
-        "Which projects get viewed most?",
         "What data sources are connected?"
       ]
     },
@@ -2892,8 +2824,7 @@
       "aliases": ["huggingface"],
       "tier": "listed",
       "rank": 71,
-      "registryName": "co.huggingface/hf-mcp-server",
-      "examples": ["What models have I liked?"]
+      "registryName": "co.huggingface/hf-mcp-server"
     },
     {
       "slug": "ifttt",
@@ -2990,7 +2921,6 @@
       "category": "life",
       "tier": "listed",
       "rank": 216,
-      "examples": ["What did I order last time?"],
       "signIn": "https://www.instacart.com/login"
     },
     {
@@ -3113,8 +3043,7 @@
       "rank": 20,
       "examples": [
         "Which forms got new submissions this week?",
-        "Summarize my latest form responses",
-        "Which approvals are waiting on me?"
+        "Summarize my latest form responses"
       ]
     },
     {
@@ -3259,7 +3188,7 @@
       "examples": [
         "Summarize my last meeting",
         "What action items came up this week?",
-        "What came up in today’s meetings?"
+        "What came up in this week’s meetings?"
       ],
       "home": "https://app.krisp.ai"
     },
@@ -3269,8 +3198,7 @@
       "tagline": "Issues, projects, and cycles.",
       "examples": [
         "What issues are assigned to me?",
-        "What changed in my issues since yesterday?",
-        "What’s left in the current cycle?"
+        "What changed in my issues since yesterday?"
       ],
       "description": "Linear's entire product runs on its public GraphQL API, and its hosted MCP server gives agents the same tools the official integrations use: create and update issues, manage projects, and coordinate cycles.",
       "domain": "linear.app",
@@ -3363,8 +3291,7 @@
       "registryName": "app.lucid.mcp/lucid",
       "examples": [
         "What documents did I edit recently?",
-        "Find my most recent diagrams",
-        "Summarize my latest board"
+        "Summarize my most recent diagram"
       ]
     },
     {
@@ -3497,8 +3424,7 @@
       "name": "Meta AI",
       "tagline": "Chats and images.",
       "examples": [
-        "Find an old Meta AI chat",
-        "Save the images I made in Meta AI",
+        "What have I asked Meta AI about most?",
         "Back up all my Meta AI chats"
       ],
       "description": "Work in your Meta AI account on Meta's site: find and read past chats, and save the images you made.",
@@ -3546,8 +3472,7 @@
       "name": "Microsoft Copilot",
       "tagline": "Chats and pages.",
       "examples": [
-        "Find an old Copilot chat",
-        "Open my Copilot pages",
+        "What have I asked Copilot about most?",
         "Back up all my Copilot chats"
       ],
       "description": "Work in your Microsoft Copilot account on Microsoft's site: find and read past chats and pages, and export them.",
@@ -3610,8 +3535,7 @@
       "registryName": "io.github.miroapp/mcp-server",
       "examples": [
         "What boards did I work on recently?",
-        "Summarize the sticky notes on my latest board",
-        "What’s new on my boards this week?"
+        "Summarize the sticky notes on my latest board"
       ]
     },
     {
@@ -3741,7 +3665,6 @@
       "rank": 352,
       "examples": [
         "Which clusters do I have running?",
-        "What tier is each of my clusters on?",
         "Which databases use the most storage?"
       ],
       "signIn": "https://account.mongodb.com/account/login"
@@ -3805,7 +3728,6 @@
       "registryName": "com.neon/mcp",
       "examples": [
         "What projects and branches do I have?",
-        "Which databases are in my projects?",
         "How much storage am I using?"
       ]
     },
@@ -3834,21 +3756,13 @@
       "category": "developer",
       "tier": "listed",
       "rank": 54,
-      "examples": [
-        "Did my latest deploy succeed?",
-        "What form submissions came in this week?",
-        "Which sites do I have?"
-      ]
+      "examples": ["Did my latest deploy succeed?", "Which sites do I have?"]
     },
     {
       "slug": "notion",
       "name": "Notion",
       "tagline": "Pages, databases, and comments.",
-      "examples": [
-        "What did I edit this week?",
-        "Find my notes from my last meeting",
-        "What pages were shared with me recently?"
-      ],
+      "examples": ["What did I edit this week?"],
       "description": "Notion's hosted MCP server lets agents search, create, and reorganize workspace content. The REST API underneath uses internal integrations with explicit page-level sharing — a natural permission boundary for agents.",
       "domain": "notion.com",
       "authMethods": [
@@ -3949,12 +3863,7 @@
       ],
       "category": "life",
       "tier": "listed",
-      "registryName": "org.openweathermap/agents",
-      "examples": [
-        "What’s the weather like this weekend?",
-        "How cold will it get tonight?",
-        "Will it rain tomorrow?"
-      ]
+      "registryName": "org.openweathermap/agents"
     },
     {
       "slug": "opusclip",
@@ -3981,11 +3890,7 @@
       "tier": "listed",
       "registryName": "io.github.opus-pro/opusclip",
       "home": "https://clip.opus.pro",
-      "rank": 225,
-      "examples": [
-        "Find the best moments in my latest video",
-        "Which of my clips did best?"
-      ]
+      "rank": 225
     },
     {
       "slug": "otter",
@@ -4013,8 +3918,7 @@
       "rank": 105,
       "examples": [
         "Summarize my last meeting",
-        "What action items came up this week?",
-        "What did I commit to in recent meetings?"
+        "What action items came up this week?"
       ]
     },
     {
@@ -4240,9 +4144,8 @@
       "category": "design",
       "tier": "listed",
       "examples": [
-        "Describe the selected frame in my design",
         "What fonts and colors does this design use?",
-        "What could be clearer on this screen?"
+        "What could be clearer in the design I have open?"
       ]
     },
     {
@@ -4272,7 +4175,6 @@
       "rank": 122,
       "registryName": "com.paypal.mcp/mcp",
       "examples": [
-        "Which invoices haven’t been paid yet?",
         "Do I have any open disputes?",
         "What payments came in this week?"
       ]
@@ -4295,19 +4197,14 @@
       "home": "https://members.onepeloton.com",
       "category": "life",
       "tier": "listed",
-      "examples": [
-        "Find a 20-minute low-impact ride",
-        "What classes did I take this month?",
-        "What yoga classes are good for beginners?"
-      ]
+      "examples": ["Find a 20-minute low-impact ride"]
     },
     {
       "slug": "perplexity",
       "name": "Perplexity",
       "tagline": "Searches and Spaces.",
       "examples": [
-        "Find an old Perplexity search",
-        "What's in my Spaces?",
+        "What have I searched Perplexity for most?",
         "Back up my Perplexity library"
       ],
       "description": "Work in your Perplexity account on Perplexity's site: find and read past searches, and work in your Spaces.",
@@ -4386,8 +4283,7 @@
       "registryName": "io.github.PostHog/mcp",
       "examples": [
         "What changed in signups last week?",
-        "Which features get used the most?",
-        "Which feature flags are turned on?"
+        "Which features get used the most?"
       ]
     },
     {
@@ -4419,7 +4315,6 @@
       "registryName": "com.postman/postman-mcp-server",
       "examples": [
         "What collections do I have?",
-        "What environments do I have set up?",
         "Which requests did I add recently?"
       ]
     },
@@ -4449,7 +4344,6 @@
       "tier": "listed",
       "registryName": "io.prisma/mcp",
       "examples": [
-        "What tables are in my database?",
         "Describe my database schema",
         "How many rows does each table have?"
       ]
@@ -4730,10 +4624,7 @@
       ],
       "category": "design",
       "tier": "listed",
-      "examples": [
-        "What have I run lately?",
-        "Find a model that turns speech into text"
-      ]
+      "examples": ["What have I run lately?"]
     },
     {
       "slug": "replit",
@@ -4761,8 +4652,7 @@
       "tier": "listed",
       "examples": [
         "What apps do I have?",
-        "Which of my apps aren’t published?",
-        "What changed in my app recently?"
+        "Which of my apps aren’t published?"
       ],
       "docsUrl": "https://docs.replit.com/platforms/mcp-server"
     },
@@ -4801,8 +4691,7 @@
       "rank": 147,
       "examples": [
         "Did my emails get delivered today?",
-        "Which emails bounced this week?",
-        "How many contacts are in my audiences?"
+        "Which emails bounced this week?"
       ]
     },
     {
@@ -4830,8 +4719,7 @@
       "category": "notes",
       "tier": "listed",
       "examples": [
-        "What did I write today?",
-        "Find my notes from last week",
+        "What did I write this week?",
         "What’s still open on this week’s pages?"
       ],
       "aliases": ["roam"]
@@ -4917,11 +4805,7 @@
       ],
       "category": "developer",
       "tier": "listed",
-      "examples": [
-        "Scan my project for security issues",
-        "Which findings in my project matter most?",
-        "Are there secrets checked into my code?"
-      ]
+      "examples": ["Which open findings across my projects matter most?"]
     },
     {
       "slug": "sentry",
@@ -5074,7 +4958,6 @@
       "rank": 791,
       "examples": [
         "What stories are assigned to me?",
-        "What’s left in this iteration?",
         "What changed in my stories since yesterday?"
       ]
     },
@@ -5136,11 +5019,7 @@
       "home": "https://pro.similarweb.com",
       "category": "marketing",
       "tier": "listed",
-      "rank": 124,
-      "examples": [
-        "How much traffic does my site get?",
-        "Where does my site’s traffic come from?"
-      ]
+      "rank": 124
     },
     {
       "slug": "skiplagged",
@@ -5160,8 +5039,7 @@
       "category": "life",
       "tier": "listed",
       "registryName": "com.skiplagged/mcp",
-      "home": "https://skiplagged.com",
-      "examples": ["Where can I fly cheaply this weekend?"]
+      "home": "https://skiplagged.com"
     },
     {
       "slug": "slack",
@@ -5235,11 +5113,7 @@
       "macBundleIds": ["com.sonos.macController2"],
       "category": "life",
       "tier": "listed",
-      "examples": [
-        "What’s playing right now?",
-        "Turn the music down a little",
-        "Play the same thing in every room"
-      ],
+      "examples": ["What’s playing right now?"],
       "docsUrl": "https://tech-blog.sonos.com/posts/sonos-27mcp/"
     },
     {
@@ -5271,8 +5145,7 @@
       "rank": 20,
       "examples": [
         "What have I been listening to most lately?",
-        "Who are my top artists this year?",
-        "Play my Discover Weekly"
+        "Who are my top artists this year?"
       ],
       "signIn": "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
     },
@@ -5303,7 +5176,6 @@
       "rank": 57,
       "examples": [
         "What were today’s sales?",
-        "Which items are running low?",
         "Who are my most frequent customers?"
       ]
     },
@@ -5319,8 +5191,7 @@
       "category": "stores",
       "tier": "listed",
       "examples": [
-        "How many orders came in this week?",
-        "Which pages on my site haven't changed this year?",
+        "How many people visited my site this month?",
         "When does my domain renew?"
       ]
     },
@@ -5379,9 +5250,8 @@
       "tier": "listed",
       "rank": 35,
       "examples": [
-        "How far did I run this week?",
-        "What was my fastest 5K this year?",
-        "Show me my longest ride last month"
+        "How much did I train this week?",
+        "What was my longest activity last month?"
       ]
     },
     {
@@ -5551,11 +5421,7 @@
       "macBundleIds": ["inc.tana.desktop"],
       "category": "notes",
       "tier": "listed",
-      "examples": [
-        "What did I note this week?",
-        "Find my notes from last week",
-        "What’s in my inbox?"
-      ],
+      "examples": ["What did I note this week?", "What’s in my inbox?"],
       "home": "https://home.tana.inc",
       "docsUrl": "https://tana.inc/learn/features/mcp"
     },
@@ -5629,8 +5495,7 @@
       "rank": 70,
       "examples": [
         "What did I miss today?",
-        "Summarize the chats where I was mentioned",
-        "What meetings do I have tomorrow?"
+        "Summarize the chats where I was mentioned"
       ]
     },
     {
@@ -5750,8 +5615,7 @@
       "tier": "listed",
       "examples": [
         "Summarize my last meeting",
-        "What action items came up this week?",
-        "What did I commit to in recent meetings?"
+        "What action items came up this week?"
       ],
       "aliases": ["tldv"],
       "home": "https://tldv.io/app"
@@ -5806,7 +5670,6 @@
       "name": "Trello",
       "tagline": "Boards, lists, and cards.",
       "examples": [
-        "What cards are assigned to me?",
         "What’s due this week?",
         "What changed on my boards since yesterday?"
       ],
@@ -5941,11 +5804,7 @@
       ],
       "category": "sales",
       "tier": "listed",
-      "examples": [
-        "Find new jobs that fit my profile",
-        "Which jobs are worth a proposal?",
-        "What messages are waiting on me?"
-      ],
+      "examples": ["What messages are waiting on me?"],
       "docsUrl": "https://www.upwork.com/ai/mcp"
     },
     {
@@ -5975,7 +5834,7 @@
       "rank": 231,
       "examples": [
         "Which controls are failing right now?",
-        "What evidence is missing for SOC 2?",
+        "What evidence is missing for my next audit?",
         "Which tests started failing this week?"
       ]
     },
@@ -6099,7 +5958,6 @@
       "rank": 24,
       "registryName": "com.webflow/mcp",
       "examples": [
-        "Which CMS items haven’t been published yet?",
         "What sites do I have?",
         "When was each of my sites last published?"
       ]
@@ -6183,11 +6041,7 @@
       "tier": "listed",
       "rank": 52,
       "registryName": "com.wix/mcp",
-      "examples": [
-        "How many bookings do I have this week?",
-        "Which products are out of stock?",
-        "How did my site do this month?"
-      ]
+      "examples": ["How did my site do this month?"]
     },
     {
       "slug": "wolfram",
@@ -6233,11 +6087,7 @@
       ],
       "category": "stores",
       "tier": "listed",
-      "examples": [
-        "What are my latest posts?",
-        "Which posts got the most views this month?",
-        "Which drafts are unfinished?"
-      ],
+      "examples": ["What are my latest posts?", "Which drafts are unfinished?"],
       "aliases": ["wordpress"],
       "home": "https://wordpress.com/home",
       "docsUrl": "https://developer.wordpress.com/docs/mcp/"
@@ -6278,10 +6128,7 @@
       "slug": "x",
       "name": "X",
       "tagline": "Posts, people, and threads.",
-      "examples": [
-        "Search X for what people are saying about my company",
-        "Catch me up on my X bookmarks"
-      ],
+      "examples": ["What did I miss in my X notifications?"],
       "description": "X, formerly Twitter. Instrument's own X tools search posts and read threads on the user's Grok plan; their timeline, bookmarks, notifications, and posting are on x.com, signed in, in Instrument's browser.",
       "domain": "x.com",
       "authMethods": [],
@@ -6350,21 +6197,13 @@
       "tier": "listed",
       "rank": 27,
       "registryName": "com.zapier/mcp",
-      "examples": [
-        "What actions do I have set up?",
-        "Which apps can you reach through Zapier?",
-        "What could I automate with my apps?"
-      ]
+      "examples": ["What actions do I have set up?"]
     },
     {
       "slug": "zoom",
       "name": "Zoom",
       "tagline": "Meetings, recordings, and summaries.",
-      "examples": [
-        "Summarize my last meeting",
-        "What Zoom calls do I have tomorrow?",
-        "Find my most recent recording"
-      ],
+      "examples": ["Summarize my last meeting"],
       "description": "Meetings, recordings, and summaries.",
       "domain": "zoom.us",
       "authMethods": [
@@ -6420,8 +6259,7 @@
       "category": "sales",
       "tier": "listed",
       "rank": 47,
-      "registryName": "io.github.Zoominfo/zoominfo-mcp",
-      "examples": ["What does ZoomInfo know about my company?"]
+      "registryName": "io.github.Zoominfo/zoominfo-mcp"
     }
   ]
 }

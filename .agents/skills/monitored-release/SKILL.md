@@ -36,7 +36,7 @@ cd registry && git fetch origin && git checkout origin/main
 
 Then commit the gitlink by path from the repo root. Ask whoever is working in the skills repo whether its main is where they want it, and check that it is green there: a red submodule pin is a red release.
 
-**3. Verify in a separate worktree, not this one.** A green run in the shared checkout tests other agents' uncommitted edits, not what you are about to tag.
+**3. Verify in a separate worktree, not this one.** A green run in the shared checkout tests other agents' uncommitted edits, not what you are about to tag. Keep `<scratch>` short, such as `$WORKTREE_ROOT/<repo>/verify`: under a long path like a session's scratchpad, the background-process tests (`bash-background`, `background-jobs`, `device-file`) fail with `Called _unsafeUnwrap on an Err` and pass at the same sha from a short one.
 
 ```bash
 git worktree add --detach <scratch>/verify <sha>

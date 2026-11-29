@@ -140,9 +140,11 @@ export type OutsideLink =
 
 /**
  * What a link from outside may lead with besides a noun: a file's path,
- * several, a hosted page, and the one verb.
+ * several (`files`, or `open`, the website's word for the same link, which
+ * a reply that has seen `tryinstrument.com/open` writes), a hosted page, and
+ * the one verb.
  */
-const OUTSIDE_HOSTS = ["file", "files", "new", "page"] as const;
+const OUTSIDE_HOSTS = ["file", "files", "new", "open", "page"] as const;
 
 const isOutsideHost = (host: string): host is (typeof OUTSIDE_HOSTS)[number] =>
   OUTSIDE_HOSTS.some((each) => each === host);
@@ -192,7 +194,7 @@ const UNSEEN =
  * Reads a link handed to the app from outside: a browser, another app, a
  * note. Everything a noun names is a screen, `file` a path, `files` several
  * (`instrument://files?path=<path>&path=<path>`, which Instrument's website
- * writes), `page` a hosted page by its id and link token
+ * writes, and `open?path=<path>` the same), `page` a hosted page by its id and link token
  * (`instrument://page/<id>/<token>`, which the website writes for a page's
  * Open in Instrument), and `new` the one
  * verb, `instrument://new?text=<words>&project=<id>`, a new chat's draft
@@ -221,7 +223,7 @@ export function outsideLinkOf(url: string): OutsideLink | undefined {
   if (!["", "/"].includes(parsed.pathname)) {
     return undefined;
   }
-  if (host === "files") {
+  if (host === "files" || host === "open") {
     return filesOf(parsed.searchParams);
   }
   if (host !== "new") {

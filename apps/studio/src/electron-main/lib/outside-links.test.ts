@@ -205,22 +205,28 @@ describe("asksOfOutsideLink", () => {
     ["a page whose folder is gone too", ["Gone", "pricing.html"], "", false],
     ["a folder written with a slash", ["Gone", "Specs"], "/", true],
     ["a name with no extension", ["Gone", "Specs"], "", true],
-  ])("opens a tab at %s that is not there", async (_case, parts, end, isFolder) => {
-    const hostPath = path.join(folder, ...parts);
-    expect(
-      await asksOfOutsideLink(`instrument://file${encodeURI(hostPath)}${end}`, {
-        isDownloaded: allowed,
-        isRefused: allowed,
-      }),
-    ).toEqual([
-      {
-        href: isFolder
-          ? folderHref(hostPath)
-          : fileHref(hostPath, { fromLink: true }),
-        type: "openScreen",
-      },
-    ]);
-  });
+  ])(
+    "opens a tab at %s that is not there",
+    async (_case, parts, end, isFolder) => {
+      const hostPath = path.join(folder, ...parts);
+      expect(
+        await asksOfOutsideLink(
+          `instrument://file${encodeURI(hostPath)}${end}`,
+          {
+            isDownloaded: allowed,
+            isRefused: allowed,
+          },
+        ),
+      ).toEqual([
+        {
+          href: isFolder
+            ? folderHref(hostPath)
+            : fileHref(hostPath, { fromLink: true }),
+          type: "openScreen",
+        },
+      ]);
+    },
+  );
 
   it("opens nothing in a place the app refuses", async () => {
     expect(
@@ -269,6 +275,15 @@ describe("a path from home", () => {
     ],
     ["instrument://file/~", "/Users/mac-user"],
     ["instrument://files?path=~", "/Users/mac-user"],
+    // `open` is the website's word, which an agent guesses for `files`.
+    [
+      "instrument://open?path=/Users/mac-user/wireframes/x.html",
+      "/Users/mac-user/wireframes/x.html",
+    ],
+    [
+      "instrument://open?path=~%2Fwireframes%2Fx.html",
+      "/Users/mac-user/wireframes/x.html",
+    ],
   ])("reads %s from the person's home folder", async (url, hostPath) => {
     expect(
       await asksOfOutsideLink(url, {
@@ -765,20 +780,34 @@ describe("openOutsideLink", () => {
   // link: a site can send one with no click at all. Its text goes to the log
   // alone, where it can be looked at.
   describe("with a link the app does not know", () => {
+    // Only a noun no reading here takes may be one a later build added.
     it.each([
-      ["a noun it has no screen for", "instrument://recipe/abc"],
-      ["a noun with no name", "instrument://chat"],
-      ["a name with a second segment", "instrument://chat/abc/def"],
-      ["a page id that is no host label", "instrument://page/Weekly_Report"],
-      ["a page with a query", "instrument://page/weekly?from=mail"],
+      ["a noun it has no screen for", "instrument://recipe/abc", true],
+      ["a guessed noun with a path", "instrument://view?path=%2Fa.md", true],
+      ["a noun with no name", "instrument://chat", false],
+      ["a name with a second segment", "instrument://chat/abc/def", false],
+      [
+        "a page id that is no host label",
+        "instrument://page/Weekly_Report",
+        false,
+      ],
+      ["a page with a query", "instrument://page/weekly?from=mail", false],
       [
         "a files link naming only a web address",
         "instrument://files?path=https%3A%2F%2Fexample.com",
+        false,
       ],
-      ["an address that is not the app's scheme", "https://example.com/open"],
-      ["something that is no address", "not a link"],
-    ])("says so for %s", async (_, url) => {
-      expect((await open(url)).asked).toEqual([[{ type: "linkNotOpened" }]]);
+      ["an open link with no path", "instrument://open", false],
+      [
+        "an address that is not the app's scheme",
+        "https://example.com/open",
+        false,
+      ],
+      ["something that is no address", "not a link", false],
+    ])("says so for %s", async (_, url, unknownNoun) => {
+      expect((await open(url)).asked).toEqual([
+        [{ type: "linkNotOpened", unknownNoun }],
+      ]);
     });
 
     it("keeps the link in the log, and only its first 200 characters", async () => {
@@ -820,7 +849,7 @@ describe("openOutsideLink", () => {
       ],
     ])("keeps nothing of %s but its noun", async (_, url, line) => {
       const { asked, logged } = await open(url);
-      expect(asked).toEqual([[{ type: "linkNotOpened" }]]);
+      expect(asked).toEqual([[{ type: "linkNotOpened", unknownNoun: false }]]);
       expect(logged).toEqual([line]);
     });
 
@@ -995,6 +1024,14 @@ describe("what a link opens", () => {
         },
       ]
     `);
+  });
+
+  it("reads an open link's group as a files link's", async () => {
+    expect(
+      await opens("instrument://open?path=~%2FGone%2FSpecs%2F&group=Specs"),
+    ).toEqual(
+      await opens("instrument://files?path=~%2FGone%2FSpecs%2F&group=Specs"),
+    );
   });
 
   it("brings a chat forward, in no group", async () => {

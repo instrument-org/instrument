@@ -115,7 +115,7 @@ describe("tabHrefOfAsk", () => {
         type: "pageNotOpened",
         why: "noAnswer",
       },
-      { type: "linkNotOpened" },
+      { type: "linkNotOpened", unknownNoun: true },
     ];
     expect(asked.map(tabHrefOfAsk)).toMatchInlineSnapshot(`
       [
@@ -171,12 +171,7 @@ describe("outsideOpensOf", () => {
 
   it("keeps even one file in a group a link named by its word", () => {
     expect(
-      outsideOpensOf(
-        [
-          { hostPath: "/a.md", type: "openFile" },
-        ],
-        "New tab row",
-      ),
+      outsideOpensOf([{ hostPath: "/a.md", type: "openFile" }], "New tab row"),
     ).toMatchInlineSnapshot(`
       [
         {
@@ -193,7 +188,11 @@ describe("outsideOpensOf", () => {
   it("carries the word of a group already folded", () => {
     expect(
       outsideOpensOf([
-        { group: "New tab row", hrefs: ["/files?path=&root=%2FWork"], type: "openGroup" },
+        {
+          group: "New tab row",
+          hrefs: ["/files?path=&root=%2FWork"],
+          type: "openGroup",
+        },
       ]),
     ).toMatchInlineSnapshot(`
       [

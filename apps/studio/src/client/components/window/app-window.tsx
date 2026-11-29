@@ -48,6 +48,7 @@ import {
   TabIdProvider,
 } from "@/client/hooks/use-active-tab";
 import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
+import { isUpdateOnItsWay } from "@/client/hooks/use-sidebar-alert";
 import { useGroupTabRouters } from "@/client/hooks/use-group-tab-routers";
 import { PortalContainerProvider } from "@/client/hooks/use-portal-container";
 import { useRefetchOnWindowSwitch } from "@/client/hooks/use-refetch-on-window-switch";
@@ -1365,6 +1366,11 @@ function WindowShell({
   const checkForUpdates = useMutation(
     rpcClient.preferences.checkForUpdates.mutationOptions(),
   );
+  // Only the kind of status: a download's progress would draw the shell again on every tick.
+  const { data: updateStatus } = useQuery({
+    ...rpcClient.updates.live.status.experimental_liveOptions(),
+    select: (status) => status?.type,
+  });
   const setChatProject = useSetChatProject();
   // The new-project dialog, asked for from a chat's menu or a draft's, with
   // what was typed in the picker: the project it makes files that chat or
@@ -1664,8 +1670,15 @@ function WindowShell({
         }
       },
       // Fixed words: the link's own are in no toast, since a site can send
-      // one with no click at all.
-      linkNotOpened: () => {
+      // one with no click at all. A newer version is named only where one is
+      // on its way and the link leads with a noun this build doesn't know,
+      // the one kind a later build may have added; a link an agent guessed
+      // opens in no version.
+      linkNotOpened: (unknownNoun) => {
+        if (!unknownNoun || !isUpdateOnItsWay(updateStatus)) {
+          toast("Can’t open this link");
+          return;
+        }
         toast("Can’t open this link", {
           action: {
             label: "Check for updates",

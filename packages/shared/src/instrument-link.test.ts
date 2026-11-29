@@ -212,7 +212,8 @@ describe("onlyPathOfFilesLink", () => {
     ["instrument://files?path=%2Ftmp%2Fa.md", "/tmp/a.md"],
     ["instrument://files?path=%2Fa.md&path=%2Fb.md", undefined],
     ["instrument://file/tmp/a.md", undefined],
-    ["instrument://open?path=%2Ftmp%2Fa.md", undefined],
+    ["instrument://open?path=%2Ftmp%2Fa.md", "/tmp/a.md"],
+    ["instrument://open?path=~/Specs/&group=Specs", "/Users/sam/Specs/"],
   ])("%s", (url, path) => {
     expect(onlyPathOfFilesLink(url, "/Users/sam")).toBe(path);
   });
@@ -439,7 +440,40 @@ describe("outsideLinkOf", () => {
     });
 
     it.each([
+      [
+        "the path written bare",
+        "instrument://open?path=/Users/mac-user/wireframes/a.html",
+        {
+          kind: "files",
+          notOpened: 0,
+          paths: ["/Users/mac-user/wireframes/a.html"],
+        },
+      ],
+      [
+        "the path encoded, from home, with a group",
+        "instrument://open?path=~%2Fwireframes%2Fa.html&group=Browser%20sound",
+        {
+          group: "Browser sound",
+          kind: "files",
+          notOpened: 0,
+          paths: ["~/wireframes/a.html"],
+        },
+      ],
+      [
+        "the host capitalized",
+        "instrument://Open/?path=%2Fa.md&path=%2Fb.md",
+        { kind: "files", notOpened: 0, paths: ["/a.md", "/b.md"] },
+      ],
+    ])("reads open as files, with %s", (_case, url, expected) => {
+      expect(outsideLinkOf(url)).toEqual(expected);
+      expect(outsideLinkOf(url.replace(/open/i, "files"))).toEqual(expected);
+    });
+
+    it.each([
       ["no path", "instrument://files"],
+      ["open with no path", "instrument://open"],
+      ["open with a path under it", "instrument://open/Users/a.md"],
+      ["open with the website's fragment", "instrument://open#/Users/a.md"],
       [
         "only web addresses",
         "instrument://files?path=https%3A%2F%2Fexample.com",
@@ -453,7 +487,7 @@ describe("outsideLinkOf", () => {
 });
 
 describe("isOutsideLinkHost", () => {
-  it.each(["chat", "settings", "file", "files", "new", "page"])(
+  it.each(["chat", "settings", "file", "files", "new", "open", "page"])(
     "knows %s",
     (host) => {
       expect(isOutsideLinkHost(host)).toBe(true);

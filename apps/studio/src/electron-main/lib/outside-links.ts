@@ -1,4 +1,5 @@
 import {
+  isInstrumentAddress,
   isOutsideLinkHost,
   outsideLinkOf,
   PAGES_DOMAIN,
@@ -106,7 +107,8 @@ type PathChecks = {
  * What a link asks of the window, in order. A link that is not one the app
  * knows (a noun it has no screen for, a shape a noun refuses, or not the
  * app's scheme at all) asks the window to say so, in fixed words that carry
- * nothing of the link, since a newer build may read it. A link to several
+ * nothing of the link, and says whether it leads with a noun this build
+ * does not know, which is the one kind a newer build may read. A link to several
  * files asks for each just as a link to one does, once each however many
  * ways it is written, and then says how many it left past the cap.
  */
@@ -117,7 +119,12 @@ export async function asksOfOutsideLink(
   const link = outsideLinkOf(url);
   switch (link?.kind) {
     case undefined: {
-      return [{ type: "linkNotOpened" }];
+      return [
+        {
+          type: "linkNotOpened",
+          unknownNoun: isInstrumentAddress(url) && leadsWithUnknownNoun(url),
+        },
+      ];
     }
     case "screen": {
       return [{ href: link.href, type: "openScreen" }];

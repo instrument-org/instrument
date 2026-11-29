@@ -1,5 +1,3 @@
-import { EventPublisher } from "@orpc/server";
-
 import { type AppEvent } from "../lib/apps/changed";
 import { type SignInEnd } from "../lib/apps/connection";
 import { type RecordChanged } from "../lib/record-changes";
@@ -11,6 +9,7 @@ import {
   type WindowTabRequest,
 } from "../schemas/window-tab";
 import { type BrowserTargetId } from "../types";
+import { EventPublisherWithDropAlarm } from "./event-publisher-with-drop-alarm";
 
 /**
  * The events a list on screen is read again on when what it is read from
@@ -22,7 +21,7 @@ export type LiveEvent =
   | "project.changed"
   | "skill.changed";
 
-export const publisher = new EventPublisher<{
+export const publisher = new EventPublisherWithDropAlarm<{
   /**
    * The person signed in to Instrument. Published by `accountSignedIn`,
    * which the host app calls when a sign-in lands; the sessions waiting on
@@ -174,4 +173,5 @@ export const publisher = new EventPublisher<{
   // live route re-reading state on them collapses a burst into one read
   // (`liveRead`), so queuing costs it nothing.
   maxBufferedEvents: 100,
+  name: "workspace publisher",
 });

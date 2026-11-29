@@ -14,7 +14,7 @@ import {
   type BrowserTargetId,
   type StoreId,
 } from "@instrument-org/workspace/electron";
-import { EventPublisher } from "@orpc/server";
+import { EventPublisherWithDropAlarm } from "@instrument-org/workspace/event-publisher";
 
 interface PublisherEvents {
   // The notices from us changed: a fetch brought new ones, or one was seen,
@@ -263,8 +263,9 @@ export type WindowCommand =
 // download), which must each arrive, so they queue rather than leave only the
 // newest. A live route re-reading state on them collapses a burst into one
 // read (`liveRead`), so queuing costs it nothing.
-export const publisher = new EventPublisher<PublisherEvents>({
+export const publisher = new EventPublisherWithDropAlarm<PublisherEvents>({
   maxBufferedEvents: 100,
+  name: "main publisher",
 });
 
 interface CommandEvents {
@@ -277,6 +278,7 @@ interface CommandEvents {
 // can never replay commands from before it subscribed; the only real hazard is
 // dropping a command published while the previous one's send is in flight
 // (e.g. key-repeat Cmd+Plus), which a positive buffer preserves in order.
-export const commandPublisher = new EventPublisher<CommandEvents>({
+export const commandPublisher = new EventPublisherWithDropAlarm<CommandEvents>({
   maxBufferedEvents: 32,
+  name: "command publisher",
 });

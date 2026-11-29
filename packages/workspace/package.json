@@ -18,6 +18,7 @@
     "./disk-space": "./src/lib/disk-space.ts",
     "./drafts": "./src/lib/drafts/index.ts",
     "./electron": "./src/electron.ts",
+    "./event-publisher": "./src/rpc/event-publisher-with-drop-alarm.ts",
     "./host-path": "./src/lib/host-path.ts",
     "./launch": "./src/launch.ts",
     "./layout": "./src/lib/workspace-layout.ts",

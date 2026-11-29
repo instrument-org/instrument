@@ -235,6 +235,7 @@ import { showChatsInPanel } from "./chats-ask";
 import {
   sidePanelRoomChangedAtom,
   sidesFitAtom,
+  sidesResizingAtom,
   useChatsAsks,
   useSidePanel,
   useSidePanelUpkeep,
@@ -723,7 +724,11 @@ function WindowShell({
   // the group, and comes back as the window widens again. What moves the
   // group's room from outside it decides: a resize, a zoom, or the sidebar
   // opening or closing, and a resize or the sidebar only when it crosses the
-  // line, so nudging the window in a narrow one leaves the panel be. Under
+  // line, so nudging the window in a narrow one leaves the panel be. A
+  // second side opening or closing in the group up decides as the sidebar
+  // does, so a chat opened beside a page takes the panel's room as it opens.
+  // While the gutter between sides is dragged nothing decides, and the
+  // drag's end decides as the sidebar does. Under
   // the line, sides too wide to fit beside the panel at all put it away
   // whatever caused it, even one the person showed. The room is all the
   // window has past the sidebar, in the app's own px, counted from the
@@ -753,9 +758,10 @@ function WindowShell({
       hasRoom: sidePanelRoomOf(room, sidePanelWidth, groupUpSides),
     };
   });
+  const isSidesResizing = useAtomValue(sidesResizingAtom);
   const decideSidePanelRoom = useEffectEvent((isCrossing: boolean) => {
     const read = readSidePanelRoom();
-    if (read === undefined) {
+    if (read === undefined || isSidesResizing) {
       return;
     }
     setSidesFit(read.fits);
@@ -788,6 +794,20 @@ function WindowShell({
       decideSidePanelRoom(true);
     }
   }, [isSidebarOpen]);
+  const sidesWere = useRef(groupUpSides);
+  useEffect(() => {
+    if (sidesWere.current !== groupUpSides) {
+      sidesWere.current = groupUpSides;
+      decideSidePanelRoom(true);
+    }
+  }, [groupUpSides]);
+  const wasSidesResizing = useRef(isSidesResizing);
+  useEffect(() => {
+    if (wasSidesResizing.current && !isSidesResizing) {
+      decideSidePanelRoom(true);
+    }
+    wasSidesResizing.current = isSidesResizing;
+  }, [isSidesResizing]);
   // Anything else that moves the line is read without acting on it, so the
   // next resize acts only where it crosses; whether the sides fit holds at
   // once.
@@ -797,7 +817,7 @@ function WindowShell({
     if (read) {
       setSidesFit(read.fits);
     }
-  }, [rowElement, groupUpSides, setSidesFit, sidePanelWidth, sidebarWidth]);
+  }, [rowElement, setSidesFit, sidePanelWidth, sidebarWidth]);
   // Every screen a group's tab stands on is walked by a router of its own.
   useGroupTabRouters(windowTabs.allTabs, windowTabs.screenMoved);
 

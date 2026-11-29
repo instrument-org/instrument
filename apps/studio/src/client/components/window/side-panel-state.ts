@@ -21,7 +21,8 @@ import { useWindowTabs } from "./window-tabs";
 /**
  * Whether a group's side panel is open, as the person or the group's start
  * left it (`GroupOwn.sidePanel`): a group made as a new chat alone starts
- * with it open, and sending from that new tab puts it away.
+ * with it open, and sending from that new tab puts it away while the group
+ * has the one side.
  */
 function isSidePanelOpen(own: GroupOwn | undefined): boolean {
   return own?.sidePanel === true;
@@ -29,9 +30,10 @@ function isSidePanelOpen(own: GroupOwn | undefined): boolean {
 
 /**
  * Whether the window has room for the side panel beside the group up, which
- * the window decides as a resize, a zoom or the sidebar crosses the line
- * (`sidePanelRoomOf`). Without room an open panel steps out of the way and
- * comes back once there is room again; one shown without room floats.
+ * the window decides as a resize, a zoom, the sidebar or the group up's
+ * count of sides crosses the line (`sidePanelRoomOf`). Without room an open
+ * panel steps out of the way and comes back once there is room again; one
+ * shown without room floats.
  */
 const sidePanelRoomAtom = atom(true);
 
@@ -42,6 +44,13 @@ const sidePanelRoomAtom = atom(true);
  * person shows floats over it instead.
  */
 export const sidesFitAtom = atom(true);
+
+/**
+ * Whether the gutter between two sides is being dragged. The window leaves
+ * the panel's room undecided until the drag is over, so a rail the drag
+ * pushes shut or brings back never brings the panel in or out under it.
+ */
+export const sidesResizingAtom = atom(false);
 
 /** A panel the person showed while the window had no room for it, floating until the room changes. */
 const shownWithoutRoomAtom = atom(false);
@@ -196,6 +205,8 @@ export function useSidePanel(group: string | undefined) {
     isOpen,
     /** Whether the panel is on screen, beside the group or floating over it. */
     isShown: isOpen || isFloating,
+    /** Whether the panel shows an extension's page rather than the group's own sections. */
+    showsExtension: extensionPanel !== undefined,
     setOpen,
     /** Puts a floating panel away and leaves the group's panel as it was. */
     dismissFloat: () => {
@@ -234,10 +245,11 @@ export function useSidePanel(group: string | undefined) {
 }
 
 /**
- * Sending from a new tab puts its group's side panel away, since the tab is
- * a chat now: one open over the new tab closes, whether the group started
- * with it or the person opened it. A pick from the panel itself keeps it
- * open.
+ * Sending from a new tab in a group of one side puts the group's side panel
+ * away, since the chat is all the group shows now: one open over the new tab
+ * closes, whether the group started with it or the person opened it. Beside
+ * another side the panel stays as it was, since the chat took its room when
+ * it opened, not when it sent. A pick from the panel itself keeps it open.
  */
 export function useSidePanelUpkeep(group: string | undefined) {
   const windowTabs = useWindowTabs();
@@ -250,7 +262,10 @@ export function useSidePanelUpkeep(group: string | undefined) {
     up === undefined ? undefined : up.kind === "screen" ? up.href : up.url;
   const was = useRef<{ id: string; isNew: boolean } | undefined>(undefined);
   const sent = useEffectEvent((at: string) => {
-    if (windowTabs.groupOwn[at]?.sidePanel === true) {
+    if (
+      windowTabs.groupOwn[at]?.sidePanel === true &&
+      windowTabs.layoutOf(at).sides.length === 1
+    ) {
       windowTabs.setGroupOwn(at, { sidePanel: undefined });
     }
   });

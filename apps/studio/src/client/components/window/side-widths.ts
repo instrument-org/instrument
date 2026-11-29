@@ -106,3 +106,110 @@ export function scrollToShow({
   }
   return end > scroll + view ? end - view : scroll;
 }
+
+/** How far past a side's floor, in layout px, a gutter is dragged before it pushes the rail beyond that side shut. */
+const SIDE_PUSH_PX = 60;
+
+/**
+ * A gutter drag's row as it stood at the press, in the client px of the
+ * press, and where it stops and pushes each rail it may push shut, with that
+ * rail's width.
+ */
+export type GutterPushes = {
+  left?: { push: number; stop: number; width: number };
+  right?: { push: number; stop: number; width: number };
+  room: number;
+  rowLeft: number;
+  zoom: number;
+};
+
+/**
+ * Where a gutter dragged across a row from `rowLeft`, sharing `room` layout
+ * px at `zoom`, pushes the rails beside the row, each given by its width
+ * while open: a side stops at its floor, and `SIDE_PUSH_PX` past that the
+ * rail on its far side goes. Read at the press and kept through the drag, so
+ * a rail going or coming, which moves the row, never moves where either
+ * happens. A row too narrow for two floors pushes nothing.
+ */
+export function gutterPushesAt({
+  leftRail,
+  rightRail,
+  room,
+  rowLeft,
+  zoom,
+}: {
+  leftRail: number | undefined;
+  rightRail: number | undefined;
+  room: number;
+  rowLeft: number;
+  zoom: number;
+}): GutterPushes {
+  if (room < SIDE_WIDTH_MIN * 2) {
+    return { room, rowLeft, zoom };
+  }
+  const leftStop = rowLeft + SIDE_WIDTH_MIN * zoom;
+  const rightStop = rowLeft + (room - SIDE_WIDTH_MIN) * zoom;
+  return {
+    ...(leftRail === undefined
+      ? {}
+      : {
+          left: {
+            push: leftStop - SIDE_PUSH_PX * zoom,
+            stop: leftStop,
+            width: leftRail,
+          },
+        }),
+    ...(rightRail === undefined
+      ? {}
+      : {
+          right: {
+            push: rightStop + SIDE_PUSH_PX * zoom,
+            stop: rightStop,
+            width: rightRail,
+          },
+        }),
+    room,
+    rowLeft,
+    zoom,
+  };
+}
+
+/**
+ * Which rails a gutter drag holds shut with the pointer at client `x`: a
+ * rail goes once the pointer reaches its push, and comes back once the
+ * pointer is back at its side's stop, where the side stands at its floor
+ * again. Between the two it stays as it was, so a pointer resting there
+ * never flips it.
+ */
+export function pushedRails(
+  pushes: GutterPushes,
+  x: number,
+  pushed: { left: boolean; right: boolean },
+) {
+  const { left, right } = pushes;
+  return {
+    left: left !== undefined && (pushed.left ? x < left.stop : x <= left.push),
+    right:
+      right !== undefined && (pushed.right ? x > right.stop : x >= right.push),
+  };
+}
+
+/**
+ * The left side's width and the room two sides share, in layout px, once
+ * the rails a drag holds shut have slid away and the row has settled, with
+ * the gutter under the pointer at client `x`. Measured against the settled
+ * row rather than the row mid-slide, so the gutter ends under the pointer
+ * however far the slide has come.
+ */
+export function gutterSettledAt(
+  pushes: GutterPushes,
+  x: number,
+  pushed: { left: boolean; right: boolean },
+) {
+  const left = pushed.left ? (pushes.left?.width ?? 0) : 0;
+  const right = pushed.right ? (pushes.right?.width ?? 0) : 0;
+  return {
+    room: pushes.room + left + right,
+    width: (x - pushes.rowLeft) / pushes.zoom + left,
+  };
+}

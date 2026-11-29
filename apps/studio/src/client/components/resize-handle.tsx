@@ -63,8 +63,8 @@ export function ResizeHandle({
   max?: number;
   min?: number;
   onReset?: () => void;
-  /** An unclamped width asked for. */
-  onResize: (width: number) => void;
+  /** An unclamped width asked for, with the pointer's client x for a drag. */
+  onResize: (width: number, clientX?: number) => void;
   /** A drag or key press is over and did not let go early: keep what was applied. */
   onResizeEnd?: () => void;
   /** Before the first width: the moment to stop whatever animates it. */
@@ -85,7 +85,8 @@ export function ResizeHandle({
   function gripYAt(event: React.PointerEvent<HTMLDivElement>) {
     const handle = event.currentTarget;
     const rect = handle.getBoundingClientRect();
-    const zoom = handle.offsetHeight > 0 ? rect.height / handle.offsetHeight : 1;
+    const zoom =
+      handle.offsetHeight > 0 ? rect.height / handle.offsetHeight : 1;
     const y = (event.clientY - rect.top) / zoom;
     return Math.min(
       Math.max(y, GRIP_HEIGHT / 2),
@@ -157,7 +158,7 @@ export function ResizeHandle({
         collapse.onCollapse();
         return;
       }
-      onResize(width);
+      onResize(width, move.clientX);
     };
 
     // Ends the drag once: releasing capture raises `lostpointercapture`

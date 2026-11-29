@@ -1,3 +1,8 @@
+import {
+  sidebarOpenAtom,
+  sidebarWidthAtom,
+  sidePanelWidthAtom,
+} from "@/client/atoms/tab-groups";
 import { NEW_TAB_HREF, type WindowTab } from "@/client/atoms/window";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
@@ -23,7 +28,7 @@ import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import { noop } from "radashi";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { motion, useReducedMotion } from "motion/react";
 import {
   type ComponentProps,
@@ -64,9 +69,13 @@ import { useTabGroupActions } from "./tab-groups";
 import { useGroupTabMoves } from "./tab-drag";
 import { type GroupLayout, type GroupSide } from "./tab-model";
 import { ShowSidePanelControl } from "./side-panel";
-import { useSidePanel } from "./side-panel-state";
+import { sidesResizingAtom, useSidePanel } from "./side-panel-state";
 import {
+  type GutterPushes,
+  gutterPushesAt,
+  gutterSettledAt,
   leftWidthAt,
+  pushedRails,
   scrollToShow,
   shareAt,
   SIDE_WIDTH_MIN,
@@ -241,6 +250,24 @@ function GroupSides({
   const rowRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const isTwo = layout.sides.length === 2;
+  const sidePanel = useSidePanel(group);
+  const [isSidebarOpen, setSidebarOpen] = useAtom(sidebarOpenAtom);
+  const sidebarWidth = useAtomValue(sidebarWidthAtom);
+  const sidePanelWidth = useAtomValue(sidePanelWidthAtom);
+  const setSidesResizing = useSetAtom(sidesResizingAtom);
+  // The gutter dragged past a side's floor pushes the rail beyond it shut,
+  // and dragged back to the floor brings it back (`pushedRails`): where, read
+  // at the press, and which rails the drag holds shut.
+  const push = useRef<{
+    at: GutterPushes;
+    pushed: { left: boolean; right: boolean };
+  }>(undefined);
+  useEffect(
+    () => () => {
+      setSidesResizing(false);
+    },
+    [setSidesResizing],
+  );
   useSidePagesTarget({
     group,
     isOn: useIsActiveTab(),
@@ -310,6 +337,14 @@ function GroupSides({
   const motionSides = useSideMotion(group, layout);
   const isMoving =
     motionSides.entering.size > 0 || motionSides.leaving.length > 0;
+  // A gutter taken away mid-drag never hears its release.
+  const hasGutter = isTwo && !isMoving;
+  useEffect(() => {
+    if (!hasGutter) {
+      push.current = undefined;
+      setSidesResizing(false);
+    }
+  }, [hasGutter, setSidesResizing]);
   // The sides opening start to grow once they have been drawn at nothing: what a side shows takes a moment to put up, and a motion
   // started before it was would be over by the first frame anyone sees.
   const enteringNow =
@@ -369,7 +404,7 @@ function GroupSides({
     <div
       // Two pixels of room past the cards, which the focused side's line
       // (`FOCUSED_SIDE`) is drawn in, taken back by the margin.
-      className="relative -m-0.5 min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden scroll-fade-none p-0.5"
+      className="relative -m-0.5 min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden p-0.5 scroll-fade-none"
       style={
         {
           "--gutter-at": `${gutterAt}px`,
@@ -514,8 +549,27 @@ function GroupSides({
               setDragged(undefined);
               keepShare(undefined);
             }}
-            onResize={(width) => {
-              draggedNow.current = shareAt(width, roomNow());
+            onResize={(width, clientX) => {
+              const pushing = push.current;
+              if (
+                !pushing ||
+                clientX === undefined ||
+                (!pushing.at.left && !pushing.at.right)
+              ) {
+                draggedNow.current = shareAt(width, roomNow());
+                setDragged(draggedNow.current);
+                return;
+              }
+              const pushed = pushedRails(pushing.at, clientX, pushing.pushed);
+              if (pushed.left !== pushing.pushed.left) {
+                setSidebarOpen(!pushed.left);
+              }
+              if (pushed.right !== pushing.pushed.right) {
+                windowTabs.setGroupOwn(group, { sidePanel: !pushed.right });
+              }
+              pushing.pushed = pushed;
+              const settled = gutterSettledAt(pushing.at, clientX, pushed);
+              draggedNow.current = shareAt(settled.width, settled.room);
               setDragged(draggedNow.current);
             }}
             onResizeEnd={() => {
@@ -524,9 +578,35 @@ function GroupSides({
               }
               draggedNow.current = undefined;
               setDragged(undefined);
+              // A panel the drag left shut closes as the person's close does.
+              if (push.current?.pushed.right) {
+                sidePanel.setOpen(false);
+              }
+              push.current = undefined;
+              setSidesResizing(false);
               document.documentElement.removeAttribute("data-tab-held");
             }}
             onResizeStart={() => {
+              const row = rowRef.current;
+              const box = row?.getBoundingClientRect();
+              push.current =
+                row && box && row.offsetWidth > 0
+                  ? {
+                      at: gutterPushesAt({
+                        leftRail:
+                          isUp && isSidebarOpen ? sidebarWidth : undefined,
+                        rightRail:
+                          isUp && sidePanel.isOpen && !sidePanel.showsExtension
+                            ? sidePanelWidth
+                            : undefined,
+                        room: roomNow(),
+                        rowLeft: box.left,
+                        zoom: box.width / row.offsetWidth,
+                      }),
+                      pushed: { left: false, right: false },
+                    }
+                  : undefined;
+              setSidesResizing(true);
               // The pages under the pointer let it pass while the gutter moves.
               document.documentElement.toggleAttribute("data-tab-held", true);
             }}

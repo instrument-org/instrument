@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { leftWidthAt, scrollToShow, shareAt, sideShare } from "./side-widths";
+import {
+  gutterPushesAt,
+  gutterSettledAt,
+  leftWidthAt,
+  pushedRails,
+  scrollToShow,
+  shareAt,
+  sideShare,
+} from "./side-widths";
 
 describe("leftWidthAt", () => {
   it.each([
@@ -95,5 +103,113 @@ describe("scrollToShow", () => {
     },
   ])("$name", ({ end, scroll, start, to, view }) => {
     expect(scrollToShow({ end, scroll, start, view })).toBe(to);
+  });
+});
+
+describe("pushedRails", () => {
+  // A row from 240 sharing 1000 at zoom 1: the left side stops at 560 and
+  // pushes at 500, the right side stops at 920 and pushes at 980.
+  const pushes = gutterPushesAt({
+    leftRail: 320,
+    rightRail: 264,
+    room: 1000,
+    rowLeft: 240,
+    zoom: 1,
+  });
+
+  it("plays a drag left past the push and back", () => {
+    let pushed = { left: false, right: false };
+    const seen = [600, 560, 501, 500, 520, 559, 540, 560, 600].map((x) => {
+      pushed = pushedRails(pushes, x, pushed);
+      return `${x}:${pushed.left ? "shut" : "open"}`;
+    });
+    expect(seen).toMatchInlineSnapshot(`
+      [
+        "600:open",
+        "560:open",
+        "501:open",
+        "500:shut",
+        "520:shut",
+        "559:shut",
+        "540:shut",
+        "560:open",
+        "600:open",
+      ]
+    `);
+  });
+
+  it("plays a drag right past the push and back", () => {
+    let pushed = { left: false, right: false };
+    const seen = [900, 979, 980, 950, 921, 920].map((x) => {
+      pushed = pushedRails(pushes, x, pushed);
+      return `${x}:${pushed.right ? "shut" : "open"}`;
+    });
+    expect(seen).toMatchInlineSnapshot(`
+      [
+        "900:open",
+        "979:open",
+        "980:shut",
+        "950:shut",
+        "921:shut",
+        "920:open",
+      ]
+    `);
+  });
+
+  it("pushes no rail that was shut at the press, nor in a row under two floors", () => {
+    const leftOnly = gutterPushesAt({
+      leftRail: 320,
+      rightRail: undefined,
+      room: 1000,
+      rowLeft: 0,
+      zoom: 1,
+    });
+    expect(pushedRails(leftOnly, 2000, { left: false, right: false })).toEqual({
+      left: false,
+      right: false,
+    });
+    const narrow = gutterPushesAt({
+      leftRail: 320,
+      rightRail: 264,
+      room: 600,
+      rowLeft: 0,
+      zoom: 1,
+    });
+    expect(pushedRails(narrow, -1000, { left: false, right: false })).toEqual({
+      left: false,
+      right: false,
+    });
+  });
+
+  it("measures the floor and the push in layout px at a zoom", () => {
+    expect(
+      gutterPushesAt({
+        leftRail: 320,
+        rightRail: undefined,
+        room: 1000,
+        rowLeft: 100,
+        zoom: 2,
+      }).left,
+    ).toEqual({ push: 620, stop: 740, width: 320 });
+  });
+});
+
+describe("gutterSettledAt", () => {
+  const pushes = gutterPushesAt({
+    leftRail: 320,
+    rightRail: 264,
+    room: 1000,
+    rowLeft: 240,
+    zoom: 1,
+  });
+
+  it.each([
+    { x: 600, pushed: { left: false, right: false }, room: 1000, width: 360 },
+    // The sidebar gone, the row starts 320 further left and gains its width.
+    { x: 500, pushed: { left: true, right: false }, room: 1320, width: 580 },
+    // The panel gone, the row starts where it did and gains its width.
+    { x: 980, pushed: { left: false, right: true }, room: 1264, width: 740 },
+  ])("measures $x against the settled row", ({ pushed, room, width, x }) => {
+    expect(gutterSettledAt(pushes, x, pushed)).toEqual({ room, width });
   });
 });

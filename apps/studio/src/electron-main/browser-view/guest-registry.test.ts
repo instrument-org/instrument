@@ -9,7 +9,11 @@ import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 
 import { createEntry } from "./entry";
-import { createGuestRegistry } from "./guest-registry";
+import {
+  createGuestRegistry,
+  isHeldForMedia,
+  RECENT_SOUND_MS,
+} from "./guest-registry";
 
 const { createdListeners, liveFrames } = vi.hoisted(() => ({
   createdListeners: [] as ((event: unknown, contents: unknown) => void)[],
@@ -274,5 +278,63 @@ describe("createGuestRegistry", () => {
     expect(registry.get(guest.id)?.role).toBe("webview");
     expect(registry.get(popup.id)?.role).toBe("popup");
     expect(registry.get(elsewhere.id)).toBeUndefined();
+  });
+});
+
+describe("isHeldForMedia", () => {
+  it.each([
+    ["never made sound", { pictureInPicture: false, soundChangedAt: 0 }, false],
+    [
+      "quiet just under a minute",
+      {
+        pictureInPicture: false,
+        soundChangedAt: 1_000_000 - RECENT_SOUND_MS + 1,
+      },
+      true,
+    ],
+    [
+      "quiet a minute",
+      { pictureInPicture: false, soundChangedAt: 1_000_000 - RECENT_SOUND_MS },
+      false,
+    ],
+    [
+      "floating a video, long quiet",
+      { pictureInPicture: true, soundChangedAt: 0 },
+      true,
+    ],
+  ] as const)("%s", (_case, record, expected) => {
+    expect(isHeldForMedia(record, 1_000_000)).toBe(expected);
+  });
+
+  it("times the quiet from the page's sound stopping, and forgets a floating video with its document", () => {
+    const registry = createGuestRegistry();
+    const contents = contentsIn({});
+    const record = registry.track(
+      contents as unknown as WebContents,
+      "webview",
+    );
+    vi.useFakeTimers({ now: 5_000 });
+    try {
+      contents.emit("audio-state-changed", { audible: true });
+      vi.setSystemTime(65_000);
+      contents.emit("audio-state-changed", { audible: false });
+      expect(record.soundChangedAt).toBe(65_000);
+      expect(isHeldForMedia(record, 65_000 + RECENT_SOUND_MS - 1)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    record.pictureInPicture = true;
+    contents.emit(
+      "did-frame-navigate",
+      {},
+      "https://example.com/",
+      -1,
+      "",
+      true,
+      4,
+      1,
+    );
+    expect(record.pictureInPicture).toBe(false);
   });
 });

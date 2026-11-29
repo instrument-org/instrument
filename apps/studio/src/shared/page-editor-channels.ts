@@ -61,6 +61,12 @@ export const PAGE_CAPTURE_CHANNEL = "page-capture";
  */
 export const PAGE_EDIT_CHANNEL = "page-edit";
 
+/**
+ * Whether a video of the page plays in its own floating window, from the
+ * guest's preload to main, as `true` or `false` each time that changes.
+ */
+export const PAGE_PICTURE_IN_PICTURE_CHANNEL = "page-picture-in-picture";
+
 /** From main to the guest's preload: end every track the page is capturing. */
 export const PAGE_CAPTURE_STOP_CHANNEL = "page-capture:stop";
 

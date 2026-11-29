@@ -88,6 +88,17 @@ export interface GuestRecord {
   edited: boolean;
   /** Whether the contents' page is in HTML full screen, from Electron's `enter-` and `leave-html-full-screen`. */
   htmlFullScreen: boolean;
+  /**
+   * Whether a video of the page's main document plays in its own floating
+   * window, as the guest's preload says (`page-picture-in-picture.ts`),
+   * until it loads another document.
+   */
+  pictureInPicture: boolean;
+  /**
+   * When the contents last started or stopped making sound, muted or not, by
+   * `Date.now()`, or 0 if never: once it stops, how long it has been quiet.
+   */
+  soundChangedAt: number;
   readonly id: number;
   /**
    * Where in the page a person last pressed the mouse, in the page's own
@@ -106,6 +117,30 @@ export interface GuestRecord {
   userInputType?: InputEvent["type"];
   /** A person has scrolled it, which leaves a place a reload can lose. It lets a page do nothing, unlike a click or a key. */
   wasScrolled: boolean;
+}
+
+/**
+ * How long a page stays busy after it stops making sound, as Chromium keeps
+ * a tab from discard a minute after its sound stops
+ * (`kTabAudioProtectionTime`): a paused podcast or a video between parts.
+ */
+export const RECENT_SOUND_MS = 60_000;
+
+/**
+ * Whether a page keeps its guest for its media: it made sound within
+ * `RECENT_SOUND_MS`, or a video of its plays in a floating window. What plays
+ * now is read from the contents itself (`isCurrentlyAudible`).
+ */
+export function isHeldForMedia(
+  record: Pick<GuestRecord, "pictureInPicture" | "soundChangedAt"> | undefined,
+  now = Date.now(),
+) {
+  return (
+    record !== undefined &&
+    (record.pictureInPicture ||
+      (record.soundChangedAt > 0 &&
+        now - record.soundChangedAt < RECENT_SOUND_MS))
+  );
 }
 
 const keyOf = ({ processId, routingId }: FrameId) =>
@@ -157,7 +192,9 @@ export function createGuestRegistry() {
       frames: new Map(),
       htmlFullScreen: false,
       id,
+      pictureInPicture: false,
       role,
+      soundChangedAt: 0,
       userInputAt: 0,
       wasScrolled: false,
     };
@@ -168,12 +205,16 @@ export function createGuestRegistry() {
     contents.on("leave-html-full-screen", () => {
       record.htmlFullScreen = false;
     });
+    contents.on("audio-state-changed", () => {
+      record.soundChangedAt = Date.now();
+    });
     contents.on(
       "did-frame-navigate",
       (_event, url, _code, _status, isMainFrame, processId, routingId) => {
         if (isMainFrame) {
           record.committed = true;
           record.edited = false;
+          record.pictureInPicture = false;
         }
         forgetGoneFrames(record.frames);
         record.frames.set(keyOf({ processId, routingId }), {
@@ -200,6 +241,7 @@ export function createGuestRegistry() {
       (_event, errorCode, _description, _url, isMainFrame) => {
         if (isMainFrame && errorCode !== -3) {
           record.edited = false;
+          record.pictureInPicture = false;
         }
       },
     );

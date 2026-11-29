@@ -10,6 +10,7 @@ import {
   PAGE_EDITOR_CHANNEL,
   PAGE_LAYER_CHANNEL,
   PAGE_LEAVING_CHANNEL,
+  PAGE_PICTURE_IN_PICTURE_CHANNEL,
   PAGE_REMOTE_CHANNEL,
   PAGE_THUMB_CHANNEL,
   type PageRemoteMessage,
@@ -668,9 +669,28 @@ function reportEdits() {
   });
 }
 
+/**
+ * Tells main when a video of the page goes into or out of its own floating
+ * window, which no Electron event says. The page's `enterpictureinpicture`
+ * and `leavepictureinpicture` reach the document on the way down, so a
+ * listener here hears a video anywhere in the page's own tree; one inside a
+ * shadow root or a frame below the main one is not heard.
+ */
+function reportPictureInPicture() {
+  const tell = () => {
+    ipcRenderer.send(
+      PAGE_PICTURE_IN_PICTURE_CHANNEL,
+      document.pictureInPictureElement !== null,
+    );
+  };
+  document.addEventListener("enterpictureinpicture", tell, { capture: true });
+  document.addEventListener("leavepictureinpicture", tell, { capture: true });
+}
+
 handThumbsToWindow();
 handKeysToWindow();
 reportCapture();
 reportEdits();
+reportPictureInPicture();
 handDialogsToWindow();
 boot();

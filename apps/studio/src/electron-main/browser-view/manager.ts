@@ -77,7 +77,7 @@ import {
   USER_INPUT_WINDOW_MS,
 } from "./external-app-links";
 import { resyncPagesAfterFullScreen } from "./full-screen-exit";
-import { guests } from "./guest-registry";
+import { guests, isHeldForMedia } from "./guest-registry";
 import {
   createCertificateExceptions,
   createSignInRequests,
@@ -384,10 +384,16 @@ function createBrowserViewManager(): BrowserViewManager {
     },
     isAudible: (targetId) =>
       liveGuestOf(targetId)?.isCurrentlyAudible() ?? false,
-    // A page in a call plays its call, which closing would hang up.
-    isPutAway: (targetId) =>
-      (entries.get(targetId)?.putAway ?? false) &&
-      !isCapturing(liveGuestOf(targetId)),
+    // A page in a call plays its call, which closing would hang up, and a
+    // video in its own floating window is in sight with its own controls.
+    isPutAway: (targetId) => {
+      const guest = liveGuestOf(targetId);
+      return (
+        (entries.get(targetId)?.putAway ?? false) &&
+        !isCapturing(guest) &&
+        !(guest && guests.get(guest.id)?.pictureInPicture)
+      );
+    },
     warn: (line) => {
       log.warn(line);
     },
@@ -1672,6 +1678,7 @@ function createBrowserViewManager(): BrowserViewManager {
             guest !== undefined &&
             !guest.isDestroyed() &&
             (guest.isCurrentlyAudible() ||
+              isHeldForMedia(guests.get(guest.id)) ||
               guest.isDevToolsOpened() ||
               isCapturing(guest))))
       );

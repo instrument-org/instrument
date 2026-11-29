@@ -235,7 +235,9 @@ function recordOf(
     frames: new Map(),
     htmlFullScreen: false,
     id: contents.id,
+    pictureInPicture: false,
     role: "webview",
+    soundChangedAt: 0,
     userInputAt,
     wasScrolled: false,
   };

@@ -30,6 +30,7 @@ import {
   originOf,
 } from "./page-capture";
 import { listenForPageEdits } from "./page-edits";
+import { listenForPictureInPicture } from "./page-picture-in-picture";
 import { refusePasskeys } from "./passkey-policy";
 import {
   confineLocalPagesToTheirFolder,
@@ -216,6 +217,7 @@ export function configureGuestSession(profileDir: string): Session {
   enableBrowserExtensions(guestSession, extensionsDirOf(profileDir));
   listenForPageCapture();
   listenForPageEdits();
+  listenForPictureInPicture();
   const preferences = getWorkspacePreferences();
   if (preferences.get("searchEngine") === "google") {
     void contactGoogle(guestSession);

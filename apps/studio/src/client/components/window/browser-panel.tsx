@@ -969,7 +969,9 @@ export function BrowserPanel({
           <BrowserFindCard
             closeFind={find.closeFind}
             findInputRef={find.findInputRef}
-            findOpen={find.findOpen}
+            // The card is portalled to the window, so a panel kept mounted
+            // behind another tab or group would float it over that one.
+            findOpen={find.findOpen && isVisible}
             findQuery={find.findQuery}
             findResult={find.findResult}
             runFind={find.runFind}

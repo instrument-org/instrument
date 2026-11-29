@@ -48,7 +48,7 @@ export function BrowserFindCard({
       </PopoverAnchor>
       <PopoverContent
         align="end"
-        alignOffset={-8}
+        alignOffset={8}
         className="w-90 p-1.5"
         onCloseAutoFocus={(event) => {
           event.preventDefault();

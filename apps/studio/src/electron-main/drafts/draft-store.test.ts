@@ -852,9 +852,12 @@ describe("a paste into a draft", () => {
     apply({ id: "d5", type: "remove" });
 
     await expect(pasting).rejects.toThrow();
-    await settle();
+    // The move to the Trash can finish several turns of the event loop after
+    // the paste rejects, more on a busy runner.
+    await vi.waitFor(() => {
+      expect(trashed()).toContain("a.png");
+    });
     expect(tree()).toEqual([]);
-    expect(trashed()).toContain("a.png");
   });
 });
 

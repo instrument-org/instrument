@@ -17,8 +17,11 @@ import {
 } from "@/client/components/use-install-update";
 import { AskButton } from "@/client/components/window/app-page-parts";
 import { WindowContext } from "@/client/components/window/context";
+import { groupReturnAtom } from "@/client/components/window/group-return";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { useShell } from "@/client/components/window/shell-context";
+import { chatOfTab, selectedTabIn } from "@/client/components/window/tab-model";
+import { windowTabsAtom } from "@/client/components/window/window-tabs";
 import { createDraftAtom } from "@/client/drafts/store";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
@@ -38,6 +41,7 @@ import { type BellNotice } from "@/shared/notices";
 import { type PendingProblem } from "@/shared/problem-reports";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { APP_NAME, SUPPORT_URL } from "@instrument-org/shared";
+import { type ChatId } from "@instrument-org/workspace/client";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
@@ -47,7 +51,7 @@ import { LifebuoyIcon } from "@phosphor-icons/react/Lifebuoy";
 import { MegaphoneSimpleIcon } from "@phosphor-icons/react/MegaphoneSimple";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useSetAtom } from "jotai";
+import { useSetAtom, useStore } from "jotai";
 import {
   type ComponentType,
   type MouseEvent,
@@ -81,6 +85,22 @@ export function HelpPage() {
       </div>
     </div>
   );
+}
+
+/**
+ * The chat up in the group Help was opened from, while closing Help still
+ * goes back there: what feedback sent from Help is most likely about.
+ */
+function chatHelpCameFrom(
+  store: ReturnType<typeof useStore>,
+  group: string | undefined,
+): ChatId | undefined {
+  const back = store.get(groupReturnAtom);
+  if (group === undefined || back?.group !== group) {
+    return undefined;
+  }
+  const tab = selectedTabIn(store.get(windowTabsAtom), back.to);
+  return tab && chatOfTab(tab);
 }
 
 /** A page inside Help, opened in Help's tab as a link opens: the clicks a button spreads. */
@@ -171,6 +191,8 @@ function AskBox() {
 /** The ways to reach the Instrument team, and the shortcuts, under the box. */
 function HelpLinks() {
   const openExternalLink = useOpenExternalLink();
+  const store = useStore();
+  const groupTab = useGroupTab();
   const shortcuts = useHelpPageGestures(SCREENS.shortcuts.href);
   const link =
     "inline-flex h-7.5 items-center gap-1.5 rounded-full px-3 text-[13px] text-foreground/80 ring-1 ring-foreground/10 ring-inset hover:bg-foreground/4 hover:text-foreground [&_svg]:size-3.5 [&_svg]:text-muted-foreground";
@@ -179,7 +201,10 @@ function HelpLinks() {
       <button
         className={link}
         onClick={() => {
-          openReportDialog(feedbackReport({ surface: "help" }));
+          const chatId = chatHelpCameFrom(store, groupTab?.group);
+          openReportDialog(
+            feedbackReport({ ...(chatId && { chatId }), surface: "help" }),
+          );
         }}
         type="button"
       >

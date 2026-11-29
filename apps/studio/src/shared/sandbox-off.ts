@@ -14,7 +14,7 @@ export const SANDBOX_OFF_COPY = {
   },
   refused: {
     notice:
-      "The agent can't run programs like Python scripts until you let them run without a sandbox.",
+      "The agent can't run programs like Python scripts until the sandbox works or you let them run without one.",
     settings:
       "Until then, the agent can still read and write files with its own tools, but programs like Python scripts, git and its search commands won't run.",
     title: "The sandbox isn't working on this computer",

@@ -15,6 +15,7 @@ import { reportClosedRPCPort } from "./lib/report-closed-rpc-port";
 import { watchScrollFades } from "./lib/scroll-fades";
 import { initDebugRpcBridge } from "./lib/debug-rpc-bridge";
 import { initStudioDrive } from "./lib/studio-drive";
+import { initSystemContextMenuOnShift } from "./lib/system-context-menu-on-shift";
 import { watchOpenOverlays } from "./lib/window-drag-overlays";
 
 declare global {
@@ -27,6 +28,7 @@ initDebugRpcBridge();
 initNetworkStatusForwarding();
 watchOpenOverlays();
 watchScrollFades();
+initSystemContextMenuOnShift();
 
 function start() {
   const rootElement = document.querySelector("#root");

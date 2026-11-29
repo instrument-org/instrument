@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { EventPublisherWithDropAlarm } from "./event-publisher-with-drop-alarm";
@@ -62,4 +66,15 @@ describe("EventPublisherWithDropAlarm", () => {
     publisher.publish("tick", 2);
     expect(heard).toEqual([1]);
   });
+});
+
+// The iterator subscription copies `@orpc/shared`'s `EventPublisher.subscribe`.
+// A new version may change it: compare the two, then move this version on.
+it("copies the subscribe of the oRPC version installed", () => {
+  const server = createRequire(import.meta.url).resolve("@orpc/server");
+  const shared = createRequire(server).resolve("@orpc/shared");
+  const manifest: unknown = JSON.parse(
+    readFileSync(path.join(path.dirname(shared), "..", "package.json"), "utf8"),
+  );
+  expect(manifest).toMatchObject({ version: "1.16.1" });
 });

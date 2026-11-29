@@ -234,6 +234,12 @@ The event subscription behind it (`app.cdp.on`) is available to any sequence; th
 
 It also reports each control a press cannot reach because it lies in the window's drag area, which neither a screenshot nor `click` shows: Electron takes every `drag` box in the page whatever is drawn over it. `scripts/drag-audit.mjs` runs that check alone, on the screen up now, or with `--args '{"setup":true}'` on each setup step in turn (boot a `--scenario` that opens setup with a workspace behind it, such as `quit-after-chatgpt`). Run it after changing a drag area or anything drawn over one.
 
+`scripts/align-audit.mjs` finds icons that sit off the text beside them. It walks the same screens plus a chat's transcript and task, a stand-in chat with a question card, the command menu and each Settings section, a page at a time down each scroller, and measures each icon's middle (an `svg`, the tile it sits on, or a small ringed mark such as a choice's number) against the middle of its label's capitals on the first line. Each offset of `threshold` px or more (default 1) is written to `out` as three crops: as drawn, with the measurement drawn beside it, and with the icon moved by the offset. `findings.json` lists them worst first, with the components they sit in. `here` measures only the screen up now. Icons in this app sit about 0.4px above the capitals' middle, so that is the baseline, not a finding.
+
+```bash
+node $DRIVE run $(dirname $DRIVE)/align-audit.mjs --workspace documents --args '{"out":"<dir>","chat":"red-and-blue-squares","threshold":0.75}'
+```
+
 ## Measuring the renderer
 
 Count before timing. This machine is usually busy, so a frame time from one run says little about the next, while a count of what happened does not move with load: how many commits, which components rendered and why, how many RPC messages and bytes each procedure sent. `perf-probe-page.js` records those from ahead of the renderer's first script, and two sequences install it and report per scenario:

@@ -170,6 +170,39 @@ describe("ciState", () => {
     ]);
   });
 
+  it("says since which run a failure is red, and the commits that changed its test", async () => {
+    const lines = await state(
+      [
+        { jobs: windows, sha: TIP },
+        { jobs: windows, sha: "broke00000" },
+        { sha: "green00000" },
+      ],
+      {
+        touched: (from, to, file) =>
+          from === "green00000" &&
+          to === "broke00000" &&
+          file === "packages/workspace/src/lib/script.test.ts"
+            ? ["broke0000 workspace: stop a script"]
+            : [],
+      },
+    );
+    expect(lines).toMatchInlineSnapshot(`
+      [
+        "CI is red on topic (tip000000, the newest push): https://ci/0",
+        "  Tests (Windows): packages/workspace/src/lib/script.test.ts",
+        "    red since broke0000, 2 runs, after broke0000 workspace: stop a script",
+      ]
+    `);
+  });
+
+  it("says a failure red in every run read is red at least that long", async () => {
+    const lines = await state([
+      { jobs: windows, sha: TIP },
+      { jobs: windows, sha: "older00000" },
+    ]);
+    expect(lines.at(-1)).toBe("    red at least since older0000, 2 runs");
+  });
+
   it("counts no pull request's run on main", async () => {
     const lines = await state(
       [{ event: "pull_request", jobs: windows, sha: TIP }],

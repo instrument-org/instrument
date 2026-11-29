@@ -6,8 +6,10 @@
 //
 // The last finished run can be commits behind, since runs take minutes and a
 // later push may have replaced one, so it says how far back that run is and
-// what became of the newest push's. Without gh, the network or an answer
-// within seconds it says so.
+// what became of the newest push's. Under each failure it says since which
+// run it has been red and, for a test, the commits in the push that turned
+// it red that changed that test's file, so the session that broke it can tell.
+// Without gh, the network or an answer within seconds it says so.
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -33,6 +35,9 @@ type Annotation = {
   path: string;
   title: null | string;
 };
+
+/** How many finished runs before the last one are read to find where each failure began. */
+const RUNS_READ_BACK = 25;
 
 /** GitHub keeps this many of a step's errors as annotations and drops the rest. */
 const ANNOTATIONS_KEPT = 10;
@@ -114,11 +119,16 @@ async function failuresOfRun(github: GitHub, run: Run) {
   };
 }
 
+/** The test file a failure names, as `Tests (Windows): <file>` does, if any. */
+const fileOfFailure = (failure: string) =>
+  /^[^:]+: (\S+\.test\.[cm]?[jt]sx?)$/.exec(failure)?.[1];
+
 export async function ciState({
   behind,
   branch,
   github,
   tip,
+  touched = () => [],
 }: {
   /** How many commits the branch has past a run's, or undefined for one git lacks. */
   behind: (sha: string) => number | undefined;
@@ -126,6 +136,8 @@ export async function ciState({
   github: GitHub;
   /** The newest commit pushed to the branch. */
   tip: string;
+  /** Each commit after `from` up to `to` that changed `file`, as its short sha and subject. */
+  touched?: (from: string, to: string, file: string) => string[];
 }): Promise<string[]> {
   const { workflow_runs } = (await github(
     `actions/workflows/ci.yml/runs?branch=${encodeURIComponent(branch)}&per_page=50`,
@@ -136,13 +148,14 @@ export async function ciState({
       conclusion !== "skipped" &&
       (event === "push" || (event === "pull_request" && branch !== "main")),
   );
-  const last = runs.find(
+  const finished = runs.filter(
     ({ conclusion, status }) =>
       status === "completed" &&
       ["failure", "startup_failure", "success", "timed_out"].includes(
         conclusion ?? "",
       ),
   );
+  const last = finished[0];
   const lines: string[] = [];
 
   const newest = runs.find(({ head_sha }) => head_sha === tip);
@@ -175,10 +188,42 @@ export async function ciState({
   }
   lines.push(`CI is red on ${branch} (${where}): ${last.html_url}`);
   // A run whose failed jobs named nothing is still red.
+  // The runs before the last, newest first, read only for where each of its
+  // failures began.
+  // A run GitHub did not answer for ends the walk there.
+  const read = await Promise.all(
+    finished.slice(1, RUNS_READ_BACK + 1).map(async (run) => {
+      const found = await failuresOfRun(github, run).catch(() => undefined);
+      return found && { failures: new Set(found.failures), sha: run.head_sha };
+    }),
+  );
+  const unread = read.indexOf(undefined);
+  const earlier = (unread === -1 ? read : read.slice(0, unread)).filter(
+    (run) => run !== undefined,
+  );
   for (const failure of failures.length > 0
     ? failures
     : ["CI: the run itself"]) {
     lines.push(`  ${failure}`);
+    const passed = earlier.findIndex((run) => !run.failures.has(failure));
+    if (passed === 0) {
+      continue;
+    }
+    const since = passed === -1 ? earlier.at(-1) : earlier[passed - 1];
+    if (!since) {
+      continue;
+    }
+    const red = `${since.sha.slice(0, 9)}, ${plural(passed === -1 ? earlier.length + 1 : passed + 1, "run")}`;
+    const file = fileOfFailure(failure);
+    const before = earlier[passed];
+    const changed = file && before ? touched(before.sha, since.sha, file) : [];
+    lines.push(
+      passed === -1
+        ? `    red at least since ${red}`
+        : changed.length > 0
+          ? `    red since ${red}, after ${changed.join("; ")}`
+          : `    red since ${red}`,
+    );
   }
   for (const family of truncated) {
     lines.push(
@@ -219,6 +264,21 @@ if (import.meta.main) {
           ).stdout,
         ) as unknown,
       tip: git("rev-parse", `refs/remotes/origin/${branch}`),
+      touched: (from, to, file) => {
+        try {
+          return git(
+            "log",
+            "--format=%h %s",
+            `${from}..${to}`,
+            "--",
+            `:(top)${file}`,
+          )
+            .split("\n")
+            .filter(Boolean);
+        } catch {
+          return [];
+        }
+      },
     });
   } catch (error) {
     const why = error instanceof Error ? error.message.split("\n")[0] : "";

@@ -6,11 +6,6 @@ import {
   CHROMIUM_BROWSERS,
   macDataFolder,
 } from "@/electron-main/browser-import/browsers";
-import {
-  countItems,
-  importBookmarkOps,
-} from "@/electron-main/browser-import/bookmark-ops";
-import { readChromiumFolder } from "@/electron-main/browser-import/chromium";
 import { devOnly } from "@/electron-main/rpc/base";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { dialog } from "electron";
@@ -61,6 +56,12 @@ export const browserImportProbe = devOnly
       folder = chosen;
     }
     try {
+      // Loaded here, so the reader stays out of what main loads at startup.
+      const [{ countItems, importBookmarkOps }, { readChromiumFolder }] =
+        await Promise.all([
+          import("@/electron-main/browser-import/bookmark-ops"),
+          import("@/electron-main/browser-import/chromium"),
+        ]);
       const profiles = await readChromiumFolder(folder);
       const first = profiles[0];
       let applied: number | undefined;

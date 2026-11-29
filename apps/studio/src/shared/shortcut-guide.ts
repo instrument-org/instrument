@@ -80,7 +80,6 @@ const WINDOW_GROUPS: Record<
   showActivity: "General",
   showBookmarks: "General",
   tabByPlace: "Tabs",
-  toggleBookmarksBar: "View",
   toggleFullScreen: "View",
   toggleSidebar: "Tab Groups",
   toggleSidePanel: "View",

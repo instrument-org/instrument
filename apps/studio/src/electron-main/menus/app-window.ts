@@ -89,7 +89,6 @@ const CHORD_SYMBOLS: Record<WindowShortcutId, string> = {
   searchChats: "text.magnifyingglass",
   showActivity: "clock.arrow.circlepath",
   showBookmarks: "book.closed",
-  toggleBookmarksBar: "book",
   toggleSidebar: "sidebar.left",
   toggleSidePanel: "sidebar.right",
 };
@@ -177,14 +176,6 @@ const TAB_CHORDS: WindowChord[] = [
 const SHORTCUT_GUIDE_CHORD = chord("openShortcutGuide", (window) => {
   window.webContents.focus();
   commandWindow(window, "openShortcutGuide");
-});
-
-/**
- * The bookmarks bar shown or hidden in every window at once, a preference the
- * main process keeps, so the chord changes it here and no window is asked.
- */
-const BOOKMARKS_BAR_CHORD = chord("toggleBookmarksBar", () => {
-  toggleBookmarksBar();
 });
 
 /** The sidebar of tab groups put away and brought back, on the usual sidebar chord, and the side panel at the right edge. */
@@ -297,7 +288,15 @@ function aliasChords(...ids: WindowShortcutId[]): WindowChord[] {
 
 const TAB_ALIAS_CHORDS = aliasChords("closeTab");
 const TAB_SWITCH_ALIAS_CHORDS = aliasChords("nextTab", "previousTab");
-const VIEW_ALIAS_CHORDS = aliasChords("reloadPage");
+const VIEW_ALIAS_CHORDS = aliasChords("reloadPage", "toggleSidebar");
+
+/**
+ * ⌘← and ⌘→ for Back and Forward in the menu alone, left out of
+ * `WINDOW_CHORDS` as Info is: the menu is offered only the keys web content
+ * left unhandled, so in a text field they still move the caret, as in Safari
+ * and Chrome.
+ */
+const HISTORY_ALIAS_CHORDS = aliasChords("back", "forward");
 const FILE_ALIAS_CHORDS = aliasChords("findNext", "findPrevious");
 
 const WINDOW_CHORDS = [
@@ -305,7 +304,6 @@ const WINDOW_CHORDS = [
   ...FILE_ALIAS_CHORDS,
   ...VIEW_CHORDS,
   ...VIEW_ALIAS_CHORDS,
-  BOOKMARKS_BAR_CHORD,
   ...TAB_CHORDS,
   ...TAB_ALIAS_CHORDS,
   ...CHAT_CHORDS,
@@ -478,6 +476,7 @@ export function createAppWindowMenu(
     label: "History",
     submenu: [
       ...menuItems(HISTORY_CHORDS, windows),
+      ...menuItems(HISTORY_ALIAS_CHORDS, windows),
       { type: "separator" },
       ...menuItems(ACTIVITY_CHORDS, windows),
       { type: "separator" },
@@ -524,12 +523,17 @@ export function createAppWindowMenu(
     ...shared,
     submenu: [
       ...menuItems(VIEW_CHORDS.slice(0, 2), windows),
-      // Ticked while the bar shows, as Chrome's View menu has it.
-      ...menuItems([BOOKMARKS_BAR_CHORD], windows).map((item) => ({
-        ...item,
+      // Ticked while the bar shows, as Chrome's View menu has it. A preference
+      // the main process keeps for every window at once, so no window is asked.
+      {
         checked: showsBookmarksBar(),
+        click: () => {
+          toggleBookmarksBar();
+        },
+        label: "Show Bookmarks Bar",
         type: "checkbox" as const,
-      })),
+        ...menuSymbol("book"),
+      },
       ...menuItems(VIEW_CHORDS.slice(2), windows),
       ...menuItems(VIEW_ALIAS_CHORDS, windows),
       { type: "separator" },

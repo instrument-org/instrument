@@ -126,16 +126,11 @@ export const WINDOW_SHORTCUTS = {
     accelerator: { darwin: "CmdOrCtrl+Y", default: "Ctrl+H" },
     label: "Show History",
   },
-  // A browser's own key for its bookmarks bar.
-  toggleBookmarksBar: {
-    accelerator: "Shift+CmdOrCtrl+B",
-    label: "Show Bookmarks Bar",
-  },
   toggleSidebar: { accelerator: "CmdOrCtrl+B", label: "Toggle Sidebar" },
-  // The right-hand twin of the sidebar's chord, on a key no page or editor
-  // takes: Control with Command on a Mac, as full screen is.
+  // The right-hand twin of the sidebar's chord, with Shift: a browser's key
+  // for its bookmarks bar, which the side panel's favorites stand in for.
   toggleSidePanel: {
-    accelerator: { darwin: "Control+Command+S", default: "Ctrl+Shift+S" },
+    accelerator: "Shift+CmdOrCtrl+B",
     label: "Toggle Side Panel",
   },
 } as const satisfies Record<string, WindowShortcut>;
@@ -171,7 +166,8 @@ export const CODE_EDITOR_SHORTCUTS: ReadonlySet<WindowShortcutId> = new Set([
 /**
  * Second chords for a few of the window's commands, answered and left out of
  * the menu and the guide: each system's other way to the same thing, the
- * Mac's Safari tab chords, and the Ctrl+PageDown, F5 and Ctrl+F4 that
+ * Mac's Safari tab chords, the Finder's Show Sidebar, Safari's and Chrome's
+ * ⌘← and ⌘→ for Back and Forward, and the Ctrl+PageDown, F5 and Ctrl+F4 that
  * browsers on Windows and Linux have. A side a chord is missing from has
  * none.
  */
@@ -188,6 +184,9 @@ export const WINDOW_SHORTCUT_ALIASES: {
     id: "previousTab",
   },
   { accelerator: { default: "F5" }, id: "reloadPage" },
+  { accelerator: { darwin: "Control+Command+S" }, id: "toggleSidebar" },
+  { accelerator: { darwin: "CmdOrCtrl+Left" }, id: "back" },
+  { accelerator: { darwin: "CmdOrCtrl+Right" }, id: "forward" },
   { accelerator: { default: "F3" }, id: "findNext" },
   { accelerator: { default: "Shift+F3" }, id: "findPrevious" },
   { accelerator: { default: "Ctrl+F4" }, id: "closeTab" },

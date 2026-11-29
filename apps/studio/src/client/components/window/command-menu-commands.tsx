@@ -129,7 +129,6 @@ export function useMenuCommands({
           },
         ]),
     {
-      chord: WINDOW_SHORTCUTS.toggleBookmarksBar.accelerator,
       icon: <BookmarksIcon className={ICON} />,
       id: "toggle-bookmarks-bar",
       label: showsBookmarksBar ? "Hide Bookmarks Bar" : "Show Bookmarks Bar",

@@ -19,7 +19,7 @@ A tab group's corner had one control that split it: unnamed on a new tab or a ch
 - Open state is per tab group (`GroupOwn.sidePanel`, saved with the window's groups). Unset, it follows the tab up: open over a new tab in a group of one side, closed over anything else (`isSidePanelOpen`). So a new group opens with it, and a send from the new tab puts it away.
 - Opening or closing it sets the group's own value. A pick from the panel sets it open, so the pick keeps it (`keepForPick`). Sending from a new tab clears an open the person set (`useSidePanelUpkeep`), back to following the tab up; a close they set stays.
 - In a window too narrow for the panel beside the group (640pt for one side, 420pt for each side of a split, in the app's own pt so a zoom counts), an open panel steps out of the way and comes back as the window widens (`sidePanelRoomOf`). Only a resize that crosses that line or a change of zoom moves it: opening the sidebar or a split in a narrow window leaves it be, and so does nudging the window after. Opened by hand without room it shows anyway until the room changes.
-- The corner button (a mirrored sidebar icon) shows while it is closed; the X closes it. ⌃⌘S (Ctrl+Shift+S elsewhere) toggles it, from the View menu's Toggle Side Panel and ⌘K's Show or Hide Side Panel.
+- The corner button (a mirrored sidebar icon) shows while it is closed; the X closes it. ⇧⌘B (Ctrl+Shift+B elsewhere) toggles it, from the View menu's Toggle Side Panel and ⌘K's Show or Hide Side Panel.
 - A split has no panel button on either side; one made while the panel is open keeps it, closed by its X. ⌥⌘N and New Tab in Split still split from the menu and ⌘K.
 
 ## Chat in the address field
@@ -28,4 +28,4 @@ Pages, folders and files get a Chat chip in the address field, before open-in an
 
 ## The bookmarks bar
 
-The bar shows under a web page's address row and on the web's start, and nowhere else: not on a new tab, not in Files. ⇧⌘B still turns it on and off for web pages; off, it shows on the web's start alone. Since it is out of sight most of the time, the star files a new bookmark in All Bookmarks, where the panel shows it, until another place is picked in its card, which it then remembers as a browser's does.
+The bar shows under a web page's address row and on the web's start, and nowhere else: not on a new tab, not in Files. View › Show Bookmarks Bar still turns it on and off for web pages; off, it shows on the web's start alone. Since it is out of sight most of the time, the star files a new bookmark in All Bookmarks, where the panel shows it, until another place is picked in its card, which it then remembers as a browser's does.

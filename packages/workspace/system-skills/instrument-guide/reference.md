@@ -203,8 +203,7 @@ Each is written as on a Mac, then as on Windows and Linux.
 ### View
 
 - Actual Size: ⌘0 / Ctrl+0
-- Show Bookmarks Bar: ⇧⌘B / Ctrl+Shift+B
 - Toggle Full Screen: ⌃⌘F / F11
-- Toggle Side Panel: ⌃⌘S / Ctrl+Shift+S
+- Toggle Side Panel: ⇧⌘B / Ctrl+Shift+B
 - Zoom In: ⌘+ / Ctrl+=
 - Zoom Out: ⌘- / Ctrl+-

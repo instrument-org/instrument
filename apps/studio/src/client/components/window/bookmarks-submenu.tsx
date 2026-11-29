@@ -150,7 +150,6 @@ export function BookmarksSubmenu({
           }}
         >
           Show bookmarks bar
-          {shortcut("toggleBookmarksBar")}
         </DropdownMenuCheckboxItem>
         <DropdownMenuItem
           onSelect={() => {

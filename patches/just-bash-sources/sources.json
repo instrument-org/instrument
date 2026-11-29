@@ -41,12 +41,6 @@
       ]
     },
     {
-      "name": "sort -h",
-      "pulls": [
-        { "number": 452, "commit": "a47c39d7abfc94a28bf603e3a457a1b0dae43dc0" }
-      ]
-    },
-    {
       "name": "rmdir",
       "pulls": [
         { "number": 527, "commit": "056504a6923f8dab1b059cc60df6d0d7490d661f" }

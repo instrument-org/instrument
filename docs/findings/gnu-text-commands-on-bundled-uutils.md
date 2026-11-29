@@ -246,7 +246,7 @@ A broader run compared the shell before and after the day the routing landed, si
 
 ## What it retires
 
-Little of the patch file. The `sort -h` part (#452) goes, since `sort` never reaches the builtin. The two `find` parts (#451, #555) and the `stat` part (#420) stay, for the builtin `find` and Windows' `stat`. In the known-gaps list it closes the `uniq -c` padding and non-ASCII `sort` order, and `dd`, `realpath` and `shuf` among the missing commands. The larger saving is the patches not yet written: `sort -g`, `grep -H`/`-P`, `xargs -I`/`-n`, `head -q`, `cut --complement` and `cmp` would each have been an upstream pull request and a local diff.
+Little of the patch file. The `sort -h` part (#452) is gone, since `sort` never reaches the builtin. The two `find` parts (#451, #555) and the `stat` part (#420) stay, for the builtin `find` and Windows' `stat`. In the known-gaps list it closes the `uniq -c` padding and non-ASCII `sort` order, and `dd`, `realpath` and `shuf` among the missing commands. The larger saving is the patches not yet written: `sort -g`, `grep -H`/`-P`, `xargs -I`/`-n`, `head -q`, `cut --complement` and `cmp` would each have been an upstream pull request and a local diff.
 
 ## brush, again
 

@@ -275,6 +275,15 @@ describe.skipIf(!vendored)("with the bundled uutils", () => {
     expect(result.stdout).toBe("-1\n2.5\n10\n1e3\n");
   });
 
+  it("ranks du -h sizes by size in sort -rh, not by their digits", async () => {
+    // `du -h | sort -rh` is how a question about what is biggest gets asked,
+    // and the size's suffix has to count: 2.0M outranks 49K.
+    const result = await run(
+      `printf '49K\\tsmall\\n2.0M\\tlarge\\n10 mangoes\\n' | sort -rh`,
+    );
+    expect(result.stdout).toBe("2.0M\tlarge\n49K\tsmall\n10 mangoes\n");
+  });
+
   it("pads uniq -c to GNU's seven columns", async () => {
     const result = await run("uniq -c dupes.txt");
     expect(result.stdout).toBe("      2 a\n      1 b\n");

@@ -119,7 +119,7 @@ Run lint/types from **repo root** through Turbo for caching. Avoid package-loop 
 
 - `pnpm exec turbo run check:types check:lint` — all packages, or `--filter=@instrument-org/{workspace,studio}` for one
 - `pnpm check-and-test` — full local check (includes spelling, format, etc.)
-- `pnpm check-and-test:ci` — what CI runs (drops format/spelling, adds `check:packages:dedupe`, so it is not a strict subset). Formatting is deliberately not a merge gate: `pnpm fix` applies it unattended, so holding types, lint, build, and tests red behind a blank line costs more than the blank line does
+- `pnpm check-and-test:ci` — what CI runs (drops format/spelling and adds the startup budget, so it is not a strict subset; CI reports spelling and `check:packages:dedupe` without failing on them). Formatting is deliberately not a merge gate: `pnpm fix` applies it unattended, so holding types, lint, build, and tests red behind a blank line costs more than the blank line does
 - `pnpm turbo:fix:lint` — fix lint
 - `pnpm fix` — regenerates derived files a test pins (the product guide reference), then format over the whole repo and a list of spelling suggestions it leaves for you (`pnpm fix:spelling` writes them), in ~7s. Run it after editing settings, screens or shortcuts; it is also how a file the hook never saw gets formatted. `pnpm fix --lint` adds a type-aware oxlint fix across every package at full CPU, so run that one deliberately rather than in a checkout other agents are working in
 

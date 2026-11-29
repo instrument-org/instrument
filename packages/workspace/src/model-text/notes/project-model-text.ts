@@ -46,3 +46,27 @@ export function projectModelNote({
     ${[filed, ...standing].join("\n\n")}
   `;
 }
+
+/**
+ * Tells the agent which other projects the user named in their message, with
+ * each one's instructions, to work this message by: the chat stays under its
+ * own project, or none.
+ */
+export function projectMentionsModelNote({
+  projects,
+}: SessionMessageDataPart.ProjectMentionsDataPart) {
+  const named = projects.map((project) => {
+    const mark = project.emoji ? `${project.emoji} ` : "";
+    const folder = `${PROJECTS_FOLDER_NAME}/${project.name}/`;
+    const instructions = instructionsInContext({
+      file: `${folder}${PROJECT_FILE_NAME}`,
+      instructions: project.instructions,
+    });
+    return instructions
+      ? `The user named the project ${mark}"${project.name}" (\`${folder}\`) in the message above. Follow its instructions for this message, from its ${PROJECT_FILE_NAME}:\n<project_instructions>\n${instructions}\n</project_instructions>`
+      : `The user named the project ${mark}"${project.name}" (\`${folder}\`) in the message above. It has no instructions; its folder has its finished work.`;
+  });
+  return systemNote`
+    ${[...named, "Naming a project does not move this chat into it."].join("\n\n")}
+  `;
+}

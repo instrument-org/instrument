@@ -147,6 +147,7 @@ export const DATA_PART_SAMPLES = {
   },
   signedIn: { waitedFor: "image" },
   skillMentions: { names: ["launch"] },
+  projectMentions: { projects: [{ id: "prj_reading", name: "Reading" }] },
   summarizing: {},
   stepFacts: {
     apps: [],

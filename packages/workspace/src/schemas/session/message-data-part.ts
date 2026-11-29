@@ -70,6 +70,7 @@ export namespace SessionMessageDataPart {
     "toolResultsCleared",
     "chatContext",
     "project",
+    "projectMentions",
     "ratingCard",
     "requestFailure",
     "requestNote",
@@ -248,6 +249,7 @@ export namespace SessionMessageDataPart {
     // The note over the reply box that asked for it is gone once it lands.
     signedIn: { author: "app", cadence: "event", shown: "hidden" },
     skillMentions: { author: "person", cadence: "event", shown: "dev" },
+    projectMentions: { author: "person", cadence: "event", shown: "dev" },
     // What a shell call did, and the line a turn folds to: the transcript reads
     // both to draw its rows, and neither is a row of its own.
     stepFacts: { author: "any", cadence: "event", shown: "hidden" },
@@ -874,6 +876,28 @@ export namespace SessionMessageDataPart {
 
   export type SkillMentionsDataPart = z.output<
     typeof SkillMentionsDataPartSchema
+  >;
+
+  /**
+   * Projects the user named in their message other than the one the chat is
+   * filed under, with their instructions as they stood when it was sent, so
+   * the agent works this message by them without the chat moving.
+   */
+  export const ProjectMentionsDataPartSchema = z.object({
+    projects: z
+      .array(
+        z.object({
+          emoji: z.string().optional(),
+          id: z.string(),
+          instructions: z.string().optional(),
+          name: z.string(),
+        }),
+      )
+      .min(1),
+  });
+
+  export type ProjectMentionsDataPart = z.output<
+    typeof ProjectMentionsDataPartSchema
   >;
 
   const MaxStepsDataPartSchema = z.object({
@@ -2167,6 +2191,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.setupNews]: SetupNewsDataPartSchema,
     [NameSchema.enum.signedIn]: SignedInDataPartSchema,
     [NameSchema.enum.skillMentions]: SkillMentionsDataPartSchema,
+    [NameSchema.enum.projectMentions]: ProjectMentionsDataPartSchema,
     [NameSchema.enum.stepFacts]: StepFactsDataPartSchema,
     [NameSchema.enum.summarizing]: SummarizingDataPartSchema,
     [NameSchema.enum.taskEvent]: TaskEventDataPartSchema,

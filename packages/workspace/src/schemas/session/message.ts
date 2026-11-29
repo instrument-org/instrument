@@ -21,6 +21,7 @@ import { CHAT_FOLDER_NAMES } from "../../constants";
 import { appEventModelNote } from "../../model-text/notes/app-event-model-text";
 import { tabGroupModelNote } from "../../model-text/notes/group-layout-model-text";
 import { permissionAnswerModelNote } from "../../model-text/notes/permission-answer-model-text";
+import { projectMentionsModelNote } from "../../model-text/notes/project-model-text";
 import { questionAnswerModelNote } from "../../model-text/notes/question-answer-model-text";
 import { pageTakeoverModelNote } from "../../model-text/notes/page-takeover-model-text";
 import { signedInModelNote } from "../../model-text/notes/signed-in-model-text";
@@ -871,6 +872,7 @@ const USER_TURN_NOTES = [
       : `Load it with \`${TOOL_NAMES.loadSkill}\` before relying on it, and don't describe a skill from its name alone.`;
     return `Skill ${plural ? "references" : "reference"} in the message above: ${mentions}. ${loadLine}`;
   }),
+  noted("projectMentions", ({ data }) => projectMentionsModelNote(data)),
   noted("intent", ({ data }) => data.text),
   noted("taskEvent", ({ data }) => taskEventModelNote(data)),
   noted("jobEvent", ({ data }) => jobEventModelNote(data)),

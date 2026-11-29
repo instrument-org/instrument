@@ -484,6 +484,21 @@
   },
   {
     "data": {
+      "projects": [
+        {
+          "emoji": "📚",
+          "id": "prj_reading",
+          "instructions": "Add finished books to Reading list.md.",
+          "name": "Reading"
+        }
+      ]
+    },
+    "note": "as written on 2026-11-29",
+    "reads": "data-projectMentions",
+    "type": "data-projectMentions"
+  },
+  {
+    "data": {
       "apps": [],
       "counts": [],
       "files": [],

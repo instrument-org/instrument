@@ -151,6 +151,7 @@ const MARK_OF_PART: Record<
   "data-setupNews": "skill",
   "data-signedIn": "apps",
   "data-skillMentions": "skill",
+  "data-projectMentions": "project",
   "data-stepFacts": "note",
   "data-summarizing": "note",
   "data-taskEvent": "task",
@@ -426,6 +427,12 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-skillMentions": {
       return named("Skills named", someOf(part.data.names));
+    }
+    case "data-projectMentions": {
+      return named(
+        "Projects named",
+        someOf(part.data.projects.map((one) => one.name)),
+      );
     }
     case "data-taskEvent": {
       return named(

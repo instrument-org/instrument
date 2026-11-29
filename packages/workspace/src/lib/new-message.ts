@@ -31,6 +31,7 @@ import { createActionsPart } from "./actions/actions-part";
 import { pathExists } from "./path-exists";
 import { folderReach, reachedProjectFolders } from "./chat/folder-reach";
 import { listProjects } from "./chat/projects";
+import { projectMentionIds } from "./project-mentions";
 import { tabHolders } from "./chat/chat-tabs";
 import { openAdminCommands } from "./chat/asks";
 import { chatDir, resolveChat } from "./record-folders";
@@ -164,6 +165,17 @@ export async function newMessage({
       },
       type: "data-skillMentions",
     });
+  }
+
+  const projectMentionsPart = await createProjectMentionsPart({
+    chatId,
+    createdAt,
+    messageId,
+    prompt,
+    sessionId,
+  });
+  if (projectMentionsPart) {
+    parts.push(projectMentionsPart);
   }
 
   if (viewing) {
@@ -541,6 +553,55 @@ async function createAdminAskOpenPart({
         metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
         type: "data-adminAskOpen",
       };
+}
+
+/**
+ * The projects the message names besides the one the chat is filed under,
+ * whose note already gives that one's instructions; none for a message that
+ * names no other.
+ */
+async function createProjectMentionsPart({
+  chatId,
+  createdAt,
+  messageId,
+  prompt,
+  sessionId,
+}: {
+  chatId: ChatId;
+  createdAt: Date;
+  messageId: StoreId.Message;
+  prompt: string;
+  sessionId: StoreId.Session;
+}): Promise<SessionMessagePart.Type | undefined> {
+  const ids = projectMentionIds(prompt);
+  if (ids.length === 0) {
+    return undefined;
+  }
+  const session = await ChatReads.session({ chatId, sessionId });
+  const filedId = session.isOk() ? session.value.project : undefined;
+  const known = await listProjects();
+  const projects = ids.flatMap((id) => {
+    const project = known.find((entry) => entry.id === id);
+    return project && project.id !== filedId
+      ? [
+          {
+            ...(project.emoji ? { emoji: project.emoji } : {}),
+            id: project.id,
+            ...(project.instructions
+              ? { instructions: project.instructions }
+              : {}),
+            name: project.name,
+          },
+        ]
+      : [];
+  });
+  return projects.length > 0
+    ? {
+        data: { projects },
+        metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
+        type: "data-projectMentions",
+      }
+    : undefined;
 }
 
 /** The project the chat is filed under, named for the model, or null for none. */

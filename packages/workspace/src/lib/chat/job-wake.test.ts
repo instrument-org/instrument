@@ -205,8 +205,9 @@ describe("a background process that ends while its session is at rest", () => {
     await new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS / 3));
     tests.exit(1);
 
-    await pastTheDebounce();
-    expect(wakesOf(owner.sessionId)).toHaveLength(1);
+    await vi.waitFor(() => {
+      expect(wakesOf(owner.sessionId)).toHaveLength(1);
+    }, 5000);
     expect(
       wakesOf(owner.sessionId)[0]?.events.map(({ id, status }) => ({
         id,

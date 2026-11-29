@@ -115,7 +115,7 @@ const APP_DATA_KINDS: Record<string, DataKind> = {
  * `automation` (Photos' search). `request` raises the prompt nobody
  * answered yet and waits for the answer. A running app alone is answered
  * for under Automation, so one that is closed is `unknown`, except one
- * asked about with `automation`, which is opened hidden first.
+ * asked about with `automation` or `request`, which is opened hidden first.
  */
 export async function macAppAccess(
   target: { bundleId: string; name: string },
@@ -144,7 +144,7 @@ export async function macAppAccess(
     return "unknown";
   }
   let status = await automationStatus(native, target.bundleId, request);
-  if (automation && status === "not-running") {
+  if ((automation || request) && status === "not-running") {
     // The call this asks ahead of would open the app anyway; opened hidden
     // and in the background, it takes nobody's focus.
     await execFileAsync("/usr/bin/open", ["-g", "-j", "-b", target.bundleId]);

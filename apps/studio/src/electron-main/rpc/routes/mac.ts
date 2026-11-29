@@ -10,10 +10,14 @@ import { showTestNotification } from "@/electron-main/lib/test-notification";
 import { stageFilesIntoDraft } from "@/electron-main/drafts/serve-drafts";
 import { base } from "@/electron-main/rpc/base";
 import { appBundleId, getMimeType } from "@instrument-org/workspace/electron";
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 import { z } from "zod";
+
+const execFileAsync = promisify(execFile);
 
 /**
  * The Mac bridge (lib/mac-native.ts), for pages that ask the user for
@@ -159,4 +163,11 @@ const choosePhotos = base
     );
   });
 
-export const mac = { access, appIcon, choosePhotos, notifications };
+/** Opens one of the Mac's apps by its bundle id, as the Dock would. */
+const openApp = base
+  .input(z.object({ bundleId: z.string().regex(/^[\w.-]+$/) }))
+  .handler(async ({ input }) => {
+    await execFileAsync("/usr/bin/open", ["-b", input.bundleId]);
+  });
+
+export const mac = { access, appIcon, choosePhotos, notifications, openApp };

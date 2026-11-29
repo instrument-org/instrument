@@ -56,6 +56,7 @@ type AppTestCheckName =
   | "canary"
   | "credential"
   | "guide"
+  | "macos"
   | "manifest"
   | "secret-scan";
 

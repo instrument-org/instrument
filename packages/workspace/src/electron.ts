@@ -64,6 +64,7 @@ export {
   type AppConnectionStore,
   isConnected,
   nameAppAccount,
+  readConnection,
   recordConnection,
   type SignInEnd,
   type SignInOpensIn,
@@ -72,6 +73,7 @@ export { waitInChat } from "./lib/chat/asks";
 export { computerPlaces } from "./lib/chat/computer-places";
 export {
   type AppManifest,
+  type AppSlug,
   AppSlugSchema,
   isMcpManifest,
 } from "./lib/apps/manifest";
@@ -116,6 +118,7 @@ export {
 } from "./lib/apps/directory-icon";
 export { findAppIcon } from "./lib/apps/icon";
 export { setUpFromDirectory } from "./lib/apps/set-up";
+export { askMacosForBundledApp, bundledMacApp } from "./lib/apps/mac-app";
 export { listApps, loadApp, readAppGuide, removeApp } from "./lib/apps/store";
 export { grokPlanSignedInHere, grokPlanSwitchedOnHere } from "./lib/apps/x-app";
 export { isXApp } from "./lib/apps/x-site";

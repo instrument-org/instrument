@@ -23,12 +23,18 @@ export function appHomeFor(
  * its page. The directory knows it for the services it lists; for the rest
  * it is the endpoint's host with the machine-facing prefix taken off, since
  * `mcp.notion.com` and `api.github.com` carry no icon and `notion.com` and
- * `github.com` do. A loopback endpoint has no site.
+ * `github.com` do. A loopback endpoint has no site, and neither has one of
+ * the Mac's own apps.
  */
 export function appSiteFor(
   slug: string,
   manifest: AppManifest,
 ): string | undefined {
+  if (manifest.type === "mcp-local" && manifest.runtime === "bundled") {
+    // One of the Mac's own apps, reached on this Mac: apple.com is no more
+    // Music's site than it is Notes', so its pages are neither's.
+    return undefined;
+  }
   const entry = catalogEntryForApp(slug, manifest);
   if (entry) {
     return `https://${entry.domain}`;

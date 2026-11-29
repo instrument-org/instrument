@@ -2,7 +2,11 @@ import { type Asker } from "../chat/asks";
 import { MAC_APPS, macAppNamed } from "../mac-apps/apps";
 import { macosRefusalIn } from "../mac-apps/refusal";
 import { type MacAppDefinition } from "../mac-apps/tool";
-import { macosAppCard, noteMacAppAnswer } from "../permissions/macos";
+import {
+  macAppStatus,
+  macosAppCard,
+  noteMacAppAnswer,
+} from "../permissions/macos";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type AppManifest } from "./manifest";
 
@@ -134,4 +138,16 @@ export async function macosRefusalCard({
     return macosAppCard(asker, app, { automation, known: "denied" });
   }
   return macosAppCard(asker, app, { automation });
+}
+
+/**
+ * macOS's answer on the app reaching the Mac app the manifest runs the
+ * bundled server of, asked now: its prompt when nobody has answered yet,
+ * waited on. Undefined for any other app.
+ */
+export async function askMacosForBundledApp(
+  manifest: AppManifest,
+): Promise<"allowed" | "denied" | "not-asked" | "unknown" | undefined> {
+  const app = bundledMacApp(manifest);
+  return app === undefined ? undefined : macAppStatus(app, { request: true });
 }

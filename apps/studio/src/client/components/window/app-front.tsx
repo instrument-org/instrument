@@ -53,8 +53,10 @@ import { planOfApp } from "@/client/lib/ai-apps";
 import { appMentionToken } from "@/client/lib/app-mention";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { osConventions } from "@/client/lib/utils";
+import { privacyPaneForApp } from "@/client/lib/privacy-pane";
+import { toast } from "@/client/lib/toast";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { useState } from "react";
 import { useAppTest } from "@/client/components/window/use-app-test";
@@ -91,6 +93,13 @@ export function AppFront({
     askWindow(line, { from: groupTabId });
   };
   const list = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const openMacApp = useMutation(
+    rpcClient.mac.openApp.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn't open the app", { cause: error });
+      },
+    }),
+  );
   const catalog = useQuery(
     rpcClient.apps.live.catalog.experimental_liveOptions(),
   );
@@ -176,7 +185,13 @@ export function AppFront({
     );
   }
 
-  const domain = home ? new URL(home).host : undefined;
+  // One of the Mac's own apps: opened as an app, on no site of its own.
+  const macApp =
+    entry?.family === "apple"
+      ? entry.interfaces.find((way) => way.format === "mac-app")?.bundleId
+      : undefined;
+  const domain =
+    macApp !== undefined ? undefined : home ? new URL(home).host : undefined;
   const examples = entry?.examples ?? [];
   // One of the Mac's own apps runs on a server the app ships, so connecting
   // it installs nothing; macOS asks the person itself on first use.
@@ -200,7 +215,9 @@ export function AppFront({
         : otherAccounts;
   const isRow = rows.some((each) => each.slug === slug);
   const openHome = () => {
-    if (home && browser) {
+    if (macApp !== undefined) {
+      openMacApp.mutate({ bundleId: macApp });
+    } else if (home && browser) {
       openPage(home);
     }
   };
@@ -227,7 +244,9 @@ export function AppFront({
               {name}
             </h1>
             <p className="truncate text-[13px] leading-5 text-muted-foreground">
-              {domain ?? (app ? app.endpoint : "")}
+              {macApp !== undefined
+                ? ""
+                : (domain ?? (app ? app.endpoint : ""))}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -248,7 +267,8 @@ export function AppFront({
             {/* The site is a site whether or not the app is connected, so
               the way to it is always here, except for an AI, whose sign-in
               is the way there. */}
-            {home && browser && (isConnected || !isOnAiSite) ? (
+            {macApp !== undefined ||
+            (home && browser && (isConnected || !isOnAiSite)) ? (
               <Button
                 className="text-foreground"
                 onClick={openHome}
@@ -341,7 +361,7 @@ export function AppFront({
         {/* Where you have been in the app, laid out the way the browser's
           start page lays out its own: the quick way back into a service is
           the page you were on. */}
-        {visits.length > 0 ? (
+        {visits.length > 0 && macApp === undefined ? (
           <div className="mt-8">
             <PageSection title="Recent pages">
               <VisitedPageRows isCompact onOpen={openPage} visits={visits} />
@@ -496,6 +516,9 @@ function AppSetUp({
   const groupTabId = useGroupTab()?.id;
   const { connect, isConnecting } = useConnectFromDirectory();
   const test = useAppTest(name);
+  const openPrivacySettings = useMutation(
+    rpcClient.features.openPrivacySettings.mutationOptions(),
+  );
   const { fix } = useFixConnection({
     name,
     slug,
@@ -581,6 +604,9 @@ function AppSetUp({
       )
     ) : failure === "refused" ? (
       `${name} won’t let Instrument connect directly, but it can look for another way.`
+    ) : isFailed && isBundled ? (
+      // oxlint-disable-next-line studio/no-os-words -- a Mac app's page shows only on a Mac
+      `Allow Instrument to use ${name} in System Settings, then try again.`
     ) : isFailed ? (
       "Try again, or let Instrument look for another way."
     ) : app?.status === "stale" ? (
@@ -621,6 +647,25 @@ function AppSetUp({
           controls
         ) : asksForKey ? undefined : isBundled && runs ? (
           runs
+        ) : isBundled && isFailed ? (
+          <div className="flex items-center gap-1.5">
+            <Button
+              onClick={() => {
+                openPrivacySettings.mutate({ pane: privacyPaneForApp(name) });
+              }}
+              size="sm"
+              variant="outline"
+            >
+              {/* oxlint-disable-next-line studio/no-os-words -- a Mac app's page shows only on a Mac */}
+              Open System Settings
+            </Button>
+            <ConnectControls
+              kind="run"
+              label="Try again"
+              name={name}
+              slug={slug}
+            />
+          </div>
         ) : runs ? undefined : app ? (
           <div className="flex items-center gap-1.5">
             {isFailed ? fixButton : null}

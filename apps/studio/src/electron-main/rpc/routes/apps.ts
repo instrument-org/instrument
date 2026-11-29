@@ -1,3 +1,4 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { liveRead } from "@instrument-org/workspace/electron";
 import { startAuthCallbackServer } from "@/electron-main/auth/server";
 import {
@@ -56,6 +57,11 @@ import {
   removeApp,
   removeLocalServer,
   setUpFromDirectory,
+  askMacosForBundledApp,
+  bundledMacApp,
+  readConnection,
+  type AppSlug,
+  type AppTestReport,
   requireAppKeys,
   runAppTest,
   searchAppCatalogByMeaning,
@@ -1132,30 +1138,56 @@ const allow = base
     if (input.chatId !== undefined) {
       await waitInChat(input.slug, input.chatId);
     }
-    await settleConnection(input.slug, {
-      approvedManifestHash: loaded.value.manifestHash,
-      status: "needs-approval",
-    });
-    const report = await runAppTest({
-      // An install from a registry runs the first time, so this waits on the
-      // network rather than on a request to a service that is already up.
-      signal: signal ?? AbortSignal.timeout(180_000),
-      slug: input.slug,
-    });
-    const failure = report.checks.find((check) => check.status === "fail");
-    // Allowed, and the server reads a key the user has yet to give: the same
-    // card asks for it, so there is nothing to tell the chat yet.
-    if (failure?.name === "credential") {
-      return report;
-    }
-    await appChanged(input.slug, {
-      detail: report.passed
-        ? "its server was installed and started"
-        : failure?.detail.split("\n")[0],
-      event: report.passed ? "connected" : "failed",
-    });
-    return report;
+    return allowApp(input.slug, loaded.value, signal);
   });
+
+/**
+ * Lets the app's server run and tests it. One of the Mac's own apps asks
+ * macOS first, raising its prompt while the person is here pressing
+ * Connect, and stays unconnected when macOS keeps the app out.
+ */
+async function allowApp(
+  slug: AppSlug,
+  {
+    manifest,
+    manifestHash,
+    name,
+  }: { manifest: AppManifest; manifestHash: string; name: string },
+  signal: AbortSignal | undefined,
+): Promise<AppTestReport> {
+  if ((await askMacosForBundledApp(manifest)) === "denied") {
+    const detail = `macOS is keeping ${APP_NAME} out of ${name}.`;
+    await settleConnection(slug, { error: detail, status: "failed" });
+    return {
+      checks: [{ detail, name: "macos", status: "fail" }],
+      passed: false,
+      slug,
+    };
+  }
+  await settleConnection(slug, {
+    approvedManifestHash: manifestHash,
+    status: "needs-approval",
+  });
+  const report = await runAppTest({
+    // An install from a registry runs the first time, so this waits on the
+    // network rather than on a request to a service that is already up.
+    signal: signal ?? AbortSignal.timeout(180_000),
+    slug,
+  });
+  const failure = report.checks.find((check) => check.status === "fail");
+  // Allowed, and the server reads a key the user has yet to give: the same
+  // card asks for it, so there is nothing to tell the chat yet.
+  if (failure?.name === "credential") {
+    return report;
+  }
+  await appChanged(slug, {
+    detail: report.passed
+      ? "its server was installed and started"
+      : failure?.detail.split("\n")[0],
+    event: report.passed ? "connected" : "failed",
+  });
+  return report;
+}
 
 /**
  * A web app's site opened in a tab of the window's browser for its sign-in,
@@ -1232,9 +1264,22 @@ const setUp = base
       z.object({ kind: z.literal("set-up"), slug: z.string() }),
     ]),
   )
-  .handler(({ input, signal }) =>
-    setUpFromDirectory({ signal, slug: input.slug }),
-  );
+  .handler(async ({ input, signal }) => {
+    const result = await setUpFromDirectory({ signal, slug: input.slug });
+    if (result.kind === "set-up") {
+      // One of the Mac's own apps has nothing to give but the go-ahead, and
+      // pressing Connect is that: macOS is asked and the app connected now.
+      const loaded = await loadApp(result.slug);
+      if (
+        loaded.isOk() &&
+        bundledMacApp(loaded.value.manifest) !== undefined &&
+        (await readConnection(result.slug))?.status !== "connected"
+      ) {
+        await allowApp(result.slug, loaded.value, signal);
+      }
+    }
+    return result;
+  });
 
 /** The user naming the account an app is signed in as, or clearing the name. */
 const setAccount = base

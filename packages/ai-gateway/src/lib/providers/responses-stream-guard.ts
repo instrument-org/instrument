@@ -7,7 +7,7 @@ import {
  * A Responses API stream is over only when it says so: `response.completed`,
  * `response.incomplete`, `response.failed` or `error`. A body that closes
  * before one of those arrives is a reply cut off, and `@ai-sdk/openai` reads
- * it as a finish with reason `other` and no usage, so the turn ends with
+ * it as a finish with reason `interrupted`, so the turn ends with
  * nothing said and no error to show for it.
  *
  * The guard holds the lifecycle events a stream opens with until the first

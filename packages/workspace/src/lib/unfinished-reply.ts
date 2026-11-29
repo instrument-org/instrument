@@ -45,16 +45,20 @@ export class UnfinishedReplyError extends Error {
 /**
  * Why a reply that finished was not one, or undefined for one that was.
  *
- * Three shapes:
+ * Four shapes:
  *
  * - A reply the provider's content filter stopped, whatever came before it,
  *   which otherwise ends as if the model had finished.
  * - A normal stop with nothing in it: no text, no reasoning, no tool call. A
  *   reply that only reasoned is still a reply.
+ * - `interrupted`, which a provider reports for a stream that closed before
+ *   its completion signal. It can carry usage (Anthropic's has that of the
+ *   last message that did finish), so usage says nothing here.
  * - A finish with no reason and no usage, which is what the SDK reports for a
- *   chat-completions stream that closed before its last chunk: it starts the
- *   reason at `other` and keeps it when none arrives. A provider's own `other`
- *   comes with the usage chunk, so it is left alone.
+ *   stream that closed before its last chunk from a provider that has no
+ *   `interrupted`: it starts the reason at `other` and keeps it when none
+ *   arrives. A provider's own `other` comes with the usage chunk, so it is
+ *   left alone.
  */
 export function unfinishedReply({
   finishReason,
@@ -78,9 +82,10 @@ export function unfinishedReply({
     );
   }
   if (
-    finishReason === "other" &&
-    usage.inputTokens === undefined &&
-    usage.outputTokens === undefined
+    finishReason === "interrupted" ||
+    (finishReason === "other" &&
+      usage.inputTokens === undefined &&
+      usage.outputTokens === undefined)
   ) {
     return new UnfinishedReplyError(
       STREAM_ENDED_EARLY_CODE,

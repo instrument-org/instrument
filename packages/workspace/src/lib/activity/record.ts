@@ -172,9 +172,10 @@ function activityRecorder(call: ActivityCall): Telemetry {
 export function activityTelemetry(call: ActivityCall): TelemetryOptions {
   return {
     functionId: call.purpose,
+    // `recordInputs` and `recordOutputs` are left on: turning either off makes
+    // the SDK hand `onError` a generic error in place of the provider's, and
+    // the recorder reads neither the prompt nor the output anyway.
     integrations: [activityRecorder(call)],
-    recordInputs: false,
-    recordOutputs: false,
   };
 }
 

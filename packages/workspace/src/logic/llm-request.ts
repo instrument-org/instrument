@@ -598,7 +598,10 @@ export const llmRequestLogic = fromPromise<
               : undefined;
           assistantMessage.metadata.usage = part.totalUsage;
           assistantMessage.metadata.finishedAt = getCurrentDate();
-          assistantMessage.metadata.finishReason = part.finishReason;
+          // `unfinishedReply` already threw for `interrupted`; the stored
+          // enum leaves it out because older builds read the metadata too.
+          assistantMessage.metadata.finishReason =
+            part.finishReason === "interrupted" ? "other" : part.finishReason;
           assistantMessage.metadata.msToFinish = msToFinish;
           assistantMessage.metadata.msToFirstChunk = msToFirstChunk;
           assistantMessage.metadata.completionTokensPerSecond =
@@ -636,6 +639,11 @@ export const llmRequestLogic = fromPromise<
                 providerId: part.response.modelId,
               });
           }
+          break;
+        }
+        case "ping": {
+          // Sent only when a provider is asked for keep-alives, which no
+          // request here does.
           break;
         }
         case "raw": {
@@ -813,6 +821,18 @@ export const llmRequestLogic = fromPromise<
             text: "",
             type: "text",
           };
+          break;
+        }
+        case "steering-message": {
+          getWorkspaceConfig().captureException(
+            new Error("Unexpected steering message"),
+            {
+              area: "llm-request",
+              chatId: input.chatId,
+              data: { part },
+              sessionId: input.sessionId,
+            },
+          );
           break;
         }
         case "tool-approval-response": {

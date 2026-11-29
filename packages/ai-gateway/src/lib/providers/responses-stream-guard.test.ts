@@ -265,7 +265,7 @@ describe("what the SDK makes of a guarded stream", () => {
     );
   }
 
-  it("reads an unguarded early close as a finish with no reason", async () => {
+  it("reads an unguarded early close as an interrupted finish", async () => {
     const model = createOpenAI({
       apiKey: "key",
       fetch: () => Promise.resolve(sse([created])),
@@ -276,7 +276,7 @@ describe("what the SDK makes of a guarded stream", () => {
       types.push(part.type);
     }
     expect(types).not.toContain("error");
-    expect(await result.finishReason).toBe("other");
+    expect(await result.finishReason).toBe("interrupted");
   });
 
   it("reports a failure the workspace can read before any output", async () => {

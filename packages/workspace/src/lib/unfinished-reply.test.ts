@@ -32,6 +32,24 @@ describe("unfinishedReply", () => {
       name: "a stream that closed before its last chunk",
     },
     {
+      expected: STREAM_ENDED_EARLY_MESSAGE,
+      input: {
+        finishReason: "interrupted",
+        repliedWithContent: true,
+        usage: uncounted,
+      },
+      name: "a stream the provider saw close before its completion signal",
+    },
+    {
+      expected: STREAM_ENDED_EARLY_MESSAGE,
+      input: {
+        finishReason: "interrupted",
+        repliedWithContent: true,
+        usage: counted,
+      },
+      name: "an interrupted stream that carries an earlier message's usage",
+    },
+    {
       expected: CONTENT_FILTERED_MESSAGE,
       input: {
         finishReason: "content-filter",
@@ -71,6 +89,18 @@ describe("unfinishedReply", () => {
     const error = unfinishedReply({
       finishReason: "stop",
       repliedWithContent: false,
+      usage: counted,
+    });
+    expect(classifyProviderError(error)).toEqual({
+      evidence: "structured",
+      kind: "transient",
+    });
+  });
+
+  it("reads an interrupted stream as transient, so the turn retries", () => {
+    const error = unfinishedReply({
+      finishReason: "interrupted",
+      repliedWithContent: true,
       usage: counted,
     });
     expect(classifyProviderError(error)).toEqual({

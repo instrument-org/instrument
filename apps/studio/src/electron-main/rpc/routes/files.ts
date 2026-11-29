@@ -56,6 +56,7 @@ import {
   askFolder,
   folderAnswers,
   folderAsks,
+  noteFolderRead,
 } from "@/electron-main/lib/folder-asks";
 import { probeMedia } from "@/electron-main/lib/media-probe";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
@@ -1188,6 +1189,30 @@ const WalkedEntrySchema = z.object({
 const searchedFolders = () => getMachineState().get("searchedFolders") ?? [];
 
 /**
+ * Lets searches from above into the folder macOS guards that `folder` is or
+ * is in, on this computer, once the app has read `folder`: macOS allowed it.
+ */
+function keepFolderRead(folder: string, home: string) {
+  const guarded = noteFolderRead({ folder, home });
+  if (guarded !== undefined && !searchedFolders().includes(guarded)) {
+    getMachineState().set("searchedFolders", [...searchedFolders(), guarded]);
+  }
+}
+
+/** A folder a Files tab listed, which searches from above it then go into. */
+const folderListedRoute = base
+  .input(z.object({ path: HostPathSchema }))
+  .handler(async ({ input }) => {
+    const [folder, home] = await Promise.all([
+      followAliases(input.path).then((followed) =>
+        fs.realpath(followed).catch(() => followed),
+      ),
+      fs.realpath(os.homedir()).catch(() => os.homedir()),
+    ]);
+    keepFolderRead(folder, home);
+  });
+
+/**
  * What a search of a folder finds by name and kind (`matchWalked`), from
  * everything under it walked once for the search `walkId` (`walkForSearch`),
  * going into the guarded folders the person let it into; null where the
@@ -1243,6 +1268,10 @@ const searchFolderRoute = base
     });
     if (!walked) {
       return null;
+    }
+    // A walk stalled on macOS's prompt for a guarded folder listed nothing.
+    if (walked.entries.length > 0) {
+      keepFolderRead(root, home);
     }
     // Looking a folder up never raises macOS's prompt; listing it would.
     const asks = folderAsks({
@@ -1404,6 +1433,7 @@ export const files = {
   rename,
   showInTrash,
   folderItemCount: folderItemCountRoute,
+  folderListed: folderListedRoute,
   folderSize: folderSizeRoute,
   probeMedia: probeMediaRoute,
   storyboard,

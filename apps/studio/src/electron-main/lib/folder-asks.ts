@@ -70,6 +70,19 @@ export function folderAsks({
     return [];
   }
   const top = root.endsWith("/") ? root : `${root}/`;
+  return guardedFolders(home).flatMap((ask): FolderAsk[] => {
+    if (!ask.path.startsWith(top)) {
+      return [];
+    }
+    const answer = known.get(ask.path);
+    return answer === "allowed"
+      ? []
+      : [answer === "refused" ? { ...ask, refused: true } : ask];
+  });
+}
+
+/** The folders under the home folder macOS asks about before this app reads them. */
+function guardedFolders(home: string) {
   return [
     ...["Desktop", "Documents", "Downloads"].map((name) => ({
       name,
@@ -79,15 +92,34 @@ export function folderAsks({
       name: "iCloud Drive",
       path: path.join(home, ICLOUD_DRIVE),
     },
-  ].flatMap((ask): FolderAsk[] => {
-    if (!ask.path.startsWith(top)) {
-      return [];
-    }
-    const answer = known.get(ask.path);
-    return answer === "allowed"
-      ? []
-      : [answer === "refused" ? { ...ask, refused: true } : ask];
-  });
+  ];
+}
+
+/**
+ * The folder macOS guards that `folder` is or is in, now that the app read
+ * `folder`, which macOS allows only once that folder is allowed: kept as
+ * allowed for this run and returned, for searches from above it to go into
+ * it. Undefined for a folder no guarded one has, and off a Mac.
+ */
+export function noteFolderRead({
+  folder,
+  home,
+  platform = process.platform,
+}: {
+  folder: string;
+  home: string;
+  platform?: NodeJS.Platform;
+}): string | undefined {
+  if (platform !== "darwin") {
+    return undefined;
+  }
+  const guarded = guardedFolders(home).find(
+    (each) => folder === each.path || folder.startsWith(`${each.path}/`),
+  );
+  if (guarded) {
+    answers.set(guarded.path, "allowed");
+  }
+  return guarded?.path;
 }
 
 /**

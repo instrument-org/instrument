@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { folderAsks } from "./folder-asks";
+import { folderAnswers, folderAsks, noteFolderRead } from "./folder-asks";
 
 describe("folderAsks", () => {
   const home = "/Users/mac-user";
@@ -55,5 +55,37 @@ describe("folderAsks", () => {
         searchIn: true,
       },
     ]);
+  });
+});
+
+describe("noteFolderRead", () => {
+  const home = "/Users/mac-user";
+
+  it.each([
+    ["/Users/mac-user/Documents", "/Users/mac-user/Documents"],
+    ["/Users/mac-user/Documents/Taxes", "/Users/mac-user/Documents"],
+    ["/Users/mac-user/Documents Old", undefined],
+    ["/Users/mac-user", undefined],
+  ])("for %s, keeps %s as allowed", (folder, guarded) => {
+    expect(noteFolderRead({ folder, home, platform: "darwin" })).toBe(guarded);
+  });
+
+  it("lets a search from home into a folder read from inside", () => {
+    noteFolderRead({
+      folder: "/Users/mac-user/Downloads/Invoices",
+      home,
+      platform: "darwin",
+    });
+    expect(folderAnswers([]).get("/Users/mac-user/Downloads")).toBe("allowed");
+  });
+
+  it("keeps nothing off a Mac", () => {
+    expect(
+      noteFolderRead({
+        folder: String.raw`C:\Users\windows-user\Documents`,
+        home: String.raw`C:\Users\windows-user`,
+        platform: "win32",
+      }),
+    ).toBeUndefined();
   });
 });

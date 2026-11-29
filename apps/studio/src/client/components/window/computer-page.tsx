@@ -524,6 +524,20 @@ export function ComputerPage({
       ),
     }));
   }, [goneFolder]);
+  // A folder listed here is one the system lets the app read, so a search
+  // from above it goes into it without asking.
+  const listedFolders = prefixes
+    .filter((_prefix, index) => listings[index]?.data !== undefined)
+    .map((prefix) => expandHomePath(hostPathOf(prefix), homePath))
+    .join("\n");
+  useEffect(() => {
+    for (const folder of listedFolders.split("\n")) {
+      if (folder !== "")
+        rpcClient.files.folderListed.call({ path: folder }).catch(() => {
+          // Unkept, a search from above only asks about the folder again.
+        });
+    }
+  }, [listedFolders]);
   const recentEntries = recents.files;
   const { items, recentKeys } = useListedItems({
     instrumentPath,

@@ -95,7 +95,7 @@ function StartingTaskCard({
       firstLine="Starting"
       isWorking
       span={now - startedAt.getTime()}
-      title={name ?? "Task"}
+      {...(name !== undefined && { title: name })}
     />
   );
 }
@@ -124,10 +124,10 @@ function LiveTaskCard({
   const isTaskBeside = useIsTaskBeside(sessionId);
   const isCardAway = isPageAway || isTaskBeside;
   const cardOpens = useCardOpens(card !== undefined && !isCardAway);
-  const title = facts?.title ?? "Task";
+  const title = facts?.title;
   const firstLine = isWorking
     ? (facts?.step ?? "Starting")
-    : (facts?.ended ?? title);
+    : (facts?.ended ?? title ?? "Task");
   const span = isWorking
     ? now - (facts?.startedAt ?? startedAt).getTime()
     : facts?.ranMs;
@@ -155,7 +155,7 @@ function LiveTaskCard({
         },
       })}
       span={span}
-      title={title}
+      {...(title !== undefined && { title })}
     >
       {/* No words of the task's start below its card, so the card closes
           rather than going at once. */}
@@ -197,7 +197,8 @@ function TaskCardFace({
   onOpen?: () => void;
   onStop?: () => void;
   span: number | undefined;
-  title: string;
+  /** Absent until the task's name is known, which the second line then leaves out. */
+  title?: string;
 }) {
   return (
     <div className="flex max-w-115 flex-col gap-2">
@@ -238,8 +239,9 @@ function TaskCardFace({
               {badges}
             </span>
             <span className="block truncate text-xs text-muted-foreground tabular-nums">
-              Task · {title}
-              {span !== undefined && ` · ${formatRoughSpan(span)}`}
+              {["Task", title, span !== undefined && formatRoughSpan(span)]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           </span>
         </button>

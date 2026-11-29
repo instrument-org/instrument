@@ -110,6 +110,15 @@ describe("TaskCardRow for a task sent more work", () => {
     });
   });
 
+  it("leaves the name out of a starting card's second line until its call names one", () => {
+    renderWithProviders(
+      <TranscriptRecordsContext value={transcriptRecords({ tasks: [] })}>
+        <TaskCardRow startedAt={new Date(NOW.getTime() - 2000)} />
+      </TranscriptRecordsContext>,
+    );
+    expect(document.body.textContent).toBe("StartingTask · 2s");
+  });
+
   it("leaves the check off a first card the chat sent on from mid-step", () => {
     const glyphsOnFirst = (task: ChildTask) => {
       renderBoth(task);

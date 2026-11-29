@@ -1,6 +1,8 @@
 import {
   type AppMention,
   appMentionToken,
+  type ProjectMention,
+  projectMentionToken,
   splitAppMentions,
 } from "@/client/lib/app-mention";
 import { type SkillTextSegment, splitSkillText } from "@/client/lib/skill-text";
@@ -63,6 +65,23 @@ export const promptSchema = new Schema({
           class: SKILL_TOKEN_CLASS_NAME,
           contenteditable: "false",
           "data-app": String(node.attrs.slug),
+        },
+        String(node.attrs.name),
+      ],
+    },
+    /** A project named in the prompt, by its id, wearing its name. */
+    project: {
+      atom: true,
+      attrs: { id: {}, name: {} },
+      group: "inline",
+      inline: true,
+      selectable: false,
+      toDOM: (node) => [
+        "span",
+        {
+          class: SKILL_TOKEN_CLASS_NAME,
+          contenteditable: "false",
+          "data-project": String(node.attrs.id),
         },
         String(node.attrs.name),
       ],
@@ -134,10 +153,19 @@ export function appOfNode(node: ProseMirrorNode): AppMention | undefined {
     : undefined;
 }
 
+/** The project a node names, when it is a project node. */
+export function projectOfNode(
+  node: ProseMirrorNode,
+): ProjectMention | undefined {
+  return node.type === promptSchema.nodes.project
+    ? { id: String(node.attrs.id), name: String(node.attrs.name) }
+    : undefined;
+}
+
 /**
  * Remove a whole token on a single backspace.
  *
- * A skill or an app is an unselectable atom, so ProseMirror's default
+ * A skill, an app or a project is an unselectable atom, so ProseMirror's default
  * backward-delete leaves it in place and the press appears to do nothing.
  * Deleting outright is also what the token reads as: it is one chip, not the
  * characters it renders.
@@ -337,6 +365,7 @@ export function promptTextFromDoc(doc: ProseMirrorNode) {
         continue;
       }
       const app = appOfNode(node);
+      const project = projectOfNode(node);
       const text = node.text ?? "";
       const dictated =
         promptSchema.marks.dictated.isInSet(node.marks) !== undefined;
@@ -345,16 +374,18 @@ export function promptTextFromDoc(doc: ProseMirrorNode) {
           ? skillMentionToken(String(node.attrs.name))
           : app
             ? appMentionToken(app)
-            : dictated && text.trim()
-              ? dictatedToken(text)
-              : text;
+            : project
+              ? projectMentionToken(project)
+              : dictated && text.trim()
+                ? dictatedToken(text)
+                : text;
     }
     paragraphs.push(value);
   }
   return joinLeadingQuotes(quotes, paragraphs.join("\n"));
 }
 
-/** The text of a line as nodes: its apps as tokens, the rest as text with `marks`. */
+/** The text of a line as nodes: its apps and projects as tokens, the rest as text with `marks`. */
 function textNodes(
   text: string,
   marks: readonly Mark[] = [],
@@ -362,7 +393,9 @@ function textNodes(
   return splitAppMentions(text).map((segment) =>
     segment.type === "app"
       ? promptSchema.nodes.app.create(segment.app)
-      : promptSchema.text(segment.text, marks),
+      : segment.type === "project"
+        ? promptSchema.nodes.project.create(segment.project)
+        : promptSchema.text(segment.text, marks),
   );
 }
 
@@ -378,8 +411,8 @@ function markedTextNodes(text: string): ProseMirrorNode[] {
     if (segment.dictated) {
       return textNodes(segment.text, [dictatedMark()]);
     }
-    // Only a link to a web page is linked words. One into the app is an app's
-    // chip or stays the text it is, as it always has.
+    // Only a link to a web page is linked words. One into the app is an
+    // app's or a project's chip, or stays the text it is.
     return splitMarkdownLinks(segment.text).flatMap((part) =>
       part.type === "text"
         ? textNodes(part.text)

@@ -2,6 +2,9 @@ import {
   AppMention,
   AppMenuRow,
   type ComposerApp,
+  type ComposerProject,
+  ProjectMention,
+  ProjectMenuRow,
 } from "@/client/components/app-mention";
 import { setComposeFocus } from "@/client/lib/type-to-compose";
 import { setOwnUndo } from "@/client/lib/undo-toast";
@@ -22,7 +25,10 @@ import {
 } from "@/client/components/ui/popover";
 import { useComposerMenuPlacement } from "@/client/hooks/use-composer-menu-placement";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
-import { type AppMention as AppMentionRef } from "@/client/lib/app-mention";
+import {
+  type AppMention as AppMentionRef,
+  type ProjectMention as ProjectMentionRef,
+} from "@/client/lib/app-mention";
 import {
   type ComposerCommand,
   matchComposerCommands,
@@ -99,6 +105,7 @@ import {
   promptDocFromText,
   promptDocFromWords,
   promptSchema,
+  projectOfNode,
   promptTextFromDoc,
   quoteOfNode,
 } from "./prompt-editor-model";
@@ -197,22 +204,23 @@ export interface PromptEditorRef {
 
 // What a slash offers, in the order it offers it: the app's own commands
 // first (for a slash after other words, only those answering `anywhere`), then
-// the things the composer
-// can be given, then the apps that can be named, then the skills that can be
-// run.
+// the things the composer can be given, then the skills that can be run. An
+// @ offers what a message can be about: the projects, then the apps.
 type MenuEntry =
   | { command: ComposerCommand; name: string; type: "command" }
   | { action: ComposerAction; labelRanges: null | number[]; type: "action" }
   | { app: ComposerApp; labelRanges: null | number[]; type: "app" }
+  | { labelRanges: null | number[]; project: ComposerProject; type: "project" }
   | { match: SkillMatch<ComposerSkill>; type: "skill" };
 
-// A token in the document (a skill or an app), paired with the element
-// ProseMirror gave its node view so React can render the token into it.
+// A token in the document (a skill, an app or a project), paired with the
+// element ProseMirror gave its node view so React can render the token into it.
 interface TokenChip {
   id: number;
   target: HTMLElement;
   token:
     | { app: AppMentionRef; type: "app" }
+    | { project: ProjectMentionRef; type: "project" }
     | { name: string; type: "skill" }
     | { remove: () => void; type: "quote"; words: string };
 }
@@ -227,50 +235,70 @@ const menuEntries = (
     actions,
     apps,
     commands,
+    projects,
     skills,
   }: {
     actions: ComposerAction[];
     apps: ComposerApp[];
     commands: ComposerCommand[];
+    projects: ComposerProject[];
     skills: ComposerSkill[];
   },
-  { atStart, query }: { atStart: boolean; query: string },
-): MenuEntry[] => [
-  ...matchComposerCommands(commands, { atStart, query }).map((match) => ({
-    ...match,
-    type: "command" as const,
-  })),
-  ...matchComposerActions(actions, query).map((match) => ({
-    ...match,
-    type: "action" as const,
-  })),
-  // Matched by name the way an action is by its label: an app is named
-  // rather than searched, and the two lists read alike under the caret.
-  ...matchComposerActions(
-    apps.map((app) => ({ app, label: app.name })),
+  {
+    atStart,
     query,
-  ).map((match) => ({
-    app: match.action.app,
-    labelRanges: match.labelRanges,
-    type: "app" as const,
-  })),
-  ...matchSkills(skills, query, {
-    limit: SKILL_MENU_LIMIT,
-    scope: "name",
-  }).map((match) => ({
-    match,
-    type: "skill" as const,
-  })),
-];
+    trigger,
+  }: { atStart: boolean; query: string; trigger: "/" | "@" },
+): MenuEntry[] =>
+  trigger === "@"
+    ? [
+        // Matched by name the way an action is by its label: a project or an
+        // app is named rather than searched, and the lists read alike under
+        // the caret.
+        ...matchComposerActions(
+          projects.map((project) => ({ label: project.name, project })),
+          query,
+        ).map((match) => ({
+          labelRanges: match.labelRanges,
+          project: match.action.project,
+          type: "project" as const,
+        })),
+        ...matchComposerActions(
+          apps.map((app) => ({ app, label: app.name })),
+          query,
+        ).map((match) => ({
+          app: match.action.app,
+          labelRanges: match.labelRanges,
+          type: "app" as const,
+        })),
+      ]
+    : [
+        ...matchComposerCommands(commands, { atStart, query }).map((match) => ({
+          ...match,
+          type: "command" as const,
+        })),
+        ...matchComposerActions(actions, query).map((match) => ({
+          ...match,
+          type: "action" as const,
+        })),
+        ...matchSkills(skills, query, {
+          limit: SKILL_MENU_LIMIT,
+          scope: "name",
+        }).map((match) => ({
+          match,
+          type: "skill" as const,
+        })),
+      ];
 
-// Chooses an entry against the range the slash opened. A skill or an app
-// becomes a token in the document; an action or a command leaves nothing
-// behind, because the slash was the way in rather than something the prompt
-// was meant to keep.
+// Chooses an entry against the range the slash or @ opened. A skill, an app or
+// a project becomes a token in the document; an action or a command leaves
+// nothing behind, because the slash was the way in rather than something the
+// prompt was meant to keep.
 const applyMenuEntry = (
   view: EditorView,
   range: { from: number; to: number },
   entry: MenuEntry,
+  onNameProject: (project: ComposerProject) => void,
 ) => {
   if (entry.type === "action" || entry.type === "command") {
     view.dispatch(view.state.tr.delete(range.from, range.to));
@@ -284,7 +312,12 @@ const applyMenuEntry = (
           name: entry.app.name,
           slug: entry.app.slug,
         })
-      : promptSchema.nodes.skill.create({ name: entry.match.skill.id });
+      : entry.type === "project"
+        ? promptSchema.nodes.project.create({
+            id: entry.project.id,
+            name: entry.project.name,
+          })
+        : promptSchema.nodes.skill.create({ name: entry.match.skill.id });
   const transaction = view.state.tr.replaceRangeWith(
     range.from,
     range.to,
@@ -293,6 +326,9 @@ const applyMenuEntry = (
   transaction.insertText(" ", range.from + node.nodeSize);
   view.dispatch(transaction);
   view.focus();
+  if (entry.type === "project") {
+    onNameProject(entry.project);
+  }
 };
 
 const preventDefault = (event: Event) => {
@@ -312,17 +348,19 @@ export function PromptEditor({
   onChange,
   onCommandEnter,
   onEscape,
+  onNameProject,
   onPaste,
   onShowQuote,
   onUpFromEmpty,
   onSubmit,
   placeholder,
+  projects = [],
   ref,
   skills,
 }: {
   /** What the plus button offers, offered here too. */
   actions: ComposerAction[];
-  /** The apps a slash can name, each becoming a chip in the words. */
+  /** The apps an @ can name, each becoming a chip in the words. */
   apps: ComposerApp[];
   autoFocus: boolean;
   /** The composer box a typed slash opens its menu against. */
@@ -352,12 +390,16 @@ export function PromptEditor({
   onCommandEnter?: () => void;
   /** Escape in the box, when no menu of its own takes it. */
   onEscape?: () => void;
+  /** A project picked from the @ menu, once its chip is in the words. */
+  onNameProject?: (project: ComposerProject) => void;
   /** Shows where a quote's words are, when its card is pressed. */
   onShowQuote?: (words: string) => void;
   onSubmit: () => void;
   /** Up in the box while it is empty, when no menu of its own takes it. */
   onUpFromEmpty?: () => void;
   placeholder?: string;
+  /** The projects an @ can name, each becoming a chip in the words. */
+  projects?: ComposerProject[];
   ref?: React.Ref<PromptEditorRef>;
   skills: ComposerSkill[];
 }) {
@@ -368,9 +410,12 @@ export function PromptEditor({
   // stand through these rather than as the build captured them.
   const currentSkills = useEffectEvent(() => skills);
   const currentEntries = useEffectEvent(
-    (range: { atStart: boolean; query: string }) =>
-      menuEntries({ actions, apps, commands, skills }, range),
+    (range: { atStart: boolean; query: string; trigger: "/" | "@" }) =>
+      menuEntries({ actions, apps, commands, projects, skills }, range),
   );
+  const onNameProjectEvent = useEffectEvent((project: ComposerProject) => {
+    onNameProject?.(project);
+  });
   const onChangeEvent = useEffectEvent(onChange);
   const onPasteEvent = useEffectEvent(onPaste);
   // Words put in at the caret the way a paste puts them: a skill's markup
@@ -440,13 +485,20 @@ export function PromptEditor({
     defaultValueRef.current = defaultValue;
   });
   const entries = menu
-    ? menuEntries({ actions, apps, commands, skills }, menu)
+    ? menuEntries({ actions, apps, commands, projects, skills }, menu)
     : [];
   // Where the apps and the skills start, so the rule that names each is drawn
   // once and only when there is something above it to separate them from.
   const firstAppIndex = entries.findIndex((entry) => entry.type === "app");
   const firstSkillIndex = entries.findIndex((entry) => entry.type === "skill");
-  const menuOpen = menu !== null && entries.length > 0;
+  // An @ with words after it says when nothing answers them, so a name that
+  // is not there reads as missing rather than as a menu that failed to open.
+  const isUnanswered =
+    menu !== null &&
+    entries.length === 0 &&
+    menu.trigger === "@" &&
+    menu.query !== "";
+  const menuOpen = menu !== null && (entries.length > 0 || isUnanswered);
   const { alignOffset, side, sideOffset, width } = useComposerMenuPlacement({
     anchorRef: columnRef,
     bounds,
@@ -457,7 +509,9 @@ export function PromptEditor({
     const view = viewRef.current;
     const activeMenu = view && slashMenuOf(view.state).menu;
     if (view && activeMenu) {
-      applyMenuEntry(view, activeMenu, entry);
+      applyMenuEntry(view, activeMenu, entry, (project) => {
+        onNameProject?.(project);
+      });
     }
   };
   const dispatchToMenu = (transaction: (state: EditorState) => Transaction) => {
@@ -563,7 +617,7 @@ export function PromptEditor({
             event.preventDefault();
             const entry = entriesNow[index];
             if (entry) {
-              applyMenuEntry(view, activeMenu, entry);
+              applyMenuEntry(view, activeMenu, entry, onNameProjectEvent);
             }
             return true;
           }
@@ -644,6 +698,27 @@ export function PromptEditor({
             setChips((current) => [
               ...current,
               { id, target, token: { app, type: "app" } },
+            ]);
+          }
+          return {
+            destroy: () => {
+              setChips((current) => current.filter((chip) => chip.id !== id));
+            },
+            dom: target,
+            ignoreMutation: () => true,
+            stopEvent: () => true,
+          };
+        },
+        project: (node) => {
+          const project = projectOfNode(node);
+          const target = document.createElement("span");
+          target.contentEditable = "false";
+          target.dataset.project = project?.id;
+          const id = (chipIdRef.current += 1);
+          if (project) {
+            setChips((current) => [
+              ...current,
+              { id, target, token: { project, type: "project" } },
             ]);
           }
           return {
@@ -1006,6 +1081,8 @@ export function PromptEditor({
               createPortal(
                 chip.token.type === "app" ? (
                   <AppMention app={chip.token.app} />
+                ) : chip.token.type === "project" ? (
+                  <ProjectMention project={chip.token.project} />
                 ) : chip.token.type === "quote" ? (
                   <PromptQuote
                     onRemove={chip.token.remove}
@@ -1061,6 +1138,11 @@ export function PromptEditor({
           sideOffset={sideOffset}
           style={{ width }}
         >
+          {isUnanswered && (
+            <div className="px-3 py-1.5 text-sm text-muted-foreground">
+              No projects or apps match
+            </div>
+          )}
           {entries.map((entry, index) => (
             <Fragment
               key={
@@ -1070,7 +1152,9 @@ export function PromptEditor({
                     ? `command:${entry.command.id}`
                     : entry.type === "app"
                       ? `app:${entry.app.slug}`
-                      : `action:${entry.action.id}`
+                      : entry.type === "project"
+                        ? `project:${entry.project.id}`
+                        : `action:${entry.action.id}`
               }
             >
               {index === firstAppIndex && firstAppIndex > 0 && (
@@ -1099,6 +1183,11 @@ export function PromptEditor({
                   <CommandMenuRow command={entry.command} name={entry.name} />
                 ) : entry.type === "app" ? (
                   <AppMenuRow app={entry.app} ranges={entry.labelRanges} />
+                ) : entry.type === "project" ? (
+                  <ProjectMenuRow
+                    project={entry.project}
+                    ranges={entry.labelRanges}
+                  />
                 ) : (
                   <>
                     <entry.action.icon className="size-4 shrink-0" />
@@ -1236,8 +1325,7 @@ function MenuEntryButton({
   );
 }
 
-// An app command as the slash menu lists it: the name as typed, what it does,
-// and that it is the app's own rather than a skill.
+// An app command as the slash menu lists it: the name as typed and what it does.
 function CommandMenuRow({
   command,
   name,
@@ -1252,7 +1340,6 @@ function CommandMenuRow({
       <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
         {command.description}
       </span>
-      <span className="shrink-0 text-xs text-muted-foreground/70">App</span>
     </>
   );
 }

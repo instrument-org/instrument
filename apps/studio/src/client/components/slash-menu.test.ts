@@ -29,15 +29,26 @@ describe("slash menu", () => {
   });
 
   it.each([
-    ["/", { atStart: true, from: 1, query: "", to: 2 }],
-    [" /bu", { atStart: true, from: 2, query: "bu", to: 5 }],
-    ["Use /pd", { atStart: false, from: 5, query: "pd", to: 8 }],
+    ["/", { atStart: true, from: 1, query: "", to: 2, trigger: "/" }],
+    [" /bu", { atStart: true, from: 2, query: "bu", to: 5, trigger: "/" }],
+    ["Use /pd", { atStart: false, from: 5, query: "pd", to: 8, trigger: "/" }],
     [
       "Use /claude:pdf",
-      { atStart: false, from: 5, query: "claude:pdf", to: 16 },
+      { atStart: false, from: 5, query: "claude:pdf", to: 16, trigger: "/" },
     ],
     ["a/b", null],
     ["Use /pd now", null],
+    ["@", { atStart: true, from: 1, query: "", to: 2, trigger: "@" }],
+    [
+      "log it in @rea",
+      { atStart: false, from: 11, query: "rea", to: 15, trigger: "@" },
+    ],
+    [
+      "for @café",
+      { atStart: false, from: 5, query: "café", to: 10, trigger: "@" },
+    ],
+    ["email sam@example.com", null],
+    ["log it in @reading now", null],
   ])("reads %j as %j", (text, menu) => {
     expect(slashMenuOf(typed(stateWithCaretAtEnd(""), text)).menu).toEqual(
       menu,

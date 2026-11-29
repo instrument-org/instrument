@@ -178,8 +178,8 @@ describe("a chat's plus", () => {
         "This Mac",
         "Attach files",
         "Add a folder",
-        "Apps",
-        "Skills",
+        "Apps@",
+        "Skills/",
       ]
     `);
     await userEvent.click(page.getByRole("menuitem", { name: "Browser" }));

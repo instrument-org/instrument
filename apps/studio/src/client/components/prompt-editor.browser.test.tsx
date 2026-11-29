@@ -302,6 +302,65 @@ describe("PromptEditor in a browser", () => {
     expect(ref.current?.getValue()).toBe("");
   });
 
+  it("names a project from @, ahead of the apps, and says when nothing matches", async () => {
+    const named: string[] = [];
+    const onChange = vi.fn();
+    function Host() {
+      const [bounds, setBounds] = useState<HTMLDivElement | null>(null);
+      return (
+        <div
+          ref={setBounds}
+          style={{ display: "flex", flexDirection: "column", height: 200 }}
+        >
+          <PromptEditor
+            {...editorProps}
+            apps={[{ name: "Readwise", slug: "readwise" }]}
+            autoFocus
+            bounds={bounds}
+            defaultValue=""
+            onChange={onChange}
+            onNameProject={(project) => {
+              named.push(project.id);
+            }}
+            projects={[
+              { id: "prj_daily", name: "Daily" },
+              { id: "prj_read", name: "Reading" },
+            ]}
+          />
+        </div>
+      );
+    }
+    void render(<Host />);
+    const rows = () =>
+      [
+        ...document.querySelectorAll(
+          '[data-slot="popover-content"] button, [data-slot="popover-content"] > div',
+        ),
+      ].map((row) => row.textContent);
+
+    await userEvent.click(editor());
+    await userEvent.keyboard("log it @rea");
+    await vi.waitFor(() => {
+      // Each mark is the name's first letter here, with no emoji or icon.
+      expect(rows()).toEqual(["RReading", "Apps", "RReadwise"]);
+    });
+    await userEvent.keyboard("{Enter}");
+    expect(named).toEqual(["prj_read"]);
+    expect(onChange).toHaveBeenLastCalledWith(
+      "log it [Reading](instrument://project/prj_read) ",
+    );
+
+    await userEvent.keyboard("@groceries");
+    await vi.waitFor(() => {
+      expect(rows()).toEqual(["No projects or apps match"]);
+    });
+    // Return sends the words as typed rather than going to the menu.
+    await userEvent.keyboard("{Escape}/");
+    await vi.waitFor(() => {
+      expect(rows()).toEqual([]);
+    });
+  });
+
   it("closes the slash menu on Escape until the next edit", async () => {
     renderEditor(
       "",

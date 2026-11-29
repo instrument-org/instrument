@@ -5,13 +5,15 @@ import {
   type Transaction,
 } from "prosemirror-state";
 
-/** The slash being typed: where it starts, where the caret is, and what follows the slash. */
+/** The slash or @ being typed: where it starts, where the caret is, and what follows it. */
 interface SlashMenuRange {
   /** Whether the slash is the first thing in the box, where the app's own commands answer it. */
   atStart: boolean;
   from: number;
   query: string;
   to: number;
+  /** A slash runs something (a command, a skill); an @ names what the message is about (a project, an app). */
+  trigger: "/" | "@";
 }
 
 export interface SlashMenuState {
@@ -37,7 +39,7 @@ const CLOSED: SlashMenuState = { index: 0, menu: null, scroll: false };
 const slashMenuKey = new PluginKey<SlashMenuState>("slashMenu");
 
 /**
- * The menu a typed slash opens, held in the editor's state so every
+ * The menu a typed slash or @ opens, held in the editor's state so every
  * transaction decides it: an edit or a caret move reads it again from the
  * text before the caret, and the menu's own moves (the arrows, a hover, a
  * close) arrive as metadata on a transaction of their own.
@@ -102,7 +104,7 @@ function nextSlashMenu(
   };
 }
 
-/** The slash the caret is in, if it is in one. */
+/** The slash or @ the caret is in, if it is in one. */
 function slashRangeAt(state: EditorState): null | SlashMenuRange {
   const { empty, from } = state.selection;
   if (!empty) {
@@ -112,18 +114,22 @@ function slashRangeAt(state: EditorState): null | SlashMenuRange {
   // The colon belongs to the name: a skill several sources ship is addressed
   // as `claude:pdf`, and stopping the query at the colon would close the menu
   // exactly when the user is disambiguating.
-  const match = /(?:^|\s)\/([\w:-]*)$/.exec(before);
-  return match
-    ? {
-        atStart:
-          before
-            .slice(0, before.length - (match[1]?.length ?? 0) - 1)
-            .trim() === "",
-        from: from - (match[1]?.length ?? 0) - 1,
-        query: match[1] ?? "",
-        to: from,
-      }
-    : null;
+  const slash = /(?:^|\s)\/([\w:-]*)$/.exec(before);
+  // A project or an app is named in the person's own words, accents and all.
+  // Only after a space or at the start, so an email address opens nothing.
+  const at = slash ? null : /(?:^|\s)@([\p{L}\p{N}_.-]*)$/u.exec(before);
+  const match = slash ?? at;
+  if (!match) {
+    return null;
+  }
+  const query = match[1] ?? "";
+  return {
+    atStart: before.slice(0, before.length - query.length - 1).trim() === "",
+    from: from - query.length - 1,
+    query,
+    to: from,
+    trigger: slash ? "/" : "@",
+  };
 }
 
 function withMeta(state: EditorState, meta: SlashMenuMeta) {

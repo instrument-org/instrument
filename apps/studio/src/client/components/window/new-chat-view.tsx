@@ -650,6 +650,13 @@ export function NewChatView({
           }
           autoFocus={takesCaret}
           commands={commands}
+          // The first project named files the chat; one named after the chat
+          // has a project only goes with the message.
+          onNameProject={(named) => {
+            if (!roomOf) {
+              fileUnder(shell.projects.find((entry) => entry.id === named.id));
+            }
+          }}
           draftFor={staging.draftId}
           draftKey={key}
           hasAttachmentsLead={markedCount > 0 || draftLinksOf(draft).length > 0}

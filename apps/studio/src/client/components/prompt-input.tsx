@@ -6,7 +6,11 @@ import { dismissedModelOffersAtom } from "@/client/atoms/dismissed-model-offers"
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
 import { openLogin } from "@/client/atoms/login-modal";
 import { openReportDialog } from "@/client/atoms/report-dialog";
-import { type ComposerApp } from "@/client/components/app-mention";
+import {
+  type ComposerApp,
+  type ComposerProject,
+} from "@/client/components/app-mention";
+import { useProjectsById } from "@/client/components/window/projects-by-id";
 import { AttachedFilePreview } from "@/client/components/attached-file-preview";
 import {
   AttachedItemPreview,
@@ -220,6 +224,8 @@ interface PromptInputProps {
   besidePlus?: React.ReactNode;
   /** The host's own commands a slash offers, after the box's. */
   commands?: ComposerCommand[];
+  /** A project picked from the @ menu, once its chip is in the words: a new chat files itself under it. */
+  onNameProject?: (project: ComposerProject) => void;
   /** Shows an attached file or folder on disk where the host shows what goes with the message; without it a picture opens large. */
   onShowItem?: (item: { kind: "file" | "folder"; path: string }) => void;
   /** The attached file or folder the host shows now, whose chip is drawn raised. */
@@ -316,6 +322,7 @@ export const PromptInput = ({
   addMenu = true,
   besidePlus,
   commands: hostCommands = [],
+  onNameProject,
   onShowItem,
   shownPath,
   attachmentsLead,
@@ -481,6 +488,8 @@ export const PromptInput = ({
     site: app.site,
     slug: app.slug,
   }));
+  // The projects in use, for an @ to name.
+  const composerProjects: ComposerProject[] = [...useProjectsById().values()];
 
   // The chosen model as this computer reaches it. The send still names the
   // URI as stored, and the main process routes it the same way.
@@ -1452,6 +1461,8 @@ export const PromptInput = ({
             bounds={composerBounds}
             commands={commands}
             defaultValue={value}
+            onNameProject={onNameProject}
+            projects={composerProjects}
             dictating={dictating}
             // The words being heard show where they will land.
             dictatingWords={dictating ? landingWords(dictation) : undefined}

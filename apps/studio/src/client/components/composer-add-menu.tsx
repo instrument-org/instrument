@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { Kbd } from "@/client/components/ui/kbd";
 import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
 import { PlaceIcon } from "@/client/components/window/place-icons";
 import { zoomAtom } from "@/client/atoms/zoom";
@@ -305,6 +306,8 @@ export function ComposerAddMenu({
               >
                 <PlaceIcon className="size-4" place="apps" />
                 <span className="min-w-0 flex-1">Apps</span>
+                {/* The key that names one without the menu. */}
+                <Kbd aria-hidden>@</Kbd>
               </DropdownMenuItem>
               {skills.length > 0 && (
                 <DropdownMenuItem
@@ -315,6 +318,7 @@ export function ComposerAddMenu({
                 >
                   <CubeIcon className="size-4" />
                   <span className="min-w-0 flex-1">Skills</span>
+                  <Kbd aria-hidden>/</Kbd>
                 </DropdownMenuItem>
               )}
               {actions

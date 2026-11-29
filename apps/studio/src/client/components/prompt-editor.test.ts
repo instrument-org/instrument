@@ -78,6 +78,18 @@ describe("app mentions", () => {
   });
 });
 
+describe("project mentions", () => {
+  it("round trips a project named as the link a reply writes", () => {
+    const value =
+      "Log it in [Reading](instrument://project/prj_read) like [Gmail](instrument://app/gmail) does.";
+    const doc = promptDocFromText(value);
+    expect(
+      doc.firstChild?.content.content.map((node) => node.type.name),
+    ).toEqual(["text", "project", "text", "app", "text"]);
+    expect(promptTextFromDoc(doc)).toBe(value);
+  });
+});
+
 describe("appendDictated", () => {
   it.each([
     [

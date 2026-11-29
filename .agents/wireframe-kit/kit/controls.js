@@ -38,7 +38,7 @@ const toggle = (on = false) =>
 const checkbox = (on = false) =>
   on
     ? `<span class="grid size-4 shrink-0 place-items-center rounded-[4px] bg-primary text-primary-foreground"><i class="ph ph-${on === "mixed" ? "minus" : "check"} text-[12px]"></i></span>`
-    : `<span class="size-4 shrink-0 rounded-[4px] border border-input bg-card shadow-xs"></span>`;
+    : `<span class="block size-4 shrink-0 rounded-[4px] border border-input bg-card shadow-xs"></span>`;
 
 /** A radio dot (ui/radio-group.tsx). */
 const radio = (on = false) =>

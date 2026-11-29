@@ -641,7 +641,7 @@ function SuggestionRow({
   const { onContextMenu, opening } = useOpenGestures({ href, kind: "screen" });
   return (
     <button
-      className="flex w-full items-center gap-3 p-4 text-left transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-muted/50"
+      className="flex w-full items-center gap-3 p-4 text-left first:rounded-t-xl last:rounded-b-xl hover:bg-muted/50"
       {...opening(onOpen)}
       onContextMenu={onContextMenu}
       onPointerDown={(event) => {

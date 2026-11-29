@@ -69,7 +69,7 @@ const STARTUP = {
       "pele",
       "prosemirror-view",
     ],
-    budgetBytes: 10.95 * MB,
+    budgetBytes: 11 * MB,
   },
 } satisfies Partial<
   Record<

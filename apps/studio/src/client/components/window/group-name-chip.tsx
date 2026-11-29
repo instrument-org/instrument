@@ -39,7 +39,7 @@ export function GroupNameChip({ group }: { group: string }) {
         />
       ) : (
         <button
-          aria-label={`Rename tab group “${name}”`}
+          aria-label={`Rename tab group “${name ?? ""}”`}
           className="max-w-44 min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 text-[11px] leading-4 font-semibold text-foreground/70 hover:bg-foreground/12"
           onClick={naming.start}
           title={name}

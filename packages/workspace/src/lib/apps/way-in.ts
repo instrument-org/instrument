@@ -116,6 +116,26 @@ export function catalogWayIn(entry: AppCatalogEntry): CatalogWayIn {
 }
 
 /**
+ * How a service set up from this way in is signed in to, when it is: on its
+ * own site in the window's browser (`web`), or through the service's sign-in
+ * page (`sign-in`). Undefined for a way in that takes a key, the go-ahead to
+ * run, or nothing.
+ */
+export function catalogSignInKind(
+  way: CatalogWayIn,
+): "sign-in" | "web" | undefined {
+  if (way.kind === "web") {
+    return "web";
+  }
+  if (way.kind === "mcp") {
+    return way.auth === undefined || way.auth === "oauth"
+      ? "sign-in"
+      : undefined;
+  }
+  return way.kind === "api" && way.auth === "oauth" ? "sign-in" : undefined;
+}
+
+/**
  * The --auth an app takes, as its manifest's auth binding: what each kind
  * of app accepts, with the default it falls back to and the words that say
  * what went wrong.

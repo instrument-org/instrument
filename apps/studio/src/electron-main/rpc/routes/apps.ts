@@ -56,6 +56,8 @@ import {
   pendingMcpOAuthSlug,
   removeApp,
   removeLocalServer,
+  catalogSignInKind,
+  catalogWayIn,
   setUpFromDirectory,
   askMacosForBundledApp,
   bundledMacApp,
@@ -555,7 +557,13 @@ const connectBannerShown = base
 
 /** A directory entry with the icon it is drawn with. */
 async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
-  return { ...entry, icon: await catalogIconFor(entry) };
+  return {
+    ...entry,
+    icon: await catalogIconFor(entry),
+    // How Connect on the service's page will sign in, so its card names
+    // the step it starts before anything is set up.
+    signInKind: catalogSignInKind(catalogWayIn(entry)),
+  };
 }
 
 /**

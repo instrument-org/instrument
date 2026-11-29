@@ -84,6 +84,7 @@ const figma: Parameters<typeof CatalogTile>[0]["entry"] = {
   icon: undefined,
   interfaces: [],
   name: "Figma",
+  signInKind: "sign-in",
   slug: "figma",
   tagline: "Design files, components, and variables.",
   tier: "featured",
@@ -205,7 +206,7 @@ describe("AppsHome from this browser", () => {
     ];
   });
 
-  it("lists the services used in the browser that are not set up, each connecting from the directory", async () => {
+  it("lists the services used in the browser that are not set up, each opening its page", async () => {
     served.apps = [
       {
         name: "Notion",
@@ -215,13 +216,16 @@ describe("AppsHome from this browser", () => {
         type: "mcp",
       },
     ];
-    renderWithProviders(<AppsHome onOpenApp={vi.fn()} />);
+    const onOpenApp = vi.fn();
+    renderWithProviders(<AppsHome onOpenApp={onOpenApp} />);
 
     await screen.findByText("www.figma.com");
     expect(screen.getByText("From this browser")).toBeTruthy();
     expect(screen.queryByText("app.notion.com")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
-    expect(served.connect).toHaveBeenCalledWith(figma);
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /www\.figma\.com/ }));
+    expect(onOpenApp).toHaveBeenCalledWith("figma");
+    expect(served.connect).not.toHaveBeenCalled();
   });
 
   it("shows no section when every service used is set up", async () => {
@@ -269,7 +273,7 @@ describe("AppsHome on this computer", () => {
     ];
   });
 
-  it("lists the services whose app is installed and not set up, by the app's icon, each connecting from the directory", async () => {
+  it("lists the services whose app is installed and not set up, by the app's icon, each opening its page", async () => {
     served.apps = [
       {
         name: "Figma",
@@ -279,15 +283,20 @@ describe("AppsHome on this computer", () => {
         type: "mcp",
       },
     ];
-    renderWithProviders(<AppsHome onOpenApp={vi.fn()} />);
+    const onOpenApp = vi.fn();
+    renderWithProviders(<AppsHome onOpenApp={onOpenApp} />);
 
     await screen.findByText(heading);
-    expect(screen.getAllByRole("button", { name: "Connect" })).toHaveLength(1);
-    expect(
-      document.querySelector('img[src="icon://slack-app"]'),
-    ).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
-    expect(served.connect).toHaveBeenCalledWith(slack);
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+    const row = document
+      .querySelector('img[src="icon://slack-app"]')
+      ?.closest("button");
+    if (!row) {
+      throw new Error("no row drawn with Slack's own icon");
+    }
+    fireEvent.click(row);
+    expect(onOpenApp).toHaveBeenCalledWith("slack");
+    expect(served.connect).not.toHaveBeenCalled();
   });
 
   it("shows no section when every installed app's service is set up", async () => {

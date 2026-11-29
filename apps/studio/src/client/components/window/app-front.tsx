@@ -540,14 +540,9 @@ function AppSetUp({
   const rejectedKey =
     isFailed && !isWeb && app.authKind !== "none" && app.authKind !== "oauth";
   const keyRefused = rejectedKey && app.connection?.keyRefused === true;
-  const firstWay = entry?.interfaces[0];
   const signInKind =
     app === undefined
-      ? firstWay === undefined && entry?.home !== undefined
-        ? "web"
-        : firstWay?.format === "mcp" && firstWay.auth === "oauth"
-          ? "sign-in"
-          : undefined
+      ? entry?.signInKind
       : isWeb
         ? "web"
         : asksForSignIn(app) ||

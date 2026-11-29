@@ -20,6 +20,7 @@ import {
   directoryByUse,
   searchDirectory,
 } from "@instrument-org/shared/app-directory";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useQuery } from "@tanstack/react-query";
@@ -380,6 +381,9 @@ export function AppsHome({ onOpenApp }: { onOpenApp: (slug: string) => void }) {
                     icon={icon}
                     key={entry.slug}
                     line={entry.tagline}
+                    onOpen={() => {
+                      onOpenApp(entry.slug);
+                    }}
                   />
                 ))}
               </div>
@@ -389,7 +393,14 @@ export function AppsHome({ onOpenApp }: { onOpenApp: (slug: string) => void }) {
             <PageSection title="From this browser">
               <div className="divide-y divide-border rounded-xl bg-card shadow-xs">
                 {fromBrowser.map(({ entry, host }) => (
-                  <SuggestionRow entry={entry} key={entry.slug} line={host} />
+                  <SuggestionRow
+                    entry={entry}
+                    key={entry.slug}
+                    line={host}
+                    onOpen={() => {
+                      onOpenApp(entry.slug);
+                    }}
+                  />
                 ))}
               </div>
             </PageSection>
@@ -609,20 +620,35 @@ function useOnThisMac(
   });
 }
 
-/** A service to connect: its icon, its name over a line about it, and the Connect its page has. */
+/**
+ * A service to connect: its icon, its name over a line about it, and a
+ * caret. Pressing it opens the service's page, which is where it is
+ * connected, as a directory tile does.
+ */
 function SuggestionRow({
   entry,
   icon,
   line,
+  onOpen,
 }: {
   entry: CatalogEntry;
   /** Drawn in place of the directory's icon for the service. */
   icon?: string;
   line: string;
+  onOpen: () => void;
 }) {
-  const { connect, isConnecting } = useConnectFromDirectory();
+  const href = `/apps/${entry.slug}`;
+  const { onContextMenu, opening } = useOpenGestures({ href, kind: "screen" });
   return (
-    <div className="flex items-center gap-3 p-4">
+    <button
+      className="flex w-full items-center gap-3 p-4 text-left transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-muted/50"
+      {...opening(onOpen)}
+      onContextMenu={onContextMenu}
+      onPointerDown={(event) => {
+        pressShortcut(event, { href, title: entry.name });
+      }}
+      type="button"
+    >
       <AppIcon
         className="size-9 rounded-lg p-0"
         icon={icon ?? entry.icon}
@@ -637,18 +663,8 @@ function SuggestionRow({
           {line}
         </span>
       </span>
-      <Button
-        className="text-foreground"
-        disabled={isConnecting}
-        onClick={() => {
-          connect(entry);
-        }}
-        size="sm"
-        variant="outline"
-      >
-        Connect
-      </Button>
-    </div>
+      <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" />
+    </button>
   );
 }
 

@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-11-29T02:11:13.466Z",
-  "entriesHash": "3a73f43235795c96",
+  "revision": "2026-11-29T16:39:43.363Z",
+  "entriesHash": "4a11053042866e54",
   "entries": [
     {
       "slug": "activecampaign",
@@ -179,11 +179,7 @@
       "category": "life",
       "tier": "listed",
       "rank": 175,
-      "examples": [
-        "Find an easy hike near me",
-        "What are the most popular trails nearby?",
-        "Find a dog-friendly trail under 5 miles"
-      ]
+      "examples": ["Find a dog-friendly trail under 5 miles"]
     },
     {
       "slug": "amplitude",
@@ -394,7 +390,7 @@
       "examples": [
         "What did I write down this week?",
         "Summarize my most recent note",
-        "Start a note for today’s to-dos"
+        "Which notes did I change today?"
       ],
       "description": "The Mac's own Notes app, with the notes synced to this Mac, iCloud's included. macOS asks once before Instrument controls Notes.",
       "domain": "apple.com",
@@ -447,7 +443,7 @@
       "examples": [
         "Find my photos from last weekend",
         "Which screenshots did I take this week?",
-        "Copy my favorite photos into a folder"
+        "Find my favorite photos from this year"
       ],
       "description": "The Mac's own Photos library, iCloud Photos included. macOS asks once before Instrument reads your photos, and again before it searches in Photos.",
       "domain": "apple.com",
@@ -710,7 +706,7 @@
       "tier": "listed",
       "examples": [
         "How did my last issue do?",
-        "Draft my next issue",
+        "Which of my issues got the most opens?",
         "How many subscribers joined this week?"
       ],
       "home": "https://app.beehiiv.com"
@@ -845,12 +841,7 @@
       ],
       "home": "https://brightdata.com/cp",
       "category": "research",
-      "tier": "listed",
-      "examples": [
-        "Search the web for reviews of something I want to buy",
-        "What’s trending online today?",
-        "Search the web for today’s top tech news"
-      ]
+      "tier": "listed"
     },
     {
       "slug": "browserbase",
@@ -877,12 +868,7 @@
       ],
       "home": "https://www.browserbase.com/overview",
       "category": "research",
-      "tier": "listed",
-      "examples": [
-        "Check a website for what changed today",
-        "Look up today’s top headlines",
-        "Find the opening hours of a place near me"
-      ]
+      "tier": "listed"
     },
     {
       "slug": "buffer",
@@ -909,7 +895,7 @@
       "tier": "listed",
       "examples": [
         "What’s scheduled this week?",
-        "Draft a post for this week",
+        "Which posts did best last month?",
         "How did my last posts do?"
       ],
       "home": "https://publish.buffer.com",
@@ -969,7 +955,6 @@
       "tier": "listed",
       "examples": [
         "Who booked time with me this week?",
-        "Block off Friday afternoon",
         "What event types do I have?"
       ],
       "aliases": ["cal"],
@@ -1068,7 +1053,7 @@
       "category": "notes",
       "tier": "listed",
       "examples": [
-        "Add a to-do to today’s daily note",
+        "What did I write in my daily notes this week?",
         "Find my notes from last week",
         "What tasks are open?"
       ],
@@ -1387,8 +1372,7 @@
       "tier": "listed",
       "examples": [
         "What docs did I edit this week?",
-        "Summarize my most recent doc",
-        "Add a row to my tracker"
+        "Summarize my most recent doc"
       ],
       "aliases": ["superhuman docs"],
       "home": "https://coda.io/docs"
@@ -1416,12 +1400,7 @@
       ],
       "category": "research",
       "tier": "listed",
-      "rank": 50,
-      "examples": [
-        "Does intermittent fasting help with weight loss?",
-        "What do studies say about screen time and sleep?",
-        "Is coffee good for you, according to research?"
-      ]
+      "rank": 50
     },
     {
       "slug": "context7",
@@ -1463,7 +1442,6 @@
       "tier": "listed",
       "examples": [
         "How do I add Convex to my project?",
-        "Set up a Convex backend for a new app",
         "How do I scale a Convex app for more traffic?"
       ]
     },
@@ -1555,11 +1533,6 @@
       "macBundleIds": ["com.linguee.DeepLCopyTranslator"],
       "category": "ai",
       "tier": "listed",
-      "examples": [
-        "Translate my latest email into English",
-        "Translate a document into another language",
-        "Make a message sound more formal"
-      ],
       "home": "https://www.deepl.com/translator",
       "docsUrl": "https://developers.deepl.com/docs/mcp"
     },
@@ -1624,7 +1597,7 @@
       "tier": "listed",
       "examples": [
         "What projects do I have?",
-        "Remove the filler words from my latest recording",
+        "How long is my latest recording?",
         "Make a short clip from my latest video"
       ],
       "home": "https://web.descript.com",
@@ -1710,12 +1683,7 @@
       "category": "design",
       "tier": "listed",
       "registryName": "io.draw/mcp",
-      "home": "https://app.diagrams.net",
-      "examples": [
-        "Draw a flowchart of my morning routine",
-        "Diagram how a web request works",
-        "Make a simple org chart template"
-      ]
+      "home": "https://app.diagrams.net"
     },
     {
       "slug": "dropbox",
@@ -1781,11 +1749,7 @@
       "registryName": "io.elevenlabs/mcp",
       "home": "https://elevenlabs.io/app",
       "rank": 108,
-      "examples": [
-        "What voices can I use?",
-        "Say good morning in a few different voices",
-        "Make a sound effect of rain on a window"
-      ],
+      "examples": ["What voices can I use?"],
       "signIn": "https://elevenlabs.io/app/sign-in"
     },
     {
@@ -1858,12 +1822,7 @@
       ],
       "category": "design",
       "tier": "listed",
-      "rank": 60,
-      "examples": [
-        "Sketch how a website talks to a database",
-        "Draw a whiteboard diagram of my week",
-        "Sketch a simple sign-up flow"
-      ]
+      "rank": 60
     },
     {
       "slug": "expensify",
@@ -1949,12 +1908,7 @@
       ],
       "home": "https://fal.ai/dashboard",
       "category": "design",
-      "tier": "listed",
-      "examples": [
-        "Make an image of a cozy cabin in the snow",
-        "Make a short video of waves at sunset",
-        "Generate a calm piano track"
-      ]
+      "tier": "listed"
     },
     {
       "slug": "fastmail",
@@ -1982,7 +1936,7 @@
       "tier": "listed",
       "examples": [
         "What’s unread today?",
-        "Draft a reply to my latest email",
+        "What needs a reply from me?",
         "What’s on my calendar tomorrow?"
       ],
       "home": "https://app.fastmail.com"
@@ -2086,12 +2040,7 @@
       "category": "research",
       "tier": "listed",
       "rank": 80,
-      "registryName": "io.github.firecrawl/firecrawl-mcp-server",
-      "examples": [
-        "Find reviews of a product I’m looking at",
-        "Get today’s top headlines from a news site",
-        "Check a site I follow for anything new"
-      ]
+      "registryName": "io.github.firecrawl/firecrawl-mcp-server"
     },
     {
       "slug": "fireflies",
@@ -2151,7 +2100,6 @@
       "tier": "listed",
       "examples": [
         "What’s on my home page?",
-        "Draft a new blog post in my CMS",
         "Which changes aren’t published yet?"
       ],
       "home": "https://framer.com/projects",
@@ -2225,11 +2173,7 @@
       "category": "notes",
       "tier": "listed",
       "rank": 21,
-      "examples": [
-        "Make a short deck from my notes",
-        "Make a one-page guide to a topic I’m learning",
-        "Make a presentation for my next meeting"
-      ],
+      "examples": ["What decks have I made?"],
       "home": "https://gamma.app"
     },
     {
@@ -2488,8 +2432,8 @@
       "tagline": "Documents, comments, and edits.",
       "examples": [
         "Summarize the doc I edited last",
-        "Draft a project brief as a new doc",
-        "What changed in our team doc this week?"
+        "Which docs were shared with me this week?",
+        "Which docs did others edit this week?"
       ],
       "description": "Google's documents. Reached through the Google Docs API after you sign in with Google, or on the web.",
       "apiGuide": {
@@ -2585,8 +2529,7 @@
       "tagline": "Spreadsheets, tabs, and cells.",
       "examples": [
         "Summarize my most recent sheet",
-        "What sheets did I edit this week?",
-        "Make a sheet to track my expenses"
+        "What sheets did I edit this week?"
       ],
       "description": "Google's spreadsheets. Reached through the Google Sheets API after you sign in with Google, or on the web.",
       "apiGuide": {
@@ -2633,7 +2576,6 @@
       "tagline": "Presentations, slides, and speaker notes.",
       "examples": [
         "Summarize my latest deck",
-        "Make a five-slide deck from my notes",
         "Which decks did I edit this week?"
       ],
       "description": "Google's presentations. Reached through the Google Slides API after you sign in with Google, or on the web.",
@@ -2813,8 +2755,8 @@
       "tier": "listed",
       "examples": [
         "Which habits are left today?",
-        "Mark my walk done",
-        "How long is my reading streak?"
+        "Which habits did I keep up this week?",
+        "Which of my streaks is longest?"
       ],
       "home": "https://app.habitify.me",
       "docsUrl": "https://api-docs.habitify.me/mcp/others/"
@@ -2951,11 +2893,7 @@
       "tier": "listed",
       "rank": 71,
       "registryName": "co.huggingface/hf-mcp-server",
-      "examples": [
-        "Find a good model for summarizing text",
-        "What are the most popular datasets this week?",
-        "What are the trending papers this week?"
-      ]
+      "examples": ["What models have I liked?"]
     },
     {
       "slug": "ifttt",
@@ -3052,11 +2990,7 @@
       "category": "life",
       "tier": "listed",
       "rank": 216,
-      "examples": [
-        "Which stores near me deliver today?",
-        "Make a grocery list for the week",
-        "Which stores have the fastest delivery right now?"
-      ],
+      "examples": ["What did I order last time?"],
       "signIn": "https://www.instacart.com/login"
     },
     {
@@ -3087,7 +3021,7 @@
       "examples": [
         "How is my portfolio doing today?",
         "What are my biggest positions right now?",
-        "How did my positions move today?"
+        "What did I buy or sell this month?"
       ]
     },
     {
@@ -3240,7 +3174,7 @@
       "tier": "listed",
       "examples": [
         "How did my last broadcast do?",
-        "Draft my next newsletter",
+        "Which broadcasts got the most clicks?",
         "How many subscribers joined this month?"
       ],
       "aliases": ["convertkit"],
@@ -3265,12 +3199,7 @@
       "category": "life",
       "aliases": ["kiwi.com"],
       "tier": "listed",
-      "rank": 76,
-      "examples": [
-        "Find a cheap flight for next month",
-        "What’s a cheap flight for a weekend getaway?",
-        "Find direct flights from my nearest airport"
-      ]
+      "rank": 76
     },
     {
       "slug": "klaviyo",
@@ -3405,11 +3334,7 @@
       "registryName": "dev.lovable/mcp",
       "home": "https://lovable.dev",
       "rank": 42,
-      "examples": [
-        "Build a simple habit tracker app",
-        "Make a landing page for a coffee shop",
-        "Build a to-do list app with dark mode"
-      ]
+      "examples": ["What projects do I have?"]
     },
     {
       "slug": "lucid",
@@ -3565,11 +3490,6 @@
       "tier": "listed",
       "rank": 83,
       "registryName": "com.mermaidchart/mermaid-mcp",
-      "examples": [
-        "Draw a sequence diagram of a login flow",
-        "Make a flowchart of a typical refund",
-        "Draw a state diagram for a traffic light"
-      ],
       "docsUrl": "https://mermaid.ai/docs/ai/mcp-server"
     },
     {
@@ -4064,7 +3984,6 @@
       "rank": 225,
       "examples": [
         "Find the best moments in my latest video",
-        "Cut a few vertical clips from a video",
         "Which of my clips did best?"
       ]
     },
@@ -4170,12 +4089,7 @@
       "home": "https://dashboard.oxylabs.io",
       "category": "research",
       "tier": "listed",
-      "registryName": "io.oxylabs/oxylabs-mcp",
-      "examples": [
-        "What comes up on Google for coffee grinders?",
-        "What’s trending on Amazon right now?",
-        "Search Google for today’s top news"
-      ]
+      "registryName": "io.oxylabs/oxylabs-mcp"
     },
     {
       "slug": "paddle",
@@ -4383,7 +4297,7 @@
       "tier": "listed",
       "examples": [
         "Find a 20-minute low-impact ride",
-        "Build me a four-week strength plan",
+        "What classes did I take this month?",
         "What yoga classes are good for beginners?"
       ]
     },
@@ -4817,9 +4731,8 @@
       "category": "design",
       "tier": "listed",
       "examples": [
-        "Make an image for a blog post",
-        "Find a model that turns speech into text",
-        "Which models are popular right now?"
+        "What have I run lately?",
+        "Find a model that turns speech into text"
       ]
     },
     {
@@ -4848,7 +4761,7 @@
       "tier": "listed",
       "examples": [
         "What apps do I have?",
-        "Publish my latest app",
+        "Which of my apps aren’t published?",
         "What changed in my app recently?"
       ],
       "docsUrl": "https://docs.replit.com/platforms/mcp-server"
@@ -4919,7 +4832,7 @@
       "examples": [
         "What did I write today?",
         "Find my notes from last week",
-        "Add a to-do to today’s page"
+        "What’s still open on this week’s pages?"
       ],
       "aliases": ["roam"]
     },
@@ -4979,12 +4892,7 @@
       "category": "research",
       "tier": "listed",
       "rank": 126,
-      "registryName": "ai.scite/mcp",
-      "examples": [
-        "Is coffee good for you, according to research?",
-        "Find well-supported research on sleep and memory",
-        "Has research on vitamin D been disputed?"
-      ]
+      "registryName": "ai.scite/mcp"
     },
     {
       "slug": "semgrep",
@@ -5092,8 +5000,7 @@
       "rank": 380,
       "examples": [
         "Where are my packages right now?",
-        "What did I ship this week?",
-        "Compare rates for a 3 lb box"
+        "What did I ship this week?"
       ]
     },
     {
@@ -5232,8 +5139,7 @@
       "rank": 124,
       "examples": [
         "How much traffic does my site get?",
-        "Where does my site’s traffic come from?",
-        "Compare my site’s traffic with a competitor’s"
+        "Where does my site’s traffic come from?"
       ]
     },
     {
@@ -5255,11 +5161,7 @@
       "tier": "listed",
       "registryName": "com.skiplagged/mcp",
       "home": "https://skiplagged.com",
-      "examples": [
-        "Where can I fly cheaply this weekend?",
-        "Find a cheap hotel for my next trip",
-        "Where can I fly cheaply next month?"
-      ]
+      "examples": ["Where can I fly cheaply this weekend?"]
     },
     {
       "slug": "slack",
@@ -5759,11 +5661,6 @@
       "category": "life",
       "tier": "listed",
       "rank": 575,
-      "examples": [
-        "Find a plumber near me for a leaky faucet",
-        "How much does it cost to paint a bedroom?",
-        "Find house cleaners near me"
-      ],
       "signIn": "https://www.thumbtack.com/login"
     },
     {
@@ -5792,7 +5689,7 @@
       "tier": "listed",
       "examples": [
         "What’s due today?",
-        "Add a task to call the dentist tomorrow",
+        "What’s overdue?",
         "What did I finish this week?"
       ],
       "home": "https://ticktick.com/webapp",
@@ -5955,12 +5852,7 @@
       "home": "https://www.trivago.com",
       "category": "life",
       "tier": "listed",
-      "rank": 141,
-      "examples": [
-        "Find a hotel under $150 a night for my next trip",
-        "Compare hotel prices for this weekend",
-        "What are the best-rated beach hotels nearby?"
-      ]
+      "rank": 141
     },
     {
       "slug": "typeform",
@@ -6235,10 +6127,6 @@
       ],
       "category": "files",
       "tier": "listed",
-      "examples": [
-        "Send a folder as a link",
-        "Make a transfer link for a large file"
-      ],
       "docsUrl": "https://wetransfer.com/mcp"
     },
     {
@@ -6267,12 +6155,7 @@
       "tier": "listed",
       "registryName": "com.whimsical/mcp",
       "home": "https://whimsical.com",
-      "rank": 183,
-      "examples": [
-        "Make a mind map for planning a trip",
-        "Draw a flowchart of a support process",
-        "Sketch a wireframe for a sign-up screen"
-      ]
+      "rank": 183
     },
     {
       "slug": "wix",
@@ -6325,12 +6208,7 @@
       "category": "research",
       "tier": "listed",
       "rank": 268,
-      "registryName": "com.wolfram/mcp",
-      "examples": [
-        "What’s the integral of x squared times sin x?",
-        "How far is Mars from Earth right now?",
-        "Convert 350 Fahrenheit to Celsius"
-      ]
+      "registryName": "com.wolfram/mcp"
     },
     {
       "slug": "wordpress-com",
@@ -6357,7 +6235,7 @@
       "tier": "listed",
       "examples": [
         "What are my latest posts?",
-        "Draft a new post",
+        "Which posts got the most views this month?",
         "Which drafts are unfinished?"
       ],
       "aliases": ["wordpress"],
@@ -6402,7 +6280,6 @@
       "tagline": "Posts, people, and threads.",
       "examples": [
         "Search X for what people are saying about my company",
-        "Read an X thread and sum it up",
         "Catch me up on my X bookmarks"
       ],
       "description": "X, formerly Twitter. Instrument's own X tools search posts and read threads on the user's Grok plan; their timeline, bookmarks, notifications, and posting are on x.com, signed in, in Instrument's browser.",
@@ -6544,11 +6421,7 @@
       "tier": "listed",
       "rank": 47,
       "registryName": "io.github.Zoominfo/zoominfo-mcp",
-      "examples": [
-        "What does ZoomInfo know about my company?",
-        "Which companies near me are hiring?",
-        "Find marketing leaders at mid-size companies"
-      ]
+      "examples": ["What does ZoomInfo know about my company?"]
     }
   ]
 }

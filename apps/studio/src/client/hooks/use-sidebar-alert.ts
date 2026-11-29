@@ -6,10 +6,10 @@ import { useQuery } from "@tanstack/react-query";
 /**
  * What the ?'s dot says, for what waits in Help: a problem (a crash or hang
  * waiting to be sent, or a critical notice, which stays until its cause is
- * gone), something new (a notice not yet seen, or an update ready to
+ * gone or it is dismissed), something new (a notice not yet seen, or an update ready to
  * install), or nothing.
  */
-function helpDotOf({
+export function helpDotOf({
   isUpdateReady,
   notices,
   problemCount,

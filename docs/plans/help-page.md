@@ -10,7 +10,7 @@ The bell put what the app had to say behind a popover nobody opened on purpose, 
 - **The title and the version**: the version line opens About, and says where updates stand.
 - **A box to ask about Instrument**, the app's own composer with its mic and model. Sending turns Help's tab into the chat (`startChat`), as New Tab's box does; there is no Back to Help, and the ? brings it back.
 - **The ways to reach the team** right under the box, so they never scroll off: Send feedback, Support, Keyboard shortcuts.
-- **What needs the person**, as cards in What's new's ready-update style, most urgent first: an update ready, critical notices, crashes and hangs to report, then the rest. A card's own button does its job where it already lives (Settings, the report dialog); a link that leaves for the browser reads `Label ›` under the line. A request of the agent's (the disk card's Find what's taking up space) opens a prefilled draft beside Help, as every such request in the app does (`ask`). Dismiss is a quiet word beside the buttons, and a card whose cause has to be fixed (critical, an update ready) has none.
+- **What needs the person**, as cards in What's new's ready-update style, most urgent first: an update ready, critical notices, crashes and hangs to report, then the rest. A card's own button does its job where it already lives (Settings, the report dialog); a link that leaves for the browser reads `Label ›` under the line. A request of the agent's (the disk card's Find what's taking up space) opens a prefilled draft beside Help, as every such request in the app does (`ask`). Dismiss is a quiet word beside the buttons, on every card but a ready update, as the bell offered it on every notice.
 - **From the Instrument team**: the service's notices that need nothing done (`fromTeam`, `info`).
 - **What's new in the version running**: its features, and All release notes.
 
@@ -21,7 +21,7 @@ What's new (`/help/whats-new`), Keyboard shortcuts (`/help/shortcuts`) and About
 ## What the bell did, and where it went
 
 - **Notices by severity** are unchanged: `info` is the ?'s dot, `important` one toast, `critical` a toast that stays and a red dot until the cause is gone. The toasts come from the same corner over the sidebar's foot (`NoticeToasts`).
-- **Seen** is Help being the tab up, which also puts the toasts away.
+- **Seen** is Help being the tab up in the window with the keyboard. While it is the tab up, in any group, the toasts go away and none shows.
 - **Crashes and hangs** never toast, as before: a card and a red dot.
 - **An update ready** where it installs by itself is the ?'s dot and Help's lead card, after the same day's wait the pill had (`showsReady`); the Update pill stays only where it can't (a Linux package), and for Can't update.
 - **The sidebar's button**, while the sidebar is hidden, carries the ?'s dot as it carried the bell's (`useSidebarAlert`).

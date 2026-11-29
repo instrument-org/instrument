@@ -262,7 +262,7 @@ function installFailedNotice({
   to,
 }: NonNullable<NoticesStore["installFailed"]>): Omit<BellNotice, "seen"> {
   return {
-    body: `You're still on version ${from}. Use the Update button to try again.`,
+    body: `You're still on version ${from}.`,
     id: `install-failed-${to}-${at}`,
     kind: "update",
     publishedAt: new Date(at).toISOString(),

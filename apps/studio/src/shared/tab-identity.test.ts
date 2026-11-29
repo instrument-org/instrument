@@ -35,7 +35,9 @@ describe("isSameTabIdentity", () => {
     ["a task", "/tasks/s1?chat=c1", "/tasks/s1"],
     ["the apps", "/apps", "/apps/"],
     ["an app", "/apps/github", "/apps/github/"],
-    ["the release notes", "/release-notes", "/release-notes"],
+    ["Help, whichever page is up", "/help", "/help/whats-new"],
+    ["Help and its About page", "/help/about", "/help/shortcuts"],
+    ["Help and a tab left at the old release notes", "/help", "/release-notes"],
     ["the extensions", "/extensions", "/extensions"],
     ["every chat, whatever it searches", "/chat-list", "/chat-list?q=trip"],
     [

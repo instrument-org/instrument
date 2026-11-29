@@ -193,7 +193,7 @@ describe("notices", () => {
     ).toEqual(["newer", "older"]);
   });
 
-  it("hands a stuck build's notice to the Update pill rather than the bell", async () => {
+  it("hands a stuck build's notice to the Update pill rather than Help", async () => {
     const notices = await load();
     answer([
       notice({ id: "stuck-build-2.0.0-beta.58", kind: "update" }),
@@ -205,7 +205,7 @@ describe("notices", () => {
     expect(notices.stuckBuildNotice()?.id).toBe("stuck-build-2.0.0-beta.58");
   });
 
-  it("marks notices seen once the bell is opened", async () => {
+  it("marks notices seen once Help is up", async () => {
     const notices = await load();
     answer([notice()]);
     await notices.fetchNotices();
@@ -263,7 +263,7 @@ describe("notices", () => {
     env.version = "2.0.0-beta.61";
     notices.noteUpdate({ from: "2.0.0-beta.60", to: "2.0.0-beta.61" });
 
-    // Neither was dismissed, so the one card covers both, and the bell
+    // Neither was dismissed, so the one card covers both, and Help
     // doesn't list it.
     expect(notices.updateCard()).toMatchObject({
       from: "2.0.0-beta.58",
@@ -310,7 +310,7 @@ describe("notices", () => {
 
     expect(notices.listNotices()).toMatchObject([
       {
-        body: "You're still on version 2.0.0-beta.106. Use the Update button to try again.",
+        body: "You're still on version 2.0.0-beta.106.",
         kind: "update",
         severity: "important",
         title: "Version 2.0.0-beta.108 didn't install",
@@ -327,7 +327,7 @@ describe("notices", () => {
     expect(notices.updateCard()).toMatchObject({ to: "2.0.0-beta.108" });
   });
 
-  it("puts a quiet notice in the bell while a disk is low, once each time it runs low", async () => {
+  it("puts a quiet notice in Help while a disk is low, once each time it runs low", async () => {
     const GB = 1024 ** 3;
     const disk = (free: number) => ({
       folder: "/workspace",

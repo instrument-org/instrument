@@ -61,10 +61,10 @@ export function useNoticeAction() {
 }
 
 /**
- * Whether Help's own page is the tab up in this window, where its cards say
- * what the toasts would.
+ * How many of Help's own pages are the tab up in this window (one per group
+ * showing Help), where their cards say what the toasts would.
  */
-export const helpOnScreenAtom = atom(false);
+export const helpPagesOnScreenAtom = atom(0);
 
 /**
  * The window's notice toasts, drawing nothing of its own: a notice marked
@@ -76,7 +76,7 @@ export function NoticeToasts() {
     rpcClient.notices.live.list.experimental_liveOptions(),
   );
   const act = useNoticeAction();
-  const helpOnScreen = useAtomValue(helpOnScreenAtom);
+  const helpOnScreen = useAtomValue(helpPagesOnScreenAtom) > 0;
   useToastLoudNotices(notices, act, helpOnScreen);
   return null;
 }
@@ -97,9 +97,7 @@ function useToastLoudNotices(
   const shown = useRef(new Set<string>());
   const listed = useRef<BellNotice[]>([]);
   const helpUp = useRef(helpOnScreen);
-  const focused = useSyncExternalStore(subscribeToWindowFocus, () =>
-    document.hasFocus(),
-  );
+  const focused = useWindowFocused();
   useEffect(() => {
     listed.current = notices;
     helpUp.current = helpOnScreen;
@@ -190,6 +188,13 @@ export function showNoticeToast(notice: BellNotice, onAction: () => void) {
       toasterId: NOTICE_TOASTER,
       warning: warns(notice),
     },
+  );
+}
+
+/** Whether this window has the keyboard, following it as it comes and goes. */
+export function useWindowFocused() {
+  return useSyncExternalStore(subscribeToWindowFocus, () =>
+    document.hasFocus(),
   );
 }
 

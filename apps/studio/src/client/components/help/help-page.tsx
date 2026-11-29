@@ -1,9 +1,10 @@
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { FeatureCard } from "@/client/components/help/feature-card";
 import {
-  helpOnScreenAtom,
+  helpPagesOnScreenAtom,
   noticeLook,
   useNoticeAction,
+  useWindowFocused,
 } from "@/client/components/help/notices";
 import { PromptInput } from "@/client/components/prompt-input";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
@@ -82,9 +83,13 @@ export function HelpPage() {
   );
 }
 
-/** A page inside Help, opened in Help's tab as a link opens. */
+/** A page inside Help, opened in Help's tab as a link opens: the clicks a button spreads. */
 function useHelpPageGestures(href: string) {
-  return useOpenGestures({ href, kind: "screen" }, { isLink: true });
+  const { onAuxClick, onClick, onContextMenu } = useOpenGestures(
+    { href, kind: "screen" },
+    { isLink: true },
+  );
+  return { onAuxClick, onClick, onContextMenu };
 }
 
 /** The version running and where its updates stand, which opens About. */
@@ -100,7 +105,7 @@ function VersionLine() {
     return null;
   }
   const status =
-    updateState?.type === "downloaded"
+    updateState?.type === "downloaded" && updateState.notifyUser
       ? "Update ready"
       : updateState?.type === "not-available"
         ? "Up to date"
@@ -136,7 +141,7 @@ function AskBox() {
     <PromptInput
       addMenu={false}
       autoFocus
-      draftKey={{ id: "help", scope: "transient" }}
+      draftKey={{ id: `help:${groupTab?.id ?? "window"}`, scope: "transient" }}
       isLoading={false}
       keyboardHome
       modelChoice={shell.defaultModelChoice}
@@ -237,8 +242,8 @@ type Glyph = ComponentType<{
  * One thing that needs the person, as What's new draws a ready update: a
  * tinted card with a tinted tile, the title and the line under it, a link
  * under that, and its buttons at the right, under the words where there is
- * no room. Dismiss is a quiet word beside them, on a card whose cause can
- * wait.
+ * no room. Dismiss is a quiet word beside them, on every card but a ready
+ * update.
  */
 function HelpCard({
   actions,
@@ -391,12 +396,14 @@ function isTeamNews(notice: BellNotice) {
 }
 
 /**
- * Marks the notices seen while Help is the tab up, and holds back their
- * toasts, which would only say again what the page does.
+ * Marks the notices seen while Help is the tab up in the window with the
+ * keyboard, and holds back their toasts while it is the tab up, since they
+ * would only say again what the page does.
  */
 function useMarkSeenWhileShown(notices: readonly BellNotice[]) {
   const isShown = useIsActiveTab();
-  const setHelpOnScreen = useSetAtom(helpOnScreenAtom);
+  const focused = useWindowFocused();
+  const setHelpPagesOnScreen = useSetAtom(helpPagesOnScreenAtom);
   const markSeen = useMutation(rpcClient.notices.markSeen.mutationOptions());
   const unseen = notices
     .filter((notice) => !notice.seen)
@@ -404,17 +411,20 @@ function useMarkSeenWhileShown(notices: readonly BellNotice[]) {
   const unseenKey = unseen.join("\n");
   const { mutate } = markSeen;
   useEffect(() => {
-    setHelpOnScreen(isShown);
+    if (!isShown) {
+      return;
+    }
+    setHelpPagesOnScreen((count) => count + 1);
     return () => {
-      setHelpOnScreen(false);
+      setHelpPagesOnScreen((count) => count - 1);
     };
-  }, [isShown, setHelpOnScreen]);
+  }, [isShown, setHelpPagesOnScreen]);
   useEffect(() => {
-    if (!isShown || unseenKey === "") {
+    if (!isShown || !focused || unseenKey === "") {
       return;
     }
     mutate({ ids: unseenKey.split("\n") });
-  }, [isShown, mutate, unseenKey]);
+  }, [focused, isShown, mutate, unseenKey]);
 }
 
 /**
@@ -557,13 +567,9 @@ function NoticeCard({ notice }: { notice: BellNotice }) {
           : undefined
       }
       mark={look.mark}
-      onDismiss={
-        notice.severity === "critical"
-          ? undefined
-          : () => {
-              dismiss.mutate();
-            }
-      }
+      onDismiss={() => {
+        dismiss.mutate();
+      }}
       title={notice.title}
       tone={look.tone}
     />

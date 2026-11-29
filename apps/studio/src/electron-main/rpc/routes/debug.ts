@@ -27,6 +27,7 @@ import { app, shell } from "electron";
 import path from "node:path";
 import { z } from "zod";
 
+import { browserImportProbe } from "./browser-import-probe";
 import { drive } from "./drive";
 
 const systemInfo = devOnly.handler(async ({ context }) => {
@@ -364,6 +365,7 @@ const setQuitGuardForced = devOnly
   });
 
 export const debug = {
+  browserImportProbe,
   drive,
   getAppEnvironment,
   getQuitGuardForced,

@@ -67,6 +67,7 @@ import { projectTint } from "./project-tint";
 import { useChatRename } from "./use-chat-rename";
 import { useTitleArrival } from "./use-title-arrival";
 import { ShimmerSweep } from "@/client/components/shimmer-sweep";
+import { RollingText } from "@/client/components/transcript/rolling-text";
 
 /** How long the corner's bar stays after the project list closes: the list's exit animation. */
 const PICKER_LEAVE_MS = 250;
@@ -644,7 +645,7 @@ function HoldsInChat({
  * waits, behind the asking bubble, both in gray; and
  * otherwise, a chat the user stopped included, the last reply's first words,
  * in muted. Nothing when an idle or stopped chat has said nothing yet. One
- * line that truncates.
+ * line that truncates, rolling on to each new line as the transcript's do.
  */
 export function Peek({
   chat,
@@ -664,53 +665,73 @@ export function Peek({
     return null;
   }
   return (
-    <span
-      className={cn(
-        "flex min-w-0 items-center gap-1.5 text-[12px] leading-5",
-        className,
-      )}
-    >
-      {isWorking ? (
-        <WorkingPeek chat={chat} />
-      ) : isFailed ? (
-        // The turn never got its reply out, which nothing else on the row
-        // would say: the latest line is whatever came before it.
-        <>
-          <WarningCircleIcon
-            className="size-3.5 shrink-0 text-error-700 dark:text-error-300"
-            weight="bold"
-          />
-          <span className="min-w-0 truncate text-error-700 dark:text-error-300">
-            Stopped on an error
+    <RollingText className="min-w-0" rollKey={peekLine(chat)}>
+      <span
+        className={cn(
+          "flex min-w-0 items-center gap-1.5 text-[12px] leading-5",
+          className,
+        )}
+      >
+        {isWorking ? (
+          <WorkingPeek chat={chat} />
+        ) : isFailed ? (
+          // The turn never got its reply out, which nothing else on the row
+          // would say: the latest line is whatever came before it.
+          <>
+            <WarningCircleIcon
+              className="size-3.5 shrink-0 text-error-700 dark:text-error-300"
+              weight="bold"
+            />
+            <span className="min-w-0 truncate text-error-700 dark:text-error-300">
+              Stopped on an error
+            </span>
+          </>
+        ) : isLimited ? (
+          <span className="min-w-0 truncate text-muted-foreground">
+            {limitedText(chat)}
           </span>
-        </>
-      ) : isLimited ? (
-        <span className="min-w-0 truncate text-muted-foreground">
-          {limitedText(chat)}
-        </span>
-      ) : isWaiting ? (
-        <>
-          <ChatAskIcon className="size-3.5 shrink-0 text-foreground/80" />
-          <span className="min-w-0 truncate text-foreground/80">
+        ) : isWaiting ? (
+          <>
+            <ChatAskIcon className="size-3.5 shrink-0 text-foreground/80" />
+            <span className="min-w-0 truncate text-foreground/80">
+              <Marked
+                search={search}
+                text={chat.latest?.text || "Waiting on you"}
+              />
+            </span>
+          </>
+        ) : (
+          <span className="min-w-0 truncate text-muted-foreground">
             <Marked
               search={search}
-              text={chat.latest?.text || "Waiting on you"}
+              text={withoutPathQuotes(
+                chat.latest?.text ?? "",
+                window.electron.process.platform,
+              )}
             />
           </span>
-        </>
-      ) : (
-        <span className="min-w-0 truncate text-muted-foreground">
-          <Marked
-            search={search}
-            text={withoutPathQuotes(
-              chat.latest?.text ?? "",
-              window.electron.process.platform,
-            )}
-          />
-        </span>
-      )}
-    </span>
+        )}
+      </span>
+    </RollingText>
   );
+}
+
+/** The words a chat's latest line shows, which it rolls on from when they change. */
+function peekLine(chat: Chat): string {
+  switch (chat.status) {
+    case "working": {
+      return chat.latest?.kind === "step"
+        ? `working:${chat.latest.text}`
+        : "working";
+    }
+    case "failed":
+    case "limited": {
+      return chat.status;
+    }
+    default: {
+      return `${chat.status}:${chat.latest?.text ?? ""}`;
+    }
+  }
 }
 
 /** A line with the words searched for marked the way the command menu marks a match. */

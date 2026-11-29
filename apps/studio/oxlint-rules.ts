@@ -1571,10 +1571,85 @@ const scrollFade = defineRule({
   },
 });
 
+const chmodCallees = new Set(["chmod", "chmodSync", "lchmod", "lchmodSync"]);
+
+/**
+ * Whether `node` runs only off Windows: inside an `it`, `test` or
+ * `describe` given `.skipIf`/`.runIf` on the platform, or under an `if` or
+ * `?:` that reads it.
+ */
+function guardedOffWindows(context: Context, node: ESTree.Node) {
+  const readsPlatform = (test: ESTree.Node) =>
+    /win32|process\.platform/.test(context.sourceCode.getText(test));
+  for (let at = node.parent; at; at = at.parent) {
+    if (
+      (at.type === "IfStatement" || at.type === "ConditionalExpression") &&
+      readsPlatform(at.test)
+    ) {
+      return true;
+    }
+    if (
+      at.type === "CallExpression" &&
+      at.callee.type === "CallExpression" &&
+      at.callee.callee.type === "MemberExpression" &&
+      at.callee.callee.property.type === "Identifier" &&
+      (at.callee.callee.property.name === "skipIf" ||
+        at.callee.callee.property.name === "runIf") &&
+      at.callee.arguments.some(readsPlatform)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * A test that takes away a file's or folder's read permission with chmod
+ * runs on Windows too, where that mode refuses nothing, so the test passes
+ * on macOS and fails on Windows CI.
+ */
+const noChmodDenialOnWindows = defineRule({
+  create(context) {
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        const name =
+          callee.type === "Identifier"
+            ? callee.name
+            : callee.type === "MemberExpression" &&
+                callee.property.type === "Identifier"
+              ? callee.property.name
+              : undefined;
+        const mode = node.arguments[1];
+        if (
+          name === undefined ||
+          !chmodCallees.has(name) ||
+          mode?.type !== "Literal" ||
+          typeof mode.value !== "number" ||
+          (mode.value & 0o400) !== 0 ||
+          guardedOffWindows(context, node)
+        ) {
+          return;
+        }
+        context.report({ messageId: "chmodDenial", node });
+      },
+    };
+  },
+  meta: {
+    messages: {
+      chmodDenial:
+        'Windows has no mode that takes away read permission, so this chmod refuses nothing there and the test fails on Windows CI. Run the test only off Windows: it.skipIf(process.platform === "win32") (or describe.skipIf), or stub the read that should fail.',
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
 export default definePlugin({
   meta: { name: "studio" },
   rules: {
     "bold-icons": boldIcons,
+    "no-chmod-denial-on-windows": noChmodDenialOnWindows,
     "no-either-command-key": noEitherCommandKey,
     "no-loose-timers": noLooseTimers,
     "no-os-words": noOsWords,

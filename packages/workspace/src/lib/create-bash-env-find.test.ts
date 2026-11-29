@@ -62,6 +62,7 @@ beforeEach(async () => {
     path.join(attachedDir, "Documents", "notes.md"),
     "# notes\n",
   );
+  // oxlint-disable-next-line studio/no-chmod-denial-on-windows -- the one describe here skips on Windows (noMode).
   await fs.chmod(lockedDir, 0o000);
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), { model });
 });

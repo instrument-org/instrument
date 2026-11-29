@@ -4,6 +4,7 @@
   "ignorePatterns": ["coverage", "fixtures"],
   "jsPlugins": ["../../apps/studio/oxlint-rules.ts"],
   "rules": {
+    "studio/no-chmod-denial-on-windows": "error",
     "studio/no-stacked-doc-comments": "error"
   },
   "overrides": [

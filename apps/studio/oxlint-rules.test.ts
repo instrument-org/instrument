@@ -532,3 +532,25 @@ new RuleTester({
     `const i = <svg strokeWidth={2} viewBox="0 0 24 24" />;`,
   ],
 });
+
+const chmodRule = plugin.rules["no-chmod-denial-on-windows"];
+if (!chmodRule) {
+  throw new Error("The plugin has no studio/no-chmod-denial-on-windows rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-chmod-denial-on-windows", chmodRule, {
+  invalid: [
+    `it("refuses", () => { fs.chmodSync(dir, 0o000); });`,
+    `it("refuses", async () => { await fs.chmod(file, 0o200); });`,
+    `beforeEach(async () => { await chmod(dir, 0o000); });`,
+  ].map((code) => ({ code, errors: [{ messageId: "chmodDenial" }] })),
+  valid: [
+    `it.skipIf(process.platform === "win32")("refuses", () => { fs.chmodSync(dir, 0o000); });`,
+    `describe.runIf(process.platform !== "win32")("x", () => { it("y", async () => { await fs.chmod(dir, 0o000); }); });`,
+    `if (process.platform !== "win32") { fs.chmodSync(dir, 0o000); }`,
+    `fs.chmodSync(dir, 0o755);`,
+    `fs.chmodSync(file, 0o444);`,
+  ],
+});

@@ -1,8 +1,8 @@
 diff --git a/packages/just-bash/src/Bash.ts b/packages/just-bash/src/Bash.ts
-index 288a5a3..f93abf9 100644
+index 6c50384..f0576c9 100644
 --- a/packages/just-bash/src/Bash.ts
 +++ b/packages/just-bash/src/Bash.ts
-@@ -770,6 +770,7 @@ export class Bash {
+@@ -839,6 +839,7 @@ export class Bash {
            executionScope,
            stdinAlreadyAccounted,
          ),
@@ -397,18 +397,18 @@ index cf0a943..0a2b43e 100644
      ...overrides,
    };
 diff --git a/packages/just-bash/src/interpreter/builtin-dispatch.ts b/packages/just-bash/src/interpreter/builtin-dispatch.ts
-index c0ac4ad..55e9890 100644
+index c8f1bf6..60187a0 100644
 --- a/packages/just-bash/src/interpreter/builtin-dispatch.ts
 +++ b/packages/just-bash/src/interpreter/builtin-dispatch.ts
-@@ -92,6 +92,7 @@ export type RunCommandFn = (
-   useDefaultPath?: boolean,
-   stdinSourceFd?: number,
+@@ -94,6 +94,7 @@ export type RunCommandFn = (
    stdinRedirected?: boolean,
+   stdinProvided?: boolean,
+   stdinUnavailable?: boolean,
 +  stdinConnected?: boolean,
  ) => Promise<ExecResult>;
  
  interface RevocableCommandContext {
-@@ -424,6 +425,8 @@ export type ExecuteUserScriptFn = (
+@@ -426,6 +427,8 @@ export type ExecuteUserScriptFn = (
    scriptPath: string,
    args: string[],
    stdin?: string,
@@ -417,7 +417,7 @@ index c0ac4ad..55e9890 100644
  ) => Promise<ExecResult>;
  
  /**
-@@ -450,14 +453,24 @@ export async function dispatchBuiltin(
+@@ -452,10 +455,10 @@ export async function dispatchBuiltin(
    _useDefaultPath: boolean,
    stdinSourceFd: number,
    /**
@@ -431,6 +431,11 @@ index c0ac4ad..55e9890 100644
 +   * EOF rather than "inherit the shell's stdin".
     */
    stdinRedirected = false,
+   /**
+@@ -465,8 +468,18 @@ export async function dispatchBuiltin(
+    */
+   stdinProvided = false,
+   stdinUnavailable = false,
 +  /**
 +   * True when something is on the other end of fd 0. Differs from
 +   * `stdinRedirected` in both directions: an inherited fd 0 is connected when
@@ -446,7 +451,7 @@ index c0ac4ad..55e9890 100644
  
    // Coverage tracking for builtins (lightweight: only fires when coverage is enabled)
    if (ctx.coverage && SHELL_BUILTINS.has(commandName)) {
-@@ -492,7 +505,7 @@ export async function dispatchBuiltin(
+@@ -501,7 +514,7 @@ export async function dispatchBuiltin(
    // In POSIX mode, eval is a special builtin that cannot be overridden by functions
    // In non-POSIX mode (bash default), functions can override eval
    if (commandName === "eval" && ctx.state.options.posix) {
@@ -455,7 +460,7 @@ index c0ac4ad..55e9890 100644
    }
    if (commandName === "shift") {
      return handleShift(ctx, args);
-@@ -519,7 +532,7 @@ export async function dispatchBuiltin(
+@@ -528,7 +541,7 @@ export async function dispatchBuiltin(
      return handleDirs(ctx, args);
    }
    if (commandName === "source" || commandName === ".") {
@@ -464,7 +469,7 @@ index c0ac4ad..55e9890 100644
    }
    if (commandName === "read") {
      return handleRead(ctx, args, stdin, stdinSourceFd);
-@@ -538,7 +551,15 @@ export async function dispatchBuiltin(
+@@ -547,7 +560,15 @@ export async function dispatchBuiltin(
    if (!skipFunctions) {
      const func = ctx.state.functions.get(commandName);
      if (func) {
@@ -481,7 +486,7 @@ index c0ac4ad..55e9890 100644
      }
    }
    // Internal transform primitive, reached through `builtin` so a user-defined
-@@ -571,7 +592,7 @@ export async function dispatchBuiltin(
+@@ -580,7 +601,7 @@ export async function dispatchBuiltin(
    // Simple builtins (can be overridden by functions)
    // eval: In non-POSIX mode, functions can override eval (handled above for POSIX mode)
    if (commandName === "eval") {
@@ -490,93 +495,73 @@ index c0ac4ad..55e9890 100644
    }
    if (commandName === "cd") {
      return await handleCd(ctx, args);
-@@ -586,10 +607,22 @@ export async function dispatchBuiltin(
-     return handleLet(ctx, args);
-   }
-   if (commandName === "command") {
--    return handleCommandBuiltin(dispatchCtx, args, stdin, stdinRedirected);
-+    return handleCommandBuiltin(
-+      dispatchCtx,
-+      args,
-+      stdin,
-+      stdinRedirected,
+@@ -602,6 +623,7 @@ export async function dispatchBuiltin(
+       stdinRedirected,
+       stdinProvided,
+       stdinUnavailable,
 +      stdinConnected,
-+    );
+     );
    }
    if (commandName === "builtin") {
--    return handleBuiltinBuiltin(dispatchCtx, args, stdin, stdinRedirected);
-+    return handleBuiltinBuiltin(
-+      dispatchCtx,
-+      args,
-+      stdin,
-+      stdinRedirected,
+@@ -612,6 +634,7 @@ export async function dispatchBuiltin(
+       stdinRedirected,
+       stdinProvided,
+       stdinUnavailable,
 +      stdinConnected,
-+    );
+     );
    }
    if (commandName === "shopt") {
-     return handleShopt(ctx, args);
-@@ -611,6 +644,7 @@ export async function dispatchBuiltin(
-       false,
-       -1,
+@@ -636,6 +659,7 @@ export async function dispatchBuiltin(
        stdinRedirected,
+       stdinProvided,
+       stdinUnavailable,
 +      stdinConnected,
      );
      return { ...result, internalProducerOmitsShellPrefix: true };
    }
-@@ -658,6 +692,7 @@ async function handleCommandBuiltin(
-   stdin: string,
-   /** Forwarded to the wrapped command: it runs on this command's fd 0. */
+@@ -685,6 +709,7 @@ async function handleCommandBuiltin(
    stdinRedirected = false,
+   stdinProvided = false,
+   stdinUnavailable = false,
 +  stdinConnected = false,
  ): Promise<ExecResult> {
    const { ctx, runCommand } = dispatchCtx;
  
-@@ -711,6 +746,7 @@ async function handleCommandBuiltin(
-     useDefaultPath,
-     -1,
+@@ -740,6 +765,7 @@ async function handleCommandBuiltin(
      stdinRedirected,
+     stdinProvided,
+     stdinUnavailable,
 +    stdinConnected,
    );
  }
  
-@@ -723,6 +759,7 @@ async function handleBuiltinBuiltin(
-   stdin: string,
-   /** Forwarded to the wrapped builtin: it runs on this command's fd 0. */
+@@ -754,6 +780,7 @@ async function handleBuiltinBuiltin(
    stdinRedirected = false,
+   stdinProvided = false,
+   stdinUnavailable = false,
 +  stdinConnected = false,
  ): Promise<ExecResult> {
    const { runCommand } = dispatchCtx;
  
-@@ -746,7 +783,17 @@ async function handleBuiltinBuiltin(
-   }
-   const [, ...rest] = cmdArgs;
-   // Run as builtin (recursive call, skip function lookup)
--  return runCommand(cmd, rest, [], stdin, true, false, -1, stdinRedirected);
-+  return runCommand(
-+    cmd,
-+    rest,
-+    [],
-+    stdin,
-+    true,
-+    false,
-+    -1,
-+    stdinRedirected,
+@@ -788,6 +815,7 @@ async function handleBuiltinBuiltin(
+     stdinRedirected,
+     stdinProvided,
+     stdinUnavailable,
 +    stdinConnected,
-+  );
+   );
  }
  
- /**
-@@ -759,6 +806,9 @@ export async function executeExternalCommand(
-   args: string[],
-   stdin: string,
+@@ -803,6 +831,9 @@ export async function executeExternalCommand(
    useDefaultPath: boolean,
+   stdinProvided = false,
+   stdinUnavailable = false,
 +  /** See `dispatchBuiltin`. */
 +  stdinOwned = false,
 +  stdinConnected = false,
  ): Promise<ExecResult> {
    const { ctx, buildExportedEnv, executeUserScript } = dispatchCtx;
  
-@@ -798,7 +848,13 @@ export async function executeExternalCommand(
+@@ -842,7 +873,13 @@ export async function executeExternalCommand(
        }
        ctx.state.hashTable.set(commandName, resolved.path);
      }
@@ -591,10 +576,10 @@ index c0ac4ad..55e9890 100644
    }
    const { cmd, path: cmdPath } = resolved;
    // Add to hash table for PATH caching (only for non-path commands)
-@@ -887,19 +943,30 @@ export async function executeExternalCommand(
-       stdinAccessed = true;
-       return effectiveStdin;
+@@ -930,19 +967,30 @@ export async function executeExternalCommand(
      },
+     stdinProvided: commandStdinProvided,
+     stdinUnavailable,
 +    // Whether anything is on the other end of fd 0, which the bytes alone
 +    // cannot say once they are empty: a pipe whose producer printed nothing,
 +    // a redirection from an empty file, or an enclosing group's stdin all
@@ -953,7 +938,7 @@ index 9ae8f49..36a0a3c 100644
  }
  
 diff --git a/packages/just-bash/src/interpreter/functions.ts b/packages/just-bash/src/interpreter/functions.ts
-index 3ed46f7..c02e04e 100644
+index b4758b2..5738c62 100644
 --- a/packages/just-bash/src/interpreter/functions.ts
 +++ b/packages/just-bash/src/interpreter/functions.ts
 @@ -16,6 +16,7 @@ import { POSIX_SPECIAL_BUILTINS } from "./helpers/shell-constants.js";
@@ -982,7 +967,7 @@ index 3ed46f7..c02e04e 100644
      // Apply output redirections from the function definition using pre-expanded targets
      // e.g., fun() { echo hi; } 1>&2 should redirect output to stderr when called
 diff --git a/packages/just-bash/src/interpreter/interpreter.ts b/packages/just-bash/src/interpreter/interpreter.ts
-index 3aa1194..66bde42 100644
+index c585bc2..b9ece56 100644
 --- a/packages/just-bash/src/interpreter/interpreter.ts
 +++ b/packages/just-bash/src/interpreter/interpreter.ts
 @@ -422,9 +422,17 @@ export class Interpreter {
@@ -1002,17 +987,6 @@ index 3aa1194..66bde42 100644
 +      stdinOwned,
 +      stdinClosed,
 +      (ast) => this.executeScript(ast),
-     );
-   }
- 
-@@ -530,8 +538,8 @@ export class Interpreter {
-   }
- 
-   private async executePipeline(node: PipelineNode): Promise<ExecResult> {
--    return executePipelineHelper(this.ctx, node, (cmd, stdin) =>
--      this.executeCommand(cmd, stdin),
-+    return executePipelineHelper(this.ctx, node, (cmd, stdin, stdinOwned) =>
-+      this.executeCommand(cmd, stdin, stdinOwned),
      );
    }
  
@@ -1046,7 +1020,7 @@ index 3aa1194..66bde42 100644
      this.ctx.coverage?.hit(`bash:cmd:${node.type}`);
      switch (node.type) {
        case "SimpleCommand":
--        return this.executeSimpleCommand(node, stdin);
+-        return this.executeSimpleCommand(node, stdin, stdinOwned);
 +        return this.executeSimpleCommand(node, stdin, stdinOwned, stdinClosed);
        case "If":
 -        return executeIf(this.ctx, node);
@@ -1075,44 +1049,52 @@ index 3aa1194..66bde42 100644
        case "FunctionDef":
          return executeFunctionDef(this.ctx, node);
        case "ArithmeticCommand":
-@@ -611,12 +626,20 @@ export class Interpreter {
+@@ -611,14 +626,16 @@ export class Interpreter {
    private async executeSimpleCommand(
      node: SimpleCommandNode,
      stdin: string,
+-    stdinProvided: boolean,
 +    stdinOwned = false,
 +    stdinClosed = false,
    ): Promise<ExecResult> {
      let transaction: RedirectionTransaction | undefined;
      try {
--      return await this.executeSimpleCommandInner(node, stdin, (created) => {
--        transaction = created;
--      });
-+      return await this.executeSimpleCommandInner(
-+        node,
-+        stdin,
+       return await this.executeSimpleCommandInner(
+         node,
+         stdin,
+-        stdinProvided,
 +        stdinOwned,
 +        stdinClosed,
-+        (created) => {
-+          transaction = created;
-+        },
-+      );
-     } catch (error) {
-       transaction?.finish();
-       if (error instanceof GlobError) {
-@@ -632,6 +655,8 @@ export class Interpreter {
+         (created) => {
+           transaction = created;
+         },
+@@ -638,7 +655,8 @@ export class Interpreter {
    private async executeSimpleCommandInner(
      node: SimpleCommandNode,
      stdin: string,
+-    stdinProvided: boolean,
 +    stdinOwned: boolean,
 +    stdinClosed: boolean,
      onTransaction: (transaction: RedirectionTransaction) => void,
    ): Promise<ExecResult> {
      // Update currentLine for $LINENO
-@@ -879,7 +904,27 @@ export class Interpreter {
+@@ -884,14 +902,33 @@ export class Interpreter {
        return preparedRedirectionError(preparedRedirections);
      }
      const stdinSourceFd = preparedRedirections.stdinSourceFd;
+-    // Builtins (eval, functions, wrappers) treat any fd-0 route as ownership,
+-    // including one a persistent `exec <` set up earlier. External commands
+-    // count only a pipeline or this command's own fd-0 replacement as direct
+-    // input and otherwise fall back to the enclosing stdin. That fallback
+-    // still differs from bash after an empty persistent `exec <` (bash: EOF).
 -    const stdinRedirected = preparedRedirections.stdin !== undefined;
++    // External commands count only a pipeline (or a compound command it
++    // feeds) or this command's own fd-0 replacement as direct input and
++    // otherwise fall back to the enclosing stdin. That fallback still differs
++    // from bash after an empty persistent `exec <` (bash: EOF).
+     const directStdinProvided =
+-      stdinProvided || preparedRedirections.stdinReplaced;
++      stdinOwned || preparedRedirections.stdinReplaced;
 +    // Two things a command can be told about fd 0. It owns the descriptor when
 +    // a redirection gave it one here or the pipeline it sits in did, which
 +    // decides whether eval, a function, or `command` read their own stream or
@@ -1137,26 +1119,26 @@ index 3aa1194..66bde42 100644
      if (preparedRedirections.stdin !== undefined) {
        stdin = preparedRedirections.stdin;
      }
-@@ -959,6 +1004,7 @@ export class Interpreter {
-         false,
-         stdinSourceFd,
+@@ -973,6 +1010,7 @@ export class Interpreter {
          stdinRedirected,
+         directStdinProvided,
+         preparedRedirections.stdinUnavailable,
 +        stdinConnected,
        );
      } catch (error) {
        // For break/continue, we still need to apply redirections before propagating
-@@ -1086,13 +1132,15 @@ export class Interpreter {
-     useDefaultPath = false,
-     stdinSourceFd = -1,
+@@ -1100,13 +1138,15 @@ export class Interpreter {
      stdinRedirected = false,
+     stdinProvided = false,
+     stdinUnavailable = false,
 +    stdinConnected = false,
    ): Promise<ExecResult> {
      const dispatchCtx: BuiltinDispatchContext = {
        ctx: this.ctx,
--      runCommand: (name, a, qa, s, sf, udp, ssf, sr) =>
--        this.runCommand(name, a, qa, s, sf, udp, ssf, sr),
-+      runCommand: (name, a, qa, s, sf, udp, ssf, sr, sc) =>
-+        this.runCommand(name, a, qa, s, sf, udp, ssf, sr, sc),
+-      runCommand: (name, a, qa, s, sf, udp, ssf, sr, sp, sd) =>
+-        this.runCommand(name, a, qa, s, sf, udp, ssf, sr, sp, sd),
++      runCommand: (name, a, qa, s, sf, udp, ssf, sr, sp, sd, sc) =>
++        this.runCommand(name, a, qa, s, sf, udp, ssf, sr, sp, sd, sc),
        buildExportedEnv: () => this.buildExportedEnv(),
 -      executeUserScript: (path, a, s) => this.executeUserScript(path, a, s),
 +      executeUserScript: (path, a, s, so, sc) =>
@@ -1164,24 +1146,24 @@ index 3aa1194..66bde42 100644
      };
  
      // Try builtin dispatch first
-@@ -1106,6 +1154,7 @@ export class Interpreter {
-       useDefaultPath,
-       stdinSourceFd,
+@@ -1122,6 +1162,7 @@ export class Interpreter {
        stdinRedirected,
+       stdinProvided,
+       stdinUnavailable,
 +      stdinConnected,
      );
  
      if (builtinResult !== null)
-@@ -1120,6 +1169,8 @@ export class Interpreter {
-       args,
-       stdin,
+@@ -1138,6 +1179,8 @@ export class Interpreter {
        useDefaultPath,
+       stdinProvided,
+       stdinUnavailable,
 +      stdinRedirected,
 +      stdinConnected,
      );
      return { ...externalResult, internalProducerCommand: commandName };
    }
-@@ -1143,6 +1194,7 @@ export class Interpreter {
+@@ -1161,6 +1204,7 @@ export class Interpreter {
      node: SubshellNode,
      stdin = "",
      stdinOwned = false,
@@ -1189,7 +1171,7 @@ index 3aa1194..66bde42 100644
    ): Promise<ExecResult> {
      return executeSubshellHelper(
        this.ctx,
-@@ -1150,6 +1202,7 @@ export class Interpreter {
+@@ -1168,6 +1212,7 @@ export class Interpreter {
        stdin,
        (stmt) => this.executeStatement(stmt),
        stdinOwned,
@@ -1197,7 +1179,7 @@ index 3aa1194..66bde42 100644
      );
    }
  
-@@ -1157,6 +1210,7 @@ export class Interpreter {
+@@ -1175,6 +1220,7 @@ export class Interpreter {
      node: GroupNode,
      stdin = "",
      stdinOwned = false,
@@ -1205,7 +1187,7 @@ index 3aa1194..66bde42 100644
    ): Promise<ExecResult> {
      return executeGroupHelper(
        this.ctx,
-@@ -1164,6 +1218,7 @@ export class Interpreter {
+@@ -1182,6 +1228,7 @@ export class Interpreter {
        stdin,
        (stmt) => this.executeStatement(stmt),
        stdinOwned,
@@ -1214,35 +1196,41 @@ index 3aa1194..66bde42 100644
    }
  
 diff --git a/packages/just-bash/src/interpreter/pipeline-execution.ts b/packages/just-bash/src/interpreter/pipeline-execution.ts
-index 8c6ff55..61df695 100644
+index ec10606..61df695 100644
 --- a/packages/just-bash/src/interpreter/pipeline-execution.ts
 +++ b/packages/just-bash/src/interpreter/pipeline-execution.ts
-@@ -24,6 +24,7 @@ import type { InterpreterContext } from "./types.js";
- export type ExecuteCommandFn = (
-   node: CommandNode,
-   stdin: string,
-+  stdinOwned?: boolean,
- ) => Promise<ExecResult>;
- 
- /**
-@@ -94,7 +95,11 @@ export async function executePipeline(
+@@ -95,6 +95,10 @@ export async function executePipeline(
      const outputCheckpoint = ctx.executionScope.outputBytesUsed;
      try {
        ctx.state.commandCount = ctx.executionScope.chargeCommand();
--      result = await executeCommand(command, stdin);
 +      // Every stage after the first owns its fd 0: the previous stage's
 +      // stdout is its stdin even when that output is empty, the same way a
 +      // redirection from an empty file is. Passing the bytes alone loses
 +      // that, since `""` also means "no pipe, inherit the shell's stdin".
-+      result = await executeCommand(command, stdin, !isFirst);
+       result = await executeCommand(command, stdin, !isFirst);
      } catch (error) {
        // BadSubstitutionError should fail the command but not abort the script
-       if (error instanceof BadSubstitutionError) {
 diff --git a/packages/just-bash/src/interpreter/redirections.ts b/packages/just-bash/src/interpreter/redirections.ts
-index d3b7229..398440e 100644
+index 211db7c..c6fe4fc 100644
 --- a/packages/just-bash/src/interpreter/redirections.ts
 +++ b/packages/just-bash/src/interpreter/redirections.ts
-@@ -1049,6 +1049,31 @@ export async function routeControlFlowError(
+@@ -154,6 +154,7 @@ function descriptorSink(source: PreparedDupSource, fd: 1 | 2): RedirectSink {
+ 
+ export type PreparedRedirections = {
+   outputRoutes: PreparedOutputRoutes;
++  standardRoutes: Map<number, FdEntry>;
+   stdin: string | undefined;
+   stdinSourceFd: number;
+   stdinReplaced: boolean;
+@@ -430,6 +431,7 @@ async function prepareRedirectionsWithState(
+   }
+   const base = (): PreparedRedirections => ({
+     outputRoutes,
++    standardRoutes,
+     stdin,
+     stdinSourceFd,
+     stdinReplaced,
+@@ -1171,6 +1173,31 @@ export async function routeControlFlowError(
    };
  }
  
@@ -1274,7 +1262,7 @@ index d3b7229..398440e 100644
  export async function withPreparedRedirections(
    ctx: InterpreterContext,
    redirections: RedirectionNode[],
-@@ -1066,9 +1091,11 @@ export async function withPreparedRedirections(
+@@ -1188,9 +1215,11 @@ export async function withPreparedRedirections(
      if (prepared.error) return preparedRedirectionError(prepared);
      const savedGroupStdin = ctx.state.groupStdin;
      const savedGroupStdinSourceFd = ctx.state.groupStdinSourceFd;
@@ -1286,7 +1274,7 @@ index d3b7229..398440e 100644
      }
      try {
        const result = await run(prepared);
-@@ -1084,6 +1111,7 @@ export async function withPreparedRedirections(
+@@ -1204,6 +1233,7 @@ export async function withPreparedRedirections(
        if (prepared.stdin !== undefined) {
          ctx.state.groupStdin = savedGroupStdin;
          ctx.state.groupStdinSourceFd = savedGroupStdinSourceFd;
@@ -1295,10 +1283,10 @@ index d3b7229..398440e 100644
      }
    } catch (error) {
 diff --git a/packages/just-bash/src/interpreter/state-transaction.ts b/packages/just-bash/src/interpreter/state-transaction.ts
-index 5bf931d..ad85c3a 100644
+index 4794d22..ce129f5 100644
 --- a/packages/just-bash/src/interpreter/state-transaction.ts
 +++ b/packages/just-bash/src/interpreter/state-transaction.ts
-@@ -138,6 +138,7 @@ export function beginIsolatedShellState(state: InterpreterState): () => void {
+@@ -139,6 +139,7 @@ export function beginIsolatedShellState(state: InterpreterState): () => void {
      emptyCompletionSpec: state.emptyCompletionSpec,
      groupStdin: state.groupStdin,
      groupStdinSourceFd: state.groupStdinSourceFd,
@@ -1424,7 +1412,7 @@ index 36754e7..1a39b51 100644
    ctx.state.currentSource = scriptPath;
  
 diff --git a/packages/just-bash/src/interpreter/types.ts b/packages/just-bash/src/interpreter/types.ts
-index ae851a5..97f1792 100644
+index 41f2eed..a15350e 100644
 --- a/packages/just-bash/src/interpreter/types.ts
 +++ b/packages/just-bash/src/interpreter/types.ts
 @@ -318,6 +318,13 @@ export interface IOState {
@@ -1441,7 +1429,7 @@ index ae851a5..97f1792 100644
    /** File descriptors for process substitution and here-docs */
    fileDescriptors?: Map<number, string>;
    /**
-@@ -485,12 +492,15 @@ export interface InterpreterContext {
+@@ -487,12 +494,15 @@ export interface InterpreterContext {
     * `stdinOwned` says the caller gave this command its own fd 0, even when the
     * content is the empty string (`f < empty-file`). Without it an empty stdin
     * is indistinguishable from "no redirection", and the command would fall
@@ -1459,13 +1447,13 @@ index ae851a5..97f1792 100644
    /** Optional secure fetch function for network-enabled commands */
    fetch?: SecureFetch;
 diff --git a/packages/just-bash/src/types.ts b/packages/just-bash/src/types.ts
-index 52af770..0c8c68a 100644
+index 7604c12..6fb5589 100644
 --- a/packages/just-bash/src/types.ts
 +++ b/packages/just-bash/src/types.ts
-@@ -181,6 +181,17 @@ export interface RuntimeCommandContext {
-    * actually holds UTF-8 — is the bug class this type prevents.
-    */
-   stdin: ByteString;
+@@ -196,6 +196,17 @@ export interface RuntimeCommandContext {
+   stdinProvided?: boolean;
+   /** Whether fd 0 is closed or a character device, excluding implicit rg stdin search. @internal */
+   stdinUnavailable?: boolean;
 +  /**
 +   * Whether fd 0 is connected to anything: a pipe from an earlier stage, a
 +   * redirection, or an enclosing group's stdin. Set even when no bytes

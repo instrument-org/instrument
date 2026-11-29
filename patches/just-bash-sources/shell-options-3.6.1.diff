@@ -1,5 +1,5 @@
 diff --git a/packages/just-bash/src/Bash.ts b/packages/just-bash/src/Bash.ts
-index 671cf00..35545b8 100644
+index 55cbb7f..8727ee2 100644
 --- a/packages/just-bash/src/Bash.ts
 +++ b/packages/just-bash/src/Bash.ts
 @@ -66,6 +66,7 @@ import {
@@ -10,7 +10,7 @@ index 671cf00..35545b8 100644
  import {
    DefenseInDepthBox,
    SecurityViolationError,
-@@ -356,6 +357,12 @@ export interface ExecOptions {
+@@ -369,6 +370,12 @@ export interface ExecOptions {
     * positional parameters ($1, $2, "$@", etc.).
     */
    args?: string[];
@@ -23,7 +23,7 @@ index 671cf00..35545b8 100644
  }
  
  export class Bash {
-@@ -970,7 +977,7 @@ export class Bash {
+@@ -1041,7 +1048,7 @@ export class Bash {
          if ((error as ParseException).name === "ParseException") {
            return finishResult({
              stdout: "",
@@ -34,7 +34,7 @@ index 671cf00..35545b8 100644
            });
 diff --git a/packages/just-bash/src/commands/bash/bash.options.test.ts b/packages/just-bash/src/commands/bash/bash.options.test.ts
 new file mode 100644
-index 0000000..e84a0a5
+index 0000000..762b147
 --- /dev/null
 +++ b/packages/just-bash/src/commands/bash/bash.options.test.ts
 @@ -0,0 +1,223 @@
@@ -262,7 +262,7 @@ index 0000000..e84a0a5
 +  });
 +});
 diff --git a/packages/just-bash/src/commands/bash/bash.ts b/packages/just-bash/src/commands/bash/bash.ts
-index 2ecda5a..0f407c7 100644
+index 14bdce4..377c390 100644
 --- a/packages/just-bash/src/commands/bash/bash.ts
 +++ b/packages/just-bash/src/commands/bash/bash.ts
 @@ -5,18 +5,38 @@ import type {
@@ -538,6 +538,19 @@ index 2ecda5a..0f407c7 100644
 +    return parsed;
 +  }
 +  const { command, operands, setup, stdin } = parsed;
++
++  // With -c: bash -c 'command' arg0 arg1 arg2
++  // arg0 becomes $0, arg1 becomes $1, arg2 becomes $2
++  if (command) {
++    return executeScript(
++      operands[0],
++      operands[1] ?? shell,
++      operands.slice(2),
++      ctx,
++      setup,
++      `${shell}: -c`,
++    );
++  }
  
 -    const scriptPath = args[0];
 -    const scriptArgs = args.slice(1);
@@ -552,19 +565,6 @@ index 2ecda5a..0f407c7 100644
 -        stderr: `sh: ${scriptPath}: No such file or directory\n`,
 -        exitCode: 127,
 -      };
-+  // With -c: bash -c 'command' arg0 arg1 arg2
-+  // arg0 becomes $0, arg1 becomes $1, arg2 becomes $2
-+  if (command) {
-+    return executeScript(
-+      operands[0],
-+      operands[1] ?? shell,
-+      operands.slice(2),
-+      ctx,
-+      setup,
-+      `${shell}: -c`,
-+    );
-+  }
-+
 +  // No script file - read the script from stdin if available. Decode bytes —
 +  // a script's UTF-8 string literals must reach the parser as text.
 +  if (stdin || operands.length === 0) {
@@ -617,7 +617,7 @@ index 2ecda5a..0f407c7 100644
  ): Promise<ExecResult> {
    if (!ctx.exec) {
      return {
-@@ -154,15 +284,25 @@ async function executeScript(
+@@ -158,15 +288,25 @@ async function executeScript(
      positionalEnv[String(i + 1)] = arg;
    });
  
@@ -645,15 +645,15 @@ index 2ecda5a..0f407c7 100644
    // Execute the script as-is, preserving newlines for proper parsing
    // The parser needs to see the original structure to correctly handle
    // multi-line constructs like (( ... )) vs ( ( ... ) )
-@@ -175,6 +315,7 @@ async function executeScript(
-         env: positionalEnv,
+@@ -180,6 +320,7 @@ async function executeScript(
+         newShell: true,
          cwd: ctx.cwd,
          signal: ctx.signal,
 +        scriptName: reportAs,
        })
      : await ctx.exec(scriptToRun, {
          env: positionalEnv,
-@@ -182,6 +323,7 @@ async function executeScript(
+@@ -188,6 +329,7 @@ async function executeScript(
          stdin: latin1FromBytes(ctx.stdin),
          stdinKind: "bytes",
          signal: ctx.signal,
@@ -1101,10 +1101,10 @@ index 9ae2cc7..50a01a8 100644
      expect(result.exitCode).toBe(2);
    });
 diff --git a/packages/just-bash/src/types.ts b/packages/just-bash/src/types.ts
-index 797c0ce..06a611e 100644
+index 5a08830..87602c3 100644
 --- a/packages/just-bash/src/types.ts
 +++ b/packages/just-bash/src/types.ts
-@@ -138,6 +138,11 @@ export interface CommandExecOptions {
+@@ -145,6 +145,11 @@ export interface CommandExecOptions {
     * Like child_process.spawnSync(cmd, args).
     */
    args?: string[];

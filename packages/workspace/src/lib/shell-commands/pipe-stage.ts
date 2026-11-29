@@ -31,7 +31,7 @@ import {
  * Native pipeline stages joined by OS pipes.
  *
  * just-bash runs a pipeline's stages in turn and hands each one the previous
- * stage's whole stdout. A local part of its patch (`native-pipes-3.6.0.diff`)
+ * stage's whole stdout. A local part of its patch (`native-pipes-3.6.1.diff`)
  * lets a stage return while it is still writing, with a handoff for its
  * stdout, and lets the next stage take that handoff instead of the bytes.
  * Between two native programs that means a kernel pipe: the consumer gets the

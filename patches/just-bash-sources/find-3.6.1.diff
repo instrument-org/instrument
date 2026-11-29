@@ -1,0 +1,246 @@
+diff --git a/packages/just-bash/src/commands/find/find.inflight.test.ts b/packages/just-bash/src/commands/find/find.inflight.test.ts
+new file mode 100644
+index 0000000..9ac2de6
+--- /dev/null
++++ b/packages/just-bash/src/commands/find/find.inflight.test.ts
+@@ -0,0 +1,133 @@
++import { afterEach, beforeEach, describe, expect, it } from "vitest";
++import { Bash } from "../../Bash.js";
++import { InMemoryFs } from "../../fs/in-memory-fs/in-memory-fs.js";
++import type { DirentEntry } from "../../fs/interface.js";
++
++// Taken before any command runs: the defense-in-depth box blocks the global
++// during an execution, and a real disk's reads settle on the host's own timers.
++const hostSetTimeout = setTimeout;
++
++/**
++ * A filesystem whose directory reads take real time, like a disk. On
++ * InMemoryFs every read settles before `find` can fail, so nothing is still
++ * running when it returns and the failure this covers cannot occur.
++ */
++class SlowReaddirFs extends InMemoryFs {
++  constructor(
++    files: Record<string, string>,
++    private readonly delayMs: number,
++    private readonly stalled: ReadonlySet<string> = new Set(),
++  ) {
++    super(files);
++  }
++
++  /** A read of a stalled path never settles, like a hung network mount. */
++  private readonly pause = (path: string) =>
++    new Promise<void>((resolve) => {
++      if (!this.stalled.has(path)) hostSetTimeout(resolve, this.delayMs);
++    });
++
++  override async readdir(path: string): Promise<string[]> {
++    await this.pause(path);
++    return super.readdir(path);
++  }
++
++  override async readdirWithFileTypes(path: string): Promise<DirentEntry[]> {
++    await this.pause(path);
++    return super.readdirWithFileTypes(path);
++  }
++}
++
++function tree(): Record<string, string> {
++  const files: Record<string, string> = {};
++  for (let d = 0; d < 30; d++) {
++    for (let f = 0; f < 50; f++) files[`/t/d${d}/f${f}`] = "";
++  }
++  return files;
++}
++
++describe("find failing part way through a batch", () => {
++  const unhandled: unknown[] = [];
++  const record = (reason: unknown) => {
++    unhandled.push(reason);
++  };
++
++  beforeEach(() => {
++    unhandled.length = 0;
++    process.on("unhandledRejection", record);
++  });
++
++  afterEach(() => {
++    process.off("unhandledRejection", record);
++  });
++
++  // Each directory read takes 20ms, so the root settles at 20ms and its thirty
++  // children are all in flight until about 40ms; every case below ends the
++  // command inside that window.
++  it.each([
++    [
++      "a traversal limit",
++      { maxTraversalEntries: 500, maxTraversalWork: 500 },
++      undefined,
++      126,
++    ],
++    ["an abort", {}, 30, 124],
++    ["the execution deadline", { maxExecutionTimeMs: 30 }, undefined, 124],
++  ] as const)("leaves nothing running to reject after %s ends it", async (_reason, executionLimits, abortAfterMs, exitCode) => {
++    const bash = new Bash({
++      fs: new SlowReaddirFs(tree(), 20),
++      executionLimits,
++    });
++    const controller = new AbortController();
++    if (abortAfterMs !== undefined) {
++      hostSetTimeout(() => controller.abort(), abortAfterMs);
++    }
++
++    const result = await bash.exec("find /t -type f", {
++      signal: controller.signal,
++    });
++    // Long enough for every sibling read in the batch to settle.
++    await new Promise((resolve) => hostSetTimeout(resolve, 200));
++
++    expect(result.exitCode).toBe(exitCode);
++    expect(unhandled).toEqual([]);
++  });
++
++  // Each read takes 250ms, longer than the 100ms cleanup grace the dispatcher
++  // gives a cancelled command, so the children still in flight at 350ms
++  // settle after `exec` has returned and the execution has been deactivated.
++  it.each([
++    ["an abort", {}, 350],
++    ["the execution deadline", { maxExecutionTimeMs: 350 }, undefined],
++  ] as const)("leaves nothing to reject when reads outlast the cleanup grace after %s", async (_reason, executionLimits, abortAfterMs) => {
++    const bash = new Bash({
++      fs: new SlowReaddirFs(tree(), 250),
++      executionLimits,
++    });
++    const controller = new AbortController();
++    if (abortAfterMs !== undefined) {
++      hostSetTimeout(() => controller.abort(), abortAfterMs);
++    }
++
++    const result = await bash.exec("find /t -type f", {
++      signal: controller.signal,
++    });
++    // Long enough for every read still in flight to settle.
++    await new Promise((resolve) => hostSetTimeout(resolve, 500));
++
++    expect(result.exitCode).toBe(124);
++    expect(unhandled).toEqual([]);
++  });
++
++  it("fails on a traversal limit without waiting for a read that never settles", async () => {
++    const bash = new Bash({
++      fs: new SlowReaddirFs(tree(), 20, new Set(["/t/d29"])),
++      executionLimits: { maxTraversalEntries: 500, maxTraversalWork: 500 },
++    });
++
++    const result = await bash.exec("find /t -type f");
++
++    expect(result.exitCode).toBe(126);
++    expect(unhandled).toEqual([]);
++  }, 3000);
++});
+diff --git a/packages/just-bash/src/commands/find/find.ts b/packages/just-bash/src/commands/find/find.ts
+index a71967d..2c15d0b 100644
+--- a/packages/just-bash/src/commands/find/find.ts
++++ b/packages/just-bash/src/commands/find/find.ts
+@@ -4,7 +4,10 @@ import type { ExecutionScope } from "../../execution-scope.js";
+ import type { DirentEntry } from "../../fs/interface.js";
+ import { FileTraversalBudget } from "../../fs/traversal.js";
+ import { shellJoinArgs } from "../../helpers/shell-quote.js";
+-import { ExecutionLimitError } from "../../interpreter/errors.js";
++import {
++  ExecutionAbortedError,
++  ExecutionLimitError,
++} from "../../interpreter/errors.js";
+ import { getErrorCode } from "../../interpreter/helpers/errors.js";
+ import type {
+   ExecResult,
+@@ -17,6 +20,65 @@ import { formatMode } from "../format-mode.js";
+ // Use a larger batch size for find to maximize parallel I/O
+ const FIND_BATCH_SIZE = 500;
+ 
++/**
++ * Wait for a batch of nodes, failing on the first failure or as soon as the
++ * command's signal aborts, without waiting for the rest.
++ *
++ * Every node gets its rejection handler here, at once, through `await` rather
++ * than `Promise.prototype.then`. The defense-in-depth box blocks a `then`
++ * callback that runs after the command's execution has been deactivated and
++ * re-raises its error on a promise nothing holds, so `Promise.all` and
++ * `Promise.allSettled` both leave an unhandled rejection behind for each node
++ * that fails after `find` has returned, which ends a Node process that has no
++ * handler. `await` does not go through the patched `then`, so a node that
++ * fails late, even past the dispatcher's cleanup grace, is still handled.
++ * Not waiting for the rest keeps one stalled read from holding `find` open.
++ */
++function settleBatch<T>(
++  work: readonly Promise<T>[],
++  signal: AbortSignal | undefined,
++): Promise<T[]> {
++  return new Promise<T[]>((resolve, reject) => {
++    const values: T[] = [];
++    let remaining = work.length;
++    let done = false;
++    const onAbort = () => fail(signal?.reason ?? new ExecutionAbortedError());
++    const finish = () => {
++      done = true;
++      signal?.removeEventListener("abort", onAbort);
++    };
++    const fail = (error: unknown) => {
++      if (done) return;
++      finish();
++      reject(error);
++    };
++    const watch = async (node: Promise<T>, index: number) => {
++      try {
++        values[index] = await node;
++      } catch (error) {
++        fail(error);
++        return;
++      }
++      remaining--;
++      if (remaining === 0 && !done) {
++        finish();
++        resolve(values);
++      }
++    };
++    for (let index = 0; index < work.length; index++) {
++      void watch(work[index], index);
++    }
++    if (remaining === 0) {
++      finish();
++      resolve(values);
++    } else if (signal?.aborted) {
++      onAbort();
++    } else {
++      signal?.addEventListener("abort", onAbort, { once: true });
++    }
++  });
++}
++
+ // Tracing helpers
+ interface TraceCounters {
+   readdirCalls: number;
+@@ -716,8 +778,9 @@ export const findCommand: RuntimeCommand = {
+             );
+             const batch = workQueue.slice(workCursor, batchEnd);
+             workCursor = batchEnd;
+-            const nodes = await Promise.all(
++            const nodes = await settleBatch(
+               batch.map((q) => processNode(q.item)),
++              ctx.signal,
+             );
+             traceCounters.batchCount++;
+             traceCounters.batchTime += Date.now() - batchStart;
+@@ -819,11 +882,12 @@ export const findCommand: RuntimeCommand = {
+             );
+             const batch = workQueue.slice(workCursor, batchEnd);
+             workCursor = batchEnd;
+-            const processed: Array<NodeWithOrder | null> = await Promise.all(
++            const processed: Array<NodeWithOrder | null> = await settleBatch(
+               batch.map(async ({ item, orderIndex }) => {
+                 const node = await processNode(item);
+                 return node ? { node, orderIndex } : null;
+               }),
++              ctx.signal,
+             );
+             traceCounters.batchCount++;
+             traceCounters.batchTime += Date.now() - batchStart;

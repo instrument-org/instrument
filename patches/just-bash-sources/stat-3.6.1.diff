@@ -1,0 +1,1345 @@
+diff --git a/packages/just-bash/src/commands/posix-timezone.ts b/packages/just-bash/src/commands/posix-timezone.ts
+new file mode 100644
+index 0000000..bcdbdfd
+--- /dev/null
++++ b/packages/just-bash/src/commands/posix-timezone.ts
+@@ -0,0 +1,247 @@
++/**
++ * POSIX `TZ` strings, the form glibc reads when `TZ` is not a zone name:
++ * `EST5`, `<+0530>-5:30`, `EST5EDT,M3.2.0,M11.1.0`. Intl accepts IANA names
++ * but not this grammar, so a POSIX value is resolved to the offset it puts in
++ * effect at a given instant, in seconds, and callers apply that offset
++ * themselves. Handing it to Intl as a `+HH:MM` zone would not work on every
++ * supported runtime (Node 20 rejects offset zones) and could not carry the
++ * seconds the grammar allows.
++ */
++
++const SECONDS_PER_DAY = 86_400;
++const MS_PER_SECOND = 1000;
++
++/** A transition date: Julian `Jn`, zero-based `n`, or `Mm.w.d`. */
++type TransitionDate =
++  | { kind: "julian"; day: number }
++  | { kind: "zero-based"; day: number }
++  | { kind: "month"; month: number; week: number; weekday: number };
++
++interface PosixRule {
++  /** Seconds east of UTC in standard time. */
++  stdOffset: number;
++  dst?: {
++    /** Seconds east of UTC in daylight time. */
++    offset: number;
++    start: TransitionDate;
++    /** Seconds after local midnight, in standard time. */
++    startTime: number;
++    end: TransitionDate;
++    /** Seconds after local midnight, in daylight time. */
++    endTime: number;
++  };
++}
++
++/** glibc's rule for a DST name given without one: the US rule. */
++const DEFAULT_START: TransitionDate = {
++  kind: "month",
++  month: 3,
++  week: 2,
++  weekday: 0,
++};
++const DEFAULT_END: TransitionDate = {
++  kind: "month",
++  month: 11,
++  week: 1,
++  weekday: 0,
++};
++const DEFAULT_TRANSITION_TIME = 2 * 3600;
++
++class Cursor {
++  index = 0;
++  constructor(readonly text: string) {}
++
++  /** Consume `pattern`, which must be sticky, at the current position. */
++  match(pattern: {
++    lastIndex: number;
++    exec(text: string): RegExpExecArray | null;
++  }): string | null {
++    pattern.lastIndex = this.index;
++    const found = pattern.exec(this.text);
++    if (!found) return null;
++    this.index += found[0].length;
++    return found[0];
++  }
++
++  get done(): boolean {
++    return this.index >= this.text.length;
++  }
++}
++
++function readName(cursor: Cursor): boolean {
++  return (
++    cursor.match(/<[A-Za-z0-9+-]{3,}>/y) !== null ||
++    cursor.match(/[A-Za-z]{3,}/y) !== null
++  );
++}
++
++/** `[+-]hh[:mm[:ss]]` as signed seconds, with `maxHours` bounding hh. */
++function readTime(cursor: Cursor, maxHours: number): number | null {
++  const text = cursor.match(/[+-]?\d{1,3}(?::\d{1,2}(?::\d{1,2})?)?/y);
++  if (text === null) return null;
++  const negative = text.startsWith("-");
++  const [hours, minutes = 0, seconds = 0] = text
++    .replace(/^[+-]/, "")
++    .split(":")
++    .map(Number);
++  if (hours > maxHours || minutes > 59 || seconds > 59) return null;
++  const total = hours * 3600 + minutes * 60 + seconds;
++  return negative ? -total : total;
++}
++
++function readDate(cursor: Cursor): TransitionDate | null {
++  const text = cursor.match(/J\d{1,3}|\d{1,3}|M\d{1,2}\.\d\.\d/y);
++  if (text === null) return null;
++  if (text.startsWith("J")) {
++    const day = Number(text.slice(1));
++    return day >= 1 && day <= 365 ? { kind: "julian", day } : null;
++  }
++  if (text.startsWith("M")) {
++    const [month, week, weekday] = text.slice(1).split(".").map(Number);
++    if (month < 1 || month > 12 || week < 1 || week > 5 || weekday > 6) {
++      return null;
++    }
++    return { kind: "month", month, week, weekday };
++  }
++  const day = Number(text);
++  return day <= 365 ? { kind: "zero-based", day } : null;
++}
++
++/** `date[/time]`, the time defaulting to 02:00. */
++function readTransition(
++  cursor: Cursor,
++): { date: TransitionDate; time: number } | null {
++  const date = readDate(cursor);
++  if (date === null) return null;
++  if (cursor.match(/\//y) === null) {
++    return { date, time: DEFAULT_TRANSITION_TIME };
++  }
++  // RFC 8536 extends the hour range to -167..167.
++  const time = readTime(cursor, 167);
++  return time === null ? null : { date, time };
++}
++
++/** Parse a POSIX TZ string, or null when `tz` is not one. */
++function parsePosixTimezone(tz: string): PosixRule | null {
++  const cursor = new Cursor(tz);
++  if (!readName(cursor)) return null;
++  // POSIX offsets count hours west of UTC; the rule stores seconds east.
++  const stdWest = readTime(cursor, 24);
++  if (stdWest === null) return null;
++  const stdOffset = -stdWest;
++  if (cursor.done) return { stdOffset };
++
++  if (!readName(cursor)) return null;
++  let dstOffset = stdOffset + 3600;
++  if (!cursor.done && cursor.text[cursor.index] !== ",") {
++    const dstWest = readTime(cursor, 24);
++    if (dstWest === null) return null;
++    dstOffset = -dstWest;
++  }
++  if (cursor.done) {
++    return {
++      stdOffset,
++      dst: {
++        offset: dstOffset,
++        start: DEFAULT_START,
++        startTime: DEFAULT_TRANSITION_TIME,
++        end: DEFAULT_END,
++        endTime: DEFAULT_TRANSITION_TIME,
++      },
++    };
++  }
++  if (cursor.match(/,/y) === null) return null;
++  const start = readTransition(cursor);
++  if (start === null || cursor.match(/,/y) === null) return null;
++  const end = readTransition(cursor);
++  if (end === null || !cursor.done) return null;
++  return {
++    stdOffset,
++    dst: {
++      offset: dstOffset,
++      start: start.date,
++      startTime: start.time,
++      end: end.date,
++      endTime: end.time,
++    },
++  };
++}
++
++function isLeapYear(year: number): boolean {
++  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
++}
++
++/** Seconds from the epoch to local midnight of `date` in `year`. */
++function transitionDay(year: number, date: TransitionDate): number {
++  const yearStart = Date.UTC(year, 0, 1) / MS_PER_SECOND;
++  switch (date.kind) {
++    case "julian": {
++      // `Jn` never counts February 29.
++      const leapDay = isLeapYear(year) && date.day >= 60 ? 1 : 0;
++      return yearStart + (date.day - 1 + leapDay) * SECONDS_PER_DAY;
++    }
++    case "zero-based":
++      return yearStart + date.day * SECONDS_PER_DAY;
++    case "month": {
++      const monthStart = Date.UTC(year, date.month - 1, 1);
++      const firstWeekday = new Date(monthStart).getUTCDay();
++      const daysInMonth = new Date(Date.UTC(year, date.month, 0)).getUTCDate();
++      let day =
++        1 + ((date.weekday - firstWeekday + 7) % 7) + (date.week - 1) * 7;
++      // Week 5 means the last such weekday, which may be the fourth.
++      while (day > daysInMonth) day -= 7;
++      return monthStart / MS_PER_SECOND + (day - 1) * SECONDS_PER_DAY;
++    }
++  }
++}
++
++/** Seconds east of UTC that `rule` puts in effect at `instantMs`. */
++function offsetAt(rule: PosixRule, instantMs: number): number {
++  const { dst } = rule;
++  if (!dst) return rule.stdOffset;
++  const seconds = Math.floor(instantMs / MS_PER_SECOND);
++  const year = new Date(
++    (seconds + rule.stdOffset) * MS_PER_SECOND,
++  ).getUTCFullYear();
++  const start = transitionDay(year, dst.start) + dst.startTime - rule.stdOffset;
++  const end = transitionDay(year, dst.end) + dst.endTime - dst.offset;
++  const inDst =
++    start < end
++      ? seconds >= start && seconds < end
++      : !(seconds >= end && seconds < start);
++  return inDst ? dst.offset : rule.stdOffset;
++}
++
++function isIntlTimezone(tz: string): boolean {
++  try {
++    new Intl.DateTimeFormat(undefined, { timeZone: tz });
++    return true;
++  } catch {
++    return false;
++  }
++}
++
++/**
++ * What `$TZ` resolves to at an instant: a zone Intl accepts, named as given,
++ * or the offset a POSIX TZ string puts in effect then, in seconds east of UTC.
++ */
++type ResolvedTimezone = { zone: string } | { offsetSeconds: number };
++
++/**
++ * Resolve `tz` at `instantMs`: `tz` itself when Intl accepts it, the offset a
++ * POSIX TZ string puts in effect at that instant, or null when `tz` is
++ * neither. A leading `:` names a zone file in glibc, so what follows it is
++ * read as a zone name only.
++ */
++export function resolveTimezoneAt(
++  tz: string,
++  instantMs: number,
++): ResolvedTimezone | null {
++  if (tz.startsWith(":")) {
++    const name = tz.slice(1);
++    return isIntlTimezone(name) ? { zone: name } : null;
++  }
++  if (isIntlTimezone(tz)) return { zone: tz };
++  const rule = parsePosixTimezone(tz);
++  return rule ? { offsetSeconds: offsetAt(rule, instantMs) } : null;
++}
+diff --git a/packages/just-bash/src/commands/stat/stat.format.test.ts b/packages/just-bash/src/commands/stat/stat.format.test.ts
+new file mode 100644
+index 0000000..ef51c5b
+--- /dev/null
++++ b/packages/just-bash/src/commands/stat/stat.format.test.ts
+@@ -0,0 +1,360 @@
++import { describe, expect, it } from "vitest";
++import { Bash } from "../../Bash.js";
++
++const MTIME = new Date("2024-01-15T09:17:14.764Z");
++
++function envWithFile(): Bash {
++  return new Bash({
++    files: { "/test.txt": { content: "hello world", mtime: MTIME } },
++  });
++}
++
++describe("stat -c timestamps", () => {
++  it("renders %y as a wall clock, nanoseconds and offset", async () => {
++    const result = await envWithFile().exec("stat -c '%y' /test.txt");
++    expect(result.stdout).toBe("2024-01-15 09:17:14.764000000 +0000\n");
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it("renders %Y as whole seconds since the epoch", async () => {
++    const result = await envWithFile().exec("stat -c '%Y' /test.txt");
++    expect(result.stdout).toBe("1705310234\n");
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it("leaves access and change times unanswered", async () => {
++    const result = await envWithFile().exec("stat -c '%x %X %z %Z' /test.txt");
++    expect(result.stdout).toBe("? ? ? ?\n");
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it("reports birth time as unrecorded", async () => {
++    const result = await envWithFile().exec("stat -c '[%w] [%W]' /test.txt");
++    expect(result.stdout).toBe("[-] [0]\n");
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it("shows the timestamp in $TZ", async () => {
++    const result = await envWithFile().exec(
++      "export TZ=America/New_York && stat -c '%y' /test.txt",
++    );
++    expect(result.stdout).toBe("2024-01-15 04:17:14.764000000 -0500\n");
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it("falls back to UTC when $TZ is not a zone", async () => {
++    const result = await envWithFile().exec(
++      "export TZ=Not/AZone && stat -c '%y' /test.txt",
++    );
++    expect(result.stdout).toBe("2024-01-15 09:17:14.764000000 +0000\n");
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++});
++
++describe("stat -c directives", () => {
++  it("prints %a as permission bits without the file type", async () => {
++    const env = new Bash({
++      files: { "/test.txt": "hello", "/mydir/file.txt": "hello" },
++    });
++    const result = await env.exec("stat -c '%a' /test.txt /mydir");
++    expect(result.stdout).toBe("644\n755\n");
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it("prints ? for a directive it cannot answer", async () => {
++    const result = await envWithFile().exec(
++      "stat -c 'i=[%i] q=[%q]' /test.txt",
++    );
++    expect(result.stdout).toBe("i=[?] q=[?]\n");
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it("prints %f as the raw mode in hexadecimal", async () => {
++    const result = await envWithFile().exec("stat -c '%f' /test.txt");
++    expect(result.stdout).toBe("81a4\n");
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it("formats no wall clock for a FORMAT that names none", async () => {
++    const env = new Bash({
++      files: { "/test.txt": { content: "hello world", mtime: MTIME } },
++      executionLimits: { maxOutputSize: 12 },
++    });
++    const result = await env.exec("stat -c '%s' /test.txt");
++    expect(result.stdout).toBe("11\n");
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it("truncates %y with a precision under an output limit the result fits", async () => {
++    const env = new Bash({
++      files: { "/test.txt": { content: "hello world", mtime: MTIME } },
++      executionLimits: { maxOutputSize: 3 },
++    });
++    const result = await env.exec("stat -c '%.2y' /test.txt");
++    expect(result.stdout).toBe("20\n");
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it("prints %% as a literal percent", async () => {
++    const result = await envWithFile().exec("stat -c '100%%' /test.txt");
++    expect(result.stdout).toBe("100%\n");
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it("prints a percent that runs off the end of FORMAT as itself", async () => {
++    const result = await envWithFile().exec("stat -c 'size %s %' /test.txt");
++    expect(result.stdout).toBe("size 11 %\n");
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it("pads a directive to a width, on either side", async () => {
++    const result = await envWithFile().exec(
++      "stat -c '[%5s][%-5s][%05s]' /test.txt",
++    );
++    expect(result.stdout).toBe("[   11][11   ][00011]\n");
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it("bounds a width that would outgrow the output limit", async () => {
++    const env = new Bash({
++      files: { "/test.txt": "hello" },
++      executionLimits: { maxOutputSize: 32 },
++    });
++    const result = await env.exec("stat -c '%999999999s' /test.txt");
++    expect(result.stdout).toBe("");
++    expect(result.stderr).toContain("output size limit exceeded");
++    expect(result.exitCode).toBe(126);
++  });
++});
++
++// Expected values below were recorded from GNU coreutils 9.12 `stat` on a
++// file with the same size, mode and mtime, with the path written as /test.txt.
++describe("stat -c flags and precision", () => {
++  it.each([
++    ["%#a", "0644"],
++    ["%#f", "0x81a4"],
++    ["[%#5a]", "[ 0644]"],
++    ["[%-#8a]", "[0644    ]"],
++    ["[%+5s]", "[   11]"],
++    ["[% 5s]", "[   11]"],
++    ["[%'s]", "[11]"],
++    ["[%.4s]", "[0011]"],
++    ["[%10.4n]", "[      /tes]"],
++    ["[%.2n]", "[/t]"],
++    ["[%012n]", "[   /test.txt]"],
++    ["[%.2y]", "[20]"],
++    ["[%-25.10y]", "[2024-01-15               ]"],
++    ["[%5q]", "[?]"],
++  ])("formats %s", async (format, expected) => {
++    const result = await envWithFile().exec(`stat -c "${format}" /test.txt`);
++    expect(result.stdout).toBe(`${expected}\n`);
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it.each([
++    ["[%.3Y]", "[1705310234.764]"],
++    ["[%.Y]", "[1705310234.764000000]"],
++    ["[%.12Y]", "[1705310234.764000000000]"],
++    ["[%.0Y]", "[1705310234]"],
++    ["[%+.1Y]", "[+1705310234.7]"],
++    ["[%+5Y]", "[+1705310234]"],
++    ["[%15.3Y]", "[ 1705310234.764]"],
++    ["[%-15.3Y]", "[1705310234.764 ]"],
++    ["[%015.3Y]", "[01705310234.764]"],
++    ["[%4.3Y]", "[1705310234.764]"],
++    ["[%.3W]", "[0.000]"],
++    ["[%5.3W]", "[0.000]"],
++    ["[%6.3W]", "[ 0.000]"],
++  ])("formats seconds since the epoch as %s", async (format, expected) => {
++    const result = await envWithFile().exec(`stat -c "${format}" /test.txt`);
++    expect(result.stdout).toBe(`${expected}\n`);
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it.each([
++    ["a%5%b", "a", "%5%"],
++    ["x%-", "x", "%-"],
++    ["x%5", "x", "%5"],
++    ["x%.%", "x", "%.%"],
++  ])("rejects %s as an invalid directive", async (format, stdout, directive) => {
++    const result = await envWithFile().exec(`stat -c "${format}" /test.txt`);
++    expect(result.stdout).toBe(stdout);
++    expect(result.stderr).toBe(`stat: '${directive}': invalid directive\n`);
++    expect(result.exitCode).toBe(1);
++  });
++
++  it("prints %% after a bare percent and a trailing percent as itself", async () => {
++    const result = await envWithFile().exec("stat -c '%%%' /test.txt");
++    expect(result.stdout).toBe("%%\n");
++    expect(result.exitCode).toBe(0);
++  });
++});
++
++// Expected values from GNU coreutils 9.12 `gstat`.
++describe("stat -c on edge values", () => {
++  it.each([
++    ["[%.1Y]", "[-1.0]"],
++    ["[%.2Y]", "[-1.00]"],
++    ["[%.3Y]", "[-0.001]"],
++    ["[%Y]", "[-1]"],
++  ])("formats a mtime 1ms before the epoch as %s", async (format, expected) => {
++    const env = new Bash({
++      files: { "/f": { content: "", mtime: new Date(-1) } },
++    });
++    const result = await env.exec(`stat -c "${format}" /f`);
++    expect(result.stdout).toBe(`${expected}\n`);
++    expect(result.exitCode).toBe(0);
++  });
++
++  // GNU's `%.1n` prints the first byte of `é` alone; a string cannot hold
++  // half a character, so the character is dropped.
++  it.each([
++    ["[%3n]", "[ é]"],
++    ["[%5n]", "[   é]"],
++    ["[%-4n]", "[é  ]"],
++    ["[%.2n]", "[é]"],
++    ["[%.1n]", "[]"],
++  ])("counts %s in bytes for a multibyte name", async (format, expected) => {
++    const env = new Bash({ cwd: "/", files: { "/é": "" } });
++    const result = await env.exec(`stat -c "${format}" é`);
++    expect(result.stdout).toBe(`${expected}\n`);
++    expect(result.exitCode).toBe(0);
++  });
++
++  it("escapes a single quote in %N", async () => {
++    const env = new Bash({ cwd: "/", files: { "/a';id;'b": "" } });
++    const result = await env.exec(`stat -c '%N' "a';id;'b"`);
++    expect(result.stdout).toBe("'a'\\'';id;'\\''b'\n");
++    expect(result.exitCode).toBe(0);
++  });
++
++  it.each([
++    [":America/New_York", "2024-01-15 04:17:14.764000000 -0500"],
++    [":EST5", "2024-01-15 09:17:14.764000000 +0000"],
++    [":", "2024-01-15 09:17:14.764000000 +0000"],
++  ])("reads TZ=%s as a zone name", async (tz, expected) => {
++    const env = new Bash({
++      files: {
++        "/f": { content: "", mtime: new Date("2024-01-15T09:17:14.764Z") },
++      },
++      env: { TZ: tz },
++    });
++    const result = await env.exec("stat -c '%y' /f");
++    expect(result.stdout).toBe(`${expected}\n`);
++    expect(result.exitCode).toBe(0);
++  });
++});
++
++describe("stat -c POSIX TZ strings", () => {
++  it.each([
++    [
++      "EST5EDT,M3.2.0,M11.1.0",
++      "2024-01-15T09:17:14.764Z",
++      "2024-01-15 04:17:14.764000000 -0500",
++    ],
++    [
++      "EST5EDT,M3.2.0,M11.1.0",
++      "2024-07-15T09:17:14.764Z",
++      "2024-07-15 05:17:14.764000000 -0400",
++    ],
++    [
++      "EST5EDT,M3.2.0,M11.1.0",
++      "2024-03-10T06:59:59Z",
++      "2024-03-10 01:59:59.000000000 -0500",
++    ],
++    [
++      "EST5EDT,M3.2.0,M11.1.0",
++      "2024-03-10T07:00:00Z",
++      "2024-03-10 03:00:00.000000000 -0400",
++    ],
++    [
++      "EST5EDT,M3.2.0,M11.1.0",
++      "2024-11-03T05:59:59Z",
++      "2024-11-03 01:59:59.000000000 -0400",
++    ],
++    [
++      "EST5EDT,M3.2.0,M11.1.0",
++      "2024-11-03T06:00:00Z",
++      "2024-11-03 01:00:00.000000000 -0500",
++    ],
++    [
++      "AEST-10AEDT,M10.1.0,M4.1.0/3",
++      "2024-01-15T09:17:14.764Z",
++      "2024-01-15 20:17:14.764000000 +1100",
++    ],
++    [
++      "AEST-10AEDT,M10.1.0,M4.1.0/3",
++      "2024-07-15T09:17:14.764Z",
++      "2024-07-15 19:17:14.764000000 +1000",
++    ],
++    ["EST5", "2024-07-15T09:17:14.764Z", "2024-07-15 04:17:14.764000000 -0500"],
++    [
++      "<+0530>-5:30",
++      "2024-01-15T09:17:14.764Z",
++      "2024-01-15 14:47:14.764000000 +0530",
++    ],
++    [
++      "<XST>-0:00:30",
++      "2024-01-15T09:17:14.764Z",
++      "2024-01-15 09:17:44.764000000 +0000",
++    ],
++    [
++      "<XST>0:00:30",
++      "2024-01-15T09:17:14.764Z",
++      "2024-01-15 09:16:44.764000000 -0000",
++    ],
++    [
++      "<+053030>-5:30:30",
++      "2024-01-15T09:17:14.764Z",
++      "2024-01-15 14:47:44.764000000 +0530",
++    ],
++    [
++      "<-053030>5:30:30",
++      "2024-01-15T09:17:14.764Z",
++      "2024-01-15 03:46:44.764000000 -0530",
++    ],
++    [
++      "XST-24",
++      "2024-01-15T09:17:14.764Z",
++      "2024-01-16 09:17:14.764000000 +2400",
++    ],
++  ])("reads TZ=%s at %s", async (tz, mtime, expected) => {
++    const env = new Bash({
++      files: { "/f": { content: "", mtime: new Date(mtime) } },
++      env: { TZ: tz },
++    });
++    const result = await env.exec("stat -c '%y' /f");
++    expect(result.stdout).toBe(`${expected}\n`);
++    expect(result.stderr).toBe("");
++    expect(result.exitCode).toBe(0);
++  });
++});
++
++describe("stat -c work limits", () => {
++  it("charges the FORMAT scan against the loop limit", async () => {
++    const env = new Bash({
++      files: { "/test.txt": "hello" },
++      executionLimits: { maxLoopIterations: 100 },
++    });
++    const result = await env.exec(`stat -c "%${"-".repeat(200)}s" /test.txt`);
++    expect(result.stdout).toBe("");
++    expect(result.stderr).toContain("stat: format work limit exceeded (100)");
++    expect(result.exitCode).toBe(126);
++  });
++});
+diff --git a/packages/just-bash/src/commands/stat/stat.ts b/packages/just-bash/src/commands/stat/stat.ts
+index ed0f1bc..1585ebc 100644
+--- a/packages/just-bash/src/commands/stat/stat.ts
++++ b/packages/just-bash/src/commands/stat/stat.ts
+@@ -9,6 +9,8 @@ import type {
+ import { parseArgs } from "../../utils/args.js";
+ import { formatMode } from "../format-mode.js";
+ import { hasHelpFlag, showHelp } from "../help.js";
++import { resolveTimezoneAt } from "../posix-timezone.js";
++import { formatStrftime } from "../printf/strftime.js";
+ 
+ const statHelp = {
+   name: "stat",
+@@ -18,12 +20,416 @@ const statHelp = {
+     "-c FORMAT   use the specified FORMAT instead of the default",
+     "    --help  display this help and exit",
+   ],
++  notes: [
++    "FORMAT directives: %a %A %f %F %g %G %n %N %s %u %U, the modification",
++    "times %y and %Y, %w and %W for a birth time nothing records, and %%",
++    "for a literal percent. A directive naming something this filesystem",
++    "does not record, access and change times among them, prints '?', the",
++    "same as an unknown directive.",
++  ],
+ };
+ 
+ const argDefs = {
+   format: { short: "c", type: "string" as const },
+ };
+ 
++const NANOSECONDS_PER_MILLISECOND = 1_000_000;
++
++/**
++ * A timestamp in GNU's `%y` form: `2024-01-15 09:17:14.764000000 +0000`.
++ * The filesystem stores milliseconds, so the last six digits are always zero.
++ *
++ * `$TZ` is read as a zone Intl accepts, or as a POSIX TZ string resolved to
++ * the offset it puts in effect at `when`, and as UTC otherwise, as glibc does
++ * for a value it cannot parse. No `$TZ` is UTC, as in `date`, so the host
++ * zone never leaks unless the caller opts in.
++ */
++function formatTimestamp(when: Date, tz: string | undefined): string {
++  // The two formats below have a fixed, short output, so they get their own
++  // small limit: charging them against the output limit would fail a FORMAT
++  // like `%.2y` whose truncated output fits.
++  const limits = { maxOperations: 64, maxOutputBytes: 64 };
++  const resolved = (tz && resolveTimezoneAt(tz, when.getTime())) || {
++    zone: "UTC",
++  };
++  const nanoseconds = String(
++    when.getMilliseconds() * NANOSECONDS_PER_MILLISECOND,
++  ).padStart(9, "0");
++  const seconds = Math.floor(when.getTime() / 1000);
++  if ("zone" in resolved) {
++    const wall = formatStrftime(
++      "%Y-%m-%d %H:%M:%S",
++      seconds,
++      resolved.zone,
++      limits,
++    );
++    const offset = formatStrftime("%z", seconds, resolved.zone, limits);
++    return `${wall}.${nanoseconds} ${offset}`;
++  }
++  // A POSIX offset is applied by hand: the wall clock is the UTC one shifted
++  // by it, and `%z` shows it in whole minutes, truncated as glibc does.
++  const { offsetSeconds } = resolved;
++  const wall = formatStrftime(
++    "%Y-%m-%d %H:%M:%S",
++    seconds + offsetSeconds,
++    "UTC",
++    limits,
++  );
++  const minutes = Math.trunc(Math.abs(offsetSeconds) / 60);
++  const offset = `${offsetSeconds < 0 ? "-" : "+"}${String(Math.floor(minutes / 60)).padStart(2, "0")}${String(minutes % 60).padStart(2, "0")}`;
++  return `${wall}.${nanoseconds} ${offset}`;
++}
++
++/**
++ * What a directive resolves to, typed by the printf conversion GNU stat
++ * formats it with: `%s` for text, `%u`, `%o` and `%x` for numbers, and its
++ * own `%f`-like rendering for seconds since the epoch.
++ */
++type StatValue =
++  | { kind: "string"; text: string }
++  | { kind: "uint" | "octal" | "hex"; value: number }
++  | { kind: "epoch"; ms: number };
++
++/** `%[flags][width][.precision]`, the part of a directive before its letter. */
++interface DirectiveSpec {
++  flags: string;
++  width: number | null;
++  /** Null without a `.`, the empty string for a `.` with no digits. */
++  precision: string | null;
++}
++
++/** GNU stat's printf flags, and the subset each conversion keeps. */
++const PRINTF_FLAGS = "'-+ #0I";
++const STRING_FLAGS = "-";
++const UINT_FLAGS = "'-0";
++const BASE_FLAGS = "-#0";
++const INT_FLAGS = "'-+ 0";
++
++class InvalidDirectiveError extends Error {
++  constructor(
++    message: string,
++    /** What FORMAT printed before the directive GNU rejects. */
++    readonly output: string,
++  ) {
++    super(message);
++  }
++}
++
++function keepFlags(flags: string, allowed: string): string {
++  return [...flags].filter((flag) => allowed.includes(flag)).join("");
++}
++
++/**
++ * Pad `text` to `width` with `fill`, on the right when `left` is set. Throws
++ * the output limit rather than allocating a width the output could not hold.
++ */
++function pad(
++  text: string,
++  width: number,
++  fill: string,
++  left: boolean,
++  maxOutputBytes: number,
++): string {
++  if (text.length >= width) return text;
++  if (width > maxOutputBytes) {
++    throw new ExecutionLimitError(
++      `stat: output size limit exceeded (${maxOutputBytes} bytes)`,
++      "output_size",
++    );
++  }
++  // @banned-pattern-ignore: width is bounded by maxOutputBytes directly above
++  const padding = fill.repeat(width - text.length);
++  return left ? text + padding : padding + text;
++}
++
++/**
++ * The longest prefix of `text` that fits in `bytes` UTF-8 bytes. C printf
++ * would cut a multibyte character in half; a string cannot hold half of one,
++ * so the whole character is dropped instead.
++ */
++function truncateToBytes(text: string, bytes: number): string {
++  let used = 0;
++  let end = 0;
++  for (const char of text) {
++    used += utf8ByteLength(char);
++    if (used > bytes) break;
++    end += char.length;
++  }
++  return text.slice(0, end);
++}
++
++/** C printf's integer conversion: precision as minimum digits, then width. */
++function formatInteger(
++  digits: string,
++  sign: string,
++  prefix: string,
++  flags: string,
++  width: number | null,
++  precision: number | null,
++  maxOutputBytes: number,
++): string {
++  let body = digits;
++  if (precision !== null) {
++    body =
++      precision === 0 && digits === "0"
++        ? ""
++        : pad(digits, precision, "0", false, maxOutputBytes);
++  }
++  if (flags.includes("#") && prefix === "0" && !body.startsWith("0")) {
++    body = `0${body}`;
++  }
++  const lead = sign + (prefix === "0" ? "" : prefix);
++  if (width === null) return lead + body;
++  if (flags.includes("-")) {
++    return pad(lead + body, width, " ", true, maxOutputBytes);
++  }
++  if (flags.includes("0") && precision === null) {
++    return (
++      lead +
++      pad(body, Math.max(width - lead.length, 0), "0", false, maxOutputBytes)
++    );
++  }
++  return pad(lead + body, width, " ", false, maxOutputBytes);
++}
++
++function precisionDigits(precision: string | null): number | null {
++  return precision === null ? null : Number(precision || "0");
++}
++
++/** GNU's `out_int`: a signed decimal, with `+` and space flags honored. */
++function formatSigned(
++  value: number,
++  flags: string,
++  width: number | null,
++  maxOutputBytes: number,
++  negative = value < 0,
++): string {
++  const kept = keepFlags(flags, INT_FLAGS);
++  let sign = "";
++  if (negative) sign = "-";
++  else if (kept.includes("+")) sign = "+";
++  else if (kept.includes(" ")) sign = " ";
++  return formatInteger(
++    String(Math.abs(value)),
++    sign,
++    "",
++    kept,
++    width,
++    null,
++    maxOutputBytes,
++  );
++}
++
++/**
++ * GNU's `out_epoch_sec`: seconds since the epoch, with a precision printing
++ * that many fractional digits (nine for a bare `.`) and a width covering the
++ * whole number, fraction included.
++ */
++function formatEpoch(
++  ms: number,
++  spec: DirectiveSpec,
++  maxOutputBytes: number,
++): string {
++  let seconds = Math.floor(ms / 1000);
++  const nanoseconds = (ms - seconds * 1000) * NANOSECONDS_PER_MILLISECOND;
++  if (spec.precision === null) {
++    return formatSigned(seconds, spec.flags, spec.width, maxOutputBytes);
++  }
++  const precision = Math.min(
++    spec.precision === "" ? 9 : Number(spec.precision),
++    maxOutputBytes + 1,
++  );
++  let intFlags = spec.flags;
++  let intWidth = spec.width;
++  let width = 0;
++  if (precision > 0 && spec.width !== null) {
++    width = spec.width;
++    if (width > 1) {
++      intWidth = null;
++      const widthBeforePoint = width - 1;
++      const integerWidth = widthBeforePoint - precision;
++      if (widthBeforePoint > 1 && integerWidth > 1) {
++        // A `-` flag pads the fraction on the right instead.
++        const fractionLeft = spec.flags.includes("-");
++        intFlags = spec.flags.replaceAll("-", "");
++        intWidth = fractionLeft ? null : integerWidth;
++      }
++    }
++  }
++  const shown = Math.min(precision, 9);
++  const divisor = 10 ** (9 - shown);
++  let fraction = Math.floor(nanoseconds / divisor);
++  let minusZero = false;
++  if (seconds < 0 && nanoseconds !== 0) {
++    // Print a negative time as a negative number, not floor plus fraction.
++    fraction = 10 ** shown - fraction - (nanoseconds % divisor !== 0 ? 1 : 0);
++    if (fraction !== 0) seconds += 1;
++    minusZero = seconds === 0;
++  }
++  const integer = formatSigned(
++    seconds,
++    intFlags,
++    intWidth,
++    maxOutputBytes,
++    minusZero || seconds < 0,
++  );
++  if (precision === 0) return integer;
++  const trailingZeros = pad("", precision - shown, "0", false, maxOutputBytes);
++  const trailingWidth =
++    integer.length < width && 1 < width - integer.length
++      ? width - integer.length - 1 - shown
++      : 0;
++  // @banned-pattern-ignore: shown is at most 9
++  const digits = String(fraction).padStart(shown, "0");
++  return `${integer}.${digits}${pad(
++    trailingZeros,
++    Math.abs(trailingWidth),
++    " ",
++    true,
++    maxOutputBytes,
++  )}`;
++}
++
++/** Render `value` the way GNU stat's printf call for its kind would. */
++function formatValue(
++  value: StatValue,
++  spec: DirectiveSpec,
++  maxOutputBytes: number,
++): string {
++  switch (value.kind) {
++    case "string": {
++      // C printf counts a string's precision and width in bytes.
++      const precision = precisionDigits(spec.precision);
++      const text =
++        precision === null
++          ? value.text
++          : truncateToBytes(value.text, precision);
++      if (spec.width === null) return text;
++      const left = keepFlags(spec.flags, STRING_FLAGS).includes("-");
++      const multibyteExtra = utf8ByteLength(text) - text.length;
++      return pad(text, spec.width - multibyteExtra, " ", left, maxOutputBytes);
++    }
++    case "uint":
++      return formatInteger(
++        String(value.value),
++        "",
++        "",
++        keepFlags(spec.flags, UINT_FLAGS),
++        spec.width,
++        precisionDigits(spec.precision),
++        maxOutputBytes,
++      );
++    case "octal":
++    case "hex": {
++      const octal = value.kind === "octal";
++      const flags = keepFlags(spec.flags, BASE_FLAGS);
++      let prefix = "";
++      if (octal) prefix = "0";
++      else if (flags.includes("#") && value.value !== 0) prefix = "0x";
++      return formatInteger(
++        value.value.toString(octal ? 8 : 16),
++        "",
++        prefix,
++        flags,
++        spec.width,
++        precisionDigits(spec.precision),
++        maxOutputBytes,
++      );
++    }
++    case "epoch":
++      return formatEpoch(value.ms, spec, maxOutputBytes);
++  }
++}
++
++/**
++ * Expand a `-c` FORMAT: `%`, then any of GNU's printf flags (`' - + space #
++ * 0 I`), an optional width, an optional `.precision`, and a directive. Each
++ * conversion keeps only the flags GNU passes to its printf call. A directive
++ * with no value prints a bare `?`, as GNU prints an unknown one, rather than
++ * reaching the caller as itself, which reads as output rather than as a gap.
++ *
++ * `resolve` is asked only for the directives a FORMAT actually names, so a
++ * value that costs something to build is not built for a format that does not
++ * use it.
++ *
++ * Throws InvalidDirectiveError, carrying the output so far, for a `%` with a
++ * flag, width or precision that is followed by `%` or by nothing, as GNU
++ * rejects it.
++ */
++function expandFormat(
++  format: string,
++  resolve: (directive: string) => StatValue | undefined,
++  maxOutputBytes: number,
++): string {
++  let out = "";
++  let index = 0;
++  while (index < format.length) {
++    if (format[index] !== "%") {
++      out += format[index];
++      index++;
++    } else {
++      let cursor = index + 1;
++      let flags = "";
++      while (cursor < format.length && PRINTF_FLAGS.includes(format[cursor])) {
++        flags += format[cursor];
++        cursor++;
++      }
++      let width = "";
++      while (format[cursor] >= "0" && format[cursor] <= "9") {
++        width += format[cursor];
++        cursor++;
++      }
++      let precision: string | null = null;
++      if (format[cursor] === ".") {
++        precision = "";
++        cursor++;
++        while (format[cursor] >= "0" && format[cursor] <= "9") {
++          precision += format[cursor];
++          cursor++;
++        }
++      }
++      const directive = format[cursor];
++      if (directive === undefined || directive === "%") {
++        if (cursor > index + 1) {
++          throw new InvalidDirectiveError(
++            `stat: '${format.slice(index, cursor + 1)}': invalid directive\n`,
++            out,
++          );
++        }
++        out += "%";
++        index = cursor + 1;
++      } else {
++        const value = resolve(directive);
++        const spec: DirectiveSpec = {
++          flags,
++          // A width beyond the output limit is clamped just past it, so the
++          // limit is reported instead of the width being parsed exactly.
++          width:
++            width === ""
++              ? null
++              : Math.min(Number.parseInt(width, 10), maxOutputBytes + 1),
++          precision:
++            precision === null || precision === ""
++              ? precision
++              : String(
++                  Math.min(Number.parseInt(precision, 10), maxOutputBytes + 1),
++                ),
++        };
++        out +=
++          value === undefined ? "?" : formatValue(value, spec, maxOutputBytes);
++        index = cursor + 1;
++      }
++    }
++    if (out.length > maxOutputBytes) {
++      throw new ExecutionLimitError(
++        `stat: output size limit exceeded (${maxOutputBytes} bytes)`,
++        "output_size",
++      );
++    }
++  }
++  return out;
++}
++
+ export const statCommand: RuntimeCommand = {
+   name: "stat",
+ 
+@@ -57,6 +463,7 @@ export const statCommand: RuntimeCommand = {
+       ctx.limits.maxOutputSize,
+       ctx.limits.maxStringLength,
+     );
++    const timezone = ctx.env.get("TZ");
+     const appendStdout = (value: string): void => {
+       const valueBytes = utf8ByteLength(value);
+       if (valueBytes > maxOutputBytes - stdoutBytes) {
+@@ -77,24 +484,75 @@ export const statCommand: RuntimeCommand = {
+ 
+         if (format) {
+           // Handle custom format
+-          const modeOctal = stat.mode.toString(8);
+-          const modeStr = formatMode(stat.mode, stat.isDirectory);
+-          const replacements = new Map<string, string>([
+-            ["%n", file],
+-            ["%N", `'${file}'`],
+-            ["%s", String(stat.size)],
+-            ["%F", stat.isDirectory ? "directory" : "regular file"],
+-            ["%a", modeOctal],
+-            ["%A", modeStr],
+-            ["%u", "1000"],
+-            ["%U", "user"],
+-            ["%g", "1000"],
+-            ["%G", "group"],
+-          ]);
+-          const output = format.replace(/%[nNsFaAuUgG]/g, (directive) => {
+-            return replacements.get(directive) ?? directive;
++          const text = (value: string): StatValue => ({
++            kind: "string",
++            text: value,
+           });
+-          appendStdout(`${output}\n`);
++          const mtime = stat.mtime.getTime();
++          const values = new Map<string, StatValue>([
++            ["n", text(file)],
++            // Quoted for a shell, with an embedded `'` closed, escaped and
++            // reopened, so the result is safe to paste back as one word.
++            ["N", text(`'${file.replaceAll("'", "'\\''")}'`)],
++            ["s", { kind: "uint", value: stat.size }],
++            ["F", text(stat.isDirectory ? "directory" : "regular file")],
++            ["a", { kind: "octal", value: stat.mode & 0o7777 }],
++            ["A", text(formatMode(stat.mode, stat.isDirectory))],
++            // The type bits are composed rather than read off `mode`, which
++            // carries them on some filesystems and not others, the same
++            // reason `formatMode` is passed `isDirectory` separately.
++            [
++              "f",
++              {
++                kind: "hex",
++                value:
++                  (stat.isDirectory ? 0o040000 : 0o100000) |
++                  (stat.mode & 0o7777),
++              },
++            ],
++            ["u", { kind: "uint", value: 1000 }],
++            ["U", text("user")],
++            ["g", { kind: "uint", value: 1000 }],
++            ["G", text("group")],
++            ["Y", { kind: "epoch", ms: mtime }],
++            // Birth time is not recorded, which GNU renders as `-` and `0`.
++            // Access and change times are not either, and they are left to
++            // the `?` every unanswerable directive gets: reporting the
++            // modification time for them would be a plausible wrong answer
++            // on a filesystem where the three genuinely differ.
++            ["w", text("-")],
++            ["W", { kind: "epoch", ms: 0 }],
++          ]);
++          // Formatted on demand, so a FORMAT that names no wall clock does
++          // not pay for one, and cannot fail a limit its own output fits.
++          let wallClock: StatValue | undefined;
++          const resolve = (directive: string) => {
++            if (directive !== "y") return values.get(directive);
++            if (wallClock === undefined) {
++              wallClock = text(formatTimestamp(stat.mtime, timezone));
++            }
++            return wallClock;
++          };
++          // Scanning FORMAT is linear in its length, so each expansion is
++          // charged that length against the loop limit and the work budget.
++          if (format.length > ctx.limits.maxLoopIterations) {
++            throw new ExecutionLimitError(
++              `stat: format work limit exceeded (${ctx.limits.maxLoopIterations})`,
++              "iterations",
++            );
++          }
++          ctx.executionScope?.consumeWork(format.length, "stat format");
++          let expanded: string;
++          try {
++            expanded = expandFormat(format, resolve, maxOutputBytes);
++          } catch (error) {
++            if (!(error instanceof InvalidDirectiveError)) throw error;
++            // GNU stops at the first invalid directive, after printing the
++            // part of FORMAT before it.
++            appendStdout(error.output);
++            return { stdout, stderr: stderr + error.message, exitCode: 1 };
++          }
++          appendStdout(`${expanded}\n`);
+         } else {
+           // Default format
+           const modeOctal = stat.mode.toString(8).padStart(4, "0");
+diff --git a/packages/just-bash/src/comparison-tests/README.md b/packages/just-bash/src/comparison-tests/README.md
+index 287f26c..cdcf8f0 100644
+--- a/packages/just-bash/src/comparison-tests/README.md
++++ b/packages/just-bash/src/comparison-tests/README.md
+@@ -142,6 +142,7 @@ Currently locked fixtures:
+ - `rg-grep-tool.comparison.test.ts` - All fixtures use the version-pinned ripgrep 15.2.0 oracle, which CI does not install
+ - `ls -R` - Uses Linux-style output with ".:" header
+ - `cat -n` with multiple files - Uses continuous line numbering (Linux behavior)
++- `stat -c` - GNU-only flag, recorded from GNU coreutils 9.12 (`gstat` on PATH as `stat`, `LC_ALL=C`)
+ 
+ ## API Reference
+ 
+diff --git a/packages/just-bash/src/comparison-tests/fixtures/stat-format.comparison.fixtures.json b/packages/just-bash/src/comparison-tests/fixtures/stat-format.comparison.fixtures.json
+new file mode 100644
+index 0000000..7988386
+--- /dev/null
++++ b/packages/just-bash/src/comparison-tests/fixtures/stat-format.comparison.fixtures.json
+@@ -0,0 +1,92 @@
++{
++  "21c8d87f478bc5d2": {
++    "command": "stat -c '%#a %#f [%#6a] [%-#8a] [%+5s] [% 5s] [%05s] [%-5n]' file.txt",
++    "files": {
++      "file.txt": "hello world"
++    },
++    "stdout": "0644 0x81a4 [  0644] [0644    ] [   11] [   11] [00011] [file.txt]\n",
++    "stderr": "",
++    "exitCode": 0,
++    "locked": true
++  },
++  "261ac1f4f95deac0": {
++    "command": "stat -c '%a %A %f %F' dir",
++    "files": {
++      "dir/file.txt": "hello"
++    },
++    "stdout": "755 drwxr-xr-x 41ed directory\n",
++    "stderr": "",
++    "exitCode": 0,
++    "locked": true
++  },
++  "3f80a7ac54252783": {
++    "command": "stat -c '[%.4s] [%10.4n] [%.2n] [%.F]' file.txt",
++    "files": {
++      "file.txt": "hello world"
++    },
++    "stdout": "[0011] [      file] [fi] []\n",
++    "stderr": "",
++    "exitCode": 0,
++    "locked": true
++  },
++  "677edb3d0ea90e66": {
++    "command": "stat -c '%a %A %f %F' file.txt",
++    "files": {
++      "file.txt": "hello world"
++    },
++    "stdout": "644 -rw-r--r-- 81a4 regular file\n",
++    "stderr": "",
++    "exitCode": 0,
++    "locked": true
++  },
++  "7dc0770658668bc8": {
++    "command": "stat -c 'pct=%% unknown=%q' file.txt",
++    "files": {
++      "file.txt": "hello world"
++    },
++    "stdout": "pct=% unknown=?\n",
++    "stderr": "",
++    "exitCode": 0,
++    "locked": true
++  },
++  "95d40abb10093e5d": {
++    "command": "stat -c 'trailing %' file.txt",
++    "files": {
++      "file.txt": "hello world"
++    },
++    "stdout": "trailing %\n",
++    "stderr": "",
++    "exitCode": 0,
++    "locked": true
++  },
++  "99a4f5c8091a2e87": {
++    "command": "stat -c 'a%5%b' file.txt",
++    "files": {
++      "file.txt": "hello world"
++    },
++    "stdout": "a",
++    "stderr": "stat: '%5%': invalid directive\n",
++    "exitCode": 1,
++    "locked": true
++  },
++  "e8e4c22a3cc233f0": {
++    "command": "stat -c '[%5s][%-5s]' file.txt",
++    "files": {
++      "file.txt": "hello world"
++    },
++    "stdout": "[   11][11   ]\n",
++    "stderr": "",
++    "exitCode": 0,
++    "locked": true
++  },
++  "f7d7b188bd421f71": {
++    "command": "stat -c '%s' file.txt",
++    "files": {
++      "file.txt": "hello world"
++    },
++    "stdout": "11\n",
++    "stderr": "",
++    "exitCode": 0,
++    "locked": true
++  }
++}
+diff --git a/packages/just-bash/src/comparison-tests/stat-format.comparison.test.ts b/packages/just-bash/src/comparison-tests/stat-format.comparison.test.ts
+new file mode 100644
+index 0000000..f5b66d1
+--- /dev/null
++++ b/packages/just-bash/src/comparison-tests/stat-format.comparison.test.ts
+@@ -0,0 +1,79 @@
++import { afterEach, beforeEach, describe, it } from "vitest";
++import {
++  cleanupTestDir,
++  compareOutputs,
++  createTestDir,
++  setupFiles,
++} from "./fixture-runner.js";
++
++/**
++ * `stat -c` is GNU-only, and a macOS recording runs BSD `stat`, so these
++ * fixtures were recorded from GNU coreutils 9.12 (Homebrew's `gstat`, put on
++ * PATH as `stat`, under `LC_ALL=C`) and locked. Timestamp directives are left
++ * out: they cannot be compared against a recording. They are covered in
++ * `commands/stat/stat.format.test.ts`.
++ */
++describe("stat -c - Real Bash Comparison", () => {
++  let testDir: string;
++
++  beforeEach(async () => {
++    testDir = await createTestDir();
++  });
++
++  afterEach(async () => {
++    await cleanupTestDir(testDir);
++  });
++
++  it("prints the size", async () => {
++    const env = await setupFiles(testDir, { "file.txt": "hello world" });
++    await compareOutputs(env, testDir, "stat -c '%s' file.txt");
++  });
++
++  it("prints mode and type for a file", async () => {
++    const env = await setupFiles(testDir, { "file.txt": "hello world" });
++    await compareOutputs(env, testDir, "stat -c '%a %A %f %F' file.txt");
++  });
++
++  it("prints mode and type for a directory", async () => {
++    const env = await setupFiles(testDir, { "dir/file.txt": "hello" });
++    await compareOutputs(env, testDir, "stat -c '%a %A %f %F' dir");
++  });
++
++  it("prints a literal percent, and ? for an unknown directive", async () => {
++    const env = await setupFiles(testDir, { "file.txt": "hello world" });
++    await compareOutputs(env, testDir, "stat -c 'pct=%% unknown=%q' file.txt");
++  });
++
++  it("pads a directive to a width, on either side", async () => {
++    const env = await setupFiles(testDir, { "file.txt": "hello world" });
++    await compareOutputs(env, testDir, "stat -c '[%5s][%-5s]' file.txt");
++  });
++
++  it("honors printf flags", async () => {
++    const env = await setupFiles(testDir, { "file.txt": "hello world" });
++    await compareOutputs(
++      env,
++      testDir,
++      "stat -c '%#a %#f [%#6a] [%-#8a] [%+5s] [% 5s] [%05s] [%-5n]' file.txt",
++    );
++  });
++
++  it("honors a precision", async () => {
++    const env = await setupFiles(testDir, { "file.txt": "hello world" });
++    await compareOutputs(
++      env,
++      testDir,
++      "stat -c '[%.4s] [%10.4n] [%.2n] [%.F]' file.txt",
++    );
++  });
++
++  it("rejects a flag or width on a percent", async () => {
++    const env = await setupFiles(testDir, { "file.txt": "hello world" });
++    await compareOutputs(env, testDir, "stat -c 'a%5%b' file.txt");
++  });
++
++  it("prints a percent that runs off the end of FORMAT as itself", async () => {
++    const env = await setupFiles(testDir, { "file.txt": "hello world" });
++    await compareOutputs(env, testDir, "stat -c 'trailing %' file.txt");
++  });
++});

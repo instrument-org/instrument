@@ -1,8 +1,8 @@
 diff --git a/packages/just-bash/src/Bash.ts b/packages/just-bash/src/Bash.ts
-index 723b5cb..f555308 100644
+index 2104fe4..873aa3c 100644
 --- a/packages/just-bash/src/Bash.ts
 +++ b/packages/just-bash/src/Bash.ts
-@@ -604,6 +604,7 @@ export class Bash {
+@@ -624,6 +624,7 @@ export class Bash {
        trusted,
        internalIsExtension: isExtension,
        internalOriginalCommand: originalCommand,
@@ -23,7 +23,7 @@ index fb5ac40..c250b0f 100644
    RegisteredCommandPath,
    ResolvedCommandContext,
 diff --git a/packages/just-bash/src/interpreter/builtin-dispatch.ts b/packages/just-bash/src/interpreter/builtin-dispatch.ts
-index 037ab74..c814ae6 100644
+index 1840356..6d2c07c 100644
 --- a/packages/just-bash/src/interpreter/builtin-dispatch.ts
 +++ b/packages/just-bash/src/interpreter/builtin-dispatch.ts
 @@ -66,6 +66,7 @@ import {
@@ -34,7 +34,7 @@ index 037ab74..c814ae6 100644
  import { setArrayElement } from "./helpers/array.js";
  import { getErrorMessage } from "./helpers/errors.js";
  import { resolveNamerefForAssignment } from "./helpers/nameref.js";
-@@ -811,6 +812,8 @@ export async function executeExternalCommand(
+@@ -836,6 +837,8 @@ export async function executeExternalCommand(
    stdinConnected = false,
  ): Promise<ExecResult> {
    const { ctx, buildExportedEnv, executeUserScript } = dispatchCtx;
@@ -43,7 +43,7 @@ index 037ab74..c814ae6 100644
  
    // External commands - resolve via PATH
    // For command -p, use default PATH /usr/bin:/bin instead of $PATH
-@@ -839,6 +842,24 @@ export async function executeExternalCommand(
+@@ -864,6 +867,24 @@ export async function executeExternalCommand(
      // not_found error
      return failure(`bash: ${commandName}: No such file or directory\n`, 127);
    }
@@ -68,7 +68,7 @@ index 037ab74..c814ae6 100644
    // Handle user scripts (executable files without registered command handlers)
    if ("script" in resolved) {
      // Add to hash table for PATH caching (only for non-path commands)
-@@ -951,6 +972,8 @@ export async function executeExternalCommand(
+@@ -975,6 +996,8 @@ export async function executeExternalCommand(
      // arrive as no bytes, and a command that reads stdin only when it has one
      // (ripgrep, which otherwise walks the directory) needs the distinction.
      stdinConnected,
@@ -77,7 +77,7 @@ index 037ab74..c814ae6 100644
      limits: ctx.limits,
      executionScope: cmd.internalIsExtension
        ? createCommandExecutionBudget(ctx.executionScope)
-@@ -1047,6 +1070,16 @@ export async function executeExternalCommand(
+@@ -1071,6 +1094,16 @@ export async function executeExternalCommand(
        ? // Trusted host-extension commands may opt in to unrestricted globals.
          await DefenseInDepthBox.runTrustedAsync(runBoundedCommand)
        : await runBoundedCommand();
@@ -107,7 +107,7 @@ index 7008371..f942c42 100644
      },
      path,
 diff --git a/packages/just-bash/src/interpreter/interpreter.ts b/packages/just-bash/src/interpreter/interpreter.ts
-index 157f0cc..8dee7d8 100644
+index 6512990..631b47a 100644
 --- a/packages/just-bash/src/interpreter/interpreter.ts
 +++ b/packages/just-bash/src/interpreter/interpreter.ts
 @@ -16,6 +16,7 @@ import type {
@@ -165,7 +165,7 @@ index 157f0cc..8dee7d8 100644
  import {
    markProcessSubstitutions,
    releaseProcessSubstitutions,
-@@ -667,6 +706,24 @@ export class Interpreter {
+@@ -670,6 +709,24 @@ export class Interpreter {
      stdinClosed: boolean,
      onTransaction: (transaction: RedirectionTransaction) => void,
    ): Promise<ExecResult> {
@@ -190,7 +190,7 @@ index 157f0cc..8dee7d8 100644
      // Update currentLine for $LINENO
      if (node.line !== undefined) {
        this.ctx.state.currentLine = node.line;
-@@ -1003,6 +1060,10 @@ export class Interpreter {
+@@ -1010,6 +1067,10 @@ export class Interpreter {
      let controlFlowError: BreakError | ContinueError | null = null;
  
      try {
@@ -201,7 +201,7 @@ index 157f0cc..8dee7d8 100644
        cmdResult = await this.runCommand(
          commandName,
          args,
-@@ -1053,6 +1114,21 @@ export class Interpreter {
+@@ -1060,6 +1121,21 @@ export class Interpreter {
        cmdResult.internalProducerOmitsShellPrefix,
      );
      transaction.finish();
@@ -223,8 +223,8 @@ index 157f0cc..8dee7d8 100644
  
      // If we caught a break/continue error, re-throw it after applying redirections
      if (controlFlowError) {
-@@ -1142,6 +1218,21 @@ export class Interpreter {
-     stdinRedirected = false,
+@@ -1151,6 +1227,21 @@ export class Interpreter {
+     stdinUnavailable = false,
      stdinConnected = false,
    ): Promise<ExecResult> {
 +    // A builtin or function reads stdin as bytes and writes stdout as bytes;
@@ -244,7 +244,7 @@ index 157f0cc..8dee7d8 100644
 +    }
      const dispatchCtx: BuiltinDispatchContext = {
        ctx: this.ctx,
-       runCommand: (name, a, qa, s, sf, udp, ssf, sr, sc) =>
+       runCommand: (name, a, qa, s, sf, udp, ssf, sr, sp, sd, sc) =>
 diff --git a/packages/just-bash/src/interpreter/pipeline-execution.ts b/packages/just-bash/src/interpreter/pipeline-execution.ts
 index 61df695..1734bab 100644
 --- a/packages/just-bash/src/interpreter/pipeline-execution.ts
@@ -403,7 +403,7 @@ index 61df695..1734bab 100644
  
    // Merge stderr from all non-last pipeline commands into the final result.
    // In bash, stderr from each pipeline command goes to the terminal (parent),
-diff --git a/b/packages/just-bash/src/interpreter/pipeline-handoff.test.ts b/packages/just-bash/src/interpreter/pipeline-handoff.test.ts
+diff --git a/packages/just-bash/src/interpreter/pipeline-handoff.test.ts b/packages/just-bash/src/interpreter/pipeline-handoff.test.ts
 new file mode 100644
 index 0000000..d5e8cf9
 --- /dev/null
@@ -537,10 +537,10 @@ index 0000000..d5e8cf9
 +  });
 +});
 diff --git a/packages/just-bash/src/interpreter/redirections.ts b/packages/just-bash/src/interpreter/redirections.ts
-index 455fab0..95390c8 100644
+index 0a68191..c735dec 100644
 --- a/packages/just-bash/src/interpreter/redirections.ts
 +++ b/packages/just-bash/src/interpreter/redirections.ts
-@@ -1452,6 +1452,10 @@ export async function applyRedirections(
+@@ -1427,6 +1427,10 @@ export async function applyRedirections(
    if (result.internalPipeStatusOverride) {
      finalResult.internalPipeStatusOverride = result.internalPipeStatusOverride;
    }
@@ -549,10 +549,10 @@ index 455fab0..95390c8 100644
 +    finalResult.pipeHandoff = result.pipeHandoff;
 +  }
    const hasOutputRedirection =
-     redirections.length > 0 ||
+     hasRedirections ||
      ctx.state.fileDescriptors?.has(1) === true ||
 diff --git a/packages/just-bash/src/interpreter/types.ts b/packages/just-bash/src/interpreter/types.ts
-index 01af56a..fa19ab2 100644
+index 9ea0a48..fce3130 100644
 --- a/packages/just-bash/src/interpreter/types.ts
 +++ b/packages/just-bash/src/interpreter/types.ts
 @@ -18,6 +18,7 @@ import type {
@@ -580,7 +580,7 @@ index 01af56a..fa19ab2 100644
    fileDescriptors?: Map<number, string>;
    /**
 diff --git a/packages/just-bash/src/types.ts b/packages/just-bash/src/types.ts
-index e0e5cb4..bbccf13 100644
+index 726da4b..139fb8c 100644
 --- a/packages/just-bash/src/types.ts
 +++ b/packages/just-bash/src/types.ts
 @@ -12,6 +12,28 @@ export interface FeatureCoverageWriter {
@@ -625,7 +625,7 @@ index e0e5cb4..bbccf13 100644
    /**
     * Bytes in the current result that have already been charged to the shared
     * execution output budget. Interpreter plumbing must preserve this when it
-@@ -192,6 +220,18 @@ export interface RuntimeCommandContext {
+@@ -207,6 +235,18 @@ export interface RuntimeCommandContext {
     * reads this rather than the byte count.
     */
    stdinConnected?: boolean;
@@ -644,7 +644,7 @@ index e0e5cb4..bbccf13 100644
    /**
     * Execution limits configuration.
     * Fully resolved by Bash before a command is invoked.
-@@ -316,6 +356,13 @@ export interface Command {
+@@ -331,6 +371,13 @@ export interface Command {
    trusted?: boolean;
    /** @internal Marks host extensions that receive a least-authority budget. */
    internalIsExtension?: boolean;

@@ -1,4 +1,5 @@
 diff --git a/packages/just-bash/src/commands/tee/tee.test.ts b/packages/just-bash/src/commands/tee/tee.test.ts
+index 07efb8c..dd66ab5 100644
 --- a/packages/just-bash/src/commands/tee/tee.test.ts
 +++ b/packages/just-bash/src/commands/tee/tee.test.ts
 @@ -1,5 +1,6 @@
@@ -8,11 +9,10 @@ diff --git a/packages/just-bash/src/commands/tee/tee.test.ts b/packages/just-bas
  
  describe("tee command", () => {
    it("should pass through stdin to stdout", async () => {
-@@ -52,5 +53,15 @@
-     expect(result.stdout).toContain("tee");
+@@ -53,4 +54,14 @@ describe("tee command", () => {
      expect(result.stdout).toContain("stdin");
      expect(result.exitCode).toBe(0);
-+  });
+   });
 +
 +  it("reports a file the filesystem refuses by its errno", async () => {
 +    const env = new Bash({
@@ -22,9 +22,10 @@ diff --git a/packages/just-bash/src/commands/tee/tee.test.ts b/packages/just-bas
 +    expect(result.stdout).toBe("hi\n");
 +    expect(result.stderr).toBe("tee: out.txt: Read-only file system\n");
 +    expect(result.exitCode).toBe(1);
-   });
++  });
  });
 diff --git a/packages/just-bash/src/commands/tee/tee.ts b/packages/just-bash/src/commands/tee/tee.ts
+index 0776b49..03afb82 100644
 --- a/packages/just-bash/src/commands/tee/tee.ts
 +++ b/packages/just-bash/src/commands/tee/tee.ts
 @@ -1,4 +1,5 @@
@@ -33,7 +34,7 @@ diff --git a/packages/just-bash/src/commands/tee/tee.ts b/packages/just-bash/src
  import type {
    ExecResult,
    RuntimeCommand,
-@@ -56,8 +57,8 @@
+@@ -56,8 +57,8 @@ export const teeCommand: RuntimeCommand = {
          } else {
            await ctx.fs.writeFile(filePath, content, "binary");
          }
@@ -45,9 +46,10 @@ diff --git a/packages/just-bash/src/commands/tee/tee.ts b/packages/just-bash/src
        }
      }
 diff --git a/packages/just-bash/src/interpreter/helpers/errors.ts b/packages/just-bash/src/interpreter/helpers/errors.ts
+index 49c929c..62bac52 100644
 --- a/packages/just-bash/src/interpreter/helpers/errors.ts
 +++ b/packages/just-bash/src/interpreter/helpers/errors.ts
-@@ -20,17 +20,19 @@
+@@ -38,20 +38,25 @@ const FS_ERROR_MESSAGES = new Map<string, string>([
    ["ELOOP", "Too many levels of symbolic links"],
    ["ENAMETOOLONG", "File name too long"],
    ["ENOENT", "No such file or directory"],
@@ -57,43 +59,35 @@ diff --git a/packages/just-bash/src/interpreter/helpers/errors.ts b/packages/jus
 +  ["EROFS", "Read-only file system"],
  ]);
  
++/**
++ * The message for a failed file operation's errno (`getErrorCode`), or
++ * undefined when the error carries no errno this table knows.
++ */
++export function fsErrorReason(error: unknown): string | undefined {
++  const code = getErrorCode(error);
++  return code === undefined ? undefined : FS_ERROR_MESSAGES.get(code);
++}
++
  /**
-- * The message a command prints for a failed file operation, from the error's
+  * The message a command prints for a failed file operation, from the error's
 - * errno: read off `code` when the error carries one, and off the
 - * `ECODE: ...` message prefix the virtual filesystems use otherwise. An error
 - * with no errno this table knows reads as a missing file.
-+ * The message for a failed file operation's errno, or undefined when the
-+ * error carries no errno this table knows. The errno is read off `code` when
-+ * the error carries one, and off the `ECODE: ...` message prefix the virtual
-+ * filesystems use otherwise.
++ * errno. An error with no errno the table knows reads as a missing file.
   */
--export function describeFsError(error: unknown): string {
-+export function fsErrorReason(error: unknown): string | undefined {
-   const code =
-     typeof error === "object" &&
-     error !== null &&
-@@ -40,8 +42,13 @@
-       : error instanceof Error
-         ? /^(E[A-Z]+)\b/.exec(error.message)?.[1]
-         : undefined;
+ export function describeFsError(error: unknown): string {
+-  const code = getErrorCode(error);
 -  return (
 -    (code !== undefined && FS_ERROR_MESSAGES.get(code)) ||
 -    "No such file or directory"
 -  );
-+  return code === undefined ? undefined : FS_ERROR_MESSAGES.get(code);
-+}
-+
-+/**
-+ * The message a command prints for a failed file operation, from the error's
-+ * errno. An error with no errno the table knows reads as a missing file.
-+ */
-+export function describeFsError(error: unknown): string {
 +  return fsErrorReason(error) ?? "No such file or directory";
  }
 diff --git a/packages/just-bash/src/interpreter/process-substitution.readonly.test.ts b/packages/just-bash/src/interpreter/process-substitution.readonly.test.ts
+index e19ca87..d88cb20 100644
 --- a/packages/just-bash/src/interpreter/process-substitution.readonly.test.ts
 +++ b/packages/just-bash/src/interpreter/process-substitution.readonly.test.ts
-@@ -23,9 +23,10 @@
+@@ -23,9 +23,10 @@ function readOnlyBash(): Bash {
  describe("process substitution - read-only filesystem", () => {
    it("still refuses ordinary writes", async () => {
      const env = readOnlyBash();
@@ -107,7 +101,7 @@ diff --git a/packages/just-bash/src/interpreter/process-substitution.readonly.te
    });
  
    it("reads from <(cmd)", async () => {
-@@ -115,23 +116,23 @@
+@@ -115,23 +116,23 @@ describe("process substitution - read-only filesystem", () => {
  describe("process substitution - read-only /dev/fd is not scratch space", () => {
    it("refuses a write to an unallocated descriptor", async () => {
      const env = readOnlyBash();
@@ -140,7 +134,7 @@ diff --git a/packages/just-bash/src/interpreter/process-substitution.readonly.te
    });
  
    it("refuses creating a directory under /dev/fd", async () => {
-@@ -146,14 +147,13 @@
+@@ -146,14 +147,13 @@ describe("process substitution - read-only /dev/fd is not scratch space", () =>
    });
  
    it("behaves the same whether or not a substitution ran first", async () => {
@@ -163,6 +157,7 @@ diff --git a/packages/just-bash/src/interpreter/process-substitution.readonly.te
    it("leaves a writable filesystem's /dev/fd alone", async () => {
 diff --git a/packages/just-bash/src/interpreter/redirections.refused-target.test.ts b/packages/just-bash/src/interpreter/redirections.refused-target.test.ts
 new file mode 100644
+index 0000000..49894c3
 --- /dev/null
 +++ b/packages/just-bash/src/interpreter/redirections.refused-target.test.ts
 @@ -0,0 +1,89 @@
@@ -256,27 +251,44 @@ new file mode 100644
 +  });
 +});
 diff --git a/packages/just-bash/src/interpreter/redirections.ts b/packages/just-bash/src/interpreter/redirections.ts
+index c6fe4fc..c08b9e3 100644
 --- a/packages/just-bash/src/interpreter/redirections.ts
 +++ b/packages/just-bash/src/interpreter/redirections.ts
-@@ -46,6 +46,7 @@
+@@ -46,7 +46,7 @@ import {
    setFdEntry,
    writeFdEntry,
  } from "./fd-table.js";
+-import { getErrorCode } from "./helpers/errors.js";
 +import { fsErrorReason } from "./helpers/errors.js";
  import { checkReadonlyError } from "./helpers/readonly.js";
  import { result as makeResult } from "./helpers/result.js";
  import {
-@@ -228,6 +229,14 @@
+@@ -230,11 +230,6 @@ const getDupSource = (
+     : null;
+ };
+ 
+-const PATH_ERROR_REASONS = new Map([
+-  ["ENOENT", "No such file or directory"],
+-  ["ENOTDIR", "Not a directory"],
+-]);
+-
+ async function openOutputEntry(
+   ctx: InterpreterContext,
+   target: string,
+@@ -268,10 +263,14 @@ async function openOutputEntry(
      if (append) await ctx.fs.appendFile(filePath, "", "binary");
      else await ctx.fs.writeFile(filePath, "", "binary");
    } catch (error) {
+-    const code = getErrorCode(error);
+-    const reason = code && PATH_ERROR_REASONS.get(code);
+-    if (reason)
 +    // A filesystem refusing the target (missing parent, read-only, permission
 +    // denied) fails this command the way bash does, and the script goes on.
 +    // A limit or other shell error still ends the script.
 +    const reason =
 +      error instanceof ControlFlowError ? undefined : fsErrorReason(error);
 +    if (reason) {
-+      return { error: makeResult("", `bash: ${target}: ${reason}\n`, 1) };
+       return { error: makeResult("", `bash: ${target}: ${reason}\n`, 1) };
 +    }
      if (!handleWriteError) throw error;
      return {

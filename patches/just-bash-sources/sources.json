@@ -1,21 +1,19 @@
 {
   "package": "just-bash",
-  "version": "3.6.0",
-  "tag": "just-bash@3.6.0",
+  "version": "3.6.1",
+  "tag": "just-bash@3.6.1",
   "repository": "https://github.com/vercel-labs/just-bash.git",
   "skip": ["dist/bundle/browser.js", "dist/bundle/index.cjs"],
   "parts": [
     {
       "name": "find",
-      "pulls": [
-        { "number": 451, "commit": "3c2ec04e4a5358fa75f69b7f3a387552eacd02e7" }
-      ]
+      "diff": "find-3.6.1.diff",
+      "ports": [451]
     },
     {
       "name": "stat",
-      "pulls": [
-        { "number": 420, "commit": "7846d1dcfec7fd8c455a0d54db9e8458fa528e3f" }
-      ]
+      "diff": "stat-3.6.1.diff",
+      "ports": [420]
     },
     {
       "name": "cross-mount copy",
@@ -24,7 +22,7 @@
     },
     {
       "name": "stdinConnected",
-      "diff": "stdin-connected-3.6.0.diff",
+      "diff": "stdin-connected-3.6.1.diff",
       "ports": [448]
     },
     {
@@ -65,7 +63,7 @@
     },
     {
       "name": "error codes",
-      "diff": "error-codes-3.6.0.diff",
+      "diff": "error-codes-3.6.1.diff",
       "ports": [570]
     },
     {
@@ -82,7 +80,7 @@
     },
     {
       "name": "refused writes",
-      "diff": "refused-writes-3.6.0.diff"
+      "diff": "refused-writes-3.6.1.diff"
     },
     {
       "name": "glob after quotes",
@@ -111,7 +109,7 @@
     },
     {
       "name": "pipe handoffs",
-      "diff": "native-pipes-3.6.0.diff"
+      "diff": "native-pipes-3.6.1.diff"
     },
     {
       "name": "xargs options",
@@ -127,11 +125,11 @@
     },
     {
       "name": "command start",
-      "diff": "command-start-3.6.0.diff"
+      "diff": "command-start-3.6.1.diff"
     },
     {
       "name": "shell options",
-      "diff": "shell-options-3.6.0.diff",
+      "diff": "shell-options-3.6.1.diff",
       "ports": [715]
     }
   ]

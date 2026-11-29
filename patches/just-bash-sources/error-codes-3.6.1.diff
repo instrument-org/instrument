@@ -1,5 +1,5 @@
 diff --git a/packages/just-bash/src/commands/cat/cat.ts b/packages/just-bash/src/commands/cat/cat.ts
-index 5c62410c..bbe3561e 100644
+index 5c62410..bbe3561 100644
 --- a/packages/just-bash/src/commands/cat/cat.ts
 +++ b/packages/just-bash/src/commands/cat/cat.ts
 @@ -1,6 +1,7 @@
@@ -21,7 +21,7 @@ index 5c62410c..bbe3561e 100644
      }
 diff --git a/packages/just-bash/src/commands/fs-error-messages.test.ts b/packages/just-bash/src/commands/fs-error-messages.test.ts
 new file mode 100644
-index 00000000..d6068461
+index 0000000..d606846
 --- /dev/null
 +++ b/packages/just-bash/src/commands/fs-error-messages.test.ts
 @@ -0,0 +1,108 @@
@@ -134,7 +134,7 @@ index 00000000..d6068461
 +  });
 +});
 diff --git a/packages/just-bash/src/commands/grep/grep.ts b/packages/just-bash/src/commands/grep/grep.ts
-index 6df5bea8..a35ff07b 100644
+index 5f3dc6c..dffe663 100644
 --- a/packages/just-bash/src/commands/grep/grep.ts
 +++ b/packages/just-bash/src/commands/grep/grep.ts
 @@ -1,6 +1,7 @@
@@ -154,7 +154,7 @@ index 6df5bea8..a35ff07b 100644
              exitCode: 2,
            };
          }
-@@ -744,7 +745,7 @@ export const grepCommand: RuntimeCommand = {
+@@ -746,7 +747,7 @@ export const grepCommand: RuntimeCommand = {
              return { file, result };
            } catch (error) {
              rethrowFatalExecutionError(error);
@@ -164,7 +164,7 @@ index 6df5bea8..a35ff07b 100644
          }),
        );
 diff --git a/packages/just-bash/src/commands/head/head-tail-shared.ts b/packages/just-bash/src/commands/head/head-tail-shared.ts
-index 0292a3ec..c3a4fc31 100644
+index 0292a3e..c3a4fc3 100644
 --- a/packages/just-bash/src/commands/head/head-tail-shared.ts
 +++ b/packages/just-bash/src/commands/head/head-tail-shared.ts
 @@ -10,6 +10,7 @@ import {
@@ -185,7 +185,7 @@ index 0292a3ec..c3a4fc31 100644
      }
    }
 diff --git a/packages/just-bash/src/commands/ls/ls.output.test.ts b/packages/just-bash/src/commands/ls/ls.output.test.ts
-index ccf2ce5c..e0bb46d4 100644
+index ccf2ce5..e0bb46d 100644
 --- a/packages/just-bash/src/commands/ls/ls.output.test.ts
 +++ b/packages/just-bash/src/commands/ls/ls.output.test.ts
 @@ -67,7 +67,7 @@ describe("ls output", () => {
@@ -198,7 +198,7 @@ index ccf2ce5c..e0bb46d4 100644
    });
  
 diff --git a/packages/just-bash/src/commands/ls/ls.ts b/packages/just-bash/src/commands/ls/ls.ts
-index df8532a9..e289fce1 100644
+index df8532a..e289fce 100644
 --- a/packages/just-bash/src/commands/ls/ls.ts
 +++ b/packages/just-bash/src/commands/ls/ls.ts
 @@ -5,6 +5,7 @@ import {
@@ -242,7 +242,7 @@ index df8532a9..e289fce1 100644
    }
  
 diff --git a/packages/just-bash/src/commands/stat/stat.ts b/packages/just-bash/src/commands/stat/stat.ts
-index 1585ebce..0f61b6a4 100644
+index 1585ebc..0f61b6a 100644
 --- a/packages/just-bash/src/commands/stat/stat.ts
 +++ b/packages/just-bash/src/commands/stat/stat.ts
 @@ -1,6 +1,7 @@
@@ -263,7 +263,7 @@ index 1585ebce..0f61b6a4 100644
        }
      }
 diff --git a/packages/just-bash/src/commands/tree/tree.ts b/packages/just-bash/src/commands/tree/tree.ts
-index be393b94..0fe7300f 100644
+index be393b9..0fe7300 100644
 --- a/packages/just-bash/src/commands/tree/tree.ts
 +++ b/packages/just-bash/src/commands/tree/tree.ts
 @@ -1,3 +1,4 @@
@@ -283,12 +283,12 @@ index be393b94..0fe7300f 100644
    }
  
 diff --git a/packages/just-bash/src/interpreter/helpers/errors.ts b/packages/just-bash/src/interpreter/helpers/errors.ts
-index 45d910e7..942e30da 100644
+index b760973..49c929c 100644
 --- a/packages/just-bash/src/interpreter/helpers/errors.ts
 +++ b/packages/just-bash/src/interpreter/helpers/errors.ts
-@@ -9,3 +9,39 @@
- export function getErrorMessage(error: unknown): string {
-   return error instanceof Error ? error.message : String(error);
+@@ -27,3 +27,31 @@ export function getErrorCode(error: unknown): string | undefined {
+     ? /^(E[A-Z]+)\b/.exec(error.message)?.[1]
+     : undefined;
  }
 +
 +/**
@@ -312,22 +312,14 @@ index 45d910e7..942e30da 100644
 + * with no errno this table knows reads as a missing file.
 + */
 +export function describeFsError(error: unknown): string {
-+  const code =
-+    typeof error === "object" &&
-+    error !== null &&
-+    "code" in error &&
-+    typeof error.code === "string"
-+      ? error.code
-+      : error instanceof Error
-+        ? /^(E[A-Z]+)\b/.exec(error.message)?.[1]
-+        : undefined;
++  const code = getErrorCode(error);
 +  return (
 +    (code !== undefined && FS_ERROR_MESSAGES.get(code)) ||
 +    "No such file or directory"
 +  );
 +}
 diff --git a/packages/just-bash/src/utils/file-reader.ts b/packages/just-bash/src/utils/file-reader.ts
-index 851ad6c0..e4860503 100644
+index 851ad6c..e486050 100644
 --- a/packages/just-bash/src/utils/file-reader.ts
 +++ b/packages/just-bash/src/utils/file-reader.ts
 @@ -7,6 +7,7 @@

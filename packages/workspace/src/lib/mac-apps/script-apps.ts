@@ -7,13 +7,8 @@ import {
   parseRecords,
   parseRecordWithText,
 } from "./records";
-import {
-  type History,
-  listConversations,
-  openMessages,
-  readConversation,
-  searchMessages,
-} from "./messages-history";
+import { type MacAppBackend } from "./backend";
+import { type History } from "./messages-history";
 import { readPeople } from "./messages-people";
 import { MAIL_SCRIPTS, MESSAGES_SCRIPTS, NOTES_SCRIPTS } from "./scripts";
 import {
@@ -722,13 +717,17 @@ const HistoryDate = (what: string) =>
  */
 async function readHistory<T extends Record<string, unknown>>(
   context: ToolContext,
-  read: (history: History) => T,
+  read: (history: History, reads: MacAppBackend["messagesHistory"]) => T,
 ): Promise<{ structured: T; text: string }> {
   const { backend } = context;
-  const database = openMessages(backend.messagesDatabase, backend.macosVersion);
+  const reads = backend.messagesHistory;
+  const database = reads.openMessages(
+    backend.messagesDatabase,
+    backend.macosVersion,
+  );
   try {
     const people = await readPeople(context);
-    const structured = read({ database, people });
+    const structured = read({ database, people }, reads);
     const text = JSON.stringify(structured, null, 2);
     return {
       structured,
@@ -791,8 +790,8 @@ export const MESSAGES_APP: MacAppDefinition = {
       reachesApp: false,
       readOnly: true,
       run: (input, context) =>
-        readHistory(context, (history) => ({
-          conversations: listConversations(history, {
+        readHistory(context, (history, reads) => ({
+          conversations: reads.listConversations(history, {
             ...(input.awaiting_reply !== undefined && {
               awaitingReply: input.awaiting_reply,
             }),
@@ -831,8 +830,8 @@ export const MESSAGES_APP: MacAppDefinition = {
       reachesApp: false,
       readOnly: true,
       run: (input, context) =>
-        readHistory(context, (history) => ({
-          messages: searchMessages(history, {
+        readHistory(context, (history, reads) => ({
+          messages: reads.searchMessages(history, {
             ...(input.chat !== undefined && { chat: input.chat }),
             ...(input.from_me !== undefined && { fromMe: input.from_me }),
             ...(input.has !== undefined && { has: input.has }),
@@ -878,8 +877,8 @@ export const MESSAGES_APP: MacAppDefinition = {
       reachesApp: false,
       readOnly: true,
       run: (input, context) =>
-        readHistory(context, (history) => ({
-          messages: readConversation(history, {
+        readHistory(context, (history, reads) => ({
+          messages: reads.readConversation(history, {
             after: input.after ?? DEFAULT_LIMIT / 2,
             ...(input.around !== undefined && { around: input.around }),
             ...(input.at !== undefined && { at: input.at }),

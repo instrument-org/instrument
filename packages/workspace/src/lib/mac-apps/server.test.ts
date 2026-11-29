@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { callMcpTool } from "../apps/mcp/client";
 import { macAppNamed } from "./apps";
 import { type MacAppBackend, type RunResult } from "./backend";
+import * as messagesHistory from "./messages-history";
 import { noteHtml } from "./records";
 import { macosRefusalIn } from "./refusal";
 import { MAIL_SCRIPTS, MESSAGES_SCRIPTS, NOTES_SCRIPTS } from "./scripts";
@@ -28,6 +29,7 @@ function recording(answer: RunResult) {
       return Promise.resolve(answer);
     },
     messagesDatabase: NO_HISTORY,
+    messagesHistory,
     script: (script, values) => {
       scripts.push({ script, values });
       return Promise.resolve(answer);
@@ -177,6 +179,7 @@ describe("Photos", () => {
         return Promise.resolve(ok("[]"));
       },
       messagesDatabase: NO_HISTORY,
+      messagesHistory,
       script: (_script, values) => {
         scripts.push(values);
         return Promise.resolve(found);
@@ -324,6 +327,7 @@ describe("a stopped call", () => {
         return new Promise(() => {});
       },
       messagesDatabase: NO_HISTORY,
+      messagesHistory,
       script: () => Promise.resolve(ok("")),
     };
     const client = await connect("apple-calendar", backend);
@@ -604,6 +608,7 @@ describe("macOS refusing the app", () => {
   it("says a build without the helper has no way in", async () => {
     const client = await connect("apple-contacts", {
       messagesDatabase: NO_HISTORY,
+      messagesHistory,
       script: () => Promise.resolve(ok("")),
     });
     const result = await client.callTool({

@@ -21,6 +21,7 @@ import { z } from "zod";
 
 import { macAppNamed } from "../../lib/mac-apps/apps";
 import { type RunResult } from "../../lib/mac-apps/backend";
+import * as messagesHistory from "../../lib/mac-apps/messages-history";
 import { NOTES_SCRIPTS } from "../../lib/mac-apps/scripts";
 import { createMacAppServer } from "../../lib/mac-apps/server";
 
@@ -353,6 +354,7 @@ function notesAnswer(script: string, values: string[]): RunResult {
 
 const server = createMacAppServer(app, {
   messagesDatabase: "/nonexistent/chat.db",
+  messagesHistory,
   helper: (args) => {
     logged({ helper: args });
     return Promise.resolve(

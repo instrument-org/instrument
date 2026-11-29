@@ -9,6 +9,7 @@ import {
 } from "../../test/helpers/messages-database";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type RunResult } from "./backend";
+import * as messagesHistory from "./messages-history";
 import { appleDate, linksIn, messagesAccessRefusal } from "./messages-history";
 import { handleKey } from "./messages-people";
 import { MESSAGES_APP } from "./script-apps";
@@ -154,6 +155,7 @@ async function call(
       ),
     macosVersion: "27.3",
     messagesDatabase: file,
+    messagesHistory,
     script: () => Promise.reject(new Error("no scripts here")),
   }).connect(serverSide);
   const client = new Client({ name: "test", version: "1.0.0" });

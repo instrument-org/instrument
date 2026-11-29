@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import os from "node:os";
 
-import { MESSAGES_DATABASE } from "./messages-history";
+import * as messagesHistory from "./messages-history";
 
 /** What one run of the helper or of a script answered. */
 export interface RunResult {
@@ -23,6 +23,11 @@ export interface MacAppBackend {
   macosVersion?: string;
   /** Messages' history database, which Messages' tools read directly. */
   messagesDatabase: string;
+  /**
+   * The reads of that database. They need Node's built-ins, and the client
+   * bundle reaches the tools' definitions, so the tools take them from here.
+   */
+  messagesHistory: typeof messagesHistory;
   /** One of the app's scripts, with the values it reads as `on run argv`. */
   script: (
     script: string,
@@ -102,7 +107,8 @@ export function systemBackend(helperPath: string | undefined): MacAppBackend {
       helper: (args, signal) => run(helperPath, args, signal),
     }),
     ...(macosVersion !== undefined && { macosVersion }),
-    messagesDatabase: MESSAGES_DATABASE,
+    messagesDatabase: messagesHistory.MESSAGES_DATABASE,
+    messagesHistory,
     script: (script, values, signal) =>
       run(OSASCRIPT_PATH, ["-e", script, "--", ...values], signal),
   };

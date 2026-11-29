@@ -30,7 +30,6 @@ export const KIT_FILES = [
   "files.js",
   "browser.js",
   "places.js",
-  "floating.js",
   "compose.js",
   "picker.js",
   "overlays.js",

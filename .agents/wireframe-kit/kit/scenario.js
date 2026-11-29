@@ -92,6 +92,27 @@ const ROWS = [
 
 const PRICING_TITLE = "Help desk pricing against competitors";
 
+/**
+ * The window's tab groups as the sidebar lists them (groupRow): the pricing chat with
+ * two competitors' pages beside it, then the SOC 2 quotes and the board update, each a
+ * chat alone. A group's mark is its first tab's; `more` are the other tabs' marks.
+ */
+const GROUPS = [
+  { title: PRICING_TITLE, line: ROWS[0].preview, more: [{ site: "zendesk" }, { site: "intercom" }] },
+  { title: ROWS[1].title, line: ROWS[1].preview },
+  { title: ROWS[2].title, line: ROWS[2].preview },
+];
+
+/** The side panel's Files: the project folders first, then the Instrument folder and the person's own places, as [mark HTML, name]. */
+const PANEL_FILES = [
+  [`<span class="grid size-3.5 place-items-center rounded-sm text-[9px]" style="background:#99ce9a60">💼</span>`, "Pricing"],
+  [fileMark("output", "text-[14px]"), "Instrument"],
+  [`<i class="ph ph-house text-[15px] text-muted-foreground"></i>`, "mac-user"],
+  [fileMark("folder", "text-[14px]"), "Desktop"],
+  [fileMark("folder", "text-[14px]"), "Documents"],
+  [fileMark("folder", "text-[14px]"), "Downloads"],
+];
+
 /** The pricing chat's transcript. `stage` 1: running; 2: pages opened; 3: finished with files. */
 const pricing = (stage = 1) =>
   [
@@ -253,7 +274,7 @@ const APP_ROWS = [
 
 /** The projects the scenario files chats under, as the picker lists them (projects.list). */
 const PROJECTS = [
-  { emoji: "💼", name: "Pricing", color: "#ebaf86", count: 3, instructions: "Compare list prices per agent per month, billed annually, for a 10-agent team. Name the plan and the tier, and link the page each price came from." },
+  { emoji: "💼", name: "Pricing", color: "#99ce9a", count: 3, instructions: "Compare list prices per agent per month, billed annually, for a 10-agent team. Name the plan and the tier, and link the page each price came from." },
   { emoji: "🛡️", name: "Security reviews", color: "#82c7f0", count: 1, instructions: "" },
 ];
 
@@ -273,7 +294,24 @@ const FOLDER_ROWS = [
 /** The release notes the kit's What's new shows, newest first: { version, date, summary, points, folded }. */
 const RELEASES = [
   { version: "2.0 beta 119", date: "Oct 31", summary: "Files can show a folder as a list of titles, and search can narrow it to one kind of file.", points: ["Pick List in Files to see each page's title over its file name.", "Search a folder and choose Show only to see just its spreadsheets, notes or pages."] },
-  { version: "2.0 beta 118", date: "Oct 29", summary: "Send feedback from the rail, and read everything that goes with it before you send.", points: ["Feedback sits in the rail, above Settings.", "Pick anything in the list to read it first, and uncheck what you'd rather keep to yourself."] },
+  { version: "2.0 beta 118", date: "Oct 29", summary: "Send feedback from the Help menu, and read everything that goes with it before you send.", points: ["Feedback sits in the rail, above Settings.", "Pick anything in the list to read it first, and uncheck what you'd rather keep to yourself."] },
   { version: "2.0 beta 117", date: "Oct 28", summary: "Release notes open on what changed since your last version.", folded: true },
   { version: "2.0 beta 116", date: "Oct 27", summary: "A chat's tasks show where its work stands, under its title.", folded: true },
+];
+
+/** The bookmarks bar's own bookmarks, as [mark HTML, name]: the Competitors folder, then two pages. */
+const BAR_BOOKMARKS = [
+  [`<i class="ph ph-folder text-[14px] text-foreground/60"></i>`, "Competitors"],
+  [brand("notion", "size-3.5"), "Notion pricing"],
+  [letterMark("Y", "bg-[#ff6600]", "size-3.5 text-[8px]"), "Hacker News"],
+];
+
+/** The Bookmarks page's outline, as [depth, kind, name, detail, open]: kind "folder" or a mark's HTML. */
+const BOOKMARK_ROWS = [
+  [0, "folder", "Competitors", "3 bookmarks", false],
+  [0, brand("notion", "size-4"), "Notion pricing", "notion.com/pricing"],
+  [0, letterMark("Y", "bg-[#ff6600]", "size-4 text-[9px]"), "Hacker News", "news.ycombinator.com"],
+  [0, "folder", "All Bookmarks", "2 bookmarks", true],
+  [1, SITES.g2.mark("size-4 text-[7px]"), "Help desk software on G2", "g2.com/categories/help-desk"],
+  [1, letterMark("W", "bg-[#444]", "size-4 text-[9px]"), "SOC 2 on Wikipedia", "en.wikipedia.org/wiki/System_and_Organization_Controls"],
 ];

@@ -1,42 +1,22 @@
-// ---- New tab, Apps, release notes -------------------------------------------------
-// The places a window tab can stand on besides Chat, Files and Browser: the New tab page
-// (new-tab-page.tsx, the command menu's list in place), Apps (apps-home.tsx) and the
-// release notes (routes/_app/release-notes.tsx). Re-measured 2026-10-31; Apps re-measured
-// 2026-11-07.
+// ---- Apps, release notes, the command menu's rows -----------------------------------
+// Pages a tab can stand on besides a chat, a web page and Files: Apps (apps-home.tsx,
+// opened from the side panel's Apps heading or the bookmarks bar's Apps) and the release
+// notes (routes/_app/release-notes.tsx). Each is a page `body` for pageSide, under a
+// toolbar whose field shows the page's chip. Apps measured 2026-11-07, the notes
+// 2026-10-31.
 
-/** A command row in the New tab page's list: icon, words, and the shortcut at the right. */
+/** A command row in the command menu's list (overlays.js): icon, words, and the shortcut at the right. */
 const cmdRow = (icon, label, keys = "", { on = false, h = 8 } = {}) =>
   `<div class="flex ${h === 9 ? "h-9" : "h-8"} items-center gap-2.5 rounded-lg px-3 text-sm ${on ? "bg-foreground/8" : ""}"><i class="ph ph-${icon} text-[15px] text-muted-foreground"></i><span class="flex-1">${label}</span><span class="text-[11px] text-muted-foreground">${keys}</span></div>`;
-
-/** What a new window tab opens on (new-tab-page.tsx): the greeting over the command menu's list, open, with the ⌘K hint under it. `recent` names the recent chats. */
-const newTabPage = ({
-  greeting = "Good morning",
-  recent = [PRICING_TITLE],
-} = {}) => `
-  <div class="flex min-w-0 flex-1 flex-col items-center pt-[134px]">
-    <h1 class="mb-6 text-[22px] font-medium">${greeting}</h1>
-    <div class="w-[640px] overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
-      <div class="flex h-12 items-center gap-2.5 border-b border-border px-4 text-sm text-muted-foreground"><i class="ph ph-magnifying-glass text-[15px]"></i>Search or type an address</div>
-      <div class="px-1 pb-1.5">
-        <div class="px-3 pt-2.5 pb-1 text-[12px] text-muted-foreground">Go to</div>
-        ${cmdRow("chat-circle", "Chat", "⌃⌘1 ↩", { on: true })}${cmdRow("folder-simple", "Files", "⌃⌘2")}${cmdRow("globe", "Browser", "⌃⌘3")}${cmdRow("shapes", "Apps", "⌃⌘4")}
-        <div class="px-3 pt-2.5 pb-1 text-[12px] text-muted-foreground">Commands</div>
-        ${cmdRow("note-pencil", "New chat", "⌘N")}${cmdRow("gear", "Settings", "⌘,")}${cmdRow("keyboard", "Keyboard shortcuts", "?")}
-        <div class="px-3 pt-2.5 pb-1 text-[12px] text-muted-foreground">Recent chats</div>
-        ${recent.map((r) => cmdRow("chat-circle", r)).join("")}
-      </div>
-    </div>
-    <p class="mt-6 text-[13px] text-muted-foreground">Press <span class="rounded bg-foreground/8 px-1 text-[11px]">⌘K</span> to search from anywhere.</p>
-  </div>`;
 
 /** The product's call to action (glyph-button.tsx): a white button carrying the mark and a verb, 32px with `small`. */
 const glyphButton = (label, { small = true } = {}) =>
   `<span class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border bg-card font-medium text-foreground shadow-xs ${small ? "h-8 px-2.5 text-xs" : "h-9 px-3 text-sm"}">${brand("instrumentglyph", small ? "size-3.5" : "size-4")}${label}</span>`;
 
 /**
- * Apps filling the card with nothing open (apps-home.tsx): the serif title and its line,
+ * Apps as a page in a tab (apps-home.tsx): the serif title and its line,
  * Your apps as marks when there are any (`yours`: [mark, name, dot], `dot` the
- * grey waiting dot the rail's Apps wears for a sign-in that was lost), the search, then Popular as two columns of 72px cards with
+ * grey waiting dot an app wears for a sign-in that was lost), the search, then Popular as two columns of 72px cards with
  * each service's mark and Connect. `connected` names rows that show Open instead.
  */
 const appsPlace = ({ connected = [], yours = [] } = {}) => `
@@ -68,7 +48,7 @@ const appsPlace = ({ connected = [], yours = [] } = {}) => `
   </div>`;
 
 /**
- * The release notes (What's new), as a window tab draws them: the serif title with Check
+ * The release notes (What's new), as a tab draws them: the serif title with Check
  * for updates at its right, a downloaded update's card first (`ready`: the version), then
  * each version in full on a 152px column of its name and date (the running one says
  * "Your version"), a rule saying "Before this update" when the app just updated (`fresh`),

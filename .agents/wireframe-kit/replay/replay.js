@@ -443,13 +443,8 @@ const replayView = (T) => {
   const asking = c.steps.find((s) => askOpen(s, T));
   const choosing = c.steps.find((s) => s.choose?.question && s.t <= T && !(s.choose.answer && T >= s.choose.answeredAt));
   const signing = c.steps.find((s) => s.connect && s.end <= T && !(s.connect.answeredAt != null && T >= s.connect.answeredAt));
-  const list = inboxCol({
-    on: 0,
-    rows: [
-      { title: REPLAY.chat, preview: lastSays ? firstSentence(lastSays.text) : "", step: asking || choosing || signing ? "" : nowLabel, ask: asking ? `Wants to use ${asking.ask.target.split("/").filter(Boolean).pop()}` : choosing ? choosing.choose.question : signing ? `Sign in to ${signing.connect.name}` : "", working: busy && !asking && !choosing && !signing, time: "Now", holds: [] },
-      ...ROWS.slice(1, 4),
-    ],
-  });
+  const now = { title: REPLAY.chat, line: asking ? `Wants to use ${asking.ask.target.split("/").filter(Boolean).pop()}` : choosing ? choosing.choose.question : signing ? `Sign in to ${signing.connect.name}` : busy ? nowLabel : lastSays ? firstSentence(lastSays.text) : "", ask: Boolean(asking || choosing || signing), working: busy && !asking && !choosing && !signing };
+  const list = sidebar({ groups: [now, ...GROUPS.slice(1)] });
   const tabs = tabsAt(T);
   const pane = VIEW.pane && (tabs.length > 0 || VIEW.tasks.some((id) => TL.tasks.find((k) => k.id === id)?.start <= T));
   const right = tabs.length && !pane ? `<span data-pane-open class="cursor-pointer">${tabsPill(tabs, { using: usingAt(T, busy), working: busy })}</span>` : "";
@@ -463,8 +458,8 @@ const replayView = (T) => {
         .join("")}${replyBox({})}</div>
     </div>`;
   return appWindow({
-    bar: winBar({ tabs: [{ chats: true, title: REPLAY.chat }] }),
-    body: (VIEW.list ? list : "") + transcript + (pane ? replayPane(T, tabs, usingAt(T, busy)) : ""),
+    sidebar: VIEW.list ? list : false,
+    sides: pane ? [transcript, replayPane(T, tabs, usingAt(T, busy))] : [transcript],
   });
 };
 

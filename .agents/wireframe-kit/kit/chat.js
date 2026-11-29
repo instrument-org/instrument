@@ -1,77 +1,11 @@
 // ---- a chat ---------------------------------------------------------------------
-// A chat beside the inbox (routes/_app/route.tsx, chat-header.tsx, task/chat.tsx,
-// transcript/), re-measured 2026-11-07: a 48px head with the title at the left, then one
+// A chat as one side of a tab group (chat-screen.tsx, chat-header.tsx, transcript/),
+// measured off tg-chat-alone and tg-three-groups 2026-11-29: a 48px head (the sidebar
+// toggle, the project's crumb and "/", the title and its caret, then New Tab), one
 // transcript column of turns (the person's tinted bubble, the agent's plain words, a
-// line per activity, the task card and the live card), and the reply box at the foot.
-// Nothing sits under the title any more and there are no tiles over the box: a chat's
-// tabs show only in the pane beside it, across its head.
-
-/** The inbox toggle at a head's left (inbox-toggle.tsx): a 28px ghost button. */
-const inboxToggle = `<span class="grid size-7 shrink-0 place-items-center text-muted-foreground/70"><i class="ph ph-sidebar-simple text-[16px]"></i></span>`;
-
-/** The pane toggle at a head's right (pane-toggle.tsx): "Show tabs", lit while the pane is up (`on`). */
-const paneToggle = (on = false) =>
-  `<span class="grid size-7 shrink-0 place-items-center rounded-md ${on ? "bg-accent text-foreground" : "text-muted-foreground/70"}"><i class="ph ph-browsers text-[16px]"></i></span>`;
-
-/** The "+ Project" slot a new chat's head and a draft's head have while no project is picked (project-picker.tsx). */
-const addProjectChip = `<span class="inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-dashed border-border px-2 text-[11px] text-muted-foreground"><i class="ph ph-plus text-[12px]"></i>Project</span>`;
-
-/** The project a new chat or a draft will be filed under (compose-window.tsx ProjectSlot): "in", then the tinted pill with its × . */
-const projectSlot = (project) => {
-  if (!project) return addProjectChip;
-  const t = typeof project === "string" ? projectByName(project) : project;
-  return `<span class="flex min-w-0 items-center gap-1"><span class="shrink-0 text-[13px] text-muted-foreground">in</span><span class="inline-flex h-5 min-w-0 items-center rounded-full bg-(--project-tint-surface) text-[11px] leading-4 text-foreground/90" style="${projectTint(t.color)}"><span class="flex h-full min-w-0 items-center gap-1 pr-0.5 pl-1"><span class="text-[10px]">${t.emoji}</span><span class="max-w-28 truncate">${t.name}</span></span><span class="grid h-full w-5 shrink-0 place-items-center text-foreground/60"><i class="ph ph-x text-[9px]"></i></span></span></span>`;
-};
-
-/**
- * The chat header (chat-header.tsx): 48px, the inbox toggle (or `left`), then the title
- * and its caret (pressing the title renames the chat, the caret opens its menu), the
- * project pill after them, and at the right the pane toggle (`pane` lights it) then
- * `right`. `popOut` draws the pop-out glyph after the title, which the app shows only
- * under the pointer. `line` puts a proposal's own line under the title; the app has
- * none. `align: "center"` still draws the earlier centered head, for a proposal that
- * argues for it.
- */
-const threadHead = (title, { right = "", line = "", left, side = 96, align = "left", popOut = false, project = "", pane = false, toggle: showToggle = true } = {}) => {
-  const toggle = left ?? (showToggle ? inboxToggle : "");
-  const name = `<span class="-mx-1.5 flex h-8 max-w-96 min-w-0 items-center text-sm font-medium"><span class="min-w-0 truncate pr-0.5 pl-1.5">${title}</span><span class="grid h-8 shrink-0 place-items-center pr-1.5 pl-0.5"><i class="ph ph-caret-down text-[12px] text-muted-foreground"></i></span></span>`;
-  const pill = project ? projectPill(project, { quiet: false }) : "";
-  const pop = popOut ? `<span class="grid size-7 shrink-0 place-items-center text-muted-foreground/70"><i class="ph ph-picture-in-picture text-[16px]"></i></span>` : "";
-  const ends = `${paneToggleOrNone(pane)}${right}`;
-  if (align === "center")
-    return `
-  <div class="grid h-14 shrink-0 items-start gap-x-2 bg-background px-3 pt-2" style="grid-template-columns:${side}px minmax(0,1fr) ${side}px">
-    <div class="flex h-8 items-center">${toggle}</div>
-    <div class="flex min-w-0 flex-col items-center"><span class="flex h-8 min-w-0 max-w-full items-center gap-2">${name}${pill}</span><div class="-mt-1 flex h-4 max-w-full min-w-0 justify-center">${line}</div></div>
-    <div class="flex h-8 items-center justify-end gap-x-1">${ends}</div>
-  </div>`;
-  return `
-  <div class="flex ${line ? "h-14 items-start pt-2" : "h-12 items-center"} w-full min-w-0 shrink-0 gap-x-2 bg-background ${toggle ? "pl-3" : "pl-4"} pr-3">
-    <div class="flex min-w-0 flex-1 flex-col">
-      <div class="flex h-8 min-w-0 items-center gap-x-1">${toggle}<div class="flex min-w-0 flex-1 items-center gap-x-2">${name}${pill}${pop}</div></div>
-      ${line ? `<div class="-mt-1 flex h-4 max-w-full min-w-0 ${toggle ? "pl-8" : ""}">${line}</div>` : ""}
-    </div>
-    <div class="flex h-8 shrink-0 items-center gap-x-1">${ends}</div>
-  </div>`;
-};
-const paneToggleOrNone = (pane) => (pane === null ? "" : paneToggle(pane));
-
-/** A line in a chat's step colors (run, done, wait, failed), with the working mark while it runs. The app no longer draws a status line under the title; this is for a proposal that puts one back (threadHead's `line`). */
-const statusLine = (text, { tone = "run" } = {}) => {
-  const mark = {
-    run: workingMark,
-    done: `<i class="ph ph-check text-[14px] text-muted-foreground"></i>`,
-    wait: `<i class="ph ph-question text-[14px] text-warning-700"></i>`,
-    failed: `<i class="ph ph-warning-circle text-[14px] text-error-700"></i>`,
-  }[tone];
-  const color = {
-    run: "text-brand-600",
-    done: "text-muted-foreground",
-    wait: "text-foreground/80",
-    failed: "text-error-700",
-  }[tone];
-  return `<span class="flex max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-[12px] leading-5">${mark}<span class="min-w-0 truncate ${color}">${text}</span></span>`;
-};
+// line per activity, the task card and the live card), and the composer at the foot:
+// a white card with the words on top and +, the model, the mic and Send under them.
+// A new tab is a side too (newTabSide): "How can I help?" over the same composer.
 
 /** The agent at work (icons/working-mark.tsx): one green dot, 10px across, breathing in a 20px box with a faint ring. */
 const workingMark = `<span class="relative grid size-5 shrink-0 place-items-center"><span class="absolute size-4 rounded-full bg-[radial-gradient(circle,rgba(95,174,147,0.38),transparent_70%)]"></span><span class="absolute size-[18px] rounded-full border-[1.5px] border-[rgba(95,174,147,0.35)]"></span><span class="relative size-2.5 rounded-full bg-[#1f8a6a]"></span></span>`;
@@ -124,9 +58,6 @@ const workedRow = (label = "Worked for 2m", { sites = [] } = {}) => activityRow(
 /** "Thinking" while no call runs (turn-view.tsx ThinkingRow), with its clock. */
 const thinkingRow = (clock = "0:04") =>
   `<div class="flex h-7 items-center gap-2 text-sm">${workingMark}<span class="text-brand-600">Thinking</span><span class="text-xs text-muted-foreground tabular-nums">· ${clock}</span></div>`;
-
-/** The old name for a line of work, drawn now as the activity row (`done` folds it to the check). */
-const stepRow = (text, { icon = "terminal-window", done = false } = {}) => activityRow(text, { icon, done });
 
 /**
  * A task the chat started (transcript/task-card.tsx), at most 460 wide: its step, a dot
@@ -181,138 +112,11 @@ const fileLine = (key) =>
 const pageRow = (site) => `
   <div class="flex max-w-[85%] items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-[12px]">${SITES[site].mark()}<span class="truncate">${SITES[site].title}</span></div>`;
 
-/** The plus that opens the reply box's menu: a 28px round on the stone ground. */
-const plusButton = `<span class="grid size-7 shrink-0 place-items-center rounded-full bg-gray-100"><i class="ph ph-plus text-[16px] text-foreground/60"></i></span>`;
+/** The plus that opens the composer's menu ("Add to this prompt"): a 28px round on a faint ground. */
+const plusButton = `<span class="grid size-7 shrink-0 place-items-center rounded-full bg-foreground/5"><i class="ph ph-plus text-[17px] text-foreground/55"></i></span>`;
 
-/** The mic and the send arrow at the reply box's end. */
-const replyEnds = `<span class="grid size-7 shrink-0 place-items-center text-foreground/55"><i class="ph ph-microphone text-[16px]"></i></span><span class="grid size-7 shrink-0 place-items-center rounded-full bg-brand-600"><i class="ph ph-arrow-up text-[16px] text-white"></i></span>`;
-
-/** The reply box (composer-frame.tsx, the pill): the plus, the words (or "Talk to Instrument"), the mic and the arrow. `chips` (composerChip and offerChip) sit in a row over the words. */
-const replyBox = ({ ph = "Talk to Instrument", text = "", chips = "" } = {}) => `
-  <div class="flex flex-col rounded-[22px] bg-[light-dark(#ffffff,#262624)] p-1.5 shadow-sm">
-    ${chips ? `<div class="flex flex-wrap items-center gap-1 px-1 pb-1.5">${chips}</div>` : ""}
-    <div class="flex items-center gap-2">
-      ${plusButton}
-      <span class="flex-1 truncate text-[13px] ${text ? "" : "text-gray-400"}">${text || ph}</span>
-      ${replyEnds}
-    </div>
-  </div>`;
-
-/**
- * A chat column: the head, the transcript in its 768px column with 16px between turns,
- * then `foot` (a card or a note over the box) and the reply box. `working` adds a live
- * activity row naming that step at the transcript's end, where the app says the chat is
- * at work; `stick: "bottom"` sits a long transcript on the box. `pane` lights the head's
- * pane toggle. `tiles` is kept for proposals: the app has no tile row.
- */
-const thread = ({
-  title = PRICING_TITLE,
-  body = pricing(2),
-  working = "",
-  tiles = "",
-  head = "",
-  foot = "",
-  reply = {},
-  replyEl = "",
-  stick = "top",
-  project = "",
-  pane = false,
-} = {}) => `
-  <div class="flex min-w-0 flex-1 flex-col">
-    ${head || threadHead(title, { project, pane })}
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden ${stick === "bottom" ? "justify-end" : ""}"><div class="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 pb-8">${body}${working ? activityRow(working, { live: true, explanation: "" }) : ""}</div></div>
-    <div class="mx-auto w-full max-w-3xl shrink-0 px-3 pb-3">${tiles}${foot}${replyEl || replyBox(reply)}</div>
-  </div>`;
-
-/**
- * A new chat beside the list (window/new-chat-view.tsx): a chat's head saying "New
- * chat" with the project slot after it (`project` fills it) and the pane toggle, an
- * empty room (or, in a project, its mark, name and where new chats go), and the pill
- * composer saying "What do you need?". `chips` are the draft's composer chips;
- * `foot` draws a note over the box (modelProblem's floating `replyNote`).
- */
-const newChat = ({ project = "", text = "", chips = "", foot = "", room = false, pane = false } = {}) => {
-  const t = project ? (typeof project === "string" ? projectByName(project) : project) : null;
-  return `
-  <div class="flex min-w-0 flex-1 flex-col">
-    <div class="flex h-12 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background pr-3 pl-3">
-      <div class="flex h-8 min-w-0 flex-1 items-center gap-x-1">${inboxToggle}<span class="min-w-0 truncate text-sm font-medium">New chat</span><span class="ml-1 flex min-w-0">${projectSlot(project)}</span></div>
-      <div class="flex h-8 shrink-0 items-center gap-x-1">${paneToggle(pane)}</div>
-    </div>
-    <div class="grid min-h-0 flex-1 place-items-center overflow-hidden px-6">${
-      t && room
-        ? `<div class="flex flex-col items-center pb-16 text-center" style="${projectTint(t.color)}"><span class="grid size-12 place-items-center rounded-xl bg-background text-[22px] shadow-xs ring-1 ring-border/60">${t.emoji}</span><h3 class="mt-3 text-xl font-semibold text-(--project-tint-ink)">${t.name}</h3><p class="mt-1 text-sm text-muted-foreground">New chats here go into ${t.name}.</p></div>`
-        : ""
-    }</div>
-    <div class="mx-auto w-full max-w-3xl shrink-0 px-3 pb-3">${foot}${replyBox({ ph: "What do you need?", text, chips })}</div>
-  </div>`;
-};
-
-/** One of a chat's tiles, as the app drew them before e4eced2b1 took the tile row out. Kept for proposals that argue for tiles again. */
-const chatTile = (t, { on = false, icon = "" } = {}) => `
-  <div class="flex w-24 shrink-0 flex-col gap-1.5 ${on ? "-m-1.5 box-content rounded-xl bg-foreground/[0.08] p-1.5" : ""}">
-    <div class="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-card shadow-xs ${on ? "ring-2 ring-foreground/70" : "ring-1 ring-border/70"}">${
-      icon
-        ? `<div class="grid h-full place-items-center">${icon}</div>`
-        : `<div class="absolute top-0 left-0 origin-top-left scale-[0.25]" style="width:400%;height:400%">${page(t)}</div><span class="absolute bottom-1 left-1 grid size-4 place-items-center rounded-sm bg-white/85">${tabMark(t, "size-3 text-[6px]")}</span>`
-    }</div>
-    <span class="truncate px-0.5 text-[11px] leading-4 ${on ? "font-medium text-foreground" : t.agent ? "text-brand-600" : "text-muted-foreground"}">${tabTitle(t)}</span>
-  </div>`;
-
-/** A row of tiles over a reply box (thread's `tiles`), as the app had them; the app now shows a chat's tabs only in its pane (paneCard). */
-const rowEnd = (side) =>
-  `<div class="pointer-events-none absolute inset-y-0 ${side === "left" ? "left-0 justify-start bg-gradient-to-r pl-1" : "right-0 justify-end bg-gradient-to-l pr-1"} flex w-16 items-start from-background via-background/80 to-transparent pt-6"><span class="grid size-7 place-items-center rounded-full bg-background text-foreground shadow-md ring-1 ring-border"><i class="ph ph-caret-${side} text-[13px]"></i></span></div>`;
-const chatTiles = (tabs, active = -1, { more = "" } = {}) => `
-  <div class="relative mb-2">
-    <div class="flex items-start gap-2 overflow-hidden p-0.5">
-      ${tabs.map((t, i) => chatTile(t, { on: i === active })).join("")}
-      <div class="flex h-18 w-12 shrink-0 flex-col items-center justify-center gap-1 rounded-md text-[11px] font-medium text-muted-foreground"><i class="ph ph-plus text-[16px]"></i>New</div>
-    </div>
-    ${more === "left" || more === "both" ? rowEnd("left") : ""}${more === "right" || more === "both" ? rowEnd("right") : ""}
-  </div>`;
-
-/**
- * A chat's tabs across the head of its pane (window/pane-tabs.tsx): the window's own
- * tab strip in its scrolling mode, every tab at its name's width, the one up on the
- * pane's white card; then + (Browser, This Mac) and the × that hides the pane.
- */
-const paneTabs = (tabs, active = 0) => `
-  <div class="flex h-10 shrink-0 items-center gap-1 pr-2 pl-2" style="--color-background:var(--color-card)">
-    <div class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">${tabs
-      .map((t, i) => `<div class="flex shrink-0" style="width:${Math.min(240, 56 + tabTitle(t).length * 7)}px">${barTab(t, { on: i === active, sep: i !== active && i + 1 !== active && i + 1 < tabs.length })}</div>`)
-      .join("")}</div>
-    <span class="grid size-8 shrink-0 place-items-center rounded-xl text-muted-foreground/70"><i class="ph ph-plus text-[16px]"></i></span>
-    <span class="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground"><i class="ph ph-x text-[16px]"></i></span>
-  </div>`;
-
-/** The pane beside a chat (routes/_app/route.tsx), flush with a hairline at its left: the chat's tabs (`tabs`, `active`; just `tab` when there is one), the tab's location row, and the page. */
-const paneCard = ({ tab, tabs, active, body, w = 560, loc = true }) => {
-  const all = tabs ?? [tab];
-  const up = active ?? Math.max(0, all.indexOf(tab));
-  const shown = all[up] ?? tab;
-  return `
-  <div class="flex shrink-0 flex-col overflow-hidden border-l border-border" style="width:${w}px">
-    ${paneTabs(all, up)}
-    ${loc ? locRow(shown, { close: true }) : ""}
-    <div class="relative min-h-0 flex-1 overflow-hidden">${body ?? page(shown)}</div>
-  </div>`;
-};
-
-/** The popover the line under a chat's title opened, before c17f71ff2 took the list of a chat's tasks out. Kept for proposals; the app shows a chat's tasks as task cards in its transcript. */
-const statusPop = (groups, { left, top, w = 320 } = {}) => `
-  <div class="absolute z-30 rounded-xl border border-border bg-white p-1.5 shadow-lg" style="left:${left}px;top:${top}px;width:${w}px">
-    ${groups
-      .map(
-        ([label, rows]) =>
-          `<div class="px-2.5 pt-1.5 pb-1 text-[11px] text-muted-foreground">${label}</div>${rows
-            .map(
-              ([name, age, done]) =>
-                `<div class="flex h-8 items-center gap-2 rounded-md px-2.5 text-[13px]">${done ? `<i class="ph ph-check text-[14px] text-muted-foreground"></i>` : workingMark}<span class="min-w-0 flex-1 truncate ${done ? "text-foreground/80" : ""}">${name}</span><span class="text-[11px] text-muted-foreground tabular-nums">${age}</span></div>`,
-            )
-            .join("")}`,
-      )
-      .join("")}
-  </div>`;
+/** The mic and Send at the composer's end: the mic a 28px ghost, Send a 32px brand round with its arrow. */
+const replyEnds = `<span class="grid size-7 shrink-0 place-items-center text-foreground/60"><i class="ph ph-microphone text-[18px]"></i></span><span class="grid size-8 shrink-0 place-items-center rounded-full bg-brand-600"><i class="ph ph-arrow-up text-[18px] text-white"></i></span>`;
 
 /**
  * A permission card over the reply box (permission-asks.tsx): "Can Instrument use this
@@ -357,3 +161,108 @@ const answeredCard = (rows = [["Team size", "10 agents"]]) => `
       .map(([q, a], i) => `<span class="flex w-full items-start gap-2"><i class="ph ph-check mt-0.5 text-[14px] text-brand-600"></i><span class="w-28 shrink-0 truncate text-muted-foreground">${q}</span><span class="min-w-0 flex-1 font-medium">${a}</span>${i === 0 ? `<i class="ph ph-caret-down ml-auto self-center text-[12px] text-muted-foreground"></i>` : ""}</span>`)
       .join("")}</div>
   </div>`;
+
+
+/** The sidebar toggle at a side's head when the sidebar is shown (sidebar-toggle): a 28px ghost button. */
+const sidebarToggle = `<span class="grid size-7 shrink-0 place-items-center text-foreground/55"><i class="ph ph-sidebar-simple text-[17px]"></i></span>`;
+
+/** Show Side Panel at a side's head end while the panel is hidden: the sidebar glyph turned to the right. */
+const panelToggle = `<span class="grid size-7 shrink-0 place-items-center text-foreground/55"><i class="ph ph-sidebar-simple -scale-x-100 text-[17px]"></i></span>`;
+
+/** A 28px ghost glyph in a side's head (New Tab's +, a split side's ×, back and forward). `dim` greys it out. */
+const headGlyph = (icon, { dim = false } = {}) =>
+  `<span class="grid size-7 shrink-0 place-items-center rounded-lg ${dim ? "text-foreground/30" : "text-foreground/60"}"><i class="ph ph-${icon} text-[16px]"></i></span>`;
+
+/**
+ * A chat's 40px head (chat-header.tsx, chat-crumb.tsx): the sidebar toggle (`toggle`),
+ * the project's crumb (its mark and name, which show the project's chats in the side
+ * panel, then "/", which changes the project), the title with its caret (the chat's
+ * menu), `right` (a proposal's own controls), New Tab's +, and then × when `close` (a
+ * side of a split group) or else Show Side Panel, which `panel` (the panel shown) hides.
+ * With no `project`, the crumb is left out.
+ */
+const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", close = false, toggle = true, panel = false } = {}) => {
+  const t = project ? projectByName(project) : null;
+  const crumb = t
+    ? `<span class="flex h-8 shrink-0 items-center gap-1.5 pr-1.5 pl-1 text-sm font-medium text-(--project-tint-ink)" style="${projectTint(t.color)}">${projectMark(t, "md")}<span class="max-w-40 truncate">${t.name}</span></span><span class="pr-3 pl-1 text-sm text-foreground/30">/</span>`
+    : "";
+  return `
+  <div class="flex h-10 w-full min-w-0 shrink-0 items-center gap-x-1 bg-background pr-2 pl-2">
+    ${toggle ? `<span class="flex shrink-0 items-center px-1">${sidebarToggle}</span>` : `<span class="w-2"></span>`}
+    <div class="flex h-8 min-w-0 flex-1 items-center">${crumb}<span class="flex h-8 min-w-0 items-center gap-1 text-sm font-medium"><span class="min-w-0 truncate">${title}</span><i class="ph ph-caret-down shrink-0 text-[12px] text-muted-foreground"></i></span></div>
+    <div class="flex shrink-0 items-center gap-0.5">${right}${headGlyph("plus")}${close ? headGlyph("x") : panel ? "" : panelToggle}</div>
+  </div>`;
+};
+
+/**
+ * The composer (composer-frame.tsx): a white card, 18px corners, the words (or `ph`) on
+ * top over at least 48px, `chips` over the words, then + (and the Project chip on a new
+ * tab, `project`: true for "Project", or a project's name), and at the right the model
+ * (`model`, with its mark), the mic and Send.
+ */
+const replyBox = ({ ph = "Talk to Instrument", text = "", chips = "", model = "Claude", mark = "claude", project = false } = {}) => {
+  const p = project === true ? null : project ? projectByName(project) : null;
+  const projectChip = project
+    ? p
+      ? `<span class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-(--project-tint-ink) ring-1 ring-black/10" style="${projectTint(p.color)}">${projectMark(p, "sm")}${p.name}<i class="ph ph-caret-down text-[11px]"></i></span>`
+      : `<span class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-foreground/70 ring-1 ring-black/10"><i class="ph ph-stack text-[13px]"></i>Project<i class="ph ph-caret-down text-[11px]"></i></span>`
+    : "";
+  return `
+  <div class="flex flex-col rounded-[18px] bg-card px-3 pt-3 pb-2 shadow-[0_1px_2px_rgb(0_0_0/0.05),0_4px_12px_-4px_rgb(0_0_0/0.08)] ring-1 ring-black/6">
+    ${chips ? `<div class="flex flex-wrap items-center gap-1.5 pb-2">${chips}</div>` : ""}
+    <div class="min-h-12 text-sm leading-6 ${text ? "" : "text-muted-foreground"}">${text || ph}</div>
+    <div class="flex items-end justify-between gap-2 pt-2">
+      <div class="flex min-w-0 items-center gap-1.5">${plusButton}${projectChip}</div>
+      <div class="flex min-w-0 items-center gap-4"><span class="flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">${BRAND_URI[mark] ? brand(mark, "size-4 opacity-60 grayscale") : `<i class="ph ph-sparkle text-[15px]"></i>`}<span class="truncate">${model}</span><i class="ph ph-caret-down text-[11px]"></i></span><span class="flex items-center gap-1.5">${replyEnds}</span></div>
+    </div>
+  </div>`;
+};
+
+/**
+ * What fills a chat's side card: the head (chatHead, or `head`), the transcript (`body`)
+ * in its 768px column with 24px between turns (`stick: "bottom"` sits a long one on the
+ * composer), a live activity row naming `working` at its end, `foot` (a card or a note
+ * over the composer) and the composer (replyBox with `reply`, or `replyEl`). `panel`
+ * says the side panel is shown, which takes the head's Show Side Panel away.
+ */
+const chatSide = ({
+  title = PRICING_TITLE,
+  project = "Pricing",
+  body = pricing(2),
+  working = "",
+  foot = "",
+  reply = {},
+  replyEl = "",
+  head = "",
+  close = false,
+  toggle = true,
+  panel = false,
+  stick = "top",
+} = {}) => `
+  <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+    ${head || chatHead(title, { project, close, toggle, panel })}
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden ${stick === "bottom" ? "justify-end" : ""}"><div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 pb-8">${body}${working ? activityRow(working, { live: true, explanation: "" }) : ""}</div></div>
+    <div class="mx-auto w-full max-w-3xl shrink-0 px-3 pb-3">${foot}${replyEl || replyBox(reply)}</div>
+  </div>`;
+
+/**
+ * A new tab (new-chat-view.tsx): back, forward and reload at the top after the sidebar
+ * toggle, + at the right, then the faint Instrument mark over "How can I help?" in the
+ * serif, and the composer with the Project chip. With a project picked (`project` its
+ * name), the project's mark and name stand in their place in its ink.
+ */
+const newTabSide = ({ text = "", project = true, model = "Auto", toggle = true, foot = "" } = {}) => {
+  const p = typeof project === "string" ? projectByName(project) : null;
+  const headMark = p
+    ? `<span class="grid size-16 place-items-center rounded-2xl bg-background text-[32px] shadow-xs ring-1 ring-border/60">${p.emoji}</span>`
+    : brand("instrumentglyph", "size-16 opacity-20 grayscale");
+  return `
+  <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div class="flex h-10 shrink-0 items-center gap-1 pr-2 pl-3">${toggle ? sidebarToggle : ""}<span class="w-2"></span>${headGlyph("arrow-left", { dim: true })}${headGlyph("arrow-right", { dim: true })}${headGlyph("arrow-clockwise", { dim: true })}<span class="flex-1"></span>${headGlyph("plus")}</div>
+    <div class="flex min-h-0 flex-1 flex-col items-center px-4 pt-[172px]" ${p ? `style="${projectTint(p.color)}"` : ""}>
+      <span class="grid size-18 place-items-center">${headMark}</span>
+      <h1 class="mt-5 font-serif text-3xl leading-none tracking-[-0.03em] ${p ? "text-(--project-tint-ink)" : ""}">${p ? p.name : "How can I help?"}</h1>
+      <div class="mt-12 w-full max-w-[650px]">${foot}${replyBox({ text, project, model, mark: "" })}</div>
+    </div>
+  </div>`;
+};

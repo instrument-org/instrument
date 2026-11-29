@@ -1223,6 +1223,18 @@ export const STATES = {
       await wait(500);
     },
   },
+  "tg-project-sidebar": {
+    about: "tg-three-groups with the Pricing project pressed in the sidebar: the sidebar steps into the project, tinted, with Back, its instructions, Edit and Show in Files, and the project's own groups.",
+    themes: ["light"],
+    run: async (h) => {
+      await threeGroups(h, h.chats.pricing);
+      await h.app.click({ selector: 'nav[aria-label="Tab groups"] section[aria-label="Projects"] button', text: "Pricing" });
+      await wait(700);
+      h.after(async () => {
+        await h.app.click({ selector: 'nav[aria-label="Tab groups"] button', text: "Back" });
+      });
+    },
+  },
   "tg-panel-all-chats": {
     about: "tg-new-tab-bar with the panel's Chats heading pressed: every chat in the panel, its search, Drafts and Archived, and the project selector.",
     themes: ["light"],

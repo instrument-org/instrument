@@ -2,320 +2,234 @@
 // Build it after changing the kit and look at it before drawing a round:
 //   node .agents/wireframe-kit/build.mjs .agents/wireframe-kit/baseline.js ~/wireframes/kit-baseline.html
 // A proposal starts from one of these frames and changes only what it argues about.
-// `measure` names the picture of the running app measure/ takes for the same state, so
-// `node .agents/wireframe-kit/measure/measure.mjs <dir>` lays each frame beside it.
+// `measure` names the snapshot library state (snaps/INDEX.md) the frame is drawn after,
+// so a frame can be laid beside the app's own page to see where the kit drifted.
 
 const META = {
   title: "Kit baseline: every surface as built",
-  line: "Everything the wireframe kit draws as the app ships today: the chat list, window tabs, Files and its omnibar, Browser, Settings and the overlays, then the chat, setup, and the Mac and web around the app.",
+  line: "Everything the wireframe kit draws as the app ships today: the sidebar and its tab groups, a chat, the new tab, pages and Files inside a group, the side panel, Settings and the overlays, setup, and the Mac and web around the app.",
   source:
-    "We drew the window frames with the kit in kit/, measured from the running app on the documents fixture at 1280x800 (2026-11-07). The chats, files, pages, prices, projects and release notes are the kit's invented pricing scenario. The desktop, menu bar, notification, Finder and website frames come from mac.js, drawn from macOS and a generic browser without measuring.",
+    "We drew the window frames with the kit in kit/, trued to the snapshot library's tab-group states (2026-11-29). The chats, files, pages, prices, projects and release notes are the kit's invented pricing scenario. The desktop, menu bar, notification, Finder and website frames come from mac.js, drawn from macOS and a generic browser without measuring.",
   slotH: 300,
 };
 
 const D = { w: DESKTOP.w, h: DESKTOP.h };
-const chatBar = winBar({ tabs: [{ chats: true, title: PRICING_TITLE }] });
-const waitingHead = threadHead(PRICING_TITLE, { project: "Pricing" });
-const running = () => inboxCol({ on: 0 }) + thread({ working: "Reading plans on zendesk.com", project: "Pricing" });
 
-const states = [
-  // ---- the chat list -------------------------------------------------------------
+const chatStates = [
   {
-    title: "Chats",
-    note: "The window opens on Chat with a new chat waiting beside the list: the search and its places over the projects, then the chats under them.",
-    measure: "chats",
-    body: appWindow(),
+    title: "Chat alone",
+    note: "A tab group of one chat: the sidebar with the group up as a white card, the chat's head with its project crumb, the transcript and the composer.",
+    measure: "tg-chat-alone",
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }), body: chatSide({ title: PRICING_TITLE, project: "Pricing", body: pricing(2) }) }),
+  },
+  {
+    title: "Three groups",
+    note: "Three chats each alone in a group of their own; the one up is the white card in the sidebar.",
+    measure: "tg-three-groups",
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[2], GROUPS[1], { ...GROUPS[0], more: [] }], up: 2 }), body: chatSide({ body: pricing(3) }) }),
+  },
+  {
+    title: "Chat with the side panel",
+    note: "The side panel stands at the right with Apps, Chats, Files and Bookmarks, and the chat's side narrows to make room.",
+    measure: "tg-chat-alone-panel",
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }), body: chatSide({ body: pricing(2), panel: true }), panel: sidePanel() }),
   },
   {
     title: "Chat running",
-    note: "While the pricing chat runs, its newest step shimmers on its row, an unread chat wears the green dot, and the row names its project in the project's color.",
-    measure: "chat",
-    body: appWindow({ bar: chatBar, body: running() }),
+    note: "While a turn runs, its newest step shimmers at the transcript's end and the group's row breathes.",
+    body: appWindow({ sidebar: sidebar({ groups: [{ ...GROUPS[0], working: true }, GROUPS[1]], up: 0 }), body: chatSide({ body: pricing(1), working: "Reading plans on zendesk.com" }) }),
   },
   {
-    title: "View options",
-    note: "The button at the search's end picks how many lines a row shows and whether the list puts a heading over each day.",
-    measure: "inbox-view-menu",
+    title: "Chat asking",
+    note: "A permission card stands over the composer until it is answered.",
+    body: appWindow({ sidebar: sidebar({ groups: [{ ...GROUPS[0], line: "Can Instrument use this folder?", ask: true }], up: 0 }), body: chatSide({ body: pricing(1), foot: permissionCard() }) }),
+  },
+  {
+    title: "New tab",
+    note: "⌘N opens a group on a new tab: the faint mark, How can I help?, and the composer with its Project chip.",
+    measure: "tg-panel-all-chats",
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0 }), body: newTabSide(), panel: panelChats() }),
+  },
+  {
+    title: "New tab in a project",
+    note: "With a project picked, its mark and name stand over the composer in its ink.",
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0 }), body: newTabSide({ project: "Pricing" }) }),
+  },
+  {
+    title: "Tab group menu",
+    note: "Right-clicking a group's row opens its menu: new window, duplicate, pin, name, and the four ways to close.",
+    measure: "tg-group-row-menu",
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[2], GROUPS[1], GROUPS[0]], up: 2, hover: 1 }), body: chatSide({ body: pricing(3) }), over: groupMenu() }),
+  },
+  {
+    title: "Composer + menu",
+    note: "The composer's + opens Browser and This Mac, the attach actions, then Apps and Skills.",
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }), body: chatSide({ body: pricing(2) }), over: plusMenu({ left: 444, top: 470, model: "" }) }),
+  },
+];
+
+// Baseline frames for browser.js, omnibar.js, files.js and places.js (Fork B), to merge
+// into baseline.js's `states`. Each `measure` names the snapshot state it ghosts.
+// A chat side beside a page uses chatSide() from chat.js (Fork A).
+
+const PRICING_PAGES = [{ site: "zendesk" }, { site: "intercom" }, { site: "g2" }];
+
+const pageStates = [
+  {
+    title: "Pages in a group",
+    note: "Three pages in one group with the sidebar hidden: the strip over the toolbar, the one up raised white with its ×, the side panel toggle at the strip's end.",
+    measure: "tg-pages-strip-no-sidebar",
+    body: appWindow({ sidebar: false, body: pageSide({ tabs: PRICING_PAGES, active: 2, toggle: true, url: "www.g2.com/categories/help-desk" }) }),
+  },
+  {
+    title: "Named group",
+    note: "A group named from its row's Name Tab Group leads its strip with the name's chip.",
+    measure: "tg-named-strip-no-sidebar",
+    body: appWindow({ sidebar: false, body: pageSide({ tabs: PRICING_PAGES, active: 2, toggle: true, name: "Competitor pricing", url: "www.g2.com/categories/help-desk" }) }),
+  },
+  {
+    title: "Page alone",
+    note: "One page alone has no strip: its toolbar is the card's top, with the sidebar toggle before it and New Tab and the side panel toggle after.",
+    measure: "tg-page-alone",
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Intercom Pricing | Plans for every team size", line: "intercom.com", tab: { site: "intercom" } }, GROUPS[0]] }), body: pageSide({ tabs: [{ site: "intercom" }], toggle: true, field: { star: true } }) }),
+  },
+  {
+    title: "Pages beside the chat",
+    note: "Pages open beside the chat as a second side with its own strip, × closing the side, and the bookmarks bar under the toolbar when it is on.",
+    measure: "tg-page-bar",
     body: appWindow({
-      bar: chatBar,
-      body: inboxCol({ on: 0, picking: true }) + thread({ working: "Reading plans on zendesk.com" }),
-      over: viewMenu(),
-    }),
-  },
-  {
-    title: "Search marks",
-    note: "Clicking into the empty search offers Unread and Starred, and a pick stands in the field as a token that narrows whatever the list shows.",
-    measure: "inbox-tokens",
-    body: appWindow({ bar: chatBar, body: inboxCol({ on: 0, offer: ["unread", "starred"] }) + thread({ working: "Reading plans on zendesk.com" }) }),
-  },
-  {
-    title: "Chat list search",
-    note: "Typing raises the search into a white field and puts the projects away, and we bold the words that matched in each row.",
-    measure: "inbox-search",
-    body: appWindow({ bar: chatBar, body: inboxCol({ on: 0, search: "pricing", rows: [ROWS[0]] }) + thread({ working: "Reading plans on zendesk.com" }) }),
-  },
-  {
-    title: "Row under the pointer",
-    note: "Under the pointer a row trades its time and star for its controls: file under a project, pop out, archive, mark unread and star. A reply waiting unsent marks the title Draft in red.",
-    body: appWindow({
-      bar: chatBar,
-      body: inboxCol({ on: 0, hover: 3, rows: [ROWS[0], { ...ROWS[1], draft: true }, ROWS[2], ROWS[3], ROWS[4]] }) + thread({ working: "Reading plans on zendesk.com" }),
-    }),
-  },
-  {
-    title: "Two-line rows",
-    note: "At two lines a row keeps its title and time, then its project, or its latest line while it works or waits, with what it holds as marks at the right.",
-    body: appWindow({ bar: chatBar, body: inboxCol({ on: 0, density: "two" }) + thread({ working: "Reading plans on zendesk.com" }) }),
-  },
-  {
-    title: "One-line rows",
-    note: "At one line a row is its title, with the project just before the time, and the gutter's dot pulses while the chat works.",
-    body: appWindow({ bar: chatBar, body: inboxCol({ on: 0, density: "one" }) + thread({ working: "Reading plans on zendesk.com" }) }),
-  },
-  {
-    title: "Project",
-    note: "Stepping into a project washes the list in its color under its mark, name and instructions, and puts a new chat filed under it beside the list. Inbox leads back out.",
-    measure: "inbox-project",
-    body: appWindow({
-      bar: chatBar,
-      body: inboxCol({ on: -1, project: "Pricing", rows: [ROWS[0], { title: "Intercom's AI agent pricing per resolution", preview: "Fin bills $0.99 per resolution on every plan, on top of the seat price.", time: "Tue", holds: [{ site: "intercom" }] }, { title: "Freshdesk plan limits for 10 agents", preview: "Pro covers 10 agents with custom roles; Growth stops at 5 collaborators.", time: "Oct 22", holds: [{ site: "freshdesk" }] }] }) + noChatOpen({ project: "Pricing" }),
-    }),
-  },
-  {
-    title: "Drafts",
-    note: "Each draft is a row with a dashed circle where a chat shows its dot, and it says Draft where a chat shows its latest line.",
-    body: appWindow({
-      body:
-        inboxCol({
-          drafts: [
-            { title: "Draft the email announcing our new plans", time: "9:12 AM", holds: [{ app: "gmail" }, { file: "faq" }] },
-            { title: "Compare the four SOC 2 audit quotes", time: "Yesterday" },
-          ],
-        }) + noChatOpen(),
-    }),
-  },
-  // ---- window tabs and the bar ---------------------------------------------------------
-  {
-    title: "Window tabs",
-    note: "Tabs grow to 240 pixels and share the bar evenly, cutting a long title with a fade rather than an ellipsis, with a hairline between tabs that aren't up.",
-    measure: "tabs-five",
-    body: appWindow({
-      on: "files",
-      bar: winBar({ tabs: [{ site: "g2" }, { chats: true, title: PRICING_TITLE }, { folder: "Instrument" }, { apps: true }, { file: "comparison" }], active: 4 }),
-      body: fileBeside(),
-    }),
-  },
-  {
-    title: "Window tabs crowded",
-    note: "When the bar runs out of room the tab up keeps its name and the rest go to their marks, and hovering one shows its whole title and where it is.",
-    measure: "tab-hover",
-    body: appWindow({
-      on: "",
-      bar: winBar({ tabs: [{ site: "g2" }, { chats: true, title: PRICING_TITLE }, { folder: "Instrument" }, { apps: true }, { file: "comparison" }, { newtab: true }, { browser: true }, { site: "zendesk" }, { site: "intercom" }, { site: "freshdesk" }, { file: "prices" }, { notes: true }], active: 11, hover: 1, right: statusPill("update") }),
-      body: releaseNotes(),
-      over: tooltip(PRICING_TITLE, { left: 150, top: 42, detail: "Reading plans on zendesk.com" }),
-    }),
-  },
-  {
-    title: "Bell",
-    note: "The bell lists a crash from an earlier session and what we send, each with its own button and Dismiss, and a dot on the bell says something is new.",
-    measure: "bell",
-    body: appWindow({
-      bar: winBar({ tabs: [{ chats: true, title: PRICING_TITLE }], bell: { open: true } }),
-      body: running(),
-      over: notificationsPop({ items: [{ icon: "warning-circle", tone: "problem", title: "Instrument quit unexpectedly", when: "9:44 AM", line: "Sending a report helps us fix what went wrong.", actions: ["Send a report"] }, { icon: "megaphone-simple", title: "Hello from the notices feed", when: "Oct 9", line: "This is the first notice, sent only to the beta channel, to check that the bell can hear from us. Dismiss it whenever you like." }] }),
-    }),
-  },
-  {
-    title: "Status pill",
-    note: "A warning pill sits before the bell while Instrument can't be reached, and pressing it says what's out and what still works.",
-    measure: "status-pill",
-    body: appWindow({
-      bar: winBar({ tabs: [{ chats: true, title: PRICING_TITLE }], right: statusPill("unreachable") }),
-      body: running(),
-      over: statusCard("Can't reach Instrument models", "Chats on Instrument models, web search, and dictation aren't available right now. Chats on your own providers keep working."),
-    }),
-  },
-  // ---- Files ----------------------------------------------------------------------
-  {
-    title: "Files",
-    note: "Files opens on a folder in Table, its places down the side and one row across the top: the four views, sort, more and search, the omnibar walking the path, and Ask.",
-    measure: "files-table",
-    body: appWindow({ on: "files", bar: winBar({ tabs: [{ folder: "Instrument" }] }), body: finder({ pick: 6 }) }),
-  },
-  {
-    title: "Files list",
-    note: "List shows each file's picture with its title over its name, so a folder of pages reads by what they're about.",
-    measure: "files-list",
-    body: appWindow({ on: "files", bar: winBar({ tabs: [{ folder: "Instrument" }] }), body: finder({ view: "list" }) }),
-  },
-  {
-    title: "Files grid",
-    note: "Grid lays the folder out as pictures with their names under them.",
-    measure: "files-grid",
-    body: appWindow({ on: "files", bar: winBar({ tabs: [{ folder: "Instrument" }] }), body: finder({ view: "icons" }) }),
-  },
-  {
-    title: "Files columns",
-    note: "Columns walks the path a column at a time, and a picked file shows its picture and details after the last one.",
-    measure: "files-columns",
-    body: appWindow({ on: "files", bar: winBar({ tabs: [{ folder: "Instrument" }] }), body: finder({ view: "columns", pick: 6 }) }),
-  },
-  {
-    title: "Files sort",
-    note: "The sort menu picks the order and the grouping, and shows hidden files.",
-    measure: "files-sort-menu",
-    body: appWindow({ on: "files", bar: winBar({ tabs: [{ folder: "Instrument" }] }), body: finder(), over: sortMenu() }),
-  },
-  {
-    title: "Files search",
-    note: "Search opens a field in place of the views and buttons, and Show only narrows the folder to one kind of file.",
-    measure: "files-search",
-    body: appWindow({ on: "files", bar: winBar({ tabs: [{ folder: "Instrument" }] }), body: finder({ search: true }), over: kindMenu() }),
-  },
-  {
-    title: "Files omnibar",
-    note: "Typing into the omnibar finds files in the folder as you go, and Return opens the first.",
-    measure: "files-omnibar-typing",
-    body: appWindow({
-      on: "files",
-      bar: winBar({ tabs: [{ folder: "Instrument" }] }),
-      body: finder({ omni: { typed: "pri" } }),
-      over: omniMenu([[fileMark("html"), "pricing-comparison.html"], [fileMark("md"), "pricing-page-faq.md"], [fileMark("csv"), "competitor-prices.csv"]], { left: 536, top: 82, w: 660 }),
-    }),
-  },
-  {
-    title: "Files without the sidebar",
-    note: "The toggle at the row's left folds the places away, and the listing and the row take the width.",
-    measure: "files-no-sidebar",
-    body: appWindow({ on: "files", bar: winBar({ tabs: [{ folder: "Instrument" }] }), body: finder({ side: false, pick: 6 }) }),
-  },
-  {
-    title: "File beside its folder",
-    note: "Opening a file puts it beside its folder, which narrows to a column, and the row splits at the column's edge with the file's own controls over it.",
-    measure: "files-beside",
-    body: appWindow({ on: "files", bar: winBar({ tabs: [{ file: "comparison" }] }), body: fileBeside() }),
-  },
-  // ---- Browser, New tab, Apps, release notes -----------------------------------------------
-  {
-    title: "Browser",
-    note: "With no page open, Browser is the omnibar over Bookmarks and Recent pages.",
-    measure: "browser-home",
-    body: appWindow({ on: "browser", bar: winBar({ tabs: [{ browser: true }] }), body: browserHome() }),
-  },
-  {
-    title: "Browser page",
-    note: "A page fills the card under its location row, with reload framed at its left, the omnibar across the row with the host quiet, then the extensions, Ask and the page's menu, each framed the same way.",
-    measure: "browser-page",
-    body: appWindow({ on: "browser", bar: winBar({ tabs: [{ chats: true }, { site: "g2" }], active: 1 }), body: placeCard({ tab: { site: "g2" } }) }),
-  },
-  {
-    title: "Browser omnibar",
-    note: "Typing an address or words offers a web search first, then suggestions, in a panel as wide as the field.",
-    measure: "browser-typing",
-    body: appWindow({
-      on: "browser",
-      bar: winBar({ tabs: [{ browser: true }] }),
-      body: browserHome({ omni: { typed: "zen" } }),
-      over: omniMenu([[searchMark, "Search the web for “zen”"], [searchMark, "zendesk"], [searchMark, "zendesk pricing"], [searchMark, "zendesk suite team"], [SITES.zendesk.mark(), "Suite plans · Zendesk", "zendesk.com"]], { left: 86, top: 82, w: 1178 }),
+      sides: [[chatSide(), { w: 352 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom" }], active: 1, bookmarks: true, end: "close", field: { star: true } })],
     }),
   },
   {
     title: "Page menu",
-    note: "The page's menu holds bookmarks, printing, finding and saving, and the developer's tools.",
-    body: appWindow({ on: "browser", bar: winBar({ tabs: [{ chats: true }, { site: "zendesk" }], active: 1 }), body: placeCard({ tab: { site: "zendesk" } }), over: pageMenu() }),
+    note: "The toolbar's ⋮ with Bookmarks out: bookmark this tab or all of them, the bar, the manager, then the bar's own bookmarks.",
+    measure: "tg-page-more-menu",
+    body: appWindow({
+      sides: [[chatSide(), { w: 352 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom" }], active: 1, end: "close", field: { star: true } })],
+      over: pageMenu({ bookmarks: true }),
+    }),
   },
   {
-    title: "New tab",
-    note: "A new window tab opens on a greeting over the command menu's list, open in place.",
-    measure: "new-tab",
-    body: appWindow({ on: "", bar: winBar({ tabs: [{ chats: true }, { newtab: true }], active: 1 }), body: newTabPage() }),
+    title: "Bookmark card",
+    note: "The star opens the bookmark's card under it: its name, its folder, Remove and Done.",
+    measure: "tg-page-star-card",
+    body: appWindow({ body: pageSide({ tabs: [{ site: "intercom" }], toggle: true, field: { star: true } }), over: starCard() }),
   },
   {
-    title: "Command menu",
-    note: "⌘K brings the same list up over whatever is open.",
-    measure: "command-menu",
-    body: appWindow({ bar: chatBar, body: running(), over: commandMenu() }),
+    title: "Typing an address",
+    note: "Typing into the field lists a web search first, then chats, bookmarks and history that match, then search suggestions.",
+    measure: "tg-omni-typed",
+    body: appWindow({
+      body: pageSide({ tabs: [{ site: "intercom" }], toggle: true, field: { typed: "pricing", star: true } }),
+      over: omniMenu(
+        [
+          [searchMark, "Search the web for “pricing”"],
+          [`<i class="ph ph-chat-circle text-[15px] text-muted-foreground"></i>`, "Help desk pricing for a 10-agent team", "Pricing"],
+          [SITES.zendesk.mark(), "Zendesk <b>pricing</b>", "zendesk.com/<b>pricing</b>"],
+          [SITES.intercom.mark(), "Intercom <b>pricing</b>", "intercom.com/<b>pricing</b>"],
+          [SITES.notion.mark(), "Notion <b>pricing</b>", "notion.so/<b>pricing</b>"],
+          [searchMark, "pricing strategies"],
+        ],
+        { left: 474, top: 48, w: 622, on: 3 },
+      ),
+    }),
+  },
+  {
+    title: "Web start",
+    note: "A tab with no page: an empty field, the bookmarks bar, and Recent pages.",
+    measure: "tg-web-start",
+    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { browser: true }], active: 1, toggle: true, bookmarks: true, body: webStart() }) }),
+  },
+  {
+    title: "Bookmarks page",
+    note: "The bookmark manager in a tab: Search bookmarks, then every bookmark as an outline in one card.",
+    measure: "tg-bookmarks-page",
+    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Bookmarks", icon: `<i class="ph ph-bookmarks-simple text-[15px]"></i>` }], active: 1, toggle: true, body: bookmarksPage(), field: { chip: `<i class="ph ph-bookmarks-simple text-[14px]"></i>Bookmarks` } }) }),
+  },
+  {
+    title: "Files in a tab",
+    note: "Files alone in its group: the address field walks the folder's path after the Files chip, then Files' bar, its places and Columns.",
+    measure: "tg-files-in-place",
+    body: appWindow({ body: filesSide({ toggle: true }), panel: sidePanel() }),
+  },
+  {
+    title: "Files beside the chat",
+    note: "Beside a chat, Files folds its bar to the toggle, more and search, drops its places and folds its path to marks.",
+    measure: "tg-files-beside-chat",
+    body: appWindow({ sides: [[chatSide(), { w: 336 }], [filesSide({ narrow: true, end: "close", view: "columns" }), { w: 336 }]], panel: sidePanel() }),
+  },
+  {
+    title: "File in a tab",
+    note: "A file alone in its tab: its path in the field, Files' sidebar toggle and ⋮ under it, then the file.",
+    body: appWindow({ body: fileSide({ file: "board", toggle: true }) }),
   },
   {
     title: "Apps",
-    note: "Apps with nothing open lists the popular services in two columns, each with Connect.",
-    measure: "apps",
-    body: appWindow({ on: "apps", bar: winBar({ tabs: [{ chats: true }, { apps: true }], active: 1 }), body: appsPlace() }),
+    note: "Apps as a page in a tab, opened from the side panel's Apps heading or the bookmarks bar.",
+    body: appWindow({ body: pageSide({ tabs: [{ apps: true }], toggle: true, body: appsPlace(), field: { chip: `<i class="ph ph-shapes text-[14px]"></i>Apps` } }) }),
   },
   {
-    title: "Release notes",
-    note: "What's new opens on the newest version in full, with older versions folded to their first line.",
-    body: appWindow({ on: "", bar: winBar({ tabs: [{ notes: true }] }), body: releaseNotes() }),
+    title: "What's new",
+    note: "The release notes as a page in a tab.",
+    body: appWindow({ body: pageSide({ tabs: [{ notes: true }], toggle: true, body: releaseNotes(), field: { chip: `<i class="ph ph-file-text text-[14px]"></i>What's new` } }) }),
   },
-  // ---- Settings, Feedback and the overlays -------------------------------------------------
+];
+
+const states = [
+  ...chatStates,
+  ...pageStates,
+  {
+    title: "Bell",
+    note: "The bell sits in the sidebar's foot, and its list opens over the window's bottom left.",
+    body: appWindow({ sidebar: sidebar({ bell: { open: true, dot: "problem" } }), over: `<div class="absolute bottom-12 left-2">${notificationsPop({ items: [{ icon: "warning-circle", tone: "problem", title: "Instrument quit unexpectedly", line: "Send a report so it can be fixed." }] })}</div>` }),
+  },
   {
     title: "Settings",
     note: "Settings opens as a large sheet with the search and tabs down its left, and each tab's sections over white cards of rows.",
     measure: "settings-general",
-    body: appWindow({ bar: chatBar, body: running(), over: settingsSheet() }),
+    body: appWindow({ body: chatSide({ working: "Reading plans on zendesk.com" }), over: settingsSheet() }),
   },
   {
     title: "Settings providers",
     note: "Providers leads with Instrument, then the AI subscriptions someone may already pay for.",
     measure: "settings-providers",
-    body: appWindow({ bar: chatBar, body: running(), over: settingsSheet({ on: "Providers", body: settingsProviders() }) }),
+    body: appWindow({ body: chatSide({ working: "Reading plans on zendesk.com" }), over: settingsSheet({ on: "Providers", body: settingsProviders() }) }),
   },
   {
     title: "Settings permissions",
     note: "Permissions lists each folder with how Instrument answers when a chat asks for it.",
     measure: "settings-permissions",
-    body: appWindow({ bar: chatBar, body: running(), over: settingsSheet({ on: "Permissions", body: settingsPermissions() }) }),
+    body: appWindow({ body: chatSide({ working: "Reading plans on zendesk.com" }), over: settingsSheet({ on: "Permissions", body: settingsPermissions() }) }),
   },
   {
     title: "Settings memory",
     note: "Memory with nothing in it offers to bring in what another AI already knows.",
     measure: "settings-memory",
-    body: appWindow({ bar: chatBar, body: running(), over: settingsSheet({ on: "Memory", body: settingsMemory() }) }),
+    body: appWindow({ body: chatSide({ working: "Reading plans on zendesk.com" }), over: settingsSheet({ on: "Memory", body: settingsMemory() }) }),
   },
   {
     title: "Send feedback",
     note: "Feedback lists everything that goes with it, and picking an item shows exactly what it holds before you send.",
     measure: "feedback",
-    body: appWindow({ bar: chatBar, body: running(), over: feedbackDialog() }),
+    body: appWindow({ body: chatSide({ working: "Reading plans on zendesk.com" }), over: feedbackDialog() }),
   },
   {
     title: "Dialog and toast",
     note: "A dialog asks over the dimmed window with its buttons at the foot, and a toast says what just happened at the bottom left.",
     body: appWindow({
-      bar: chatBar,
-      body: running(),
+      body: chatSide({ working: "Reading plans on zendesk.com" }),
       over:
         dialog({ title: "Delete this chat?", line: "This chat and the tasks it started move to your Trash, where you can restore them. Files they saved to your own folders stay where they are.", buttons: button("Cancel", { tone: "outline" }) + button("Delete", { tone: "destructive" }) }) +
         toast("Archived", { action: "Undo" }),
     }),
   },
   {
-    title: "Chat menu",
-    note: "Right-clicking a row opens the chat's menu, which shares one shape with every menu in the window: rows with their icons, rules between groups, and a caret for a submenu.",
-    body: appWindow({ bar: chatBar, body: inboxCol({ on: 0, hover: 1 }) + thread({ working: "Reading plans on zendesk.com" }), over: chatMenu({ left: 230, top: 346, starred: true }) }),
-  },
-  // ---- a chat -----------------------------------------------------------------------
-  {
-    title: "Chat with pane",
-    note: "The pane beside a chat carries the chat's tabs across its head in the window's own tab strip, with + and × at the end, and the head's tabs button lights while it's up.",
-    measure: "chat-pane",
-    body: appWindow({
-      bar: chatBar,
-      body:
-        inboxCol({ on: 0, w: 280 }) +
-        thread({ body: pricing(3), project: "Pricing", pane: true }) +
-        paneCard({ tabs: [{ file: "comparison" }, { file: "prices" }, { site: "zendesk", agent: true }], active: 0 }),
-    }),
-  },
-  {
     title: "Task working",
     note: "A task the chat started shows as a tinted card in the transcript, with its step shimmering and its live card under it showing the page it's on.",
     body: appWindow({
-      bar: chatBar,
       body:
-        inboxCol({ on: 0 }) +
-        thread({
+        chatSide({
           project: "Pricing",
           stick: "bottom",
           body:
@@ -331,10 +245,8 @@ const states = [
     title: "Turn finished",
     note: "Once a turn is done its work folds into one line above the reply, the task card goes flat with a check, and the reply's footer says how long it took and what it read.",
     body: appWindow({
-      bar: chatBar,
       body:
-        inboxCol({ on: 0 }) +
-        thread({
+        chatSide({
           project: "Pricing",
           stick: "bottom",
           body:
@@ -347,66 +259,12 @@ const states = [
   {
     title: "Permission card",
     note: "When the agent needs a folder, it asks on a card over the reply box, and the cards waiting behind it stack under it.",
-    body: appWindow({ bar: chatBar, body: inboxCol({ on: 0 }) + thread({ head: waitingHead, foot: permissionCard({ more: 1 }) }) }),
+    body: appWindow({ body: chatSide({ foot: permissionCard({ more: 1 }) }) }),
   },
   {
     title: "Question card",
     note: "When the agent needs a choice, it asks on a card with the choices as radio rows and room to write your own.",
-    body: appWindow({ bar: chatBar, body: inboxCol({ on: 0 }) + thread({ head: waitingHead, foot: questionCard({ steps: ["Team size", "Billing", "Competitors", "Review"] }) }) }),
-  },
-  {
-    title: "Floating chat",
-    note: "A chat popped out from its head docks 420 pixels wide at the bottom right over whichever place is open, and a draft put down waits beside it as a dark bar.",
-    body: appWindow({
-      on: "files",
-      bar: winBar({ tabs: [{ chats: true }, { folder: "Instrument" }], active: 1 }),
-      body: finder(),
-      over: smallChat({ working: "Reading plans on zendesk.com", project: "Pricing" }) + composeBar("Draft the email announcing our new plans", { right: 452 }),
-    }),
-  },
-  {
-    title: "New chat",
-    note: "New on the Chat screen writes a new chat beside the list, in the room a chat would have, and nothing is saved until something's written in it.",
-    measure: "draft",
-    body: appWindow({ bar: winBar({ tabs: [{ chats: true }] }), body: inboxCol({ on: -1 }) + newChat() }),
-  },
-  {
-    title: "New chat with chips",
-    note: "Whatever goes with the message sits as chips over the words while the pane is put away, and pressing one brings the pane up on it.",
-    body: appWindow({
-      bar: winBar({ tabs: [{ chats: true }] }),
-      body: inboxCol({ on: -1 }) + newChat({ project: "Pricing", text: "Turn the comparison into a one-page brief for the sales team", chips: composerChip({ site: "zendesk" }) + composerChip({ file: "comparison" }) }),
-    }),
-  },
-  {
-    title: "Draft",
-    note: "Anywhere but Chat, New docks a draft at the bottom right: the chat's composer on a white card with the project slot and the window's buttons over it, and what's in view offered beside the plus.",
-    measure: "draft-docked",
-    body: appWindow({
-      on: "files",
-      bar: winBar({ tabs: [{ folder: "Instrument" }] }),
-      body: finder({ pick: 6 }),
-      over: composeWin({ offer: offerChip({ file: "comparison" }) }),
-    }),
-  },
-  {
-    title: "Draft with a page",
-    note: "A page or file opened in a draft shows in a well under the composer, and its chip is raised to say it's the one showing.",
-    body: appWindow({
-      on: "files",
-      bar: winBar({ tabs: [{ folder: "Instrument" }] }),
-      body: finder(),
-      over: composeWin({ project: "Pricing", words: "Check Zendesk's Suite tiers against our plans", chips: composerChip({ site: "zendesk" }, { on: true }) + composerChip({ file: "prices" }), well: { site: "zendesk" } }),
-    }),
-  },
-  {
-    title: "Reply box with plus menu",
-    note: "When the chosen model has a problem, a yellow note floats over the reply box with the way to fix it, and the plus menu opens its own width from the box's left edge.",
-    body: appWindow({
-      bar: chatBar,
-      body: inboxCol({ on: 0 }) + thread({ project: "Pricing", foot: replyNote("No models available") }),
-      over: plusMenu({ left: 462, top: 396 }),
-    }),
+    body: appWindow({ body: chatSide({ foot: questionCard({ steps: ["Team size", "Billing", "Competitors", "Review"] }) }) }),
   },
   {
     title: "Model picker",
@@ -418,9 +276,8 @@ const states = [
   {
     title: "Chat in the dark theme",
     note: "The window takes the dark theme from `dark`, which flips every token the kit draws with.",
-    body: appWindow({ dark: true, bar: chatBar, body: running() }),
+    body: appWindow({ dark: true, body: chatSide({ working: "Reading plans on zendesk.com" }) }),
   },
-  // ---- setup, and outside the window ----------------------------------------------------
   {
     title: "Setup sign-in",
     note: "Setup fills the app window at a first launch's 1240x840, and this is the step a new person signs in on.",
@@ -431,7 +288,7 @@ const states = [
     title: "Desktop",
     note: "We show the window at 80% on a Mac, with the menu bar and the Dock around it.",
     ...D,
-    body: macDesktop({ windows: placed(appWindow({ bar: chatBar, body: inboxCol({ on: 0 }) + thread() }), { left: 120, top: 70 }) }),
+    body: macDesktop({ windows: placed(appWindow(), { left: 120, top: 70 }) }),
   },
   {
     title: "Menu bar extra",
@@ -440,7 +297,7 @@ const states = [
     body: macDesktop({
       bar: menuBar({ app: "Mail", menus: ["File", "Edit", "View", "Mailbox", "Message"], extra: true, lit: true }),
       windows: placed(finderWindow(), { left: 140, top: 110, w: 900, h: 560, scale: 1 }),
-      over: menuBarPanel(`<div class="flex h-11 items-center gap-2 border-b border-black/10 px-3 text-[13px] font-medium">${brandMark("size-5")}Instrument</div><div class="flex-1 space-y-2 p-3">${row(ROWS[0])}${row(ROWS[1])}</div><div class="p-2.5">${replyBox()}</div>`),
+      over: menuBarPanel(`<div class="flex h-11 items-center gap-2 border-b border-black/10 px-3 text-[13px] font-medium">${brandMark("size-5")}Instrument</div><div class="flex-1 space-y-2 p-3">${groupRow(GROUPS[0])}${groupRow(GROUPS[1])}</div><div class="p-2.5">${replyBox()}</div>`),
     }),
   },
   {

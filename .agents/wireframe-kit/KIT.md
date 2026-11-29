@@ -8,7 +8,7 @@ Choose per frame, and mix them freely on a page.
 
 - **Gray boxes**, for a question of structure or flow, and for any part of a screen the proposal isn't about: `box` and `bars`, inside `card` or a plain bordered `div`.
 - **A snapshot** of Studio as it runs, edited by name, for a frame judged by how it sits in a real screen: `snap(state, edit)`. [`SNAPSHOTS.md`](SNAPSHOTS.md) is a short read and has the list of states. Use one for a current-design frame that needs the real look, and for a screen whose look is finished and being kept.
-- **The kit's pieces**, for something new in Studio's look: `win`, `card`, `composer`, `bar`, `chip`, `pill`, `crop`, and a function per surface. Find one with `rg -n 'replyBox|menu' .agents/wireframe-kit/REFERENCE.md`. The kit's surfaces lag the app, so take today's screen from a snapshot.
+- **The kit's pieces**, for something new in Studio's look: `appWindow` draws the window as it is now (the sidebar, the tab group up as one card per side, the side panel), with `chatSide`, `pageSide`, `filesSide` and `newTabSide` filling a side. There is no rail, window tab bar or chat list column; a page that draws one is drawing the old app. The rest: `win`, `card`, `composer`, `bar`, `chip`, `pill`, `crop`, and a function per surface. Find one with `rg -n 'replyBox|menu' .agents/wireframe-kit/REFERENCE.md`. The kit's surfaces lag the app, so take today's screen from a snapshot.
 
 ## Build and check
 
@@ -29,7 +29,7 @@ node .agents/wireframe-kit/check.mjs <page>.html --frame 3  # frame 3 alone at t
 - **One scenario.** Invented data is the kit's help desk pricing chat (`pricing(stage)`, `ROWS`, `FILES`, `SITES`; REFERENCE.md, `scenario.js`), and the `source` line says it is invented. Home folders are `mac-user`.
 - **Pass pieces in.** Every kit function takes HTML where a proposal puts its own thing (`tabs`, `rows`, `over`, `body`, `head`, `foot`, `lead`, `right`); don't `.replace()` its output. A part may define a helper under any kit name; only `meta` and `frame` are taken.
 - **Classes whole, icons regular.** `bg-${tone}-500` draws nothing, and only Phosphor regular loads (`icon: "lock"`). Outside a window, set `text-foreground` and a ground, or the frame takes the reader's theme. `win(body, { dark: true })` is the dark one.
-- **Names** start with the surface, as the skill says, so versions sort together (_Chat tiles: dock over reply box_): Rail, Window bar, Window tabs, Chat list, Chat, Reply box, Pane, Chat tiles, Floating chat, Draft window, Omnibar, Files, Browser, New tab, Command menu, Apps, Release notes, Settings, Send feedback, Bell, Setup; outside the window, Desktop, Menu bar, Dock, Notification, Finder, Website.
+- **Names** start with the surface, as the skill says, so versions sort together (_Chat: shared project_): Sidebar, Tab group, Chat, Composer, New tab, Page, Files, Side panel, Project, Command menu, Apps, Release notes, Settings, Send feedback, Bell, Setup; outside the window, Desktop, Menu bar, Dock, Notification, Finder, Website, Email.
 - **Never commit a wireframe.** Pages and parts live outside the repository, wherever your own setup keeps them. A decision one settled belongs in the plan's prose or a decision record.
 
 ## When you need more

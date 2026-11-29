@@ -6,24 +6,22 @@
 // file: a JS part pastes the kit into one scope, where these names would collide.
 
 /**
- * The window as appWindow draws it, with every slot open: `bar` on the ground over it
- * (winBar() unless given, "" for none), `side` in place of the rail (the rail lit at `on`
- * unless given, "" for none), `top` across the card over `children`, and `over` on a
- * layer over everything. `win(body, opts)` or `win({ body, ...opts })`.
+ * The window as appWindow draws it, with every slot open: `side` in place of the sidebar
+ * (sidebar() unless given, "" for none), `top` across the card over `children`, `panel`
+ * at the right (sidePanel(), "" for none) and `over` on a layer over everything.
+ * `win(body, opts)` or `win({ body, ...opts })`.
  */
 const win = (children, opts = {}) => {
   const o = typeof children === "object" && children !== null ? children : { ...opts, body: children };
-  const { bar = winBar(), on = "chat", side, top = "", over = "", dark = false, railMark = {}, railExtra = [], user = false } = o;
-  const body = o.body ?? inboxCol({ on: -1 }) + noChatOpen();
-  return `
-  <div class="relative flex h-full flex-col overflow-hidden ${GROUND} text-foreground ${dark ? "[color-scheme:dark]" : "[color-scheme:light]"}">
-    ${bar}
-    <div class="flex min-h-0 flex-1 ${bar ? "" : "pt-2"}">
-      ${side ?? rail(on, { mark: railMark, user, extra: railExtra })}
-      <div class="relative mr-2 mb-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[10px] ${side === "" ? "ml-2" : ""} ${PANE} bg-background shadow-xs">${top}<div class="relative flex min-h-0 flex-1">${body}</div></div>
-    </div>
-    ${over}
-  </div>`;
+  const { side, top = "", panel = "", over = "", dark = false } = o;
+  const body = o.body ?? chatSide();
+  return appWindow({
+    sidebar: side === "" ? false : (side ?? sidebar()),
+    body: `${top}<div class="relative flex min-h-0 flex-1 flex-col">${body}</div>`,
+    panel,
+    over,
+    dark,
+  });
 };
 
 /** Grey bars for incidental text, one per width: `bars("100%", "62%")`, wrapped in `space-y-2.5`. */

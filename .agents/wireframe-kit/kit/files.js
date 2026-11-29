@@ -1,14 +1,12 @@
 // ---- Files ------------------------------------------------------------------------
-// The Files place (files-screen.tsx, extend/file-system.tsx), re-measured 2026-11-07 at
-// 1280x800. Files' row is the 44px location row and there is no header: the sidebar
-// toggle over the 175px places, the four views (Grid, Table, Columns, List) in a grey
-// well with the one shown raised white, then sort, more and search framed the way the
-// row frames every control (TOOL_SURFACE, omnibar.js), the omnibar's grey field across
-// the rest, then Ask. A file opens beside its folder, the folder narrowed to a 300px
-// column of its own. Rows are 24px in Table, stripes running down the whole pane; the
-// picked row is filled in brand-500, and the Instrument folder's mark is teal.
+// Files as a tab in a tab group (files-screen.tsx, extend/file-system.tsx), measured off
+// tg-files-in-place and tg-files-beside-chat (2026-11-29). Its top row is the toolbar
+// row (omnibar.js) with the Files chip and the folder's path in the address field; under
+// it Files' own 44px bar: the sidebar toggle over the 175px places, then the view menu,
+// sort, more and search framed at the right. A narrow side folds the bar to the toggle,
+// more and search, and drops the places. Columns is the view a new tab opens on.
 
-/** The views as Files names them, in its picker's order: [key, label, icon]. */
+/** The views as Files names them, in its menu's order: [key, label, icon]. */
 const FILE_VIEWS = [
   ["icons", "Grid", "grid-four"],
   ["table", "Table", "list-bullets"],
@@ -16,57 +14,36 @@ const FILE_VIEWS = [
   ["list", "List", "rows"],
 ];
 
-/** The view picker (VIEW_TAB_CLASSNAME): a grey well with the four views, the one shown raised in the card's white. `extra` adds views a proposal brings, as [key, label, icon]. */
-const filesViews = (view = "table", extra = []) =>
-  `<span class="flex h-8 shrink-0 items-center rounded-xl bg-foreground/8 p-0.5">${[...FILE_VIEWS, ...extra]
-    .map(
-      ([k, , i]) =>
-        `<span class="grid h-7 w-9 place-items-center rounded-lg ${k === view ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"}"><i class="ph ph-${i} text-[16px]"></i></span>`,
-    )
-    .join("")}</span>`;
-
-/** A framed 32px control on the row (TOOL_SURFACE), as Files draws sort, more and search. */
+/** A framed 32px control on Files' bar (TOOL_SURFACE), as Files draws the view menu, sort, more and search. */
 const filesBtn = (inner) =>
   `<span class="flex min-w-8 shrink-0 items-center justify-center gap-1 px-1.5 ${TOOL_SURFACE}">${inner}</span>`;
 
 /**
- * Files' one 40px row (files-screen.tsx): over the places (`side`, or folded) the sidebar
- * toggle; then the views, sort, more and search; the omnibar across the rest (`crumbs`
- * the folder's path, `fold` the crumbs folded into ···, `omni` any other omnibar
- * option: focus, typed); then Ask. `search` (the words, or true for an empty field)
- * draws the search open: a ringed field in place of the views and buttons. `narrow`
- * drops Ask's word and the sort caret, for a pane.
+ * Files' own 44px bar under the toolbar row: the sidebar toggle (over the places when
+ * `side`), then at the right the view menu (`view`'s icon and a caret), sort, more and
+ * Search framed. `narrow` folds it to the toggle, more and search; `search` (the words,
+ * or true for an empty field) draws the search pressed.
  */
-const filesRow = ({
-  crumbs = ["mac-user", "Instrument"],
-  fold = 0,
-  view = "table",
-  side = true,
-  narrow = false,
-  search,
-  omni = {},
-} = {}) => `
-  <div class="flex h-11 shrink-0 items-center gap-1.5 border-b border-border pr-1.5">
-    <div class="flex h-full shrink-0 items-center ${side ? "w-[175px] border-r border-border" : ""} px-1.5"><span class="grid size-8 place-items-center rounded-md text-foreground/70"><i class="ph ph-sidebar-simple text-[16px]"></i></span></div>
-    ${
-      search !== undefined && search !== false
-        ? `<span class="flex w-56 shrink-0 items-center gap-1 pr-2 pl-2 text-sm text-foreground ${TOOL_SURFACE} ring-2 ring-foreground/30"><i class="ph ph-magnifying-glass text-[14px] text-muted-foreground"></i><span class="min-w-0 flex-1 truncate ${search === true ? "text-muted-foreground" : ""}">${search === true ? "Search" : search}</span>${search === true ? "" : `<i class="ph ph-x text-[12px] text-muted-foreground"></i>`}</span>`
-        : `${filesViews(view)}${filesBtn(`<i class="ph ph-arrows-down-up text-[16px]"></i>${narrow ? "" : `<i class="ph ph-caret-down text-[10px] text-muted-foreground"></i>`}`)}${filesBtn(`<i class="ph ph-dots-three text-[16px]"></i>`)}${filesBtn(`<i class="ph ph-magnifying-glass text-[16px]"></i>`)}`
-    }
-    ${omnibar({ folder: crumbs[crumbs.length - 1] }, { crumbs, fold, ...omni })}
-    ${askFramed(!narrow)}
+const filesBar = ({ view = "columns", side = true, narrow = false, search, ph = "Search Instrument" } = {}) => {
+  const icon = (FILE_VIEWS.find(([k]) => k === view) ?? FILE_VIEWS[2])[2];
+  const field = `<span class="flex h-8 ${narrow ? "w-40" : "w-[170px]"} shrink-0 items-center gap-1.5 px-2.5 text-[13px] ${TOOL_SURFACE} ${search ? "ring-2 ring-foreground/25" : ""}"><i class="ph ph-magnifying-glass text-[14px] text-muted-foreground"></i><span class="min-w-0 flex-1 truncate ${search && search !== true ? "text-foreground" : "text-muted-foreground"}">${search && search !== true ? search : narrow ? "Search" : ph}</span></span>`;
+  return `
+  <div class="flex h-11 shrink-0 items-center gap-1.5 pr-1.5">
+    <div class="flex h-full shrink-0 items-center ${side ? "w-[175px] border-r border-border" : ""} px-1.5">${bareGlyph("sidebar-simple")}</div>
+    <span class="flex-1"></span>
+    ${narrow ? "" : `${filesBtn(`<i class="ph ph-${icon} text-[16px]"></i><i class="ph ph-caret-down text-[10px] text-muted-foreground"></i>`)}${filesBtn(`<i class="ph ph-arrows-down-up text-[16px]"></i><i class="ph ph-caret-down text-[10px] text-muted-foreground"></i>`)}`}
+    ${filesBtn(`<i class="ph ph-dots-three text-[16px]"></i>`)}${field}
   </div>`;
+};
 
 /**
- * The 175px places (favorite-places.ts): Recents and the Instrument folder in its teal,
- * then Pinned (the home folder and the folders the person pinned, `places`), then
- * Locations (This Mac, iCloud Drive, the disks). `on` is the place shown; `starred` adds
- * a Starred place over Recents.
+ * The 175px places (favorite-places.ts): the Instrument folder in its teal, then
+ * Favorites (the home folder and the folders the person pinned, `places`), then
+ * Locations (This Mac, iCloud Drive, the disks). `on` is the place shown.
  */
 const finderSidebar = ({
   on = "Instrument",
-  starred = false,
-  places = ["mac-user", "Desktop", "Documents", "Downloads"],
+  places = ["mac-user", "code", "Desktop", "Documents", "Downloads", "Applications"],
   disks = ["Macintosh HD"],
 } = {}) => {
   const item = (icon, name) =>
@@ -74,11 +51,9 @@ const finderSidebar = ({
   const icon = (i) => `<i class="ph ph-${i} shrink-0 text-[15px] text-muted-foreground"></i>`;
   const placeIcon = (n) => (n === "mac-user" ? icon("house") : fileMark("folder", "text-[15px]"));
   return `
-  <div class="w-[175px] shrink-0 border-r border-border px-2 pt-2 text-[13px]">
-    ${starred ? item(icon("star"), "Starred") : ""}
-    ${item(icon("clock-counter-clockwise"), "Recents")}
+  <div class="w-[175px] shrink-0 border-r border-border px-2 pt-2 text-[14px]">
     ${item(fileMark("output", "text-[15px]"), "Instrument")}
-    <div class="px-2 pt-3 pb-1 text-[12px] text-muted-foreground">Pinned</div>
+    <div class="px-2 pt-3 pb-1 text-[12px] text-muted-foreground">Favorites</div>
     ${places.map((n) => item(placeIcon(n), n)).join("")}
     <div class="px-2 pt-3 pb-1 text-[12px] text-muted-foreground">Locations</div>
     ${item(icon("desktop"), "This Mac")}
@@ -168,7 +143,7 @@ const finderColumns = (cols = [{ rows: FOLDER_ROWS }], { preview = "" } = {}) =>
     ${cols
       .map(
         ({ rows, pick = -1 }) => `
-      <div class="w-[240px] shrink-0 border-r border-border p-1">${rows
+      <div class="w-[240px] shrink-0 border-r border-border p-1 pt-2 text-[14px]">${rows
         .map(
           ([k, n], i) =>
             `<div class="flex h-7 items-center gap-2 rounded-md px-2 ${i === pick ? "bg-brand-500 text-white" : ""}">${fileMark(k, "text-[14px]")}<span class="min-w-0 flex-1 truncate">${n}</span>${k === "folder" ? `<i class="ph ph-caret-right text-[11px] ${i === pick ? "" : "text-muted-foreground"}"></i>` : ""}</div>`,
@@ -183,41 +158,50 @@ const finderColumns = (cols = [{ rows: FOLDER_ROWS }], { preview = "" } = {}) =>
 const filesFoot = (n, { picked = 0 } = {}) =>
   `<div class="flex h-6 shrink-0 items-center justify-center border-t border-border text-[11px] text-muted-foreground">${picked ? `${picked} of ${n} selected` : `${n} ${n === 1 ? "item" : "items"}`}</div>`;
 
-/** Files filling the card: its row, then `side` (finderSidebar, or nothing when folded), then `head` over `body` over `foot`. */
-const filesPlace = ({
-  top = filesRow(),
-  side = finderSidebar(),
-  head = "",
-  body = "",
-  foot = "",
-} = {}) => `
-  <div class="flex min-w-0 flex-1 flex-col">
-    ${top}
+/**
+ * Files as a side of a tab group, inside its card: the toolbar row (the address field on
+ * `crumbs`, the folder last), Files' bar, then the places (`side`) beside the folder in
+ * `view` (columns | table | list | icons), and the count at the foot. `rows` another
+ * folder's rows; `pick` a row picked; `search` presses the bar's search. `toggle` draws
+ * the sidebar toggle before the toolbar (the side is the group's first); `end` closes
+ * the row: "panel" (+ and the side panel toggle), "close" (+ and ×, beside a chat) or
+ * HTML. `narrow` folds the bar, drops the places and folds the crumbs, as a side beside
+ * a chat draws them. `body` replaces the folder's view.
+ */
+const filesSide = ({
+  crumbs = ["mac-user", "Instrument"],
+  rows = FOLDER_ROWS,
+  view = "columns",
+  pick = -1,
+  side,
+  search,
+  toggle = false,
+  end = "panel",
+  narrow = false,
+  body,
+  field = {},
+} = {}) => {
+  const hasSide = side ?? !narrow;
+  const trail = `${bareGlyph("plus")}${end === "panel" ? bareGlyph("sidebar-simple", { cls: "-scale-x-100" }) : end === "close" ? bareGlyph("x") : end}`;
+  const shown =
+    body ??
+    (view === "list"
+      ? finderList(rows, { pick })
+      : view === "icons"
+        ? finderGrid(rows, { pick })
+        : view === "table"
+          ? finderTable(rows, { pick })
+          : finderColumns([{ rows, pick }]));
+  return `
+  <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+    ${toolbarRow({ folder: crumbs[crumbs.length - 1] }, { lead: toggle ? bareGlyph("sidebar-simple") : "", trail, field: { crumbs, fold: narrow ? crumbs.length - 1 : 0, chat: !narrow, openWith: narrow ? "" : undefined, ...field } })}
+    ${filesBar({ view, side: hasSide, narrow, search })}
     <div class="flex min-h-0 flex-1">
-      ${side}
-      <div class="relative flex min-w-0 flex-1 flex-col">${head}<div class="relative min-h-0 flex-1 overflow-hidden">${body}</div>${foot}</div>
+      ${hasSide ? finderSidebar({ on: crumbs[crumbs.length - 1] }) : ""}
+      <div class="relative flex min-w-0 flex-1 flex-col"><div class="relative min-h-0 flex-1 overflow-hidden">${shown}</div>${filesFoot(rows.length, { picked: pick >= 0 ? 1 : 0 })}</div>
     </div>
   </div>`;
-
-/**
- * Files open on the Instrument folder, as built: `view` (icons | table | columns |
- * list), `pick` a row picked, `side` false folds the places, `search` opens the search
- * (see filesRow), `omni` the omnibar's options, `rows` another folder's rows.
- */
-const finder = ({ view = "table", pick = -1, side = true, search, omni = {}, rows = FOLDER_ROWS, crumbs = ["mac-user", "Instrument"] } = {}) =>
-  filesPlace({
-    top: filesRow({ crumbs, view, side, search, omni }),
-    side: side ? finderSidebar({ on: crumbs[crumbs.length - 1] }) : "",
-    body:
-      view === "list"
-        ? finderList(rows, { pick })
-        : view === "icons"
-          ? finderGrid(rows, { pick })
-          : view === "columns"
-            ? finderColumns([{ rows, pick }], { preview: pick >= 0 && rows[pick][0] !== "folder" ? rows[pick][1] : "" })
-            : finderTable(rows, { pick }),
-    foot: filesFoot(rows.length, { picked: pick >= 0 ? 1 : 0 }),
-  });
+};
 
 /** The sort menu (Sort by, Group by, Show hidden files), hung from the sort button. */
 const sortMenu = ({ sort = "Name", group = "None", left = 282, top = 88 } = {}) =>
@@ -239,63 +223,18 @@ const kindMenu = ({ kinds = ["folder", "html", "md", "csv"], left = 256, top = 8
   menu([{ head: "Show only" }, ...kinds.map((k) => ({ icon: fileMark(k, "text-[14px]"), label: k === "folder" ? "Folder" : KIND_TEXT[k] }))], { left, top, w: 226 });
 
 /**
- * A file open beside its folder (files-screen.tsx), as built: the folder narrowed to a
- * 300px column (`view` table: Name and Modified over striped rows; icons: two columns of
- * pictures), the picked file in brand-500, and its count at the column's foot; the row
- * split at the column's edge, the folder's name as a menu, the view and sort menus and
- * search over the folder, then the fold toggle and reload, the file's omnibar, Viewing
- * (or Editing), Ask, more and × over the file. `rows` are FOLDER_ROWS-shaped; `pick` the
- * open file's index; `file` a FILES key or a tab for the body; `crumbs` the omnibar's
- * path; `fold` folds its crumbs; `folded` hides the column; `editing` lights Editing.
+ * A file alone in its tab (file-screen.tsx), inside its card: the toolbar row with the
+ * file's path (`crumbs`, the file last) in the address field, a 44px bar with Files'
+ * sidebar toggle and the framed ⋮, then the file itself (`body`, its page from PAGES
+ * by default). `file` is a FILES key; `toggle` and `end` as filesSide's.
  */
-const fileBeside = ({
-  folder = "Instrument",
-  rows = FOLDER_ROWS,
-  pick = 6,
-  view = "table",
-  file = "comparison",
-  crumbs,
-  fold = 0,
-  w = 300,
-  folded = false,
-  close = true,
-  editing = false,
-  body,
-} = {}) => {
-  const f = FILES[file] ? { file } : file;
-  const path = crumbs ?? ["mac-user", folder, tabTitle(f)];
-  const ico = (i) => filesBtn(`<i class="ph ${i} text-[16px]"></i><i class="ph ph-caret-down text-[10px] text-muted-foreground"></i>`);
-  const btn = (i) => `<span class="grid size-8 shrink-0 place-items-center rounded-md text-foreground/70"><i class="ph ph-${i} text-[16px]"></i></span>`;
-  const list = `<div class="grid h-7 grid-cols-[1fr_80px] items-center border-b border-border px-3 text-[12px] text-muted-foreground"><span class="pl-4 font-medium text-foreground">Name <i class="ph ph-caret-up text-[9px]"></i></span><span class="border-l border-border pl-2">Modified</span></div><div class="pt-0.5">${rows
-    .map(
-      ([k, n, d], i) =>
-        `<div class="mx-1 grid h-6 grid-cols-[1fr_72px] items-center rounded-md px-2 ${rowFill(i, pick)}"><span class="flex min-w-0 items-center gap-1.5">${k === "folder" ? `<i class="ph ph-caret-right w-3 text-[10px] ${i === pick ? "" : "text-muted-foreground"}"></i>` : `<span class="w-3"></span>`}${fileMark(k)}<span class="truncate">${n}</span></span><span class="${i === pick ? "" : "text-muted-foreground"}">${(d || "").replace(/^.* at /, "")}</span></div>`,
-    )
-    .join("")}${stripes(rows.length, 18)}</div>`;
-  const grid = `<div class="grid grid-cols-2 gap-x-2 gap-y-3 p-3">${rows
-    .map(
-      ([k, n], i) =>
-        `<div class="flex flex-col items-center gap-1.5 text-center"><span class="grid h-16 w-14 place-items-center">${k === "folder" ? fileMark("folder", "text-[52px]") : fileThumb(n, { w: 44 })}</span><span class="line-clamp-2 max-w-full rounded px-1 text-[12px] leading-4 break-words ${i === pick ? "bg-brand-500 text-white" : ""}">${n}</span></div>`,
-    )
-    .join("")}</div>`;
+const fileSide = ({ file = "board", crumbs, body, toggle = false, end = "panel", field = {} } = {}) => {
+  const path = crumbs ?? ["Instrument", FILES[file].title];
+  const trail = `${bareGlyph("plus")}${end === "panel" ? bareGlyph("sidebar-simple", { cls: "-scale-x-100" }) : end === "close" ? bareGlyph("x") : end}`;
   return `
-  <div class="flex min-w-0 flex-1 flex-col">
-    <div class="flex h-11 shrink-0 items-center border-b border-border">
-      ${
-        folded
-          ? ""
-          : `<div class="flex h-full shrink-0 items-center gap-1.5 border-r border-border px-1.5" style="width:${w}px"><span class="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-[13px] font-medium">${fileMark("folder", "text-[15px]")}<span class="truncate">${folder}</span><i class="ph ph-caret-down text-[10px] text-muted-foreground"></i></span><span class="flex-1"></span>${ico(view === "icons" ? "ph-grid-four" : "ph-list-bullets")}${ico("ph-arrows-down-up")}${filesBtn(`<i class="ph ph-magnifying-glass text-[16px]"></i>`)}</div>`
-      }
-      <div class="flex min-w-0 flex-1 items-center gap-1.5 px-1.5">
-        ${btn("sidebar-simple")}${toolGroup(toolGlyph("arrow-clockwise"))}
-        ${omnibar(f, { crumbs: path, fold })}
-        <span class="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-[13px] ${editing ? "bg-foreground text-background" : "text-muted-foreground"}"><i class="ph ph-${editing ? "pencil-simple" : "eye"} text-[15px]"></i>${editing ? "Editing" : "Viewing"}<i class="ph ph-caret-down text-[10px]"></i></span>
-        ${askFramed(true)}${toolIcon("dots-three-vertical")}${close ? btn("x") : ""}
-      </div>
-    </div>
-    <div class="flex min-h-0 flex-1">
-      ${folded ? "" : `<div class="flex shrink-0 flex-col border-r border-border text-[13px]" style="width:${w}px"><div class="min-h-0 flex-1 overflow-hidden">${view === "icons" ? grid : list}</div>${filesFoot(rows.length, { picked: pick >= 0 ? 1 : 0 })}</div>`}
-      <div class="relative min-w-0 flex-1 overflow-hidden bg-white">${body ?? page(f)}</div>
-    </div>
+  <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+    ${toolbarRow({ file }, { lead: toggle ? bareGlyph("sidebar-simple") : "", trail, field: { crumbs: path, ...field } })}
+    <div class="flex h-11 shrink-0 items-center px-1.5 border-b border-border">${bareGlyph("sidebar-simple")}<span class="flex-1"></span>${toolIcon("dots-three-vertical")}</div>
+    <div class="relative min-h-0 flex-1 overflow-hidden bg-white">${body ?? page({ file })}</div>
   </div>`;
 };

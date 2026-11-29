@@ -1,5 +1,4 @@
 import { cn } from "@/client/lib/utils";
-import { rpcClient } from "@/client/rpc/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -12,6 +11,7 @@ import { projectColor } from "./project-colors";
 import { ProjectMark } from "./project-mark";
 import { ProjectActionsButton, ProjectContextMenu } from "./project-menu";
 import { projectTint } from "./project-tint";
+import { useShowRightClickMenu } from "./right-click-menu";
 
 /** How many projects show before the rest fold under a More row. */
 const SHOWN_PROJECTS = 4;
@@ -40,6 +40,7 @@ export function ProjectsSection({
 }) {
   const [isOpen, setOpen] = useAtom(projectsOpenAtom);
   const [isAllShown, setAllShown] = useState(false);
+  const showMenu = useShowRightClickMenu();
   const ordered = byNewestChat(
     projects.filter((project) => !project.retired),
     chats,
@@ -89,13 +90,7 @@ export function ProjectsSection({
         className="group/heading flex h-8 items-center justify-between pr-1 pl-2.5"
         onContextMenu={(event) => {
           event.preventDefault();
-          void rpcClient.utils.showContextMenu
-            .call({ items: [{ id: "new", label: "New Project…" }] })
-            .then((picked) => {
-              if (picked.id === "new") {
-                onNew();
-              }
-            });
+          showMenu(event, [{ label: "New Project…", run: onNew }]);
         }}
       >
         <button

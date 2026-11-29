@@ -7,6 +7,7 @@ import {
   WindowContext,
 } from "@/client/components/window/context";
 import { GroupTabContext } from "@/client/components/window/group-tab";
+import { useShowRightClickMenu } from "@/client/components/window/right-click-menu";
 import { segmentsOf } from "@/client/components/window/host-path";
 import { chatOfHref } from "@/client/components/window/window-href";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
@@ -16,7 +17,7 @@ import {
   type OpenTarget,
 } from "@/client/lib/open-target";
 import { commandKeyHeld } from "@/client/lib/utils";
-import { rpcClient, type RPCInput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import {
   instrumentAddressOf,
   SCREENS,
@@ -77,7 +78,7 @@ const MIDDLE_BUTTON = 1;
 
 /** One place a target can be opened, as a row of a menu and the thing that row does. */
 export interface OpenDestination {
-  /** Stable across surfaces, and what the native menu hands back. */
+  /** Stable across surfaces. */
   id:
     | "bookmark"
     | "copy"
@@ -97,21 +98,29 @@ export interface OpenDestination {
 const isKeepingRow = (destination: OpenDestination) =>
   destination.id === "bookmark" || destination.id === "copy";
 
-/** Raises the destinations as the OS's own menu, and runs what was picked. */
-export async function showOpenMenu(destinations: OpenDestination[]) {
-  const rows: RPCInput["utils"]["showContextMenu"]["items"] =
-    destinations.flatMap((destination, index) => {
-      const before = destinations[index - 1];
-      return [
-        // The places a thing opens, then keeping and copying it, are two groups.
-        ...(isKeepingRow(destination) && before && !isKeepingRow(before)
-          ? [{ separator: true as const }]
-          : []),
-        { id: destination.id, label: destination.label },
-      ];
-    });
-  const picked = await rpcClient.utils.showContextMenu.call({ items: rows });
-  destinations.find((destination) => destination.id === picked.id)?.run();
+/**
+ * Raises the destinations as the window's right-click menu, keeping and
+ * copying set apart from the places a thing opens.
+ */
+export function useShowOpenMenu() {
+  const showMenu = useShowRightClickMenu();
+  return (
+    event: Pick<React.MouseEvent, "clientX" | "clientY">,
+    destinations: OpenDestination[],
+  ) => {
+    showMenu(
+      event,
+      destinations.flatMap((destination, index) => {
+        const before = destinations[index - 1];
+        return [
+          ...(isKeepingRow(destination) && before && !isKeepingRow(before)
+            ? [{ separator: true as const }]
+            : []),
+          { label: destination.label, run: destination.run },
+        ];
+      }),
+    );
+  };
 }
 
 /** How a surface asks for a target's gestures. */
@@ -136,6 +145,7 @@ interface OpenAsked {
 /** The same gestures, for a list whose rows each name a different target. */
 export function useGesturesFor() {
   const destinationsFor = useDestinationsFor();
+  const showOpenMenu = useShowOpenMenu();
   return (target: OpenTarget, options?: OpenAsked) => {
     const destinations = destinationsFor(target, options);
     const menu =
@@ -173,9 +183,9 @@ export function useGesturesFor() {
           return;
         }
         event.preventDefault();
-        void showOpenMenu(menu);
+        showOpenMenu(event, menu);
       },
-      /** The rows, for a surface that draws its own menu rather than the OS's. */
+      /** The rows, for a surface that draws a menu of its own. */
       destinations,
       /** The same clicks, with the surface's own open on a plain click. */
       opening: (open: () => void) =>
@@ -194,15 +204,14 @@ export function useGesturesFor() {
  * The three gestures every openable thing answers, bound once.
  *
  * A plain click opens where the surface says; a middle or modified click asks
- * for a place of its own; a right click raises the whole list in the OS's own
- * menu. Spread onto an anchor, a button, or a row -- what the thing is drawn as
- * is the surface's business, and what a gesture over it means is not.
+ * for a place of its own; a right click raises the whole list in the window's
+ * right-click menu (`RightClickMenu`). Spread onto an anchor, a button, or a
+ * row -- what the thing is drawn as is the surface's business, and what a
+ * gesture over it means is not.
  *
- * The right-click menu is the OS's rather than one drawn in the page, which is
- * what keeps it identical over a link, a file card and a row of a list, and out
- * of the way of the app's zoom. Refusing the event is also what keeps the
- * generic menu -- "Save Image As" over an icon, and nothing at all over a
- * button -- from answering in its place.
+ * Refusing the right click is what keeps the system's generic menu -- "Save
+ * Image As" over an icon, and nothing at all over a button -- from answering
+ * as well.
  */
 export function useOpenGestures(target: OpenTarget, options?: OpenAsked) {
   return useGesturesFor()(target, options);

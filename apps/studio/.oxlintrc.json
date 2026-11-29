@@ -119,7 +119,6 @@
             "src/client/components/window/drag/use-drag-system.ts": 4,
             "src/client/components/window/inbox-toggle.tsx": 1,
             "src/client/components/window/page-capture-mark.tsx": 1,
-            "src/client/components/window/projects-section.tsx": 1,
             "src/client/components/window/recent-chat-groups.ts": 1,
             "src/client/components/window/tab-groups.ts": 1,
             "src/client/components/window/use-openers.ts": 1,

@@ -26,6 +26,7 @@ import { BrowserPageMenu } from "@/client/components/window/browser-page-menu";
 import { useChatActionsFor } from "@/client/components/window/chat-actions";
 import { ChatHeader } from "@/client/components/window/chat-header";
 import { ChatRow } from "@/client/components/window/chat-row";
+import { RightClickMenu } from "@/client/components/window/right-click-menu";
 import { type Chat, type Project } from "@/client/components/window/chats";
 import { useCommandMenuRows } from "@/client/components/window/command-menu";
 import { FolderMenuItems } from "@/client/components/window/folder-menu";
@@ -87,20 +88,13 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 const rpc = vi.hoisted(() => ({
   /** What a query answers, by its route; every other one stays pending. */
   answers: {} as Record<string, unknown>,
-  /** The items of the system's own menu a press last raised. */
-  native: undefined as { label?: string }[] | undefined,
 }));
 
 vi.mock("@/client/rpc/client", () => {
   const pending = () => new Promise(() => undefined);
   const procedure = (route: string[]): unknown =>
     new Proxy(() => undefined, {
-      apply: (_target, _this, args: { items?: { label?: string }[] }[]) => {
-        if (route.join(".") === "utils.showContextMenu.call") {
-          rpc.native = args[0]?.items;
-        }
-        return pending();
-      },
+      apply: () => pending(),
       get(_target, key) {
         if (key === "queryOptions" || key === "experimental_liveOptions") {
           const answer = rpc.answers[route.join(".")];
@@ -385,6 +379,7 @@ function show(children: ReactNode) {
     <ShellContext.Provider value={shell}>
       <WindowContext.Provider value={appWindow}>
         {children}
+        <RightClickMenu />
       </WindowContext.Provider>
     </ShellContext.Provider>,
   );
@@ -412,19 +407,9 @@ async function menuOf(name: RegExp | string) {
   return menuUp();
 }
 
-/** The menu a right-click raises, the app's or the system's. */
+/** The menu a right-click raises. */
 async function rightClick(target: HTMLElement) {
-  rpc.native = undefined;
   fireEvent.contextMenu(target);
-  // Set by the press, which the compiler cannot see.
-  const native = rpc.native as { label?: string }[] | undefined;
-  if (native) {
-    return [
-      native.flatMap(({ label }) =>
-        label === undefined ? [] : [{ keys: "", label, under: [] }],
-      ),
-    ];
-  }
   return menuUp();
 }
 

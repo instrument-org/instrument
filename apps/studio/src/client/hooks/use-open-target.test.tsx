@@ -13,11 +13,9 @@ import { createStore, Provider } from "jotai";
 import { type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  openClickGestures,
-  showOpenMenu,
-  useGesturesFor,
-} from "./use-open-target";
+import { rightClickMenuAtom } from "@/client/components/window/right-click-menu";
+
+import { openClickGestures, useGesturesFor } from "./use-open-target";
 
 const hostPaths = vi.fn(
   ({ filePaths }: { filePaths: string[] }): Record<string, null | string> =>
@@ -38,11 +36,6 @@ const { toastError, toastSaid } = vi.hoisted(() => ({
 vi.mock("@/client/lib/toast", () => ({
   toast: Object.assign(toastSaid, { error: toastError }),
 }));
-const { showContextMenu } = vi.hoisted(() => ({
-  showContextMenu: vi.fn((_input: { items: unknown[] }) =>
-    Promise.resolve({ id: undefined }),
-  ),
-}));
 
 // Nothing here opens a link.
 vi.mock("@/client/hooks/use-open-external-link", () => ({
@@ -50,7 +43,6 @@ vi.mock("@/client/hooks/use-open-external-link", () => ({
 }));
 vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
-    utils: { showContextMenu: { call: showContextMenu } },
     workspace: {
       chats: {
         files: {
@@ -68,7 +60,6 @@ const chatId = ChatIdSchema.parse("2026-10-19-copy-path");
 
 afterEach(() => {
   hostPaths.mockClear();
-  showContextMenu.mockClear();
   toastError.mockClear();
   toastSaid.mockClear();
 });
@@ -208,6 +199,16 @@ describe("a link's menu in a window with tabs", () => {
   );
   const menuOf = (...asked: Parameters<ReturnType<typeof useGesturesFor>>) =>
     renderHook(() => useGesturesFor(), { wrapper }).result.current(...asked);
+  const rightClick = {
+    clientX: 0,
+    clientY: 0,
+    preventDefault: vi.fn(),
+  } as unknown as React.MouseEvent;
+  /** The right-click menu's rows as it was last raised, a line as `---`. */
+  const menuRows = () =>
+    store
+      .get(rightClickMenuAtom)
+      ?.rows.map((row) => ("separator" in row ? "---" : row.label));
 
   afterEach(() => {
     openPage.mockClear();
@@ -237,23 +238,10 @@ describe("a link's menu in a window with tabs", () => {
     { href: "/chat-list", kind: "screen" },
   ] as const)(
     "words a link's menu as a browser does, without the Open its click does, for a $kind",
-    async (target) => {
+    (target) => {
       const link = menuOf(target, { isLink: true });
-      link.onContextMenu({
-        preventDefault: vi.fn(),
-      } as unknown as React.MouseEvent);
-      await waitFor(() => {
-        expect(showContextMenu).toHaveBeenCalled();
-      });
-      expect(
-        showContextMenu.mock.calls
-          .at(-1)?.[0]
-          .items.map((item) =>
-            typeof item === "object" && item !== null && "label" in item
-              ? item.label
-              : "---",
-          ),
-      ).toEqual([
+      link.onContextMenu(rightClick);
+      expect(menuRows()).toEqual([
         "Open Link in Split",
         "Open Link in New Tab",
         "Open Link in New Tab Group",
@@ -400,17 +388,11 @@ describe("a link's menu in a window with tabs", () => {
     ]);
   });
 
-  it("sets keeping and copying apart from the places in the OS's menu", async () => {
-    await showOpenMenu(
-      menuOf({ kind: "page", url: "https://example.com/" }).destinations,
+  it("sets keeping and copying apart from the places in its menu", () => {
+    menuOf({ kind: "page", url: "https://example.com/" }).onContextMenu(
+      rightClick,
     );
-    expect(
-      showContextMenu.mock.calls[0]?.[0].items.map((item) =>
-        typeof item === "object" && item !== null && "label" in item
-          ? item.label
-          : "---",
-      ),
-    ).toEqual([
+    expect(menuRows()).toEqual([
       "Open",
       "Open in Split",
       "Open in New Tab",

@@ -50,7 +50,6 @@ import {
   clipboard,
   ClipboardItem,
   dialog,
-  Menu,
   nativeImage,
   ShareMenu,
   shell,
@@ -135,65 +134,6 @@ const shareText = base
     const window = getCallingWindow(context.webContentsId);
     new ShareMenu({ texts: [input.text] }).popup(window ? { window } : {});
     return { shown: true };
-  });
-
-/**
- * Draws a menu where the pointer is, in the OS's own chrome, and says which row
- * was chosen.
- *
- * The renderer is the only side that knows what sits under a pointer -- a page,
- * a file, a folder, a screen of the app -- and what can be done with each; the
- * OS is the only side that knows how a menu should look and where it fits on
- * the display. This is the seam between them: rows in, the id of the row picked
- * out, and nothing about what any row means crosses over.
- *
- * A menu drawn here rather than in the page is also a menu that does not have
- * to be told about the app's zoom, which every floating thing the renderer
- * draws has to be.
- */
-const showContextMenu = base
-  .input(
-    z.object({
-      items: z.array(
-        z.union([
-          z.object({ separator: z.literal(true) }),
-          z.object({ id: z.string(), label: z.string() }),
-        ]),
-      ),
-    }),
-  )
-  .output(z.object({ id: z.string().nullable() }))
-  .handler(async ({ context, input }) => {
-    // Held in an object so the close callback below reads what a click wrote:
-    // read back off a plain binding, the compiler has it as the initial value.
-    const picked: { id: null | string } = { id: null };
-    const menu = Menu.buildFromTemplate(
-      input.items.map((item) =>
-        "separator" in item
-          ? { type: "separator" as const }
-          : {
-              click: () => {
-                picked.id = item.id;
-              },
-              label: item.label,
-            },
-      ),
-    );
-    // Over the window that asked, which a right click in a window behind need
-    // not have focused.
-    const window = getCallingWindow(context.webContentsId);
-    await new Promise<void>((resolve) => {
-      menu.popup({
-        // Deferred by a tick: a row's own handler and the close callback are
-        // both fired around the menu closing, and their order is not promised
-        // across platforms. A tick is enough for the click to have landed.
-        callback: () => {
-          setImmediate(resolve);
-        },
-        ...(window ? { window } : {}),
-      });
-    });
-    return picked;
   });
 
 /** A path on this computer, which is how the renderer names every file it shows. */
@@ -792,7 +732,6 @@ export const utils = {
   saveTextFile,
   sendTargets,
   shareText,
-  showContextMenu,
   showFileInFolder,
   showFilesPicker,
   showFolderPicker,

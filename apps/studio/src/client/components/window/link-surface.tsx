@@ -1,8 +1,8 @@
 import {
   type OpenDestination,
-  showOpenMenu,
   useBookmarkRow,
   useGesturesFor,
+  useShowOpenMenu,
   useWindowPlaces,
   wantsNewTab,
   wantsNewWindow,
@@ -48,6 +48,7 @@ export function LinkSurface({
   openFile?: (hostPath: string, options?: OpenOptions) => void;
 }) {
   const gesturesFor = useGesturesFor();
+  const showOpenMenu = useShowOpenMenu();
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
   // Absent while the window is still coming up, where a link has nowhere in
@@ -95,13 +96,19 @@ export function LinkSurface({
     },
   ];
 
-  const follow = (target: LinkTarget, gesture: Gesture) => {
+  const follow = (
+    target: LinkTarget,
+    gesture: Gesture,
+    at?: Pick<React.MouseEvent, "clientX" | "clientY">,
+  ) => {
     if (target.kind === "none" || target.kind === "stay") {
       return;
     }
     if (target.kind === "file") {
       if (gesture === "menu") {
-        void showOpenMenu(fileDestinations(target.path));
+        if (at) {
+          showOpenMenu(at, fileDestinations(target.path));
+        }
       } else {
         showFile(
           target.path,
@@ -123,8 +130,8 @@ export function LinkSurface({
     if (gesture === "menu") {
       // With Open Link first, as a page's own menu has it: a click here
       // opens in place.
-      if (gestures.destinations.length > 0) {
-        void showOpenMenu(gestures.destinations);
+      if (at && gestures.destinations.length > 0) {
+        showOpenMenu(at, gestures.destinations);
       }
       return;
     }
@@ -170,7 +177,7 @@ export function LinkSurface({
       return;
     }
     event.preventDefault();
-    follow(target, gesture);
+    follow(target, gesture, event);
   };
 
   return (

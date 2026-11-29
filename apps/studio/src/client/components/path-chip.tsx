@@ -16,8 +16,8 @@ import {
 import {
   type OpenDestination,
   openClickGestures,
-  showOpenMenu,
   useBookmarkRow,
+  useShowOpenMenu,
   useWindowPlaces,
   wantsNewTab,
   wantsNewWindow,
@@ -99,6 +99,7 @@ export function PathChip({ path }: { path: TypedPath }) {
   const appWindow = useContext(WindowContext);
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
+  const showOpenMenu = useShowOpenMenu();
   const { isMissing, ref } = useFilePresence<HTMLSpanElement>(fileUrlOf(path));
   const icon = <PathIcon className={INLINE_CHIP_ICON_CLASS_NAME} path={path} />;
   const body = <PathChipBody icon={icon} text={shortPathLabel(path.shown)} />;
@@ -194,7 +195,7 @@ export function PathChip({ path }: { path: TypedPath }) {
       onAuxClick={clicks.onAuxClick}
       onContextMenu={(event) => {
         event.preventDefault();
-        void showOpenMenu(destinations);
+        showOpenMenu(event, destinations);
       }}
       onMouseDown={clicks.onMouseDown}
       ref={ref}

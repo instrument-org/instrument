@@ -14,6 +14,7 @@ import { type CSSProperties, type ReactNode, type Ref } from "react";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { FeedbackBar } from "./feedback-bar";
 import { LinkSurface } from "./link-surface";
+import { RightClickMenu } from "./right-click-menu";
 
 // The toasts' corner, 12px in from the window's own lower left, over the
 // sidebar when it is open.
@@ -145,6 +146,8 @@ export function WindowFrame({
             <PageOpenContext value={null}>
               <StudioModals />
             </PageOpenContext>
+            {/* The menu a right click on a link, a path or a file row raises. */}
+            <RightClickMenu />
             {/* In the window's lower left corner: clear of the drafts and
               the floating chat, which dock at the bottom right. */}
             <Toaster mobileOffset={toastCorner} offset={toastCorner} />

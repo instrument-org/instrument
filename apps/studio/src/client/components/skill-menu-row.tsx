@@ -30,7 +30,14 @@ export type ComposerSkill = Pick<
  * to the menu -- an item under the plus button, a button under the caret -- so
  * this is only what goes inside.
  */
-export function SkillMenuRow({ match }: { match: SkillMatch<ComposerSkill> }) {
+export function SkillMenuRow({
+  match,
+  showSource = true,
+}: {
+  match: SkillMatch<ComposerSkill>;
+  /** Whether the row says where the skill came from, on the right. */
+  showSource?: boolean;
+}) {
   return (
     <>
       {/* The plain name, even where two sources share it: the source on the
@@ -53,16 +60,18 @@ export function SkillMenuRow({ match }: { match: SkillMatch<ComposerSkill> }) {
       </span>
       {/* No delay: this is the answer to "which of these two is it?", and a
           hover that has to be held is no help while scanning the list. */}
-      <Tooltip delayDuration={0}>
-        <TooltipTrigger asChild>
-          <span className="shrink-0 text-xs text-muted-foreground/70">
-            {skillSourceLabel(match.skill.source)}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent className="break-all">
-          {skillLocationHint(match.skill)}
-        </TooltipContent>
-      </Tooltip>
+      {showSource && (
+        <Tooltip delayDuration={0}>
+          <TooltipTrigger asChild>
+            <span className="shrink-0 text-xs text-muted-foreground/70">
+              {skillSourceLabel(match.skill.source)}
+            </span>
+          </TooltipTrigger>
+          <TooltipContent className="break-all">
+            {skillLocationHint(match.skill)}
+          </TooltipContent>
+        </Tooltip>
+      )}
     </>
   );
 }

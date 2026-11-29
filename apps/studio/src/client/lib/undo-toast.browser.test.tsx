@@ -50,7 +50,6 @@ async function draw() {
       <input aria-label="field" />
       <button type="button">plain</button>
       <PromptEditor
-        actions={[]}
         apps={[]}
         autoFocus={false}
         bounds={null}

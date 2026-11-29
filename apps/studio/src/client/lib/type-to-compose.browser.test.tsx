@@ -58,7 +58,6 @@ async function draw({
         <div data-keyboard-home="1">
           <div data-slot="composer-frame">
             <PromptEditor
-              actions={[]}
               apps={[]}
               bounds={null}
               autoFocus={false}

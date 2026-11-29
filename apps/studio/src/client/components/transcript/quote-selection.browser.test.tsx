@@ -50,7 +50,6 @@ async function draw(words = "") {
         rootRef={root}
       />
       <PromptEditor
-        actions={[]}
         apps={[]}
         autoFocus={false}
         bounds={null}

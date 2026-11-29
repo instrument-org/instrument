@@ -17,7 +17,6 @@ function renderEditor(
   const onSubmit = vi.fn();
   const { container } = renderWithProviders(
     <PromptEditor
-      actions={[]}
       apps={[]}
       autoFocus={false}
       bounds={null}

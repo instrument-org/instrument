@@ -27,7 +27,7 @@ const noop = () => {
 };
 
 const editorProps = {
-  actions: [] as ComponentProps<typeof PromptEditor>["actions"],
+  commands: [] as NonNullable<ComponentProps<typeof PromptEditor>["commands"]>,
   disabled: false,
   onPaste: () => false,
   onSubmit: noop,
@@ -40,13 +40,13 @@ const editorProps = {
 // ref because the editor measures it from a layout effect, which runs before a
 // ref on it would have been attached.
 function EditorHost({
-  actions,
+  commands,
   defaultValue,
   editorRef,
   onChange,
   skills,
 }: {
-  actions: ComponentProps<typeof PromptEditor>["actions"];
+  commands: NonNullable<ComponentProps<typeof PromptEditor>["commands"]>;
   defaultValue: string;
   editorRef: RefObject<null | PromptEditorRef>;
   onChange: () => void;
@@ -63,9 +63,9 @@ function EditorHost({
       <PromptEditor
         apps={[]}
         {...editorProps}
-        actions={actions}
         autoFocus
         bounds={bounds}
+        commands={commands}
         defaultValue={defaultValue}
         onChange={onChange}
         ref={editorRef}
@@ -74,6 +74,17 @@ function EditorHost({
     </div>
   );
 }
+
+const command = (name: string, onSelect = noop) =>
+  ({
+    aliases: [name],
+    description: `Run ${name}`,
+    icon: PaperclipIcon,
+    id: name,
+    onSelect,
+  }) satisfies NonNullable<
+    ComponentProps<typeof PromptEditor>["commands"]
+  >[number];
 
 const ffmpegSkill = {
   aliases: ["instrument:ffmpeg"],
@@ -89,14 +100,14 @@ const ffmpegSkill = {
 function renderEditor(
   defaultValue = "",
   skills = editorProps.skills,
-  actions = editorProps.actions,
+  commands = editorProps.commands,
 ) {
   const onChange = vi.fn();
   const ref = createRef<PromptEditorRef>();
   // `render` reports a thenable so it can be awaited; nothing here needs to.
   void render(
     <EditorHost
-      actions={actions}
+      commands={commands}
       defaultValue={defaultValue}
       editorRef={ref}
       onChange={onChange}
@@ -233,21 +244,10 @@ describe("PromptEditor in a browser", () => {
   // The menu a slash opens belongs to the composer rather than to the line the
   // caret is on: it spans the composer and hangs off its edge, the way the plus
   // button's does, so the draft it is being added to stays in view beside it.
-  // An action rather than a skill, because a skill row carries a tooltip and
+  // A command rather than a skill, because a skill row carries a tooltip and
   // this file mounts no provider for one.
   it("opens the slash menu against the composer rather than over it", async () => {
-    renderEditor(
-      "",
-      [],
-      [
-        {
-          icon: PaperclipIcon,
-          id: "add-files",
-          label: "Add files",
-          onSelect: noop,
-        },
-      ],
-    );
+    renderEditor("", [], [command("feedback")]);
     const box = (selector: string) => {
       const found = document.querySelector<HTMLElement>(selector);
       if (!found) {
@@ -272,18 +272,14 @@ describe("PromptEditor in a browser", () => {
 
   it("moves through the slash menu with the arrows, wrapping, and runs the marked row on Enter", async () => {
     const chosen: string[] = [];
-    const action = (id: string, label: string) => ({
-      icon: PaperclipIcon,
-      id,
-      label,
-      onSelect: () => {
-        chosen.push(id);
-      },
-    });
     const { ref } = renderEditor(
       "",
       [],
-      [action("first", "First"), action("second", "Second")],
+      ["first", "second"].map((name) =>
+        command(name, () => {
+          chosen.push(name);
+        }),
+      ),
     );
     const marked = () =>
       document.querySelector('[data-slot="popover-content"] [data-highlighted]')
@@ -292,10 +288,10 @@ describe("PromptEditor in a browser", () => {
     await userEvent.click(editor());
     await userEvent.keyboard("/");
     await vi.waitFor(() => {
-      expect(marked()).toBe("First");
+      expect(marked()).toContain("/first");
     });
     await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowUp}");
-    expect(marked()).toBe("Second");
+    expect(marked()).toContain("/second");
 
     await userEvent.keyboard("{Enter}");
     expect(chosen).toEqual(["second"]);
@@ -342,7 +338,7 @@ describe("PromptEditor in a browser", () => {
     await userEvent.keyboard("log it @rea");
     await vi.waitFor(() => {
       // Each mark is the name's first letter here, with no emoji or icon.
-      expect(rows()).toEqual(["RReading", "Apps", "RReadwise"]);
+      expect(rows()).toEqual(["Projects", "RReading", "Apps", "RReadwise"]);
     });
     await userEvent.keyboard("{Enter}");
     expect(named).toEqual(["prj_read"]);
@@ -362,11 +358,7 @@ describe("PromptEditor in a browser", () => {
   });
 
   it("closes the slash menu on Escape until the next edit", async () => {
-    renderEditor(
-      "",
-      [],
-      [{ icon: PaperclipIcon, id: "add", label: "Add files", onSelect: noop }],
-    );
+    renderEditor("", [], [command("feedback")]);
     const menu = () => document.querySelector('[data-slot="popover-content"]');
 
     await userEvent.click(editor());
@@ -379,7 +371,7 @@ describe("PromptEditor in a browser", () => {
       expect(menu()).toBeNull();
     });
     // The next edit reads the slash before the caret again.
-    await userEvent.keyboard("d");
+    await userEvent.keyboard("f");
     await vi.waitFor(() => {
       expect(menu()).not.toBeNull();
     });

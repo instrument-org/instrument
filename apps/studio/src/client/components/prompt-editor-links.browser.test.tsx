@@ -35,7 +35,6 @@ async function renderEditor(defaultValue = "", width = 480) {
       style={{ display: "flex", flexDirection: "column", height: 200, width }}
     >
       <PromptEditor
-        actions={[]}
         apps={[]}
         autoFocus
         bounds={null}

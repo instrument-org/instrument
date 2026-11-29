@@ -62,7 +62,6 @@ async function renderFrame({
         maxHeight={maxHeight}
       >
         <PromptEditor
-          actions={[]}
           apps={[]}
           autoFocus={false}
           // The editor places its menu against the composer around it.

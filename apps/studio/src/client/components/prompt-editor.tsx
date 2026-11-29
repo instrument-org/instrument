@@ -8,11 +8,7 @@ import {
 } from "@/client/components/app-mention";
 import { setComposeFocus } from "@/client/lib/type-to-compose";
 import { setOwnUndo } from "@/client/lib/undo-toast";
-import {
-  type ComposerAction,
-  MenuGroupHeader,
-} from "@/client/components/composer-add-menu";
-import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
+import { MenuGroupHeader } from "@/client/components/composer-add-menu";
 import { SkillMentionByName } from "@/client/components/skill-mention";
 import {
   type ComposerSkill,
@@ -204,11 +200,11 @@ export interface PromptEditorRef {
 
 // What a slash offers, in the order it offers it: the app's own commands
 // first (for a slash after other words, only those answering `anywhere`), then
-// the things the composer can be given, then the skills that can be run. An
-// @ offers what a message can be about: the projects, then the apps.
+// the skills that can be run. An @ offers what a message can be about: the
+// projects, then the apps. What the plus button offers stays there, since
+// each of its rows opens something to click in.
 type MenuEntry =
   | { command: ComposerCommand; name: string; type: "command" }
-  | { action: ComposerAction; labelRanges: null | number[]; type: "action" }
   | { app: ComposerApp; labelRanges: null | number[]; type: "app" }
   | { labelRanges: null | number[]; project: ComposerProject; type: "project" }
   | { match: SkillMatch<ComposerSkill>; type: "skill" };
@@ -230,15 +226,21 @@ interface TokenChip {
 // off the one they wanted.
 const SKILL_MENU_LIMIT = 50;
 
+// Each group of the menu under its own heading.
+const GROUP_LABELS: Record<MenuEntry["type"], string> = {
+  app: "Apps",
+  command: "Commands",
+  project: "Projects",
+  skill: "Skills",
+};
+
 const menuEntries = (
   {
-    actions,
     apps,
     commands,
     projects,
     skills,
   }: {
-    actions: ComposerAction[];
     apps: ComposerApp[];
     commands: ComposerCommand[];
     projects: ComposerProject[];
@@ -277,10 +279,6 @@ const menuEntries = (
           ...match,
           type: "command" as const,
         })),
-        ...matchComposerActions(actions, query).map((match) => ({
-          ...match,
-          type: "action" as const,
-        })),
         ...matchSkills(skills, query, {
           limit: SKILL_MENU_LIMIT,
           scope: "name",
@@ -291,19 +289,19 @@ const menuEntries = (
       ];
 
 // Chooses an entry against the range the slash or @ opened. A skill, an app or
-// a project becomes a token in the document; an action or a command leaves
-// nothing behind, because the slash was the way in rather than something the
-// prompt was meant to keep.
+// a project becomes a token in the document; a command leaves nothing behind,
+// because the slash was the way in rather than something the prompt was meant
+// to keep.
 const applyMenuEntry = (
   view: EditorView,
   range: { from: number; to: number },
   entry: MenuEntry,
   onNameProject: (project: ComposerProject) => void,
 ) => {
-  if (entry.type === "action" || entry.type === "command") {
+  if (entry.type === "command") {
     view.dispatch(view.state.tr.delete(range.from, range.to));
     view.focus();
-    (entry.type === "action" ? entry.action : entry.command).onSelect();
+    entry.command.onSelect();
     return;
   }
   const node =
@@ -336,7 +334,6 @@ const preventDefault = (event: Event) => {
 };
 
 export function PromptEditor({
-  actions,
   apps,
   autoFocus,
   bounds,
@@ -358,8 +355,6 @@ export function PromptEditor({
   ref,
   skills,
 }: {
-  /** What the plus button offers, offered here too. */
-  actions: ComposerAction[];
   /** The apps an @ can name, each becoming a chip in the words. */
   apps: ComposerApp[];
   autoFocus: boolean;
@@ -411,7 +406,7 @@ export function PromptEditor({
   const currentSkills = useEffectEvent(() => skills);
   const currentEntries = useEffectEvent(
     (range: { atStart: boolean; query: string; trigger: "/" | "@" }) =>
-      menuEntries({ actions, apps, commands, projects, skills }, range),
+      menuEntries({ apps, commands, projects, skills }, range),
   );
   const onNameProjectEvent = useEffectEvent((project: ComposerProject) => {
     onNameProject?.(project);
@@ -485,12 +480,15 @@ export function PromptEditor({
     defaultValueRef.current = defaultValue;
   });
   const entries = menu
-    ? menuEntries({ actions, apps, commands, projects, skills }, menu)
+    ? menuEntries({ apps, commands, projects, skills }, menu)
     : [];
-  // Where the apps and the skills start, so the rule that names each is drawn
-  // once and only when there is something above it to separate them from.
-  const firstAppIndex = entries.findIndex((entry) => entry.type === "app");
-  const firstSkillIndex = entries.findIndex((entry) => entry.type === "skill");
+  // The names more than one source ships a skill under, the only rows that
+  // say where theirs came from.
+  const sharedSkillNames = new Set(
+    skills
+      .map((skill) => skill.name)
+      .filter((name, index, names) => names.indexOf(name) !== index),
+  );
   // An @ with words after it says when nothing answers them, so a name that
   // is not there reads as missing rather than as a menu that failed to open.
   const isUnanswered =
@@ -1152,16 +1150,14 @@ export function PromptEditor({
                     ? `command:${entry.command.id}`
                     : entry.type === "app"
                       ? `app:${entry.app.slug}`
-                      : entry.type === "project"
-                        ? `project:${entry.project.id}`
-                        : `action:${entry.action.id}`
+                      : `project:${entry.project.id}`
               }
             >
-              {index === firstAppIndex && firstAppIndex > 0 && (
-                <MenuGroupHeader label="Apps" />
-              )}
-              {index === firstSkillIndex && firstSkillIndex > 0 && (
-                <MenuGroupHeader label="Skills" />
+              {entries[index - 1]?.type !== entry.type && (
+                <MenuGroupHeader
+                  className={index === 0 ? "mt-0 border-t-0" : undefined}
+                  label={GROUP_LABELS[entry.type]}
+                />
               )}
               <MenuEntryButton
                 onHover={() => {
@@ -1178,24 +1174,19 @@ export function PromptEditor({
                 selected={index === selectedIndex}
               >
                 {entry.type === "skill" ? (
-                  <SkillMenuRow match={entry.match} />
+                  <SkillMenuRow
+                    match={entry.match}
+                    showSource={sharedSkillNames.has(entry.match.skill.name)}
+                  />
                 ) : entry.type === "command" ? (
                   <CommandMenuRow command={entry.command} name={entry.name} />
                 ) : entry.type === "app" ? (
                   <AppMenuRow app={entry.app} ranges={entry.labelRanges} />
-                ) : entry.type === "project" ? (
+                ) : (
                   <ProjectMenuRow
                     project={entry.project}
                     ranges={entry.labelRanges}
                   />
-                ) : (
-                  <>
-                    <entry.action.icon className="size-4 shrink-0" />
-                    <FuzzyHighlight
-                      ranges={entry.labelRanges}
-                      text={entry.action.label}
-                    />
-                  </>
                 )}
               </MenuEntryButton>
             </Fragment>

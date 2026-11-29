@@ -89,9 +89,7 @@ import { InfoIcon } from "@phosphor-icons/react/Info";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
 import { StopIcon } from "@phosphor-icons/react/Stop";
-import { DesktopIcon } from "@phosphor-icons/react/Desktop";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
-import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
 import { ImageIcon } from "@phosphor-icons/react/Image";
 import { ChatTextIcon } from "@phosphor-icons/react/ChatText";
@@ -974,26 +972,6 @@ export const PromptInput = ({
     },
   ];
 
-  // A typed slash offers what the plus does: in a chat, the places it opens
-  // beside the chat lead the list.
-  const slashActions: ComposerAction[] = places
-    ? [
-        {
-          icon: GlobeIcon,
-          id: "open-browser",
-          label: "Browser",
-          onSelect: places.onOpenWeb,
-        },
-        {
-          icon: DesktopIcon,
-          id: "open-computer",
-          label: places.computerName,
-          onSelect: places.onOpenComputer,
-        },
-        ...actions,
-      ]
-    : actions;
-
   // What a slash starting the box answers with besides: feedback about the
   // chat, or with no chat, about the app.
   const commands: ComposerCommand[] = [
@@ -1455,7 +1433,6 @@ export const PromptInput = ({
             surface that swaps which draft it is composing (one skill page to
             the next) needs a new editor rather than a new prop. */}
           <PromptEditor
-            actions={slashActions}
             apps={composerApps}
             autoFocus={autoFocus}
             bounds={composerBounds}

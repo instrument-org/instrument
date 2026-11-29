@@ -23,7 +23,6 @@ async function renderEditor() {
   await render(
     <div style={{ height: 200, width: 600 }}>
       <PromptEditor
-        actions={[]}
         apps={[]}
         autoFocus={false}
         bounds={null}

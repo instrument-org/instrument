@@ -147,7 +147,7 @@ export function ChatGPTAccountCard() {
               single && isOff(single) && "opacity-50 grayscale",
             )}
           >
-            <div className="flex size-8 shrink-0 items-center justify-center">
+            <div className="flex h-6 w-8 shrink-0 items-center justify-center">
               <AIProviderIcon type="chatgpt-account" />
             </div>
             <div className="min-w-0 flex-1 space-y-1">

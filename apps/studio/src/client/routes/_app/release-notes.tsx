@@ -275,7 +275,7 @@ function FoldedEntry({ release }: { release: Release }) {
         </span>
         <CaretDownIcon
           className={cn(
-            "size-3.5 text-muted-foreground transition-transform",
+            "size-3.5 self-center text-muted-foreground transition-transform",
             open && "rotate-180",
           )}
         />

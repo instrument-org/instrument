@@ -480,5 +480,42 @@
         "text": "label: \"All projects\""
       }
     ]
+  },
+  {
+    "id": 35,
+    "question": "Can Files search inside my documents for a word, or only file names?",
+    "answer": "Only names. The search at the right of the Files toolbar matches names in the folder on screen and every folder under it, and can narrow to a kind (folders or file types). It doesn't read contents; asking a chat is the way to search inside files.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/electron-main/lib/folder-search.ts",
+        "text": "The kinds a search is narrowed to"
+      },
+      {
+        "file": "apps/studio/src/client/components/extend/file-system.tsx",
+        "text": "`Search ${currentFolderName}`"
+      }
+    ]
+  },
+  {
+    "id": 36,
+    "question": "Instrument just updated. Where do I see what changed?",
+    "answer": "The What's new card at the sidebar's foot after an update: See what's new opens the What's new page. The page is also reached from Settings › Version and updates › What's new.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/whats-new-card.tsx",
+        "text": "See what's new"
+      }
+    ]
+  },
+  {
+    "id": 37,
+    "question": "How do I give Instrument a picture from my Photos library?",
+    "answer": "On a Mac, the reply box's + › Attach photos opens Apple's Photos picker. Dragging the photo in or + › Attach files also work for an exported file.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/prompt-input.tsx",
+        "text": "\"Attach photos\""
+      }
+    ]
   }
 ]

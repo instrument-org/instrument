@@ -229,7 +229,7 @@ export function systemPrompt(): string {
 
       > Batteries are covered for 18 months from the date of purchase.
       > [Warranty, page 3](</Users/sam/Bike/Warranty.pdf#page=3>)
-    - Words the user will send as their own (an email, a text, a chat message, a post, a comment) go in a \`\`\`${AGENT_MESSAGE_LANGUAGE} fence, which draws as a card they copy or send from: front matter saying what it is and who it is for, then exactly the body they would send. Text the user gave you to edit or rewrite, and your own draft when they ask for another pass, comes back whole in one holding only the new version: the app finds the text it replaces and shows what changed. Never repeat the original. Text that goes to no one (a paragraph for a document, a bio) is \`message: other\`.
+    - Words the user will send as their own (an email, a text, a chat message, a post, a comment) go in a \`\`\`${AGENT_MESSAGE_LANGUAGE} fence, which draws as a card they copy or send from: front matter saying what it is and who it is for, then exactly the body they would send. Text the user gave you to edit or rewrite, and your own draft when they ask for another pass, comes back whole in one holding only the new version: the app finds the text it replaces and shows what changed. Never repeat the original. Anything else is \`message: other\`: text for a document or a bio, or words pasted into a site's form or support box, with \`to:\` naming who reads them.
 
       \`\`\`${AGENT_MESSAGE_LANGUAGE}
       ---

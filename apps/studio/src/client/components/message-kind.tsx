@@ -12,7 +12,7 @@ const KIND: Record<MessageKind, { icon: ReactNode; label: string }> = {
   chat: { icon: <ChatsIcon />, label: "Message" },
   comment: { icon: <ChatCircleIcon />, label: "Comment" },
   email: { icon: <EnvelopeSimpleIcon />, label: "Email" },
-  other: { icon: <NoteIcon />, label: "Text" },
+  other: { icon: <NoteIcon />, label: "Draft" },
   post: { icon: <MegaphoneIcon />, label: "Post" },
   prompt: { icon: <ChatCircleIcon />, label: "Prompt" },
   text: { icon: <ChatCircleIcon />, label: "Text" },

@@ -47,6 +47,7 @@ import { type PageChromeSlots } from "./browser-tabs";
 import { useWindow } from "./context";
 import { GroupItem } from "./group-item";
 import { isKeptScreen, keptScreensAtom, withoutClosed } from "./kept-screens";
+import { GroupNameChip } from "./group-name-chip";
 import { SidebarToggle } from "./inbox-toggle";
 import { usePageHost } from "./page-hosts";
 import { PaneTabs, type SplitMenuActions, stripKeyOf } from "./pane-tabs";
@@ -1107,7 +1108,15 @@ function SideCard({
           chosenId={drawn.chosenId ?? up?.id}
           className={SIDE_TABS}
           heldAt={drawn.heldAt}
-          lead={isFirst ? <SidebarToggle /> : undefined}
+          lead={
+            isFirst ? (
+              <>
+                <SidebarToggle />
+                {/* A split has no one strip the name belongs to. */}
+                {layout.sides.length === 1 && <GroupNameChip group={group} />}
+              </>
+            ) : undefined
+          }
           onClose={shell.requestClose}
           onDuplicate={stripWays.onDuplicate}
           onNew={stripWays.onNew}

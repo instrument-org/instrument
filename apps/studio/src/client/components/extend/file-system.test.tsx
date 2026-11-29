@@ -1103,6 +1103,42 @@ describe("FileSystem", () => {
       expect(document.querySelector("[data-file-system-status]")).toBeNull();
     });
 
+    it("offers a common kind the folder lacks by a word typed, and narrows to it", () => {
+      const onSearchKindsChange = vi.fn();
+      renderWithProviders(
+        <FileSystem
+          defaultView="columns"
+          items={FOLDERS}
+          onSearchKindsChange={onSearchKindsChange}
+          searchResults={{
+            items: [
+              { kind: "file", path: "deep/down/beach.jpg" },
+              { kind: "file", path: "deep/plan.txt" },
+            ],
+            asks: [],
+          }}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Search" }));
+      fireEvent.change(screen.getByRole("searchbox"), {
+        target: { value: "ima" },
+      });
+      const kinds = screen.getByRole("listbox", { name: "Kinds" });
+      expect(
+        within(kinds)
+          .getAllByRole("option")
+          .map((option) => option.textContent),
+      ).toEqual(["Images"]);
+      fireEvent.click(within(kinds).getByRole("option", { name: "Images" }));
+
+      expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe("");
+      expect(onSearchKindsChange.mock.lastCall?.[0]).toMatchObject({
+        extensions: expect.arrayContaining(["jpg", "png"]),
+        folders: false,
+      });
+      expect(names()).toEqual(["beach.jpg"]);
+    });
+
     it("lists a kind picked alone from every folder the caller read", () => {
       const onSearchKindsChange = vi.fn();
       renderWithProviders(
@@ -1130,6 +1166,14 @@ describe("FileSystem", () => {
         [
           "Folders",
           "Plain Text Files",
+          "Documents",
+          "PDF Documents",
+          "Images",
+          "Videos",
+          "Audio Files",
+          "Presentations",
+          "Spreadsheets",
+          "Archives",
         ]
       `);
       fireEvent.click(
@@ -2064,7 +2108,20 @@ describe("FileSystem's List", () => {
       [...kinds.querySelectorAll('[role="option"]')].map(
         (option) => option.textContent,
       ),
-    ).toEqual(["CSV Documents", "HTML Documents", "Markdown Documents"]);
+    ).toEqual([
+      "CSV Documents",
+      "HTML Documents",
+      "Markdown Documents",
+      "Folders",
+      "Documents",
+      "PDF Documents",
+      "Images",
+      "Videos",
+      "Audio Files",
+      "Presentations",
+      "Spreadsheets",
+      "Archives",
+    ]);
 
     fireEvent.click(screen.getByRole("option", { name: "HTML Documents" }));
     expect(

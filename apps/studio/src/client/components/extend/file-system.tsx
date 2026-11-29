@@ -758,6 +758,77 @@ function BookmarkedMark({ className }: { className?: string }) {
   );
 }
 const FOLDER_KIND = "Folder";
+/**
+ * The kinds search always offers, as the Finder's Kind menu does, by the
+ * extensions each covers: what the folder on screen has is no guide to what
+ * is under it. A kind the Kind column also names a file by ("Image" for an
+ * image type it has no name for) covers those files too.
+ */
+const COMMON_KINDS: ReadonlyArray<{
+  extensions: readonly string[];
+  kind: string;
+  /** A file of the kind, for its icon. */
+  sample: string;
+}> = [
+  {
+    extensions: ["doc", "docx", "md", "odt", "pages", "pdf", "rtf", "txt"],
+    kind: "Document",
+    sample: "a.txt",
+  },
+  { extensions: ["pdf"], kind: "PDF Document", sample: "a.pdf" },
+  {
+    extensions: [
+      "bmp",
+      "gif",
+      "heic",
+      "jpeg",
+      "jpg",
+      "png",
+      "svg",
+      "tif",
+      "tiff",
+      "webp",
+    ],
+    kind: "Image",
+    sample: "a.png",
+  },
+  {
+    extensions: ["avi", "m4v", "mkv", "mov", "mp4", "webm"],
+    kind: "Video",
+    sample: "a.mp4",
+  },
+  {
+    extensions: ["aac", "aif", "aiff", "flac", "m4a", "mp3", "ogg", "wav"],
+    kind: "Audio",
+    sample: "a.mp3",
+  },
+  {
+    extensions: ["key", "odp", "ppt", "pptx"],
+    kind: "Presentation",
+    sample: "a.pptx",
+  },
+  {
+    extensions: ["csv", "numbers", "ods", "tsv", "xls", "xlsx"],
+    kind: "Spreadsheet",
+    sample: "a.xlsx",
+  },
+  {
+    extensions: ["7z", "gz", "rar", "tar", "tgz", "zip"],
+    kind: "Archive",
+    sample: "a.zip",
+  },
+];
+const COMMON_KIND_EXTENSIONS = new Map(
+  COMMON_KINDS.map(({ extensions, kind }) => [kind, new Set(extensions)]),
+);
+/** Whether `entry` is of `kind`, as search narrows by it. */
+function isOfKind(entry: FileSystemEntry, kind: string) {
+  if (kindOf(entry) === kind) return true;
+  return (
+    entry.kind === "file" &&
+    COMMON_KIND_EXTENSIONS.get(kind)?.has(fileExtension(entry.name)) === true
+  );
+}
 /** A kind as a token says it, where the field is short: "HTML" for "HTML Document". */
 function shortKind(kind: string) {
   return kind.replace(/ (?:Document|Source)$/, "");
@@ -2354,13 +2425,19 @@ export function FileSystem({
       onSearchKindsChange?.(null);
       return;
     }
-    const extensions = new Set(
-      Object.entries(FILE_KIND_LABELS).flatMap(([extension, label]) =>
+    const extensions = new Set([
+      ...Object.entries(FILE_KIND_LABELS).flatMap(([extension, label]) =>
         searchKinds.includes(label) ? [extension] : [],
       ),
-    );
+      ...searchKinds.flatMap((kind) => [
+        ...(COMMON_KIND_EXTENSIONS.get(kind) ?? []),
+      ]),
+    ]);
     for (const entry of listedIndex.children.get(currentPath) ?? []) {
-      if (entry.kind === "file" && searchKinds.includes(kindOf(entry))) {
+      if (
+        entry.kind === "file" &&
+        searchKinds.some((kind) => isOfKind(entry, kind))
+      ) {
         extensions.add(fileExtension(entry.name));
       }
     }
@@ -2397,7 +2474,8 @@ export function FileSystem({
       (words.words.length === 0 ||
         matchRank(name, words) !== NO_MATCH ||
         (titleName !== null && matchRank(titleName, words) !== NO_MATCH)) &&
-      (searchKinds.length === 0 || searchKinds.includes(kindOf(entry)))
+      (searchKinds.length === 0 ||
+        searchKinds.some((kind) => isOfKind(entry, kind)))
         ? [entry]
         : [],
     );
@@ -2469,7 +2547,7 @@ export function FileSystem({
     [searchMatches],
   );
   // The kinds search offers: those the folder on screen has, folders first,
-  // then the most common.
+  // then the most common, and after them the common kinds it has none of.
   const offeredKinds = (() => {
     const counts = new Map<
       string,
@@ -2491,7 +2569,19 @@ export function FileSystem({
           right.count - left.count ||
           leftKind.localeCompare(rightKind),
       )
-      .map(([kind, { sample }]) => ({ kind, sample }));
+      .map(([kind, { sample }]) => ({ kind, sample }))
+      .concat(
+        [
+          {
+            kind: FOLDER_KIND,
+            sample: entryOfItem({ kind: "folder", path: "a/" }),
+          },
+          ...COMMON_KINDS.map(({ kind, sample }) => ({
+            kind,
+            sample: entryOfItem({ kind: "file", path: sample }),
+          })),
+        ].filter(({ kind }) => !counts.has(kind)),
+      );
   })();
   const visibleIndex = React.useMemo(() => {
     if (searchMatches) {
@@ -4238,12 +4328,27 @@ function FileSystemSearchField({
   // brought back by ↓.
   const [isOffering, setIsOffering] = React.useState(true);
   if (!isExpanded && !isOffering) setIsOffering(true);
-  const suggestions =
-    isExpanded && isOffering && value === ""
+  // Typed, the kinds a word of whose name starts with what is typed, as the
+  // Finder offers a kind for the words typed.
+  const typed = value.trim().toLowerCase();
+  const suggestions = !isExpanded
+    ? []
+    : typed !== ""
       ? offeredKinds
-          .filter(({ kind }) => !kinds.includes(kind))
           .map(({ kind }) => kind)
-      : [];
+          .filter(
+            (kind) =>
+              !kinds.includes(kind) &&
+              `${kind} ${pluralKind(kind)}`
+                .toLowerCase()
+                .split(/\s+/)
+                .some((word) => word.startsWith(typed)),
+          )
+      : isOffering
+        ? offeredKinds
+            .filter(({ kind }) => !kinds.includes(kind))
+            .map(({ kind }) => kind)
+        : [];
   const sampleOf = (kind: string) =>
     offeredKinds.find((offered) => offered.kind === kind)?.sample;
   const kindGlyph = (kind: string) => {
@@ -4259,6 +4364,8 @@ function FileSystemSearchField({
     highlight >= 0 && highlight < suggestions.length ? highlight : -1;
   const pickKind = (kind: string) => {
     onKindsChange([...kinds, kind]);
+    // What was typed to find the kind is put away with the pick.
+    if (value !== "") onValueChange("");
     setHighlight(-1);
     setIsOffering(false);
   };

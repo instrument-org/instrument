@@ -67,11 +67,11 @@ export async function setUpFromDirectory({
   if (already) {
     return { kind: "set-up", slug: already.slug };
   }
-  // One set up on this computer and left before it connected is taken up
-  // again, rather than joined by a second.
+  // One set up and left before it ever connected is taken up again, rather
+  // than joined by a second.
   const waiting = present.find(
     (app) =>
-      app.local === true &&
+      app.neverConnected === true &&
       catalogEntryForApp(app.slug, app.manifest)?.slug === entry.slug,
   );
   if (waiting) {

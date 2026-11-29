@@ -18,6 +18,7 @@ import {
   loadApp,
   publishSignIn,
   setAppAccount,
+  markConnected,
   shareConnectedApp,
 } from "./store";
 
@@ -323,4 +324,7 @@ async function publishStanding(
     status: connection.status,
     updatedAt: connection.updatedAt,
   });
+  if (appSlug.success && connection.status === "connected") {
+    await markConnected(appSlug.data);
+  }
 }

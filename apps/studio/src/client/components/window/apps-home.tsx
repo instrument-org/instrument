@@ -544,9 +544,11 @@ function useDirectory() {
   const catalog = useQuery(
     rpcClient.apps.live.catalog.experimental_liveOptions(),
   ).data;
-  // One set up here and not connected yet is the service's page's alone, so
-  // its rows and tiles keep offering the service.
-  const apps = (list?.apps ?? NO_APPS).filter((app) => app.local !== true);
+  // One that never connected is the service's page's alone, so its rows and
+  // tiles keep offering the service.
+  const apps = (list?.apps ?? NO_APPS).filter(
+    (app) => app.neverConnected !== true,
+  );
   // Connected first, since theirs are the fronts worth opening; the ones
   // still being set up follow, each saying what it waits for.
   const own = [

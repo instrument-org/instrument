@@ -158,6 +158,38 @@ describe("writing an app", () => {
     expect((await loadApp(slug))._unsafeUnwrap().local).toBeUndefined();
   });
 
+  it("tells an app shared before it ever connected from one whose sign-in lapsed", async () => {
+    // Shared by a build before apps waited here, never connected.
+    await seedApp("draft", {
+      name: "Draft",
+      setup: { type: "web", url: "https://draft.example.com" },
+    });
+    // Connected under a build before the mark, as its standing says.
+    await seedApp("older", {
+      name: "Older",
+      setup: { type: "web", url: "https://older.example.com" },
+    });
+    await publishSignIn(newDeviceId(), "older", {
+      status: "connected",
+      updatedAt: 1,
+    });
+    // Connected here, then lost its sign-in.
+    await seedApp("lapsed", {
+      name: "Lapsed",
+      setup: { type: "web", url: "https://lapsed.example.com" },
+    });
+    await recordConnection("lapsed", { status: "connected" });
+    await recordConnection("lapsed", { status: "needs-sign-in" });
+
+    const never = (await listApps()).apps
+      .filter((app) => app.neverConnected === true)
+      .map((app) => app.slug);
+    expect(never).toEqual(["draft"]);
+    expect((await loadApp("lapsed"))._unsafeUnwrap().neverConnected).toBe(
+      undefined,
+    );
+  });
+
   it("keeps the services to set up in order, dropping one once its app connects", async () => {
     await addServicesToSetUp(["linear", "notion"]);
     await addServicesToSetUp(["figma"]);

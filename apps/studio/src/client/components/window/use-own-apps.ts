@@ -8,8 +8,8 @@ import { useAppsBySlug } from "./apps-by-slug";
 
 /**
  * The apps a person set up, as rows and chips name them: what the workspace
- * lists, less what they said no to and what this computer set up and has not
- * connected yet, and an AI whose plan is connected. One that runs on this computer has no site of its own.
+ * lists, less what they said no to and what never connected, and an AI whose
+ * plan is connected. One that runs on this computer has no site of its own.
  */
 export function useOwnApps() {
   const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
@@ -19,7 +19,7 @@ export function useOwnApps() {
   const bySlug = useAppsBySlug();
   const plans = useConnectedPlans();
   const listed = (apps.data?.apps ?? []).filter(
-    (app) => app.status !== "declined" && app.local !== true,
+    (app) => app.status !== "declined" && app.neverConnected !== true,
   );
   const plansOnly = (catalog.data ?? []).filter((entry) => {
     const plan = planOfApp(entry);

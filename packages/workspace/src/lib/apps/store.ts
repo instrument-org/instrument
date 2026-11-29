@@ -61,6 +61,12 @@ const APP_PREFIX = "app/";
 const ICON_PREFIX = "icon/";
 const SIGN_IN_PREFIX = "sign-in/";
 const TO_SET_UP_PREFIX = "to-set-up/";
+/**
+ * `connected/<slug>`: the app has connected on some computer since it was
+ * set up, written once, the first time. A key of its own, so a build that
+ * rewrites the app's own key never drops it.
+ */
+const CONNECTED_PREFIX = "connected/";
 
 /**
  * An app's value in the store. Loose, so a field a newer build adds goes
@@ -86,6 +92,11 @@ export type AppIconValue = z.output<typeof AppIconValueSchema>;
 export interface AppInfo {
   /** Kept on this computer alone: set up here and not connected yet. */
   local?: true;
+  /**
+   * Not connected on any computer since it was set up: one kept here alone,
+   * or one a build before this one shared before it connected.
+   */
+  neverConnected?: true;
   manifest: AppManifest;
   /** What the connection record is pinned to: the manifest as the store has it. */
   manifestHash: string;
@@ -254,6 +265,9 @@ export async function listApps(): Promise<{
       apps.push({
         ...appInfoOf(value.name, read.app),
         ...(isLocal && { local: true as const }),
+        ...((isLocal || !hasConnected(workspace, slug)) && {
+          neverConnected: true as const,
+        }),
       });
     } else if (read.kind === "invalid") {
       invalid.push({ message: read.message, slug });
@@ -265,6 +279,40 @@ export async function listApps(): Promise<{
     ),
     invalid: invalid.toSorted((a, b) => a.slug.localeCompare(b.slug)),
   };
+}
+
+/**
+ * Whether the app has connected on any computer: its `connected/` key, or a
+ * computer's published standing that says so, for one connected under a
+ * build before the key and not since.
+ */
+function hasConnected(workspace: SyncedStore, slug: string): boolean {
+  if (workspace.get(`${CONNECTED_PREFIX}${slug}`) !== undefined) {
+    return true;
+  }
+  for (const [key, raw] of workspace.entries(SIGN_IN_PREFIX)) {
+    if (
+      key.endsWith(`/${slug}`) &&
+      PublishedSignInSchema.safeParse(raw).data?.status === "connected"
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Records that the app has connected, once: what keeps it listed should its sign-in lapse everywhere later. */
+export async function markConnected(slug: AppSlug): Promise<void> {
+  const key = `${CONNECTED_PREFIX}${slug}`;
+  await writeApps((store) => ({
+    // Only for an app the workspace has: one kept here alone has nothing
+    // to mark yet.
+    ops:
+      store.get(key) === undefined && store.get(appKey(slug)) !== undefined
+        ? [{ key, t: "set" as const, value: { at: Date.now() } }]
+        : [],
+    result: undefined,
+  }));
 }
 
 /** One app by its id. */
@@ -288,10 +336,15 @@ export async function loadApp(
     });
   }
   const read = readValue(slug, value);
+  const workspace = await appsStore();
+  const isLocal = store !== workspace;
   return read.kind === "app"
     ? ok({
         ...appInfoOf(value.name, read.app),
-        ...(store === (await localAppsStore()) && { local: true as const }),
+        ...(isLocal && { local: true as const }),
+        ...((isLocal || !hasConnected(workspace, slug)) && {
+          neverConnected: true as const,
+        }),
       })
     : err({
         message:
@@ -563,6 +616,7 @@ export async function removeApp(slug: AppSlug): Promise<void> {
     ops: [
       { key: appKey(slug), t: "del" },
       { key: appIconKey(slug), t: "del" },
+      { key: `${CONNECTED_PREFIX}${slug}`, t: "del" },
       ...[...store.entries(SIGN_IN_PREFIX)].flatMap(([key]) =>
         key.endsWith(`/${slug}`) ? [{ key, t: "del" as const }] : [],
       ),

@@ -360,7 +360,7 @@ describe("AppsHome services to set up", () => {
   it("lists a service put aside under To set up alone, and leaves its app waiting here out of Your apps", async () => {
     served.apps = [
       {
-        local: true,
+        neverConnected: true,
         name: "Slack",
         service: "slack",
         slug: "slack",

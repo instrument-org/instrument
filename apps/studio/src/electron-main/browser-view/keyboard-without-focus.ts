@@ -58,8 +58,10 @@ const SHIFT = 8;
  * The keys with a name, as CDP's `key` gives them, mapped to Electron's key
  * code and the character a `char` event carries for them, when they type one.
  * Only these and single printable ASCII characters are carried: anything else
- * (a modifier on its own, a media key, a character beyond US layout) keeps the
- * focus-taking path, which sends the event exactly as it came.
+ * (Control, Alt or Meta on its own, a media key, a character beyond US layout)
+ * keeps the focus-taking path, which sends the event exactly as it came. Shift
+ * on its own is carried, since agent-browser presses and releases it around
+ * every Shift chord (`press Shift+Enter`).
  */
 const NAMED_KEYS: Record<string, { char?: string; keyCode: string }> = {
   " ": { char: " ", keyCode: "Space" },
@@ -76,6 +78,7 @@ const NAMED_KEYS: Record<string, { char?: string; keyCode: string }> = {
   Insert: { keyCode: "Insert" },
   PageDown: { keyCode: "PageDown" },
   PageUp: { keyCode: "PageUp" },
+  Shift: { keyCode: "Shift" },
   Tab: { char: "\t", keyCode: "Tab" },
   ...Object.fromEntries(
     Array.from({ length: 24 }, (_, i) => [

@@ -454,12 +454,7 @@ function ConnectRow({
           : "bg-foreground/[0.04]",
       )}
     >
-      <div
-        className={cn(
-          "flex min-h-13 items-center gap-3 py-2",
-          kind === "web" && "@max-md/transcript:flex-wrap",
-        )}
-      >
+      <div className="flex min-h-13 items-center gap-3 py-2 @max-md/transcript:flex-wrap">
         {head}
         {status === "connected" || status === "stale" ? (
           <CheckIcon

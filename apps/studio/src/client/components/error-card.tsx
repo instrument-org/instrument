@@ -29,7 +29,7 @@ export function ErrorCard({
   return (
     <ErrorCardShell
       actions={
-        <div className="flex gap-x-2">
+        <div className="flex flex-wrap gap-2">
           {isRoot ? (
             <Button asChild variant="secondary">
               <InternalLink to="/">Home</InternalLink>

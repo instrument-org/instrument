@@ -270,7 +270,7 @@ export function MessageCard({
           </p>
         </CopyablePart>
       </div>
-      <div className="flex items-center justify-end gap-1.5 px-3.5 pb-3">
+      <div className="flex flex-wrap items-center justify-end gap-1.5 px-3.5 pb-3">
         {edit && (
           <Tabs
             className="mr-auto"

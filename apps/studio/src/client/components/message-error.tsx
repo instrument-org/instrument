@@ -439,7 +439,7 @@ export function MessageError({
               )}
             </p>
             {signsIn && (
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex max-w-full flex-wrap items-center justify-end gap-1.5">
                 {offered.map((action) => (
                   <Button
                     className="text-foreground"

@@ -50,7 +50,7 @@ A tab is never put away for the reasons a browser built on Chromium keeps one, e
 | Kept while | Read from |
 | --- | --- |
 | On screen | What each window draws |
-| Playing sound or stopped less than a minute ago, downloading, or open in DevTools | The guest |
+| Playing sound that is not muted or stopped less than a minute ago, downloading, or open in DevTools | The guest |
 | A video in its own floating window | The page's `enterpictureinpicture`, told by its preload |
 | In a call on the microphone or camera | The page's own tracks, told by its preload |
 | An agent is working in it | Its commands and its turn |

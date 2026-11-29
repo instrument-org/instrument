@@ -95,8 +95,10 @@ export interface GuestRecord {
    */
   pictureInPicture: boolean;
   /**
-   * When the contents last started or stopped making sound, muted or not, by
-   * `Date.now()`, or 0 if never: once it stops, how long it has been quiet.
+   * When the contents last started or stopped making sound a person could
+   * hear, by `Date.now()`, or 0 if never: once it stops, how long it has
+   * been quiet. A muted page's sound is left out: nobody hears it, and a page
+   * is muted until a person uses it.
    */
   soundChangedAt: number;
   readonly id: number;
@@ -206,7 +208,9 @@ export function createGuestRegistry() {
       record.htmlFullScreen = false;
     });
     contents.on("audio-state-changed", () => {
-      record.soundChangedAt = Date.now();
+      if (!contents.isAudioMuted()) {
+        record.soundChangedAt = Date.now();
+      }
     });
     contents.on(
       "did-frame-navigate",

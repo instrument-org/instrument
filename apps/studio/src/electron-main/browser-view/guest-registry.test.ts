@@ -43,6 +43,7 @@ function contentsIn(session: object, type: "webview" | "window" = "webview") {
   return Object.assign(new EventEmitter(), {
     getType: () => type,
     id: nextId++,
+    isAudioMuted: () => false,
     session,
   });
 }

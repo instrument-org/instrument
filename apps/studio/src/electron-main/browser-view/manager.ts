@@ -1677,7 +1677,9 @@ function createBrowserViewManager(): BrowserViewManager {
           (guest !== null &&
             guest !== undefined &&
             !guest.isDestroyed() &&
-            (guest.isCurrentlyAudible() ||
+            // Sound a person can hear: a page an agent opened stays muted
+            // until a person uses it, and its video would hold it forever.
+            ((guest.isCurrentlyAudible() && !guest.isAudioMuted()) ||
               isHeldForMedia(guests.get(guest.id)) ||
               guest.isDevToolsOpened() ||
               isCapturing(guest))))

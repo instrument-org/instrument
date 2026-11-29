@@ -52,7 +52,7 @@ export type MemoryLevel = "critical" | "low" | "normal";
 export interface PageFacts {
   /** How long since an agent last sent it a command; infinite when none has since launch. */
   agentQuietForMs: number;
-  /** Playing sound or stopped less than a minute ago, floating a video, downloading, in a call on the microphone or camera, or open in DevTools. */
+  /** Playing sound that is not muted or stopped less than a minute ago, floating a video, downloading, in a call on the microphone or camera, or open in DevTools. */
   busy: boolean;
   /** An agent with a turn running drives it. A page whose drivers cannot be read counts as driven. */
   drivenByWorkingAgent: boolean;

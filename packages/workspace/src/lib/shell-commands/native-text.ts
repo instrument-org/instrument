@@ -425,7 +425,14 @@ const NATIVE_TEXT_ROUTES: readonly NativeTextRoute[] = [
   // them, because they run with UUTILS_PATH_SEPARATOR (pathSeparatorEnv).
   { binary: "grep", name: "grep" },
   // On Windows what `find -exec` starts is found as xargs' programs are.
-  { binary: "find", name: "find" },
+  {
+    binary: "find",
+    name: "find",
+    builtinFor: {
+      args: "`-newermt` and the other `-newerXt` forms",
+      matches: (args) => findComparesWithATime(args),
+    },
+  },
   // What xargs starts is a program on the PATH. Windows has no `echo` or
   // `printf` of its own, so there xargs' PATH starts with links to the
   // coreutils it carries (coreutilsLinks) and xargs names the program by its
@@ -439,6 +446,16 @@ const NATIVE_TEXT_ROUTES: readonly NativeTextRoute[] = [
     },
   },
 ];
+
+/**
+ * Compares a file's time with a time given as text (`-newermt DATE`,
+ * `-newerat`, `-newerBt`, `-newerct`), in find's expression. uutils find
+ * 0.10.0 reads no date for any of them, the forms GNU takes included; the
+ * builtin reads `-newermt`.
+ */
+export function findComparesWithATime(args: string[]): boolean {
+  return splitFind(args).expression.some((arg) => /^-newer[aBcm]t$/.test(arg));
+}
 
 /** find's own options before its start points. */
 const FIND_LEADING = /^-(?:[HLP]|D|O\d?)$/;

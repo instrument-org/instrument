@@ -1781,6 +1781,8 @@ export namespace SessionMessageDataPart {
       // The chat's own conversation, with nothing else in view beside it.
       "conversation",
       "file",
+      // Instrument's own Help page, where the person asks about the app.
+      "help",
       "home",
       // No screen is called this; messages already stored may still name it.
       "skills",

@@ -221,6 +221,11 @@ function screenNote(data: ViewContext, shellPath: ShellPath) {
     case "file": {
       return fileNote(data, shellPath);
     }
+    case "help": {
+      return systemNote`
+        When the user sent this, the window showed Instrument's Help page, where people ask about Instrument itself. Read the message as a question about Instrument unless it names something else.
+      `;
+    }
     case "skills": {
       return systemNote`
         When the user sent this, the window showed the Skills screen: every skill a task can load, grouped by where it comes from. Nothing in particular is in view unless they name one.

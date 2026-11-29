@@ -75,6 +75,16 @@ describe("viewContextModelNote", () => {
     ).toMatchInlineSnapshot(`""`);
   });
 
+  it("reads a message asked in Help as a question about Instrument", () => {
+    expect(viewContextModelNote({ screen: "help", url: "/help" }))
+      .toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      When the user sent this, the window showed Instrument's Help page, where people ask about Instrument itself. Read the message as a question about Instrument unless it names something else.
+      </instrument-system-note>"
+    `);
+  });
+
   it("names the card's question on show, so a bare number in the reply answers it", () => {
     expect(
       viewContextModelNote({

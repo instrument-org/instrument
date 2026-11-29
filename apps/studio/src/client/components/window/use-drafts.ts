@@ -81,6 +81,7 @@ export function useDrafts({
   draftContext: (
     draft: Draft,
     tabId: string | undefined,
+    options?: { withPage?: boolean },
   ) => Promise<SessionMessageDataPart.ViewContextDataPart | undefined>;
   /** Whether what the window opens on is made; no chat starts before it is. */
   isOpen: boolean;
@@ -270,13 +271,17 @@ export function useDrafts({
    * named by the screen sending it since a draft made in the same press is
    * not in the tab's address yet. `fromPage` is for a box on a page the tab
    * shows (Help, an app's page): the chat is then a step on in the tab's
-   * history, so back goes to the page.
+   * history, so back goes to the page. `withPage` sends that page as what
+   * the chat was started from.
    */
   const startChat = (
     id: string,
     send: DraftSend,
     sentFrom: string,
-    { fromPage = false }: { fromPage?: boolean } = {},
+    {
+      fromPage = false,
+      withPage = false,
+    }: { fromPage?: boolean; withPage?: boolean } = {},
   ) => {
     // Read from the store rather than this render: a new chat's draft can be
     // made in the same press that sends it.
@@ -287,7 +292,9 @@ export function useDrafts({
     // Read at the press, while the draft's window and what its band has up
     // are still there to read; the window changes under it at once.
     // With the chips it showed, for the transcript to draw.
-    const viewing = draftContext(draft, sentFrom).catch(() => undefined);
+    const viewing = draftContext(draft, sentFrom, { withPage }).catch(
+      () => undefined,
+    );
     const layoutSent = layoutOf?.(sentFrom);
     // Chosen here rather than by the workspace, so the window can be the
     // chat's before the chat exists.

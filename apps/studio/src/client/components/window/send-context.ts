@@ -214,6 +214,9 @@ export function contextReaders({
         url: tab.href,
       };
     }
+    if (screen.kind === "help") {
+      return { screen: "help", url: tab.href };
+    }
     return;
   };
   /** The chip an item drew, for the transcript to draw over the message. */
@@ -366,27 +369,35 @@ export function contextReaders({
    * The items a draft carries now, what a chat's composer does: the tab up
    * beside the tab it is written in, as what is in view. `tabId` is that tab,
    * where the caller knows it: a draft made a moment ago is not in its tab's
-   * address yet.
+   * address yet. `withPage` sends the tab itself in its place, for a box
+   * on a page (Help), so the chat knows where it was asked.
    */
-  const draftItems = (draft: Draft, tabId?: string) => {
+  const draftItems = (
+    draft: Draft,
+    tabId?: string,
+    { withPage = false }: { withPage?: boolean } = {},
+  ) => {
     const tab = draftTabOf(draft.id, tabId);
     return tab?.group === undefined
       ? []
       : chatContextItems({
           finderOf,
           group: tab.group,
-          up: windowTabs.besideOf(tab.id),
+          up: withPage ? tab : windowTabs.besideOf(tab.id),
         });
   };
   /** What a draft carries as its chat starts, from the tab it was written in when it was; nothing with no such tab. */
   const draftContext = async (
     draft: Draft,
     tabId: string | undefined,
+    options?: { withPage?: boolean },
   ): Promise<SessionMessageDataPart.ViewContextDataPart | undefined> => {
     const group = draftTabOf(draft.id, tabId)?.group;
     return group === undefined
       ? undefined
-      : contextOf(group, draftItems(draft, tabId), { isReply: false });
+      : contextOf(group, draftItems(draft, tabId, options), {
+          isReply: false,
+        });
   };
   /**
    * What goes with a message in a chat: the tab up on the other side of the

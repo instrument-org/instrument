@@ -1424,8 +1424,11 @@ function WindowShell({
       surfaces,
       windowTabs,
     });
-  const draftContext = (draft: Draft, tabId: string | undefined) =>
-    readersNow().draftContext(draft, tabId);
+  const draftContext = (
+    draft: Draft,
+    tabId: string | undefined,
+    options?: { withPage?: boolean },
+  ) => readersNow().draftContext(draft, tabId, options);
   // A chat's tab group as a message goes from it, read at the press. The
   // tab sent from is where the chat's agent works from then on (`chatTab`).
   const layoutNow = (tabId: string) => {

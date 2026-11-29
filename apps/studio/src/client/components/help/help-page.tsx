@@ -150,7 +150,8 @@ function VersionLine() {
 
 /**
  * A box to ask about the app in. Sending turns Help's tab into the chat it
- * starts, as New Tab's box does, and back or the ? brings Help back.
+ * starts, as New Tab's box does, telling the chat it was asked in Help, and
+ * back or the ? brings Help back.
  */
 function AskBox() {
   const shell = useShell();
@@ -181,7 +182,10 @@ function AskBox() {
           updatedAt: now,
           words: sending.prompt,
         });
-        shell.startChat(id, sending, groupTab.id, { fromPage: true });
+        shell.startChat(id, sending, groupTab.id, {
+          fromPage: true,
+          withPage: true,
+        });
       }}
       placeholder={`Ask about ${APP_NAME}`}
     />

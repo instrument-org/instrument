@@ -713,6 +713,7 @@ describe("Markdown half-written constructs", () => {
     "See *[Lisbon guide](https://example.com/lisbon)* for more.",
     "See _[Lisbon guide](https://example.com/lisbon)_ for more.",
     "See [**Lisbon guide**](https://example.com/lisbon) for more.",
+    "See ***[Lisbon guide](https://example.com/lisbon)*** for more.",
     "See [the `pnpm fix` docs](https://example.com/fix) for more.",
     "**Bold with `code` inside** and *italic with **bold** inside*.",
     "- **Item one:** see [docs](https://example.com)\n- **Item two:** done",

@@ -257,7 +257,7 @@
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "remark-parse": "^11.0.0",
-    "remend": "^1.2.2",
+    "remend": "^1.5.0",
     "sonner": "^2.0.7",
     "sortablejs": "1.15.7",
     "tailwind-merge": "^3.7.0",

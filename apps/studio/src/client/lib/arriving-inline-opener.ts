@@ -32,20 +32,6 @@ const ARRIVING_REMEND_OPTIONS = {
   linkMode: "text-only",
 } satisfies RemendOptions;
 
-// `remend` closing only a code span.
-const CODE_SPAN_ONLY = {
-  bold: false,
-  boldItalic: false,
-  comparisonOperators: false,
-  htmlTags: false,
-  images: false,
-  italic: false,
-  katex: false,
-  links: false,
-  setextHeadings: false,
-  strikethrough: false,
-} satisfies RemendOptions;
-
 /** The one marker `withoutArrivingInlineOpener` takes off the end, if any. */
 function withoutLastOpener(block: string): string {
   const emphasis =
@@ -97,18 +83,7 @@ export function withoutArrivingInlineOpener(block: string): string {
 /**
  * Text still arriving with what it stops in the middle of closed: a fence, a
  * code span, a bold, a link.
- *
- * Closed in front of the whitespace it ends on, since a block split from a
- * message ends on its newline and `remend` closes nothing before one. A code
- * span is closed before the rest: `remend` would otherwise close a bold inside
- * it, `**Run `pnpm**``, drawing both pairs of stars as characters.
  */
 export function closeArrivingMarkdown(text: string): string {
-  const end = /\s*$/.exec(text)?.index ?? text.length;
-  return (
-    remend(
-      remend(text.slice(0, end), CODE_SPAN_ONLY),
-      ARRIVING_REMEND_OPTIONS,
-    ) + text.slice(end)
-  );
+  return remend(text, ARRIVING_REMEND_OPTIONS);
 }

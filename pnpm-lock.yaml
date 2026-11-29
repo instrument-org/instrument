@@ -719,8 +719,8 @@ importers:
         specifier: ^11.0.0
         version: 11.0.0(supports-color@10.1.0)
       remend:
-        specifier: ^1.2.2
-        version: 1.2.2
+        specifier: ^1.5.0
+        version: 1.5.0
       sonner:
         specifier: ^2.0.7
         version: 2.0.7(patch_hash=818c476ad2cc99c02030f98fa6a5bfe80737406b81613aeb90e545efb7e4ecdf)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -8726,8 +8726,8 @@ packages:
   remark@15.0.1:
     resolution: {integrity: sha512-Eht5w30ruCXgFmxVUSlNWQ9iiimq07URKeFS3hNc8cUWy1llX4KDWfyEDZRycMc+znsN9Ux5/tJ/BFdgdOwA3A==}
 
-  remend@1.2.2:
-    resolution: {integrity: sha512-4ZJgIB9EG9fQE41mOJCRHMmnxDTKHWawQoJWZyUbZuj680wVyogu2ihnj8Edqm7vh2mo/TWHyEZpn2kqeDvS7w==}
+  remend@1.5.0:
+    resolution: {integrity: sha512-A65+1l1jPGiZZsLD6QqL7foG8KBK2xMIjlr5Vm8R3kGAnVinjxFhdhHf3/zU5wPHrrsC87KqHztG7p1TD5i1HQ==}
 
   require-directory@2.1.1:
     resolution: {integrity: sha512-fGxEI7+wsG9xrvdjsrlmL22OMTTiHRwAMroiEeMgq8gzoLC/PQr7RsRDSTLUg/bZAZtF+TVIkHc6/4RIKrui+Q==}
@@ -18076,7 +18076,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  remend@1.2.2: {}
+  remend@1.5.0: {}
 
   require-directory@2.1.1: {}
 

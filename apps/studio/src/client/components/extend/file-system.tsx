@@ -762,6 +762,56 @@ const FOLDER_KIND = "Folder";
 function shortKind(kind: string) {
   return kind.replace(/ (?:Document|Source)$/, "");
 }
+/** Plurals of the last word of an English kind, lowercase, where adding an s won't do. */
+const KIND_PLURALS: Record<string, string> = {
+  alias: "aliases",
+  audio: "audio files",
+  library: "libraries",
+  source: "files",
+  text: "text files",
+};
+/** Last words of English kinds that take an s. */
+const KIND_NOUNS: ReadonlySet<string> = new Set([
+  "application",
+  "archive",
+  "bundle",
+  "database",
+  "document",
+  "executable",
+  "extension",
+  "file",
+  "folder",
+  "font",
+  "image",
+  "link",
+  "movie",
+  "package",
+  "presentation",
+  "script",
+  "spreadsheet",
+  "stylesheet",
+  "video",
+  "workbook",
+]);
+/**
+ * A kind as a list of things of it says it: "Folders", "PNG Images", "Plain
+ * Text Files". A kind in another language, as the system can name it, is
+ * left as it is.
+ */
+function pluralKind(kind: string) {
+  const at = kind.lastIndexOf(" ") + 1;
+  const last = kind.slice(at);
+  const lower = last.toLowerCase();
+  const plural =
+    KIND_PLURALS[lower] ?? (KIND_NOUNS.has(lower) ? `${lower}s` : undefined);
+  if (plural === undefined) return kind;
+  // In the case the kind gave its last word: "PNG image" stays lowercase.
+  const cased =
+    last[0] === last[0]?.toUpperCase()
+      ? plural.replace(/\b\w/g, (letter) => letter.toUpperCase())
+      : plural;
+  return `${kind.slice(0, at)}${cased}`;
+}
 /** A file's kind as the Kind column names it, for what shows it outside the browser. */
 export const itemKindLabel = fileKindLabel;
 /** A row's kind as the Kind column names it, which search narrows by. */
@@ -4398,7 +4448,7 @@ function FileSystemSearchField({
               role="option"
             >
               {kindGlyph(kind)}
-              {kind}
+              {pluralKind(kind)}
             </div>
           ))}
         </div>

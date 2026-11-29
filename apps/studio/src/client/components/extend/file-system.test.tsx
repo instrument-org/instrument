@@ -1128,12 +1128,12 @@ describe("FileSystem", () => {
           .map((option) => option.textContent),
       ).toMatchInlineSnapshot(`
         [
-          "Folder",
-          "Plain Text",
+          "Folders",
+          "Plain Text Files",
         ]
       `);
       fireEvent.click(
-        within(kinds).getByRole("option", { name: "Plain Text" }),
+        within(kinds).getByRole("option", { name: "Plain Text Files" }),
       );
 
       expect(onSearchKindsChange.mock.lastCall).toMatchInlineSnapshot(`
@@ -2064,9 +2064,9 @@ describe("FileSystem's List", () => {
       [...kinds.querySelectorAll('[role="option"]')].map(
         (option) => option.textContent,
       ),
-    ).toEqual(["CSV Document", "HTML Document", "Markdown Document"]);
+    ).toEqual(["CSV Documents", "HTML Documents", "Markdown Documents"]);
 
-    fireEvent.click(screen.getByRole("option", { name: "HTML Document" }));
+    fireEvent.click(screen.getByRole("option", { name: "HTML Documents" }));
     expect(
       screen
         .getAllByRole("option")

@@ -226,6 +226,8 @@ const PickAskSchema = z.object({
   partId: StoreId.PartSchema,
   /** What the person is asked to choose, as the agent wrote it. */
   what: z.string(),
+  /** Why the agent asks and what it will do with them, as it wrote it. */
+  why: z.string().optional(),
 });
 
 export type PickAsk = z.output<typeof PickAskSchema>;

@@ -20,6 +20,7 @@ import { ToolUnavailable } from "./tool-unavailable";
 import { ToolWebFetch } from "./tool-web-fetch";
 import { ToolWebSearch } from "./tool-web-search";
 import { ToolWriteFile } from "./tool-write-file";
+import { StepSentence } from "./step-sentence";
 
 /**
  * What a call says: the card an opened step shows, and the whole of a call that
@@ -93,7 +94,13 @@ function ToolCard({
       return <ToolOfferFeedback chatId={chatId} part={part} />;
     }
     case "tool-pick_files": {
-      return null;
+      return part.input?.what ? (
+        <StepSentence>
+          {[`Asked you to choose ${part.input.what}.`, part.input.why]
+            .filter(Boolean)
+            .join(" ")}
+        </StepSentence>
+      ) : null;
     }
     case "tool-read_file": {
       return <ToolReadFile part={part} />;

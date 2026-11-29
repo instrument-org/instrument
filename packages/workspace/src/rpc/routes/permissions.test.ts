@@ -556,7 +556,11 @@ describe("permissions.answer", () => {
         partId: StoreId.newPartId(),
         sessionId: own,
       },
-      { of: "files", what: "the signed lease" },
+      {
+        of: "files",
+        what: "the signed lease",
+        why: "Your Documents folder stayed closed.",
+      },
     );
     expect((await openAsks(chatId)).map((ask) => ask.kind)).toEqual(
       expect.arrayContaining(["folder", "pick"]),

@@ -340,7 +340,7 @@ export async function recordQuestion(
  */
 export async function recordPick(
   asker: Asker & { messageId: StoreId.Message; partId: StoreId.Part },
-  { of, what }: { of: "files" | "photos"; what: string },
+  { of, what, why }: { of: "files" | "photos"; what: string; why: string },
 ): Promise<void> {
   await askWrites(asker.chatId, async () => {
     const at = getCurrentDate();
@@ -355,6 +355,7 @@ export async function recordPick(
       partId: asker.partId,
       stage: { is: "open" },
       what,
+      why,
     });
   });
 }
@@ -672,6 +673,7 @@ async function pickAskOf(
     of: ask.of,
     partId: ask.partId,
     what: ask.what,
+    why: ask.why,
   };
 }
 

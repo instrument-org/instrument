@@ -32,12 +32,16 @@ const pickFilesCapability = defineCapability({
       description:
         "What they should choose, in a few words the card shows after 'Choose': 'your signed lease', 'the whiteboard photo from Tuesday'.",
     }),
+    why: z.string().trim().min(1).max(160).meta({
+      description:
+        "One sentence the card shows under it: why you can't get them yourself and what you will do with them. 'Messages history is closed to Instrument on this Mac, so the playlist is built from these.'",
+    }),
   }),
   name: "asks.pick",
   summary: "Asks the person to choose files or photos themselves on a card.",
   surfaces: {
     tool: {
-      description: `Put a card in the chat asking the user to choose files or photos themselves, several at once if they like. What they choose is copied to the chat and reaches you later as their message with the files attached. Your turn ends on this call. A last resort, rare: first look yourself (the folders you can reach, Spotlight, the Photos app when it is set up), and when the file is likely in a folder you can't open, ask for that folder with ${TOOL_NAMES.askPermission}. Put this card up only when the user said not now on that folder's card, when nothing you can reach has it and no folder is the one to ask for, or when they say they would rather choose it themselves. In those cases call this: a reply asking them to attach or choose the file gives them nothing to click. Never for a folder.`,
+      description: `Put a card in the chat asking the user to choose files or photos themselves, several at once if they like. What they choose is copied to the chat and reaches you later as their message with the files attached. Your turn ends on this call. A last resort, rare: first look yourself (the folders you can reach, Spotlight, the Photos app when it is set up), and when the file is likely in a folder you can't open, ask for that folder with ${TOOL_NAMES.askPermission}. Put this card up only when the user said not now on that folder's card, when nothing you can reach has it and no folder is the one to ask for, or when they say they would rather choose it themselves. In those cases call this, after telling the user in your message why: a reply asking them to attach or choose the file gives them nothing to click. Never for a folder.`,
       execute: async ({ chatId, input, messageId, partId, sessionId }) => {
         if (input.of === "photos" && process.platform !== "darwin") {
           return ok({

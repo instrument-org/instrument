@@ -314,6 +314,8 @@ export const AskRecordSchema = z.discriminatedUnion("kind", [
     partId: StoreId.PartSchema,
     /** What the person is asked to choose, as the agent wrote it, for the card. */
     what: z.string(),
+    /** Why the agent asks and what it will do with them, for the card; absent on asks from earlier builds. */
+    why: z.string().optional(),
   }),
 ]);
 

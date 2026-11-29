@@ -618,6 +618,9 @@ function PickAskCard({
               Skip all
             </StackControls>
           </div>
+          {ask.why && (
+            <p className="text-[13px] text-muted-foreground">{ask.why}</p>
+          )}
           {ask.here ? null : (
             <p className="text-[13px] text-muted-foreground">
               {`You can choose ${ask.of} on ${ask.computer}.`}

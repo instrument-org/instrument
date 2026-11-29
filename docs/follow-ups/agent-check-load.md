@@ -14,6 +14,12 @@ With a dozen or more agent sessions at work, the development machine sat near a 
 - `took` lines with long waits: how long landings and turns are held up.
 - Load average during a busy stretch (`uptime`), against the baseline of 25 to 33 on 18 cores.
 
+`.git/stop-timings.log` in the same folder gets one line per checkout per Stop from the shared format hook: the ledger id, the event, the file count, each step's milliseconds (`regenerate`, `typos`, `oxfmt`, `oxlint`, `knip`, `tests`, `turn-end`), the total, and `cut=1` when the related tests hit their 60-second deadline. Turn ends that edited something went from a 7s median and 23s 90th percentile on 11-26 to 14s and 62s on 11-29, so this log says which step grew.
+
+- One step that dominates the slow lines: that step is the fix, whatever the slots do.
+- Every step slower together during busy stretches: the machine is the limit, and the cap of two is worth lowering.
+- `cut=1` often: related tests are being dropped, so failures reach landing instead of the turn.
+
 No `gave-up` lines and waits mostly under a minute means the caps cost little.
 
 ## Where to look

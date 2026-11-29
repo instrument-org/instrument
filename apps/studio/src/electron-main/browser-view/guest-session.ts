@@ -30,6 +30,7 @@ import {
   originOf,
 } from "./page-capture";
 import { listenForPageEdits } from "./page-edits";
+import { watchPageMedia } from "./page-media";
 import { listenForPictureInPicture } from "./page-picture-in-picture";
 import { refusePasskeys } from "./passkey-policy";
 import {
@@ -78,6 +79,7 @@ export function configureGuestSession(profileDir: string): Session {
     guestSession,
     (contents) => (contents.getType() === "webview" ? "webview" : "popup"),
     (record) => {
+      watchPageMedia(record);
       record.contents.on("did-create-window", (window) => {
         registerExtensionWindow(window);
       });

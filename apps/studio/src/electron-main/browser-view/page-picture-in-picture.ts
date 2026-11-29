@@ -3,6 +3,7 @@ import { ipcMain } from "electron";
 
 import { guests } from "./guest-registry";
 import { log } from "./log";
+import { pageMediaChanged } from "./page-media";
 
 /**
  * Takes what a guest's preload says of its page's floating video: main keeps
@@ -25,5 +26,6 @@ export function listenForPictureInPicture() {
     log.info(
       `page picture-in-picture guest=${record.id} ${isFloating ? "on" : "off"}`,
     );
+    pageMediaChanged();
   });
 }

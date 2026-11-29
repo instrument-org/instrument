@@ -35,7 +35,9 @@ import { useComputerVolumes } from "./computer-volumes";
 import { DeleteChatDialog } from "./delete-chat-dialog";
 import { useTabPictures } from "./hover-pictures";
 import { useFileTabTitles } from "./file-tab-titles";
+import { usePageDialogTargets } from "./browser-page-dialog";
 import { CaptureTabIcon, usePageCaptures } from "./page-capture-mark";
+import { MediaMarkIcon, mediaMarkOf, usePageMedia } from "./page-media-mark";
 import { usePageWaits } from "./page-wait";
 import { agentIdOf } from "./tab-history";
 import { computerTabOf } from "./file-tabs";
@@ -132,6 +134,8 @@ export function PaneTabs({
     tabs.map((tab) => (tab.kind === "page" ? undefined : tab.href)),
   );
   const captures = usePageCaptures();
+  const media = usePageMedia();
+  const dialogTargets = usePageDialogTargets();
   const pictures = useTabPictures(tabs);
   const { data: chats } = useQuery(chatListOptions());
   const driven = useTargetsAgentActivity(
@@ -227,11 +231,18 @@ export function PaneTabs({
           )
         : undefined;
     // A page a chat waits on the person in wears the asking bubble in place
-    // of its favicon, as the page's banner does.
+    // of its favicon, as the page's banner does, and so does a page waiting
+    // on a dialog of its own, which a browser marks on a tab behind.
     const isWaiting = waiting.has(tab.id);
+    const target =
+      (tab.kind === "page" && parseBrowserTargetId(tab.id)) || undefined;
+    const isDialogWaiting = target !== undefined && dialogTargets.has(target);
+    // What its page plays, after its name, where Chromium puts it.
+    const mediaMark =
+      target === undefined ? undefined : mediaMarkOf(media, [target]);
     if (capture) {
       icon = <CaptureTabIcon paused={capture.paused} using={capture.using} />;
-    } else if (isWaiting) {
+    } else if (isWaiting || isDialogWaiting) {
       icon = <ChatAskIcon className="size-3.5 shrink-0" />;
     } else if (tab.kind === "page") {
       icon = (
@@ -308,6 +319,15 @@ export function PaneTabs({
         ? {
             glintIcon: <ChatAskIcon className="size-3.5 shrink-0" />,
             isWaiting: true,
+          }
+        : {}),
+      ...(mediaMark
+        ? {
+            badge: (
+              <span className="grid size-4 shrink-0 place-items-center">
+                <MediaMarkIcon className="size-3.5" mark={mediaMark} />
+              </span>
+            ),
           }
         : {}),
       icon,

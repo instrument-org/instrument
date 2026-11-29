@@ -123,6 +123,7 @@ import {
 import { countGuestsWith, noteLoad } from "../lib/load-note";
 import { pageKeyOfInput } from "./page-key";
 import { forwardPopupEvents, placePopupView, popupState } from "./popup-tabs";
+import { pageMediaChanged } from "./page-media";
 import { createPutAwaySound } from "./put-away-sound";
 import { stopScreencast } from "./screencast";
 import {
@@ -876,6 +877,7 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       if (byPerson && guest.isAudioMuted()) {
         guest.setAudioMuted(false);
+        pageMediaChanged();
       }
     });
 

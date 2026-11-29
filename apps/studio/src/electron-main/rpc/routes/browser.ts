@@ -29,6 +29,10 @@ import {
   systemRefusal,
 } from "@/electron-main/browser-view/page-capture";
 import {
+  listPageMedia,
+  pageMediaChanged,
+} from "@/electron-main/browser-view/page-media";
+import {
   savePageAs,
   sharePage,
 } from "@/electron-main/browser-view/page-actions";
@@ -233,6 +237,14 @@ const live = {
     yield* liveRead({
       changes: [publisher.subscribe("browser.capture-changed", { signal })],
       read: listCaptures,
+    });
+  }),
+  // What each tab's page plays (sound, a floating video), sent again
+  // whenever that changes.
+  media: base.handler(async function* ({ signal }) {
+    yield* liveRead({
+      changes: [publisher.subscribe("browser.media-changed", { signal })],
+      read: listPageMedia,
     });
   }),
   // The sites with a certificate a person trusted anyway this run.
@@ -760,6 +772,7 @@ const popup = {
       switch (input.act) {
         case "allowSound": {
           popupContents.setAudioMuted(false);
+          pageMediaChanged();
           return;
         }
         case "back": {

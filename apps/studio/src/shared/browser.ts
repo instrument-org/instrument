@@ -170,6 +170,18 @@ export interface AdBlockingReport {
 }
 
 /**
+ * What a tab's page plays that its tab and its group's row show: its sound,
+ * from when it starts until two seconds after it stops, and a video of its
+ * in its own floating window.
+ */
+export interface PageMedia {
+  pictureInPicture: boolean;
+  /** `muted` while it makes sound nobody hears: a page is muted until a person uses it. */
+  sound: "muted" | "playing" | null;
+  targetId: BrowserTargetId;
+}
+
+/**
  * Where a tab's page stands with the microphone and camera: what it is
  * using now, the ask waiting on the person, what it was refused and why, and
  * what its site was told.

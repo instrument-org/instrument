@@ -1020,7 +1020,21 @@ function Tab({
           {tab.isWorking && <ShimmerSweep text={tab.title} />}
         </FadeTitle>
       )}
-      {tab.badge}
+      {tab.badge && (
+        // Clear of the X where it shows, which stands over the tab's end.
+        <span
+          className={cn(
+            "flex shrink-0",
+            isClosable &&
+              !tab.field &&
+              density !== "icon" &&
+              tab.chord === undefined &&
+              (isSelected ? "mr-4.5" : "group-hover/pane-tab:mr-4.5"),
+          )}
+        >
+          {tab.badge}
+        </span>
+      )}
       {tab.chord !== undefined && (
         // At the tab's end, in the close control's place.
         <ChordHint

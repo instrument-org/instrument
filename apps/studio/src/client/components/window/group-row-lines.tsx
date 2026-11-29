@@ -6,13 +6,17 @@ import { cn } from "@/client/lib/utils";
 import { extensionOf } from "@/shared/rendered-kinds";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
 import { XIcon } from "@phosphor-icons/react/X";
-import { type ChatId } from "@instrument-org/workspace/client";
+import {
+  type ChatId,
+  parseBrowserTargetId,
+} from "@instrument-org/workspace/client";
 import { type ReactNode } from "react";
 
 import { useProjectsById } from "./projects-by-id";
 import { useAppsBySlug } from "./apps-by-slug";
 import { chatDotOf, ChatMarkIcon } from "./chat-mark";
 import { FadeTitle } from "./fade-title";
+import { MediaMarkIcon, mediaMarkOf, usePageMedia } from "./page-media-mark";
 import { leadTabOf, type RowSides } from "./group-leads";
 import { RowActionBar } from "./row-action-bar";
 import { type RowAction } from "./row-shell";
@@ -92,7 +96,19 @@ export function GroupRowLines({
   const projects = useProjectsById();
   const taskTitles = useTaskTitles();
   const { chats } = useRowSources();
+  const media = usePageMedia();
   const lead = leadTabOf(sides, held);
+  // What any of the group's pages plays, at the first line's end at rest.
+  const mediaMark = mediaMarkOf(
+    media,
+    sides.flatMap((side) =>
+      side.tabs.flatMap((tab) => {
+        const target =
+          tab.kind === "page" ? parseBrowserTargetId(tab.id) : null;
+        return target ? [target] : [];
+      }),
+    ),
+  );
   const leadLines = useRowLines(lead, chatTitles);
   const shownName =
     name === undefined || chatOfTab(lead) !== undefined ? undefined : name;
@@ -228,16 +244,26 @@ export function GroupRowLines({
             ]}
             isHeld={isCloseShown}
             resting={
-              pin?.isPinned && (
-                // In the X's place, a 24px box as a starred chat's star is.
-                <span className="-my-0.5 grid size-6 place-items-center text-foreground/45">
-                  <PushPinIcon
-                    aria-label="Pinned"
-                    className="size-4"
-                    role="img"
-                    weight="fill"
-                  />
-                </span>
+              (mediaMark || pin?.isPinned) && (
+                <>
+                  {mediaMark && (
+                    // A 24px box as the pin's, which it stands before.
+                    <span className="-my-0.5 grid size-6 place-items-center text-foreground/45">
+                      <MediaMarkIcon className="size-4" mark={mediaMark} />
+                    </span>
+                  )}
+                  {pin?.isPinned && (
+                    // In the X's place, a 24px box as a starred chat's star is.
+                    <span className="-my-0.5 grid size-6 place-items-center text-foreground/45">
+                      <PushPinIcon
+                        aria-label="Pinned"
+                        className="size-4"
+                        role="img"
+                        weight="fill"
+                      />
+                    </span>
+                  )}
+                </>
               )
             }
           />

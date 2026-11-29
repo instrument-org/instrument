@@ -16,6 +16,17 @@ export function useGuestPageDialog(
   return data?.find((dialog) => dialog.targetId === targetId) ?? null;
 }
 
+/** The tabs whose pages wait on a dialog of their own. */
+export function usePageDialogTargets(): ReadonlySet<BrowserTargetId> {
+  const { data } = useQuery({
+    ...rpcClient.browser.live.pageDialogs.experimental_liveOptions(),
+    select: (dialogs) => new Set(dialogs.map((dialog) => dialog.targetId)),
+  });
+  return data ?? NO_TARGETS;
+}
+
+const NO_TARGETS: ReadonlySet<BrowserTargetId> = new Set();
+
 /**
  * A page's own dialog over its tab, the way a browser shows one: the page
  * stays in view behind it and waits until it is answered.

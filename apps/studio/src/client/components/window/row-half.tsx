@@ -31,6 +31,7 @@ import { type Chat } from "./chats";
 import { useTasksOf } from "./child-tasks-query";
 import { FadeTitle } from "./fade-title";
 import { useFileTabTitles } from "./file-tab-titles";
+import { usePageDialogTargets } from "./browser-page-dialog";
 import { CaptureTabIcon, usePageCaptures } from "./page-capture-mark";
 import { ScreenMark } from "./pane-tabs";
 import { RowActionBar } from "./row-action-bar";
@@ -385,12 +386,18 @@ export function TabMark({
       tab.kind === "page" &&
       targetId === browserTargetOf(tab.id),
   );
+  const dialogTargets = usePageDialogTargets();
   if (capture) {
     return (
       <span className="grid size-3.5 shrink-0 place-items-center">
         <CaptureTabIcon paused={capture.paused} using={capture.using} />
       </span>
     );
+  }
+  // A page waiting on a dialog of its own asks, as a chat waiting on the person does.
+  const target = tab.kind === "page" ? parseBrowserTargetId(tab.id) : null;
+  if (target && dialogTargets.has(target)) {
+    return <ChatAskIcon className="size-3.5 shrink-0" />;
   }
   if (tab.kind === "page") {
     return (

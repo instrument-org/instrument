@@ -99,6 +99,7 @@ import {
 import { getHistoryStore } from "./history-store";
 import { noteFrameSession } from "./keyboard-without-focus";
 import { mayPageNavigateTo } from "./local-file-policy";
+import { alarms } from "@instrument-org/shared/alarms";
 import { log } from "./log";
 import {
   askBeforeClosingPage,
@@ -812,6 +813,20 @@ function createBrowserViewManager(): BrowserViewManager {
             : null;
         log.info(
           `person input targetId=${targetId} type=${input.type} windowFocused=${String(window?.isFocused() ?? false)}`,
+        );
+      }
+      // No slot shows a parked page, so a key of the person's reaching one
+      // was meant for something on screen: the keyboard was taken from them.
+      if (
+        byPerson &&
+        !entry.shown &&
+        (input.type === "rawKeyDown" || input.type === "keyDown")
+      ) {
+        alarms.raise(
+          "browser:key-in-parked-page",
+          () =>
+            `Keyboard taken: a key went to a page no slot shows targetId=${targetId} agentDriven=${String(entry.hasAgentInput)} asleep=${String(entry.asleep)}`,
+          (line) => log.warn(line),
         );
       }
       if (isPersonUse(input.type, focusGuard.isGuarded(targetId))) {
@@ -1735,10 +1750,10 @@ function createBrowserViewManager(): BrowserViewManager {
     }
     // Only a user taking the guest hands the claim over. Focus that the
     // agent's own command caused (a CDP click, which the guest needs before
-    // it can be typed into at all) leaves the host owning the caret, so it
+    // it can be typed into at all) leaves the keyboard the person's, so it
     // returns once the agent goes quiet.
     if (!focusGuard.isGuarded(targetId)) {
-      focusGuard.releaseHost();
+      focusGuard.personTookGuest(targetId);
     }
   }
 

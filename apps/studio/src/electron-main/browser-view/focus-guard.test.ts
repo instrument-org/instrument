@@ -89,7 +89,7 @@ describe("createFocusGuard", () => {
     expect(guard.returnsKeyboard(TARGET_ID)).toBe(false);
     guard.armCommand(TARGET_ID, true, true);
     expect(guard.returnsKeyboard(TARGET_ID)).toBe(true);
-    guard.releaseHost();
+    guard.personTookGuest(TARGET_ID);
     expect(guard.returnsKeyboard(TARGET_ID)).toBe(false);
   });
 
@@ -107,10 +107,10 @@ describe("createFocusGuard", () => {
     expect(guard.bounceGuestFocus(TARGET_ID)).toBe(true);
   });
 
-  it("releaseHost stops bouncing (user takeover recorded)", () => {
+  it("stops bouncing once the person takes the guest", () => {
     const guard = makeGuard();
     guard.armCommand(TARGET_ID, true, true);
-    guard.releaseHost();
+    guard.personTookGuest(TARGET_ID);
     expect(guard.bounceGuestFocus(TARGET_ID)).toBe(false);
   });
 
@@ -227,7 +227,7 @@ describe("createFocusGuard", () => {
     guard.onLoadProgress(TARGET_ID);
     expect(restoreHostFocus).toHaveBeenCalledTimes(1);
 
-    guard.releaseHost();
+    guard.personTookGuest(TARGET_ID);
     guard.onLoadProgress(TARGET_ID);
     expect(restoreHostFocus).toHaveBeenCalledTimes(1);
   });
@@ -242,9 +242,25 @@ describe("createFocusGuard", () => {
     guard.onGuestFocus(TARGET_ID);
     expect(restoreHostFocus).toHaveBeenCalledTimes(1);
 
-    guard.releaseHost();
+    guard.personTookGuest(TARGET_ID);
     guard.onGuestFocus(TARGET_ID);
     expect(restoreHostFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands the keyboard back to another page the person is in", () => {
+    const guard = makeGuard();
+    const personsPage = browserTargetOf(StoreId.newTabId());
+    guard.personTookGuest(personsPage);
+    guard.armCommand(TARGET_ID, false, true)();
+    expect(restoreHostFocus).toHaveBeenCalledWith(TARGET_ID);
+    expect(guard.returnsKeyboard(TARGET_ID)).toBe(true);
+    expect(guard.bounceGuestFocus(TARGET_ID)).toBe(true);
+
+    vi.advanceTimersByTime(COMMAND_TAIL_MS);
+    restoreHostFocus.mockClear();
+    guard.armCommand(personsPage, false, true)();
+    vi.advanceTimersByTime(COMMAND_TAIL_MS);
+    expect(restoreHostFocus).not.toHaveBeenCalled();
   });
 
   it("forgetTarget clears every guard and a later settle cannot revive them", () => {

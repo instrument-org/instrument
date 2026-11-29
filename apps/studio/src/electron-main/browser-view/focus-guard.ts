@@ -37,9 +37,11 @@ export function bouncesGuestFocus(method: string): boolean {
 
 /**
  * Tracks when agent CDP activity, rather than the user, is driving a guest so
- * guest focus gained during that window can be bounced back to the host
- * renderer. Pure state machine: the caller supplies `restoreHostFocus` (which
- * asks the window hosting the guest, focused or not) and reports
+ * guest focus gained during that window can be bounced back to where the
+ * person had the keyboard: the host renderer or another guest, such as a file
+ * they are reading. Pure state machine: the caller supplies `restoreHostFocus`
+ * (which asks the window hosting the guest, focused or not, to put the
+ * keyboard back where the person last had it) and reports
  * command/navigation/focus events into it.
  */
 export function createFocusGuard({
@@ -47,10 +49,15 @@ export function createFocusGuard({
 }: {
   restoreHostFocus: (targetId: BrowserTargetId) => void;
 }) {
-  // Whether the host renderer (Studio UI, not a guest) last claimed focus.
-  // Unlike guest WebContents focus, this remains reliable when CDP input
-  // crosses processes.
-  let hostFocusClaimed = false;
+  // Where the person last put the keyboard: the host renderer (Studio UI) or
+  // a guest they took. Unlike guest WebContents focus, this remains reliable
+  // when CDP input crosses processes. A guarded command on any other guest
+  // hands the keyboard back.
+  let personHolds: "host" | BrowserTargetId | undefined;
+
+  function personHoldsElsewhere(targetId: BrowserTargetId) {
+    return personHolds !== undefined && personHolds !== targetId;
+  }
   // Generation per target while any agent CDP command is active. A short tail
   // covers focus changes delivered just after the command acknowledgement.
   const commandGuards = new Map<BrowserTargetId, number>();
@@ -86,7 +93,7 @@ export function createFocusGuard({
       bounces: boolean,
     ) {
       if (hostFocused) {
-        hostFocusClaimed = true;
+        personHolds = "host";
       }
       const generation = (commandGuards.get(targetId) ?? 0) + 1;
       commandGuards.set(targetId, generation);
@@ -96,7 +103,7 @@ export function createFocusGuard({
         bounceGuards.set(targetId, bounceGeneration);
       }
       return () => {
-        if (bounces && hostFocusClaimed) {
+        if (bounces && personHoldsElsewhere(targetId)) {
           restoreHostFocus(targetId);
         }
         setTimeout(() => {
@@ -109,7 +116,7 @@ export function createFocusGuard({
           ) {
             bounceGuards.delete(targetId);
           }
-          if (!isGuarded(targetId) && hostFocusClaimed) {
+          if (!isGuarded(targetId) && personHoldsElsewhere(targetId)) {
             restoreHostFocus(targetId);
           }
         }, COMMAND_TAIL_MS);
@@ -119,7 +126,7 @@ export function createFocusGuard({
     // focus-rejecting command or its follow-on load owns the window, refuse it
     // and return true; the caller must then not record the guest as focused.
     bounceGuestFocus(targetId: BrowserTargetId): boolean {
-      if (hostFocusClaimed && rejectsGuestFocus(targetId)) {
+      if (personHoldsElsewhere(targetId) && rejectsGuestFocus(targetId)) {
         restoreHostFocus(targetId);
         return true;
       }
@@ -131,7 +138,7 @@ export function createFocusGuard({
       bounceGuards.delete(targetId);
     },
     claimHost() {
-      hostFocusClaimed = true;
+      personHolds = "host";
     },
     forgetTarget(targetId: BrowserTargetId) {
       bounceGuards.delete(targetId);
@@ -148,19 +155,19 @@ export function createFocusGuard({
     // holds this is the steal itself landing (possibly after a settle already
     // restored), so bounce it again.
     onGuestFocus(targetId: BrowserTargetId) {
-      if (hostFocusClaimed && rejectsGuestFocus(targetId)) {
+      if (personHoldsElsewhere(targetId) && rejectsGuestFocus(targetId)) {
         restoreHostFocus(targetId);
       }
     },
     // A guarded load reached a paint/parse milestone; each is a chance the
     // focus transfer just landed, so re-restore while the guard holds.
     onLoadProgress(targetId: BrowserTargetId) {
-      if (hostFocusClaimed && navigationGuards.has(targetId)) {
+      if (personHoldsElsewhere(targetId) && navigationGuards.has(targetId)) {
         restoreHostFocus(targetId);
       }
     },
     onLoadSettled(targetId: BrowserTargetId) {
-      if (hostFocusClaimed && navigationGuards.has(targetId)) {
+      if (personHoldsElsewhere(targetId) && navigationGuards.has(targetId)) {
         restoreHostFocus(targetId);
       }
       navigationGuards.delete(targetId);
@@ -174,14 +181,15 @@ export function createFocusGuard({
         navigationGuards.add(targetId);
       }
     },
-    releaseHost() {
-      hostFocusClaimed = false;
+    // The person took this guest's keyboard (no agent command held it).
+    personTookGuest(targetId: BrowserTargetId) {
+      personHolds = targetId;
     },
     // Whether a guest holding the keyboard has it for an agent's command, to
-    // be handed back to the host: every path that restores host focus needs
-    // the host's claim and a guard on the target.
+    // be handed back: every path that restores focus needs the person to hold
+    // the keyboard somewhere else and a guard on the target.
     returnsKeyboard(targetId: BrowserTargetId): boolean {
-      return hostFocusClaimed && isGuarded(targetId);
+      return personHoldsElsewhere(targetId) && isGuarded(targetId);
     },
   };
 }

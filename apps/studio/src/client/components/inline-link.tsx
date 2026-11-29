@@ -102,11 +102,12 @@ export const INLINE_CHIP_ICON_CLASS_NAME =
  * A link that stays in the sentence it was written into.
  *
  * The same weight as that sentence, so the underline is the only thing setting
- * it apart. The typography styles set a heavier one, which made a paragraph
- * carrying several links read as a paragraph with several emphasized phrases in
- * it, none of which the writer had emphasized.
+ * it apart, and bold where the writer bolded it. The typography styles set a
+ * heavier one, which made a paragraph carrying several links read as a
+ * paragraph with several emphasized phrases in it, none of which the writer had
+ * emphasized.
  *
- * Both of these are spelled out rather than inherited, because only half the
+ * Both of these are spelled out, the weight as `inherit`, because only half the
  * places one of these is drawn is prose: a reply takes its link styling from
  * the typography styles and a sent message takes none at all. Both are
  * important because those styles and a utility class carry the same
@@ -116,7 +117,7 @@ export const INLINE_CHIP_ICON_CLASS_NAME =
  * `no-underline` is for: the label inside it draws its own, and one declared
  * out here would run under the icon as well.
  */
-const INLINE_LINK_CLASS_NAME = "font-normal! no-underline!";
+const INLINE_LINK_CLASS_NAME = "[font-weight:inherit]! no-underline!";
 
 /**
  * The underline, on the label rather than on the anchor around it, which

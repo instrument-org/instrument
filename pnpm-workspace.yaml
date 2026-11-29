@@ -86,6 +86,10 @@ overrides:
   # markup from another version renders against rules it does not match.
   # rehype-katex, micromark-extension-math and mermaid still ask for ^0.16.
   katex: ^0.19.1
+  # One prosemirror-view for Studio, Milkdown and their plugins, held at 1.42.x:
+  # 1.43 rewrote mouse selection, and the prompt editor turns uneditable while
+  # a reply sends.
+  prosemirror-view: 1.42.9
   # neverthrow 8.2.0 lists rollup's Linux x64 binary as an optional dependency
   # by mistake (supermacro/neverthrow#602), so a Linux x64 install put a build
   # tool's native module in the packaged app. Rollup keeps its own.

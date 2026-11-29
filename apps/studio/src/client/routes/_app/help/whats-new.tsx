@@ -24,7 +24,7 @@ import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { WifiSlashIcon } from "@phosphor-icons/react/WifiSlash";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
 export const Route = createFileRoute("/_app/help/whats-new")({
@@ -36,11 +36,13 @@ export const Route = createFileRoute("/_app/help/whats-new")({
   validateSearch: z.object({
     /** The version an update left, whose successors the page opens on. */
     since: z.string().optional(),
+    /** A version to open at, scrolled to and unfolded, as Help's release cards ask. */
+    version: z.string().optional(),
   }),
 });
 
 function RouteComponent() {
-  const { since } = Route.useSearch();
+  const { since, version } = Route.useSearch();
   const releasesQuery = useQuery({
     ...rpcClient.releases.list.queryOptions(),
     // A release whose pictures are on their way is asked about again until
@@ -106,11 +108,16 @@ function RouteComponent() {
               />
             )}
             {plan.newer.map((release) => (
-              <FoldedEntry key={release.version} release={release} />
+              <FoldedEntry
+                key={release.version}
+                opened={release.version === version}
+                release={release}
+              />
             ))}
             {plan.full.map((release) => (
               <Entry
                 key={release.version}
+                opened={release.version === version}
                 release={release}
                 yours={release.version === plan.current}
               />
@@ -122,7 +129,11 @@ function RouteComponent() {
               </div>
             )}
             {plan.folded.map((release) => (
-              <FoldedEntry key={release.version} release={release} />
+              <FoldedEntry
+                key={release.version}
+                opened={release.version === version}
+                release={release}
+              />
             ))}
             <div className="flex justify-center pt-8">
               <Button asChild size="sm" variant="ghost">
@@ -194,16 +205,59 @@ function Notes({
   );
 }
 
+/** How long the version the page opened at is held at the top while the notes above it draw. */
+const SETTLE_MS = 2000;
+
+/**
+ * Scrolls the element to the top of the page when the page opens at it, and
+ * keeps it there while the notes above it finish drawing, until the person
+ * scrolls.
+ */
+function useScrolledTo<T extends HTMLElement>(opened: boolean) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const element = ref.current;
+    const list = element?.parentElement;
+    if (!opened || !element || !list) return;
+    const place = () => {
+      element.scrollIntoView({ block: "start" });
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(list);
+    const stop = () => {
+      observer.disconnect();
+    };
+    const timer = setTimeout(stop, SETTLE_MS);
+    window.addEventListener("wheel", stop, { once: true });
+    window.addEventListener("keydown", stop, { once: true });
+    return () => {
+      clearTimeout(timer);
+      stop();
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("keydown", stop);
+    };
+  }, [opened]);
+  return ref;
+}
+
 /** One version in full; the one running says so after its date. */
 function Entry({
+  opened,
   release,
   yours = false,
 }: {
+  /** Whether the page opened at this version. */
+  opened: boolean;
   release: Release;
   yours?: boolean;
 }) {
+  const ref = useScrolledTo<HTMLElement>(opened);
   return (
-    <section className="grid gap-x-6 gap-y-2 border-t border-border/60 pt-6 pb-10 first-of-type:border-t-0 first-of-type:pt-0 @xl/app-content:grid-cols-[9.5rem_1fr]">
+    <section
+      ref={ref}
+      className="grid gap-x-6 gap-y-2 border-t border-border/60 pt-6 pb-10 first-of-type:border-t-0 first-of-type:pt-0 @xl/app-content:grid-cols-[9.5rem_1fr]"
+    >
       <div className="flex flex-wrap items-baseline gap-x-2 self-start @xl/app-content:sticky @xl/app-content:top-4 @xl/app-content:flex-col @xl/app-content:items-start">
         <h2 className="text-base font-semibold">
           {versionLabel(release.version)}
@@ -220,12 +274,20 @@ function Entry({
 
 /**
  * An older version as its opening line, which a press opens to its notes
- * below and a second press folds again.
+ * below and a second press folds again. The version the page opened at
+ * starts open.
  */
-function FoldedEntry({ release }: { release: Release }) {
-  const [open, setOpen] = useState(false);
+function FoldedEntry({
+  opened,
+  release,
+}: {
+  opened: boolean;
+  release: Release;
+}) {
+  const [open, setOpen] = useState(opened);
+  const ref = useScrolledTo<HTMLDivElement>(opened);
   return (
-    <div className={cn(open && "pb-8")}>
+    <div className={cn(open && "pb-8")} ref={ref}>
       <button
         aria-expanded={open}
         className="-mx-3 grid w-[calc(100%+1.5rem)] grid-cols-[1fr_auto] items-baseline gap-6 rounded-lg px-3 py-2.5 text-left hover:bg-foreground/4 @xl/app-content:grid-cols-[9.5rem_1fr_auto]"

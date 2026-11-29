@@ -1,5 +1,4 @@
 import { openReportDialog } from "@/client/atoms/report-dialog";
-import { FeatureCard } from "@/client/components/help/feature-card";
 import {
   helpPagesOnScreenAtom,
   noticeLook,
@@ -32,7 +31,11 @@ import {
   pendingProblemReport,
 } from "@/client/lib/problem-reports";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
-import { versionLabel, whatsNewOf } from "@/client/lib/release-notes";
+import {
+  type Release,
+  versionLabel,
+  whatsNewOf,
+} from "@/client/lib/release-notes";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -44,6 +47,7 @@ import { APP_NAME, SUPPORT_URL } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { ExclamationMarkIcon } from "@phosphor-icons/react/ExclamationMark";
 import { KeyboardIcon } from "@phosphor-icons/react/Keyboard";
@@ -245,15 +249,8 @@ function HelpLinks() {
   );
 }
 
-/** How urgent a card reads, in its tint. */
+/** How urgent a card reads, in its tile's tint. */
 type Tone = "brand" | "danger" | "neutral" | "warning";
-
-const CARD_TONE = {
-  brand: "bg-brand-500/7",
-  danger: "bg-destructive/6",
-  neutral: "bg-foreground/4",
-  warning: "bg-warning-500/9",
-} satisfies Record<Tone, string>;
 
 const TILE_TONE = {
   brand: "bg-brand-500/15 text-brand-text",
@@ -268,8 +265,8 @@ type Glyph = ComponentType<{
 }>;
 
 /**
- * One thing that needs the person, as What's new draws a ready update: a
- * tinted card with a tinted tile, the title and the line under it, a link
+ * One thing that needs the person: a card on the page's faint gray with a
+ * tile tinted by how urgent it is, the title and the line under it, a link
  * under that, and its buttons at the right, under the words where there is
  * no room. Dismiss is a quiet word beside them, on every card but a ready
  * update.
@@ -303,12 +300,7 @@ function HelpCard({
 }) {
   const hasButtons = actions !== undefined || onDismiss !== undefined;
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-3 rounded-xl p-4 @2xl/app-content:flex-row @2xl/app-content:items-center @2xl/app-content:px-5",
-        CARD_TONE[tone],
-      )}
-    >
+    <div className="flex flex-col gap-3 rounded-xl bg-foreground/4 p-4 @2xl/app-content:flex-row @2xl/app-content:items-center @2xl/app-content:px-5">
       <div className="flex min-w-0 flex-1 gap-3">
         <span
           className={cn(
@@ -557,7 +549,6 @@ function NoticeCard({ notice }: { notice: BellNotice }) {
         act(notice);
       }}
       size="sm"
-      variant="outline"
     >
       {action.label}
     </Button>
@@ -623,7 +614,6 @@ function ProblemCard({ problem }: { problem: PendingProblem }) {
             openReportDialog(pendingProblemReport(problem));
           }}
           size="sm"
-          variant="outline"
         >
           Send a report
         </Button>
@@ -745,26 +735,27 @@ function formatDay(at: number) {
   });
 }
 
-/**
- * What the version running leads with: its features, or its opening line
- * where it has none, and the way to every version's notes.
- */
+/** How many of the newest releases What's new lists as cards. */
+const RELEASES_SHOWN = 4;
+
+/** The newest releases, a card each, and the way to every version's notes. */
 function WhatsNew() {
   const { data: appVersion } = useQuery(
     rpcClient.preferences.getAppVersion.queryOptions(),
   );
-  const { data, dataUpdatedAt } = useQuery(
-    rpcClient.releases.list.queryOptions(),
+  const { data: updateState } = useQuery(
+    rpcClient.updates.live.status.experimental_liveOptions(),
   );
+  const { data } = useQuery(rpcClient.releases.list.queryOptions());
   const all = useHelpPageGestures(SCREENS["release-notes"].href);
-  const releases = data?.releases ?? [];
-  const release =
-    releases.find((entry) => entry.version === appVersion?.version) ??
-    releases.at(0);
-  if (release === undefined) {
+  const releases = (data?.releases ?? []).slice(0, RELEASES_SHOWN);
+  if (releases.length === 0) {
     return null;
   }
-  const features = whatsNewOf(release, dataUpdatedAt)?.features ?? [];
+  const staged =
+    updateState?.type === "downloaded"
+      ? updateState.updateInfo?.version
+      : undefined;
   return (
     <section>
       <SectionHead
@@ -776,22 +767,99 @@ function WhatsNew() {
             onContextMenu={all.onContextMenu}
             type="button"
           >
-            All release notes ›
+            See all ›
           </button>
         }
-        label={`What's new in ${versionWords(release.version)}`}
+        label="What's new"
       />
-      {features.length > 0 ? (
-        <div className="grid gap-5 @2xl/app-content:grid-cols-3">
-          {features.map((feature) => (
-            <FeatureCard feature={feature} key={feature.title} />
-          ))}
-        </div>
-      ) : (
-        release.summary && (
-          <p className="text-[15px] leading-6">{release.summary}</p>
-        )
-      )}
+      <div className="grid gap-2.5">
+        {releases.map((release) => (
+          <ReleaseCard
+            key={release.version}
+            mark={
+              release.version === staged
+                ? "ready"
+                : release.version === appVersion?.version
+                  ? "running"
+                  : undefined
+            }
+            release={release}
+          />
+        ))}
+      </div>
     </section>
+  );
+}
+
+/**
+ * A release as a card: its version and date, its opening line and the names
+ * of the features it leads with. A press opens What's new at that version.
+ */
+function ReleaseCard({
+  mark,
+  release,
+}: {
+  /** The version running, or the update waiting to be installed. */
+  mark: "ready" | "running" | undefined;
+  release: Release;
+}) {
+  const { dataUpdatedAt } = useQuery(rpcClient.releases.list.queryOptions());
+  const open = useHelpPageGestures(
+    `${SCREENS["release-notes"].href}?version=${encodeURIComponent(release.version)}`,
+  );
+  const features = whatsNewOf(release, dataUpdatedAt)?.features ?? [];
+  const at = Date.parse(release.publishedAt);
+  return (
+    <button
+      className="flex w-full items-start gap-3 rounded-xl bg-foreground/4 px-4.5 py-4 text-left hover:bg-foreground/6"
+      onAuxClick={open.onAuxClick}
+      onClick={open.onClick}
+      onContextMenu={open.onContextMenu}
+      type="button"
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-2">
+          <span className="text-sm leading-5 font-semibold">
+            {versionWords(release.version)}
+          </span>
+          {mark && (
+            <span
+              className={cn(
+                "rounded-full px-2 py-px text-[11px] font-medium",
+                mark === "ready"
+                  ? "bg-brand-500/15 text-brand-text"
+                  : "bg-foreground/8 text-foreground/70",
+              )}
+            >
+              {mark === "ready" ? "Update ready" : "This version"}
+            </span>
+          )}
+          <span
+            className="ml-auto shrink-0 text-xs text-muted-foreground"
+            title={formatAbsoluteTime(new Date(at))}
+          >
+            {formatDay(at)}
+          </span>
+        </div>
+        {release.summary && (
+          <p className="mt-0.5 text-[13px] leading-5 text-pretty text-foreground/80">
+            {release.summary}
+          </p>
+        )}
+        {features.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {features.map((feature) => (
+              <span
+                className="rounded-md bg-foreground/6 px-2 py-0.5 text-xs text-foreground/75"
+                key={feature.title}
+              >
+                {feature.title}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      <CaretRightIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+    </button>
   );
 }

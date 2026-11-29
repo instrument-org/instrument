@@ -8,11 +8,11 @@ The bell put what the app had to say behind a popover nobody opened on purpose, 
 
 - **A tab group of its own**, like Settings and Files, with an address, so the address field and ⌘K find it. One tab whichever page inside it is up (`tabIdentityOf`), and the ? asks for Help itself over a page inside it (`asksPartOf`), since what its dot points at is there.
 - **The title and the version**: the version line opens About, and says where updates stand.
-- **A box to ask about Instrument**, the app's own composer with its mic and model. Sending turns Help's tab into the chat (`startChat`), as New Tab's box does; there is no Back to Help, and the ? brings it back.
+- **A box to ask about Instrument**, the app's own composer with its mic and model. Sending turns Help's tab into the chat (`startChat`) as a step on in its history, so Back and the ? both bring Help back, and the chat's first message says it was asked in Help (the `help` screen), so the agent reads it as a question about Instrument.
 - **The ways to reach the team** right under the box, so they never scroll off: Send feedback, Support, Keyboard shortcuts.
-- **What needs the person**, as cards in What's new's ready-update style, most urgent first: an update ready, critical notices, crashes and hangs to report, then the rest. A card's own button does its job where it already lives (Settings, the report dialog); a link that leaves for the browser reads `Label ›` under the line. A request of the agent's (the disk card's Find what's taking up space) opens a prefilled draft beside Help, as every such request in the app does (`ask`). Dismiss is a quiet word beside the buttons, on every card but a ready update, as the bell offered it on every notice.
+- **What needs the person**, as cards on the page's faint gray, the tone only in the icon's tile and the card's own button solid, most urgent first: an update ready, critical notices, crashes and hangs to report, then the rest. A card's own button does its job where it already lives (Settings, the report dialog); a link that leaves for the browser reads `Label ›` under the line. A request of the agent's (the disk card's Find what's taking up space) opens a prefilled draft beside Help, as every such request in the app does (`ask`). Dismiss is a quiet word beside the buttons, on every card but a ready update, as the bell offered it on every notice.
 - **From the Instrument team**: the service's notices that need nothing done (`fromTeam`, `info`).
-- **What's new in the version running**: its features, and All release notes.
+- **What's new**: the four newest releases, a card each with its opening line and the names of its features, the one running and an update ready marked; a card opens What's new at that version (`?version=`), and See all opens it at the top.
 
 ## Pages inside Help
 

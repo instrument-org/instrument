@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
 
+import { MiddleTruncate } from "./middle-truncate";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { ITEM_IN } from "@/client/lib/motion";
 import { cn } from "@/client/lib/utils";
@@ -32,7 +33,10 @@ export function ChipPresence({ children }: { children: ReactNode }) {
   return (
     <motion.div
       animate={{ opacity: 1, scale: 1 }}
-      className="flex max-w-full min-w-0"
+      // The chip's own cap, again here: a percentage of this box can't narrow
+      // the width this box takes in the row, so without it every slot is as
+      // wide as the whole name and the row wraps one chip to a line.
+      className="flex max-w-[min(100%,14rem)] min-w-0"
       exit={{ opacity: 0, scale: 0.9 }}
       inert={!isPresent}
       initial={{ opacity: 0, scale: 0.9 }}
@@ -49,6 +53,7 @@ export function ChipPresence({ children }: { children: ReactNode }) {
  * an x that takes it out.
  */
 export function AttachedItemPreview({
+  extension = false,
   hostPath,
   icon,
   isSelected = false,
@@ -58,6 +63,8 @@ export function AttachedItemPreview({
   onRemove,
   tooltip,
 }: {
+  /** Whether the label is a file name, whose extension stays whole when the name is cut in its middle. */
+  extension?: boolean;
   /** Where it is on disk, which dragging it out of the window carries; none for words pasted in. */
   hostPath?: string;
   icon: ReactNode;
@@ -83,7 +90,7 @@ export function AttachedItemPreview({
       <span className="grid size-4 shrink-0 place-items-center overflow-hidden rounded-[3px] [&_img]:size-4 [&_svg]:size-4">
         {icon}
       </span>
-      <span className="min-w-0 truncate">{label}</span>
+      <MiddleTruncate extension={extension} text={label} />
     </button>
   );
   return (

@@ -36,6 +36,7 @@ export function AttachedFilePreview({
   const isImage = mimeType?.startsWith("image/") === true && Boolean(url);
   return (
     <AttachedItemPreview
+      extension
       icon={
         isImage && url ? (
           <ImageWithFallback

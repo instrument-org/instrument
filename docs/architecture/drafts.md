@@ -46,7 +46,7 @@ A folder holding two different drafts cannot say which of them a loose file is f
 
 What a new chat's message carries besides its words and attachments is what a chat's reply carries: the tab up on the other side of the tab it is written in (`chatContextItems`), which goes without a chip.
 
-Read back, the folder is the composer's again, each file with its type read from its name; a file or folder a line names outside it is the composer's too (`draftOf`), drawn as a chip, sent and granted as one given to it there, and taken out of the file once the person takes it out of the box. A file that is not on this computer is refused when it is sent, and the draft stays. Every other line is a chip by its address. A project the decision model suggested (`projectSource: "suggested"`) is kept only while the app runs, and is offered again after a relaunch rather than written as the person's choice.
+Read back, the folder is the composer's again, each file with its type read from its name; a file or folder a line names outside it is the composer's too (`draftOf`), drawn as a chip, sent and granted as one given to it there, and taken out of the file once the person takes it out of the box. A file that is not on this computer is refused when it is sent, and the draft stays. Every other line is a chip by its address.
 
 ## The folder changing under the app
 

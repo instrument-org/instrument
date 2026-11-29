@@ -9,21 +9,22 @@ describe("the feature flags in a workspace's preferences", () => {
       "a flag this build does not know",
       { context_ring: true, retired_flag: true },
     ],
-    [
-      "a flag that is not a switch",
-      { context_ring: true, suggestions_from_your_chats: "yes" },
-    ],
   ])("keeps what it can read from %s", (_, features) => {
     expect(WorkspacePreferencesSchema.parse({ features }).features).toEqual({
       context_ring: true,
-      suggestions_from_your_chats: false,
     });
+  });
+
+  it("reads a flag that is not a switch as off", () => {
+    expect(
+      WorkspacePreferencesSchema.parse({ features: { context_ring: "yes" } })
+        .features,
+    ).toEqual({ context_ring: false });
   });
 
   it("starts with every flag off", () => {
     expect(WorkspacePreferencesSchema.parse({}).features).toEqual({
       context_ring: false,
-      suggestions_from_your_chats: false,
     });
   });
 });

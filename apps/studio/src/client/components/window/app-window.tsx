@@ -180,7 +180,6 @@ import { useHoverPictures } from "./use-hover-pictures";
 import { usePageThumbnailHousekeeping } from "./use-page-thumbnail-housekeeping";
 import { useWindowSteps } from "./use-tab-steps";
 import { useSetChatProject } from "./use-set-chat-project";
-import { backfillCandidates } from "./use-project-backfill";
 import { useWindowCommands } from "./use-window-commands";
 import { useWindowDropFallback } from "./use-window-drop-fallback";
 import { WindowFrame } from "./window-frame";
@@ -1381,16 +1380,8 @@ function WindowShell({
     draftId?: string;
     name?: string;
   }>();
-  // The chat a new project is asked for from: filed under it as it lands,
-  // and left out of the other chats its dialog offers to file.
+  // The chat a new project is asked for from: filed under it as it lands.
   const projectFor = newProject?.chatId ?? chatUp;
-  const { data: candidates = [] } = useQuery({
-    ...chatListOptions(),
-    select: (chats) =>
-      backfillCandidates(chats.filter((chat) => chat.id !== projectFor)),
-    // Followed only while the dialog is up.
-    subscribed: newProject !== undefined,
-  });
 
   // What the tab in view says it shows: a chat's or a site's tab up while
   // its pane is open, or the screen the window's tab is at.
@@ -2237,10 +2228,9 @@ function WindowShell({
             {/* Asked for from a chat's head or a draft's, so the project it
               makes is filed on that chat or draft as it lands. */}
             <ProjectDialog
-              candidates={candidates}
               mode="create"
               {...(newProject?.name ? { name: newProject.name } : {})}
-              onCreate={(project, alsoFile) => {
+              onCreate={(project) => {
                 const forDraft = newProject?.draftId;
                 const filedOn =
                   forDraft === undefined &&
@@ -2250,9 +2240,6 @@ function WindowShell({
                     : undefined;
                 createProject.mutate(project, {
                   onSuccess: (created) => {
-                    for (const id of alsoFile) {
-                      setChatProject(id, created.id);
-                    }
                     if (forDraft !== undefined) {
                       updateDraft({
                         id: forDraft,

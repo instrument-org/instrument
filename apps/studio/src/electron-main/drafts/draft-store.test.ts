@@ -253,8 +253,6 @@ describe("a window's ops", () => {
           { kind: "folder", path: plans },
           { kind: "link", url: "https://example.com/" },
         ],
-        projectId: "top_1",
-        projectSource: "suggested",
         words: "Plan",
       }),
       type: "create",
@@ -282,7 +280,6 @@ describe("a window's ops", () => {
       type: "update",
     });
 
-    // A project the model suggested is the window's alone.
     expect(read()).toMatchInlineSnapshot(`
       "---
       id: "a"

@@ -32,7 +32,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/client/components/ui/dialog";
-import { Spinner } from "@/client/components/ui/spinner";
 import { AppIcon } from "@/client/components/window/app-icon";
 import {
   type AppsBySlug,
@@ -79,7 +78,6 @@ import { feedbackReport } from "@/client/lib/problem-reports";
 import { useFrontTabActions } from "@/client/components/window/tab-actions";
 import { useMenuCommands } from "@/client/components/window/command-menu-commands";
 import { ProjectMark } from "@/client/components/window/project-mark";
-import { useChatSearchFallback } from "@/client/components/window/use-chat-search-fallback";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import {
@@ -166,8 +164,6 @@ import { showChatsInPanel } from "@/client/components/window/chats-ask";
  * address field shows, so every kind's best fits above the fold.
  */
 const PER_KIND_SHOWN = 3;
-/** How long a search has to be before the decision model is asked what it means. */
-const MEANING_MIN_LENGTH = 3;
 /**
  * The tab groups listed before anything is typed, in the sidebar's order and
  * leaving out the one up: the rest are found by name.
@@ -245,8 +241,6 @@ type ItemOf = (ranges: null | number[]) => Item;
 type Row =
   /** A section's heading. */
   | { label: string; type: "header" }
-  /** The decision model still reading the chats, in the place its rows will take. */
-  | { type: "looking" }
   /** A line between sections, for one with no heading. */
   | { type: "divider" }
   | Item;
@@ -989,24 +983,6 @@ export function useCommandMenuRows({
     })),
   ];
 
-  // Words that find nothing by name go to the decision model, so a search
-  // like "taxes" finds the chat about 1099 forms. Only then, and never for
-  // an address: the model is not asked about searches the names answer, or
-  // about a site the person is on their way to.
-  const hasNameMatches = named.length > 0;
-  const asksMeaning =
-    active &&
-    isSearch &&
-    address === undefined &&
-    typedPath === undefined &&
-    words.length >= MEANING_MIN_LENGTH &&
-    !hasNameMatches;
-  const chatsByMeaning = useChatSearchFallback({
-    active: asksMeaning,
-    candidates: chats,
-    search: words,
-  });
-
   // The chats this window's groups have a tab on.
   const openChats = new Set(
     sources.groupRows.flatMap((row) =>
@@ -1019,7 +995,6 @@ export function useCommandMenuRows({
     divided?: boolean;
     items: Item[];
     label: string;
-    looking?: boolean;
   }[] = isBang
     ? [{ items: bangRows, label: "Switches" }]
     : words === ""
@@ -1126,11 +1101,6 @@ export function useCommandMenuRows({
           isSearchWords(words)
             ? [{ items: [webSearchItem, ...pastSearchItems], label: "" }]
             : []),
-          {
-            items: chatsByMeaning.chats.map((chat) => chatItem(chat, null)),
-            label: "Chats about this",
-            looking: asksMeaning && chatsByMeaning.isLooking,
-          },
         ];
 
   function appItem(
@@ -1333,7 +1303,7 @@ export function useCommandMenuRows({
   }
 
   const rows: Row[] = sections
-    .filter((section) => section.items.length > 0 || section.looking)
+    .filter((section) => section.items.length > 0)
     .flatMap((section): Row[] => [
       // A section with no name has no heading, and nothing else sets it
       // apart from the rows over it.
@@ -1346,7 +1316,6 @@ export function useCommandMenuRows({
         ...item,
         run: item.leavesItself ? item.run : done(item.run),
       })),
-      ...(section.looking ? [{ type: "looking" as const }] : []),
     ]);
 
   const selection = useSelection({
@@ -1832,11 +1801,6 @@ function ResultRows({
               ) : row.type === "divider" ? (
                 <div className="px-2 py-1">
                   <div className="h-px bg-border" />
-                </div>
-              ) : row.type === "looking" ? (
-                <div className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
-                  <Spinner className="size-4" />
-                  Looking through your chats…
                 </div>
               ) : (
                 <div

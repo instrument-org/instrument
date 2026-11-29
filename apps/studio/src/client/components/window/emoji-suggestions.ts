@@ -16,6 +16,8 @@ const NONE = "none";
 const FLOOR = 0.05;
 /** One row of the picker's grid. */
 const MOST = 8;
+/** How long typing has to pause before the text is asked about. */
+const DEBOUNCE_MS = 150;
 
 /**
  * Emoji that fit what `text` is about, ranked by the decision model: every
@@ -28,39 +30,21 @@ const MOST = 8;
  * next arrives, so what is shown changes once per answer rather than
  * blanking between them.
  */
-export function useEmojiSuggestions(
-  text: string,
-  all: Emoji[] | undefined,
-  {
-    debounceMs = 150,
-    personal,
-  }: {
-    /** How long typing has to pause before the text is asked about. */
-    debounceMs?: number;
-    /**
-     * Whether `text` is the person's own (a project's name) rather than words
-     * typed into the picker's search; see `useDecision`.
-     */
-    personal: boolean;
-  },
-) {
-  const [{ personal: settledPersonal, text: settled }, setSettled] = useState({
-    personal,
-    text: text.trim(),
-  });
+export function useEmojiSuggestions(text: string, all: Emoji[] | undefined) {
+  const [settled, setSettled] = useState(text.trim());
   // Emptied at once rather than after the pause, so text that is gone (a
-  // cleared field, a form opened afresh) is never answered for.
+  // cleared field) is never answered for.
   if (!text.trim() && settled !== "") {
-    setSettled({ personal, text: "" });
+    setSettled("");
   }
   useEffect(() => {
     const timer = setTimeout(() => {
-      setSettled({ personal, text: text.trim() });
-    }, debounceMs);
+      setSettled(text.trim());
+    }, DEBOUNCE_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [debounceMs, personal, text]);
+  }, [text]);
 
   const questions = useMemo(() => (all ? questionsFor(all) : undefined), [all]);
   const byUnicode = useMemo(
@@ -80,9 +64,6 @@ export function useEmojiSuggestions(
       previousText !== "" &&
       (settled.startsWith(previousText) || previousText.startsWith(settled)),
     activity: { purpose: "emoji-suggestion", surface: "projects" },
-    // Personal while either the text asked about or the text on screen is,
-    // so a name settling behind a search typed over it is never sent.
-    personal: personal || settledPersonal,
     key: ["emoji-suggestions", settled],
   });
 

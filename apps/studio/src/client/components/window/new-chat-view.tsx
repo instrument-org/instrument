@@ -80,7 +80,6 @@ import {
 import { NewTabPageList } from "./new-tab-page-list";
 import { type PageRow } from "./page-rows";
 import { useComposerAsks } from "./staged-asks";
-import { useDraftProjectSuggestion } from "./use-draft-project-suggestion";
 import {
   glintingNewChatTabsAtom,
   useTabsAtom,
@@ -754,7 +753,6 @@ export function NewChatView({
       {/* As much room under the composer as over it, so it stands at the
           middle. */}
       {isCentered && <div className="min-h-0 flex-1" />}
-      {draft && <ProjectSuggestion draft={draft} />}
     </div>
   );
 }
@@ -834,21 +832,6 @@ function isWordsOnly(draft: Draft): boolean {
 function MarkedPills({ draftId }: { draftId: string }) {
   const marked = useComposerAsks({ draftId, kind: "draft" });
   return marked.length > 0 ? <AskPills asks={marked} /> : null;
-}
-
-/** Files the draft under the project what was written fits, as its window does. */
-function ProjectSuggestion({ draft }: { draft: Draft }) {
-  const shell = useShell();
-  const updateDraft = useSetAtom(updateDraftAtom);
-  useDraftProjectSuggestion({
-    draft,
-    onChange: (update) => {
-      updateDraft({ id: draft.id, update });
-    },
-    projects: shell.projects.filter((entry) => !entry.retired),
-    words: draft.words,
-  });
-  return null;
 }
 
 /** The glints without a tab's, the same map when it had none. */

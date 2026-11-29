@@ -163,22 +163,6 @@ describe("a new chat in the Chat screen", () => {
     expect(picked()).toBe("travel");
   });
 
-  it("counts a project the model suggested as not picked", () => {
-    expect(
-      pickedNewChatProject(
-        {
-          createdAt: 0,
-          id: "d",
-          projectId: "travel",
-          projectSource: "suggested",
-          updatedAt: 0,
-          words: "Hotels in Lisbon",
-        },
-        { draftId: "d" },
-      ),
-    ).toBeUndefined();
-  });
-
   it("keeps an emptied draft for the screen to judge, and starts over once let go of", () => {
     const { inBox, settle, store, type } = window();
     type("Hotels");

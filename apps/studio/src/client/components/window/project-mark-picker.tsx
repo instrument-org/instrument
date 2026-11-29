@@ -69,8 +69,8 @@ export function ColorRow({
 
 /**
  * The mark a project is known by, and the popover that changes it: an icon
- * from a curated set or any emoji, each with a search field and suggestions
- * for the name, so the mark that makes a project findable in a row of others
+ * from a curated set or any emoji, each with a search field, and icons
+ * suggested for the name, so the mark that makes a project findable in a row of others
  * is chosen in one place. It opens on the kind of mark the project has.
  */
 export function ProjectMarkPicker({
@@ -84,7 +84,7 @@ export function ProjectMarkPicker({
 }: {
   /** The trigger: the mark as it stands. */
   children: ReactNode;
-  /** The name being marked, which the picker suggests icons and emoji for. */
+  /** The name being marked, which the picker suggests icons for. */
   context?: string;
   /** The icon the project wears now, if it wears one. */
   icon?: string;
@@ -121,7 +121,6 @@ export function ProjectMarkPicker({
           </TabsContent>
           <TabsContent value="emoji">
             <EmojiGrid
-              context={context}
               onPick={(picked) => {
                 onEmoji(picked);
                 onOpenChange?.(false);

@@ -9,12 +9,7 @@ import {
 } from "../../src/lib/apps/catalog";
 import { type Answer, type Asked, ask, type Question } from "./client";
 import appCases from "./corpus/apps.json";
-import backfillCases from "./corpus/backfill.json";
-import realChats from "./corpus/chats.json";
-import draftSets from "./corpus/drafts.json";
 import emojiCases from "./corpus/emoji.json";
-import padding from "./corpus/padding.json";
-import searchCases from "./corpus/searches.json";
 import settingsCorpus from "./corpus/settings.json";
 import { type DecisionModel } from "./models";
 
@@ -73,82 +68,10 @@ const count = (key: string) => (counts: Record<string, number>) =>
   String(counts[key] ?? 0);
 
 // ---------------------------------------------------------------------------
-// Chat search: apps/studio/src/client/components/window/use-chat-search-fallback.ts
-// ---------------------------------------------------------------------------
-
-const MEANINGFUL = "meaningful";
-const MEANINGFUL_AT_LEAST = 0.3;
-const FITS_AT_LEAST = { clef: 0.45, clefFlash: 0.6, other: 0.6 };
-const MOST_CHATS_SHOWN = 12;
-
-function chatSearchRequest(search: string, titles: string[]): Body {
-  const questions: Record<string, Question> = {
-    [MEANINGFUL]: {
-      instructions:
-        "Does the search in the state name a subject, task, or thing a chat could be about, rather than random keystrokes or filler?",
-      type: "noul",
-    },
-  };
-  titles.forEach((title, index) => {
-    questions[String(index)] = {
-      instructions: `Is the chat titled "${title}" related to what the search in the state names?`,
-      type: "noul",
-    };
-  });
-  return { questions, state: { search } };
-}
-
-function chatSearch(name: string, about: string, titles: string[]): Shape {
-  return {
-    about,
-    cases: searchCases.map((labeled) =>
-      single(
-        labeled.query,
-        () => chatSearchRequest(labeled.query, titles),
-        (answers, model) => {
-          const chance = (index: number) => answers[String(index)]?.noul ?? 0;
-          const shown =
-            (answers[MEANINGFUL]?.noul ?? 0) < MEANINGFUL_AT_LEAST
-              ? []
-              : titles
-                  .map((_, index) => index)
-                  .filter(
-                    (index) =>
-                      chance(index) >= decisionBar(model, FITS_AT_LEAST),
-                  )
-                  .toSorted((a, b) => chance(b) - chance(a))
-                  .slice(0, MOST_CHATS_SHOWN);
-          const must = new Set(labeled.must);
-          const fine = new Set([...labeled.must, ...labeled.ok]);
-          return {
-            counts: {
-              found: shown.filter((index) => must.has(index)).length,
-              meant: Math.min(must.size, MOST_CHATS_SHOWN),
-              wrong: shown.filter((index) => !fine.has(index)).length,
-            },
-            negatives: titles
-              .map((_, index) => index)
-              .filter((index) => !fine.has(index))
-              .map(chance),
-            positives: labeled.must.map(chance),
-          };
-        },
-      ),
-    ),
-    columns: [
-      { header: "found", value: ratio("found", "meant") },
-      { header: "wrong", value: count("wrong") },
-    ],
-    name,
-  };
-}
-
-const realTitles = realChats.map((chat) => chat.title);
-
-// ---------------------------------------------------------------------------
 // Settings search: apps/studio/src/client/components/settings/use-settings-search.ts
 // ---------------------------------------------------------------------------
 
+const MEANINGFUL = "meaningful";
 const SETTINGS_MEANINGFUL_AT_LEAST = 0.3;
 const SETTINGS_FITS_AT_LEAST = { clef: 0.3, clefFlash: 0.2, other: 0.3 };
 const MOST_SETTINGS_SHOWN = 8;
@@ -364,144 +287,6 @@ function emojiShape(): Shape {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Draft project: apps/studio/src/client/components/window/use-draft-project-suggestion.ts
-// ---------------------------------------------------------------------------
-
-const DRAFT_CONFIDENT = 0.7;
-
-function draftProject(): Shape {
-  const cases = Object.values(draftSets).flatMap((set) =>
-    set.cases.map((labeled) => ({ labeled, projects: set.projects })),
-  );
-  return {
-    about: `${cases.length} opening messages, one choice over the user's projects plus none`,
-    cases: cases.map(({ labeled, projects }) => {
-      const [text, expected, alternates] = labeled as [
-        string,
-        string,
-        string[]?,
-      ];
-      return single(
-        text.slice(0, 60),
-        () => ({
-          questions: {
-            project: {
-              criteria: {
-                [NONE]: "No project clearly fits",
-                ...Object.fromEntries(
-                  projects.map((project) => [project, null]),
-                ),
-              },
-              instructions: `Which of the user's projects should a new chat be filed under when it opens with "${text.replaceAll(/\s+/gu, " ")}"? Pick none unless one clearly fits.`,
-              type: "choice",
-            },
-          },
-          state: {},
-        }),
-        (answers) => {
-          const answer = answers.project;
-          const pick =
-            answer?.choice && answer.choice !== NONE
-              ? answer.choice
-              : undefined;
-          const filed =
-            pick !== undefined &&
-            (answer?.probabilities?.[pick] ?? 0) >= DRAFT_CONFIDENT
-              ? pick
-              : undefined;
-          const fine = new Set([expected, ...(alternates ?? [])]);
-          return {
-            counts: {
-              filable: expected === NONE ? 0 : 1,
-              right: filed !== undefined && filed === expected ? 1 : 0,
-              wrong: filed !== undefined && !fine.has(filed) ? 1 : 0,
-            },
-          };
-        },
-      );
-    }),
-    columns: [
-      { header: "filed right", value: ratio("right", "filable") },
-      { header: "wrong", value: count("wrong") },
-    ],
-    name: "draft-project",
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Project backfill: apps/studio/src/client/components/window/use-project-backfill.ts
-// ---------------------------------------------------------------------------
-
-const BACKFILL_READ = 200;
-const BELONGS = { clef: 0.55, clefFlash: 0.7, other: 0.7 };
-
-function projectBackfill(): Shape {
-  const candidates = realChats.slice(0, BACKFILL_READ);
-  return {
-    about: `a new project's name against the newest ${candidates.length} chats, one yes-or-no each`,
-    cases: backfillCases.map((labeled) =>
-      single(
-        labeled.project,
-        () => ({
-          questions: Object.fromEntries(
-            candidates.map((chat, index) => [
-              String(index),
-              {
-                instructions: `Does the chat titled "${chat.title}", which opened with "${chat.ask.replaceAll(/\s+/gu, " ")}", belong under the project in the state?`,
-                type: "noul",
-              },
-            ]),
-          ),
-          state: { project: { name: labeled.project } },
-        }),
-        (answers, model) => {
-          const chance = (index: number) => answers[String(index)]?.noul ?? 0;
-          const filed = candidates
-            .map((_, index) => index)
-            .filter((index) => chance(index) >= decisionBar(model, BELONGS));
-          const yes = new Set(labeled.yes);
-          const fine = new Set([...labeled.yes, ...labeled.ok]);
-          return {
-            counts: {
-              belong: yes.size,
-              found: filed.filter((index) => yes.has(index)).length,
-              wrong: filed.filter((index) => !fine.has(index)).length,
-            },
-            negatives: candidates
-              .map((_, index) => index)
-              .filter((index) => !fine.has(index))
-              .map(chance),
-            positives: labeled.yes.map(chance),
-          };
-        },
-      ),
-    ),
-    columns: [
-      { header: "found", value: ratio("found", "belong") },
-      { header: "wrong", value: count("wrong") },
-    ],
-    name: "project-backfill",
-  };
-}
-
 export function allShapes(): Shape[] {
-  const paddedTitles = [...realTitles, ...padding.map((chat) => chat.title)];
-  return [
-    chatSearch(
-      "chat-search",
-      `${searchCases.length} searches over ${realTitles.length} chats, one yes-or-no each`,
-      realTitles,
-    ),
-    chatSearch(
-      "chat-search-1000",
-      `the same searches with ${padding.length} unrelated chats added, the most the product asks about`,
-      paddedTitles,
-    ),
-    appSearch(),
-    settingsSearch(),
-    emojiShape(),
-    draftProject(),
-    projectBackfill(),
-  ];
+  return [appSearch(), settingsSearch(), emojiShape()];
 }

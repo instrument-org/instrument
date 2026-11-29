@@ -117,12 +117,8 @@ export interface Draft {
    * being written. See {@link DraftSend}.
    */
   send?: DraftSend;
-  /**
-   * Who settled the project: the person, by picking or clearing one, or the
-   * decision model, from what the draft says. Absent while neither has. A
-   * project the model suggested is not written to the file.
-   */
-  projectSource?: "chosen" | "suggested";
+  /** Set once the person picked or cleared the project; absent until then. */
+  projectSource?: "chosen";
   updatedAt: number;
   words: string;
 }

@@ -11,7 +11,6 @@ import {
   AlertDialogTrigger,
 } from "@/client/components/ui/alert-dialog";
 import { Button } from "@/client/components/ui/button";
-import { Checkbox } from "@/client/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -48,20 +47,12 @@ import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { PROJECT_FILE_NAME } from "@instrument-org/workspace/client";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
-import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { MinusCircleIcon } from "@phosphor-icons/react/MinusCircle";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
 import { lazy, Suspense, useRef, useState } from "react";
 import { toast } from "@/client/lib/toast";
-
-import { useEmojiSet } from "./emoji-set";
-import { useEmojiSuggestions } from "./emoji-suggestions";
-import {
-  type BackfillCandidate,
-  useProjectBackfill,
-} from "./use-project-backfill";
 
 // The Markdown editor (Milkdown, ProseMirror, CodeMirror, KaTeX) loads the
 // first time a project's details are opened, not with every window.
@@ -70,12 +61,6 @@ const MarkdownValueEditor = lazy(() =>
     (module) => ({ default: module.MarkdownValueEditor }),
   ),
 );
-
-/**
- * How sure the decision model has to be before its pick replaces the mark: a
- * half-typed name gets a guess, and a guess should not repaint the mark.
- */
-const CONFIDENT = 0.3;
 
 /** What the user chooses about a project: its name, its mark, its tint, its instructions and its folders. */
 export interface ProjectChoice {
@@ -105,8 +90,7 @@ interface ProjectFolder {
  * A project's name, mark, tint, instructions and folders, the same fields
  * whether the project is being made or changed.
  *
- * Making one (`create`) starts from a fresh mark that follows the name until
- * one is picked by hand, and can file the chats that fit it as it lands.
+ * Making one (`create`) starts from a fresh mark.
  * Changing one (`edit`) starts from the project as it stands, hands back only
  * what changed, and offers deleting it at its foot.
  */
@@ -118,16 +102,10 @@ export function ProjectDialog(
     otherNames: readonly string[];
   } & (
     | {
-        /** Chats the new project can be filed on as it is made, when they fit it. */
-        candidates?: BackfillCandidate[];
         mode: "create";
         /** The name it starts with: what was typed where it was asked for. */
         name?: string;
-        /** The project, and the chats the person chose to file under it at once. */
-        onCreate: (
-          project: ProjectChoice,
-          alsoFile: BackfillCandidate["id"][],
-        ) => void;
+        onCreate: (project: ProjectChoice) => void;
         /** The marks already in use, so a new project does not repeat one. */
         taken?: readonly string[];
       }
@@ -150,12 +128,11 @@ export function ProjectDialog(
 ) {
   const { onOpenChange, open, otherNames } = props;
   if (props.mode === "create") {
-    const { candidates = [], name = "", onCreate, taken = [] } = props;
+    const { name = "", onCreate, taken = [] } = props;
     return (
       <Dialog onOpenChange={onOpenChange} open={open}>
         <ProjectForm
           action="Create"
-          candidates={candidates}
           description="Filing chats under a project makes them easier to find later."
           // Seeded from how many projects there already are, so opening the
           // dialog twice in a row offers two different marks without the
@@ -169,7 +146,6 @@ export function ProjectDialog(
             instructions: "",
             name,
           }}
-          isNew
           onCommit={onCreate}
           onOpenChange={onOpenChange}
           open={open}
@@ -348,9 +324,6 @@ function ProjectFolders({
   );
 }
 
-/** How many of the chats that fit are named on the line before the rest are counted. */
-const FITS_NAMED = 3;
-
 /**
  * Deleting a project, behind a confirmation: the tag goes, and the chats
  * filed under it keep everything else they have.
@@ -391,71 +364,11 @@ function DeleteProjectButton({
   );
 }
 
-/**
- * The offer to file the chats that fit a new project as it is made: one
- * checkbox, off until checked, over the first few chats by title, each with
- * the chat mark so it reads as a chat, and a count of the rest, so the person
- * sees what would be filed without choosing chat by chat.
- */
-function FitsLine({
-  checked,
-  fits,
-  name,
-  onCheckedChange,
-}: {
-  checked: boolean;
-  fits: BackfillCandidate[];
-  name: string;
-  onCheckedChange: (checked: boolean) => void;
-}) {
-  const named = fits.slice(0, FITS_NAMED);
-  const more = fits.length - named.length;
-  return (
-    // min-w-0 so a long title truncates inside the dialog rather than
-    // widening the grid track it sits in.
-    <label className="flex min-w-0 animate-in cursor-default items-start gap-2.5 rounded-lg bg-muted/60 px-3 py-2.5 duration-300 fade-in-0">
-      <Checkbox
-        checked={checked}
-        className="mt-0.5"
-        onCheckedChange={(value) => {
-          onCheckedChange(value === true);
-        }}
-      />
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm break-words">
-          {`Also file ${fits.length} ${fits.length === 1 ? "chat that fits" : "chats that fit"} “${name}”`}
-        </span>
-        <span className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground">
-          {named.map((chat) => (
-            <span className="flex min-w-0 items-center gap-1.5" key={chat.id}>
-              <ChatCircleIcon className="size-3 shrink-0" />
-              <span className="truncate">{chat.title}</span>
-            </span>
-          ))}
-          {more > 0 && <span className="pl-4.5">{`and ${more} more`}</span>}
-        </span>
-      </span>
-    </label>
-  );
-}
-
 /** The form's fields and how it stands, as one value, so an opening starts all of it over. */
-type ProjectFormState = ProjectChoice & {
-  /**
-   * A new project's mark follows the best fit for its name until one is chosen
-   * by hand; an existing project's mark stays what its owner picked.
-   */
-  follows: boolean;
-  /**
-   * Off until asked for: filing chats is the person's call, made once, for
-   * the whole set the line names.
-   */
-  isFilingFits: boolean;
-  isPicking: boolean;
-};
+type ProjectFormState = ProjectChoice & { isPicking: boolean };
 
-function startForm(initial: ProjectChoice, isNew: boolean): ProjectFormState {
-  return { ...initial, follows: isNew, isFilingFits: false, isPicking: false };
+function startForm(initial: ProjectChoice): ProjectFormState {
+  return { ...initial, isPicking: false };
 }
 
 /**
@@ -465,12 +378,10 @@ function startForm(initial: ProjectChoice, isNew: boolean): ProjectFormState {
  */
 function ProjectForm({
   action,
-  candidates = [],
   deleting,
   description,
   folderName,
   initial,
-  isNew = false,
   onCommit,
   onOpenChange,
   open,
@@ -478,37 +389,20 @@ function ProjectForm({
   title,
 }: {
   action: string;
-  /** Chats to offer filing under the project as it is made; none for a project that exists. */
-  candidates?: BackfillCandidate[];
   /** Offered at the foot when the project exists to be deleted: whose name to confirm, and what deleting does. */
   deleting?: { name: string; onDelete: () => void };
   description: string;
   /** The name the project's own folder has on disk, once it has one. */
   folderName?: string;
   initial: ProjectChoice;
-  /** A project being made, whose mark follows its name until one is picked by hand. */
-  isNew?: boolean;
-  onCommit: (
-    project: ProjectChoice,
-    alsoFile: BackfillCandidate["id"][],
-  ) => void;
+  onCommit: (project: ProjectChoice) => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   otherNames: readonly string[];
   title: string;
 }) {
-  const [form, setForm] = useState(() => startForm(initial, isNew));
-  const {
-    color,
-    emoji,
-    folders,
-    follows,
-    icon,
-    instructions,
-    isFilingFits,
-    isPicking,
-    name,
-  } = form;
+  const [form, setForm] = useState(() => startForm(initial));
+  const { color, emoji, folders, icon, instructions, isPicking, name } = form;
   const edit = (change: Partial<ProjectFormState>) => {
     setForm((current) => ({ ...current, ...change }));
   };
@@ -526,33 +420,12 @@ function ProjectForm({
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setForm(startForm(initial, isNew));
+      setForm(startForm(initial));
     } else {
       // The form outlives the dialog, so a take still recording into the
       // instructions is thrown away rather than left on with no controls.
       instructionsDictation.cancel();
     }
-  }
-  const fits = useProjectBackfill({ candidates, name, open });
-  const all = useEmojiSet();
-  // Asked after a pause rather than per word, so the mark changes once the
-  // name has settled instead of flickering through every prefix of it.
-  const { suggestions } = useEmojiSuggestions(
-    open && follows ? name : "",
-    all,
-    {
-      debounceMs: 400,
-      personal: true,
-    },
-  );
-  const [best] = suggestions;
-  if (
-    follows &&
-    best &&
-    best.probability >= CONFIDENT &&
-    best.emoji.unicode !== emoji
-  ) {
-    edit({ emoji: best.emoji.unicode });
   }
   const nameField = useRef<HTMLInputElement>(null);
   const workspaceFolder = useWorkspaceFolder();
@@ -573,10 +446,7 @@ function ProjectForm({
     if (!trimmed || problem) {
       return;
     }
-    onCommit(
-      { color, emoji, folders, icon, instructions, name: trimmed },
-      isFilingFits ? fits.map((chat) => chat.id) : [],
-    );
+    onCommit({ color, emoji, folders, icon, instructions, name: trimmed });
     onOpenChange(false);
   };
 
@@ -615,10 +485,10 @@ function ProjectForm({
               context={name}
               icon={icon || undefined}
               onEmoji={(picked) => {
-                edit({ emoji: picked, follows: false, icon: "" });
+                edit({ emoji: picked, icon: "" });
               }}
               onIcon={(picked) => {
-                edit({ emoji: "", follows: false, icon: picked });
+                edit({ emoji: "", icon: picked });
               }}
               onOpenChange={(next) => {
                 edit({ isPicking: next });
@@ -631,8 +501,7 @@ function ProjectForm({
                 type="button"
               >
                 <ProjectMark
-                  // A changed mark fades in where it stands, so one that follows
-                  // the name reads as an answer arriving rather than a flicker.
+                  // A changed mark fades in where it stands.
                   className="size-16 animate-in rounded-2xl text-[32px] duration-300 fade-in-0 zoom-in-90 group-hover/mark:opacity-80"
                   key={icon || emoji}
                   size="lg"
@@ -667,16 +536,6 @@ function ProjectForm({
                 {description}
               </DialogDescription>
             </div>
-            {fits.length > 0 && (
-              <FitsLine
-                checked={isFilingFits}
-                fits={fits}
-                name={name.trim()}
-                onCheckedChange={(next) => {
-                  edit({ isFilingFits: next });
-                }}
-              />
-            )}
             <ColorRow
               onPick={(next) => {
                 edit({ color: next });

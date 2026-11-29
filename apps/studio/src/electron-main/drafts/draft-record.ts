@@ -30,7 +30,7 @@ import { unique } from "radashi";
  * carries. Read back, the folder is the composer's again, and so is every
  * file and folder a line names, shown in the box and sent or taken out as
  * what was given to it there; a line with an address is a chip. What the window keeps only while the app runs (the chips of the
- * draft's own tabs taken off, a project the model suggested) is not written.
+ * draft's own tabs taken off) is not written.
  *
  * In a folder another draft shares, the folder cannot say whose a file is,
  * so there a file in it is written as a line by its path inside the folder,
@@ -64,8 +64,6 @@ export function draftFileOf(draft: Draft, folders: Folders): DraftFile {
     ),
     ...(draft.context ?? []).map((item) => contextLineOf(item, folders)),
   ]);
-  const project =
-    draft.projectSource === "suggested" ? undefined : draft.projectId;
   const asks = (draft.asks ?? []).map((ask) => ({
     ...(ask.context === undefined ? {} : { context: ask.context }),
     ...(ask.excerpt === undefined ? {} : { excerpt: ask.excerpt }),
@@ -80,7 +78,7 @@ export function draftFileOf(draft: Draft, folders: Folders): DraftFile {
     created: new Date(draft.createdAt),
     id: draft.id,
     ...sendLinesOf(draft.send),
-    ...(project === undefined ? {} : { project }),
+    ...(draft.projectId === undefined ? {} : { project: draft.projectId }),
     updated: new Date(draft.updatedAt),
     words: draft.words,
   };

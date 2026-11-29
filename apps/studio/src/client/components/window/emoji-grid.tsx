@@ -39,16 +39,9 @@ const ROW_HEIGHT = 34;
  * follow the scroll; a query replaces it with a flat list of matches.
  *
  * The decision model fills in where words fail: a query that names no emoji
- * gets its AI results instead of nothing, and with no query the categories
- * sit under its picks for `context`, the name of the thing being marked.
+ * gets its AI results instead of nothing.
  */
-export function EmojiGrid({
-  context,
-  onPick,
-}: {
-  context?: string;
-  onPick: (emoji: string) => void;
-}) {
+export function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
   const all = useEmojiSet();
   const [query, setQuery] = useState("");
   const [current, setCurrent] = useState<Category["group"]>(0);
@@ -85,20 +78,15 @@ export function EmojiGrid({
   }, [all, words]);
 
   // The model is asked only where names and tags come up empty: for a query
-  // no emoji is called, and, before any query, for the name being marked.
-  const about = words
-    ? matches.length === 0
-      ? words
-      : ""
-    : (context?.trim() ?? "");
-  // Without a query, what is asked about is the name being marked.
-  const related = useEmojiSuggestions(about, all, { personal: !words });
+  // no emoji is called.
+  const about = matches.length === 0 ? words : "";
+  const related = useEmojiSuggestions(about, all);
   // No place is drawn for suggestions no model could give.
   const relatedSection =
     about && related.available ? (
-      <section aria-label={words ? "AI results" : "Suggested"}>
+      <section aria-label="AI results">
         <h3 className="truncate px-1 pt-2 pb-1 text-xs font-medium text-muted-foreground">
-          {words ? "AI results" : `Suggested for “${about}”`}
+          AI results
         </h3>
         <RelatedRow onPick={onPick} related={related} />
       </section>
@@ -190,7 +178,6 @@ export function EmojiGrid({
           )
         ) : (
           <>
-            {relatedSection}
             {byCategory.map((category) => (
               <section
                 aria-label={category.label}

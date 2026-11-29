@@ -3,14 +3,12 @@
  *
  * Every shape here is one place Studio or the workspace asks the decision
  * model, built the way that code builds it, against labeled cases in
- * `corpus/`: chat search over the real history size and over the most the
- * product asks about, app search, emoji, filing a draft under a project,
- * and backfilling a new project. Each case is one decision
+ * `corpus/`: app search, settings search and emoji. Each case is one decision
  * as a person waits for it, split into as many parallel requests as the
  * model's cap needs, so latency and cost are per decision, not per request.
  *
  *   pnpm eval:decision                                  the product's models, every shape
- *   pnpm eval:decision --model cf:clef --shape chat-search --repeat 3
+ *   pnpm eval:decision --model cf:clef --shape app-search --repeat 3
  *   pnpm eval:decision --report eval-results.local/decision-<time>.jsonl
  *
  * Models are OpenRouter ids, or `cf:<name>` for Workers AI directly; any id

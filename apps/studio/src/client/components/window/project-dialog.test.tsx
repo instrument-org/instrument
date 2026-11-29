@@ -58,8 +58,7 @@ vi.mock("@/client/components/markdown-editor/markdown-value-editor", () => ({
     />
   ),
 }));
-// The decision model is out of reach here: no mark follows the name and no
-// chats are offered for filing.
+// The emoji picker's set and its decision-model results are out of reach here.
 vi.mock("./emoji-set", () => ({ useEmojiSet: () => [] }));
 // A folder's icon asks the computer what kind of place it is.
 vi.mock("@/client/components/window/folder-mark", () => ({
@@ -75,10 +74,6 @@ vi.mock(import("@/client/hooks/use-dictation"), async (importOriginal) => ({
 }));
 vi.mock("@/client/hooks/use-billing-status", () => ({
   useBillingStatus: () => ({ isSignedOut: false }),
-}));
-vi.mock(import("./use-project-backfill"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  useProjectBackfill: () => [],
 }));
 
 const GARDEN = "/Users/me/Garden";
@@ -129,7 +124,6 @@ describe("ProjectDialog", () => {
         instructions: "Answer in metric.",
         name: "Garden",
       },
-      [],
     ]);
   });
 

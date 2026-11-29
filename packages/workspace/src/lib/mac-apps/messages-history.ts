@@ -313,9 +313,13 @@ export function listConversations(
   for (const row of rows.iterate(...values)) {
     const id = Number(row.id);
     const latest = last.get(id);
-    const from = latest === undefined ? undefined : senderOf(latest);
+    // Only reactions or system rows: nothing to show or answer.
+    if (latest === undefined) {
+      continue;
+    }
+    const from = senderOf(latest);
     const lastMessage =
-      latest === undefined || from === undefined
+      from === undefined
         ? null
         : {
             date: appleDate(latest.date),

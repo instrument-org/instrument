@@ -29,7 +29,7 @@ export interface ImportedBookmarks {
  * (`webRequestBlocking`, `declarativeNetRequest`), which Electron doesn't run,
  * so every ad blocker.
  */
-export type ExtensionSkip =
+type ExtensionSkip =
   | "blocksRequests"
   | "external"
   | "manifestV2"
@@ -37,7 +37,7 @@ export type ExtensionSkip =
   | "policy"
   | "unpacked";
 
-export interface ImportedExtension {
+interface ImportedExtension {
   /** Off in the browser. */
   disabled: boolean;
   /** Its Chrome Web Store id. */
@@ -97,7 +97,7 @@ export async function readChromiumFolder(
 }
 
 /** A profile's bookmarks, the account's after the profile's own in each root. */
-export async function readBookmarks(
+async function readBookmarks(
   profileFolder: string,
 ): Promise<ImportedBookmarks> {
   const files = await Promise.all(
@@ -160,7 +160,7 @@ const BLOCKING_PERMISSIONS = new Set([
 ]);
 
 /** A profile's extensions by name, leaving out themes, apps and Chromium's own. */
-export async function readExtensions(
+async function readExtensions(
   profileFolder: string,
 ): Promise<ImportedExtension[]> {
   const settings: Record<string, Record<string, unknown>> = {};
@@ -228,10 +228,14 @@ function skipOf(
   if (manifest?.manifest_version === 2 || reasons.has(UNSUPPORTED_MANIFEST)) {
     return "manifestV2";
   }
-  const permissions = Array.isArray(manifest?.permissions)
+  const permissions: unknown[] = Array.isArray(manifest?.permissions)
     ? manifest.permissions
     : [];
-  if (permissions.some((p) => BLOCKING_PERMISSIONS.has(p))) {
+  if (
+    permissions.some(
+      (p) => typeof p === "string" && BLOCKING_PERMISSIONS.has(p),
+    )
+  ) {
     return "blocksRequests";
   }
   return undefined;

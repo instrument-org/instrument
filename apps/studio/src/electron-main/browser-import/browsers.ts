@@ -20,7 +20,7 @@ export const CHROMIUM_BROWSERS = [
   { id: "arc", macFolder: "Arc/User Data", name: "Arc" },
   { id: "dia", macFolder: "Dia/User Data", name: "Dia" },
   { id: "vivaldi", macFolder: "Vivaldi", name: "Vivaldi" },
-  { id: "helium", macFolder: "net.imput.helium", name: "Helium" },
+  { id: "helium", macFolder: "net.input.helium", name: "Helium" },
   { id: "chromium", macFolder: "Chromium", name: "Chromium" },
 ] as const satisfies readonly ChromiumBrowser[];
 
@@ -28,6 +28,7 @@ export const CHROMIUM_BROWSERS = [
 export function macDataFolder(browser: ChromiumBrowser): string {
   return path.join(
     os.homedir(),
+    // oxlint-disable-next-line studio/no-os-words -- a path on a Mac, never shown
     "Library",
     "Application Support",
     browser.macFolder,

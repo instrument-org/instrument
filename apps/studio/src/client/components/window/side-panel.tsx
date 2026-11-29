@@ -644,9 +644,9 @@ function Heading({
 const ROW =
   "flex h-7 w-full shrink-0 cursor-default items-center gap-2 rounded-lg px-2 text-left text-[13px] text-foreground/85 hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/6";
 
-/** A section with nothing in it yet: a dashed slot with an icon, set apart from the heading over it. */
+/** A section with nothing in it yet: one gray row with an icon, inset like the rows it stands in for. */
 const EMPTY_SLOT =
-  "flex min-h-9 w-full shrink-0 cursor-default items-center gap-2 rounded-lg border border-dashed border-foreground/15 py-2 pr-2.5 pl-1.75 text-left text-[13px] text-muted-foreground";
+  "flex min-h-7 w-full shrink-0 cursor-default items-center gap-2 rounded-lg px-2 py-1 text-left text-[13px] text-muted-foreground";
 
 /** A row that shows more of a section in the panel. */
 function MoreRow({
@@ -690,12 +690,12 @@ function AppsSection({
         <button
           className={cn(
             EMPTY_SLOT,
-            "text-foreground/85 hover:border-foreground/30 hover:bg-foreground/4 hover:text-foreground",
+            "hover:bg-foreground/6 hover:text-foreground",
           )}
           {...bookmarkClicks(APPS_HREF, openScreen)}
           type="button"
         >
-          <PlusIcon className="size-4 shrink-0 text-muted-foreground" />
+          <PlusIcon className="size-4 shrink-0" />
           Add an app
         </button>
       </>
@@ -1522,8 +1522,8 @@ function BookmarksSection({
       {isEmpty ? (
         <AllBookmarksDrop>
           {(className) => (
-            <p className={cn(EMPTY_SLOT, className)}>
-              <BookmarksIcon className="size-4 shrink-0" />
+            <p className={cn(EMPTY_SLOT, "items-start", className)}>
+              <BookmarksIcon className="mt-0.5 size-4 shrink-0" />
               Bookmarks you keep show up here.
             </p>
           )}

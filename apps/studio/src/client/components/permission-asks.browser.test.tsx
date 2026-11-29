@@ -147,12 +147,11 @@ describe("the admin card's other choices", () => {
     );
   });
 
-  it("stacks the answers full width and the links a line each when narrow", async () => {
+  it("keeps the two answers in a row and gives the links a line each when narrow", async () => {
     await showAdminCard(300);
     const run = button("Run as administrator").getBoundingClientRect();
     const decline = button("Don’t allow").getBoundingClientRect();
-    expect(decline.width).toBe(run.width);
-    expect(decline.top).toBeGreaterThan(run.bottom);
+    expect(decline.top).toBe(run.top);
     const rects = LINKS.map((name) => button(name).getBoundingClientRect());
     for (const [index, rect] of rects.entries()) {
       expect(rect.height).toBe(28);

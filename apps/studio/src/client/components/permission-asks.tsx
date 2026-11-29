@@ -31,6 +31,7 @@ import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
 import { ShieldSlashIcon } from "@phosphor-icons/react/ShieldSlash";
 import { ShieldWarningIcon } from "@phosphor-icons/react/ShieldWarning";
 
+import { ButtonRow } from "./button-row";
 import { BashCommandPreview } from "./message-part/bash-command-section";
 import { ComposerDock } from "./composer-dock";
 import { CopyButton } from "./copy-button";
@@ -392,8 +393,6 @@ function PermissionAskCard({
           {`Your answer goes to ${ask.computer}, which asked for this.`}
         </p>
       ) : null}
-      {/* A chat too narrow for the three in a row stacks them, each the
-      card's width, rather than wrapping into a ragged pair. */}
       {elsewhere ? (
         <div className="mt-3 flex justify-end">
           <AnswerButton
@@ -405,7 +404,7 @@ function PermissionAskCard({
           </AnswerButton>
         </div>
       ) : (
-        <div className="mt-3 flex items-center gap-2 @max-xs/asks:flex-col @max-xs/asks:items-stretch @max-xs/asks:gap-1.5">
+        <ButtonRow className="mt-3">
           {refused ? (
             <MacFixes ask={ask} busy={busy} chatId={chatId} />
           ) : blocked ? (
@@ -451,12 +450,12 @@ function PermissionAskCard({
           )}
           <AnswerButton
             {...choice("declined")}
-            className="ml-auto text-muted-foreground @max-xs/asks:ml-0"
+            className="ml-auto text-muted-foreground"
             variant="ghost"
           >
             {isPrivate ? "OK" : "Don’t allow"}
           </AnswerButton>
-        </div>
+        </ButtonRow>
       )}
     </div>
   );
@@ -751,12 +750,12 @@ function AdminAskCard({
             : `Waiting on ${ask.computer}`}
         </p>
       ) : ask.here ? (
-        <div className="mt-3 flex items-center gap-2 @max-xs/asks:flex-col @max-xs/asks:items-stretch @max-xs/asks:gap-1.5">
+        <ButtonRow className="mt-3">
           {runningByHand ? (
             <>
               <AnswerButton {...ranByHand}>Done</AnswerButton>
               <AnswerButton
-                className="ml-auto text-muted-foreground @max-xs/asks:ml-0"
+                className="ml-auto text-muted-foreground"
                 disabled={false}
                 held={ranByHand.held}
                 onClick={() => {
@@ -773,14 +772,14 @@ function AdminAskCard({
               <AnswerButton {...allow}>Run as administrator</AnswerButton>
               <AnswerButton
                 {...decline}
-                className="ml-auto text-muted-foreground @max-xs/asks:ml-0"
+                className="ml-auto text-muted-foreground"
                 variant="ghost"
               >
                 Don’t allow
               </AnswerButton>
             </>
           )}
-        </div>
+        </ButtonRow>
       ) : (
         <div className="mt-3 flex items-center gap-2">
           <p className="mr-auto text-[13px] text-muted-foreground">
@@ -796,9 +795,10 @@ function AdminAskCard({
         </div>
       )}
       {waiting || runningByHand ? null : (
-        // A line each where the three don't fit in a row, rather than
-        // wrapping into a ragged pair.
-        <div className="mt-2.5 flex items-center gap-1 border-t border-border pt-2 @max-lg/asks:flex-col @max-lg/asks:items-start @max-lg/asks:gap-0.5">
+        <ButtonRow
+          align="start"
+          className="mt-2.5 gap-1 border-t border-border pt-2 data-stacked:gap-0.5"
+        >
           {sendMessage ? (
             <ChoiceLink
               icon={QuestionIcon}
@@ -834,7 +834,7 @@ function AdminAskCard({
               I’ll run it myself
             </ChoiceLink>
           ) : null}
-        </div>
+        </ButtonRow>
       )}
     </div>
   );

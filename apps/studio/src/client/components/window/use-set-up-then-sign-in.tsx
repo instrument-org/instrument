@@ -2,11 +2,13 @@ import { Button } from "@/client/components/ui/button";
 import { toast } from "@/client/lib/toast";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { useMutation } from "@tanstack/react-query";
+import { useAtom } from "jotai";
 import { useState } from "react";
 
 import { ConnectControls } from "./connect-controls";
 import { useWindow } from "./context";
 import { SignInButton } from "./sign-in-button";
+import { signInsDueAtom } from "./use-connect-from-directory";
 import { type SignInDestination } from "./use-sign-in-landing";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
@@ -38,6 +40,20 @@ export function useSetUpThenSignIn({
 }) {
   const { browser, openScreen } = useWindow();
   const [startsIn, setStartsIn] = useState<SignInDestination>();
+  // A Connect press elsewhere that set this app up and opened its page,
+  // for the sign-in to start here as soon as the app is.
+  const [signInsDue, setSignInsDue] = useAtom(signInsDueAtom);
+  const due = signInsDue.get(slug);
+  const settleDue = () => {
+    setSignInsDue((current) => {
+      if (!current.has(slug)) {
+        return current;
+      }
+      const next = new Map(current);
+      next.delete(slug);
+      return next;
+    });
+  };
   const stop = () => {
     setStartsIn(undefined);
   };
@@ -66,9 +82,12 @@ export function useSetUpThenSignIn({
           {...(fix && { fix })}
           kind={kind}
           name={name}
-          onStarted={stop}
+          onStarted={() => {
+            stop();
+            settleDue();
+          }}
           slug={slug}
-          startsIn={startsIn}
+          startsIn={startsIn ?? due}
         />
       ),
     };

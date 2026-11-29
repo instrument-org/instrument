@@ -1253,32 +1253,39 @@ const markWebSignedIn = base
  * Connect on a service the directory lists, with no conversation: the
  * directory's own way in, written as an app that waits on the user's
  * sign-in, key, or go-ahead, or connected outright when it wants none.
- * Answers `agent` when the directory cannot finish it alone, for the caller
- * to ask the agent instead.
+ * `signsIn` when it waits on a sign-in, which the press that set it up
+ * starts. Answers `agent` when the directory cannot finish it alone, for the
+ * caller to ask the agent instead.
  */
 const setUp = base
   .input(z.object({ slug: z.string() }))
   .output(
     z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("agent") }),
-      z.object({ kind: z.literal("set-up"), slug: z.string() }),
+      z.object({
+        kind: z.literal("set-up"),
+        signsIn: z.boolean(),
+        slug: z.string(),
+      }),
     ]),
   )
   .handler(async ({ input, signal }) => {
     const result = await setUpFromDirectory({ signal, slug: input.slug });
-    if (result.kind === "set-up") {
-      // One of the Mac's own apps has nothing to give but the go-ahead, and
-      // pressing Connect is that: macOS is asked and the app connected now.
-      const loaded = await loadApp(result.slug);
-      if (
-        loaded.isOk() &&
-        bundledMacApp(loaded.value.manifest) !== undefined &&
-        (await readConnection(result.slug))?.status !== "connected"
-      ) {
-        await allowApp(result.slug, loaded.value, signal);
-      }
+    if (result.kind === "agent") {
+      return result;
     }
-    return result;
+    // One of the Mac's own apps has nothing to give but the go-ahead, and
+    // pressing Connect is that: macOS is asked and the app connected now.
+    const loaded = await loadApp(result.slug);
+    if (
+      loaded.isOk() &&
+      bundledMacApp(loaded.value.manifest) !== undefined &&
+      (await readConnection(result.slug))?.status !== "connected"
+    ) {
+      await allowApp(result.slug, loaded.value, signal);
+    }
+    const status = (await readConnection(result.slug))?.status;
+    return { ...result, signsIn: status === "needs-sign-in" };
   });
 
 /** The user naming the account an app is signed in as, or clearing the name. */

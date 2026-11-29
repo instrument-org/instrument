@@ -123,6 +123,10 @@ import {
 } from "./page-edits";
 import { countGuestsWith, noteLoad } from "../lib/load-note";
 import { pageKeyOfInput } from "./page-key";
+import {
+  openPopupAgentOverlay,
+  type PopupAgentOverlayLook,
+} from "./popup-agent-overlay";
 import { forwardPopupEvents, placePopupView, popupState } from "./popup-tabs";
 import { pageMediaChanged } from "./page-media";
 import { createPutAwaySound } from "./put-away-sound";
@@ -248,6 +252,13 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId,
     bounds: null | { height: number; width: number; x: number; y: number },
   ) => void;
+  // Lay the agent's overlay over a popup's view (`popup-agent-overlay.ts`)
+  // until the returned close; null for a target that is not a popup.
+  overlayPopup: (
+    targetId: BrowserTargetId,
+    look: PopupAgentOverlayLook,
+    onTakeOver: () => void,
+  ) => null | (() => void);
   // Record whether a slot in the window shows a guest or the pool parks it,
   // as the renderer pool reports each change.
   setGuestShown: (targetId: BrowserTargetId, shown: boolean) => void;
@@ -325,6 +336,11 @@ const describeTabScript = (guestId: number) => `(() => {
 
 function createBrowserViewManager(): BrowserViewManager {
   const entries = new Map<BrowserTargetId, BrowserEntry>();
+  // The agent's overlay over each popup that has one, placed with it.
+  const popupOverlays = new Map<
+    BrowserTargetId,
+    ReturnType<typeof openPopupAgentOverlay>
+  >();
   servePageDialogs({
     dialogs: pageDialogs,
     entryOf: (guestId) => guests.entryOf(guestId),
@@ -1935,7 +1951,39 @@ function createBrowserViewManager(): BrowserViewManager {
       const view = entries.get(targetId)?.popupView;
       if (view && !view.webContents.isDestroyed()) {
         placePopupView(view, bounds);
+        popupOverlays
+          .get(targetId)
+          ?.place(view.getVisible() ? view.getBounds() : null);
       }
+    },
+    overlayPopup: (targetId, look, onTakeOver) => {
+      const entry = entries.get(targetId);
+      const popupView = entry?.popupView;
+      const host = hostOf(targetId);
+      const window =
+        host && !host.isDestroyed()
+          ? BrowserWindow.fromWebContents(host)
+          : null;
+      if (!entry || !popupView || !window) {
+        return null;
+      }
+      popupOverlays.get(targetId)?.close();
+      const overlay = openPopupAgentOverlay({
+        look,
+        onTakeOver,
+        popupView,
+        window,
+      });
+      popupOverlays.set(targetId, overlay);
+      const close = () => {
+        entry.disposers.delete(close);
+        if (popupOverlays.get(targetId) === overlay) {
+          popupOverlays.delete(targetId);
+        }
+        overlay.close();
+      };
+      entry.disposers.add(close);
+      return close;
     },
     handOffGuestsOf: (fromWebContentsId, toWebContentsId, staying) => {
       // A moved page comes round again at the end of the map, in its new window.

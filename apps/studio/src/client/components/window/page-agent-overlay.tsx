@@ -2,10 +2,13 @@ import { BorderSweep } from "@/client/components/shimmer-sweep";
 import { Button } from "@/client/components/ui/button";
 import { shakeInPlace } from "@/client/components/ui/dialog-dismiss";
 import { useTargetsAgentActivity } from "@/client/hooks/use-target-agent-activity";
+import { captureException } from "@/client/lib/capture-exception";
+import { isPopupTarget } from "@/client/lib/popup-pool";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
-import { rpcClient } from "@/client/rpc/client";
+import { type RPCInput, rpcClient } from "@/client/rpc/client";
 import {
+  type BrowserTargetId,
   browserTargetOf,
   type ChatId,
   TAKEOVER_WORDS,
@@ -13,7 +16,7 @@ import {
 import { CursorClickIcon } from "@phosphor-icons/react/CursorClick";
 import { HandIcon } from "@phosphor-icons/react/Hand";
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { type WindowTab } from "@/client/atoms/window";
 
 import { usePageWait } from "./page-wait";
@@ -27,6 +30,8 @@ import { agentIdOf } from "./tab-history";
  */
 const OVER_PAGE = "pointer-events-none absolute inset-0 z-10 rounded-b-[18px]";
 
+const USING_WORDS = "Instrument is using this page";
+
 /**
  * What a chat's page says about the agent over the page itself: while the
  * chat waits on the person there (`instrument window wait`), an amber glow
@@ -39,7 +44,8 @@ const OVER_PAGE = "pointer-events-none absolute inset-0 z-10 rounded-b-[18px]";
  * the page stop at the overlay, so nothing the person does lands under the
  * agent or shows a hover there; a press shakes the chip, whose Take over is
  * the one way in. The waiting glow lets everything through, since there the
- * person is meant to act.
+ * person is meant to act. A popup's page is a native view over all of this,
+ * so main lays a copy of the glow and chip over it (`popup-agent-overlay.ts`).
  */
 export function PageAgentOverlay({
   askingChat,
@@ -74,16 +80,18 @@ export function PageAgentOverlay({
     );
   }
   return usingChat === undefined ? null : (
-    <UsingOverlay tabId={tabId} usingChat={usingChat} />
+    <UsingOverlay tabId={tabId} target={target} usingChat={usingChat} />
   );
 }
 
 function UsingOverlay({
   tabId,
+  target,
   usingChat,
 }: {
   /** The page's tab, by the id agents name it by, which a take over names it by too. */
   tabId: string;
+  target: BrowserTargetId;
   usingChat: ChatId;
 }) {
   const takeOver = useMutation(
@@ -95,17 +103,19 @@ function UsingOverlay({
   );
 
   const over = useRef<HTMLDivElement>(null);
+  const glow = useRef<HTMLDivElement>(null);
   const chip = useRef<HTMLDivElement>(null);
+  const label = useRef<HTMLSpanElement>(null);
   // A press on the page stops in the window's capture, ahead of the side
   // taking the keyboard for it (which would then send the keyboard into the
   // page) and of the window's own press handling. The chip takes its presses.
   useEffect(() => {
     const refuse = (event: Event) => {
-      const { target } = event;
+      const pressed = event.target;
       if (
-        !(target instanceof Node) ||
-        !over.current?.contains(target) ||
-        chip.current?.contains(target)
+        !(pressed instanceof Node) ||
+        !over.current?.contains(pressed) ||
+        chip.current?.contains(pressed)
       ) {
         return;
       }
@@ -126,9 +136,41 @@ function UsingOverlay({
     };
   }, []);
 
+  // A popup's page covers this overlay, so main lays its own over it, drawn
+  // as this one is, and hands back each press of its Take over.
+  const popupTakeOver = useEffectEvent(() => {
+    takeOver.mutate({ id: usingChat, tab: tabId });
+  });
+  useEffect(() => {
+    if (
+      !isPopupTarget(target) ||
+      !chip.current ||
+      !glow.current ||
+      !label.current
+    ) {
+      return;
+    }
+    const chipStyle = getComputedStyle(chip.current);
+    const look = {
+      chip: {
+        background: chipStyle.backgroundColor,
+        border: chipStyle.borderTopColor,
+        color: chipStyle.color,
+      },
+      glow: getComputedStyle(glow.current).boxShadow,
+      label: getComputedStyle(label.current).color,
+      words: { label: USING_WORDS, take: TAKEOVER_WORDS.take },
+    };
+    const controller = new AbortController();
+    void overlayPopup(target, look, controller.signal, popupTakeOver);
+    return () => {
+      controller.abort();
+    };
+  }, [target]);
+
   return (
     <div className={cn(OVER_PAGE, "pointer-events-auto")} ref={over}>
-      <div className="page-glow" />
+      <div className="page-glow" ref={glow} />
       <BorderSweep />
       <div className="absolute inset-x-0 bottom-4 flex justify-center">
         <div
@@ -137,8 +179,8 @@ function UsingOverlay({
           role="status"
         >
           <CursorClickIcon className="size-3.5 text-muted-foreground" />
-          <span className="pr-1.5 text-foreground/80">
-            Instrument is using this page
+          <span className="pr-1.5 text-foreground/80" ref={label}>
+            {USING_WORDS}
           </span>
           <span aria-hidden className="h-4 w-px bg-border" />
           <Button
@@ -157,4 +199,29 @@ function UsingOverlay({
       </div>
     </div>
   );
+}
+
+/**
+ * Has main lay its overlay over a popup's view until `signal` aborts,
+ * calling `onTakeOver` for each press of its Take over.
+ */
+async function overlayPopup(
+  target: BrowserTargetId,
+  look: RPCInput["browser"]["popup"]["agentOverlay"]["look"],
+  signal: AbortSignal,
+  onTakeOver: () => void,
+) {
+  try {
+    const presses = await rpcClient.browser.popup.agentOverlay.call(
+      { look, targetId: target },
+      { signal },
+    );
+    for await (const _press of presses) {
+      onTakeOver();
+    }
+  } catch (error) {
+    if (!signal.aborted) {
+      captureException(error);
+    }
+  }
 }

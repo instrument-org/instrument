@@ -761,6 +761,54 @@ const popup = {
         getBrowserViewManager().placePopup(input.targetId, input.bounds);
       }
     }),
+  /**
+   * The agent's overlay over a popup (`popup-agent-overlay.ts`), laid over
+   * it while the window listens here, yielding each press of its Take over.
+   */
+  agentOverlay: base
+    .input(
+      popupInput.extend({
+        look: z.object({
+          chip: z.object({
+            background: z.string(),
+            border: z.string(),
+            color: z.string(),
+          }),
+          glow: z.string(),
+          label: z.string(),
+          words: z.object({ label: z.string(), take: z.string() }),
+        }),
+      }),
+    )
+    .handler(async function* ({ context, input, signal }) {
+      if (!isForHost(context.webContentsId, input.targetId)) {
+        return;
+      }
+      const close = getBrowserViewManager().overlayPopup(
+        input.targetId,
+        input.look,
+        () => {
+          publisher.publish("browser.popup-take-over", {
+            targetId: input.targetId,
+          });
+        },
+      );
+      if (!close) {
+        return;
+      }
+      try {
+        for await (const event of publisher.subscribe(
+          "browser.popup-take-over",
+          { signal },
+        )) {
+          if (event.targetId === input.targetId) {
+            yield { takeOver: true };
+          }
+        }
+      } finally {
+        close();
+      }
+    }),
   state: base
     .input(popupInput)
     .handler(

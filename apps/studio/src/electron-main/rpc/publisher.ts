@@ -116,6 +116,9 @@ interface PublisherEvents {
     openerId: BrowserTargetId;
     targetId: BrowserTargetId;
   };
+  // A person pressed Take over on the agent's overlay over a popup, which
+  // the window takes the page over for as it does for any tab.
+  "browser.popup-take-over": { targetId: BrowserTargetId };
   // A link a person kept from a page's menu (Bookmark Link), named by its
   // text; the window keeps it and says so.
   "browser.bookmark-link": {

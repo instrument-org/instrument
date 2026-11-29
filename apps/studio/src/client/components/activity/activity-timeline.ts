@@ -613,7 +613,7 @@ export function placeOf(action: ListedAction): OpenTarget | undefined {
       return { href: APPS_HREF, kind: "screen" };
     }
     case "update": {
-      return { href: SCREEN_ROUTES.releaseNotes, kind: "screen" };
+      return { href: SCREEN_ROUTES.whatsNew, kind: "screen" };
     }
     case "error":
     case "trash": {

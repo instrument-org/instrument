@@ -63,13 +63,17 @@ export function tabIdentityOf(
     case "bookmarks":
     case "extensions":
     case "memory":
-    case "release-notes":
     case "skills": {
       return second === undefined ? first : undefined;
     }
-    // One Settings, whichever part of it a tab is at.
+    // One Settings and one Help, whichever part of it a tab is at. What's
+    // new's address before it was inside Help is Help's.
+    case "help":
     case "settings": {
       return first;
+    }
+    case "release-notes": {
+      return second === undefined ? "help" : undefined;
     }
     case "files": {
       if (second !== undefined) {

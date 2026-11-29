@@ -1,6 +1,6 @@
 /**
  * What the person reads when no sandbox can hold the programs the agent runs
- * on macOS or Linux, in the notifications bell and in Settings › Permissions:
+ * on macOS or Linux, in Help and in Settings › Permissions:
  * one version while those programs don't run, and one once the person chose
  * to run them anyway.
  */
@@ -14,15 +14,15 @@ export const SANDBOX_OFF_COPY = {
   },
   refused: {
     notice:
-      "Instrument's sandbox isn't working on this computer, so it won't run programs like Python scripts for the agent until you decide what to do.",
+      "The agent can't run programs like Python scripts until you let them run without a sandbox.",
     settings:
       "Until then, the agent can still read and write files with its own tools, but programs like Python scripts, git and its search commands won't run.",
-    title: "The agent can't run programs right now",
+    title: "The sandbox isn't working on this computer",
   },
 } as const;
 
 /**
- * What the person reads in the notifications bell when Windows' sandbox can't
+ * What the person reads in Help when Windows' sandbox can't
  * hold the programs the agent runs, which still run.
  */
 export const WINDOWS_SANDBOX_OFF_COPY = {

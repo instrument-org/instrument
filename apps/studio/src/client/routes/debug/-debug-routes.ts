@@ -47,7 +47,7 @@ export const debugPages = [
     group: "state",
     id: "app-states",
     label: "App states",
-    line: "Open a dialog, fake an update, fill the bell, or run setup again.",
+    line: "Open a dialog, fake an update, fill Help, or run setup again.",
     picture: "rows",
     states: appStates,
     to: "/debug/app-states",

@@ -168,7 +168,7 @@ export function RowLinesView({
 /**
  * Each built-in page's second line with no part of it open: the place or
  * view it starts at, how many apps are connected, bookmarks saved and
- * extensions installed, and the version What's new is for. A count still
+ * extensions installed, and the version running under Help. A count still
  * loading says nothing rather than none.
  */
 function usePageStartLines(): Record<ScreenName, string> {
@@ -190,7 +190,7 @@ function usePageStartLines(): Record<ScreenName, string> {
     ),
     bookmarks: count(bookmarks.length, "saved"),
     extensions: count(extensions?.length, "installed"),
-    "release-notes": version === undefined ? "" : versionLabel(version),
+    help: version === undefined ? "" : versionLabel(version),
   };
 }
 

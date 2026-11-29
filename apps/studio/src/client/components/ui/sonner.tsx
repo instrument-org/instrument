@@ -12,9 +12,9 @@ import { setToastDeveloperMode } from "@/client/lib/toast";
 import { useTheme } from "../theme-provider";
 import { Spinner } from "./spinner";
 
-// The bell's notices toast from a second Toaster just over the sidebar's foot
-// (`window/window-frame.tsx`), so a notice turns up where it waits afterward.
-export const BELL_TOASTER = "bell";
+// Notices toast from a second Toaster just over the sidebar's foot
+// (`window/window-frame.tsx`), over the ? that opens Help, which lists them.
+export const NOTICE_TOASTER = "notices";
 
 // Toasts sit low in the window's bottom-left corner, where the pointer rarely
 // is, over the sidebar when it is open (`window/window-frame.tsx`).

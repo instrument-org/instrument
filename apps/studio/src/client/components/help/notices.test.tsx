@@ -2,7 +2,7 @@ import { renderWithProviders } from "@/tests/render";
 import { act, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-import { NotificationsBell } from "./notifications-bell";
+import { NoticeToasts } from "./notices";
 
 const NOTICE = {
   body: "Sign in again to keep using it.",
@@ -58,7 +58,7 @@ it.each([
       grant = resolve;
     }),
   );
-  const { queryClient } = renderWithProviders(<NotificationsBell />);
+  const { queryClient } = renderWithProviders(<NoticeToasts />);
   await waitFor(() => {
     expect(spies.claimToast).toHaveBeenCalledOnce();
   });

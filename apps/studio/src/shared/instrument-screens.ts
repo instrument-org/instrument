@@ -2,9 +2,9 @@ import { APP_NAME_SLUG, instrumentUrlOf } from "@instrument-org/shared";
 
 /**
  * The screens an `instrument://screen/<name>` link opens, by that name: the
- * built-in pages and dialogs a reply points someone at that are neither a
- * setting nor one of their own things. A screen with an `href` opens at that
- * address; one without is a dialog the window opens by name.
+ * built-in pages a reply points someone at that are neither a setting nor
+ * one of their own things, each at its `href`. What's new, Keyboard
+ * shortcuts and About are pages inside Help, under its address.
  *
  * The product guide lists these from here, so a screen added here is one the
  * agent can link to. The address field reads it too, for the page a tab is
@@ -50,9 +50,21 @@ export const SCREENS = {
     href: "/files",
     title: "Files",
   },
+  about: {
+    detail:
+      "The version running, checking for updates, and the open source licenses.",
+    href: "/help/about",
+    title: "About Instrument",
+  },
+  help: {
+    detail:
+      "Asking about Instrument, sending feedback, what needs you (an update ready, an account signed out, a crash to report) and news from the Instrument team.",
+    href: "/help",
+    title: "Help",
+  },
   "release-notes": {
     detail: "What changed in each version.",
-    href: "/release-notes",
+    href: "/help/whats-new",
     title: "What's new",
   },
   settings: {
@@ -63,17 +75,29 @@ export const SCREENS = {
   },
   shortcuts: {
     detail: "Every keyboard shortcut, by section.",
+    href: "/help/shortcuts",
     title: "Keyboard shortcuts",
   },
 } as const satisfies Record<
   string,
-  { detail: string; href?: string; title: string }
+  { detail: string; href: string; title: string }
 >;
 
 export type ScreenName = keyof typeof SCREENS;
 
 export const isScreenName = (name: string): name is ScreenName =>
   Object.hasOwn(SCREENS, name);
+
+/** The pages inside Help, each in Help's tab at its own address under Help's. */
+const HELP_PAGES = ["release-notes", "shortcuts", "about"] as const;
+
+export type HelpPage = (typeof HELP_PAGES)[number];
+
+/** The page inside Help a path is at, if it is one. */
+export function helpPageOf(pathname: string): HelpPage | undefined {
+  const path = pathname.replace(/\/$/, "");
+  return HELP_PAGES.find((page) => SCREENS[page].href === path);
+}
 
 /**
  * The parts of Settings, each a page at `/settings/<name>` with its title,
@@ -130,11 +154,15 @@ export function screenOfHref(
       ? { name: "settings", part: second }
       : undefined;
   }
+  if (first === "help" && second !== undefined) {
+    const page = helpPageOf(`/${first}/${second}`);
+    return page && { name: page };
+  }
   if (second !== undefined) {
     return undefined;
   }
   const name = Object.entries(SCREENS).find(
-    ([, screen]) => "href" in screen && screen.href === `/${first}`,
+    ([, screen]) => screen.href === `/${first}`,
   )?.[0];
   return name !== undefined && isScreenName(name) ? { name } : undefined;
 }
@@ -179,8 +207,7 @@ export interface BuiltInPage {
  * Every built-in page by name, with a row of its own for each part of
  * Settings but General, which is Settings' own, and Developer, which only
  * developer mode lists: each opens at the address
- * its tab stands at (`instrumentAddressOf`), and a dialog with no address of
- * its own (`shortcuts`) at its screen's.
+ * its tab stands at (`instrumentAddressOf`).
  */
 export function builtInPages(): BuiltInPage[] {
   return Object.entries(SCREENS).flatMap(([name, screen]): BuiltInPage[] => {
@@ -189,8 +216,7 @@ export function builtInPages(): BuiltInPage[] {
     }
     const own = {
       address:
-        ("href" in screen ? instrumentAddressOf(screen.href) : undefined) ??
-        `${APP_NAME_SLUG}://screen/${name}`,
+        instrumentAddressOf(screen.href) ?? `${APP_NAME_SLUG}://screen/${name}`,
       name,
       title: screen.title,
     };

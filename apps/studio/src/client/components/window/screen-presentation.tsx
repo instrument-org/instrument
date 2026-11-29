@@ -196,7 +196,6 @@ export function screenIdentity(
     case "bookmarks":
     case "browser":
     case "extensions":
-    case "releaseNotes":
     case "settings": {
       const name = SCREEN_OF_KIND[screen.kind];
       const show =
@@ -220,6 +219,19 @@ export function screenIdentity(
           screen: name,
         },
         title: SCREENS[name].title,
+      };
+    }
+    // Help is one tab whichever page inside it is up, which the location
+    // bar says after Help's name.
+    case "help": {
+      return {
+        icon: <ScreenMark className="size-3.5" name="help" />,
+        location: {
+          kind: "builtin",
+          ...(screen.page ? { part: SCREENS[screen.page].title } : {}),
+          screen: "help",
+        },
+        title: SCREENS.help.title,
       };
     }
     // A debug page says its own address, which the field takes back.
@@ -292,7 +304,6 @@ const SCREEN_OF_KIND = {
   bookmarks: "bookmarks",
   browser: "browser",
   extensions: "extensions",
-  releaseNotes: "release-notes",
   settings: "settings",
 } as const satisfies Partial<Record<Screen["kind"], ScreenName>>;
 

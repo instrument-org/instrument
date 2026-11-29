@@ -522,7 +522,7 @@ describe("actionText", () => {
         "app: {"href":"/apps","kind":"screen"}",
         "app: {"href":"/apps","kind":"screen"}",
         "app: {"href":"/apps","kind":"screen"}",
-        "update: {"href":"/release-notes","kind":"screen"}",
+        "update: {"href":"/help/whats-new","kind":"screen"}",
         "permission: {"href":"/chats/kitchen-remodel-quotes","kind":"screen"}",
         "permission: {"href":"/chats/kitchen-remodel-quotes","kind":"screen"}",
         "permission: {"href":"/chats/kitchen-remodel-quotes","kind":"screen"}",

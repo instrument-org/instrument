@@ -692,7 +692,7 @@ const RELOADED_SCREENS = new Set<Screen["kind"]>([
   "debug",
   "extensions",
   "chats",
-  "releaseNotes",
+  "help",
   "settings",
 ]);
 

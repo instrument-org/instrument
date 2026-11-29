@@ -10,7 +10,7 @@ export const appStates = [
   { id: "update-up-to-date", label: "Up to date" },
   { id: "update-just-updated", label: "Just updated" },
   { id: "update-clear-badge", label: "Clear badge" },
-  { id: "fill-bell", label: "Fill the bell" },
+  { id: "fill-bell", label: "Fill Help" },
   { id: "notification-pop-ups", label: "Notification pop-ups" },
   { id: "run-setup-again", label: "Run setup again" },
   { id: "quit-prompt", label: "Quit prompt" },

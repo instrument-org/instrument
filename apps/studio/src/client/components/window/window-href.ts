@@ -1,4 +1,6 @@
 import {
+  type HelpPage,
+  helpPageOf,
   isSettingsSection,
   type SettingsSection,
 } from "@/shared/instrument-screens";
@@ -46,7 +48,8 @@ export type Screen =
   | { kind: "namedScreen"; name: string }
   /** A project, by its id or its name: its details open over the window. */
   | { kind: "project"; name: string }
-  | { kind: "releaseNotes" }
+  /** Help, or one of the pages inside it (What's new, Keyboard shortcuts, About). */
+  | { kind: "help"; page?: HelpPage }
   | { kind: "setting"; name: string }
   /** Settings, at one of its parts; none named is Settings wherever it stands. */
   | { kind: "settings"; section?: SettingsSection }
@@ -86,12 +89,14 @@ export const SCREEN_ROUTES = {
   debug: "/debug",
   extensions: "/extensions",
   bookmarks: "/bookmarks",
+  help: "/help/",
   inbox: "/chats/",
   releaseNotes: "/release-notes",
   settings: "/settings/$section",
   settingsStart: "/settings/",
   site: "/sites/$id",
   task: "/tasks/$sessionId",
+  whatsNew: "/help/whats-new",
 } as const satisfies Record<string, RoutePath>;
 
 /**
@@ -239,8 +244,17 @@ export function matchScreen(href: string): Screen {
   if (at(SCREEN_ROUTES.activity)) {
     return { kind: "activity" };
   }
+  if (at(SCREEN_ROUTES.help)) {
+    return { kind: "help" };
+  }
+  const helpPage = helpPageOf(pathname);
+  if (helpPage) {
+    return { kind: "help", page: helpPage };
+  }
+  // What's new's address before it was a page inside Help, which its route
+  // sends on there.
   if (at(SCREEN_ROUTES.releaseNotes)) {
-    return { kind: "releaseNotes" };
+    return { kind: "help", page: "release-notes" };
   }
   if (at(SCREEN_ROUTES.extensions)) {
     return { kind: "extensions" };
@@ -461,7 +475,9 @@ function searchEntries(search: URLSearchParams) {
  * Whether an address of a built-in page asks for more than a tab of it
  * shows: a part the tab is not at (`/settings/providers` of a tab at
  * `/settings/general`), or anything in its search the tab's address does
- * not have as asked. The page's bare address (`/settings`) asks for nothing.
+ * not have as asked. The page's bare address (`/settings`) asks for nothing,
+ * but Help's asks for Help itself over a page inside it, since what the ?
+ * points at is there.
  */
 export function asksPartOf(asked: string, shown: string): boolean {
   const want = new URL(asked, "http://tabs");
@@ -469,7 +485,8 @@ export function asksPartOf(asked: string, shown: string): boolean {
   const path = (url: URL) => url.pathname.replace(/\/$/, "");
   if (
     path(want) !== path(have) &&
-    path(want).split("/").filter(Boolean).length > 1
+    (path(want).split("/").filter(Boolean).length > 1 ||
+      matchScreen(asked).kind === "help")
   ) {
     return true;
   }

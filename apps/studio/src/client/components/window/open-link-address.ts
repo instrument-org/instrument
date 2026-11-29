@@ -1,5 +1,4 @@
 import { openSettings } from "@/client/atoms/settings-modal";
-import { openShortcutGuide } from "@/client/atoms/shortcut-guide-modal";
 import { toast } from "@/client/lib/toast";
 import { isScreenName, SCREENS } from "@/shared/instrument-screens";
 import { APP_NAME } from "@instrument-org/shared";
@@ -35,8 +34,7 @@ const OPEN_LINK = {
     openSettings({ memory, tab: "Memory" });
     return undefined;
   },
-  // A screen a reply named opens where it lives: a place at its own
-  // address, or a dialog over the window.
+  // A screen a reply named opens at its own address.
   namedScreen: (name) => {
     if (!isScreenName(name)) {
       toast(`This version of ${APP_NAME} doesn't have that screen`);
@@ -46,12 +44,7 @@ const OPEN_LINK = {
       showChatsInPanel();
       return undefined;
     }
-    const screen = SCREENS[name];
-    if ("href" in screen) {
-      return screen.href;
-    }
-    openShortcutGuide();
-    return undefined;
+    return SCREENS[name].href;
   },
   // A project has no screen: its details open over the window, once the
   // workspace has said which project the id or name is. The opener is

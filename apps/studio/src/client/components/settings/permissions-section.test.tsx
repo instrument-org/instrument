@@ -117,7 +117,7 @@ describe("PermissionsSection", () => {
 
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toContain(
-        "The agent can't run programs right now",
+        "The sandbox isn't working on this computer",
       );
       expect(alert.textContent).toMatch(reason);
       expect(

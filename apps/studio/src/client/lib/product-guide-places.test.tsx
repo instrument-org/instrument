@@ -37,7 +37,6 @@ import {
   GroupRow,
   GroupSidebar,
 } from "@/client/components/window/group-sidebar";
-import { HelpMenu } from "@/client/components/window/help-menu";
 import { PageZoomStepper } from "@/client/components/window/page-menu-items";
 import { PaneTabs } from "@/client/components/window/pane-tabs";
 import { PlaceMenu } from "@/client/components/window/place-menu";
@@ -695,13 +694,6 @@ const SECTIONS: {
             [{ keys: "", label: "<tab groups closed lately>", under: [] }],
             ...controls().map((each) => each.slice(1)),
           ];
-        },
-      ],
-      [
-        "Help button",
-        () => {
-          show(<HelpMenu />);
-          return menuOf("Help");
         },
       ],
     ],

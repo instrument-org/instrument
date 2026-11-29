@@ -57,6 +57,8 @@ describe("asksElsewhereThan", () => {
     ],
     ["the part it is at", "/settings/general", "/settings/general", false],
     ["the debug landing page", "/debug", "/debug/billing", false],
+    ["Help itself", "/help", "/help/about", true],
+    ["Help where it is", "/help", "/help", false],
   ])("%s: %s from %s walks: %s", (_case, asked, shown, walks) => {
     expect(asksElsewhereThan(asked, shown)).toBe(walks);
   });

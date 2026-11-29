@@ -27,8 +27,8 @@ import { useState } from "react";
 
 /**
  * The guide to every chord the window answers to, mounted once at the window
- * root. Reads `shortcutGuideModalAtom` (opened by its chord, the Help menu or
- * the command menu).
+ * root. Reads `shortcutGuideModalAtom` (opened by its chord or the command
+ * menu); Help has the same guide as a page of its own.
  * Rows are grouped and searchable; chords are drawn for this platform from the
  * same tables the native menu builds its accelerators from, so nothing here
  * can go stale. Traps tab navigation while open.
@@ -64,28 +64,6 @@ function ShortcutGuideContent({
   onExitComplete: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const isDeveloperMode = useDeveloperMode();
-
-  // The Developer menu, and so its chords, exist only in developer mode, and
-  // Windows has no quit chord.
-  const isWindows = currentOs() === "windows";
-  const entries = SHORTCUT_GUIDE_ENTRIES.filter(
-    ({ group, noChordOnWindows }) =>
-      (isDeveloperMode || group !== "Developer") &&
-      !(isWindows && noChordOnWindows),
-  );
-  const matches = matchShortcuts(entries, query);
-  const sections = SHORTCUT_GUIDE_GROUPS.map((group) => ({
-    group,
-    // A query orders rows by how well they matched; without one there's no
-    // ranking to preserve, and the tables' key order is only lint's opinion.
-    matches: query
-      ? matches.filter((match) => match.entry.group === group)
-      : alphabetical(
-          matches.filter((match) => match.entry.group === group),
-          (match) => match.entry.label,
-        ),
-  })).filter((section) => section.matches.length > 0);
 
   return (
     <DialogContent
@@ -112,30 +90,62 @@ function ShortcutGuideContent({
         </div>
       </div>
 
-      {/* Two columns once the dialog is wide enough for both, a section
-          never split between them, so most of the guide is in view at once;
-          rows that scroll under the search fade rather than end on an edge. */}
+      {/* Most of the guide in view at once; rows that scroll under the
+          search fade rather than end on an edge. */}
       <div className="@container min-h-0 overflow-y-auto scroll-fade-y px-3 pt-1 pb-4">
-        {sections.length === 0 ? (
-          <p className="px-3 py-8 text-center text-sm text-muted-foreground">
-            No shortcuts match “{query}”
-          </p>
-        ) : (
-          <div className="gap-6 @2xl:columns-2">
-            {sections.map((section) => (
-              <section className="break-inside-avoid pb-3" key={section.group}>
-                <h3 className="px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground">
-                  {section.group}
-                </h3>
-                {section.matches.map((match) => (
-                  <ShortcutRow key={match.entry.id} match={match} />
-                ))}
-              </section>
-            ))}
-          </div>
-        )}
+        <ShortcutGuideList query={query} />
       </div>
     </DialogContent>
+  );
+}
+
+/**
+ * Every chord the window answers to that matches a search, by section: two
+ * columns once its `@container` is wide enough for both, a section never
+ * split between them. The guide's window and Help's Keyboard shortcuts page
+ * both draw this.
+ */
+export function ShortcutGuideList({ query }: { query: string }) {
+  const isDeveloperMode = useDeveloperMode();
+
+  // The Developer menu, and so its chords, exist only in developer mode, and
+  // Windows has no quit chord.
+  const isWindows = currentOs() === "windows";
+  const entries = SHORTCUT_GUIDE_ENTRIES.filter(
+    ({ group, noChordOnWindows }) =>
+      (isDeveloperMode || group !== "Developer") &&
+      !(isWindows && noChordOnWindows),
+  );
+  const matches = matchShortcuts(entries, query);
+  const sections = SHORTCUT_GUIDE_GROUPS.map((group) => ({
+    group,
+    // A query orders rows by how well they matched; without one there's no
+    // ranking to preserve, and the tables' key order is only lint's opinion.
+    matches: query
+      ? matches.filter((match) => match.entry.group === group)
+      : alphabetical(
+          matches.filter((match) => match.entry.group === group),
+          (match) => match.entry.label,
+        ),
+  })).filter((section) => section.matches.length > 0);
+
+  return sections.length === 0 ? (
+    <p className="px-3 py-8 text-center text-sm text-muted-foreground">
+      No shortcuts match “{query}”
+    </p>
+  ) : (
+    <div className="gap-6 @2xl:columns-2">
+      {sections.map((section) => (
+        <section className="break-inside-avoid pb-3" key={section.group}>
+          <h3 className="px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground">
+            {section.group}
+          </h3>
+          {section.matches.map((match) => (
+            <ShortcutRow key={match.entry.id} match={match} />
+          ))}
+        </section>
+      ))}
+    </div>
   );
 }
 

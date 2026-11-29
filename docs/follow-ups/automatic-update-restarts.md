@@ -14,7 +14,7 @@ Main-process log lines scoped `idleRestart`, each written once per change:
 - `restart (<reason>)` followed by `Restarting to install <version> (<reason>)`: a restart that went, by `locked`, `no-window`, `away` or `backstop`.
 - `Called off the restart: <blocker>`: the last look found the app in use, the race the final re-check exists for.
 - `The restart did not go ahead: <outcome>`: the install path declined after deciding to restart.
-- `waiting: attempts-used`: two attempts at one update came back on the old version. The bell says so too.
+- `waiting: attempts-used`: two attempts at one update came back on the old version. Help says so too.
 
 On the launch that follows, `Back from an automatic restart, window <view>` from the main scope.
 

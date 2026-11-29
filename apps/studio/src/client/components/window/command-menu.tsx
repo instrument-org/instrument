@@ -575,6 +575,14 @@ export function useCommandMenuRows({
       },
     },
     {
+      icon: <ScreenMark name="help" />,
+      id: "help",
+      label: "Help",
+      run: () => {
+        openBuiltInPage(SCREENS.help.href);
+      },
+    },
+    {
       icon: <ScreenMark name="release-notes" />,
       id: "release-notes",
       label: "What's new",

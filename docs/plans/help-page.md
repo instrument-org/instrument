@@ -1,0 +1,27 @@
+# Plan: Help in place of the bell
+
+Status: done. Help is a built-in page at `/help` (`HelpPage` in `apps/studio/src/client/components/help/help-page.tsx`), opened by the ? at the sidebar's foot (`HelpButton`), ⌘K and the address field; the bell is gone. Not built: a page of the reports a person sent (the API has no way to list them) and a page about this computer's own state.
+
+The bell put what the app had to say behind a popover nobody opened on purpose, and Help was a three-item menu beside it. Both become one page, a place worth opening on a quiet day too.
+
+## The page
+
+- **A tab group of its own**, like Settings and Files, with an address, so the address field and ⌘K find it. One tab whichever page inside it is up (`tabIdentityOf`), and the ? asks for Help itself over a page inside it (`asksPartOf`), since what its dot points at is there.
+- **The title and the version**: the version line opens About, and says where updates stand.
+- **A box to ask about Instrument**, the app's own composer with its mic and model. Sending turns Help's tab into the chat (`startChat`), as New Tab's box does; there is no Back to Help, and the ? brings it back.
+- **The ways to reach the team** right under the box, so they never scroll off: Send feedback, Support, Keyboard shortcuts.
+- **What needs the person**, as cards in What's new's ready-update style, most urgent first: an update ready, critical notices, crashes and hangs to report, then the rest. A card's own button does its job where it already lives (Settings, the report dialog); a link that leaves for the browser reads `Label ›` under the line. A request of the agent's (the disk card's Find what's taking up space) opens a prefilled draft beside Help, as every such request in the app does (`ask`). Dismiss is a quiet word beside the buttons, and a card whose cause has to be fixed (critical, an update ready) has none.
+- **From the Instrument team**: the service's notices that need nothing done (`fromTeam`, `info`).
+- **What's new in the version running**: its features, and All release notes.
+
+## Pages inside Help
+
+What's new (`/help/whats-new`), Keyboard shortcuts (`/help/shortcuts`) and About (`/help/about`) open in Help's tab, shown as `Help › page` in the address field, and Back returns to Help. `instrument://screen/release-notes`, `screen/shortcuts` and the new `screen/about` and `screen/help` open them; `/release-notes` redirects for tabs and links left at it. ⌘/ still opens the shortcuts over the window, and Settings keeps its About.
+
+## What the bell did, and where it went
+
+- **Notices by severity** are unchanged: `info` is the ?'s dot, `important` one toast, `critical` a toast that stays and a red dot until the cause is gone. The toasts come from the same corner over the sidebar's foot (`NoticeToasts`).
+- **Seen** is Help being the tab up, which also puts the toasts away.
+- **Crashes and hangs** never toast, as before: a card and a red dot.
+- **An update ready** where it installs by itself is the ?'s dot and Help's lead card, after the same day's wait the pill had (`showsReady`); the Update pill stays only where it can't (a Linux package), and for Can't update.
+- **The sidebar's button**, while the sidebar is hidden, carries the ?'s dot as it carried the bell's (`useSidebarAlert`).

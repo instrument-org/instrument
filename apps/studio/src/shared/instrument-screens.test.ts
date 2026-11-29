@@ -65,6 +65,8 @@ it("offers every built-in page by name, each part of Settings with it", () => {
         "Chats: instrument://screen/chats",
         "Extensions: instrument://screen/extensions",
         "Files: instrument://screen/files",
+        "About Instrument: instrument://screen/about",
+        "Help: instrument://screen/help",
         "What's new: instrument://screen/release-notes",
         "Settings: instrument://settings/general",
         "Settings › Dictation: instrument://settings/dictation",

@@ -378,7 +378,7 @@ describe("notices", () => {
       action: { label: "Open Settings", settings: "Permissions" },
       kind: "security",
       severity: "critical",
-      title: "The agent can't run programs right now",
+      title: "The sandbox isn't working on this computer",
     });
     notices.dismissNotice(warning?.id ?? "");
     expect(notices.listNotices()).toEqual([]);

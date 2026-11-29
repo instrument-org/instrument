@@ -307,7 +307,8 @@ describe("All chats in the empty command menu", () => {
 describe("built-in pages in the command menu", () => {
   it.each([
     ["History", "/activity"],
-    ["What's new", "/release-notes"],
+    ["Help", "/help"],
+    ["What's new", "/help/whats-new"],
     ["Extensions", "/extensions"],
   ])("asks for %s as a built-in page", (label, href) => {
     const openScreen = vi.fn();

@@ -5,7 +5,7 @@ import {
 import { SetupHost } from "@/client/components/setup/setup-host";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { StudioModals } from "@/client/components/studio-modals/studio-modals";
-import { BELL_TOASTER, Toaster } from "@/client/components/ui/sonner";
+import { NOTICE_TOASTER, Toaster } from "@/client/components/ui/sonner";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { ChromeInsetProvider } from "@/client/hooks/use-chrome-inset";
 import { TOOLBAR_HEIGHT, windowCardTop } from "@/shared/constants";
@@ -18,9 +18,9 @@ import { LinkSurface } from "./link-surface";
 // The toasts' corner, 12px in from the window's own lower left, over the
 // sidebar when it is open.
 const WINDOW_CORNER = { bottom: 12, left: 12 };
-// The bell's popover's width (`w-95`), so a toast is the row it becomes.
-const BELL_WIDTH = 380;
-/** The sidebar's foot, `h-11` in `group-sidebar.tsx`, which the bell sits in. */
+// A notice toast's width.
+const NOTICE_TOAST_WIDTH = 380;
+/** The sidebar's foot, `h-11` in `group-sidebar.tsx`, which the ? sits in. */
 const SIDEBAR_FOOT_HEIGHT = 44;
 
 /** The card everything past the rail stands on: rounded, lifted off the window's ground. */
@@ -67,8 +67,8 @@ export function WindowFrame({
     ...WINDOW_CORNER,
     bottom: WINDOW_CORNER.bottom + (isStripShown ? DEVELOPER_STRIP_HEIGHT : 0),
   };
-  // Just over the sidebar's foot, where the bell is, in line with its rows.
-  const bellCorner = {
+  // Just over the sidebar's foot, where the ? is, in line with its rows.
+  const noticeCorner = {
     bottom:
       (isStripShown ? DEVELOPER_STRIP_HEIGHT : 0) + SIDEBAR_FOOT_HEIGHT + 4,
     left: 8,
@@ -148,16 +148,16 @@ export function WindowFrame({
             {/* In the window's lower left corner: clear of the drafts and
               the floating chat, which dock at the bottom right. */}
             <Toaster mobileOffset={toastCorner} offset={toastCorner} />
-            {/* A bell toast draws its own card, the bell's row, so the
-              toaster only gives it the popover's surface and width. */}
+            {/* A notice toast draws its own card, so the toaster only
+              gives it the popover's surface and width. */}
             <Toaster
-              id={BELL_TOASTER}
-              mobileOffset={bellCorner}
-              offset={bellCorner}
+              id={NOTICE_TOASTER}
+              mobileOffset={noticeCorner}
+              offset={noticeCorner}
               position="bottom-left"
               // React's style type has no custom properties; Sonner sizes
               // its stack and every toast in it from this one.
-              style={{ "--width": `${BELL_WIDTH}px` } as CSSProperties}
+              style={{ "--width": `${NOTICE_TOAST_WIDTH}px` } as CSSProperties}
               toastOptions={{
                 classNames: {
                   toast:

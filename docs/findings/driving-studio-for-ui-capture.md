@@ -49,7 +49,7 @@ A commit or file change anywhere in the checkout triggers an HMR sweep that retu
 
 - The running-agent quit confirmation short-circuits on `is.dev` (`lib/create-workspace-actor.ts`), and is a native `dialog.showMessageBox` besides, so it is outside the web contents CDP can see at all.
 
-The dev panel's Updates submenu simulates download, error, no-updates, and the bell's notice for a just-installed update, but not this.
+The dev panel's Updates submenu simulates download, error, no-updates, and the notice for a just-installed update, but not this.
 
 ### Tooling gaps in the CDP CLI
 

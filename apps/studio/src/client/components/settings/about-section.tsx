@@ -34,7 +34,8 @@ export function AboutSection() {
   );
 }
 
-function About() {
+/** About's cards under whichever heading shows them: Settings' About, or the page inside Help. */
+export function About() {
   const { data: appVersion, isLoading: isLoadingVersion } = useQuery(
     rpcClient.preferences.getAppVersion.queryOptions(),
   );
@@ -61,7 +62,7 @@ function About() {
   // A built-in page: a click walks this tab there, as a browser's settings
   // open its history.
   const releaseNotes = useOpenGestures(
-    { href: SCREEN_ROUTES.releaseNotes, kind: "screen" },
+    { href: SCREEN_ROUTES.whatsNew, kind: "screen" },
     { isLink: true },
   );
 

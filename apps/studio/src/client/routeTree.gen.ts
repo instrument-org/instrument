@@ -30,6 +30,10 @@ import { Route as AppAppsIndexRouteImport } from './routes/_app/apps/index'
 import { Route as AppAppsSlugRouteImport } from './routes/_app/apps/$slug'
 import { Route as AppChatsIndexRouteImport } from './routes/_app/chats/index'
 import { Route as AppChatsIdRouteImport } from './routes/_app/chats/$id'
+import { Route as AppHelpIndexRouteImport } from './routes/_app/help/index'
+import { Route as AppHelpAboutRouteImport } from './routes/_app/help/about'
+import { Route as AppHelpShortcutsRouteImport } from './routes/_app/help/shortcuts'
+import { Route as AppHelpWhatsNewRouteImport } from './routes/_app/help/whats-new'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsSectionRouteImport } from './routes/_app/settings/$section'
 import { Route as AppSitesIdRouteImport } from './routes/_app/sites/$id'
@@ -156,6 +160,26 @@ const AppChatsIndexRoute = AppChatsIndexRouteImport.update({
 const AppChatsIdRoute = AppChatsIdRouteImport.update({
   id: '/chats/$id',
   path: '/chats/$id',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppHelpIndexRoute = AppHelpIndexRouteImport.update({
+  id: '/help/',
+  path: '/help/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppHelpAboutRoute = AppHelpAboutRouteImport.update({
+  id: '/help/about',
+  path: '/help/about',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppHelpShortcutsRoute = AppHelpShortcutsRouteImport.update({
+  id: '/help/shortcuts',
+  path: '/help/shortcuts',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppHelpWhatsNewRoute = AppHelpWhatsNewRouteImport.update({
+  id: '/help/whats-new',
+  path: '/help/whats-new',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
@@ -301,6 +325,9 @@ export interface FileRoutesByFullPath {
   '/debug/': typeof DebugIndexRoute
   '/apps/$slug': typeof AppAppsSlugRoute
   '/chats/$id': typeof AppChatsIdRoute
+  '/help/about': typeof AppHelpAboutRoute
+  '/help/shortcuts': typeof AppHelpShortcutsRoute
+  '/help/whats-new': typeof AppHelpWhatsNewRoute
   '/settings/$section': typeof AppSettingsSectionRoute
   '/sites/$id': typeof AppSitesIdRoute
   '/tasks/$sessionId': typeof AppTasksSessionIdRoute
@@ -324,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/debug/components/typography': typeof DebugComponentsTypographyRoute
   '/apps/': typeof AppAppsIndexRoute
   '/chats/': typeof AppChatsIndexRoute
+  '/help/': typeof AppHelpIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/debug/components/': typeof DebugComponentsIndexRoute
 }
@@ -344,6 +372,9 @@ export interface FileRoutesByTo {
   '/debug': typeof DebugIndexRoute
   '/apps/$slug': typeof AppAppsSlugRoute
   '/chats/$id': typeof AppChatsIdRoute
+  '/help/about': typeof AppHelpAboutRoute
+  '/help/shortcuts': typeof AppHelpShortcutsRoute
+  '/help/whats-new': typeof AppHelpWhatsNewRoute
   '/settings/$section': typeof AppSettingsSectionRoute
   '/sites/$id': typeof AppSitesIdRoute
   '/tasks/$sessionId': typeof AppTasksSessionIdRoute
@@ -367,6 +398,7 @@ export interface FileRoutesByTo {
   '/debug/components/typography': typeof DebugComponentsTypographyRoute
   '/apps': typeof AppAppsIndexRoute
   '/chats': typeof AppChatsIndexRoute
+  '/help': typeof AppHelpIndexRoute
   '/settings': typeof AppSettingsIndexRoute
   '/debug/components': typeof DebugComponentsIndexRoute
 }
@@ -391,6 +423,9 @@ export interface FileRoutesById {
   '/debug/': typeof DebugIndexRoute
   '/_app/apps/$slug': typeof AppAppsSlugRoute
   '/_app/chats/$id': typeof AppChatsIdRoute
+  '/_app/help/about': typeof AppHelpAboutRoute
+  '/_app/help/shortcuts': typeof AppHelpShortcutsRoute
+  '/_app/help/whats-new': typeof AppHelpWhatsNewRoute
   '/_app/settings/$section': typeof AppSettingsSectionRoute
   '/_app/sites/$id': typeof AppSitesIdRoute
   '/_app/tasks/$sessionId': typeof AppTasksSessionIdRoute
@@ -414,6 +449,7 @@ export interface FileRoutesById {
   '/debug/components/typography': typeof DebugComponentsTypographyRoute
   '/_app/apps/': typeof AppAppsIndexRoute
   '/_app/chats/': typeof AppChatsIndexRoute
+  '/_app/help/': typeof AppHelpIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/debug/components/': typeof DebugComponentsIndexRoute
 }
@@ -438,6 +474,9 @@ export interface FileRouteTypes {
     | '/debug/'
     | '/apps/$slug'
     | '/chats/$id'
+    | '/help/about'
+    | '/help/shortcuts'
+    | '/help/whats-new'
     | '/settings/$section'
     | '/sites/$id'
     | '/tasks/$sessionId'
@@ -461,6 +500,7 @@ export interface FileRouteTypes {
     | '/debug/components/typography'
     | '/apps/'
     | '/chats/'
+    | '/help/'
     | '/settings/'
     | '/debug/components/'
   fileRoutesByTo: FileRoutesByTo
@@ -481,6 +521,9 @@ export interface FileRouteTypes {
     | '/debug'
     | '/apps/$slug'
     | '/chats/$id'
+    | '/help/about'
+    | '/help/shortcuts'
+    | '/help/whats-new'
     | '/settings/$section'
     | '/sites/$id'
     | '/tasks/$sessionId'
@@ -504,6 +547,7 @@ export interface FileRouteTypes {
     | '/debug/components/typography'
     | '/apps'
     | '/chats'
+    | '/help'
     | '/settings'
     | '/debug/components'
   id:
@@ -527,6 +571,9 @@ export interface FileRouteTypes {
     | '/debug/'
     | '/_app/apps/$slug'
     | '/_app/chats/$id'
+    | '/_app/help/about'
+    | '/_app/help/shortcuts'
+    | '/_app/help/whats-new'
     | '/_app/settings/$section'
     | '/_app/sites/$id'
     | '/_app/tasks/$sessionId'
@@ -550,6 +597,7 @@ export interface FileRouteTypes {
     | '/debug/components/typography'
     | '/_app/apps/'
     | '/_app/chats/'
+    | '/_app/help/'
     | '/_app/settings/'
     | '/debug/components/'
   fileRoutesById: FileRoutesById
@@ -707,6 +755,34 @@ declare module '@tanstack/react-router' {
       path: '/chats/$id'
       fullPath: '/chats/$id'
       preLoaderRoute: typeof AppChatsIdRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/help/': {
+      id: '/_app/help/'
+      path: '/help'
+      fullPath: '/help/'
+      preLoaderRoute: typeof AppHelpIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/help/about': {
+      id: '/_app/help/about'
+      path: '/help/about'
+      fullPath: '/help/about'
+      preLoaderRoute: typeof AppHelpAboutRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/help/shortcuts': {
+      id: '/_app/help/shortcuts'
+      path: '/help/shortcuts'
+      fullPath: '/help/shortcuts'
+      preLoaderRoute: typeof AppHelpShortcutsRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/help/whats-new': {
+      id: '/_app/help/whats-new'
+      path: '/help/whats-new'
+      fullPath: '/help/whats-new'
+      preLoaderRoute: typeof AppHelpWhatsNewRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/settings/': {
@@ -885,11 +961,15 @@ interface AppRouteRouteChildren {
   AppSkillsRoute: typeof AppSkillsRoute
   AppAppsSlugRoute: typeof AppAppsSlugRoute
   AppChatsIdRoute: typeof AppChatsIdRoute
+  AppHelpAboutRoute: typeof AppHelpAboutRoute
+  AppHelpShortcutsRoute: typeof AppHelpShortcutsRoute
+  AppHelpWhatsNewRoute: typeof AppHelpWhatsNewRoute
   AppSettingsSectionRoute: typeof AppSettingsSectionRoute
   AppSitesIdRoute: typeof AppSitesIdRoute
   AppTasksSessionIdRoute: typeof AppTasksSessionIdRoute
   AppAppsIndexRoute: typeof AppAppsIndexRoute
   AppChatsIndexRoute: typeof AppChatsIndexRoute
+  AppHelpIndexRoute: typeof AppHelpIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
 }
 
@@ -905,11 +985,15 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppSkillsRoute: AppSkillsRoute,
   AppAppsSlugRoute: AppAppsSlugRoute,
   AppChatsIdRoute: AppChatsIdRoute,
+  AppHelpAboutRoute: AppHelpAboutRoute,
+  AppHelpShortcutsRoute: AppHelpShortcutsRoute,
+  AppHelpWhatsNewRoute: AppHelpWhatsNewRoute,
   AppSettingsSectionRoute: AppSettingsSectionRoute,
   AppSitesIdRoute: AppSitesIdRoute,
   AppTasksSessionIdRoute: AppTasksSessionIdRoute,
   AppAppsIndexRoute: AppAppsIndexRoute,
   AppChatsIndexRoute: AppChatsIndexRoute,
+  AppHelpIndexRoute: AppHelpIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
 }
 

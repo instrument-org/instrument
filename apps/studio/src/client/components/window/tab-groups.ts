@@ -1262,14 +1262,17 @@ export function useTabGroupActions() {
  * not have (`asksMoreThan`). A file's tab with its folder and layout as the
  * person left them asks nothing more of a bare link to the file, and a tab
  * at a part of Settings or the debug pages nothing more of the page's bare
- * address (`/settings`).
+ * address (`/settings`). Help's bare address asks for Help itself, as in
+ * `asksPartOf`.
  */
 export function asksElsewhereThan(asked: string, shown: string): boolean {
   const pathOf = (href: string) =>
     new URL(href, "http://tabs").pathname.replace(/\/$/, "");
   const path = pathOf(asked);
   return (
-    (path !== pathOf(shown) && path.split("/").filter(Boolean).length > 1) ||
+    (path !== pathOf(shown) &&
+      (path.split("/").filter(Boolean).length > 1 ||
+        matchScreen(asked).kind === "help")) ||
     asksMoreThan(asked, shown)
   );
 }

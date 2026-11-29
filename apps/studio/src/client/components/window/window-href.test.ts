@@ -124,6 +124,9 @@ it("reads every kind of address", () => {
     "/tasks/ses_01JAAAAAAAAAAAAAAAAAAAAAAA?chat=2026-10-02-trip",
     "/tasks/not-a-session",
     "/release-notes",
+    "/help",
+    "/help/whats-new",
+    "/help/about",
     "/extensions",
     "/debug",
     "/debug/components/colors",
@@ -219,6 +222,17 @@ it("reads every kind of address", () => {
           "path": "",
           "root": "~",
         },
+        "/help": {
+          "kind": "help",
+        },
+        "/help/about": {
+          "kind": "help",
+          "page": "about",
+        },
+        "/help/whats-new": {
+          "kind": "help",
+          "page": "release-notes",
+        },
         "/memory": {
           "kind": "unknown",
         },
@@ -237,7 +251,8 @@ it("reads every kind of address", () => {
           "name": "prj_01JDAILY",
         },
         "/release-notes": {
-          "kind": "releaseNotes",
+          "kind": "help",
+          "page": "release-notes",
         },
         "/screen/shortcuts": {
           "kind": "namedScreen",

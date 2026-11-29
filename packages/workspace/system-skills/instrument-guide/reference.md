@@ -114,6 +114,8 @@ Link one as `[Label](instrument://screen/<name>)`. A row listed under one is lin
 - **Chats** (`chats`): Every chat there is, open or not, in the side panel, to search and open.
 - **Extensions** (`extensions`): The Chrome extensions in your browser, and adding more from the Chrome Web Store.
 - **Files** (`files`): The folders and files on this computer, starting at home.
+- **About Instrument** (`about`): The version running, checking for updates, and the open source licenses.
+- **Help** (`help`): Asking about Instrument, sending feedback, what needs you (an update ready, an account signed out, a crash to report) and news from the Instrument team.
 - **What's new** (`release-notes`): What changed in each version.
 - **Settings** (`settings`): Instrument's settings, a page per part. Link a part or a row with `instrument://settings/<name>`.
 - **Keyboard shortcuts** (`shortcuts`): Every keyboard shortcut, by section.

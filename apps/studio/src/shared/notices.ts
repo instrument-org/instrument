@@ -44,10 +44,12 @@ export const NoticesResponseSchema = z.object({
 });
 
 /**
- * A notice as the bell shows it: whether the person has seen it yet, and, for
- * one the app makes itself, an action that opens a page in the app or a page
- * of Settings (lighting one row of it, by its setting name), and the
- * `account` kind, for an account that was signed out.
+ * A notice as Help shows it: whether the person has seen it yet, whether it
+ * came from the service (`fromTeam`) rather than the app, and, for one the
+ * app makes itself, an action that opens a page in the app or a page of
+ * Settings (lighting one row of it, by its setting name), a request it
+ * offers to start a chat with (`ask`), and the `account` kind, for an
+ * account that was signed out.
  */
 export type BellNotice = Omit<Notice, "action" | "kind"> & {
   action?:
@@ -58,6 +60,9 @@ export type BellNotice = Omit<Notice, "action" | "kind"> & {
         settings: "Account" | "Permissions" | "Providers";
       }
     | Notice["action"];
+  /** A request of the agent's that helps with it: its button, and the words a new chat opens with. */
+  ask?: { label: string; prompt: string };
+  fromTeam?: boolean;
   kind: Notice["kind"];
   seen: boolean;
 };

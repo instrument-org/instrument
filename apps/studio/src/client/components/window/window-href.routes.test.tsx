@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
+import { SCREENS } from "@/shared/instrument-screens";
 import { describe, expect, it } from "vitest";
 
 import { routeTree } from "../../routeTree.gen";
@@ -44,13 +45,21 @@ describe("matchScreen against the route tree", () => {
     "/sites/abc",
     "/tasks?chat=2026-10-02-trip",
     "/tasks/ses_01JAAAAAAAAAAAAAAAAAAAAAAA?chat=2026-10-02-trip",
-    "/release-notes",
+    "/help",
+    "/help/whats-new",
+    "/help/shortcuts",
+    "/help/about",
     "/extensions",
     "/chat-list",
     "/settings/memory",
     "/settings/providers",
   ])("puts %s where the router does", (href) => {
-    const route = ROUTE_OF_KIND[matchScreen(href).kind];
+    const screen = matchScreen(href);
+    // Help is one kind of screen at its own route or a page inside it.
+    const route =
+      screen.kind === "help" && screen.page
+        ? SCREENS[screen.page].href
+        : ROUTE_OF_KIND[screen.kind];
     expect(route?.replace(/\/$/, "")).toBe(routeOf(href)?.replace(/\/$/, ""));
   });
 });

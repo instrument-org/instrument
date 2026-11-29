@@ -159,20 +159,40 @@ export function ThingsToDo({
       </h2>
       <div className="flex flex-col items-start gap-2">
         {lines.map((line) => (
-          <button
-            className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-left text-[13px] leading-5 shadow-xs not-disabled:hover:bg-accent"
+          <AskButton
             disabled={!isConnected}
             key={line}
             onClick={() => {
               onAsk(line);
             }}
-            type="button"
           >
-            <ArrowBendDownRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
             {line}
-          </button>
+          </AskButton>
         ))}
       </div>
     </section>
+  );
+}
+
+/** A request of the agent's as a button: its words behind the reply arrow, in a pill. */
+export function AskButton({
+  children,
+  disabled,
+  onClick,
+}: {
+  children: ReactNode;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-left text-[13px] leading-5 shadow-xs not-disabled:hover:bg-accent"
+      disabled={disabled}
+      onClick={onClick}
+      type="button"
+    >
+      <ArrowBendDownRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
+      {children}
+    </button>
   );
 }

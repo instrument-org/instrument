@@ -4,14 +4,17 @@ import { type BellNotice } from "@/shared/notices";
 import { useQuery } from "@tanstack/react-query";
 
 /**
- * What the bell's dot says: a problem (a crash or hang waiting to be sent, or
- * a critical notice, which stays until its cause is gone), something new (a
- * notice not yet seen), or nothing.
+ * What the ?'s dot says, for what waits in Help: a problem (a crash or hang
+ * waiting to be sent, or a critical notice, which stays until its cause is
+ * gone), something new (a notice not yet seen, or an update ready to
+ * install), or nothing.
  */
-export function bellDotOf({
+function helpDotOf({
+  isUpdateReady,
   notices,
   problemCount,
 }: {
+  isUpdateReady: boolean;
   notices: readonly BellNotice[];
   problemCount: number;
 }): "new" | "problem" | null {
@@ -21,7 +24,30 @@ export function bellDotOf({
   ) {
     return "problem";
   }
-  return notices.some((notice) => !notice.seen) ? "new" : null;
+  return isUpdateReady || notices.some((notice) => !notice.seen) ? "new" : null;
+}
+
+/**
+ * The ?'s dot, from what Help has waiting. An update counts once it shows
+ * as ready, which for one that installs by itself is after it has waited a
+ * day (`showsReady` in create-app-updater.ts).
+ */
+export function useHelpDot(): "new" | "problem" | null {
+  const { data: updateState } = useQuery(
+    rpcClient.updates.live.status.experimental_liveOptions(),
+  );
+  const { data: problems = [] } = useQuery(
+    rpcClient.problems.live.pending.experimental_liveOptions(),
+  );
+  const { data: notices = [] } = useQuery(
+    rpcClient.notices.live.list.experimental_liveOptions(),
+  );
+  return helpDotOf({
+    isUpdateReady:
+      updateState?.type === "downloaded" && updateState.notifyUser === true,
+    notices,
+    problemCount: problems.length,
+  });
 }
 
 /**
@@ -38,8 +64,7 @@ export function isUpdateOnItsWay(status: string | undefined) {
 /**
  * The one dot the sidebar's button carries while the sidebar is away, for
  * something waiting in it: a warning for the connection or a build that
- * can't update (the top row's amber pills), a problem from the bell, or
- * something new (an update ready, an unseen notice).
+ * can't update (the top row's amber pills), or the ?'s dot.
  */
 export function useSidebarAlert(): "new" | "problem" | "warning" | null {
   const network = useNetworkStatus();
@@ -49,23 +74,11 @@ export function useSidebarAlert(): "new" | "problem" | "warning" | null {
   const { data: stuckBuild } = useQuery(
     rpcClient.notices.live.stuckBuild.experimental_liveOptions(),
   );
-  const { data: problems = [] } = useQuery(
-    rpcClient.problems.live.pending.experimental_liveOptions(),
-  );
-  const { data: notices = [] } = useQuery(
-    rpcClient.notices.live.list.experimental_liveOptions(),
-  );
+  const help = useHelpDot();
   const isOffline = !!network && network.status !== "online";
   const isStuck = !!stuckBuild && !isUpdateOnItsWay(updateState?.type);
   if (isOffline || isStuck) {
     return "warning";
   }
-  const bell = bellDotOf({ notices, problemCount: problems.length });
-  if (bell === "problem") {
-    return "problem";
-  }
-  return (updateState?.type === "downloaded" && updateState.notifyUser) ||
-    bell === "new"
-    ? "new"
-    : null;
+  return help;
 }

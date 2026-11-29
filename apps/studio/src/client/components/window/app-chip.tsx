@@ -14,7 +14,9 @@ import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
+import { InfoIcon } from "@phosphor-icons/react/Info";
 import { KeyboardIcon } from "@phosphor-icons/react/Keyboard";
+import { QuestionIcon } from "@phosphor-icons/react/Question";
 import { ChatsCircleIcon } from "@phosphor-icons/react/ChatsCircle";
 import { NewspaperClippingIcon } from "@phosphor-icons/react/NewspaperClipping";
 import { PuzzlePieceIcon } from "@phosphor-icons/react/PuzzlePiece";
@@ -41,6 +43,7 @@ type Glyph = ComponentType<{ className?: string }>;
  * chip and a row or bookmark of it wear.
  */
 const SCREEN_MARKS: Record<ScreenName, Glyph> = {
+  about: InfoIcon,
   activity: ClockCounterClockwiseIcon,
   apps: ShapesIcon,
   chats: ChatsCircleIcon,
@@ -48,6 +51,7 @@ const SCREEN_MARKS: Record<ScreenName, Glyph> = {
   browser: GlobeIcon,
   extensions: PuzzlePieceIcon,
   files: FolderSimpleIcon,
+  help: QuestionIcon,
   "release-notes": NewspaperClippingIcon,
   settings: GearSixIcon,
   shortcuts: KeyboardIcon,

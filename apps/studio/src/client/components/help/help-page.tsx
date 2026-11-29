@@ -1,0 +1,762 @@
+import { openReportDialog } from "@/client/atoms/report-dialog";
+import { FeatureCard } from "@/client/components/help/feature-card";
+import {
+  helpOnScreenAtom,
+  noticeLook,
+  useNoticeAction,
+} from "@/client/components/help/notices";
+import { PromptInput } from "@/client/components/prompt-input";
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
+import { Button } from "@/client/components/ui/button";
+import { useRestartToUpdate } from "@/client/components/update-status-indicator";
+import {
+  showsAsRestarting,
+  useInstallAsksForPassword,
+  useInstallsUnattended,
+} from "@/client/components/use-install-update";
+import { AskButton } from "@/client/components/window/app-page-parts";
+import { WindowContext } from "@/client/components/window/context";
+import { useGroupTab } from "@/client/components/window/group-tab";
+import { useShell } from "@/client/components/window/shell-context";
+import { createDraftAtom } from "@/client/drafts/store";
+import { useIsActiveTab } from "@/client/hooks/use-active-tab";
+import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
+import { useOpenGestures } from "@/client/hooks/use-open-target";
+import { displayLocale } from "@/client/lib/display-locale";
+import {
+  feedbackReport,
+  pendingProblemReport,
+} from "@/client/lib/problem-reports";
+import { formatAbsoluteTime } from "@/client/lib/relative-time";
+import { versionLabel, whatsNewOf } from "@/client/lib/release-notes";
+import { toast } from "@/client/lib/toast";
+import { cn } from "@/client/lib/utils";
+import { rpcClient } from "@/client/rpc/client";
+import { SCREENS } from "@/shared/instrument-screens";
+import { type BellNotice } from "@/shared/notices";
+import { type PendingProblem } from "@/shared/problem-reports";
+import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
+import { APP_NAME, SUPPORT_URL } from "@instrument-org/shared";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
+import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
+import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
+import { ExclamationMarkIcon } from "@phosphor-icons/react/ExclamationMark";
+import { KeyboardIcon } from "@phosphor-icons/react/Keyboard";
+import { LifebuoyIcon } from "@phosphor-icons/react/Lifebuoy";
+import { MegaphoneSimpleIcon } from "@phosphor-icons/react/MegaphoneSimple";
+import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useSetAtom } from "jotai";
+import {
+  type ComponentType,
+  type MouseEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+} from "react";
+import { ulid } from "ulid";
+
+/**
+ * Help: a box to ask about the app, the ways to reach the Instrument team,
+ * then what needs the person (an update ready, a crash to report, the
+ * window's notices, the most urgent first), news from the Instrument team,
+ * and the features of the version running. What's new, Keyboard shortcuts
+ * and About open inside it, in its tab.
+ */
+export function HelpPage() {
+  return (
+    // The page is worked from its box, which the keys land in.
+    <div className="h-full overflow-y-auto scroll-fade-y select-text">
+      <div className="mx-auto w-full max-w-3xl px-4 pt-10 pb-12 @xl/app-content:px-6 @5xl/app-content:px-8 @5xl/app-content:pt-14">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-5">
+          <h1 className="font-serif text-3xl leading-10 font-normal">Help</h1>
+          <VersionLine />
+        </div>
+        <AskBox />
+        <HelpLinks />
+        <NeedsYou />
+        <FromTheTeam />
+        <WhatsNew />
+      </div>
+    </div>
+  );
+}
+
+/** A page inside Help, opened in Help's tab as a link opens. */
+function useHelpPageGestures(href: string) {
+  return useOpenGestures({ href, kind: "screen" }, { isLink: true });
+}
+
+/** The version running and where its updates stand, which opens About. */
+function VersionLine() {
+  const { data: appVersion } = useQuery(
+    rpcClient.preferences.getAppVersion.queryOptions(),
+  );
+  const { data: updateState } = useQuery(
+    rpcClient.updates.live.status.experimental_liveOptions(),
+  );
+  const about = useHelpPageGestures(SCREENS.about.href);
+  if (appVersion === undefined) {
+    return null;
+  }
+  const status =
+    updateState?.type === "downloaded"
+      ? "Update ready"
+      : updateState?.type === "not-available"
+        ? "Up to date"
+        : updateState?.notifyUser &&
+            (updateState.type === "available" ||
+              updateState.type === "downloading")
+          ? "Downloading update"
+          : undefined;
+  return (
+    <button
+      className="text-xs text-muted-foreground hover:text-foreground"
+      onAuxClick={about.onAuxClick}
+      onClick={about.onClick}
+      onContextMenu={about.onContextMenu}
+      type="button"
+    >
+      {APP_NAME} {versionLabel(appVersion.version).replace(/^Version /, "")}
+      {status && ` · ${status}`}
+    </button>
+  );
+}
+
+/**
+ * A box to ask about the app in. Sending turns Help's tab into the chat it
+ * starts, as New Tab's box does, and the ? brings Help back.
+ */
+function AskBox() {
+  const shell = useShell();
+  const groupTab = useGroupTab();
+  const appWindow = useContext(WindowContext);
+  const createDraft = useSetAtom(createDraftAtom);
+  return (
+    <PromptInput
+      addMenu={false}
+      autoFocus
+      draftKey={{ id: "help", scope: "transient" }}
+      isLoading={false}
+      keyboardHome
+      modelChoice={shell.defaultModelChoice}
+      modelURI={shell.defaultModelURI}
+      onModelChange={shell.setDefaultModelURI}
+      onModelChoiceChange={shell.setDefaultModelChoice}
+      onSubmit={(sending) => {
+        if (!groupTab) {
+          appWindow?.ask(sending.prompt);
+          return;
+        }
+        const now = Date.now();
+        const id = ulid();
+        createDraft({
+          createdAt: now,
+          id,
+          updatedAt: now,
+          words: sending.prompt,
+        });
+        shell.startChat(id, sending, groupTab.id);
+      }}
+      placeholder={`Ask about ${APP_NAME}`}
+    />
+  );
+}
+
+/** The ways to reach the Instrument team, and the shortcuts, under the box. */
+function HelpLinks() {
+  const openExternalLink = useOpenExternalLink();
+  const shortcuts = useHelpPageGestures(SCREENS.shortcuts.href);
+  const link =
+    "inline-flex h-7.5 items-center gap-1.5 rounded-full px-3 text-[13px] text-foreground/80 ring-1 ring-foreground/10 ring-inset hover:bg-foreground/4 hover:text-foreground [&_svg]:size-3.5 [&_svg]:text-muted-foreground";
+  return (
+    <div className="flex flex-wrap gap-2 pt-3">
+      <button
+        className={link}
+        onClick={() => {
+          openReportDialog(feedbackReport({ surface: "help" }));
+        }}
+        type="button"
+      >
+        <ChatTeardropTextIcon />
+        Send feedback
+      </button>
+      <button
+        className={link}
+        onClick={() => {
+          openExternalLink(SUPPORT_URL);
+        }}
+        type="button"
+      >
+        <LifebuoyIcon />
+        Support
+        <ArrowSquareOutIcon />
+      </button>
+      <button
+        className={link}
+        onAuxClick={shortcuts.onAuxClick}
+        onClick={shortcuts.onClick}
+        onContextMenu={shortcuts.onContextMenu}
+        type="button"
+      >
+        <KeyboardIcon />
+        Keyboard shortcuts
+        <span className="text-xs text-muted-foreground">
+          <ShortcutKeys
+            accelerator={WINDOW_SHORTCUTS.openShortcutGuide.accelerator}
+          />
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/** How urgent a card reads, in its tint. */
+type Tone = "brand" | "danger" | "neutral" | "warning";
+
+const CARD_TONE = {
+  brand: "bg-brand-500/7",
+  danger: "bg-destructive/6",
+  neutral: "bg-foreground/4",
+  warning: "bg-warning-500/9",
+} satisfies Record<Tone, string>;
+
+const TILE_TONE = {
+  brand: "bg-brand-500/15 text-brand-text",
+  danger: "bg-destructive/13 text-destructive",
+  neutral: "bg-foreground/7 text-foreground/65",
+  warning: "bg-warning-500/20 text-warning-700 dark:text-warning-300",
+} satisfies Record<Tone, string>;
+
+type Glyph = ComponentType<{
+  className?: string;
+  weight?: "bold" | "regular";
+}>;
+
+/**
+ * One thing that needs the person, as What's new draws a ready update: a
+ * tinted card with a tinted tile, the title and the line under it, a link
+ * under that, and its buttons at the right, under the words where there is
+ * no room. Dismiss is a quiet word beside them, on a card whose cause can
+ * wait.
+ */
+function HelpCard({
+  actions,
+  alert = false,
+  body,
+  dismissing = false,
+  extra,
+  icon: Icon,
+  link,
+  mark,
+  onDismiss,
+  title,
+  tone,
+}: {
+  actions?: ReactNode;
+  /** An amber badge on the tile, for a card that needs the person now. */
+  alert?: boolean;
+  body?: string;
+  dismissing?: boolean;
+  extra?: ReactNode;
+  icon: Glyph;
+  link?: MoreLinkProps;
+  /** Drawn in the icon's place, in its own colors. */
+  mark?: ReactNode;
+  onDismiss?: () => void;
+  title: string;
+  tone: Tone;
+}) {
+  const hasButtons = actions !== undefined || onDismiss !== undefined;
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-3 rounded-xl p-4 @2xl/app-content:flex-row @2xl/app-content:items-center @2xl/app-content:px-5",
+        CARD_TONE[tone],
+      )}
+    >
+      <div className="flex min-w-0 flex-1 gap-3">
+        <span
+          className={cn(
+            "relative grid size-9 shrink-0 place-items-center rounded-xl",
+            TILE_TONE[tone],
+          )}
+        >
+          {mark ?? <Icon className="size-4.5" weight="bold" />}
+          {alert && (
+            <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-warning-500 text-warning-900 ring-2 ring-background">
+              <ExclamationMarkIcon className="size-2.5" weight="bold" />
+            </span>
+          )}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-sm leading-5 font-semibold text-pretty">
+            {title}
+          </div>
+          {body !== undefined && (
+            <p className="mt-0.5 text-[13px] leading-5 text-pretty text-foreground/80">
+              {body}
+            </p>
+          )}
+          {link && <MoreLink {...link} />}
+          {extra}
+        </div>
+      </div>
+      {hasButtons && (
+        <div className="flex flex-wrap items-center gap-2 pl-12 @2xl/app-content:pl-4">
+          {onDismiss && (
+            <Button
+              className="text-muted-foreground"
+              disabled={dismissing}
+              onClick={onDismiss}
+              size="sm"
+              variant="ghost"
+            >
+              Dismiss
+            </Button>
+          )}
+          {actions}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A card's link to read more, in the one way every card says it, with the clicks a link answers to. */
+type MoreLinkProps = {
+  label: string;
+  onAuxClick?: (event: MouseEvent) => void;
+  onClick: (event: MouseEvent) => void;
+  onContextMenu?: (event: MouseEvent) => void;
+};
+
+function MoreLink({ label, ...clicks }: MoreLinkProps) {
+  return (
+    <button
+      className="mt-1.5 text-[13px] font-medium hover:underline"
+      type="button"
+      {...clicks}
+    >
+      {label} ›
+    </button>
+  );
+}
+
+/** A version as words inside a sentence: `version 2.1.0`, or `2.0.0 beta 131`. */
+function versionWords(version: string) {
+  return versionLabel(version).replace(/^Version /, "version ");
+}
+
+/**
+ * Everything that needs the person, most urgent first: an update ready, a
+ * critical notice, a crash or hang to report, then the rest of the notices
+ * the app and the service have for them, news from the team aside. Help on
+ * screen has shown them, so their dot and their toasts go.
+ */
+function NeedsYou() {
+  const { data: problems = [] } = useQuery(
+    rpcClient.problems.live.pending.experimental_liveOptions(),
+  );
+  const { data: notices = [] } = useQuery(
+    rpcClient.notices.live.list.experimental_liveOptions(),
+  );
+  useMarkSeenWhileShown(notices);
+  const cards = notices.filter((notice) => !isTeamNews(notice));
+  const critical = cards.filter((notice) => notice.severity === "critical");
+  const rest = cards
+    .filter((notice) => notice.severity !== "critical")
+    .toSorted(
+      (a, b) =>
+        Number(b.severity === "important") - Number(a.severity === "important"),
+    );
+  return (
+    <div className="flex flex-col gap-2.5 empty:hidden [&:not(:empty)]:pt-7">
+      <UpdateCard />
+      {critical.map((notice) => (
+        <NoticeCard key={notice.id} notice={notice} />
+      ))}
+      {problems.map((problem) => (
+        <ProblemCard key={problem.fingerprint} problem={problem} />
+      ))}
+      {rest.map((notice) => (
+        <NoticeCard key={notice.id} notice={notice} />
+      ))}
+    </div>
+  );
+}
+
+/** News from the Instrument team that nothing has to be done about: its own section, apart from what needs the person. */
+function isTeamNews(notice: BellNotice) {
+  return notice.fromTeam === true && notice.severity === "info";
+}
+
+/**
+ * Marks the notices seen while Help is the tab up, and holds back their
+ * toasts, which would only say again what the page does.
+ */
+function useMarkSeenWhileShown(notices: readonly BellNotice[]) {
+  const isShown = useIsActiveTab();
+  const setHelpOnScreen = useSetAtom(helpOnScreenAtom);
+  const markSeen = useMutation(rpcClient.notices.markSeen.mutationOptions());
+  const unseen = notices
+    .filter((notice) => !notice.seen)
+    .map((notice) => notice.id);
+  const unseenKey = unseen.join("\n");
+  const { mutate } = markSeen;
+  useEffect(() => {
+    setHelpOnScreen(isShown);
+    return () => {
+      setHelpOnScreen(false);
+    };
+  }, [isShown, setHelpOnScreen]);
+  useEffect(() => {
+    if (!isShown || unseenKey === "") {
+      return;
+    }
+    mutate({ ids: unseenKey.split("\n") });
+  }, [isShown, mutate, unseenKey]);
+}
+
+/**
+ * An update downloaded and shown as ready (after its wait, where it installs
+ * by itself), with the restart; or one on its way that the person asked for,
+ * with how far along it is.
+ */
+function UpdateCard() {
+  const { data: updateState } = useQuery(
+    rpcClient.updates.live.status.experimental_liveOptions(),
+  );
+  const { restart, restarting } = useRestartToUpdate(updateState?.type);
+  const installsUnattended = useInstallsUnattended();
+  const asksForPassword = useInstallAsksForPassword();
+  const whatsNew = useHelpPageGestures(SCREENS["release-notes"].href);
+  if (!updateState?.notifyUser) {
+    return null;
+  }
+  const version =
+    "updateInfo" in updateState ? updateState.updateInfo?.version : undefined;
+  if (updateState.type === "available" || updateState.type === "downloading") {
+    const percent =
+      updateState.type === "downloading" ? updateState.progress.percent : 0;
+    return (
+      <HelpCard
+        extra={
+          <div className="mt-2.5 h-1 max-w-90 overflow-hidden rounded-full bg-foreground/10">
+            <div
+              className="h-full rounded-full bg-brand-600 transition-[width]"
+              style={{ width: `${Math.round(percent)}%` }}
+            />
+          </div>
+        }
+        icon={ArrowsClockwiseIcon}
+        title={
+          version
+            ? `Downloading ${versionWords(version)}`
+            : "Downloading update"
+        }
+        tone="neutral"
+      />
+    );
+  }
+  if (updateState.type !== "downloaded") {
+    return null;
+  }
+  const busy = showsAsRestarting(restarting, updateState.type);
+  return (
+    <HelpCard
+      actions={
+        <Button
+          disabled={busy}
+          onClick={() => {
+            void restart();
+          }}
+          size="sm"
+          variant="brand"
+        >
+          {busy ? "Restarting…" : "Restart to update"}
+        </Button>
+      }
+      body={
+        asksForPassword
+          ? "Your computer will ask for your password to install it."
+          : installsUnattended
+            ? `${APP_NAME} installs it by itself the next time you step away.`
+            : "Your tabs come back after the restart."
+      }
+      icon={ArrowsClockwiseIcon}
+      link={{ label: "What's new", ...whatsNew }}
+      title={
+        version ? `${versionLabel(version)} is ready` : "An update is ready"
+      }
+      tone="brand"
+    />
+  );
+}
+
+/**
+ * A notice as a card: its action a button where it opens something in the
+ * app, or a link where it leaves for the browser; the request it offers the
+ * agent, which opens a chat on the other side of Help's group; and Dismiss,
+ * except on a critical one, which goes when its cause does.
+ */
+function NoticeCard({ notice }: { notice: BellNotice }) {
+  const act = useNoticeAction();
+  const appWindow = useContext(WindowContext);
+  const from = useGroupTab()?.id;
+  const dismiss = useMutation({
+    mutationFn: () => rpcClient.notices.dismiss.call({ id: notice.id }),
+    onError: (error) => {
+      toast.error("Couldn't dismiss it", { cause: error });
+    },
+  });
+  const look = noticeLook(notice);
+  const { action, ask } = notice;
+  const isLink = action !== undefined && "url" in action;
+  const button = action && !isLink && (
+    <Button
+      onClick={() => {
+        act(notice);
+      }}
+      size="sm"
+      variant="outline"
+    >
+      {action.label}
+    </Button>
+  );
+  const askButton = ask && appWindow && (
+    <AskButton
+      onClick={() => {
+        appWindow.ask(ask.prompt, { from });
+      }}
+    >
+      {ask.label}
+    </AskButton>
+  );
+  return (
+    <HelpCard
+      actions={
+        button || askButton ? (
+          <>
+            {button}
+            {askButton}
+          </>
+        ) : undefined
+      }
+      alert={look.alert}
+      body={notice.body}
+      dismissing={dismiss.isPending}
+      icon={look.icon}
+      link={
+        action && isLink
+          ? {
+              label: action.label,
+              onClick: () => {
+                act(notice);
+              },
+            }
+          : undefined
+      }
+      mark={look.mark}
+      onDismiss={
+        notice.severity === "critical"
+          ? undefined
+          : () => {
+              dismiss.mutate();
+            }
+      }
+      title={notice.title}
+      tone={look.tone}
+    />
+  );
+}
+
+/** A crash or hang from an earlier session, to send a report about or let go. */
+function ProblemCard({ problem }: { problem: PendingProblem }) {
+  const dismiss = useMutation({
+    mutationFn: () =>
+      rpcClient.problems.dismiss.call({ fingerprint: problem.fingerprint }),
+    onError: (error) => {
+      toast.error("Couldn't dismiss it", { cause: error });
+    },
+  });
+  const crashed = problem.kind === "crash";
+  return (
+    <HelpCard
+      actions={
+        <Button
+          onClick={() => {
+            openReportDialog(pendingProblemReport(problem));
+          }}
+          size="sm"
+          variant="outline"
+        >
+          Send a report
+        </Button>
+      }
+      body={
+        crashed
+          ? `A report helps the ${APP_NAME} team fix what went wrong.`
+          : `It may have stopped responding before it was quit. A report helps the ${APP_NAME} team find out why.`
+      }
+      dismissing={dismiss.isPending}
+      icon={WarningCircleIcon}
+      onDismiss={() => {
+        dismiss.mutate();
+      }}
+      title={
+        crashed
+          ? `${APP_NAME} quit unexpectedly`
+          : `${APP_NAME} didn't close properly`
+      }
+      tone="danger"
+    />
+  );
+}
+
+/** A section's head: small muted words over a hairline, and what it links to at its end. */
+function SectionHead({ end, label }: { end?: ReactNode; label: string }) {
+  return (
+    <div className="flex items-center gap-3 pt-9 pb-3.5 text-xs text-muted-foreground">
+      <h2>{label}</h2>
+      <span className="h-px flex-1 bg-border" />
+      {end}
+    </div>
+  );
+}
+
+/** News from the Instrument team, newest first. */
+function FromTheTeam() {
+  const { data: notices = [] } = useQuery(
+    rpcClient.notices.live.list.experimental_liveOptions(),
+  );
+  const news = notices.filter((notice) => isTeamNews(notice));
+  if (news.length === 0) {
+    return null;
+  }
+  return (
+    <section>
+      <SectionHead label={`From the ${APP_NAME} team`} />
+      <div className="flex flex-col gap-2.5">
+        {news.map((notice) => (
+          <TeamNews key={notice.id} notice={notice} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function TeamNews({ notice }: { notice: BellNotice }) {
+  const act = useNoticeAction();
+  const dismiss = useMutation({
+    mutationFn: () => rpcClient.notices.dismiss.call({ id: notice.id }),
+    onError: (error) => {
+      toast.error("Couldn't dismiss it", { cause: error });
+    },
+  });
+  const at = Date.parse(notice.publishedAt);
+  return (
+    <div className="group/news flex gap-3.5 rounded-xl bg-foreground/4 px-4.5 py-4">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-foreground/7 text-foreground/65">
+        <MegaphoneSimpleIcon className="size-4.5" weight="bold" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-3">
+          <span className="min-w-0 flex-1 text-sm leading-5 font-semibold text-pretty">
+            {notice.title}
+          </span>
+          <span className="grid shrink-0 justify-items-end text-xs text-muted-foreground">
+            <span
+              className="col-start-1 row-start-1 group-hover/news:invisible group-has-focus-visible/news:invisible"
+              title={formatAbsoluteTime(new Date(at))}
+            >
+              {formatDay(at)}
+            </span>
+            <button
+              className="col-start-1 row-start-1 opacity-0 group-hover/news:opacity-100 hover:text-foreground focus-visible:opacity-100 disabled:opacity-50"
+              disabled={dismiss.isPending}
+              onClick={() => {
+                dismiss.mutate();
+              }}
+              type="button"
+            >
+              Dismiss
+            </button>
+          </span>
+        </div>
+        <p className="mt-0.5 text-[13px] leading-5 text-pretty text-foreground/80">
+          {notice.body}
+        </p>
+        {notice.action && (
+          <MoreLink
+            label={notice.action.label}
+            onClick={() => {
+              act(notice);
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function formatDay(at: number) {
+  const date = new Date(at);
+  return date.toLocaleDateString(displayLocale, {
+    day: "numeric",
+    month: "short",
+    ...(date.getFullYear() !== new Date().getFullYear() && {
+      year: "numeric",
+    }),
+  });
+}
+
+/**
+ * What the version running leads with: its features, or its opening line
+ * where it has none, and the way to every version's notes.
+ */
+function WhatsNew() {
+  const { data: appVersion } = useQuery(
+    rpcClient.preferences.getAppVersion.queryOptions(),
+  );
+  const { data, dataUpdatedAt } = useQuery(
+    rpcClient.releases.list.queryOptions(),
+  );
+  const all = useHelpPageGestures(SCREENS["release-notes"].href);
+  const releases = data?.releases ?? [];
+  const release =
+    releases.find((entry) => entry.version === appVersion?.version) ??
+    releases.at(0);
+  if (release === undefined) {
+    return null;
+  }
+  const features = whatsNewOf(release, dataUpdatedAt)?.features ?? [];
+  return (
+    <section>
+      <SectionHead
+        end={
+          <button
+            className="hover:text-foreground"
+            onAuxClick={all.onAuxClick}
+            onClick={all.onClick}
+            onContextMenu={all.onContextMenu}
+            type="button"
+          >
+            All release notes ›
+          </button>
+        }
+        label={`What's new in ${versionWords(release.version)}`}
+      />
+      {features.length > 0 ? (
+        <div className="grid gap-5 @2xl/app-content:grid-cols-3">
+          {features.map((feature) => (
+            <FeatureCard feature={feature} key={feature.title} />
+          ))}
+        </div>
+      ) : (
+        release.summary && (
+          <p className="text-[15px] leading-6">{release.summary}</p>
+        )
+      )}
+    </section>
+  );
+}

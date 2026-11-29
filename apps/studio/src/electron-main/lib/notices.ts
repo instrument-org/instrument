@@ -48,7 +48,7 @@ const log = createScopedLogger("Notices");
 /**
  * The service's notice for a build that hasn't updated in the week since a
  * newer one came out. The Update pill says it (`stuckBuildNotice`), so the
- * bell leaves it out; a build from before the pill shows it in the bell.
+ * Help leaves it out; a build from before the pill shows it in its bell.
  */
 const STUCK_BUILD_PREFIX = "stuck-build-";
 
@@ -81,7 +81,7 @@ function currentChannel(): string {
 /**
  * Asks the reports service for this build's notices and keeps the answer.
  * A 304 keeps what's there; a failure is logged and the last answer stays,
- * so a bell never empties because the network did.
+ * so Help never empties because the network did.
  */
 export function fetchNotices(): Promise<void> {
   inFlight ??= (async () => {
@@ -173,12 +173,12 @@ export function startNotices() {
   });
 }
 
-/** The notices the bell shows: not dismissed and not past their end. */
+/** The notices Help shows: not dismissed and not past their end. */
 export function listNotices(now = Date.now()): BellNotice[] {
   const { installFailed, marks, notices } = getNoticesStore().store;
-  const all: Omit<BellNotice, "seen">[] = notices.filter(
-    (notice) => !notice.id.startsWith(STUCK_BUILD_PREFIX),
-  );
+  const all: Omit<BellNotice, "seen">[] = notices
+    .filter((notice) => !notice.id.startsWith(STUCK_BUILD_PREFIX))
+    .map((notice) => ({ ...notice, fromTeam: true }));
   if (installFailed && installFailed.from === app.getVersion()) {
     all.push(installFailedNotice(installFailed));
   }
@@ -277,7 +277,7 @@ const LAUNCHED_AT = new Date().toISOString();
 /**
  * The notice for programs the agent runs having no sandbox on macOS or Linux,
  * which the app makes itself while none holds them. Until the person decides,
- * it is critical: it toasts, stays until closed, and keeps the bell's dot
+ * it is critical: it toasts, stays until closed, and keeps the ?'s dot
  * red. Its id carries the reason, the choice and the build, so a dismissed
  * one comes back with the next update while the cause is still there.
  */
@@ -285,7 +285,7 @@ function sandboxOffNotice(
   off: Exclude<SandboxOff, "windows">,
 ): Omit<BellNotice, "seen"> {
   // Once the person chose to run the programs anyway there is nothing left
-  // to decide, so it stays in the bell without toasting again.
+  // to decide, so it stays in Help without toasting again.
   const allowed = getMachinePreferences().get("runProgramsWithoutSandbox");
   const copy = SANDBOX_OFF_COPY[allowed ? "allowed" : "refused"];
   return {
@@ -347,7 +347,7 @@ export function describeCondition(condition: Condition): {
  * The notice for a Claude or ChatGPT account signed out without the person
  * asking, which the app makes itself. Critical when new chats start on one of
  * its models, so it toasts and stays until closed, since nothing new can be
- * sent until it is fixed; otherwise a dot on the bell, for an account the
+ * sent until it is fixed; otherwise a dot on the ?, for an account the
  * person may not use any more. Its action lights the account's row in
  * Settings, where signing in again, signing out and every other provider are.
  *
@@ -422,7 +422,7 @@ export function noteSignedOut(
  * The notice for web pages in the browser running without Chromium's
  * sandbox, which the AppImage starts without where Linux blocks it. Nothing
  * in the app turns it back on, so it says where to get a build that has it,
- * toasts once per build and stays in the bell.
+ * toasts once per build and stays in Help.
  */
 function browserSandboxOffNotice(): Omit<BellNotice, "seen"> {
   return {
@@ -492,7 +492,7 @@ const STORAGE_SETTINGS: Partial<Record<NodeJS.Platform, string>> = {
 };
 
 /**
- * A disk the app writes to is low on space. Only a dot on the bell, never a
+ * A disk the app writes to is low on space. Only a dot on the ?, never a
  * toast: it says so once each time the disk runs low, and goes by itself once
  * there is room again. Its id carries when it ran low, so dismissing it holds
  * until then.
@@ -505,6 +505,11 @@ function diskLowNotice({
   const storage = STORAGE_SETTINGS[process.platform];
   return {
     ...(storage && { action: { label: "Manage Storage", url: storage } }),
+    ask: {
+      label: "Find what's taking up space",
+      prompt:
+        "My disk is almost full. Find what's taking up the most space on this computer and suggest what I could safely remove.",
+    },
     body: `${diskSizeText(free)} of ${diskSizeText(total)} is free. Chats can fail to save files until you free up space.`,
     id: `disk-low-${at}`,
     kind: "announcement",
@@ -631,7 +636,7 @@ export function dismissNotice(id: string) {
   mark([id], "dismissedAt");
 }
 
-/** Opening the bell has shown these, so their dot goes. */
+/** Help has shown these, so their dot goes. */
 export function markNoticesSeen(ids: string[]) {
   const { marks } = getNoticesStore().store;
   const unseen = ids.filter((id) => !marks[id]?.seenAt);

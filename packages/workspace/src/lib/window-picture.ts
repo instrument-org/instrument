@@ -29,10 +29,12 @@ import { type WorkspaceFsLayout } from "./workspace-fs-layout";
 
 /** Built-in pages with nothing on them an agent is kept from. Any other is blanked. */
 const SHOWN_PAGES: ReadonlySet<string> = new Set([
+  "instrument://screen/about",
   "instrument://screen/apps",
   "instrument://screen/bookmarks",
   "instrument://screen/browser",
   "instrument://screen/chats",
+  "instrument://screen/help",
   "instrument://screen/release-notes",
   "instrument://screen/shortcuts",
   "instrument://settings/about",

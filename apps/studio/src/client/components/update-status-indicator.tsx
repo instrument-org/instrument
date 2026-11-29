@@ -96,8 +96,9 @@ const BADGE_META = {
     label: "Checking",
     manualOnly: true,
   },
-  // An update that installs by itself shows once it has waited a day, or
-  // when the person asked (`showsReady` in create-app-updater.ts).
+  // Only for an update that can't install by itself (a Linux package): one
+  // that can is the ?'s dot and Help's card instead, once it has waited a
+  // day or the person asked (`showsReady` in create-app-updater.ts).
   downloaded: {
     className:
       "border-transparent bg-brand-600 text-brand-foreground hover:bg-brand-700",
@@ -141,6 +142,7 @@ export function UpdateStatusIndicator() {
     rpcClient.notices.live.stuckBuild.experimental_liveOptions(),
   );
   const { restart, restarting } = useRestartToUpdate(updateState?.type);
+  const installsUnattended = useInstallsUnattended();
   // A manual "up to date" result auto-hides after a beat so it's transient
   // feedback, not persistent chrome.
   const [dismissedNotAvailable, setDismissedNotAvailable] = useState(false);
@@ -195,7 +197,9 @@ export function UpdateStatusIndicator() {
   };
 
   // Hidden when: no badge for this status; a silent background poll of a
-  // manual-only status; or the auto-dismissed manual "up to date" pill.
+  // manual-only status; the auto-dismissed manual "up to date" pill; or a
+  // ready update that installs by itself, which the ?'s dot and Help's card
+  // say instead.
   const statusBadge: null | UpdateStatusBadgeState = showsAsRestarting(
     restarting,
     updateState?.type,
@@ -204,7 +208,8 @@ export function UpdateStatusIndicator() {
     : updateState &&
         badgeState &&
         !(BADGE_META[badgeState.type].manualOnly && !updateState.notifyUser) &&
-        !(dismissedNotAvailable && isManualNotAvailable)
+        !(dismissedNotAvailable && isManualNotAvailable) &&
+        !(badgeState.type === "downloaded" && installsUnattended)
       ? badgeState
       : null;
   // A stuck build shows only while the updater isn't on its way to a newer
@@ -542,7 +547,6 @@ function UpdateReadyCardBody({
   const { data: notes, isPending } = useQuery(notesQuery(version));
   const now = useMinuteClock();
   const asksForPassword = useInstallAsksForPassword();
-  const installsUnattended = useInstallsUnattended();
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-start gap-3">
@@ -588,11 +592,6 @@ function UpdateReadyCardBody({
       {asksForPassword && (
         <p className="text-xs text-muted-foreground">
           Your computer will ask for your password to install the update.
-        </p>
-      )}
-      {installsUnattended && !asksForPassword && (
-        <p className="text-xs text-muted-foreground">
-          {APP_NAME} installs this by itself the next time you step away.
         </p>
       )}
       <div className="flex items-center justify-between">

@@ -2,7 +2,6 @@
 // reaches them, no tab stands at it: a skill's address opens its folder in a
 // tab of its own, the way Files shows any folder.
 import { pageRequestAtom } from "@/client/atoms/page-requests";
-import { shortcutGuideModalAtom } from "@/client/atoms/shortcut-guide-modal";
 import { TabIdSchema } from "@/shared/tabs";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -30,7 +29,6 @@ const TAB = TabIdSchema.parse("tab");
 
 afterEach(() => {
   getDefaultStore().set(pageRequestAtom, null);
-  getDefaultStore().set(shortcutGuideModalAtom, null);
   showSkillFolder.mockReset();
   showProject.mockReset();
 });
@@ -69,13 +67,9 @@ describe("openLinkAddress", () => {
     expect(getDefaultStore().get(pageRequestAtom)).toBeNull();
   });
 
-  it("opens a named dialog over the window", () => {
-    expect(openLinkAddress("/screen/shortcuts")).toBeUndefined();
-    expect(getDefaultStore().get(shortcutGuideModalAtom)).toBe(true);
-  });
-
   it.each([
     ["a named screen with a route", "/screen/apps", "/apps"],
+    ["a page inside Help", "/screen/shortcuts", "/help/shortcuts"],
     ["a screen of the window's", "/files", "/files"],
     ["a chat", `/chats/${CHAT}`, `/chats/${CHAT}`],
   ])("answers the address a tab stands at for %s", (_case, href, at) => {

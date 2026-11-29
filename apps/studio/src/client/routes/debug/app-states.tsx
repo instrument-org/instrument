@@ -4,7 +4,7 @@ import { openSettings } from "@/client/atoms/settings-modal";
 import { openShortcutGuide } from "@/client/atoms/shortcut-guide-modal";
 import { Button } from "@/client/components/ui/button";
 import { Switch } from "@/client/components/ui/switch";
-import { showNoticeToast } from "@/client/components/window/notifications-bell";
+import { showNoticeToast } from "@/client/components/help/notices";
 import { rpcClient } from "@/client/rpc/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -38,8 +38,8 @@ function RouteComponent() {
   const { mutate: fillBell } = useMutation(
     rpcClient.debug.trigger.fillBell.mutationOptions(),
   );
-  // The bell's notices that pop up when they arrive, to show again at will:
-  // the bell itself shows each once, ever.
+  // The notices that pop up when they arrive, to show again at will: each
+  // toasts once, ever.
   const { data: notices = [] } = useQuery(
     rpcClient.notices.live.list.experimental_liveOptions(),
   );
@@ -150,7 +150,7 @@ function RouteComponent() {
         </StateSection>
         <StateSection title="Notifications">
           <StateRow
-            description="Puts one of every kind of notification in the bell. The sandbox shows as off until you restart the app."
+            description="Puts one of every kind of notification in Help. The sandbox shows as off until you restart the app."
             id="fill-bell"
           >
             <StateButton
@@ -165,13 +165,13 @@ function RouteComponent() {
           <DebugState id="notification-pop-ups">
             {loudNotices.length === 0 ? (
               <p className="px-4 py-3 text-[13px] text-muted-foreground">
-                The bell has nothing loud enough to pop up. Fill the bell to see
-                them here.
+                Help has nothing loud enough to pop up. Fill it to see them
+                here.
               </p>
             ) : (
               <>
                 <p className="px-4 py-3 text-[13px] text-muted-foreground">
-                  The bell pops each of these up only once. Show one again here.
+                  Each of these pops up only once. Show one again here.
                 </p>
                 {loudNotices.map((notice) => (
                   <Row key={notice.id} label={notice.title}>

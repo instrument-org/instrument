@@ -53,10 +53,10 @@ import {
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 
 import { GroupRowMenu, type GroupRowMenuActions } from "./group-row-menu";
-import { HelpMenu } from "./help-menu";
+import { HelpButton } from "./help-button";
 import { sidebarTopInset } from "./inbox-toggle";
 import { type Project } from "./chats";
-import { NotificationsBell } from "./notifications-bell";
+import { NoticeToasts } from "@/client/components/help/notices";
 import { WhatsNewCard } from "./whats-new-card";
 import { ProjectBanner } from "./project-banner";
 import { projectColor } from "./project-colors";
@@ -183,7 +183,7 @@ export function GroupSidebar({
   }
   const washProject = project ?? lastProject;
 
-  const { chatUpIn, setGroupOwn } = useWindowTabs();
+  const { setGroupOwn } = useWindowTabs();
   const listed = groupsInProject(open, project?.id, projects);
   const pinned = listed.filter((entry) => isPinnedGroup(entry));
   const rest = listed.filter((entry) => !isPinnedGroup(entry));
@@ -408,9 +408,7 @@ export function GroupSidebar({
         <WhatsNewCard />
         {/* The foot, the account, set off from the groups by its one line. */}
         <div className="flex shrink-0 flex-col border-t border-border/60">
-          <SidebarFoot
-            chatId={groupUp === undefined ? undefined : chatUpIn(groupUp)}
-          />
+          <SidebarFoot />
         </div>
       </div>
       <TabMenuAtPoint
@@ -1015,10 +1013,11 @@ function SidebarTop() {
 
 /**
  * The sidebar's foot: the person signed in, or Settings when nobody is,
- * either opening Settings; then the bell, History and Help. The space around them
- * moves the window, as the top row's does.
+ * either opening Settings; then History and Help, whose corner the window's
+ * notices toast from. The space around them moves the window, as the top
+ * row's does.
  */
-function SidebarFoot({ chatId }: { chatId: ChatId | undefined }) {
+function SidebarFoot() {
   const { data: user, isPending } = useLiveUser();
   return (
     <div className="relative flex h-11 shrink-0 items-center gap-1 pl-2 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]">
@@ -1054,9 +1053,9 @@ function SidebarFoot({ chatId }: { chatId: ChatId | undefined }) {
           )
         )}
       </button>
-      <NotificationsBell />
       <HistoryButton />
-      <HelpMenu chatId={chatId} />
+      <HelpButton />
+      <NoticeToasts />
     </div>
   );
 }

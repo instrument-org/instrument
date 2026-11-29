@@ -78,7 +78,6 @@ Each entry is the plan's title and the opening of its status.
 - [One owner for every tab](tab-service.md): The back history of a discarded page, the table of where opens land, and keeping a page a person entered something into are done.
 - [Testing the Instrument folder](testing-the-instrument-folder.md): Under way.
 - [Find a file anywhere on the computer by name, for the person and the agent](whole-computer-search.md): Built: steps 1 and 2, for Files only;
-- [Notices behind a bell in the window bar](window-notices.md): The bell is built (`NotificationsBell` in `WindowCorner`): problem reports (`4f94e0d72`), notices from the API (`1f62dc2af`), an update's result, a sandbox t...
 - [Windows sandbox: MXC behind `wrapNativeCommand`](windows-sandbox-mxc.md): Active.
 - [The workspace as a host every client attaches to](workspace-host-and-protocol.md): Proposed, nothing built (checked 2026-10-29: no host process, no protocol router, no command line).
 - [The workspace is a folder you pick; this machine keeps the rest](workspace-layout.md): Built and landed on main (through 17a6cf898).
@@ -114,6 +113,7 @@ Each entry is the plan's title and the opening of its status.
 - [File references resolve at click, and the folder watcher goes](file-references-without-a-watcher.md): Landed.
 - [The names in a visible file's front matter](front-matter-names.md): Built.
 - [One owner for each fact about a browser guest](guest-plumbing.md): Done.
+- [Help in place of the bell](help-page.md): Help is a built-in page at `/help` (`HelpPage` in `apps/studio/src/client/components/help/help-page.tsx`), opened by the ? at the sidebar's foot (`HelpButton...
 - [Honest browser context and an honest agent-browser proxy](honest-browser-context.md): Landed, all three steps.
 - [Making the image coordinate contract sound](image-read-coordinate-contract.md): Complete.
 - [Zooming into images to read fine detail](image-zoom-for-fine-detail.md): Complete.
@@ -176,6 +176,7 @@ Each entry is the plan's title and the opening of its status.
 - [Store tool-result media once, by content hash](tool-result-media-dedup.md): Overtaken by the chat records (`4a4af7b36`): a log keeps every `base64Data` in a tool part's output as a blob in the chat's `blobs/`, named by the SHA-256 of...
 - [Folders decoupled from tasks, writable in place](user-chosen-working-folder.md): Overtaken by 2.0's folder model;
 - [Wake on background job exit](wake-on-background-job-exit.md): Overtaken.
+- [Notices behind a bell in the window bar](window-notices.md): Superseded by Help, which replaced the bell with a ? at the sidebar's foot opening a page;
 
 ### Dropped
 

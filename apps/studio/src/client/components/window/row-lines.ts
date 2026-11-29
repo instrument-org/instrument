@@ -132,11 +132,13 @@ export function newTabLines(words: string | undefined): RowLines {
 
 /**
  * What a built-in page's second line says with no part of it open: the
- * place or view it starts at. Apps, Bookmarks, Extensions and What's new,
- * which start at no part, count what they have or name the version instead
- * (`useRowLines`), and a page that is never a tab says nothing.
+ * place or view it starts at. Apps, Bookmarks, Extensions and Help, which
+ * start at no part, count what they have or name the version instead
+ * (`useRowLines`), and a page that is never a tab of its own (the pages
+ * inside Help) says nothing.
  */
 export const PAGE_START_LINES = {
+  about: "",
   activity: "All",
   apps: "",
   browser: "",
@@ -144,6 +146,7 @@ export const PAGE_START_LINES = {
   bookmarks: "",
   extensions: "",
   files: "Home",
+  help: "",
   "release-notes": "",
   settings: "General",
   shortcuts: "",

@@ -75,7 +75,7 @@ Each stall line is followed, a minute apart at most, by the load line ([`load-no
 3. `main-freeze.json`: still there, and not held by a running process, means a session ended frozen. It is logged and removed, and handed on when it names the same process as `app.lock`.
 4. The minidumps written since the last start that reported any, logged by path.
 
-Once the app is ready (redacting a report needs the signed-in accounts), `recordEndedSession` turns that into one problem for the bell, or none:
+Once the app is ready (redacting a report needs the signed-in accounts), `recordEndedSession` turns that into one problem for Help, or none:
 
 | Last session                                   | Problem                                      | Kind and fingerprint                             |
 | ---------------------------------------------- | -------------------------------------------- | ------------------------------------------------ |
@@ -86,4 +86,4 @@ Once the app is ready (redacting a report needs the signed-in accounts), `record
 
 A freeze wins over a throw or a dump, because the freeze is what ended the session; its report says how long main was frozen, since when, and the CPU, and carries the recent exceptions without calling any of them the cause. In development, stopping the dev server ends every session without exiting, so only a freeze or a crash is recorded there, never the bare hang.
 
-Waiting problems are kept in `pending-problems.json`, one per fingerprint with a count, until the person sends or dismisses them from the bell, or until the next launch sends them when they turned on sending error reports automatically. The reports service knows four kinds (`crash`, `hang`, `error`, `feedback`) and groups reports into issues by fingerprint, so a freeze is a `hang` with a fingerprint of its own and needs nothing new from the service.
+Waiting problems are kept in `pending-problems.json`, one per fingerprint with a count, until the person sends or dismisses them from Help, or until the next launch sends them when they turned on sending error reports automatically. The reports service knows four kinds (`crash`, `hang`, `error`, `feedback`) and groups reports into issues by fingerprint, so a freeze is a `hang` with a fingerprint of its own and needs nothing new from the service.

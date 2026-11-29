@@ -18,6 +18,8 @@ export const BrowserExtensionSchema = z.object({
   icon: z.string().nullable(),
   id: z.string(),
   name: z.string(),
+  /** The line saying its main job does not work in the in-app browser, for one known not to. */
+  notWorking: z.string().nullable(),
   /** Whether its button is in the browser's row. */
   pinned: z.boolean(),
   /** Its features that will not work in the in-app browser, in a person's words. */

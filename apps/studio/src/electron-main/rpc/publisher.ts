@@ -56,8 +56,8 @@ interface PublisherEvents {
     kind: "add" | "allow-more" | "remove";
     lines: string[];
     name: string;
-    /** Its features that will not work in the in-app browser. */
-    unsupported: string[];
+    /** The line saying its main job does not work in the in-app browser, for one known not to. */
+    notWorking: null | string;
   };
   // A window answered the ask, so every other window's dialog closes.
   "browser.extension-install-answered": { askId: string };

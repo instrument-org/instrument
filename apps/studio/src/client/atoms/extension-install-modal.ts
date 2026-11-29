@@ -11,5 +11,5 @@ export const extensionInstallModalAtom = studioModalAtom<{
   kind: "add" | "allow-more" | "remove";
   lines: string[];
   name: string;
-  unsupported: string[];
+  notWorking: null | string;
 }>();

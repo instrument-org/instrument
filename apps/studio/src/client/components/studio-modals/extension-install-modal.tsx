@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/client/components/ui/dialog";
 import { useDeferredModalState } from "@/client/hooks/use-deferred-modal-state";
+import { NotWorkingNote } from "@/client/components/window/browser-extensions";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -20,7 +21,8 @@ import { useEffect } from "react";
  * The question before an extension is added or removed from the Chrome Web
  * Store's page, or when one asks to be allowed more, as Chrome's own: the
  * extension by icon and name, what it will be able to do in a person's
- * words, what of it does not work here, and Add, Remove or Allow beside
+ * words, a line when its main job is known not to work here, and Add,
+ * Remove or Allow beside
  * Cancel. Main asks every window; this one opens
  * on the ask, answers it, and closes when any window has.
  */
@@ -116,17 +118,10 @@ export function ExtensionInstallModal() {
                     ))}
                   </ul>
                 )}
-                {content.unsupported.length > 0 && (
-                  <>
-                    <DialogDescription className="mt-1">
-                      Some of its features don't work in {APP_NAME}:
-                    </DialogDescription>
-                    <ul className="list-disc space-y-1 pl-5 text-sm">
-                      {content.unsupported.map((feature) => (
-                        <li key={feature}>{feature}</li>
-                      ))}
-                    </ul>
-                  </>
+                {content.notWorking !== null && (
+                  <NotWorkingNote className="mt-1">
+                    {content.notWorking}
+                  </NotWorkingNote>
                 )}
               </div>
             </div>

@@ -66,7 +66,7 @@ import { answerDownloadCalls } from "./extension-download-calls";
 import { answerHistoryCalls } from "./extension-history-calls";
 import { answerIdentityCalls } from "./extension-identity";
 import { answerSidePanelCalls } from "./extension-side-panels";
-import { unsupportedFeatures } from "./extension-support";
+import { knownNotToWork, unsupportedFeatures } from "./extension-support";
 import {
   addVersion,
   chooseVersion,
@@ -463,7 +463,7 @@ function answerStorePage(guestSession: Session): void {
         kind: "remove",
         lines: [],
         name: installed.name,
-        unsupported: [],
+        notWorking: null,
       }))
     ) {
       return "user_cancelled";
@@ -800,7 +800,7 @@ async function confirmInstall(details: {
     kind: "add",
     lines: permissionLines(shown),
     name: details.localizedName,
-    unsupported: unsupportedFeatures(details.manifest),
+    notWorking: knownNotToWork(id),
   });
   if (!allowed) {
     return { action: "deny" };
@@ -884,7 +884,7 @@ async function confirmPermissions(
       kind: "allow-more",
       lines,
       name,
-      unsupported: [],
+      notWorking: null,
     });
     if (!allowed) {
       return false;
@@ -914,7 +914,7 @@ function askWindows(question: {
   kind: "add" | "allow-more" | "remove";
   lines: string[];
   name: string;
-  unsupported: string[];
+  notWorking: null | string;
 }): Promise<boolean> {
   const turn = lastAsk.then(
     () =>
@@ -982,6 +982,7 @@ export async function listBrowserExtensions(): Promise<BrowserExtension[]> {
         desktopApp: desktopAppOf(id),
         enabled: extension !== undefined,
         id,
+        notWorking: knownNotToWork(id),
         pinned: !unpinned.includes(id),
         unsupported: unsupportedFeatures(manifest),
         update: awaiting && {

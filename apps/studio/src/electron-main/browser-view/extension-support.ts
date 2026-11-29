@@ -64,6 +64,46 @@ const SupportManifestSchema = z.object({
     .catch([]),
 });
 
+const AD_BLOCKER_LINE =
+  "Ad blocking extensions can't block anything in Instrument yet. Instrument has ad blocking built in.";
+
+/**
+ * The extensions, by store id, whose main job is known not to work in the
+ * in-app browser, with the line said before one is added and on its row.
+ * Only a known list: a feature missing from a manifest's list of features is
+ * often one the extension barely uses, and saying so up front talks people
+ * out of an extension that works.
+ */
+const KNOWN_NOT_TO_WORK: Record<string, string> = {
+  // Ad and tracker blockers: their rules never run
+  // (docs/findings/extension-request-rules-never-run.md).
+  bgnkhhnnamicmpeenaelnjfhikgbkllg: AD_BLOCKER_LINE, // AdGuard AdBlocker
+  cfhdojbkjhnklbpkdaibdccddilifddb: AD_BLOCKER_LINE, // Adblock Plus
+  ddkjiahejlhfcafbddmgiahcphecmpfh: AD_BLOCKER_LINE, // uBlock Origin Lite
+  gighmmpiobklfepjocnamgkkbiglidom: AD_BLOCKER_LINE, // AdBlock
+  mlomiejdfkolichcflejclcbmpeaniij: AD_BLOCKER_LINE, // Ghostery
+  pkehgijcmpdhfbdbbnkijodmdjhbjlgp: AD_BLOCKER_LINE, // Privacy Badger
+};
+
+/**
+ * iCloud Passwords on macOS: Apple's helper is killed at launch unless the
+ * app starting it is a browser Apple lists or holds
+ * `com.apple.developer.web-browser.public-key-credential` (the helper's
+ * parent launch constraint), and Instrument is neither.
+ */
+const ICLOUD_PASSWORDS_ID = "pejdijmoenmkgeppbflobdenhhabjlaj";
+
+/** The line saying an extension's main job does not work in the in-app browser, for one known not to; null for the rest. */
+export function knownNotToWork(
+  extensionId: string,
+  platform: NodeJS.Platform = process.platform,
+): null | string {
+  if (extensionId === ICLOUD_PASSWORDS_ID && platform === "darwin") {
+    return "The Passwords app connects only to browsers Apple lists, so iCloud Passwords can't fill passwords in Instrument.";
+  }
+  return KNOWN_NOT_TO_WORK[extensionId] ?? null;
+}
+
 /** The features of an extension that will not work in the in-app browser, most noticeable first; empty when all of it should. */
 export function unsupportedFeatures(manifest: unknown): string[] {
   const parsed = SupportManifestSchema.catch({

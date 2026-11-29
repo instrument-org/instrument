@@ -1,7 +1,12 @@
 import { Button } from "@/client/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/client/components/ui/collapsible";
 import { Switch } from "@/client/components/ui/switch";
-import { APP_NAME } from "@instrument-org/shared";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { StorefrontIcon } from "@phosphor-icons/react/Storefront";
 import { useId } from "react";
 
@@ -11,6 +16,7 @@ import {
   ExtensionIcon,
   isRefused,
   NotConnectedSteps,
+  NotWorkingNote,
   useBrowserExtensions,
   useExtensionActions,
 } from "./browser-extensions";
@@ -18,7 +24,7 @@ import {
 /**
  * The Extensions screen, a window tab of its own the way Chrome's page is:
  * ad blocking, built in, and every extension the in-app browser runs, with its words, what of it does
- * not work here, what to do when
+ * not work here (its main job set apart, the rest folded), what to do when
  * its desktop app does not take this browser yet or an update asks for more,
  * whether it is on, whether its button is in the browser's row, and Remove; and the way to the Chrome Web Store.
  */
@@ -88,15 +94,14 @@ function ExtensionRow({ extension }: { extension: BrowserExtension }) {
             {extension.description}
           </p>
         )}
-        {extension.unsupported.length > 0 && (
-          <p className="mt-1.5 text-[13px] text-muted-foreground">
-            Doesn't work in {APP_NAME}:{" "}
-            {extension.unsupported
-              .map((feature, index) =>
-                index === 0 ? feature : feature.toLowerCase(),
-              )
-              .join(", ")}
-          </p>
+        {extension.notWorking !== null ? (
+          <NotWorkingNote className="mt-3">
+            {extension.notWorking}
+          </NotWorkingNote>
+        ) : (
+          extension.unsupported.length > 0 && (
+            <UnsupportedFeatures features={extension.unsupported} />
+          )
         )}
         {extension.update && (
           <div className="mt-3 rounded-lg bg-warning-500/10 px-3 py-2.5 text-[13px] ring-1 ring-warning-500/30">
@@ -183,5 +188,26 @@ function ExtensionRow({ extension }: { extension: BrowserExtension }) {
         }}
       />
     </div>
+  );
+}
+
+/** The features of an extension that don't work here, folded under one line so they don't read as the extension being broken. */
+function UnsupportedFeatures({ features }: { features: string[] }) {
+  return (
+    <Collapsible className="mt-1.5 text-[13px] text-muted-foreground">
+      <CollapsibleTrigger className="group flex items-center gap-1">
+        <CaretRightIcon className="size-3 transition-transform group-data-[state=open]:rotate-90" />
+        {features.length === 1
+          ? "1 feature not supported"
+          : `${features.length} features not supported`}
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <ul className="mt-1 list-disc space-y-0.5 pl-9">
+          {features.map((feature) => (
+            <li key={feature}>{feature}</li>
+          ))}
+        </ul>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { unsupportedFeatures } from "./extension-support";
+import { knownNotToWork, unsupportedFeatures } from "./extension-support";
 
 // The parts of real store manifests that decide the answer.
 const MANIFESTS = {
@@ -95,4 +95,25 @@ describe("unsupportedFeatures", () => {
       expect(unsupportedFeatures(manifest)).toEqual([]);
     },
   );
+});
+
+describe("knownNotToWork", () => {
+  it.each([
+    ["uBlock Origin Lite", "ddkjiahejlhfcafbddmgiahcphecmpfh", "darwin", true],
+    [
+      "iCloud Passwords on macOS",
+      "pejdijmoenmkgeppbflobdenhhabjlaj",
+      "darwin",
+      true,
+    ],
+    [
+      "iCloud Passwords on Windows",
+      "pejdijmoenmkgeppbflobdenhhabjlaj",
+      "win32",
+      false,
+    ],
+    ["1Password", "aeblfdkhhhdcdjpifhhbdiojplfjncoa", "darwin", false],
+  ] as const)("%s", (_name, id, platform, known) => {
+    expect(knownNotToWork(id, platform) !== null).toBe(known);
+  });
 });

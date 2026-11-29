@@ -9,7 +9,7 @@ import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { WindowContext } from "@/client/components/window/context";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import { toast } from "@/client/lib/toast";
-import { isLinux, isMacOS } from "@/client/lib/utils";
+import { cn, isLinux, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
   BROWSER_EXTENSIONS_SESSION,
@@ -22,6 +22,7 @@ import { SCREENS } from "@/shared/instrument-screens";
 import { APP_NAME } from "@instrument-org/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { PuzzlePieceIcon } from "@phosphor-icons/react/PuzzlePiece";
+import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { useContext, useEffect, useState } from "react";
 
 export type { BrowserExtension };
@@ -146,6 +147,27 @@ export function ExtensionIcon({
         `crx://extension-icon/${extension.id}/32/1?partition=${BROWSER_EXTENSIONS_SESSION}`
       }
     />
+  );
+}
+
+/** The line saying an extension's main job does not work here, set apart so it is read before the extension is added or kept. */
+export function NotWorkingNote({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-start gap-2 rounded-lg bg-warning-500/10 px-3 py-2.5 text-[13px] ring-1 ring-warning-500/30",
+        className,
+      )}
+    >
+      <WarningCircleIcon className="mt-0.5 size-4 shrink-0 text-warning-700 dark:text-warning-300" />
+      <p>{children}</p>
+    </div>
   );
 }
 

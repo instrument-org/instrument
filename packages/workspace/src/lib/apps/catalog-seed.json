@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-11-28T23:25:34.358Z",
-  "entriesHash": "ff4158e465983dc5",
+  "revision": "2026-11-29T02:11:13.466Z",
+  "entriesHash": "3a73f43235795c96",
   "entries": [
     {
       "slug": "activecampaign",
@@ -246,7 +246,7 @@
       "examples": [
         "Which actors have I run lately?",
         "Did any of my recent runs fail?",
-        "Find a scraper for Google Maps reviews"
+        "What does each of my actors do?"
       ]
     },
     {
@@ -313,9 +313,9 @@
       "name": "Apple Contacts",
       "tagline": "People from every account added to this Mac.",
       "examples": [
-        "What’s Maya’s phone number?",
+        "Which contacts are missing a phone number?",
         "Whose birthday is coming up?",
-        "Find everyone I know at Acme"
+        "Find contacts that look like duplicates"
       ],
       "description": "The Mac's own Contacts app, with every account added to it, iCloud and Google ones included. macOS asks once before Instrument reads your contacts.",
       "domain": "apple.com",
@@ -383,9 +383,8 @@
       "tier": "listed",
       "rank": 45,
       "examples": [
-        "Did I miss any texts today?",
-        "Summarize my unread messages",
-        "Who have I been texting most lately?"
+        "Send a text saying I’m running late",
+        "Send a quick thank-you text"
       ]
     },
     {
@@ -395,7 +394,7 @@
       "examples": [
         "What did I write down this week?",
         "Summarize my most recent note",
-        "Find notes with unfinished checklists"
+        "Start a note for today’s to-dos"
       ],
       "description": "The Mac's own Notes app, with the notes synced to this Mac, iCloud's included. macOS asks once before Instrument controls Notes.",
       "domain": "apple.com",
@@ -420,8 +419,8 @@
       "tagline": "Songs and playlists in this Mac's Music library.",
       "examples": [
         "What have I been listening to most this month?",
-        "Which songs are on my running playlist?",
-        "Find everything I have by Nina Simone"
+        "Which songs have I played the most?",
+        "What did I add to my library lately?"
       ],
       "description": "The Mac's own Music library, with its playlists, plays and ratings. macOS asks once before Instrument reads your music.",
       "domain": "apple.com",
@@ -446,9 +445,9 @@
       "name": "Apple Photos",
       "tagline": "Photos and videos in this Mac's library, iCloud Photos included.",
       "examples": [
-        "Find the photos from my trip to Lisbon",
+        "Find my photos from last weekend",
         "Which screenshots did I take this week?",
-        "Pull my favorite photos of the dog into a folder"
+        "Copy my favorite photos into a folder"
       ],
       "description": "The Mac's own Photos library, iCloud Photos included. macOS asks once before Instrument reads your photos, and again before it searches in Photos.",
       "domain": "apple.com",
@@ -619,7 +618,7 @@
       "tier": "listed",
       "rank": 189,
       "examples": [
-        "Find a gripping mystery for a road trip",
+        "What should I listen to next?",
         "What's on my wish list?",
         "Which books in my library haven't I started?"
       ]
@@ -848,8 +847,8 @@
       "category": "research",
       "tier": "listed",
       "examples": [
-        "What comes up on Google for best laptops?",
-        "What’s trending on Hacker News right now?",
+        "Search the web for reviews of something I want to buy",
+        "What’s trending online today?",
         "Search the web for today’s top tech news"
       ]
     },
@@ -880,9 +879,9 @@
       "category": "research",
       "tier": "listed",
       "examples": [
-        "What’s on the front page of Hacker News?",
+        "Check a website for what changed today",
         "Look up today’s top headlines",
-        "What movies are trending this week?"
+        "Find the opening hours of a place near me"
       ]
     },
     {
@@ -910,7 +909,7 @@
       "tier": "listed",
       "examples": [
         "What’s scheduled this week?",
-        "Draft a post about this",
+        "Draft a post for this week",
         "How did my last posts do?"
       ],
       "home": "https://publish.buffer.com",
@@ -1069,8 +1068,8 @@
       "category": "notes",
       "tier": "listed",
       "examples": [
-        "Add this to today’s daily note",
-        "Find my notes about hiring",
+        "Add a to-do to today’s daily note",
+        "Find my notes from last week",
         "What tasks are open?"
       ],
       "home": "https://app.capacities.io",
@@ -1123,7 +1122,7 @@
       "examples": [
         "Summarize my last meeting",
         "What action items do I have open?",
-        "What did we decide about pricing?"
+        "What did we decide in this week’s meetings?"
       ],
       "docsUrl": "https://circleback.ai/integrations/mcp"
     },
@@ -1388,7 +1387,7 @@
       "tier": "listed",
       "examples": [
         "What docs did I edit this week?",
-        "Summarize this doc",
+        "Summarize my most recent doc",
         "Add a row to my tracker"
       ],
       "aliases": ["superhuman docs"],
@@ -1557,9 +1556,9 @@
       "category": "ai",
       "tier": "listed",
       "examples": [
-        "Translate this email into German",
-        "Translate this document into Spanish",
-        "Rephrase this to sound more formal"
+        "Translate my latest email into English",
+        "Translate a document into another language",
+        "Make a message sound more formal"
       ],
       "home": "https://www.deepl.com/translator",
       "docsUrl": "https://developers.deepl.com/docs/mcp"
@@ -1626,7 +1625,7 @@
       "examples": [
         "What projects do I have?",
         "Remove the filler words from my latest recording",
-        "Make a short clip from this video"
+        "Make a short clip from my latest video"
       ],
       "home": "https://web.descript.com",
       "docsUrl": "https://help.descript.com/api-and-mcp/mcp-custom"
@@ -1815,7 +1814,7 @@
       "tier": "listed",
       "examples": [
         "What did I save this week?",
-        "Find my notes about the kitchen remodel",
+        "Find my notes from last month",
         "What tasks are due?"
       ],
       "home": "https://www.evernote.com/client/web",
@@ -1983,7 +1982,7 @@
       "tier": "listed",
       "examples": [
         "What’s unread today?",
-        "Draft a reply to the last email from Sam",
+        "Draft a reply to my latest email",
         "What’s on my calendar tomorrow?"
       ],
       "home": "https://app.fastmail.com"
@@ -2089,9 +2088,9 @@
       "rank": 80,
       "registryName": "io.github.firecrawl/firecrawl-mcp-server",
       "examples": [
-        "Find reviews of the best budget laptops",
+        "Find reviews of a product I’m looking at",
         "Get today’s top headlines from a news site",
-        "What’s new on Hacker News today?"
+        "Check a site I follow for anything new"
       ]
     },
     {
@@ -2227,9 +2226,9 @@
       "tier": "listed",
       "rank": 21,
       "examples": [
-        "Make a five-slide deck on the history of coffee",
-        "Make a one-page guide to houseplant care",
-        "Make a presentation about the solar system"
+        "Make a short deck from my notes",
+        "Make a one-page guide to a topic I’m learning",
+        "Make a presentation for my next meeting"
       ],
       "home": "https://gamma.app"
     },
@@ -2370,9 +2369,9 @@
       "tier": "listed",
       "registryName": "io.globalping/mcp",
       "examples": [
-        "How fast does github.com load worldwide?",
-        "Ping example.com from a few countries",
-        "Check how DNS resolves google.com worldwide"
+        "How fast does my site load around the world?",
+        "Ping my site from a few countries",
+        "Check how my domain resolves worldwide"
       ]
     },
     {
@@ -2585,9 +2584,9 @@
       "name": "Google Sheets",
       "tagline": "Spreadsheets, tabs, and cells.",
       "examples": [
-        "What are the totals in my budget sheet?",
-        "Add this week’s numbers to my tracker",
-        "Make a sheet from this list"
+        "Summarize my most recent sheet",
+        "What sheets did I edit this week?",
+        "Make a sheet to track my expenses"
       ],
       "description": "Google's spreadsheets. Reached through the Google Sheets API after you sign in with Google, or on the web.",
       "apiGuide": {
@@ -2634,8 +2633,8 @@
       "tagline": "Presentations, slides, and speaker notes.",
       "examples": [
         "Summarize my latest deck",
-        "Make a five-slide deck from these notes",
-        "What’s on the last slide of the quarterly review?"
+        "Make a five-slide deck from my notes",
+        "Which decks did I edit this week?"
       ],
       "description": "Google's presentations. Reached through the Google Slides API after you sign in with Google, or on the web.",
       "apiGuide": {
@@ -2954,7 +2953,7 @@
       "registryName": "co.huggingface/hf-mcp-server",
       "examples": [
         "Find a good model for summarizing text",
-        "What datasets are there for French speech?",
+        "What are the most popular datasets this week?",
         "What are the trending papers this week?"
       ]
     },
@@ -3055,8 +3054,8 @@
       "rank": 216,
       "examples": [
         "Which stores near me deliver today?",
-        "Make a grocery list for taco night",
-        "Is oat milk in stock nearby?"
+        "Make a grocery list for the week",
+        "Which stores have the fastest delivery right now?"
       ],
       "signIn": "https://www.instacart.com/login"
     },
@@ -3088,7 +3087,7 @@
       "examples": [
         "How is my portfolio doing today?",
         "What are my biggest positions right now?",
-        "What’s the current price of Apple stock?"
+        "How did my positions move today?"
       ]
     },
     {
@@ -3241,7 +3240,7 @@
       "tier": "listed",
       "examples": [
         "How did my last broadcast do?",
-        "Draft a newsletter from these notes",
+        "Draft my next newsletter",
         "How many subscribers joined this month?"
       ],
       "aliases": ["convertkit"],
@@ -3268,9 +3267,9 @@
       "tier": "listed",
       "rank": 76,
       "examples": [
-        "Find the cheapest flight to Paris next month",
+        "Find a cheap flight for next month",
         "What’s a cheap flight for a weekend getaway?",
-        "Are there direct flights to Tokyo?"
+        "Find direct flights from my nearest airport"
       ]
     },
     {
@@ -3331,7 +3330,7 @@
       "examples": [
         "Summarize my last meeting",
         "What action items came up this week?",
-        "Find where we talked about the budget"
+        "What came up in today’s meetings?"
       ],
       "home": "https://app.krisp.ai"
     },
@@ -4662,8 +4661,8 @@
       "tier": "listed",
       "examples": [
         "What did I bookmark this week?",
-        "Save this page to my recipes collection",
-        "Find my bookmarks about gardening"
+        "Find bookmarks I saved last month",
+        "Which collections have the most bookmarks?"
       ],
       "home": "https://app.raindrop.io",
       "docsUrl": "https://help.raindrop.io/integrations/mcp"
@@ -4755,8 +4754,8 @@
       "tier": "listed",
       "examples": [
         "What did I highlight this week?",
-        "Find my highlights about habits",
-        "Save this article to Reader"
+        "Which books have I highlighted most?",
+        "What’s unread in Reader?"
       ],
       "home": "https://readwise.io/dashboard",
       "docsUrl": "https://docs.readwise.io/tools/mcp"
@@ -4818,7 +4817,7 @@
       "category": "design",
       "tier": "listed",
       "examples": [
-        "Make an image of a fox reading a book",
+        "Make an image for a blog post",
         "Find a model that turns speech into text",
         "Which models are popular right now?"
       ]
@@ -4919,8 +4918,8 @@
       "tier": "listed",
       "examples": [
         "What did I write today?",
-        "Find my notes on this topic",
-        "Add this to today’s page"
+        "Find my notes from last week",
+        "Add a to-do to today’s page"
       ],
       "aliases": ["roam"]
     },
@@ -5232,9 +5231,9 @@
       "tier": "listed",
       "rank": 124,
       "examples": [
-        "How much traffic does wikipedia.org get?",
-        "Where does nytimes.com’s traffic come from?",
-        "Compare traffic for Netflix and YouTube"
+        "How much traffic does my site get?",
+        "Where does my site’s traffic come from?",
+        "Compare my site’s traffic with a competitor’s"
       ]
     },
     {
@@ -5257,8 +5256,8 @@
       "registryName": "com.skiplagged/mcp",
       "home": "https://skiplagged.com",
       "examples": [
-        "What are the cheapest flights to Tokyo?",
-        "Find a cheap hotel in New York this weekend",
+        "Where can I fly cheaply this weekend?",
+        "Find a cheap hotel for my next trip",
         "Where can I fly cheaply next month?"
       ]
     },
@@ -5336,8 +5335,8 @@
       "tier": "listed",
       "examples": [
         "What’s playing right now?",
-        "Turn the kitchen down a little",
-        "Group the living room and kitchen"
+        "Turn the music down a little",
+        "Play the same thing in every room"
       ],
       "docsUrl": "https://tech-blog.sonos.com/posts/sonos-27mcp/"
     },
@@ -5652,8 +5651,8 @@
       "tier": "listed",
       "examples": [
         "What did I note this week?",
-        "Find my notes on this project",
-        "Add this to my inbox"
+        "Find my notes from last week",
+        "What’s in my inbox?"
       ],
       "home": "https://home.tana.inc",
       "docsUrl": "https://tana.inc/learn/features/mcp"
@@ -5854,8 +5853,8 @@
       "tier": "listed",
       "examples": [
         "Summarize my last meeting",
-        "What did the customer ask for?",
-        "Find where we talked about launch"
+        "What action items came up this week?",
+        "What did I commit to in recent meetings?"
       ],
       "aliases": ["tldv"],
       "home": "https://tldv.io/app"
@@ -5958,8 +5957,8 @@
       "tier": "listed",
       "rank": 141,
       "examples": [
-        "Find a hotel in Rome for under $150 a night",
-        "Compare hotel prices in Chicago this weekend",
+        "Find a hotel under $150 a night for my next trip",
+        "Compare hotel prices for this weekend",
         "What are the best-rated beach hotels nearby?"
       ]
     },
@@ -6052,7 +6051,7 @@
       "tier": "listed",
       "examples": [
         "Find new jobs that fit my profile",
-        "Draft a proposal for this job",
+        "Which jobs are worth a proposal?",
         "What messages are waiting on me?"
       ],
       "docsUrl": "https://www.upwork.com/ai/mcp"
@@ -6237,8 +6236,8 @@
       "category": "files",
       "tier": "listed",
       "examples": [
-        "Send this folder as a link",
-        "Make a transfer link for this video"
+        "Send a folder as a link",
+        "Make a transfer link for a large file"
       ],
       "docsUrl": "https://wetransfer.com/mcp"
     },
@@ -6358,7 +6357,7 @@
       "tier": "listed",
       "examples": [
         "What are my latest posts?",
-        "Draft a post from these notes",
+        "Draft a new post",
         "Which drafts are unfinished?"
       ],
       "aliases": ["wordpress"],
@@ -6402,7 +6401,7 @@
       "name": "X",
       "tagline": "Posts, people, and threads.",
       "examples": [
-        "Search X for what people are saying about a launch",
+        "Search X for what people are saying about my company",
         "Read an X thread and sum it up",
         "Catch me up on my X bookmarks"
       ],

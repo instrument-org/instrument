@@ -87,6 +87,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [One permission decision, expressed four times](one-permission-decision-expressed-four-times.md): open.
 - [`agent-browser open` returned before the page had loaded](open-returns-before-the-page-loads.md): fixed and measured, 2026-09-21;
 - [What the orchestrator can reach, and whether attachment is the right shape for it](orchestrator-file-access-model.md): still open, checked 2026-10-02.
+- [Password manager extensions in the in-app browser](password-manager-extensions.md): open, checked 2026-11-29 on Electron 45.2.3 with `electron-chrome-extensions` 4.10 (patched), against each extension's store build of that day, signed out of...
 - [Preview.app cannot open the file types tasks mostly produce](preview-app-declares-no-text-types.md): closed.
 - [Masking the private dir stops the shell, not native interpreters](private-dir-masking-is-not-a-boundary.md): resolved by moving the records out.
 - [Prompt cache provider affinity and breakpoint gaps](prompt-cache-provider-affinity-and-breakpoints.md): still open, deliberately deferred, checked 2026-10-02.

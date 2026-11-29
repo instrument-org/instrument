@@ -120,6 +120,9 @@ let currentTab: WebContents | null = null;
  */
 let isAppActing = false;
 
+/** Each tab's guest registered with the extensions, by the target it shows, so a tab an extension selects can be shown. */
+const tabTargets = new WeakMap<WebContents, BrowserTargetId>();
+
 /** Runs the app's own change to the tabs the extensions see. */
 function asApp(act: () => void): void {
   const was = isAppActing;
@@ -226,16 +229,22 @@ export function enableBrowserExtensions(
     createTab: (details) => openTabAsked(details),
     createWindow: openWindowAsked,
     grantedPermissions: ({ id }) => extensionRecord(id)?.optional,
-    // Neither is carried out: the tab stays as the person left it.
+    // Not carried out: the tab stays open as the person left it.
     removeTab: (tab) => {
       if (!isAppActing && !tab.isDestroyed()) {
         log.info(`an extension asked to close a tab guest=${tab.id}`);
       }
     },
+    // An extension bringing up a tab (`tabs.update` with `active`, as
+    // Norton does from its button for its sign-in tab) shows it in its
+    // window, as Chrome does.
     selectTab: (tab) => {
-      if (!isAppActing) {
-        log.info(`an extension asked to select a tab guest=${tab.id}`);
+      const targetId = tabTargets.get(tab);
+      if (isAppActing || !targetId) {
+        return;
       }
+      log.info(`an extension selected a tab guest=${tab.id}`);
+      publisher.publish("browser.show-page", { targetId });
     },
     removeWindow: closeWindowAsked,
     requestPermissions: confirmPermissions,
@@ -1220,6 +1229,7 @@ export function registerExtensionTab(
     return noop;
   }
   asApp(() => extensions?.addTab(guest, window));
+  tabTargets.set(guest, targetId);
   asked?.take(guest, window);
   const tabs = extensionWindows.get(window);
   // A page in an extension's window may close itself, as its window could in

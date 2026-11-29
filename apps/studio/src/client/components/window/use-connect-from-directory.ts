@@ -28,40 +28,48 @@ export function useConnectFromDirectory() {
   const { ask, openScreen } = useWindow();
   const from = useGroupTab()?.id;
   const setSignInsDue = useSetAtom(signInsDueAtom);
-  const setUp = useMutation(
-    rpcClient.apps.setUp.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn't set up the app", { cause: error });
-      },
+  // Settled here rather than in `mutate`'s own callbacks, which never run
+  // once the pressed control is gone: a row offering a service leaves the
+  // list as soon as the app it set up is there, before the answer comes.
+  const setUp = useMutation({
+    mutationFn: async ({
+      another,
+      entry,
+    }: {
+      another: boolean;
+      entry: { name: string; slug: string };
+    }) => ({
+      another,
+      entry,
+      result: await rpcClient.apps.setUp.call({ slug: entry.slug }),
     }),
-  );
+    onError: (error) => {
+      toast.error("Couldn't set up the app", { cause: error });
+    },
+    onSuccess: ({ another, entry, result }) => {
+      if (result.kind === "set-up") {
+        if (result.signsIn) {
+          setSignInsDue((current) =>
+            new Map(current).set(result.slug, "external"),
+          );
+        }
+        openScreen(`/apps/${result.slug}`);
+      } else {
+        ask(
+          another
+            ? `Connect another ${appMentionToken(entry)} account`
+            : `Connect ${appMentionToken(entry)}`,
+          { from },
+        );
+      }
+    },
+  });
   return {
     connect: (
       entry: { name: string; slug: string },
       { another = false }: { another?: boolean } = {},
     ) => {
-      setUp.mutate(
-        { slug: entry.slug },
-        {
-          onSuccess: (result) => {
-            if (result.kind === "set-up") {
-              if (result.signsIn) {
-                setSignInsDue((current) =>
-                  new Map(current).set(result.slug, "external"),
-                );
-              }
-              openScreen(`/apps/${result.slug}`);
-            } else {
-              ask(
-                another
-                  ? `Connect another ${appMentionToken(entry)} account`
-                  : `Connect ${appMentionToken(entry)}`,
-                { from },
-              );
-            }
-          },
-        },
-      );
+      setUp.mutate({ another, entry });
     },
     isConnecting: setUp.isPending,
   };

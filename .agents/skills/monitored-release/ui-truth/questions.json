@@ -111,15 +111,15 @@
   {
     "id": 8,
     "question": "I bookmarked a page but there's no bookmarks bar when I'm on a website. How do I make it show all the time?",
-    "answer": "The bar is off by default and then shows only on a new tab. Turn it on with ⇧⌘B, View › Show Bookmarks Bar, or right-click the bar on a new tab › Show Bookmarks Bar (the ⋮ › Bookmarks submenu also has it, and Instrument can be asked to). Any one way is correct.",
+    "answer": "The bar is off by default and then shows only on a new tab. Turn it on with View › Show Bookmarks Bar, or right-click the bar on a new tab › Show Bookmarks Bar (the ⋮ › Bookmarks submenu also has it, and Instrument can be asked to). Any one way is correct. ⇧⌘B toggles the side panel, not the bar.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/bookmark-menu.tsx",
         "text": "Show Bookmarks Bar"
       },
       {
-        "file": "apps/studio/src/client/components/window/bookmarks-submenu.tsx",
-        "text": "toggleBookmarksBar"
+        "file": "apps/studio/src/electron-main/menus/app-window.ts",
+        "text": "label: \"Show Bookmarks Bar\""
       },
       {
         "file": "apps/studio/src/electron-main/stores/workspace/preferences.ts",

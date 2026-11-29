@@ -23,13 +23,6 @@
       "ports": [422]
     },
     {
-      "name": "python3 worker",
-      "pulls": [
-        { "number": 424, "commit": "760ca23baa1519cbb783008d1139325ca9ce0591" },
-        { "number": 425, "commit": "0a0555e87c01654100225eb36be75b18b0a6288a" }
-      ]
-    },
-    {
       "name": "stdinConnected",
       "diff": "stdin-connected-3.6.0.diff",
       "ports": [448]
@@ -54,21 +47,9 @@
       ]
     },
     {
-      "name": "worker exit",
-      "pulls": [
-        { "number": 501, "commit": "32321fa6e1808c3f89b463402c5d543d78e253df" }
-      ]
-    },
-    {
       "name": "rmdir",
       "pulls": [
         { "number": 527, "commit": "056504a6923f8dab1b059cc60df6d0d7490d661f" }
-      ]
-    },
-    {
-      "name": "pathlib glob",
-      "pulls": [
-        { "number": 544, "commit": "da2e87cf2c0428fb0b0989e218ccdec477046dbf" }
       ]
     },
     {

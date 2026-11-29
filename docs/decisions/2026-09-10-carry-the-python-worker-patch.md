@@ -1,6 +1,6 @@
 # Carry the just-bash python worker fixes as a local patch until they are released
 
-> The #423 piece is retired: just-bash 3.6.0 ships #444, the same pin with `/usr/bin/python3` as the name. #424 and #425 are still carried. See [just-bash-upstream.md](../architecture/just-bash-upstream.md).
+> The #423 piece is retired: just-bash 3.6.0 ships #444, the same pin with `/usr/bin/python3` as the name. #424 and #425 are retired too: the shell registers no `python3` since `python` runs natively ([2026-10-12-python-and-node-run-native.md](2026-10-12-python-and-node-run-native.md)). See [just-bash-upstream.md](../architecture/just-bash-upstream.md).
 
 Date: 2026-09-10
 

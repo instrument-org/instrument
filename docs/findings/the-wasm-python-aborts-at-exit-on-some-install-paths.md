@@ -1,6 +1,6 @@
 # The WASM Python aborts at exit on some install paths
 
-**Status:** moot. The agent's `python` runs the native interpreter since fe20e54a7, so the shell registers no WASM `python3`, and the program-name pin that stopped the abort shipped upstream as #444 in `just-bash@3.6.0`, which we install. #424 (the errnos) and #425 (the tracebacks) are still carried as the inert `python3 worker` part of `patches/just-bash-sources/sources.json` until the next rebuild ([just-bash-upstream.md](../architecture/just-bash-upstream.md)); `create-bash-env-python.test.ts` is gone. Checked 2026-10-29. Found on `just-bash@3.4.1` (vendored CPython 3.13.2, Emscripten) while wiring the sandboxed `python`; the body describes that build.
+**Status:** moot. The agent's `python` runs the native interpreter since fe20e54a7, so the shell registers no WASM `python3`, and the program-name pin that stopped the abort shipped upstream as #444 in `just-bash@3.6.0`, which we install. #424 (the errnos) and #425 (the tracebacks) are no longer carried, with the rest of the parts that changed only that runtime ([just-bash-upstream.md](../architecture/just-bash-upstream.md)); `create-bash-env-python.test.ts` is gone. Checked 2026-10-29. Found on `just-bash@3.4.1` (vendored CPython 3.13.2, Emscripten) while wiring the sandboxed `python`; the body describes that build.
 
 Every `python3` run in this repository exited 1, including `python3 -c "print('hi')"`, with the right stdout followed by:
 

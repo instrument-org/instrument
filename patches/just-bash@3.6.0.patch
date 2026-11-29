@@ -1,6 +1,6 @@
 diff --git a/dist/Bash.d.ts b/dist/Bash.d.ts
 index a9d8caea5acec2c204933ec78b8f4f93cb78425f..84e631338067b0d57b917b891dcff1f326e7f6d5 100644
---- a/dist/Bash.d.ts
+--- a/dist/Bash.d.ts	
 +++ b/dist/Bash.d.ts
 @@ -15,7 +15,7 @@ import { type ExecutionLimitProfile, type ExecutionLimits } from "./limits.js";
  import { type NetworkConfig, type SecureFetch } from "./network/index.js";
@@ -92,7 +92,7 @@ index a9d8caea5acec2c204933ec78b8f4f93cb78425f..84e631338067b0d57b917b891dcff1f3
      private state;
 diff --git a/dist/bundle/chunks/base64-QPSYZAAJ.js b/dist/bundle/chunks/base64-QPSYZAAJ.js
 index 1f63c4fc18be3e84b2cb83b73b14956a22b89533..4befa80084aeaf844f1e826192d02af7221a61ff 100644
---- a/dist/bundle/chunks/base64-QPSYZAAJ.js
+--- a/dist/bundle/chunks/base64-QPSYZAAJ.js	
 +++ b/dist/bundle/chunks/base64-QPSYZAAJ.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -100,7 +100,7 @@ index 1f63c4fc18be3e84b2cb83b73b14956a22b89533..4befa80084aeaf844f1e826192d02af7
 +import{a,b}from"./chunk-65LVAUWW.js";import"./chunk-CHHWTPDH.js";import"./chunk-U7UNEMLJ.js";import"./chunk-CBM6J4AL.js";import"./chunk-STHBFACM.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{a as base64Command,b as flagsForFuzzing};
 diff --git a/dist/bundle/chunks/cat-54BXBS6X.js b/dist/bundle/chunks/cat-54BXBS6X.js
 index 95c941dc01e34c889ebc180b043fbd97f2daf2f4..1992a1bef60d8dd08e8439d3d0d100a7e001e153 100644
---- a/dist/bundle/chunks/cat-54BXBS6X.js
+--- a/dist/bundle/chunks/cat-54BXBS6X.js	
 +++ b/dist/bundle/chunks/cat-54BXBS6X.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -108,7 +108,7 @@ index 95c941dc01e34c889ebc180b043fbd97f2daf2f4..1992a1bef60d8dd08e8439d3d0d100a7
 +import{a,b}from"./chunk-MHDZERK4.js";import"./chunk-CHHWTPDH.js";import"./chunk-U7UNEMLJ.js";import"./chunk-CBM6J4AL.js";import"./chunk-STHBFACM.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{a as catCommand,b as flagsForFuzzing};
 diff --git a/dist/bundle/chunks/chunk-2KNTH3KH.js b/dist/bundle/chunks/chunk-2KNTH3KH.js
 index 0ad611547e4f6ff9e898d15f82e67a8b9d9df8cc..eb8bbcb41ec9fa5de5513327aed6aae9d4ea6054 100644
---- a/dist/bundle/chunks/chunk-2KNTH3KH.js
+--- a/dist/bundle/chunks/chunk-2KNTH3KH.js	
 +++ b/dist/bundle/chunks/chunk-2KNTH3KH.js
 @@ -1,9 +1,9 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -130,7 +130,7 @@ index 0ad611547e4f6ff9e898d15f82e67a8b9d9df8cc..eb8bbcb41ec9fa5de5513327aed6aae9
 +`}return{stdout:h,stderr:"",exitCode:g}}}}export{N as a};
 diff --git a/dist/bundle/chunks/chunk-3HDTNUL3.js b/dist/bundle/chunks/chunk-3HDTNUL3.js
 index 0b5c67069a993d414b5b4b8f44a826d38a286570..fdf3696ac810e990c90b97e952fb4f35c88345ab 100644
---- a/dist/bundle/chunks/chunk-3HDTNUL3.js
+--- a/dist/bundle/chunks/chunk-3HDTNUL3.js	
 +++ b/dist/bundle/chunks/chunk-3HDTNUL3.js
 @@ -1,5 +1,5 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -141,7 +141,7 @@ index 0b5c67069a993d414b5b4b8f44a826d38a286570..fdf3696ac810e990c90b97e952fb4f35
  `,exitCode:1});if(!t.dryRun){let f=p.lastIndexOf("/"),h=r.fs.resolvePath(r.cwd,f===-1?".":p.slice(0,f)||"/");try{if(!(await r.fs.stat(h)).isDirectory)return m("Not a directory")}catch{return m("No such file or directory")}}for(let f=0;f<R;f++){let h=`${P}${W(l.xCount)}${l.suffix}`,y=r.fs.resolvePath(r.cwd,h);try{if(t.dryRun){if(await z(r,y))continue}else await M(r.fs,y,{mode:t.directory?C:O,directory:t.directory})}catch(T){if(k(T,"EEXIST"))continue;return m(x(g(T)))}return{stdout:`${h}
 diff --git a/dist/bundle/chunks/chunk-4AKAIZPW.js b/dist/bundle/chunks/chunk-4AKAIZPW.js
 index a55347f1c9223d05b8598b45c9893620daf954ee..b2a1fed8703b06b72542b62b8596dcda2e57f09d 100644
---- a/dist/bundle/chunks/chunk-4AKAIZPW.js
+--- a/dist/bundle/chunks/chunk-4AKAIZPW.js	
 +++ b/dist/bundle/chunks/chunk-4AKAIZPW.js
 @@ -1,15 +1,15 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -172,7 +172,7 @@ index a55347f1c9223d05b8598b45c9893620daf954ee..b2a1fed8703b06b72542b62b8596dcda
 +`,r+=2;break;case"t":n+="	",r+=2;break;case"r":n+="\r",r+=2;break;case"\\":n+="\\",r+=2;break;case"a":n+="\x07",r+=2;break;case"b":n+="\b",r+=2;break;case"f":n+="\f",r+=2;break;case"v":n+="\v",r+=2;break;case"c":return{value:n,stopped:!0};case"x":{let i=[],t=r;for(;t+1<e.length&&e[t]==="\\"&&e[t+1]==="x";){let s="",a=t+2;for(;a<e.length&&a<t+4&&/[0-9a-fA-F]/.test(e[a]);)s+=e[a],a++;if(s)i.push(parseInt(s,16)),t=a;else break}i.length>0?(n+=Q(i),r=t):(n+="\\x",r+=2);break}case"u":{let i="",t=r+2;for(;t<e.length&&t<r+6&&/[0-9a-fA-F]/.test(e[t]);)i+=e[t],t++;i?(n+=String.fromCodePoint(parseInt(i,16)),r=t):(n+="\\u",r+=2);break}case"0":{let i="",t=r+2;for(;t<e.length&&t<r+5&&/[0-7]/.test(e[t]);)i+=e[t],t++;i?n+=d(parseInt(i,8)&255):n+="\0",r=t;break}case"1":case"2":case"3":case"4":case"5":case"6":case"7":{let i="",t=r+1;for(;t<e.length&&t<r+4&&/[0-7]/.test(e[t]);)i+=e[t],t++;n+=d(parseInt(i,8)&255),r=t;break}default:n+=e[r],r++}else n+=e[r],r++;return{value:n,stopped:!1}}var he={name:"printf",flags:[{flag:"-v",type:"value",valueHint:"string"}],stdinType:"none",needsArgs:!0};export{pe as a,he as b};
 diff --git a/dist/bundle/chunks/chunk-4IMUNIUJ.js b/dist/bundle/chunks/chunk-4IMUNIUJ.js
 index 4acce416843652c2ec2acd79230f4d4bdea4b342..d927dc9afd351827031c8e495edf769b2cbf7e73 100644
---- a/dist/bundle/chunks/chunk-4IMUNIUJ.js
+--- a/dist/bundle/chunks/chunk-4IMUNIUJ.js	
 +++ b/dist/bundle/chunks/chunk-4IMUNIUJ.js
 @@ -1,21 +1,22 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -213,7 +213,7 @@ index 4acce416843652c2ec2acd79230f4d4bdea4b342..d927dc9afd351827031c8e495edf769b
 +`).replace(/\\r/g,"\r").replace(/\\b/g,"\b").replace(/\\f/g,"\f").replace(/\\a/g,"\x07").replace(/\\v/g,"\v").replace(/\\\\/g,"\\")}function je(e){if(e===" ")return O("\\s+");if(/[[\](){}.*+?^$|\\]/.test(e))try{return O(e)}catch{return O(qe(e))}return O(qe(e))}function qe(e){return e.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}var yi={name:"awk",flags:[{flag:"-F",type:"value",valueHint:"delimiter"},{flag:"-v",type:"value",valueHint:"string"}],stdinType:"text",needsArgs:!0};export{Ni as a,yi as b};
 diff --git a/dist/bundle/chunks/chunk-5BMPT6SF.js b/dist/bundle/chunks/chunk-5BMPT6SF.js
 index 8f217f105750d85fbc9fe2b1d825635434136efd..3720a0d2232c62771a3069a1502191bb86ca1949 100644
---- a/dist/bundle/chunks/chunk-5BMPT6SF.js
+--- a/dist/bundle/chunks/chunk-5BMPT6SF.js	
 +++ b/dist/bundle/chunks/chunk-5BMPT6SF.js
 @@ -1,19 +1,21 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -257,7 +257,7 @@ index 8f217f105750d85fbc9fe2b1d825635434136efd..3720a0d2232c62771a3069a1502191bb
 +`);let m=await V(k,e,s,r,c,i,a,!1,l,u,v,F,!0,d,A+1,w);m!==0&&(P=m)}return P}var he={name:"ls",flags:[{flag:"-a",type:"boolean"},{flag:"-A",type:"boolean"},{flag:"-l",type:"boolean"},{flag:"-h",type:"boolean"},{flag:"-R",type:"boolean"},{flag:"-r",type:"boolean"},{flag:"-S",type:"boolean"},{flag:"-F",type:"boolean"},{flag:"-d",type:"boolean"},{flag:"-t",type:"boolean"},{flag:"-1",type:"boolean"}],needsFiles:!0};export{me as a,he as b};
 diff --git a/dist/bundle/chunks/chunk-5QWGR2WA.js b/dist/bundle/chunks/chunk-5QWGR2WA.js
 index 4e713259a6cc4360182c5234b3a209e73729c087..6c130916f34853eddeb7cdfc6fa494cf0338a467 100644
---- a/dist/bundle/chunks/chunk-5QWGR2WA.js
+--- a/dist/bundle/chunks/chunk-5QWGR2WA.js	
 +++ b/dist/bundle/chunks/chunk-5QWGR2WA.js
 @@ -1,21 +1,21 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -299,7 +299,7 @@ index 4e713259a6cc4360182c5234b3a209e73729c087..6c130916f34853eddeb7cdfc6fa494cf
  `}}return{exitCode:0,stdout:"",stderr:""}}finally{p?.release()}}},Y={name:"split",flags:[{flag:"-l",type:"value",valueHint:"number"},{flag:"-b",type:"value",valueHint:"string"},{flag:"-n",type:"value",valueHint:"number"},{flag:"-d",type:"boolean"},{flag:"-a",type:"value",valueHint:"number"}],needsFiles:!0};export{Z as a,Y as b};
 diff --git a/dist/bundle/chunks/chunk-5UTZMNI5.js b/dist/bundle/chunks/chunk-5UTZMNI5.js
 index 105275139a7622ccaf9ca5b7646ae7f57096b083..8c4a7f3f83b416b4e95a344377498ce27c362e27 100644
---- a/dist/bundle/chunks/chunk-5UTZMNI5.js
+--- a/dist/bundle/chunks/chunk-5UTZMNI5.js	
 +++ b/dist/bundle/chunks/chunk-5UTZMNI5.js
 @@ -1,6 +1,6 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -400,7 +400,7 @@ index 105275139a7622ccaf9ca5b7646ae7f57096b083..8c4a7f3f83b416b4e95a344377498ce2
 +`,exitCode:2}}}return n.create?Jt(t,n,o):n.append?Vt(t,n,o):n.update?Qt(t,n,o):n.extract?er(t,n,o):tr(t,n,o)}},kr={name:"tar",flags:[{flag:"-c",type:"boolean"},{flag:"-x",type:"boolean"},{flag:"-t",type:"boolean"},{flag:"-f",type:"value",valueHint:"path"},{flag:"-z",type:"boolean"},{flag:"-j",type:"boolean"},{flag:"-v",type:"boolean"},{flag:"-C",type:"value",valueHint:"path"},{flag:"--strip-components",type:"value",valueHint:"number"},{flag:"--exclude",type:"value",valueHint:"pattern"}],needsArgs:!0};export{vr as a,kr as b};
 diff --git a/dist/bundle/chunks/chunk-65LVAUWW.js b/dist/bundle/chunks/chunk-65LVAUWW.js
 index 60198676f30c49cd4b914cdc475b7b6711b01aa8..08c99c50f8742b32ee5bf9add71e8b5c8509e4c7 100644
---- a/dist/bundle/chunks/chunk-65LVAUWW.js
+--- a/dist/bundle/chunks/chunk-65LVAUWW.js	
 +++ b/dist/bundle/chunks/chunk-65LVAUWW.js
 @@ -1,7 +1,7 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -418,7 +418,7 @@ index 60198676f30c49cd4b914cdc475b7b6711b01aa8..08c99c50f8742b32ee5bf9add71e8b5c
 +`,exitCode:1}}}},j={name:"base64",flags:[{flag:"-d",type:"boolean"},{flag:"-w",type:"value",valueHint:"number"}],stdinType:"text",needsFiles:!0};export{W as a,j as b};
 diff --git a/dist/bundle/chunks/chunk-6D3WD6YU.js b/dist/bundle/chunks/chunk-6D3WD6YU.js
 index 43a723912713be0adc0972f4d01f2d9b9d215731..f72bd91abc9537eaf6368c38405bb00bf40c7107 100644
---- a/dist/bundle/chunks/chunk-6D3WD6YU.js
+--- a/dist/bundle/chunks/chunk-6D3WD6YU.js	
 +++ b/dist/bundle/chunks/chunk-6D3WD6YU.js
 @@ -1,3 +1,3 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -428,7 +428,7 @@ index 43a723912713be0adc0972f4d01f2d9b9d215731..f72bd91abc9537eaf6368c38405bb00b
 +`,n+=2;break;case"t":t+="	",n+=2;break;case"r":t+="\r",n+=2;break;case"\\":t+="\\",n+=2;break;case"a":t+="\x07",n+=2;break;case"b":t+="\b",n+=2;break;case"f":t+="\f",n+=2;break;case"v":t+="\v",n+=2;break;case"e":case"E":t+="\x1B",n+=2;break;case"0":case"1":case"2":case"3":case"4":case"5":case"6":case"7":{let a="",r=n+1;for(;r<e.length&&r<n+4&&/[0-7]/.test(e[r]);)a+=e[r],r++;t+=i(parseInt(a,8)),n=r;break}case"x":{let a=[],r=n;for(;r+3<e.length&&e[r]==="\\"&&e[r+1]==="x"&&/[0-9a-fA-F]{2}/.test(e.slice(r+2,r+4));)a.push(parseInt(e.slice(r+2,r+4),16)),r+=4;if(a.length>0){try{let d=new TextDecoder("utf-8",{fatal:!0});t+=d.decode(new Uint8Array(a))}catch{for(let d of a)t+=i(d)}n=r}else t+=e[n],n++;break}case"u":{let a="",r=n+2;for(;r<e.length&&r<n+6&&/[0-9a-fA-F]/.test(e[r]);)a+=e[r],r++;a?(t+=String.fromCodePoint(parseInt(a,16)),n=r):(t+="\\u",n+=2);break}case"U":{let a="",r=n+2;for(;r<e.length&&r<n+10&&/[0-9a-fA-F]/.test(e[r]);)a+=e[r],r++;a?(t+=String.fromCodePoint(parseInt(a,16)),n=r):(t+="\\U",n+=2);break}default:t+=e[n],n++}else t+=e[n],n++;return t}export{p as a,E as b,h as c,y as d,F as e,S as f};
 diff --git a/dist/bundle/chunks/chunk-6R4OQQWP.js b/dist/bundle/chunks/chunk-6R4OQQWP.js
 index d52480db98f497e78ca82b51403586fa31ce56fa..d225bef89ed3531609498bdd1237d6ea2fbe0e7f 100644
---- a/dist/bundle/chunks/chunk-6R4OQQWP.js
+--- a/dist/bundle/chunks/chunk-6R4OQQWP.js	
 +++ b/dist/bundle/chunks/chunk-6R4OQQWP.js
 @@ -1,5 +1,5 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -449,7 +449,7 @@ index d52480db98f497e78ca82b51403586fa31ce56fa..d225bef89ed3531609498bdd1237d6ea
  `:"";if(e.outputFile){let c=r.fs.resolvePath(r.cwd,e.outputFile);return await r.fs.writeFile(c,o),{stdout:"",stderr:"",exitCode:0}}return{stdout:o,stderr:"",exitCode:0}}},Y={name:"sort",flags:[{flag:"-r",type:"boolean"},{flag:"-n",type:"boolean"},{flag:"-u",type:"boolean"},{flag:"-f",type:"boolean"},{flag:"-h",type:"boolean"},{flag:"-V",type:"boolean"},{flag:"-d",type:"boolean"},{flag:"-M",type:"boolean"},{flag:"-b",type:"boolean"},{flag:"-s",type:"boolean"},{flag:"-c",type:"boolean"},{flag:"-k",type:"value",valueHint:"string"},{flag:"-t",type:"value",valueHint:"delimiter"},{flag:"-o",type:"value",valueHint:"path"}],stdinType:"text",needsFiles:!0};export{R as a,Y as b};
 diff --git a/dist/bundle/chunks/chunk-7AISL3XV.js b/dist/bundle/chunks/chunk-7AISL3XV.js
 index b4cae13df6e635013d2c6959a4dffa95d73c551a..469cfc1fb42e3537dd4feaf2dab370c2ae31667b 100644
---- a/dist/bundle/chunks/chunk-7AISL3XV.js
+--- a/dist/bundle/chunks/chunk-7AISL3XV.js	
 +++ b/dist/bundle/chunks/chunk-7AISL3XV.js
 @@ -1,12 +1,12 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -477,7 +477,7 @@ index b4cae13df6e635013d2c6959a4dffa95d73c551a..469cfc1fb42e3537dd4feaf2dab370c2
 +`}}}catch{}return e}var I={name:"tree",flags:[{flag:"-a",type:"boolean"},{flag:"-d",type:"boolean"},{flag:"-f",type:"boolean"},{flag:"-L",type:"value",valueHint:"number"}],needsFiles:!0};export{L as a,I as b};
 diff --git a/dist/bundle/chunks/chunk-B5Z5HTFY.js b/dist/bundle/chunks/chunk-B5Z5HTFY.js
 index 29dbfa5b603345edba1320665be2cd165a2cf519..557f0d3d7ec09b571d92357cf9ac495af1a9d5ba 100644
---- a/dist/bundle/chunks/chunk-B5Z5HTFY.js
+--- a/dist/bundle/chunks/chunk-B5Z5HTFY.js	
 +++ b/dist/bundle/chunks/chunk-B5Z5HTFY.js
 @@ -1,5 +1,5 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -488,7 +488,7 @@ index 29dbfa5b603345edba1320665be2cd165a2cf519..557f0d3d7ec09b571d92357cf9ac495a
  `};n.printUnpairable.add(o),t+=2}else if(e.match(/^-a[12]$/))n.printUnpairable.add(Number.parseInt(e[2],10)),t++;else if(e==="-v"&&t+1<i.length){let o=Number.parseInt(i[t+1],10);if(o!==1&&o!==2)return{exitCode:1,stdout:"",stderr:`join: invalid file number: '${i[t+1]}'
 diff --git a/dist/bundle/chunks/chunk-BM3X75NC.js b/dist/bundle/chunks/chunk-BM3X75NC.js
 index 5b23178bd2dba5baa6b224c6e0a6a2909da0357f..fef0a76bbc06219f487dfffb04d97e23237f5c0b 100644
---- a/dist/bundle/chunks/chunk-BM3X75NC.js
+--- a/dist/bundle/chunks/chunk-BM3X75NC.js	
 +++ b/dist/bundle/chunks/chunk-BM3X75NC.js
 @@ -1,5 +1,5 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -499,7 +499,7 @@ index 5b23178bd2dba5baa6b224c6e0a6a2909da0357f..fef0a76bbc06219f487dfffb04d97e23
  `)?`"${e.replace(/"/g,'""')}"`:e}function F(e){return e.toPrecision(17).replace(/\.?0+$/,"")}function ee(e){return e===null?"null":typeof e=="number"?Number.isInteger(e)?String(e):F(e):JSON.stringify(e)}function te(e,t){return t.length===0?"":`[${t.map(n=>`{${e.map((o,a)=>`${JSON.stringify(o)}:${ee(n[a])}`).join(",")}}`).join(`,
 diff --git a/dist/bundle/chunks/chunk-CBM6J4AL.js b/dist/bundle/chunks/chunk-CBM6J4AL.js
 index 6dd4e62dd94eaff98a2b1c4702a800c43f8fa53b..3af7bbe06d935d6be5d7dc389da351fb35466b05 100644
---- a/dist/bundle/chunks/chunk-CBM6J4AL.js
+--- a/dist/bundle/chunks/chunk-CBM6J4AL.js	
 +++ b/dist/bundle/chunks/chunk-CBM6J4AL.js
 @@ -1,6 +1,6 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -513,7 +513,7 @@ index 6dd4e62dd94eaff98a2b1c4702a800c43f8fa53b..3af7bbe06d935d6be5d7dc389da351fb
 +If this access is required by trusted host-runtime code, add "${e}" to defenseInDepth.excludeViolationTypes.`:"";return l+R+s}var b=typeof __BROWSER__<"u"&&__BROWSER__;function I(){return typeof crypto<"u"&&crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,l=>{let e=Math.random()*16|0;return(l==="x"?e:e&3|8).toString(16)})}var k=null,v=null,j=null;if(!b)try{k=M.AsyncLocalStorage,v=$,j=v.Module??v.default??null}catch{}var h=class extends Error{violation;constructor(e,t){super(S(e,t.type,t.type==="error_prepare_stack_trace"||T().has(t.type))),this.violation=t,this.name="SecurityViolationError"}},d=!b&&k?new k:null,L=1e3;function G(l,e,...t){return d.run(l,()=>e(...t))}var N={enabled:!0,auditMode:!1,processLifetimeIntrinsicHardening:!1};function C(){return!b&&typeof v?.registerHooks=="function"}function A(l){let e=typeof l=="boolean"?{enabled:l}:l??{};if(O(e.excludeViolationTypes),e.enabled!==void 0&&e.enabled!==!0&&e.enabled!==!1&&e.enabled!=="auto")throw new RangeError('defenseInDepth.enabled must be true, false, or "auto"');let t={...N,...e},s=t.enabled==="auto"?"auto":t.enabled?"enabled":"disabled",r={...t,enabled:s!=="disabled",requested:s};return r.excludeViolationTypes&&(r.excludeViolationTypes=[...new Set(r.excludeViolationTypes)].sort()),r}function H(l,e){if(l.enabled!==e.enabled||l.auditMode!==e.auditMode||l.processLifetimeIntrinsicHardening!==e.processLifetimeIntrinsicHardening||l.onViolation!==e.onViolation)return!1;let t=l.excludeViolationTypes??[],s=e.excludeViolationTypes??[];return t.length===s.length&&t.every((r,o)=>r===s[o])}var B=class l{static instance=null;static importHooksRegistered=!1;static trustedExecutionDepth=new Map;config;refCount=0;patchFailures=[];activeExecutionIds=new Set;contextCache=new Map;originalDescriptors=[];moduleAccessorResets=[];temporaryIntrinsicDescriptors=[];violations=[];activationTime=0;totalActiveTimeMs=0;constructor(e){this.config=e}static getInstance(e){let t=A(e);if(!l.instance)l.instance=new l(t);else{let s=l.instance.config;if(!H(t,s))throw new Error("DefenseInDepthBox config conflict: all resolved defense options, including exclusions and the violation callback, must match across Bash instances. Call DefenseInDepthBox.resetInstance() between incompatible configurations.")}return l.instance}static resetInstance(){l.instance&&(l.instance.forceDeactivate(),l.instance=null),l.trustedExecutionDepth.clear()}static isInSandboxedContext(){return d?d?.getStore()?.sandboxActive===!0:!1}static getCurrentExecutionId(){if(d)return d?.getStore()?.executionId}static enterTrustedScope(e){let t=l.trustedExecutionDepth.get(e)??0;l.trustedExecutionDepth.set(e,t+1)}static leaveTrustedScope(e){let t=l.trustedExecutionDepth.get(e);if(t){if(t===1){l.trustedExecutionDepth.delete(e);return}l.trustedExecutionDepth.set(e,t-1)}}static isTrustedScopeActive(e){return e?(l.trustedExecutionDepth.get(e)??0)>0:!1}static isTrustedContext(e){return!e||e.forceUntrusted?!1:e.trusted===!0||l.isTrustedScopeActive(e.executionId)}isExecutionIdActive(e){return this.activeExecutionIds.has(e)}getCachedContext(e){let t=this.contextCache.get(e);return t||(t={sandboxActive:!0,executionId:e},this.contextCache.set(e,t)),t}static bindCurrentContext(e){if(!d)return e;let t=d.getStore(),s=t?.sandboxActive===!0?t.executionId:void 0;if(!s)return e;let o=l.instance?.getCachedContext(s)??{sandboxActive:!0,executionId:s},n=t?.forceUntrusted?{...o,forceUntrusted:!0}:o;return((...i)=>{let c=l.instance;if(!(c&&!c.isExecutionIdActive(s)&&(c.recordViolation("bound_callback_after_deactivate","bound callback","Bound callback blocked after originating execution was deactivated"),!c.config.auditMode)))return G(n,e,...i)})}isEnabled(){return this.getStatus().state==="enabled"}getStatus(){let e=C();return this.config.requested==="disabled"?{requested:"disabled",state:"disabled",level:"none",contextualDynamicImportProtection:e,processLifetimeIntrinsicHardening:this.config.processLifetimeIntrinsicHardening===!0,intrinsicProtection:this.config.processLifetimeIntrinsicHardening?"process-lifetime":"scoped-best-effort"}:!d||b?{requested:this.config.requested,state:"unsupported",level:"none",contextualDynamicImportProtection:!1,processLifetimeIntrinsicHardening:this.config.processLifetimeIntrinsicHardening===!0,intrinsicProtection:this.config.processLifetimeIntrinsicHardening?"process-lifetime":"scoped-best-effort",reason:"context-aware ESM loader hooks (node:module.registerHooks) are unavailable"}:{requested:this.config.requested,state:"enabled",level:this.config.auditMode?"none":e?"full":"best-effort",contextualDynamicImportProtection:e,processLifetimeIntrinsicHardening:this.config.processLifetimeIntrinsicHardening===!0,intrinsicProtection:this.config.processLifetimeIntrinsicHardening?"process-lifetime":"scoped-best-effort",reason:this.config.auditMode?"audit mode records violations but does not block them":e?void 0:"best-effort protection; context-aware ESM loader hooks are unavailable"}}updateConfig(e){if(this.refCount>0)throw new Error("DefenseInDepthBox configuration cannot change while protection is active");this.config=A({...this.config,...e})}activate(){if(!b&&this.config.enabled&&!d)throw new Error("DefenseInDepthBox: enabled protection requires node:async_hooks and node:module");if(b||!this.config.enabled){let s=I(),r=!1;return{run:o=>r?Promise.reject(new Error("DefenseInDepthBox handle is deactivated and cannot run new work")):o(),deactivate:()=>{r=!0},executionId:s}}if(this.refCount++,this.refCount===1){try{this.applyPatches()}catch(s){throw this.restorePatches(),this.activeExecutionIds.clear(),this.contextCache.clear(),this.refCount=0,s}this.activationTime=Date.now()}let e=I(),t=!1;return{run:s=>t?Promise.reject(new Error("DefenseInDepthBox handle is deactivated and cannot run new work")):(this.activeExecutionIds.add(e),d.run({sandboxActive:!0,executionId:e},s)),deactivate:()=>{t||(t=!0,this.activeExecutionIds.delete(e),this.contextCache.delete(e),l.trustedExecutionDepth.delete(e),this.refCount--,this.refCount===0&&(this.restorePatches(),this.totalActiveTimeMs+=Date.now()-this.activationTime),this.refCount<0&&(this.refCount=0))},executionId:e}}forceDeactivate(){this.refCount>0&&(this.restorePatches(),this.totalActiveTimeMs+=Date.now()-this.activationTime),this.activeExecutionIds.clear(),this.contextCache.clear(),this.refCount=0}isActive(){return this.refCount>0}getStats(){return{violationsBlocked:this.violations.length,violations:[...this.violations],activeTimeMs:this.totalActiveTimeMs+(this.refCount>0?Date.now()-this.activationTime:0),refCount:this.refCount}}getPatchFailures(){return[...this.patchFailures]}clearViolations(){this.violations=[]}getPathForTarget(e,t){return e===globalThis?`globalThis.${t}`:e===process?`process.${t}`:e===Error?`Error.${t}`:e===Function.prototype?`Function.prototype.${t}`:e===Object.prototype?`Object.prototype.${t}`:`<object>.${t}`}static runTrusted(e){if(!d)return e();let t=d.getStore();if(!t)return e();let{executionId:s}=t;return d.run({...t,trusted:!0,forceUntrusted:!1},()=>{l.enterTrustedScope(s);try{let r=e();return typeof r=="object"&&r!==null&&"finally"in r&&typeof r.finally=="function"?r.finally(()=>{l.leaveTrustedScope(s)}):(l.leaveTrustedScope(s),r)}catch(r){throw l.leaveTrustedScope(s),r}})}static async runTrustedAsync(e){if(!d)return e();let t=d.getStore();if(!t)return e();let{executionId:s}=t;return await d.run({...t,trusted:!0,forceUntrusted:!1},async()=>{l.enterTrustedScope(s);try{return await e()}finally{l.leaveTrustedScope(s)}})}static async runUntrustedAsync(e){if(!d)return e();let t=d.getStore();return t?d.run({...t,trusted:!1,forceUntrusted:!0},e):e()}shouldBlock(){if(b||this.config.auditMode||!d)return!1;let e=d?.getStore();return!(e?.sandboxActive!==!0||l.isTrustedContext(e))}shouldAudit(){if(!this.config.auditMode||!d)return!1;let e=d.getStore();return e?.sandboxActive===!0&&!l.isTrustedContext(e)}recordViolation(e,t,s){let r={timestamp:E(),type:e,message:s,path:t,stack:new Error().stack,executionId:d?.getStore()?.executionId};if(this.violations.length<L&&this.violations.push(r),this.config.onViolation)try{this.config.onViolation(r)}catch(o){console.debug("[DefenseInDepthBox] onViolation callback threw:",o instanceof Error?o.message:o)}return r}createBlockingProxy(e,t,s){let r=this;return new Proxy(e,{apply(o,n,i){if(r.shouldBlock()){let c=`${t} is blocked during script execution`,a=r.recordViolation(s,t,c);throw new h(c,a)}return r.shouldAudit()&&r.recordViolation(s,t,`${t} called (audit mode)`),Reflect.apply(o,n,i)},construct(o,n,i){if(r.shouldBlock()){let c=`${t} constructor is blocked during script execution`,a=r.recordViolation(s,t,c);throw new h(c,a)}return r.shouldAudit()&&r.recordViolation(s,t,`${t} constructor called (audit mode)`),Reflect.construct(o,n,i)}})}createBlockingObjectProxy(e,t,s,r){let o=this,n=new Proxy(e,{get(i,c,a){if(o.shouldBlock()){if(r&&typeof c=="string"&&r.has(c))return Reflect.get(i,c,a);let u=`${t}.${String(c)}`,p=`${u} is blocked during script execution`,g=o.recordViolation(s,u,p);throw new h(p,g)}if(o.shouldAudit()){let u=`${t}.${String(c)}`;o.recordViolation(s,u,`${u} accessed (audit mode)`)}return Reflect.get(i,c,a)},set(i,c,a,u){if(o.shouldBlock()){let p=`${t}.${String(c)}`,g=`${p} modification is blocked during script execution`,f=o.recordViolation(s,p,g);throw new h(g,f)}if(o.shouldAudit()){let p=`${t}.${String(c)}`;o.recordViolation(s,p,`${p} modification (audit mode)`)}return t==="process.env"&&u===n?Reflect.set(i,c,a):Reflect.set(i,c,a,u)},ownKeys(i){if(o.shouldBlock()){let c=`${t} enumeration is blocked during script execution`,a=o.recordViolation(s,t,c);throw new h(c,a)}return Reflect.ownKeys(i)},getOwnPropertyDescriptor(i,c){if(o.shouldBlock()){let a=`${t}.${String(c)}`,u=`${a} descriptor access is blocked during script execution`,p=o.recordViolation(s,a,u);throw new h(u,p)}return Reflect.getOwnPropertyDescriptor(i,c)},has(i,c){if(o.shouldBlock()){let a=`${t}.${String(c)}`,u=`${a} existence check is blocked during script execution`,p=o.recordViolation(s,a,u);throw new h(u,p)}return Reflect.has(i,c)},deleteProperty(i,c){if(o.shouldBlock()){let a=`${t}.${String(c)}`,u=`${a} deletion is blocked during script execution`,p=o.recordViolation(s,a,u);throw new h(u,p)}return Reflect.deleteProperty(i,c)},setPrototypeOf(i,c){if(o.shouldBlock()){let a=`${t} setPrototypeOf is blocked during script execution`,u=o.recordViolation(s,t,a);throw new h(a,u)}return Reflect.setPrototypeOf(i,c)},defineProperty(i,c,a){if(o.shouldBlock()){let u=`${t}.${String(c)}`,p=`${u} defineProperty is blocked during script execution`,g=o.recordViolation(s,u,p);throw new h(p,g)}return Reflect.defineProperty(i,c,a)}});return n}createReadonlyObjectProxy(e,t,s){let r=this,o=n=>{let i=`${t} ${n} is blocked during script execution`,c=r.recordViolation(s,t,i);throw new h(i,c)};return new Proxy(e,{set(n,i,c,a){return r.shouldBlock()&&o("modification"),Reflect.set(n,i,c,a)},defineProperty(n,i,c){return r.shouldBlock()&&o("defineProperty"),Reflect.defineProperty(n,i,c)},deleteProperty(n,i){return r.shouldBlock()&&o("deletion"),Reflect.deleteProperty(n,i)},setPrototypeOf(n,i){return r.shouldBlock()&&o("setPrototypeOf"),Reflect.setPrototypeOf(n,i)},preventExtensions(n){return r.shouldBlock()&&o("preventExtensions"),Reflect.preventExtensions(n)}})}applyPatches(){this.patchFailures=[];let e=_(),t=new Set(this.config.excludeViolationTypes??[]),s=new Set(["process_send","process_channel","process_stdout","process_stderr"]),r=[];for(let i of e)if(!t.has(i.violationType)&&!s.has(i.violationType)){if(i.strategy==="freeze"){r.push(i);continue}this.applyPatch(i)}this.protectConstructorChain(),t.has("error_prepare_stack_trace")||this.protectErrorPrepareStackTrace(),this.protectPromiseThen(),C()&&this.protectDynamicImport(),this.protectModuleLoad(),this.protectModuleResolveFilename(),this.protectProcessMainModule(),this.protectProcessExecPath(),this.protectProxyRevocable();let o=["Function.prototype.constructor","Module._load","Module._resolveFilename"],n=this.patchFailures.filter(i=>o.includes(i));if(n.length>0)throw this.restorePatches(),new Error(`DefenseInDepthBox: critical patches failed: ${n.join(", ")}`);this.config.processLifetimeIntrinsicHardening||this.protectReversibleIntrinsics(r);for(let i of r)this.applyPatch(i,this.config.processLifetimeIntrinsicHardening===!0);this.config.processLifetimeIntrinsicHardening&&this.lockWellKnownSymbols()}protectReversibleIntrinsics(e){let t=new Set,s=(n,i)=>{let c=Object.getOwnPropertyDescriptor(n,i);!c||!("value"in c)||c.writable!==!0||c.configurable!==!0||(this.temporaryIntrinsicDescriptors.push({target:n,prop:i,descriptor:c}),Object.defineProperty(n,i,{...c,writable:!1}))};for(let{target:n,prop:i}of e){let c=n[i];if(!(typeof c!="object"||c===null)){t.add(c);for(let a of Reflect.ownKeys(c))s(c,a)}}let r=[];for(let n of[Array,Map,Set,RegExp,Promise])r.push([n,Symbol.species]);for(let n of[Array.prototype,String.prototype,Map.prototype,Set.prototype])r.push([n,Symbol.iterator]);r.push([Symbol.prototype,Symbol.toPrimitive],[Date.prototype,Symbol.toPrimitive],[Function.prototype,Symbol.hasInstance],[Array.prototype,Symbol.unscopables]);for(let n of[Symbol.match,Symbol.matchAll,Symbol.replace,Symbol.search,Symbol.split])r.push([RegExp.prototype,n]);for(let n of[Map.prototype,Set.prototype,Promise.prototype,ArrayBuffer.prototype])r.push([n,Symbol.toStringTag]);for(let[n,i]of r)t.add(n),s(n,i);let o=(n,i,c)=>{let a=Object.getOwnPropertyDescriptor(n,i);if(!a||!("value"in a)||typeof a.value!="function"||a.configurable!==!0)return;let u=a.value,p=this,g=function(...f){let y=f[0];if(p.shouldBlock()&&typeof y=="object"&&y!==null&&t.has(y)){let x=`${c}.${i}`,m=`${x} is blocked for protected intrinsics during script execution`,w=p.recordViolation("prototype_mutation",x,m);throw new h(m,w)}return Reflect.apply(u,this,f)};this.temporaryIntrinsicDescriptors.push({target:n,prop:i,descriptor:a}),Object.defineProperty(n,i,{...a,value:g,writable:!1})};for(let n of["assign","defineProperties","defineProperty","freeze","preventExtensions","seal","setPrototypeOf"])o(Object,n,"Object");for(let n of["defineProperty","deleteProperty","preventExtensions","set","setPrototypeOf"])o(Reflect,n,"Reflect")}protectConstructorChain(){this.patchPrototypeConstructor(Function.prototype,"Function.prototype.constructor","function_constructor");try{let e=Object.getPrototypeOf(async()=>{}).constructor;e&&e!==Function&&this.patchPrototypeConstructor(e.prototype,"AsyncFunction.prototype.constructor","async_function_constructor")}catch(e){this.patchFailures.push("AsyncFunction.prototype.constructor"),console.debug("[DefenseInDepthBox] Could not patch AsyncFunction.prototype.constructor:",e instanceof Error?e.message:e)}try{let e=Object.getPrototypeOf(function*(){}).constructor;e&&e!==Function&&this.patchPrototypeConstructor(e.prototype,"GeneratorFunction.prototype.constructor","generator_function_constructor")}catch(e){this.patchFailures.push("GeneratorFunction.prototype.constructor"),console.debug("[DefenseInDepthBox] Could not patch GeneratorFunction.prototype.constructor:",e instanceof Error?e.message:e)}try{let e=Object.getPrototypeOf(async function*(){}).constructor,t=Object.getPrototypeOf(async()=>{}).constructor;e&&e!==Function&&e!==t&&this.patchPrototypeConstructor(e.prototype,"AsyncGeneratorFunction.prototype.constructor","async_generator_function_constructor")}catch(e){this.patchFailures.push("AsyncGeneratorFunction.prototype.constructor"),console.debug("[DefenseInDepthBox] Could not patch AsyncGeneratorFunction.prototype.constructor:",e instanceof Error?e.message:e)}}protectErrorPrepareStackTrace(){let e=this;try{let t=Object.getOwnPropertyDescriptor(Error,"prepareStackTrace");this.originalDescriptors.push({target:Error,prop:"prepareStackTrace",descriptor:t});let s=t?.value;Object.defineProperty(Error,"prepareStackTrace",{get(){return s},set(r){if(e.shouldBlock()){let o="Error.prepareStackTrace modification is blocked during script execution",n=e.recordViolation("error_prepare_stack_trace","Error.prepareStackTrace",o);throw new h(o,n)}e.shouldAudit()&&e.recordViolation("error_prepare_stack_trace","Error.prepareStackTrace","Error.prepareStackTrace set (audit mode)"),s=r},configurable:!0})}catch(t){this.patchFailures.push("Error.prepareStackTrace"),console.debug("[DefenseInDepthBox] Could not protect Error.prepareStackTrace:",t instanceof Error?t.message:t)}}protectPromiseThen(){let e=this;try{let o=function(...n){return d.run(this.captured,()=>{if(!this.box.isExecutionIdActive(this.executionId)){if(this.box.recordViolation("promise_then_after_deactivate","Promise.then","Promise.then callback is blocked after defense deactivation"),this.box.config.auditMode)return Reflect.apply(this.cb,void 0,n);if(this.kind==="fulfilled")return n[0];throw n[0]}return Reflect.apply(this.cb,void 0,n)})};var t=o;let s=Object.getOwnPropertyDescriptor(Promise.prototype,"then");this.originalDescriptors.push({target:Promise.prototype,prop:"then",descriptor:s});let r=s?.value;if(typeof r!="function")return;Object.defineProperty(Promise.prototype,"then",{value:function(i,c){if(!d)return Reflect.apply(r,this,[i,c]);let a=d.getStore(),u=a?.sandboxActive===!0&&a.trusted!==!0?a.executionId:void 0;if(!u)return Reflect.apply(r,this,[i,c]);let p=e.getCachedContext(u),g=a?.forceUntrusted?{...p,forceUntrusted:!0}:p,f=(y,x)=>typeof y!="function"?y:o.bind({box:e,executionId:u,captured:g,cb:y,kind:x});return Reflect.apply(r,this,[f(i,"fulfilled"),f(c,"rejected")])},writable:!0,configurable:!0})}catch(s){this.patchFailures.push("Promise.prototype.then"),console.debug("[DefenseInDepthBox] Could not protect Promise.prototype.then:",s instanceof Error?s.message:s)}}patchPrototypeConstructor(e,t,s){let r=this;try{let o=Object.getOwnPropertyDescriptor(e,"constructor");this.originalDescriptors.push({target:e,prop:"constructor",descriptor:o});let n=o?.value;Object.defineProperty(e,"constructor",{get(){if(r.shouldBlock()){let i=`${t} access is blocked during script execution`,c=r.recordViolation(s,t,i);throw new h(i,c)}return r.shouldAudit()&&r.recordViolation(s,t,`${t} accessed (audit mode)`),n},set(i){if(r.shouldBlock()){let c=`${t} modification is blocked during script execution`,a=r.recordViolation(s,t,c);throw new h(c,a)}Object.defineProperty(this,"constructor",{value:i,writable:!0,configurable:!0})},configurable:!0})}catch(o){this.patchFailures.push(t),console.debug(`[DefenseInDepthBox] Could not patch ${t}:`,o instanceof Error?o.message:o)}}protectProcessMainModule(){if(typeof process>"u")return;let e=this;try{let t=Object.getOwnPropertyDescriptor(process,"mainModule");this.originalDescriptors.push({target:process,prop:"mainModule",descriptor:t});let s=t?.value;s!==void 0&&Object.defineProperty(process,"mainModule",{get(){if(e.shouldBlock()){let r="process.mainModule access is blocked during script execution",o=e.recordViolation("process_main_module","process.mainModule",r);throw new h(r,o)}return e.shouldAudit()&&e.recordViolation("process_main_module","process.mainModule","process.mainModule accessed (audit mode)"),s},set(r){if(e.shouldBlock()){let o="process.mainModule modification is blocked during script execution",n=e.recordViolation("process_main_module","process.mainModule",o);throw new h(o,n)}Object.defineProperty(process,"mainModule",{value:r,writable:!0,configurable:!0})},configurable:!0})}catch(t){this.patchFailures.push("process.mainModule"),console.debug("[DefenseInDepthBox] Could not protect process.mainModule:",t instanceof Error?t.message:t)}}protectProcessExecPath(){if(typeof process>"u")return;let e=this;try{let t=Object.getOwnPropertyDescriptor(process,"execPath");this.originalDescriptors.push({target:process,prop:"execPath",descriptor:t});let s=t?.value??process.execPath;Object.defineProperty(process,"execPath",{get(){if(e.shouldBlock()){let r="process.execPath access is blocked during script execution",o=e.recordViolation("process_exec_path","process.execPath",r);throw new h(r,o)}return e.shouldAudit()&&e.recordViolation("process_exec_path","process.execPath","process.execPath accessed (audit mode)"),s},set(r){if(e.shouldBlock()){let o="process.execPath modification is blocked during script execution",n=e.recordViolation("process_exec_path","process.execPath",o);throw new h(o,n)}Object.defineProperty(process,"execPath",{value:r,writable:!0,configurable:!0})},configurable:!0})}catch(t){this.patchFailures.push("process.execPath"),console.debug("[DefenseInDepthBox] Could not protect process.execPath:",t instanceof Error?t.message:t)}}lockWellKnownSymbols(){let e=(t,s)=>{try{let r=Object.getOwnPropertyDescriptor(t,s);if(r?.configurable){if("value"in r){Object.defineProperty(t,s,{...r,configurable:!1,writable:!1});return}Object.defineProperty(t,s,{...r,configurable:!1})}}catch{}};for(let t of[Array,Map,Set,RegExp,Promise])e(t,Symbol.species);for(let t of[Array.prototype,String.prototype,Map.prototype,Set.prototype])e(t,Symbol.iterator);e(Symbol.prototype,Symbol.toPrimitive),e(Date.prototype,Symbol.toPrimitive);for(let t of[Symbol.match,Symbol.matchAll,Symbol.replace,Symbol.search,Symbol.split])e(RegExp.prototype,t);e(Function.prototype,Symbol.hasInstance),e(Array.prototype,Symbol.unscopables);for(let t of[Map.prototype,Set.prototype,Promise.prototype,ArrayBuffer.prototype])e(t,Symbol.toStringTag)}protectProxyRevocable(){let e=this;try{let t=Proxy.revocable;if(typeof t!="function")return;let s=Object.getOwnPropertyDescriptor(Proxy,"revocable");this.originalDescriptors.push({target:Proxy,prop:"revocable",descriptor:s}),Object.defineProperty(Proxy,"revocable",{value:function(o,n){if(e.shouldBlock()){let i="Proxy.revocable is blocked during script execution",c=e.recordViolation("proxy","Proxy.revocable",i);throw new h(i,c)}return e.shouldAudit()&&e.recordViolation("proxy","Proxy.revocable","Proxy.revocable called (audit mode)"),t(o,n)},writable:!1,configurable:!0})}catch(t){this.patchFailures.push("Proxy.revocable"),console.debug("[DefenseInDepthBox] Could not protect Proxy.revocable:",t instanceof Error?t.message:t)}}protectDynamicImport(){if(!(b||l.importHooksRegistered))try{let e=v;if(!e)throw new Error("node:module is unavailable");let t=new Set;for(let o of e.builtinModules??[]){let n=o.startsWith("node:")?o.slice(5):o;t.add(n);let i=n.indexOf("/");i>0&&t.add(n.slice(0,i))}let s=o=>{if(o.startsWith("./")||o.startsWith("../")||o.startsWith("/")||o.startsWith("file:")||o.startsWith("data:")||o.startsWith("blob:")||o.startsWith("http:")||o.startsWith("https:"))return!1;let n=o.startsWith("node:")?o.slice(5):o;if(!n)return!1;if(typeof e.isBuiltin=="function"&&e.isBuiltin(n)||t.has(n))return!0;let i=n.indexOf("/");return i>0&&t.has(n.slice(0,i))},r=o=>{let n=d?.getStore();return o.config.auditMode===!0&&n?.sandboxActive===!0&&!l.isTrustedContext(n)};if(typeof e.registerHooks=="function"){e.registerHooks({resolve(o,n,i){let c=l.instance;if(!c)return i(o,n);if((o.startsWith("data:")||o.startsWith("blob:"))&&c.shouldBlock()){let a=`import(${o.startsWith("data:")?"data:":"blob:"})`,u=`dynamic import of ${o.startsWith("data:")?"data:":"blob:"} URLs is blocked by defense-in-depth`,p=c.recordViolation("dynamic_import_builtin",a,u);throw new h(u,p)}if(s(o)){let a=`import(${o})`,u=`dynamic import of Node.js builtin '${o}' is blocked during script execution`;if(c.shouldBlock()){let p=c.recordViolation("dynamic_import_builtin",a,u);throw new h(u,p)}r(c)&&c.recordViolation("dynamic_import_builtin",a,`dynamic import of Node.js builtin '${o}' called (audit mode)`)}return i(o,n)}}),l.importHooksRegistered=!0;return}throw new Error("context-aware ESM loader hooks (node:module.registerHooks) are unavailable")}catch(e){throw new Error(`DefenseInDepthBox: could not register dynamic-import hooks: ${e instanceof Error?e.message:String(e)}`,{cause:e})}}protectModuleLoad(){this.protectModuleMethod("_load","module_load")}protectModuleResolveFilename(){this.protectModuleMethod("_resolveFilename","module_resolve_filename")}protectModuleMethod(e,t){if(b)return;let s=`Module.${e}`;try{let r=j,o=r?.[e];if(!r||typeof o!="function")throw new Error("node:module Module class or method is unavailable");let n=Object.getOwnPropertyDescriptor(r,e);if(!n)throw new Error("method has no own property descriptor");if(n.configurable===!1&&n.writable===!1)throw new Error("method is non-configurable and non-writable");let i=a=>this.createBlockingProxy(a,s,t),c=i(o);if(this.originalDescriptors.push({target:r,prop:e,descriptor:n}),"value"in n){Object.defineProperty(r,e,{...n,value:c});let a=Object.getOwnPropertyDescriptor(r,e);if(r[e]!==c||a?.value!==c)throw new Error("installed patch failed verification")}else{let a=n.get,u=n.set;if(typeof u!="function")throw new Error("accessor has no setter to install protection through");this.moduleAccessorResets.push(()=>{u.call(r,o)});let p={configurable:n.configurable,enumerable:n.enumerable,get:a,set:f=>{if(this.shouldBlock()){let m=`${s} modification is blocked during script execution`,w=this.recordViolation(t,s,m);throw new h(m,w)}this.shouldAudit()&&this.recordViolation(t,s,`${s} modified (audit mode)`);let y=typeof f=="function"?i(f):f,x=a?.call(r);try{g(y)}catch(m){throw g(x),m}}},g=f=>{try{u.call(r,f)}finally{Object.defineProperty(r,e,p)}let y=Object.getOwnPropertyDescriptor(r,e);if(y?.get!==p.get||y?.set!==p.set||a?.call(r)!==f||r[e]!==f)throw new Error("installed patch failed accessor verification")};g(c)}}catch{this.patchFailures.push(s)}}applyPatch(e,t=!1){let{target:s,prop:r,violationType:o,strategy:n}=e;try{let i=s[r];if(i===void 0)return;let c=Object.getOwnPropertyDescriptor(s,r);if(this.originalDescriptors.push({target:s,prop:r,descriptor:c}),n==="freeze"){if(typeof i=="object"&&i!==null){t&&Object.freeze(i);let a=this.getPathForTarget(s,r),u=this.createReadonlyObjectProxy(i,a,o);Object.defineProperty(s,r,{...c,value:u})}}else{let a=this.getPathForTarget(s,r),u=typeof i=="function"?this.createBlockingProxy(i,a,o):this.createBlockingObjectProxy(i,a,o,e.allowedKeys);Object.defineProperty(s,r,{value:u,writable:!0,configurable:!0})}}catch(i){let c=this.getPathForTarget(s,r);this.patchFailures.push(c),console.debug(`[DefenseInDepthBox] Could not patch ${c}:`,i instanceof Error?i.message:i)}}restorePatches(){for(let e=this.moduleAccessorResets.length-1;e>=0;e--)try{this.moduleAccessorResets[e]()}catch(t){console.debug("[DefenseInDepthBox] Could not reset module accessor override slot:",t instanceof Error?t.message:t)}this.moduleAccessorResets=[];for(let e=this.temporaryIntrinsicDescriptors.length-1;e>=0;e--){let{target:t,prop:s,descriptor:r}=this.temporaryIntrinsicDescriptors[e];try{Object.defineProperty(t,s,r)}catch(o){console.debug(`[DefenseInDepthBox] Could not restore temporary intrinsic ${String(s)}:`,o instanceof Error?o.message:o)}}this.temporaryIntrinsicDescriptors=[];for(let e=this.originalDescriptors.length-1;e>=0;e--){let{target:t,prop:s,descriptor:r}=this.originalDescriptors[e];try{r?Object.defineProperty(t,s,r):delete t[s]}catch(o){let n=this.getPathForTarget(t,s);console.debug(`[DefenseInDepthBox] Could not restore ${n}:`,o instanceof Error?o.message:o)}}this.originalDescriptors=[]}};export{h as a,B as b};
 diff --git a/dist/bundle/chunks/chunk-CGI6V2HW.js b/dist/bundle/chunks/chunk-CGI6V2HW.js
 index eb3d79f028d62fa0196d7aa2e93d41e16a518ab7..8948b7251ee19b39d5ced1a22a597b257f2be97c 100644
---- a/dist/bundle/chunks/chunk-CGI6V2HW.js
+--- a/dist/bundle/chunks/chunk-CGI6V2HW.js	
 +++ b/dist/bundle/chunks/chunk-CGI6V2HW.js
 @@ -1,11 +1,11 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -537,7 +537,7 @@ index eb3d79f028d62fa0196d7aa2e93d41e16a518ab7..8948b7251ee19b39d5ced1a22a597b25
 +`&&(l++,l===s)){n++;break}n--}return n<0&&(n=0),e.slice(n)}export{H as a,O as b,S as c,T as d};
 diff --git a/dist/bundle/chunks/chunk-CHHWTPDH.js b/dist/bundle/chunks/chunk-CHHWTPDH.js
 index 51cfc4f3ef99dcff36dfe16fea4d74779abbcc7e..3da368b29773189dd93b7c1c88a7fd9401c4e7c1 100644
---- a/dist/bundle/chunks/chunk-CHHWTPDH.js
+--- a/dist/bundle/chunks/chunk-CHHWTPDH.js	
 +++ b/dist/bundle/chunks/chunk-CHHWTPDH.js
 @@ -1,3 +1,3 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -547,7 +547,7 @@ index 51cfc4f3ef99dcff36dfe16fea4d74779abbcc7e..3da368b29773189dd93b7c1c88a7fd94
 +`}}}));for(let r of x)if(r.error){if(c+=r.error,l=1,s)return{files:a,stderr:c,exitCode:l}}else a.push({filename:r.filename,content:r.content})}return{files:a,stderr:c,exitCode:l}}async function P(e,t,n){let o=await S(e,t,{...n,stopOnError:!0});return o.exitCode!==0?{ok:!1,error:{stdout:"",stderr:o.stderr,exitCode:o.exitCode}}:{ok:!0,content:o.files.map(s=>s.content).join("")}}export{$ as a,S as b,P as c};
 diff --git a/dist/bundle/chunks/chunk-D5ZJISRS.js b/dist/bundle/chunks/chunk-D5ZJISRS.js
 index 0b9eece62c02c50a427847f233a5a7e50f06f275..32073f2c6dfc88d20894efe7d3e2184eb645b6dd 100644
---- a/dist/bundle/chunks/chunk-D5ZJISRS.js
+--- a/dist/bundle/chunks/chunk-D5ZJISRS.js	
 +++ b/dist/bundle/chunks/chunk-D5ZJISRS.js
 @@ -1,11 +1,11 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -570,7 +570,7 @@ index 0b9eece62c02c50a427847f233a5a7e50f06f275..32073f2c6dfc88d20894efe7d3e2184e
  `,exitCode:5}}}},ye={name:"jq",flags:[{flag:"-R",type:"boolean"},{flag:"-r",type:"boolean"},{flag:"-c",type:"boolean"},{flag:"-e",type:"boolean"},{flag:"-s",type:"boolean"},{flag:"-n",type:"boolean"},{flag:"-j",type:"boolean"},{flag:"-S",type:"boolean"},{flag:"--tab",type:"boolean"}],stdinType:"json",needsArgs:!0};export{we as a,ye as b};
 diff --git a/dist/bundle/chunks/chunk-EGTVQWAP.js b/dist/bundle/chunks/chunk-EGTVQWAP.js
 index 1abef5e227943ca40df83caedac7103707645b63..c4e527704b2da7a4dbbc1debc4a890176ef0ab20 100644
---- a/dist/bundle/chunks/chunk-EGTVQWAP.js
+--- a/dist/bundle/chunks/chunk-EGTVQWAP.js	
 +++ b/dist/bundle/chunks/chunk-EGTVQWAP.js
 @@ -1,20 +1,20 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -610,7 +610,7 @@ index 1abef5e227943ca40df83caedac7103707645b63..c4e527704b2da7a4dbbc1debc4a89017
 +`:h&&!c&&(H+=p.output)}}let k;return le?k=2:k=ae?0:1,_?{stdout:"",stderr:"",exitCode:k}:{stdout:H,stderr:oe,exitCode:k}}},ge=256;async function ye(t,e,i,g,f,h=0){if(h>=ge)return;let c=i.fs.resolvePath(i.cwd,t);try{if(F(f),!(await i.fs.stat(c)).isDirectory){let a=t.split("/").pop()||"";if(e){let m=e.replace(/^\//,"");C(a,m,{stripQuotes:!0})&&(U(f),g.push(t))}return}F(f);let l=await i.fs.readdir(c);for(let a of l){let m=t==="."?a:`${t}/${a}`,E=i.fs.resolvePath(i.cwd,m);if(F(f),(await i.fs.stat(E)).isDirectory)await ye(m,e,i,g,f,h+1);else if(e){let y=e.replace(/^\//,"");C(a,y,{stripQuotes:!0})&&(U(f),g.push(m))}}}catch(u){I(u)}}async function $e(t,e,i){let g=[],f=t.lastIndexOf("/"),h,c;if(f===-1?(h=e.cwd,c=t):(h=t.slice(0,f)||"/",c=t.slice(f+1)),t.includes("**")){let l=[],a=t.split("**"),m=a[0].replace(/\/$/,"")||".",E=a[1]||"";return await ye(m,E,e,l,i),l.map(R=>({path:R}))}let u=e.fs.resolvePath(e.cwd,h);try{if(e.fs.readdirWithFileTypes){F(i);let l=await e.fs.readdirWithFileTypes(u);for(let a of l)if(F(i),C(a.name,c,{stripQuotes:!0})){let m=f===-1?a.name:`${h}/${a.name}`;U(i),g.push({path:m,isFile:a.isFile})}}else{F(i);let l=await e.fs.readdir(u);for(let a of l)if(F(i),C(a,c,{stripQuotes:!0})){let m=f===-1?a:`${h}/${a}`;U(i),g.push({path:m})}}}catch(l){I(l)}return g.sort((l,a)=>l.path.localeCompare(a.path))}async function j(t,e,i=[],g=[],f=[],h,c={operations:0,results:0,maxOperations:e.limits.maxGlobOperations,maxResults:e.limits.maxArrayElements},u=[],l=0){if(l>=ge)return u;let a=e.fs.resolvePath(e.cwd,t);try{let m,E;if(h!==void 0)m=h,E=!h;else{F(c);let y=await e.fs.stat(a);m=y.isFile,E=y.isDirectory}if(m){let y=t.split("/").pop()||t;return g.length>0&&g.some(x=>C(y,x,{stripQuotes:!0}))||i.length>0&&!i.some(x=>C(y,x,{stripQuotes:!0}))||(U(c),u.push({path:t,isFile:!0})),u}if(!E)return u;let R=t.split("/").pop()||t;if(f.length>0&&f.some(y=>C(R,y,{stripQuotes:!0})))return u;if(e.fs.readdirWithFileTypes){F(c);let y=await e.fs.readdirWithFileTypes(a);for(let x of y){if(F(c),x.name.startsWith("."))continue;let M=t==="."?x.name:`${t}/${x.name}`;await j(M,e,i,g,f,x.isFile,c,u,l+1)}}else{F(c);let y=await e.fs.readdir(a);for(let x of y){if(F(c),x.startsWith("."))continue;let M=t==="."?x:`${t}/${x}`;await j(M,e,i,g,f,void 0,c,u,l+1)}}}catch(m){I(m)}return u}var Ie={name:"fgrep",async execute(t,e){return de.execute(["-F",...t],e)}},Oe={name:"egrep",async execute(t,e){return de.execute(["-E",...t],e)}},Se={name:"grep",flags:[{flag:"-E",type:"boolean"},{flag:"-F",type:"boolean"},{flag:"-P",type:"boolean"},{flag:"-i",type:"boolean"},{flag:"-v",type:"boolean"},{flag:"-w",type:"boolean"},{flag:"-x",type:"boolean"},{flag:"-c",type:"boolean"},{flag:"-l",type:"boolean"},{flag:"-L",type:"boolean"},{flag:"-n",type:"boolean"},{flag:"-h",type:"boolean"},{flag:"-o",type:"boolean"},{flag:"-q",type:"boolean"},{flag:"-r",type:"boolean"},{flag:"-m",type:"value",valueHint:"number"},{flag:"-A",type:"value",valueHint:"number"},{flag:"-B",type:"value",valueHint:"number"},{flag:"-C",type:"value",valueHint:"number"},{flag:"-e",type:"value",valueHint:"pattern"},{flag:"-f",type:"value",valueHint:"path"}],stdinType:"text",needsArgs:!0},be={name:"fgrep",flags:[],stdinType:"text",needsArgs:!0},Be={name:"egrep",flags:[],stdinType:"text",needsArgs:!0};export{de as a,Ie as b,Oe as c,Se as d,be as e,Be as f};
 diff --git a/dist/bundle/chunks/chunk-EJFBIRMD.js b/dist/bundle/chunks/chunk-EJFBIRMD.js
 index 7bff44ab6ee2ff0765dcd874e4b4bae2a41b9879..64331c316fd49521346c7f7e25367b108b3fd96d 100644
---- a/dist/bundle/chunks/chunk-EJFBIRMD.js
+--- a/dist/bundle/chunks/chunk-EJFBIRMD.js	
 +++ b/dist/bundle/chunks/chunk-EJFBIRMD.js
 @@ -1,6 +1,8 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -628,7 +628,7 @@ index 7bff44ab6ee2ff0765dcd874e4b4bae2a41b9879..64331c316fd49521346c7f7e25367b10
 +`);u!==-1&&(i=i.slice(u))}c.length>0&&(i=`${c.map(u=>`${u} || exit 2; `).join("")}${i}`);let o=s.execWithInheritedStdin;return o?await o(i,{env:e,cwd:s.cwd,signal:s.signal,scriptName:n}):await s.exec(i,{env:e,cwd:s.cwd,stdin:s.stdin,stdinKind:"bytes",signal:s.signal,scriptName:n})}var _={name:"bash",flags:[{flag:"-c",type:"value",valueHint:"string"}],stdinType:"text"},F={name:"sh",flags:[{flag:"-c",type:"value",valueHint:"string"}],stdinType:"text"};export{P as a,C as b,_ as c,F as d};
 diff --git a/dist/bundle/chunks/chunk-EQQGPAXI.js b/dist/bundle/chunks/chunk-EQQGPAXI.js
 index 868679c9695346126fda49f0e9cdb9dc9084f565..5b67f6f7fcb1d28dac1cdfa6a1fca30a400789a0 100644
---- a/dist/bundle/chunks/chunk-EQQGPAXI.js
+--- a/dist/bundle/chunks/chunk-EQQGPAXI.js	
 +++ b/dist/bundle/chunks/chunk-EQQGPAXI.js
 @@ -1,9 +1,13 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -654,7 +654,7 @@ index 868679c9695346126fda49f0e9cdb9dc9084f565..5b67f6f7fcb1d28dac1cdfa6a1fca30a
 +`,exitCode:1};o.length>0&&(i!==null&&o.length>=i||u!==null&&f+B>u)&&y(),o.push(_),f+=B}r!==null&&++g>=r&&y()}if(y(),v.length+e.length*x.length>m)throw new c(`xargs: array element limit exceeded (${m})`,"array_elements");await F(e.map(E=>[...x,...E]))}else{let e=[...x,...v],t=await A(e);M(t),$=t.exitCode}return O?.build($)??{stdout:q.join(""),stderr:P.join(""),exitCode:$}}},me={name:"xargs",flags:[{flag:"-I",type:"value",valueHint:"string"},{flag:"-d",type:"value",valueHint:"delimiter"},{flag:"-n",type:"value",valueHint:"number"},{flag:"-L",type:"value",valueHint:"number"},{flag:"-s",type:"value",valueHint:"number"},{flag:"-P",type:"value",valueHint:"number"},{flag:"-E",type:"value",valueHint:"string"},{flag:"-0",type:"boolean"},{flag:"-t",type:"boolean"},{flag:"-r",type:"boolean"}],stdinType:"text"};export{fe as a,me as b};
 diff --git a/dist/bundle/chunks/chunk-EXXOLIVE.js b/dist/bundle/chunks/chunk-EXXOLIVE.js
 index fabb8147669b309bada5b94ba44b0afee22d708d..6a44e124ef6c403a6c5350219999962a96251c23 100644
---- a/dist/bundle/chunks/chunk-EXXOLIVE.js
+--- a/dist/bundle/chunks/chunk-EXXOLIVE.js	
 +++ b/dist/bundle/chunks/chunk-EXXOLIVE.js
 @@ -1,5 +1,5 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -665,7 +665,7 @@ index fabb8147669b309bada5b94ba44b0afee22d708d..6a44e124ef6c403a6c5350219999962a
  `,exitCode:1}}function he(e,t){return!/^\d+$/.test(t)||!Number.isSafeInteger(Number(t))?{stdout:"",stderr:`rg: invalid --${e} value: ${t}
 diff --git a/dist/bundle/chunks/chunk-FZRQOL3C.js b/dist/bundle/chunks/chunk-FZRQOL3C.js
 index 3aae7a59127a6822490f753568e417bedfc714aa..900714fd4e2bef8bc840914fb23f59233025c820 100644
---- a/dist/bundle/chunks/chunk-FZRQOL3C.js
+--- a/dist/bundle/chunks/chunk-FZRQOL3C.js	
 +++ b/dist/bundle/chunks/chunk-FZRQOL3C.js
 @@ -1,5 +1,5 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -676,7 +676,7 @@ index 3aae7a59127a6822490f753568e417bedfc714aa..900714fd4e2bef8bc840914fb23f5923
  `,exitCode:1};let o=null;if(i!==null&&(o=h(i),o===null))return{stdout:"",stderr:`touch: invalid date format '${i}'
 diff --git a/dist/bundle/chunks/chunk-GN6CQ3J4.js b/dist/bundle/chunks/chunk-GN6CQ3J4.js
 index e0fc536df420f3c9fbbac935b177a89e70ba0fe7..697e8c20e13a272e5f159f62ee27680434191413 100644
---- a/dist/bundle/chunks/chunk-GN6CQ3J4.js
+--- a/dist/bundle/chunks/chunk-GN6CQ3J4.js	
 +++ b/dist/bundle/chunks/chunk-GN6CQ3J4.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -684,7 +684,7 @@ index e0fc536df420f3c9fbbac935b177a89e70ba0fe7..697e8c20e13a272e5f159f62ee276804
 +var s=new TextDecoder("utf-8",{fatal:!0}),a=new TextEncoder,u=512*1024*1024;function x(t,n,e){if(!Number.isSafeInteger(t)||t<0||!Number.isSafeInteger(n)||n<0||t>n)throw new RangeError(`${e}: byte conversion limit exceeded (${n} bytes)`)}function h(t){let n=0;for(let e=0;e<t.length;e++){let r=t.charCodeAt(e);if(r<=127)n++;else if(r<=2047)n+=2;else if(r>=55296&&r<=56319&&e+1<t.length){let o=t.charCodeAt(e+1);o>=56320&&o<=57343?(n+=4,e++):n+=3}else n+=3}return n}function A(t){return t}function C(t){return t}function g(t,n=u){let e=t;if(!e)return e;x(e.length,n,"UTF-8 decode");let r=!1;for(let f=0;f<e.length;f++){let c=e.charCodeAt(f);if(c>255)return e;c>127&&(r=!0)}if(!r)return e;let o=new Uint8Array(e.length);for(let f=0;f<e.length;f++)o[f]=e.charCodeAt(f);try{return s.decode(o)}catch{return e}}function p(t,n){let e=t[n];if(e<128)return 1;let r=e>=240?4:e>=224?3:2;if(e<194||e>244||n+r>t.length)return 0;for(let f=1;f<r;f++)if((t[n+f]&192)!==128)return 0;let o=t[n+1];return e===224&&o<160||e===237&&o>159||e===240&&o<144||e===244&&o>143?0:r}function b(t,n=u){let e=t,r=g(t,n);if(r!==e)return r;let o="",f=0,c=0,d=new Uint8Array(e.length);for(let i=0;i<e.length;i++){let l=e.charCodeAt(i);if(l>255)return e;d[i]=l}for(;c<d.length;){let i=p(d,c);if(i>0){c+=i;continue}o+=s.decode(d.subarray(f,c))+e[c],c+=1,f=c}return o+s.decode(d.subarray(f))}function B(t,n=u){if(!t)return t;x(h(t),n,"UTF-8 encode");let e=a.encode(t),r="";for(let o=0;o<e.length;o++)r+=String.fromCharCode(e[o]);return r}var F="";function T(t,n=u){x(t.byteLength,n,"byte-string conversion");let e="";for(let r=0;r<t.length;r++)e+=String.fromCharCode(t[r]);return e}async function E(t,n){return typeof t.readFileBytes=="function"?t.readFileBytes(n):T(await t.readFileBuffer(n))}function y(t){return t.stdoutKind?t.stdoutKind:t.stdoutEncoding==="binary"?"bytes":"text"}function U(t){return y(t)==="bytes"?t.stdout:B(t.stdout)}function S(t){return y(t)==="bytes"?b(t.stdout):t.stdout}function w(t){return{stdout:t,stdoutKind:"text"}}function L(t){return{stdout:t,stdoutKind:"bytes",stdoutEncoding:"binary"}}export{h as a,A as b,C as c,g as d,b as e,B as f,F as g,E as h,y as i,U as j,S as k,w as l,L as m};
 diff --git a/dist/bundle/chunks/chunk-H42OAUJL.js b/dist/bundle/chunks/chunk-H42OAUJL.js
 index f05998ecc3353d5b1f577dd6452eb078612558ed..b38115c130adbbb7b8757ed7992aa77db404cbb7 100644
---- a/dist/bundle/chunks/chunk-H42OAUJL.js
+--- a/dist/bundle/chunks/chunk-H42OAUJL.js	
 +++ b/dist/bundle/chunks/chunk-H42OAUJL.js
 @@ -1,12 +1,12 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -712,7 +712,7 @@ index f05998ecc3353d5b1f577dd6452eb078612558ed..b38115c130adbbb7b8757ed7992aa77d
 +`,a=1}return{stdout:y,stderr:n,exitCode:a}}},q={name:"cp",flags:[{flag:"-r",type:"boolean"},{flag:"-R",type:"boolean"},{flag:"-n",type:"boolean"},{flag:"-p",type:"boolean"},{flag:"-v",type:"boolean"}],needsArgs:!0,minArgs:2};export{j as a,q as b};
 diff --git a/dist/bundle/chunks/chunk-LSLPJOYM.js b/dist/bundle/chunks/chunk-LSLPJOYM.js
 index f173090eb5628fc7663aa68f003a2af612729048..b545ae7b3fdf0d720f763ed587bead753eda2f7e 100644
---- a/dist/bundle/chunks/chunk-LSLPJOYM.js
+--- a/dist/bundle/chunks/chunk-LSLPJOYM.js	
 +++ b/dist/bundle/chunks/chunk-LSLPJOYM.js
 @@ -1,3 +1,3 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -722,7 +722,7 @@ index f173090eb5628fc7663aa68f003a2af612729048..b545ae7b3fdf0d720f763ed587bead75
 +`,a=1}return{stdout:r,stderr:s,exitCode:a,stdoutEncoding:"binary"}}},v={name:"tee",flags:[{flag:"-a",type:"boolean"}],stdinType:"text",needsArgs:!0};export{E as a,v as b};
 diff --git a/dist/bundle/chunks/chunk-MHDZERK4.js b/dist/bundle/chunks/chunk-MHDZERK4.js
 index 57dc353728ceab7059e461133ca14f0a75ea08ee..aaebf02544c3c5aa92d131fc2c2d52477a6ee277 100644
---- a/dist/bundle/chunks/chunk-MHDZERK4.js
+--- a/dist/bundle/chunks/chunk-MHDZERK4.js	
 +++ b/dist/bundle/chunks/chunk-MHDZERK4.js
 @@ -1,6 +1,6 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -737,7 +737,7 @@ index 57dc353728ceab7059e461133ca14f0a75ea08ee..aaebf02544c3c5aa92d131fc2c2d5247
 +`)}return i}var U={name:"cat",flags:[{flag:"-n",type:"boolean"},{flag:"-A",type:"boolean"},{flag:"-b",type:"boolean"},{flag:"-s",type:"boolean"},{flag:"-v",type:"boolean"},{flag:"-e",type:"boolean"},{flag:"-t",type:"boolean"}],stdinType:"text",needsFiles:!0};export{R as a,U as b};
 diff --git a/dist/bundle/chunks/chunk-MHZF23KB.js b/dist/bundle/chunks/chunk-MHZF23KB.js
 index 2788b39e229841917942c819c607666e98891cef..bb9d6fca661fc4bf64a0cb43f5e5eef53d0eeb62 100644
---- a/dist/bundle/chunks/chunk-MHZF23KB.js
+--- a/dist/bundle/chunks/chunk-MHZF23KB.js	
 +++ b/dist/bundle/chunks/chunk-MHZF23KB.js
 @@ -1,33 +1,33 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -802,7 +802,7 @@ index 2788b39e229841917942c819c607666e98891cef..bb9d6fca661fc4bf64a0cb43f5e5eef5
 +`,l="",d=0;for(let c of s){let f=await J(t,c,n,r);h+=f.stdout,l+=f.stderr,f.exitCode!==0&&(d=f.exitCode)}return{stdout:h,stderr:l,exitCode:d}}if(n.test){s.length===0&&(s=["-"]);let h="",l="",d=0;for(let c of s){let f=await Q(t,c,n,r);h+=f.stdout,l+=f.stderr,f.exitCode!==0&&(d=f.exitCode)}return{stdout:h,stderr:l,exitCode:d}}s.length===0&&(s=["-"]);let p="",g="",y=0;for(let h of s){let l=await _(t,h,n,r,a,u);p+=l.stdout,g+=l.stderr,l.exitCode!==0&&(y=l.exitCode)}return{stdout:p,stderr:g,exitCode:y}}var ie={name:"gzip",async execute(e,t){return{...await S(e,t,"gzip"),stdoutEncoding:"binary"}}},le={name:"gunzip",async execute(e,t){return{...await S(e,t,"gunzip"),stdoutEncoding:"binary"}}},ue={name:"zcat",async execute(e,t){return{...await S(e,t,"zcat"),stdoutEncoding:"binary"}}},ae={name:"gzip",flags:[{flag:"-c",type:"boolean"},{flag:"-d",type:"boolean"},{flag:"-f",type:"boolean"},{flag:"-k",type:"boolean"},{flag:"-l",type:"boolean"},{flag:"-n",type:"boolean"},{flag:"-q",type:"boolean"},{flag:"-r",type:"boolean"},{flag:"-t",type:"boolean"},{flag:"-v",type:"boolean"},{flag:"-1",type:"boolean"},{flag:"-9",type:"boolean"}],stdinType:"binary",needsFiles:!0},de={name:"gunzip",flags:[{flag:"-c",type:"boolean"},{flag:"-f",type:"boolean"},{flag:"-k",type:"boolean"},{flag:"-q",type:"boolean"},{flag:"-v",type:"boolean"}],stdinType:"binary",needsFiles:!0},pe={name:"zcat",flags:[{flag:"-f",type:"boolean"},{flag:"-q",type:"boolean"},{flag:"-v",type:"boolean"}],stdinType:"binary",needsFiles:!0};export{ie as a,le as b,ue as c,ae as d,de as e,pe as f};
 diff --git a/dist/bundle/chunks/chunk-N6W6FM4N.js b/dist/bundle/chunks/chunk-N6W6FM4N.js
 index f7393f4b1f22fa014b6503d7a6e7099d31289c21..2760f902f95de21dd7d979b2fd46dfda6bb351c1 100644
---- a/dist/bundle/chunks/chunk-N6W6FM4N.js
+--- a/dist/bundle/chunks/chunk-N6W6FM4N.js	
 +++ b/dist/bundle/chunks/chunk-N6W6FM4N.js
 @@ -1,8 +1,8 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -817,7 +817,7 @@ index f7393f4b1f22fa014b6503d7a6e7099d31289c21..2760f902f95de21dd7d979b2fd46dfda
  `,l=1}}return{stdout:f,stderr:t,exitCode:l}}},$={name:"rm",flags:[{flag:"-r",type:"boolean"},{flag:"-R",type:"boolean"},{flag:"-f",type:"boolean"},{flag:"-v",type:"boolean"}],needsArgs:!0};export{E as a,$ as b};
 diff --git a/dist/bundle/chunks/chunk-R6ZGLVXI.js b/dist/bundle/chunks/chunk-R6ZGLVXI.js
 index e1d98ead9036a6f09221f66eab9eb7706213a7fc..7268e701bcc209f00f57f61fa48f99433409c6d4 100644
---- a/dist/bundle/chunks/chunk-R6ZGLVXI.js
+--- a/dist/bundle/chunks/chunk-R6ZGLVXI.js	
 +++ b/dist/bundle/chunks/chunk-R6ZGLVXI.js
 @@ -1,9 +1,10 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -840,7 +840,7 @@ index e1d98ead9036a6f09221f66eab9eb7706213a7fc..7268e701bcc209f00f57f61fa48f9943
 +`,l=!0}}return{stdout:s,stderr:r,exitCode:l?1:0}}},Et={name:"stat",flags:[{flag:"-c",type:"value",valueHint:"format"},{flag:"-L",type:"boolean"}],needsArgs:!0};export{Dt as a,Et as b};
 diff --git a/dist/bundle/chunks/chunk-RCRHDT54.js b/dist/bundle/chunks/chunk-RCRHDT54.js
 index b3c862af9b902386974f7b0f39cd224a454be61b..adf740dc4811393777d2f5d53642983dd5aa995d 100644
---- a/dist/bundle/chunks/chunk-RCRHDT54.js
+--- a/dist/bundle/chunks/chunk-RCRHDT54.js	
 +++ b/dist/bundle/chunks/chunk-RCRHDT54.js
 @@ -229,8 +229,8 @@ EXAMPLES:
  `,exitCode:2}}try{let u=kr(r,{maxDepth:e.limits.maxQueryDepth,maxTokens:e.limits.maxQueryTokens,maxSourceLength:e.limits.maxStringLength}),f,d={limits:e.limits?{maxIterations:e.limits.maxJqIterations,maxStringLength:e.limits.maxStringLength,maxOutputSize:e.limits.maxOutputSize,maxArrayElements:e.limits.maxQueryElements,maxDepth:e.limits.maxQueryDepth}:void 0,env:e.env,coverage:e.coverage,requireDefenseContext:e.requireDefenseContext,budget:{operations:0,callDepth:0}},h={maxDepth:e.limits.maxQueryDepth,maxElements:e.limits.maxQueryElements};if(n.nullInput)f=Ye(null,u,d);else if(n.frontMatter){let S=uc(l,h);if(!S)return{stdout:"",stderr:`yq: no front-matter found
@@ -855,7 +855,7 @@ index b3c862af9b902386974f7b0f39cd224a454be61b..adf740dc4811393777d2f5d53642983d
  /*! Bundled license information:
 diff --git a/dist/bundle/chunks/chunk-SQX6WQXB.js b/dist/bundle/chunks/chunk-SQX6WQXB.js
 index 78b132bdf28250957aeb75b5b4cb34284745f5d1..8984f0b8b4b7bfa3668955f2879c1be97e5d3dc5 100644
---- a/dist/bundle/chunks/chunk-SQX6WQXB.js
+--- a/dist/bundle/chunks/chunk-SQX6WQXB.js	
 +++ b/dist/bundle/chunks/chunk-SQX6WQXB.js
 @@ -1,7 +1,7 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -869,7 +869,7 @@ index 78b132bdf28250957aeb75b5b4cb34284745f5d1..8984f0b8b4b7bfa3668955f2879c1be9
  `,c=1}return{stdout:a,stderr:o,exitCode:c}}},h={name:"mkdir",flags:[{flag:"-p",type:"boolean"},{flag:"-v",type:"boolean"}],needsArgs:!0};export{b as a,h as b};
 diff --git a/dist/bundle/chunks/chunk-VGCXKMXN.js b/dist/bundle/chunks/chunk-VGCXKMXN.js
 index 722f4c4084be9282be40e14129ab8ea6a227c347..c6abf5c18a0efdcb40afa38564d00da189f5b749 100644
---- a/dist/bundle/chunks/chunk-VGCXKMXN.js
+--- a/dist/bundle/chunks/chunk-VGCXKMXN.js	
 +++ b/dist/bundle/chunks/chunk-VGCXKMXN.js
 @@ -1,10 +1,10 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -893,7 +893,7 @@ index 722f4c4084be9282be40e14129ab8ea6a227c347..c6abf5c18a0efdcb40afa38564d00da1
 +`,a=1}return{stdout:h,stderr:i,exitCode:a}}},j={name:"mv",flags:[{flag:"-f",type:"boolean"},{flag:"-n",type:"boolean"},{flag:"-v",type:"boolean"}],needsArgs:!0,minArgs:2};export{U as a,j as b};
 diff --git a/dist/bundle/chunks/chunk-W2Z6LYL6.js b/dist/bundle/chunks/chunk-W2Z6LYL6.js
 index 4f94031c6a4791102b5d4b75495673f29f1d2f09..4ba73371a3d21f1870983ee034d3dc79cf823247 100644
---- a/dist/bundle/chunks/chunk-W2Z6LYL6.js
+--- a/dist/bundle/chunks/chunk-W2Z6LYL6.js	
 +++ b/dist/bundle/chunks/chunk-W2Z6LYL6.js
 @@ -1,11 +1,12 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -920,7 +920,7 @@ index 4f94031c6a4791102b5d4b75495673f29f1d2f09..4ba73371a3d21f1870983ee034d3dc79
 +`),{stdout:c,stderr:"",exitCode:0}}},x={name:"ln",flags:[{flag:"-s",type:"boolean"},{flag:"-f",type:"boolean"},{flag:"-n",type:"boolean"},{flag:"-v",type:"boolean"}],needsArgs:!0,minArgs:2};export{v as a,x as b};
 diff --git a/dist/bundle/chunks/chunk-W5DWRFSU.js b/dist/bundle/chunks/chunk-W5DWRFSU.js
 index 3b24122aaff161049b31d07d527aca8a2257815f..85a80b0a6acc3275762a49f92fa46946071fbdfe 100644
---- a/dist/bundle/chunks/chunk-W5DWRFSU.js
+--- a/dist/bundle/chunks/chunk-W5DWRFSU.js	
 +++ b/dist/bundle/chunks/chunk-W5DWRFSU.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -928,7 +928,7 @@ index 3b24122aaff161049b31d07d527aca8a2257815f..85a80b0a6acc3275762a49f92fa46946
 +function i(e){return e instanceof Error?e.message:String(e)}var n=new Map([["EACCES","Permission denied"],["EIO","Input/output error"],["EISDIR","Is a directory"],["ELOOP","Too many levels of symbolic links"],["ENAMETOOLONG","File name too long"],["ENOENT","No such file or directory"],["ENOSPC","No space left on device"],["ENOTDIR","Not a directory"],["EPERM","Operation not permitted"],["EROFS","Read-only file system"]]);function t(e){let o=typeof e=="object"&&e!==null&&"code"in e&&typeof e.code=="string"?e.code:e instanceof Error?/^(E[A-Z]+)\b/.exec(e.message)?.[1]:void 0;return o===void 0?void 0:n.get(o)}function s(e){return t(e)??"No such file or directory"}export{i as a,t as b,s as c};
 diff --git a/dist/bundle/chunks/chunk-W5J5ADJF.js b/dist/bundle/chunks/chunk-W5J5ADJF.js
 index c89f05acbe4a88f977fded17e5e9f2f2fb763bf9..18c42d7d801483c1b59c51106aa1bef42cc5eba0 100644
---- a/dist/bundle/chunks/chunk-W5J5ADJF.js
+--- a/dist/bundle/chunks/chunk-W5J5ADJF.js	
 +++ b/dist/bundle/chunks/chunk-W5J5ADJF.js
 @@ -1,17 +1,17 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1006,7 +1006,7 @@ index c89f05acbe4a88f977fded17e5e9f2f2fb763bf9..18c42d7d801483c1b59c51106aa1bef4
 +`):l}}},Ve={name:"sed",flags:[{flag:"-n",type:"boolean"},{flag:"-i",type:"boolean"},{flag:"-E",type:"boolean"},{flag:"-r",type:"boolean"},{flag:"-e",type:"value",valueHint:"string"}],stdinType:"text",needsArgs:!0};export{He as a,Ve as b};
 diff --git a/dist/bundle/chunks/chunk-XHFP44Y4.js b/dist/bundle/chunks/chunk-XHFP44Y4.js
 index 56cb08c6e7425a881f303248e41a825941adfcd0..8e7bff156e121ae5d38c7c11240986ecf8006e4f 100644
---- a/dist/bundle/chunks/chunk-XHFP44Y4.js
+--- a/dist/bundle/chunks/chunk-XHFP44Y4.js	
 +++ b/dist/bundle/chunks/chunk-XHFP44Y4.js
 @@ -1,5 +1,5 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1017,7 +1017,7 @@ index 56cb08c6e7425a881f303248e41a825941adfcd0..8e7bff156e121ae5d38c7c11240986ec
  `),{stdout:d.build(),stderr:"",exitCode:0}}var H={name:"od",execute:F},W={name:"od",flags:[{flag:"-c",type:"boolean"},{flag:"-A",type:"value",valueHint:"string"},{flag:"-t",type:"value",valueHint:"string"},{flag:"-N",type:"value",valueHint:"number"}],stdinType:"text",needsFiles:!0};export{H as a,W as b};
 diff --git a/dist/bundle/chunks/chunk-YUFU7O6I.js b/dist/bundle/chunks/chunk-YUFU7O6I.js
 index 86488aca4e8a83290fcb568b7a476499124cae27..e932de772b57b444d8e9f29ce09b74c8d31bc036 100644
---- a/dist/bundle/chunks/chunk-YUFU7O6I.js
+--- a/dist/bundle/chunks/chunk-YUFU7O6I.js	
 +++ b/dist/bundle/chunks/chunk-YUFU7O6I.js
 @@ -1,16 +1,17 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1051,7 +1051,7 @@ index 86488aca4e8a83290fcb568b7a476499124cae27..e932de772b57b444d8e9f29ce09b74c8
 +`,exitCode:1};if(f.batchMode){let F=se.get(f)??[];F.push(d),se.set(f,F);break}let M=f.command.map(F=>F==="{}"?d:F),N=await t.exec(le([M[0]]),{cwd:t.cwd,signal:t.signal,args:M.slice(1)});D?D.appendResult(N):(Y(N.stdout),G(N.stderr)),N.exitCode!==0&&(A=N.exitCode);break}}}for(let[u,f]of se){if(u.type!=="exec"||!t.exec||f.length===0)continue;let d=[];for(let N of u.command)N==="{}"?d.push(...f):d.push(N);let M=await t.exec(le([d[0]]),{cwd:t.cwd,signal:t.signal,args:d.slice(1)});D?D.appendResult(M):(Y(M.stdout),G(M.stderr)),M.exitCode!==0&&(A=M.exitCode)}return D?.build(A)??{stdout:V.join(""),stderr:ue.join(""),exitCode:A}}};function te(e){return e?e.type==="action"?[e.action]:e.type==="not"?te(e.expr):e.type==="and"||e.type==="or"?[...te(e.left),...te(e.right)]:[]:[]}function Le(e,t){let n=ye(e),s="",a=0;for(;a<n.length;)if(n[a]==="%"&&a+1<n.length){if(a++,n[a]==="%"){s+="%",a++;continue}let[l,p,r]=me(n,a);if(a+=r,a>=n.length){s+="%";break}let i=n[a],o;switch(i){case"f":o=t.name,a++;break;case"h":{let c=t.path.lastIndexOf("/");o=c>0?t.path.slice(0,c):".",a++;break}case"p":o=t.path,a++;break;case"P":{let c=t.startingPoint;t.path===c?o="":t.path.startsWith(`${c}/`)?o=t.path.slice(c.length+1):c==="."&&t.path.startsWith("./")?o=t.path.slice(2):o=t.path,a++;break}case"s":o=String(t.size),a++;break;case"d":o=String(t.depth),a++;break;case"m":o=(t.mode&511).toString(8),a++;break;case"M":o=Te(t.mode,t.isDirectory),a++;break;case"t":{let c=new Date(t.mtime);o=Be(c),a++;break}case"T":{if(a+1<n.length){let c=n[a+1],w=new Date(t.mtime);o=Ge(w,c),a+=2}else o="%T",a++;break}default:s+=`%${l!==0||p!==-1?`${l}.${p}`:""}${i}`,a++;continue}s+=he(o,l,p)}else s+=n[a],a++;return s}function Be(e){let t=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],n=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],s=t[e.getDay()],a=n[e.getMonth()],l=String(e.getDate()).padStart(2," "),p=String(e.getHours()).padStart(2,"0"),r=String(e.getMinutes()).padStart(2,"0"),i=String(e.getSeconds()).padStart(2,"0"),o=e.getFullYear();return`${s} ${a} ${l} ${p}:${r}:${i} ${o}`}var He=new Map([["EACCES","Permission denied"],["EIO","Input/output error"],["ELOOP","Too many levels of symbolic links"],["ENAMETOOLONG","File name too long"],["ENOENT","No such file or directory"],["ENOTDIR","Not a directory"],["EPERM","Permission denied"]]);function Ye(e){let t=typeof e=="object"&&e!==null&&"code"in e&&typeof e.code=="string"?e.code:e instanceof Error?/^(E[A-Z]+)\b/.exec(e.message)?.[1]:void 0;return t===void 0?null:He.get(t)??null}function Ge(e,t){switch(t){case"@":return String(e.getTime()/1e3);case"Y":return String(e.getFullYear());case"m":return String(e.getMonth()+1).padStart(2,"0");case"d":return String(e.getDate()).padStart(2,"0");case"H":return String(e.getHours()).padStart(2,"0");case"M":return String(e.getMinutes()).padStart(2,"0");case"S":return String(e.getSeconds()).padStart(2,"0");case"T":return`${String(e.getHours()).padStart(2,"0")}:${String(e.getMinutes()).padStart(2,"0")}:${String(e.getSeconds()).padStart(2,"0")}`;case"F":return`${e.getFullYear()}-${String(e.getMonth()+1).padStart(2,"0")}-${String(e.getDate()).padStart(2,"0")}`;default:return`%T${t}`}}var at={name:"find",flags:[{flag:"-name",type:"value",valueHint:"pattern"},{flag:"-iname",type:"value",valueHint:"pattern"},{flag:"-type",type:"value",valueHint:"string"},{flag:"-maxdepth",type:"value",valueHint:"number"},{flag:"-mindepth",type:"value",valueHint:"number"},{flag:"-empty",type:"boolean"},{flag:"-print",type:"boolean"},{flag:"-print0",type:"boolean"}],needsFiles:!0};export{it as a,at as b};
 diff --git a/dist/bundle/chunks/chunk-YZH7FUSY.js b/dist/bundle/chunks/chunk-YZH7FUSY.js
 index 3edbe3ea876d39683aac736455b3879c6ffca8d0..5a9fd19cdf4d76c53847a5c7b83a06fbdfc125bd 100644
---- a/dist/bundle/chunks/chunk-YZH7FUSY.js
+--- a/dist/bundle/chunks/chunk-YZH7FUSY.js	
 +++ b/dist/bundle/chunks/chunk-YZH7FUSY.js
 @@ -1,14 +1,14 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1073,7 +1073,7 @@ index 3edbe3ea876d39683aac736455b3879c6ffca8d0..5a9fd19cdf4d76c53847a5c7b83a06fb
  `,exitCode:1}}}function b(r){let t=r.replace(/\/+$/,""),e=t.lastIndexOf("/");return e===-1?".":e===0?"/":t.substring(0,e)}var S={name:"rmdir",flags:[{flag:"-p",type:"boolean"},{flag:"-v",type:"boolean"}],needsArgs:!0};export{O as a,S as b};
 diff --git a/dist/bundle/chunks/cp-LTFB4EUA.js b/dist/bundle/chunks/cp-LTFB4EUA.js
 index bfa75288e7ceea2b57e5692971a74a8279a2eb31..fedd8e11f2e22e7dace8c59e1a1ee5407a0e4b5c 100644
---- a/dist/bundle/chunks/cp-LTFB4EUA.js
+--- a/dist/bundle/chunks/cp-LTFB4EUA.js	
 +++ b/dist/bundle/chunks/cp-LTFB4EUA.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1081,7 +1081,7 @@ index bfa75288e7ceea2b57e5692971a74a8279a2eb31..fedd8e11f2e22e7dace8c59e1a1ee540
 +import{a,b}from"./chunk-H42OAUJL.js";import"./chunk-2WBUTDF5.js";import"./chunk-YUSFCOM7.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-FOCWZZDE.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{a as cpCommand,b as flagsForFuzzing};
 diff --git a/dist/bundle/chunks/curl-XCX2ZQEA.js b/dist/bundle/chunks/curl-XCX2ZQEA.js
 index 727c113b93abf23d553be9dde154e300228ba0e2..e2e1a90804b3ecfdda31d1f8cf4da2ef85c00044 100644
---- a/dist/bundle/chunks/curl-XCX2ZQEA.js
+--- a/dist/bundle/chunks/curl-XCX2ZQEA.js	
 +++ b/dist/bundle/chunks/curl-XCX2ZQEA.js
 @@ -1,5 +1,5 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1103,7 +1103,7 @@ index 727c113b93abf23d553be9dde154e300228ba0e2..e2e1a90804b3ecfdda31d1f8cf4da2ef
  `:"",exitCode:n}}}};export{ce as curlCommand};
 diff --git a/dist/bundle/chunks/cut-IRSHL3BB.js b/dist/bundle/chunks/cut-IRSHL3BB.js
 index 218016c371e31ef1a8079271cab0e55b4f479a51..2680206d662ccd8136bfa2d7ff6609d3a45a99ac 100644
---- a/dist/bundle/chunks/cut-IRSHL3BB.js
+--- a/dist/bundle/chunks/cut-IRSHL3BB.js	
 +++ b/dist/bundle/chunks/cut-IRSHL3BB.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1111,7 +1111,7 @@ index 218016c371e31ef1a8079271cab0e55b4f479a51..2680206d662ccd8136bfa2d7ff6609d3
 +import{a,b}from"./chunk-DPZVOEUP.js";import"./chunk-CHHWTPDH.js";import"./chunk-DIWMSSQY.js";import"./chunk-STHBFACM.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{a as cutCommand,b as flagsForFuzzing};
 diff --git a/dist/bundle/chunks/flag-coverage-EDO3VM43.js b/dist/bundle/chunks/flag-coverage-EDO3VM43.js
 index 76c740692742c5b4c79d76d42730190713f87575..f9d238ae4c0f6ebe030dfe1928ed69bf62c8b293 100644
---- a/dist/bundle/chunks/flag-coverage-EDO3VM43.js
+--- a/dist/bundle/chunks/flag-coverage-EDO3VM43.js	
 +++ b/dist/bundle/chunks/flag-coverage-EDO3VM43.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1119,7 +1119,7 @@ index 76c740692742c5b4c79d76d42730190713f87575..f9d238ae4c0f6ebe030dfe1928ed69bf
 +import{b as Ir}from"./chunk-XHFP44Y4.js";import{d as Mr,e as jr,f as Ar}from"./chunk-MHZF23KB.js";import{b as $r}from"./chunk-5UTZMNI5.js";import"./chunk-WZQNMEQW.js";import{b as Sr}from"./chunk-RCRHDT54.js";import{b as Tr}from"./chunk-PPHGMG47.js";import"./chunk-MDE25PQK.js";import"./chunk-6RK4AAB7.js";import{c as Br}from"./chunk-BM3X75NC.js";import"./chunk-VOQZ5TSL.js";import{b as wr}from"./chunk-OQ7C4FYO.js";import{b as xr}from"./chunk-Y32R7EZP.js";import{b as kr}from"./chunk-HDOXCDVK.js";import{b as vr}from"./chunk-NXBUT5V2.js";import{b as qr}from"./chunk-2SMD2AUA.js";import{b as Cr}from"./chunk-LI6PTSPD.js";import{b as br}from"./chunk-SBBYKIYU.js";import{b as yr}from"./chunk-4MZPEZTU.js";import{b as tr}from"./chunk-5ATEFZLC.js";import{b as lr}from"./chunk-4GEHRJMD.js";import{b as ur}from"./chunk-3KWM4FFA.js";import"./chunk-SX2HC7SO.js";import{b as pr}from"./chunk-VWUMR4IC.js";import{b as er}from"./chunk-RIIUVFUS.js";import{b as dr}from"./chunk-TUQG2YRH.js";import{b as cr}from"./chunk-ANCQ4SCV.js";import{b as hr}from"./chunk-FT6ODGOU.js";import"./chunk-2KNTH3KH.js";import{b as or}from"./chunk-EQQGPAXI.js";import{c as ar,d as sr}from"./chunk-HDRAUQK2.js";import{b as ir}from"./chunk-GLAFXDZC.js";import{b as gr}from"./chunk-7EUWTCWK.js";import{c as mr,d as Fr}from"./chunk-EJFBIRMD.js";import{b as zr}from"./chunk-D5ZJISRS.js";import"./chunk-H53EPEGD.js";import{b as fr}from"./chunk-65LVAUWW.js";import{b as nr}from"./chunk-B6OSJB22.js";import{b as R}from"./chunk-YUFU7O6I.js";import{b as U}from"./chunk-ZDPFA4L3.js";import{b as V}from"./chunk-FX4RBUYU.js";import{b as W}from"./chunk-7AISL3XV.js";import{b as X}from"./chunk-NRLE7KYI.js";import{c as Y,d as Z}from"./chunk-A4R2GWRF.js";import{c as _,d as N}from"./chunk-FHC24QSK.js";import{b as rr}from"./chunk-UIJUTQPH.js";import{b as G}from"./chunk-Y62SXZKJ.js";import{b as H}from"./chunk-PPDMRIJ7.js";import{b as J}from"./chunk-2VWG4LDT.js";import{b as K}from"./chunk-AFFAMSJT.js";import{b as L}from"./chunk-5QWGR2WA.js";import{b as O}from"./chunk-VDJ53ESK.js";import{b as P}from"./chunk-B5Z5HTFY.js";import{b as Q}from"./chunk-LSLPJOYM.js";import{b as j}from"./chunk-6R4OQQWP.js";import{b as A}from"./chunk-B3NGH6KE.js";import{b as $}from"./chunk-6WGIZV3E.js";import{b as S}from"./chunk-DPZVOEUP.js";import{b as T}from"./chunk-UK2K3DHN.js";import{b as B}from"./chunk-7M672HB6.js";import{b as D}from"./chunk-LVDUF74R.js";import{b as E}from"./chunk-5VCAQBXL.js";import{b as w}from"./chunk-HIQEVPXM.js";import{b as x}from"./chunk-72JHTO7E.js";import"./chunk-CGI6V2HW.js";import{b as k}from"./chunk-P5BOIHWV.js";import{b as v}from"./chunk-R6ZGLVXI.js";import"./chunk-TDD4NFYE.js";import{d as q,e as C,f as b}from"./chunk-EGTVQWAP.js";import"./chunk-OB46N7Q7.js";import{b as y}from"./chunk-EXXOLIVE.js";import"./chunk-FIMO5HLX.js";import"./chunk-DIRWTBKE.js";import{b as I}from"./chunk-W5J5ADJF.js";import{b as M}from"./chunk-4IMUNIUJ.js";import{b as t}from"./chunk-FZRQOL3C.js";import{b as l}from"./chunk-N6W6FM4N.js";import{b as u}from"./chunk-H42OAUJL.js";import{b as p}from"./chunk-VGCXKMXN.js";import{b as e}from"./chunk-W2Z6LYL6.js";import{b as d}from"./chunk-T4INBNHX.js";import{b as c}from"./chunk-SHKOQWO4.js";import{b as h}from"./chunk-M4LDT7V7.js";import"./chunk-SRB6FXRH.js";import"./chunk-43OP7DFL.js";import"./chunk-XZ34OGNM.js";import"./chunk-J2OBOJ64.js";import"./chunk-L2UW7DWF.js";import"./chunk-DLL7UR66.js";import"./chunk-CHWP6GRK.js";import"./chunk-7GA3QWJJ.js";import{b as i}from"./chunk-AGH5UJJI.js";import{b as g}from"./chunk-MHDZERK4.js";import"./chunk-CHHWTPDH.js";import"./chunk-U7UNEMLJ.js";import"./chunk-CBM6J4AL.js";import{b as m}from"./chunk-4AKAIZPW.js";import"./chunk-UHHCL65P.js";import"./chunk-6D3WD6YU.js";import{b as F}from"./chunk-5BMPT6SF.js";import"./chunk-DIWMSSQY.js";import"./chunk-STHBFACM.js";import{b as z}from"./chunk-SQX6WQXB.js";import{b as f}from"./chunk-3HDTNUL3.js";import"./chunk-RK2WBVP4.js";import{b as n}from"./chunk-YZH7FUSY.js";import"./chunk-2WBUTDF5.js";import"./chunk-YUSFCOM7.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-FOCWZZDE.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";var Hr=[i,g,m,F,z,f,n,t,l,u,p,e,d,c,h,w,x,k,v,q,C,b,y,I,M,j,A,$,S,T,B,D,E,G,H,J,K,L,O,P,Q,R,U,V,W,X,Y,Z,_,N,rr,or,ar,sr,ir,gr,mr,Fr,zr,fr,nr,tr,lr,ur,pr,er,dr,cr,hr,wr,xr,kr,vr,qr,Cr,br,yr,Ir,Mr,jr,Ar,$r,Sr,Tr,Br];function Dr(){return Hr}var Er=new Map;for(let r of Dr())Er.set(r.name,new Set(r.flags.map(o=>o.flag)));function ta(r,o,Gr){let a=Er.get(o);if(!(!a||a.size===0))for(let s of Gr)a.has(s)&&r.hit(`cmd:flag:${o}:${s}`)}export{ta as emitFlagCoverage};
 diff --git a/dist/bundle/chunks/grep-OZCR76FT.js b/dist/bundle/chunks/grep-OZCR76FT.js
 index 5247be0dd074633f7e2cc83065b005ddd13bbd3a..d49c7288f55718fa80e029ddca6daba09ae104fc 100644
---- a/dist/bundle/chunks/grep-OZCR76FT.js
+--- a/dist/bundle/chunks/grep-OZCR76FT.js	
 +++ b/dist/bundle/chunks/grep-OZCR76FT.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1127,7 +1127,7 @@ index 5247be0dd074633f7e2cc83065b005ddd13bbd3a..d49c7288f55718fa80e029ddca6daba0
 +import{a,b,c,d,e,f}from"./chunk-EGTVQWAP.js";import"./chunk-OB46N7Q7.js";import"./chunk-DIRWTBKE.js";import"./chunk-7GA3QWJJ.js";import"./chunk-U7UNEMLJ.js";import"./chunk-CBM6J4AL.js";import"./chunk-DIWMSSQY.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{c as egrepCommand,f as egrepFlagsForFuzzing,b as fgrepCommand,e as fgrepFlagsForFuzzing,d as flagsForFuzzing,a as grepCommand};
 diff --git a/dist/bundle/chunks/head-J6RVJFRS.js b/dist/bundle/chunks/head-J6RVJFRS.js
 index 34f7fc361db67a17bb0cf639426ef2bf0d91f975..23c3168213cead06ca4c47f6be927901bb35c180 100644
---- a/dist/bundle/chunks/head-J6RVJFRS.js
+--- a/dist/bundle/chunks/head-J6RVJFRS.js	
 +++ b/dist/bundle/chunks/head-J6RVJFRS.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1135,7 +1135,7 @@ index 34f7fc361db67a17bb0cf639426ef2bf0d91f975..23c3168213cead06ca4c47f6be927901
 +import{a,b}from"./chunk-HIQEVPXM.js";import"./chunk-CGI6V2HW.js";import"./chunk-U7UNEMLJ.js";import"./chunk-CBM6J4AL.js";import"./chunk-DIWMSSQY.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as headCommand};
 diff --git a/dist/bundle/chunks/jq-FCG2IUBK.js b/dist/bundle/chunks/jq-FCG2IUBK.js
 index 74f08ea9c52038944e471d50c61858bbf145984d..99e57fb0f5d06c2ba967f445b667ec2fb60a074c 100644
---- a/dist/bundle/chunks/jq-FCG2IUBK.js
+--- a/dist/bundle/chunks/jq-FCG2IUBK.js	
 +++ b/dist/bundle/chunks/jq-FCG2IUBK.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1143,7 +1143,7 @@ index 74f08ea9c52038944e471d50c61858bbf145984d..99e57fb0f5d06c2ba967f445b667ec2f
 +import{a,b}from"./chunk-D5ZJISRS.js";import"./chunk-H53EPEGD.js";import"./chunk-FIMO5HLX.js";import"./chunk-DLL7UR66.js";import"./chunk-CHWP6GRK.js";import"./chunk-7GA3QWJJ.js";import"./chunk-CHHWTPDH.js";import"./chunk-CBM6J4AL.js";import"./chunk-6D3WD6YU.js";import"./chunk-DIWMSSQY.js";import"./chunk-STHBFACM.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-FOCWZZDE.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as jqCommand};
 diff --git a/dist/bundle/chunks/js-exec-NDLXDUBN.js b/dist/bundle/chunks/js-exec-NDLXDUBN.js
 index 2d4803dbbdb2f01eec0b7426191d909a3c834c16..913985c0fcfd24fbd87fe3bf12c047267be914ff 100644
---- a/dist/bundle/chunks/js-exec-NDLXDUBN.js
+--- a/dist/bundle/chunks/js-exec-NDLXDUBN.js	
 +++ b/dist/bundle/chunks/js-exec-NDLXDUBN.js
 @@ -1,5 +1,5 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1154,7 +1154,7 @@ index 2d4803dbbdb2f01eec0b7426191d909a3c834c16..913985c0fcfd24fbd87fe3bf12c04726
    function URLSearchParams(init) {
 diff --git a/dist/bundle/chunks/ls-MQTYWW4T.js b/dist/bundle/chunks/ls-MQTYWW4T.js
 index 781dfd34d235acb6b8cd712af94857c5ffaab35d..2657a9df8411864511d51511eba30f247c6f48b1 100644
---- a/dist/bundle/chunks/ls-MQTYWW4T.js
+--- a/dist/bundle/chunks/ls-MQTYWW4T.js	
 +++ b/dist/bundle/chunks/ls-MQTYWW4T.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1162,7 +1162,7 @@ index 781dfd34d235acb6b8cd712af94857c5ffaab35d..2657a9df8411864511d51511eba30f24
 +import{a,b}from"./chunk-5BMPT6SF.js";import"./chunk-DIWMSSQY.js";import"./chunk-STHBFACM.js";import"./chunk-2WBUTDF5.js";import"./chunk-YUSFCOM7.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-FOCWZZDE.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as lsCommand};
 diff --git a/dist/bundle/chunks/mkdir-4A5W3RXH.js b/dist/bundle/chunks/mkdir-4A5W3RXH.js
 index 8a411033e5cb7b148bc53f28d86ba0ef0d3169bb..5fb8134bb914e725a8f8d46b2dd5179bad1bfb63 100644
---- a/dist/bundle/chunks/mkdir-4A5W3RXH.js
+--- a/dist/bundle/chunks/mkdir-4A5W3RXH.js	
 +++ b/dist/bundle/chunks/mkdir-4A5W3RXH.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1170,7 +1170,7 @@ index 8a411033e5cb7b148bc53f28d86ba0ef0d3169bb..5fb8134bb914e725a8f8d46b2dd5179b
 +import{a,b}from"./chunk-SQX6WQXB.js";import"./chunk-FOCWZZDE.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as mkdirCommand};
 diff --git a/dist/bundle/chunks/mktemp-XKIE5N3X.js b/dist/bundle/chunks/mktemp-XKIE5N3X.js
 index a89ebcedbddb35df5fac252dbbb2b33da2b78287..0d48c66c8aa5cf247686130bc2dff5d274e550e1 100644
---- a/dist/bundle/chunks/mktemp-XKIE5N3X.js
+--- a/dist/bundle/chunks/mktemp-XKIE5N3X.js	
 +++ b/dist/bundle/chunks/mktemp-XKIE5N3X.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1178,7 +1178,7 @@ index a89ebcedbddb35df5fac252dbbb2b33da2b78287..0d48c66c8aa5cf247686130bc2dff5d2
 +import{a,b}from"./chunk-3HDTNUL3.js";import"./chunk-RK2WBVP4.js";import"./chunk-FOCWZZDE.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as mktempCommand};
 diff --git a/dist/bundle/chunks/mv-ZPIATQJL.js b/dist/bundle/chunks/mv-ZPIATQJL.js
 index f6eec56a191c880b1d5ac505a7de9d4d3ba5f0ca..28c677f90150cc0ac126276a84763150d2e4ac9a 100644
---- a/dist/bundle/chunks/mv-ZPIATQJL.js
+--- a/dist/bundle/chunks/mv-ZPIATQJL.js	
 +++ b/dist/bundle/chunks/mv-ZPIATQJL.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1186,56 +1186,26 @@ index f6eec56a191c880b1d5ac505a7de9d4d3ba5f0ca..28c677f90150cc0ac126276a84763150
 +import{a,b}from"./chunk-VGCXKMXN.js";import"./chunk-2WBUTDF5.js";import"./chunk-YUSFCOM7.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-FOCWZZDE.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as mvCommand};
 diff --git a/dist/bundle/chunks/printf-V42QCPHL.js b/dist/bundle/chunks/printf-V42QCPHL.js
 index f22f579c92d98a04a274c57386f0cb0b07be56c8..495249cea2348e2d6c2e39acaab7e467a5e471dd 100644
---- a/dist/bundle/chunks/printf-V42QCPHL.js
+--- a/dist/bundle/chunks/printf-V42QCPHL.js	
 +++ b/dist/bundle/chunks/printf-V42QCPHL.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
 -import{a,b}from"./chunk-4AKAIZPW.js";import"./chunk-UHHCL65P.js";import"./chunk-6D3WD6YU.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-W5DWRFSU.js";import"./chunk-QAYAQNCG.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as printfCommand};
 +import{a,b}from"./chunk-4AKAIZPW.js";import"./chunk-UHHCL65P.js";import"./chunk-6D3WD6YU.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as printfCommand};
 diff --git a/dist/bundle/chunks/python3-SDFCGIU4.js b/dist/bundle/chunks/python3-SDFCGIU4.js
-index 54d51a327e9ee3df2b44d007ca930204755dc981..dad287df19dcca930a69c9922c64e051a03bf0ff 100644
---- a/dist/bundle/chunks/python3-SDFCGIU4.js
+index 54d51a327e9ee3df2b44d007ca930204755dc981..668701a4b5df640dc4a69fd0cdac5fa76bc4b437 100644
+--- a/dist/bundle/chunks/python3-SDFCGIU4.js	
 +++ b/dist/bundle/chunks/python3-SDFCGIU4.js
-@@ -1,22 +1,22 @@
+@@ -1,5 +1,5 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
 -import{a as $}from"./chunk-VOQZ5TSL.js";import{b as G}from"./chunk-353VO5TF.js";import{c as v,d as b}from"./chunk-43OP7DFL.js";import{a as W,b as d}from"./chunk-XZ34OGNM.js";import{a as H}from"./chunk-L2UW7DWF.js";import{a as z}from"./chunk-DLL7UR66.js";import{c as D}from"./chunk-CHWP6GRK.js";import{b as k}from"./chunk-CBM6J4AL.js";import{d as L}from"./chunk-GN6CQ3J4.js";import{a as O}from"./chunk-W5DWRFSU.js";import{a as A,b as f}from"./chunk-FOCWZZDE.js";import{a as V,b as B}from"./chunk-QAYAQNCG.js";import"./chunk-NCUTH6QL.js";import{fileURLToPath as X}from"node:url";import{Worker as Z}from"node:worker_threads";var u={NOOP:0,READ_FILE:1,WRITE_FILE:2,STAT:3,READDIR:4,MKDIR:5,RM:6,EXISTS:7,APPEND_FILE:8,SYMLINK:9,READLINK:10,LSTAT:11,CHMOD:12,REALPATH:13,RENAME:14,COPY_FILE:15,WRITE_STDOUT:100,WRITE_STDERR:101,EXIT:102,HTTP_REQUEST:200,EXEC_COMMAND:300,INVOKE_TOOL:400},a={PENDING:0,READY:1,SUCCESS:2,ERROR:3},E={NONE:0,NOT_FOUND:1,IS_DIRECTORY:2,NOT_DIRECTORY:3,EXISTS:4,PERMISSION_DENIED:5,INVALID_PATH:6,IO_ERROR:7,TIMEOUT:8,NETWORK_ERROR:9,NETWORK_NOT_CONFIGURED:10},n={OP_CODE:0,STATUS:4,PATH_LENGTH:8,DATA_LENGTH:12,RESULT_LENGTH:16,ERROR_CODE:20,FLAGS:24,MODE:28,PATH_BUFFER:32,DATA_BUFFER:4128},F={CONTROL_REGION:32,PATH_BUFFER:4096,DATA_BUFFER:8388608,TOTAL:8392736},I={NONE:0,RECURSIVE:1,FORCE:2,MKDIR_RECURSIVE:1},S={IS_FILE:0,IS_DIRECTORY:1,IS_SYMLINK:2,MODE:4,SIZE:8,MTIME:16,TOTAL:24};function Y(){return new W(F.TOTAL)}var N=class{int32View;uint8View;dataView;constructor(t){this.int32View=new Int32Array(t),this.uint8View=new Uint8Array(t),this.dataView=new DataView(t)}getOpCode(){return d.load(this.int32View,n.OP_CODE/4)}setOpCode(t){d.store(this.int32View,n.OP_CODE/4,t)}getStatus(){return d.load(this.int32View,n.STATUS/4)}setStatus(t){d.store(this.int32View,n.STATUS/4,t)}getPathLength(){return d.load(this.int32View,n.PATH_LENGTH/4)}setPathLength(t){d.store(this.int32View,n.PATH_LENGTH/4,t)}getDataLength(){return d.load(this.int32View,n.DATA_LENGTH/4)}setDataLength(t){d.store(this.int32View,n.DATA_LENGTH/4,t)}getResultLength(){return d.load(this.int32View,n.RESULT_LENGTH/4)}setResultLength(t){d.store(this.int32View,n.RESULT_LENGTH/4,t)}getErrorCode(){return d.load(this.int32View,n.ERROR_CODE/4)}setErrorCode(t){d.store(this.int32View,n.ERROR_CODE/4,t)}getFlags(){return d.load(this.int32View,n.FLAGS/4)}setFlags(t){d.store(this.int32View,n.FLAGS/4,t)}getMode(){return d.load(this.int32View,n.MODE/4)}setMode(t){d.store(this.int32View,n.MODE/4,t)}getPath(){let t=this.getPathLength(),e=this.uint8View.slice(n.PATH_BUFFER,n.PATH_BUFFER+t);return new TextDecoder().decode(e)}setPath(t){let e=new TextEncoder().encode(t);if(e.length>F.PATH_BUFFER)throw new Error(`Path too long: ${e.length} > ${F.PATH_BUFFER}`);this.uint8View.set(e,n.PATH_BUFFER),this.setPathLength(e.length)}getData(){let t=this.getDataLength();return this.uint8View.slice(n.DATA_BUFFER,n.DATA_BUFFER+t)}setData(t){if(t.length>F.DATA_BUFFER)throw new Error(`Data too large: ${t.length} > ${F.DATA_BUFFER}`);this.uint8View.set(t,n.DATA_BUFFER),this.setDataLength(t.length)}getDataAsString(){let t=this.getData();return new TextDecoder().decode(t)}setDataFromString(t){let e=new TextEncoder().encode(t);this.setData(e)}getResult(){let t=this.getResultLength();return this.uint8View.slice(n.DATA_BUFFER,n.DATA_BUFFER+t)}setResult(t){if(t.length>F.DATA_BUFFER)throw new Error(`Result too large: ${t.length} > ${F.DATA_BUFFER}`);this.uint8View.set(t,n.DATA_BUFFER),this.setResultLength(t.length)}getResultAsString(){let t=this.getResult();return new TextDecoder().decode(t)}setResultFromString(t){let e=new TextEncoder().encode(t);this.setResult(e)}encodeStat(t){this.uint8View[n.DATA_BUFFER+S.IS_FILE]=t.isFile?1:0,this.uint8View[n.DATA_BUFFER+S.IS_DIRECTORY]=t.isDirectory?1:0,this.uint8View[n.DATA_BUFFER+S.IS_SYMLINK]=t.isSymbolicLink?1:0,this.dataView.setInt32(n.DATA_BUFFER+S.MODE,t.mode,!0);let e=Math.min(t.size,Number.MAX_SAFE_INTEGER);this.dataView.setFloat64(n.DATA_BUFFER+S.SIZE,e,!0),this.dataView.setFloat64(n.DATA_BUFFER+S.MTIME,t.mtime.getTime(),!0),this.setResultLength(S.TOTAL)}decodeStat(){return{isFile:this.uint8View[n.DATA_BUFFER+S.IS_FILE]===1,isDirectory:this.uint8View[n.DATA_BUFFER+S.IS_DIRECTORY]===1,isSymbolicLink:this.uint8View[n.DATA_BUFFER+S.IS_SYMLINK]===1,mode:this.dataView.getInt32(n.DATA_BUFFER+S.MODE,!0),size:this.dataView.getFloat64(n.DATA_BUFFER+S.SIZE,!0),mtime:new Date(this.dataView.getFloat64(n.DATA_BUFFER+S.MTIME,!0))}}waitForReady(t){return d.wait(this.int32View,n.STATUS/4,a.PENDING,t)}waitForReadyAsync(t){return d.waitAsync(this.int32View,n.STATUS/4,a.PENDING,t)}async waitUntilReady(t){let e=Date.now();for(;;){let s=this.getStatus();if(s===a.READY)return!0;let o=Date.now()-e;if(o>=t)return!1;let r=t-o,h=d.waitAsync(this.int32View,n.STATUS/4,s,r);if(h.async&&await h.value==="timed-out")return!1}}waitForResult(t){return d.wait(this.int32View,n.STATUS/4,a.READY,t)}notify(){return d.notify(this.int32View,n.STATUS/4)}reset(){this.setOpCode(u.NOOP),this.setStatus(a.PENDING),this.setPathLength(0),this.setDataLength(0),this.setResultLength(0),this.setErrorCode(E.NONE),this.setFlags(I.NONE),this.setMode(0)}};var U=class{fs;cwd;commandName;secureFetch;maxOutputSize;exec;invokeTool;protocol;running=!1;output={stdout:"",stderr:"",exitCode:0};outputLimitExceeded=!1;startTime=0;timeoutMs=0;constructor(t,e,s,o,r=void 0,h=0,m=void 0,p=void 0){this.fs=e,this.cwd=s,this.commandName=o,this.secureFetch=r,this.maxOutputSize=h,this.exec=m,this.invokeTool=p,this.protocol=new N(t)}remainingMs(){return Math.max(0,this.timeoutMs-(Date.now()-this.startTime))}raceDeadline(t){let e=this.remainingMs();if(e<=0)return this.running=!1,this.output.exitCode=124,this.output.stderr+=`
-+import{a as G}from"./chunk-VOQZ5TSL.js";import{b as Y}from"./chunk-353VO5TF.js";import{c as b,d as V}from"./chunk-43OP7DFL.js";import{a as $,b as d}from"./chunk-XZ34OGNM.js";import{a as z}from"./chunk-L2UW7DWF.js";import{a as W}from"./chunk-DLL7UR66.js";import{c as _}from"./chunk-CHWP6GRK.js";import{b as L}from"./chunk-CBM6J4AL.js";import{d as N}from"./chunk-GN6CQ3J4.js";import{a as I,b as S}from"./chunk-FOCWZZDE.js";import{a as B,b as H}from"./chunk-QAYAQNCG.js";import{a as D}from"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";import{fileURLToPath as Z}from"node:url";import{Worker as j}from"node:worker_threads";var l={NOOP:0,READ_FILE:1,WRITE_FILE:2,STAT:3,READDIR:4,MKDIR:5,RM:6,EXISTS:7,APPEND_FILE:8,SYMLINK:9,READLINK:10,LSTAT:11,CHMOD:12,REALPATH:13,RENAME:14,COPY_FILE:15,WRITE_STDOUT:100,WRITE_STDERR:101,EXIT:102,HTTP_REQUEST:200,EXEC_COMMAND:300,INVOKE_TOOL:400},a={PENDING:0,READY:1,SUCCESS:2,ERROR:3},E={NONE:0,NOT_FOUND:1,IS_DIRECTORY:2,NOT_DIRECTORY:3,EXISTS:4,PERMISSION_DENIED:5,INVALID_PATH:6,IO_ERROR:7,TIMEOUT:8,NETWORK_ERROR:9,NETWORK_NOT_CONFIGURED:10},n={OP_CODE:0,STATUS:4,PATH_LENGTH:8,DATA_LENGTH:12,RESULT_LENGTH:16,ERROR_CODE:20,FLAGS:24,MODE:28,PATH_BUFFER:32,DATA_BUFFER:4128},x={CONTROL_REGION:32,PATH_BUFFER:4096,DATA_BUFFER:8388608,TOTAL:8392736},P={NONE:0,RECURSIVE:1,FORCE:2,MKDIR_RECURSIVE:1},R={IS_FILE:0,IS_DIRECTORY:1,IS_SYMLINK:2,MODE:4,SIZE:8,MTIME:16,TOTAL:24};function K(){return new $(x.TOTAL)}var U=class{int32View;uint8View;dataView;constructor(t){this.int32View=new Int32Array(t),this.uint8View=new Uint8Array(t),this.dataView=new DataView(t)}getOpCode(){return d.load(this.int32View,n.OP_CODE/4)}setOpCode(t){d.store(this.int32View,n.OP_CODE/4,t)}getStatus(){return d.load(this.int32View,n.STATUS/4)}setStatus(t){d.store(this.int32View,n.STATUS/4,t)}getPathLength(){return d.load(this.int32View,n.PATH_LENGTH/4)}setPathLength(t){d.store(this.int32View,n.PATH_LENGTH/4,t)}getDataLength(){return d.load(this.int32View,n.DATA_LENGTH/4)}setDataLength(t){d.store(this.int32View,n.DATA_LENGTH/4,t)}getResultLength(){return d.load(this.int32View,n.RESULT_LENGTH/4)}setResultLength(t){d.store(this.int32View,n.RESULT_LENGTH/4,t)}getErrorCode(){return d.load(this.int32View,n.ERROR_CODE/4)}setErrorCode(t){d.store(this.int32View,n.ERROR_CODE/4,t)}getFlags(){return d.load(this.int32View,n.FLAGS/4)}setFlags(t){d.store(this.int32View,n.FLAGS/4,t)}getMode(){return d.load(this.int32View,n.MODE/4)}setMode(t){d.store(this.int32View,n.MODE/4,t)}getPath(){let t=this.getPathLength(),e=this.uint8View.slice(n.PATH_BUFFER,n.PATH_BUFFER+t);return new TextDecoder().decode(e)}setPath(t){let e=new TextEncoder().encode(t);if(e.length>x.PATH_BUFFER)throw new Error(`Path too long: ${e.length} > ${x.PATH_BUFFER}`);this.uint8View.set(e,n.PATH_BUFFER),this.setPathLength(e.length)}getData(){let t=this.getDataLength();return this.uint8View.slice(n.DATA_BUFFER,n.DATA_BUFFER+t)}setData(t){if(t.length>x.DATA_BUFFER)throw new Error(`Data too large: ${t.length} > ${x.DATA_BUFFER}`);this.uint8View.set(t,n.DATA_BUFFER),this.setDataLength(t.length)}getDataAsString(){let t=this.getData();return new TextDecoder().decode(t)}setDataFromString(t){let e=new TextEncoder().encode(t);this.setData(e)}getResult(){let t=this.getResultLength();return this.uint8View.slice(n.DATA_BUFFER,n.DATA_BUFFER+t)}setResult(t){if(t.length>x.DATA_BUFFER)throw new Error(`Result too large: ${t.length} > ${x.DATA_BUFFER}`);this.uint8View.set(t,n.DATA_BUFFER),this.setResultLength(t.length)}getResultAsString(){let t=this.getResult();return new TextDecoder().decode(t)}setResultFromString(t){let e=new TextEncoder().encode(t);this.setResult(e)}encodeStat(t){this.uint8View[n.DATA_BUFFER+R.IS_FILE]=t.isFile?1:0,this.uint8View[n.DATA_BUFFER+R.IS_DIRECTORY]=t.isDirectory?1:0,this.uint8View[n.DATA_BUFFER+R.IS_SYMLINK]=t.isSymbolicLink?1:0,this.dataView.setInt32(n.DATA_BUFFER+R.MODE,t.mode,!0);let e=Math.min(t.size,Number.MAX_SAFE_INTEGER);this.dataView.setFloat64(n.DATA_BUFFER+R.SIZE,e,!0),this.dataView.setFloat64(n.DATA_BUFFER+R.MTIME,t.mtime.getTime(),!0),this.setResultLength(R.TOTAL)}decodeStat(){return{isFile:this.uint8View[n.DATA_BUFFER+R.IS_FILE]===1,isDirectory:this.uint8View[n.DATA_BUFFER+R.IS_DIRECTORY]===1,isSymbolicLink:this.uint8View[n.DATA_BUFFER+R.IS_SYMLINK]===1,mode:this.dataView.getInt32(n.DATA_BUFFER+R.MODE,!0),size:this.dataView.getFloat64(n.DATA_BUFFER+R.SIZE,!0),mtime:new Date(this.dataView.getFloat64(n.DATA_BUFFER+R.MTIME,!0))}}waitForReady(t){return d.wait(this.int32View,n.STATUS/4,a.PENDING,t)}waitForReadyAsync(t){return d.waitAsync(this.int32View,n.STATUS/4,a.PENDING,t)}async waitUntilReady(t){let e=Date.now();for(;;){let s=this.getStatus();if(s===a.READY)return!0;let o=Date.now()-e;if(o>=t)return!1;let r=t-o,c=d.waitAsync(this.int32View,n.STATUS/4,s,r);if(c.async&&await c.value==="timed-out")return!1}}waitForResult(t){return d.wait(this.int32View,n.STATUS/4,a.READY,t)}notify(){return d.notify(this.int32View,n.STATUS/4)}reset(){this.setOpCode(l.NOOP),this.setStatus(a.PENDING),this.setPathLength(0),this.setDataLength(0),this.setResultLength(0),this.setErrorCode(E.NONE),this.setFlags(P.NONE),this.setMode(0)}};var M=class{fs;cwd;commandName;secureFetch;maxOutputSize;exec;invokeTool;protocol;running=!1;stopped=!1;output={stdout:"",stderr:"",exitCode:0};outputLimitExceeded=!1;startTime=0;timeoutMs=0;constructor(t,e,s,o,r=void 0,c=0,p=void 0,m=void 0){this.fs=e,this.cwd=s,this.commandName=o,this.secureFetch=r,this.maxOutputSize=c,this.exec=p,this.invokeTool=m,this.protocol=new U(t)}remainingMs(){return Math.max(0,this.timeoutMs-(Date.now()-this.startTime))}raceDeadline(t){let e=this.remainingMs();if(e<=0)return this.running=!1,this.output.exitCode=124,this.output.stderr+=`
++import{a as $}from"./chunk-VOQZ5TSL.js";import{b as G}from"./chunk-353VO5TF.js";import{c as v,d as b}from"./chunk-43OP7DFL.js";import{a as W,b as d}from"./chunk-XZ34OGNM.js";import{a as H}from"./chunk-L2UW7DWF.js";import{a as z}from"./chunk-DLL7UR66.js";import{c as D}from"./chunk-CHWP6GRK.js";import{b as k}from"./chunk-CBM6J4AL.js";import{d as L}from"./chunk-GN6CQ3J4.js";import{a as A,b as f}from"./chunk-FOCWZZDE.js";import{a as V,b as B}from"./chunk-QAYAQNCG.js";import{a as O}from"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";import{fileURLToPath as X}from"node:url";import{Worker as Z}from"node:worker_threads";var u={NOOP:0,READ_FILE:1,WRITE_FILE:2,STAT:3,READDIR:4,MKDIR:5,RM:6,EXISTS:7,APPEND_FILE:8,SYMLINK:9,READLINK:10,LSTAT:11,CHMOD:12,REALPATH:13,RENAME:14,COPY_FILE:15,WRITE_STDOUT:100,WRITE_STDERR:101,EXIT:102,HTTP_REQUEST:200,EXEC_COMMAND:300,INVOKE_TOOL:400},a={PENDING:0,READY:1,SUCCESS:2,ERROR:3},E={NONE:0,NOT_FOUND:1,IS_DIRECTORY:2,NOT_DIRECTORY:3,EXISTS:4,PERMISSION_DENIED:5,INVALID_PATH:6,IO_ERROR:7,TIMEOUT:8,NETWORK_ERROR:9,NETWORK_NOT_CONFIGURED:10},n={OP_CODE:0,STATUS:4,PATH_LENGTH:8,DATA_LENGTH:12,RESULT_LENGTH:16,ERROR_CODE:20,FLAGS:24,MODE:28,PATH_BUFFER:32,DATA_BUFFER:4128},F={CONTROL_REGION:32,PATH_BUFFER:4096,DATA_BUFFER:8388608,TOTAL:8392736},I={NONE:0,RECURSIVE:1,FORCE:2,MKDIR_RECURSIVE:1},S={IS_FILE:0,IS_DIRECTORY:1,IS_SYMLINK:2,MODE:4,SIZE:8,MTIME:16,TOTAL:24};function Y(){return new W(F.TOTAL)}var N=class{int32View;uint8View;dataView;constructor(t){this.int32View=new Int32Array(t),this.uint8View=new Uint8Array(t),this.dataView=new DataView(t)}getOpCode(){return d.load(this.int32View,n.OP_CODE/4)}setOpCode(t){d.store(this.int32View,n.OP_CODE/4,t)}getStatus(){return d.load(this.int32View,n.STATUS/4)}setStatus(t){d.store(this.int32View,n.STATUS/4,t)}getPathLength(){return d.load(this.int32View,n.PATH_LENGTH/4)}setPathLength(t){d.store(this.int32View,n.PATH_LENGTH/4,t)}getDataLength(){return d.load(this.int32View,n.DATA_LENGTH/4)}setDataLength(t){d.store(this.int32View,n.DATA_LENGTH/4,t)}getResultLength(){return d.load(this.int32View,n.RESULT_LENGTH/4)}setResultLength(t){d.store(this.int32View,n.RESULT_LENGTH/4,t)}getErrorCode(){return d.load(this.int32View,n.ERROR_CODE/4)}setErrorCode(t){d.store(this.int32View,n.ERROR_CODE/4,t)}getFlags(){return d.load(this.int32View,n.FLAGS/4)}setFlags(t){d.store(this.int32View,n.FLAGS/4,t)}getMode(){return d.load(this.int32View,n.MODE/4)}setMode(t){d.store(this.int32View,n.MODE/4,t)}getPath(){let t=this.getPathLength(),e=this.uint8View.slice(n.PATH_BUFFER,n.PATH_BUFFER+t);return new TextDecoder().decode(e)}setPath(t){let e=new TextEncoder().encode(t);if(e.length>F.PATH_BUFFER)throw new Error(`Path too long: ${e.length} > ${F.PATH_BUFFER}`);this.uint8View.set(e,n.PATH_BUFFER),this.setPathLength(e.length)}getData(){let t=this.getDataLength();return this.uint8View.slice(n.DATA_BUFFER,n.DATA_BUFFER+t)}setData(t){if(t.length>F.DATA_BUFFER)throw new Error(`Data too large: ${t.length} > ${F.DATA_BUFFER}`);this.uint8View.set(t,n.DATA_BUFFER),this.setDataLength(t.length)}getDataAsString(){let t=this.getData();return new TextDecoder().decode(t)}setDataFromString(t){let e=new TextEncoder().encode(t);this.setData(e)}getResult(){let t=this.getResultLength();return this.uint8View.slice(n.DATA_BUFFER,n.DATA_BUFFER+t)}setResult(t){if(t.length>F.DATA_BUFFER)throw new Error(`Result too large: ${t.length} > ${F.DATA_BUFFER}`);this.uint8View.set(t,n.DATA_BUFFER),this.setResultLength(t.length)}getResultAsString(){let t=this.getResult();return new TextDecoder().decode(t)}setResultFromString(t){let e=new TextEncoder().encode(t);this.setResult(e)}encodeStat(t){this.uint8View[n.DATA_BUFFER+S.IS_FILE]=t.isFile?1:0,this.uint8View[n.DATA_BUFFER+S.IS_DIRECTORY]=t.isDirectory?1:0,this.uint8View[n.DATA_BUFFER+S.IS_SYMLINK]=t.isSymbolicLink?1:0,this.dataView.setInt32(n.DATA_BUFFER+S.MODE,t.mode,!0);let e=Math.min(t.size,Number.MAX_SAFE_INTEGER);this.dataView.setFloat64(n.DATA_BUFFER+S.SIZE,e,!0),this.dataView.setFloat64(n.DATA_BUFFER+S.MTIME,t.mtime.getTime(),!0),this.setResultLength(S.TOTAL)}decodeStat(){return{isFile:this.uint8View[n.DATA_BUFFER+S.IS_FILE]===1,isDirectory:this.uint8View[n.DATA_BUFFER+S.IS_DIRECTORY]===1,isSymbolicLink:this.uint8View[n.DATA_BUFFER+S.IS_SYMLINK]===1,mode:this.dataView.getInt32(n.DATA_BUFFER+S.MODE,!0),size:this.dataView.getFloat64(n.DATA_BUFFER+S.SIZE,!0),mtime:new Date(this.dataView.getFloat64(n.DATA_BUFFER+S.MTIME,!0))}}waitForReady(t){return d.wait(this.int32View,n.STATUS/4,a.PENDING,t)}waitForReadyAsync(t){return d.waitAsync(this.int32View,n.STATUS/4,a.PENDING,t)}async waitUntilReady(t){let e=Date.now();for(;;){let s=this.getStatus();if(s===a.READY)return!0;let o=Date.now()-e;if(o>=t)return!1;let r=t-o,h=d.waitAsync(this.int32View,n.STATUS/4,s,r);if(h.async&&await h.value==="timed-out")return!1}}waitForResult(t){return d.wait(this.int32View,n.STATUS/4,a.READY,t)}notify(){return d.notify(this.int32View,n.STATUS/4)}reset(){this.setOpCode(u.NOOP),this.setStatus(a.PENDING),this.setPathLength(0),this.setDataLength(0),this.setResultLength(0),this.setErrorCode(E.NONE),this.setFlags(I.NONE),this.setMode(0)}};var U=class{fs;cwd;commandName;secureFetch;maxOutputSize;exec;invokeTool;protocol;running=!1;output={stdout:"",stderr:"",exitCode:0};outputLimitExceeded=!1;startTime=0;timeoutMs=0;constructor(t,e,s,o,r=void 0,h=0,m=void 0,p=void 0){this.fs=e,this.cwd=s,this.commandName=o,this.secureFetch=r,this.maxOutputSize=h,this.exec=m,this.invokeTool=p,this.protocol=new N(t)}remainingMs(){return Math.max(0,this.timeoutMs-(Date.now()-this.startTime))}raceDeadline(t){let e=this.remainingMs();if(e<=0)return this.running=!1,this.output.exitCode=124,this.output.stderr+=`
  ${this.commandName}: execution timeout exceeded
--`,Promise.reject(new Error("Operation timed out"));let s=t();return e===Number.POSITIVE_INFINITY?s:new Promise((o,r)=>{let h=v(()=>{this.running=!1,this.output.exitCode=124,this.output.stderr+=`
-+`,Promise.reject(new Error("Operation timed out"));let s=t();return e===Number.POSITIVE_INFINITY?s:new Promise((o,r)=>{let c=b(()=>{this.running=!1,this.output.exitCode=124,this.output.stderr+=`
+ `,Promise.reject(new Error("Operation timed out"));let s=t();return e===Number.POSITIVE_INFINITY?s:new Promise((o,r)=>{let h=v(()=>{this.running=!1,this.output.exitCode=124,this.output.stderr+=`
  ${this.commandName}: execution timeout exceeded
--`,r(new Error("Operation timed out"))},e);(async()=>{try{o(await s)}catch(m){r(m)}finally{b(h)}})()})}async run(t){for(this.running=!0,this.startTime=Date.now(),this.timeoutMs=t;this.running;){if(Date.now()-this.startTime>=t){this.output.stderr+=`
-+`,r(new Error("Operation timed out"))},e);(async()=>{try{o(await s)}catch(p){r(p)}finally{V(c)}})()})}async run(t){if(this.stopped)return this.output;for(this.running=!0,this.startTime=Date.now(),this.timeoutMs=t;this.running;){if(Date.now()-this.startTime>=t){this.output.stderr+=`
- ${this.commandName}: execution timeout exceeded
- `,this.output.exitCode=124;break}let s=this.remainingMs();if(!await this.protocol.waitUntilReady(s)){this.output.stderr+=`
- ${this.commandName}: execution timeout exceeded
--`,this.output.exitCode=124;break}if(!this.running)break;let r=this.protocol.getOpCode();await this.handleOperation(r),this.protocol.notify()}return this.output}stop(){this.running=!1,this.protocol.setStatus(a.READY),this.protocol.notify()}async handleOperation(t){try{switch(t){case u.READ_FILE:await this.handleReadFile();break;case u.WRITE_FILE:await this.handleWriteFile();break;case u.STAT:await this.handleStat();break;case u.LSTAT:await this.handleLstat();break;case u.READDIR:await this.handleReaddir();break;case u.MKDIR:await this.handleMkdir();break;case u.RM:await this.handleRm();break;case u.EXISTS:await this.handleExists();break;case u.APPEND_FILE:await this.handleAppendFile();break;case u.SYMLINK:await this.handleSymlink();break;case u.READLINK:await this.handleReadlink();break;case u.CHMOD:await this.handleChmod();break;case u.REALPATH:await this.handleRealpath();break;case u.RENAME:await this.handleRename();break;case u.COPY_FILE:await this.handleCopyFile();break;case u.WRITE_STDOUT:this.handleWriteStdout();break;case u.WRITE_STDERR:this.handleWriteStderr();break;case u.EXIT:this.handleExit();break;case u.HTTP_REQUEST:await this.handleHttpRequest();break;case u.EXEC_COMMAND:await this.handleExecCommand();break;case u.INVOKE_TOOL:await this.handleInvokeTool();break;default:this.protocol.setErrorCode(E.IO_ERROR),this.protocol.setStatus(a.ERROR)}}catch(e){this.setErrorFromException(e)}}resolvePath(t){return this.fs.resolvePath(this.cwd,t)}async handleReadFile(){let t=this.resolvePath(this.protocol.getPath());try{let e=await this.fs.readFileBuffer(t);this.protocol.setResult(e),this.protocol.setStatus(a.SUCCESS)}catch(e){this.setErrorFromException(e)}}async handleWriteFile(){let t=this.resolvePath(this.protocol.getPath()),e=this.protocol.getData();try{await this.fs.writeFile(t,e),this.protocol.setStatus(a.SUCCESS)}catch(s){this.setErrorFromException(s)}}async handleStat(){let t=this.resolvePath(this.protocol.getPath());try{let e=await this.fs.stat(t);this.protocol.encodeStat(e),this.protocol.setStatus(a.SUCCESS)}catch(e){this.setErrorFromException(e)}}async handleLstat(){let t=this.resolvePath(this.protocol.getPath());try{let e=await this.fs.lstat(t);this.protocol.encodeStat(e),this.protocol.setStatus(a.SUCCESS)}catch(e){this.setErrorFromException(e)}}async handleReaddir(){let t=this.resolvePath(this.protocol.getPath());try{let e=await this.fs.readdir(t);this.protocol.setResultFromString(JSON.stringify(e)),this.protocol.setStatus(a.SUCCESS)}catch(e){this.setErrorFromException(e)}}async handleMkdir(){let t=this.resolvePath(this.protocol.getPath()),s=(this.protocol.getFlags()&I.MKDIR_RECURSIVE)!==0;try{await this.fs.mkdir(t,{recursive:s}),this.protocol.setStatus(a.SUCCESS)}catch(o){this.setErrorFromException(o)}}async handleRm(){let t=this.resolvePath(this.protocol.getPath()),e=this.protocol.getFlags(),s=(e&I.RECURSIVE)!==0,o=(e&I.FORCE)!==0;try{await this.fs.rm(t,{recursive:s,force:o}),this.protocol.setStatus(a.SUCCESS)}catch(r){this.setErrorFromException(r)}}async handleExists(){let t=this.resolvePath(this.protocol.getPath());try{let e=await this.fs.exists(t);this.protocol.setResult(new Uint8Array([e?1:0])),this.protocol.setStatus(a.SUCCESS)}catch(e){this.setErrorFromException(e)}}async handleAppendFile(){let t=this.resolvePath(this.protocol.getPath()),e=this.protocol.getData();try{await this.fs.appendFile(t,e),this.protocol.setStatus(a.SUCCESS)}catch(s){this.setErrorFromException(s)}}async handleSymlink(){let t=this.protocol.getPath(),e=this.protocol.getDataAsString(),s=this.resolvePath(t);try{await this.fs.symlink(e,s),this.protocol.setStatus(a.SUCCESS)}catch(o){this.setErrorFromException(o)}}async handleReadlink(){let t=this.resolvePath(this.protocol.getPath());try{let e=await this.fs.readlink(t);this.protocol.setResultFromString(e),this.protocol.setStatus(a.SUCCESS)}catch(e){this.setErrorFromException(e)}}async handleChmod(){let t=this.resolvePath(this.protocol.getPath()),e=this.protocol.getMode();try{await this.fs.chmod(t,e),this.protocol.setStatus(a.SUCCESS)}catch(s){this.setErrorFromException(s)}}async handleRealpath(){let t=this.resolvePath(this.protocol.getPath());try{let e=await this.fs.realpath(t);this.protocol.setResultFromString(e),this.protocol.setStatus(a.SUCCESS)}catch(e){this.setErrorFromException(e)}}async handleRename(){let t=this.resolvePath(this.protocol.getPath()),e=this.resolvePath(this.protocol.getDataAsString());try{await this.fs.mv(t,e),this.protocol.setStatus(a.SUCCESS)}catch(s){this.setErrorFromException(s)}}async handleCopyFile(){let t=this.resolvePath(this.protocol.getPath()),e=this.resolvePath(this.protocol.getDataAsString());try{await this.fs.cp(t,e),this.protocol.setStatus(a.SUCCESS)}catch(s){this.setErrorFromException(s)}}handleWriteStdout(){let t=this.protocol.getDataAsString();if(!this.tryAppendOutput("stdout",t)){this.outputLimitExceeded=!0,this.output.exitCode=1,this.appendOutputLimitError(),this.protocol.setErrorCode(E.IO_ERROR),this.protocol.setResultFromString("Output size limit exceeded"),this.protocol.setStatus(a.ERROR);return}this.protocol.setStatus(a.SUCCESS)}handleWriteStderr(){let t=this.protocol.getDataAsString();if(!this.tryAppendOutput("stderr",t)){this.outputLimitExceeded=!0,this.output.exitCode=1,this.appendOutputLimitError(),this.protocol.setErrorCode(E.IO_ERROR),this.protocol.setResultFromString("Output size limit exceeded"),this.protocol.setStatus(a.ERROR);return}this.protocol.setStatus(a.SUCCESS)}handleExit(){let t=this.protocol.getFlags();this.outputLimitExceeded?this.output.exitCode===0&&(this.output.exitCode=1):this.output.exitCode=t,this.protocol.setStatus(a.SUCCESS),this.running=!1}tryAppendOutput(t,e){return this.outputLimitExceeded?!1:this.maxOutputSize<=0?(t==="stdout"?this.output.stdout+=e:this.output.stderr+=e,!0):this.output.stdout.length+this.output.stderr.length+e.length>this.maxOutputSize?!1:(t==="stdout"?this.output.stdout+=e:this.output.stderr+=e,!0)}appendOutputLimitError(){if(this.maxOutputSize<=0)return;let t=`${this.commandName}: total output size exceeded (>${this.maxOutputSize} bytes), increase executionLimits.maxOutputSize
--`,e=t.length>this.maxOutputSize?t.slice(0,this.maxOutputSize):t;if(this.output.stderr.includes("total output size exceeded"))return;let o=this.output.stdout.length+this.output.stderr.length+e.length-this.maxOutputSize;if(o>0)if(this.output.stdout.length>=o)this.output.stdout=this.output.stdout.slice(0,this.output.stdout.length-o);else{let r=o-this.output.stdout.length;this.output.stdout="",r>=this.output.stderr.length?this.output.stderr="":this.output.stderr=this.output.stderr.slice(0,this.output.stderr.length-r)}this.output.stderr+=e}async handleHttpRequest(){let t=this.secureFetch;if(!t){this.protocol.setErrorCode(E.NETWORK_NOT_CONFIGURED),this.protocol.setResultFromString("Network access not configured. Enable network in Bash options."),this.protocol.setStatus(a.ERROR);return}let e=this.protocol.getPath(),s=this.protocol.getDataAsString();try{let o=s?JSON.parse(s):{},r=this.remainingMs(),h=await this.raceDeadline(()=>t(e,{method:o.method,headers:o.headers,body:o.body,timeoutMs:r})),m=JSON.stringify({status:h.status,statusText:h.statusText,headers:h.headers,bodyBase64:G(h.body,"base64"),url:h.url});this.protocol.setResultFromString(m),this.protocol.setStatus(a.SUCCESS)}catch(o){let r=A(o instanceof Error?o.message:String(o));this.protocol.setErrorCode(E.NETWORK_ERROR),this.protocol.setResultFromString(r),this.protocol.setStatus(a.ERROR)}}async handleExecCommand(){let t=this.exec;if(!t){this.protocol.setErrorCode(E.IO_ERROR),this.protocol.setResultFromString("Command execution not available in this context."),this.protocol.setStatus(a.ERROR);return}let e=this.protocol.getPath(),s=this.protocol.getDataAsString(),o=new AbortController;try{let r={cwd:this.cwd,signal:o.signal};if(s){let p=JSON.parse(s);p.stdin&&(r.stdin=p.stdin),p.args&&Array.isArray(p.args)&&(r.args=p.args.map(g=>String(g)),e=H([e]))}let h=await this.raceDeadline(()=>t(e,r)),m=JSON.stringify({stdout:h.stdout,stderr:h.stderr,exitCode:h.exitCode});this.protocol.setResultFromString(m),this.protocol.setStatus(a.SUCCESS)}catch(r){o.abort();let h=r instanceof Error?r.message:String(r);this.protocol.setErrorCode(E.IO_ERROR),this.protocol.setResultFromString(h),this.protocol.setStatus(a.ERROR)}}async handleInvokeTool(){let t=this.invokeTool;if(!t){this.protocol.setErrorCode(E.IO_ERROR),this.protocol.setResultFromString("Tool invocation not available in this context."),this.protocol.setStatus(a.ERROR);return}let e=this.protocol.getPath(),s=this.protocol.getDataAsString();try{let o=await this.raceDeadline(()=>k.runTrustedAsync(()=>t(e,s)));this.protocol.setResultFromString(o),this.protocol.setStatus(a.SUCCESS)}catch(o){let r=f(o instanceof Error?o.message:String(o));this.protocol.setErrorCode(E.IO_ERROR),this.protocol.setResultFromString(r),this.protocol.setStatus(a.ERROR)}}setErrorFromException(t){let e=t instanceof Error?t.message:String(t),s=A(e),o=E.IO_ERROR,r=e.toLowerCase();r.includes("no such file")||r.includes("not found")||r.includes("enoent")?o=E.NOT_FOUND:r.includes("is a directory")||r.includes("eisdir")?o=E.IS_DIRECTORY:r.includes("not a directory")||r.includes("enotdir")?o=E.NOT_DIRECTORY:r.includes("already exists")||r.includes("eexist")?o=E.EXISTS:(r.includes("permission")||r.includes("eperm")||r.includes("eacces"))&&(o=E.PERMISSION_DENIED),this.protocol.setErrorCode(o),this.protocol.setResultFromString(s),this.protocol.setStatus(a.ERROR)}};var j={name:"python3",summary:"Execute Python code via CPython Emscripten",usage:"python3 [OPTIONS] [-c CODE | -m MODULE | FILE] [ARGS...]",description:["Execute Python code using CPython compiled to WebAssembly via Emscripten.","","This command runs Python in an isolated environment with access to","the virtual filesystem. Standard library modules are available."],options:["-c CODE     Execute CODE as Python script","-m MODULE   Run library module as a script","--version   Show Python version","--help      Show this help"],examples:['python3 -c "print(1 + 2)"','python3 -c "import sys; print(sys.version)"',"python3 script.py","python3 script.py arg1 arg2",`echo 'print("hello")' | python3`],notes:["CPython runs in WebAssembly, so execution may be slower than native Python.","Standard library modules are available (no pip install).","Maximum execution time is 30 seconds by default."]};function q(i){let t={code:null,module:null,scriptFile:null,showVersion:!1,scriptArgs:[]};if(i.length===0)return t;let e=i.findIndex(s=>!s.startsWith("-")||s==="-"||s==="--");for(let s=0;s<(e===-1?i.length:e);s++){let o=i[s];if(o==="-c")return s+1>=i.length?{stdout:"",stderr:`python3: option requires an argument -- 'c'
-+`,this.output.exitCode=124;break}if(!this.running)break;let r=this.protocol.getOpCode();await this.handleOperation(r),this.protocol.notify()}return this.output}stop(){this.stopped=!0,this.running=!1,this.protocol.setStatus(a.READY),this.protocol.notify()}async handleOperation(t){try{switch(t){case l.READ_FILE:await this.handleReadFile();break;case l.WRITE_FILE:await this.handleWriteFile();break;case l.STAT:await this.handleStat();break;case l.LSTAT:await this.handleLstat();break;case l.READDIR:await this.handleReaddir();break;case l.MKDIR:await this.handleMkdir();break;case l.RM:await this.handleRm();break;case l.EXISTS:await this.handleExists();break;case l.APPEND_FILE:await this.handleAppendFile();break;case l.SYMLINK:await this.handleSymlink();break;case l.READLINK:await this.handleReadlink();break;case l.CHMOD:await this.handleChmod();break;case l.REALPATH:await this.handleRealpath();break;case l.RENAME:await this.handleRename();break;case l.COPY_FILE:await this.handleCopyFile();break;case l.WRITE_STDOUT:this.handleWriteStdout();break;case l.WRITE_STDERR:this.handleWriteStderr();break;case l.EXIT:this.handleExit();break;case l.HTTP_REQUEST:await this.handleHttpRequest();break;case l.EXEC_COMMAND:await this.handleExecCommand();break;case l.INVOKE_TOOL:await this.handleInvokeTool();break;default:this.protocol.setErrorCode(E.IO_ERROR),this.protocol.setStatus(a.ERROR)}}catch(e){this.setErrorFromException(e)}}resolvePath(t){return this.fs.resolvePath(this.cwd,t)}async handleReadFile(){let t=this.resolvePath(this.protocol.getPath());try{let e=await this.fs.readFileBuffer(t);this.protocol.setResult(e),this.protocol.setStatus(a.SUCCESS)}catch(e){this.setErrorFromException(e)}}async handleWriteFile(){let t=this.resolvePath(this.protocol.getPath()),e=this.protocol.getData();try{await this.fs.writeFile(t,e),this.protocol.setStatus(a.SUCCESS)}catch(s){this.setErrorFromException(s)}}async handleStat(){let t=this.resolvePath(this.protocol.getPath());try{let e=await this.fs.stat(t);this.protocol.encodeStat(e),this.protocol.setStatus(a.SUCCESS)}catch(e){this.setErrorFromException(e)}}async handleLstat(){let t=this.resolvePath(this.protocol.getPath());try{let e=await this.fs.lstat(t);this.protocol.encodeStat(e),this.protocol.setStatus(a.SUCCESS)}catch(e){this.setErrorFromException(e)}}async handleReaddir(){let t=this.resolvePath(this.protocol.getPath());try{let e=await this.fs.readdir(t);this.protocol.setResultFromString(JSON.stringify(e)),this.protocol.setStatus(a.SUCCESS)}catch(e){this.setErrorFromException(e)}}async handleMkdir(){let t=this.resolvePath(this.protocol.getPath()),s=(this.protocol.getFlags()&P.MKDIR_RECURSIVE)!==0;try{await this.fs.mkdir(t,{recursive:s}),this.protocol.setStatus(a.SUCCESS)}catch(o){this.setErrorFromException(o)}}async handleRm(){let t=this.resolvePath(this.protocol.getPath()),e=this.protocol.getFlags(),s=(e&P.RECURSIVE)!==0,o=(e&P.FORCE)!==0;try{await this.fs.rm(t,{recursive:s,force:o}),this.protocol.setStatus(a.SUCCESS)}catch(r){this.setErrorFromException(r)}}async handleExists(){let t=this.resolvePath(this.protocol.getPath());try{let e=await this.fs.exists(t);this.protocol.setResult(new Uint8Array([e?1:0])),this.protocol.setStatus(a.SUCCESS)}catch(e){this.setErrorFromException(e)}}async handleAppendFile(){let t=this.resolvePath(this.protocol.getPath()),e=this.protocol.getData();try{await this.fs.appendFile(t,e),this.protocol.setStatus(a.SUCCESS)}catch(s){this.setErrorFromException(s)}}async handleSymlink(){let t=this.protocol.getPath(),e=this.protocol.getDataAsString(),s=this.resolvePath(t);try{await this.fs.symlink(e,s),this.protocol.setStatus(a.SUCCESS)}catch(o){this.setErrorFromException(o)}}async handleReadlink(){let t=this.resolvePath(this.protocol.getPath());try{let e=await this.fs.readlink(t);this.protocol.setResultFromString(e),this.protocol.setStatus(a.SUCCESS)}catch(e){this.setErrorFromException(e)}}async handleChmod(){let t=this.resolvePath(this.protocol.getPath()),e=this.protocol.getMode();try{await this.fs.chmod(t,e),this.protocol.setStatus(a.SUCCESS)}catch(s){this.setErrorFromException(s)}}async handleRealpath(){let t=this.resolvePath(this.protocol.getPath());try{let e=await this.fs.realpath(t);this.protocol.setResultFromString(e),this.protocol.setStatus(a.SUCCESS)}catch(e){this.setErrorFromException(e)}}async handleRename(){let t=this.resolvePath(this.protocol.getPath()),e=this.resolvePath(this.protocol.getDataAsString());try{await this.fs.mv(t,e),this.protocol.setStatus(a.SUCCESS)}catch(s){this.setErrorFromException(s)}}async handleCopyFile(){let t=this.resolvePath(this.protocol.getPath()),e=this.resolvePath(this.protocol.getDataAsString());try{await this.fs.cp(t,e),this.protocol.setStatus(a.SUCCESS)}catch(s){this.setErrorFromException(s)}}handleWriteStdout(){let t=this.protocol.getDataAsString();if(!this.tryAppendOutput("stdout",t)){this.outputLimitExceeded=!0,this.output.exitCode=1,this.appendOutputLimitError(),this.protocol.setErrorCode(E.IO_ERROR),this.protocol.setResultFromString("Output size limit exceeded"),this.protocol.setStatus(a.ERROR);return}this.protocol.setStatus(a.SUCCESS)}handleWriteStderr(){let t=this.protocol.getDataAsString();if(!this.tryAppendOutput("stderr",t)){this.outputLimitExceeded=!0,this.output.exitCode=1,this.appendOutputLimitError(),this.protocol.setErrorCode(E.IO_ERROR),this.protocol.setResultFromString("Output size limit exceeded"),this.protocol.setStatus(a.ERROR);return}this.protocol.setStatus(a.SUCCESS)}handleExit(){let t=this.protocol.getFlags();this.outputLimitExceeded?this.output.exitCode===0&&(this.output.exitCode=1):this.output.exitCode=t,this.protocol.setStatus(a.SUCCESS),this.running=!1}tryAppendOutput(t,e){return this.outputLimitExceeded?!1:this.maxOutputSize<=0?(t==="stdout"?this.output.stdout+=e:this.output.stderr+=e,!0):this.output.stdout.length+this.output.stderr.length+e.length>this.maxOutputSize?!1:(t==="stdout"?this.output.stdout+=e:this.output.stderr+=e,!0)}appendOutputLimitError(){if(this.maxOutputSize<=0)return;let t=`${this.commandName}: total output size exceeded (>${this.maxOutputSize} bytes), increase executionLimits.maxOutputSize
-+`,e=t.length>this.maxOutputSize?t.slice(0,this.maxOutputSize):t;if(this.output.stderr.includes("total output size exceeded"))return;let o=this.output.stdout.length+this.output.stderr.length+e.length-this.maxOutputSize;if(o>0)if(this.output.stdout.length>=o)this.output.stdout=this.output.stdout.slice(0,this.output.stdout.length-o);else{let r=o-this.output.stdout.length;this.output.stdout="",r>=this.output.stderr.length?this.output.stderr="":this.output.stderr=this.output.stderr.slice(0,this.output.stderr.length-r)}this.output.stderr+=e}async handleHttpRequest(){let t=this.secureFetch;if(!t){this.protocol.setErrorCode(E.NETWORK_NOT_CONFIGURED),this.protocol.setResultFromString("Network access not configured. Enable network in Bash options."),this.protocol.setStatus(a.ERROR);return}let e=this.protocol.getPath(),s=this.protocol.getDataAsString();try{let o=s?JSON.parse(s):{},r=this.remainingMs(),c=await this.raceDeadline(()=>t(e,{method:o.method,headers:o.headers,body:o.body,timeoutMs:r})),p=JSON.stringify({status:c.status,statusText:c.statusText,headers:c.headers,bodyBase64:Y(c.body,"base64"),url:c.url});this.protocol.setResultFromString(p),this.protocol.setStatus(a.SUCCESS)}catch(o){let r=I(o instanceof Error?o.message:String(o));this.protocol.setErrorCode(E.NETWORK_ERROR),this.protocol.setResultFromString(r),this.protocol.setStatus(a.ERROR)}}async handleExecCommand(){let t=this.exec;if(!t){this.protocol.setErrorCode(E.IO_ERROR),this.protocol.setResultFromString("Command execution not available in this context."),this.protocol.setStatus(a.ERROR);return}let e=this.protocol.getPath(),s=this.protocol.getDataAsString(),o=new AbortController;try{let r={cwd:this.cwd,signal:o.signal};if(s){let m=JSON.parse(s);m.stdin&&(r.stdin=m.stdin),m.args&&Array.isArray(m.args)&&(r.args=m.args.map(g=>String(g)),e=z([e]))}let c=await this.raceDeadline(()=>t(e,r)),p=JSON.stringify({stdout:c.stdout,stderr:c.stderr,exitCode:c.exitCode});this.protocol.setResultFromString(p),this.protocol.setStatus(a.SUCCESS)}catch(r){o.abort();let c=r instanceof Error?r.message:String(r);this.protocol.setErrorCode(E.IO_ERROR),this.protocol.setResultFromString(c),this.protocol.setStatus(a.ERROR)}}async handleInvokeTool(){let t=this.invokeTool;if(!t){this.protocol.setErrorCode(E.IO_ERROR),this.protocol.setResultFromString("Tool invocation not available in this context."),this.protocol.setStatus(a.ERROR);return}let e=this.protocol.getPath(),s=this.protocol.getDataAsString();try{let o=await this.raceDeadline(()=>L.runTrustedAsync(()=>t(e,s)));this.protocol.setResultFromString(o),this.protocol.setStatus(a.SUCCESS)}catch(o){let r=S(o instanceof Error?o.message:String(o));this.protocol.setErrorCode(E.IO_ERROR),this.protocol.setResultFromString(r),this.protocol.setStatus(a.ERROR)}}setErrorFromException(t){let e=t instanceof Error?t.message:String(t),s=I(e),o=E.IO_ERROR,r=e.toLowerCase();r.includes("no such file")||r.includes("not found")||r.includes("enoent")?o=E.NOT_FOUND:r.includes("is a directory")||r.includes("eisdir")?o=E.IS_DIRECTORY:r.includes("not a directory")||r.includes("enotdir")?o=E.NOT_DIRECTORY:r.includes("already exists")||r.includes("eexist")?o=E.EXISTS:(r.includes("permission")||r.includes("eperm")||r.includes("eacces"))&&(o=E.PERMISSION_DENIED),this.protocol.setErrorCode(o),this.protocol.setResultFromString(s),this.protocol.setStatus(a.ERROR)}};var q={name:"python3",summary:"Execute Python code via CPython Emscripten",usage:"python3 [OPTIONS] [-c CODE | -m MODULE | FILE] [ARGS...]",description:["Execute Python code using CPython compiled to WebAssembly via Emscripten.","","This command runs Python in an isolated environment with access to","the virtual filesystem. Standard library modules are available."],options:["-c CODE     Execute CODE as Python script","-m MODULE   Run library module as a script","--version   Show Python version","--help      Show this help"],examples:['python3 -c "print(1 + 2)"','python3 -c "import sys; print(sys.version)"',"python3 script.py","python3 script.py arg1 arg2",`echo 'print("hello")' | python3`],notes:["CPython runs in WebAssembly, so execution may be slower than native Python.","Standard library modules are available (no pip install).","Maximum execution time is 30 seconds by default."]};function tt(i){let t={code:null,module:null,scriptFile:null,showVersion:!1,scriptArgs:[]};if(i.length===0)return t;let e=i.findIndex(s=>!s.startsWith("-")||s==="-"||s==="--");for(let s=0;s<(e===-1?i.length:e);s++){let o=i[s];if(o==="-c")return s+1>=i.length?{stdout:"",stderr:`python3: option requires an argument -- 'c'
- `,exitCode:2}:(t.code=i[s+1],t.scriptArgs=i.slice(s+2),t);if(o==="-m")return s+1>=i.length?{stdout:"",stderr:`python3: option requires an argument -- 'm'
- `,exitCode:2}:(t.module=i[s+1],t.scriptArgs=i.slice(s+2),t);if(o==="--version"||o==="-V")return t.showVersion=!0,t;if(o.startsWith("-")&&o!=="-")return{stdout:"",stderr:`python3: unrecognized option '${o}'
--`,exitCode:2}}if(e!==-1){let s=i[e];s==="--"?e+1<i.length&&(t.scriptFile=i[e+1],t.scriptArgs=i.slice(e+2)):(t.scriptFile=s,t.scriptArgs=i.slice(e+1))}return t}var M=new WeakMap;function tt(i){let t=M.get(i);return t||(t={executionQueue:[],activeExecution:null,poisonedError:null},M.set(i,t)),t}function At(){M=new WeakMap}var et=X(new URL("./worker.js",import.meta.url));function st(i,t){if(!i||typeof i!="object")return{success:!1,error:"Malformed worker response"};let e=i;return typeof e.protocolToken!="string"||e.protocolToken!==t?{success:!1,error:"Malformed worker response: invalid protocol token"}:e.type==="security-violation"?{success:!1,error:`Security violation: ${typeof e.violation?.type=="string"?e.violation.type:"unknown"}`}:typeof e.success!="boolean"?{success:!1,error:"Malformed worker response: missing success flag"}:e.success?{success:!0}:{success:!1,error:typeof e.error=="string"&&e.error.length>0?e.error:"Worker execution failed"}}function _(i){if(i.poisonedError!==null){for(let c of i.executionQueue.splice(0))c.state==="queued"&&(c.state="settled",c.stopBridge(),c.settle({success:!1,error:i.poisonedError}));return}if(i.activeExecution!==null||i.executionQueue.length===0)return;for(;i.executionQueue.length>0&&i.executionQueue[0]?.state!=="queued";)i.executionQueue.shift();if(i.executionQueue.length===0)return;let t=i.executionQueue.shift();if(!t)return;t.state="running",i.activeExecution=t;let e;try{e=k.runTrusted(()=>new Z(et,{workerData:t.input}))}catch(c){let l=c instanceof Error?c.message:String(c);t.state="settled",t.settle({success:!1,error:f(l)}),i.activeExecution===t&&(i.activeExecution=null,_(i));return}t.worker=e;let s=!0,o=()=>{s&&(s=!1,e.removeListener("message",g),e.removeListener("error",C),e.removeListener("exit",P))},r=async(c,l)=>{if(!(i.activeExecution?.executionId!==t.executionId||t.state!=="running")){if(t.state="terminating",o(),t.settle(c),l&&!await t.controller.terminate(e)){let w="Worker termination was not acknowledged";t.worker=null,t.state="settled",i.poisonedError=w,i.activeExecution?.executionId===t.executionId&&(i.activeExecution=null),_(i);return}t.worker=null,t.state="settled",i.activeExecution?.executionId===t.executionId&&(i.activeExecution=null,_(i))}};t.cancel=c=>{r(c,!0)};let h=D(t.requireDefenseContext,"python3","worker message callback",c=>{try{t.controller.assertMessageSize(c,"response")}catch(l){r({success:!1,error:f(O(l))},!0);return}r(st(c,t.input.protocolToken),!0)}),m=D(t.requireDefenseContext,"python3","worker error callback",c=>{let l=f(O(c));r({success:!1,error:l},!0)}),p=D(t.requireDefenseContext,"python3","worker exit callback",()=>{r({success:!1,error:"Worker exited unexpectedly"},!1)}),g=c=>{try{h(c)}catch(l){let R=l instanceof Error?l.message:String(l);r({success:!1,error:f(R)},!0)}},C=c=>{try{m(c)}catch(l){let R=l instanceof Error?l.message:String(l);r({success:!1,error:f(R)},!0)}},P=()=>{try{p()}catch(c){let l=c instanceof Error?c.message:String(c);r({success:!1,error:f(l)},!0)}};e.on("message",g),e.on("error",C),e.on("exit",P)}async function ot(i,t,e,s,o=[]){let r=Y(),h=new U(r,e.fs,e.cwd,"python3",e.fetch,e.limits.maxOutputSize),m=e.limits.maxPythonTimeoutMs,p=tt(e.fs);if(p.poisonedError!==null)return{stdout:"",stderr:`python3: ${p.poisonedError}
--`,exitCode:1};let g=new $({commandName:"python3",timeoutMs:m,signal:e.signal,maxMessageBytes:e.limits.maxWorkerMessageBytes}),C={protocolToken:g.protocolToken,sharedBuffer:r,pythonCode:i,stdin:t,cwd:e.cwd,env:z(e.env),args:o,scriptPath:s,timeoutMs:m,maxFileSize:e.limits.maxStringLength};g.assertMessageSize({...C,sharedBuffer:void 0},"request");let P=new Promise(R=>{let w=!1,y={executionId:Symbol("python3 execution"),input:C,settle:T=>{w||(w=!0,g.close(),R(T))},requireDefenseContext:e.requireDefenseContext,state:"queued",worker:null,controller:g,stopBridge:()=>h.stop?.(),cancel:()=>{}};y.cancel=T=>{if(y.state!=="queued")return;y.state="settled";let x=p.executionQueue.indexOf(y);x!==-1&&p.executionQueue.splice(x,1),y.settle(T),_(p)};let K=D(e.requireDefenseContext,"python3","worker cancellation callback",T=>{h.stop?.(),y.cancel({success:!1,error:T==="abort"?g.abortMessage():g.timeoutMessage()})}),Q=T=>{try{K(T)}catch(x){let J=x instanceof Error?x.message:String(x);y.cancel({success:!1,error:f(J)})}};g.arm(Q),g.isCanceled||(p.executionQueue.push(y),_(p))}),[c,l]=await Promise.all([h.run(m).catch(R=>({stdout:"",stderr:`python3: bridge error: ${f(O(R))}
--`,exitCode:1})),P.catch(R=>({success:!1,error:f(O(R))}))]);if(!l.success&&l.error){let R=f(l.error),w=l.error===g.timeoutMessage()||l.error===g.abortMessage();return{stdout:c.stdout,stderr:`${c.stderr}python3: ${R}
--`,exitCode:c.exitCode||(w?124:1)}}return{...c}}var rt={name:"python3",async execute(i,t){if(B(i))return V(j);let e=q(i);if("exitCode"in e)return e;if(e.showVersion)return{stdout:`Python 3.13.2 (Emscripten)
--`,stderr:"",exitCode:0};let s,o,r=t.stdin;if(e.code!==null)s=e.code,o="-c";else if(e.module!==null){if(!/^[a-zA-Z_][a-zA-Z0-9_.]*$/.test(e.module))return{stdout:"",stderr:`python3: No module named '${e.module.slice(0,200)}'
--`,exitCode:1};s=`import runpy; runpy.run_module('${e.module}', run_name='__main__')`,o=e.module}else if(e.scriptFile==="-")s=L(t.stdin),r="",o="-";else if(e.scriptFile!==null){let h=t.fs.resolvePath(t.cwd,e.scriptFile);if(!await t.fs.exists(h))return{stdout:"",stderr:`python3: can't open file '${e.scriptFile}': [Errno 2] No such file or directory
--`,exitCode:2};try{s=await t.fs.readFile(h),o=e.scriptFile}catch(m){let p=A(m.message);return{stdout:"",stderr:`python3: can't open file '${e.scriptFile}': ${p}
--`,exitCode:2}}}else if(L(t.stdin).trim())s=L(t.stdin),r="",o="<stdin>";else return{stdout:"",stderr:`python3: no input provided (use -c CODE, -m MODULE, or provide a script file)
--`,exitCode:2};return ot(s,r,t,o,e.scriptArgs)}},Dt={name:"python",async execute(i,t){return rt.execute(i,t)}};export{At as _resetExecutionQueue,rt as python3Command,Dt as pythonCommand};
-+`,exitCode:2}}if(e!==-1){let s=i[e];s==="--"?e+1<i.length&&(t.scriptFile=i[e+1],t.scriptArgs=i.slice(e+2)):(t.scriptFile=s,t.scriptArgs=i.slice(e+1))}return t}var v=new WeakMap;function et(i){let t=v.get(i);return t||(t={executionQueue:[],activeExecution:null,poisonedError:null},v.set(i,t)),t}function Dt(){v=new WeakMap}var st=Z(new URL("./worker.js",import.meta.url));function ot(i,t){if(!i||typeof i!="object")return{success:!1,error:"Malformed worker response"};let e=i;return typeof e.protocolToken!="string"||e.protocolToken!==t?{success:!1,error:"Malformed worker response: invalid protocol token"}:e.type==="security-violation"?{success:!1,error:`Security violation: ${typeof e.violation?.type=="string"?e.violation.type:"unknown"}`}:typeof e.success!="boolean"?{success:!1,error:"Malformed worker response: missing success flag"}:e.success?{success:!0}:{success:!1,error:typeof e.error=="string"&&e.error.length>0?e.error:"Worker execution failed"}}function k(i){if(i.poisonedError!==null){for(let h of i.executionQueue.splice(0))h.state==="queued"&&(h.state="settled",h.stopBridge(),h.settle({success:!1,error:i.poisonedError}));return}if(i.activeExecution!==null||i.executionQueue.length===0)return;for(;i.executionQueue.length>0&&i.executionQueue[0]?.state!=="queued";)i.executionQueue.shift();if(i.executionQueue.length===0)return;let t=i.executionQueue.shift();if(!t)return;t.state="running",i.activeExecution=t;let e;try{e=L.runTrusted(()=>new j(st,{workerData:t.input}))}catch(h){let u=h instanceof Error?h.message:String(h);t.state="settled",t.stopBridge(),t.settle({success:!1,error:S(u)}),i.activeExecution===t&&(i.activeExecution=null,k(i));return}t.worker=e;let s=!0,o=()=>{s&&(s=!1,e.removeListener("message",g),e.removeListener("error",f),e.removeListener("exit",A))},r=async(h,u)=>{if(!(i.activeExecution?.executionId!==t.executionId||t.state!=="running")){if(t.state="terminating",o(),t.stopBridge(),t.settle(h),u&&!await t.controller.terminate(e)){let y="Worker termination was not acknowledged";t.worker=null,t.state="settled",i.poisonedError=y,i.activeExecution?.executionId===t.executionId&&(i.activeExecution=null),k(i);return}t.worker=null,t.state="settled",i.activeExecution?.executionId===t.executionId&&(i.activeExecution=null,k(i))}};t.cancel=h=>{r(h,!0)};let c=_(t.requireDefenseContext,"python3","worker message callback",h=>{try{t.controller.assertMessageSize(h,"response")}catch(u){r({success:!1,error:S(D(u))},!0);return}r(ot(h,t.input.protocolToken),!0)}),p=_(t.requireDefenseContext,"python3","worker error callback",h=>{let u=S(D(h));r({success:!1,error:u},!0)}),m=_(t.requireDefenseContext,"python3","worker exit callback",()=>{r({success:!1,error:"Worker exited unexpectedly"},!1)}),g=h=>{try{c(h)}catch(u){let w=u instanceof Error?u.message:String(u);r({success:!1,error:S(w)},!0)}},f=h=>{try{p(h)}catch(u){let w=u instanceof Error?u.message:String(u);r({success:!1,error:S(w)},!0)}},A=()=>{try{m()}catch(h){let u=h instanceof Error?h.message:String(h);r({success:!1,error:S(u)},!0)}};e.on("message",g),e.on("error",f),e.on("exit",A)}async function rt(i,t,e,s,o=[],r="inline"){let c=K(),p=new M(c,e.fs,e.cwd,"python3",e.fetch,e.limits.maxOutputSize),m=e.limits.maxPythonTimeoutMs,g=et(e.fs);if(g.poisonedError!==null)return{stdout:"",stderr:`python3: ${g.poisonedError}
-+`,exitCode:1};let f=new G({commandName:"python3",timeoutMs:m,signal:e.signal,maxMessageBytes:e.limits.maxWorkerMessageBytes}),A={protocolToken:f.protocolToken,sharedBuffer:c,pythonCode:i,stdin:t,cwd:e.cwd,env:W(e.env),args:o,scriptPath:s,source:r,timeoutMs:m,maxFileSize:e.limits.maxStringLength};f.assertMessageSize({...A,sharedBuffer:void 0},"request");let h=new Promise(y=>{let C=!1,T={executionId:Symbol("python3 execution"),input:A,settle:F=>{C||(C=!0,f.close(),y(F))},requireDefenseContext:e.requireDefenseContext,state:"queued",worker:null,controller:f,stopBridge:()=>p.stop?.(),cancel:()=>{}};T.cancel=F=>{if(T.state!=="queued")return;T.state="settled";let O=g.executionQueue.indexOf(T);O!==-1&&g.executionQueue.splice(O,1),T.settle(F),k(g)};let Q=_(e.requireDefenseContext,"python3","worker cancellation callback",F=>{p.stop?.(),T.cancel({success:!1,error:F==="abort"?f.abortMessage():f.timeoutMessage()})}),J=F=>{try{Q(F)}catch(O){let X=O instanceof Error?O.message:String(O);T.cancel({success:!1,error:S(X)})}};f.arm(J),f.isCanceled||(g.executionQueue.push(T),k(g))}),[u,w]=await Promise.all([p.run(m).catch(y=>({stdout:"",stderr:`python3: bridge error: ${S(D(y))}
-+`,exitCode:1})),h.catch(y=>({success:!1,error:S(D(y))}))]);if(!w.success&&w.error){let y=S(w.error),C=w.error===f.timeoutMessage()||w.error===f.abortMessage();return{stdout:u.stdout,stderr:`${u.stderr}python3: ${y}
-+`,exitCode:u.exitCode||(C?124:1)}}return{...u}}var it={name:"python3",async execute(i,t){if(H(i))return B(q);let e=tt(i);if("exitCode"in e)return e;if(e.showVersion)return{stdout:`Python 3.13.2 (Emscripten)
-+`,stderr:"",exitCode:0};let s,o,r="inline",c=t.stdin;if(e.code!==null)s=e.code,o="-c";else if(e.module!==null){if(!/^[a-zA-Z_][a-zA-Z0-9_.]*$/.test(e.module))return{stdout:"",stderr:`python3: No module named '${e.module.slice(0,200)}'
-+`,exitCode:1};s=`import runpy; runpy.run_module('${e.module}', run_name='__main__')`,o=e.module,r="module"}else if(e.scriptFile==="-")s=N(t.stdin),c="",o="-",r="stdin";else if(e.scriptFile!==null){let p=t.fs.resolvePath(t.cwd,e.scriptFile);if(!await t.fs.exists(p))return{stdout:"",stderr:`python3: can't open file '${e.scriptFile}': [Errno 2] No such file or directory
-+`,exitCode:2};try{s=await t.fs.readFile(p),o=e.scriptFile,r="file"}catch(m){let g=I(m.message);return{stdout:"",stderr:`python3: can't open file '${e.scriptFile}': ${g}
-+`,exitCode:2}}}else if(N(t.stdin).trim())s=N(t.stdin),c="",o="<stdin>",r="stdin";else return{stdout:"",stderr:`python3: no input provided (use -c CODE, -m MODULE, or provide a script file)
-+`,exitCode:2};return rt(s,c,t,o,e.scriptArgs,r)}},It={name:"python",async execute(i,t){return it.execute(i,t)}};export{Dt as _resetExecutionQueue,it as python3Command,It as pythonCommand};
 diff --git a/dist/bundle/chunks/rm-3XUUYAXQ.js b/dist/bundle/chunks/rm-3XUUYAXQ.js
 index fad97ce5142f5c0039f549476749b45327e4e3c5..078f6ef9c0c3bed98e7e057053f73a64b2c8188c 100644
---- a/dist/bundle/chunks/rm-3XUUYAXQ.js
+--- a/dist/bundle/chunks/rm-3XUUYAXQ.js	
 +++ b/dist/bundle/chunks/rm-3XUUYAXQ.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1243,7 +1213,7 @@ index fad97ce5142f5c0039f549476749b45327e4e3c5..078f6ef9c0c3bed98e7e057053f73a64
 +import{a,b}from"./chunk-N6W6FM4N.js";import"./chunk-FOCWZZDE.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as rmCommand};
 diff --git a/dist/bundle/chunks/rmdir-OGSEXEF4.js b/dist/bundle/chunks/rmdir-OGSEXEF4.js
 index 08b187213b150b2c4b14c118b5d1217b2f303dd9..f15b565832c6ecdc3f0efff4964e63a0b53c4e01 100644
---- a/dist/bundle/chunks/rmdir-OGSEXEF4.js
+--- a/dist/bundle/chunks/rmdir-OGSEXEF4.js	
 +++ b/dist/bundle/chunks/rmdir-OGSEXEF4.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1251,7 +1221,7 @@ index 08b187213b150b2c4b14c118b5d1217b2f303dd9..f15b565832c6ecdc3f0efff4964e63a0
 +import{a,b}from"./chunk-YZH7FUSY.js";import"./chunk-2WBUTDF5.js";import"./chunk-YUSFCOM7.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-FOCWZZDE.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as rmdirCommand};
 diff --git a/dist/bundle/chunks/sort-PV2NEQHF.js b/dist/bundle/chunks/sort-PV2NEQHF.js
 index 8fc62aaf7f39f61a8a8d2dfec41a944bc9c74820..56710fdee733c09a81e9ebcc7e0f13ec5640970e 100644
---- a/dist/bundle/chunks/sort-PV2NEQHF.js
+--- a/dist/bundle/chunks/sort-PV2NEQHF.js	
 +++ b/dist/bundle/chunks/sort-PV2NEQHF.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1259,7 +1229,7 @@ index 8fc62aaf7f39f61a8a8d2dfec41a944bc9c74820..56710fdee733c09a81e9ebcc7e0f13ec
 +import{a,b}from"./chunk-6R4OQQWP.js";import"./chunk-CHHWTPDH.js";import"./chunk-STHBFACM.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as sortCommand};
 diff --git a/dist/bundle/chunks/sqlite3-7MBPFI6W.js b/dist/bundle/chunks/sqlite3-7MBPFI6W.js
 index ffdb199a1ff9d99ce9a5105ad9e9c5826747d1f6..b921be79507320a0042a4dba445e74b6700fdab3 100644
---- a/dist/bundle/chunks/sqlite3-7MBPFI6W.js
+--- a/dist/bundle/chunks/sqlite3-7MBPFI6W.js	
 +++ b/dist/bundle/chunks/sqlite3-7MBPFI6W.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1267,7 +1237,7 @@ index ffdb199a1ff9d99ce9a5105ad9e9c5826747d1f6..b921be79507320a0042a4dba445e74b6
 +import{a,b,c}from"./chunk-BM3X75NC.js";import"./chunk-VOQZ5TSL.js";import"./chunk-43OP7DFL.js";import"./chunk-CHWP6GRK.js";import"./chunk-CBM6J4AL.js";import"./chunk-2WBUTDF5.js";import"./chunk-YUSFCOM7.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-FOCWZZDE.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{a as _internals,c as flagsForFuzzing,b as sqlite3Command};
 diff --git a/dist/bundle/chunks/stat-YLVJ4L67.js b/dist/bundle/chunks/stat-YLVJ4L67.js
 index 83919e1fd0a1c705cebd095c974fd5c3796439ba..5277bd09bfd4bbeeff1c706bc3e5380a46d7768c 100644
---- a/dist/bundle/chunks/stat-YLVJ4L67.js
+--- a/dist/bundle/chunks/stat-YLVJ4L67.js	
 +++ b/dist/bundle/chunks/stat-YLVJ4L67.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1275,7 +1245,7 @@ index 83919e1fd0a1c705cebd095c974fd5c3796439ba..5277bd09bfd4bbeeff1c706bc3e5380a
 +import{a,b}from"./chunk-R6ZGLVXI.js";import"./chunk-TDD4NFYE.js";import"./chunk-U7UNEMLJ.js";import"./chunk-CBM6J4AL.js";import"./chunk-UHHCL65P.js";import"./chunk-6D3WD6YU.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as statCommand};
 diff --git a/dist/bundle/chunks/tail-UGFWX3YY.js b/dist/bundle/chunks/tail-UGFWX3YY.js
 index 7778faf3d8536c30d5208ac70e640e127a57d0e7..f5747c8c508dd235cbe9a5795a4897b5110c1a60 100644
---- a/dist/bundle/chunks/tail-UGFWX3YY.js
+--- a/dist/bundle/chunks/tail-UGFWX3YY.js	
 +++ b/dist/bundle/chunks/tail-UGFWX3YY.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1283,7 +1253,7 @@ index 7778faf3d8536c30d5208ac70e640e127a57d0e7..f5747c8c508dd235cbe9a5795a4897b5
 +import{a,b}from"./chunk-72JHTO7E.js";import"./chunk-CGI6V2HW.js";import"./chunk-U7UNEMLJ.js";import"./chunk-CBM6J4AL.js";import"./chunk-DIWMSSQY.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as tailCommand};
 diff --git a/dist/bundle/chunks/tee-OOWSWHRQ.js b/dist/bundle/chunks/tee-OOWSWHRQ.js
 index 79c9b5758d9444e805b28d763ff4995671fc5f56..c4c7c1460c7b1948ea76b95a14040b07e549d876 100644
---- a/dist/bundle/chunks/tee-OOWSWHRQ.js
+--- a/dist/bundle/chunks/tee-OOWSWHRQ.js	
 +++ b/dist/bundle/chunks/tee-OOWSWHRQ.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1291,7 +1261,7 @@ index 79c9b5758d9444e805b28d763ff4995671fc5f56..c4c7c1460c7b1948ea76b95a14040b07
 +import{a,b}from"./chunk-LSLPJOYM.js";import"./chunk-GN6CQ3J4.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as teeCommand};
 diff --git a/dist/bundle/chunks/touch-W4DF6Z4T.js b/dist/bundle/chunks/touch-W4DF6Z4T.js
 index 039b0effa771d7c28ff9b88442363992b4d048d2..e8594eb4b1c10656e75e933839c0debc1c5cedbe 100644
---- a/dist/bundle/chunks/touch-W4DF6Z4T.js
+--- a/dist/bundle/chunks/touch-W4DF6Z4T.js	
 +++ b/dist/bundle/chunks/touch-W4DF6Z4T.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1299,7 +1269,7 @@ index 039b0effa771d7c28ff9b88442363992b4d048d2..e8594eb4b1c10656e75e933839c0debc
 +import{a,b}from"./chunk-FZRQOL3C.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as touchCommand};
 diff --git a/dist/bundle/chunks/tree-7OOL2MH6.js b/dist/bundle/chunks/tree-7OOL2MH6.js
 index c7a9ec16ccc846ec5d935e86cdc8db8439d16e0d..b9bab5264cccb23e2a0c1c822509bd57d661ff86 100644
---- a/dist/bundle/chunks/tree-7OOL2MH6.js
+--- a/dist/bundle/chunks/tree-7OOL2MH6.js	
 +++ b/dist/bundle/chunks/tree-7OOL2MH6.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1307,7 +1277,7 @@ index c7a9ec16ccc846ec5d935e86cdc8db8439d16e0d..b9bab5264cccb23e2a0c1c822509bd57
 +import{a,b}from"./chunk-7AISL3XV.js";import"./chunk-STHBFACM.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as treeCommand};
 diff --git a/dist/bundle/chunks/uniq-OVOW532K.js b/dist/bundle/chunks/uniq-OVOW532K.js
 index 3f4c8b89df7b1ab763572e1493c4f8cfc4eafea3..002424eb9d4b1fc9bcc55a104dcb656fa1be85dd 100644
---- a/dist/bundle/chunks/uniq-OVOW532K.js
+--- a/dist/bundle/chunks/uniq-OVOW532K.js	
 +++ b/dist/bundle/chunks/uniq-OVOW532K.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1315,323 +1285,15 @@ index 3f4c8b89df7b1ab763572e1493c4f8cfc4eafea3..002424eb9d4b1fc9bcc55a104dcb656f
 +import{a,b}from"./chunk-B3NGH6KE.js";import"./chunk-CHHWTPDH.js";import"./chunk-STHBFACM.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as uniqCommand};
 diff --git a/dist/bundle/chunks/wc-RUR7HE5O.js b/dist/bundle/chunks/wc-RUR7HE5O.js
 index 89640fd88cfd223572bcfc245515f816b1ed8815..8d14bb5639ae1a8856a16d633c638745eb0042b7 100644
---- a/dist/bundle/chunks/wc-RUR7HE5O.js
+--- a/dist/bundle/chunks/wc-RUR7HE5O.js	
 +++ b/dist/bundle/chunks/wc-RUR7HE5O.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
 -import{a,b}from"./chunk-P5BOIHWV.js";import"./chunk-CHHWTPDH.js";import"./chunk-STHBFACM.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as wcCommand};
 +import{a,b}from"./chunk-P5BOIHWV.js";import"./chunk-CHHWTPDH.js";import"./chunk-STHBFACM.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-QIQMJJZ4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as wcCommand};
-diff --git a/dist/bundle/chunks/worker.js b/dist/bundle/chunks/worker.js
-index 3edd1e2f7ec7d0f8e124958de1f6bc1f7c8f04f7..da68f427a35b9597dda38197718218d13bcbbba7 100644
---- a/dist/bundle/chunks/worker.js
-+++ b/dist/bundle/chunks/worker.js
-@@ -7,7 +7,7 @@ var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require
- 
- // src/commands/python3/worker.ts
- import { createRequire } from "node:module";
--import { dirname } from "node:path";
-+import { dirname, posix } from "node:path";
- import { parentPort, workerData } from "node:worker_threads";
- 
- // src/fs/sanitize-error.ts
-@@ -2369,7 +2369,7 @@ function createHOSTFS(backend, FS, PATH, configuredMaxFileSize) {
-       ENOTDIR: 54,
-       EISDIR: 31,
-       EINVAL: 28,
--      EFBIG: 27,
-+      EFBIG: 22,
-       EMFILE: 33,
-       ENOSPC: 51,
-       ESPIPE: 70,
-@@ -2377,7 +2377,7 @@ function createHOSTFS(backend, FS, PATH, configuredMaxFileSize) {
-       ENOTEMPTY: 55,
-       ENOSYS: 52,
-       ENOTSUP: 138,
--      ENODATA: 42
-+      ENODATA: 116
-     }
-   );
-   function realPath(node) {
-@@ -2390,26 +2390,37 @@ function createHOSTFS(backend, FS, PATH, configuredMaxFileSize) {
-     parts.reverse();
-     return PATH.join(...parts);
-   }
-+  function errnoFor(e) {
-+    const message = e instanceof Error ? e.message : String(e);
-+    const token = /^([A-Z][A-Z0-9]+):/.exec(message)?.[1];
-+    if (token) {
-+      return ERRNO_CODES[token] ?? ERRNO_CODES.EIO;
-+    }
-+    const msg = message.split(":", 1)[0].toLowerCase();
-+    if (msg.includes("no such file") || msg.includes("not found")) {
-+      return ERRNO_CODES.ENOENT;
-+    } else if (msg.includes("is a directory")) {
-+      return ERRNO_CODES.EISDIR;
-+    } else if (msg.includes("not a directory")) {
-+      return ERRNO_CODES.ENOTDIR;
-+    } else if (msg.includes("already exists")) {
-+      return ERRNO_CODES.EEXIST;
-+    } else if (msg.includes("read-only") || msg.includes("erofs")) {
-+      return ERRNO_CODES.EROFS;
-+    } else if (msg.includes("permission")) {
-+      return ERRNO_CODES.EACCES;
-+    } else if (msg.includes("too large")) {
-+      return ERRNO_CODES.EFBIG;
-+    } else if (msg.includes("not empty")) {
-+      return ERRNO_CODES.ENOTEMPTY;
-+    }
-+    return ERRNO_CODES.EIO;
-+  }
-   function tryFSOperation(f) {
-     try {
-       return f();
-     } catch (e) {
--      const msg = e?.message?.toLowerCase() || (typeof e === "string" ? e.toLowerCase() : "");
--      let code = ERRNO_CODES.EIO;
--      if (msg.includes("no such file") || msg.includes("not found")) {
--        code = ERRNO_CODES.ENOENT;
--      } else if (msg.includes("is a directory")) {
--        code = ERRNO_CODES.EISDIR;
--      } else if (msg.includes("not a directory")) {
--        code = ERRNO_CODES.ENOTDIR;
--      } else if (msg.includes("already exists")) {
--        code = ERRNO_CODES.EEXIST;
--      } else if (msg.includes("permission")) {
--        code = ERRNO_CODES.EACCES;
--      } else if (msg.includes("not empty")) {
--        code = ERRNO_CODES.ENOTEMPTY;
--      }
--      throw new FS.ErrnoError(code);
-+      throw new FS.ErrnoError(errnoFor(e));
-     }
-   }
-   function getMode(path) {
-@@ -2538,43 +2549,49 @@ function createHOSTFS(backend, FS, PATH, configuredMaxFileSize) {
-     },
-     stream_ops: {
-       open(stream) {
--        const path = realPath(stream.node);
--        const flags = stream.flags;
--        const O_WRONLY = 1;
--        const O_RDWR = 2;
--        const O_CREAT = 64;
--        const O_TRUNC = 512;
--        const O_APPEND = 1024;
--        const accessMode = flags & 3;
--        const isWrite = accessMode === O_WRONLY || accessMode === O_RDWR;
--        const isCreate = (flags & O_CREAT) !== 0;
--        const isTruncate = (flags & O_TRUNC) !== 0;
--        const isAppend = (flags & O_APPEND) !== 0;
--        if (FS.isDir(stream.node.mode)) {
--          return;
--        }
--        let content;
-         try {
--          if (isTruncate && isWrite) {
--            content = new Uint8Array(0);
--          } else {
--            content = backend.readFile(path);
-+          const path = realPath(stream.node);
-+          const flags = stream.flags;
-+          const O_WRONLY = 1;
-+          const O_RDWR = 2;
-+          const O_CREAT = 64;
-+          const O_TRUNC = 512;
-+          const O_APPEND = 1024;
-+          const accessMode = flags & 3;
-+          const isWrite = accessMode === O_WRONLY || accessMode === O_RDWR;
-+          const isCreate = (flags & O_CREAT) !== 0;
-+          const isTruncate = (flags & O_TRUNC) !== 0;
-+          const isAppend = (flags & O_APPEND) !== 0;
-+          if (FS.isDir(stream.node.mode)) {
-+            return;
-           }
--        } catch (_e) {
--          if (isCreate && isWrite) {
--            content = new Uint8Array(0);
--          } else {
--            throw new FS.ErrnoError(ERRNO_CODES.ENOENT);
-+          let content;
-+          try {
-+            if (isTruncate && isWrite) {
-+              content = new Uint8Array(0);
-+            } else {
-+              content = backend.readFile(path);
-+            }
-+          } catch (e) {
-+            const code = errnoFor(e);
-+            if (code === ERRNO_CODES.ENOENT && isCreate && isWrite) {
-+              content = new Uint8Array(0);
-+            } else {
-+              throw new FS.ErrnoError(code);
-+            }
-           }
--        }
--        if (content.length > maxFileSize) {
--          throw new FS.ErrnoError(ERRNO_CODES.EFBIG);
--        }
--        stream.hostContent = content;
--        stream.hostModified = isTruncate && isWrite;
--        stream.hostPath = path;
--        if (isAppend) {
--          stream.position = content.length;
-+          if (content.length > maxFileSize) {
-+            throw new FS.ErrnoError(ERRNO_CODES.EFBIG);
-+          }
-+          stream.hostContent = content;
-+          stream.hostModified = isTruncate && isWrite;
-+          stream.hostPath = path;
-+          if (isAppend) {
-+            stream.position = content.length;
-+          }
-+        } catch (error) {
-+          FS.closeStream(stream.fd);
-+          throw error;
-         }
-       },
-       close(stream) {
-@@ -2924,9 +2941,9 @@ def _path_iterdir(self):
- Path.iterdir = _path_iterdir
- 
- Path._orig_glob = Path.glob
--def _path_glob(self, pattern):
-+def _path_glob(self, pattern, *args, **kwargs):
-     redirected = _redirect_path(self)
--    for p in redirected._orig_glob(pattern):
-+    for p in redirected._orig_glob(pattern, *args, **kwargs):
-         s = str(p)
-         if s.startswith('/host'):
-             yield Path(s[5:])
-@@ -2935,9 +2952,9 @@ def _path_glob(self, pattern):
- Path.glob = _path_glob
- 
- Path._orig_rglob = Path.rglob
--def _path_rglob(self, pattern):
-+def _path_rglob(self, pattern, *args, **kwargs):
-     redirected = _redirect_path(self)
--    for p in redirected._orig_rglob(pattern):
-+    for p in redirected._orig_rglob(pattern, *args, **kwargs):
-         s = str(p)
-         if s.startswith('/host'):
-             yield Path(s[5:])
-@@ -3297,18 +3314,102 @@ async function runPython(input) {
-   }
-   const setupCode = generateSetupCode(input);
-   const httpBridgeCode = generateHttpBridgeCode();
-+  const mainFile = input.source === "file" && input.scriptPath !== void 0 ? posix.resolve(input.cwd, input.scriptPath) : void 0;
-+  const fileName = mainFile ?? (input.source === "stdin" ? "<stdin>" : "<string>");
-+  const programDir = mainFile !== void 0 ? JSON.stringify(posix.dirname(mainFile)) : input.source === "module" ? JSON.stringify(posix.resolve(input.cwd)) : "''";
-+  const programPath = "/tmp/_jb_program.py";
-+  const programCode = `
-+import types as _jb_types
-+import importlib.machinery as _jb_machinery
-+
-+# Imports beside the program resolve through /host but are named by their
-+# logical paths, as the program itself is, so a module's __file__ and its
-+# traceback frames name a path the shell can open.
-+def _jb_logical(path):
-+    return path[5:] or '/'
-+
-+class _jb_HostPaths:
-+    def get_data(self, path):
-+        return super().get_data('/host' + path)
-+    def path_stats(self, path):
-+        return super().path_stats('/host' + path)
-+    def set_data(self, path, data, **kwargs):
-+        return super().set_data('/host' + path, data, **kwargs)
-+
-+class _jb_HostSourceLoader(_jb_HostPaths, _jb_machinery.SourceFileLoader):
-+    pass
-+
-+class _jb_HostSourcelessLoader(_jb_HostPaths, _jb_machinery.SourcelessFileLoader):
-+    pass
-+
-+class _jb_HostFinder(_jb_machinery.FileFinder):
-+    def _get_spec(self, loader_class, fullname, path, smsl, target):
-+        if smsl is not None:
-+            smsl = [_jb_logical(p) for p in smsl]
-+        return super()._get_spec(loader_class, fullname, _jb_logical(path), smsl, target)
-+    def find_spec(self, fullname, target=None):
-+        spec = super().find_spec(fullname, target)
-+        if spec is not None and spec.loader is None and spec.submodule_search_locations:
-+            spec.submodule_search_locations = [_jb_logical(p) for p in spec.submodule_search_locations]
-+        return spec
-+
-+def _jb_host_path_hook(entry):
-+    if entry == '/host' or entry.startswith('/host/'):
-+        host = entry
-+    elif _should_redirect(entry):
-+        host = '/host' + entry
-+    else:
-+        raise ImportError('not a just-bash path')
-+    if not os.path.isdir(host):
-+        raise ImportError('only directories are supported')
-+    return _jb_HostFinder(
-+        host,
-+        (_jb_HostSourceLoader, _jb_machinery.SOURCE_SUFFIXES),
-+        (_jb_HostSourcelessLoader, _jb_machinery.BYTECODE_SUFFIXES),
-+    )
-+
-+sys.path_hooks.insert(0, _jb_host_path_hook)
-+_jb_main = _jb_types.ModuleType('__main__')
-+${fileName === "<string>" ? "" : `_jb_main.__file__ = ${JSON.stringify(fileName)}`}
-+# sys.path[0] is this wrapper's MEMFS directory; the program's takes its place.
-+sys.path_importer_cache.pop(sys.path[0], None)
-+sys.path[0] = ${programDir}
-+sys.modules['__main__'] = _jb_main
-+with _orig_open(${JSON.stringify(programPath)}, encoding='utf-8', newline='') as _jb_file:
-+    _jb_code = compile(_jb_file.read(), ${JSON.stringify(fileName)}, 'exec')
-+del _jb_types, _jb_file
-+exec(_jb_code, _jb_main.__dict__)
-+`;
-   const wrappedCode = `
- import sys
-+_jb_loaded = set(sys.modules)
-+import traceback as _jb_traceback
-+_jb_formatter_modules = {}
-+for _jb_name in set(sys.modules) - _jb_loaded:
-+    _jb_formatter_modules[_jb_name] = sys.modules.pop(_jb_name)
-+del _jb_loaded
-+_jb_sys_path = sys.path[1:]
- _jb_exit_code = 0
- try:
- ${setupCode.split("\n").map((line) => `    ${line}`).join("\n")}
- ${httpBridgeCode.split("\n").map((line) => `    ${line}`).join("\n")}
--${input.pythonCode.split("\n").map((line) => `    ${line}`).join("\n")}
-+${programCode.split("\n").map((line) => `    ${line}`).join("\n")}
- except SystemExit as e:
--    _jb_exit_code = e.code if isinstance(e.code, int) else (1 if e.code else 0)
-+    if e.code is None:
-+        _jb_exit_code = 0
-+    elif isinstance(e.code, int):
-+        _jb_exit_code = e.code
-+    else:
-+        print(e.code, file=sys.stderr)
-+        _jb_exit_code = 1
- except Exception as e:
--    import traceback
--    traceback.print_exc()
-+    sys.path = _jb_sys_path
-+    sys.modules.update(_jb_formatter_modules)
-+    # The outermost frame is this wrapper's; the program's frames follow it.
-+    # A compile-time error has no program frame at all, and prints as CPython
-+    # prints a SyntaxError, from the exception alone.
-+    _jb_tb = e.__traceback__
-+    _jb_traceback.print_exception(type(e), e, None if _jb_tb is None else _jb_tb.tb_next)
-     _jb_exit_code = 1
- sys.exit(_jb_exit_code)
- `;
-@@ -3320,6 +3421,7 @@ sys.exit(_jb_exit_code)
-   const scriptPath = "/tmp/_jb_script.py";
-   const scriptData = encoder.encode(wrappedCode);
-   Module.FS.writeFile(scriptPath, scriptData);
-+  Module.FS.writeFile(programPath, encoder.encode(input.pythonCode));
-   try {
-     activateDefense(input.protocolToken);
-     const ret = Module.callMain([scriptPath]);
 diff --git a/dist/bundle/chunks/xan-7R3I2DJO.js b/dist/bundle/chunks/xan-7R3I2DJO.js
 index 6bf27d9eb09d517c73521a105203ba76a828b7a1..7b64ab29cd9883f7375cc7f255e921ad7d3f50ab 100644
---- a/dist/bundle/chunks/xan-7R3I2DJO.js
+--- a/dist/bundle/chunks/xan-7R3I2DJO.js	
 +++ b/dist/bundle/chunks/xan-7R3I2DJO.js
 @@ -1,2 +1,2 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -1639,7 +1301,7 @@ index 6bf27d9eb09d517c73521a105203ba76a828b7a1..7b64ab29cd9883f7375cc7f255e921ad
 +import{a,b}from"./chunk-PPHGMG47.js";import"./chunk-MDE25PQK.js";import"./chunk-6RK4AAB7.js";import"./chunk-H53EPEGD.js";import"./chunk-FIMO5HLX.js";import"./chunk-DLL7UR66.js";import"./chunk-CHWP6GRK.js";import"./chunk-7GA3QWJJ.js";import"./chunk-CHHWTPDH.js";import"./chunk-U7UNEMLJ.js";import"./chunk-CBM6J4AL.js";import"./chunk-6D3WD6YU.js";import"./chunk-DIWMSSQY.js";import"./chunk-STHBFACM.js";import"./chunk-EFORKKSH.js";import"./chunk-GN6CQ3J4.js";import"./chunk-QAYAQNCG.js";import"./chunk-W5DWRFSU.js";import"./chunk-NCUTH6QL.js";export{b as flagsForFuzzing,a as xanCommand};
 diff --git a/dist/bundle/index.js b/dist/bundle/index.js
 index 443c4539e8208e7f6873ee04801d2155ece9b9dd..fba550bff43e8b541c9dee0acd13affe1e447938 100644
---- a/dist/bundle/index.js
+--- a/dist/bundle/index.js	
 +++ b/dist/bundle/index.js
 @@ -1,278 +1,331 @@
  import{createRequire} from"node:module";const require=createRequire(import.meta.url);
@@ -2510,7 +2172,7 @@ index 443c4539e8208e7f6873ee04801d2155ece9b9dd..fba550bff43e8b541c9dee0acd13affe
 +  ExecutionId: ${e.executionId}`:"")}}var ud=null;try{let e=process.getBuiltinModule,t=typeof e=="function"?e("module"):typeof pi=="function"?pi("node:module"):null;ud=t?.Module??t?.default??null,typeof e=="function"&&e("worker_threads")?.isMainThread===!1&&e("crypto")?.randomUUID?.()}catch{ud=null}var Ta=class{maxSourceBytes;plugins=[];constructor(t=67108864){if(this.maxSourceBytes=t,!Number.isSafeInteger(t)||t<0)throw new Error("BashTransformPipeline: invalid maxSourceBytes")}use(t){return this.plugins.push(t),this}transform(t){zr(t,this.maxSourceBytes);let n=Ze(t),r=Object.create(null);for(let s of this.plugins){let i=s.transform({ast:n,metadata:r});n=i.ast,i.metadata&&(r=mr(r,i.metadata))}return{script:Ar(n),ast:n,metadata:r}}};var La=class{name="command-collector";transform(t){let n=new Set;return this.walkScript(t.ast,n),{ast:t.ast,metadata:{commands:[...n].sort()}}}walkScript(t,n){for(let r of t.statements)this.walkStatement(r,n)}walkStatement(t,n){for(let r of t.pipelines)this.walkPipeline(r,n)}walkPipeline(t,n){for(let r of t.commands)this.walkCommand(r,n)}walkCommand(t,n){switch(t.type){case"SimpleCommand":if(t.name){let r=this.extractName(t.name);r&&n.add(r)}t.name&&this.walkWordParts(t.name.parts,n);for(let r of t.args)this.walkWordParts(r.parts,n);for(let r of t.assignments)if(r.value&&this.walkWordParts(r.value.parts,n),r.array)for(let s of r.array)this.walkWordParts(s.parts,n);break;case"If":for(let r of t.clauses){for(let s of r.condition)this.walkStatement(s,n);for(let s of r.body)this.walkStatement(s,n)}if(t.elseBody)for(let r of t.elseBody)this.walkStatement(r,n);break;case"For":if(t.words)for(let r of t.words)this.walkWordParts(r.parts,n);for(let r of t.body)this.walkStatement(r,n);break;case"CStyleFor":for(let r of t.body)this.walkStatement(r,n);break;case"While":case"Until":for(let r of t.condition)this.walkStatement(r,n);for(let r of t.body)this.walkStatement(r,n);break;case"Case":this.walkWordParts(t.word.parts,n);for(let r of t.items)for(let s of r.body)this.walkStatement(s,n);break;case"Subshell":case"Group":for(let r of t.body)this.walkStatement(r,n);break;case"ArithmeticCommand":case"ConditionalCommand":break;case"FunctionDef":this.walkCommand(t.body,n);break}}walkWordParts(t,n){for(let r of t)switch(r.type){case"CommandSubstitution":this.walkScript(r.body,n);break;case"ProcessSubstitution":this.walkScript(r.body,n);break;case"DoubleQuoted":this.walkWordParts(r.parts,n);break;case"ParameterExpansion":r.operation&&this.walkParameterOp(r.operation,n);break}}walkParameterOp(t,n){switch(t.type){case"DefaultValue":case"AssignDefault":case"UseAlternative":this.walkWordParts(t.word.parts,n);break;case"ErrorIfUnset":t.word&&this.walkWordParts(t.word.parts,n);break;case"PatternRemoval":this.walkWordParts(t.pattern.parts,n);break;case"PatternReplacement":this.walkWordParts(t.pattern.parts,n),t.replacement&&this.walkWordParts(t.replacement.parts,n);break;case"CaseModification":t.pattern&&this.walkWordParts(t.pattern.parts,n);break;case"Indirection":t.innerOp&&this.walkParameterOp(t.innerOp,n);break}}extractName(t){return t.parts.length===1&&t.parts[0].type==="Literal"?t.parts[0].value:null}};var Fa=class{name="tee";options;counter=0;constructor(t){this.options=t}transform(t){let n=[],r=this.options.timestamp??new Date;return{ast:this.transformScript(t.ast,n,r),metadata:{teeFiles:n}}}formatTimestamp(t){return t.toISOString().replace(/:/g,"-")}generateStdoutPath(t,n,r){let s=this.formatTimestamp(r),i=String(t).padStart(3,"0");if(j(this.options.outputDir,"create tee output"),!this.options.outputDir.startsWith("/")||this.options.outputDir.split("/").includes(".."))throw new Error("tee output directory must be an absolute safe path");let o=z(this.options.outputDir),a=this.encodeCommandName(n),l=z(`${o}/${s}-${i}-${a}.stdout.txt`);if(o!=="/"&&!l.startsWith(`${o}/`))throw new Error("tee output path escapes configured output directory");return l}encodeCommandName(t){if(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(t))return t;let n=2166136261;for(let s=0;s<t.length;s++)n^=t.charCodeAt(s),n=Math.imul(n,16777619)>>>0;return`${t.replace(/[^A-Za-z0-9_-]/g,"_").replace(/^_+|_+$/g,"").slice(0,32)||"command"}-${n.toString(16).padStart(8,"0")}`}transformScript(t,n,r){return{...t,statements:t.statements.map(s=>this.transformStatement(s,n,r))}}transformStatement(t,n,r){let s=[],i=[];for(let o=0;o<t.pipelines.length;o++){let a=t.pipelines[o];o>0&&i.push(t.operators[o-1]);let l=this.transformPipeline(a,n,r);s.push(l.pipeline),l.origCmdNewIndices!==null&&(i.push(";"),s.push(this.makePipestatusRestore(l.origCmdNewIndices,l.negated)))}return{...t,pipelines:s,operators:i}}transformPipeline(t,n,r){if(t.commands.length<=1)return{pipeline:t,origCmdNewIndices:null,negated:!1};let s=[],i=[],o=[],a=!1;for(let l=0;l<t.commands.length;l++){let u=t.commands[l],c=l===t.commands.length-1;if(u.type!=="SimpleCommand"||!u.name||!this.shouldTarget(u)){o.push(s.length),s.push(u),c||i.push(t.pipeStderr?.[l]??!1);continue}let f=this.getCommandName(u.name)??"unknown",d=this.counter++,p=this.generateStdoutPath(d,f,r),h=this.makeTeeCommand(p),m=this.serializeCommand(u);n.push({commandIndex:d,commandName:f,command:m,stdoutFile:p}),o.push(s.length),s.push(u),i.push(t.pipeStderr?.[l]??!1),s.push(h),c||i.push(!1),a=!0}return a?{pipeline:{...t,negated:!1,commands:s,pipeStderr:i.length>0?i:void 0},origCmdNewIndices:o,negated:t.negated}:{pipeline:t,origCmdNewIndices:null,negated:!1}}makePipestatusRestore(t,n){return{type:"Pipeline",commands:[{type:"SimpleCommand",assignments:[],name:{type:"Word",parts:[{type:"Literal",value:"builtin"}]},args:[{type:"Word",parts:[{type:"Literal",value:"__just_bash_tee_restore"}]},...t.map(r=>({type:"Word",parts:[{type:"ParameterExpansion",parameter:`PIPESTATUS[${r}]`,operation:null}]}))],redirections:[]}],negated:n}}shouldTarget(t){if(!this.options.targetCommandPattern)return!0;let n=this.getCommandName(t.name);return n!==null&&this.options.targetCommandPattern.test(n)}getCommandName(t){return t&&t.parts.length===1&&t.parts[0].type==="Literal"?t.parts[0].value:null}serializeCommand(t){let n=[];t.name&&n.push(Ee(t.name));for(let r of t.args)n.push(Ee(r));return n.join(" ")}makeTeeCommand(t){return{type:"SimpleCommand",assignments:[],name:{type:"Word",parts:[{type:"Literal",value:"tee"}]},args:[{type:"Word",parts:[{type:"Literal",value:t}]}],redirections:[]}}};export{Ur as Bash,Ta as BashTransformPipeline,La as CommandCollectorPlugin,we as DefenseInDepthBox,hi as EMPTY_BYTES,Et as InMemoryFs,Yt as MountableFs,ht as NetworkAccessDeniedError,lr as OverlayFs,ui as ReadWriteFs,Ut as RedirectNotAllowedError,fi as Sandbox,cr as SandboxCommand,jt as SecurityViolationError,di as SecurityViolationLogger,Fa as TeePlugin,Ln as TooManyRedirectsError,yd as bytesOutput,vd as createCommandContext,cd as createConsoleViolationCallback,dd as decodeBytesToUtf8,pd as decodeBytesToUtf8Leniently,Ad as defineCommand,qt as encodeUtf8ToBytes,gd as getCommandNames,bd as getJavaScriptCommandNames,wd as getNetworkCommandNames,Ed as getPythonCommandNames,Sn as latin1FromBytes,Ze as parse,Ar as serialize,xt as stdoutAsBytes,hd as stdoutKind,md as textOutput,dr as unsafeBytesFromLatin1};
 diff --git a/dist/commands/awk/interpreter/context.d.ts b/dist/commands/awk/interpreter/context.d.ts
 index e99808364b2d0e4f6f88d6d00444db54b159cbe6..fbe4e4830ad5cf0d25d050d073a56e615f05e405 100644
---- a/dist/commands/awk/interpreter/context.d.ts
+--- a/dist/commands/awk/interpreter/context.d.ts	
 +++ b/dist/commands/awk/interpreter/context.d.ts
 @@ -57,6 +57,8 @@ export interface AwkRuntimeContext {
      hasReturn: boolean;
@@ -2523,7 +2185,7 @@ index e99808364b2d0e4f6f88d6d00444db54b159cbe6..fbe4e4830ad5cf0d25d050d073a56e61
      openedFiles: Set<string>;
 diff --git a/dist/commands/find/parser.d.ts b/dist/commands/find/parser.d.ts
 index 6b3c93c35b088f7c08670306e6ef0f1d0c02a6bc..a492166e647ba0828d48ad0cd8ce534b46e076a2 100644
---- a/dist/commands/find/parser.d.ts
+--- a/dist/commands/find/parser.d.ts	
 +++ b/dist/commands/find/parser.d.ts
 @@ -1,2 +1,9 @@
  import type { ParseResult } from "./types.js";
@@ -2537,7 +2199,7 @@ index 6b3c93c35b088f7c08670306e6ef0f1d0c02a6bc..a492166e647ba0828d48ad0cd8ce534b
 +export declare function parseDateArgument(value: string): number | undefined;
 diff --git a/dist/commands/find/types.d.ts b/dist/commands/find/types.d.ts
 index a6067e7bab9c878f02b30fa76a416ae9bc17d95e..b285d7178e360d5c3e4b09651b273a88e304fce3 100644
---- a/dist/commands/find/types.d.ts
+--- a/dist/commands/find/types.d.ts	
 +++ b/dist/commands/find/types.d.ts
 @@ -19,9 +19,16 @@ export type Expression = {
      type: "mtime";
@@ -2558,7 +2220,7 @@ index a6067e7bab9c878f02b30fa76a416ae9bc17d95e..b285d7178e360d5c3e4b09651b273a88
      value: number;
 diff --git a/dist/commands/printf/escapes.d.ts b/dist/commands/printf/escapes.d.ts
 index a7f669173715d321609aa4b7ca3f05ab06c0415d..585476b787919b9c8cc6c75bf62c5a57326998aa 100644
---- a/dist/commands/printf/escapes.d.ts
+--- a/dist/commands/printf/escapes.d.ts	
 +++ b/dist/commands/printf/escapes.d.ts
 @@ -2,7 +2,23 @@
   * Shared escape sequence and formatting utilities
@@ -2593,52 +2255,9 @@ index a7f669173715d321609aa4b7ca3f05ab06c0415d..585476b787919b9c8cc6c75bf62c5a57
   */
 -export declare function processEscapes(str: string, maxBytes?: number): string;
 +export declare function processEscapes(str: string, maxBytes?: number, escapeBytes?: boolean): string;
-diff --git a/dist/commands/python3/worker.d.ts b/dist/commands/python3/worker.d.ts
-index 62bba227fa0277759ba6fa0d08c10ac5b4762937..2122b6eaf6efea41982cf37a05c408217da7b5a9 100644
---- a/dist/commands/python3/worker.d.ts
-+++ b/dist/commands/python3/worker.d.ts
-@@ -19,6 +19,15 @@ export interface WorkerInput {
-     env: Record<string, string>;
-     args: string[];
-     scriptPath?: string;
-+    /**
-+     * Where the program came from, which decides the name it is compiled under
-+     * and so what a traceback shows: a script file is named by `scriptPath` as
-+     * typed, a program read from stdin `<stdin>`, and inline code (`-c`, or an
-+     * `-m` bootstrap) `<string>`, the name CPython gives `-c` code. An `-m`
-+     * bootstrap is `module`, since it also puts the launch directory on
-+     * sys.path.
-+     */
-+    source?: "file" | "inline" | "module" | "stdin";
-     timeoutMs?: number;
-     /** Maximum size of one HOSTFS file, enforced before guest allocations. */
-     maxFileSize?: number;
-diff --git a/dist/commands/worker-bridge/bridge-handler.d.ts b/dist/commands/worker-bridge/bridge-handler.d.ts
-index b600b2f61174c568d4d5e54e36483cfaa528d5d8..123bd1e4ea50544a1c4957bd3e458c82df5b3c98 100644
---- a/dist/commands/worker-bridge/bridge-handler.d.ts
-+++ b/dist/commands/worker-bridge/bridge-handler.d.ts
-@@ -25,6 +25,7 @@ export declare class BridgeHandler {
-     private invokeTool;
-     private protocol;
-     private running;
-+    private stopped;
-     private output;
-     private outputLimitExceeded;
-     private startTime;
-@@ -43,6 +44,10 @@ export declare class BridgeHandler {
-      * Run the handler loop until EXIT operation or timeout.
-      */
-     run(timeoutMs: number): Promise<BridgeOutput>;
-+    /**
-+     * Ends the loop. An operation already in flight runs to completion first,
-+     * so run() returns only after its host side effects have landed.
-+     */
-     stop(): void;
-     private handleOperation;
-     private resolvePath;
 diff --git a/dist/encoding.d.ts b/dist/encoding.d.ts
 index aad526403672dd8eaa8fc51e967feb63195aef9a..49539253a3891623aa18937ae8a262b09c406af2 100644
---- a/dist/encoding.d.ts
+--- a/dist/encoding.d.ts	
 +++ b/dist/encoding.d.ts
 @@ -44,6 +44,13 @@ export declare function latin1FromBytes(b: ByteString): string;
   * invalid UTF-8 should encode + decode manually with `{ fatal: true }`.
@@ -2665,7 +2284,7 @@ index aad526403672dd8eaa8fc51e967feb63195aef9a..49539253a3891623aa18937ae8a262b0
   * combine into a single, consistently-decoded string.
 diff --git a/dist/fs/interface.d.ts b/dist/fs/interface.d.ts
 index cf9f87759831cce6a50e2e5db10b6af70218495c..b237b53d7cbea4581132efa6d3210bc0e1681ed4 100644
---- a/dist/fs/interface.d.ts
+--- a/dist/fs/interface.d.ts	
 +++ b/dist/fs/interface.d.ts
 @@ -66,6 +66,9 @@ export interface FsStat {
      mode: number;
@@ -2679,7 +2298,7 @@ index cf9f87759831cce6a50e2e5db10b6af70218495c..b237b53d7cbea4581132efa6d3210bc0
      ino?: number | bigint;
 diff --git a/dist/fs/mountable-fs/mountable-fs.d.ts b/dist/fs/mountable-fs/mountable-fs.d.ts
 index e8b53ccce65d5988695a0e050581cf4681065ba2..a6a84d15274367ca37fac137185fb8a881b23546 100644
---- a/dist/fs/mountable-fs/mountable-fs.d.ts
+--- a/dist/fs/mountable-fs/mountable-fs.d.ts	
 +++ b/dist/fs/mountable-fs/mountable-fs.d.ts
 @@ -1,5 +1,5 @@
  import { type ByteString } from "../../encoding.js";
@@ -2735,7 +2354,7 @@ index e8b53ccce65d5988695a0e050581cf4681065ba2..a6a84d15274367ca37fac137185fb8a8
       * @param path - The file path
 diff --git a/dist/fs/read-write-fs/read-write-fs.d.ts b/dist/fs/read-write-fs/read-write-fs.d.ts
 index d9f6d6e2d32940e874694ad4985366833cff4821..d7e927a6746f166c88a3b1b0b67c9a50e2fd20ad 100644
---- a/dist/fs/read-write-fs/read-write-fs.d.ts
+--- a/dist/fs/read-write-fs/read-write-fs.d.ts	
 +++ b/dist/fs/read-write-fs/read-write-fs.d.ts
 @@ -165,6 +165,13 @@ export declare class ReadWriteFs implements IFileSystem {
       * This is equivalent to POSIX realpath().
@@ -2753,7 +2372,7 @@ index d9f6d6e2d32940e874694ad4985366833cff4821..d7e927a6746f166c88a3b1b0b67c9a50
       * @param path - The file path
 diff --git a/dist/fs/real-fs-utils.d.ts b/dist/fs/real-fs-utils.d.ts
 index 19c7871fa04d18b86d8968c7a1daf842ac67cbee..9f7efb853980e83e2faa5c908a580ab6368e64ed 100644
---- a/dist/fs/real-fs-utils.d.ts
+--- a/dist/fs/real-fs-utils.d.ts	
 +++ b/dist/fs/real-fs-utils.d.ts
 @@ -88,3 +88,16 @@ export declare function sanitizeSymlinkTarget(rawTarget: string, canonicalRoot:
   * a generic `"CODE: operation 'virtualPath'"` message.
@@ -2774,7 +2393,7 @@ index 19c7871fa04d18b86d8968c7a1daf842ac67cbee..9f7efb853980e83e2faa5c908a580ab6
 +};
 diff --git a/dist/index.d.ts b/dist/index.d.ts
 index 62aeb229dd380b1b13821cae0f2ada329ad336b0..76d10da1e082af5968bca6570cfde21e38ff92bd 100644
---- a/dist/index.d.ts
+--- a/dist/index.d.ts	
 +++ b/dist/index.d.ts
 @@ -6,7 +6,7 @@ export { getCommandNames, getJavaScriptCommandNames, getNetworkCommandNames, get
  export type { CommandContextOptions, CustomCommand, LazyCommand, } from "./custom-commands.js";
@@ -2793,7 +2412,7 @@ index 62aeb229dd380b1b13821cae0f2ada329ad336b0..76d10da1e082af5968bca6570cfde21e
 +export type { BashExecResult, Command, CommandContext, CommandStartListener, ExecResult, ExternalCommand, ExternalCommandResolver, PipeHandoff, IFileSystem, RegisteredCommandPath, ResolvedCommandContext, } from "./types.js";
 diff --git a/dist/interpreter/builtin-dispatch.d.ts b/dist/interpreter/builtin-dispatch.d.ts
 index f069819e2ed5e343c18c911d87cba9764e4c79f9..15b8ca468f7c5f4be3aba09a094f9504b87ffe06 100644
---- a/dist/interpreter/builtin-dispatch.d.ts
+--- a/dist/interpreter/builtin-dispatch.d.ts	
 +++ b/dist/interpreter/builtin-dispatch.d.ts
 @@ -9,7 +9,7 @@ import type { InterpreterContext } from "./types.js";
  /**
@@ -2845,7 +2464,7 @@ index f069819e2ed5e343c18c911d87cba9764e4c79f9..15b8ca468f7c5f4be3aba09a094f9504
 +stdinOwned?: boolean, stdinConnected?: boolean): Promise<ExecResult>;
 diff --git a/dist/interpreter/builtins/eval.d.ts b/dist/interpreter/builtins/eval.d.ts
 index fe891a98874b6ca32c9b55a7c1cbe7b4047f216f..c71fb82b70baa2c9f041a92a59b4b0ede9157b98 100644
---- a/dist/interpreter/builtins/eval.d.ts
+--- a/dist/interpreter/builtins/eval.d.ts	
 +++ b/dist/interpreter/builtins/eval.d.ts
 @@ -12,4 +12,6 @@ export declare function handleEval(ctx: InterpreterContext, args: string[], stdi
   * ownership: `eval '…' < empty-file` means EOF inside, where an
@@ -2857,7 +2476,7 @@ index fe891a98874b6ca32c9b55a7c1cbe7b4047f216f..c71fb82b70baa2c9f041a92a59b4b0ed
 +stdinClosed?: boolean): Promise<ExecResult>;
 diff --git a/dist/interpreter/builtins/source.d.ts b/dist/interpreter/builtins/source.d.ts
 index 0ed1cc1bbbc1bd944255a95cda00263c2b47fafc..320689fb1c1b1eccd68303fa474dbded1aa3f659 100644
---- a/dist/interpreter/builtins/source.d.ts
+--- a/dist/interpreter/builtins/source.d.ts	
 +++ b/dist/interpreter/builtins/source.d.ts
 @@ -3,4 +3,12 @@
   */
@@ -2875,7 +2494,7 @@ index 0ed1cc1bbbc1bd944255a95cda00263c2b47fafc..320689fb1c1b1eccd68303fa474dbded
 +stdinClosed?: boolean): Promise<ExecResult>;
 diff --git a/dist/interpreter/command-resolution.d.ts b/dist/interpreter/command-resolution.d.ts
 index 3709497476ee16f1bd62092635df9aa16f679bc7..ae28adff882e68eeb94426a1027edfa3976cf735 100644
---- a/dist/interpreter/command-resolution.d.ts
+--- a/dist/interpreter/command-resolution.d.ts	
 +++ b/dist/interpreter/command-resolution.d.ts
 @@ -4,7 +4,7 @@
   * Handles PATH-based command resolution and lookup for external commands.
@@ -2927,7 +2546,7 @@ index 3709497476ee16f1bd62092635df9aa16f679bc7..ae28adff882e68eeb94426a1027edfa3
  /**
 diff --git a/dist/interpreter/control-flow.d.ts b/dist/interpreter/control-flow.d.ts
 index 959dcac674d1b6bf52a48a20bdbbfd7b5763a01e..ea9c437bd3d09df69c9a111bd19e85657bfac9ed 100644
---- a/dist/interpreter/control-flow.d.ts
+--- a/dist/interpreter/control-flow.d.ts	
 +++ b/dist/interpreter/control-flow.d.ts
 @@ -13,9 +13,9 @@
  import type { CaseNode, CStyleForNode, ForNode, IfNode, UntilNode, WhileNode } from "../ast/types.js";
@@ -2947,7 +2566,7 @@ index 959dcac674d1b6bf52a48a20bdbbfd7b5763a01e..ea9c437bd3d09df69c9a111bd19e8565
 +export declare function executeCase(ctx: InterpreterContext, node: CaseNode, stdin?: string, stdinOwned?: boolean, stdinClosed?: boolean): Promise<ExecResult>;
 diff --git a/dist/interpreter/expansion/word-split.d.ts b/dist/interpreter/expansion/word-split.d.ts
 index 7e80b21bd0d8c265e18954ebf95a91d1699a3445..49786f7782953ee0049df4952391524d0248e646 100644
---- a/dist/interpreter/expansion/word-split.d.ts
+--- a/dist/interpreter/expansion/word-split.d.ts	
 +++ b/dist/interpreter/expansion/word-split.d.ts
 @@ -9,6 +9,12 @@ import type { InterpreterContext } from "../types.js";
   * Type for the expandPart function that will be injected
@@ -2964,7 +2583,7 @@ index 7e80b21bd0d8c265e18954ebf95a91d1699a3445..49786f7782953ee0049df4952391524d
   *
 diff --git a/dist/interpreter/functions.d.ts b/dist/interpreter/functions.d.ts
 index 92a9e1d5aa37c01d3a23b8427792033050ed015b..fb8d870be43dd5046697e86b77cd72400b1f0039 100644
---- a/dist/interpreter/functions.d.ts
+--- a/dist/interpreter/functions.d.ts	
 +++ b/dist/interpreter/functions.d.ts
 @@ -11,4 +11,6 @@ import type { InterpreterContext } from "./types.js";
  export declare function executeFunctionDef(ctx: InterpreterContext, node: FunctionDefNode): ExecResult;
@@ -2976,7 +2595,7 @@ index 92a9e1d5aa37c01d3a23b8427792033050ed015b..fb8d870be43dd5046697e86b77cd7240
 +stdinClosed?: boolean): Promise<ExecResult>;
 diff --git a/dist/interpreter/helpers/errors.d.ts b/dist/interpreter/helpers/errors.d.ts
 index 29ae346398ad239c97e2d16d6c33924fb55c7a9c..232b4816491f12608660448c6e63360039a53308 100644
---- a/dist/interpreter/helpers/errors.d.ts
+--- a/dist/interpreter/helpers/errors.d.ts	
 +++ b/dist/interpreter/helpers/errors.d.ts
 @@ -6,3 +6,15 @@
   * Handles both Error instances and other thrown values.
@@ -2996,7 +2615,7 @@ index 29ae346398ad239c97e2d16d6c33924fb55c7a9c..232b4816491f12608660448c6e633600
 +export declare function describeFsError(error: unknown): string;
 diff --git a/dist/interpreter/interpreter.d.ts b/dist/interpreter/interpreter.d.ts
 index caa22ed7aadf4fa0f6cfbec1213d958b590fe7c3..6410f5bd875d6774a3a2d77f6194bda2909a9489 100644
---- a/dist/interpreter/interpreter.d.ts
+--- a/dist/interpreter/interpreter.d.ts	
 +++ b/dist/interpreter/interpreter.d.ts
 @@ -14,12 +14,18 @@ import type { ExecutionScope } from "../execution-scope.js";
  import type { IFileSystem } from "../fs/interface.js";
@@ -3029,7 +2648,7 @@ index caa22ed7aadf4fa0f6cfbec1213d958b590fe7c3..6410f5bd875d6774a3a2d77f6194bda2
      private ctx;
 diff --git a/dist/interpreter/pipeline-execution.d.ts b/dist/interpreter/pipeline-execution.d.ts
 index 83f49899390b28ecd7c4c15c97816a13ec5fbb9d..b88feebfb0ab93a54a38ba4e04af78f638eebfb6 100644
---- a/dist/interpreter/pipeline-execution.d.ts
+--- a/dist/interpreter/pipeline-execution.d.ts	
 +++ b/dist/interpreter/pipeline-execution.d.ts
 @@ -4,12 +4,17 @@
   * Handles execution of command pipelines (cmd1 | cmd2 | cmd3).
@@ -3053,7 +2672,7 @@ index 83f49899390b28ecd7c4c15c97816a13ec5fbb9d..b88feebfb0ab93a54a38ba4e04af78f6
   */
 diff --git a/dist/interpreter/redirections.d.ts b/dist/interpreter/redirections.d.ts
 index da3c229693561bbc25f52809bcdd7c4a2ec10e62..711e60b652cbdb89f43b2303436943b3f54fde45 100644
---- a/dist/interpreter/redirections.d.ts
+--- a/dist/interpreter/redirections.d.ts	
 +++ b/dist/interpreter/redirections.d.ts
 @@ -45,6 +45,14 @@ export type RedirectionTransaction = {
  export declare function createRedirectionTransaction(ctx: InterpreterContext, redirections: RedirectionNode[], policy: RedirectionPolicy): RedirectionTransaction;
@@ -3072,7 +2691,7 @@ index da3c229693561bbc25f52809bcdd7c4a2ec10e62..711e60b652cbdb89f43b2303436943b3
  export {};
 diff --git a/dist/interpreter/subshell-group.d.ts b/dist/interpreter/subshell-group.d.ts
 index 5cc2072a97cbd5c9c9edacf8f36c5e8a3f16d25b..3eb0744a55d8e137d3bbda7e77ed46c5e094d1b9 100644
---- a/dist/interpreter/subshell-group.d.ts
+--- a/dist/interpreter/subshell-group.d.ts	
 +++ b/dist/interpreter/subshell-group.d.ts
 @@ -16,7 +16,9 @@ export type ExecuteStatementFn = (stmt: StatementNode) => Promise<ExecResult>;
   */
@@ -3108,7 +2727,7 @@ index 5cc2072a97cbd5c9c9edacf8f36c5e8a3f16d25b..3eb0744a55d8e137d3bbda7e77ed46c5
 +export declare function executeUserScript(ctx: InterpreterContext, scriptPath: string, args: string[], stdin: string, stdinOwned: boolean, stdinClosed: boolean, executeScript: ExecuteScriptFn): Promise<ExecResult>;
 diff --git a/dist/interpreter/type-command.d.ts b/dist/interpreter/type-command.d.ts
 index 11eb8ac36b7a1fe96fa9249a8c9e7c82620d3c63..05affa79cdeb9dda6e49314bd52079aefc78317a 100644
---- a/dist/interpreter/type-command.d.ts
+--- a/dist/interpreter/type-command.d.ts	
 +++ b/dist/interpreter/type-command.d.ts
 @@ -8,7 +8,7 @@
   * Also includes helpers for function source serialization.
@@ -3130,7 +2749,7 @@ index 11eb8ac36b7a1fe96fa9249a8c9e7c82620d3c63..05affa79cdeb9dda6e49314bd52079ae
   * Handle the `type` builtin command.
 diff --git a/dist/interpreter/types.d.ts b/dist/interpreter/types.d.ts
 index c7a29bb7271386121d3ee56721f6b55c2d30d793..a054472f020e98268cf08c938e8164de19727004 100644
---- a/dist/interpreter/types.d.ts
+--- a/dist/interpreter/types.d.ts	
 +++ b/dist/interpreter/types.d.ts
 @@ -6,7 +6,7 @@ import type { ExecutionScope } from "../execution-scope.js";
  import type { IFileSystem } from "../fs/interface.js";
@@ -3206,7 +2825,7 @@ index c7a29bb7271386121d3ee56721f6b55c2d30d793..a054472f020e98268cf08c938e8164de
  }
 diff --git a/dist/parser/parser.d.ts b/dist/parser/parser.d.ts
 index f02524904fbbe5846a04771a79bd67a1ed544d49..82af31a14e3b7e33f160b3e65d11bb5bb6d7c4e3 100644
---- a/dist/parser/parser.d.ts
+--- a/dist/parser/parser.d.ts	
 +++ b/dist/parser/parser.d.ts
 @@ -63,6 +63,8 @@ export declare class Parser {
       */
@@ -3219,7 +2838,7 @@ index f02524904fbbe5846a04771a79bd67a1ed544d49..82af31a14e3b7e33f160b3e65d11bb5b
      skipSeparators(includeCaseTerminators?: boolean): void;
 diff --git a/dist/parser/types.d.ts b/dist/parser/types.d.ts
 index 4e128e9d8ada46cd9d9e79914166f1ad7f2efb1b..0cf0d1d811148d6a6239f0746122009c2143d75b 100644
---- a/dist/parser/types.d.ts
+--- a/dist/parser/types.d.ts	
 +++ b/dist/parser/types.d.ts
 @@ -26,8 +26,17 @@ export declare class ParseException extends Error {
      line: number;
@@ -3241,7 +2860,7 @@ index 4e128e9d8ada46cd9d9e79914166f1ad7f2efb1b..0cf0d1d811148d6a6239f0746122009c
      private iterations;
 diff --git a/dist/types.d.ts b/dist/types.d.ts
 index 521177c1cee5df6df3030acd96ec4dc09155f5c1..ef8a94c34f4cdb42d47495af1bb6ae9617785537 100644
---- a/dist/types.d.ts
+--- a/dist/types.d.ts	
 +++ b/dist/types.d.ts
 @@ -10,6 +10,27 @@ import type { SecureFetch } from "./network/index.js";
  export interface FeatureCoverageWriter {

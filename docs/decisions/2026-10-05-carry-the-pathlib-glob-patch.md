@@ -1,5 +1,7 @@
 # Carry just-bash's `pathlib` glob fix as a local patch
 
+> Retired: the shell registers no `python3` since `python` runs natively ([2026-10-12-python-and-node-run-native.md](2026-10-12-python-and-node-run-native.md)), so the patch no longer carries #544. See [just-bash-upstream.md](../architecture/just-bash-upstream.md).
+
 Date: 2026-10-05
 
 Narrows [2026-08-27-no-local-just-bash-patches.md](2026-08-27-no-local-just-bash-patches.md), which stands for everything else, the same way the earlier `carry-the-*-patch` decisions do.

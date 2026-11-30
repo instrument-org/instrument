@@ -38,6 +38,11 @@ describe("suggestionsFrom", () => {
     ["Suggestion: Summarize both", ["Summarize both"]],
     ["<suggestion>Yes, save it</suggestion>", ["Yes, save it"]],
     ["Looks good!", []],
+    ["Looks great, thanks", []],
+    ["Perfect, thank you so much!", []],
+    ["Love it", []],
+    ["Looks great, now add the agenda", ["Looks great, now add the agenda"]],
+    ["Thanks, save it", ["Thanks, save it"]],
     [
       "Let me check the other folder\nCheck the other folder",
       ["Check the other folder"],

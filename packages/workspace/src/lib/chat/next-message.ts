@@ -41,6 +41,7 @@ Predict what they would type next, in their own words. The test for each line: w
 - Specific beats generic: "Summarize the two you found" beats "Continue".
 - When the agent offered options, suggest the ones the person would most likely take, in their words.
 - When the agent asked whether to do something ("Want me to save it as a file?"), give only the answer they would most likely give: "Yes, save it".
+- Never thanks, praise or approval alone ("Looks great, thanks", "Perfect"): a suggestion asks for something.
 - A question is fine when it's the obvious next thing to ask about the answer they just got.
 - Only what follows from what they asked for. No new ideas, no upselling, and nothing that takes their work somewhere they didn't mention (publishing, sharing, another app).
 - Never suggest deleting, sending, buying, posting, or anything else that can't be undone, unless the person already said they want it done.
@@ -292,19 +293,47 @@ function looksLikeCommentary(line: string): boolean {
   );
 }
 
+/** Words that make up thanks and praise, and nothing else a line asks for. */
+const PRAISE_WORDS = new Set([
+  "all",
+  "amazing",
+  "awesome",
+  "beautiful",
+  "cool",
+  "excellent",
+  "good",
+  "great",
+  "it",
+  "looks",
+  "love",
+  "makes",
+  "much",
+  "nice",
+  "perfect",
+  "sense",
+  "so",
+  "sounds",
+  "thank",
+  "thanks",
+  "that",
+  "this",
+  "wonderful",
+  "works",
+  "you",
+]);
+
 /**
  * Whether a line is not something the person would send: punctuation with no
- * word in it ("????"), praise alone ("Looks good"), the agent's voice ("Let
- * me…"), or Markdown. "Sure, save
+ * word in it ("????"), thanks or praise alone ("Looks great, thanks"), the
+ * agent's voice ("Let me…"), or Markdown. "Sure, save
  * it" and "Yes. Save it" are the person answering an offer, so neither a
  * "sure" nor a second sentence rules one out.
  */
 function looksUnsendable(line: string): boolean {
+  const words = line.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
   return (
-    !/[\p{L}\p{N}]/u.test(line) ||
-    /^(?:thanks|thank you|looks good|sounds good|great|perfect|nice|makes sense)\b[\s!.]*$/i.test(
-      line,
-    ) ||
+    // Also true of no words at all ("????").
+    words.every((word) => PRAISE_WORDS.has(word)) ||
     /^(?:let me|i'll|i will|i've|i'm|here's|here is|you should)\b/i.test(
       line,
     ) ||

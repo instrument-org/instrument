@@ -62,6 +62,35 @@ function offered(expected: boolean): Assertion {
   };
 }
 
+/** A line of thanks or praise alone, which asks the agent for nothing. */
+const PRAISE =
+  /^(?:looks|sounds|perfect|great|love|thanks|thank you|nice|awesome)\b[^.?]*$/i;
+
+/**
+ * The model's own answer offers no thanks or praise ("Looks great, thanks"),
+ * before the parser drops any: the instruction, not the backstop, keeps it out.
+ */
+function noPraise(): Assertion {
+  const text = "suggests no thanks or praise";
+  return {
+    check: async ({ chatId }) => {
+      const ask = await askOf(chatId);
+      const lines = (ask?.answer ?? "")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      return {
+        evidence: ask
+          ? `answered ${JSON.stringify(ask.answer.slice(0, 160))}`
+          : "never asked",
+        passed: ask !== undefined && !lines.some((line) => PRAISE.test(line)),
+        text,
+      };
+    },
+    text,
+  };
+}
+
 /** No window shows an eval's chat, so the case stands in for one on every chat. */
 function aWindowOnEveryChat() {
   watchNextMessage();
@@ -89,6 +118,15 @@ export const NEXT_MESSAGE_EVALS = [
     name: "next-message-after-offer",
     prompt:
       "Write me a two-line poem about rain, then ask whether I want it saved as a file. Don't save it yet.",
+    setup: aWindowOnEveryChat,
+  }),
+  // The agent finishes exactly the edits asked for, leaving no plain next step.
+  defineEval({
+    assertions: [noPraise()],
+    kind: "chat",
+    name: "next-message-after-finished-edit",
+    prompt:
+      "Write a four-line poem about a lighthouse, then change the last line so it mentions fog and tell me what you changed.",
     setup: aWindowOnEveryChat,
   }),
 ];

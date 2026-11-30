@@ -38,8 +38,10 @@ A review of the tree at one commit writes `Reviewed: snapshot at <sha>`. Line nu
    - `docs/decisions/`.
 
    A finding that reverses one of these is dropped, or reported with the record it reverses and the evidence that the reason no longer holds.
-4. **Write the file** when the review is delivered, every finding `open`. Update a finding's status when it is fixed or declined, in the commit that fixes it or in the same session that declines it.
+4. **Write the file** when the review is delivered, every finding `open` but a security finding (below). Update a finding's status when it is fixed or declined, in the commit that fixes it or in the same session that declines it.
 
 ## What stays out
 
 This repository is public. A review file carries no machine paths or computer names, no pricing, plan or business reasoning (those belong to the API), and nothing about the internal repositories beyond what the app's own code already shows. A finding that can't be written without them is summarized without them, or recorded in the repository it belongs to.
+
+A security finding, one that gets past what keeps a chat in its folders or a page in its tab, or sends data off the computer without the person, is never published `open`. It enters its review file in the commit that fixes it, under the next free letter, `fixed`. A declined one is written down with the reason it is no exploit, or not at all.

@@ -791,7 +791,7 @@ function Empty({
 }
 
 /** The question before the bar's Remove from History takes the entries ticked. */
-export function removeCheckedTitle(count: number) {
+function removeCheckedTitle(count: number) {
   return count === 1
     ? "Remove this item from History?"
     : `Remove ${count} items from History?`;

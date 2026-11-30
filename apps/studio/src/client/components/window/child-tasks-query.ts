@@ -20,7 +20,7 @@ import {
  * subscription, and a task that did not change keeps its object across
  * updates. Nothing lists every chat's tasks at once.
  */
-export function childTasksOptions(chatId: ChatId | typeof skipToken) {
+function childTasksOptions(chatId: ChatId | typeof skipToken) {
   return rpcClient.workspace.chats.live.tasks.experimental_liveOptions({
     input: chatId === skipToken ? skipToken : { id: chatId },
     structuralSharing: shareEqualDeep,

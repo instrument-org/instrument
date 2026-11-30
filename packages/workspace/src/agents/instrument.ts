@@ -11,8 +11,14 @@ import { ChatWrites } from "../lib/chat-writes";
 import { folderReach } from "../lib/chat/folder-reach";
 import { endOfTurnNote } from "../lib/end-of-turn-checks";
 import { keepTurnLinkedTabs } from "../lib/chat/turn-linked-tabs";
-import { keepTurnFileVersions } from "../lib/chat/turn-file-versions";
-import { beginTurnFileVersions } from "../lib/chat/turn-originals";
+import {
+  keepTurnFileVersions,
+  recordTurnOriginals,
+} from "../lib/chat/turn-file-versions";
+import {
+  beginTurnFileVersions,
+  takeOriginals,
+} from "../lib/chat/turn-originals";
 import { keptReader } from "../lib/chat/version-records";
 import { currentEnvironment } from "../lib/environment";
 import { runningModelText } from "../model-text/notes/model-change-model-text";
@@ -144,11 +150,15 @@ export const instrumentAgent = setupAgent({
     const settingChanges = consumeSettingChanges({ id: chatId, sessionId });
     const bookmarkChanges = consumeBookmarkChanges({ id: chatId, sessionId });
     const changes = await consumeSetupChanges({ id: chatId, sessionId });
+    // What a stopped, failed or step-limited turn kept before changing a
+    // file, which it never reached `shouldContinue` to record.
+    const originals = takeOriginals(sessionId);
     if (
       changes.length === 0 &&
       chatChanges.length === 0 &&
       settingChanges.length === 0 &&
-      bookmarkChanges.length === 0
+      bookmarkChanges.length === 0 &&
+      originals.length === 0
     ) {
       return;
     }
@@ -167,6 +177,19 @@ export const instrumentAgent = setupAgent({
       ).findLast((message) => message.role === "assistant");
       if (!lastAssistantMessage) {
         return err(new TypedError.NotFound("No assistant message found"));
+      }
+
+      if (originals.length > 0) {
+        await recordTurnOriginals({
+          chatId,
+          messageId: lastAssistantMessage.id,
+          originals,
+          sessionId,
+        }).catch((error: unknown) => {
+          getWorkspaceConfig().captureException(error, {
+            area: "file-versions",
+          });
+        });
       }
 
       if (chatChanges.length > 0) {

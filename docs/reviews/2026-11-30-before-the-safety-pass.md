@@ -18,7 +18,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 ### B. A stopped, failed or step-limited turn never records the originals it kept, so Undo misses it and a later Undo restores its damage
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [instrument.ts:272](/packages/workspace/src/agents/instrument.ts#L272), [turn-originals.ts:125](/packages/workspace/src/lib/chat/turn-originals.ts#L125)
 - What: `keepTurnFileVersions`, the only caller of `takeOriginals`, runs in `shouldContinue` when a turn ends normally. A Stop, an error and the step limit go to `Finishing` without it. The copy taken before the turn's first write stays in `Versions/`, but no `data-fileVersions` part names it, and the next turn's `beginTurnFileVersions` throws the list away. So the turn the person stopped because it was wrecking `~/Documents/plan.md` offers no Undo, the next turn that touches the file keeps the wrecked version as its "original", and `trimVersions` drops the real one first as the oldest. From `c25489e9e` and `88206ad4d`.

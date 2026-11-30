@@ -1,10 +1,25 @@
+import fs from "node:fs/promises";
 import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
+import { ChatIdSchema } from "../schemas/chat-id";
 import { StoreId } from "../schemas/store-id";
+import { ChatReads } from "../lib/chat-reads";
+import { ChatWrites } from "../lib/chat-writes";
+import {
+  beginTurnFileVersions,
+  keepOriginal,
+} from "../lib/chat/turn-originals";
+import { chatFor } from "../test/helpers/chat-record";
 import { type HandOff } from "../lib/shell-commands/task-hand-off";
+import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
+import {
+  createMockChatConfig,
+  MOCK_WORKSPACE_DIRS,
+} from "../test/helpers/mock-chat-config";
 import { TOOL_NAMES } from "../tools/name";
 import { instrumentAgent, shouldContinueAfterHandingOff } from "./instrument";
 
@@ -481,5 +496,52 @@ describe("instrumentAgent", () => {
     ]) {
       expect(prompt).toContain(kept);
     }
+  });
+});
+
+describe("instrumentAgent.onFinish", () => {
+  it("records what a stopped turn kept before changing a file on its last reply", async () => {
+    const model = createMockAIGatewayModel();
+    createMockChatConfig(ChatIdSchema.parse("stopped-turn"), { model });
+    const chatId = await chatFor(sessionId);
+    const ask = user(text("Tidy my plan"));
+    const reply = assistant(text("Rewriting it now."));
+    for (const message of [ask, reply]) {
+      (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();
+    }
+    const plan = path.join(MOCK_WORKSPACE_DIRS.root, "Documents", "plan.md");
+    await fs.mkdir(path.dirname(plan), { recursive: true });
+    await fs.writeFile(plan, "the plan");
+    beginTurnFileVersions(sessionId, () =>
+      Promise.resolve({ kept: [], taken: new Set() }),
+    );
+    await keepOriginal({
+      bytes: new TextEncoder().encode("the plan"),
+      chatId,
+      hostPath: plan,
+      sessionId,
+    });
+
+    // A stop goes from the step straight to the turn's end, past
+    // `shouldContinue`.
+    await instrumentAgent.onFinish({
+      chatId,
+      model,
+      parentMessageId: ask.id,
+      sessionId,
+      signal: new AbortController().signal,
+    });
+
+    const transcript = (
+      await ChatReads.transcript({ chatId, sessionId })
+    )._unsafeUnwrap();
+    const recorded = transcript
+      .find((message) => message.id === reply.id)
+      ?.parts.flatMap((part) =>
+        part.type === "data-fileVersions" ? [part.data] : [],
+      );
+    expect(recorded).toMatchObject([
+      { files: [{ hostPath: plan, path: "plan.md" }], kind: "original" },
+    ]);
   });
 });

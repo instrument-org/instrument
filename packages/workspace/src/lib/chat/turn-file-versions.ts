@@ -55,27 +55,11 @@ export async function keepTurnFileVersions({
   ) {
     return;
   }
-  const record = async (
+  const record = (
     files: Entry[],
     kind?: SessionMessageDataPart.FileVersionsDataPart["kind"],
-  ) => {
-    const saved = await ChatWrites.savePart(
-      {
-        data: { device: thisDevice(), files, ...(kind && { kind }) },
-        metadata: {
-          createdAt: new Date(),
-          id: StoreId.newPartId(),
-          messageId: reply.id,
-          sessionId,
-        },
-        type: "data-fileVersions",
-      },
-      chatId,
-    );
-    if (saved.isErr()) {
-      throw saved.error;
-    }
-  };
+  ) =>
+    recordFileVersions({ chatId, files, kind, messageId: reply.id, sessionId });
   // What the turn's tools kept before first changing a file goes first, so
   // the reply's own record of the file stays its newest.
   if (originals.length > 0) {
@@ -90,6 +74,68 @@ export async function keepTurnFileVersions({
       VERSIONS_FOLDERS.map((name) => path.join(workDir(chatId), name)),
       { within: workFoldersRoot() },
     );
+  }
+}
+
+/**
+ * Records on `messageId`, the turn's last assistant message, the originals
+ * a turn kept (`takeOriginals`) that no reply recorded, so a stopped,
+ * failed or step-limited turn's are among each file's versions too. Every
+ * turn end takes them; at one that ended normally `keepTurnFileVersions`
+ * took them first, and none are left.
+ */
+export async function recordTurnOriginals({
+  chatId,
+  messageId,
+  originals,
+  sessionId,
+}: {
+  chatId: ChatId;
+  messageId: StoreId.Message;
+  originals: Entry[];
+  sessionId: StoreId.Session;
+}): Promise<void> {
+  await recordFileVersions({
+    chatId,
+    files: originals,
+    kind: "original",
+    messageId,
+    sessionId,
+  });
+  await trimVersions(
+    VERSIONS_FOLDERS.map((name) => path.join(workDir(chatId), name)),
+    { within: workFoldersRoot() },
+  );
+}
+
+async function recordFileVersions({
+  chatId,
+  files,
+  kind,
+  messageId,
+  sessionId,
+}: {
+  chatId: ChatId;
+  files: Entry[];
+  kind: SessionMessageDataPart.FileVersionsDataPart["kind"];
+  messageId: StoreId.Message;
+  sessionId: StoreId.Session;
+}): Promise<void> {
+  const saved = await ChatWrites.savePart(
+    {
+      data: { device: thisDevice(), files, ...(kind && { kind }) },
+      metadata: {
+        createdAt: new Date(),
+        id: StoreId.newPartId(),
+        messageId,
+        sessionId,
+      },
+      type: "data-fileVersions",
+    },
+    chatId,
+  );
+  if (saved.isErr()) {
+    throw saved.error;
   }
 }
 

@@ -117,8 +117,9 @@ export async function keepOriginal(original: Original): Promise<boolean> {
 }
 
 /**
- * Starts a session's turn with no originals kept, so one a stopped or failed
- * turn kept, which no turn end recorded, never passes for this turn's.
+ * Starts a session's turn with no originals kept, so one kept by an earlier
+ * turn whose end never ran, as when a stop's failsafe tore the agent down,
+ * never passes for this turn's.
  * `readKept` says what the chat recorded of a file, which numbers its
  * original among its versions.
  */

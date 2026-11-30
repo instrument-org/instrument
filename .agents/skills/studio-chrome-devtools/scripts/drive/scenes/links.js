@@ -7,12 +7,16 @@
 // args.only: kinds to run ("web", "html", "reply", "markdown", "bookmark");
 // args.explore: report outcomes without failing.
 //
-// The clipboard is the system's: what it held is put back at the end. A
-// Download Linked File lands in the Downloads folder and is removed again.
-// Rows that leave the app (Open Link in the default browser, a mail link's
-// Open Link) are checked as offered and never pressed.
+// The clipboard is the system's, and the person at the machine may be using
+// it: a Copy row's text is read and theirs put straight back, and an action
+// that is no Copy row but finds the clipboard changed (they copied meanwhile)
+// is run again. A Download Linked File lands in the Downloads folder and is
+// removed again; Download Linked File As… asks where to save it, held for
+// the run, and is canceled. Rows that leave the app (Open Link in the
+// default browser, a mail link's Open Link) open nothing off screen: the
+// address kept (`opened()`) is the outcome.
 const { execFileSync } = await import("node:child_process");
-const { rmSync } = await import("node:fs");
+const { mkdirSync, rmSync, writeFileSync } = await import("node:fs");
 const http = await import("node:http");
 
 const only = args?.only ? [args.only].flat() : undefined;
@@ -34,10 +38,8 @@ await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const target = `${origin}/target.html`;
 
-const clipboardWas = execFileSync("pbpaste", { encoding: "utf8" });
 const setClipboard = (text) => execFileSync("pbcopy", { input: text });
 const readClipboard = () => execFileSync("pbpaste", { encoding: "utf8" });
-const SENTINEL = "links-scene-clipboard";
 
 // --- what each kind is drawn from ------------------------------------
 
@@ -48,11 +50,15 @@ const report = seed.file(
     <p><a href="instrument://screen/bookmarks">app link</a></p></body>`,
 );
 seed.file("links/appendix.html", "<title>Appendix</title><body>Appendix here</body>");
-const notes = seed.file(
-  "links/notes.md",
-  `# Plan\n\nDetails in [design](design.md), [site](${target}) and [jump](#plan).\n`,
-);
-seed.file("links/design.md", "# Design\n");
+// A file a Markdown file links to opens through the window's reach: the
+// home and output folders, the first of which a person's workspace is in.
+// The drive's workspace is in the app's data, out of that reach, so the
+// Markdown file is written to the output folder beside it.
+const reached = `${report.split("/").slice(0, -3).join("/")}-output/links`;
+mkdirSync(reached, { recursive: true });
+const notes = `${reached}/notes.md`;
+writeFileSync(notes, `# Plan\n\nDetails in [design](design.md), [site](${target}) and [jump](#plan).\n`);
+writeFileSync(`${reached}/design.md`, "# Design\n");
 
 // Every window up as the run begins is marked, the spare a new window is
 // made from included, so a window an action opens is one with no mark.
@@ -103,9 +109,8 @@ const editBookmarks = (ops) =>
   js(`window.api.bookmarks.apply({ client: "links-scene", seq: Date.now(), ops: ${JSON.stringify(ops)} })`);
 const BOOKMARK = "links-scene-target";
 const bookmarksWere = await bookmarkIds();
-if (runs("bookmark")) {
-  await editBookmarks([{ type: "add", bookmark: { id: BOOKMARK, order: 0, root: "other", title: "Target bookmark", url: target } }]);
-}
+// Kept for every kind, as the web links' Add Link to Bookmarks… finds it.
+await editBookmarks([{ type: "add", bookmark: { id: BOOKMARK, order: 0, root: "other", title: "Target bookmark", url: target } }]);
 
 // Each source opens in a tab group of its own and hands back the thing to
 // act on: click(options) and menu(...rows).
@@ -190,6 +195,7 @@ const downloadsNow = async () => {
 
 const take = async (source) => ({
   clipboard: readClipboard(),
+  opened: await opened(),
   downloads: await downloadsNow(),
   groups: await groups(),
   toasts: await toast(),
@@ -228,6 +234,7 @@ const describe = async (before, source) => {
   const sourceNow = now.find((each) => each.id === sourceTab?.id);
   if (sourceTab && sourceNow && sourceNow.address !== sourceTab.address) return `in place: ${sourceNow.title}`;
   if (before.url && after.url && before.url !== after.url) return `in place: ${after.url.replace(origin, "")}`;
+  if (after.opened.length > before.opened.length) return `opened outside: ${after.opened.at(-1).target}`;
   if (after.clipboard !== before.clipboard) return `copied: ${after.clipboard}`;
   const native = await rpc("debug.drive.held", {}).catch(() => ({ dialogs: [] }));
   if (native.dialogs?.length > 0) {
@@ -236,7 +243,8 @@ const describe = async (before, source) => {
     return shown.kind === "save" ? `asked where to save: ${shown.message.split("/").at(-1)}` : `system dialog: ${shown.message}`;
   }
   if (await dialog.isOpen()) {
-    const text = (await dialog.text()).split("\n")[0];
+    // The dialog's text runs on into its fields: its title is what comes before them.
+    const text = (await dialog.text()).split(/\n| Name /)[0];
     const named = await dialog.find("textbox", "Name").value().catch(() => "");
     await dialog.cancel();
     return `dialog: ${text}, named "${named}"`;
@@ -270,18 +278,27 @@ const tidy = async () => {
   await settle();
 };
 
-const act = async (open, action) => {
+const actOnce = async (open, action, copies) => {
   try {
     const source = await open();
-    setClipboard(SENTINEL);
     const before = await take(source);
     await action(source);
-    return await describe(before, source);
+    const outcome = await describe(before, source);
+    // Theirs again, read as soon as the row wrote it; a change no Copy row
+    // made is theirs, and left.
+    if (copies && outcome.startsWith("copied: ")) setClipboard(before.clipboard);
+    return outcome;
   } catch (error) {
     return `failed: ${String(error.message ?? error).split("\n")[0]}`;
   } finally {
     await tidy();
   }
+};
+// `copies` for a Copy row, whose outcome is the clipboard; anything else
+// that finds it changed met a copy of the person's, and runs once more.
+const act = async (open, action, { copies = false } = {}) => {
+  const outcome = await actOnce(open, action, copies);
+  return !copies && outcome.startsWith("copied: ") ? actOnce(open, action, copies) : outcome;
 };
 
 // --- the cases -------------------------------------------------------
@@ -296,7 +313,7 @@ const GESTURES = {
 };
 // Rows that are about the page, the text or the file rather than the link,
 // and rows that leave the app, which are checked as offered and never pressed.
-const NOT_PRESSED = /^(Back|Forward|Reload|Cut|Copy|Paste|Select All|Inspect Element|Look Up.*|Open Link in (?!Split|New ).*|Open With.*|Add to chat|Save as…|Show in Files|Edit…|Move To.*|Delete|New Folder…|Manage Bookmarks…|Show Bookmarks Bar|Always Show Bookmarks Bar)$/;
+const NOT_PRESSED = /^(Back|Forward|Reload|Cut|Copy|Paste|Select All|Inspect Element|Look Up.*|Open With.*|Add to chat|Save as…|Show in Files|Edit…|Move To.*|Delete|New Folder…|Manage Bookmarks…|Show Bookmarks Bar|Always Show Bookmarks Bar)$/;
 const LEAVES_APP = new Set(["reply mail chip", "web page mail link"]);
 
 // --- what each should come to ----------------------------------------
@@ -327,6 +344,9 @@ const placed = (opens, title, { newTab = `new tab, in front: ${title}`, split = 
   [`${opens} in New Tab Group`]: `new group, in front: ${title}`,
 });
 const bookmarkDialog = (named) => `dialog: Add bookmark, named "${named}"`;
+// The run's bookmark is kept at the web links' address, so their Add Link
+// to Bookmarks… opens it, as a browser's star does a page kept already.
+const KEPT_DIALOG = `dialog: Edit bookmark, named "Target bookmark"`;
 
 // A page in a chat's group opens beside the chat, so a tab in front from a
 // reply lands on the other side, as its plain click does.
@@ -340,7 +360,7 @@ const EXPECTED = {
       ...placed("Open Link", "Target page"),
       "Download Linked File": "downloaded: target.html",
       "Download Linked File As…": "asked where to save: target.html",
-      "Add Link to Bookmarks…": bookmarkDialog("web link"),
+      "Add Link to Bookmarks…": KEPT_DIALOG,
       "Copy Link": "copied: /target.html",
     }),
   },
@@ -373,7 +393,8 @@ const EXPECTED = {
     ...clicks(BESIDE, BESIDE, "new tab, behind: Target page"),
     ...menuOf([...places("Open Link"), "Open Link in Browser", "Add Link to Bookmarks…", "Copy Link"], {
       ...placed("Open Link", "Target page", { newTab: BESIDE }),
-      "Add Link to Bookmarks…": bookmarkDialog("the site"),
+      "Open Link in Browser": "opened outside: /target.html",
+      "Add Link to Bookmarks…": KEPT_DIALOG,
       "Copy Link": "copied: /target.html",
     }),
     "Shift menu": "Copy Link",
@@ -387,7 +408,10 @@ const EXPECTED = {
       "Copy Link": "copied: instrument://screen/shortcuts",
     }),
   },
-  "reply mail chip": menuOf(["Open Link", "Copy Email Address"], { "Copy Email Address": "copied: sam@example.com" }),
+  "reply mail chip": menuOf(["Open Link", "Copy Email Address"], {
+    "Open Link": "opened outside: mailto:sam@example.com",
+    "Copy Email Address": "copied: sam@example.com",
+  }),
   "reply file chip": {
     ...clicks("split, in front: summary.txt", "split, in front: summary.txt", "new tab, behind: summary.txt"),
     ...menuOf(["Open", ...places("Open"), "Add to Bookmarks", "Open With", "Add to chat", "Copy", "Save as…", "Show in Files"], {
@@ -414,7 +438,8 @@ const EXPECTED = {
     ...menuOf(["Open Link", ...places("Open Link"), "Open Link in Browser", "Add Link to Bookmarks…", "Copy Link"], {
       "Open Link": "new tab, in front: Target page",
       ...placed("Open Link", "Target page"),
-      "Add Link to Bookmarks…": bookmarkDialog("site"),
+      "Open Link in Browser": "opened outside: /target.html",
+      "Add Link to Bookmarks…": KEPT_DIALOG,
       "Copy Link": "copied: /target.html",
     }),
   },
@@ -454,22 +479,23 @@ for (const [kind, open] of Object.entries(sources)) {
     results.push({ kind, action: which, outcome: offered.map((each) => each.replace(/\s+(CommandOrControl|Cmd|Shift)\+.*$/, "").replace(/ \(disabled\)$/, "")).join(" | ") });
     for (const row of offered) {
       const label = row.replace(/\s+(CommandOrControl|Cmd|Shift)\+.*$/, "");
-      if (/\(disabled\)$|^failed: /.test(label) || NOT_PRESSED.test(label) || (LEAVES_APP.has(kind) && label === "Open Link")) continue;
+      if (/\(disabled\)$|^failed: /.test(label) || NOT_PRESSED.test(label)) continue;
+      // The default browser's row by one name, as the menu is read.
+      const named = /^Open Link in (?!Split$|New Tab$|New Window$|New Tab Group$)/.test(label) ? "Open Link in Browser" : label;
       results.push({
         kind,
-        action: `${which} › ${label}`,
-        outcome: await act(open, (source) => (which === "Shift menu" ? source.menu(SHIFT, label) : source.menu(label))),
+        action: `${which} › ${named}`,
+        outcome: await act(open, (source) => (which === "Shift menu" ? source.menu(SHIFT, label) : source.menu(label)), {
+          copies: label.startsWith("Copy"),
+        }),
       });
     }
   }
 }
 
 server.close();
-setClipboard(clipboardWas);
 if (chatFile) rmSync(chatFile, { force: true });
-if (runs("bookmark")) {
-  await editBookmarks([{ type: "remove", id: BOOKMARK }]).catch(() => {});
-}
+await editBookmarks([{ type: "remove", id: BOOKMARK }]).catch(() => {});
 
 // --- what each came to, beside what it should -----------------------
 
@@ -482,7 +508,7 @@ const readOutcome = (action, outcome) => {
   try {
     read = decodeURIComponent(read);
   } catch {}
-  read = read.replaceAll(folder, "links");
+  read = read.replaceAll(folder, "links").replaceAll(reached, "links");
   if (chatFile) read = read.replaceAll(chatFile, "work/summary.txt");
   if (action !== "menu" && action !== "Shift menu") return read;
   const rows = read.split(" | ");

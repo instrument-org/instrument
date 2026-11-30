@@ -6,8 +6,8 @@
 set -uo pipefail
 common=$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null) || exit 0
 repo=$(dirname "$common")
-# shellcheck source=scripts/check-slots.sh
-source "$repo/scripts/check-slots.sh"
+# shellcheck source=/dev/null
+source "$repo/node_modules/@instrument-org/agent-hooks/check-slots.sh"
 take_check_slot stop-checks 2 "${STOP_CHECKS_WAIT_SECONDS:-420}" || {
   echo "stop-checks: no slot free after ${check_slot_waited}s; skipped, the next Stop checks these edits" >&2
   exit 0

@@ -1,7 +1,12 @@
 import { ChatIdSchema, type Memory } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
-import { groupMemories, memoryMatches, toggleGroup } from "./memory-groups";
+import {
+  groupMemories,
+  memoryLabel,
+  memoryMatches,
+  toggleGroup,
+} from "./memory-groups";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOON = new Date(2026, 9, 7, 12).getTime();
@@ -87,5 +92,16 @@ describe("toggleGroup", () => {
     const some = toggleGroup(new Set(["a", "x"]), ["a", "b"]);
     expect([...some].toSorted()).toEqual(["a", "b", "x"]);
     expect([...toggleGroup(some, ["a", "b"])]).toEqual(["x"]);
+  });
+});
+
+describe("memoryLabel", () => {
+  it.each([
+    ["gluten-free-diet", "Gluten free diet"],
+    ["pacific-time", "Pacific time"],
+    ["x", "X"],
+    ["2fa-codes", "2fa codes"],
+  ])("%s reads %j", (name, expected) => {
+    expect(memoryLabel(name)).toBe(expected);
   });
 });

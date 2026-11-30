@@ -42,6 +42,15 @@ export function groupMemories(memories: Memory[]): MemoryGroup[] {
   return groups;
 }
 
+/**
+ * A memory's name as a list shows it: its file's slug in words, the first
+ * one capitalized (`gluten-free-diet` reads "Gluten free diet").
+ */
+export function memoryLabel(name: string) {
+  const words = name.replaceAll("-", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** Whether a memory's name or text holds the search, ignoring case. */
 export function memoryMatches(memory: Memory, query: string) {
   const needle = query.trim().toLowerCase();

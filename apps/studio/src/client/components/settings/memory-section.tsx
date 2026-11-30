@@ -16,6 +16,11 @@ import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import { Input } from "@/client/components/ui/input";
 import { Textarea } from "@/client/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/client/components/ui/tooltip";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { chatListOptions } from "@/client/components/window/chat-list-query";
@@ -39,7 +44,6 @@ import opencode from "@lobehub/icons-static-svg/icons/opencode.svg?raw";
 import { type ChatId, type Memory } from "@instrument-org/workspace/client";
 import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
-import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { ClipboardTextIcon } from "@phosphor-icons/react/ClipboardText";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
@@ -53,6 +57,7 @@ import { toast } from "@/client/lib/toast";
 import {
   groupMemories,
   type MemoryGroup,
+  memoryLabel,
   memoryMatches,
   toggleGroup,
 } from "./memory-groups";
@@ -158,74 +163,15 @@ export function MemorySection() {
     );
   }
 
-  const openImport = () => {
-    setIsImporting(true);
-  };
-
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h3 className="text-base font-semibold">Memory</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            What {APP_NAME} knows about you. Each memory is a file in your
-            Memory folder, so you can open one to read or change it.
-          </p>
-        </div>
-        {data !== undefined && memories.length > 0 && (
-          <RevealFolder dir={data.dir} />
-        )}
-      </div>
-
-      {/* Held back until the list is known: an empty list carries the same
-          offer itself, and a row that vanishes as the list arrives is a
-          jump. */}
-      {memories.length > 0 && <ImportEntry onOpen={openImport} />}
-
-      <Memories
-        isLoading={data === undefined}
-        memories={memories}
-        onImport={openImport}
-      />
-    </div>
-  );
-}
-
-/** The marks of the services most people hold memories in, side by side. */
-function SourceMarks() {
-  return (
-    <span aria-hidden className="flex shrink-0 items-center gap-1.5">
-      {WEB_SOURCES.map((source) => (
-        <VendorMark className="size-4" key={source.name} svg={source.mark} />
-      ))}
-    </span>
-  );
-}
-
-/**
- * Importing, as one row over the list: the services' marks, what it does,
- * and an arrow saying the whole row opens the import page.
- */
-function ImportEntry({ onOpen }: { onOpen: () => void }) {
-  return (
-    <button
-      className="flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring"
-      onClick={onOpen}
-      type="button"
-      {...settingAnchor("memory-import")}
-    >
-      <SourceMarks />
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">
-          Import from another AI
-        </span>
-        <span className="block text-xs text-muted-foreground">
-          Bring in what ChatGPT, Claude, Gemini, or any other AI knows about
-          you.
-        </span>
-      </span>
-      <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" />
-    </button>
+    <Memories
+      dir={data?.dir}
+      isLoading={data === undefined}
+      memories={memories}
+      onImport={() => {
+        setIsImporting(true);
+      }}
+    />
   );
 }
 
@@ -534,7 +480,7 @@ function FromChat({ chatId, title }: { chatId: ChatId; title: string }) {
   }
   return (
     <button
-      className="truncate text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground"
+      className="truncate rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
       onAuxClick={gestures.onAuxClick}
       onClick={() => {
         open.run();
@@ -644,23 +590,26 @@ What counts is what stays true about me whatever I am working on: how I like thi
 }
 
 /**
- * The list, and what can be done to it.
+ * The page: its head, and the list with what can be done to it.
  *
  * Selection lives here rather than in the rows, because forgetting a dozen is
- * one decision made once: the rows report what was picked and the bar over
- * them carries the verb, the way a mailbox does. A picked set is dropped
- * whenever the list underneath changes, since a name that is gone is not a
- * thing anyone still means to act on.
+ * one decision made once: the rows report what was picked and the head
+ * carries the verb in place of its own buttons, the way a mailbox does. A
+ * picked set is dropped whenever the list underneath changes, since a name
+ * that is gone is not a thing anyone still means to act on.
  *
  * Rows sit under the chat that saved them and the day, so where a memory
  * came from is said once per run rather than on every row, and an import is
  * one group that can be picked, and forgotten, whole.
  */
 function Memories({
+  dir,
   isLoading,
   memories,
   onImport,
 }: {
+  /** The Memory folder, once the list is known. */
+  dir: string | undefined;
   isLoading: boolean;
   memories: Memory[];
   onImport: () => void;
@@ -713,38 +662,57 @@ function Memories({
   };
 
   return (
-    <section className="space-y-2">
-      <div className="flex h-7 items-center justify-between gap-2">
+    <section className="space-y-4">
+      {/* The buttons wait for the list, since an empty list makes the
+          import offer itself and has no folder to show yet. */}
+      <div className="flex min-h-8 items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-base font-semibold">Memory</h3>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            What {APP_NAME} remembers about you, one file each in your Memory
+            folder.
+          </p>
+        </div>
         {picked.size > 0 ? (
-          <>
-            <span className="text-sm font-medium tabular-nums">
+          <span className="flex shrink-0 items-center gap-1">
+            <span className="mr-2 text-sm font-medium tabular-nums">
               {picked.size} selected
             </span>
-            <span className="flex items-center gap-1">
-              <Button
-                className="h-7 px-2 text-xs"
-                onClick={() => {
-                  setPicked(new Set());
-                }}
-                size="sm"
-                variant="ghost"
-              >
-                Clear
-              </Button>
-              <Button
-                className="h-7 px-2 text-xs"
-                onClick={() => {
-                  setIsConfirming(true);
-                }}
-                size="sm"
-                variant="destructive"
-              >
-                Delete
-              </Button>
-            </span>
-          </>
+            <Button
+              onClick={() => {
+                setPicked(new Set());
+              }}
+              size="sm"
+              variant="ghost"
+            >
+              Clear
+            </Button>
+            <Button
+              onClick={() => {
+                setIsConfirming(true);
+              }}
+              size="sm"
+              variant="destructive"
+            >
+              Delete
+            </Button>
+          </span>
         ) : (
-          <h4 className="text-sm font-medium">Memories</h4>
+          dir !== undefined &&
+          memories.length > 0 && (
+            <span className="flex shrink-0 items-center gap-2">
+              <Button
+                className="text-foreground"
+                onClick={onImport}
+                size="sm"
+                variant="outline"
+                {...settingAnchor("memory-import")}
+              >
+                Import…
+              </Button>
+              <RevealFolder dir={dir} />
+            </span>
+          )
         )}
       </div>
       {memories.length === 0 ? (
@@ -769,7 +737,7 @@ function Memories({
               No memories match “{query.trim()}”.
             </p>
           ) : (
-            <div className="divide-y overflow-hidden rounded-lg border">
+            <div className="space-y-3">
               {groups.map((group) => (
                 <MemoryGroupList
                   group={group}
@@ -817,16 +785,12 @@ function Memories({
 function EmptyMemories({ onImport }: { onImport: () => void }) {
   return (
     <div
-      className="flex flex-col items-center rounded-lg border border-dashed px-6 py-8 text-center"
+      className="flex flex-col items-center rounded-lg border border-dashed px-6 py-10 text-center"
       {...settingAnchor("memory-import")}
     >
-      <SourceMarks />
-      <p className="mt-4 text-sm font-medium">
-        {APP_NAME} hasn&rsquo;t remembered anything yet
-      </p>
+      <p className="text-sm font-medium">No memories yet</p>
       <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-        It remembers things as you chat. You can also bring in what ChatGPT,
-        Claude, Gemini, or another AI already knows about you.
+        {APP_NAME} remembers things as you chat.
       </p>
       <Button className="mt-4" onClick={onImport} size="sm" variant="outline">
         Import from another AI
@@ -865,7 +829,7 @@ function MemoryGroupList({
 
   return (
     <div>
-      <div className="group flex h-8 items-center gap-2.5 border-b bg-muted/40 px-2.5 text-xs text-muted-foreground">
+      <div className="group flex h-7 items-center gap-2.5 px-2.5 text-xs text-muted-foreground">
         <Checkbox
           aria-label="Select every memory in this group"
           checked={isAllPicked}
@@ -889,7 +853,7 @@ function MemoryGroupList({
         )}
         <RelativeTime className="shrink-0" date={new Date(group.newest)} />
       </div>
-      <ul className="divide-y">
+      <ul>
         {group.memories.map((memory) => (
           <MemoryRow
             isPicked={picked.has(memory.name)}
@@ -907,8 +871,10 @@ function MemoryGroupList({
 }
 
 /**
- * One memory, folded to two lines, and a link to the file it is: pressing it
- * opens the file, where it reads in full and can be changed.
+ * One memory by its name, with its text on one line under it, and a link to
+ * the file it is: pressing it opens the file, where it reads in full and can
+ * be changed. The name leads because it is the file's, which is how the
+ * Memory folder lists it.
  */
 function MemoryRow({
   isPicked,
@@ -934,8 +900,8 @@ function MemoryRow({
   return (
     <li
       className={cn(
-        "group flex items-start gap-2.5 px-2.5 py-1.5",
-        isPicked && "bg-accent/50",
+        "group flex items-center gap-2.5 rounded-md px-2.5 py-1.5",
+        isPicked ? "bg-accent/60" : "hover:bg-foreground/5",
       )}
     >
       {/* The gutter is always there and the box in it usually is not: a
@@ -948,16 +914,13 @@ function MemoryRow({
         aria-label="Select this memory"
         checked={isPicked}
         className={cn(
-          "mt-0.5 shrink-0 transition-opacity",
+          "shrink-0 transition-opacity",
           !isPicked &&
             !isPicking &&
             "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
         )}
         onCheckedChange={onPick}
       />
-      {/* A shade under the page's own text in dark mode. A memory is the
-          body of a card rather than a heading over one, and full-strength
-          white on this ground reads as the loudest thing on the screen. */}
       <button
         className="min-w-0 flex-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring"
         disabled={open === undefined}
@@ -968,9 +931,12 @@ function MemoryRow({
         title={`${memory.name}.md`}
         type="button"
       >
-        <p className="line-clamp-2 text-sm leading-snug whitespace-pre-wrap decoration-border underline-offset-2 group-hover:underline dark:text-foreground/85">
+        <span className="block truncate text-sm font-medium">
+          {memoryLabel(memory.name)}
+        </span>
+        <span className="block truncate text-xs text-muted-foreground">
           {memory.text}
-        </p>
+        </span>
       </button>
     </li>
   );
@@ -979,18 +945,23 @@ function MemoryRow({
 /** The way to the files themselves, at the top of the page they are listed on. */
 function RevealFolder({ dir }: { dir: string }) {
   return (
-    <Button
-      className="shrink-0"
-      onClick={() => {
-        void showInFolder(dir, { kind: "folder" });
-      }}
-      size="sm"
-      variant="outline"
-      {...settingAnchor("memory-folder")}
-    >
-      <ShowInFolderIcon className="size-4" kind="folder" />
-      {showInFolderLabel()}
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          aria-label={showInFolderLabel()}
+          className="shrink-0"
+          onClick={() => {
+            void showInFolder(dir, { kind: "folder" });
+          }}
+          size="icon-sm"
+          variant="outline"
+          {...settingAnchor("memory-folder")}
+        >
+          <ShowInFolderIcon className="size-4" kind="folder" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{showInFolderLabel()}</TooltipContent>
+    </Tooltip>
   );
 }
 

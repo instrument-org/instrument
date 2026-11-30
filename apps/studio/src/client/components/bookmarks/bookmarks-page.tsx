@@ -584,7 +584,8 @@ export function BookmarksPage({
               onClear={() => {
                 onSearch("");
               }}
-            >{`Nothing matches “${q}”.`}</NoSearchResults>
+              words={q}
+            />
           ) : (
             "Press the star at the end of an address to bookmark it."
           )}

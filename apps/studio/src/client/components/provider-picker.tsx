@@ -1,3 +1,4 @@
+import { noResultsFor } from "@/client/lib/no-results";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
 import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
@@ -91,7 +92,7 @@ export function ProviderPicker({
         <Command>
           <CommandInput placeholder="Search providers..." />
           <CommandList className="min-h-0 flex-1">
-            <CommandEmpty>No providers match.</CommandEmpty>
+            <CommandEmpty>{noResultsFor("")}</CommandEmpty>
             <CommandGroup>
               {sortedProviderMetadata
                 .filter((provider) => provider.canAddManually)

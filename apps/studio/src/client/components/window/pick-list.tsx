@@ -1,3 +1,4 @@
+import { noResultsFor } from "@/client/lib/no-results";
 import { Input } from "@/client/components/ui/input";
 import { cn } from "@/client/lib/utils";
 import { CheckIcon } from "@phosphor-icons/react/Check";
@@ -70,7 +71,7 @@ export function PickList({
         <div>
           {shown.length === 0 ? (
             <p className="px-2 py-1.5 text-xs text-muted-foreground">
-              {entries.length === 0 ? "Nothing yet." : "Nothing matches."}
+              {entries.length === 0 ? "Nothing yet." : noResultsFor(find)}
             </p>
           ) : (
             shown.map((entry) => {

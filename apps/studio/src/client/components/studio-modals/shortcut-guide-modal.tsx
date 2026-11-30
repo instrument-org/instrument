@@ -1,3 +1,4 @@
+import { noResultsFor } from "@/client/lib/no-results";
 import { shortcutGuideModalAtom } from "@/client/atoms/shortcut-guide-modal";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
 import {
@@ -131,7 +132,7 @@ export function ShortcutGuideList({ query }: { query: string }) {
 
   return sections.length === 0 ? (
     <p className="px-3 py-8 text-center text-sm text-muted-foreground">
-      No shortcuts match “{query}”
+      {noResultsFor(query)}
     </p>
   ) : (
     <div className="gap-6 @2xl:columns-2">

@@ -128,7 +128,8 @@ export function SkillList({
           onClear={() => {
             setQuery("");
           }}
-        >{`No skills match “${deferredQuery}”.`}</NoSearchResults>
+          words={deferredQuery}
+        />
       ) : (
         <div className="grid gap-8">
           {isSearching ? null : (

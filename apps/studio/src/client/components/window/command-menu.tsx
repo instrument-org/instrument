@@ -1,3 +1,4 @@
+import { noResultsFor } from "@/client/lib/no-results";
 import { SystemThemeIcon } from "@/client/components/icons/system-theme-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
@@ -1573,7 +1574,7 @@ function CommandMenuList({
         />
       ) : words !== "" && !(isBang && words.length < 3) ? (
         <div className="flex h-20 flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
-          Nothing matches “{words}”
+          {noResultsFor(words)}
         </div>
       ) : null}
     </div>

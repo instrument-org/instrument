@@ -1,6 +1,7 @@
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
 import { type ChatId, type ChatStatus } from "@instrument-org/workspace/client";
 import { type RPCOutput } from "@/client/rpc/client";
+import { noResultsFor } from "@/client/lib/no-results";
 import { placeholderTitle } from "@instrument-org/shared";
 import { renderSkillMentionsAsText } from "@instrument-org/shared/skill-mention";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
@@ -510,9 +511,7 @@ export function emptyLineFor(
 ): string {
   const search = filters.search.trim();
   if (search !== "") {
-    return filters.place === "drafts"
-      ? `No drafts match “${search}”`
-      : `No chats match “${search}”`;
+    return noResultsFor(search);
   }
   if (filters.place === "drafts") {
     return "You don't have any drafts right now";

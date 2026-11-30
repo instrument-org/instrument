@@ -1,3 +1,4 @@
+import { noResultsFor } from "@/client/lib/no-results";
 import {
   MiddleTruncate,
   TwoLineTruncate,
@@ -4175,7 +4176,7 @@ export function FileSystem({
             }}
             label={
               searchInput.trim()
-                ? `Nothing here matches “${searchInput.trim()}”.`
+                ? noResultsFor(searchInput)
                 : "Nothing here is that kind."
             }
             {...(onAllowFolder ? { onAllowFolder } : {})}
@@ -4210,7 +4211,7 @@ export function FileSystem({
               !isSearching
                 ? "This folder is empty"
                 : searchInput.trim()
-                  ? `Nothing here matches “${searchInput.trim()}”.`
+                  ? noResultsFor(searchInput)
                   : "Nothing here is that kind."
             }
           />

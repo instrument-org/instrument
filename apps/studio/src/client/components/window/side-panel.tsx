@@ -1229,9 +1229,8 @@ export function AllChats({
             onClear={() => {
               setFilters({ ...filters, search: "", tags: [] });
             }}
-          >
-            {emptyLineFor(filters, chats.length, chosenProject)}
-          </NoSearchResults>
+            words={filters.search}
+          />
         ) : isEmpty ? (
           <p className="px-2 py-1.5 text-[13px] text-muted-foreground">
             {emptyLineFor(filters, chats.length, chosenProject)}

@@ -252,6 +252,7 @@ export function SettingsPage({
         onSearch("");
       }}
       onOpen={openResult}
+      query={q}
     />
   );
 
@@ -506,6 +507,7 @@ function SearchResults({
   onClear,
   onHighlight,
   onOpen,
+  query,
 }: {
   activeId: string | undefined;
   /** The result the arrow keys are on, which Enter opens. */
@@ -516,6 +518,8 @@ function SearchResults({
   onClear: () => void;
   onHighlight: (entry: SettingsEntry) => void;
   onOpen: (entry: SettingsEntry) => void;
+  /** What was searched for. */
+  query: string;
 }) {
   if (matches.length === 0) {
     return isLooking ? (
@@ -524,9 +528,8 @@ function SearchResults({
       <NoSearchResults
         className="items-start px-2 py-2 text-left"
         onClear={onClear}
-      >
-        No results
-      </NoSearchResults>
+        words={query}
+      />
     );
   }
   return (

@@ -44,6 +44,6 @@ describe("ShortcutGuideModal", () => {
     fireEvent.change(search, { target: { value: "qqq" } });
 
     expect(screen.queryAllByTestId("shortcut-row")).toHaveLength(0);
-    expect(screen.getByText(/No shortcuts match/)).toBeTruthy();
+    expect(screen.getByText(/No results for/)).toBeTruthy();
   });
 });

@@ -6,24 +6,25 @@ import {
   PopoverContent,
 } from "@/client/components/ui/popover";
 import { leaveField } from "@/client/lib/keyboard-home";
+import { noResultsFor } from "@/client/lib/no-results";
 import { cn, osConventions } from "@/client/lib/utils";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { XIcon } from "@phosphor-icons/react/X";
 import { type ReactNode, type Ref, useId, useState } from "react";
 
 /**
- * What a list searched down to nothing shows: its line, and Clear search,
- * which empties the search as the field's x does.
+ * What a list searched down to nothing shows: `noResultsFor`'s line, and
+ * Clear search, which empties the search as the field's x does.
  */
 export function NoSearchResults({
-  children,
   className,
   onClear,
+  words,
 }: {
-  /** The line saying nothing matched. */
-  children: ReactNode;
   className?: string;
   onClear: () => void;
+  /** What was searched for. */
+  words: string;
 }) {
   return (
     <div
@@ -32,7 +33,7 @@ export function NoSearchResults({
         className,
       )}
     >
-      <p className="max-w-80 break-words">{children}</p>
+      <p className="max-w-80 break-words">{noResultsFor(words)}</p>
       <Button onClick={onClear} size="sm" variant="outline">
         Clear search
       </Button>

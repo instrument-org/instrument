@@ -748,9 +748,8 @@ function Memories({
               onClear={() => {
                 setQuery("");
               }}
-            >
-              No memories match “{query.trim()}”.
-            </NoSearchResults>
+              words={query}
+            />
           ) : (
             <div className="space-y-3">
               {groups.map((group) => (

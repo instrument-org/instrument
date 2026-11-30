@@ -1,3 +1,4 @@
+import { noResultsFor } from "@/client/lib/no-results";
 import {
   Command,
   CommandEmpty,
@@ -118,7 +119,7 @@ export function NewChatProjectButton({
             </div>
             <CommandList className="p-1">
               <CommandEmpty className="px-2 py-1.5 text-xs text-muted-foreground">
-                Nothing matches.
+                {noResultsFor(find)}
               </CommandEmpty>
               {projects.map((project) => (
                 <CommandItem

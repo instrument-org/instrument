@@ -779,9 +779,7 @@ function Empty({
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
       {q && onClear ? (
-        <NoSearchResults
-          onClear={onClear}
-        >{`Nothing matches “${q}”.`}</NoSearchResults>
+        <NoSearchResults onClear={onClear} words={q} />
       ) : (
         <>
           <p className="text-sm font-medium">{title}</p>

@@ -1,3 +1,4 @@
+import { noResultsFor } from "@/client/lib/no-results";
 import { useOpenSettings } from "@/client/components/window/use-open-settings";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -611,7 +612,7 @@ function PickerPanel({
               <EmptyMessage
                 text={
                   searching
-                    ? "No matching models"
+                    ? noResultsFor(query)
                     : "This provider lists no models"
                 }
               >

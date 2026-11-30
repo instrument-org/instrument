@@ -703,7 +703,7 @@ describe("a chat's head while its first message is on its way", () => {
 });
 
 describe("the search field's words in each place", () => {
-  it("names the place in the placeholder and in a search that finds nothing", () => {
+  it("names the place in the placeholder, and says the one line for a search that finds nothing", () => {
     expect(
       [
         NO_FILTERS,
@@ -717,15 +717,15 @@ describe("the search field's words in each place", () => {
       [
         [
           "Search chats",
-          "No chats match “zzq”",
+          "No results for “zzq”",
         ],
         [
           "Search drafts",
-          "No drafts match “zzq”",
+          "No results for “zzq”",
         ],
         [
           "Search archived chats",
-          "No chats match “zzq”",
+          "No results for “zzq”",
         ],
       ]
     `);

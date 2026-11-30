@@ -1,3 +1,4 @@
+import { noResultsFor } from "@/client/lib/no-results";
 import {
   Popover,
   PopoverContent,
@@ -169,7 +170,7 @@ function IconGrid({
         {words ? (
           matches.length === 0 ? (
             <p className="px-1 pt-2 text-xs text-muted-foreground">
-              No icons match “{words}”.
+              {noResultsFor(words)}
             </p>
           ) : (
             <div className="pt-2">

@@ -1,4 +1,7 @@
-import type { BrowserTargetId } from "@instrument-org/workspace/electron";
+import type {
+  BrowserTargetId,
+  HumanCheckReason,
+} from "@instrument-org/workspace/electron";
 
 import {
   app,
@@ -121,6 +124,12 @@ export interface GuestRecord {
    * not counted; see `noteUserInput` in `external-app-links.ts`.
    */
   userInputAt: number;
+  /**
+   * What the latest main-frame response said that only a person can get past
+   * (`human-check.ts`), by that response's address, which the committed
+   * document has to match for it to count.
+   */
+  responseCheck?: { reason: HumanCheckReason; url: string };
   /** The kind of input `userInputAt` is from, for the log line that says what counted as the person. */
   userInputType?: InputEvent["type"];
   /** A person has scrolled it, which leaves a place a reload can lose. It lets a page do nothing, unlike a click or a key. */

@@ -29,8 +29,9 @@ const PASSKEYS_OFF =
 
 /**
  * Registers the guest session's one headers listener: `others` answers first
- * (ad blocking's CSP filters), then every document has passkeys turned off.
- * Electron keeps one listener per event, so the two have to share it.
+ * (the note of a human check the response asks for, and ad blocking's CSP
+ * filters), then every document has passkeys turned off. Electron keeps one
+ * listener per event, so they have to share it.
  */
 export function refusePasskeys(
   guestSession: Session,

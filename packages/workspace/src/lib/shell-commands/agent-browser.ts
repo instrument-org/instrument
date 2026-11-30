@@ -80,9 +80,11 @@ import {
   liveRegionDocument,
   liveRegionsArgs,
   liveRegionText,
+  pageEffect,
   readsLiveRegionsFirst,
   savedScreenshotPath,
 } from "./agent-browser-follow-up";
+import { humanCheckNote } from "./agent-browser-human-check";
 import {
   DOCUMENT_WAIT_ARGS,
   DOCUMENT_WAIT_TIMEOUT_MS,
@@ -1677,7 +1679,9 @@ export function createAgentBrowserCommand({
 
     // Who else acted in the tabs this command drove since this session's
     // last command there: every session of a chat drives every tab of it.
-    // And the popups its pages opened, each a new tab of the chat.
+    // And the popups its pages opened, each a new tab of the chat. And,
+    // after a command that changed or read the page, whether it asks for a
+    // check only the user can complete.
     const notes = [
       screenshotNote,
       ...(drivesChatTabs
@@ -1686,6 +1690,14 @@ export function createAgentBrowserCommand({
             pageDownloadsNote({ sessionId }),
             await tabNewsNote({ chatId, sessionId }),
             await closedTabsNote({ chatId, sessionId }),
+            ...(pageEffect(resolvedArgs) === "none"
+              ? []
+              : [
+                  await humanCheckNote({
+                    browser: workspaceConfig.browser,
+                    sessionId,
+                  }),
+                ]),
           ]
         : []),
     ].filter((note) => note !== undefined);

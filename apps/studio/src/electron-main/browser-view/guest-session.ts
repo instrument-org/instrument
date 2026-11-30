@@ -22,6 +22,7 @@ import {
 import { mayEnterFullScreen } from "./full-screen-policy";
 import { attachGuestInteractions } from "./guest-interactions";
 import { guests } from "./guest-registry";
+import { noteHumanCheckResponse } from "./human-check";
 import { log } from "./log";
 import {
   grantedTo,
@@ -50,8 +51,9 @@ let configured: null | { dir: string; session: Session } = null;
  * handed back as it is after that. Everything the session does for a page is
  * registered here, once: the guest registry that tells its contents apart,
  * the permission policy, the user agent, the local-file rule and ad blocking
- * (one request listener between them), ad blocking's CSP filters and the
- * passkey refusal (one headers listener between them), downloads, and the
+ * (one request listener between them), ad blocking's CSP filters, the
+ * passkey refusal and the note of a human check a response asks for (one
+ * headers listener between them), downloads, and the
  * page editor.
  *
  * A process opens one workspace, so it has one browser profile; a second
@@ -215,7 +217,10 @@ export function configureGuestSession(profileDir: string): Session {
   applySpellCheckerLanguages(guestSession);
   confineLocalPagesToTheirFolder(guestSession, blockedRequestResponse);
   enableContentBlocking(guestSession, (id) => guests.isAdBlockExempt(id));
-  refusePasskeys(guestSession, cspResponse);
+  refusePasskeys(guestSession, (details) => {
+    noteHumanCheckResponse(details);
+    return cspResponse(details);
+  });
   routeGuestDownloads(guestSession, guests, { askHeld: askSaveWhileHeld });
   enableBrowserExtensions(guestSession, extensionsDirOf(profileDir));
   listenForPageCapture();

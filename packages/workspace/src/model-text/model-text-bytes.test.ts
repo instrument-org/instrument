@@ -23,6 +23,7 @@ import * as environmentModelText from "./context/environment-model-text";
 import * as folderChanges from "./notes/folder-changes-model-text";
 import * as fromChat from "./notes/from-chat-model-text";
 import * as handOff from "./notes/hand-off-model-text";
+import * as humanCheck from "./notes/human-check-model-text";
 import * as ignoredBuildsNote from "./commands/ignored-builds-note";
 import * as jobEvent from "./notes/job-event-model-text";
 import { MAC_APPS } from "../lib/mac-apps/apps";
@@ -207,6 +208,7 @@ const MODULES = {
   folderChanges,
   fromChat,
   handOff,
+  humanCheck,
   ignoredBuildsNote,
   instrumentCommand,
   jobEvent,
@@ -578,6 +580,21 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
           tool({ state: "input-available" }),
         ),
       ),
+      humanCheckChallenge: humanCheck.humanCheckModelNote({
+        host: "shop.example.com",
+        reason: "challenge",
+        tab: "tab_1",
+      }),
+      humanCheckRateLimit: humanCheck.humanCheckModelNote({
+        host: "shop.example.com",
+        reason: "rate-limit",
+        tab: "tab_1",
+      }),
+      humanCheckAccountWarning: humanCheck.humanCheckModelNote({
+        host: "shop.example.com",
+        reason: "account-warning",
+        tab: "tab_1",
+      }),
       pageClosed: pageTakeover.pageTakeoverModelNote({
         page: { title: "Sign in", url: "https://example.com" },
         stage: "closed",

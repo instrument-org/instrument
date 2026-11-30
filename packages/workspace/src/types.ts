@@ -27,6 +27,9 @@ import { StoreId } from "./schemas/store-id";
 import { type WebSearchClient } from "./schemas/web-search";
 import { type WindowBox } from "./schemas/window-look";
 
+/** What a page asks of a person that an agent must not try to get past. */
+export type HumanCheckReason = "account-warning" | "challenge" | "rate-limit";
+
 export interface BrowserConfig {
   closeTarget: (targetId: BrowserTargetId) => Promise<void>;
   createTarget: (
@@ -92,6 +95,16 @@ export interface BrowserConfig {
    * not counted. Undefined when nobody has since it was made.
    */
   personInputAt: (targetId: BrowserTargetId) => number | undefined;
+  /**
+   * Whether the page in the target asks for what only a person can do (a
+   * human-verification check, a rate limit, a warning about the account), and
+   * the address of the document that does: from the main frame's response
+   * and a script in an isolated world that answers a reason, never page
+   * text. Unset where there is no window to read, as in the eval harness.
+   */
+  humanCheck?: (
+    targetId: BrowserTargetId,
+  ) => Promise<{ reason: HumanCheckReason; url: string } | undefined>;
   /**
    * How short the system is of memory, by its own account, read when asked.
    * Unset where there is no system to read, as in tests, and pages then

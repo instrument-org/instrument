@@ -99,6 +99,7 @@ import {
   type TabRecorder,
 } from "./history-recorder";
 import { getHistoryStore } from "./history-store";
+import { humanCheckOf } from "./human-check";
 import { noteFrameSession } from "./keyboard-without-focus";
 import { mayPageNavigateTo } from "./local-file-policy";
 import { alarms } from "@instrument-org/shared/alarms";
@@ -1719,6 +1720,12 @@ function createBrowserViewManager(): BrowserViewManager {
       const record = guestId === undefined ? undefined : guests.get(guestId);
       return record !== undefined && record.userInputAt > 0
         ? record.userInputAt
+        : undefined;
+    },
+    humanCheck: async (targetId) => {
+      const guest = entries.get(targetId)?.webContents;
+      return guest && !guest.isDestroyed()
+        ? await humanCheckOf(guest)
         : undefined;
     },
     isGuestBusy: (targetId) => {

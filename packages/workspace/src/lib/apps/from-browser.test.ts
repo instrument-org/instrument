@@ -280,7 +280,8 @@ describe("catalogEntryOfferedAt", () => {
     ["https://app.intercom.com/a/inbox", "intercom"],
     ["https://www.intercom.com/", undefined],
     ["https://linear.app/acme/issue/ENG-1", "linear"],
-    ["https://mail.google.com/mail/u/0/", "gmail"],
+    // Gmail connects by a sign-in only for those served Google's client.
+    ["https://mail.google.com/mail/u/0/", undefined],
     ["https://www.figma.com/files", undefined],
     ["https://app.slack.com/client", undefined],
   ])("in the shipped directory, offers %s as %s", (address, slug) => {

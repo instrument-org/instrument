@@ -180,19 +180,18 @@ describe("Google's REST APIs", () => {
     resetServedAppCatalog();
   });
 
+  // Google has not verified the client, so it is served only to admins.
   it.each(apis)(
-    "signs %s in to its API with the directory's own client",
+    "leaves %s off its API without the client",
     (slug, endpoint) => {
-      expect(catalogWayIn(entry(slug)).kind).toBe("api");
+      expect(catalogWayIn(entry(slug)).kind).not.toBe("api");
       expect(
         catalogApiSignInClient(slug, {
           service: slug,
           type: "api",
           url: endpoint,
-        })?.clientId,
-      ).toBe(
-        "422213182201-4uoijqq6ij3r6ad8rgio6bhj2jhirim7.apps.googleusercontent.com",
-      );
+        }),
+      ).toBeUndefined();
     },
   );
 

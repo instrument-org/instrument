@@ -154,20 +154,45 @@ function caretOutsidePathQuote(state: EditorState) {
  */
 const stepOverPathQuote =
   (direction: -1 | 1): Command =>
-  (state, dispatch) => {
-    const { $cursor } = state.selection as TextSelection;
-    if (!$cursor) {
+  (state, dispatch, view) => {
+    const caret = view
+      ? caretOnPage(view)
+      : (state.selection as TextSelection).$cursor?.pos;
+    if (caret === undefined) {
       return false;
     }
-    if (pathQuoteAt(state, direction < 0 ? $cursor.pos - 1 : $cursor.pos)) {
+    if (pathQuoteAt(state, direction < 0 ? caret - 1 : caret)) {
       dispatch?.(
         state.tr.setSelection(
-          TextSelection.create(state.doc, $cursor.pos + direction),
+          TextSelection.create(state.doc, caret + direction),
         ),
       );
     }
     return false;
   };
+
+/**
+ * The caret as the page has it. Chrome moves the caret for an arrow key
+ * itself and the editor reads the move on `selectionchange`, a task the next
+ * key press can come ahead of, so the editor's own selection can still be
+ * where the key before left it. Undefined for a selection that is not a
+ * caret in the editor.
+ */
+function caretOnPage(view: EditorView) {
+  const selection = view.dom.ownerDocument.getSelection();
+  if (
+    !selection?.isCollapsed ||
+    !selection.focusNode ||
+    !view.dom.contains(selection.focusNode)
+  ) {
+    return undefined;
+  }
+  try {
+    return view.posAtDOM(selection.focusNode, selection.focusOffset);
+  } catch {
+    return undefined;
+  }
+}
 
 /** Sits ahead of the editor's own keys, which it hands every press on to. */
 export const pathQuoteKeys = () =>

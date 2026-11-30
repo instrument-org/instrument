@@ -371,7 +371,7 @@ export function onAnswersChange(listener: () => void): () => void {
 }
 
 /** Says the tab or group up changed, for what the DOM's own marks do not show. */
-export function noteAnswersChanged() {
+function noteAnswersChanged() {
   if (answersListeners.size === 0 || answersTimer !== undefined) {
     return;
   }

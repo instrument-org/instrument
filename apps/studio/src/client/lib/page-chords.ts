@@ -72,10 +72,7 @@ export function runPageChord(chord: PageChord): boolean {
 }
 
 /** Does what a chord means to a page; false when the page is gone. */
-export function runPageChordOn(
-  target: BrowserTargetId,
-  chord: PageChord,
-): boolean {
+function runPageChordOn(target: BrowserTargetId, chord: PageChord): boolean {
   switch (chord) {
     case "back":
     case "forward": {

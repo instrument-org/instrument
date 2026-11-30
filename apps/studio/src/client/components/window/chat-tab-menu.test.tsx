@@ -208,7 +208,7 @@ describe("a chat tab's menu", () => {
     );
     await openSubmenu(first, "Project");
     fireEvent.click(
-      await screen.findByRole("menuitem", { name: "New project…" }),
+      await screen.findByRole("menuitem", { name: "New Project…" }),
     );
 
     expect(calls.setChatProject).toHaveBeenCalledExactlyOnceWith(
@@ -230,7 +230,7 @@ describe("a chat tab's menu", () => {
     );
     await openSubmenu(draft, "Project");
     fireEvent.click(
-      await screen.findByRole("menuitem", { name: "New project…" }),
+      await screen.findByRole("menuitem", { name: "New Project…" }),
     );
 
     const [[asked]] = calls.updateDraft.mock.calls as [

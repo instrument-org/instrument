@@ -272,11 +272,11 @@
   {
     "id": 19,
     "question": "How do I delete a project, and what happens to the chats in it?",
-    "answer": "Project row in the sidebar (⋯ on hover or right-click) › View project details › Delete project (or ask Instrument). It goes at once, and the toast's Undo (or ⌘Z) puts it back. Chats are kept, just no longer filed; the folder stays.",
+    "answer": "Project row in the sidebar (⋯ on hover or right-click) › Project Details… › Delete project (or ask Instrument). It goes at once, and the toast's Undo (or ⌘Z) puts it back. Chats are kept, just no longer filed; the folder stays.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/project-menu.tsx",
-        "text": "View project details"
+        "text": "Project Details…"
       },
       {
         "file": "apps/studio/src/client/components/window/project-dialog.tsx",

@@ -447,7 +447,7 @@ export function ChatMenuItems({
 
 /**
  * Project, as a submenu of a chat's menu or a new chat's: the projects to
- * file it under or none, the one it is under ticked, and New project….
+ * file it under or none, the one it is under ticked, and New Project….
  */
 export function ProjectMenuItems({
   chosen,
@@ -505,7 +505,7 @@ export function ProjectMenuItems({
             }}
           >
             <PlusIcon className="size-4" />
-            New project…
+            New Project…
           </menu.Item>
         </div>
       </menu.SubContent>

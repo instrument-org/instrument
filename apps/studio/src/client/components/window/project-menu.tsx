@@ -1,16 +1,28 @@
+import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
 import {
   ContextMenu,
   ContextMenuContent,
-  ContextMenuItem,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import {
+  contextMenuComponents,
+  dropdownMenuComponents,
+  type MenuComponents,
+} from "@/client/components/ui/menu-components";
+import {
+  projectFolderPath,
+  showInFolderLabel,
+  showProjectInFiles,
+} from "@/client/lib/show-in-files";
+import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
+import { rpcClient } from "@/client/rpc/client";
+import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { InfoIcon } from "@phosphor-icons/react/Info";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -49,14 +61,11 @@ export function ProjectActionsButton({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="right">
-        <DropdownMenuItem
-          onSelect={() => {
-            onDetails(project);
-          }}
-        >
-          <InfoIcon className="size-4" />
-          View project details
-        </DropdownMenuItem>
+        <ProjectMenuRows
+          components={dropdownMenuComponents}
+          onDetails={onDetails}
+          project={project}
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -76,17 +85,70 @@ export function ProjectContextMenu({
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent>
-        <ContextMenuItem
-          onSelect={() => {
-            onDetails(project);
-          }}
-        >
-          <InfoIcon className="size-4" />
-          View project details
-        </ContextMenuItem>
+        <ProjectMenuRows
+          components={contextMenuComponents}
+          onDetails={onDetails}
+          project={project}
+        />
       </ContextMenuContent>
     </ContextMenu>
   );
+}
+
+/**
+ * A project's rows in either of its menus: its details, then its folder,
+ * which a project is, shown in Files or copied as a path.
+ */
+function ProjectMenuRows({
+  components: { Item, Separator },
+  onDetails,
+  project,
+}: {
+  components: MenuComponents;
+  onDetails: (project: Project) => void;
+  project: Project;
+}) {
+  return (
+    <>
+      <Item
+        onSelect={() => {
+          onDetails(project);
+        }}
+      >
+        <InfoIcon className="size-4" />
+        Project Details…
+      </Item>
+      <Separator />
+      <Item
+        onSelect={() => {
+          void showProjectInFiles(project);
+        }}
+      >
+        <ShowInFolderIcon className="size-4" kind="folder" />
+        {showInFolderLabel()}
+      </Item>
+      <Item
+        onSelect={() => {
+          void copyProjectPath(project);
+        }}
+      >
+        <CopyIcon className="size-4" />
+        Copy Path
+      </Item>
+    </>
+  );
+}
+
+/** Puts a project's folder on the clipboard as its path on this computer. */
+async function copyProjectPath(project: Project) {
+  try {
+    const { rootDir } = await rpcClient.workspace.storage.location.call();
+    await navigator.clipboard.writeText(
+      projectFolderPath(rootDir, project.name),
+    );
+  } catch (error) {
+    toast.error("Couldn’t copy the path", { cause: error });
+  }
 }
 
 /** The list's id for no project, which no project has. */
@@ -147,7 +209,7 @@ export function ProjectPickList({
         >
           <PlusIcon className="size-3.5 text-muted-foreground" />
           <span className="min-w-0 truncate">
-            {find ? `New project “${find}”…` : "New project…"}
+            {find ? `New Project “${find}”…` : "New Project…"}
           </span>
         </PickListAction>
       )}

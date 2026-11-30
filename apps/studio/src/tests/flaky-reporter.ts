@@ -43,14 +43,24 @@ export class FlakyReporter implements Reporter {
   }
 }
 
-/** An error's message and the first line of the stack in the app's own source. */
-function describeError(error: { message: string; stack?: string }) {
-  const message = error.message.split("\n").slice(0, 12).join("\n      ");
+/**
+ * An error's message, the diff of an assertion that has one, and the first
+ * line of the stack in the app's own source.
+ */
+function describeError(error: {
+  diff?: string;
+  message: string;
+  stack?: string;
+}) {
+  const lines = [
+    ...error.message.split("\n").slice(0, 12),
+    ...(error.diff?.split("\n").slice(0, 40) ?? []),
+  ];
   const where = error.stack
     ?.split("\n")
     .find((line) => line.includes("/src/"))
     ?.trim()
     .replace(/https?:\/\/[^/]+/, "")
     .replace(/\?[^:)]*/, "");
-  return where ? `${message}\n      ${where}` : message;
+  return [...lines, ...(where ? [where] : [])].join("\n      ");
 }

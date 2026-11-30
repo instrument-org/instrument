@@ -27,9 +27,10 @@ function cx(...classes: Array<string | false | null | undefined>) {
 // remount thumbnails; URLs in this set render instantly instead of replaying
 // the blur-in, so only an image's first load animates.
 const revealedPreviewImageUrls = new Set<string>();
-// An image that arrives this soon after its tile mounts was already on hand
-// (the HTTP cache after a reload, mostly), so it is shown as it is rather than
-// faded in over a placeholder that was only up for a frame or two.
+// An image that arrives this soon after its tile mounts, or after the tile
+// is given another file's image, was already on hand (the HTTP cache after a
+// reload, mostly), so it is shown as it is rather than faded in over a
+// placeholder that was only up for a frame or two.
 const INSTANT_REVEAL_MS = 300;
 // The shape of every preview image that has loaded this session, width over
 // height by URL. A file's own shape is not in its manifest, so the box a
@@ -113,7 +114,9 @@ export function FileThumbnail({
 }: FileThumbnailProps) {
   const imageRef = React.useRef<HTMLImageElement | null>(null);
   const revealFrameRef = React.useRef<number | null>(null);
-  const mountedAtRef = React.useRef(performance.now());
+  // When the tile was given its current image: at mount, and again each time
+  // it is given another.
+  const previewSinceRef = React.useRef(performance.now());
   const [instantPreviewImageUrl, setInstantPreviewImageUrl] = React.useState<
     string | null
   >(null);
@@ -160,7 +163,7 @@ export function FileThumbnail({
         recordNaturalAspectRatio(imageUrl, image);
         revealedPreviewImageUrls.add(imageUrl);
         cancelImageReveal();
-        if (performance.now() - mountedAtRef.current < INSTANT_REVEAL_MS) {
+        if (performance.now() - previewSinceRef.current < INSTANT_REVEAL_MS) {
           setInstantPreviewImageUrl(imageUrl);
           setLoadedPreviewImageUrl(imageUrl);
           return;
@@ -177,6 +180,7 @@ export function FileThumbnail({
   );
   React.useEffect(() => {
     cancelImageReveal();
+    previewSinceRef.current = performance.now();
   }, [cancelImageReveal, previewImageUrl]);
   React.useEffect(() => cancelImageReveal, [cancelImageReveal]);
   React.useEffect(() => {
@@ -250,11 +254,12 @@ export function FileThumbnail({
         previewUnavailableContent &&
         !imageFailed &&
         instantPreviewImageUrl !== previewImageUrl ? (
-          <FileThumbnailWaiting isWaiting={showLoading}>
+          // Keyed by the image, so its fade-in waits again for each file.
+          <FileThumbnailWaiting isWaiting={showLoading} key={previewImageUrl}>
             {previewUnavailableContent}
           </FileThumbnailWaiting>
         ) : showLoading ? (
-          <FileThumbnailLoadingOverlay />
+          <FileThumbnailLoadingOverlay key={previewImageUrl} />
         ) : null}
         {showFallback ? (
           previewUnavailableContent ? (

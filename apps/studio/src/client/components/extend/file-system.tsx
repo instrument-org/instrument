@@ -1565,21 +1565,15 @@ function fileIconColorVariables(mode: 0 | 1) {
 }
 // The variables live on :root rather than the component root because the
 // filter menus and dialogs portal outside it; the --fs-file-icon-*
-// namespace keeps them collision-free. Thumbnail tiles keep a light
-// (paper) surface in dark mode, so icons inside them revert to the light
-// palette ([data-file-system-on-light]).
+// namespace keeps them collision-free.
 const FILE_ICON_COLOR_CSS = `
 :root { ${fileIconColorVariables(0)} }
 .dark { ${fileIconColorVariables(1)} }
-.dark [data-file-system-on-light] { ${fileIconColorVariables(0)} }
 `;
 function FileGenericPreview({ file }: { file: FileEntry }) {
   const extension = fileExtension(file.name);
   return (
-    <div
-      className="flex size-full flex-col items-center justify-center gap-1.5 bg-white"
-      data-file-system-on-light=""
-    >
+    <div className="flex size-full flex-col items-center justify-center gap-1.5 bg-card">
       <FileTypeIcon
         className="size-1/3 min-h-4 min-w-4"
         {...(file.contentType === undefined

@@ -3047,7 +3047,13 @@ export function ComputerPage({
                       }) === "image"
                     ) {
                       return (
-                        <StagePicture fallbackAspect={4 / 3} src={file.url} />
+                        <StagePicture
+                          fallbackAspect={4 / 3}
+                          {...(file.previewImageUrl
+                            ? { placeholder: file.previewImageUrl }
+                            : {})}
+                          src={file.url}
+                        />
                       );
                     }
                     // An app's icon at the size the grid already holds, which
@@ -3074,6 +3080,7 @@ export function ComputerPage({
                               ? 4 / 3
                               : PAGE_ASPECT
                           }
+                          placeholder={file.previewImageUrl}
                           src={larger.href}
                         />
                       );
@@ -3496,37 +3503,89 @@ function siblingPath(path: string, name: string) {
   return `${at === -1 ? "" : trimmed.slice(0, at + 1)}${name}${isFolder ? "/" : ""}`;
 }
 
+// How long the last file's picture stays in the preview while the next one
+// loads. Arrowing through a folder shows each picture as it arrives with no
+// empty frame between them, and a slow picture never leaves the last file's
+// up for long.
+const STAGE_HOLD_MS = 150;
+
 /**
  * The picture in the columns' preview. Until it has arrived it holds the
  * shape it is expected in, so the name and details under it stand where
- * they will stay rather than jumping down once it loads.
+ * they will stay rather than jumping down once it loads. Meanwhile it shows
+ * the last file's picture for a moment, then `placeholder` (the smaller
+ * picture the rows and tiles already loaded) once that has loaded.
  */
 function StagePicture({
   bare = false,
   fallbackAspect,
+  placeholder,
   src,
 }: {
   /** No frame around it, for an icon that carries its own shape. */
   bare?: boolean;
   /** Width over height while the picture is on its way. */
   fallbackAspect: number;
+  /** A smaller picture of the same file, shown until this one arrives. */
+  placeholder?: string;
   src: string;
 }) {
   const [loaded, setLoaded] = useState<string>();
   const [broken, setBroken] = useState<string>();
+  const [placeholderLoaded, setPlaceholderLoaded] = useState<string>();
+  const [heldUntil, setHeldUntil] = useState<string>();
   const isLoaded = loaded === src;
+  const held = !isLoaded && loaded !== undefined && heldUntil !== src;
+  const showsPlaceholder =
+    !isLoaded &&
+    !held &&
+    placeholder !== undefined &&
+    placeholderLoaded === placeholder;
+  useEffect(() => {
+    if (isLoaded) return;
+    const timer = setTimeout(() => {
+      setHeldUntil(src);
+    }, STAGE_HOLD_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isLoaded, src]);
   if (broken === src) {
     return null;
   }
+  const isShowing = isLoaded || held || showsPlaceholder;
   return (
     <div
       className={cn(
         "relative w-full overflow-hidden",
         !bare && "rounded-xl shadow-sm ring-1 ring-border",
-        !isLoaded && !bare && "bg-muted",
+        !isShowing && !bare && "bg-muted",
       )}
-      style={isLoaded ? undefined : { aspectRatio: fallbackAspect }}
+      style={isShowing ? undefined : { aspectRatio: fallbackAspect }}
     >
+      {held ? (
+        <img
+          alt=""
+          className="w-full"
+          draggable={false}
+          key={loaded}
+          src={loaded}
+        />
+      ) : null}
+      {placeholder && !isLoaded ? (
+        <img
+          alt=""
+          className={cn(
+            "w-full",
+            !showsPlaceholder && "invisible absolute inset-0",
+          )}
+          draggable={false}
+          onLoad={() => {
+            setPlaceholderLoaded(placeholder);
+          }}
+          src={placeholder}
+        />
+      ) : null}
       <img
         alt=""
         // Held out of the flow until it has loaded, inside the box, so an

@@ -111,6 +111,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [The chat folder the agent cannot write to](the-chat-folder-the-agent-cannot-write-to.md): settled.
 - [The child task prompt contradicts its brief](the-child-task-prompt-contradicts-its-brief.md): resolved 2026-09-10, on both sides;
 - [The full gate flakes on a busy machine, one different test each time](the-full-gate-flakes-on-a-busy-machine.md): open, and not worth a fix in the suites.
+- [The Mac traffic lights flicker on a theme switch](the-mac-traffic-lights-flicker-on-a-theme-switch.md): accepted as is, Electron's doing;
 - [The Mac window's corner shows two curves](the-mac-window-corner-shows-two-curves.md): open, working as Electron draws it;
 - [The WASM Python aborts at exit on some install paths](the-wasm-python-aborts-at-exit-on-some-install-paths.md): moot.
 - [Token cost per task: where it goes and what would move it](token-cost-per-task-baseline.md): open.

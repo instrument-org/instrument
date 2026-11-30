@@ -672,7 +672,7 @@ describe("app icon", () => {
 });
 
 describe("app new --web", () => {
-  it("writes a web app with its sign-in page and points at connect_app", async () => {
+  it("writes a web app with its sign-in page and says to look at the site before asking", async () => {
     const result = await app(
       "new",
       "zoom-web",
@@ -685,7 +685,10 @@ describe("app new --web", () => {
     );
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain(
-      "Ask the user to sign in with connect_app: the card opens https://zoom.us/signin in Instrument's browser",
+      "Open https://zoom.us in a tab first: the user may already be signed in there.",
+    );
+    expect(result.stdout).toContain(
+      "ask the user to sign in with connect_app: the card opens https://zoom.us/signin in Instrument's browser",
     );
     expect(await manifestOf("zoom-web")).toEqual({
       service: "zoom",

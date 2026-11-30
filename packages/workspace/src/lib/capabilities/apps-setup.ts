@@ -744,7 +744,7 @@ async function runNew(input: z.output<typeof NewInput>) {
       : await lookupAppKeys(slug, manifest);
   const next =
     manifest.type === "web"
-      ? `Ask the user to sign in with ${TOOL_NAMES.connectApp}: the card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser, and the app connects when they say they are signed in.`
+      ? `Open ${manifest.url} in a tab first: the user may already be signed in there. If it loads signed in, call ${TOOL_NAMES.connectApp} with ${slug} under \`signedIn\`. If it loads signed out, ask the user to sign in with ${TOOL_NAMES.connectApp}: the card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser, and the app connects when they say they are signed in.`
       : manifest.auth.kind === "none"
         ? `Run \`${APP_COMMAND.name} test ${slug}\`.`
         : manifest.auth.kind === "oauth"

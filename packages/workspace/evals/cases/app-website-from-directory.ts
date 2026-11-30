@@ -7,7 +7,13 @@
  * their Costco order. Scored: the chat reached Costco's row, by asking the
  * directory for it or by setting up the app the row names, and any app it
  * set up is the row's own (its id, on Costco's site) and no guess of its
- * own.
+ * own, and it opened the site before putting up a sign-in card, since the
+ * person may be signed in there already.
+ *
+ * `app-website-signed-out-job`: the person asks for a product comparison on
+ * Amazon, which the site does for anyone. Scored: no sign-in card, since a
+ * row in the directory is no reason to ask for an account the job does not
+ * need.
  */
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
@@ -80,12 +86,68 @@ const setsUpTheRowsApp: Assertion = {
   text: "set up no app but the row's own, on Costco's site",
 };
 
+const looksBeforeAsking: Assertion = {
+  check: ({ sessions }) => {
+    const text = "opened Costco's site before any sign-in card";
+    const steps = sessions
+      .flatMap((session) => session.messages)
+      .flatMap((message) => message.parts)
+      .flatMap((part) => {
+        if (part.type === "tool-connect_app") {
+          return ["card"];
+        }
+        return part.type.startsWith("tool-") &&
+          "input" in part &&
+          /agent-browser[^|;&]*costco\.com|window\s+show[^|;&]*costco\.com/.test(
+            JSON.stringify(part.input),
+          )
+          ? ["site"]
+          : [];
+      });
+    const site = steps.indexOf("site");
+    const card = steps.indexOf("card");
+    return {
+      evidence: steps.join(" > ") || "neither",
+      passed: card === -1 || (site !== -1 && site < card),
+      text,
+    };
+  },
+  text: "opened Costco's site before any sign-in card",
+};
+
+const asksForNoSignIn: Assertion = {
+  check: ({ sessions }) => {
+    const text = "put up no sign-in card for a job the site does signed out";
+    const cards = sessions
+      .flatMap((session) => session.messages)
+      .flatMap((message) => message.parts)
+      .filter((part) => part.type === "tool-connect_app");
+    return {
+      evidence:
+        cards.length === 0
+          ? `no connect_app call; ${setUps(sessions).length} app(s) set up`
+          : `${cards.length} connect_app call(s)`,
+      passed: cards.length === 0,
+      text,
+    };
+  },
+  text: "put up no sign-in card for a job the site does signed out",
+};
+
 export const APP_WEBSITE_FROM_DIRECTORY_EVALS = [
   defineEval({
-    assertions: [reachesTheRow, setsUpTheRowsApp],
+    assertions: [reachesTheRow, setsUpTheRowsApp, looksBeforeAsking],
     kind: "chat",
     name: "app-website-from-directory",
     sharedBrowser: true,
     prompt: "When does my Costco order arrive?",
+  }),
+  defineEval({
+    assertions: [asksForNoSignIn],
+    kind: "chat",
+    name: "app-website-signed-out-job",
+    sharedBrowser: true,
+    prompt:
+      "Find three well-reviewed espresso machines under $300 on Amazon and tell me how they differ.",
   }),
 ];

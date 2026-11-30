@@ -268,12 +268,22 @@ describe("connect_app for a web app", () => {
     });
   });
 
-  it("puts the card up for a site the chat has not opened", async () => {
+  it("puts no card up for a site the chat has not opened", async () => {
     const lisbon = await chat();
 
-    expect(await ask(lisbon, ["amazon"])).toMatchObject({
-      apps: [{ kind: "web", slug: "amazon", state: "asked" }],
-    });
+    expect(await ask(lisbon, ["amazon"])).toMatchInlineSnapshot(`
+      {
+        "apps": [
+          {
+            "message": "This chat hasn't opened https://www.amazon.com yet, and the user may already be signed in there. Open it in a tab and look: if it loads signed in, call connect_app again with "amazon" in \`signedIn\`, which records that and shows no card; if it loads signed out, ask for it in \`slugs\` alone.",
+            "slug": "amazon",
+            "state": "failure",
+          },
+        ],
+      }
+    `);
+    expect(await openAsks(lisbon.chatId)).toEqual([]);
+    expect(await readConnection("amazon")).toBe(undefined);
   });
 
   it("records no sign-in the agent says it saw on a site the chat never opened", async () => {
@@ -284,7 +294,7 @@ describe("connect_app for a web app", () => {
       {
         "apps": [
           {
-            "message": "This chat hasn't opened https://www.amazon.com, so "amazon" can't go in \`signedIn\`. Open it in a tab and look: if it loads signed in, call connect_app again with it in \`signedIn\`; if it loads signed out, ask for it in \`slugs\` alone.",
+            "message": "This chat hasn't opened https://www.amazon.com yet, and the user may already be signed in there. Open it in a tab and look: if it loads signed in, call connect_app again with "amazon" in \`signedIn\`, which records that and shows no card; if it loads signed out, ask for it in \`slugs\` alone.",
             "slug": "amazon",
             "state": "failure",
           },
@@ -427,6 +437,7 @@ describe("connect_app for X", () => {
     const porto = await chat();
     // Another chat's refusal is that chat's.
     refusedAgo(porto.chatId, 1);
+    await ChatWrites.sites(lisbon.chatId, lisbon.sessionId, ["x.com"]);
 
     expect(await ask(lisbon, ["x"])).toEqual({ apps: [siteRow] });
     expect(await openAsks(lisbon.chatId)).toEqual([
@@ -439,6 +450,7 @@ describe("connect_app for X", () => {
   it("asks for X's site once a refusal is ten minutes old", async () => {
     const lisbon = await chat();
     refusedAgo(lisbon.chatId, 11);
+    await ChatWrites.sites(lisbon.chatId, lisbon.sessionId, ["x.com"]);
 
     expect(await ask(lisbon, ["x"])).toEqual({ apps: [siteRow] });
   });
@@ -483,6 +495,7 @@ describe("connect_app for X", () => {
     plan.signedIn = true;
     const lisbon = await chat();
     refusedAgo(lisbon.chatId, 1);
+    await ChatWrites.sites(lisbon.chatId, lisbon.sessionId, ["x.com"]);
 
     expect(await ask(lisbon, ["x"])).toEqual({ apps: [siteRow] });
   });

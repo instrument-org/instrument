@@ -41,8 +41,12 @@ const ICONS_DIR = path.resolve(
 const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
-/** App Store artwork, asked for at the size the app ever draws it. */
-const APP_STORE_ARTWORK_SIZE = 256;
+/**
+ * App Store artwork, asked for at the smallest size an icon may be: the app
+ * draws one at 44px at most, so this is nearly three device pixels to one,
+ * and each file is a third the bytes of the same art at 256.
+ */
+const APP_STORE_ARTWORK_SIZE = 128;
 const CONCURRENCY = 8;
 /** Elements that run, reach out, or only describe the file. */
 const DROPPED_ELEMENTS = String.raw`script|foreignObject|metadata|title|desc|sodipodi:[\w-]+|inkscape:[\w-]+`;

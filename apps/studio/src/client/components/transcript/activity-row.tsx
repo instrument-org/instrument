@@ -161,7 +161,10 @@ export function MidDot() {
   );
 }
 
-/** The most sites a row shows by their icons; the rest are a count after them. */
+/**
+ * The most icons a row shows, each with a count when it stands for more than
+ * one site; the sites past them are a count after them.
+ */
 const SITES_SHOWN = 6;
 
 /**
@@ -180,7 +183,9 @@ export function Badges({
   if (apps.length === 0 && icons.length === 0) {
     return null;
   }
-  const more = icons.length - SITES_SHOWN;
+  const more = icons
+    .slice(SITES_SHOWN)
+    .reduce((sum, icon) => sum + icon.hosts.length, 0);
   const arrive = isReduced ? false : { opacity: 0, x: 4 };
   return (
     <span className="flex shrink-0 items-center gap-0.5">
@@ -197,7 +202,7 @@ export function Badges({
         {icons.slice(0, SITES_SHOWN).map(({ hosts, url }) => (
           <motion.span
             animate={{ opacity: 1, x: 0 }}
-            className="flex"
+            className="flex items-center"
             initial={arrive}
             key={url}
           >
@@ -206,6 +211,11 @@ export function Badges({
               tooltip={hosts.join(", ")}
               url={url}
             />
+            {hosts.length > 1 && (
+              <span className="ml-0.5 text-[11px] text-muted-foreground tabular-nums">
+                {hosts.length}
+              </span>
+            )}
           </motion.span>
         ))}
       </AnimatePresence>

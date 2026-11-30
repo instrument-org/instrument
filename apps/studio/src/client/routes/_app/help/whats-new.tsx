@@ -23,7 +23,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { WifiSlashIcon } from "@phosphor-icons/react/WifiSlash";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useLocation } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
@@ -41,8 +41,34 @@ export const Route = createFileRoute("/_app/help/whats-new")({
   }),
 });
 
+/**
+ * What each visit to the page left behind, by its history entry: the versions
+ * unfolded, and whether the version it opened at was scrolled to. Back to an
+ * entry finds them as they were, so the page neither folds what the person
+ * opened nor scrolls away from where they were reading.
+ */
+const visits = new Map<string, { placed: boolean; unfolded: Set<string> }>();
+
+function visitAt(key: string, version: string | undefined) {
+  let visit = visits.get(key);
+  if (!visit) {
+    visit = {
+      placed: false,
+      unfolded: new Set(version === undefined ? [] : [version]),
+    };
+    visits.set(key, visit);
+  }
+  return visit;
+}
+
 function RouteComponent() {
   const { since, version } = Route.useSearch();
+  const visitKey = useLocation({
+    select: (location) => location.state.__TSR_key ?? "",
+  });
+  const visit = visitAt(visitKey, version);
+  /** The version to scroll to: the one asked for, the first time this entry shows. */
+  const placing = visit.placed ? undefined : version;
   const releasesQuery = useQuery({
     ...rpcClient.releases.list.queryOptions(),
     // A release whose pictures are on their way is asked about again until
@@ -110,15 +136,18 @@ function RouteComponent() {
             {plan.newer.map((release) => (
               <FoldedEntry
                 key={release.version}
-                opened={release.version === version}
+                opened={release.version === placing}
                 release={release}
+                unfolded={visit.unfolded.has(release.version)}
+                visitKey={visitKey}
               />
             ))}
             {plan.full.map((release) => (
               <Entry
                 key={release.version}
-                opened={release.version === version}
+                opened={release.version === placing}
                 release={release}
+                visitKey={visitKey}
                 yours={release.version === plan.current}
               />
             ))}
@@ -131,8 +160,10 @@ function RouteComponent() {
             {plan.folded.map((release) => (
               <FoldedEntry
                 key={release.version}
-                opened={release.version === version}
+                opened={release.version === placing}
                 release={release}
+                unfolded={visit.unfolded.has(release.version)}
+                visitKey={visitKey}
               />
             ))}
             <div className="flex justify-center pt-8">
@@ -211,9 +242,12 @@ const SETTLE_MS = 2000;
 /**
  * Scrolls the element to the top of the page when the page opens at it, and
  * keeps it there while the notes above it finish drawing, until the person
- * scrolls.
+ * scrolls. Done once per history entry, so Back keeps the person's place.
  */
-function useScrolledTo<T extends HTMLElement>(opened: boolean) {
+function useScrolledTo<T extends HTMLElement>(
+  opened: boolean,
+  visitKey: string,
+) {
   const ref = useRef<T>(null);
   useEffect(() => {
     const element = ref.current;
@@ -227,6 +261,10 @@ function useScrolledTo<T extends HTMLElement>(opened: boolean) {
     observer.observe(list);
     const stop = () => {
       observer.disconnect();
+      const visit = visits.get(visitKey);
+      if (visit) {
+        visit.placed = true;
+      }
     };
     const timer = setTimeout(stop, SETTLE_MS);
     window.addEventListener("wheel", stop, { once: true });
@@ -237,7 +275,7 @@ function useScrolledTo<T extends HTMLElement>(opened: boolean) {
       window.removeEventListener("wheel", stop);
       window.removeEventListener("keydown", stop);
     };
-  }, [opened]);
+  }, [opened, visitKey]);
   return ref;
 }
 
@@ -245,14 +283,16 @@ function useScrolledTo<T extends HTMLElement>(opened: boolean) {
 function Entry({
   opened,
   release,
+  visitKey,
   yours = false,
 }: {
-  /** Whether the page opened at this version. */
+  /** Whether the page opened at this version and scrolls to it. */
   opened: boolean;
   release: Release;
+  visitKey: string;
   yours?: boolean;
 }) {
-  const ref = useScrolledTo<HTMLElement>(opened);
+  const ref = useScrolledTo<HTMLElement>(opened, visitKey);
   return (
     <section
       ref={ref}
@@ -275,17 +315,23 @@ function Entry({
 /**
  * An older version as its opening line, which a press opens to its notes
  * below and a second press folds again. The version the page opened at
- * starts open.
+ * starts open, as do the ones the person opened before leaving the page.
  */
 function FoldedEntry({
   opened,
   release,
+  unfolded,
+  visitKey,
 }: {
+  /** Whether the page opened at this version and scrolls to it. */
   opened: boolean;
   release: Release;
+  /** Whether this visit left the version open. */
+  unfolded: boolean;
+  visitKey: string;
 }) {
-  const [open, setOpen] = useState(opened);
-  const ref = useScrolledTo<HTMLDivElement>(opened);
+  const [open, setOpen] = useState(unfolded);
+  const ref = useScrolledTo<HTMLDivElement>(opened, visitKey);
   return (
     <div className={cn(open && "pb-8")} ref={ref}>
       <button
@@ -293,6 +339,12 @@ function FoldedEntry({
         className="-mx-3 grid w-[calc(100%+1.5rem)] grid-cols-[1fr_auto] items-baseline gap-6 rounded-lg px-3 py-2.5 text-left hover:bg-foreground/4 @xl/app-content:grid-cols-[9.5rem_1fr_auto]"
         onClick={() => {
           setOpen(!open);
+          const shown = visits.get(visitKey)?.unfolded;
+          if (open) {
+            shown?.delete(release.version);
+          } else {
+            shown?.add(release.version);
+          }
         }}
         type="button"
       >

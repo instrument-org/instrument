@@ -2,6 +2,7 @@ import {
   type BrowserTab,
   originOf,
   type WindowTab,
+  rowWidthAtom,
 } from "@/client/atoms/window";
 import { UpdatedNote, useUpdatedNote } from "@/client/components/updated-note";
 import { PageFavicon } from "@/client/components/favicon";
@@ -337,7 +338,6 @@ export function BrowserTabs({
   fieldInto,
   ref,
   reloadInto,
-  rowWidth,
 }: {
   /** The element in the row above that the page's own bar is drawn into. */
   chromeInto: HTMLElement | null;
@@ -346,8 +346,6 @@ export function BrowserTabs({
   ref: Ref<BrowserTabsHandle>;
   /** The element beside the row's arrows that the page's reload is drawn into. */
   reloadInto: HTMLElement | null;
-  /** The width of the window's row, which a page drawn somewhere inside it is placed again by. */
-  rowWidth: number;
 }) {
   const windowTabs = useWindowTabs();
   // Every other place a group's page is drawn: each group's page in its own.
@@ -1036,7 +1034,7 @@ export function BrowserTabs({
             host={host}
             key={group}
             {...withAgentLayoutWidth(hostUp)}
-            place={host.place ?? `${group}:${rowWidth}`}
+            group={group}
             tab={hostUp}
           />
         ) : null;
@@ -1083,18 +1081,21 @@ export function TabIcon({
  */
 function ComposePagePanel({
   attached,
+  group,
   host,
   layoutWidth,
-  place,
   tab,
 }: {
   attached: boolean;
+  group: string;
   host: PageHost;
   /** The width an agent's page lays out at (`AGENT_PAGE_LAYOUT_WIDTH`), zoomed out to fit a narrower side. */
   layoutWidth?: number;
-  place: string;
   tab: BrowserTab;
 }) {
+  // Where the page stands, which the window's card changing width moves.
+  const rowWidth = useAtomValue(rowWidthAtom);
+  const place = host.place ?? `${group}:${rowWidth}`;
   return createPortal(
     <ActiveTabProvider isActive={host.isActive}>
       <BrowserPanel

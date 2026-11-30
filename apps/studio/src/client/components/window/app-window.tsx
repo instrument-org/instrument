@@ -30,6 +30,7 @@ import {
   type AppPlace,
   NEW_TAB_HREF,
   type WindowTab,
+  rowWidthAtom,
 } from "@/client/atoms/window";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { zoomAtom } from "@/client/atoms/zoom";
@@ -263,6 +264,24 @@ export function AppWindow() {
     <SetupWindow />
   ) : (
     <WorkspaceWindow />
+  );
+}
+
+/**
+ * The sidebar's rail, as wide as the window's card leaves it room for
+ * (`sidebarBounds`), read here so the card's width changing as the side
+ * panel slides draws only the rail.
+ */
+function SidebarRail(
+  props: Omit<ComponentProps<typeof StudioSidebarRail>, "bounds">,
+) {
+  const rowWidth = useAtomValue(rowWidthAtom);
+  const sidebarWidth = useAtomValue(sidebarWidthAtom);
+  return (
+    <StudioSidebarRail
+      bounds={sidebarBounds(rowWidth + (props.isOpen ? sidebarWidth : 0))}
+      {...props}
+    />
   );
 }
 
@@ -692,10 +711,9 @@ function WindowShell({
   const draftsLoaded = useAtomValue(draftsLoadedAtom);
   const updateDraft = useSetAtom(updateDraftAtom);
   const removeDraft = useSetAtom(removeDraftAtom);
-  // The card the tabs are drawn in, measured in layout px, which the inbox
-  // sizes itself against.
+  // The card the tabs are drawn in, measured in layout px (`rowWidthAtom`).
   const [rowElement, setRowElement] = useState<HTMLDivElement | null>(null);
-  const [rowWidth, setRowWidth] = useState(0);
+  const setRowWidth = useSetAtom(rowWidthAtom);
   useEffect(() => {
     if (!rowElement) {
       return;
@@ -721,7 +739,7 @@ function WindowShell({
     return () => {
       observer.disconnect();
     };
-  }, [rowElement]);
+  }, [rowElement, setRowWidth]);
   const [browser, setBrowser] = useState<BrowserTabsHandle | null>(null);
   const windowTabs = useWindowTabs();
   // The side panel steps out of the way in a window too narrow for it beside
@@ -739,7 +757,6 @@ function WindowShell({
   // sidebar's width rather than measured, so neither its slide nor the
   // panel's moves it, and the panel coming or going never changes the room
   // that decides it.
-  const sidePanelRow = rowWidth + (sidePanel.isOpen ? sidePanelWidth : 0);
   const sidePanelRoomChanged = useSetAtom(sidePanelRoomChangedAtom);
   const setSidesFit = useSetAtom(sidesFitAtom);
   const zoom = useAtomValue(zoomAtom);
@@ -2160,7 +2177,6 @@ function WindowShell({
     defaultModelURI,
     chatTitles,
     drafts: listedDrafts,
-    rowWidth,
     layoutContext: contexts.layoutContext,
     sendContext: contexts.sendContext,
     sentWords: (chatId) => sent.get(chatId)?.words,
@@ -2180,7 +2196,6 @@ function WindowShell({
                   onCollapse={() => {
                     sidePanel.setOpen(false);
                   }}
-                  width={sidePanelRow}
                 />
                 {sidePanel.isFloating && (
                   <SidePanelFloat
@@ -2196,10 +2211,7 @@ function WindowShell({
             corner={<WindowCorner />}
             hasBar={false}
             rail={
-              <StudioSidebarRail
-                bounds={sidebarBounds(
-                  rowWidth + (isSidebarOpen ? sidebarWidth : 0),
-                )}
+              <SidebarRail
                 isOpen={isSidebarOpen}
                 label="Resize the sidebar"
                 onCollapse={() => {
@@ -2226,7 +2238,7 @@ function WindowShell({
                     projects={projects}
                   />
                 </ShellContext>
-              </StudioSidebarRail>
+              </SidebarRail>
             }
             rowRef={setRowElement}
           >
@@ -2279,7 +2291,6 @@ function WindowShell({
                   fieldInto={pageSlot?.chrome?.fieldInto ?? null}
                   ref={setBrowser}
                   reloadInto={pageSlot?.chrome?.reloadInto ?? null}
-                  rowWidth={rowWidth}
                 />
               </ActiveTabProvider>,
               stage,

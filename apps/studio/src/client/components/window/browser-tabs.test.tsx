@@ -95,7 +95,6 @@ it("keeps the tab's forward steps when another page attaches before a step back 
       fieldInto={null}
       ref={null}
       reloadInto={null}
-      rowWidth={800}
     />,
   );
   act(() => {

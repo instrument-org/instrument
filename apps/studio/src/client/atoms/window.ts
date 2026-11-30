@@ -13,6 +13,14 @@ import { atom } from "jotai";
 
 import { keptAtom } from "@/client/lib/kept-state";
 
+/**
+ * The width of the card the window's tabs are drawn in, in layout px, as
+ * last measured. An atom rather than the window's own state, since it
+ * changes every frame a rail slides beside the card, and only the rails'
+ * bounds and the pages placed in it read it.
+ */
+export const rowWidthAtom = atom(0);
+
 /** The files cut in this window, by host path: a paste of exactly these moves them. */
 export const filesCutAtom = atom<readonly string[]>([]);
 

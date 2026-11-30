@@ -37,7 +37,7 @@ import {
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
 import { useWindow } from "@/client/components/window/context";
-import { APPS_HREF } from "@/client/atoms/window";
+import { APPS_HREF, rowWidthAtom } from "@/client/atoms/window";
 import {
   SIDE_PANEL_WIDTH_DEFAULT,
   SIDE_PANEL_WIDTH_MAX,
@@ -260,15 +260,16 @@ export function SidePanelRail({
   group,
   isOpen,
   onCollapse,
-  width,
 }: {
   group: string | undefined;
   isOpen: boolean;
   onCollapse: () => void;
-  /** The row the group and the panel share, in CSS px. */
-  width: number;
 }) {
   const setSlot = useSetAtom(sidePanelSlotAtom);
+  const rowWidth = useAtomValue(rowWidthAtom);
+  const panelWidth = useAtomValue(sidePanelWidthAtom);
+  // The row the group and the panel share, in CSS px.
+  const width = rowWidth + (isOpen ? panelWidth : 0);
   useExtensionSidePanelPages();
   return (
     <StudioSidebarRail

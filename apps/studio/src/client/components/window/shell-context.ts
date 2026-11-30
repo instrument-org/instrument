@@ -87,8 +87,6 @@ export interface WindowShell {
   showGroup: (group: string, options?: { from?: string }) => void;
   /** Closes a tab, asking first when that stops its chat. */
   requestClose: (id: string, options?: { up?: string }) => void;
-  /** The width of the card the tabs are drawn in, in layout px. */
-  rowWidth: number;
   /**
    * The group of the tab a message goes from, as the chat reads it (`layoutReadOf`),
    * marking the tab as the one the chat was last sent from.

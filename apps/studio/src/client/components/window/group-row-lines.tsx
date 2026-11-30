@@ -15,6 +15,7 @@ import { type ReactNode } from "react";
 import { useProjectsById } from "./projects-by-id";
 import { useAppsBySlug } from "./apps-by-slug";
 import { chatDotOf, ChatMarkIcon } from "./chat-mark";
+import { RollingText } from "@/client/components/transcript/rolling-text";
 import { FadeTitle } from "./fade-title";
 import { MediaMarkIcon, mediaMarkOf, usePageMedia } from "./page-media-mark";
 import { leadTabOf, type RowSides } from "./group-leads";
@@ -59,6 +60,7 @@ interface MarkRun {
  * pointer, the X keeping the line's end on every row; a pinned row wears a
  * filled pin at the line's end at rest, which steps aside for the X as the
  * pointer comes onto the row, and the filled pin is the one that unpins.
+ * A title that changes rolls in (`RollingText`).
  */
 export function GroupRowLines({
   chatTitles,
@@ -207,16 +209,18 @@ export function GroupRowLines({
         <span className="grid w-4 shrink-0 place-items-center text-foreground/65">
           {markOf(lead)}
         </span>
-        <FadeTitle
-          className={cn(
-            "min-w-0 flex-1 text-[13px] leading-5",
-            lines.strong
-              ? "font-semibold text-foreground"
-              : "font-medium text-foreground/85",
-          )}
-        >
-          <FuzzyHighlight ranges={titleRanges} text={lines.title} />
-        </FadeTitle>
+        <RollingText className="min-w-0 flex-1" rollKey={lines.title}>
+          <FadeTitle
+            className={cn(
+              "block text-[13px] leading-5",
+              lines.strong
+                ? "font-semibold text-foreground"
+                : "font-medium text-foreground/85",
+            )}
+          >
+            <FuzzyHighlight ranges={titleRanges} text={lines.title} />
+          </FadeTitle>
+        </RollingText>
         {close && (
           <RowActionBar
             actions={[

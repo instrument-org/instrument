@@ -21,7 +21,6 @@ import {
 } from "@/client/lib/show-in-files";
 import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
-import { copyPathLabel } from "@/client/components/window/place-menu";
 import { rpcClient } from "@/client/rpc/client";
 import { expandHomePath } from "@instrument-org/shared";
 import { CloudIcon } from "@phosphor-icons/react/Cloud";
@@ -62,15 +61,9 @@ async function copyText(text: string) {
 /**
  * What can be done to one folder along a path: opening it, showing it in
  * the system's file manager when Files is what opens it, and copying its
- * path, named, since a folded part shows only ···.
+ * path.
  */
-function FolderPartMenu({
-  hostPath,
-  name,
-}: {
-  hostPath: string;
-  name: string;
-}) {
+function FolderPartMenu({ hostPath }: { hostPath: string }) {
   return (
     <ContextMenuContent>
       <ContextMenuItem
@@ -95,7 +88,7 @@ function FolderPartMenu({
           void copyText(hostPath);
         }}
       >
-        {copyPathLabel(name)}
+        Copy Path
       </ContextMenuItem>
     </ContextMenuContent>
   );
@@ -249,10 +242,7 @@ export function FolderTrail({
           ) : (
             <ContextMenu>
               <ContextMenuTrigger asChild>{shown}</ContextMenuTrigger>
-              <FolderPartMenu
-                hostPath={expandHomePath(crumbPath, home)}
-                name={labels[at] ?? ""}
-              />
+              <FolderPartMenu hostPath={expandHomePath(crumbPath, home)} />
             </ContextMenu>
           );
         }}

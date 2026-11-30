@@ -41,13 +41,10 @@ const PLACE_ICONS: Record<string, typeof AppWindowIcon | typeof NewTabIcon> = {
  */
 export function PlaceMenu({
   hostPath,
-  name,
   onOpen,
   favorite,
 }: {
   hostPath: string;
-  /** The name it goes by where it was pressed, for Copy Path to say whose path it copies. */
-  name?: string;
   /** Opens it where a press does, or, given options, in the place a row picked. */
   onOpen: (options?: OpenOptions) => void;
   /** Adding it to Favorites, or removing it; left out where neither is offered. */
@@ -121,7 +118,7 @@ export function PlaceMenu({
         }
       >
         <CopyIcon className="size-4" />
-        <span>{copyPathLabel(name)}</span>
+        <span>Copy Path</span>
       </ContextMenuItem>
       {favorite ? (
         <>
@@ -142,11 +139,6 @@ export function PlaceMenu({
       ) : null}
     </ContextMenuContent>
   );
-}
-
-/** Copy Path, naming the folder or file whose path it copies when that is known. */
-export function copyPathLabel(name?: string) {
-  return name ? `Copy Path of “${name}”` : "Copy Path";
 }
 
 function placeActionFailed(title: string, error: unknown) {

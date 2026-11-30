@@ -500,6 +500,42 @@ describe("routeGuestDownloads", () => {
       });
     });
 
+    it("asks through the held dialog in a driven run, then saves where it answered", async () => {
+      const entries = new Map<BrowserTargetId, BrowserEntry>();
+      const entry = makeEntry();
+      entries.set(TARGET_ID, entry);
+      const { session, trigger } = makeSession();
+      const picked = path.join(home.dir, "Desktop", "cat.jpg");
+      const askHeld = vi.fn(() => Promise.resolve(picked));
+      routeGuestDownloads(session, lookupIn(entries), { askHeld });
+      const url = "https://example.com/cat.jpg";
+      const guest = {
+        downloadURL: vi.fn(),
+        id: ++webContentsCounter,
+        isDestroyed: () => false,
+      };
+      entry.webContents = guest as unknown as WebContents;
+
+      saveAsFromPage(entry.webContents, url);
+      const first = makeFakeItem({ filename: "cat.jpg", url });
+      trigger(first, entry);
+
+      expect(askHeld).toHaveBeenCalledWith("cat.jpg");
+      expect(first.cancel).toHaveBeenCalled();
+      expect(first.setSaveDialogOptions).not.toHaveBeenCalled();
+      await vi.waitFor(() => {
+        expect(guest.downloadURL).toHaveBeenCalledTimes(2);
+      });
+      const again = makeFakeItem({ filename: "cat.jpg", url });
+      trigger(again, entry);
+      expect(again.setSavePath).toHaveBeenCalledWith(picked);
+      expect(listDownloads()[0]).toMatchObject({
+        filename: "cat.jpg",
+        path: picked,
+        state: "progressing",
+      });
+    });
+
     it("asks only once, so the next download of it lands as usual", () => {
       const entries = new Map<BrowserTargetId, BrowserEntry>();
       const entry = makeEntry();

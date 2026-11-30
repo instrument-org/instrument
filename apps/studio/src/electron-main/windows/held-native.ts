@@ -154,6 +154,24 @@ export function holdNativeForDriving() {
   BrowserWindow.getFocusedWindow = () => actingIn ?? getFocusedWindow();
 }
 
+/**
+ * Asks where a download goes through the save dialog held for the script, and
+ * resolves to the path it picked; undefined when this run is not held.
+ * Electron draws a download's own Save panel itself, past `dialog`, and a
+ * download cannot wait on a question, so the caller cancels the transfer and
+ * starts it again once the answer gives it a place.
+ */
+export function askSaveWhileHeld(
+  defaultPath: string,
+): Promise<string | undefined> | undefined {
+  if (!keepsOffScreen()) {
+    return undefined;
+  }
+  return dialog
+    .showSaveDialog({ defaultPath })
+    .then(({ canceled, filePath }) => (canceled ? undefined : filePath));
+}
+
 function hold(dialogShown: Omit<HeldDialog, "id">) {
   return new Promise<DialogAnswer>((resolve) => {
     const shown = { ...dialogShown, id: String(nextDialog++) };

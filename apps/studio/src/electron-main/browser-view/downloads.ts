@@ -102,6 +102,17 @@ function takeAskedSave(webContentsId: number, item: DownloadItem) {
   return true;
 }
 
+// Where a held save question put a download, by its address, for the
+// download started again to that place. Each is taken by that download.
+const answeredSaves = new Map<string, string>();
+
+function takeAnsweredSave(item: DownloadItem) {
+  const url = item.getURLChain()[0] ?? item.getURL();
+  const savePath = answeredSaves.get(url);
+  answeredSaves.delete(url);
+  return savePath;
+}
+
 // The guest session's one will-download listener. Every guest shares the
 // session, so the event names only the contents a download came from, and the
 // guest registry says which tab's entry that is. With a path the agent
@@ -140,6 +151,7 @@ export function routeGuestDownloads(
   registry: Pick<GuestRegistry, "documentOf" | "entryOf" | "get">,
   {
     agentFolderOf = agentDownloadsFolder,
+    askHeld = () => undefined,
     markDownloaded = markFromInternet,
     noteAgentDownload = notePageDownload,
     pageBecameDownload = (targetId) => {
@@ -147,6 +159,12 @@ export function routeGuestDownloads(
     },
   }: {
     agentFolderOf?: (targetId: BrowserEntry["targetId"]) => string | undefined;
+    /**
+     * Where a download asked to be saved as goes, through a question a run
+     * driven off screen holds for its script; undefined when this run is not
+     * held, so the system's own panel asks.
+     */
+    askHeld?: (defaultPath: string) => Promise<string | undefined> | undefined;
     markDownloaded?: (file: string) => Promise<void>;
     noteAgentDownload?: typeof notePageDownload;
     pageBecameDownload?: (targetId: BrowserEntry["targetId"]) => void;
@@ -177,6 +195,13 @@ export function routeGuestDownloads(
     if (takeRetry(item)) {
       log.info(`download for=retry ${describeDownload(item)}`);
       saveForPerson(item, null);
+      return;
+    }
+    const answered = takeAnsweredSave(item);
+    if (answered) {
+      log.info(`download for=answered ${describeDownload(item)}`);
+      item.setSavePath(answered);
+      trackDownload(item, answered);
       return;
     }
     // So is one an extension asked for, from its own page or the session.
@@ -251,7 +276,17 @@ export function routeGuestDownloads(
     log.info(
       `download for=${owner} targetId=${entry.targetId} committed=${String(!leftNothing)} ${describeDownload(item)}`,
     );
-    if (owner === "asked") {
+    const held = owner === "asked" ? askHeld(item.getFilename()) : undefined;
+    if (held) {
+      const url = item.getURLChain()[0] ?? item.getURL();
+      item.cancel();
+      void held.then((savePath) => {
+        if (savePath && !webContents.isDestroyed()) {
+          answeredSaves.set(url, savePath);
+          webContents.downloadURL(url);
+        }
+      });
+    } else if (owner === "asked") {
       askWhereToSave(item, origin);
       onceItHasAPlace();
     } else if (owner === "agent" && entry.authorizedDownloadPath) {

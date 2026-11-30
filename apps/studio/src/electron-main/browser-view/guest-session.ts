@@ -38,6 +38,7 @@ import {
   refuseLocalFilesIn,
 } from "./local-file-policy";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
+import { askSaveWhileHeld } from "@/electron-main/windows/held-native";
 import { contactGoogle } from "./search-engine";
 import { guestWindowOpenHandler, isHttpUrl } from "./window-open-policy";
 
@@ -215,7 +216,7 @@ export function configureGuestSession(profileDir: string): Session {
   confineLocalPagesToTheirFolder(guestSession, blockedRequestResponse);
   enableContentBlocking(guestSession, (id) => guests.isAdBlockExempt(id));
   refusePasskeys(guestSession, cspResponse);
-  routeGuestDownloads(guestSession, guests);
+  routeGuestDownloads(guestSession, guests, { askHeld: askSaveWhileHeld });
   enableBrowserExtensions(guestSession, extensionsDirOf(profileDir));
   listenForPageCapture();
   listenForPageEdits();

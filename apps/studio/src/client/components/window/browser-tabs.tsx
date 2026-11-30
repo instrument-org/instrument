@@ -995,9 +995,7 @@ export function BrowserTabs({
           // shows the panel, and a card inset in the pane reads as a frame.
           className="h-full rounded-none shadow-none"
           key={active.id}
-          {...(active.openedBy === undefined
-            ? {}
-            : { layoutWidth: AGENT_PAGE_LAYOUT_WIDTH })}
+          {...withAgentLayoutWidth(active)}
           {...(editableId === undefined
             ? {}
             : {
@@ -1037,9 +1035,7 @@ export function BrowserTabs({
             attached={attached.has(targetOf(hostUp))}
             host={host}
             key={group}
-            {...(hostUp.openedBy === undefined
-              ? {}
-              : { layoutWidth: AGENT_PAGE_LAYOUT_WIDTH })}
+            {...withAgentLayoutWidth(hostUp)}
             place={host.place ?? `${group}:${rowWidth}`}
             tab={hostUp}
           />
@@ -1056,6 +1052,16 @@ export function BrowserTabs({
  * its desktop layout.
  */
 const AGENT_PAGE_LAYOUT_WIDTH = 1024;
+
+// The desktop width for a page an agent opened, unless the page is a file: an
+// HTML file is made to fit any width, so it lays out at the side's own.
+function withAgentLayoutWidth(
+  tab: Pick<WindowTab, "openedBy"> & Pick<BrowserTab, "url">,
+) {
+  return tab.openedBy === undefined || hostPathOfFileUrl(tab.url) !== undefined
+    ? {}
+    : { layoutWidth: AGENT_PAGE_LAYOUT_WIDTH };
+}
 
 export function TabIcon({
   favicon,

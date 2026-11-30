@@ -191,6 +191,15 @@ describe("FeedbackDialogContent", () => {
     });
   });
 
+  it("sends from the note on the command key with Return, and starts a line on Return", async () => {
+    await open();
+    const note = screen.getByRole("textbox", { name: "Your note" });
+    expect(fireEvent.keyDown(note, { key: "Enter" })).toBe(true);
+    expect(getDefaultStore().get(reportDialogAtom)).not.toBeNull();
+    fireEvent.keyDown(note, { ctrlKey: true, key: "Enter", metaKey: true });
+    expect(getDefaultStore().get(reportDialogAtom)).toBeNull();
+  });
+
   it("lists the agent's write-up first when there is one", async () => {
     await open({ text: "The tab crashed.", title: "Tab crashed" });
     const views = screen

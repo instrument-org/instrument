@@ -29,6 +29,7 @@ import {
   useCanDictate,
   useDictatedText,
 } from "@/client/components/dictation-controls";
+import { SendKeys } from "@/client/components/send-keys";
 import { Textarea } from "@/client/components/ui/textarea";
 import { isDictating } from "@/client/hooks/use-dictation";
 import { useModalBack } from "@/client/hooks/use-modal-back";
@@ -48,6 +49,7 @@ import {
   type RecordRow,
 } from "@/client/lib/feedback-records";
 import { shouldAttachClipboardItem } from "@/client/lib/paste-clipboard";
+import { takeSendKey } from "@/client/lib/send-key";
 import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -536,14 +538,12 @@ export function FeedbackDialogContent({
     ? `Couldn't gather what goes with your feedback: ${described.error.message}`
     : undefined;
 
+  // Waits for dictated words, so the note goes with them.
+  const canSend = !isDictating(noteDictation.phase);
   const sendButton = (
-    <Button
-      // Waits for dictated words, so the note goes with them.
-      disabled={isDictating(noteDictation.phase)}
-      onClick={send}
-      variant="brand"
-    >
+    <Button disabled={!canSend} onClick={send} variant="brand">
       Send
+      <SendKeys />
     </Button>
   );
 
@@ -729,6 +729,12 @@ export function FeedbackDialogContent({
                 maxLength={NOTE_MAX_LENGTH}
                 onChange={(event) => {
                   setNote(event.target.value);
+                }}
+                // Return starts a line; the command key with it sends.
+                onKeyDown={(event) => {
+                  if (takeSendKey(event) && canSend) {
+                    send();
+                  }
                 }}
                 placeholder={
                   draft.writeups.length > 0

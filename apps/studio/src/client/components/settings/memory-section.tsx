@@ -9,6 +9,7 @@ import {
   NoSearchResults,
   SearchField,
 } from "@/client/components/window/search-field";
+import { SendKeys } from "@/client/components/send-keys";
 import { Textarea } from "@/client/components/ui/textarea";
 import {
   Tooltip,
@@ -23,6 +24,7 @@ import { useCheckboxRange } from "@/client/hooks/use-checkbox-range";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { displayPath } from "@/client/lib/path-utils";
+import { takeSendKey } from "@/client/lib/send-key";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCInput } from "@/client/rpc/client";
@@ -347,6 +349,13 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
   const [answer, setAnswer] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const trimmed = answer.trim();
+  const start = () => {
+    if (!trimmed) {
+      toast("Paste the answer first");
+      return;
+    }
+    onStart(trimmed);
+  };
 
   const copy = async () => {
     await navigator.clipboard.writeText(EXPORT_PROMPT);
@@ -421,24 +430,25 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
             onChange={(event) => {
               setAnswer(event.target.value);
             }}
+            // Return starts a line; the command key with it imports.
+            onKeyDown={(event) => {
+              if (takeSendKey(event)) {
+                start();
+              }
+            }}
             placeholder="Paste the answer here"
             value={answer}
           />
           <div className="flex justify-end">
             <Button
               className="text-foreground"
-              onClick={() => {
-                if (!trimmed) {
-                  toast("Paste the answer first");
-                  return;
-                }
-                onStart(trimmed);
-              }}
+              onClick={start}
               size="sm"
               type="button"
               variant="outline"
             >
               Import
+              <SendKeys />
             </Button>
           </div>
         </div>

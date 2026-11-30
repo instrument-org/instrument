@@ -18,7 +18,7 @@ Findings are ordered by severity: S1 fix now (containment, data, privacy or corr
 
 ### B. The work-folder link hardening missed three writes and one delete the app makes as itself
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [web-fetch.ts:160](/packages/workspace/src/tools/web-fetch.ts#L160), [tool-result-clearing.ts:657](/packages/workspace/src/lib/tool-result-clearing.ts#L657), [trash-chat.ts:116](/packages/workspace/src/lib/trash-chat.ts#L116)
 - What: `972c14e83` made versions, downloads, the bash spill and the background log refuse a work folder (or a folder in it) that the agent swapped for a link. `web_fetch`'s spill and the cleared-result save still `mkdir` and write `tool-output/<part>.txt` following links (`wx` only refuses a link as the last part), so a background process that swaps `tool-output` for a link to a refused folder gets the next fetched page written there, with text the web server chose. Trashing the chat runs `rmrf(<work>/node_modules)` through a linked work folder, deleting a real `node_modules` wherever it points.

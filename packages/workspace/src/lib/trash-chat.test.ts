@@ -191,6 +191,28 @@ describe("trashChat", () => {
     await expect(fs.access(workDir(otherChat))).resolves.toBeUndefined();
   });
 
+  it("leaves a work folder reached through a link, and the packages where it leads", async () => {
+    const chat = await chatFor();
+    const elsewhere = path.join(rootDir, "Projects", "site");
+    await fs.mkdir(path.join(elsewhere, "node_modules", "left-pad"), {
+      recursive: true,
+    });
+    await fs.mkdir(path.dirname(workDir(chat)), { recursive: true });
+    await fs.symlink(elsewhere, workDir(chat));
+
+    const result = await trashChat({
+      id: chat,
+      workspaceConfig: getWorkspaceConfig(),
+      workspaceRef,
+    });
+
+    expect(result.isOk()).toBe(true);
+    expect(trashed).toEqual([path.join("chats", chat)]);
+    expect(await fs.readdir(path.join(elsewhere, "node_modules"))).toEqual([
+      "left-pad",
+    ]);
+  });
+
   it("removes the chat when its work folder will not go, and reports it", async () => {
     const chat = await chatFor();
     const work = workDir(chat);

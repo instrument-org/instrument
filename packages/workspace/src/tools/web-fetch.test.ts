@@ -166,6 +166,38 @@ describe("WebFetch model output", () => {
       "Everything below was retrieved from https://93.184.216.34/article",
     );
   });
+
+  it("saves nothing through a link in the chat's work folder", async () => {
+    mockFs({
+      "/elsewhere": {},
+      [MOCK_WORKSPACE_DIRS.work]: {
+        [chatId]: { ".tool-output": mockFs.symlink({ path: "/elsewhere" }) },
+      },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Response("p".repeat(100), {
+            headers: { "Content-Type": "text/plain" },
+          }),
+      ),
+    );
+
+    const result = await runTool(WebFetch, {
+      input: { maxCharacters: 20, url: "https://93.184.216.34/article" },
+      model,
+      partId: StoreId.newPartId(),
+      signal: AbortSignal.timeout(10_000),
+      chatId,
+    });
+
+    expect(result._unsafeUnwrap()).toMatchObject({
+      errorMessage: expect.stringContaining("symbolic link"),
+      state: "failure",
+    });
+    expect(await fs.readdir("/elsewhere")).toEqual([]);
+  });
 });
 
 describe("WebFetch failures", () => {

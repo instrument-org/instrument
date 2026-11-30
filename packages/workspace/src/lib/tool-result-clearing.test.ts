@@ -1,14 +1,21 @@
 import { type ModelMessage } from "ai";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
+import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import {
   nextToolResultClearing,
   projectedPromptTokens,
+  saveClearedResults,
   toolResultsClearedThrough,
   withRecordedClearing,
 } from "./tool-result-clearing";
+import { workDir } from "./work-dir";
+import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
 const messageId = (value: string) => value as StoreId.Message;
 const partId = (value: string) => value as StoreId.Part;
@@ -481,5 +488,36 @@ describe("withRecordedClearing", () => {
         through: undefined,
       }),
     ).toBe(modelMessages);
+  });
+});
+
+describe("saveClearedResults", () => {
+  it("writes nothing through a link in the chat's work folder", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "clearing-"));
+    const chatId = createMockChatConfigForDir(
+      path.join(root, "work", "2026-11-30-clearing"),
+    );
+    const reported: unknown[] = [];
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      captureException: (error: unknown) => {
+        reported.push(error);
+      },
+    });
+    const elsewhere = path.join(root, "elsewhere");
+    await fs.mkdir(elsewhere);
+    await fs.mkdir(workDir(chatId), { recursive: true });
+    await fs.symlink(elsewhere, path.join(workDir(chatId), ".tool-output"));
+    try {
+      await saveClearedResults({
+        chatId,
+        rendered: new Map([["a-0", { files: 0, text: "page" }]]),
+        results: results({ a: [10] }),
+      });
+      expect(await fs.readdir(elsewhere)).toEqual([]);
+      expect(reported).toEqual([expect.objectContaining({ code: "ELOOP" })]);
+    } finally {
+      await fs.rm(root, { force: true, recursive: true });
+    }
   });
 });

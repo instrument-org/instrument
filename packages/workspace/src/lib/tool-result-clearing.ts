@@ -11,7 +11,7 @@ import { StoreId } from "../schemas/store-id";
 import { ChatWrites } from "./chat-writes";
 import { isToolPart } from "./is-tool-part";
 import { TRUNCATE_HEAD_BYTES, truncateMiddle } from "./truncate-buffer";
-import { workDir } from "./work-dir";
+import { ownWorkFolder, workDir } from "./work-dir";
 import { getWorkspaceConfig } from "./workspace-config";
 
 /**
@@ -638,7 +638,7 @@ function savings(
  * was sent it. Best effort: a result that could not be saved is still
  * cleared, and its placeholder says to repeat the call.
  */
-async function saveClearedResults({
+export async function saveClearedResults({
   chatId,
   rendered,
   results,
@@ -654,7 +654,9 @@ async function saveClearedResults({
     });
   const folder = path.join(workDir(chatId), CHAT_FOLDER_NAMES.toolOutput);
   try {
-    await fs.mkdir(folder, { recursive: true });
+    // Written as the app, outside every sandbox, in a folder a program the
+    // agent ran can put a link in; `wx` below refuses one at the file's name.
+    ownWorkFolder(folder, { make: true });
   } catch (error) {
     report(error);
     return;

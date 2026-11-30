@@ -15,7 +15,7 @@ import { chatGone } from "./chat-gone";
 import { chatDir, sessionOfChat } from "./record-folders";
 import { closeAgentBrowserSessionsForSessions } from "./agent-browser-cleanup";
 import { writingChatRecords } from "./records/chat-records";
-import { workDir } from "./work-dir";
+import { ownWorkFolder, workDir } from "./work-dir";
 import { listChildTasks } from "./chat/children";
 import { closeChatTabs } from "./chat/tab-cap";
 import { forgetSessions } from "./tab-activity";
@@ -108,11 +108,23 @@ export async function trashChat({
         // it first using the fastest removal method available.
         const work = workDir(chatId);
         const nodeModulesPath = absolutePathJoin(work, "node_modules");
+        // The app removes as itself, outside every sandbox, and a program
+        // the agent ran can put a link at any name in the work folder, its
+        // own included: a work folder reached through one is not the
+        // chat's, and is left where it is.
+        const ownWork = (() => {
+          try {
+            ownWorkFolder(work);
+            return true;
+          } catch {
+            return false;
+          }
+        })();
 
         // A package that will not go leaves its folder to the work folder's
         // own trash below, which reports and leaves one that will not move,
         // rather than keeping the chat.
-        if (await pathExists(nodeModulesPath)) {
+        if (ownWork && (await pathExists(nodeModulesPath))) {
           await rmrf(nodeModulesPath).catch((error: unknown) => {
             workspaceConfig.captureException(error);
           });
@@ -134,7 +146,7 @@ export async function trashChat({
         });
         await chatGone(chatId);
         // A chat whose agent never ran a command has no work folder.
-        if (await pathExists(work)) {
+        if (ownWork) {
           await toTrash(workspaceConfig, work).catch((error: unknown) => {
             workspaceConfig.captureException(error);
           });

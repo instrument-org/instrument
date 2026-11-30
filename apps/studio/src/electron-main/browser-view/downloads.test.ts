@@ -586,6 +586,36 @@ describe("routeGuestDownloads", () => {
   // A popup that stays a window of its own has no tab's entry, so any other
   // download from it is canceled.
   describe("a download a popup window's menu asked for", () => {
+    it("asks through the held dialog in a driven run, then saves where it answered", async () => {
+      const entries = new Map<BrowserTargetId, BrowserEntry>();
+      const popup = makeEntry(browserTargetOf(StoreId.newTabId()));
+      const { session, trigger } = makeSession();
+      const picked = path.join(home.dir, "Desktop", "report.pdf");
+      const askHeld = vi.fn(() => Promise.resolve(picked));
+      routeGuestDownloads(session, lookupIn(entries), { askHeld });
+      const url = "https://example.com/report.pdf";
+      const guest = {
+        downloadURL: vi.fn(),
+        id: ++webContentsCounter,
+        isDestroyed: () => false,
+      };
+      popup.webContents = guest as unknown as WebContents;
+
+      saveAsFromPage(popup.webContents, url);
+      const first = makeFakeItem({ url });
+      trigger(first, popup);
+
+      expect(askHeld).toHaveBeenCalledWith("report.pdf");
+      expect(first.setSaveDialogOptions).not.toHaveBeenCalled();
+      await vi.waitFor(() => {
+        expect(guest.downloadURL).toHaveBeenCalledTimes(2);
+      });
+      const again = makeFakeItem({ url });
+      trigger(again, popup);
+      expect(again.cancel).not.toHaveBeenCalled();
+      expect(again.setSavePath).toHaveBeenCalledWith(picked);
+    });
+
     it.each([
       ["Save Image As…", saveAsFromPage, "asks"],
       ["Download Linked File As…", saveAsFromPage, "asks"],

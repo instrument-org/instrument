@@ -126,6 +126,24 @@ function takeAskedDownload(
 // download started again to that place. Each is taken by that download.
 const answeredSaves = new Map<string, string>();
 
+// A download a held run's save question is asked for: dropped, and started
+// again from the same contents once the question has a place, which
+// `takeAnsweredSave` gives it.
+function startAgainWhereAnswered(
+  item: DownloadItem,
+  webContents: WebContents,
+  held: Promise<string | undefined>,
+) {
+  const url = item.getURLChain()[0] ?? item.getURL();
+  item.cancel();
+  void held.then((savePath) => {
+    if (savePath && !webContents.isDestroyed()) {
+      answeredSaves.set(url, savePath);
+      webContents.downloadURL(url);
+    }
+  });
+}
+
 function takeAnsweredSave(item: DownloadItem) {
   const url = item.getURLChain()[0] ?? item.getURL();
   const savePath = answeredSaves.get(url);
@@ -242,7 +260,12 @@ export function routeGuestDownloads(
     if (!entry && asked !== undefined) {
       log.info(`download for=asked-${asked} ${describeDownload(item)}`);
       if (asked === "saveAs") {
-        askWhereToSave(item, null);
+        const held = askHeld(item.getFilename());
+        if (held) {
+          startAgainWhereAnswered(item, webContents, held);
+        } else {
+          askWhereToSave(item, null);
+        }
       } else {
         saveForPerson(item, null);
       }
@@ -315,14 +338,7 @@ export function routeGuestDownloads(
     );
     const held = owner === "asked" ? askHeld(item.getFilename()) : undefined;
     if (held) {
-      const url = item.getURLChain()[0] ?? item.getURL();
-      item.cancel();
-      void held.then((savePath) => {
-        if (savePath && !webContents.isDestroyed()) {
-          answeredSaves.set(url, savePath);
-          webContents.downloadURL(url);
-        }
-      });
+      startAgainWhereAnswered(item, webContents, held);
     } else if (owner === "asked") {
       askWhereToSave(item, origin);
       onceItHasAPlace();

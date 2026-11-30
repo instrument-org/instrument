@@ -1697,11 +1697,11 @@ function WindowShell({
       },
       pageNotOpened: (host, why) => {
         if (why === "noAnswer") {
-          toast(`${host} didn’t answer`, {
+          toast.error(`${host} didn’t answer`, {
             description: "Try the link again in a moment.",
           });
         } else {
-          toast(`Error saving the page from ${host}`, {
+          toast.error(`Error saving the page from ${host}`, {
             description: "Check that your Downloads folder has room.",
           });
         }
@@ -1713,10 +1713,10 @@ function WindowShell({
       // opens in no version.
       linkNotOpened: (unknownNoun) => {
         if (!unknownNoun || !isUpdateOnItsWay(updateStatus)) {
-          toast("Can’t open this link");
+          toast.error("Can’t open this link");
           return;
         }
-        toast("Can’t open this link", {
+        toast.error("Can’t open this link", {
           action: {
             label: "Check for updates",
             onClick: () => {

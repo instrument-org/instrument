@@ -808,7 +808,9 @@ export function FilesScreen({
     if (file === undefined) {
       return;
     }
-    toast(`Can’t find that version of “${segmentsOf(file).at(-1) ?? file}”`);
+    toast.error(
+      `Can’t find that version of “${segmentsOf(file).at(-1) ?? file}”`,
+    );
     showFile(file, { replace: true });
   });
   useEffect(() => {

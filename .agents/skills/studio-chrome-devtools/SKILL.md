@@ -77,7 +77,8 @@ A script is statements with every word in scope, `args` for `--args`, and a `ret
 - `shot(file?)`: a picture of the window; returns its path
 - `burst(action, { every, max, dir })`: pictures of the window every `every` ms (50) while action runs; returns their paths
 - `keyboard()`: what has the keyboard, as `role "name": "value"`, or null
-- `state()`: what is on screen, as text: groups, tabs, the dialog or menu in front, toasts, and the screen's outline
+- `state()`: what is on screen, as text: groups, tabs, the dialog or menu in front, toasts, what the app opened outside itself since the last state(), and the screen's outline
+- `opened()`: what the app opened outside itself this run (a link in the system browser, a file in its app, a folder in Finder), each { kind: "external" | "path" | "reveal", target }; a run held off screen keeps them rather than opening them
 - `theme("dark" | "light" | "system")`
 - `size(width, height)`: sizes the window's content, which keeps its place off screen
 - `goto(address, { newTab })`: opens an app address (/chats, instrument://settings) in the tab up
@@ -319,7 +320,7 @@ The words handle these, so they matter for a module or a single command:
 - `element.click()` from an evaluated script misses handlers on an ancestor and every Radix menu, popover and select (they open on `pointerdown`), and returns normally either way. Use real input.
 - Keys sent over CDP never reach `before-input-event` or the menu bar, so Cmd+T, Cmd+W and the other main-process chords do nothing that way. `press` sends them through the window (`webContents.sendInputEvent`) and falls back to the menu item the chord belongs to.
 - Mouse events sent to the app's page do not reach a `<webview>` guest; `page()` drives the guest on its own CDP target.
-- A native menu or dialog (a context menu, the folder picker, a message box) is held in main for a driven instance, and `menu(…)` and `dialog` answer it.
+- A native menu or dialog (a context menu, the folder picker, a message box, a download's Save As) is held in main for a driven instance, and `menu(…)` and `dialog` answer it. A link, file or folder the app would open outside itself (system browser, Finder, another app) is kept rather than opened, and `opened()` and `state()` show it.
 - A side with one tab draws no tab strip, so `tab(name)` finds nothing there; `tab()` still means the tab up.
 - `use-stick-to-bottom` releases auto-follow on `wheel`, so assigning `scrollTop` is overridden immediately.
 - After a main-process edit, stop and boot again: a booted instance keeps main at the bytes it started with (`--hot` for one that should reload).

@@ -159,7 +159,9 @@ export function createWords(app, config = {}) {
   // --- what is on screen ---------------------------------------------
 
   const held = () =>
-    rpc("debug.drive.held").catch(() => ({ dialogs: [], menu: null }));
+    rpc("debug.drive.held").catch(() => ({ dialogs: [], menu: null, opened: [] }));
+  /** How many of the run's kept opens a state() has already shown. */
+  let openedShown = 0;
 
   const focusLine = async (index) => {
     const focused = [...index.byId.values()].find(
@@ -1488,11 +1490,19 @@ export function createWords(app, config = {}) {
     return `${describeNode(index, focused)}${value}`;
   };
 
-  /** @word state(): what is on screen, as text: groups, tabs, the dialog or menu in front, toasts, and the screen's outline */
+  /** @word state(): what is on screen, as text: groups, tabs, the dialog or menu in front, toasts, what the app opened outside itself since the last state(), and the screen's outline */
   const state = async () => {
     const settled = await settle();
-    return (await describeScreen({ busy: settled?.busy })).text;
+    const [{ text }, native] = await Promise.all([describeScreen({ busy: settled?.busy }), held()]);
+    const opened = (native.opened ?? []).slice(openedShown);
+    openedShown += opened.length;
+    return opened.length === 0
+      ? text
+      : [...opened.map(({ kind, target }) => `opened (held): ${kind} ${target}`), text].join("\n");
   };
+
+  /** @word opened(): what the app opened outside itself this run (a link in the system browser, a file in its app, a folder in Finder), each { kind: "external" | "path" | "reveal", target }; a run held off screen keeps them rather than opening them */
+  const opened = async () => (await held()).opened ?? [];
 
   /** @word theme("dark" | "light" | "system") */
   const theme = (name) =>
@@ -1638,6 +1648,7 @@ export function createWords(app, config = {}) {
     menu: menuWord,
     model,
     omnibar,
+    opened,
     page: () => pageWord(),
     paste: pasteWord,
     press: pressWord,

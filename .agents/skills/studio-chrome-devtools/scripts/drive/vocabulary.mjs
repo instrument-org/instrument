@@ -37,6 +37,7 @@ export const WORD_NAMES = [
   "menu",
   "model",
   "omnibar",
+  "opened",
   "page",
   "paste",
   "press",

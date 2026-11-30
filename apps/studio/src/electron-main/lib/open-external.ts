@@ -4,6 +4,8 @@ import { settingsLinkSchemeOf } from "@/shared/settings-links";
 import { shell } from "electron";
 import { exec, spawn } from "node:child_process";
 import os from "node:os";
+
+import { opensHeld } from "./held-opens";
 import { promisify } from "node:util";
 
 const execAsync = promisify(exec);
@@ -48,6 +50,10 @@ export async function openExternal(url: string): Promise<boolean> {
       new Error("Invalid URL format in openExternal", { cause: error }),
     );
     return false;
+  }
+
+  if (opensHeld("external", url)) {
+    return true;
   }
 
   if (os.platform() === "linux") {

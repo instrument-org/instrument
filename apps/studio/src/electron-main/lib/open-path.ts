@@ -3,6 +3,8 @@ import { execFile } from "node:child_process";
 import os from "node:os";
 import { promisify } from "node:util";
 
+import { opensHeld } from "./held-opens";
+
 const execFileAsync = promisify(execFile);
 
 /**
@@ -20,6 +22,9 @@ export async function openPathOnComputer(
   target: string,
   { appPath }: { appPath?: null | string } = {},
 ): Promise<string> {
+  if (opensHeld("path", target)) {
+    return "";
+  }
   if (os.platform() !== "darwin") {
     // oxlint-disable-next-line studio/no-shell-open-path -- the one sanctioned call, off macOS
     return shell.openPath(target);

@@ -11,9 +11,12 @@ import {
   type OpenDialogReturnValue,
   type SaveDialogOptions,
   type SaveDialogReturnValue,
+  shell,
   type WebContents,
   webContents,
 } from "electron";
+
+import { holdOpensWith, type OpenKind } from "../lib/held-opens";
 
 import { isDrivenInstance, keepsOffScreen } from "./on-screen";
 
@@ -22,7 +25,10 @@ import { isDrivenInstance, keepsOffScreen } from "./on-screen";
  * and its dialogs. Nobody is looking, nothing over CDP reaches either, and
  * one put up would stand in front of whatever the person at the machine is
  * doing, so each is held here until the driving script answers it
- * (`debug.drive`). An instance on screen draws them as any run does.
+ * (`debug.drive`). The same goes for what the app would open outside itself
+ * (a link in the system browser, a file in its app, a folder in Finder),
+ * which would come to the front: each is recorded for the script to read
+ * instead. An instance on screen draws and opens them as any run does.
  */
 
 /** A menu row as a script reads it. */
@@ -54,7 +60,15 @@ type DialogAnswer =
   | { paths: string[] }
   | "cancel";
 
+/** Something the app would have opened outside itself, kept for the script. */
+export interface HeldOpen {
+  kind: OpenKind;
+  target: string;
+}
+
 let heldMenu: HeldMenu | undefined;
+/** Every open this run kept, oldest first. */
+const heldOpens: HeldOpen[] = [];
 const heldDialogs: {
   answer: (answer: DialogAnswer) => void;
   shown: HeldDialog;
@@ -148,6 +162,24 @@ export function holdNativeForDriving() {
       : { canceled: true, filePath: "" };
   };
 
+  const holdOpen = (kind: OpenKind, target: string) => {
+    if (!keepsOffScreen()) {
+      return false;
+    }
+    heldOpens.push({ kind, target });
+    return true;
+  };
+  holdOpensWith(holdOpen);
+  const openExternal = shell.openExternal.bind(shell);
+  const showItemInFolder = shell.showItemInFolder.bind(shell);
+  shell.openExternal = (url, options) =>
+    holdOpen("external", url) ? Promise.resolve() : openExternal(url, options);
+  shell.showItemInFolder = (target) => {
+    if (!holdOpen("reveal", target)) {
+      showItemInFolder(target);
+    }
+  };
+
   // The menu bar's items act on the focused window, and no window held off
   // screen ever is.
   const getFocusedWindow = BrowserWindow.getFocusedWindow.bind(BrowserWindow);
@@ -188,14 +220,16 @@ function hold(dialogShown: Omit<HeldDialog, "id">) {
   });
 }
 
-/** What is held right now: the menu up, and the dialogs, oldest first. */
+/** What is held right now: the menu up, the dialogs, and every open kept, oldest first. */
 export function heldNative(): {
   dialogs: HeldDialog[];
   menu: MenuRow[] | null;
+  opened: HeldOpen[];
 } {
   return {
     dialogs: heldDialogs.map(({ shown }) => shown),
     menu: heldMenu ? rowsOf(heldMenu.menu) : null,
+    opened: [...heldOpens],
   };
 }
 

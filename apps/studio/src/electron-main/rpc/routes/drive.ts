@@ -53,6 +53,12 @@ const held = driven
     z.object({
       dialogs: z.array(HeldDialogSchema),
       menu: z.array(MenuRowSchema).nullable(),
+      opened: z.array(
+        z.object({
+          kind: z.enum(["external", "path", "reveal"]),
+          target: z.string(),
+        }),
+      ),
     }),
   )
   .handler(() => heldNative());

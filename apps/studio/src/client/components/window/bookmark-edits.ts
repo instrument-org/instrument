@@ -19,7 +19,7 @@ export function useBookmarkEdits() {
   return {
     remove: (bookmark: Bookmark) => {
       void applyBookmarkOps([{ id: bookmark.id, type: "remove" }]);
-      toast("Removed from Bookmarks", {
+      toast(`Deleted “${bookmarkName(bookmark)}”`, {
         action: {
           label: UNDO_LABEL,
           // Back where it was, by the order it had.
@@ -27,7 +27,6 @@ export function useBookmarkEdits() {
             void applyBookmarkOps([{ bookmark, type: "add" }]);
           },
         },
-        description: bookmarkName(bookmark),
       });
     },
     rename: (bookmark: Bookmark, title: string) => {

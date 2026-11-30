@@ -25,6 +25,7 @@ import { bindAppWindowChords } from "@/electron-main/menus/app-window";
 import { bindShortcutAccelerators } from "@/electron-main/menus/shortcuts";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
+  chatGroupNoWindowLists,
   forgetWindowKeptState,
   getKeptState,
   getWindowKeptState,
@@ -32,6 +33,7 @@ import {
   keptGroupNames,
   KeptTabGroupSchema,
   listCarriedGroup,
+  PHONE_CHATS_KEY,
   setKeptState,
   setWindowKeptState,
   tellWindowKeptState,
@@ -86,10 +88,7 @@ import {
   nameAppWindow,
 } from "@/electron-main/windows/app-window-ids";
 import { askBeforeClosing } from "@/electron-main/windows/ask-before-closing";
-import {
-  createPhoneChatGroups,
-  PHONE_CHATS_KEY,
-} from "@/electron-main/windows/phone-chat-groups";
+import { createPhoneChatGroups } from "@/electron-main/windows/phone-chat-groups";
 import { showWhenReady } from "@/electron-main/windows/show-when-ready";
 import { isStepsWindow } from "@/electron-main/windows/steps-window";
 import {
@@ -266,7 +265,12 @@ const phoneChatGroups = createPhoneChatGroups({
     if (!window) {
       return undefined;
     }
-    commandWindow(window, { chat, type: "listChat" });
+    const group = chatGroupNoWindowLists(chat);
+    commandWindow(window, {
+      chat,
+      ...(group === undefined ? {} : { group }),
+      type: "listChat",
+    });
     return window.webContents.id;
   },
   keep: (chats) => {
@@ -282,6 +286,14 @@ export function phoneChatListed(chat: ChatId) {
 
 /** Lists a chat sent from a phone in a window's sidebar (`createPhoneChatGroups`). */
 export function listChatFromPhone(chat: ChatId) {
+  phoneChatGroups.add(chat);
+}
+
+/**
+ * Lists in the next window's sidebar the tab group the app gave a chat with
+ * no window open, as a chat sent from a phone is (`createPhoneChatGroups`).
+ */
+export function listChatGroupInNextWindow(chat: ChatId) {
   phoneChatGroups.add(chat);
 }
 

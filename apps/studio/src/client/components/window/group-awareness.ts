@@ -10,15 +10,13 @@ import {
 
 import { computerTabOf } from "./file-tabs";
 import { joinHostPath } from "./host-path";
-import { type ScreenNames } from "./screen-presentation";
 import { agentIdOf } from "./tab-history";
-import { tabTitle } from "./tab-title";
 import { matchScreen } from "./window-href";
 import { type useWindowTabs } from "./window-tabs";
 
-/** What a chat's tab group is read from: the window's tabs and how each group lays them out. */
+/** What a chat's tab group is read from: the window's tabs, how each group lays them out, and what each tab is called (`tabTitle`). */
 export interface GroupAwarenessWindow {
-  names: ScreenNames;
+  titleOf: (tab: WindowTab) => string;
   windowTabs: Pick<
     ReturnType<typeof useWindowTabs>,
     "allTabs" | "groupOnScreen" | "layoutOf"
@@ -97,10 +95,10 @@ export function groupLayoutFor(
  * by the one id it has for its whole life (`agentIdOf`).
  */
 export function describedTab(
-  { names }: GroupAwarenessWindow,
+  { titleOf }: GroupAwarenessWindow,
   tab: WindowTab,
 ): LayoutTab {
-  const title = tabTitle(tab, names);
+  const title = titleOf(tab);
   const id = agentIdOf(tab);
   if (tab.kind === "page") {
     const filePath = hostPathOfFileUrl(tab.url);

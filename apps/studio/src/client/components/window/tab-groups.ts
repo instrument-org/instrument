@@ -1095,9 +1095,17 @@ export function useTabGroupActions() {
    * Lists a chat nobody asked to look at (one a phone started on this
    * computer) as a group of its own at the top of the list, outside any
    * project, with the group up left up. Nothing for a chat with a tab in any
-   * group, here or in another window.
+   * group, here or in another window, but the group the app gave it with no
+   * window open (`given`), which no window lists and this one does.
    */
-  const listChat = (chat: ChatId) => {
+  const listChat = (chat: ChatId, given?: string) => {
+    if (
+      given !== undefined &&
+      tabsIn(store.get(windowTabsAtom), given).length > 0
+    ) {
+      setListed((list) => listedWith(list, given));
+      return;
+    }
     const isOpen = store
       .get(windowTabsAtom)
       .tabs.some((tab) => tab.group !== undefined && chatOfTab(tab) === chat);

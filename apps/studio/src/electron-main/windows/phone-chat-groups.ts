@@ -1,9 +1,6 @@
 import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/electron";
 import { z } from "zod";
 
-/** The key the chats waiting for a window's sidebar are kept under, in `layout`. */
-export const PHONE_CHATS_KEY = "phone-chats.v1";
-
 /**
  * Gives a chat the person started from a phone a tab group on the computer
  * that sent it, so it is in the sidebar when they come back. The window last
@@ -11,6 +8,8 @@ export const PHONE_CHATS_KEY = "phone-chats.v1";
  * group up unchanged. The chat is kept until that window says it did, so one
  * sent with every window closed, or just before a quit, is listed by the
  * next window to open. A window lists a chat once, however often it is asked.
+ * A chat whose agent opened a page with no window open waits here too, with
+ * the tab group the app gave it, which the window lists as it is.
  */
 export function createPhoneChatGroups({
   ask,

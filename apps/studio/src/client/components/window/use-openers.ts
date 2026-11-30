@@ -1,10 +1,6 @@
 import { ownerOfHostGroup } from "@/shared/kept-state";
-import {
-  addToAllBookmarks,
-  bookmarkListing,
-  changeBookmarks,
-  listedBookmark,
-} from "@/client/bookmarks/actions";
+import { addToAllBookmarks, changeBookmarks } from "@/client/bookmarks/actions";
+import { bookmarkListing, listedBookmark } from "@/client/bookmarks/listing";
 import { bookmarkChangesBetween } from "@/client/bookmarks/agent-changes";
 import {
   askedOfBookmark,
@@ -87,16 +83,9 @@ import {
   pageOpenPlaceOf,
   tabHrefOfAppAddress,
 } from "./agent-opens";
-import {
-  bringsBack,
-  entryText,
-  placeOf as placeOfAction,
-  timelineOf,
-} from "@/client/components/activity/activity-timeline";
 import { type WindowTab } from "@/client/atoms/window";
-import { type OpenTarget } from "@/client/lib/open-target";
 import { osConventions } from "@/client/lib/utils";
-import { instrumentUrlOf, plainGroupName } from "@instrument-org/shared";
+import { plainGroupName } from "@instrument-org/shared";
 import { draftsAtom } from "@/client/drafts/store";
 import { appTabsAtom } from "./app-tabs";
 import { draftTitle } from "./chats";
@@ -112,6 +101,7 @@ import {
 import { describedTab, groupLayoutFor, groupReadOf } from "./group-awareness";
 import { groupTitleOf, leadTabOf, rowSidesOf } from "./group-leads";
 import { readFileTabTitles } from "./file-tab-titles";
+import { historyVisits } from "./history-visits";
 import { tabTitle } from "./tab-title";
 import { computerTabOf } from "./file-tabs";
 import { readWindowLook, windowDraws } from "./window-look";
@@ -1013,34 +1003,12 @@ export function useOpeners({
           rpcClient.actions.list.call({ limit: Math.max(limit, 50), since: 0 }),
         );
     const isComplete = closedOnly || read?.next === null;
-    const actions = read?.actions ?? [];
-    const { entries } = timelineOf({
-      actions: { complete: isComplete, items: actions },
-      requests: { complete: true, items: [] },
-      view: "yours",
+    // No close from before the oldest action read is listed.
+    const { readFrom, visits } = historyVisits({
+      actions: read?.actions ?? [],
+      isComplete,
+      trash: osConventions().trash,
     });
-    const words = { trash: osConventions().trash };
-    const visits = entries.filter(bringsBack).map((entry) => {
-      const target =
-        entry.kind === "action" ? placeOfAction(entry.action) : undefined;
-      const address = target === undefined ? undefined : addressOf(target);
-      return {
-        ...(address === undefined ? {} : { address }),
-        at: entry.at,
-        ...entryText(entry, {
-          isMixed: false,
-          modelName: () => "",
-          words,
-        }),
-        id: entry.id,
-        kind: "visit" as const,
-      };
-    });
-    // Past the oldest action read there may be others not read yet, so no
-    // close from before it is listed.
-    const readFrom = isComplete
-      ? -Infinity
-      : Math.min(...actions.map((action) => Date.parse(action.at)));
     return [...closed.filter(({ at }) => at >= readFrom), ...visits]
       .toSorted((a, b) => b.at - a.at)
       .slice(0, limit);
@@ -1153,7 +1121,7 @@ export function useOpeners({
         ...(window.isThisWindow ? { isThisWindow: true } : {}),
         groups: pinnedFirst(listed.filter(hasTabs)).map((group) => {
           const { isShown: _shownHere, ...layout } = groupLayoutFor(
-            { names, windowTabs },
+            { titleOf: (tab: WindowTab) => tabTitle(tab, names), windowTabs },
             group,
             chatTab,
           );
@@ -1315,7 +1283,10 @@ export function useOpeners({
     if (up === undefined) {
       return undefined;
     }
-    const tab = describedTab({ names, windowTabs }, up);
+    const tab = describedTab(
+      { titleOf: (tab: WindowTab) => tabTitle(tab, names), windowTabs },
+      up,
+    );
     const root =
       up.kind === "screen" ? computerTabOf(up.href)?.root : undefined;
     return { ...(root === undefined ? {} : { root }), tab };
@@ -1625,7 +1596,7 @@ export function useOpeners({
               ];
         }),
         read: groupReadOf(
-          { names, windowTabs },
+          { titleOf: (tab: WindowTab) => tabTitle(tab, names), windowTabs },
           group,
           own?.group === group ? own.id : undefined,
         ),
@@ -1695,7 +1666,15 @@ export function useOpeners({
         const named = agentIdOf(tab);
         if (pageId === undefined) {
           return {
-            error: notAPageToRead(describedTab({ names, windowTabs }, tab)),
+            error: notAPageToRead(
+              describedTab(
+                {
+                  titleOf: (tab: WindowTab) => tabTitle(tab, names),
+                  windowTabs,
+                },
+                tab,
+              ),
+            ),
           };
         }
         const text = await browser?.readPageText(pageId);
@@ -1999,21 +1978,6 @@ type ActAnswer = Omit<WindowTabAnswer, "requestId"> & { made?: string };
 /** An answer's page an agent drives, by the page's id, where there is one. */
 function withTarget(page: string | undefined) {
   return page === undefined ? {} : { targetId: page };
-}
-
-/** Where a place History lists is, as the agent names it: a page's URL, a file's or folder's path, an app address. */
-function addressOf(target: OpenTarget): string | undefined {
-  if (target.kind === "page") {
-    return target.url;
-  }
-  if (target.kind === "path") {
-    return target.path;
-  }
-  const screen = matchScreen(target.href);
-  if (screen.kind === "computer") {
-    return screen.file ?? screen.path;
-  }
-  return instrumentUrlOf(target.href);
 }
 
 /** Says a chat's address named none of the chats here. */

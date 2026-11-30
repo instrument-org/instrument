@@ -447,6 +447,30 @@ describe("a chat a phone started on this computer", () => {
     });
     expect(store.get(windowTabGroupsAtom)).toEqual([GROUP]);
   });
+
+  it("lists the group the chat was given with no window open as it is", () => {
+    const { actions, seed, store, tabsAt } = windowWithGroup();
+    act(() => {
+      seed({
+        activeByGroup: { [GROUP]: CHAT_TAB },
+        groups: {},
+        tabs: [
+          { group: GROUP, href: "/chats", id: CHAT_TAB, kind: "screen" },
+          {
+            group: "group:given",
+            href: `/chats/${CHAT}`,
+            id: "tab_given",
+            kind: "screen",
+          },
+        ],
+      });
+    });
+    act(() => {
+      actions().listChat(CHAT, "group:given");
+    });
+    expect(store.get(windowTabGroupsAtom)).toEqual(["group:given", GROUP]);
+    expect(tabsAt(`/chats/${CHAT}`)).toHaveLength(1);
+  });
 });
 
 describe("a group the window comes to stand on", () => {

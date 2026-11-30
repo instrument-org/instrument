@@ -5,6 +5,7 @@ import {
   openAppWindowIds,
 } from "@/electron-main/windows/app-window-ids";
 import { movedFilesAddress } from "@/shared/computer-href";
+import { chatOfAddress } from "@/shared/tab-identity";
 import {
   isKeptFile,
   KEPT_STATE_CHANNEL,
@@ -24,6 +25,9 @@ import path from "node:path";
 import { z } from "zod";
 
 import { logger } from "../../lib/electron-logger";
+
+/** The key the chats waiting for a window's sidebar are kept under, in `layout` (`createPhoneChatGroups`). */
+export const PHONE_CHATS_KEY = "phone-chats.v1";
 
 /** How long writes gather before a file is written: a burst of navigation is one write. */
 const WRITE_DELAY_MS = 250;
@@ -507,11 +511,18 @@ function sweepTabGroups() {
     logger.warn("Kept every tab group, since a kept file could not be read");
     return;
   }
-  const listed = new Set(
-    ids.flatMap(
+  const waiting = chatsWaitingForWindow();
+  const listed = new Set([
+    ...ids.flatMap(
       (id) => keptTabGroupsOf(getWindowKeptState(id, TAB_GROUPS_KEY)) ?? [],
     ),
-  );
+    // A chat's group waiting for the next window to list it.
+    ...keptGroupedTabs().flatMap((tab) =>
+      tab.href !== undefined && waiting.includes(chatOfAddress(tab.href) ?? "")
+        ? [tab.group]
+        : [],
+    ),
+  ]);
   const gone = unlistedTabGroups(getStore().snapshot().groups ?? {}, listed);
   for (const key of gone) {
     getStore().set("groups", key, undefined);
@@ -686,6 +697,54 @@ export function listCarriedGroup(
 /** The chat whose agent opened a tab, by the tab's id; undefined for one the person opened. */
 export function keptOpenerOfTab(tabId: string): string | undefined {
   return keptGroupedTabs().find((tab) => tab.id === tabId)?.openedBy;
+}
+
+/** The chats kept for the next window to list in its sidebar (`createPhoneChatGroups`). */
+function chatsWaitingForWindow(): string[] {
+  return (
+    z.array(z.string()).safeParse(getStore().get("layout", PHONE_CHATS_KEY))
+      .data ?? []
+  );
+}
+
+/** Whether any window lists a tab group, open or closed to come back. */
+function isListedByAnyWindow(group: string) {
+  return everyWindowId().some(
+    (id) =>
+      keptTabGroupsOf(getWindowKeptState(id, TAB_GROUPS_KEY))?.includes(
+        group,
+      ) === true,
+  );
+}
+
+/**
+ * The tab group of a chat's that no window lists, open or closed, which the
+ * app gave it with no window open; the next window lists it.
+ */
+export function chatGroupNoWindowLists(chat: string): string | undefined {
+  return keptGroupedTabs().find(
+    (tab) =>
+      tab.href !== undefined &&
+      chatOfAddress(tab.href) === chat &&
+      !isListedByAnyWindow(tab.group),
+  )?.group;
+}
+
+/**
+ * Whether a tab group waits for the next window to list it: no window lists
+ * it, and it has a tab of a chat kept for that window.
+ */
+export function isGroupWaitingForWindow(group: string): boolean {
+  const waiting = chatsWaitingForWindow();
+  return (
+    !isListedByAnyWindow(group) &&
+    keptGroupedTabs().some(
+      (tab) =>
+        tab.group === group &&
+        tab.href !== undefined &&
+        waiting.includes(chatOfAddress(tab.href) ?? ""),
+    )
+  );
 }
 
 /** Writes what is still waiting, at once. The quit calls it on its way out. */

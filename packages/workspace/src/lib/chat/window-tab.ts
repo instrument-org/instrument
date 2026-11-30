@@ -40,7 +40,7 @@ export async function askWindow({
   window?: number | undefined;
 }): Promise<undefined | WindowTabAnswer> {
   const requestId = ulid();
-  const answered = getWorkspaceConfig().answerTabAsk?.({
+  const answered = await getWorkspaceConfig().answerTabAsk?.({
     action,
     ...(group ? { chatId: group } : {}),
   });

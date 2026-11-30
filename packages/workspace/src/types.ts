@@ -306,7 +306,10 @@ export interface WorkspaceConfig {
    */
   answerTabAsk?: (
     request: Omit<WindowTabRequest, "requestId">,
-  ) => Omit<WindowTabAnswer, "requestId"> | undefined;
+  ) =>
+    | Omit<WindowTabAnswer, "requestId">
+    | Promise<Omit<WindowTabAnswer, "requestId"> | undefined>
+    | undefined;
   /** Takes the picture of a window `instrument window look` shows the agent. Absent where there is no window to take one of. */
   windowCamera?: WindowCamera;
   /**

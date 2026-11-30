@@ -17,7 +17,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
 
-import { agentPageOpen } from "./agent-page-opens";
+import { agentPageOpen, chatGroupGiven } from "./agent-page-opens";
 import { agentTabClose } from "./agent-tab-closes";
 import { changesOfAsk, tabMembersIn } from "./tab-service";
 
@@ -30,7 +30,9 @@ import { changesOfAsk, tabMembersIn } from "./tab-service";
  * main is `changesOfAsk` over the kept members as `serve-tab-asks.ts` runs it.
  * The agent also opens pages beside its chat's tab and gives a page it made
  * its tab, each as main answers it (`agentPageOpen`), then marked as its own,
- * and closes tabs and groups as main makes the close (`agentTabClose`), which
+ * with no window open as well, where a chat with no tab is given a group of
+ * its own (`chatGroupGiven`), and closes tabs and groups as main makes the
+ * close (`agentTabClose`), which
  * a window with nothing of its own on the way must hear of while it still
  * shows what closed.
  */
@@ -77,12 +79,21 @@ type Asking = typeof commandArb extends fc.Arbitrary<infer T> ? T : never;
 const CHAT = "chat-a" as ChatId;
 
 /** What the agent asks that main answers itself, by the kind of the ask. */
+/** A chat with no tab at the start, which with no window open is given a group of its own. */
+const CHAT_WITH_NO_TAB = "chat-b" as ChatId;
+
 const agentAskArb = fc.oneof(
   fc.record({
+    chat: fc.constantFrom(CHAT, CHAT_WITH_NO_TAB),
+    isWindowOpen: fc.boolean(),
     kind: fc.constant("open" as const),
     show: fc.boolean(),
   }),
-  fc.record({ kind: fc.constant("adopt" as const) }),
+  fc.record({
+    chat: fc.constantFrom(CHAT, CHAT_WITH_NO_TAB),
+    isWindowOpen: fc.boolean(),
+    kind: fc.constant("adopt" as const),
+  }),
   fc.record({ kind: fc.constant("close" as const), tab: fc.nat(20) }),
   fc.record({ group: fc.nat(1), kind: fc.constant("closeGroup" as const) }),
 );
@@ -349,6 +360,13 @@ async function play(steps: readonly Step[]) {
     made += 1;
     return `new-${made.toString()}`;
   };
+  // A tab id of an agent's page, the same on every run of a sequence.
+  const freshTabId = () => {
+    made += 1;
+    return StoreId.TabSchema.parse(`tab_${made.toString().padStart(26, "0")}`);
+  };
+  /** The groups given to a chat with no window open. */
+  const given = new Set<string>();
   const tell = (
     asker: undefined | WindowName,
     ask: TabsAsk,
@@ -424,33 +442,58 @@ async function play(steps: readonly Step[]) {
         });
       }
     } else if (step.kind === "agentAsk") {
-      // A tab id of its own, the same on every run of a sequence.
-      made += 1;
-      const id = StoreId.TabSchema.parse(
-        `tab_${made.toString().padStart(26, "0")}`,
-      );
-      const open = agentPageOpen(
-        joinTabGroups(main.members(undefined)).tabs,
-        () => true,
-        {
-          action:
-            step.ask.kind === "open"
-              ? {
-                  kind: "open",
-                  show: step.ask.show,
-                  target: { kind: "page", url: "https://example.com/" },
-                }
-              : { kind: "adopt", tabId: id, url: "https://example.com/" },
-          chatId: CHAT,
-        },
-        { id, now: 0 },
-      );
+      const { ask } = step;
+      if (ask.kind === "close" || ask.kind === "closeGroup") {
+        continue;
+      }
+      const { chat, isWindowOpen } = ask;
+      const id = freshTabId();
+      // With no window open, the agent works in the group it was given.
+      const isWorkedIn = isWindowOpen
+        ? () => true
+        : (group: string) => given.has(group);
+      const request = {
+        action:
+          ask.kind === "open"
+            ? {
+                kind: "open" as const,
+                show: ask.show,
+                target: { kind: "page" as const, url: "https://example.com/" },
+              }
+            : {
+                kind: "adopt" as const,
+                tabId: id,
+                url: "https://example.com/",
+              },
+        chatId: chat,
+      };
+      const placeOpen = () =>
+        agentPageOpen(
+          joinTabGroups(main.members(undefined)).tabs,
+          isWorkedIn,
+          request,
+          { id, now: 0 },
+        );
+      let open = placeOpen();
+      if (!isWindowOpen && open && "error" in open) {
+        const group = `group:given-${fresh()}`;
+        const giving = chatGroupGiven(
+          joinTabGroups(main.members(undefined)).tabs,
+          chat,
+          { group, id: freshTabId() },
+        );
+        if (giving !== undefined) {
+          tell(undefined, { command: giving, id: `agent-${fresh()}` });
+          given.add(group);
+          open = placeOpen();
+        }
+      }
       if (open !== undefined && !("error" in open)) {
         if (open.command !== undefined) {
           tell(undefined, { command: open.command, id: `agent-${fresh()}` });
         }
         tell(undefined, {
-          command: { args: [open.id, CHAT], op: "markOpenedBy" },
+          command: { args: [open.id, chat], op: "markOpenedBy" },
           id: `agent-${fresh()}`,
         });
       }

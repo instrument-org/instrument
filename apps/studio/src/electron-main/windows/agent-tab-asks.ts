@@ -1,17 +1,29 @@
 import { agentIdOf } from "@/client/components/window/tab-history";
 import { joinTabGroups } from "@/client/components/window/tab-members";
 import { type TabOpValue } from "@/client/components/window/tab-ops";
+import { newGroupKey } from "@/client/components/window/window-href";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
-import { agentPageOpen } from "@/electron-main/stores/workspace/agent-page-opens";
+import {
+  agentPageOpen,
+  chatGroupGiven,
+} from "@/electron-main/stores/workspace/agent-page-opens";
 import { agentTabClose } from "@/electron-main/stores/workspace/agent-tab-closes";
-import { keptTabsOf } from "@/electron-main/stores/workspace/kept-state";
+import {
+  isGroupWaitingForWindow,
+  keptTabsOf,
+} from "@/electron-main/stores/workspace/kept-state";
 import { askTabsInMain } from "@/electron-main/stores/workspace/serve-tab-asks";
 import { makeTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 import { tabMembersIn } from "@/electron-main/stores/workspace/tab-service";
 import {
+  NO_WINDOW_OPEN,
+  readWithNoWindow,
+} from "@/electron-main/windows/agent-tab-reads";
+import {
   getAppWindows,
   hostWindowForGroup,
   isListedOpen,
+  listChatGroupInNextWindow,
 } from "@/electron-main/windows/app-window";
 import {
   parseBrowserTargetId,
@@ -29,18 +41,34 @@ import { BrowserWindow, webContents } from "electron";
  * makes each page's guest, in the window it picks (`hostWindowForGroup`).
  * Undefined for every other ask, which a window answers (`askWindow`), as it
  * does a page opened into a group the agent named and a file's page, which is
- * that window's own. With no window open there is none to mount a page in,
- * so main answers only the closes.
+ * that window's own.
+ *
+ * With no window open, main answers every ask: what an agent reads from what
+ * it keeps (`readWithNoWindow`), and what needs a window on screen with why
+ * it did nothing. A chat with no tab in any group is given a group of its own
+ * for its pages, which the next window lists (`chatGroupGiven`), and a page
+ * waits for a window to show it before it loads.
  */
-export function answerAgentTabAsk(
+export async function answerAgentTabAsk(
   request: Omit<WindowTabRequest, "requestId">,
+): Promise<Omit<WindowTabAnswer, "requestId"> | undefined> {
+  if (getAppWindows().length > 0) {
+    return answerInMain(request, { isWindowOpen: true });
+  }
+  return (
+    (await readWithNoWindow(keptGroups(), isWorkedIn, request)) ??
+    answerInMain(request, { isWindowOpen: false }) ?? { error: NO_WINDOW_OPEN }
+  );
+}
+
+/** The asks main answers whether or not a window is open (`answerAgentTabAsk`). */
+function answerInMain(
+  request: Omit<WindowTabRequest, "requestId">,
+  { isWindowOpen }: { isWindowOpen: boolean },
 ): Omit<WindowTabAnswer, "requestId"> | undefined {
   const { action, chatId: chat } = request;
   if (action.kind === "close" || action.kind === "closeGroup") {
     return closeForAgent(request);
-  }
-  if (getAppWindows().length === 0) {
-    return undefined;
   }
   if (action.kind === "restore") {
     const tab = namedTab(action.tabId);
@@ -60,10 +88,21 @@ export function answerAgentTabAsk(
     );
     return { tabId: agentIdOf(tab), targetId: tab.id };
   }
-  const open = agentPageOpen(keptGroupsTabs(), isListedOpen, request, {
-    id: StoreId.newTabId(),
-    now: Date.now(),
-  });
+  const made = { id: StoreId.newTabId(), now: Date.now() };
+  const placeOpen = () =>
+    agentPageOpen(keptGroupsTabs(), isWorkedIn, request, made);
+  let open = placeOpen();
+  if (!isWindowOpen && chat !== undefined && open && "error" in open) {
+    const given = chatGroupGiven(keptGroupsTabs(), chat, {
+      group: newGroupKey(),
+      id: StoreId.newTabId(),
+    });
+    if (given !== undefined) {
+      askTabsInMain(given);
+      listChatGroupInNextWindow(chat);
+      open = placeOpen();
+    }
+  }
   if (open === undefined || "error" in open) {
     return open;
   }
@@ -72,9 +111,11 @@ export function answerAgentTabAsk(
   let behind: boolean | undefined;
   if (command !== undefined) {
     const host = hostWindowForGroup(group, chat);
+    // With no window to mount it in, the page loads once one shows it.
+    const { guest: _none, ...withNoGuest } = command;
     const placed = askTabsInMain(
       {
-        ...command,
+        ...(host === undefined ? withNoGuest : command),
         // A page the agent asked to show sounds as one the person opened
         // from a window with focus does.
         ...(command.guest !== undefined &&
@@ -131,6 +172,14 @@ function closeForAgent(request: Omit<WindowTabRequest, "requestId">) {
     );
   });
   return answer;
+}
+
+/**
+ * Whether a chat's agent works in a tab group: one an open window lists, or
+ * one the app gave a chat with no window open, which the next window lists.
+ */
+function isWorkedIn(group: string) {
+  return isListedOpen(group) || isGroupWaitingForWindow(group);
 }
 
 /** The groups every window shares, as main keeps them. */

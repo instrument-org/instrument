@@ -1,6 +1,8 @@
 import { type WindowTab } from "@/client/atoms/window";
 import { agentChatTabOf } from "@/client/components/window/agent-opens";
 import { type TabCommand } from "@/client/components/window/tab-ops";
+import { chatHref } from "@/client/components/window/window-href";
+import { chatOfAddress } from "@/shared/tab-identity";
 import { workingTabOf } from "@/shared/working-tab";
 import {
   type ChatId,
@@ -101,4 +103,34 @@ export function agentPageOpen(
     };
   }
   return undefined;
+}
+
+/**
+ * The change that gives a chat a tab group of its own with no window open,
+ * for the pages its agent opens: the chat's tab in a new group, as a chat
+ * sent from a phone gets one, outside any project. None for a chat with a
+ * tab in any group, which keeps the place it has.
+ */
+export function chatGroupGiven(
+  tabs: readonly WindowTab[],
+  chat: ChatId,
+  made: { group: string; id: StoreId.Tab },
+): TabCommand | undefined {
+  if (
+    tabs.some(
+      (tab) =>
+        tab.group !== undefined &&
+        tab.kind === "screen" &&
+        chatOfAddress(tab.href) === chat,
+    )
+  ) {
+    return undefined;
+  }
+  return {
+    args: [
+      { group: made.group, href: chatHref(chat), id: made.id, kind: "screen" },
+      { group: made.group, select: true },
+    ],
+    op: "openInGroup",
+  };
 }

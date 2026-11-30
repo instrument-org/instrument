@@ -1,4 +1,5 @@
 import path from "node:path";
+import { pageTextOf, READ_PAGE_TEXT } from "@instrument-org/shared/page-text";
 import {
   historyStandingOn,
   wholeHistory,
@@ -284,6 +285,9 @@ export interface BrowserViewManager {
   // Let a guest play sound, as a page the person opened from the window
   // does (every guest starts muted).
   allowSound: (targetId: BrowserTargetId) => void;
+  // The text of a guest's page as the person sees it, as a window reads it
+  // for an agent; undefined for a guest that is not up or did not answer.
+  readPageText: (targetId: BrowserTargetId) => Promise<string | undefined>;
   // Which pages the tabs keep only as a step of a tab's history, every
   // window's; one of them making sound is closed (`put-away-sound.ts`).
   setGuestsPutAway: (targetIds: readonly BrowserTargetId[]) => void;
@@ -2074,6 +2078,17 @@ function createBrowserViewManager(): BrowserViewManager {
       if (guest) {
         guest.setAudioMuted(false);
         pageMediaChanged();
+      }
+    },
+    readPageText: async (targetId) => {
+      const guest = liveGuestOf(targetId);
+      if (!guest) {
+        return undefined;
+      }
+      try {
+        return pageTextOf(await guest.executeJavaScript(READ_PAGE_TEXT));
+      } catch {
+        return undefined;
       }
     },
     setGuestsPutAway: (targetIds) => {

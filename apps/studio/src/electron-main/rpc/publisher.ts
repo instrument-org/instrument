@@ -256,8 +256,12 @@ export type WindowCommand =
   | "closeSplit"
   | "closeGroup"
   | AppWindowAsk
-  /** A chat a phone started here: into a tab group behind the one up, and say so (`window.phoneChatListed`). */
-  | { chat: ChatId; type: "listChat" }
+  /**
+   * A chat a phone started here, or given its tab group with no window open
+   * (`group`): into a tab group behind the one up, and say so
+   * (`window.phoneChatListed`).
+   */
+  | { chat: ChatId; group?: string; type: "listChat" }
   | { index?: number; tab: Tab; type: "receiveTab" }
   /** A tab group's tab another window let go here, by its strip key, into one of this window's groups. */
   | { key: string; landing: GroupTabLanding; type: "receiveGroupTab" }

@@ -158,8 +158,8 @@ export function useWindowCommands(
     selectGroup: (index: number) => void;
     /** Brings up the tab here showing what another window asked for; false where none does. */
     showTab: (href: string) => boolean;
-    /** A chat a phone started here, into a tab group behind the one up. */
-    listChat: (chat: ChatId) => void;
+    /** A chat a phone started here, or the group it was given with no window open, into a tab group behind the one up. */
+    listChat: (chat: ChatId, group?: string) => void;
     selectRelative: (direction: -1 | 1) => void;
     selectTab: (index: number) => void;
     /** The inbox column put away or brought back. */
@@ -506,7 +506,7 @@ export function useWindowCommands(
             } else if (command.type === "receiveGroupTab") {
               latest.current.receiveGroupTab(command.key, command.landing);
             } else if (command.type === "listChat") {
-              latest.current.listChat(command.chat);
+              latest.current.listChat(command.chat, command.group);
               // Main keeps the chat until it hears this.
               void safe(
                 rpcClient.window.phoneChatListed.call({ chat: command.chat }),

@@ -3,7 +3,7 @@ import { NO_CHAT_TAB } from "@/client/components/window/agent-opens";
 import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
 import { describe, expect, it } from "vitest";
 
-import { agentPageOpen } from "./agent-page-opens";
+import { agentPageOpen, chatGroupGiven } from "./agent-page-opens";
 
 const CHAT = "chat-a" as ChatId;
 const ID = StoreId.TabSchema.parse(`tab_${"1".padStart(26, "0")}`);
@@ -99,5 +99,25 @@ describe("an agent's page as main places it", () => {
         made,
       ),
     ).toEqual({ group: "group:a", id: ID });
+  });
+});
+
+describe("a chat's group given with no window open", () => {
+  it("has the chat's tab, in a group of its own", () => {
+    expect(
+      chatGroupGiven(tabs, "chat-b" as ChatId, { group: "group:c", id: ID }),
+    ).toEqual({
+      args: [
+        { group: "group:c", href: "/chats/chat-b", id: ID, kind: "screen" },
+        { group: "group:c", select: true },
+      ],
+      op: "openInGroup",
+    });
+  });
+
+  it("is none for a chat with a tab in any group", () => {
+    expect(
+      chatGroupGiven(tabs, CHAT, { group: "group:c", id: ID }),
+    ).toBeUndefined();
   });
 });

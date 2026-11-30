@@ -10,6 +10,7 @@ import {
   layoutReadOf,
 } from "./group-awareness";
 import { groupLayoutOf, type WindowTabs } from "./tab-model";
+import { tabTitle } from "./tab-title";
 import { chatHref, newChatHref } from "./window-href";
 
 const CHAT = ChatIdSchema.parse("2026-11-13-prices");
@@ -62,10 +63,11 @@ function windowOf(
     ...over,
   };
   return {
-    names: {
-      appsBySlug: new Map(),
-      chatTitles: new Map([[CHAT, "Help desk prices"]]),
-    },
+    titleOf: (tab) =>
+      tabTitle(tab, {
+        appsBySlug: new Map(),
+        chatTitles: new Map([[CHAT, "Help desk prices"]]),
+      }),
     windowTabs: {
       allTabs: tabs,
       groupOnScreen: GROUP,

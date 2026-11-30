@@ -1532,7 +1532,10 @@ function WindowShell({
   // tab sent from is where the chat's agent works from then on (`chatTab`).
   const layoutNow = (tabId: string) => {
     windowTabs.markPrompted(tabId);
-    return layoutReadOf({ names, windowTabs }, tabId);
+    return layoutReadOf(
+      { titleOf: (tab) => tabTitle(tab, names), windowTabs },
+      tabId,
+    );
   };
   const contexts = useSteadyCallbacks({
     layoutContext: layoutNow,

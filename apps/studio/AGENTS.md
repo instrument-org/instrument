@@ -98,7 +98,7 @@ Browser tests need `pnpm exec playwright install chromium` once, then `pnpm test
 
 After changing how tabs open, move, close or come back, run the two sequence checks: `tab-sequences.test.ts` (its docblock says how) plays thousands of random sequences through the tab model, and `pnpm --filter @instrument-org/studio tabs:drive` plays them through a running app's menus, catching what the model cannot see between it and the screen. A finding prints the command that replays it.
 
-Outside the three projects, `vitest.smoke.config.ts` (`pnpm smoke-test`) runs the packaged-app boot smoke test CI gates releases on, saving screenshots under `smoke-test-screenshots/`.
+Outside the three projects, `vitest.smoke.config.ts` (`pnpm smoke-test`) runs the packaged-app boot smoke test CI gates releases on, saving screenshots under `smoke-test-screenshots/`. It also relaunches the app after a quit and after a hard kill, and checks that its windows, tab groups and tabs come back. `SMOKE_TEST_DIST_DIR=<electron-builder output>` skips the packaging, and `-t "brings back"` runs those cases alone. They put windows up on the screen, so run them on a test host or in CI (`gh workflow run smoke-test.yml`), not on a Mac someone is using.
 
 ## Where things are
 

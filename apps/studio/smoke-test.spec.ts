@@ -4,9 +4,10 @@ import fs from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { type Browser, chromium } from "playwright";
+import { type Browser, chromium, type Page } from "playwright";
 import { noop } from "radashi";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 const SCREENSHOTS_DIR = path.join(process.cwd(), "smoke-test-screenshots");
 
@@ -557,4 +558,414 @@ describe("Studio Smoke Test", () => {
     ).toEqual(expect.any(Number));
     expect(identity.formatVersion).toBeGreaterThan(0);
   });
+
+  // A launch brings back every window that was open, each with its tab groups
+  // and tabs, the one last in front on top (docs/architecture/windows.md).
+  // What it brings back is what the last session wrote: all of it on a quit,
+  // and on a crash whatever reached the disk before it, which the kept state
+  // writes a beat after each change. So each case starts from state seeded on
+  // disk, makes one change in the running app, ends it, and checks the next
+  // launch on the same data shows the change. A crash also leaves one "didn't
+  // close properly" problem for Help (docs/architecture/crashes-and-freezes.md).
+  //
+  // A quit is SIGTERM, the quit the system starts, which tears down as Cmd+Q
+  // does without asking. Nothing outside a Windows process can ask it to quit
+  // short of closing its windows, which records them closed, so Windows runs
+  // the crash alone.
+  for (const ending of ["quitting", "a crash"] as const) {
+    it.skipIf(ending === "quitting" && process.platform === "win32")(
+      `brings back windows, tab groups and tabs after ${ending}`,
+      async () => {
+        const isCrash = ending === "a crash";
+        const userData = await fs.mkdtemp(
+          path.join(tmpdir(), `${APP_EXECUTABLE}-smoke-restore-`),
+        );
+        const keptDir = path.join(userData, "machine", "default", "window");
+        await seedRestoreState(userData);
+        const executablePath = await resolveExecutablePath(distPath);
+        let app: LaunchedApp | undefined;
+        try {
+          app = await launchApp(executablePath, userData);
+          const first = await windowsByGroup(app, 2);
+          await expect
+            .poll(() => lookOf(first.a), { timeout: 30_000 })
+            .toEqual(SEEDED.a.look);
+          await expect
+            .poll(() => lookOf(first.b), { timeout: 30_000 })
+            .toEqual(SEEDED.b.look);
+
+          // The change: another tab up in A, and A in front of B, which came
+          // up in front.
+          await first.a.click(`[data-tab-key="${TABS.page}"]`);
+          await debugRpc(first.a, "window.bringForward");
+          if (isCrash) {
+            // Killed only once both reached the disk, which is what a crash
+            // keeps; what it loses in the beat before is not this test's.
+            await expect
+              .poll(
+                async () => [
+                  (
+                    await readJson(
+                      path.join(keptDir, "window-state.json"),
+                      z.object({ openIds: z.array(z.string()) }),
+                    )
+                  )?.openIds,
+                  (
+                    await readJson(
+                      path.join(keptDir, "groups.json"),
+                      z.record(
+                        z.string(),
+                        z.object({
+                          sides: z.array(z.object({ up: z.string() })),
+                        }),
+                      ),
+                    )
+                  )?.[`tab-groups.v3/${GROUPS.a1}`]?.sides[0]?.up,
+                ],
+                { timeout: 10_000 },
+              )
+              .toEqual([["wb", "app"], TABS.page]);
+          }
+          await endApp(app, isCrash ? "SIGKILL" : "SIGTERM");
+          app = undefined;
+
+          app = await launchApp(executablePath, userData);
+          const second = await windowsByGroup(app, 2);
+          await expect
+            .poll(() => lookOf(second.a), { timeout: 30_000 })
+            .toEqual({ ...SEEDED.a.look, up: TABS.page });
+          await expect
+            .poll(() => lookOf(second.b), { timeout: 30_000 })
+            .toEqual(SEEDED.b.look);
+          // Main's own order of the windows, front first.
+          expect(
+            z
+              .array(
+                z.object({
+                  groups: z.array(z.string()),
+                  shown: z.string().optional(),
+                }),
+              )
+              .parse(await debugRpc(second.a, "window.tabGroupsByWindow"))
+              .map(({ groups, shown }) => ({ groups, shown })),
+          ).toEqual([
+            { groups: [GROUPS.a1, GROUPS.a2], shown: GROUPS.a1 },
+            { groups: [GROUPS.b1], shown: GROUPS.b1 },
+          ]);
+
+          const problems = async () =>
+            (
+              (
+                await readJson(
+                  path.join(userData, "pending-problems.json"),
+                  z.object({
+                    pending: z.array(
+                      z.object({ count: z.number(), title: z.string() }),
+                    ),
+                  }),
+                )
+              )?.pending ?? []
+            ).map(({ count, title }) => ({ count, title }));
+          if (isCrash) {
+            await expect
+              .poll(problems, { timeout: 10_000 })
+              .toEqual([
+                { count: 1, title: "Instrument didn't close properly" },
+              ]);
+          } else {
+            // Recorded as the app is ready, well before a window draws its tabs.
+            expect(await problems()).toEqual([]);
+          }
+          await endApp(app, "SIGTERM");
+          app = undefined;
+        } finally {
+          if (app) {
+            await endApp(app, "SIGKILL").catch(noop);
+          }
+          await fs
+            .rm(userData, {
+              force: true,
+              maxRetries: 10,
+              recursive: true,
+              retryDelay: 200,
+            })
+            .catch(noop);
+        }
+      },
+      120_000,
+    );
+  }
 });
+
+/** Tab group ids, as `newGroupKey` makes them. */
+const GROUPS = {
+  a1: "group:7d1f3c2a-5b6e-4c8d-9a0f-1e2d3c4b5a61",
+  a2: "group:7d1f3c2a-5b6e-4c8d-9a0f-1e2d3c4b5a62",
+  b1: "group:7d1f3c2a-5b6e-4c8d-9a0f-1e2d3c4b5a63",
+};
+
+/** Tab ids, as `newTabId` makes them. */
+const TABS = {
+  apps: "tab_01KB2Q8V4N6X3M0R5T7W9Y1A01",
+  page: "tab_01KB2Q8V4N6X3M0R5T7W9Y1A02",
+  chat: "tab_01KB2Q8V4N6X3M0R5T7W9Y1A03",
+  browser: "tab_01KB2Q8V4N6X3M0R5T7W9Y1A04",
+  appsB: "tab_01KB2Q8V4N6X3M0R5T7W9Y1A05",
+  browserB: "tab_01KB2Q8V4N6X3M0R5T7W9Y1A06",
+};
+
+/**
+ * Two windows as a launch finds them: A (`app`, the first window's id) with
+ * two groups, the first holding a screen, a browser page and a chat; B with
+ * one group of two screens, in front. What each should draw, by its sidebar's
+ * rows, the group up, that group's strip and the tab up in it.
+ */
+const SEEDED = {
+  a: {
+    look: {
+      groupUp: GROUPS.a1,
+      rows: [GROUPS.a1, GROUPS.a2],
+      strip: [TABS.apps, TABS.page, TABS.chat],
+      up: TABS.apps,
+    },
+  },
+  b: {
+    look: {
+      groupUp: GROUPS.b1,
+      rows: [GROUPS.b1],
+      strip: [TABS.appsB, TABS.browserB],
+      up: TABS.browserB,
+    },
+  },
+};
+
+/** Writes the two windows into a userData no launch has opened yet. */
+async function seedRestoreState(userData: string) {
+  const machine = path.join(userData, "machine", "default");
+  const kept = path.join(machine, "window");
+  await fs.mkdir(path.join(kept, "windows"), { recursive: true });
+  const screen = (id: string, href: string) => ({ href, id, kind: "screen" });
+  const group = (tabs: object[], up: string) => ({
+    focused: 0,
+    sides: [{ tabs, up }],
+  });
+  // A window's own tab shows one group, by its address.
+  const windowFile = (groups: string[], tabId: string) => ({
+    "app-tabs.v2": {
+      recentlyClosed: [],
+      selectedId: tabId,
+      tabs: [
+        {
+          id: tabId,
+          pathname: `/chats?group=${encodeURIComponent(groups[0] ?? "")}`,
+        },
+      ],
+    },
+    "tab-group-list.v2": groups,
+  });
+  const files: [string, unknown][] = [
+    [
+      path.join(kept, "groups.json"),
+      {
+        [`tab-groups.v3/${GROUPS.a1}`]: group(
+          [
+            screen(TABS.apps, "/apps"),
+            {
+              id: TABS.page,
+              kind: "page",
+              openedAt: 1,
+              title: "Blank",
+              url: "about:blank",
+            },
+            screen(TABS.chat, "/chats/restored-chat"),
+          ],
+          TABS.apps,
+        ),
+        [`tab-groups.v3/${GROUPS.a2}`]: group(
+          [screen(TABS.browser, "/browser")],
+          TABS.browser,
+        ),
+        [`tab-groups.v3/${GROUPS.b1}`]: group(
+          [screen(TABS.appsB, "/apps"), screen(TABS.browserB, "/browser")],
+          TABS.browserB,
+        ),
+      },
+    ],
+    [
+      path.join(kept, "windows", "app.json"),
+      windowFile(
+        [GROUPS.a1, GROUPS.a2],
+        "7d1f3c2a-5b6e-4c8d-9a0f-1e2d3c4b5aa0",
+      ),
+    ],
+    [
+      path.join(kept, "windows", "wb.json"),
+      windowFile([GROUPS.b1], "7d1f3c2a-5b6e-4c8d-9a0f-1e2d3c4b5ab0"),
+    ],
+    [
+      path.join(kept, "window-state.json"),
+      {
+        openIds: ["app", "wb"],
+        windows: {
+          app: { bounds: { height: 700, width: 1000, x: 80, y: 80 } },
+          wb: { bounds: { height: 700, width: 1000, x: 240, y: 160 } },
+        },
+      },
+    ],
+    // For `__studioDebug.rpc`, which reaches main's own window order.
+    [path.join(machine, "preferences.json"), { developerMode: true }],
+  ];
+  for (const [file, value] of files) {
+    await fs.writeFile(file, JSON.stringify(value));
+  }
+}
+
+interface LaunchedApp {
+  browser: Browser;
+  child: ReturnType<typeof spawn>;
+  exited: Promise<void>;
+}
+
+/** The packaged app on a userData of the test's, attached over CDP. */
+async function launchApp(
+  executablePath: string,
+  userData: string,
+): Promise<LaunchedApp> {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const port = await freePort();
+  const child = spawn(
+    executablePath,
+    [
+      ...(process.platform === "linux"
+        ? ["--no-sandbox", "--disable-gpu"]
+        : []),
+      // An unsigned build asks the login keychain for its Safe Storage item,
+      // on the screen of whoever runs it, and answers nothing until then.
+      ...(process.platform === "darwin" ? ["--use-mock-keychain"] : []),
+      `--remote-debugging-port=${port}`,
+    ],
+    {
+      env: {
+        ...env,
+        DISABLE_AUTO_UPDATE_POLLING: "true",
+        ELECTRON_USER_DATA_DIR: userData,
+        INSTRUMENT_WORKSPACE: path.join(userData, "workspace"),
+        SKIP_MOVE_TO_APPLICATIONS: "true",
+        SKIP_ONBOARDING: "true",
+      },
+      stdio: ["ignore", "ignore", "pipe"],
+    },
+  );
+  const exited = new Promise<void>((resolve) => {
+    child.once("exit", () => {
+      resolve();
+    });
+  });
+  child.stderr?.on("data", (data: Buffer) => {
+    console.error(data.toString("utf8"));
+  });
+  return { browser: await connectWhenListening(port, 60_000), child, exited };
+}
+
+/**
+ * Ends the app with a signal and waits for it to go. Fails when it died of a
+ * crash of its own, or when a quit had to be forced after ten seconds.
+ */
+async function endApp(app: LaunchedApp, signal: "SIGKILL" | "SIGTERM") {
+  await app.browser.close().catch(noop);
+  const { child } = app;
+  if (child.exitCode === null && child.signalCode === null) {
+    child.kill(signal);
+  }
+  let isForced = false;
+  const timer = setTimeout(() => {
+    isForced = true;
+    child.kill("SIGKILL");
+  }, 10_000);
+  await app.exited;
+  clearTimeout(timer);
+  if (
+    ["SIGABRT", "SIGBUS", "SIGILL", "SIGSEGV"].includes(
+      child.signalCode ?? "",
+    ) ||
+    [132, 134, 135, 139].includes(child.exitCode ?? 0)
+  ) {
+    throw new Error(
+      `The app crashed on its own: ${String(child.signalCode ?? child.exitCode)}`,
+    );
+  }
+  if (isForced) {
+    throw new Error(`The app was still running ten seconds after ${signal}`);
+  }
+}
+
+/** The app windows A and B, told apart by the tab groups each was handed. */
+async function windowsByGroup(app: LaunchedApp, count: number) {
+  const appWindows = () =>
+    app.browser
+      .contexts()
+      .flatMap((context) => context.pages())
+      .filter((page) => isAppWindow(page.url()));
+  await expect.poll(() => appWindows().length, { timeout: 30_000 }).toBe(count);
+  const byGroup = new Map<string, Page>();
+  for (const page of appWindows()) {
+    const groups = await page.evaluate(
+      () => window.api.keptState?.initial.window?.["tab-group-list.v2"],
+    );
+    byGroup.set(z.array(z.string()).safeParse(groups).data?.[0] ?? "", page);
+  }
+  const a = byGroup.get(GROUPS.a1);
+  const b = byGroup.get(GROUPS.b1);
+  if (!a || !b) {
+    throw new Error(
+      `Windows by first group: ${[...byGroup.keys()].join(", ")}`,
+    );
+  }
+  return { a, b };
+}
+
+/** What a window draws: its sidebar's rows, the group up, that group's strip and the tab up in it. */
+function lookOf(page: Page) {
+  return page.evaluate(() => {
+    const all = (selector: string) => [...document.querySelectorAll(selector)];
+    return {
+      groupUp:
+        document
+          .querySelector("[data-group-row][data-up]")
+          ?.getAttribute("data-group-row") ?? null,
+      rows: all("[data-group-row]").map((row) =>
+        row.getAttribute("data-group-row"),
+      ),
+      strip: all("[data-group-up] [data-group-tabs] [data-tab-key]").map(
+        (tab) => tab.getAttribute("data-tab-key"),
+      ),
+      up:
+        document
+          .querySelector("[data-group-up] [data-group-side]")
+          ?.getAttribute("data-tab-up") ?? null,
+    };
+  });
+}
+
+/** Calls a main-process route as the window would, which Developer Mode opens to a script. */
+function debugRpc(page: Page, route: string) {
+  return page.evaluate((name) => {
+    if (!window.__studioDebug) {
+      throw new Error("No debug bridge in this window");
+    }
+    return window.__studioDebug.rpc(name);
+  }, route);
+}
+
+/** A JSON file's contents, or undefined while it is missing, half written or not of that shape. */
+async function readJson<T extends z.ZodType>(
+  file: string,
+  schema: T,
+): Promise<undefined | z.output<T>> {
+  try {
+    return schema.safeParse(JSON.parse(await fs.readFile(file, "utf8"))).data;
+  } catch {
+    return undefined;
+  }
+}

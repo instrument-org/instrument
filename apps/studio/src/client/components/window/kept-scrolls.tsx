@@ -1,4 +1,6 @@
+import { keepEntryScrolls } from "@/client/lib/entry-scrolls";
 import { keptByTab } from "@/client/lib/kept-by-tab";
+import { type TabRouter } from "@/client/lib/tab-router";
 import {
   RESTORE_LIMIT_MS,
   restoreTabView,
@@ -32,6 +34,7 @@ export function KeptScrolls({
   href,
   isKept = true,
   isShown = true,
+  router,
   tabId,
 }: {
   children: ReactNode;
@@ -41,6 +44,8 @@ export function KeptScrolls({
   isKept?: boolean;
   /** Whether the screen is on screen, rather than kept drawn behind another. */
   isShown?: boolean;
+  /** The screen's router, whose history entries each go back to where they were scrolled. */
+  router?: TabRouter;
   tabId: string;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -56,6 +61,10 @@ export function KeptScrolls({
   }, [isKept, isShown]);
   const hrefNow = useRef(href);
   const isKeptNow = useRef(isKept);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    return router && root ? keepEntryScrolls(router, root) : undefined;
+  }, [router]);
   useLayoutEffect(() => {
     hrefNow.current = href;
     isKeptNow.current = isKept;

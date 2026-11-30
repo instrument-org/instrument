@@ -660,6 +660,7 @@ export function GroupItem({
             href={up.href}
             isKept={!isChat && !isNewChat}
             isShown={isShown}
+            {...(router ? { router } : {})}
             tabId={up.id}
           >
             <div

@@ -420,11 +420,6 @@ function GroupSides({
       }
       // A page in a side is cut to what the row shows of it (`useBrowserSlot`).
       data-guest-clip=""
-      // The groups take turns in this one scroller. The router's scroll
-      // restoration finds a scroller by this id and writes the offset it read
-      // on one page to it on the next, so naming the group keeps one group's
-      // offset off another's row.
-      data-scroll-restoration-id={`group-sides-${group}`}
       ref={scrollerRef}
     >
       <div

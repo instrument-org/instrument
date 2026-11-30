@@ -9,7 +9,6 @@ import {
 
 import { routeTree } from "../routeTree.gen";
 import { LOCAL_RPC_DEFAULTS } from "./local-rpc-defaults";
-import { shouldRestoreScroll } from "./scroll-restoration";
 import { routerEntries } from "./tab-router-history";
 import { captureComponentError } from "./capture-exception";
 
@@ -58,7 +57,10 @@ export function createTabRouter({
     defaultPreload: false,
     history: memoryHistory,
     routeTree,
-    scrollRestoration: shouldRestoreScroll,
+    // Every tab's router runs in the one document, where the router's own
+    // restoration would move other tabs' screens; each tab keeps its scrolls
+    // within its own screen instead (`entry-scrolls.ts`).
+    scrollRestoration: false,
   });
   routerEntries.set(router, entries);
   return router;

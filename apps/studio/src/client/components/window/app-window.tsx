@@ -78,6 +78,7 @@ import { sharedQueryClient, type TabRouter } from "@/client/lib/tab-router";
 import { getRouterHistory } from "@/client/lib/tab-router-history";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
 import { restoreTabView } from "@/client/lib/tab-view-state";
+import { keepEntryScrolls } from "@/client/lib/entry-scrolls";
 import { forgetClosed, setTabPathname } from "@/client/lib/tabs-model";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { type TabId, TabIdSchema } from "@/shared/tabs";
@@ -426,6 +427,10 @@ function AppTabView({
   // they stood on comes in, and only then is the tab drawn as it was.
   const arrivingView = tab.arrivingView;
   const rootRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    return root ? keepEntryScrolls(router, root) : undefined;
+  }, [router]);
   useEffect(() => {
     const root = rootRef.current;
     if (!arrivingView || !root) {

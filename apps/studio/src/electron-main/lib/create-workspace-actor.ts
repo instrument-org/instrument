@@ -1,3 +1,7 @@
+import {
+  putBackJournaled,
+  trashJournaled,
+} from "@/electron-main/lib/trash-journaled";
 import { PACKAGED_RESOURCES } from "@instrument-org/shared";
 import { writeTabGroupsFileNow } from "@/electron-main/windows/tab-groups-file";
 import { agentSettings } from "@/electron-main/lib/agent-settings";
@@ -265,6 +269,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         ? path.join(process.resourcesPath, PACKAGED_RESOURCES.systemSkills)
         : UNPACKAGED_SYSTEM_SKILLS_DIR,
       trashItem: (pathToTrash) => shell.trashItem(pathToTrash),
+      trashItemUndoably: trashJournaled,
+      putBackFromTrash: putBackJournaled,
       uvBinPath: getUvBinPath(),
       uutilsDir: getUutilsDir(),
       uutilsOutsideSandbox: true,

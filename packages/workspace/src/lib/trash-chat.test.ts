@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { omit } from "radashi";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -12,7 +13,8 @@ import { ChatReads } from "./chat-reads";
 import { setDenied } from "./permissions/denials";
 import { readPermissionSettings } from "./permissions/rules";
 import { forgetChatFolders, resolveChat, chatDir } from "./record-folders";
-import { trashChat } from "./trash-chat";
+import { putBackChat, trashChat } from "./trash-chat";
+import { listChildTasks } from "./chat/children";
 import { updateSessionTitle } from "./update-session-title";
 import { workDir } from "./work-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
@@ -54,7 +56,8 @@ beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "trash-chat-"));
   trashed = [];
   setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+    // A test that puts a chat back sets its own Trash.
+    ...omit(getWorkspaceConfig(), ["putBackFromTrash", "trashItemUndoably"]),
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
     legacyTasksDir: WorkspaceDirSchema.parse(path.join(rootDir, "tasks")),
@@ -341,5 +344,62 @@ describe("trashChat", () => {
     expect(result.isOk()).toBe(true);
     expect(trashed).toEqual([path.join("chats", chat)]);
     expect(resolveChat(chat)).toBeUndefined();
+  });
+
+  it("puts a trashed chat back with its tasks from the Trash", async () => {
+    const chat = await chatFor();
+    await chatTaskFor(chat, { title: "First task" });
+    await fs.mkdir(workDir(chat), { recursive: true });
+    await fs.writeFile(path.join(workDir(chat), "notes.txt"), "kept");
+    const bin = path.join(rootDir, "bin");
+    await fs.mkdir(bin);
+    const inBin = new Map<string, string>();
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      putBackFromTrash: async (id) => {
+        await fs.rename(path.join(bin, id), inBin.get(id) ?? "");
+      },
+      trashItemUndoably: async (item) => {
+        const id = `item-${inBin.size}`;
+        inBin.set(id, item);
+        await fs.rename(item, path.join(bin, id));
+        return id;
+      },
+    });
+
+    const result = await trashChat({
+      id: chat,
+      workspaceConfig: getWorkspaceConfig(),
+      workspaceRef,
+    });
+    const putBack = result.isOk() ? result.value.putBack : null;
+    expect(putBack).toEqual(["item-0", "item-1"]);
+    expect(resolveChat(chat)).toBeUndefined();
+
+    await putBackChat({
+      id: chat,
+      putBack: putBack ?? [],
+      workspaceConfig: getWorkspaceConfig(),
+    });
+
+    expect(resolveChat(chat)).toBe(chat);
+    expect((await listChildTasks(chat)).map((task) => task.title)).toEqual([
+      "First task",
+    ]);
+    await expect(
+      fs.readFile(path.join(workDir(chat), "notes.txt"), "utf8"),
+    ).resolves.toBe("kept");
+  });
+
+  it("offers no way back where the Trash can't put the chat back", async () => {
+    const chat = await chatFor();
+
+    const result = await trashChat({
+      id: chat,
+      workspaceConfig: getWorkspaceConfig(),
+      workspaceRef,
+    });
+
+    expect(result.isOk() && result.value.putBack).toBeNull();
   });
 });

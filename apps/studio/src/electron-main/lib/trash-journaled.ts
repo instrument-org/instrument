@@ -1,0 +1,75 @@
+import {
+  fileJournal,
+  findInTrash,
+  identityOf,
+  trashedNotBack,
+  undoEntry,
+  UndoRefusedError,
+} from "@/electron-main/lib/file-journal";
+import { type InTrash } from "@/electron-main/lib/finder-placing/execute";
+import { trashItem as nativeTrashItem } from "@/electron-main/lib/mac-native";
+import { shell } from "electron";
+
+/**
+ * Moves a thing to the Trash, and where it landed when the system says: the
+ * Mac's own call answers that, which reading the Trash could not without
+ * Full Disk Access.
+ */
+export async function trashAndLocate(at: string): Promise<InTrash> {
+  const landed = await nativeTrashItem(at);
+  if (landed !== undefined) {
+    return { inTrash: landed };
+  }
+  await shell.trashItem(at);
+  return { inTrash: null };
+}
+
+/**
+ * Moves a thing to the Trash as Files does, writing it to the journal so
+ * Undo or ⌘Z can put it back. Answers the journal entry that does, or null
+ * when there is none: nothing was at the path, or it was not found in the
+ * Trash. One not found is still journaled, so undoing from the keyboard says
+ * once where to look rather than quietly taking back something older. Throws
+ * where the Trash refused it.
+ */
+export async function trashJournaled(at: string): Promise<null | string> {
+  const identity = await identityOf(at);
+  const landed = await trashAndLocate(at);
+  if (!identity) {
+    return null;
+  }
+  // Where it landed, as the Mac answers it, or else found by its identity
+  // now, while it is still the newest thing there.
+  const trashed = landed.inTrash ?? (await findInTrash(identity, { from: at }));
+  const entry = fileJournal.record({
+    from: at,
+    identity,
+    kind: "trash",
+    trashed,
+  });
+  return trashed === null ? null : entry.id;
+}
+
+/**
+ * Puts back what `trashJournaled` moved to the Trash, by the entry it
+ * answered, or throws with why it can't: the entry is gone (undone already),
+ * the thing has left the Trash, or something has taken its place.
+ */
+export async function putBackJournaled(journalId: string): Promise<void> {
+  const entry = fileJournal.byId(journalId);
+  if (entry?.kind !== "trash") {
+    throw new Error("That was already put back.");
+  }
+  try {
+    await undoEntry(entry, { trash: (at) => shell.trashItem(at) });
+    fileJournal.remove(entry.id);
+  } catch (error) {
+    if (error instanceof UndoRefusedError) {
+      if (error.permanent) {
+        fileJournal.remove(entry.id);
+      }
+      throw error;
+    }
+    throw new Error(trashedNotBack(entry), { cause: error });
+  }
+}

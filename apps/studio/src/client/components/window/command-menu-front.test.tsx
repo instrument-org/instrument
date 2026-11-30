@@ -232,7 +232,7 @@ describe("the command menu's actions for the tab in front", () => {
         "Bookmark",
         "Move to Project…",
         "Archive",
-        "Delete Chat…",
+        "Delete Chat",
         "New Tab Group",
         "New Tab",
         "Settings",
@@ -270,7 +270,7 @@ describe("the command menu's actions for the tab in front", () => {
 
   it.each([
     ["Move to Project…", "project"],
-    ["Delete Chat…", "delete"],
+    ["Delete Chat", "delete"],
   ])("asks the chat's own head for %s", async (label, ask) => {
     front.tab = CHAT_TAB;
     const asked = vi.fn();

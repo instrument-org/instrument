@@ -542,6 +542,14 @@ export interface WorkspaceConfig {
    */
   tempFolders?: readonly AbsolutePath[];
   trashItem: (path: AbsolutePath) => Promise<void>;
+  /**
+   * Moves a thing to the Trash where Undo can put it back, answering the id
+   * `putBackFromTrash` takes, or null when it can't come back. Absent,
+   * things go by `trashItem`, with no way back.
+   */
+  trashItemUndoably?: (path: AbsolutePath) => Promise<null | string>;
+  /** Puts back what `trashItemUndoably` moved, by its id; throws with why it can't. */
+  putBackFromTrash?: (id: string) => Promise<void>;
   // Path to the bundled `uv` binary (escape hatch for python/pip/uv commands).
   uvBinPath: AbsolutePath;
   // The bundled uutils binaries (`coreutils`, `find`, `xargs`, `diffutils`,

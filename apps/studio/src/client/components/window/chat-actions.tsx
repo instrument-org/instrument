@@ -1,7 +1,7 @@
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { feedbackReport } from "@/client/lib/problem-reports";
-import { rpcClient } from "@/client/rpc/client";
+import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { safe } from "@orpc/client";
 import { ArchiveIcon } from "@phosphor-icons/react/Archive";
@@ -96,7 +96,7 @@ export function chatHeadActions({
     {
       icon: <TrashIcon className="size-3.5" />,
       id: "delete",
-      label: "Delete Chat…",
+      label: "Delete Chat",
       menuOnly: true,
       run: onDelete,
     },
@@ -324,13 +324,23 @@ export function setArchived(
 
 /**
  * Puts a chat in the trash with every task it started, as Delete does: the
- * row stays out of the list until the list has it gone, and the chat's
- * session is no longer read. Throws where the trash refused it.
+ * row leaves the list at once and stays out until the list has it gone, and
+ * the chat's session is no longer read. Answers what puts it back
+ * (`chats.putBack`), or null when it can't come back. Throws where the
+ * trash refused it, the row back in the list.
  */
 export async function trashChat(queryClient: QueryClient, id: ChatId) {
-  const at = await rpcClient.workspace.chats.trash.call({ id });
-  paintChatRow(queryClient, id, "gone").landed(at);
+  const painting = paintChatRow(queryClient, id, "gone");
+  let trashed: RPCOutput["workspace"]["chats"]["trash"];
+  try {
+    trashed = await rpcClient.workspace.chats.trash.call({ id });
+  } catch (error) {
+    painting.failed();
+    throw error;
+  }
+  painting.landed(trashed.at);
   queryClient.removeQueries({
     queryKey: rpcClient.workspace.chats.session.queryKey({ input: { id } }),
   });
+  return { putBack: trashed.putBack };
 }

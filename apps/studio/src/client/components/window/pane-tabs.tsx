@@ -32,7 +32,7 @@ import { chatDotOf, ChatMarkIcon, isAsking } from "./chat-mark";
 import { type Chat } from "./chats";
 import { useTasksOf } from "./child-tasks-query";
 import { useComputerVolumes } from "./computer-volumes";
-import { DeleteChatDialog } from "./delete-chat-dialog";
+import { useDeleteChat } from "./delete-chat";
 import { useTabPictures } from "./hover-pictures";
 import { useFileTabTitles } from "./file-tab-titles";
 import { usePageDialogTargets } from "./browser-page-dialog";
@@ -180,7 +180,7 @@ export function PaneTabs({
   const afterMenu = useRef<(() => void) | null>(null);
   // The chat tab being renamed in place, by its strip key.
   const [renaming, setRenaming] = useState<string>();
-  const [deleting, setDeleting] = useState<{ chat: Chat; tabId: string }>();
+  const deleteChat = useDeleteChat();
   const tabOf = (key: string) => tabs.find((tab) => stripKeyOf(tab) === key);
   // Worked out after the hooks, so the React Compiler keeps the tabs as drawn
   // until one of these changes.
@@ -428,7 +428,12 @@ export function PaneTabs({
             isChosen={menuTab.id === chosenId}
             onClose={onClose}
             onDelete={(chat) => {
-              setDeleting({ chat, tabId: menuTab.id });
+              const tabId = menuTab.id;
+              deleteChat(chat, {
+                onDeleted: () => {
+                  onClose(tabId);
+                },
+              });
             }}
             onDuplicate={onDuplicate}
             onRename={() => {
@@ -465,20 +470,6 @@ export function PaneTabs({
             }
           />
         </TabMenuAtPoint>
-      )}
-      {deleting && (
-        <DeleteChatDialog
-          chat={deleting.chat}
-          onDeleted={() => {
-            onClose(deleting.tabId);
-          }}
-          onOpenChange={(open) => {
-            if (!open) {
-              setDeleting(undefined);
-            }
-          }}
-          open
-        />
       )}
     </div>
   );

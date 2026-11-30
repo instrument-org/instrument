@@ -21,7 +21,7 @@ import { ChatRow } from "./chat-row";
 import { showChatsInPanel } from "./chats-ask";
 import { byLastUserMessage, type Chat } from "./chats";
 import { useShowChatGroup } from "./chat-group";
-import { DeleteChatDialog } from "./delete-chat-dialog";
+import { useDeleteChat } from "./delete-chat";
 import { pressShortcut } from "./drag/press-bookmark";
 import { ScreenMark } from "./pane-tabs";
 import { useShell } from "./shell-context";
@@ -43,7 +43,7 @@ const RECENT_CHATS_SHOWN = 12;
  */
 export function ChatsMark({ open }: { open: OpenAddress }) {
   const [isOpen, setOpen] = useState(false);
-  const [deleting, setDeleting] = useState<Chat>();
+  const deleteChat = useDeleteChat();
   const { data } = useQuery(chatListOptions());
   const showChatGroup = useShowChatGroup();
   const recent = byLastUserMessage(
@@ -86,7 +86,7 @@ export function ChatsMark({ open }: { open: OpenAddress }) {
                 chat={chat}
                 key={chat.id}
                 onDelete={() => {
-                  setDeleting(chat);
+                  deleteChat(chat);
                 }}
                 onOpen={() => {
                   setOpen(false);
@@ -108,20 +108,6 @@ export function ChatsMark({ open }: { open: OpenAddress }) {
           )}
         </PopoverContent>
       </Popover>
-      {deleting && (
-        <DeleteChatDialog
-          chat={deleting}
-          onDeleted={() => {
-            setDeleting(undefined);
-          }}
-          onOpenChange={(isShown) => {
-            if (!isShown) {
-              setDeleting(undefined);
-            }
-          }}
-          open
-        />
-      )}
     </div>
   );
 }

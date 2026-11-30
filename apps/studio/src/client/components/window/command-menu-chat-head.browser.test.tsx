@@ -32,6 +32,14 @@ vi.mock("@/client/rpc/client", () => {
   return { rpcClient: procedure([]) };
 });
 
+const { deleteChat } = vi.hoisted(() => ({
+  deleteChat: vi.fn<(chat: Chat) => void>(),
+}));
+
+vi.mock("@/client/components/window/delete-chat", () => ({
+  useDeleteChat: () => deleteChat,
+}));
+
 const HOUSE: Project = {
   color: "#0f9d6e",
   created: new Date(1),
@@ -170,13 +178,14 @@ describe("the command menu's actions for the chat in front", () => {
     await expect.element(page.getByText("House")).toBeVisible();
   });
 
-  it("asks before deleting, in the chat's own dialog", async () => {
+  it("deletes the chat without asking first", async () => {
     await renderChatWithMenu();
     // A chat alone in its group lists New Tab in Split first, which leaves
-    // Delete Chat… to be found by name.
+    // Delete Chat to be found by name.
     await userEvent.fill(page.getByRole("combobox"), "delete");
-    await userEvent.click(page.getByRole("option", { name: /Delete Chat…/ }));
+    await userEvent.click(page.getByRole("option", { name: /Delete Chat/ }));
 
-    await expect.element(page.getByText("Delete this chat?")).toBeVisible();
+    await expect.poll(() => deleteChat.mock.calls[0]?.[0]).toBe(CHAT);
+    await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
   });
 });

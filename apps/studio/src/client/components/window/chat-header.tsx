@@ -40,7 +40,7 @@ import {
   ChatTitleField,
 } from "./chat-title";
 import { type Chat, type Project } from "./chats";
-import { DeleteChatDialog } from "./delete-chat-dialog";
+import { useDeleteChat } from "./delete-chat";
 import { useContentDrag } from "./drag/content-drag";
 import { useGroupTab } from "./group-tab";
 import { type RowAction } from "./row-shell";
@@ -87,17 +87,9 @@ export function ChatHeader({
   trailing?: ReactNode;
 }) {
   const top = usePaneTop();
-  const [isDeleting, setDeleting] = useState(false);
+  const deleteChat = useDeleteChat();
   return (
     <>
-      {chat && (
-        <DeleteChatDialog
-          chat={chat}
-          onDeleted={onDeleted}
-          onOpenChange={setDeleting}
-          open={isDeleting}
-        />
-      )}
       <div
         className={cn(
           "group/head @container/head flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background",
@@ -114,7 +106,7 @@ export function ChatHeader({
               chat={chat}
               menu={{ onArchived }}
               onDelete={() => {
-                setDeleting(true);
+                deleteChat(chat, { onDeleted });
               }}
               onNewProject={onNewProject}
               onSetProject={onSetProject}

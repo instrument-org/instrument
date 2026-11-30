@@ -9,14 +9,14 @@ import { appMentionToken } from "@/client/lib/app-mention";
 import { type Draft } from "@/shared/drafts";
 import { useQuery } from "@tanstack/react-query";
 import { useSetAtom, useStore } from "jotai";
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useEffect } from "react";
 import { ulid } from "ulid";
 
 import { chatListOptions } from "./chat-list-query";
 import { byLastUserMessage, type Chat } from "./chats";
 import { RecentChatRow } from "./chats-mark";
 import { useShowChatGroup } from "./chat-group";
-import { DeleteChatDialog } from "./delete-chat-dialog";
+import { useDeleteChat } from "./delete-chat";
 import { pressShortcut } from "./drag/press-bookmark";
 import { PageSection } from "./page-section";
 import { useShell } from "./shell-context";
@@ -115,7 +115,7 @@ export function AppRecentChats({
   onOpen: (href: string) => void;
 }) {
   const showChatGroup = useShowChatGroup();
-  const [deleting, setDeleting] = useState<Chat>();
+  const deleteChat = useDeleteChat();
   if (chats.length === 0) {
     return null;
   }
@@ -127,7 +127,7 @@ export function AppRecentChats({
             chat={chat}
             key={chat.id}
             onDelete={() => {
-              setDeleting(chat);
+              deleteChat(chat);
             }}
             onOpen={() => {
               if (!showChatGroup(chat.id)) {
@@ -143,20 +143,6 @@ export function AppRecentChats({
           />
         ))}
       </div>
-      {deleting && (
-        <DeleteChatDialog
-          chat={deleting}
-          onDeleted={() => {
-            setDeleting(undefined);
-          }}
-          onOpenChange={(isShown) => {
-            if (!isShown) {
-              setDeleting(undefined);
-            }
-          }}
-          open
-        />
-      )}
     </PageSection>
   );
 }

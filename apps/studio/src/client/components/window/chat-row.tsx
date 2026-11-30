@@ -503,7 +503,7 @@ export function ChatRow({
         <ContextMenuSeparator />
         <ContextMenuItem onSelect={onDelete} variant="destructive">
           <TrashIcon className="size-4" />
-          Delete Chat…
+          Delete Chat
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

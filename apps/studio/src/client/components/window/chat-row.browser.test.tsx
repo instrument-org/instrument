@@ -1223,7 +1223,7 @@ describe("the row's actions", () => {
       "Copy",
       "Send Feedback…",
       "Archive",
-      "Delete Chat…",
+      "Delete Chat",
     ]);
     expect(onOpen).not.toHaveBeenCalled();
 

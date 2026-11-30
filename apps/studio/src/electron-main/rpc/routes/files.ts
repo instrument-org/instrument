@@ -1,7 +1,6 @@
 import { getHistoryStore } from "@/electron-main/browser-view/history-store";
 import {
   fileJournal,
-  findInTrash,
   type Identity,
   identityOf,
   type JournalEntry,
@@ -12,12 +11,15 @@ import {
 } from "@/electron-main/lib/file-journal";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { isFromInternet } from "@/electron-main/lib/download-mark";
+import {
+  trashAndLocate,
+  trashJournaled,
+} from "@/electron-main/lib/trash-journaled";
 import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
 import { pathKey } from "@/electron-main/lib/path-identity";
 import {
   executePlacing,
   fileSystemOps,
-  type InTrash,
 } from "@/electron-main/lib/finder-placing/execute";
 import { gatherPlaceRequest } from "@/electron-main/lib/finder-placing/gather";
 import {
@@ -30,7 +32,6 @@ import {
 } from "@/electron-main/lib/finder-placing/leftovers";
 import {
   dragFiles,
-  trashItem as nativeTrashItem,
   pasteboardFiles,
   resolveAlias,
 } from "@/electron-main/lib/mac-native";
@@ -358,20 +359,6 @@ const duplicate = base
     }));
     return { path: copied.value };
   });
-
-/**
- * Moves a thing to the Trash (what a Replace displaces, or what the person
- * trashed), and where it landed when the system says: the Mac's own call
- * answers that, which reading the Trash could not without Full Disk Access.
- */
-async function trashAndLocate(at: string): Promise<InTrash> {
-  const landed = await nativeTrashItem(at);
-  if (landed !== undefined) {
-    return { inTrash: landed };
-  }
-  await shell.trashItem(at);
-  return { inTrash: null };
-}
 
 /** What placing and its undo leave under names of their own until each is done with, kept in the machine's state. */
 const placingLeftovers = createLeftovers({
@@ -786,33 +773,13 @@ const trash = base
     if (kept) {
       throw errors.PROTECTED({ message: kept });
     }
-    const identity = await identityOf(input.path);
-    let landed: InTrash;
     try {
-      landed = await trashAndLocate(input.path);
+      return { journalId: await trashJournaled(input.path) };
     } catch (error) {
       throw errors.CANNOT_TRASH({
         message: error instanceof Error ? error.message : undefined,
       });
     }
-    if (!identity) {
-      return { journalId: null };
-    }
-    // Where it landed, as the Mac answers it, or else found by its identity
-    // now, while it is still the newest thing there: reading the Trash needs
-    // Full Disk Access on a Mac, so the search alone finds nothing without it.
-    const trashed =
-      landed.inTrash ?? (await findInTrash(identity, { from: input.path }));
-    const entry = fileJournal.record({
-      from: input.path,
-      identity,
-      kind: "trash",
-      trashed,
-    });
-    // One that was not found is still journaled, so undoing from the keyboard
-    // says once where to look rather than quietly taking back something
-    // older, but there is no Undo to offer for it.
-    return { journalId: trashed === null ? null : entry.id };
   });
 
 /**

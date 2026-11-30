@@ -48,7 +48,7 @@ import {
   resolveChat,
   sessionOfChat,
 } from "../../lib/record-folders";
-import { trashChat } from "../../lib/trash-chat";
+import { putBackChat, trashChat } from "../../lib/trash-chat";
 import {
   FileVersionHistorySchema,
   fileVersionHistory,
@@ -671,11 +671,15 @@ const chatOfSessionRoute = base
  * records and work folder, which hold theirs, go to the trash. What the
  * chat saved into the person's own folders stays where it is.
  *
- * Answers with where the live chat list stands once the chat has left it.
+ * Answers with where the live chat list stands once the chat has left it,
+ * and what `putBack` takes to bring it back, or null when it can't come
+ * back from the Trash.
  */
 const trashChatRoute = base
   .input(z.object({ id: ChatIdSchema }))
-  .output(ListedAtSchema)
+  .output(
+    z.object({ at: ListedAtSchema, putBack: z.string().array().nullable() }),
+  )
   .handler(async ({ context, errors, input }) => {
     const id = resolveChat(input.id);
     if (!id) {
@@ -689,7 +693,24 @@ const trashChatRoute = base
     if (result.isErr()) {
       throw toORPCError(result.error, errors);
     }
-    return await refreshChatRow(id);
+    return { at: await refreshChatRow(id), putBack: result.value.putBack };
+  });
+
+/**
+ * Brings a deleted chat back from the Trash with its tasks, by what its
+ * delete answered. Answers with where the live chat list stands once the
+ * chat is in it again.
+ */
+const putBackChatRoute = base
+  .input(z.object({ id: ChatIdSchema, putBack: z.string().array().min(1) }))
+  .output(ListedAtSchema)
+  .handler(async ({ context, input }) => {
+    await putBackChat({
+      id: input.id,
+      putBack: input.putBack,
+      workspaceConfig: context.workspaceConfig,
+    });
+    return await refreshChatRow(input.id);
   });
 
 /**
@@ -930,6 +951,7 @@ export const chats = {
   setProject: setChatProjectRoute,
   star: starChatRoute,
   tasks: childTasksRoute,
+  putBack: putBackChatRoute,
   trash: trashChatRoute,
   unarchive: unarchiveChatRoute,
   undoableReplies: undoableRepliesRoute,

@@ -140,7 +140,7 @@ import {
   withBookmarks,
 } from "./chats";
 import { useShowChatGroup } from "./chat-group";
-import { DeleteChatDialog } from "./delete-chat-dialog";
+import { useDeleteChat } from "./delete-chat";
 import { holds } from "./drag/landing";
 import {
   pressBookmark,
@@ -938,7 +938,7 @@ function ChatRows({
   group: string;
   open: OpenAddress;
 }) {
-  const [deleting, setDeleting] = useState<Chat>();
+  const deleteChat = useDeleteChat();
   const openChat = useOpenChat(group, open);
   return (
     <>
@@ -948,7 +948,7 @@ function ChatRows({
           {...(density && { density })}
           key={chat.id}
           onDelete={() => {
-            setDeleting(chat);
+            deleteChat(chat);
           }}
           onOpen={() => {
             openChat(chat.id);
@@ -962,20 +962,6 @@ function ChatRows({
           shortTime={shortActivityLabel}
         />
       ))}
-      {deleting && (
-        <DeleteChatDialog
-          chat={deleting}
-          onDeleted={() => {
-            setDeleting(undefined);
-          }}
-          onOpenChange={(isShown) => {
-            if (!isShown) {
-              setDeleting(undefined);
-            }
-          }}
-          open
-        />
-      )}
     </>
   );
 }

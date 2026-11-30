@@ -1,5 +1,5 @@
 import ms from "ms";
-import { ok, ResultAsync } from "neverthrow";
+import { ResultAsync } from "neverthrow";
 import fs from "node:fs/promises";
 
 import { type WorkspaceActorRef } from "../machines/workspace";
@@ -12,7 +12,7 @@ import { TypedError } from "./errors";
 import { pathExists } from "./path-exists";
 import { forgetChatPermissions } from "./permissions/rules";
 import { chatGone } from "./chat-gone";
-import { chatDir, sessionOfChat } from "./record-folders";
+import { chatDir, resolveChat, sessionOfChat } from "./record-folders";
 import { closeAgentBrowserSessionsForSessions } from "./agent-browser-cleanup";
 import { writingChatRecords } from "./records/chat-records";
 import { ownWorkFolder, workDir } from "./work-dir";
@@ -48,6 +48,10 @@ const RETRY_DELAYS_MS = [ms("500 milliseconds"), ms("1.5 seconds")];
  * where the system's own put-back returns each to its place. The index
  * forgets it once its records are gone; a work folder that will not go is
  * reported and left.
+ *
+ * Answers what puts the chat back (`putBackChat`): the Trash's ids for its
+ * records and its work folder, or null when either can't come back from
+ * there.
  */
 export async function trashChat({
   id,
@@ -138,21 +142,29 @@ export async function trashChat({
 
         // The records first: once they are gone the chat is, and a work
         // folder that would not follow is only files left behind.
-        await toTrash(workspaceConfig, records);
-        // What it was allowed and refused goes with it: a deleted chat is
-        // not coming back, and its grants would only pile up in the file.
+        const recordsBack = await toTrash(workspaceConfig, records);
+        // What it was allowed and refused goes with it: its grants would
+        // only pile up in the file, and a chat put back asks again.
         await forgetChatPermissions(chatId).catch((error: unknown) => {
           workspaceConfig.captureException(error);
         });
         await chatGone(chatId);
         // A chat whose agent never ran a command has no work folder.
+        let workBack: null | string | undefined;
         if (ownWork) {
-          await toTrash(workspaceConfig, work).catch((error: unknown) => {
-            workspaceConfig.captureException(error);
-          });
+          workBack = await toTrash(workspaceConfig, work).catch(
+            (error: unknown) => {
+              workspaceConfig.captureException(error);
+              return null;
+            },
+          );
         }
 
-        return ok({ id });
+        const putBack =
+          recordsBack === null || workBack === null
+            ? null
+            : [recordsBack, ...(workBack === undefined ? [] : [workBack])];
+        return { id, putBack };
       } finally {
         releaseRecords?.();
         workspaceRef.send({
@@ -167,6 +179,36 @@ export async function trashChat({
         { cause: error },
       ),
   );
+}
+
+/**
+ * Puts a chat `trashChat` took back from the Trash: its records, then its
+ * work folder, by the ids it answered, and the index finds it again, so it
+ * is listed with its tasks. What it was allowed stays forgotten, and asks
+ * again. Throws with why when its records can't come back; a work folder
+ * that won't is reported and left.
+ */
+export async function putBackChat({
+  id,
+  putBack,
+  workspaceConfig,
+}: {
+  id: ChatId;
+  putBack: readonly string[];
+  workspaceConfig: WorkspaceConfig;
+}): Promise<void> {
+  const [records, ...rest] = putBack;
+  const { putBackFromTrash } = workspaceConfig;
+  if (records === undefined || !putBackFromTrash) {
+    throw new Error("That chat can't be put back.");
+  }
+  await putBackFromTrash(records);
+  for (const each of rest) {
+    await putBackFromTrash(each).catch((error: unknown) => {
+      workspaceConfig.captureException(error);
+    });
+  }
+  resolveChat(id);
 }
 
 /**
@@ -185,9 +227,25 @@ async function sessionsEnded(workspaceRef: WorkspaceActorRef, id: ChatId) {
   }
 }
 
-/** Moves a folder to the trash, trying again while something lets go of it. */
-async function toTrash(workspaceConfig: WorkspaceConfig, item: AbsolutePath) {
-  await whileLetGo(item, () => workspaceConfig.trashItem(item));
+/**
+ * Moves a folder to the trash, trying again while something lets go of it.
+ * Answers the Trash's id for putting it back, or null when it can't come
+ * back from there.
+ */
+async function toTrash(
+  workspaceConfig: WorkspaceConfig,
+  item: AbsolutePath,
+): Promise<null | string> {
+  const { trashItem, trashItemUndoably } = workspaceConfig;
+  let back: null | string = null;
+  await whileLetGo(item, async () => {
+    if (trashItemUndoably) {
+      back = await trashItemUndoably(item);
+    } else {
+      await trashItem(item);
+    }
+  });
+  return back;
 }
 
 /**

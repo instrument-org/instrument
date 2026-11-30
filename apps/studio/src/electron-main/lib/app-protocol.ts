@@ -234,6 +234,9 @@ async function handleFileOpenIconRequest({
     const icon = await fs.readFile(path.join(iconDirectory(), filename));
     return new Response(icon, {
       headers: {
+        // The window reads an app icon's pixels to fit it to its box
+        // (`icon-fit.ts`), from the renderer's own origin.
+        "Access-Control-Allow-Origin": "*",
         // The URL hashes the response bytes, so changed icons get a new URL.
         // This finite lifetime only bounds retention of unchanged content.
         "Cache-Control": `public, max-age=${IMMUTABLE_CACHE_SECONDS}, immutable`,

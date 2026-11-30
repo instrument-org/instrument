@@ -81,6 +81,9 @@ export async function handleDirectoryIconRequest({
     const icon = await fs.readFile(path.join(getDirectoryIconsDir(), fileName));
     return new Response(icon, {
       headers: {
+        // The window reads an app icon's pixels to fit it to its box
+        // (`icon-fit.ts`), from the renderer's own origin.
+        "Access-Control-Allow-Origin": "*",
         // Shipped with the build, so they change only when the app does.
         "Cache-Control": "no-cache",
         ...(fileName.endsWith(".svg")

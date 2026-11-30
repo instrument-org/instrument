@@ -1,20 +1,20 @@
 import { Favicon, FaviconFallback } from "@/client/components/favicon";
+import { useFaviconUrl } from "@/client/lib/favicon-url";
+import { useIconFit } from "@/client/lib/icon-fit";
 import { cn } from "@/client/lib/utils";
-import { isDirectoryIconUrl } from "@/shared/directory-icon";
 
 /**
  * An app's icon: the site's own favicon through the proxy, so the directory,
- * the card, the band and the rail all draw a service the same way. The mark
- * stands bare on whatever holds it, inset a little inside its box at the
- * larger sizes and softened at the corners, the way a site's icon does on a
- * row, in a chip or in a button. A site with no icon anywhere
- * has the initial every surface draws for it; with no site to ask, the app's
- * own initial on a quiet tile fills the box, so a missing mark reads as
- * missing everywhere. A service the directory ships a mark for is drawn with
- * that mark in place of its site's favicon. An app whose server drives an
- * app installed here has that app's own icon, which stands in for the site's:
- * a desktop app's icon carries its own shape and is drawn whole, filling the
- * box, its corners cut to the box's.
+ * the card, the band and the rail all draw a service the same way. A service
+ * the directory ships a mark for is drawn with that mark in place of its
+ * site's favicon, and an app with an icon of its own, or whose server drives
+ * an app installed here, with that icon. Every one stands bare on whatever
+ * holds it, inset a little inside its box at the larger sizes, softened at the
+ * corners, and fitted to its ink (`useIconFit`), so a Mac app's squircle, a
+ * full-bleed square and a site's glyph read the same size side by side. A
+ * site with no icon anywhere has the initial every surface draws for it; with
+ * no site to ask, the app's own initial on a quiet tile fills the box, so a
+ * missing mark reads as missing everywhere.
  */
 export function AppIcon({
   className,
@@ -24,10 +24,7 @@ export function AppIcon({
   size = "md",
 }: {
   className?: string;
-  /**
-   * The app's own icon or its installed Mac app's, drawn whole in place of the
-   * site's; or the directory's mark for the service, drawn as a favicon is.
-   */
+  /** The app's own icon, its installed Mac app's, or the directory's mark for the service, drawn in place of the site's. */
   icon?: string | undefined;
   /** What the app is called, which its initial comes from when it has no site. */
   name?: string | undefined;
@@ -46,6 +43,9 @@ export function AppIcon({
     sm: "size-4 rounded-[3px]",
     xl: "size-16 rounded-2xl p-2.5",
   }[size];
+  const corners = size === "sm" ? "rounded-sm" : "rounded-[22%]";
+  const faviconUrl = useFaviconUrl(site ?? "");
+  const fit = useIconFit(icon ?? (site ? faviconUrl : undefined));
   const initial = name ? (
     <span
       aria-label={name}
@@ -68,77 +68,46 @@ export function AppIcon({
       {initialOf(name)}
     </span>
   ) : null;
-  // A service's mark from the directory sits on the plate as a favicon does;
-  // any other icon is an app's own and is drawn whole.
-  const mark =
-    icon !== undefined && isDirectoryIconUrl(icon) ? icon : undefined;
-  if (icon && !mark) {
-    return (
-      <img
-        alt={name ?? ""}
-        className={cn(
-          "shrink-0 object-contain",
-          // Cut to the plate's corners, so an icon drawn edge to edge (store
-          // artwork, which leaves the corners to the system, or a square the
-          // agent drew) has the plate's outline. A Mac app's icon keeps a
-          // margin of its own and loses nothing.
-          {
-            lg: "size-12 rounded-xl",
-            md: "size-9 rounded-lg",
-            sm: "size-4 rounded-[3px]",
-            xl: "size-16 rounded-2xl",
-          }[size],
-          className,
-        )}
-        draggable={false}
-        loading="lazy"
-        src={icon}
-      />
-    );
-  }
   return (
     <span
       className={cn(
         "grid shrink-0 place-items-center overflow-hidden",
         // The initial is the plate's own art and fills it edge to edge.
-        !site && !mark && "p-0",
+        !icon && !site && "p-0",
         box,
         className,
       )}
     >
-      {mark ? (
+      {icon ? (
         <img
           alt={name ?? ""}
-          className={cn(
-            "size-full object-contain",
-            size === "sm" ? "rounded-sm" : "rounded-[22%]",
-          )}
+          className={cn("size-full object-contain", corners, fit.className)}
+          crossOrigin={fit.crossOrigin}
           draggable={false}
           // The directory draws one per service, each a request the main
           // process answers, so the ones below the fold wait until the
           // scroll nears them rather than all arriving on open.
           loading="lazy"
-          src={mark}
+          onLoad={fit.onLoad}
+          src={icon}
+          style={fit.style}
         />
       ) : site ? (
         <Favicon
           // A mark that brought a square background of its own is softened
           // at the corners.
-          className={cn(
-            "size-full border-0",
-            size === "sm" ? "rounded-sm" : "rounded-[22%]",
-          )}
+          className={cn("size-full border-0", corners)}
+          crossOrigin={fit.crossOrigin}
           fallback={
             <FaviconFallback
-              className={cn(
-                "size-full",
-                size === "sm" ? "rounded-sm" : "rounded-[22%]",
-              )}
+              className={cn("size-full", corners)}
               label={site}
             />
           }
           // An app goes by its name, never its site's host.
           hasTooltip={false}
+          onLoad={fit.onLoad}
+          style={fit.style}
           url={site}
         />
       ) : (

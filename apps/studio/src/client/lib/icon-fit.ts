@@ -1,0 +1,173 @@
+import {
+  type CSSProperties,
+  type SyntheticEvent,
+  useSyncExternalStore,
+} from "react";
+
+/**
+ * Where an icon's ink is inside its image, as fractions of the image's
+ * square: the box around every pixel at least a quarter opaque, and how much
+ * of that box the ink covers.
+ */
+export type IconInk = {
+  height: number;
+  /** Ink over the box's area: about 1 for a square, 0.94 for a Mac app's squircle, 0.79 for a circle, less for a glyph. */
+  solidity: number;
+  width: number;
+  x: number;
+  y: number;
+};
+
+/** The side the ink of a square plate (a square, a Mac app's squircle) is drawn at, as a share of the box. */
+const PLATE_SIDE = 0.92;
+/** A round plate's: a circle reads smaller than a square of the same side. */
+const ROUND_PLATE_SIDE = 0.96;
+/**
+ * A glyph's ink takes the area of a square this share of the box, so a wide
+ * mark is drawn wider than a square one, never past the box.
+ */
+const GLYPH_SIDE = 0.84;
+
+/**
+ * How an icon is drawn so every kind reads the same size in one box: a Mac
+ * app's icon loses the margin it carries around its squircle, a mark padded
+ * inside its own file loses the padding, and a full-bleed square comes in a
+ * little, since a plate reads larger than a glyph of the same extent. Undefined
+ * for an image with no ink.
+ */
+export function iconFit(
+  ink: IconInk,
+): undefined | { scale: number; x: number; y: number } {
+  const longest = Math.max(ink.width, ink.height);
+  if (longest <= 0) {
+    return undefined;
+  }
+  const isSquare = Math.abs(ink.width - ink.height) < 0.06;
+  const scale =
+    isSquare && ink.solidity > 0.88
+      ? PLATE_SIDE / longest
+      : isSquare && ink.solidity > 0.74
+        ? ROUND_PLATE_SIDE / longest
+        : Math.min(GLYPH_SIDE / Math.sqrt(ink.width * ink.height), 1 / longest);
+  return {
+    scale,
+    x: (0.5 - (ink.x + ink.width / 2)) * scale,
+    y: (0.5 - (ink.y + ink.height / 2)) * scale,
+  };
+}
+
+const SAMPLE_SIZE = 64;
+const INK_ALPHA = 64;
+
+/**
+ * The ink of an image that has loaded, drawn into its square as `object-fit:
+ * contain` draws it. Undefined when its pixels cannot be read: an image from
+ * another origin with no CORS answer, or one with nothing opaque in it.
+ */
+function measureIconInk(image: HTMLImageElement): IconInk | undefined {
+  const canvas = document.createElement("canvas");
+  canvas.width = SAMPLE_SIZE;
+  canvas.height = SAMPLE_SIZE;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) {
+    return undefined;
+  }
+  // An SVG with only a viewBox has no natural size; it fills the square.
+  const naturalWidth = image.naturalWidth || 1;
+  const naturalHeight = image.naturalHeight || 1;
+  const fit = SAMPLE_SIZE / Math.max(naturalWidth, naturalHeight);
+  const drawnWidth = naturalWidth * fit;
+  const drawnHeight = naturalHeight * fit;
+  let pixels: Uint8ClampedArray;
+  try {
+    context.drawImage(
+      image,
+      (SAMPLE_SIZE - drawnWidth) / 2,
+      (SAMPLE_SIZE - drawnHeight) / 2,
+      drawnWidth,
+      drawnHeight,
+    );
+    pixels = context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data;
+  } catch {
+    return undefined;
+  }
+  let left = SAMPLE_SIZE;
+  let top = SAMPLE_SIZE;
+  let right = -1;
+  let bottom = -1;
+  let inked = 0;
+  for (let row = 0; row < SAMPLE_SIZE; row++) {
+    for (let column = 0; column < SAMPLE_SIZE; column++) {
+      if ((pixels[(row * SAMPLE_SIZE + column) * 4 + 3] ?? 0) > INK_ALPHA) {
+        inked++;
+        left = Math.min(left, column);
+        right = Math.max(right, column);
+        top = Math.min(top, row);
+        bottom = Math.max(bottom, row);
+      }
+    }
+  }
+  if (inked === 0) {
+    return undefined;
+  }
+  const width = right - left + 1;
+  const height = bottom - top + 1;
+  return {
+    height: height / SAMPLE_SIZE,
+    solidity: inked / (width * height),
+    width: width / SAMPLE_SIZE,
+    x: left / SAMPLE_SIZE,
+    y: top / SAMPLE_SIZE,
+  };
+}
+
+/**
+ * Each icon's fit by its address, measured the first time it loads anywhere
+ * and kept for the session, so the second place to draw it draws it fitted
+ * from the start. Null for one whose pixels could not be read, drawn as it is.
+ */
+const fits = new Map<string, null | ReturnType<typeof iconFit>>();
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * Fits the `<img>` it is spread on to its ink (`iconFit`). The image is
+ * fetched with CORS so its pixels can be read, and stays hidden from its load
+ * until it is measured, so it never shows unfitted first. `src` undefined
+ * fits nothing.
+ */
+export function useIconFit(src: string | undefined): {
+  className: string | undefined;
+  crossOrigin: "anonymous";
+  onLoad: (event: SyntheticEvent<HTMLImageElement>) => void;
+  style: CSSProperties | undefined;
+} {
+  const fit = useSyncExternalStore(subscribe, () =>
+    src === undefined ? null : fits.get(src),
+  );
+  return {
+    className: fit === undefined ? "opacity-0" : undefined,
+    crossOrigin: "anonymous",
+    onLoad: (event) => {
+      if (src === undefined || fits.has(src)) {
+        return;
+      }
+      const ink = measureIconInk(event.currentTarget);
+      fits.set(src, ink ? (iconFit(ink) ?? null) : null);
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+    style: fit
+      ? {
+          transform: `translate(${fit.x * 100}%, ${fit.y * 100}%) scale(${fit.scale})`,
+        }
+      : undefined,
+  };
+}

@@ -87,7 +87,8 @@ Once a release is approved, write the notes and tag without stopping to show the
 The notes go in before the tag, not after the build: the tag's message is the release notes. The workflow posts their summary line and the lead sentence of each section's first bullets to Slack, links the rest, and publishes them as the release body. Slack cannot be edited afterwards, so what the tag carries is what the channel reads.
 
 1. Read `.agents/skills/release-notes/SKILL.md` for the range and the voice. It is user-invocable only, so read the file rather than invoking the skill.
-2. Write the notes to a file outside the repo, and preview what Slack will show:
+2. End each `## What's new` feature that has a place in the app with a link that opens it, `[Open Help](https://tryinstrument.com/open#screen/help)`, as that skill's step 6 says: the app turns it into a button under the feature. Check each name against `apps/studio/src/shared/instrument-screens.ts` (an app is `app/<slug>` from the catalog), since a guessed one opens nothing. A feature with no place gets no link.
+3. Write the notes to a file outside the repo, and preview what Slack will show:
 
 ```bash
 node apps/studio/scripts/release-summary.ts slack --notes <path>

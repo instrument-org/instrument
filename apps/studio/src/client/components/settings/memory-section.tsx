@@ -29,6 +29,7 @@ import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { chatListOptions } from "@/client/components/window/chat-list-query";
 import { chatHref } from "@/client/components/window/window-href";
+import { useCheckboxRange } from "@/client/hooks/use-checkbox-range";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { displayPath } from "@/client/lib/path-utils";
@@ -649,15 +650,13 @@ function Memories({
     }),
   );
 
-  const toggle = (name: string) => {
-    setPicked((current) => {
-      const next = new Set(current);
-      if (!next.delete(name)) {
-        next.add(name);
-      }
-      return next;
-    });
-  };
+  const boxes = useCheckboxRange({
+    checked: picked,
+    order: groups.flatMap((group) =>
+      group.memories.map((memory) => memory.name),
+    ),
+    setChecked: setPicked,
+  });
   const forgetPicked = () => {
     forgetMutation.mutate({ names: [...picked] });
     setIsConfirming(false);
@@ -665,7 +664,7 @@ function Memories({
   };
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-4" onKeyDown={boxes.onKeyDown}>
       {/* The buttons wait for the list, since an empty list makes the
           import offer itself and has no folder to show yet. */}
       <div className="flex min-h-8 items-center gap-3">
@@ -747,7 +746,9 @@ function Memories({
                   onPickGroup={(groupNames) => {
                     setPicked((current) => toggleGroup(current, groupNames));
                   }}
-                  onPickOne={toggle}
+                  onPickOne={(name, how) => {
+                    boxes.check(name, !picked.has(name), how);
+                  }}
                   picked={picked}
                 />
               ))}
@@ -819,7 +820,7 @@ function MemoryGroupList({
   group: MemoryGroup;
   isPicking: boolean;
   onPickGroup: (names: string[]) => void;
-  onPickOne: (name: string) => void;
+  onPickOne: (name: string, how: { shiftKey: boolean }) => void;
   picked: ReadonlySet<string>;
 }) {
   const groupNames = group.memories.map((memory) => memory.name);
@@ -863,8 +864,8 @@ function MemoryGroupList({
             isPicking={isPicking}
             key={memory.path}
             memory={memory}
-            onPick={() => {
-              onPickOne(memory.name);
+            onPick={(how) => {
+              onPickOne(memory.name, how);
             }}
           />
         ))}
@@ -889,7 +890,8 @@ function MemoryRow({
   /** Whether anything at all is picked, which is what keeps the rest of the boxes in view. */
   isPicking: boolean;
   memory: Memory;
-  onPick: () => void;
+  /** Shift extends it over the rows from the box clicked last. */
+  onPick: (how: { shiftKey: boolean }) => void;
 }) {
   const gestures = useOpenGestures({
     href: fileHref(memory.path),
@@ -922,7 +924,11 @@ function MemoryRow({
             !isPicking &&
             "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
         )}
-        onCheckedChange={onPick}
+        onClick={(event) => {
+          // Picked here rather than by the box, to read Shift.
+          event.preventDefault();
+          onPick(event);
+        }}
       />
       <button
         className="min-w-0 flex-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring"

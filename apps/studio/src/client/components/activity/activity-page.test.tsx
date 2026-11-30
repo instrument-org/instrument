@@ -232,6 +232,36 @@ describe("ActivityPage", () => {
     });
   });
 
+  it("ticks the run between two boxes on a Shift-click, and every row shown on ⌘A", async () => {
+    page();
+    const box = (name: string) =>
+      screen.getByRole("checkbox", { name: `Select ${name}` });
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Select Zoom" }),
+    );
+    fireEvent.click(box("Where's My Refund?"), { shiftKey: true });
+    expect(screen.getByText("3 selected")).toBeTruthy();
+    expect(box("notes.md").getAttribute("aria-checked")).toBe("true");
+
+    // Shift-clearing one clears the run back to the box clicked last.
+    fireEvent.click(box("notes.md"), { shiftKey: true });
+    expect(screen.getByText("1 selected")).toBeTruthy();
+    expect(box("Zoom").getAttribute("aria-checked")).toBe("true");
+
+    fireEvent.keyDown(box("Zoom"), { key: "a", metaKey: true });
+    expect(screen.getByText("3 selected")).toBeTruthy();
+  });
+
+  it("leaves ⌘A to the search field it is typed in", async () => {
+    page();
+    await screen.findByText("notes.md");
+    fireEvent.keyDown(screen.getByPlaceholderText("Search history"), {
+      key: "a",
+      metaKey: true,
+    });
+    expect(screen.queryByText(/selected$/)).toBeNull();
+  });
+
   it("says what each filter would have, where it has nothing yet", async () => {
     page({ show: "ai" });
     expect(await screen.findByText("No AI usage yet")).toBeTruthy();

@@ -57,6 +57,7 @@ import {
   dropdownMenuComponents,
   type MenuComponents,
 } from "@/client/components/ui/menu-components";
+import { useCheckboxRange } from "@/client/hooks/use-checkbox-range";
 import { useFindTarget } from "@/client/hooks/use-find-target";
 import {
   NoSearchResults,
@@ -362,6 +363,11 @@ export function ActivityPage({
   };
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const checkedEntries = shown.filter((entry) => checked.has(entry.id));
+  const boxes = useCheckboxRange({
+    checked,
+    order: shown.map((entry) => entry.id),
+    setChecked,
+  });
   const [clearing, setClearing] = useState(false);
 
   // Read again from now, so what was taken out is gone and anything new is in.
@@ -463,6 +469,7 @@ export function ActivityPage({
     <div
       className="@container/activity flex h-full min-h-0 flex-col bg-background"
       data-find-surface
+      onKeyDown={boxes.onKeyDown}
       ref={setFrame}
     >
       {/* One bar: the page's name, its search, and its menu. */}
@@ -640,16 +647,8 @@ export function ActivityPage({
               // within `LIVE_MS` of the clock while the tab is up.
               items={withDayHeads(shown, new Date(today), displayLocale)}
               loadMore={loadMore}
-              onCheck={(entry, on) => {
-                setChecked((current) => {
-                  const next = new Set(current);
-                  if (on) {
-                    next.add(entry.id);
-                  } else {
-                    next.delete(entry.id);
-                  }
-                  return next;
-                });
+              onCheck={(entry, on, how) => {
+                boxes.check(entry.id, on, how);
               }}
               onMoreFrom={(found) => {
                 narrow({ q: found });
@@ -880,7 +879,11 @@ function ActivityList({
   isMixed: boolean;
   items: TimelineItem[];
   loadMore: () => void;
-  onCheck: (entry: TimelineEntry, on: boolean) => void;
+  onCheck: (
+    entry: TimelineEntry,
+    on: boolean,
+    how: { shiftKey: boolean },
+  ) => void;
   onMoreFrom: (q: string) => void;
   onPick: (entry: TimelineEntry | undefined) => void;
   onRemove: (entry: TimelineEntry) => void;
@@ -1101,8 +1104,8 @@ function ActivityList({
                   held={heldOf(target, text.title)}
                   icon={<EntryIcon entry={item} isMixed={isMixed} />}
                   isPicked={picked === item.id}
-                  onCheck={(on) => {
-                    onCheck(item, on);
+                  onCheck={(on, how) => {
+                    onCheck(item, on, how);
                   }}
                   menu={menuOf(item)}
                   onOpen={({ newTab }) => {
@@ -1158,7 +1161,8 @@ function ActivityRow({
   isPicked: boolean;
   /** What its ⋮ and a right click offer. */
   menu: RowMenuItem[];
-  onCheck: (on: boolean) => void;
+  /** Shift extends it over the rows from the box clicked last. */
+  onCheck: (on: boolean, how: { shiftKey: boolean }) => void;
   /** Opens it where the page opens things, or in a tab of its own. */
   onOpen: (how: { newTab: boolean }) => void;
   onPick: () => void;
@@ -1209,7 +1213,7 @@ function ActivityRow({
             onClick={(event) => {
               event.stopPropagation();
               if (event.target === event.currentTarget) {
-                onCheck(!checked);
+                onCheck(!checked, event);
               }
             }}
             onDoubleClick={(event) => {
@@ -1219,8 +1223,10 @@ function ActivityRow({
             <Checkbox
               aria-label={`Select ${title}`}
               checked={checked}
-              onCheckedChange={(value) => {
-                onCheck(value === true);
+              onClick={(event) => {
+                // Set here rather than by the box, to read Shift.
+                event.preventDefault();
+                onCheck(!checked, event);
               }}
             />
           </span>

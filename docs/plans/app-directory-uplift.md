@@ -63,7 +63,7 @@ What to list, how to group it, and where it comes from, after surveying how Clau
 - The probe is the quality gate before each release; a failing row drops to browser-first.
 - Never connect through an aggregator (Smithery, Composio, Pipedream): the user's tokens would pass through a third party.
 
-**The long tail.** Popular websites each get a row, as web apps, in categories of their own (Shopping, Travel, Food & delivery, Entertainment, Social, Home & bills): [Popular websites are rows in the app directory](../decisions/2026-11-30-popular-websites-are-directory-rows.md). The first ten are the Shopping rows. Names nobody matched are still worth counting, since they say which rows to add next.
+**The long tail.** Popular websites each get a row, as web apps, in categories of their own (Shopping, Travel, Food & delivery, Entertainment, Social, Home & bills): [Popular websites are rows in the app directory](../decisions/2026-11-30-popular-websites-are-directory-rows.md). Names nobody matched are still worth counting, since they say which rows to add next.
 
 ## Icons
 

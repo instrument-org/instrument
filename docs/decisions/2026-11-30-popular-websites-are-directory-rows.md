@@ -16,7 +16,8 @@ The directory began as a list of services with an MCP server or an API, so it li
 - Candidates come from openly licensed lists of sites that have accounts (2fa.directory, JustDeleteMe, Apple's password-manager-resources, Station's manifests, Ferdium's recipes), ranked by the Chrome UX Report's US rank bucket. A row is written by hand or by an agent from the site's own pages, never copied from a list's description.
 - A website's `rank` is its US rank bucket divided by 100 (10 for the top 1,000, 50 for the top 5,000), which places a household site among the directory's most used services.
 - Its suggestions are questions about the person's own data on the site ("Which orders arrive this week?"), the same rule as every row's.
-- Services that move money or hold health records are listed and never featured, as the plan already says.
+- Services that move money or hold health records are listed and never featured, as the plan already says. Government services and health portals wait for categories of their own.
+- The agent is told of websites by count. A chat's context names the services the directory reaches directly and says how many websites it lists besides (`buildAppsContextText`), and a listing nobody narrowed gives each category's websites by id on one line (`isWebsiteEntry`), since a line each ran past what a command's output keeps.
 
 ## Alternatives
 
@@ -28,5 +29,6 @@ The directory began as a list of services with an MCP server or an API, so it li
 
 ## Open
 
-- Every session's context message names every directory slug (`buildAppsContextText`). That line grows with the directory and needs to become a count and a rule before several hundred rows land.
+- The bundled icons grow with the rows: about 28 KB each as App Store artwork at 256 px.
+- WhatsApp Web refuses the in-app browser ([finding](../findings/whatsapp-web-refuses-the-in-app-browser.md)).
 - A per-site guide, shipped and kept current, is a separate piece of work: a web app's guide is copied once at set-up, so a shipped one cannot update yet.

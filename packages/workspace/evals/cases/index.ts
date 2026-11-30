@@ -18,6 +18,7 @@ import { APP_LINES_EVALS } from "./app-lines";
 import { APP_SIGN_IN_LOST_EVALS } from "./app-sign-in-lost";
 import { APP_SIGN_IN_REFUSED_EVALS } from "./app-sign-in-refused";
 import { APP_WEB_SIGNED_IN_EVALS } from "./app-web-signed-in";
+import { APP_WEBSITE_FROM_DIRECTORY_EVALS } from "./app-website-from-directory";
 import { SIGN_IN_COOKIE_SITES_EVALS } from "./sign-in-cookie-sites";
 import { X_SEARCH_EVALS } from "./x-search";
 import { BACKGROUND_PROCESS_EVALS } from "./background-processes";
@@ -112,6 +113,7 @@ export const EVALS = [
   ...APP_SIGN_IN_LOST_EVALS,
   ...APP_SIGN_IN_REFUSED_EVALS,
   ...APP_WEB_SIGNED_IN_EVALS,
+  ...APP_WEBSITE_FROM_DIRECTORY_EVALS,
   ...SIGN_IN_COOKIE_SITES_EVALS,
   ...X_SEARCH_EVALS,
   ...BACKGROUND_PROCESS_EVALS,

@@ -3,7 +3,7 @@ import { APP_NAME } from "@instrument-org/shared";
 import { instructionsInContext } from "../instructions-in-context";
 import { APP_COMMAND } from "../../model-text/commands/app-command";
 import { getWorkspaceConfig } from "../workspace-config";
-import { getAppCatalog } from "./catalog";
+import { getAppCatalog, isWebsiteEntry } from "./catalog";
 import {
   type AppConnection,
   describeConnection,
@@ -16,8 +16,9 @@ import { type AppInfo, listApps, readAppGuide } from "./store";
 
 /**
  * What the chat is told about apps when its session starts: the apps
- * the workspace has and where each stands, what the directory knows, so
- * a request naming a well-known service needs no lookup, and the
+ * the workspace has and where each stands, the services the directory
+ * reaches directly, so a request naming one needs no lookup, how many
+ * websites it lists besides, and the
  * instructions of every app that is connected and every web app. What changes after this
  * arrives as app events on later turns; `instrument app list` is the ground truth.
  */
@@ -34,9 +35,14 @@ export async function buildAppsContextText(): Promise<string> {
   for (const entry of invalid) {
     rows.push(`- ${entry.slug}: broken manifest, ${entry.message}`);
   }
-  const known = getAppCatalog()
+  // Websites are counted, since naming hundreds of them in every chat buys
+  // one lookup each.
+  const catalog = getAppCatalog();
+  const known = catalog
+    .filter((entry) => !isWebsiteEntry(entry))
     .map((entry) => entry.slug)
     .join(", ");
+  const websites = catalog.filter(isWebsiteEntry).length;
 
   const standing = await Promise.all(
     apps
@@ -54,7 +60,7 @@ export async function buildAppsContextText(): Promise<string> {
     rows.length > 0
       ? `Apps in this workspace, by the id the \`${APP_COMMAND.name}\` command names each by (\`${APP_COMMAND.name} list\` for the current standing):\n${rows.join("\n")}`
       : `No apps are connected yet. An app is a service you reach with the \`${APP_COMMAND.name}\` command once it is set up with it.`,
-    `The directory (\`${APP_COMMAND.name} catalog <words>\`) knows these services and how they are reached: ${known}.${xSearchHint(apps)}`,
+    `The directory (\`${APP_COMMAND.name} catalog <words>\`) knows these services and how they are reached: ${known}.${websites > 0 ? ` It also lists ${websites} websites people sign in to, such as stores, banks, airlines and streaming services: look one up by name before setting a site up by hand.` : ""}${xSearchHint(apps)}`,
   ];
 
   return [lines.join("\n"), ...standing.filter((text) => text !== undefined)]

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { getAppCatalog, searchAppCatalog } from "../apps/catalog";
+import { WEBSITES_LABEL } from "../capabilities/apps-setup";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { truncateMiddle } from "../truncate-buffer";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -176,7 +177,9 @@ describe("app catalog", () => {
     const text = await catalog();
     expect(truncateMiddle(text).truncated).toBe(false);
     const listed = new Set(
-      [...text.matchAll(/^ {2}(\S+) /gm)].map((match) => match[1]),
+      [...text.matchAll(/^ {2}(\S+) (.*)$/gm)].flatMap(([, first, rest]) =>
+        first === WEBSITES_LABEL ? (rest ?? "").split(", ") : [first],
+      ),
     );
     const missing = getAppCatalog()
       .filter((entry) => entry.tier !== "hidden")

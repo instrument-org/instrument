@@ -18,6 +18,7 @@ import {
   catalogEntryForApp,
   findCatalogEntry,
   getAppCatalog,
+  isWebsiteEntry,
   searchAppCatalog,
   searchAppCatalogByMeaning,
   serviceManifestFields,
@@ -143,7 +144,10 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
     `${entry.slug}  ${entry.name}  ${entry.domain}`,
     `  ${entry.tagline}`,
     ...surfaces,
-    `  auth: ${methods}`,
+    // A website has no key or client to ask about: its sign-in is the site's own.
+    isWebsiteEntry(entry)
+      ? `  sign-in: on ${entry.domain}, in ${APP_NAME}'s browser`
+      : `  auth: ${methods}`,
     ...(entry.docsUrl ? [`  docs: ${entry.docsUrl}`] : []),
     // A task sets nothing up, so it is given no line it cannot run.
     `  set up: ${role === "chat" ? howTo : "by the chat, named in your needs fence"}`,
@@ -205,12 +209,24 @@ async function runCatalog(
   if (query === "") {
     const groups = APP_CATEGORIES.flatMap(({ id, label }) => {
       const inCategory = entries.filter((entry) => entry.category === id);
-      return inCategory.length === 0
-        ? []
-        : [`${label}\n${inCategory.map(summarizeCatalogEntry).join("\n")}`];
+      if (inCategory.length === 0) {
+        return [];
+      }
+      // A website's line would say only that it is a website, and there are
+      // hundreds: they go by id on one line, which keeps the listing whole.
+      const websites = inCategory.filter(isWebsiteEntry);
+      const lines = inCategory
+        .filter((entry) => !isWebsiteEntry(entry))
+        .map(summarizeCatalogEntry);
+      if (websites.length > 0) {
+        lines.push(
+          `  ${WEBSITES_LABEL} ${websites.map((entry) => entry.slug).join(", ")}`,
+        );
+      }
+      return [`${label}\n${lines.join("\n")}`];
     });
     return ok(
-      `${entries.length} services, by category, most used first. \`${APP_COMMAND.name} catalog <words>\` for what one is, how it is reached, and the line that sets it up.\n\n${groups.join("\n\n")}\n`,
+      `${entries.length} services, by category, most used first; websites the user signs in to come last in each, by id. \`${APP_COMMAND.name} catalog <words>\` for what one is, how it is reached, and the line that sets it up.\n\n${groups.join("\n\n")}\n`,
     );
   }
   const detailed = entries
@@ -834,6 +850,9 @@ async function runTest(slug: string, signal: AbortSignal | undefined) {
   });
   return { passed: report.passed, report: formatAppTestReport(report) };
 }
+
+/** What opens the line of a category's websites in a listing nobody narrowed. */
+export const WEBSITES_LABEL = "websites:";
 
 /**
  * One entry on one line, for a listing too long to render in full. The way in

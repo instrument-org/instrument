@@ -308,6 +308,14 @@ export function catalogInterfaceLacksClient(
 }
 
 /**
+ * Whether an entry is a website and nothing else: a service with no server,
+ * API or Mac app listed, which the user signs in to on its own site.
+ */
+export function isWebsiteEntry(entry: AppCatalogEntry): boolean {
+  return entry.interfaces.length === 0;
+}
+
+/**
  * The entry's hosted MCP server, when it has one the sign-in card or a key
  * can open: the interface the agent should reach for first, since sign-in,
  * refresh, and the tool list all come with it.

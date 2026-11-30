@@ -120,6 +120,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A macOS update check un-stages the build it just confirmed](update-check-un-stages-the-macos-build.md): resolved in `create-app-updater.ts` (a check downloads only when nothing is staged) and `update.ts` (on macOS a download is reported only once Squirrel.Mac h...
 - [WebMCP: what it would take for the agent's browser to call a site's own tools](webmcp-agent-browser-readiness.md): working as of 2026-10-15.
 - [What refuses the in-app browser](what-refuses-the-in-app-browser.md): standing register, checked 2026-10-02.
+- [WhatsApp Web refuses the in-app browser](whatsapp-web-refuses-the-in-app-browser.md): open, seen 2026-11-30.
 - [Where coding agents lose time in this repo](where-coding-agents-lose-time-in-this-repo.md): measured on 2026-10-12 over coding-agent sessions from 2026-09-28 to then;
 - [Where the in-app agent fails](where-the-in-app-agent-fails.md): measured on 2026-10-12 over real chats and eval runs from 2026-10-01 to then;
 - [Which Workers AI models can run the product](which-workers-ai-models-can-run-the-product.md): measured 2026-09-06/07 against the Cloudflare Workers AI catalog, GPT 5.6 Luna as the control.

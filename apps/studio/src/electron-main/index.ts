@@ -90,6 +90,7 @@ import module from "node:module";
 import { serveDrafts } from "./drafts/serve-drafts";
 import { serveKeptState } from "./stores/workspace/kept-state";
 import { serveTabAsks } from "./stores/workspace/serve-tab-asks";
+import { followTabsWithGuests } from "./stores/workspace/tab-guests";
 import { serveSetupState } from "./lib/serve-setup-state";
 import { adoptSystemSidebarOnce } from "./lib/system-sidebar";
 import { serveBookmarks } from "./bookmarks/serve-bookmarks";
@@ -346,6 +347,7 @@ async function bootstrapPrimaryInstance() {
   serveSetupState();
   serveKeptState();
   serveTabAsks();
+  followTabsWithGuests();
   serveDrafts();
   serveBookmarks();
   serveRendererExceptions();

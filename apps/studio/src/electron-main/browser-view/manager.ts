@@ -280,12 +280,9 @@ export interface BrowserViewManager {
   // person's own tabs on the same site. One call, so the zoom is never set
   // while the guest still shares its site's.
   zoomGuestAlone: (targetId: BrowserTargetId, factor: number) => void;
-  // Which of one window's pages it holds only as a step of a tab's history;
-  // one of them making sound is closed (`put-away-sound.ts`).
-  setGuestsPutAway: (
-    webContentsId: number,
-    targetIds: readonly BrowserTargetId[],
-  ) => void;
+  // Which pages the tabs keep only as a step of a tab's history, every
+  // window's; one of them making sound is closed (`put-away-sound.ts`).
+  setGuestsPutAway: (targetIds: readonly BrowserTargetId[]) => void;
   // Trust the certificate a tab's page was last refused, when it was for
   // `url`'s site, and load `url` again under it: "Continue" on the page that
   // says the connection isn't private. False when there is none to trust.
@@ -2048,13 +2045,11 @@ function createBrowserViewManager(): BrowserViewManager {
         }
       }
     },
-    setGuestsPutAway: (webContentsId, targetIds) => {
+    setGuestsPutAway: (targetIds) => {
       const putAway = new Set(targetIds);
       for (const entry of entries.values()) {
-        if (hostIdOf(entry) === webContentsId) {
-          entry.putAway = putAway.has(entry.targetId);
-          closeIfPlaying(entry.targetId);
-        }
+        entry.putAway = putAway.has(entry.targetId);
+        closeIfPlaying(entry.targetId);
       }
     },
     returnsKeyboard,

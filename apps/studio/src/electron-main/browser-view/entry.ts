@@ -157,10 +157,9 @@ export interface BrowserEntry {
   // GUIDs of the agent's downloads not yet reported finished, whose finish
   // only `downloads.ts` reports (`holdsDownloadEvent`).
   agentDownloads: Set<string>;
-  // Whether the window holds this page only as a step of a tab's history,
-  // back or forward from what the tab shows, as its renderer last reported
-  // (`syncGuestsPutAway`). Such a page is closed once it makes sound
-  // (`put-away-sound.ts`).
+  // Whether the tabs keep this page only as a step of a tab's history, back
+  // or forward from what the tab shows (`tab-guests.ts`). Such a page is
+  // closed once it makes sound (`put-away-sound.ts`).
   putAway: boolean;
   screencastInterval: null | ReturnType<typeof setInterval>;
   screencastSessionId: number;

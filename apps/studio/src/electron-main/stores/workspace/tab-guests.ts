@@ -1,0 +1,153 @@
+import { joinTabGroups } from "@/client/components/window/tab-members";
+import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
+import { publisher } from "@/electron-main/rpc/publisher";
+import { type KeptFile } from "@/shared/kept-state";
+import {
+  type BrowserTargetId,
+  parseBrowserTargetId,
+} from "@instrument-org/workspace/electron";
+
+import { logger } from "../../lib/electron-logger";
+import { everyKeptTabs, onTabGroupsKept } from "./kept-state";
+import { tabMembersIn } from "./tab-service";
+
+/**
+ * A page's guest lives as long as its tab: the main process, which keeps the
+ * tabs, ends the guest of every page tab that goes, whichever window or agent
+ * closed it and whichever window hosts the guest. A tab stays while any group
+ * holds it, a window's own pages included, as what it shows or as a step back
+ * or forward in a tab's history.
+ *
+ * A guest no tab has held yet is an agent's page that has not gone anywhere,
+ * which gets its tab as it does, and is the agent's to close, so it is left
+ * alone.
+ */
+
+/** How many tabs that went are remembered, for a guest that comes up after its tab went. */
+const GONE_KEPT = 4096;
+
+/**
+ * The tabs kept anywhere, by id: each tab's own (`up`, what it shows) and
+ * the visits back and forward in its history (`steps`).
+ */
+export function keptTabIds(
+  kept: readonly { file: KeptFile; keys: Record<string, unknown> }[],
+) {
+  const up = new Set<string>();
+  const steps = new Set<string>();
+  for (const { file, keys } of kept) {
+    for (const tab of joinTabGroups(new Map(tabMembersIn(file, keys))).tabs) {
+      up.add(tab.id);
+      for (const visit of [...(tab.past ?? []), ...(tab.future ?? [])]) {
+        steps.add(visit.id);
+      }
+    }
+  }
+  return { steps, up };
+}
+
+/** What following the tabs remembers between runs. */
+export interface TabGuestsMemo {
+  /** Every tab id kept as of the last run. */
+  held: ReadonlySet<string>;
+  /** Tabs that went, newest last, whose guest is to end whenever it comes up. */
+  gone: ReadonlySet<string>;
+}
+
+export const NO_TAB_GUESTS: TabGuestsMemo = {
+  gone: new Set(),
+  held: new Set(),
+};
+
+/**
+ * The guests to end for the tabs kept now: every live guest of a tab that has
+ * gone, this run or before, the tab no longer kept anywhere. A tab kept again
+ * (a step forward back onto a page) is no longer gone.
+ */
+export function guestsToEnd({
+  held,
+  live,
+  memo,
+}: {
+  held: ReadonlySet<string>;
+  live: ReadonlySet<BrowserTargetId>;
+  memo: TabGuestsMemo;
+}): { end: BrowserTargetId[]; memo: TabGuestsMemo } {
+  const gone = new Set([...memo.gone].filter((id) => !held.has(id)));
+  for (const id of memo.held) {
+    if (!held.has(id)) {
+      gone.delete(id);
+      gone.add(id);
+    }
+  }
+  while (gone.size > GONE_KEPT) {
+    const [oldest] = gone;
+    if (oldest === undefined) {
+      break;
+    }
+    gone.delete(oldest);
+  }
+  const end = [...gone].flatMap((id) => {
+    const target = parseBrowserTargetId(id);
+    return target !== null && live.has(target) ? [target] : [];
+  });
+  return { end, memo: { gone, held } };
+}
+
+/**
+ * Ends each page's guest as its tab goes, and tells the browser which pages
+ * are kept only as a step of a tab's history (`put-away-sound.ts`). Run as
+ * the tabs or the guests change, once for all that changed together.
+ */
+export function followTabsWithGuests() {
+  let memo = NO_TAB_GUESTS;
+  const ending = new Set<BrowserTargetId>();
+  let isWaiting = false;
+  const run = async () => {
+    isWaiting = false;
+    const manager = getBrowserViewManager();
+    const { steps, up } = keptTabIds(everyKeptTabs());
+    const live = new Set(
+      (await manager.browser.listTargets()).flatMap((target) => {
+        const id = parseBrowserTargetId(target.id);
+        return id === null ? [] : [id];
+      }),
+    );
+    const next = guestsToEnd({
+      held: new Set([...up, ...steps]),
+      live,
+      memo,
+    });
+    memo = next.memo;
+    for (const target of next.end) {
+      if (ending.has(target)) {
+        continue;
+      }
+      ending.add(target);
+      logger.info(`Closing the page of a tab that went, targetId=${target}`);
+      void manager.browser.closeTarget(target).finally(() => {
+        ending.delete(target);
+      });
+    }
+    manager.setGuestsPutAway(
+      [...live].filter((target) => steps.has(target) && !up.has(target)),
+    );
+  };
+  const schedule = () => {
+    if (isWaiting) {
+      return;
+    }
+    isWaiting = true;
+    setImmediate(() => {
+      void run().catch((error: unknown) => {
+        logger.error("Could not follow the tabs with their pages", error);
+      });
+    });
+  };
+  onTabGroupsKept(schedule);
+  void (async () => {
+    for await (const _ of publisher.subscribe("browser.targets-changed")) {
+      schedule();
+    }
+  })();
+}

@@ -54,11 +54,6 @@ import { PageEditMenuItem, PageEditSession } from "./page-edit";
 import { pageHostsAtom, type PageHost } from "./page-hosts";
 import { pageEditTabsAtom, usePageEditToggleOnScreen } from "./page-edit-state";
 import {
-  EMPTY_GUEST_MEMO,
-  putAwayGuests,
-  reconcileGuests,
-} from "./reconcile-guests";
-import {
   pageComingBack,
   pageFileOfTab,
   undrawnHostedStep,
@@ -72,12 +67,7 @@ import {
   titleAtNavigation,
   sideOf,
 } from "./tab-model";
-import {
-  everyTabIdAtom,
-  newScreenId,
-  useWindowTabs,
-  useWindowTabsChange,
-} from "./window-tabs";
+import { newScreenId, useWindowTabs, useWindowTabsChange } from "./window-tabs";
 
 /** Where a page opened behind goes: a group, right after `after` on its side, under `id` when given, marked as the page of the chat whose agent opened it. */
 interface BehindPlace {
@@ -352,7 +342,6 @@ export function BrowserTabs({
   const hosts = useAtomValue(pageHostsAtom);
   const { activeByGroup, allTabs, groupOnScreen, navigateScreen } = windowTabs;
   const change = useWindowTabsChange();
-  const everyTabId = useAtomValue(everyTabIdAtom);
   const tabs = allTabs.filter((tab): tab is PageTab => tab.kind === "page");
   const attached = useBrowserTargets();
   // Each page stands in its group's side, two of which show pages side by
@@ -398,48 +387,6 @@ export function BrowserTabs({
       tabs,
     };
   });
-
-  // A tab closed anywhere takes its guest with it.
-  const guestMemo = useRef(EMPTY_GUEST_MEMO);
-  useEffect(() => {
-    const { close, memo: reconciled } = reconcileGuests({
-      attached,
-      heldIds: everyTabId,
-      memo: guestMemo.current,
-    });
-    guestMemo.current = reconciled;
-    for (const target of close) {
-      // The guest stays attached until the close lands; one that fails is
-      // asked for again on the next run.
-      void rpcClient.workspace.browser.close
-        .call({ targetId: target })
-        .catch(() => {
-          const closing = new Set(guestMemo.current.closing);
-          closing.delete(target);
-          guestMemo.current = { ...guestMemo.current, closing };
-        });
-    }
-  }, [attached, everyTabId]);
-
-  // Main closes a page the window keeps only as a step of a tab's history
-  // once it makes sound, so it is told which pages those are.
-  const upIds = allTabs.map((tab) => tab.id).join("\n");
-  const putAwayReported = useRef<null | string>(null);
-  useEffect(() => {
-    const targetIds = putAwayGuests({
-      attached,
-      heldIds: everyTabId,
-      upIds: new Set(upIds.split("\n")),
-    });
-    const reported = targetIds.join("\n");
-    if (reported === putAwayReported.current) {
-      return;
-    }
-    putAwayReported.current = reported;
-    void rpcClient.browser.syncGuestsPutAway.call({ targetIds }).catch(() => {
-      putAwayReported.current = null;
-    });
-  }, [attached, everyTabId, upIds]);
 
   // Titles, addresses and icons come off the guests as the pages announce
   // them: the pages navigate by the user's hand and by an agent's, so the

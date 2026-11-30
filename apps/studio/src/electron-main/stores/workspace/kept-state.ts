@@ -710,6 +710,24 @@ export function keptTabsOf(windowId: string | undefined) {
   };
 }
 
+/**
+ * Every place tabs are kept, each read alone: the groups every window shares,
+ * then each window's own, for every window this run has loaded. A window's
+ * own groups are named as another window's are, by the tab they are drawn
+ * for, so they are never joined with another's.
+ */
+export function everyKeptTabs() {
+  const groups: KeptFile = "groups";
+  const own: KeptFile = WINDOW_KEPT_FILE;
+  return [
+    { file: groups, keys: getStore().snapshot().groups ?? {} },
+    ...[...windowStores.values()].map((store) => ({
+      file: own,
+      keys: store.snapshot()[WINDOW_KEPT_FILE] ?? {},
+    })),
+  ];
+}
+
 /** Keeps what an ask changed, the window's own tabs in the window's file. */
 export function keepTabChanges(
   windowId: string | undefined,

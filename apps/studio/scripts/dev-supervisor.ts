@@ -35,6 +35,9 @@
 // own privacy grants instead of those of the terminal that started it, which
 // otherwise pass on Full Disk Access and hide every refusal. Electron stays in
 // this process's group either way, so stopping the group stops it.
+//
+// And it stops a run nobody is driving any more: its agent exited, its
+// checkout was removed, or studio-drive left it idle (`abandoned-run.ts`).
 
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import {
@@ -48,6 +51,7 @@ import {
 import { createRequire } from "node:module";
 import path from "node:path";
 
+import { watchForAbandonment } from "./abandoned-run.ts";
 import { ensureMacBridge } from "./mac-bridge.ts";
 import { watchWindowServer } from "./window-server.ts";
 
@@ -294,12 +298,18 @@ function processesUnder(pid: number): number[] {
 }
 
 /**
- * Stops the run so the exit handler starts it again. electron-vite passes
- * SIGTERM on to Electron and exits once Electron has; past the grace period,
- * electron-vite and everything under it is killed.
+ * Stops the run so the exit handler starts it again.
  */
 function restart(running: ChildProcess) {
   restarting = true;
+  terminate(running);
+}
+
+/**
+ * electron-vite passes SIGTERM on to Electron and exits once Electron has;
+ * past the grace period, electron-vite and everything under it is killed.
+ */
+function terminate(running: ChildProcess) {
   running.kill("SIGTERM");
   const force = setTimeout(() => {
     if (running.pid === undefined) {
@@ -335,6 +345,19 @@ if (process.platform === "darwin") {
     restart(child);
   });
 }
+
+// Stopping is final: the exit handler never restarts a run once `stopping` is
+// set, so an abandoned run cannot come back.
+watchForAbandonment((reason) => {
+  if (stopping) {
+    return;
+  }
+  stopping = true;
+  process.stdout.write(`\n[dev-supervisor] stopping, since ${reason}\n`);
+  if (child && child.exitCode === null && child.signalCode === null) {
+    terminate(child);
+  }
+});
 
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
   process.on(signal, () => {

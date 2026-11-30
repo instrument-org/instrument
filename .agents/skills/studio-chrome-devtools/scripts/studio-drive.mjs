@@ -1627,6 +1627,9 @@ async function cmdBoot(
         STUDIO_DRIVE_COLOR: color,
         STUDIO_OWN_PRIVACY: ownPrivacy ? "1" : undefined,
         STUDIO_DRIVE_PURPOSE: purpose,
+        // Its modified time is when a command last drove the instance, which
+        // the supervisor stops it by once it has been idle for hours.
+        STUDIO_DRIVE_SESSION_FILE: file,
         STUDIO_DRIVE_VISIBLE: visible ? "1" : undefined,
         // A seeded workspace has no provider credentials and must not: they
         // cannot be committed. Without this the app opens on setup, and a
@@ -2166,6 +2169,16 @@ try {
     fail(
       `Unknown command ${JSON.stringify(command)}.\n${USAGE}`,
     );
+  }
+  // The record's modified time is when the instance was last driven, which is
+  // what the dev supervisor's idle limit reads (apps/studio/scripts/abandoned-run.ts).
+  if (command !== "boot" && command !== "stop") {
+    try {
+      const now = new Date();
+      utimesSync(sessionFile(INSTANCE), now, now);
+    } catch {
+      // No record: an instance this script did not boot.
+    }
   }
   // Lifecycle commands manage the instance rather than talk to one.
   switch (command) {

@@ -31,6 +31,8 @@ declare namespace NodeJS {
       BILLING_BASE_URL: string | undefined;
       BUILDER_PUBLISH_S3_ENDPOINT: string | undefined;
       CI: string | undefined;
+      /** Set by Claude Code: its own pid, which the dev supervisor stops a run by once it exits. */
+      CLAUDE_PID: string | undefined;
       DEVELOPER_DIR: string | undefined;
       DISABLE_AUTO_UPDATE_POLLING: string | undefined;
       /** Dev only: keep main and preload at the bytes they booted with. */
@@ -153,6 +155,8 @@ declare namespace NodeJS {
       STUDIO_DRIVE_COLOR: string | undefined;
       /** Dev only: why studio-drive launched this instance. */
       STUDIO_DRIVE_PURPOSE: string | undefined;
+      /** Dev only: studio-drive's record for this instance, touched by every command, which the dev supervisor's idle limit reads. */
+      STUDIO_DRIVE_SESSION_FILE: string | undefined;
       /** Dev only: `1` when studio-drive booted this instance with its windows on screen (`--visible`). */
       STUDIO_DRIVE_VISIBLE: string | undefined;
       /** Dev only: the lowest electron-log level the terminal shows; `warn` when unset. */

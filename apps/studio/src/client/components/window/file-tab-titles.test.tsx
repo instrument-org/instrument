@@ -42,12 +42,15 @@ it("keeps the titles of the files still open while another closes", async () => 
   const [a, b, c] = ["/pages/a.html", "/pages/b.html", "/pages/c.html"];
   const { rerender, result } = renderHook(
     ({ hrefs }: { hrefs: string[] }) => useFileTabTitles(hrefs),
-    { initialProps: { hrefs: [a, b, c].map(fileHref) }, wrapper },
+    {
+      initialProps: { hrefs: [a, b, c].map((path) => fileHref(path)) },
+      wrapper,
+    },
   );
   await waitFor(() => expect(result.current?.size).toBe(3));
   const readsBefore = reads.paths.length;
 
-  rerender({ hrefs: [a, b].map(fileHref) });
+  rerender({ hrefs: [a, b].map((path) => fileHref(path)) });
 
   expect(result.current).toEqual(
     new Map([

@@ -493,6 +493,15 @@ export function dayHeading(date: Date, now: Date): string {
   return format(date, isSameYear(date, now) ? "MMMM d" : "MMMM d, yyyy");
 }
 
+/** What the search field reads while empty, naming the place the column stands in. */
+export function searchPlaceholderFor(filters: ChatFilters): string {
+  return filters.place === "drafts"
+    ? "Search drafts"
+    : filters.place === "archived"
+      ? "Search archived chats"
+      : "Search chats";
+}
+
 /** What the list says when it has nothing to show, by where the column stands. */
 export function emptyLineFor(
   filters: ChatFilters,
@@ -501,7 +510,9 @@ export function emptyLineFor(
 ): string {
   const search = filters.search.trim();
   if (search !== "") {
-    return `No chats match “${search}”`;
+    return filters.place === "drafts"
+      ? `No drafts match “${search}”`
+      : `No chats match “${search}”`;
   }
   if (filters.place === "drafts") {
     return "You don't have any drafts right now";

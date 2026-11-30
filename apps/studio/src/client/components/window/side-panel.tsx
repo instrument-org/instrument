@@ -131,6 +131,7 @@ import {
   type ChatPlace,
   draftTitle,
   emptyLineFor,
+  searchPlaceholderFor,
   hasWords,
   matchesFilters,
   NO_PROJECT,
@@ -1191,13 +1192,7 @@ export function AllChats({
               sidePanel.setOpen(false);
             },
           })}
-          placeholder={
-            filters.place === "drafts"
-              ? "Search Drafts"
-              : filters.place === "archived"
-                ? "Search Archived"
-                : "Search chats"
-          }
+          placeholder={searchPlaceholderFor(filters)}
           tokens={TAGS.filter((tag) => filters.tags.includes(tag.id))}
           value={filters.search}
         />

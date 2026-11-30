@@ -16,6 +16,7 @@ import {
   chatTabMark,
   dayHeading,
   draftTitle,
+  emptyLineFor,
   type Filterable,
   hasWords,
   inPlace,
@@ -26,6 +27,7 @@ import {
   type RailChatMark,
   railMarkOf,
   projectSearch,
+  searchPlaceholderFor,
   strongestMark,
   wordRanges,
 } from "./chats";
@@ -697,5 +699,35 @@ describe("a chat's head while its first message is on its way", () => {
       project: undefined,
       ...shown,
     });
+  });
+});
+
+describe("the search field's words in each place", () => {
+  it("names the place in the placeholder and in a search that finds nothing", () => {
+    expect(
+      [
+        NO_FILTERS,
+        { ...NO_FILTERS, place: "drafts" as const },
+        { ...NO_FILTERS, place: "archived" as const },
+      ].map((filters) => [
+        searchPlaceholderFor(filters),
+        emptyLineFor({ ...filters, search: "zzq" }, 3, undefined),
+      ]),
+    ).toMatchInlineSnapshot(`
+      [
+        [
+          "Search chats",
+          "No chats match “zzq”",
+        ],
+        [
+          "Search drafts",
+          "No drafts match “zzq”",
+        ],
+        [
+          "Search archived chats",
+          "No chats match “zzq”",
+        ],
+      ]
+    `);
   });
 });

@@ -7,7 +7,7 @@ import { z } from "zod";
 import {
   allDownloads,
   cancelDownload,
-  removeDownload,
+  removeDownloads,
   watchDownloads,
 } from "./download-list";
 import { downloadForExtension } from "./downloads";
@@ -284,10 +284,10 @@ export function answerDownloadCalls(
       if (download.running) {
         return [];
       }
-      removeDownload(download.id);
-      return [id];
+      return [{ id, listId: download.id }];
     });
-    return erased;
+    removeDownloads(erased.map(({ listId }) => listId));
+    return erased.map(({ id }) => id);
   });
 
   answer("removeFile", async (_event, id) => {

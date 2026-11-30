@@ -5,12 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The list's saved copy, in memory; kept across a fresh import of the module,
 // which is what a relaunch looks like to it.
-const saved = vi.hoisted(() => ({ downloads: [] as unknown[] }));
+const saved = vi.hoisted(() => ({ downloads: [] as unknown[], writes: 0 }));
 vi.mock("@/electron-main/stores/workspace/downloads", () => ({
   getDownloadsStore: () => ({
     get: () => saved.downloads,
     set: (_key: string, value: unknown[]) => {
       saved.downloads = value;
+      saved.writes++;
     },
   }),
 }));
@@ -54,6 +55,7 @@ function makeItem(filename = "report.pdf", savePath = "") {
 
 beforeEach(() => {
   saved.downloads = [];
+  saved.writes = 0;
 });
 
 describe("download list", () => {
@@ -132,6 +134,25 @@ describe("download list", () => {
     list.removeDownload(id);
 
     expect(list.listDownloads()).toHaveLength(1);
+  });
+
+  it("removes many finished downloads with one save, keeping the running ones", async () => {
+    const list = await launch();
+    for (const name of ["a.pdf", "b.pdf", "c.pdf"]) {
+      const download = makeItem(name);
+      list.trackDownload(download.item, `/nowhere/${name}`);
+      download.finish();
+    }
+    list.trackDownload(makeItem("running.pdf").item, "/nowhere/running.pdf");
+    const ids = list.listDownloads().map((d) => d.id);
+    saved.writes = 0;
+
+    list.removeDownloads(ids);
+
+    expect(saved.writes).toBe(1);
+    expect(list.listDownloads().map((d) => d.filename)).toEqual([
+      "running.pdf",
+    ]);
   });
 
   it("shows the newest hundred finished downloads and keeps a thousand for Activity", async () => {

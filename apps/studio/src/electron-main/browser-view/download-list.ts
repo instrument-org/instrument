@@ -200,11 +200,22 @@ export function cancelDownload(id: string) {
 
 /** Takes a finished download off the list. The file stays where it is. */
 export function removeDownload(id: string) {
-  if (running.has(id)) {
+  removeDownloads([id]);
+}
+
+/**
+ * Takes finished downloads off the list by id, saving the list once
+ * however many go. A running one stays; the files stay where they are.
+ */
+export function removeDownloads(ids: readonly string[]) {
+  const removed = new Set(ids.filter((id) => !running.has(id)));
+  if (removed.size === 0) {
     return;
   }
-  origins.delete(id);
-  downloads = list().filter((download) => download.id !== id);
+  for (const id of removed) {
+    origins.delete(id);
+  }
+  downloads = list().filter((download) => !removed.has(download.id));
   changed();
 }
 

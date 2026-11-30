@@ -114,7 +114,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 ### N. An extension's `chrome.downloads.erase` rewrites the whole download list once per entry
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [extension-download-calls.ts:278](/apps/studio/src/electron-main/browser-view/extension-download-calls.ts#L278)
 - What: each `removeDownload` does a synchronous full write of the store, a publish and every watcher's re-read, so `erase({})` over the 1,000 kept downloads freezes main for seconds. From `eec291619`.

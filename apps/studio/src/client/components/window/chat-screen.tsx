@@ -245,7 +245,12 @@ function ChatScreenOfRecord({
         >
           <FileOpenContext
             value={(path, options) => {
-              openFile?.(path, intoOr(options));
+              openFile?.(path, {
+                ...intoOr(options),
+                ...(options?.place === undefined
+                  ? {}
+                  : { place: options.place }),
+              });
             }}
           >
             <PageOpenContext

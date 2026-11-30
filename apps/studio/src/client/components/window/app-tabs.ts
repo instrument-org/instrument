@@ -26,7 +26,7 @@ import { APP_TABS_KEY, SITE_GROUP_PREFIX } from "@/shared/kept-state";
 import { asksMoreThan } from "@/shared/tab-identity";
 import { type Tab, type TabsModel, TabsModelSchema } from "@/shared/tabs";
 import { rpcClient } from "@/client/rpc/client";
-import { folderHref } from "@/shared/computer-href";
+import { folderHref, walkedToPlace } from "@/shared/computer-href";
 import { type TabId } from "@/shared/tabs";
 import { atom, getDefaultStore, useAtom, useAtomValue, useStore } from "jotai";
 
@@ -242,7 +242,11 @@ function showTabHere(
   if (select && current.selectedId !== here.id) {
     store.set(appTabsAtom, (model) => selectTab(model, { id: here.id }));
   }
-  if (asksMoreThan(href, here.pathname)) {
+  // A place in a page's file keeps the folder beside it as it was.
+  const walked = walkedToPlace(href, here.pathname);
+  if (walked !== undefined) {
+    walkTab(store, here, walked);
+  } else if (asksMoreThan(href, here.pathname)) {
     walkTab(store, here, href);
   }
   return true;

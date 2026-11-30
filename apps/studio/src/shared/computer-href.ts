@@ -1,31 +1,67 @@
 import { defaultStringifySearch } from "@tanstack/react-router";
 
+/** A file Files draws as its page, at its `file://` address: an HTML file, as `getFileType` names one. */
+const PAGE_FILE = /\.html?$/i;
+
 /**
  * The address of a file's tab: the folder view with the file open in it, by
  * where the file is on the computer. A page's file is shown as the page, and
  * `source` asks for its text instead. `tree` is the folder a file opened
  * from the Finder shows beside it: the folder the Finder was standing in.
  * `version` is a copy a chat kept of the file, shown over it. `page` is the
- * page a PDF opens at. `fromLink` is a file a link from outside named while
- * nothing was at it, whose page is drawn only once it is found unmarked.
+ * page a PDF opens at. `place` is the place in a page's file a link named,
+ * its query and fragment (`?frame=2#notes`), which the page loads at; any
+ * other file has no place, and drops it. `fromLink` is a file a link from
+ * outside named while nothing was at it, whose page is drawn only once it is
+ * found unmarked.
  */
 export function fileHref(
   hostPath: string,
   {
     fromLink = false,
     page,
+    place,
     source = false,
     tree,
     version,
   }: {
     fromLink?: boolean;
     page?: number;
+    place?: string;
     source?: boolean;
     tree?: string;
     version?: string;
   } = {},
 ) {
-  return `/files?file=${encodeURIComponent(hostPath)}&path=&root=~${fromLink ? "&fromLink=true" : ""}${source ? "&source=true" : ""}${tree === undefined ? "" : `&tree=${encodeURIComponent(tree)}`}${version === undefined ? "" : `&version=${encodeURIComponent(version)}`}${page === undefined ? "" : `&page=${page}`}`;
+  const inPage =
+    place !== undefined && /^[?#]/.test(place) && PAGE_FILE.test(hostPath)
+      ? `&place=${encodeURIComponent(place)}`
+      : "";
+  return `/files?file=${encodeURIComponent(hostPath)}&path=&root=~${fromLink ? "&fromLink=true" : ""}${source ? "&source=true" : ""}${tree === undefined ? "" : `&tree=${encodeURIComponent(tree)}`}${version === undefined ? "" : `&version=${encodeURIComponent(version)}`}${page === undefined ? "" : `&page=${page}`}${inPage}`;
+}
+
+/**
+ * Where a tab standing at `shown` goes for an address asking a place in its
+ * page it does not stand at (`place` in `fileHref`): its own address at that
+ * place, so the folder beside the file stays as the person left it, and
+ * nothing for an address asking no new place. What a link to a place walks
+ * the tab already showing the file to.
+ */
+export function walkedToPlace(
+  asked: string,
+  shown: string,
+): string | undefined {
+  const placeOf = (href: string) =>
+    new URL(href, "http://tabs").searchParams.get("place");
+  const place = placeOf(asked);
+  if (place === null || place === placeOf(shown)) {
+    return undefined;
+  }
+  const at = shown.indexOf("?");
+  const kept = (at === -1 ? "" : shown.slice(at + 1))
+    .split("&")
+    .filter((pair) => pair !== "" && !pair.startsWith("place="));
+  return `${at === -1 ? shown : shown.slice(0, at)}?${[...kept, `place=${encodeURIComponent(place)}`].join("&")}`;
 }
 
 /**
@@ -126,14 +162,18 @@ function namesFolder(written: string): boolean {
  * The address of a tab at a path with nothing at it, which stands there and
  * says it can't find it (`NotFound`): a folder's tab or a file's, by how the
  * path is written (`namesFolder`). `fromLink` is a path a link from outside
- * named, whose file's page is drawn only once it is found unmarked.
+ * named, whose file's page is drawn only once it is found unmarked, at the
+ * `place` in it the link named.
  */
 export function missingPathHref(
   hostPath: string,
   written: string,
-  { fromLink = false }: { fromLink?: boolean } = {},
+  { fromLink = false, place }: { fromLink?: boolean; place?: string } = {},
 ): string {
   return namesFolder(written)
     ? folderHref(hostPath)
-    : fileHref(hostPath, { fromLink });
+    : fileHref(hostPath, {
+        fromLink,
+        ...(place === undefined ? {} : { place }),
+      });
 }

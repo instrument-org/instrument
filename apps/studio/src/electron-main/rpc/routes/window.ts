@@ -54,7 +54,11 @@ import { z } from "zod";
 const PointSchema = z.object({ x: z.number(), y: z.number() });
 
 const AskSchema = z.discriminatedUnion("type", [
-  z.object({ hostPath: z.string(), type: z.literal("openFile") }),
+  z.object({
+    hostPath: z.string(),
+    place: z.string().optional(),
+    type: z.literal("openFile"),
+  }),
   z.object({ href: z.string(), type: z.literal("openScreen") }),
   z.object({
     group: z.string().optional(),

@@ -13,6 +13,14 @@ it.each([
     "instrument://file/Users/sam/a.md",
     { kind: "path", path: "/Users/sam/a.md" },
   ],
+  [
+    "instrument://file/Users/sam/x.html?frame=2",
+    { kind: "path", path: "/Users/sam/x.html", place: "?frame=2" },
+  ],
+  [
+    "instrument://files?path=instrument%3A%2F%2Ffile%2FUsers%2Fsam%2Fx.html%23notes",
+    { kind: "path", path: "/Users/sam/x.html", place: "#notes" },
+  ],
   ["file:///Users/sam/a%20b.md", { kind: "path", path: "/Users/sam/a b.md" }],
   [
     "instrument://files?path=%2FUsers%2Fsam%2FSpecs%2F&group=Specs",

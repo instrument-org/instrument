@@ -21,6 +21,8 @@ export type FilesStep = {
   page?: number | undefined;
   /** The folder under the root, as a prefix: `Documents/Instrument/`. */
   path: string;
+  /** The place in a page's file a link named, its query and fragment, which the page loads at. */
+  place?: string | undefined;
   /** What the folder is searched for, as typed. */
   query?: string | undefined;
   /** `~` for the home folder, a folder's own path, or the recents or the computer. */
@@ -133,10 +135,12 @@ export type FilesIntent =
   | { type: "setLayout"; view: FileSystemView }
   /**
    * A file opened from the folder or a link, a step of its own; `select` is
-   * where it is under the root, when it is.
+   * where it is under the root, when it is, and `place` the place in its
+   * page a link named.
    */
   | {
       file: string;
+      place?: string | undefined;
       select?: string | undefined;
       tree?: string;
       type: "openFile";
@@ -152,6 +156,7 @@ const STEP_KEYS = [
   "file",
   "fromLink",
   "path",
+  "place",
   "query",
   "root",
   "select",
@@ -327,6 +332,7 @@ function applied(
           ...selecting(step, intent.select),
           file: intent.file,
           fromLink: undefined,
+          place: intent.place,
           source: undefined,
           tree: intent.tree ?? step.tree,
           version: undefined,
@@ -339,6 +345,7 @@ function applied(
           ...selecting(step, intent.select),
           file: intent.file,
           fromLink: undefined,
+          place: undefined,
           source: undefined,
           version: undefined,
         },
@@ -350,6 +357,7 @@ function applied(
           ...step,
           file: undefined,
           fromLink: undefined,
+          place: undefined,
           source: undefined,
           tree: undefined,
           version: undefined,

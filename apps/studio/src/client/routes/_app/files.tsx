@@ -32,6 +32,11 @@ export const Route = createFileRoute("/_app/files")({
     /** The folder open under the root, as a prefix: `Documents/Instrument/`. */
     path: z.string().default(""),
     /**
+     * The place in a page's file a link named, its query and fragment
+     * (`?frame=2#notes`), which the page loads at. Anything else is no place.
+     */
+    place: z.string().regex(/^[?#]/).optional().catch(undefined),
+    /**
      * What the folder is searched for in this step of the tab's history,
      * kept as it is typed, so back to the step finds the folder searched as
      * it was left.

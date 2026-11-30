@@ -19,7 +19,7 @@ Inside the window, a link to the website's open page carrying an address of a no
 | `instrument://memory/<name>` | the memory |
 | `instrument://settings/<name>` | the settings section (`settings/models`) |
 | `instrument://screen/<name>` | one of `SCREENS` in [`instrument-screens.ts`](../../apps/studio/src/shared/instrument-screens.ts) |
-| `instrument://file/<absolute path>` | a file in its viewer, or a folder in Files |
+| `instrument://file/<absolute path>?<query>#<fragment>` | a file in its viewer, or a folder in Files; a page's file at the place its query and fragment name |
 | `instrument://files?path=<path>&path=<path>&group=<word>` | a tab group: each file or folder as `file/` opens one, each web page and each screen a chat, app, task or `screen/` address names, up to 20, in tabs of their own; `left=` and `right=` in place of `path=` put a tab on that side; `group` names the tab group they belong in |
 | `instrument://open?path=<path>&group=<word>` | the same as `files`: `open` is the website's word (`tryinstrument.com/open`), which agents guess for it |
 | `instrument://page/<id>/<token>` | a copy of the page hosted at `https://<id>.instrument.page/<token>/`, kept in Downloads |
@@ -55,7 +55,7 @@ An agent usually links a file again because it has just rewritten it, and every 
 
 ## Tabs on a side, web pages and chats
 
-A `files` link is how an agent, the app's own or one outside it, lays out a tab group for the person to open with a click, so its values are more than paths (`filesOf` in [`instrument-link.ts`](../../packages/shared/src/instrument-link.ts)). Each `path`, `left` or `right` parameter is one tab: a path, which goes through everything a `file/` link's does; an `http` or `https` address, a page in the app's browser; or the address of a chat, an app, a task or a `screen/`, the screen a tab stands at for it. An `instrument://file/` address is its path. A tab group's or a tab's address, Settings, a skill, a memory and a project open outside the tabs, so none of them is a tab and each counts for nothing.
+A `files` link is how an agent, the app's own or one outside it, lays out a tab group for the person to open with a click, so its values are more than paths (`filesOf` in [`instrument-link.ts`](../../packages/shared/src/instrument-link.ts)). Each `path`, `left` or `right` parameter is one tab: a path, which goes through everything a `file/` link's does; an `http` or `https` address, a page in the app's browser; or the address of a chat, an app, a task or a `screen/`, the screen a tab stands at for it. An `instrument://file/` address is its path, with its query and fragment the place in its page (below). A tab group's or a tab's address, Settings, a skill, a memory and a project open outside the tabs, so none of them is a tab and each counts for nothing.
 
 ```
 instrument://files?group=Pricing%20check&left=~%2FPricing%2F&right=https%3A%2F%2Fwww.zendesk.com%2Fpricing&right=instrument%3A%2F%2Fchat%2F<id>
@@ -72,6 +72,16 @@ A link clicked in a reply or a document goes the same road. The window opens a l
 A link to a path with nothing at it opens a tab at the path, as a tab of the link's group, which says it can’t find it in place of the viewer or the listing, offers the nearest folder still there, and shows it once it is there, as a tab whose file went missing does (`NotFound` in [`computer-page.tsx`](../../apps/studio/src/client/components/window/computer-page.tsx)). The tab is a folder's when the path ends in a separator or its last name has no extension, and a file's otherwise (`missingPathHref` in [`computer-href.ts`](../../apps/studio/src/shared/computer-href.ts)), so a link written on another computer, to a folder that is only there, lands on that folder's missing page, and a link to a page a sync has yet to bring shows the page once it arrives. A page is drawn there only once it is found to carry no downloaded mark (below). A path the system won't say anything about (a folder the app may not read) is not counted as missing, so the file opens and its viewer says whose refusal it is.
 
 Inside the window the same holds for a path typed or pasted into the address field, the command menu or a new tab's box, and for a path chip in a chat: one with nothing at it opens that tab, unless the words may as well be a search (`/r/rust`), which stays in the field with the closest folder offered. A `files` link naming one path, typed there or clicked in a reply or a document, opens the path as `file/` does (`onlyPathOfFilesLink`).
+
+## A place in a page
+
+A page can read where to open from its own address: a wireframe page that opens its second frame enlarged at `?frame=2`, a long page at a heading's `#id`. An `instrument://file/` address's own query and fragment are that place (`fileLinkOf` in [`instrument-link.ts`](../../packages/shared/src/instrument-link.ts)), so `instrument://file/~/wireframes/x.html?frame=2` opens the page at `file:///<home>/wireframes/x.html?frame=2`. A `?` or a `#` that is part of the file's name is written encoded (`%3F`, `%23`), as in any address. In a `files` link the same holds for a `path`, `left` or `right` value that is an `instrument://file/` address; a plain path value is read as written, so a `?` or a `#` in it stays part of the name.
+
+The place goes with the file only once the path has passed every check a path does (below): a refused path still opens nothing, a downloaded page still opens its folder with the page selected and no place, and a path with nothing at it opens the missing file's tab, whose page loads at the place once it is found unmarked. What opens is the file's own tab, with its viewer, Edit, watching and folder beside it, never a web page at the file's address: the tab's address carries the place (`place` in `fileHref`, [`computer-href.ts`](../../apps/studio/src/shared/computer-href.ts)) and its page loads at the file's address with the place after it. Only an HTML file, which Files draws as its page, takes a place; any other file drops it.
+
+A tab already showing the file comes up as for any link to the file, and goes to the place, since a place is something the tab does not show yet (`asksMoreThan` in [`tab-identity.ts`](../../apps/studio/src/shared/tab-identity.ts)): its page loads at the new address. A tab drawn again at the same place leaves its page wherever the person has taken it since (`isNewPlace` in [`hosted-page.ts`](../../apps/studio/src/client/components/window/hosted-page.ts)), so the same link clicked a second time brings the tab up without sending the page back.
+
+A link in a reply or a document carries its place the same way (`openTargetOfHref` in [`open-target.ts`](../../apps/studio/src/client/lib/open-target.ts), the file chip in [`markdown.tsx`](../../apps/studio/src/client/components/markdown.tsx)), into the same file tab. A `file://` address typed into the address field with a query or a fragment is still a page in the browser.
 
 ## Several files at once
 

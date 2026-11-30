@@ -1765,8 +1765,15 @@ function WindowShell({
       // One thing from outside the app comes up in the tab of this window's
       // groups already showing it, lit so the eye lands on it, and otherwise
       // is a tab group of its own at the top of the list.
-      openFile: (hostPath) => {
-        lightTab(groups.showOrMake(fileHref(hostPath)));
+      openFile: (hostPath, placeInPage) => {
+        lightTab(
+          groups.showOrMake(
+            fileHref(
+              hostPath,
+              placeInPage === undefined ? {} : { place: placeInPage },
+            ),
+          ),
+        );
       },
       // Several at once are always one new group, a tab each in the order
       // handed over, on one side, with the first up, even where a tab already

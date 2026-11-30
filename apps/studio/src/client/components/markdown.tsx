@@ -18,7 +18,7 @@ import { isSettingsLink, SETTINGS_LINK_SCHEMES } from "@/shared/settings-links";
 import {
   APP_NAME_SLUG,
   APP_PROTOCOL,
-  filePathOfInstrumentLink,
+  fileLinkOf,
   appAddressOfOpenPageLink,
   instrumentLinkOf,
   outsideLinkOf,
@@ -617,17 +617,24 @@ const ChatFileLink = ({
   children,
   className,
   href,
+  place,
 }: {
   children: ReactNode;
   className?: string;
   href: string;
+  /** The place in a page's file the link named, its query and fragment. */
+  place?: string;
 }) => {
   const { chatId } = useContext(MarkdownChatContext);
   const filePath = chatFilePathFromHref(href);
   const filename = filePath.split("/").at(-1) ?? filePath;
-  // A link to a page in a PDF opens the file there.
+  // A link to a page in a PDF opens the file there, and one to a place in a
+  // page's file opens the page there.
   const page = chatFilePageFromHref(href);
-  const atPage = page === undefined ? {} : { page };
+  const atPage = {
+    ...(page === undefined ? {} : { page }),
+    ...(place === undefined ? {} : { place }),
+  };
   const showChatFile = useShowChatFile();
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
@@ -895,6 +902,21 @@ const MarkdownLink = ({
     }
   }
 
+  // A file the app's own address names at a place in its page, kept whole
+  // by `markdownUrlTransform` so the place comes with it.
+  const fileLink = fileLinkOf(href);
+  if (fileLink?.place !== undefined) {
+    return (
+      <ChatFileLink
+        className={className}
+        href={shellSpelledDrive(fileLink.path)}
+        place={fileLink.place}
+      >
+        {children}
+      </ChatFileLink>
+    );
+  }
+
   if (isChatFileHref(href)) {
     return (
       <ChatFileLink className={className} href={href}>
@@ -936,7 +958,9 @@ const MarkdownLink = ({
 // goes, so one with a noun the app has no screen for is dropped as any unknown
 // scheme is, rather than reaching the OS as a link to nothing. The one noun
 // that names no screen, `file`, is reduced to its path the way a `file:` URL
-// is, so it reaches `ChatFileLink` too. A link to the website's open page
+// is, so it reaches `ChatFileLink` too, unless it names a place in the page
+// (`?frame=2`), which a path cannot carry: that one passes whole, for
+// `MarkdownLink` to hand the chip the path and the place apart. A link to the website's open page
 // that carries such an address (release notes write them, since GitHub drops
 // the app's scheme) becomes that address, so it opens and looks like one.
 const markdownUrlTransform: UrlTransform = (url, key, node) => {
@@ -957,9 +981,11 @@ const markdownUrlTransform: UrlTransform = (url, key, node) => {
   if (key === "href" && isSettingsLink(url)) {
     return url;
   }
-  const filePath = key === "href" ? filePathOfInstrumentLink(url) : undefined;
-  if (filePath !== undefined) {
-    return shellSpelledDrive(filePath);
+  const fileLink = key === "href" ? fileLinkOf(url) : undefined;
+  if (fileLink !== undefined) {
+    return fileLink.place === undefined
+      ? shellSpelledDrive(fileLink.path)
+      : url;
   }
   // A Windows drive path, whose `C:` the default reads as a scheme it does not
   // know and drops.

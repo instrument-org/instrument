@@ -567,6 +567,113 @@ describe("asksOfOutsideLink with several files", () => {
 
 // A hosted page is kept as a copy in Downloads and opened from there, where
 // a page reaches only itself; one the host does not hand over is said.
+describe("a place in a page", () => {
+  /** Made-up paths: `Work` a folder, `gone.html` not there, `.ssh` refused, `Downloads` marked. */
+  const checks = {
+    hostPaths: path.posix,
+    isDownloaded: (hostPath: string) =>
+      Promise.resolve(hostPath.includes("/Downloads/")),
+    isRefused: (hostPath: string) =>
+      Promise.resolve(hostPath.includes("/.ssh")),
+    placeOf: (hostPath: string): Promise<"folder" | "missing" | "other"> =>
+      Promise.resolve(
+        hostPath.endsWith("/Work")
+          ? "folder"
+          : hostPath.endsWith("/gone.html")
+            ? "missing"
+            : "other",
+      ),
+  };
+
+  it("opens the page's own tab at the place the address names", async () => {
+    const asks = await asksOfOutsideLink(
+      "instrument://file/Users/mac-user/Work/x.html?frame=2#notes",
+      checks,
+    );
+    expect(asks).toEqual([
+      {
+        hostPath: "/Users/mac-user/Work/x.html",
+        place: "?frame=2#notes",
+        type: "openFile",
+      },
+    ]);
+    expect(asks.map(tabHrefOfAsk)).toEqual([
+      fileHref("/Users/mac-user/Work/x.html", { place: "?frame=2#notes" }),
+    ]);
+    expect(asks.map(tabHrefOfAsk)[0]).toContain("&place=%3Fframe%3D2%23notes");
+  });
+
+  it.each([
+    ["a refused place", "/Users/mac-user/.ssh/x.html", []],
+    [
+      "a downloaded page, shown in its folder",
+      "/Users/mac-user/Downloads/x.html",
+      [
+        {
+          href: folderHref("/Users/mac-user/Downloads", { select: "x.html" }),
+          type: "openScreen",
+        },
+      ],
+    ],
+    [
+      "a folder",
+      "/Users/mac-user/Work",
+      [{ href: folderHref("/Users/mac-user/Work"), type: "openScreen" }],
+    ],
+    [
+      "a page not there yet, drawn at the place once found unmarked",
+      "/Users/mac-user/Work/gone.html",
+      [
+        {
+          href: fileHref("/Users/mac-user/Work/gone.html", {
+            fromLink: true,
+            place: "?frame=2",
+          }),
+          type: "openScreen",
+        },
+      ],
+    ],
+  ])("goes through every check a path does: %s", async (_case, at, asks) => {
+    expect(
+      await asksOfOutsideLink(`instrument://file${at}?frame=2`, checks),
+    ).toEqual(asks);
+  });
+
+  it("opens nothing on Windows for a path with no drive letter", async () => {
+    expect(
+      await asksOfOutsideLink(
+        "instrument://file/Users/windows-user/x.html?frame=2",
+        { ...checks, hostPaths: path.win32 },
+      ),
+    ).toEqual([]);
+  });
+
+  it("leaves the place out of the tab of a file that is no page", async () => {
+    const asks = await asksOfOutsideLink(
+      "instrument://file/Users/mac-user/Work/plan.md?frame=2",
+      checks,
+    );
+    expect(asks.map(tabHrefOfAsk)).toEqual([
+      fileHref("/Users/mac-user/Work/plan.md"),
+    ]);
+  });
+
+  it("carries the place of a tab a files link puts on a side, and reads a plain path as written", async () => {
+    expect(
+      await asksOfOutsideLink(
+        `instrument://files?right=${encodeURIComponent("instrument://file/Users/mac-user/Work/x.html?frame=2")}&path=${encodeURIComponent("/Users/mac-user/Work/y.html?frame=2")}`,
+        checks,
+      ),
+    ).toEqual([
+      {
+        hrefs: [fileHref("/Users/mac-user/Work/y.html?frame=2")],
+        right: [fileHref("/Users/mac-user/Work/x.html", { place: "?frame=2" })],
+        type: "openGroup",
+      },
+    ]);
+  });
+});
+
 describe("a page link", () => {
   const body = new TextEncoder().encode("<title>Weekly</title>");
   const handed = () => Promise.resolve({ body });

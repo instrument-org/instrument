@@ -1,4 +1,5 @@
 import {
+  type FileLink,
   isInstrumentAddress,
   isOutsideLinkHost,
   type OutsideTab,
@@ -144,7 +145,7 @@ export async function asksOfOutsideLink(
       ];
     }
     case "file": {
-      const ask = await askOfPath(link.path, checks);
+      const ask = await askOfPath(link, checks);
       return ask ? [ask] : [];
     }
     case "files": {
@@ -164,7 +165,7 @@ export async function asksOfOutsideLink(
       const asks = new Map<string, AppWindowAsk>();
       for (const ask of await Promise.all(
         link.tabs.flatMap((tab) =>
-          tab.kind === "path" ? [askOfPath(tab.path, checks)] : [],
+          tab.kind === "path" ? [askOfPath(tab, checks)] : [],
         ),
       )) {
         // Two spellings of one path ask for the same thing.
@@ -197,7 +198,7 @@ async function groupOfTabs(
     tabs.map(async (tab) => {
       const href =
         tab.kind === "path"
-          ? await askOfPath(tab.path, checks).then((ask) =>
+          ? await askOfPath(tab, checks).then((ask) =>
               ask === undefined ? undefined : tabHrefOfAsk(ask),
             )
           : tab.kind === "web"
@@ -250,10 +251,12 @@ async function askOfPage(
  * not plainly one on this computer (a step up, a network share, a relative
  * one) or a place the app refuses to show. A path starting at `~` is read
  * from the person's home folder first, so every check judges the path it
- * leads to.
+ * leads to. The place in a page the link named goes with the file it comes
+ * to, after every check, and is left behind wherever the link comes to a
+ * folder instead.
  */
 async function askOfPath(
-  linkPath: string,
+  { path: linkPath, place: inPage }: FileLink,
   {
     home = os.homedir(),
     hostPaths = path,
@@ -286,7 +289,10 @@ async function askOfPath(
   // link.
   if (place === "missing") {
     return {
-      href: missingPathHref(hostPath, linkPath, { fromLink: true }),
+      href: missingPathHref(hostPath, linkPath, {
+        fromLink: true,
+        ...(inPage === undefined ? {} : { place: inPage }),
+      }),
       type: "openScreen",
     };
   }
@@ -298,7 +304,11 @@ async function askOfPath(
       type: "openScreen",
     };
   }
-  return { hostPath, type: "openFile" };
+  return {
+    hostPath,
+    ...(inPage === undefined ? {} : { place: inPage }),
+    type: "openFile",
+  };
 }
 
 /**

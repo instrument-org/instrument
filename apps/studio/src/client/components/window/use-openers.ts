@@ -772,7 +772,7 @@ export function useOpeners({
   const hrefOfNamedPath = async (
     path: string,
     chat: ChatId | undefined,
-    page?: number,
+    { page, place }: Pick<OpenOptions, "page" | "place"> = {},
   ): Promise<string | undefined> => {
     if (!isOpen) {
       return;
@@ -815,7 +815,10 @@ export function useOpeners({
         return versionHref(history.file, hostPath);
       }
     }
-    return fileHref(hostPath, page === undefined ? {} : { page });
+    return fileHref(hostPath, {
+      ...(page === undefined ? {} : { page }),
+      ...(place === undefined ? {} : { place }),
+    });
   };
   /**
    * Opens a path a reply named: a file in its viewer, a folder as the folder
@@ -828,7 +831,7 @@ export function useOpeners({
    * beats a tab rooted nowhere.
    */
   const openNamedPath = (path: string, options?: OpenOptions) => {
-    void hrefOfNamedPath(path, options?.chat, options?.page).then((href) => {
+    void hrefOfNamedPath(path, options?.chat, options).then((href) => {
       if (href !== undefined) {
         openScreen(href, options);
       }

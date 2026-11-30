@@ -184,6 +184,7 @@ export function FilesScreen({
     fromLink,
     page,
     path,
+    place,
     query,
     root,
     select,
@@ -248,14 +249,29 @@ export function FilesScreen({
   /**
    * Another file in this tab's place: the folder and the crumbs follow it.
    * `replace` for a file the hosted page itself went to, whose step is in the
-   * page's own history and not a second time in the tab's.
+   * page's own history and not a second time in the tab's. `place` is the
+   * place in its page a link named.
    */
-  const showFile = (hostPath: string, { replace = false } = {}) => {
-    go({
-      file: hostPath,
-      select: selectOf(hostPath),
-      type: replace ? "followFile" : "openFile",
-    });
+  const showFile = (
+    hostPath: string,
+    {
+      place: inPage,
+      replace = false,
+    }: { place?: string; replace?: boolean } = {},
+  ) => {
+    go(
+      replace
+        ? { file: hostPath, select: selectOf(hostPath), type: "followFile" }
+        : {
+            file: hostPath,
+            place:
+              getFileType({ filename: hostPath }) === "html"
+                ? inPage
+                : undefined,
+            select: selectOf(hostPath),
+            type: "openFile",
+          },
+    );
   };
   // A file opened from the folder opens beside it: the folder narrows as the
   // file slides in from the right, and widens again as it slides away. The
@@ -614,7 +630,11 @@ export function FilesScreen({
       isActive: isActiveTab && (groupTab?.isShown ?? true),
     },
     ...(groupTab ? { keepsPage: keepsHostedPage } : {}),
-    url: hostedFile === undefined ? undefined : fileUrlOf(hostedFile),
+    // At the place in it a link named, which only a page's file has.
+    url:
+      hostedFile === undefined
+        ? undefined
+        : `${fileUrlOf(hostedFile)}${place ?? ""}`,
   });
   // The element the page is drawn into, which the window hands the keyboard
   // to by handing it to the page (`keyboard-home.ts`).
@@ -1038,11 +1058,17 @@ export function FilesScreen({
       });
     } else if (asksOwnPlace(options)) {
       openScreen(
-        fileHref(hostPath, tree === undefined ? {} : { tree }),
+        fileHref(hostPath, {
+          ...(options?.place === undefined ? {} : { place: options.place }),
+          ...(tree === undefined ? {} : { tree }),
+        }),
         options,
       );
     } else {
-      showFile(hostPath);
+      showFile(
+        hostPath,
+        options?.place === undefined ? {} : { place: options.place },
+      );
     }
   };
 

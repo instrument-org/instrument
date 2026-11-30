@@ -123,6 +123,12 @@ describe("asksMoreThan", () => {
       walkedFile,
       true,
     ],
+    [
+      "a place in a page's file",
+      fileHref(`${HOME}/x.html`, { place: "?frame=2" }),
+      `/files?file=${encodeURIComponent(`${HOME}/x.html`)}&path=&root=~&view=columns`,
+      true,
+    ],
     ["a draft by its id", "/chats?draft=d1", "/chats/?draft=d1", false],
     ["a task by its chat", "/tasks/s1?chat=c1", "/tasks/s1", false],
   ])("%s", (_, asked, shown, expected) => {

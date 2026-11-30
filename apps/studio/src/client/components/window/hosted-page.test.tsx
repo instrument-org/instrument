@@ -18,6 +18,11 @@ const FILE_URL = "file:///Users/mac-user/site/index.html";
 /** The page each file tab draws in its viewer, by the file tab's id. */
 const PAGE_OF: Record<string, string> = { files: StoreId.newTabId() };
 
+const browser_ = vi.hoisted(() => ({
+  navigateTab: vi.fn<(id: string, url: string) => void>(),
+  openOrFocus: vi.fn(),
+}));
+
 const window_ = vi.hoisted(() => ({
   close: vi.fn<(id: string) => void>(),
   tabs: [] as { group?: string; id: string; kind: string; url?: string }[],
@@ -30,9 +35,7 @@ vi.mock("@/client/lib/browser-pool", () => ({
 }));
 vi.mock("./page-hosts", () => ({ usePageHost: () => undefined }));
 vi.mock("./context", () => ({
-  useWindow: () => ({
-    browser: { navigateTab: vi.fn(), openOrFocus: vi.fn() },
-  }),
+  useWindow: () => ({ browser: browser_ }),
 }));
 vi.mock("./window-tabs", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./window-tabs")>()),
@@ -96,6 +99,29 @@ describe("useHostedPage", () => {
     rerender(<Viewer key="after" />);
     await Promise.resolve();
     expect(window_.close).not.toHaveBeenCalled();
+  });
+
+  // A link to a place in a page already up on its file sends the page there;
+  // the same viewer drawn again leaves it wherever it has gone since.
+  it("sends a page already on its file to each new place a link names, once", () => {
+    browser_.navigateTab.mockClear();
+    function Viewer({ url }: { url: string }) {
+      useHostedPage({
+        group: "page:files",
+        host: { chrome: false, isActive: true },
+        keepsPage: () => true,
+        url,
+      });
+      return null;
+    }
+    const { rerender } = render(<Viewer key="a" url={FILE_URL} />);
+    rerender(<Viewer key="a" url={`${FILE_URL}?frame=2`} />);
+    rerender(<Viewer key="b" url={`${FILE_URL}?frame=2`} />);
+    rerender(<Viewer key="b" url={`${FILE_URL}?frame=3#notes`} />);
+    expect(browser_.navigateTab.mock.calls).toEqual([
+      [PAGE_OF.files, `${FILE_URL}?frame=2`],
+      [PAGE_OF.files, `${FILE_URL}?frame=3#notes`],
+    ]);
   });
 });
 

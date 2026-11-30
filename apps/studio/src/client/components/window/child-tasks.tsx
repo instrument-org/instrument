@@ -140,7 +140,15 @@ function useOpenFileNamedByTask(chatId: ChatId) {
         });
         return;
       }
-      openScreen(isFolder ? folderHref(hostPath) : fileHref(hostPath), options);
+      openScreen(
+        isFolder
+          ? folderHref(hostPath)
+          : fileHref(
+              hostPath,
+              options?.place === undefined ? {} : { place: options.place },
+            ),
+        options,
+      );
     })();
   };
 }

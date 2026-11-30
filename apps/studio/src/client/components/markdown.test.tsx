@@ -178,6 +178,27 @@ describe("Markdown links", () => {
     );
   });
 
+  // The address's own query and fragment are the place in the page, which
+  // comes with the file to whatever opens it.
+  it("opens an app link to a place in a page's file as that file, at the place", () => {
+    const openFile = vi.fn();
+    renderWithProviders(
+      <FileOpenContext value={openFile}>
+        <Markdown
+          markdown="See [frame 2](instrument://file/Users/sam/wireframes/x.html?frame=2#notes)."
+          chatId={TASK_ID}
+        />
+      </FileOpenContext>,
+    );
+
+    const chip = screen.getByRole("button", { name: "frame 2" });
+    expect(chip.title).toBe("/Users/sam/wireframes/x.html");
+    fireEvent.click(chip);
+    expect(openFile).toHaveBeenCalledWith("/Users/sam/wireframes/x.html", {
+      place: "?frame=2#notes",
+    });
+  });
+
   // A Windows file URL keeps its drive as the path's first segment
   // (`/C:/Users/...`), which names nothing; the conversation's folders are
   // reached by the shell's spelling of a drive, `/c/Users/...`.

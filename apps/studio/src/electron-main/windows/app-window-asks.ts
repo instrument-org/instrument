@@ -7,7 +7,8 @@ import { isWebAddress } from "@instrument-org/shared";
  * itself, or a new chat's draft with the words a link brought.
  */
 export type AppWindowAsk =
-  | { hostPath: string; type: "openFile" }
+  /** A file by its path, and the place in its page a link named (`fileHref`). */
+  | { hostPath: string; place?: string; type: "openFile" }
   /**
    * One thing by its address: a tab already showing it (`tabIdentityOf`) in
    * any group the window lists comes up and lights, and otherwise it opens
@@ -57,7 +58,7 @@ export type AppWindowAsk =
 export function tabHrefOfAsk(ask: AppWindowAsk): string | undefined {
   switch (ask.type) {
     case "openFile": {
-      return fileHref(ask.hostPath);
+      return fileHrefOfAsk(ask);
     }
     case "openScreen": {
       return ask.href;
@@ -71,6 +72,14 @@ export function tabHrefOfAsk(ask: AppWindowAsk): string | undefined {
       return undefined;
     }
   }
+}
+
+/** The address of the tab an `openFile` ask puts up: the file, at the place in its page the ask names. */
+function fileHrefOfAsk({
+  hostPath,
+  place,
+}: Extract<AppWindowAsk, { type: "openFile" }>): string {
+  return fileHref(hostPath, place === undefined ? {} : { place });
 }
 
 /** Whether an address is one of Files: a folder, or a file in its folder. */
@@ -115,7 +124,7 @@ export function outsideOpensOf(
   };
   for (const ask of asked) {
     if (ask.type === "openFile") {
-      intoGroup(fileHref(ask.hostPath));
+      intoGroup(fileHrefOfAsk(ask));
     } else if (ask.type === "openScreen" && isFilesHref(ask.href)) {
       intoGroup(ask.href);
     } else if (ask.type === "openGroup") {

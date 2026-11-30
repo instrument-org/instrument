@@ -63,6 +63,8 @@ export interface OpenOptions {
   ownTab?: boolean;
   /** The page a PDF opens at, from a link's `#page=4`. */
   page?: number;
+  /** The place in a page's file a link named, its query and fragment (`?frame=2`), which the page loads at. */
+  place?: string;
   /** Takes the place of the address the window's tab stands on rather than stepping on from it: a screen handing its file to the page. */
   replace?: boolean;
   show?: boolean;

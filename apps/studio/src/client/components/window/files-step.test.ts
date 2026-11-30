@@ -302,6 +302,35 @@ describe("the step a change leads to", () => {
     expect(nextStep(step, intent).step.fromLink).toBeUndefined();
   });
 
+  it.each<[string, FilesIntent]>([
+    ["another file opened", { file: "/Users/sam/b.html", type: "openFile" }],
+    [
+      "another file picked beside",
+      { file: "/Users/sam/b.html", type: "followFile" },
+    ],
+    ["the file closed", { type: "closeFile" }],
+  ])("drops the place in a page when %s", (_name, intent) => {
+    const step: SettledStep = {
+      ...BESIDE,
+      file: "/Users/sam/a.html",
+      place: "?frame=2",
+    };
+    expect(nextStep(step, intent).step.place).toBeUndefined();
+  });
+
+  it("opens a file at the place in its page a link named, a step of its own", () => {
+    expect(
+      nextStep(BESIDE, {
+        file: "/Users/sam/b.html",
+        place: "?frame=2",
+        type: "openFile",
+      }),
+    ).toMatchObject({
+      step: { file: "/Users/sam/b.html", place: "?frame=2" },
+      write: "push",
+    });
+  });
+
   it("keeps a link's mark on the file while the folder beside it walks", () => {
     const step: SettledStep = {
       ...BESIDE,
@@ -419,6 +448,15 @@ describe("what the tab shows against its address", () => {
       ]
     `);
   });
+});
+
+it("follows a link walking the tab on a page's file to a place in it", () => {
+  const onPage: SettledStep = { ...BESIDE, file: "/Users/sam/a.html" };
+  const shown = routedStep(shownStepOf(onPage), {
+    ...onPage,
+    place: "?frame=2",
+  });
+  expect([shown.step.place, shown.arrivals]).toEqual(["?frame=2", 1]);
 });
 
 it("reads back writes the router folded into no change, so a later arrival is not taken for one", () => {

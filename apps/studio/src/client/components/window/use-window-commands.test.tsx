@@ -98,7 +98,10 @@ describe("useWindowCommands", () => {
       },
       { interval: 1 },
     );
-    expect(handlers.openFile).toHaveBeenCalledWith("/Users/mac-user/a.pdf");
+    expect(handlers.openFile).toHaveBeenCalledWith(
+      "/Users/mac-user/a.pdf",
+      undefined,
+    );
   });
 
   it("opens files handed over together as one group, while held", async () => {
@@ -160,7 +163,28 @@ describe("useWindowCommands", () => {
       },
       { interval: 1 },
     );
-    expect(handlers.openFile).toHaveBeenCalledWith("/Users/mac-user/a.pdf");
+    expect(handlers.openFile).toHaveBeenCalledWith(
+      "/Users/mac-user/a.pdf",
+      undefined,
+    );
+  });
+
+  it("opens a file a link named at the place in its page", async () => {
+    renderWithDefaultStore(<Window />);
+    stream.push({
+      hostPath: "/Users/mac-user/x.html",
+      place: "?frame=2",
+      type: "openFile",
+    });
+    await vi.waitFor(
+      () => {
+        expect(handlers.openFile).toHaveBeenCalledWith(
+          "/Users/mac-user/x.html",
+          "?frame=2",
+        );
+      },
+      { interval: 1 },
+    );
   });
 
   it("starts a new chat's draft with the words a link brought", async () => {

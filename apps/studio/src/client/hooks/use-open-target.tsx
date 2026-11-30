@@ -656,7 +656,7 @@ function useDestinationsFor(): (
     }
 
     if (target.kind === "path") {
-      const { path } = target;
+      const { path, place } = target;
       if (!openPathOnSurface) {
         return rowsOf("file", {
           ...surface,
@@ -667,14 +667,17 @@ function useDestinationsFor(): (
       }
       runs.open = {
         run: () => {
-          openPathOnSurface(path);
+          openPathOnSurface(path, place === undefined ? undefined : { place });
         },
       };
       if (appWindow) {
         Object.assign(
           runs,
           placeRuns((options) => {
-            openPathOnSurface(path, options);
+            openPathOnSurface(
+              path,
+              place === undefined ? options : { ...options, place },
+            );
           }, from),
         );
       }

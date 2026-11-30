@@ -101,12 +101,22 @@ export function appAddressOfOpenPageLink(url: string): string | undefined {
 }
 
 /**
- * The file path an `instrument://file/<path>` address names, or undefined for
- * any other address. A file is handed over as a path, not as a place in the
- * window, but a reply taught to link tasks and chats this way reaches for
- * the same form for a file, and the path in it is the one it meant.
+ * A file a link names, and the place in its page the link names with it: a
+ * query and a fragment, as a browser keeps them after a page's address
+ * (`?frame=2#notes`). Only a page reaches a place, so it means nothing for a
+ * file of any other kind.
  */
-export function filePathOfInstrumentLink(url: string): string | undefined {
+export type FileLink = { path: string; place?: string };
+
+/**
+ * The file an `instrument://file/<path>` address names, with the address's
+ * own query and fragment as the place in its page, or undefined for any
+ * other address. A file is handed over as a path, not as a place in the
+ * window, but a reply taught to link tasks and chats this way reaches for
+ * the same form for a file, and the path in it is the one it meant. A `?` or
+ * `#` in the file's name is written encoded, as in any address.
+ */
+export function fileLinkOf(url: string): FileLink | undefined {
   if (!URL.canParse(url)) {
     return undefined;
   }
@@ -117,20 +127,30 @@ export function filePathOfInstrumentLink(url: string): string | undefined {
   // `instrument://file//Users/sam/a.md` and `instrument://file/Users/sam/a.md` both mean
   // the absolute path the reply had in hand.
   const path = decoded(parsed.pathname).replace(/^\/+/, "/");
-  return path === "/" ? undefined : path;
+  if (path === "/") {
+    return undefined;
+  }
+  const place = `${parsed.search}${parsed.hash}`;
+  return place === "" ? { path } : { path, place };
+}
+
+/** The file path an `instrument://file/<path>` address names (`fileLinkOf`), or undefined for any other address. */
+export function filePathOfInstrumentLink(url: string): string | undefined {
+  return fileLinkOf(url)?.path;
 }
 
 /**
- * The one path an `instrument://files?path=<path>` address names, with `~`
- * read from `home` and a folder's trailing slash kept, or undefined for any
- * other address and for one naming several. It is the link the agent's own
- * tools write for a file or folder, so a window shown one opens the path the
- * way `file/` opens it.
+ * The one file or folder an `instrument://files?path=<path>` address names,
+ * with `~` read from `home` and a folder's trailing slash kept, and the
+ * place in its page where the value was an `instrument://file/` address
+ * carrying one; undefined for any other address and for one naming several.
+ * It is the link the agent's own tools write for a file or folder, so a
+ * window shown one opens the path the way `file/` opens it.
  */
-export function onlyPathOfFilesLink(
+export function onlyFileOfFilesLink(
   url: string,
   home: string | undefined,
-): string | undefined {
+): FileLink | undefined {
   const link = outsideLinkOf(url);
   const [tab, ...others] = link?.kind === "files" ? link.tabs : [];
   if (
@@ -143,20 +163,28 @@ export function onlyPathOfFilesLink(
   }
   const only = tab.path;
   const expanded = expandHomePath(only, home);
-  return /[\\/]$/.test(only) && !/[\\/]$/.test(expanded)
-    ? `${expanded}/`
-    : expanded;
+  const path =
+    /[\\/]$/.test(only) && !/[\\/]$/.test(expanded) ? `${expanded}/` : expanded;
+  return tab.place === undefined ? { path } : { path, place: tab.place };
+}
+
+/** The one path an `instrument://files?path=<path>` address names (`onlyFileOfFilesLink`). */
+export function onlyPathOfFilesLink(
+  url: string,
+  home: string | undefined,
+): string | undefined {
+  return onlyFileOfFilesLink(url, home)?.path;
 }
 
 /**
  * What a link from outside the app asks for: a screen one of the nouns
  * names, a file or folder by its path (spelled as the address has it, which
- * the opener still checks), several of them at once, or a new chat with
- * words already written.
+ * the opener still checks) with any place in its page (`FileLink`), several
+ * of them at once, or a new chat with words already written.
  */
 export type OutsideLink =
   | { href: string; kind: "screen" }
-  | { kind: "file"; path: string }
+  | ({ kind: "file" } & FileLink)
   /**
    * The tabs to open, in the order written, and how many past the cap were
    * left; `group` is the name of the tab group they belong in.
@@ -171,14 +199,15 @@ export type OutsideLink =
 
 /**
  * One tab a `files` link names: a path (spelled as the link has it, which
- * the opener still checks), a web page, or a screen of the app by its
- * route. `side` is the side of the group the link put it on, where it
- * named one; without it, the window places it as it places every tab from
- * outside.
+ * the opener still checks) with the place in its page an
+ * `instrument://file/` address carried, a web page, or a screen of the app
+ * by its route. `side` is the side of the group the link put it on, where
+ * it named one; without it, the window places it as it places every tab
+ * from outside.
  */
 export type OutsideTab = { side?: "left" | "right" } & (
   | { href: string; kind: "screen" }
-  | { kind: "path"; path: string }
+  | ({ kind: "path" } & FileLink)
   | { kind: "web"; url: string }
 );
 
@@ -267,9 +296,9 @@ export function outsideLinkOf(url: string): OutsideLink | undefined {
   if (link) {
     return { href: link.href, kind: "screen" };
   }
-  const path = filePathOfInstrumentLink(url);
-  if (path !== undefined) {
-    return { kind: "file", path };
+  const file = fileLinkOf(url);
+  if (file !== undefined) {
+    return { kind: "file", ...file };
   }
   if (!URL.canParse(url)) {
     return undefined;
@@ -338,7 +367,7 @@ function pageOf(
  * parameter one the window places, and each `left` or `right` one on that
  * side of the group. A value is a path, a web address, or the address of
  * a screen a tab stands at (`TAB_KINDS`); `instrument://file/<path>` is a
- * path. Each tab is opened once, up to `OUTSIDE_FILES_MAX`; what is past
+ * path, with its own query and fragment the place in its page. Each tab is opened once, up to `OUTSIDE_FILES_MAX`; what is past
  * the cap is counted for the person to be told, and a value that is none of
  * those counts for nothing. A `group` parameter is the name of the tab
  * group they belong in (`plainGroupName`).
@@ -391,10 +420,11 @@ function tabOf(value: string): OutsideTab | undefined {
       ? { href: link.href, kind: "screen" }
       : undefined;
   }
-  const path = filePathOfInstrumentLink(value);
-  if (path !== undefined) {
-    return { kind: "path", path };
+  const file = fileLinkOf(value);
+  if (file !== undefined) {
+    return { kind: "path", ...file };
   }
+  // A plain path is read as written: a `?` or a `#` in it is the file's name.
   return isInstrumentAddress(value) ? undefined : { kind: "path", path: value };
 }
 

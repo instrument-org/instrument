@@ -4,6 +4,7 @@ import {
   appAddressOfOpenPageLink,
   chatAddressOf,
   chatIdNamedBy,
+  fileLinkOf,
   filePathOfInstrumentLink,
   instrumentLinkOf,
   instrumentUrlOf,
@@ -11,6 +12,7 @@ import {
   OUTSIDE_FILES_MAX,
   GROUP_NAME_MAX,
   OUTSIDE_WORDS_MAX,
+  onlyFileOfFilesLink,
   onlyPathOfFilesLink,
   outsideLinkOf,
   projectOfLink,
@@ -206,6 +208,66 @@ describe("filePathOfInstrumentLink", () => {
   });
 });
 
+describe("fileLinkOf", () => {
+  it.each([
+    [
+      "the query as the place in the page",
+      "instrument://file/~/wireframes/x.html?frame=2",
+      { path: "/~/wireframes/x.html", place: "?frame=2" },
+    ],
+    [
+      "a fragment",
+      "instrument://file/Users/sam/a.html#notes",
+      { path: "/Users/sam/a.html", place: "#notes" },
+    ],
+    [
+      "both, in the order a browser keeps them",
+      "instrument://file/Users/sam/a.html?frame=2&mark=1#notes",
+      { path: "/Users/sam/a.html", place: "?frame=2&mark=1#notes" },
+    ],
+    [
+      "an encoded ? and # as the file's name",
+      "instrument://file/Users/sam/Why%3F%20%231.html",
+      { path: "/Users/sam/Why? #1.html" },
+    ],
+    [
+      "no place",
+      "instrument://file/Users/sam/a.html",
+      { path: "/Users/sam/a.html" },
+    ],
+    [
+      "an empty query as no place",
+      "instrument://file/Users/sam/a.html?",
+      { path: "/Users/sam/a.html" },
+    ],
+    ["no path, with a place", "instrument://file/?frame=2", undefined],
+  ])("reads %s", (_case, url, file) => {
+    expect(fileLinkOf(url)).toEqual(file);
+  });
+
+  it("gives the path alone to a reader of paths", () => {
+    expect(
+      filePathOfInstrumentLink("instrument://file/Users/sam/a.html?frame=2"),
+    ).toBe("/Users/sam/a.html");
+  });
+});
+
+describe("onlyFileOfFilesLink", () => {
+  it.each([
+    [
+      "instrument://files?path=instrument%3A%2F%2Ffile%2FUsers%2Fsam%2Fwireframes%2Fx.html%3Fframe%3D2",
+      { path: "/Users/sam/wireframes/x.html", place: "?frame=2" },
+    ],
+    // A plain path is read as written, a `?` in it the file's name.
+    [
+      "instrument://files?path=~%2Fwireframes%2Fx.html%3Fframe%3D2",
+      { path: "/Users/sam/wireframes/x.html?frame=2" },
+    ],
+  ])("%s", (url, file) => {
+    expect(onlyFileOfFilesLink(url, "/Users/sam")).toEqual(file);
+  });
+});
+
 describe("onlyPathOfFilesLink", () => {
   it.each([
     ["instrument://files?path=~%2FSpecs%2F&group=Specs", "/Users/sam/Specs/"],
@@ -230,6 +292,10 @@ describe("outsideLinkOf", () => {
     [
       "instrument://file/C:/Users/sam/a.md",
       { kind: "file", path: "/C:/Users/sam/a.md" },
+    ],
+    [
+      "instrument://file/~/wireframes/x.html?frame=2",
+      { kind: "file", path: "/~/wireframes/x.html", place: "?frame=2" },
     ],
     [
       "instrument://new?text=Plan%20my%20week",
@@ -418,6 +484,29 @@ describe("outsideLinkOf", () => {
           ],
         }
       `);
+    });
+
+    it("reads the place in a page an app address carries, and a plain path as written", () => {
+      expect(
+        outsideLinkOf(
+          filesLink(
+            "instrument://file/Users/mac-user/x.html?frame=2#notes",
+            "/Users/mac-user/y.html?frame=2",
+          ).replace("path=", "right="),
+        ),
+      ).toEqual({
+        kind: "files",
+        notOpened: 0,
+        tabs: [
+          {
+            kind: "path",
+            path: "/Users/mac-user/x.html",
+            place: "?frame=2#notes",
+            side: "right",
+          },
+          { kind: "path", path: "/Users/mac-user/y.html?frame=2" },
+        ],
+      });
     });
 
     it("opens the first paths up to the cap and counts the rest", () => {

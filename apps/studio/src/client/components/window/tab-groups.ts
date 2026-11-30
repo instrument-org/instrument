@@ -6,6 +6,7 @@ import { leaveField } from "@/client/lib/keyboard-home";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
 import { rpcClient } from "@/client/rpc/client";
+import { walkedToPlace } from "@/shared/computer-href";
 import { type Draft, holdsSomething, isOnItsWay } from "@/shared/drafts";
 import { keptTabGroupsOf, TAB_GROUPS_KEY } from "@/shared/kept-state";
 import { asksMoreThan } from "@/shared/tab-identity";
@@ -1135,7 +1136,12 @@ export function useTabGroupActions() {
       return undefined;
     }
     windowTabs.select(tab.id);
-    if (tab.kind === "screen" && asksElsewhereThan(href, tab.href)) {
+    // A place in a page's file keeps the folder beside it as it was.
+    const walked =
+      tab.kind === "screen" ? walkedToPlace(href, tab.href) : undefined;
+    if (walked !== undefined) {
+      windowTabs.visitHref(tab.id, walked);
+    } else if (tab.kind === "screen" && asksElsewhereThan(href, tab.href)) {
       windowTabs.visitHref(tab.id, href);
     }
     show(tab.group);

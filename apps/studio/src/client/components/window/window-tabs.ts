@@ -9,6 +9,7 @@ import {
   keptMembersAtom,
   onTabsAnswered,
 } from "@/client/lib/kept-state";
+import { walkedToPlace } from "@/shared/computer-href";
 import {
   fileOfTabGroup,
   type TabGuestOpen,
@@ -564,14 +565,25 @@ export function useWindowTabs() {
       if (href === undefined) {
         return undefined;
       }
-      return run("openOrFocusScreen", {
+      const id = newScreenId();
+      const shown = run("openOrFocusScreen", {
         ...(after === undefined ? {} : { after }),
         ...(from === undefined ? {} : { from }),
         ...(group === undefined ? {} : { group }),
         href,
-        id: newScreenId(),
+        id,
         select,
       });
+      // A tab already showing the file goes to the place in its page asked for.
+      const was = state.tabs.find((tab) => tab.id === shown);
+      const walked =
+        shown !== id && was?.kind === "screen"
+          ? walkedToPlace(href, was.href)
+          : undefined;
+      if (shown !== undefined && walked !== undefined) {
+        visitHref(shown, walked);
+      }
+      return shown;
     },
     /**
      * Brings up the tab of the group on screen already showing what an
@@ -648,7 +660,11 @@ export function useWindowTabs() {
       if (shown === undefined) {
         return undefined;
       }
-      if (
+      const walked =
+        shown.was === undefined ? undefined : walkedToPlace(href, shown.was);
+      if (walked !== undefined) {
+        visitHref(shown.id, walked);
+      } else if (
         shown.was !== undefined &&
         screenOfHref(href) !== undefined &&
         asksPartOf(href, shown.was)

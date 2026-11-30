@@ -125,8 +125,8 @@ export function useWindowCommands(
     pageNotOpened: (host: string, why: "noAnswer" | "notKept") => void;
     /** A link from outside that is not one this build knows: said, in fixed words. `unknownNoun`: it is in the app's scheme and leads with a noun this build has no reading of. */
     linkNotOpened: (unknownNoun: boolean) => void;
-    /** A file handed to the app from outside it: a double click, Open With, or a launch naming it. */
-    openFile: (hostPath: string) => void;
+    /** A file handed to the app from outside it: a double click, Open With, or a launch naming it; or a link naming it, with the place in its page the link named. */
+    openFile: (hostPath: string, place?: string) => void;
     /** A screen by its route, from outside the app, so in no tab yet. */
     openScreen: (href: string) => void;
     /** Files, folders and pages from outside the app, as one new tab group of a tab each, the first up, with any a link put on a side there, or into the group with the name a link gave. */
@@ -653,7 +653,7 @@ function answer(
     pageNotOpened: (host: string, why: "noAnswer" | "notKept") => void;
     newChat: () => void;
     newChatFromLink: (words: string, projectId?: string) => void;
-    openFile: (hostPath: string) => void;
+    openFile: (hostPath: string, place?: string) => void;
     openGroup: (ask: GroupAsk) => void;
     openScreen: (href: string) => void;
   },
@@ -681,7 +681,7 @@ function answer(
       break;
     }
     case "openFile": {
-      handlers.openFile(ask.hostPath);
+      handlers.openFile(ask.hostPath, ask.place);
       break;
     }
     case "openScreen": {

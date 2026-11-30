@@ -132,10 +132,18 @@ export function linksPlugin({
     const there = placesOfHref(href, folder).find(
       (path) => found.get(path) === true,
     );
+    const read = openTargetOfHref(href, folder);
+    // The place in a page the link named goes with the path found for it.
     const target =
       there === undefined
-        ? openTargetOfHref(href, folder)
-        : { kind: "path" as const, path: there };
+        ? read
+        : {
+            kind: "path" as const,
+            path: there,
+            ...(read?.kind === "path" && read.place !== undefined
+              ? { place: read.place }
+              : {}),
+          };
     if (target) {
       open(
         target,

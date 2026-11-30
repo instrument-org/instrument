@@ -287,6 +287,32 @@ function tookHostLoad(target: BrowserTargetId, url: string) {
 }
 
 /**
+ * The address with a place in its page (a query or a fragment a link named)
+ * each group's page was last sent to, by group. A surface drawn again at the
+ * same address leaves the page wherever it has gone since; one asked for
+ * another place sends it there.
+ */
+const placesSent = new Map<string, string>();
+
+/**
+ * Whether a group's page is to go to the place in its file `url` names: one
+ * not the last it was sent to. A file's address escapes a `?` or a `#` in its
+ * name, so one of them as written starts the place.
+ */
+function isNewPlace(group: string, url: string) {
+  return /[?#]/.test(url) && placesSent.get(group) !== url;
+}
+
+/** Notes where a group's page was sent, as `isNewPlace` reads it. */
+function notePlaceSent(group: string, url: string) {
+  if (/[?#]/.test(url)) {
+    placesSent.set(group, url);
+  } else {
+    placesSent.delete(group);
+  }
+}
+
+/**
  * Two addresses of one document: the same but for a fragment, or one file
  * however its path was escaped.
  */
@@ -368,12 +394,17 @@ export function useHostedPage({
         // a file of another kind was shown is blank.
         const shown =
           getGuest(browserTargetOf(current.id))?.url() || current.url;
-        if (shown === undefined || !sameDocument(shown, url)) {
+        if (
+          shown === undefined ||
+          !sameDocument(shown, url) ||
+          isNewPlace(group, url)
+        ) {
           noteHostLoad(browserTargetOf(current.id), url);
           browser.navigateTab(current.id, url);
         }
         kept = current.id;
       }
+      notePlaceSent(group, url);
     } else if (url === undefined && current) {
       // A page put away for a file of another kind keeps its guest a while,
       // blank so nothing of it plays on out of sight, for the next page in a

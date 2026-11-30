@@ -14,6 +14,10 @@ import {
 
 const PAGE = `<path fill="currentColor" d="M8 1v3a3 3 0 0 0 3 3h3v5.5a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 2 12.5v-9A2.5 2.5 0 0 1 4.5 1z" opacity=".4"/><path fill="currentColor" d="M9.5 1a.5.5 0 0 1 .354.146l4 4A.5.5 0 0 1 14 5.5V6h-3a2 2 0 0 1-2-2V1z"/>`;
 
+// code-block-duo from Pierre's @pierre/vscode-icons (MIT, The Pierre Computer
+// Company), the mark for code and for web pages.
+const CODE_BLOCK = `<path fill="currentColor" fill-rule="evenodd" d="M8 1q1.99-.02 3.35.27c.91.2 1.67.54 2.26 1.130s.92 1.34 1.12 2.25Q15.01 6.01 15 8a13 13 0 0 1-.27 3.35c-.2.91-.54 1.67-1.12 2.26s-1.34.92-2.26 1.12Q9.99 15.01 8 15a13 13 0 0 1-3.35-.27 4.4 4.4 0 0 1-2.25-1.12 4.4 4.4 0 0 1-1.13-2.26Q.99 9.99 1 8c.01-1.99.07-2.44.27-3.350S1.8 2.98 2.4 2.4a4.4 4.4 0 0 1 2.25-1.13Q6.01.99 8 1" clip-rule="evenodd" opacity=".2"/><path fill="currentColor" d="M6.15 5.15a.5.5 0 1 1 .7.7L4.71 8l2.14 2.15a.5.5 0 1 1-.7.7l-2.5-2.5a.5.5 0 0 1 0-.7zm3 0a.5.5 0 0 1 .7 0l2.5 2.5a.5.5 0 0 1 0 .7l-2.5 2.5a.5.5 0 1 1-.7-.7L11.29 8 9.15 5.850a.5.5 0 0 1 0-.7"/>`;
+
 /** The extensions the player is given for one kind of media, so the glyph and the player agree. */
 function played(type: FileType): string[] {
   return Object.entries({ ...MEDIA_EXTENSIONS, ...TRIED_MEDIA_EXTENSIONS })
@@ -43,9 +47,7 @@ export const FILE_TYPE_GLYPHS = {
     markup: `<path fill="currentColor" d="M2 6h12v5.5a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 2 11.5z" opacity=".4"/><path fill="currentColor" d="M4.5 3h7A2.5 2.5 0 0 1 14 5.5V6H2v-.5A2.5 2.5 0 0 1 4.5 3M5 1.5a.5.5 0 0 1 1 0V4a.5.5 0 0 1-1 0zm5 0a.5.5 0 0 1 1 0V4a.5.5 0 0 1-1 0zM4 8h2v1.5H4zm3 0h2v1.5H7zm3 0h2v1.5h-2zm-6 2.5h2V12H4zm3 0h2V12H7z"/>`,
   },
   code: {
-    // Built-in palette: teal. The mark is code-block-duo from Pierre's
-    // @pierre/vscode-icons (MIT, The Pierre Computer Company), for languages
-    // the set has no brand glyph for.
+    // Built-in palette: teal, for languages the set has no brand glyph for.
     colors: ["#17a5af", "#64d1db"],
     extensions: [
       "abap",
@@ -110,7 +112,13 @@ export const FILE_TYPE_GLYPHS = {
       "xml",
       "xsl",
     ],
-    markup: `<path fill="currentColor" fill-rule="evenodd" d="M8 1q1.99-.02 3.35.27c.91.2 1.67.54 2.26 1.130s.92 1.34 1.12 2.25Q15.01 6.01 15 8a13 13 0 0 1-.27 3.35c-.2.91-.54 1.67-1.12 2.26s-1.34.92-2.26 1.12Q9.99 15.01 8 15a13 13 0 0 1-3.35-.27 4.4 4.4 0 0 1-2.25-1.12 4.4 4.4 0 0 1-1.13-2.26Q.99 9.99 1 8c.01-1.99.07-2.44.27-3.350S1.8 2.98 2.4 2.4a4.4 4.4 0 0 1 2.25-1.13Q6.01.99 8 1" clip-rule="evenodd" opacity=".2"/><path fill="currentColor" d="M6.15 5.15a.5.5 0 1 1 .7.7L4.71 8l2.14 2.15a.5.5 0 1 1-.7.7l-2.5-2.5a.5.5 0 0 1 0-.7zm3 0a.5.5 0 0 1 .7 0l2.5 2.5a.5.5 0 0 1 0 .7l-2.5 2.5a.5.5 0 1 1-.7-.7L11.29 8 9.15 5.850a.5.5 0 0 1 0-.7"/>`,
+    markup: CODE_BLOCK,
+  },
+  html: {
+    // Built-in palette: orange, the color of the set's own HTML glyph.
+    colors: ["#d47628", "#ffa359"],
+    extensions: ["htm", "html", "mht", "mhtml", "xhtml"],
+    markup: CODE_BLOCK,
   },
   contact: {
     // Built-in palette: green.
@@ -245,7 +253,6 @@ export const FILE_TYPE_GLYPHS = {
 export const FILE_TYPE_ALIASES = {
   bash: ["bat", "cmd", "makefile", "mk", "ps1", "psm1"],
   docker: ["docker", "dockerfile"],
-  html: ["mht", "mhtml"],
   image: [
     "acorn",
     "afphoto",

@@ -1,3 +1,4 @@
+import { DeveloperCause } from "@/client/components/developer-cause";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import {
@@ -1332,9 +1333,7 @@ export function ChatConversation({
                         <div className="font-semibold">
                           Failed to load messages
                         </div>
-                        <div className="text-sm">
-                          {messageError.message || "Unknown error occurred"}
-                        </div>
+                        <DeveloperCause cause={messageError} />
                         <div className="flex gap-2">
                           <Button onClick={() => refetch()}>Retry</Button>
                         </div>

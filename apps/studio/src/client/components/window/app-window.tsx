@@ -1,3 +1,5 @@
+import { DeveloperCause } from "@/client/components/developer-cause";
+import { Button } from "@/client/components/ui/button";
 import { showScreenFieldWithKeyboard } from "@/client/lib/screen-fields";
 import { type FileGroup } from "@/shared/tab-groups-file";
 import { writeKept } from "@/client/lib/kept-state";
@@ -2152,9 +2154,18 @@ function WindowShell({
   if (ensure.error) {
     return (
       <WindowFrame>
-        <p className="p-4 pt-12 text-sm text-destructive">
-          Couldn't open the chat: {ensure.error.message}
-        </p>
+        <div className="flex flex-col items-start gap-3 p-4 pt-12 text-sm">
+          <p className="text-destructive">Couldn't open the chat</p>
+          <DeveloperCause cause={ensure.error} />
+          <Button
+            onClick={() => {
+              void ensure.refetch();
+            }}
+            variant="outline"
+          >
+            Try again
+          </Button>
+        </div>
       </WindowFrame>
     );
   }

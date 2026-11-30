@@ -84,7 +84,8 @@ const DEV_MARK = (
 );
 const DEV_TOAST = "ring-1 ring-dev-700/40 dark:ring-dev-500";
 
-function detailOf(cause: unknown): string | undefined {
+/** An error's own words, as only developer mode shows them. */
+export function detailOf(cause: unknown): string | undefined {
   if (cause instanceof Error) {
     return cause.message || undefined;
   }
@@ -109,13 +110,20 @@ function errorDescription(
   return (
     <>
       {said}
-      <span className="mt-1 flex items-start gap-1 font-mono text-[11px] break-all text-dev-700 dark:text-dev-300">
-        <EyeIcon className="mt-0.5 size-3 shrink-0" />
-        {/* The whole error is in the log; a server's web page quoted in one
-            would otherwise run the toast past the window. */}
-        <span className="line-clamp-6">{detail}</span>
-      </span>
+      <CauseDetail detail={detail} />
     </>
+  );
+}
+
+/** An error's own words under what a person reads, marked as developer mode's. */
+export function CauseDetail({ detail }: { detail: string }) {
+  return (
+    <span className="mt-1 flex items-start gap-1 font-mono text-[11px] break-all text-dev-700 dark:text-dev-300">
+      <EyeIcon className="mt-0.5 size-3 shrink-0" />
+      {/* The whole error is in the log; a server's web page quoted in one
+          would otherwise run past the window. */}
+      <span className="line-clamp-6">{detail}</span>
+    </span>
   );
 }
 

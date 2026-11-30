@@ -1,3 +1,4 @@
+import { DeveloperCause } from "@/client/components/developer-cause";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { ChatConversation } from "@/client/components/task/chat";
@@ -157,9 +158,7 @@ function ChatScreenOfRecord({
         <Alert className="max-w-md" variant="warning">
           <AlertDescription className="flex flex-col gap-4">
             <div className="font-semibold">This chat couldn’t open</div>
-            <div className="text-sm">
-              {loadError.message || "Something went wrong reading it."}
-            </div>
+            <DeveloperCause cause={loadError} />
             <div className="flex gap-2">
               <Button
                 onClick={() => {

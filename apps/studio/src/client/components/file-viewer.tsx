@@ -1,3 +1,4 @@
+import { DeveloperCause } from "@/client/components/developer-cause";
 import { useFoldedRowItems } from "@/client/components/window/folded-row-items";
 import { fileViewerWrapLinesAtom } from "@/client/atoms/file-viewer-wrap-lines";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
@@ -211,7 +212,7 @@ function FileTextError({ error }: { error: unknown }) {
       <Alert className="max-w-2xl" variant="destructive">
         <AlertTitle>Failed to load file</AlertTitle>
         <AlertDescription>
-          {error instanceof Error ? error.message : "An unknown error occurred"}
+          <DeveloperCause cause={error} />
         </AlertDescription>
       </Alert>
     </div>

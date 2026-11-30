@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { WINDOWS_EXTENSIONS, WINDOWS_PROG_ID } from "../../shared/open-with";
+import { windowsSystemProgram } from "./windows-system-program";
 
 // The keys the NSIS installer's hooks wrote and a Velopack install writes the
 // same way: Instrument in each extension's Open With list and in the
@@ -82,7 +83,7 @@ function importRegistryFile(contents: string) {
   // characters outside ASCII intact.
   fs.writeFileSync(file, `\uFEFF${contents}`, { encoding: "utf16le" });
   try {
-    const result = spawnSync("reg", ["import", file], {
+    const result = spawnSync(windowsSystemProgram("reg"), ["import", file], {
       timeout: 20_000,
       windowsHide: true,
     });
@@ -112,7 +113,7 @@ export function unregisterOpenWith(exePath: string) {
  */
 export function registeredOpenWithCommand(): string | undefined {
   const result = spawnSync(
-    "reg",
+    windowsSystemProgram("reg"),
     [
       "query",
       `${CLASSES.replace("HKEY_CURRENT_USER", "HKCU")}\\${WINDOWS_PROG_ID}\\shell\\open\\command`,

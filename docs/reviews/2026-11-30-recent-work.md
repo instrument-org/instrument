@@ -34,7 +34,7 @@ Findings are ordered by severity: S1 fix now (containment, data, privacy or corr
 
 ### D. Windows Open With still runs `reg` by bare name
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [windows-open-with.ts:85](/apps/studio/src/electron-main/lib/windows-open-with.ts#L85), [windows-open-with.ts:115](/apps/studio/src/electron-main/lib/windows-open-with.ts#L115)
 - What: `8f17f7943` and `4081e7570` moved every Windows system program to its System32 path, for the reason their message gives: a bare name is looked up in the working folder first. This file was missed. `settleOpenWith` ([velopack.ts:93](/apps/studio/src/electron-main/lib/velopack.ts#L93)) runs `reg query` a few seconds into every launch and `reg import` when the entry needs rewriting, so an app started from Open With in Downloads, with a `reg.exe` the agent left there, would run it outside the sandbox. That Windows starts the app with the file's folder as its working folder is not verified.

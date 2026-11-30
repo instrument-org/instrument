@@ -28,6 +28,11 @@
     "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
     "license": "CC0-1.0"
   },
+  "amazon": {
+    "source": "app-store",
+    "id": 297606951,
+    "license": "trademark"
+  },
   "amplitude": {
     "source": "logos",
     "path": "amplitude-icon.svg",
@@ -83,6 +88,11 @@
   "beehiiv": {
     "source": "site",
     "url": "https://beehiiv-marketing-images.s3.amazonaws.com/Redesign2023/favicon.png",
+    "license": "trademark"
+  },
+  "best-buy": {
+    "source": "app-store",
+    "id": 314855255,
     "license": "trademark"
   },
   "bitly": {
@@ -213,6 +223,11 @@
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
   },
+  "costco": {
+    "source": "app-store",
+    "id": 535509415,
+    "license": "trademark"
+  },
   "craft": {
     "source": "app-store",
     "id": 1487937127,
@@ -258,11 +273,21 @@
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
   },
+  "ebay": {
+    "source": "app-store",
+    "id": 282614216,
+    "license": "trademark"
+  },
   "elevenlabs": {
     "source": "app-store",
     "id": 6743162587,
     "license": "trademark",
     "override": "logos and thesvg draw the bare black mark, which vanishes on a dark plate"
+  },
+  "etsy": {
+    "source": "app-store",
+    "id": 477128284,
+    "license": "trademark"
   },
   "evernote": {
     "source": "app-store",
@@ -445,6 +470,11 @@
     "url": "https://hex.tech/favicon.svg",
     "license": "trademark"
   },
+  "home-depot": {
+    "source": "app-store",
+    "id": 342527639,
+    "license": "trademark"
+  },
   "hubspot": {
     "source": "thesvg",
     "path": "icons/hubspot/default.svg",
@@ -462,6 +492,11 @@
     "id": 660944635,
     "license": "trademark",
     "override": "logos and thesvg carry only the bare wordmark"
+  },
+  "ikea": {
+    "source": "app-store",
+    "id": 1452164827,
+    "license": "trademark"
   },
   "incident-io": {
     "source": "logos",
@@ -532,6 +567,11 @@
     "path": "lovable.svg",
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
+  },
+  "lowes": {
+    "source": "app-store",
+    "id": 457954781,
+    "license": "trademark"
   },
   "lucid": {
     "source": "thesvg",
@@ -932,6 +972,11 @@
     "id": 6756723785,
     "license": "trademark"
   },
+  "target": {
+    "source": "app-store",
+    "id": 297430070,
+    "license": "trademark"
+  },
   "tavily": {
     "source": "thesvg",
     "path": "icons/tavily/color.svg",
@@ -1017,6 +1062,11 @@
     "dark": "wakatime-light.svg",
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
+  },
+  "walmart": {
+    "source": "app-store",
+    "id": 338137227,
+    "license": "trademark"
   },
   "webflow": {
     "source": "svgl",

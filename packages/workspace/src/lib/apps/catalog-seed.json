@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-11-29T17:01:15.187Z",
-  "entriesHash": "5344996c0f80096f",
+  "revision": "2026-11-30T18:22:47.190Z",
+  "entriesHash": "0b5cd9f94b6caeb5",
   "entries": [
     {
       "slug": "activecampaign",
@@ -171,6 +171,25 @@
       "category": "life",
       "tier": "listed",
       "rank": 175
+    },
+    {
+      "slug": "amazon",
+      "name": "Amazon",
+      "tagline": "Orders, returns, and lists.",
+      "description": "Amazon's store and the account behind it: orders, returns, lists, and subscriptions. Reached on the web: the user signs in to amazon.com in Instrument's browser.",
+      "domain": "amazon.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.amazon.com",
+      "category": "shopping",
+      "tier": "listed",
+      "rank": 10,
+      "examples": [
+        "Which orders arrive this week?",
+        "What have I ordered this month?",
+        "What can I still return?"
+      ],
+      "signIn": "https://www.amazon.com/gp/sign-in.html"
     },
     {
       "slug": "amplitude",
@@ -419,7 +438,7 @@
         }
       ],
       "macBundleIds": ["com.apple.Music"],
-      "category": "life",
+      "category": "entertainment",
       "aliases": ["itunes", "music library", "apple music library"],
       "family": "apple",
       "tier": "listed",
@@ -597,7 +616,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.audible.com",
-      "category": "life",
+      "category": "entertainment",
       "tier": "listed",
       "rank": 189,
       "examples": [
@@ -696,6 +715,25 @@
         "How many subscribers joined this week?"
       ],
       "home": "https://app.beehiiv.com"
+    },
+    {
+      "slug": "best-buy",
+      "name": "Best Buy",
+      "tagline": "Orders, pickup, and rewards.",
+      "description": "Best Buy's store and account: orders, store pickup, and My Best Buy rewards. Reached on the web: the user signs in to bestbuy.com in Instrument's browser.",
+      "domain": "bestbuy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.bestbuy.com",
+      "category": "shopping",
+      "tier": "listed",
+      "rank": 10,
+      "examples": [
+        "When is my order ready for pickup?",
+        "What have I bought this year?",
+        "How many rewards points do I have?"
+      ],
+      "signIn": "https://www.bestbuy.com/identity/global/signin"
     },
     {
       "slug": "bitly",
@@ -1407,6 +1445,25 @@
       "tier": "listed"
     },
     {
+      "slug": "costco",
+      "name": "Costco",
+      "tagline": "Orders, receipts, and your membership.",
+      "description": "Costco's online store and membership account: online orders, warehouse receipts, and renewal. Reached on the web: the user signs in to costco.com in Instrument's browser.",
+      "domain": "costco.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.costco.com",
+      "category": "shopping",
+      "tier": "listed",
+      "rank": 10,
+      "examples": [
+        "When does my order arrive?",
+        "What did I spend at Costco this year?",
+        "When does my membership renew?"
+      ],
+      "signIn": "https://www.costco.com/LogonForm"
+    },
+    {
       "slug": "craft",
       "name": "Craft",
       "tagline": "Docs, notes, and daily pages.",
@@ -1677,6 +1734,25 @@
       "rank": 52
     },
     {
+      "slug": "ebay",
+      "name": "eBay",
+      "tagline": "Purchases, bids, and listings.",
+      "description": "eBay's marketplace, buying and selling: purchases, bids, watched items, and the user's own listings. Reached on the web: the user signs in to ebay.com in Instrument's browser.",
+      "domain": "ebay.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.ebay.com",
+      "category": "shopping",
+      "tier": "listed",
+      "rank": 10,
+      "examples": [
+        "What am I bidding on?",
+        "Which of my listings have sold?",
+        "Where are my recent purchases?"
+      ],
+      "signIn": "https://signin.ebay.com/"
+    },
+    {
       "slug": "elevenlabs",
       "name": "ElevenLabs",
       "tagline": "Voices, speech, and sound effects.",
@@ -1707,6 +1783,21 @@
       "rank": 108,
       "examples": ["How many credits do I have left this month?"],
       "signIn": "https://elevenlabs.io/app/sign-in"
+    },
+    {
+      "slug": "etsy",
+      "name": "Etsy",
+      "tagline": "Orders, favorites, and shops.",
+      "description": "Etsy's marketplace: the user's orders, favorites, and messages with shops. Reached on the web: the user signs in to etsy.com in Instrument's browser.",
+      "domain": "etsy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.etsy.com",
+      "category": "shopping",
+      "tier": "listed",
+      "rank": 10,
+      "examples": ["Where are my recent orders?", "What's in my favorites?"],
+      "signIn": "https://www.etsy.com/signin"
     },
     {
       "slug": "evernote",
@@ -2756,6 +2847,26 @@
       ]
     },
     {
+      "slug": "home-depot",
+      "name": "The Home Depot",
+      "tagline": "Orders, pickup, and lists.",
+      "description": "The Home Depot's store and account: orders, store pickup, purchase history, and lists. Reached on the web: the user signs in to homedepot.com in Instrument's browser.",
+      "domain": "homedepot.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.homedepot.com",
+      "category": "shopping",
+      "tier": "listed",
+      "rank": 10,
+      "examples": [
+        "When does my order arrive?",
+        "What have I bought this year?",
+        "What's on my lists?"
+      ],
+      "aliases": ["home depot"],
+      "signIn": "https://www.homedepot.com/auth/view/signin"
+    },
+    {
       "slug": "hubspot",
       "name": "HubSpot",
       "tagline": "Contacts, companies, deals, and tickets.",
@@ -2863,6 +2974,21 @@
       ]
     },
     {
+      "slug": "ikea",
+      "name": "IKEA",
+      "tagline": "Orders, deliveries, and lists.",
+      "description": "IKEA's store and account: orders, deliveries, and shopping lists. Reached on the web: the user signs in to ikea.com in Instrument's browser.",
+      "domain": "ikea.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.ikea.com/us/en/",
+      "category": "shopping",
+      "tier": "listed",
+      "rank": 10,
+      "examples": ["When is my delivery?", "What's on my shopping list?"],
+      "signIn": "https://www.ikea.com/us/en/profile/login/"
+    },
+    {
       "slug": "incident-io",
       "name": "incident.io",
       "tagline": "Incidents, who responded, and what was left to do.",
@@ -2919,7 +3045,7 @@
         }
       ],
       "home": "https://www.instacart.com",
-      "category": "life",
+      "category": "food",
       "tier": "listed",
       "rank": 216,
       "signIn": "https://www.instacart.com/login"
@@ -3126,7 +3252,7 @@
         }
       ],
       "home": "https://www.kiwi.com",
-      "category": "life",
+      "category": "travel",
       "aliases": ["kiwi.com"],
       "tier": "listed",
       "rank": 76
@@ -3264,6 +3390,26 @@
       "home": "https://lovable.dev",
       "rank": 42,
       "examples": ["What projects do I have?"]
+    },
+    {
+      "slug": "lowes",
+      "name": "Lowe's",
+      "tagline": "Orders, pickup, and lists.",
+      "description": "Lowe's store and account: orders, store pickup, purchase history, and lists. Reached on the web: the user signs in to lowes.com in Instrument's browser.",
+      "domain": "lowes.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.lowes.com",
+      "category": "shopping",
+      "tier": "listed",
+      "rank": 10,
+      "examples": [
+        "When does my order arrive?",
+        "What have I bought this year?",
+        "What's on my lists?"
+      ],
+      "aliases": ["lowes"],
+      "signIn": "https://www.lowes.com/u/login"
     },
     {
       "slug": "lucid",
@@ -5037,7 +5183,7 @@
           "auth": "none"
         }
       ],
-      "category": "life",
+      "category": "travel",
       "tier": "listed",
       "registryName": "com.skiplagged/mcp",
       "home": "https://skiplagged.com"
@@ -5141,7 +5287,7 @@
       "macBundleIds": ["com.spotify.client"],
       "docsUrl": "https://developer.spotify.com",
       "home": "https://open.spotify.com",
-      "category": "life",
+      "category": "entertainment",
       "tier": "listed",
       "rank": 20,
       "examples": [
@@ -5425,6 +5571,24 @@
       "examples": ["What did I note this week?", "What’s in my inbox?"],
       "home": "https://home.tana.inc",
       "docsUrl": "https://tana.inc/learn/features/mcp"
+    },
+    {
+      "slug": "target",
+      "name": "Target",
+      "tagline": "Orders, pickup, and Target Circle.",
+      "description": "Target's store and account: orders, store pickup and delivery, and Target Circle. Reached on the web: the user signs in to target.com in Instrument's browser.",
+      "domain": "target.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.target.com",
+      "category": "shopping",
+      "tier": "listed",
+      "rank": 10,
+      "examples": [
+        "When is my pickup order ready?",
+        "What have I ordered this month?",
+        "Which Target Circle offers have I saved?"
+      ]
     },
     {
       "slug": "tavily",
@@ -5714,7 +5878,7 @@
         }
       ],
       "home": "https://www.trivago.com",
-      "category": "life",
+      "category": "travel",
       "tier": "listed",
       "rank": 141
     },
@@ -5933,6 +6097,21 @@
       ]
     },
     {
+      "slug": "walmart",
+      "name": "Walmart",
+      "tagline": "Orders, pickup, and delivery.",
+      "description": "Walmart's store and account: orders, pickup and delivery, and purchase history. Reached on the web: the user signs in to walmart.com in Instrument's browser.",
+      "domain": "walmart.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.walmart.com",
+      "category": "shopping",
+      "tier": "listed",
+      "rank": 10,
+      "examples": ["When does my order arrive?", "What did I buy last month?"],
+      "signIn": "https://www.walmart.com/account/login"
+    },
+    {
       "slug": "webflow",
       "name": "Webflow",
       "tagline": "Sites, CMS collections, and pages.",
@@ -6135,7 +6314,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://x.com",
-      "category": "research",
+      "category": "social",
       "aliases": ["twitter"],
       "tier": "listed"
     },

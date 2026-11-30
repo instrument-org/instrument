@@ -118,10 +118,12 @@ function connectsBySignIn(entry: AppCatalogEntry): boolean {
 
 /**
  * The directory's service to offer on a page in the in-app browser, when
- * there is one: a service `connectsBySignIn` connects, whose signed-in web
- * app the page is in, by its host and path (`home`, else its domain). The
- * vendor's other hosts, its marketing site among them where the web app is
- * elsewhere, offer nothing, and neither does a host below the web app's.
+ * there is one: a service `connectsBySignIn` connects or one worked on its
+ * own site, whose signed-in web app the page is in, by its host and path
+ * (`home`, else its domain). The vendor's other hosts, its marketing site
+ * among them where the web app is elsewhere, offer nothing, and neither does
+ * a host below the web app's. A service that takes a key or runs a server
+ * here is never offered, since a press cannot finish connecting it.
  */
 export function catalogEntryOfferedAt(
   address: string,
@@ -136,7 +138,7 @@ export function catalogEntryOfferedAt(
       (candidate) =>
         candidate.tier !== "hidden" &&
         !isMacAppOnly(candidate) &&
-        connectsBySignIn(candidate),
+        (connectsBySignIn(candidate) || catalogWayIn(candidate).kind === "web"),
     ),
   )(url);
   const app =

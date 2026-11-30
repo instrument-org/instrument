@@ -52,6 +52,12 @@ describe("connectBannerEntry", () => {
     ).toBeUndefined();
   });
 
+  it("offers a website the directory lists", () => {
+    expect(offered({ address: "https://www.netflix.com/browse" })).toBe(
+      "netflix",
+    );
+  });
+
   it("offers nothing on the vendor's marketing site", () => {
     expect(offered({ address: "https://www.intercom.com/" })).toBeUndefined();
   });

@@ -530,16 +530,19 @@ const onThisMac = base
 /**
  * What the banner over a page offers to connect, when it offers anything
  * (`connectBannerEntry`): the directory's service, by its slug, as it is
- * drawn, and the host it is offered on.
+ * drawn, what connecting it gets the person, how it signs in, and the host
+ * it is offered on.
  */
 const connectBannerAt = base
   .input(z.object({ url: z.string() }))
   .output(
     z
       .object({
+        benefit: z.string().optional(),
         host: z.string(),
         icon: z.string().optional(),
         name: z.string(),
+        signInKind: z.enum(["sign-in", "web"]).optional(),
         site: z.string(),
         slug: z.string(),
       })
@@ -561,10 +564,13 @@ const connectBannerAt = base
       return null;
     }
     const icon = await catalogIconFor(entry);
+    const signInKind = catalogSignInKind(catalogWayIn(entry));
     return {
+      ...(entry.benefit === undefined ? {} : { benefit: entry.benefit }),
       host: new URL(input.url).hostname,
       ...(icon === undefined ? {} : { icon }),
       name: entry.name,
+      ...(signInKind === undefined ? {} : { signInKind }),
       site: `https://${entry.domain}`,
       slug: entry.slug,
     };

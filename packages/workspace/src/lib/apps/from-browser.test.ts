@@ -256,9 +256,9 @@ describe("catalogEntryOfferedAt", () => {
     ],
     ["no service opened with a key", "https://app.keyed.example/", undefined],
     [
-      "no service signed in to on the web",
+      "a service worked on its own site",
       "https://app.website.example/",
-      undefined,
+      "website",
     ],
     ["no server that runs here", "https://app.runs-here.example/", undefined],
     ["no hidden entry", "https://unlisted.example/", undefined],
@@ -282,8 +282,11 @@ describe("catalogEntryOfferedAt", () => {
     ["https://linear.app/acme/issue/ENG-1", "linear"],
     // Gmail connects by a sign-in only for those served Google's client.
     ["https://mail.google.com/mail/u/0/", undefined],
-    ["https://www.figma.com/files", undefined],
-    ["https://app.slack.com/client", undefined],
+    // Worked on their sites until their sign-in clients are approved.
+    ["https://www.figma.com/files", "figma"],
+    ["https://app.slack.com/client", "slack"],
+    ["https://www.costco.com/OrderStatusCmd", "costco"],
+    ["https://www.chase.com/personal/credit-cards", "chase"],
   ])("in the shipped directory, offers %s as %s", (address, slug) => {
     expect(catalogEntryOfferedAt(address)?.slug).toBe(slug);
   });

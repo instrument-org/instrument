@@ -38,8 +38,11 @@ function webHostOf(url: string | undefined): string | undefined {
 
 /**
  * The banner over a page in the web app of a service the directory connects
- * by a sign-in, while the workspace has no app of it: Connect sets it up as
- * the Apps page does and opens its sign-in in this tab, with no chat. It
+ * by a sign-in or works on its own site, while the workspace has no app of
+ * it: Connect sets it up as the Apps page does, with no chat. A service
+ * signed in to through its own sign-in page opens that in this tab; one
+ * worked on its site is connected by the press, the page left where it is,
+ * and the line says what connecting it gets the person. The banner
  * shows on a host once and never again there, whatever the person does, and
  * goes as soon as the app connects, as Not Now hides it and Don't Suggest
  * Apps turns it off everywhere.
@@ -136,6 +139,31 @@ function Banner({
       },
     }),
   );
+  // A website has no sign-in the app can see end, so pressing Connect on its
+  // page is the person's word for it, as Done is on its sign-in bar.
+  const isWebsite = offer.signInKind === "web";
+  const markSignedIn = useMutation(
+    rpcClient.apps.markWebSignedIn.mutationOptions({
+      onError: (error) => {
+        // The app set up is taken up again by the next press.
+        setSlug(undefined);
+        toast.error(`Couldn't connect ${offer.name}`, { cause: error });
+      },
+      onSuccess: () => {
+        toast.success(`Connected ${offer.name}`, {
+          description: "Instrument can use it in your chats now.",
+          icon: (
+            <AppIcon
+              icon={offer.icon}
+              name={offer.name}
+              site={offer.site}
+              size="sm"
+            />
+          ),
+        });
+      },
+    }),
+  );
   const setUp = useMutation(
     rpcClient.apps.setUp.mutationOptions({
       onError: (error) => {
@@ -144,6 +172,9 @@ function Banner({
       onSuccess: (result) => {
         if (result.kind === "set-up") {
           setSlug(result.slug);
+          if (isWebsite) {
+            markSignedIn.mutate({ slug: result.slug });
+          }
         } else {
           toast.error(`Couldn’t set up ${offer.name}`);
         }
@@ -192,7 +223,7 @@ function Banner({
       signIn();
     }
   });
-  const needsSignIn = app?.status === "needs-sign-in";
+  const needsSignIn = !isWebsite && app?.status === "needs-sign-in";
   useEffect(() => {
     if (needsSignIn) {
       signInOnce();
@@ -208,6 +239,7 @@ function Banner({
   const busy =
     setUp.isPending ||
     startOAuth.isPending ||
+    markSignedIn.isPending ||
     (slug !== undefined && !canSignInAgain);
   return (
     <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-card px-3 text-sm">
@@ -217,8 +249,8 @@ function Banner({
         name={offer.name}
         site={offer.site}
       />
-      <span className="min-w-0 flex-1 truncate">
-        Connect {offer.name} to use it in your chats
+      <span className="line-clamp-2 min-w-0 flex-1 leading-tight">
+        Connect {offer.name} to {offer.benefit ?? "use it in your chats"}
       </span>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>

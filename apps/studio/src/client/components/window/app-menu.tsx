@@ -1,3 +1,13 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/client/components/ui/alert-dialog";
 import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
@@ -29,6 +39,7 @@ import { type OpenDestination } from "@/client/hooks/use-open-target";
 import { useConnectFromDirectory } from "@/client/components/window/use-connect-from-directory";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { toast } from "@/client/lib/toast";
+import { APP_NAME } from "@instrument-org/shared";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactElement, useRef, useState } from "react";
@@ -113,8 +124,9 @@ export function AppContextMenu({
 
 /**
  * An app's own menu, authored once for both menu packages: `items` renders
- * the rows under either, and `dialog` is the account-naming dialog they
- * open, mounted beside the menu so it outlives the menu closing.
+ * the rows under either, and `dialog` is the dialogs they open (naming the
+ * account, and the question before Remove, which takes the app's sign-in
+ * for good), mounted beside the menu so they outlive the menu closing.
  */
 function useAppMenu({
   app,
@@ -132,15 +144,21 @@ function useAppMenu({
   );
   const { connect, isConnecting } = useConnectFromDirectory();
   const [isNaming, setIsNaming] = useState(false);
+  const [isConfirmingRemove, setConfirmingRemove] = useState(false);
   // Asked for in the menu, opened once the menu has let go of the
   // keyboard: a closing menu keeps it while it fades out, so the dialog's
   // field opened any sooner lost it at once.
-  const wantsToName = useRef(false);
+  const wantsDialog = useRef<"name" | "remove" | null>(null);
   const onCloseAutoFocus = (event: Event) => {
-    if (wantsToName.current) {
-      wantsToName.current = false;
+    const wanted = wantsDialog.current;
+    if (wanted !== null) {
+      wantsDialog.current = null;
       event.preventDefault();
-      setIsNaming(true);
+      if (wanted === "name") {
+        setIsNaming(true);
+      } else {
+        setConfirmingRemove(true);
+      }
     }
   };
 
@@ -215,7 +233,7 @@ function useAppMenu({
         <Item
           key="name"
           onSelect={() => {
-            wantsToName.current = true;
+            wantsDialog.current = "name";
           }}
         >
           {app.account ? "Rename account…" : "Name account…"}
@@ -249,11 +267,11 @@ function useAppMenu({
         disabled={remove.isPending}
         key="remove"
         onSelect={() => {
-          remove.mutate({ slug });
+          wantsDialog.current = "remove";
         }}
         variant="destructive"
       >
-        Remove
+        Remove…
       </Item>,
     ];
     // A line goes only between groups that show something, so a menu with
@@ -270,18 +288,43 @@ function useAppMenu({
   };
 
   const dialog = (
-    <AccountDialog
-      initial={app.account ?? ""}
-      name={name}
-      onOpenChange={setIsNaming}
-      onSave={(account) => {
-        setIsNaming(false);
-        if (account !== (app.account ?? "")) {
-          setAccount.mutate({ account, slug });
-        }
-      }}
-      open={isNaming}
-    />
+    <>
+      <AccountDialog
+        initial={app.account ?? ""}
+        name={name}
+        onOpenChange={setIsNaming}
+        onSave={(account) => {
+          setIsNaming(false);
+          if (account !== (app.account ?? "")) {
+            setAccount.mutate({ account, slug });
+          }
+        }}
+        open={isNaming}
+      />
+      <AlertDialog onOpenChange={setConfirmingRemove} open={isConfirmingRemove}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{`Remove ${name}?`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {app.hasCredential || isConnected
+                ? `${APP_NAME} forgets its sign-in. You can add it again any time.`
+                : "You can add it again any time."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                remove.mutate({ slug });
+              }}
+              variant="destructive"
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 
   return { dialog, items, onCloseAutoFocus };

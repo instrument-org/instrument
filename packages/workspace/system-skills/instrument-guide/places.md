@@ -69,9 +69,9 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## Apps
 
-- Right-click an app's tile: See what Instrument can do, Check connection; Name account…, Connect another account; Disconnect, Remove
-- ⋯ by the app's name on its page: See what Instrument can do, Check connection; Remove
-- ⋯ on an account's row: Name account…; Disconnect, Remove
+- Right-click an app's tile: See what Instrument can do, Check connection; Name account…, Connect another account; Disconnect, Remove…
+- ⋯ by the app's name on its page: See what Instrument can do, Check connection; Remove…
+- ⋯ on an account's row: Name account…; Disconnect, Remove…
 
 ## Settings
 

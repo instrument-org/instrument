@@ -1,11 +1,7 @@
 import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
-import {
-  useOpenGestures,
-  wantsNewTab,
-  wantsNewWindow,
-} from "@/client/hooks/use-open-target";
+import { useOpenGestures } from "@/client/hooks/use-open-target";
 import {
   markIconlessThisSession,
   useFaviconUrl,
@@ -379,18 +375,7 @@ function AppLink({
     <ChipButton
       {...dragProps}
       className={className}
-      onActivate={(event) => {
-        const inFront = gestures.destinations.find(
-          (entry) => entry.id === "openNewTab",
-        );
-        if (wantsNewWindow(event) && inFront) {
-          inFront.run();
-        } else if (wantsNewTab(event) && gestures.separate) {
-          gestures.separate.run();
-        } else {
-          open.run();
-        }
-      }}
+      onActivate={gestures.opening(open.run).onClick}
       onAuxClick={gestures.onAuxClick}
       onContextMenu={gestures.onContextMenu}
     >

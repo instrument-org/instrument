@@ -1,11 +1,10 @@
 import {
   type OpenDestination,
+  openClickGestures,
   useBookmarkRow,
   useGesturesFor,
   useShowOpenMenu,
   useWindowPlaces,
-  wantsNewTab,
-  wantsNewWindow,
 } from "@/client/hooks/use-open-target";
 import { fileAddressOf } from "@/client/bookmarks/address";
 import { fileHref, folderHref } from "@/shared/computer-href";
@@ -17,10 +16,7 @@ import { segmentsOf } from "./host-path";
 import { type LinkTarget, linkTargetOf } from "./link-address";
 import { setMenuLink } from "./menu-link";
 
-/** The middle button, which asks for a place of its own. */
-const MIDDLE_BUTTON = 1;
-
-type Gesture = "menu" | "newTab" | "newWindow" | "open";
+type Gesture = "inFront" | "menu" | "newTab" | "open";
 
 type LinkedFile = Extract<LinkTarget, { kind: "file" }>;
 
@@ -28,8 +24,8 @@ type LinkedFile = Extract<LinkTarget, { kind: "file" }>;
  * Keeps every plain link drawn inside it in the app: an anchor no component
  * answered for itself (a link in a Markdown file's editor, one in rendered
  * HTML) opens where the surface opens things rather than leaving the window
- * for the OS browser. A click opens in place, a middle or Cmd-click opens a
- * tab of the window's own, and a right click offers the list, the OS browser
+ * for the OS browser. A click opens in place, a middle, Cmd- or Shift-click
+ * opens a tab of the window's own (`openClickGestures`), and a right click offers the list, the OS browser
  * one row of it.
  *
  * Inside text being edited a plain click places the caret, and the editor's
@@ -111,7 +107,7 @@ export function LinkSurface({
       } else {
         showFile(
           target,
-          gesture === "newWindow"
+          gesture === "inFront"
             ? { newTab: true }
             : gesture === "newTab"
               ? { behind: true, newTab: true }
@@ -134,9 +130,11 @@ export function LinkSurface({
       }
       return;
     }
-    (gesture === "newWindow" || gesture === "newTab"
-      ? gestures.separate
-      : gestures.primary
+    (gesture === "inFront"
+      ? gestures.inFront
+      : gesture === "newTab"
+        ? gestures.separate
+        : gestures.primary
     )?.run();
   };
 
@@ -169,7 +167,7 @@ export function LinkSurface({
       );
       return;
     }
-    if (isEditing && gesture !== "newTab" && gesture !== "newWindow") {
+    if (isEditing && gesture !== "newTab" && gesture !== "inFront") {
       return;
     }
     if (target.kind === "stay") {
@@ -179,23 +177,36 @@ export function LinkSurface({
     follow(target, gesture, event);
   };
 
+  const clicksOf = (event: React.MouseEvent) =>
+    openClickGestures({
+      open: () => {
+        answer(event, "open");
+      },
+      openInFront: () => {
+        answer(event, "inFront");
+      },
+      openInNewTab: () => {
+        answer(event, "newTab");
+      },
+    });
+
   return (
     <div
       className="contents"
       onAuxClick={(event) => {
-        if (event.button === MIDDLE_BUTTON) {
-          answer(event, "newTab");
-        }
+        // Refused only where a link answers it (`answer`), and left to the
+        // page everywhere else.
+        clicksOf(event).onAuxClick({
+          altKey: event.altKey,
+          button: event.button,
+          ctrlKey: event.ctrlKey,
+          metaKey: event.metaKey,
+          preventDefault: () => {},
+          shiftKey: event.shiftKey,
+        });
       }}
       onClick={(event) => {
-        answer(
-          event,
-          wantsNewWindow(event)
-            ? "newWindow"
-            : wantsNewTab(event)
-              ? "newTab"
-              : "open",
-        );
+        clicksOf(event).onClick(event);
       }}
       onContextMenu={(event) => {
         answer(event, "menu");

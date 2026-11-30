@@ -1,7 +1,7 @@
 import { AttachedItemPreview } from "@/client/components/attached-item-preview";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { SystemFolderIcon } from "@/client/components/icons/folder-glyph";
-import { wantsNewTab, wantsNewWindow } from "@/client/hooks/use-open-target";
+import { openClickGestures } from "@/client/hooks/use-open-target";
 import { displayPath, folderLabel } from "@/client/lib/path-utils";
 import { showInFolder } from "@/client/lib/show-in-files";
 import {
@@ -33,14 +33,20 @@ export function SentFolderChips({
       label={folderLabel(folder.path)}
       onClick={(event) => {
         if (openFile) {
-          openFile(
-            isFolderPath(folder.path) ? folder.path : `${folder.path}/`,
-            wantsNewWindow(event)
-              ? { newWindow: true }
-              : wantsNewTab(event)
-                ? { behind: true, newTab: true }
-                : {},
-          );
+          const path = isFolderPath(folder.path)
+            ? folder.path
+            : `${folder.path}/`;
+          openClickGestures({
+            open: () => {
+              openFile(path, {});
+            },
+            openInFront: () => {
+              openFile(path, { newTab: true });
+            },
+            openInNewTab: () => {
+              openFile(path, { behind: true, newTab: true });
+            },
+          }).onClick(event);
           return;
         }
         void showInFolder(folder.path, { kind: "folder" });

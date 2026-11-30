@@ -74,7 +74,7 @@ import {
   imageWidth,
   insertFiles,
 } from "./images";
-import { linksPlugin } from "./links";
+import { type LinkPlace, linksPlugin } from "./links";
 import { fitSelectionToolbar, fitSlashMenu } from "./toolbar-fit";
 
 export type EditorSession = Awaited<ReturnType<typeof createEditorSession>>;
@@ -86,8 +86,8 @@ export interface EditorSessionOptions {
   onAsk: (selection: AskSelection) => void;
   onExternalChange: (change: ExternalChange) => void;
   onFrontMatter: (fm: string) => void;
-  /** Opens what a followed link names; `newTab` asks for a tab of its own. */
-  onOpenLink: (target: OpenTarget, newTab: boolean) => void;
+  /** Opens what a followed link names, where its gesture asked. */
+  onOpenLink: (target: OpenTarget, place: LinkPlace) => void;
   onStatus: (status: SaveStatus, detail?: string) => void;
   /** The file on disk turned out to be in an encoding the app only reads. */
   onUnsaveable: () => void;

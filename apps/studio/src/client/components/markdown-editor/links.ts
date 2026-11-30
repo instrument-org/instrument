@@ -9,6 +9,7 @@ import {
   openTargetOfHref,
 } from "@/client/lib/open-target";
 import { commandKeyHeld } from "@/client/lib/utils";
+import { openClickGestures } from "@/client/hooks/use-open-target";
 import { type InstrumentLink, instrumentLinkOf } from "@instrument-org/shared";
 import { type Mark, type Node as PMNode } from "@milkdown/kit/prose/model";
 import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
@@ -25,7 +26,8 @@ import { icon, type IconName, instrumentMark } from "./icons";
 // the text, and shows the link's tooltip, whose address opens a file or a
 // screen in place and a web page in a tab of its own, beside the file. A
 // Cmd-click (Ctrl off macOS) or a middle click, on the link or on that
-// address, opens anything in a tab of its own, as anywhere else in the window.
+// address, opens anything in a tab of its own, and with Shift in front, as
+// anywhere else in the window (`openClickGestures`).
 // A link written relative to the file names a file beside it and opens in the
 // app's viewer; one that names nothing on disk is marked, so a renamed or
 // deleted file shows where it was linked.
@@ -38,6 +40,9 @@ const MIDDLE_BUTTON = 1;
 
 const brokenKey = new PluginKey<number>("broken-links");
 
+/** Where a link's gesture asks it to open: where the surface opens it, or in a tab of its own behind or in front. */
+export type LinkPlace = "behind" | "inFront" | "open";
+
 /** A web address on its own, as a paste over a selection makes a link of. */
 const URL_ONLY = /^(?:https?:\/\/|mailto:)\S+$/i;
 
@@ -47,8 +52,8 @@ export function linksPlugin({
   root,
 }: {
   folder: string;
-  /** Opens what a link names; `newTab` asks for a tab of its own. */
-  open: (target: OpenTarget, newTab: boolean) => void;
+  /** Opens what a link names: where the surface opens it, or in a tab of its own behind or in front. */
+  open: (target: OpenTarget, place: LinkPlace) => void;
   root: HTMLElement;
 }) {
   // What each path a link names was last found to be: there or not.
@@ -116,7 +121,7 @@ export function linksPlugin({
     return link ? String(link.attrs.href ?? "") || null : null;
   };
 
-  const follow = (href: string, newTab: boolean) => {
+  const follow = (href: string, place: LinkPlace) => {
     if (href.startsWith("#")) {
       const id = decodeURIComponent(href.slice(1));
       root
@@ -132,9 +137,25 @@ export function linksPlugin({
         ? openTargetOfHref(href, folder)
         : { kind: "path" as const, path: there };
     if (target) {
-      open(target, newTab || target.kind === "page");
+      open(
+        target,
+        place === "open" && target.kind === "page" ? "behind" : place,
+      );
     }
   };
+  /** The gestures over a link to `href`, as every link in the window answers them. */
+  const clicksTo = (href: string) =>
+    openClickGestures({
+      open: () => {
+        follow(href, "open");
+      },
+      openInFront: () => {
+        follow(href, "inFront");
+      },
+      openInNewTab: () => {
+        follow(href, "behind");
+      },
+    });
 
   // The link tooltip draws the address as a plain `target="_blank"` anchor
   // outside the document's view, which on its own would open a relative link
@@ -153,7 +174,12 @@ export function linksPlugin({
     event.preventDefault();
     const href = anchor.textContent?.trim();
     if (href) {
-      follow(href, event.type === "auxclick" || commandKeyHeld(event));
+      const clicks = clicksTo(href);
+      if (event.type === "auxclick") {
+        clicks.onAuxClick(event);
+      } else {
+        clicks.onClick(event);
+      }
     }
   };
 
@@ -209,17 +235,17 @@ export function linksPlugin({
               if (!href) {
                 return false;
               }
-              event.preventDefault();
-              follow(href, true);
+              clicksTo(href).onAuxClick(event);
               return true;
             },
+            // A plain click, or a Shift-click, places the caret.
             click(view, event) {
               const href = commandKeyHeld(event) && hrefAt(view, event);
               if (!href) {
                 return false;
               }
               event.preventDefault();
-              follow(href, true);
+              clicksTo(href).onClick(event);
               return true;
             },
             // Kept from starting a scroll or, on Linux, pasting the selection.

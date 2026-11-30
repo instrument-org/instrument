@@ -15,11 +15,7 @@ import {
 } from "@/client/components/ui/tooltip";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import { useOpenInApp } from "@/client/hooks/use-open-in-app";
-import {
-  useGesturesFor,
-  wantsNewTab,
-  wantsNewWindow,
-} from "@/client/hooks/use-open-target";
+import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { toast } from "@/client/lib/toast";
 import { useTimedFlag } from "@/client/hooks/use-timed-flag";
@@ -470,16 +466,11 @@ function PromptActions({
       { isLink: true },
     );
     const open = gestures.destinations.find((entry) => entry.id === "open");
-    const inFront = gestures.destinations.find(
-      (entry) => entry.id === "openNewTab",
-    );
-    if (wantsNewWindow(event) && inFront) {
-      inFront.run();
-    } else if (wantsNewTab(event) && gestures.separate) {
-      gestures.separate.run();
-    } else {
-      open?.run();
-    }
+    gestures
+      .opening(() => {
+        open?.run();
+      })
+      .onClick(event);
   };
 
   const sendIt = async (event: ClickModifiers) => {

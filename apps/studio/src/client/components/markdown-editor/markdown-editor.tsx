@@ -351,9 +351,14 @@ function LiveDocument({
         noteChange(change);
         onUpdated();
       },
-      onOpenLink: (target, newTab) => {
+      onOpenLink: (target, place) => {
         const gestures = gesturesRef.current(target);
-        (newTab ? gestures.separate : gestures.primary)?.run();
+        (place === "behind"
+          ? gestures.separate
+          : place === "inFront"
+            ? gestures.inFront
+            : gestures.primary
+        )?.run();
       },
       onFrontMatter: (next) => {
         setFm(next);

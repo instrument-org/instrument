@@ -19,8 +19,6 @@ import {
   useBookmarkRow,
   useShowOpenMenu,
   useWindowPlaces,
-  wantsNewTab,
-  wantsNewWindow,
 } from "@/client/hooks/use-open-target";
 import {
   locateTypedPath,
@@ -176,6 +174,9 @@ export function PathChip({ path }: { path: TypedPath }) {
     open: () => {
       open();
     },
+    openInFront: () => {
+      open({ newTab: true });
+    },
     openInNewTab: () => {
       open({ behind: true, newTab: true });
     },
@@ -183,15 +184,7 @@ export function PathChip({ path }: { path: TypedPath }) {
   return withWholePath(
     <ChipButton
       className={cn(isMissing && "opacity-60")}
-      onActivate={(event) => {
-        if (wantsNewWindow(event)) {
-          open({ newTab: true });
-        } else if (wantsNewTab(event)) {
-          open({ behind: true, newTab: true });
-        } else {
-          open();
-        }
-      }}
+      onActivate={clicks.onClick}
       onAuxClick={clicks.onAuxClick}
       onContextMenu={(event) => {
         event.preventDefault();

@@ -194,6 +194,8 @@ export function useGesturesFor() {
           openInFront: () => inFront?.run(),
           openInNewTab: () => separate?.run(),
         }),
+      /** Open in New Tab's tab in front, as a Shift-click asks; the plain place where there is none. */
+      inFront,
       primary,
       separate,
     };
@@ -217,6 +219,17 @@ export function useOpenGestures(target: OpenTarget, options?: OpenAsked) {
   return useGesturesFor()(target, options);
 }
 
+/** The keys held at a click, which is all a click's place is read from; a key that activates a chip has them too. */
+export type ClickModifiers = {
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+};
+
+/** A mouse event, React's or the DOM's, as the gestures read it. */
+type ClickEvent = ClickModifiers & { button: number; preventDefault(): void };
+
 /**
  * The clicks every openable row and card answers the same way: a plain click
  * opens it where the surface says, a Cmd-click (Ctrl off macOS) or a middle
@@ -235,7 +248,7 @@ export function openClickGestures({
 }) {
   const inFront = openInFront ?? openInNewTab;
   return {
-    onAuxClick: (event: React.MouseEvent) => {
+    onAuxClick: (event: ClickEvent) => {
       if (event.button !== MIDDLE_BUTTON) {
         return;
       }
@@ -245,7 +258,7 @@ export function openClickGestures({
       event.preventDefault();
       (event.shiftKey ? inFront : openInNewTab)();
     },
-    onClick: (event: React.MouseEvent) => {
+    onClick: (event: ClickModifiers) => {
       // Shift and a click, a browser's new window, is a new tab here: only
       // a menu's Open in New Tab Group makes a group.
       if (wantsNewWindow(event)) {
@@ -257,7 +270,7 @@ export function openClickGestures({
       }
     },
     /** The middle button's own answer, scrolling, kept from starting over a row it opens. */
-    onMouseDown: (event: React.MouseEvent) => {
+    onMouseDown: (event: ClickEvent) => {
       if (event.button === MIDDLE_BUTTON) {
         event.preventDefault();
       }

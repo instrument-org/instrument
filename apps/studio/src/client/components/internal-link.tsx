@@ -1,18 +1,21 @@
 import { useAppTabs } from "@/client/components/window/app-tabs";
 import { WindowContext } from "@/client/components/window/context";
-import { wantsNewWindow } from "@/client/hooks/use-open-target";
+import {
+  openClickGestures,
+  wantsNewTab,
+  wantsNewWindow,
+} from "@/client/hooks/use-open-target";
 // The one place TanStack Router's Link belongs: this is the tab-aware wrapper
 // every other call site is pointed at.
 // oxlint-disable-next-line studio/no-router-link
 import { Link, type LinkProps, useRouter } from "@tanstack/react-router";
 import { type MouseEvent, useContext } from "react";
-import { commandKeyHeld } from "@/client/lib/utils";
 
 /**
- * A link to a route: a click moves the tab it is in, a middle click or a
- * Cmd/Ctrl click opens the route in a tab of its own, behind the one up for
- * a middle click, and a Shift click opens it in a window of its own. In the
- * app window that tab is one of the group's, beside the one up.
+ * A link to a route: a click moves the tab it is in, and a middle click, a
+ * Cmd/Ctrl click or a Shift click opens the route in a tab of its own, as
+ * `openClickGestures` places each. In the app window that tab is one of the
+ * group's, beside the one up.
  */
 export function InternalLink(
   props: LinkProps & {
@@ -55,6 +58,17 @@ export function InternalLink(
     }
   };
 
+  const clicks = openClickGestures({
+    // A plain click is the router's.
+    open: () => {},
+    openInFront: () => {
+      openInNewTab(true);
+    },
+    openInNewTab: () => {
+      openInNewTab(false);
+    },
+  });
+
   const handleMouseDown = (e: MouseEvent<HTMLAnchorElement>) => {
     // Prevent default for middle clicks to avoid opening in system browser
     if (e.button === 1) {
@@ -67,19 +81,16 @@ export function InternalLink(
 
   const handleAuxClick = (e: MouseEvent<HTMLAnchorElement>) => {
     // Handle middle click via auxclick event (more reliable for some browsers)
-    if (e.button === 1) {
-      e.preventDefault();
-      openInNewTab(false);
-    }
+    clicks.onAuxClick(e);
     if (onAuxClick) {
       onAuxClick(e);
     }
   };
 
   const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (e.button === 0 && (wantsNewWindow(e) || commandKeyHeld(e))) {
+    if (e.button === 0 && (wantsNewWindow(e) || wantsNewTab(e))) {
       e.preventDefault();
-      openInNewTab(true);
+      clicks.onClick(e);
     }
     if (onClick) {
       onClick(e);

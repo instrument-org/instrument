@@ -9,8 +9,7 @@ import { useTranscriptHostPaths } from "@/client/components/transcript/transcrip
 import {
   useBookmarkRow,
   useWindowPlaces,
-  wantsNewTab,
-  wantsNewWindow,
+  openClickGestures,
 } from "@/client/hooks/use-open-target";
 import { fileAddressOf } from "@/client/bookmarks/address";
 import { PlaceItems } from "@/client/components/window/place-items";
@@ -136,7 +135,7 @@ import {
 } from "./ui/context-menu";
 import { contextMenuComponents } from "./ui/menu-components";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
-import { WindowContext } from "./window/context";
+import { type OpenOptions, WindowContext } from "./window/context";
 
 interface MarkdownProps {
   // Which bytes this text's file references are about; see
@@ -651,30 +650,20 @@ const ChatFileLink = ({
     return <span className={className}>{children}</span>;
   }
 
+  const show = (options: OpenOptions) => () => {
+    showChatFile(filePath, { ...atPage, ...(hasTabs ? options : {}) });
+  };
+  const clicks = openClickGestures({
+    open: show({}),
+    openInFront: show({ newTab: true }),
+    openInNewTab: show({ behind: true, newTab: true }),
+  });
+
   const chip = (
     <ChipButton
       className={className}
-      onActivate={(event) => {
-        showChatFile(filePath, {
-          ...atPage,
-          ...(!hasTabs
-            ? {}
-            : wantsNewWindow(event)
-              ? { newTab: true }
-              : wantsNewTab(event)
-                ? { behind: true, newTab: true }
-                : {}),
-        });
-      }}
-      onAuxClick={(event) => {
-        if (event.button === 1) {
-          event.preventDefault();
-          showChatFile(filePath, {
-            ...atPage,
-            ...(hasTabs ? { behind: true, newTab: true } : {}),
-          });
-        }
-      }}
+      onActivate={clicks.onClick}
+      onAuxClick={clicks.onAuxClick}
       title={filePath}
       {...dragProps}
     >
@@ -876,28 +865,27 @@ const MarkdownLink = ({
     const hostPath =
       resolved === undefined ? undefined : hostPathOfComputerFileUrl(resolved);
     if (hostPath !== undefined) {
+      const clicks = openClickGestures({
+        open: () => {
+          openFile(hostPath, {});
+        },
+        openInFront: () => {
+          openFile(hostPath, { newTab: true });
+        },
+        openInNewTab: () => {
+          openFile(hostPath, { behind: true, newTab: true });
+        },
+      });
       return (
         // oxlint-disable-next-line studio/no-raw-anchor
         <a
           {...props}
           className={cn("cursor-pointer!", className)}
           href={href}
-          onAuxClick={(event) => {
-            if (event.button === 1) {
-              event.preventDefault();
-              openFile(hostPath, { behind: true, newTab: true });
-            }
-          }}
+          onAuxClick={clicks.onAuxClick}
           onClick={(event) => {
             event.preventDefault();
-            openFile(
-              hostPath,
-              wantsNewWindow(event)
-                ? { newWindow: true }
-                : wantsNewTab(event)
-                  ? { behind: true, newTab: true }
-                  : {},
-            );
+            clicks.onClick(event);
           }}
           title={hostPath}
         >

@@ -49,12 +49,16 @@ const CASES = [
 ] as const;
 
 it.each([
-  ...CASES.map(([href, target]) => [href, target, false] as const),
+  ...CASES.map(([href, target]) => [href, target, "open"] as const),
   // A web page leaves the file where it is, in a tab of its own beside it.
-  ["https://example.com/", { kind: "page", url: "https://example.com/" }, true],
+  [
+    "https://example.com/",
+    { kind: "page", url: "https://example.com/" },
+    "behind",
+  ],
 ] as const)(
   "clicking %s in the link tooltip opens what it names in the app",
-  async (href, target, newTab) => {
+  async (href, target, place) => {
     const onOpenLink = vi.fn();
     const view = await openMarkdownEditor(`See [the plan](${href}) here.\n`, {
       onOpenLink,
@@ -74,7 +78,7 @@ it.each([
     await userEvent.click(address);
 
     expect(click.prevented).toBe(true);
-    expect(onOpenLink).toHaveBeenCalledExactlyOnceWith(target, newTab);
+    expect(onOpenLink).toHaveBeenCalledExactlyOnceWith(target, place);
   },
 );
 
@@ -94,7 +98,23 @@ it.each(CASES)(
     });
 
     expect(click.prevented).toBe(true);
-    expect(onOpenLink).toHaveBeenCalledExactlyOnceWith(target, true);
+    expect(onOpenLink).toHaveBeenCalledExactlyOnceWith(target, "behind");
+  },
+);
+
+it.each(CASES)(
+  "Shift-Cmd-clicking %s in the text opens what it names in a tab of its own in front",
+  async (href, target) => {
+    const onOpenLink = vi.fn();
+    const view = await openMarkdownEditor(`See [the plan](${href}) here.\n`, {
+      onOpenLink,
+    });
+
+    await userEvent.click(view.dom.querySelector("a") ?? view.dom, {
+      modifiers: ["Shift", "Meta"],
+    });
+
+    expect(onOpenLink).toHaveBeenCalledExactlyOnceWith(target, "inFront");
   },
 );
 
@@ -140,6 +160,6 @@ it("finds a link rooted at `/` under a folder above the file, as a repository's 
 
   expect(onOpenLink).toHaveBeenCalledExactlyOnceWith(
     { kind: "path", path: "/repo/apps/main.ts" },
-    true,
+    "behind",
   );
 });

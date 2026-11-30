@@ -1,12 +1,21 @@
 import { type RPCOutput } from "@/client/rpc/client";
 import { renderWithProviders } from "@/tests/render";
 import { transcriptRecords } from "@/tests/transcript-records";
-import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
-import { screen } from "@testing-library/react";
+import {
+  type WindowContextValue,
+  WindowContext,
+} from "@/client/components/window/context";
+import { rightClickMenuAtom } from "@/client/components/window/right-click-menu";
+import {
+  type ChatId,
+  ChatIdSchema,
+  StoreId,
+} from "@instrument-org/workspace/client";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TaskCardRow } from "./task-card";
-import { TranscriptRecordsContext } from "./transcript-data";
+import { LiveChatContext, TranscriptRecordsContext } from "./transcript-data";
 
 type ChildTask = RPCOutput["workspace"]["chats"]["tasks"][number];
 
@@ -196,5 +205,71 @@ describe("TaskCardRow arrivals", () => {
     );
     rerender(row(single(true), {}));
     expect(arrivals().name).toBe(false);
+  });
+});
+
+describe("TaskCardRow as a link to its task", () => {
+  const openScreen = vi.fn();
+  const appWindow = {
+    ask: vi.fn(),
+    browser: null,
+    openPage: vi.fn(),
+    openPath: vi.fn(),
+    openScreen,
+  } satisfies WindowContextValue;
+  const card = (chat: ChatId | undefined) => {
+    const { store } = renderWithProviders(
+      <WindowContext value={appWindow}>
+        <LiveChatContext value={chat}>
+          <TranscriptRecordsContext
+            value={transcriptRecords({ tasks: [resumed(false)] })}
+          >
+            <TaskCardRow sessionId={sessionId} startedAt={minutesAgo(39)} />
+          </TranscriptRecordsContext>
+        </LiveChatContext>
+      </WindowContext>,
+    );
+    const face = screen.getAllByRole("button")[0];
+    if (!face) {
+      throw new Error("No card");
+    }
+    fireEvent.contextMenu(face);
+    return {
+      face,
+      rows: store
+        .get(rightClickMenuAtom)
+        ?.rows.map((row) => ("label" in row ? row.label : "—")),
+    };
+  };
+
+  it("raises a link's menu over a card in a chat", () => {
+    expect(card(ChatIdSchema.parse("pricing-chat")).rows)
+      .toMatchInlineSnapshot(`
+      [
+        "Open",
+        "Open in Split",
+        "Open in New Tab",
+        "Open in New Tab Group",
+        "Open in New Window",
+        "—",
+        "Add to Bookmarks",
+        "Copy Link",
+      ]
+    `);
+  });
+
+  it("opens the task's page in a tab behind on a Command-click", () => {
+    openScreen.mockClear();
+    fireEvent.click(card(ChatIdSchema.parse("pricing-chat")).face, {
+      metaKey: true,
+    });
+    expect(openScreen).toHaveBeenCalledWith(
+      `/tasks/${sessionId}?chat=pricing-chat`,
+      { behind: true, newTab: true },
+    );
+  });
+
+  it("raises nothing with no chat to name its page by", () => {
+    expect(card(undefined).rows).toBeUndefined();
   });
 });

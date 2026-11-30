@@ -1,3 +1,4 @@
+import { useScreenLink } from "@/client/hooks/use-screen-link";
 import { cn } from "@/client/lib/utils";
 import {
   workCardOf,
@@ -12,12 +13,14 @@ import { AnimatePresence } from "motion/react";
 import { type ReactNode, use, useState } from "react";
 
 import { ShimmerSweep } from "../shimmer-sweep";
+import { taskHref } from "../window/tab-location";
 import { Badges } from "./activity-row";
 import { CardPresence, useCardOpens } from "./card-motion";
 import { RollingText } from "./rolling-text";
 import { WorkCardView } from "./work-card";
 import { TranscriptSurfaceContext } from "./surface";
 import {
+  LiveChatContext,
   useIsCardAway,
   useIsTaskBeside,
   useTaskFacts,
@@ -132,6 +135,7 @@ function LiveTaskCard({
   startedAt: Date;
 }) {
   const surface = use(TranscriptSurfaceContext);
+  const chat = use(LiveChatContext);
   const facts = useTaskFacts(sessionId, from);
   const isWorking = facts?.working !== false;
   const messages = useTaskMessages(sessionId, isWorking);
@@ -179,6 +183,7 @@ function LiveTaskCard({
           <CheckIcon className="size-3.5 shrink-0 text-muted-foreground" />
         )
       }
+      {...(chat !== undefined && { href: taskHref(sessionId, chat) })}
       onOpen={() => {
         surface?.onOpenTask(sessionId);
       }}
@@ -214,6 +219,7 @@ function TaskCardFace({
   disabled,
   easesTint = false,
   firstLine,
+  href,
   isWorking,
   mark,
   markArrives = false,
@@ -229,6 +235,8 @@ function TaskCardFace({
   /** Whether the tint fades to flat as the task finishes, rather than going at once. */
   easesTint?: boolean;
   firstLine: string;
+  /** The task's page, which the card is a link to once the task is known. */
+  href?: string;
   isWorking: boolean;
   /** What a finished task wears after its first line. */
   mark?: ReactNode;
@@ -257,11 +265,11 @@ function TaskCardFace({
             : "border-transparent bg-foreground/5 dark:bg-muted/60",
         )}
       >
-        <button
-          className="flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none"
+        <TaskButton
           disabled={disabled}
-          onClick={onOpen}
-          type="button"
+          href={href}
+          onOpen={onOpen}
+          title={title ?? "Task"}
         >
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-1.5">
@@ -306,7 +314,7 @@ function TaskCardFace({
               {span !== undefined && ` · ${formatRoughSpan(span)}`}
             </span>
           </span>
-        </button>
+        </TaskButton>
         {onStop && (
           <button
             aria-label="Stop this task"
@@ -320,5 +328,67 @@ function TaskCardFace({
       </div>
       {children}
     </div>
+  );
+}
+
+const TASK_BUTTON =
+  "flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none";
+
+/**
+ * The card's face as a button: a press opens the task, and with its page
+ * known (`href`) it is a link to that page as well (`TaskLinkButton`).
+ */
+function TaskButton({
+  children,
+  disabled,
+  href,
+  onOpen,
+  title,
+}: {
+  children: ReactNode;
+  disabled: boolean;
+  href: string | undefined;
+  onOpen: (() => void) | undefined;
+  title: string;
+}) {
+  if (href === undefined || disabled) {
+    return (
+      <button
+        className={TASK_BUTTON}
+        disabled={disabled}
+        onClick={onOpen}
+        type="button"
+      >
+        {children}
+      </button>
+    );
+  }
+  return (
+    <TaskLinkButton href={href} onOpen={onOpen} title={title}>
+      {children}
+    </TaskLinkButton>
+  );
+}
+
+/**
+ * A task's card face that is a link to the task's page (`useScreenLink`): it
+ * opens elsewhere, raises the link's menu and drags as any link does.
+ */
+function TaskLinkButton({
+  children,
+  href,
+  onOpen,
+  title,
+}: {
+  children: ReactNode;
+  href: string;
+  onOpen: (() => void) | undefined;
+  title: string;
+}) {
+  const link = useScreenLink(href, { ...(onOpen && { open: onOpen }), title });
+  return (
+    <button className={TASK_BUTTON} {...link} type="button">
+      {children}
+    </button>
   );
 }

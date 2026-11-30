@@ -1,9 +1,11 @@
 import { joinTabGroups } from "@/client/components/window/tab-members";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { type KeptFile } from "@/shared/kept-state";
+import { getWorkspaceRun } from "@/electron-main/lib/workspace-run";
+import { type KeptFile, type TabGuestOpen } from "@/shared/kept-state";
 import {
   type BrowserTargetId,
+  openTabGuest,
   parseBrowserTargetId,
 } from "@instrument-org/workspace/electron";
 
@@ -13,7 +15,8 @@ import { tabMembersIn } from "./tab-service";
 
 /**
  * A page's guest lives as long as its tab: the main process, which keeps the
- * tabs, ends the guest of every page tab that goes, whichever window or agent
+ * tabs, makes the guest of a page tab as an ask opens it (`makeTabGuest`)
+ * and ends the guest of every page tab that goes, whichever window or agent
  * closed it and whichever window hosts the guest. A tab stays while any group
  * holds it, a window's own pages included, as what it shows or as a step back
  * or forward in a tab's history.
@@ -150,4 +153,50 @@ export function followTabsWithGuests() {
       schedule();
     }
   })();
+}
+
+/**
+ * Makes the guest of a page tab an ask opened, mounted in the window `host`
+ * names by its web contents, and sends it where the open says
+ * (`TabGuestOpen`). Nothing before the workspace has started, whose browser
+ * the guest is; the tab's page is opened when it is shown then.
+ */
+export function makeTabGuest(guest: TabGuestOpen, host: number | undefined) {
+  const run = getWorkspaceRun();
+  const targetId = parseBrowserTargetId(guest.id);
+  if (run.kind !== "started" || targetId === null) {
+    return;
+  }
+  const { workspaceConfig, workspaceRef } = run;
+  void openTabGuest(
+    {
+      ...(host === undefined ? {} : { host: { webContentsId: host } }),
+      ...(guest.restoreUrl === undefined || guest.isLoaded
+        ? {}
+        : { restoreUrl: guest.restoreUrl }),
+      targetId,
+      ...(guest.url === undefined || guest.isLoaded ? {} : { url: guest.url }),
+    },
+    {
+      browser: workspaceConfig.browser,
+      captureException: workspaceConfig.captureException,
+      register: (target) => {
+        workspaceRef.send({
+          type: "registerBrowserTarget",
+          value: { targetId: target },
+        });
+      },
+    },
+  )
+    .then(() => {
+      if (guest.allowSound) {
+        getBrowserViewManager().allowSound(targetId);
+      }
+    })
+    .catch((error: unknown) => {
+      logger.warn(
+        `Could not open the page of a tab, targetId=${targetId}`,
+        error,
+      );
+    });
 }

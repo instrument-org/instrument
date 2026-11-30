@@ -281,6 +281,9 @@ export interface BrowserViewManager {
   // person's own tabs on the same site. One call, so the zoom is never set
   // while the guest still shares its site's.
   zoomGuestAlone: (targetId: BrowserTargetId, factor: number) => void;
+  // Let a guest play sound, as a page the person opened from the window
+  // does (every guest starts muted).
+  allowSound: (targetId: BrowserTargetId) => void;
   // Which pages the tabs keep only as a step of a tab's history, every
   // window's; one of them making sound is closed (`put-away-sound.ts`).
   setGuestsPutAway: (targetIds: readonly BrowserTargetId[]) => void;
@@ -2064,6 +2067,13 @@ function createBrowserViewManager(): BrowserViewManager {
         if (changed) {
           notifyEntriesChanged();
         }
+      }
+    },
+    allowSound: (targetId) => {
+      const guest = liveGuestOf(targetId);
+      if (guest) {
+        guest.setAudioMuted(false);
+        pageMediaChanged();
       }
     },
     setGuestsPutAway: (targetIds) => {

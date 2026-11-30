@@ -67,7 +67,13 @@ import {
   titleAtNavigation,
   sideOf,
 } from "./tab-model";
-import { newScreenId, useWindowTabs, useWindowTabsChange } from "./window-tabs";
+import {
+  newScreenId,
+  type TabsOpen,
+  useWindowTabs,
+  useWindowTabsChange,
+  useWindowTabsOpen,
+} from "./window-tabs";
 
 /** Where a page opened behind goes: a group, right after `after` on its side, under `id` when given, marked as the page of the chat whose agent opened it. */
 interface BehindPlace {
@@ -257,9 +263,9 @@ interface OpenOptions {
   side?: Placing["side"];
 }
 
-/** Opens a page tab and its guest, returning the tab's id. */
+/** Opens a page tab, and main its guest, returning the tab's id. */
 function openTab(
-  change: ReturnType<typeof useWindowTabsChange>,
+  open: TabsOpen,
   url?: string,
   {
     after,
@@ -286,7 +292,15 @@ function openTab(
   // up is still that chat's, waiting behind. In a tab's place, the page is
   // what that tab's group has up. Asked for in a new tab, it lands right
   // after the tab up, and waits behind it when asked to.
-  change("openPageTab", {
+  // Read now: by the time the guest is up, the window may have lost focus
+  // to whatever the page opened.
+  const guest = {
+    ...(url !== undefined && document.hasFocus() ? { allowSound: true } : {}),
+    id,
+    ...(isLoaded ? { isLoaded: true } : {}),
+    ...(url && !isLoaded ? (returnAs ? { restoreUrl: url } : { url }) : {}),
+  };
+  open(guest, "openPageTab", {
     ...(after === undefined ? {} : { after }),
     behind,
     ...(from === undefined ? {} : { from }),
@@ -297,19 +311,6 @@ function openTab(
     show,
     ...(side === undefined ? {} : { side }),
   });
-  // Read now: by the time the guest is up, the window may have lost focus
-  // to whatever the page opened.
-  const audible = url !== undefined && document.hasFocus();
-  void rpcClient.workspace.browser.open
-    .call({
-      targetId: browserTargetOf(id),
-      ...(url && !isLoaded ? (returnAs ? { restoreUrl: url } : { url }) : {}),
-    })
-    .then(() => {
-      if (audible) {
-        getGuest(browserTargetOf(id))?.allowSound();
-      }
-    });
   return id;
 }
 
@@ -342,6 +343,7 @@ export function BrowserTabs({
   const hosts = useAtomValue(pageHostsAtom);
   const { activeByGroup, allTabs, groupOnScreen, navigateScreen } = windowTabs;
   const change = useWindowTabsChange();
+  const openWithGuest = useWindowTabsOpen();
   const tabs = allTabs.filter((tab): tab is PageTab => tab.kind === "page");
   const attached = useBrowserTargets();
   // Each page stands in its group's side, two of which show pages side by
@@ -645,13 +647,18 @@ export function BrowserTabs({
           url,
         });
       },
-      open: (url, options) => openTab(change, url, options),
+      open: (url, options) => openTab(openWithGuest, url, options),
       openBehind: (
         url,
         { after, from, group, id: given, isLoaded = false, openedBy },
       ) => {
         const id = given ?? StoreId.newTabId();
-        change(
+        openWithGuest(
+          {
+            id,
+            ...(isLoaded ? { isLoaded: true } : {}),
+            ...(url && !isLoaded ? { url } : {}),
+          },
           "addPages",
           [
             {
@@ -667,10 +674,6 @@ export function BrowserTabs({
             ...(from === undefined ? {} : { from }),
           },
         );
-        void rpcClient.workspace.browser.open.call({
-          targetId: browserTargetOf(id),
-          ...(url && !isLoaded ? { url } : {}),
-        });
         return id;
       },
       openBeside: (url, { id: given, isLoaded = false, openedBy, ...ask }) => {
@@ -681,37 +684,32 @@ export function BrowserTabs({
           return undefined;
         }
         const id = given ?? StoreId.newTabId();
-        const placed = change("openPageBesideChat", {
+        // A page already loaded is opened with no address, so it stays as
+        // it is; the window browser keeps its lifetime from here. A tab
+        // already showing the page has its guest, and main makes none.
+        const guest = {
+          ...((ask.isShown === true || ask.gesture !== undefined) &&
+          url !== undefined &&
+          document.hasFocus()
+            ? { allowSound: true }
+            : {}),
+          id,
+          ...(isLoaded ? { isLoaded: true } : {}),
+          ...(url && !isLoaded ? { url } : {}),
+        };
+        const placed = openWithGuest(guest, "openPageBesideChat", {
           ask,
           id,
           openedAt: Date.now(),
           ...(openedBy === undefined ? {} : { openedBy }),
           ...(url ? { url } : {}),
         });
-        const opened = placed && {
-          front: placed.front,
-          id: StoreId.TabSchema.parse(placed.id),
-        };
-        // A page already loaded is opened with no address, so it stays as
-        // it is; the window browser keeps its lifetime from here. A tab
-        // already showing the page has its guest.
-        if (opened?.id === id) {
-          const audible =
-            (ask.isShown === true || ask.gesture !== undefined) &&
-            url !== undefined &&
-            document.hasFocus();
-          void rpcClient.workspace.browser.open
-            .call({
-              targetId: browserTargetOf(id),
-              ...(url && !isLoaded ? { url } : {}),
-            })
-            .then(() => {
-              if (audible) {
-                getGuest(browserTargetOf(id))?.allowSound();
-              }
-            });
-        }
-        return opened;
+        return (
+          placed && {
+            front: placed.front,
+            id: StoreId.TabSchema.parse(placed.id),
+          }
+        );
       },
       openForAnotherWindow: (url, into) => {
         const id = StoreId.newTabId();
@@ -755,7 +753,7 @@ export function BrowserTabs({
                 key,
               );
         return openTab(
-          change,
+          openWithGuest,
           url,
           fresh ? { ...options, replacing: fresh } : options,
         );
@@ -769,11 +767,7 @@ export function BrowserTabs({
           openedUrl: url,
           url,
         });
-        change("replaceTab", tab.id, page);
-        void rpcClient.workspace.browser.open.call({
-          targetId: browserTargetOf(id),
-          url,
-        });
+        openWithGuest({ id, url }, "replaceTab", tab.id, page);
         return id;
       },
       readPage: async (tabId) => {
@@ -864,7 +858,7 @@ export function BrowserTabs({
     }),
     // The handle reads the strip, the page up included, through `latest` at
     // call time, so it is made once.
-    [change],
+    [change, openWithGuest],
   );
 
   // A file shown as a page has its text a step away, which the page's menu

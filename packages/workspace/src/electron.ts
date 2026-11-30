@@ -149,6 +149,7 @@ export {
   warmBashWorker,
 } from "./lib/bash-worker/client";
 export { CdpCommandTimeoutError } from "./lib/cdp-command-timeout-error";
+export { openTabGuest } from "./lib/open-tab-guest";
 export {
   runningScriptAskedFor,
   scriptStillRunningMessage,

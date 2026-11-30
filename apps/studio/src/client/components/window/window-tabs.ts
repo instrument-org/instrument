@@ -9,7 +9,11 @@ import {
   keptMembersAtom,
   onTabsAnswered,
 } from "@/client/lib/kept-state";
-import { fileOfTabGroup, WINDOW_TABS_KEY } from "@/shared/kept-state";
+import {
+  fileOfTabGroup,
+  type TabGuestOpen,
+  WINDOW_TABS_KEY,
+} from "@/shared/kept-state";
 import { screenOfHref } from "@/shared/instrument-screens";
 import { workingTabOf } from "@/shared/working-tab";
 import { type ChatId, StoreId } from "@instrument-org/workspace/client";
@@ -75,6 +79,7 @@ const openersAtom = atom<TabOpeners>(NO_OPENERS);
 /** A change this window asked of the main process, with what was true of the window as it asked. */
 interface Asked {
   command: TabCommand;
+  guest?: TabGuestOpen;
   id: string;
   onScreen: string | undefined;
   openers: TabOpeners;
@@ -247,8 +252,10 @@ const applyAtom = atom(null, (get, set, command: TabCommand): unknown => {
     // The main process owns the tabs and applies the change itself. What it
     // changes here is shown at once, until main says what it made of it.
     asks += 1;
+    const { guest, ...change } = command;
     const asked: Asked = {
-      command,
+      command: change,
+      ...(guest === undefined ? {} : { guest }),
       id: asks.toString(),
       onScreen,
       openers: current.openers ?? NO_OPENERS,
@@ -278,6 +285,26 @@ export type TabsChange = <K extends TabOp>(
   op: K,
   ...args: TabOpArgs<K>
 ) => TabOpValue<K> | undefined;
+
+/** Asks one change that opens a page tab, with the guest to make for it (`TabGuestOpen`), and hands back what it answers. */
+export type TabsOpen = <K extends TabOp>(
+  guest: TabGuestOpen,
+  op: K,
+  ...args: TabOpArgs<K>
+) => TabOpValue<K> | undefined;
+
+/**
+ * Applies one change that opens a page tab, as `useWindowTabsChange` does,
+ * the main process making the tab's guest once the tab is kept. Outside
+ * Electron, where no one owns the tabs, nothing makes it.
+ */
+export function useWindowTabsOpen(): TabsOpen {
+  const apply = useSetAtom(applyAtom);
+  return useCallback<TabsOpen>(
+    (guest, op, ...args) => apply({ args, guest, op }) as never,
+    [apply],
+  );
+}
 
 /**
  * Applies one change to the tabs as they are at that moment, with the group

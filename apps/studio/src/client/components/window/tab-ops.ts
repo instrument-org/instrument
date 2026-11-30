@@ -1,4 +1,5 @@
 import { type BrowserTab, type WindowTab } from "@/client/atoms/window";
+import { type TabGuestOpen } from "@/shared/kept-state";
 import { type ChatId } from "@instrument-org/workspace/client";
 
 import {
@@ -462,6 +463,8 @@ export type TabOpValue<K extends TabOp> = ReturnType<
  */
 export interface TabCommand {
   args: readonly unknown[];
+  /** The page tab it opens, whose guest whoever keeps the tabs makes once the tab is kept. */
+  guest?: TabGuestOpen;
   op: TabOp;
 }
 

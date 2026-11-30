@@ -3,15 +3,9 @@ import invariant from "tiny-invariant";
 import { z } from "zod";
 
 import { lastBrowserAgentActivity } from "../../lib/browser-agent-activity";
-import {
-  navigateTarget,
-  pageOnItsWay,
-  restoreLastPage,
-} from "../../lib/browser-state";
-import { CdpCommandTimeoutError } from "../../lib/cdp-command-timeout-error";
-import { getBrowserSessionDir } from "../../lib/chat-dir-utils";
 import { chatWorkingIn, tabsInUse } from "../../lib/chat/driven-tabs";
 import { lastActOf, tabOfPage } from "../../lib/tab-activity";
+import { openTabGuest } from "../../lib/open-tab-guest";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { BrowserTargetIdSchema } from "../../types";
@@ -55,61 +49,36 @@ const open = base
   )
   .handler(async ({ context, errors, input }) => {
     const { restoreUrl, take, targetId, url } = input;
-    // Noted before the attach, so a restore of the same target sent beside
-    // this open, as a window drawing the tab it just opened sends one, finds
-    // it there and stands aside.
-    const arrived = url === undefined ? undefined : pageOnItsWay(targetId);
-    try {
-      const partitionDir = getBrowserSessionDir();
-      await context.workspaceConfig.browser
-        .createTarget(
-          targetId,
-          partitionDir,
-          context.webContentsId === undefined
-            ? undefined
-            : {
+    const { workspaceConfig, workspaceRef } = context;
+    await openTabGuest(
+      {
+        ...(context.webContentsId === undefined
+          ? {}
+          : {
+              host: {
                 ...(take === undefined ? {} : { take }),
                 webContentsId: context.webContentsId,
               },
-          url === undefined ? restoreUrl : undefined,
-        )
-        .catch((error: unknown) => {
-          throw errors.BROWSER_OPEN_FAILED({
-            message: error instanceof Error ? error.message : "Unknown error",
+            }),
+        ...(restoreUrl === undefined ? {} : { restoreUrl }),
+        targetId,
+        ...(url === undefined ? {} : { url }),
+      },
+      {
+        browser: workspaceConfig.browser,
+        captureException: workspaceConfig.captureException,
+        register: (target) => {
+          workspaceRef.send({
+            type: "registerBrowserTarget",
+            value: { targetId: target },
           });
-        });
-
-      // Register only after the guest attaches, so a timed-out attach never
-      // records a phantom target the reaper would try to close.
-      context.workspaceRef.send({
-        type: "registerBrowserTarget",
-        value: { targetId },
+        },
+      },
+    ).catch((error: unknown) => {
+      throw errors.BROWSER_OPEN_FAILED({
+        message: error instanceof Error ? error.message : "Unknown error",
       });
-
-      // An explicit page replaces the restore rather than racing it, in this
-      // open or in another one of the same target: both would navigate the
-      // same guest, and the one the user just clicked is the one they meant.
-      const navigated = url
-        ? await navigateTarget({ targetId, url })
-        : await restoreLastPage({
-            ...(restoreUrl === undefined ? {} : { fallbackUrl: restoreUrl }),
-            targetId,
-          });
-      // The tab is open, which is what was asked for; it just came up blank. A
-      // navigate that timed out is a slow server rather than a bug, and the
-      // load carries on in the guest, so only other failures are reported. A
-      // tab closed while its navigate was in flight fails it too, and is gone
-      // as asked.
-      if (
-        navigated.isErr() &&
-        !(navigated.error instanceof CdpCommandTimeoutError) &&
-        context.workspaceConfig.browser.getTargetMeta(targetId) !== null
-      ) {
-        context.workspaceConfig.captureException(navigated.error);
-      }
-    } finally {
-      arrived?.();
-    }
+    });
   });
 
 /**

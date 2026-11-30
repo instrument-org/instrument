@@ -104,6 +104,24 @@ export interface TabsAsk {
   onScreen?: string;
   /** Which tab each was opened from, as the window saw it (`tab-openers.ts`). */
   openers?: unknown;
+  /** The page this change opens a tab for, whose guest main makes once the tab is kept. */
+  guest?: TabGuestOpen;
+}
+
+/**
+ * The guest of a page tab a change opens, as main makes it once the tab is
+ * kept: at `url`, or back on the page it last stood on with `restoreUrl`
+ * where nothing is kept for it, or as it is for a page already at its
+ * address (`isLoaded`). `allowSound` unmutes it for a page the person opened
+ * from the window while it had focus, since every guest starts muted.
+ */
+export interface TabGuestOpen {
+  allowSound?: boolean;
+  /** The tab's id, which its guest's target is named by. */
+  id: string;
+  isLoaded?: boolean;
+  restoreUrl?: string;
+  url?: string;
 }
 
 /**

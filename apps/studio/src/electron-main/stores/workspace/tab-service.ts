@@ -41,6 +41,15 @@ readTabsAgainstHomeDir(os.homedir());
 /** An ask as it arrives from a window, as much of it as is checked before it is applied. */
 export const TabsAskSchema = z.object({
   command: z.object({ args: z.array(z.unknown()), op: z.string() }),
+  guest: z
+    .object({
+      allowSound: z.boolean().optional(),
+      id: z.string(),
+      isLoaded: z.boolean().optional(),
+      restoreUrl: z.string().min(1).optional(),
+      url: z.string().min(1).optional(),
+    })
+    .optional(),
   id: z.string(),
   onScreen: z.string().optional(),
   openers: z.unknown().optional(),

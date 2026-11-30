@@ -1,6 +1,10 @@
 import { Toaster } from "@/client/components/ui/sonner";
 import { toast } from "@/client/lib/toast";
-import { PromptEditor } from "@/client/components/prompt-editor";
+import {
+  PromptEditor,
+  type PromptEditorRef,
+} from "@/client/components/prompt-editor";
+import { createRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
@@ -45,6 +49,7 @@ afterEach(() => {
 });
 
 async function draw() {
+  const editor = createRef<PromptEditorRef>();
   const screen = await render(
     <div>
       <input aria-label="field" />
@@ -59,6 +64,7 @@ async function draw() {
         onPaste={() => false}
         onSubmit={noop}
         placeholder=""
+        ref={editor}
         skills={[]}
       />
       <Toaster />
@@ -68,7 +74,7 @@ async function draw() {
   const archive = () => {
     toast("Archived", { action: { label: UNDO_LABEL, onClick: undo } });
   };
-  return { archive, screen, undo };
+  return { archive, editor, screen, undo };
 }
 
 it("undoes once, and takes the toast away", async () => {
@@ -133,4 +139,32 @@ it("undoes from a composer nothing was written in, and not once something was", 
   });
   await pressUndo();
   expect(undo).toHaveBeenCalledTimes(1);
+});
+
+// What counts is the box's own undo, not whether it shows words: words loaded
+// in start it over, and a box emptied after typing can still undo that.
+it("reads a composer's undo, not its words", async () => {
+  const { archive, editor, undo } = await draw();
+  document.querySelector<HTMLElement>(".prompt-editor")?.focus();
+  await userEvent.keyboard("typed for another draft");
+  editor.current?.setValue("a draft loaded in");
+  archive();
+  await vi.waitFor(() => {
+    expect(keys()).not.toBeNull();
+  });
+  await pressUndo();
+  expect(undo).toHaveBeenCalledTimes(1);
+  expect(editor.current?.getValue()).toBe("a draft loaded in");
+
+  editor.current?.setValue("");
+  await userEvent.keyboard("sent");
+  editor.current?.clear();
+  archive();
+  await vi.waitFor(() => {
+    expect(keys()).toBeNull();
+  });
+  await pressUndo();
+  expect(undo).toHaveBeenCalledTimes(1);
+  // The clear and the typing before it undo as one step.
+  expect(editor.current?.getValue()).toBe("");
 });

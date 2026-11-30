@@ -76,9 +76,8 @@ import {
 } from "@/client/components/ui/tooltip";
 import { HoverPicture } from "./hover-picture";
 import { useGroupPicture } from "./hover-pictures";
-import { groupTitleOf, leadTabOf, rowSidesOf } from "./group-leads";
+import { groupTitleOf, rowSidesOf } from "./group-leads";
 import { stopHere } from "./row-shell";
-import { chatOfTab } from "./tab-model";
 import { GroupRowLines } from "./group-row-lines";
 import { RowLinesView } from "./row-half";
 import { quiet } from "./row-lines";
@@ -1019,7 +1018,7 @@ export function GroupRow({
           closeChord={closeChord}
           menu={menu}
           naming={
-            sides && chatOfTab(leadTabOf(sides, held)) === undefined
+            sides
               ? { hasName: name !== undefined, start: naming.start }
               : undefined
           }

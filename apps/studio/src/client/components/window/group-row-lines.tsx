@@ -53,8 +53,8 @@ interface MarkRun {
  * has no line to say it is at work, so its mark wears the working pulse.
  * A group with a name (`GroupOwn.name`) shows it on the second line as a
  * gray filled chip, set apart from a folder path without a color, which in
- * the sidebar means a project; it stands in place of the lead tab's folders
- * or site, unless the lead is a chat, whose line says what it is doing. While
+ * the sidebar means a project; it stands in place of the lead tab's folders,
+ * site, or a chat's line, and a lead chat at work then wears the pulse. While
  * the person names the group, the field for it (`nameField`) stands there.
  * A row that can be pinned (`pin`) shows Pin just before the X under the
  * pointer, the X keeping the line's end on every row; a pinned row wears a
@@ -114,13 +114,11 @@ export function GroupRowLines({
   );
   const leadLines = useRowLines(lead, chatTitles);
   const pinMotion = usePinMotion(pin?.isPinned ?? false);
-  const shownName =
-    name === undefined || chatOfTab(lead) !== undefined ? undefined : name;
   const lines: RowLines =
-    shownName === undefined
+    name === undefined
       ? leadLines
       : {
-          line: shownName,
+          line: name,
           strong: leadLines.strong,
           title: leadLines.title,
           tone: "quiet",
@@ -160,7 +158,8 @@ export function GroupRowLines({
   const dotOf = (chat: ChatId, tab: WindowTab) => {
     const dot = chatDotOf(
       chats.find((each) => each.id === chat),
-      { isWorkShown: tab.id !== lead.id },
+      // The lead chat's line says it is at work, unless a name stands there.
+      { isWorkShown: tab.id !== lead.id || name !== undefined },
     );
     const isSeen = isOnScreen && sides.some((side) => side.up.id === tab.id);
     return dot === "unread" && isSeen ? undefined : dot;
@@ -282,11 +281,11 @@ export function GroupRowLines({
       {(lines.line !== "" || otherMarks || nameField) && (
         <div className="flex h-5 min-w-0 items-center gap-2 pl-6 text-[12px] leading-5">
           {nameField ??
-            (shownName === undefined ? (
+            (name === undefined ? (
               <SecondLine lines={lines} />
             ) : (
               <span className="min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 text-[11px] leading-4 font-semibold text-foreground/70">
-                {shownName}
+                {name}
               </span>
             ))}
           {otherMarks}

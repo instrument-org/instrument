@@ -1,9 +1,13 @@
 import { renderWithProviders } from "@/tests/render";
 import { ChatIdSchema, type Memory } from "@instrument-org/workspace/client";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { MemorySection } from "./memory-section";
+import { deletedMemoriesLine, MemorySection } from "./memory-section";
+
+const { toastWithUndo } = vi.hoisted(() => ({ toastWithUndo: vi.fn() }));
+
+vi.mock("@/client/components/window/undo-offers", () => ({ toastWithUndo }));
 
 const NOON = new Date(2026, 9, 7, 12).getTime();
 const IMPORT = ChatIdSchema.parse("import");
@@ -27,7 +31,8 @@ vi.mock("@/client/rpc/client", () => {
           case "mutationOptions":
             return (options: object = {}) => ({
               ...options,
-              mutationFn: async () => null,
+              mutationFn: async () =>
+                key === "workspace.memory.forget" ? { putBack: null } : null,
             });
           case "experimental_liveOptions":
           case "queryOptions":
@@ -94,5 +99,33 @@ describe("Memories", () => {
     expect(screen.getByText("1 selected")).toBeTruthy();
     fireEvent.change(search, { target: { value: "" } });
     expect(boxes()).toEqual([false, false, true, false]);
+  });
+
+  it("deletes the picked memories without asking, and says so with Undo", async () => {
+    renderWithProviders(<MemorySection />);
+    await screen.findByText("Memory a");
+    const [a, b] = screen.getAllByRole("checkbox", {
+      name: "Select this memory",
+    });
+    fireEvent.click(a!);
+    fireEvent.click(b!);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() => {
+      expect(toastWithUndo).toHaveBeenCalledWith("Deleted 2 memories", null);
+    });
+  });
+
+  it("names one deleted memory and counts several", () => {
+    expect([
+      deletedMemoriesLine(["favorite-color"]),
+      deletedMemoriesLine(["a", "b", "c"]),
+    ]).toMatchInlineSnapshot(`
+      [
+        "Deleted “favorite-color”",
+        "Deleted 3 memories",
+      ]
+    `);
   });
 });

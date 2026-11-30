@@ -2,16 +2,6 @@ import { settingAnchor } from "@/client/components/settings/settings-index";
 import { VendorMark } from "@/client/components/vendor-mark";
 import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
 import { RelativeTime } from "@/client/components/relative-time";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/client/components/ui/alert-dialog";
 import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import { Input } from "@/client/components/ui/input";
@@ -35,7 +25,7 @@ import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { displayPath } from "@/client/lib/path-utils";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { cn } from "@/client/lib/utils";
-import { rpcClient } from "@/client/rpc/client";
+import { rpcClient, type RPCInput } from "@/client/rpc/client";
 import { fileHref } from "@/shared/computer-href";
 import { APP_NAME } from "@instrument-org/shared";
 import claudeCode from "@lobehub/icons-static-svg/icons/claudecode-color.svg?raw";
@@ -57,6 +47,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSettingsAsk } from "@/client/components/settings/settings-ask";
 import { type ReactNode, useContext, useEffect, useState } from "react";
 import { toast } from "@/client/lib/toast";
+import { toastWithUndo } from "@/client/components/window/undo-offers";
 
 import {
   groupMemories,
@@ -593,6 +584,25 @@ Have a task read the ${folder} folder inside my home folder, handed to it read-o
 What counts is what stays true about me whatever I am working on: how I like things done, how I want to be spoken to, a decision that stands, standing facts about me and my work. Most of what is in there is not that. It is instructions someone wrote for a different assistant, so leave behind anything that only makes sense inside that assistant's setup, its folders, its scripts, the machines it runs on, the way it was told to use its own commands, and anything telling you not to do something you do here. A fact that names a repository, a branch, or a file is almost never about me. Never save a key, a token, or anything else secret, whatever the file says. Tell me what you kept.`;
 }
 
+/** What the toast says once memories are deleted, by the names picked. */
+export function deletedMemoriesLine(names: readonly string[]) {
+  const [only] = names;
+  return names.length === 1 && only !== undefined
+    ? `Deleted “${only}”`
+    : `Deleted ${names.length} memories`;
+}
+
+/** Puts deleted memories back from the Trash, as the toast's Undo. */
+async function putMemoriesBack(
+  memories: RPCInput["workspace"]["memory"]["putBack"]["memories"],
+) {
+  try {
+    await rpcClient.workspace.memory.putBack.call({ memories });
+  } catch (error) {
+    toast.error("Couldn't put the memories back", { cause: error });
+  }
+}
+
 /**
  * The page: its head, and the list with what can be done to it.
  *
@@ -641,11 +651,23 @@ function Memories({
       set: typeof next === "function" ? next(picked) : next,
     });
   };
-  const [isConfirming, setIsConfirming] = useState(false);
   const forgetMutation = useMutation(
     rpcClient.workspace.memory.forget.mutationOptions({
       onError: (error) => {
         toast.error("Couldn't forget those memories", { cause: error });
+      },
+      onSuccess: ({ putBack }, { names: forgotten }) => {
+        toastWithUndo(
+          deletedMemoriesLine(forgotten),
+          putBack === null
+            ? null
+            : {
+                journalIds: putBack.map((memory) => memory.putBack),
+                undo: () => {
+                  void putMemoriesBack(putBack);
+                },
+              },
+        );
       },
     }),
   );
@@ -659,7 +681,6 @@ function Memories({
   });
   const forgetPicked = () => {
     forgetMutation.mutate({ names: [...picked] });
-    setIsConfirming(false);
     setPicked(new Set());
   };
 
@@ -689,13 +710,7 @@ function Memories({
             >
               Clear
             </Button>
-            <Button
-              onClick={() => {
-                setIsConfirming(true);
-              }}
-              size="sm"
-              variant="destructive"
-            >
+            <Button onClick={forgetPicked} size="sm" variant="destructive">
               Delete
             </Button>
           </span>
@@ -756,28 +771,6 @@ function Memories({
           )}
         </>
       )}
-      <AlertDialog onOpenChange={setIsConfirming} open={isConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {picked.size === 1
-                ? "Delete this memory?"
-                : `Delete ${picked.size} memories?`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {picked.size === 1
-                ? `${APP_NAME} will forget this. If it comes up again in a chat, ${APP_NAME} may remember it again.`
-                : `${APP_NAME} will forget these. If they come up again in a chat, ${APP_NAME} may remember them again.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={forgetPicked} variant="destructive">
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </section>
   );
 }

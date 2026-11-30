@@ -8,6 +8,7 @@ import { type AbsolutePath, AbsolutePathSchema } from "../../schemas/paths";
 import {
   forgetMemories,
   forgetMemory,
+  putBackMemories,
   listMemories,
   memoryDigests,
   memoryHeadline,
@@ -16,7 +17,7 @@ import {
   saveMemory,
   moveMemoryFrontMatterToStore,
 } from "./store";
-import { getWorkspaceConfig } from "../workspace-config";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { heldStore } from "../synced-store/held-stores";
 import { readMemoryRecords } from "./memory-records";
 
@@ -239,6 +240,52 @@ describe("forgetMemories", () => {
       expect(await fs.readFile(outside, "utf8")).toBe("Not a memory.\n");
     } finally {
       await fs.rm(outside, { force: true });
+    }
+  });
+});
+
+describe("putBackMemories", () => {
+  it("puts forgotten memories back from the Trash with the chat and date they had", async () => {
+    const chat = ChatIdSchema.parse("2026-09-24-roof");
+    await saveMemory(dir, {
+      chat,
+      name: "roofer",
+      text: "Your roofer is Dave.",
+    });
+    const [before] = await listMemories(dir);
+    const bin = path.join(root, "bin");
+    await fs.mkdir(bin);
+    const inBin = new Map<string, string>();
+    const config = getWorkspaceConfig();
+    setWorkspaceConfig({
+      ...config,
+      putBackFromTrash: async (id) => {
+        await fs.rename(path.join(bin, id), inBin.get(id) ?? "");
+      },
+      trashItemUndoably: async (item) => {
+        inBin.set("roofer", item);
+        await fs.rename(item, path.join(bin, "roofer"));
+        return "roofer";
+      },
+    });
+    try {
+      const forgotten = await forgetMemories(dir, ["roofer"]);
+      expect(forgotten.map((memory) => memory.putBack)).toEqual(["roofer"]);
+      expect(await listMemories(dir)).toEqual([]);
+
+      await putBackMemories(
+        dir,
+        forgotten.map(({ at, chat: from, name, putBack }) => ({
+          at,
+          ...(from ? { chat: from } : {}),
+          name,
+          putBack: putBack ?? "",
+        })),
+      );
+
+      expect(await listMemories(dir)).toEqual([before]);
+    } finally {
+      setWorkspaceConfig(config);
     }
   });
 });

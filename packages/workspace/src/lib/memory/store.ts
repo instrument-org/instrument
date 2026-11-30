@@ -72,6 +72,12 @@ export const MemorySchema = z.object({
 export type Memory = z.output<typeof MemorySchema>;
 
 /**
+ * A memory moved to the Trash, with what puts its file back from there
+ * (`putBackMemories`), or null when it can't come back.
+ */
+export type ForgottenMemory = Memory & { putBack: null | string };
+
+/**
  * Moves the named memories' files to the Trash and hands back what they
  * held. Names with no file are simply absent from the answer.
  *
@@ -82,15 +88,21 @@ export type Memory = z.output<typeof MemorySchema>;
 export async function forgetMemories(
   dir: AbsolutePath,
   names: readonly string[],
-): Promise<Memory[]> {
+): Promise<ForgottenMemory[]> {
   const found = await Promise.all(names.map((name) => readMemory(dir, name)));
   const memories = found.flatMap((memory) => (memory ? [memory] : []));
   if (memories.length === 0) {
     return [];
   }
-  const { trashItem } = getWorkspaceConfig();
-  await Promise.all(
-    memories.map((memory) => trashItem(AbsolutePathSchema.parse(memory.path))),
+  const { trashItem, trashItemUndoably } = getWorkspaceConfig();
+  const forgotten = await Promise.all(
+    memories.map(async (memory) => {
+      const at = AbsolutePathSchema.parse(memory.path);
+      const putBack = trashItemUndoably
+        ? await trashItemUndoably(at)
+        : await trashItem(at).then(() => null);
+      return { ...memory, putBack };
+    }),
   );
   await writeMemoryRecords(
     dir,
@@ -100,7 +112,48 @@ export async function forgetMemories(
     })),
   );
   publisher.publish("memory.changed", null);
-  return memories;
+  return forgotten;
+}
+
+/**
+ * Puts memories `forgetMemories` moved to the Trash back from there, each
+ * with the chat it was learned in and when, as it was. Puts back every one
+ * it can, then throws the first failure.
+ */
+export async function putBackMemories(
+  dir: AbsolutePath,
+  memories: readonly {
+    at: number;
+    chat?: Memory["chat"];
+    name: string;
+    putBack: string;
+  }[],
+): Promise<void> {
+  const { putBackFromTrash } = getWorkspaceConfig();
+  if (!putBackFromTrash) {
+    throw new Error("Those memories can't be put back.");
+  }
+  const outcomes = await Promise.allSettled(
+    memories.map(async (memory) => {
+      await putBackFromTrash(memory.putBack);
+      return memory;
+    }),
+  );
+  const back = outcomes.flatMap((outcome) =>
+    outcome.status === "fulfilled" ? [outcome.value] : [],
+  );
+  await writeMemoryRecords(
+    dir,
+    back.map(({ at, chat, name }) => ({
+      fileName: `${name}${FILE_EXTENSION}`,
+      record: { ...(chat ? { chat } : {}), updated: utcStamp(new Date(at)) },
+    })),
+  );
+  publisher.publish("memory.changed", null);
+  const failed = outcomes.find((outcome) => outcome.status === "rejected");
+  if (failed) {
+    throw failed.reason;
+  }
 }
 
 /** Moves one memory's file to the Trash. Returns what it held, or nothing when there was none. */

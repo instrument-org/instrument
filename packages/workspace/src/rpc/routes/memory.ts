@@ -10,6 +10,7 @@ import {
   listMemories,
   memoryDir,
   MemorySchema,
+  putBackMemories,
   readMemory,
 } from "../../lib/memory/store";
 import { ChangesCardSchema, markCardUndone } from "../../lib/chat/card-undone";
@@ -54,11 +55,40 @@ const locateMemoryRoute = base
       (await readMemory(memoryDir(), input.name))?.path ?? null,
   );
 
-/** Drops one memory by name. Nothing happens when there is none by it. */
+/** A memory moved to the Trash, and what puts it back from there. */
+const ForgottenMemorySchema = z.object({
+  at: z.number(),
+  chat: MemorySchema.shape.chat,
+  name: z.string(),
+  putBack: z.string(),
+});
+
+/**
+ * Moves the named memories to the Trash. Names with no memory are passed
+ * over. Answers what `putBack` takes to bring them back, or null when any
+ * of them can't come back from the Trash.
+ */
 const forgetMemoryRoute = base
   .input(z.object({ names: z.array(z.string()).min(1) }))
+  .output(z.object({ putBack: ForgottenMemorySchema.array().nullable() }))
   .handler(async ({ input }) => {
-    await forgetMemories(memoryDir(), input.names);
+    const forgotten = await forgetMemories(memoryDir(), input.names);
+    const putBack = forgotten.flatMap(({ at, chat, name, putBack: id }) =>
+      id === null ? [] : [{ at, ...(chat ? { chat } : {}), name, putBack: id }],
+    );
+    return {
+      putBack:
+        putBack.length === forgotten.length && putBack.length > 0
+          ? putBack
+          : null,
+    };
+  });
+
+/** Brings memories back from the Trash, by what forgetting them answered. */
+const putBackMemoriesRoute = base
+  .input(z.object({ memories: ForgottenMemorySchema.array().min(1) }))
+  .handler(async ({ input }) => {
+    await putBackMemories(memoryDir(), input.memories);
   });
 
 /**
@@ -95,6 +125,7 @@ export const memory = {
   forget: forgetMemoryRoute,
   live: { list: liveListMemoryRoute },
   locate: locateMemoryRoute,
+  putBack: putBackMemoriesRoute,
   sources: listMemorySourcesRoute,
   undoChanges: undoMemoryChangesRoute,
 };

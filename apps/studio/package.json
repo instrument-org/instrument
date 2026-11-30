@@ -206,7 +206,6 @@
     "@zip.js/zip.js": "^2.25.0",
     "babel-plugin-react-compiler": "^1.0.0",
     "clsx": "^2.1.1",
-    "cmdk": "^1.1.1",
     "cn": "^0.5.0",
     "codemirror-lang-elixir": "4.0.1",
     "date-fns": "^4.1.0",

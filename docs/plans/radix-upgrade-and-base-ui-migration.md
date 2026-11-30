@@ -1,6 +1,6 @@
 # Radix upgrade, and whether to move to Base UI
 
-Status: open. Phase 0 landed (`fa27ad0e2` took the July 2026 Radix releases, `894c2cdd6` the 2026-10-05 ones, `a00b6fa98` the 2026-10-12 ones); phases 1 to 4 not started, no Base UI (checked 2026-11-30, see [the state of the field](#the-field-on-2026-11-30)). Phases 1+ are optional and should only start when `components/ui/` is otherwise quiet, because every step rewrites shared wrappers that large UI work touches.
+Status: open. Phase 0 landed (`fa27ad0e2` took the July 2026 Radix releases, `894c2cdd6` the 2026-10-05 ones, `a00b6fa98` the 2026-10-12 ones); Phase 4 landed (cmdk is gone; `command.tsx` is the app's own listbox); phases 1 to 3 not started, no Base UI (checked 2026-11-30, see [the state of the field](#the-field-on-2026-11-30)). Phases 1+ are optional and should only start when `components/ui/` is otherwise quiet, because every step rewrites shared wrappers that large UI work touches.
 
 ## The question
 
@@ -48,7 +48,7 @@ Counted 2026-10-02:
 - 11 files using `onOpenAutoFocus` / `onCloseAutoFocus` / `onFocusOutside` / `onInteractOutside` with `preventDefault`.
 - One non-modal overlay over the browser view ([browser-panel.tsx](../../apps/studio/src/client/components/window/browser-panel.tsx)).
 
-Not affected either way: sonner, react-resizable-panels. cmdk is affected indirectly: it depends on Radix internally (`react-dialog` among them) and has not released since March 2025, so Radix stays installed until its users move too. Those are the model picker, the provider picker, the project picker on a new chat and three debug pages, all through [command.tsx](../../apps/studio/src/client/components/ui/command.tsx). The command menu and the omnibar do not use it: each drives a listbox of its own.
+Not affected either way: sonner, react-resizable-panels. cmdk, which brought its own Radix dialog, is gone: the pickers that used it (the model picker, the provider picker, the project picker on a new chat and three debug pages) run on [command.tsx](../../apps/studio/src/client/components/ui/command.tsx), a listbox of the app's own, and the command menu and the omnibar each drive theirs.
 
 Our wrappers are heavily customized. Most diverge from the stock shadcn originals by roughly their own file length, so any golden-pair three-way merge conflicts as the rule, not the exception. The largest are sidebar (567 lines), context-menu (325), menubar (307), dropdown-menu (288), command (215), select (209).
 
@@ -88,9 +88,9 @@ Only after phases 1 and 2 have shown the shape. Order is bottom-up: leaf wrapper
 
 The upstream skill drives this and writes a per-component report. Its structural rules that matter most here: positioning props must be destructured in the wrapper and forwarded to the Positioner explicitly, or they silently land on the Popup and positioning breaks with no type error; and a clean three-way merge is not proof of a clean file, so grep each migrated file for leftover Radix imports.
 
-## Phase 4: retire cmdk
+## Phase 4: retire cmdk (landed)
 
-cmdk is the last thing that would keep Radix installed, through its own `react-dialog`. It serves three pickers and three debug pages (see [Our exposure](#our-exposure)), so retiring it is a rewrite of [command.tsx](../../apps/studio/src/client/components/ui/command.tsx) and those call sites. It does not depend on the other phases: the pickers can move onto a listbox the app already has the makings of, or onto Base UI Combobox. Teams that replaced cmdk report rebuilding what it did implicitly (its ranking, its key bindings), which the model picker already does for itself with `shouldFilter={false}`.
+cmdk depended on Radix's `react-dialog` and had not released since March 2025. [command.tsx](../../apps/studio/src/client/components/ui/command.tsx) keeps the parts its callers used (`Command`, `CommandInput`, `CommandList`, `CommandItem`, `CommandGroup`, `CommandEmpty`) on a field and a listbox of its own: one item is always lit, the arrows and Return work from the field, and the typed words find items the way [name-match.ts](../../apps/studio/src/shared/name-match.ts) finds names everywhere else, in the order the caller listed them. cmdk ranked by its own fuzzy score, which also matched letters scattered through a name.
 
 ## What changes at call sites
 

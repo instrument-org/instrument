@@ -244,8 +244,7 @@ describe("ModelPicker in a browser", () => {
   it("opens on Instrument with Auto chosen, the rail naming where the rest are", async () => {
     const tree = await openPicker(autoModel);
     expect(await tree()).toMatchInlineSnapshot(`
-      "- text: Search models
-      - combobox "Search models" [expanded]
+      "- combobox "Search models" [expanded]
       - navigation "Providers":
         - button "Instrument models (has the chosen model)":
           - img
@@ -308,8 +307,7 @@ describe("ModelPicker in a browser", () => {
     try {
       const tree = await openPicker(autoModel, { models: ourLineup() });
       expect(await tree()).toMatchInlineSnapshot(`
-        "- text: Search models
-        - combobox "Search models" [expanded]
+        "- combobox "Search models" [expanded]
         - navigation "Providers":
           - button "Instrument models (has the chosen model)":
             - img
@@ -333,8 +331,7 @@ describe("ModelPicker in a browser", () => {
     try {
       const tree = await openPicker(autoModel, { models: ourLineup() });
       expect(await tree()).toMatchInlineSnapshot(`
-        "- text: Search models
-        - combobox "Search models" [expanded]
+        "- combobox "Search models" [expanded]
         - navigation "Providers":
           - button "Instrument models (has the chosen model)":
             - img
@@ -372,8 +369,7 @@ describe("ModelPicker in a browser", () => {
     ];
     const tree = await openPicker(autoModel, { models: lineup });
     expect(await tree()).toMatchInlineSnapshot(`
-      "- text: Search models
-      - combobox "Search models" [expanded]
+      "- combobox "Search models" [expanded]
       - navigation "Providers":
         - button "Instrument models (has the chosen model)":
           - img
@@ -410,8 +406,7 @@ describe("ModelPicker in a browser", () => {
     ];
     const tree = await openPicker(autoModel, { models: lineup });
     expect(await tree()).toMatchInlineSnapshot(`
-      "- text: Search models
-      - combobox "Search models" [expanded]
+      "- combobox "Search models" [expanded]
       - navigation "Providers":
         - button "Instrument models (has the chosen model)":
           - img
@@ -429,8 +424,7 @@ describe("ModelPicker in a browser", () => {
   it("opens on the chosen model's connection, older and restricted models saying why", async () => {
     const tree = await openPicker(sonnet);
     expect(await tree()).toMatchInlineSnapshot(`
-      "- text: Search models
-      - combobox "Search models" [expanded]
+      "- combobox "Search models" [expanded]
       - navigation "Providers":
         - button "Instrument models":
           - img
@@ -467,7 +461,7 @@ describe("ModelPicker in a browser", () => {
     );
   });
 
-  // cmdk lights its first item whether or not anything has been pointed at,
+  // The list lights its first item whether or not anything has been pointed at,
   // which read as a row being pointed at before the panel was touched.
   it("tints no row but the chosen one until the panel is used", async () => {
     await openPicker(olderSonnet);
@@ -509,7 +503,7 @@ describe("ModelPicker in a browser", () => {
     expect(tinted).toEqual([]);
   });
 
-  // The rule that keeps cmdk's untouched highlight from showing also took
+  // The rule that keeps the list's untouched highlight from showing also took
   // the Use Auto button's own fill, leaving white words on nothing.
   it("draws Use Auto filled before the panel is touched", async () => {
     await renderInBrowser(

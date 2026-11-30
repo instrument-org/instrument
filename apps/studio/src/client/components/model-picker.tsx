@@ -444,13 +444,11 @@ function PickerPanel({
       isFoldedAway(models, selectedModel),
   );
   const scrollRef = useRef<HTMLDivElement>(null);
-  // cmdk always lights an item, the first if nothing else, so a panel that
+  // The list always lights an item, the first if nothing else, so a panel that
   // had not been touched opened with one row looking pointed at. The light is
-  // not drawn until a key is pressed or the pointer reaches a row, which cmdk
-  // lights as it passes; a pointer crossing the provider rail would otherwise
-  // light the first row while another is chosen. Holding cmdk's value empty
-  // does not do it: cmdk keeps its own pick of the first item and shows it at
-  // the next update.
+  // not drawn until a key is pressed or the pointer reaches a row, which the
+  // list lights as it passes; a pointer crossing the provider rail would
+  // otherwise light the first row while another is chosen.
   const [engaged, setEngaged] = useState(false);
   const engage = () => {
     setEngaged(true);
@@ -458,7 +456,7 @@ function PickerPanel({
   const engageOnRow = (event: PointerEvent) => {
     if (
       event.target instanceof Element &&
-      event.target.closest("[cmdk-item]")
+      event.target.closest('[data-slot="command-item"]')
     ) {
       setEngaged(true);
     }

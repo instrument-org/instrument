@@ -11,7 +11,7 @@ import { useState } from "react";
 
 import { type DebugPicture, debugGroups, debugPages } from "./-debug-routes";
 import { DebugPageScroller } from "./-page-scroller";
-import { matchesWords, StateItems, useOpenDebugPage } from "./-page-picker";
+import { StateItems, useOpenDebugPage } from "./-page-picker";
 import { DebugHeaderEnd } from "./-shell";
 
 export const Route = createFileRoute("/debug/")({
@@ -30,10 +30,7 @@ function DebugIndex() {
   return (
     <DebugPageScroller>
       <DebugHeaderEnd>
-        <Command
-          className="relative w-64 overflow-visible bg-transparent"
-          filter={matchesWords}
-        >
+        <Command className="relative w-64 overflow-visible bg-transparent">
           <CommandInput
             onValueChange={setQuery}
             placeholder="Find a page or a state"

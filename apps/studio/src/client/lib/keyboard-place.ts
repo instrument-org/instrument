@@ -40,15 +40,22 @@ export function keyboardSide(): HTMLElement | null {
 }
 
 /**
+ * Marks the screen of the tab up in a side of the tab group up. A side draws
+ * the screens it keeps behind that one too, each with its own hosted page.
+ */
+export const SCREEN_UP = "data-screen-up";
+
+/**
  * The page up on a side of a tab group: the page tab the side names while it
- * shows one, or the page a file tab draws its file as (an HTML file), whose
- * slot names it.
+ * shows one, or the page the file tab up draws its file as (an HTML file),
+ * whose slot names it. Every chord meaning "the page up" (zoom, reload,
+ * print, back and forward) reads it through `pageForChord`.
  */
 export function pageOfSide(side: Element): BrowserTargetId | null {
   const tab =
     side.getAttribute("data-page-tab") ??
     side
-      .querySelector("[data-hosted-page-tab]")
+      .querySelector(`[${SCREEN_UP}] [data-hosted-page-tab]`)
       ?.getAttribute("data-hosted-page-tab");
   return tab == null ? null : browserTargetOf(tab);
 }

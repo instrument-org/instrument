@@ -4,6 +4,7 @@ import {
   sidePanelWidthAtom,
 } from "@/client/atoms/tab-groups";
 import { NEW_TAB_HREF, type WindowTab } from "@/client/atoms/window";
+import { SCREEN_UP } from "@/client/lib/keyboard-place";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
 import { ResizeHandle } from "@/client/components/resize-handle";
@@ -1165,6 +1166,8 @@ function SideCard({
               )}
               inert={!isTabUp}
               key={tab.id}
+              // The screen whose hosted page a side's chords mean (`pageOfSide`).
+              {...(isTabUp ? { [SCREEN_UP]: "" } : {})}
             >
               <PaneTopContext
                 value={

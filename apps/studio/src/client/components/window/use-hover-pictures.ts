@@ -34,10 +34,10 @@ const RETRIES = 5;
 
 /**
  * What stands over the group on screen and would be in its picture: menus,
- * tooltips and popovers, a toast, or the strip in the middle of a drag.
+ * tooltips and popovers, a toast, the strip in the middle of a drag, or a side opening or closing.
  */
 const OVER =
-  "[data-radix-popper-content-wrapper], [data-sonner-toast], [data-side-leaving]";
+  "[data-radix-popper-content-wrapper], [data-sonner-toast], [data-side-empty]";
 
 /** What is up in the window: a group as it is laid out. */
 interface Up {

@@ -35,6 +35,7 @@ import {
   type CSSProperties,
   memo,
   type ReactNode,
+  useDeferredValue,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -350,9 +351,14 @@ function GroupSides({
   // started before it was would be over by the first frame anyone sees.
   const enteringNow =
     motionSides.entering.size === 0 ? "" : String(motionSides.round);
+  // What a side opening shows is put up in a render that yields to the
+  // frames, an empty card standing in at the click, so the click's own frame
+  // draws only the row.
+  const filledRound = useDeferredValue(enteringNow);
+  const isFilled = filledRound === enteringNow;
   const [started, setStarted] = useState({ for: "" });
   useEffect(() => {
-    if (enteringNow === "") {
+    if (enteringNow === "" || !isFilled) {
       return;
     }
     let isGone = false;
@@ -364,7 +370,7 @@ function GroupSides({
     return () => {
       isGone = true;
     };
-  }, [enteringNow]);
+  }, [enteringNow, isFilled]);
   const startedKeys = new Set(
     started.for === enteringNow && enteringNow !== ""
       ? [...motionSides.entering]
@@ -494,10 +500,12 @@ function GroupSides({
               opensFrom={each.at === 0 ? "start" : "end"}
               to={to}
             >
-              {each.leaving || each.side === undefined ? (
+              {each.leaving ||
+              each.side === undefined ||
+              (isEntering && !isFilled) ? (
                 <div
                   className={cn("h-full shrink-0", WINDOW_CARD)}
-                  data-side-leaving=""
+                  data-side-empty=""
                   style={{ width }}
                 />
               ) : (

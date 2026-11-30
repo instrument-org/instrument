@@ -18,12 +18,14 @@ import {
 import { UpdateStatusIndicator } from "@/client/components/update-status-indicator";
 import { useInlineRename } from "@/client/hooks/use-inline-rename";
 import { useLiveUser } from "@/client/hooks/use-live-user";
+import { useScreenLink } from "@/client/hooks/use-screen-link";
 import { Input } from "@/client/components/ui/input";
 import { plainGroupName } from "@instrument-org/shared";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { getInitials } from "@/client/lib/get-initials";
 import { showProjectInFiles } from "@/client/lib/show-in-files";
 import { cn, isMacOS } from "@/client/lib/utils";
+import { SCREENS } from "@/shared/instrument-screens";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
@@ -1109,19 +1111,23 @@ function SidebarTop() {
 
 /**
  * The sidebar's foot: the person signed in, or Settings when nobody is,
- * either opening Settings; then History and Help, whose corner the window's
- * notices toast from. The space around them moves the window, as the top
+ * either opening Settings and each a link to it as well (`useScreenLink`);
+ * then History and Help, whose corner the window's notices toast from. The space around them moves the window, as the top
  * row's does.
  */
 function SidebarFoot() {
   const { data: user, isPending } = useLiveUser();
+  const settings = useScreenLink(SCREENS.settings.href, {
+    open: () => {
+      openSettings();
+    },
+    title: SCREENS.settings.title,
+  });
   return (
     <div className="relative flex h-11 shrink-0 items-center gap-1 pl-2 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]">
       <button
         className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5 text-left hover:bg-foreground/5"
-        onClick={() => {
-          openSettings();
-        }}
+        {...settings}
         type="button"
       >
         {user ? (

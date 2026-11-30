@@ -12,6 +12,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/client/components/ui/popover";
+import { wantsNewTab, wantsNewWindow } from "@/client/hooks/use-open-target";
+import { useScreenLink } from "@/client/hooks/use-screen-link";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { focusHomeIn } from "@/client/lib/keyboard-home";
 import { keyboardSide } from "@/client/lib/keyboard-place";
@@ -131,10 +133,15 @@ export function RecentlyClosedMenu() {
 /**
  * The sidebar's History button: a press opens `HistoryPopover` up from the
  * sidebar's foot. ⌘Y opens History's page itself, as the popover's last row
- * does.
+ * does, and a modified click, a right click or a drag takes the page as a
+ * link (`useScreenLink`).
  */
 export function HistoryButton() {
   const [isOpen, setOpen] = useState(false);
+  const link = useScreenLink(SCREENS.activity.href, {
+    open: () => undefined,
+    title: SCREENS.activity.title,
+  });
   return (
     <HistoryPopover isOpen={isOpen} onOpenChange={setOpen} side="top">
       <ToolbarTooltip chord="showActivity" label={SCREENS.activity.title}>
@@ -142,6 +149,14 @@ export function HistoryButton() {
           <button
             aria-label={SCREENS.activity.title}
             className={SIDEBAR_ICON_BUTTON}
+            {...link}
+            onClick={(event) => {
+              // A modified click opens History's page, and the popover stays shut.
+              if (wantsNewTab(event) || wantsNewWindow(event)) {
+                event.preventDefault();
+              }
+              link.onClick(event);
+            }}
             type="button"
           >
             <ClockCounterClockwiseIcon className="size-4" />

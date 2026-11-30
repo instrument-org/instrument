@@ -28,6 +28,7 @@ import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
 import { joinHostPath } from "@/client/components/window/host-path";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { SKILLS_FOLDER_NAME } from "@instrument-org/workspace/client";
+import { folderHref } from "@/shared/computer-href";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
@@ -56,6 +57,7 @@ export function SkillsSection() {
   const ask = useAsk();
   const rowsOf = useSkillRows();
   const showOpenMenu = useShowOpenMenu();
+  const appWindow = useContext(WindowContext);
   const workspaceFolder = useWorkspaceFolder();
   const newSkill = ask
     ? () => {
@@ -111,8 +113,14 @@ export function SkillsSection() {
           event.preventDefault();
           showOpenMenu(event, rowsOf(skill));
         }}
+        // In the app window, a plain click on the list, which opens the
+        // skill's folder across from it (`clickPlaceOf`).
         onOpen={(skill) => {
-          void showInFolder(skill.path, { kind: "folder" });
+          if (appWindow) {
+            appWindow.openScreen(folderHref(skill.path));
+          } else {
+            void showInFolder(skill.path, { kind: "folder" });
+          }
         }}
       />
     </div>

@@ -229,7 +229,7 @@ export function BookmarksPage({
     );
   };
 
-  /** Opens a row the way a double click or Return does: a bookmark in a tab of its own, a folder or All Bookmarks in place. */
+  /** Opens a row the way a double click or Return does: a bookmark as a plain click on the list opens it (`clickPlaceOf`), a folder or All Bookmarks in place. */
   const openRow = (row: OutlineRow) => {
     if (row.kind !== "bookmark") {
       if (!isSearch) {
@@ -237,7 +237,7 @@ export function BookmarksPage({
       }
       return;
     }
-    openAddress(row.bookmark.url, { newTab: true });
+    openAddress(row.bookmark.url);
   };
 
   /** Shows a search's match where it is filed: the search let go, its folder and All Bookmarks open, the row picked. */

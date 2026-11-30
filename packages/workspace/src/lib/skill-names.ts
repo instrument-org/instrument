@@ -7,6 +7,7 @@
  * name a skill, rather than inlining the string.
  */
 export const SKILL_NAMES = {
+  chatHistory: "chat-history",
   instrumentGuide: "instrument-guide",
   instrumentPage: "instrument-page",
   documentToMarkdown: "document-to-markdown",

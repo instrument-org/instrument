@@ -17,9 +17,42 @@ describe("viewContextModelNote", () => {
     for (const { url } of links) {
       expect(note).toContain(url);
     }
-    expect(note).toContain(
-      '"Porto trip" at instrument://chat/2026-10-02-porto',
-    );
+    expect(note).toContain("[Porto trip](instrument://chat/2026-10-02-porto)");
+  });
+
+  // A chat dropped on the box goes as its address, which the agent is
+  // given as the link it writes for a chat, with where to read it.
+  it("names a chat put on the message as a chat link, with its records to read", () => {
+    expect([
+      viewContextModelNote({
+        links: [
+          { title: "Porto trip", url: "instrument://chat/2026-10-02-porto" },
+          { url: "https://flights.example/lis" },
+        ],
+        screen: "conversation",
+      }),
+      viewContextModelNote({
+        links: [
+          { title: "Porto trip", url: "instrument://chat/2026-10-02-porto" },
+          { title: "Lisbon hotels", url: "instrument://chat/2026-10-05-lis" },
+        ],
+        screen: "home",
+      }),
+    ]).toMatchInlineSnapshot(`
+      [
+        "
+      <instrument-system-note>
+      They attached the chat [Porto trip](instrument://chat/2026-10-02-porto). Its records are in \`$INSTRUMENT_CHATS/2026-10-02-porto/\`, read-only: read them for what was said and done there (the \`chat-history\` skill says what is in them). Its pages and tabs are that chat's, not yours to read or hand to a task.
+      </instrument-system-note>
+      <instrument-system-note>
+      They put this address on the message: https://flights.example/lis. None is open in a tab of theirs; "this" and "these" can refer to it.
+      </instrument-system-note>",
+        "
+      <instrument-system-note>
+      They attached the chats [Porto trip](instrument://chat/2026-10-02-porto), [Lisbon hotels](instrument://chat/2026-10-05-lis). Each one's records are in \`$INSTRUMENT_CHATS/<id>/\`, read-only: read them for what was said and done there (the \`chat-history\` skill says what is in them). Each one's pages and tabs are that chat's, not yours to read or hand to a task.
+      </instrument-system-note>",
+      ]
+    `);
   });
 
   // What may be done with what is on screen is the permission rules' to say

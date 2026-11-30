@@ -1,3 +1,7 @@
+import { APP_NAME_SLUG, instrumentLinkOf } from "@instrument-org/shared";
+
+import { FOLDER_VARIABLES } from "../../constants";
+import { SKILL_NAMES } from "../../lib/skill-names";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { APP_COMMAND } from "../commands/app-command";
 import { systemNote } from "./system-note";
@@ -20,7 +24,7 @@ export function viewContextModelNote(
   data: ViewContext,
   shellPath: ShellPath = (hostPath) => hostPath,
 ) {
-  return `${screenNote(data, shellPath)}${otherChatNote(data)}${chosenNote(data, shellPath)}${linksNote(data)}${tabsNote(data)}${questionNote(data)}`;
+  return `${screenNote(data, shellPath)}${otherChatNote(data)}${chosenNote(data, shellPath)}${attachedChatsNote(data)}${linksNote(data)}${tabsNote(data)}${questionNote(data)}`;
 }
 
 /** The question on show on the card, which a bare number or a choice's words in the message answer. */
@@ -49,9 +53,45 @@ function otherChatNote(data: ViewContext) {
   `;
 }
 
+/** What of another chat is never the agent's, whether it was on screen or put on the message. */
+const OTHER_CHATS_PAGES =
+  "pages and tabs are that chat's, not yours to read or hand to a task";
+
 /** Another chat, named and linked, and why nothing in it is the agent's to use. */
 function chatNamed(chat: NonNullable<ViewContext["chat"]>) {
-  return `"${chat.title}" ([${chat.title}](instrument://chat/${chat.id})): its pages and tabs are that chat's, not yours to read or hand to a task`;
+  return `"${chat.title}" ([${chat.title}](${APP_NAME_SLUG}://chat/${chat.id})): its ${OTHER_CHATS_PAGES}`;
+}
+
+/** The chat a link put on the message names, if it names one. */
+function chatOfLink(link: { title?: string; url: string }) {
+  const named = instrumentLinkOf(link.url);
+  return named?.kind === "chat"
+    ? { id: named.name, title: link.title ?? named.name }
+    : undefined;
+}
+
+/**
+ * The chats the person put on the message, each linked as the agent links
+ * a chat, and where its records are to read: what was said and done in it
+ * is the agent's to read, its pages and tabs never.
+ */
+function attachedChatsNote(data: ViewContext) {
+  const chats = (data.links ?? []).flatMap((link) => {
+    const chat = chatOfLink(link);
+    return chat ? [chat] : [];
+  });
+  const [first] = chats;
+  if (!first) {
+    return "";
+  }
+  const named = chats
+    .map(({ id, title }) => `[${title}](${APP_NAME_SLUG}://chat/${id})`)
+    .join(", ");
+  const folder = `$${FOLDER_VARIABLES.chats}/${chats.length === 1 ? first.id : "<id>"}/`;
+  const its = chats.length === 1 ? "Its" : "Each one's";
+  return systemNote`
+    They attached ${chats.length === 1 ? "the chat" : "the chats"} ${named}. ${its} records are in \`${folder}\`, read-only: read them for what was said and done there (the \`${SKILL_NAMES.chatHistory}\` skill says what is in them). ${its} ${OTHER_CHATS_PAGES}.
+  `;
 }
 
 /** What the person picked to send with the message, which "this" and "these" take in alongside the screen. */
@@ -73,7 +113,9 @@ function chosenNote(data: ViewContext, shellPath: ShellPath) {
 
 /** What the person put on the message by its address, which no tab is open on. */
 function linksNote(data: ViewContext) {
-  const links = data.links ?? [];
+  const links = (data.links ?? []).filter(
+    (link) => chatOfLink(link) === undefined,
+  );
   if (links.length === 0) {
     return "";
   }

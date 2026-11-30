@@ -52,6 +52,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether a page off screen still takes the keyboard](page-keyboard-and-tab-chords.md): open · Check after: 2026-12-04
 - [Whether page links without a link token can stop opening](page-links-without-a-token.md): open · Check after: 2026-12-13, 30 days after the pages worker began giving every new page a link token, plus a day for its bucket's lifecycle rule · Last ch...
 - [A third sighting of the quit-teardown livelock](quit-teardown-livelock.md): open, passive · Check after: 2026-12-01, or at once after an update that left the app spinning with no window · Last checked: 2026-10-24
+- [Whether staying on Radix still holds](radix-and-base-ui-watch.md): open · Check after: 2027-01-28 · Last checked: 2026-11-30
 - [Where app windows freeze, from the stacks their hangs record](renderer-hangs.md): open · Check after: 2026-12-07, or once a build carrying the `unresponsive` events has run two weeks of daily use on macOS and Windows · Last checked: never
 - [Why Responses streams end without a terminal event](responses-streams-ending-early.md): open · Check after: 2026-11-22, or when production exception reports are accessible · Last checked: 2026-11-08
 - [Which RPC procedures send a window megabytes](rpc-payload-sizes.md): open · Check after: 2026-12-10, once the stream limits are checked against real stream counts · Last checked: 2026-11-26

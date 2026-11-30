@@ -61,7 +61,6 @@ Each entry is the plan's title and the opening of its status.
 - [How the agent presents files, data, and artifacts](presentation-syntax.md): The file group is built and measured;
 - [Privacy-first diagnostics and feedback](privacy-first-diagnostics-and-feedback.md): In progress.
 - [Radashi → es-toolkit migration (Instrument monorepo)](radashi-to-es-toolkit-migration.md): Planned, not started (checked 2026-10-29: radashi is imported in 148 files, es-toolkit in none).
-- [Radix upgrade, and whether to move to Base UI](radix-upgrade-and-base-ui-migration.md): Phase 0 landed (`fa27ad0e2` took the July 2026 Radix releases, `894c2cdd6` the 2026-10-05 ones, `a00b6fa98` the 2026-10-12 ones);
 - [Rainy-day refactors](rainy-day-refactors.md): A running list;
 - [The code React Compiler never sees](react-compiler-blind-spots.md): Proposal, mostly not started (checked 2026-10-29).
 - [Letting a task look at what it made](render-a-file-to-look-at-it.md): Proposed, 2026-09-07.
@@ -136,6 +135,7 @@ Each entry is the plan's title and the opening of its status.
 - [Oxlint / oxfmt migration](oxlint-oxfmt-migration.md): Completed.
 - [A tabbed pane the agent can open into](pane-tabs-and-the-show-command.md): Landed.
 - [Pnpm 10 -> 11 migration](pnpm-11-migration.md): Completed.
+- [Radix upgrade, and whether to move to Base UI](radix-upgrade-and-base-ui-migration.md): Phase 0 landed (`fa27ad0e2` took the July 2026 Radix releases, `894c2cdd6` the 2026-10-05 ones, `a00b6fa98` the 2026-10-12 ones);
 - [Real host paths, held to the Permissions rules](real-host-paths.md): Completed.
 - [One change feed for records](record-change-feed.md): Completed.
 - [Stop paying for the same search result twice](repeat-search-results.md): Built as `markRepeatSearchSources` (`packages/workspace/src/lib/repeat-search-sources.ts`), run in prepare-model-messages.ts over the messages a request sends.

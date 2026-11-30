@@ -2,17 +2,37 @@ import { useDecisionModelAvailable } from "@/client/hooks/use-decision";
 import { FieldKeys } from "@/client/components/field-keys";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { Button } from "@/client/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/client/components/ui/dropdown-menu";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { AppIcon } from "@/client/components/window/app-icon";
+import {
+  appCategoryGroups,
+  appsPartLabel,
+  type AppsPart,
+} from "@/client/components/window/apps-parts";
 import { useWindow } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
+import {
+  type ReadyFrom,
+  type ReadyService,
+  readyShownFirst,
+  readyToSetUp,
+} from "@/client/components/window/ready-to-set-up";
 import { useConnectFromDirectory } from "@/client/components/window/use-connect-from-directory";
 import { AppContextMenu } from "@/client/components/window/app-menu";
 import { pressShortcut } from "@/client/components/window/drag/press-bookmark";
 import { PageSection } from "@/client/components/window/page-section";
+import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
 import { useDebouncedValue } from "@/client/hooks/use-debounced-value";
 import { useFindTarget } from "@/client/hooks/use-find-target";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
+import { hasNoPlan, planOfApp } from "@/client/lib/ai-apps";
+import { CONNECT_PLANS } from "@/client/lib/connect-copy";
 import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import {
@@ -21,12 +41,18 @@ import {
   directoryByUse,
   searchDirectory,
 } from "@instrument-org/shared/app-directory";
-import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ComponentProps, useDeferredValue, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useDeferredValue,
+  useRef,
+  useState,
+} from "react";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
 type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
@@ -40,52 +66,86 @@ const MEANING_MIN_LENGTH = 3;
 const TWO_COLUMNS = "grid grid-cols-1 gap-3 @xl/apps:grid-cols-2";
 const THREE_COLUMNS =
   "grid grid-cols-1 gap-3 @lg/apps:grid-cols-2 @4xl/apps:grid-cols-3";
+/** The category cards: two across, three where the page is wide. */
+const CARD_COLUMNS = "grid grid-cols-2 gap-3 @4xl/apps:grid-cols-3";
 
-/** Room left between the head and a section its chip goes to, past the fade. */
-const SECTION_GAP = 20;
-/** The row of chips under the stuck head: a chip and the room beneath it. */
-const CHIP_ROW_HEIGHT = 40;
-
-/** The AIs at the top, in the order most people would look for them. */
+/** The AIs first in their category, in the order most people would look for them. */
 const AI_ORDER = ["chatgpt", "gemini", "claude", "grok", "microsoft-copilot"];
 function aiOrder(slug: string) {
   const at = AI_ORDER.indexOf(slug);
   return at === -1 ? AI_ORDER.length : at;
 }
 
-/** A category's heading; the AIs not at the top come under More AI. */
-function categoryLabel(id: AppCategory, label: string) {
-  return id === "ai" ? "More AI" : label;
-}
+/** The words of the band shown while no AI plan is connected. */
+const AI_BAND = {
+  button: "Set up",
+  line: "Instrument can look through your chats and run on the plan you already have.",
+  title: "Use ChatGPT, Claude or Grok in Instrument",
+};
+
+/** How many of the person's own apps their line shows where the page is wide, and where it is not. */
+const OWN_SHOWN_WIDE = 8;
+const OWN_SHOWN = 5;
+/** How many services ready to set up the first page shows. */
+const READY_SHOWN = 3;
+/** How many icons a category's card leads with. */
+const CARD_ICONS = 4;
 
 /** How many tiles hold the directory's place while it is on its way. */
 const SKELETONS_SHOWN = 12;
 /** How many tiles hold the related services' place while the model is asked: one row. */
 const RELATED_SKELETONS = 2;
 
+/** Where services ready to set up were found, in the order their lists come. */
+const READY_FROM: ReadyFrom[] = ["setup", "computer", "browser"];
+
+/** Where a service ready to set up was found, as its row and its list's heading say it. */
+function readyFromLabel(from: ReadyFrom): string {
+  switch (from) {
+    case "browser": {
+      return "In this browser";
+    }
+    case "computer": {
+      return `On this ${osConventions().computerKind}`;
+    }
+    case "setup": {
+      return "From setup";
+    }
+  }
+}
+
 /**
- * The Apps place's new tab: the apps this workspace reaches, then the
- * services still to connect, the AIs first, with a search and the categories
- * kept at the top as it scrolls. A tile opens the app's page, which is where
- * connecting happens.
+ * The Apps place's new tab. Its first page is the apps this workspace
+ * reaches on one line, the services found here that are ready to set up,
+ * and the directory as a card per category, under a band about AI plans
+ * while none is connected. A category, everything ready to set up and the
+ * person's own apps are each a page of their own (`part`). A search on any
+ * of them is of every app and takes the page's place. A tile opens the
+ * app's page, which is where connecting happens.
  *
- * Opening an app is the host's to do: the tab moves to the app's front.
+ * Opening an app or a part is the host's to do: the tab moves there.
  */
-export function AppsHome({ onOpenApp }: { onOpenApp: (slug: string) => void }) {
+export function AppsHome({
+  onOpenApp,
+  onOpenPart,
+  part,
+}: {
+  onOpenApp: (slug: string) => void;
+  onOpenPart: (part: AppsPart) => void;
+  part?: AppsPart | undefined;
+}) {
   const { ask } = useWindow();
   // What is asked here opens its draft beside the page.
   const from = useGroupTab()?.id;
   const {
-    ais,
     catalog: catalogData,
     categories,
+    inCategory,
     list: listData,
     listed,
     mineOf,
     more,
     own,
-    popular,
-    rest,
     toSetUp,
   } = useDirectory();
   const [query, setQuery] = useState("");
@@ -103,9 +163,6 @@ export function AppsHome({ onOpenApp }: { onOpenApp: (slug: string) => void }) {
           (app) => !matches.some((entry) => entry.slug === app.service),
         );
   const isFound = matches.length > 0 || matchedOwn.length > 0;
-  // A hundred and more tiles below the fold: the page comes up without them
-  // and they follow, so pressing Apps answers at once.
-  const isRestDue = useDeferredValue(true, false);
   // A search the words don't answer ("text my mom") goes to the decision
   // model once the typing settles. Its place at the foot of the results is
   // held from the first key that asks, so what it finds lands where nothing
@@ -133,18 +190,18 @@ export function AppsHome({ onOpenApp }: { onOpenApp: (slug: string) => void }) {
     setQuery("");
   };
   const { connect } = useConnectFromDirectory();
-  // A service put aside to set up is listed there alone.
-  const isPutAside = (entry: CatalogEntry) =>
-    toSetUp.some((each) => each.slug === entry.slug);
-  const fromBrowser = useFromBrowser(
+  const { close, ready } = useReadyToSetUp({
+    isListRead: listData !== undefined,
     listed,
     mineOf,
-    listData !== undefined,
-  ).filter(({ entry }) => !isPutAside(entry));
-  const onThisMac = useOnThisMac(listed, mineOf, listData !== undefined).filter(
-    ({ entry }) => !isPutAside(entry),
-  );
-  const dropToSetUp = useMutation(rpcClient.apps.dropToSetUp.mutationOptions());
+    putAside: toSetUp,
+  });
+  // The AIs whose plan chats here can run on, for the band shown while none
+  // is connected.
+  const plans = useConnectedPlans();
+  const planApps = more
+    .filter((entry) => planOfApp(entry) !== undefined)
+    .toSorted((a, b) => aiOrder(a.slug) - aiOrder(b.slug));
   const tileFor = (entry: CatalogEntry) => (
     <CatalogTile
       entry={entry}
@@ -170,112 +227,148 @@ export function AppsHome({ onOpenApp }: { onOpenApp: (slug: string) => void }) {
       />
     );
   };
+  const readyRowFor = (service: ReadyService<CatalogEntry>, line: string) => (
+    <ReadyRow
+      key={service.entry.slug}
+      line={line}
+      onClose={() => {
+        close(service.entry.slug);
+      }}
+      onOpen={() => {
+        onOpenApp(service.entry.slug);
+      }}
+      onSetUp={() => {
+        connect(service.entry);
+      }}
+      service={service}
+    />
+  );
 
-  // The whole directory, unsearched, built apart from the search's results:
-  // it reads only what the hooks answered, so the React Compiler keeps it,
-  // and its tiles, until one of those changes.
-  const directory = (
+  // The first page, unsearched, built apart from the search's results.
+  const firstPage = (
     <>
-      {ais.length > 0 ? (
-        <PageSection title="AI">
-          <div className={THREE_COLUMNS}>{ais.map(tileFor)}</div>
+      {hasNoPlan(plans) && planApps.length > 0 ? (
+        <AiBand apps={planApps} onOpenApp={onOpenApp} />
+      ) : null}
+      {listData === undefined ? (
+        <PageSection title={appsPartLabel("yours")}>
+          <OwnLineSkeleton />
+        </PageSection>
+      ) : own.length > 0 ? (
+        <OwnLine
+          onOpenAll={() => {
+            onOpenPart("yours");
+          }}
+          onOpenApp={onOpenApp}
+          own={own}
+        />
+      ) : null}
+      {ready.length > 0 ? (
+        <PageSection
+          more={
+            ready.length > READY_SHOWN
+              ? {
+                  label: `All ${ready.length}`,
+                  onPress: () => {
+                    onOpenPart("ready");
+                  },
+                }
+              : undefined
+          }
+          title={appsPartLabel("ready")}
+        >
+          <ReadyList>
+            {readyShownFirst(ready, READY_SHOWN).map((service) =>
+              readyRowFor(service, readyFromLabel(service.from)),
+            )}
+          </ReadyList>
         </PageSection>
       ) : null}
-      {popular.length > 0 ? (
-        <PageSection title="Popular">
-          <div className={TWO_COLUMNS}>{popular.map(tileFor)}</div>
-        </PageSection>
-      ) : null}
-      {isRestDue
-        ? categories.map(({ id, label }) => (
-            <div data-category={id} key={id}>
-              <PageSection title={categoryLabel(id, label)}>
-                <div className={THREE_COLUMNS}>
-                  {rest.filter((entry) => entry.category === id).map(tileFor)}
-                </div>
-              </PageSection>
+      {catalogData === undefined ? (
+        <TileSkeletons />
+      ) : (
+        <PageSection title="All apps">
+          {appCategoryGroups(categories).map((group, index) => (
+            <div key={group.label ?? "shared"}>
+              {group.label ? (
+                <h3
+                  className={cn(
+                    "mb-2 text-xs text-muted-foreground",
+                    index > 0 && "mt-4",
+                  )}
+                >
+                  {group.label}
+                </h3>
+              ) : null}
+              <div className={CARD_COLUMNS}>
+                {group.categories.map((id) => (
+                  <CategoryCard
+                    entries={inCategory(id)}
+                    key={id}
+                    label={appsPartLabel(id)}
+                    onOpen={() => {
+                      onOpenPart(id);
+                    }}
+                  />
+                ))}
+              </div>
             </div>
-          ))
-        : null}
+          ))}
+        </PageSection>
+      )}
     </>
   );
 
+  // A part of the page, as a page of its own.
+  const partPage =
+    part === undefined ? null : part === "ready" ? (
+      READY_FROM.map((where) => {
+        const found = ready.filter((service) => service.from === where);
+        return found.length === 0 ? null : (
+          <PageSection key={where} title={readyFromLabel(where)}>
+            <ReadyList>
+              {found.map((service) =>
+                readyRowFor(service, service.entry.tagline),
+              )}
+            </ReadyList>
+          </PageSection>
+        );
+      })
+    ) : part === "yours" ? (
+      <div className={THREE_COLUMNS}>
+        {ownTiles(own).map(({ app, count }) => (
+          <OwnTile
+            app={app}
+            count={count}
+            key={app.slug}
+            onOpen={() => {
+              onOpenApp(app.slug);
+            }}
+          />
+        ))}
+      </div>
+    ) : catalogData === undefined ? (
+      <TileSkeletons columns={3} />
+    ) : (
+      <div className={THREE_COLUMNS}>{inCategory(part).map(tileFor)}</div>
+    );
+
   const pageRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
-  const chipsRef = useRef<HTMLDivElement>(null);
-  const hasChips = typed === "" && categories.length > 0;
   // The head has reached the top and the page scrolls beneath it.
   const [isStuck, setIsStuck] = useState(false);
-  // The chips in the page have scrolled under the head, so the head shows
-  // them as one row of its own.
-  const [isChipRowShown, setIsChipRowShown] = useState(false);
-  const sectionOf = (id: AppCategory) =>
-    pageRef.current?.querySelector<HTMLElement>(`[data-category="${id}"]`);
-  // The category whose section is under the head, which its chip says.
-  const [lit, setLit] = useState<AppCategory>();
   const followScroll = () => {
     const page = pageRef.current;
     const head = headRef.current;
     if (!page || !head) {
       return;
     }
-    const { bottom: headBottom, top: headTop } = head.getBoundingClientRect();
     setIsStuck(
-      page.scrollTop > 0 && headTop <= page.getBoundingClientRect().top + 1,
+      page.scrollTop > 0 &&
+        head.getBoundingClientRect().top <=
+          page.getBoundingClientRect().top + 1,
     );
-    const chipsBottom = chipsRef.current?.getBoundingClientRect().bottom;
-    const isRowShown = chipsBottom !== undefined && chipsBottom <= headBottom;
-    setIsChipRowShown(isRowShown);
-    const line =
-      headBottom + (isRowShown ? CHIP_ROW_HEIGHT : 0) + SECTION_GAP * 2;
-    const passed = categories.filter(({ id }) => {
-      const top = sectionOf(id)?.getBoundingClientRect().top;
-      return top !== undefined && top <= line;
-    });
-    setLit(passed.at(-1)?.id);
   };
-  const goTo = (id: AppCategory) => {
-    const page = pageRef.current;
-    const head = headRef.current;
-    const section = sectionOf(id);
-    if (page && head && section) {
-      // Landed at once: a smooth scroll past a hundred tiles is a long blur.
-      page.scrollTop +=
-        section.getBoundingClientRect().top -
-        page.getBoundingClientRect().top -
-        head.offsetHeight -
-        CHIP_ROW_HEIGHT -
-        SECTION_GAP;
-    }
-  };
-
-  const chip = (
-    { id, label }: { id: AppCategory; label: string },
-    inHeadRow = false,
-  ) => (
-    <button
-      aria-pressed={lit === id}
-      className={cn(
-        "h-7 shrink-0 rounded-full px-2.5 text-[12px]",
-        lit === id ? "bg-foreground/10" : "bg-card shadow-xs hover:bg-accent",
-      )}
-      key={id}
-      onClick={() => {
-        goTo(id);
-      }}
-      // The row under the stuck head scrolls its lit chip into view.
-      ref={
-        inHeadRow && lit === id
-          ? (button: HTMLButtonElement | null) => {
-              button?.scrollIntoView({ block: "nearest", inline: "nearest" });
-            }
-          : undefined
-      }
-      type="button"
-    >
-      {categoryLabel(id, label)}
-    </button>
-  );
 
   const searchRef = useRef<HTMLInputElement>(null);
   useFindTarget({
@@ -301,9 +394,9 @@ export function AppsHome({ onOpenApp }: { onOpenApp: (slug: string) => void }) {
       <div className="mx-auto w-full max-w-5xl px-10 pt-12 pb-20">
         <header className="max-w-xl">
           <h1 className="font-serif text-3xl leading-tight font-normal tracking-tight text-brand-600 dark:text-brand-300">
-            Apps
+            {part === undefined ? "Apps" : appsPartLabel(part)}
           </h1>
-          {listData !== undefined && own.length === 0 ? (
+          {part === undefined && listData !== undefined && own.length === 0 ? (
             <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
               Connect the apps you use, and Instrument can work in them for you.
             </p>
@@ -342,105 +435,17 @@ export function AppsHome({ onOpenApp }: { onOpenApp: (slug: string) => void }) {
             {query === "" ? <FieldKeys className="right-4" /> : null}
           </form>
           {/* Laid over the page below the head, so showing it moves
-              nothing: the chips as one row once the page's own have scrolled
-              away, then a fade the page scrolls under. */}
+              nothing: a fade the page scrolls under. */}
           {isStuck ? (
-            <div className="pointer-events-none absolute inset-x-0 top-full">
-              {hasChips && isChipRowShown ? (
-                <div className="pointer-events-auto animate-in bg-background pb-3 duration-150 fade-in-0">
-                  <div className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto scroll-fade-x px-3">
-                    {categories.map((category) => chip(category, true))}
-                  </div>
-                </div>
-              ) : null}
-              <div className="h-4 bg-linear-to-b from-background" />
-            </div>
+            <div className="pointer-events-none absolute inset-x-0 top-full h-4 bg-linear-to-b from-background" />
           ) : null}
         </div>
 
-        {hasChips ? (
-          <div className="flex flex-wrap gap-1.5 pb-1" ref={chipsRef}>
-            {categories.map((category) => chip(category))}
-          </div>
-        ) : null}
-
         <div className="mt-4 space-y-10">
-          {typed !== "" ? null : listData === undefined ? (
-            <PageSection title="Your apps">
-              <TileSkeletons columns={3} count={3} />
-            </PageSection>
-          ) : own.length > 0 ? (
-            <PageSection title="Your apps">
-              <div className={THREE_COLUMNS}>
-                {ownTiles(own).map(({ app, count }) => (
-                  <OwnTile
-                    app={app}
-                    count={count}
-                    key={app.slug}
-                    onOpen={() => {
-                      onOpenApp(app.slug);
-                    }}
-                  />
-                ))}
-              </div>
-            </PageSection>
-          ) : null}
-          {typed === "" && toSetUp.length > 0 ? (
-            <PageSection title="To set up">
-              <div className="divide-y divide-border rounded-xl bg-card shadow-xs">
-                {toSetUp.map((entry) => (
-                  <SuggestionRow
-                    entry={entry}
-                    key={entry.slug}
-                    line={entry.tagline}
-                    onOpen={() => {
-                      onOpenApp(entry.slug);
-                    }}
-                    onRemove={() => {
-                      dropToSetUp.mutate({ service: entry.slug });
-                    }}
-                  />
-                ))}
-              </div>
-            </PageSection>
-          ) : null}
-          {typed === "" && onThisMac.length > 0 ? (
-            <PageSection title={`On this ${osConventions().computerKind}`}>
-              <div className="divide-y divide-border rounded-xl bg-card shadow-xs">
-                {onThisMac.map(({ entry, icon }) => (
-                  <SuggestionRow
-                    entry={entry}
-                    icon={icon}
-                    key={entry.slug}
-                    line={entry.tagline}
-                    onOpen={() => {
-                      onOpenApp(entry.slug);
-                    }}
-                  />
-                ))}
-              </div>
-            </PageSection>
-          ) : null}
-          {typed === "" && fromBrowser.length > 0 ? (
-            <PageSection title="From this browser">
-              <div className="divide-y divide-border rounded-xl bg-card shadow-xs">
-                {fromBrowser.map(({ entry, host }) => (
-                  <SuggestionRow
-                    entry={entry}
-                    key={entry.slug}
-                    line={host}
-                    onOpen={() => {
-                      onOpenApp(entry.slug);
-                    }}
-                  />
-                ))}
-              </div>
-            </PageSection>
-          ) : null}
-          {catalogData === undefined ? (
+          {typed === "" ? (
+            (partPage ?? firstPage)
+          ) : catalogData === undefined ? (
             <TileSkeletons />
-          ) : typed === "" ? (
-            directory
           ) : (
             <div className="space-y-6">
               {isFound ? (
@@ -531,10 +536,10 @@ export function AppsHome({ onOpenApp }: { onOpenApp: (slug: string) => void }) {
 const NO_APPS: App[] = [];
 
 /**
- * The workspace's apps and the directory, laid out as the page shows them
- * unsearched. A hook's answer is fixed for the page that reads it, so the
- * React Compiler keeps the page's hundred tiles across its renders. Worked
- * out in the page, among the hooks that follow, the compiler keeps none of it.
+ * The workspace's apps and the directory, as the page reads them. A hook's
+ * answer is fixed for the page that reads it, so the React Compiler keeps
+ * the page's tiles across its renders. Worked out in the page, among the
+ * hooks that follow, the compiler keeps none of it.
  */
 function useDirectory() {
   // The data alone: a query's own result is a new object on every render.
@@ -571,44 +576,39 @@ function useDirectory() {
   // until a search names one.
   const listed = catalog ?? NO_ENTRIES;
   const more = directoryByUse(listed);
-  // Unsearched, the AIs not yet here lead, then the featured services as
-  // Popular, and
-  // every other one follows under its category, so the whole directory is a scroll away.
-  const ais = more
-    .filter(
-      (entry) =>
-        entry.tier === "featured" &&
-        entry.category === "ai" &&
-        mineOf(entry).length === 0,
-    )
-    .toSorted((a, b) => aiOrder(a.slug) - aiOrder(b.slug));
-  const popular = more.filter(
-    (entry) =>
-      entry.tier === "featured" &&
-      entry.category !== "ai" &&
-      mineOf(entry).length === 0,
+  // Each category's services, most used first, the AIs in their own order.
+  const byCategory = new Map<AppCategory, CatalogEntry[]>();
+  for (const entry of more) {
+    byCategory.set(entry.category, [
+      ...(byCategory.get(entry.category) ?? []),
+      entry,
+    ]);
+  }
+  byCategory.set(
+    "ai",
+    (byCategory.get("ai") ?? []).toSorted(
+      (a, b) => aiOrder(a.slug) - aiOrder(b.slug),
+    ),
   );
-  const rest = more.filter((entry) => entry.tier !== "featured");
+  const inCategory = (id: AppCategory) => byCategory.get(id) ?? NO_ENTRIES;
   // Put aside to set up here, in the order the person put them there, while
   // nothing of the service is connected.
   const toSetUp = (list?.toSetUp ?? []).flatMap((slug) => {
     const entry = listed.find((candidate) => candidate.slug === slug);
     return entry !== undefined && mineOf(entry).length === 0 ? [entry] : [];
   });
-  const categories = APP_CATEGORIES.filter(({ id }) =>
-    rest.some((entry) => entry.category === id),
+  const categories = APP_CATEGORIES.map(({ id }) => id).filter(
+    (id) => inCategory(id).length > 0,
   );
   return {
-    ais,
     catalog,
     categories,
+    inCategory,
     list,
     listed,
     mineOf,
     more,
     own,
-    popular,
-    rest,
     toSetUp,
   };
 }
@@ -618,23 +618,20 @@ const NO_ENTRIES: CatalogEntry[] = [];
 
 /**
  * The directory's services the person uses in the in-app browser and has not
- * set up, most recently used first, each with the host it was used on. Read
- * once the workspace's apps are, so a service already here never shows
- * before going.
+ * set up, most recently used first. Read once the workspace's apps are, so a
+ * service already here never shows before going.
  */
 function useFromBrowser(
   listed: CatalogEntry[],
   mineOf: (entry: CatalogEntry) => App[],
   isListRead: boolean,
-): { entry: CatalogEntry; host: string }[] {
+): CatalogEntry[] {
   const used = useQuery(
     rpcClient.apps.fromBrowser.queryOptions({ enabled: isListRead }),
   ).data;
-  return (used ?? []).flatMap(({ host, slug }) => {
+  return (used ?? []).flatMap(({ slug }) => {
     const entry = listed.find((candidate) => candidate.slug === slug);
-    return entry === undefined || mineOf(entry).length > 0
-      ? []
-      : [{ entry, host }];
+    return entry === undefined || mineOf(entry).length > 0 ? [] : [entry];
   });
 }
 
@@ -664,72 +661,296 @@ function useOnThisMac(
 }
 
 /**
- * A service to connect: its icon, its name over a line about it, and a
- * caret. Pressing it opens the service's page, which is where it is
- * connected, as a directory tile does.
+ * The services ready to set up (`readyToSetUp`): put aside in setup,
+ * installed on this computer, or used in this browser, less the AIs found
+ * here and the ones whose row the person closed here. Closing one takes it
+ * off at once and tells main, which keeps it away for good on this computer.
  */
-function SuggestionRow({
-  entry,
-  icon,
-  line,
-  onOpen,
-  onRemove,
+function useReadyToSetUp({
+  isListRead,
+  listed,
+  mineOf,
+  putAside,
 }: {
-  entry: CatalogEntry;
-  /** Drawn in place of the directory's icon for the service. */
-  icon?: string;
-  line: string;
+  isListRead: boolean;
+  listed: CatalogEntry[];
+  mineOf: (entry: CatalogEntry) => App[];
+  putAside: CatalogEntry[];
+}) {
+  // An AI found here is the band's and the AI card's to offer, never a row's.
+  const fromBrowser = useFromBrowser(listed, mineOf, isListRead).filter(
+    (entry) => entry.category !== "ai",
+  );
+  const onThisComputer = useOnThisMac(listed, mineOf, isListRead).filter(
+    ({ entry }) => entry.category !== "ai",
+  );
+  const queryClient = useQueryClient();
+  const closedOptions = rpcClient.apps.readyToSetUpClosed.queryOptions();
+  const closed = useQuery(closedOptions).data;
+  const closeRow = useMutation(
+    rpcClient.apps.closeReadyToSetUp.mutationOptions(),
+  );
+  return {
+    close: (service: string) => {
+      queryClient.setQueryData(closedOptions.queryKey, (was) => [
+        ...(was ?? []),
+        service,
+      ]);
+      closeRow.mutate({ service });
+    },
+    // Nothing found here is offered before what was closed is known, so a
+    // closed row never shows on its way out.
+    ready: readyToSetUp({
+      closed: closed ?? [],
+      fromBrowser: closed === undefined ? [] : fromBrowser,
+      onThisComputer: closed === undefined ? [] : onThisComputer,
+      putAside,
+    }),
+  };
+}
+
+/**
+ * The band over the first page while no AI plan is connected: the AIs whose
+ * plan chats here can run on, and a quiet button whose menu goes to each
+ * one's own page, where signing in happens.
+ */
+function AiBand({
+  apps,
+  onOpenApp,
+}: {
+  apps: CatalogEntry[];
+  onOpenApp: (slug: string) => void;
+}) {
+  const iconOf = (entry: CatalogEntry, className: string) => (
+    <AppIcon
+      className={className}
+      icon={entry.icon}
+      key={entry.slug}
+      name={entry.name}
+      site={`https://${entry.domain}`}
+    />
+  );
+  return (
+    <section className="flex items-center gap-3.5 rounded-2xl bg-card px-4 py-3.5 shadow-xs">
+      {/* The icons go where the page is narrow, so the words keep their lines. */}
+      <span className="hidden shrink-0 gap-1.5 @4xl/apps:flex">
+        {apps.map((entry) => iconOf(entry, "size-8 rounded-lg p-0"))}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm leading-snug font-medium">
+          {AI_BAND.title}
+        </span>
+        <span className="block text-xs leading-snug text-muted-foreground">
+          {AI_BAND.line}
+        </span>
+      </span>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button size="sm" variant="secondary">
+            {AI_BAND.button}
+            <CaretDownIcon />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-80">
+          {apps.map((entry) => {
+            const plan = planOfApp(entry);
+            return (
+              <DropdownMenuItem
+                className="gap-2.5 py-2"
+                key={entry.slug}
+                onSelect={() => {
+                  onOpenApp(entry.slug);
+                }}
+              >
+                {iconOf(entry, "size-7 rounded-md p-0")}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] leading-snug font-medium">
+                    {entry.name}
+                  </span>
+                  {plan === undefined ? null : (
+                    <span className="block text-xs leading-snug text-muted-foreground">
+                      {CONNECT_PLANS[plan]}
+                    </span>
+                  )}
+                </span>
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </section>
+  );
+}
+
+/**
+ * The person's own apps on one line, each its icon over its name: as many as
+ * the page shows at its width, with the count of them all as the way to the
+ * rest.
+ */
+function OwnLine({
+  onOpenAll,
+  onOpenApp,
+  own,
+}: {
+  onOpenAll: () => void;
+  onOpenApp: (slug: string) => void;
+  own: App[];
+}) {
+  const tiles = ownTiles(own);
+  return (
+    <PageSection
+      more={
+        tiles.length > OWN_SHOWN
+          ? {
+              // Every one already shows where the page is wide enough.
+              ...(tiles.length > OWN_SHOWN_WIDE
+                ? {}
+                : { className: "@4xl/apps:hidden" }),
+              label: `All ${tiles.length}`,
+              onPress: onOpenAll,
+            }
+          : undefined
+      }
+      title={appsPartLabel("yours")}
+    >
+      <div className="flex gap-1">
+        {tiles.slice(0, OWN_SHOWN_WIDE).map(({ app }, index) => (
+          <OwnCell
+            app={app}
+            className={index < OWN_SHOWN ? "flex" : "hidden @4xl/apps:flex"}
+            key={app.slug}
+            onOpen={() => {
+              onOpenApp(app.slug);
+            }}
+          />
+        ))}
+      </div>
+    </PageSection>
+  );
+}
+
+/**
+ * One of the person's apps on their line: its icon over its name, dimmed
+ * while it waits on something. Pressing it opens the app, and a right click
+ * raises the app's own menu.
+ */
+function OwnCell({
+  app,
+  className,
+  onOpen,
+}: {
+  app: App;
+  className: string;
   onOpen: () => void;
-  /** Takes the row off the list, for one the person put there. */
-  onRemove?: () => void;
+}) {
+  const href = `/apps/${app.slug}`;
+  const { destinations, opening } = useOpenGestures({ href, kind: "screen" });
+  const isConnected = app.status === "connected";
+  return (
+    <AppContextMenu app={app} name={app.name} opens={destinations}>
+      <button
+        aria-label={isConnected ? app.name : `${app.name}, ${waitingLine(app)}`}
+        className={cn(
+          "w-16.5 shrink-0 flex-col items-center gap-1.5 rounded-xl py-1.5 hover:bg-foreground/5",
+          className,
+        )}
+        {...opening(onOpen)}
+        onPointerDown={(event) => {
+          pressShortcut(event, { href, title: app.name });
+        }}
+        type="button"
+      >
+        <AppIcon
+          className={cn("size-10 rounded-xl p-0", !isConnected && "opacity-50")}
+          icon={app.icon}
+          name={app.name}
+          site={app.site}
+        />
+        <span className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">
+          {app.name}
+        </span>
+      </button>
+    </AppContextMenu>
+  );
+}
+
+/** Cells holding the place of the person's own apps while they are on their way. */
+function OwnLineSkeleton() {
+  return (
+    <div className="flex gap-1">
+      {Array.from({ length: 3 }, (_, index) => (
+        <span
+          className="flex w-16.5 shrink-0 flex-col items-center gap-1.5 py-1.5"
+          key={index}
+        >
+          <Skeleton className="size-10 rounded-xl" />
+          <Skeleton className="h-3 w-10" />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** The card a list of services ready to set up is drawn on, a hairline between its rows. */
+function ReadyList({ children }: { children: ReactNode }) {
+  return (
+    <div className="divide-y divide-border rounded-xl bg-card shadow-xs">
+      {children}
+    </div>
+  );
+}
+
+/**
+ * A service ready to set up: its icon, its name and a quiet line, a quiet
+ * Set up, and a close that takes the row away for good. Its name opens the
+ * service's page, as a directory tile does; Set up sets the app up from the
+ * directory and opens its page, where the sign-in starts.
+ */
+function ReadyRow({
+  line,
+  onClose,
+  onOpen,
+  onSetUp,
+  service: { entry, icon },
+}: {
+  line: string;
+  onClose: () => void;
+  onOpen: () => void;
+  onSetUp: () => void;
+  service: ReadyService<CatalogEntry>;
 }) {
   const href = `/apps/${entry.slug}`;
   const { onContextMenu, opening } = useOpenGestures({ href, kind: "screen" });
-  const row = (
-    <button
-      className={cn(
-        "flex w-full items-center gap-3 p-4 text-left",
-        onRemove
-          ? "min-w-0 flex-1"
-          : "first:rounded-t-xl last:rounded-b-xl hover:bg-muted/50",
-      )}
-      {...opening(onOpen)}
-      onContextMenu={onContextMenu}
-      onPointerDown={(event) => {
-        pressShortcut(event, { href, title: entry.name });
-      }}
-      type="button"
-    >
-      <AppIcon
-        className="size-9 rounded-lg p-0"
-        icon={icon ?? entry.icon}
-        name={entry.name}
-        site={`https://${entry.domain}`}
-      />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] leading-snug font-medium">
-          {entry.name}
-        </span>
-        <span className="block truncate text-[13px] leading-snug text-muted-foreground">
-          {line}
-        </span>
-      </span>
-      {onRemove ? null : (
-        <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" />
-      )}
-    </button>
-  );
-  if (!onRemove) {
-    return row;
-  }
   return (
-    <div className="group/row flex items-center pr-3 first:rounded-t-xl last:rounded-b-xl hover:bg-muted/50">
-      {row}
+    <div className="flex h-12 items-center gap-2 pr-2.5 pl-4 first:rounded-t-xl last:rounded-b-xl hover:bg-muted/50">
+      <button
+        className="flex min-w-0 flex-1 items-center gap-3 self-stretch text-left"
+        {...opening(onOpen)}
+        onContextMenu={onContextMenu}
+        onPointerDown={(event) => {
+          pressShortcut(event, { href, title: entry.name });
+        }}
+        type="button"
+      >
+        <AppIcon
+          className="size-6 rounded-md p-0"
+          icon={icon ?? entry.icon}
+          name={entry.name}
+          site={`https://${entry.domain}`}
+        />
+        <span className="flex min-w-0 flex-1 items-baseline gap-2">
+          <span className="shrink-0 text-sm font-medium">{entry.name}</span>
+          <span className="truncate text-xs text-muted-foreground">{line}</span>
+        </span>
+      </button>
+      <Button onClick={onSetUp} size="xs" variant="secondary">
+        Set up
+      </Button>
       <ToolbarTooltip label="Remove from list">
         <Button
           aria-label={`Remove ${entry.name} from list`}
-          className="size-7 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
-          onClick={onRemove}
+          className="size-7 text-muted-foreground"
+          onClick={onClose}
           size="icon-sm"
           variant="ghost"
         >
@@ -737,6 +958,44 @@ function SuggestionRow({
         </Button>
       </ToolbarTooltip>
     </div>
+  );
+}
+
+/**
+ * A category of the directory as a card: the icons of its most used
+ * services over its name. Pressing it opens the category as a page.
+ */
+function CategoryCard({
+  entries,
+  label,
+  onOpen,
+}: {
+  entries: CatalogEntry[];
+  label: string;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      aria-label={label}
+      className="flex min-h-21 min-w-0 flex-col justify-between gap-2.5 rounded-2xl bg-card px-3.5 py-3 text-left shadow-xs transition-shadow duration-200 hover:shadow-md"
+      onClick={onOpen}
+      type="button"
+    >
+      <span className="flex gap-1.5">
+        {entries.slice(0, CARD_ICONS).map((entry) => (
+          <AppIcon
+            className="size-7 rounded-md p-0"
+            icon={entry.icon}
+            key={entry.slug}
+            name={entry.name}
+            site={`https://${entry.domain}`}
+          />
+        ))}
+      </span>
+      <span className="block truncate text-sm leading-snug font-medium">
+        {label}
+      </span>
+    </button>
   );
 }
 

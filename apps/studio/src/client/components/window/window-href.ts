@@ -5,6 +5,7 @@ import {
   type SettingsSection,
 } from "@/shared/instrument-screens";
 import { isSameTabIdentity } from "@/shared/tab-identity";
+import { type AppsPart, appsPartOfHref } from "./apps-parts";
 import { type RegisteredRouter } from "@tanstack/react-router";
 import {
   type ChatId,
@@ -21,7 +22,8 @@ export type Screen =
   /** What the person did in the app, with the AI requests its chats made. */
   | { kind: "activity" }
   | { kind: "app"; slug: string }
-  | { kind: "apps" }
+  /** The Apps page, at one of its parts when the address names one. */
+  | { kind: "apps"; part?: AppsPart }
   | { kind: "browser" }
   /** A chat's address naming the start of an id or of a session, the way a reply's link may; which chat it is depends on the chats there are. */
   | { kind: "chatLink"; segment: string }
@@ -203,7 +205,8 @@ export function matchScreen(href: string): Screen {
     };
   }
   if (at(SCREEN_ROUTES.apps)) {
-    return { kind: "apps" };
+    const part = appsPartOfHref(href);
+    return { kind: "apps", ...(part === undefined ? {} : { part }) };
   }
   const app = at(SCREEN_ROUTES.app);
   if (app) {

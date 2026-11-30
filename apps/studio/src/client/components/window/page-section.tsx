@@ -1,3 +1,5 @@
+import { cn } from "@/client/lib/utils";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { type ReactNode } from "react";
 
 /**
@@ -10,14 +12,19 @@ import { type ReactNode } from "react";
  * while the head is under the pointer or the action has the keyboard, so a
  * shelf at rest, and one whose pages are being pressed, is its name and its
  * line and nothing more.
+ *
+ * A shelf that shows only the first of what it has says how many there are
+ * at the hairline's end, always, as the way to the rest (`more`).
  */
 export function PageSection({
   action,
   children,
+  more,
   title,
 }: {
   action?: { icon: ReactNode; label: string; onPress: () => void };
   children: ReactNode;
+  more?: { className?: string; label: string; onPress: () => void };
   title: string;
 }) {
   return (
@@ -29,6 +36,19 @@ export function PageSection({
           {title}
         </h2>
         <span aria-hidden className="h-px flex-1 bg-border" />
+        {more ? (
+          <button
+            className={cn(
+              "inline-flex shrink-0 items-center gap-0.5 rounded-sm text-[13px] text-muted-foreground hover:text-foreground",
+              more.className,
+            )}
+            onClick={more.onPress}
+            type="button"
+          >
+            {more.label}
+            <CaretRightIcon className="size-3 opacity-60" />
+          </button>
+        ) : null}
         {action ? (
           // No width at rest, so the line runs out to the edge, and opened
           // under the pointer, the line drawing back to make room.

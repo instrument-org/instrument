@@ -64,8 +64,9 @@ export const rpcClient = createTanstackQueryUtils(baseClient, {
   // retry: 3 below are to because our default retry is 0 because most RPC calls
   // are local and won't fix if we retry. These requests ARE remote.
   experimental_defaults: {
-    // Sites visited since the Apps page last opened.
-    apps: { fromBrowser: ON_EACH_MOUNT },
+    // Sites visited since the Apps page last opened, and rows another
+    // window closed there.
+    apps: { fromBrowser: ON_EACH_MOUNT, readyToSetUpClosed: ON_EACH_MOUNT },
     billing: {
       offer: {
         queryOptions: {

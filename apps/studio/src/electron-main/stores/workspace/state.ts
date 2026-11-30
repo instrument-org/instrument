@@ -22,6 +22,10 @@ export const WorkspaceStateSchema = z.object({
   // never shows on again (`connect-banner.ts`). Kept with this computer's
   // browser history rather than in the workspace.
   connectBannerHosts: z.array(z.string()).catch([]),
+  // The directory's services whose row under Ready to set up on the Apps
+  // page the person closed, which is never offered there again. What was
+  // found is this computer's (its apps, its browser), so the list stays here.
+  readyToSetUpClosed: z.array(z.string()).catch([]),
   // The connection this computer settled on for each model a chat names
   // through another computer's connection (`routeModel`), so it always goes
   // through the same one here. This computer's alone, which is why it is
@@ -104,6 +108,19 @@ export function noteConnectBannerHost(host: string): void {
   const hosts = readConnectBannerHosts();
   if (!hosts.includes(host)) {
     getWorkspaceState().set("connectBannerHosts", [...hosts, host]);
+  }
+}
+
+/** The services whose row under Ready to set up the person closed. */
+export function readReadyToSetUpClosed(): string[] {
+  return getWorkspaceState().get("readyToSetUpClosed");
+}
+
+/** Notes that the person closed a service's row under Ready to set up. */
+export function noteReadyToSetUpClosed(service: string): void {
+  const closed = readReadyToSetUpClosed();
+  if (!closed.includes(service)) {
+    getWorkspaceState().set("readyToSetUpClosed", [...closed, service]);
   }
 }
 

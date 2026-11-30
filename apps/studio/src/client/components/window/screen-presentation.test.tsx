@@ -39,6 +39,24 @@ describe("screenIdentity", () => {
     });
   });
 
+  it("names a part of the Apps page for what it lists, under Apps", () => {
+    expect(screenIdentity("/apps", CONTEXT)).toMatchObject({
+      location: { kind: "apps" },
+      title: "Apps",
+    });
+    expect(screenIdentity("/apps?show=shopping", CONTEXT)).toMatchObject({
+      location: { kind: "apps", part: "Shopping" },
+      title: "Shopping",
+    });
+    expect(screenIdentity("/apps?show=ready", CONTEXT).title).toBe(
+      "Ready to set up",
+    );
+    // A part the page does not have is the page itself.
+    expect(screenIdentity("/apps?show=nope", CONTEXT).location).toEqual({
+      kind: "apps",
+    });
+  });
+
   it("names a task's tab by its title once known", () => {
     const task = StoreId.newSessionId();
     const taskTitles = new Map([[task, "Book the hotel"]]);

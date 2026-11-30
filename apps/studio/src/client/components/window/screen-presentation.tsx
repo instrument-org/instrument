@@ -21,6 +21,7 @@ import { type ReactNode } from "react";
 
 import { ScreenMark } from "./app-chip";
 import { AppIcon } from "./app-icon";
+import { appsPartLabel } from "./apps-parts";
 import { osConventions } from "@/client/lib/utils";
 import { COMPUTER_ROOT } from "@/shared/computer-href";
 import { debugAddressOf } from "./debug-address";
@@ -104,11 +105,15 @@ export function screenIdentity(
         title: name,
       };
     }
+    // A part of the Apps page (a category, what is ready to set up) is a
+    // page of its own under Apps, named for what it lists.
     case "apps": {
+      const part =
+        screen.part === undefined ? undefined : appsPartLabel(screen.part);
       return {
         icon: <PlaceIcon className="size-3.5" place="apps" />,
-        location: { kind: "apps" },
-        title: "Apps",
+        location: { kind: "apps", ...(part === undefined ? {} : { part }) },
+        title: part ?? "Apps",
       };
     }
     // The plain bubble the Chats list wears: one chat is one of those.

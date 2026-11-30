@@ -109,6 +109,9 @@ it("reads every kind of address", () => {
     "/files?file=%2FUsers%2Fme%2Fa.md&path=&root=~&version=%2FUsers%2Fme%2F.versions%2Fa.md",
     "/apps",
     "/apps/",
+    "/apps?show=shopping",
+    "/apps?show=ready",
+    "/apps?show=no-such-part",
     "/apps/gmail",
     "/apps/gmail/extra",
     "/chats",
@@ -160,6 +163,17 @@ it("reads every kind of address", () => {
         },
         "/apps/gmail/extra": {
           "kind": "unknown",
+        },
+        "/apps?show=no-such-part": {
+          "kind": "apps",
+        },
+        "/apps?show=ready": {
+          "kind": "apps",
+          "part": "ready",
+        },
+        "/apps?show=shopping": {
+          "kind": "apps",
+          "part": "shopping",
         },
         "/browser": {
           "kind": "browser",

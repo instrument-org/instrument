@@ -1,7 +1,7 @@
 import { osConventions } from "@/client/lib/utils";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppsHome, CatalogTile } from "./apps-home";
 
@@ -12,10 +12,12 @@ const served = vi.hoisted(() => ({
   ask: vi.fn(),
   apps: [] as unknown[],
   catalog: [] as unknown[],
+  closeReady: vi.fn(),
+  closed: [] as string[],
   connect: vi.fn(),
-  dropToSetUp: vi.fn(),
   fromBrowser: [] as { host: string; slug: string }[],
   onThisMac: [] as { icon?: string; slug: string }[],
+  plans: undefined as Record<string, boolean> | undefined,
   toSetUp: [] as string[],
 }));
 vi.mock("@/client/rpc/client", () => {
@@ -32,8 +34,8 @@ vi.mock("@/client/rpc/client", () => {
             queryKey: ["meaning"],
           }),
         },
-        dropToSetUp: {
-          mutationOptions: () => ({ mutationFn: served.dropToSetUp }),
+        closeReadyToSetUp: {
+          mutationOptions: () => ({ mutationFn: served.closeReady }),
         },
         fromBrowser: {
           queryOptions: ({ enabled }: { enabled: boolean }) => ({
@@ -47,6 +49,12 @@ vi.mock("@/client/rpc/client", () => {
             enabled,
             queryFn: () => served.onThisMac,
             queryKey: ["onThisMac"],
+          }),
+        },
+        readyToSetUpClosed: {
+          queryOptions: () => ({
+            queryFn: () => served.closed,
+            queryKey: ["readyToSetUpClosed"],
           }),
         },
         live: {
@@ -64,6 +72,9 @@ vi.mock("@/client/rpc/client", () => {
 const { pressShortcut } = vi.hoisted(() => ({ pressShortcut: vi.fn() }));
 vi.mock("@/client/components/window/drag/press-bookmark", () => ({
   pressShortcut,
+}));
+vi.mock("@/client/hooks/use-connected-plans", () => ({
+  useConnectedPlans: () => served.plans,
 }));
 vi.mock("@/client/hooks/use-decision", () => ({
   useDecisionModelAvailable: () => false,
@@ -136,6 +147,79 @@ describe("CatalogTile", () => {
   });
 });
 
+const notion: typeof figma = {
+  ...figma,
+  category: "notes",
+  domain: "notion.com",
+  name: "Notion",
+  slug: "notion",
+  tagline: "Docs and wikis.",
+};
+const slack: typeof figma = {
+  ...figma,
+  category: "mail",
+  domain: "slack.com",
+  name: "Slack",
+  slug: "slack",
+  tagline: "Channels and messages.",
+};
+const costco: typeof figma = {
+  ...figma,
+  category: "shopping",
+  domain: "costco.com",
+  name: "Costco",
+  slug: "costco",
+  tagline: "Orders and receipts.",
+  tier: "listed",
+};
+const chatgpt: typeof figma = {
+  ...figma,
+  category: "ai",
+  domain: "chatgpt.com",
+  name: "ChatGPT",
+  slug: "chatgpt",
+  tagline: "Your chats.",
+};
+const claude: typeof figma = {
+  ...chatgpt,
+  domain: "claude.ai",
+  name: "Claude",
+  slug: "claude",
+};
+
+/** One of the workspace's apps, connected, that is the service named. */
+function connected(entry: typeof figma, slug = entry.slug) {
+  return {
+    name: entry.name,
+    service: entry.slug,
+    slug,
+    status: "connected",
+    type: "mcp",
+  };
+}
+
+function page(part?: Parameters<typeof AppsHome>[0]["part"]) {
+  const onOpenApp = vi.fn();
+  const onOpenPart = vi.fn();
+  const rendered = renderWithProviders(
+    <AppsHome onOpenApp={onOpenApp} onOpenPart={onOpenPart} part={part} />,
+  );
+  return { ...rendered, onOpenApp, onOpenPart };
+}
+
+beforeEach(() => {
+  served.apps = [];
+  served.ask.mockClear();
+  served.catalog = [figma];
+  served.closeReady.mockClear();
+  served.closed = [];
+  served.connect.mockClear();
+  served.fromBrowser = [];
+  served.onThisMac = [];
+  served.plans = { chatgpt: true, claude: false, grok: false };
+  served.toSetUp = [];
+});
+
 describe("AppsHome search", () => {
   const monarch = {
     name: "Monarch Money",
@@ -143,15 +227,9 @@ describe("AppsHome search", () => {
     status: "connected",
     type: "web",
   };
-  beforeEach(() => {
-    served.ask.mockClear();
-    served.apps = [];
-    served.catalog = [figma];
-  });
   async function search(words: string) {
-    const onOpenApp = vi.fn();
-    renderWithProviders(<AppsHome onOpenApp={onOpenApp} />);
-    await screen.findByText("Figma");
+    const { onOpenApp } = page();
+    await screen.findByRole("button", { name: "Design & creative" });
     fireEvent.change(screen.getByLabelText("Search apps"), {
       target: { value: words },
     });
@@ -165,7 +243,7 @@ describe("AppsHome search", () => {
     async (words) => {
       served.apps = [monarch];
       const onOpenApp = await search(words);
-      fireEvent.click(await screen.findByText("Monarch Money"));
+      fireEvent.click(await screen.findByRole("button", { name: /Signed in/ }));
       expect(onOpenApp).toHaveBeenCalledWith("monarch");
     },
   );
@@ -193,6 +271,7 @@ describe("AppsHome search", () => {
       { ...monarch, name: "Figma", service: "figma", slug: "figma" },
     ];
     await search("figma");
+    pressShortcut.mockClear();
     fireEvent.pointerDown(await screen.findByText("Add another account"));
     expect(pressShortcut).not.toHaveBeenCalled();
     fireEvent.pointerDown(screen.getAllByText("Figma")[0]!);
@@ -201,196 +280,282 @@ describe("AppsHome search", () => {
       title: "Figma",
     });
   });
+
+  it("searches every app from a part of the page", async () => {
+    served.catalog = [figma, costco];
+    page("shopping");
+    await screen.findByText("Orders and receipts.");
+    expect(screen.queryByText(figma.tagline)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Search apps"), {
+      target: { value: "figma" },
+    });
+    expect(await screen.findByText(figma.tagline)).toBeTruthy();
+  });
 });
 
-describe("AppsHome from this browser", () => {
-  const notion: typeof figma = {
-    ...figma,
-    category: "notes",
-    domain: "notion.com",
-    name: "Notion",
-    slug: "notion",
-    tagline: "Docs and wikis.",
-  };
+describe("AppsHome cards", () => {
   beforeEach(() => {
-    served.apps = [];
-    served.catalog = [figma, notion];
-    served.connect.mockClear();
+    served.catalog = [figma, notion, slack, costco, chatgpt];
+  });
+
+  it("shows the directory as a card per category, the shared ones first under no name, then Personal and Work", async () => {
+    page();
+    await screen.findByRole("button", { name: "Shopping" });
+    const labels = [...document.querySelectorAll("h2, h3, button[aria-label]")]
+      .map((element) =>
+        element.tagName === "BUTTON"
+          ? element.getAttribute("aria-label")
+          : `[${element.textContent}]`,
+      )
+      .filter((label) => label !== null);
+    expect(labels).toMatchInlineSnapshot(`
+      [
+        "[All apps]",
+        "Mail & messages",
+        "Notes & docs",
+        "[Personal]",
+        "AI",
+        "Shopping",
+        "[Work]",
+        "Design & creative",
+      ]
+    `);
+    // A card names its category and says nothing of how many it has.
+    expect(screen.getByRole("button", { name: "Shopping" }).textContent).toBe(
+      "Shopping",
+    );
+  });
+
+  it("opens a category as a page of its own, which lists its services", async () => {
+    const { onOpenPart, unmount } = page();
+    fireEvent.click(await screen.findByRole("button", { name: "Shopping" }));
+    expect(onOpenPart).toHaveBeenCalledWith("shopping");
+    unmount();
+
+    const { onOpenApp } = page("shopping");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Shopping" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("All apps")).toBeNull();
+    fireEvent.click(await screen.findByText("Orders and receipts."));
+    expect(onOpenApp).toHaveBeenCalledWith("costco");
+  });
+});
+
+describe("AppsHome your apps", () => {
+  it("shows them on one line, each opening its app, with no way to the rest while they all fit", async () => {
+    served.apps = [connected(figma)];
+    const { onOpenApp } = page();
+    fireEvent.click(await screen.findByRole("button", { name: "Figma" }));
+    expect(onOpenApp).toHaveBeenCalledWith("figma");
+    expect(screen.queryByRole("button", { name: /^All \d/ })).toBeNull();
+  });
+
+  it("says an app that waits on something is waiting", async () => {
+    served.apps = [{ ...connected(figma), status: "needs-sign-in" }];
+    page();
+    expect(
+      await screen.findByRole("button", { name: "Figma, Needs a sign-in" }),
+    ).toBeTruthy();
+  });
+
+  it("counts them all as the way to the rest, which is a page of its own", async () => {
+    served.apps = Array.from({ length: 9 }, (_, index) => ({
+      name: `App ${index}`,
+      slug: `app-${index}`,
+      status: "connected",
+      type: "web",
+    }));
+    const { onOpenPart, unmount } = page();
+    fireEvent.click(await screen.findByRole("button", { name: "All 9" }));
+    expect(onOpenPart).toHaveBeenCalledWith("yours");
+    // Eight on the line, the last three of them only where the page is wide.
+    expect(screen.queryByRole("button", { name: "App 8" })).toBeNull();
+    unmount();
+
+    page("yours");
+    expect(await screen.findByText("App 8")).toBeTruthy();
+    expect(screen.getAllByText("Signed in")).toHaveLength(9);
+  });
+});
+
+describe("AppsHome ready to set up", () => {
+  const onThisComputer = `On this ${osConventions().computerKind}`;
+  beforeEach(() => {
+    served.catalog = [figma, notion, slack, costco];
     served.fromBrowser = [
       { host: "www.figma.com", slug: "figma" },
-      { host: "app.notion.com", slug: "notion" },
+      { host: "www.costco.com", slug: "costco" },
     ];
+    served.onThisMac = [{ icon: "icon://slack-app", slug: "slack" }];
   });
 
-  it("lists the services used in the browser that are not set up, each opening its page", async () => {
-    served.apps = [
-      {
-        name: "Notion",
-        service: "notion",
-        slug: "notion",
-        status: "connected",
-        type: "mcp",
+  /** The rows under Ready to set up, each as its name and the line beside it. */
+  async function rows() {
+    await screen.findByText("Ready to set up");
+    return [...document.querySelectorAll('button[aria-label^="Remove "]')].map(
+      (close) => {
+        const row = close.parentElement;
+        const [name, line] = [...(row?.querySelectorAll("span > span") ?? [])];
+        return `${name?.textContent}: ${line?.textContent}`;
       },
-    ];
-    const onOpenApp = vi.fn();
-    renderWithProviders(<AppsHome onOpenApp={onOpenApp} />);
-
-    await screen.findByText("www.figma.com");
-    expect(screen.getByText("From this browser")).toBeTruthy();
-    expect(screen.queryByText("app.notion.com")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /www\.figma\.com/ }));
-    expect(onOpenApp).toHaveBeenCalledWith("figma");
-    expect(served.connect).not.toHaveBeenCalled();
-  });
-
-  it("shows no section when every service used is set up", async () => {
-    served.fromBrowser = [{ host: "www.figma.com", slug: "figma" }];
-    served.apps = [
-      {
-        name: "Figma",
-        service: "figma",
-        slug: "figma",
-        status: "connected",
-        type: "mcp",
-      },
-    ];
-    const { queryClient } = renderWithProviders(
-      <AppsHome onOpenApp={vi.fn()} />,
     );
+  }
 
+  it("lists what was found here and is not set up, each saying where, one from this computer first", async () => {
+    served.apps = [connected(costco)];
+    page();
+    await waitFor(async () => {
+      expect(await rows()).toEqual([
+        `Slack: ${onThisComputer}`,
+        "Figma: In this browser",
+      ]);
+    });
+    expect(document.querySelector('img[src="icon://slack-app"]')).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^All \d/ })).toBeNull();
+  });
+
+  it("puts what the person set aside in setup first, once, and stops at three with the count as the way to the rest", async () => {
+    served.toSetUp = ["notion", "slack"];
+    const { onOpenPart } = page();
+    await waitFor(async () => {
+      expect(await rows()).toEqual([
+        "Notion: From setup",
+        "Slack: From setup",
+        "Figma: In this browser",
+      ]);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "All 4" }));
+    expect(onOpenPart).toHaveBeenCalledWith("ready");
+  });
+
+  it("leaves an AI found here to the band and the AI card", async () => {
+    served.catalog = [figma, chatgpt];
+    served.fromBrowser = [
+      { host: "chatgpt.com", slug: "chatgpt" },
+      { host: "www.figma.com", slug: "figma" },
+    ];
+    served.onThisMac = [{ slug: "chatgpt" }];
+    page();
+    await waitFor(async () => {
+      expect(await rows()).toEqual(["Figma: In this browser"]);
+    });
+  });
+
+  it("shows no section when everything found is set up", async () => {
+    served.apps = [connected(figma), connected(costco), connected(slack)];
+    const { queryClient } = page();
     await waitFor(() => {
       expect(queryClient.getQueryState(["fromBrowser"])?.status).toBe(
         "success",
       );
-    });
-    expect(screen.queryByText("From this browser")).toBeNull();
-  });
-});
-
-describe("AppsHome on this computer", () => {
-  const heading = `On this ${osConventions().computerKind}`;
-  const slack: typeof figma = {
-    ...figma,
-    category: "tasks",
-    domain: "slack.com",
-    name: "Slack",
-    slug: "slack",
-    tagline: "Channels and messages.",
-  };
-  beforeEach(() => {
-    served.apps = [];
-    served.catalog = [figma, slack];
-    served.connect.mockClear();
-    served.fromBrowser = [];
-    served.onThisMac = [
-      { icon: "icon://slack-app", slug: "slack" },
-      { slug: "figma" },
-    ];
-  });
-
-  it("lists the services whose app is installed and not set up, by the app's icon, each opening its page", async () => {
-    served.apps = [
-      {
-        name: "Figma",
-        service: "figma",
-        slug: "figma",
-        status: "connected",
-        type: "mcp",
-      },
-    ];
-    const onOpenApp = vi.fn();
-    renderWithProviders(<AppsHome onOpenApp={onOpenApp} />);
-
-    await screen.findByText(heading);
-    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
-    const row = document
-      .querySelector('img[src="icon://slack-app"]')
-      ?.closest("button");
-    if (!row) {
-      throw new Error("no row drawn with Slack’s own icon");
-    }
-    fireEvent.click(row);
-    expect(onOpenApp).toHaveBeenCalledWith("slack");
-    expect(served.connect).not.toHaveBeenCalled();
-  });
-
-  it("shows no section when every installed app's service is set up", async () => {
-    served.onThisMac = [{ slug: "figma" }];
-    served.apps = [
-      {
-        name: "Figma",
-        service: "figma",
-        slug: "figma",
-        status: "connected",
-        type: "mcp",
-      },
-    ];
-    const { queryClient } = renderWithProviders(
-      <AppsHome onOpenApp={vi.fn()} />,
-    );
-
-    await waitFor(() => {
       expect(queryClient.getQueryState(["onThisMac"])?.status).toBe("success");
     });
-    expect(screen.queryByText(heading)).toBeNull();
-  });
-});
-
-describe("AppsHome services to set up", () => {
-  const slack: typeof figma = {
-    ...figma,
-    category: "tasks",
-    domain: "slack.com",
-    name: "Slack",
-    slug: "slack",
-    tagline: "Channels and messages.",
-  };
-  beforeEach(() => {
-    served.catalog = [figma, slack];
-    served.dropToSetUp.mockClear();
-    served.fromBrowser = [];
-    served.onThisMac = [{ icon: "icon://slack-app", slug: "slack" }];
-    served.toSetUp = ["slack"];
-  });
-  afterEach(() => {
-    served.toSetUp = [];
+    expect(screen.queryByText("Ready to set up")).toBeNull();
   });
 
-  it("lists a service put aside under To set up alone, and leaves its app waiting here out of Your apps", async () => {
-    served.apps = [
-      {
-        neverConnected: true,
-        name: "Slack",
-        service: "slack",
-        slug: "slack",
-        status: "needs-sign-in",
-        type: "web",
-      },
-    ];
-    const onOpenApp = vi.fn();
-    renderWithProviders(<AppsHome onOpenApp={onOpenApp} />);
+  it("opens the service's page from its name, and sets it up from Set up", async () => {
+    served.fromBrowser = [{ host: "www.figma.com", slug: "figma" }];
+    served.onThisMac = [];
+    const { onOpenApp } = page();
+    fireEvent.click(await screen.findByText("In this browser"));
+    expect(onOpenApp).toHaveBeenCalledWith("figma");
+    expect(served.connect).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Set up" }));
+    expect(served.connect).toHaveBeenCalledWith(
+      expect.objectContaining({ slug: "figma" }),
+    );
+  });
 
-    await screen.findByText("To set up");
-    expect(
-      screen.queryByText(`On this ${osConventions().computerKind}`),
-    ).toBeNull();
-    expect(screen.queryByText("Your apps")).toBeNull();
-    // The first is the row; the directory's tile for Slack follows it.
-    const [row] = screen.getAllByRole("button", {
-      name: /Channels and messages/,
+  it("closes a row for good: it leaves at once and main is told which", async () => {
+    page();
+    await waitFor(async () => {
+      expect(await rows()).toHaveLength(3);
     });
-    if (!row) {
-      throw new Error("no row for Slack");
-    }
-    fireEvent.click(row);
-    expect(onOpenApp).toHaveBeenCalledWith("slack");
     fireEvent.click(
       screen.getByRole("button", { name: "Remove Slack from list" }),
     );
-    await waitFor(() => {
-      expect(served.dropToSetUp).toHaveBeenCalled();
+    await waitFor(async () => {
+      expect(await rows()).toEqual([
+        "Figma: In this browser",
+        "Costco: In this browser",
+      ]);
     });
-    expect(served.dropToSetUp.mock.calls[0]?.[0]).toEqual({ service: "slack" });
+    await waitFor(() => {
+      expect(served.closeReady).toHaveBeenCalled();
+    });
+    expect(served.closeReady.mock.calls[0]?.[0]).toEqual({ service: "slack" });
+  });
+
+  it("leaves out what was closed on this computer, unless the person set it aside since", async () => {
+    served.closed = ["slack", "figma"];
+    served.toSetUp = ["figma"];
+    page();
+    await waitFor(async () => {
+      expect(await rows()).toEqual([
+        "Figma: From setup",
+        "Costco: In this browser",
+      ]);
+    });
+  });
+
+  it("lists every one on a page of its own, under where it was found", async () => {
+    served.toSetUp = ["notion"];
+    page("ready");
+    await screen.findByText("In this browser");
+    expect(
+      [...document.querySelectorAll("h1, h2")].map(
+        (heading) => heading.textContent,
+      ),
+    ).toEqual([
+      "Ready to set up",
+      "From setup",
+      onThisComputer,
+      "In this browser",
+    ]);
+    // Each says what it is there, where its heading already says where.
+    expect(screen.getByText("Channels and messages.")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Set up" })).toHaveLength(4);
+  });
+});
+
+describe("AppsHome AI band", () => {
+  const title = "Use ChatGPT, Claude or Grok in Instrument";
+  beforeEach(() => {
+    served.catalog = [figma, chatgpt, claude];
+  });
+
+  it("shows while no plan is connected, and its menu opens the AI's own page", async () => {
+    served.plans = { chatgpt: false, claude: false, grok: false };
+    const { onOpenApp } = page();
+    expect(await screen.findByText(title)).toBeTruthy();
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Set up" }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "ChatGPTPlus, Pro or another paid plan",
+      "ClaudePro, Max or another paid plan",
+    ]);
+    fireEvent.click(items[1]!);
+    expect(onOpenApp).toHaveBeenCalledWith("claude");
+  });
+
+  it.each([
+    ["a plan is connected", { chatgpt: false, claude: true, grok: false }],
+    ["the plans have not answered yet", undefined],
+  ])("is not there when %s", async (_, plans) => {
+    served.plans = plans;
+    page();
+    await screen.findByRole("button", { name: "AI" });
+    expect(screen.queryByText(title)).toBeNull();
+  });
+
+  it("is on the first page alone", async () => {
+    served.plans = { chatgpt: false, claude: false, grok: false };
+    page("ai");
+    await screen.findByRole("heading", { level: 1, name: "AI" });
+    expect(screen.queryByText(title)).toBeNull();
   });
 });

@@ -77,7 +77,8 @@ export type TabLocation =
       title: string;
     }
   | { icon?: string; kind: "app"; name: string; site?: string }
-  | { kind: "apps" }
+  /** The Apps page, at the part of it shown where one is (a category, what is ready to set up), by the name the field reads it by. */
+  | { kind: "apps"; part?: string }
   /**
    * A built-in page of the app, by its name in `SCREENS` (Settings,
    * Memory, Skills, Chats, Activity, the browser's extensions): the part
@@ -126,13 +127,13 @@ export function locationCrumbs(
   { home, volumes = [] }: { home: string; volumes?: Volume[] },
 ): LocationCrumb[] {
   switch (location.kind) {
-    // An app's page is under Apps, which the field's chip says, and Apps
-    // itself is the chip alone.
+    // An app's page is under Apps, which the field's chip says, as a part
+    // of the Apps page is, and Apps itself is the chip alone.
     case "app": {
       return [{ label: location.name }];
     }
     case "apps": {
-      return [];
+      return location.part === undefined ? [] : [{ label: location.part }];
     }
     case "builtin": {
       return location.part === undefined ? [] : [{ label: location.part }];

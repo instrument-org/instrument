@@ -219,6 +219,11 @@ describe("locationCrumbs", () => {
 
   it("gives a chat one part, going nowhere, and Apps and a built-in page's start none past the chip", () => {
     expect(readable({ kind: "apps" })).toMatchInlineSnapshot(`[]`);
+    expect(readable({ kind: "apps", part: "Shopping" })).toMatchInlineSnapshot(`
+      [
+        "Shopping",
+      ]
+    `);
     expect(
       readable({ kind: "builtin", screen: "activity" }),
     ).toMatchInlineSnapshot(`[]`);

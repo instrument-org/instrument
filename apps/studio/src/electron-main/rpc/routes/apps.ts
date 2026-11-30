@@ -22,7 +22,9 @@ import { appOAuthStore } from "@/electron-main/stores/workspace/app-oauth";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
 import {
   noteConnectBannerHost,
+  noteReadyToSetUpClosed,
   readConnectBannerHosts,
+  readReadyToSetUpClosed,
 } from "@/electron-main/stores/workspace/state";
 import { connectBannerEntry } from "@/electron-main/lib/connect-banner";
 import {
@@ -1396,10 +1398,23 @@ const addToSetUp = base
     await addServicesToSetUp(input.services);
   });
 
-/** Takes a service off those put aside to set up later. */
-const dropToSetUp = base
-  .input(z.object({ service: z.string() }))
+/**
+ * The services whose row under Ready to set up the person closed on this
+ * computer, which the Apps page leaves out of what it found here.
+ */
+const readyToSetUpClosed = base
+  .output(z.array(z.string()))
+  .handler(() => readReadyToSetUpClosed());
+
+/**
+ * Closes a service's row under Ready to set up for good: off those put
+ * aside to set up later, and never offered again for being found on this
+ * computer or in its browser.
+ */
+const closeReadyToSetUp = base
+  .input(z.object({ service: z.string().min(1) }))
   .handler(async ({ input }) => {
+    noteReadyToSetUpClosed(input.service);
     await dropServiceToSetUp(input.service);
   });
 
@@ -1424,13 +1439,14 @@ export const apps = {
   connectBannerShown,
   disconnect,
   dismiss,
-  dropToSetUp,
+  closeReadyToSetUp,
   fromBrowser,
   inspect,
   list,
   live,
   markWebSignedIn,
   onThisMac,
+  readyToSetUpClosed,
   read,
   remove,
   setAccount,

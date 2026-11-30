@@ -26,6 +26,7 @@ afterEach(clearKeptState);
 if (!("checkVisibility" in Element.prototype)) {
   Object.defineProperty(Element.prototype, "checkVisibility", {
     configurable: true,
+    writable: true,
     value: () => true,
   });
 }

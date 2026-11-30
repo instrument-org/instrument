@@ -3,7 +3,6 @@ import {
   askedOfBookmark,
   useOpenAddress,
 } from "@/client/bookmarks/open-address";
-import { useBookmarkFolders } from "@/client/bookmarks/folders";
 import { FolderEditor } from "./bookmark-editor";
 import { bookmarksStateAtom } from "@/client/bookmarks/store";
 import {
@@ -52,7 +51,7 @@ import {
   useShowsBookmarksBar,
 } from "./bookmark-menu";
 import {
-  BookmarkNameDialog,
+  RenameFolderDialog,
   FolderChip,
   OtherBookmarksChip,
   OverflowChip,
@@ -137,7 +136,6 @@ function Bar({ bleeds = false, files, onOpen, onVisit }: BarProps) {
   const state = useAtomValue(bookmarksStateAtom);
   const items = barItems(state);
   const others = rootItems(state, OTHER_ROOT);
-  const folders = useBookmarkFolders();
   const bar = useRef<HTMLDivElement>(null);
   const { chip, setOpenFolder } = useOpenFolder();
   // A folder being named in a dialog: a new one, placed after the item whose
@@ -361,16 +359,11 @@ function Bar({ bleeds = false, files, onOpen, onVisit }: BarProps) {
         />
       )}
       {naming?.kind === "rename" && (
-        <BookmarkNameDialog
-          action="Save"
-          name={naming.folder.title}
+        <RenameFolderDialog
+          folder={naming.folder}
           onClose={() => {
             setNaming(undefined);
           }}
-          onCommit={(title) => {
-            folders.rename(naming.folder, title);
-          }}
-          title="Rename folder"
         />
       )}
     </>

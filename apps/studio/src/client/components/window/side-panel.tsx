@@ -1,7 +1,6 @@
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { targetOfAddress } from "@/client/bookmarks/address";
-import { useBookmarkFolders } from "@/client/bookmarks/folders";
 import {
   askedOfBookmark,
   bookmarksToOpen,
@@ -110,7 +109,7 @@ import {
   useExtensionSidePanelOf,
   useExtensionSidePanelPages,
 } from "./extension-side-panel";
-import { BookmarkNameDialog, FolderContextMenu } from "./bookmark-folders";
+import { FolderContextMenu, RenameFolderDialog } from "./bookmark-folders";
 import {
   type OpenAddress,
   BookmarkContextMenu,
@@ -1736,7 +1735,6 @@ function BookmarkTree({
   const state = useAtomValue(bookmarksStateAtom);
   const store = useStore();
   const openAll = useOpenAllBookmarks();
-  const folders = useBookmarkFolders();
   const [isOpen, setOpen] = useState<ReadonlySet<string>>(
     () => new Set(isBarOpenAtFirst ? [BAR_ROW] : []),
   );
@@ -1917,16 +1915,11 @@ function BookmarkTree({
         />
       )}
       {naming?.kind === "rename" && (
-        <BookmarkNameDialog
-          action="Save"
-          name={naming.folder.title}
+        <RenameFolderDialog
+          folder={naming.folder}
           onClose={() => {
             setNaming(undefined);
           }}
-          onCommit={(title) => {
-            folders.rename(naming.folder, title);
-          }}
-          title="Rename folder"
         />
       )}
     </>

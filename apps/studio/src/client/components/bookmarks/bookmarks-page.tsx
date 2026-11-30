@@ -1,7 +1,6 @@
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { targetOfAddress } from "@/client/bookmarks/address";
-import { useBookmarkFolders } from "@/client/bookmarks/folders";
 import {
   bookmarksToOpen,
   useOpenAddress,
@@ -50,7 +49,7 @@ import {
   BookmarkEditor,
   FolderEditor,
 } from "@/client/components/window/bookmark-editor";
-import { BookmarkNameDialog } from "@/client/components/window/bookmark-folders";
+import { RenameFolderDialog } from "@/client/components/window/bookmark-folders";
 import {
   pressBookmark,
   pressRows,
@@ -115,7 +114,6 @@ export function BookmarksPage({
   const store = useStore();
   const state = useAtomValue(bookmarksStateAtom);
   const apply = useSetAtom(applyBookmarkOpsAtom);
-  const folders = useBookmarkFolders();
   const [clip, setClip] = useAtom(clipAtom);
   const [open, setOpen] = useState<ReadonlySet<string>>(
     () => new Set([OTHER_ROOT]),
@@ -648,17 +646,12 @@ export function BookmarksPage({
         />
       )}
       {editing?.kind === "folder" && (
-        <BookmarkNameDialog
-          action="Save"
-          name={editing.folder.title}
+        <RenameFolderDialog
+          folder={editing.folder}
           onClose={() => {
             setEditing(undefined);
             list.current?.focus();
           }}
-          onCommit={(title) => {
-            folders.rename(editing.folder, title);
-          }}
-          title="Rename folder"
         />
       )}
       {editing?.kind === "newFolder" && (

@@ -378,6 +378,28 @@ function DropLine({ isAbove = false }: { isAbove?: boolean }) {
   );
 }
 
+/** Renames a bookmark folder, from the bar, the side panel or the Bookmarks page alike. */
+export function RenameFolderDialog({
+  folder,
+  onClose,
+}: {
+  folder: BookmarkFolder;
+  onClose: () => void;
+}) {
+  const folders = useBookmarkFolders();
+  return (
+    <BookmarkNameDialog
+      action="Save"
+      name={folder.title}
+      onClose={onClose}
+      onCommit={(title) => {
+        folders.rename(folder, title);
+      }}
+      title="Rename folder"
+    />
+  );
+}
+
 /**
  * Naming something of the bookmarks in a dialog: a new folder, a folder on
  * the Bookmarks page, or the folder Bookmark All Tabs makes. An empty or

@@ -184,12 +184,21 @@ The window's side of that is [`keyboard-loan.ts`](../../apps/studio/src/client/l
 
 ## Which page a chord means
 
-A focused `<webview>` swallows renderer keydowns, so the chords that can mean a page (Back, Forward, Reload Page, Print, Zoom In, Zoom Out, Actual Size, and Find) arrive only as native accelerators. The main process passes each on to the app window as pressed, as a `window.command` (zoom from the app window's menu only; every other window's zoom is the app's own), and [`page-chords.ts`](../../apps/studio/src/client/lib/page-chords.ts) in the window decides which page it means, in one place:
+A focused `<webview>` swallows renderer keydowns, so the chords that can mean a page (Back, Forward, Reload Page, Print, Zoom In, Zoom Out, Actual Size, and Find) arrive only as native accelerators. The main process passes each on to the app window as pressed, as a `window.command` (zoom from the app window's menu only; every other window's zoom is the app's own).
+
+In the window, `commandTarget()` in [`keyboard-place.ts`](../../apps/studio/src/client/lib/keyboard-place.ts) decides which surface a command acts on, for Find, Find Next, zoom, Reload, Print, Info, Edit Page and Bookmark This Tab alike. A surface registers what it answers with `answerCommands`. Only a surface that is shown and not on the split side without the keyboard counts, and of those:
+
+- the innermost surface holding the caret, a page holding the keyboard among them;
+- else, with the caret in a dialog, that dialog's;
+- else a surface that answers for its whole side (the page up, the bookmark star, the chat's head);
+- else the one the person was last in, among those inside what holds the caret.
+
+Zoom has no last-visited fallback, so a caret on a list or a chat means the app's zoom. A page tab registers print, reload and zoom for its side (`answerForPage` in [`page-chords.ts`](../../apps/studio/src/client/lib/page-chords.ts)); with a split side marked, Back and Forward mean that side's page. When no surface answers and no side is marked, `page-chords.ts` decides:
 
 - history and zoom mean the page on screen that holds the keyboard, and otherwise the window's own;
 - reload and print mean that page, and otherwise the page the person is looking at.
 
-Find is not a page chord: Cmd+F and Cmd+G go to the search of the innermost surface the keyboard is in, a page holding it among them, else the surface the person was last in ([`find-targets.ts`](../../apps/studio/src/client/lib/find-targets.ts)).
+The window tells main which of these commands the side with the keyboard can act on, as the tabs and the keyboard's side change, and main grays the rest in the menu bar. Find on Files, Settings, History and Bookmarks is their list's filter ([`find-targets.ts`](../../apps/studio/src/client/lib/find-targets.ts)), which has no next match, so Find Next is gray there.
 
 The page the person is looking at is the browser panel registered in [`foreground-browser-registry.ts`](../../apps/studio/src/client/lib/foreground-browser-registry.ts) while its guest is live, its tab is foreground, and no overlay covers it. A guest can be on screen without holding keyboard focus (the common case, since clicking the chat or the URL bar hands focus back to the host), which is why reload and print fall back to it. Focus an agent's own command caused is never consulted: main keeps no record of it for chords.
 

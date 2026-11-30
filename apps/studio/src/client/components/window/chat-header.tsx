@@ -90,9 +90,10 @@ export function ChatHeader({
   const top = usePaneTop();
   const deleteChat = useDeleteChat();
   const head = useRef<HTMLDivElement>(null);
-  useChatBookmarkChord(chat, () => head.current);
+  const bookmarkEditor = useChatBookmarkChord(chat, () => head.current);
   return (
     <>
+      {bookmarkEditor}
       <div
         className={cn(
           "group/head @container/head flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background",

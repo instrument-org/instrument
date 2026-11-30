@@ -118,7 +118,7 @@ it("renames the chat on a click of its title, which drags nothing while renaming
   expect(document.querySelector("[draggable=true]")).toBeNull();
 });
 
-it("bookmarks the chat on ⌘D, once however often it is pressed", async () => {
+it("bookmarks the chat on ⌘D, and opens its bookmark's editor on a second ⌘D", async () => {
   const { store } = await renderHeader();
   const kept = () =>
     store
@@ -129,6 +129,8 @@ it("bookmarks the chat on ⌘D, once however often it is pressed", async () => {
   requestBookmarkTab();
   await expect.poll(kept).toEqual(["Roofer quotes"]);
   requestBookmarkTab();
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await expect
+    .element(page.getByRole("dialog", { name: "Edit bookmark" }))
+    .toBeVisible();
   expect(kept()).toEqual(["Roofer quotes"]);
 });

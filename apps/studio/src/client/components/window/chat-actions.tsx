@@ -29,11 +29,13 @@ import {
   bookmarksStateAtom,
   lastBookmarkFolderAtom,
 } from "@/client/bookmarks/store";
-import { chatAddressOf } from "@instrument-org/shared";
+import { type Bookmarks } from "@/shared/bookmarks";
+import { chatAddressOf, instrumentLinkOf } from "@instrument-org/shared";
 import { answerCommands } from "@/client/lib/keyboard-place";
 import { useAtomValue, useStore } from "jotai";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
+import { BookmarkEditor } from "./bookmark-editor";
 import { type ChatRowPainting, paintChatRow } from "./chat-list-query";
 import { type Chat } from "./chats";
 import { type RowAction } from "./row-shell";
@@ -293,27 +295,24 @@ function removeChatBookmark(store: Store, chat: ChatId) {
 /**
  * The window's Bookmark This Tab (⌘D) on a chat up on the side with the
  * keyboard, answered by the chat's head: bookmarks the chat, with an undo
- * in the toast, as its menu's Bookmark does. A chat already bookmarked says
- * so and offers to remove it.
+ * in the toast, as its menu's Bookmark does. On a chat already bookmarked it
+ * opens the bookmark's editor, as a browser's ⌘D does; the head renders what
+ * this returns.
  */
 export function useChatBookmarkChord(
   chat: Pick<Chat, "id" | "title"> | undefined,
   element: () => Element | null,
 ) {
   const store = useStore();
+  const [editing, setEditing] = useState<string>();
+  const state = useAtomValue(bookmarksStateAtom);
   const press = useEffectEvent(() => {
     if (!chat) {
       return;
     }
-    if (store.get(bookmarkedChatsAtom).has(chat.id)) {
-      toast("Already bookmarked", {
-        action: {
-          label: "Remove",
-          onClick: () => {
-            removeChatBookmark(store, chat.id);
-          },
-        },
-      });
+    const kept = chatBookmarkOf(store.get(bookmarksStateAtom), chat.id);
+    if (kept) {
+      setEditing(kept.id);
       return;
     }
     addChatBookmark(store, chat);
@@ -342,6 +341,25 @@ export function useChatBookmarkChord(
       wholeSide: true,
     });
   }, [hasChat]);
+  const bookmark = state.bookmarks.find(({ id }) => id === editing);
+  return (
+    bookmark && (
+      <BookmarkEditor
+        bookmark={bookmark}
+        onClose={() => {
+          setEditing(undefined);
+        }}
+      />
+    )
+  );
+}
+
+/** The first bookmark of a chat's address, if it is kept. */
+function chatBookmarkOf(state: Bookmarks, chat: ChatId) {
+  return state.bookmarks.find((bookmark) => {
+    const link = instrumentLinkOf(bookmark.url);
+    return link?.kind === "chat" && link.name === chat;
+  });
 }
 
 /**

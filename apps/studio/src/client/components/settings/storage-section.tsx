@@ -290,6 +290,7 @@ function UnrecognizedFolders() {
               onClick={() => {
                 void confirmTrash();
               }}
+              variant="destructive"
             >
               Move to {osConventions().trash}
             </AlertDialogAction>

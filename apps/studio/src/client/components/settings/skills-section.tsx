@@ -374,6 +374,7 @@ function SkillMenu({ skill }: { skill: Skill }) {
                 event.preventDefault();
                 void confirmTrash();
               }}
+              variant="destructive"
             >
               {`Move to ${trashName}`}
             </AlertDialogAction>

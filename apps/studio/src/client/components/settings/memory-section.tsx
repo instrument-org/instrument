@@ -770,7 +770,9 @@ function Memories({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={forgetPicked}>Delete</AlertDialogAction>
+            <AlertDialogAction onClick={forgetPicked} variant="destructive">
+              Delete
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

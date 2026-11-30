@@ -2,7 +2,7 @@
 # The checks scripts/land.sh runs on what a landing changes, from the top of
 # the worktree being landed:
 #
-#   scripts/land-checks.sh preview <target>  # printed before queueing, never enforced
+#   scripts/land-checks.sh preview <target>  # printed before queuing, never enforced
 #   scripts/land-checks.sh all <target>      # what CI would fail on for the change
 #   scripts/land-checks.sh types <target>    # the types alone, after an unrelated move
 #

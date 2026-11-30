@@ -10,7 +10,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 ### A. On Windows, `agent-browser screenshot` writes to a drive or share path without the folder rules
 
-- Status: open
+- Status: fixed
 - Severity: S1
 - Where: [agent-browser.ts:822](/packages/workspace/src/lib/shell-commands/agent-browser.ts#L822), [agent-browser.ts:649](/packages/workspace/src/lib/shell-commands/agent-browser.ts#L649)
 - What: the wrapper decides whether a lone `screenshot` operand is a file with `isScreenshotPath`, which knows `./`, `/` and a lowercase image extension. agent-browser itself (`screenshot_positional_is_path` in its `cli/src/commands.rs`) also takes a drive path (`C:\...`) or a share path (`\\server\...`) as a file on Windows. So `agent-browser screenshot 'C:\Users\me\Documents\report'` passes the wrapper as a selector, skips `unsandboxedOperandRefusal`, and the CLI, outside the sandbox, writes the PNG there over whatever has that name. Probe: the wrapper passed `C:\Users\sam\Desktop\shot`, `...\Shot.PNG` and `\\server\share\shot` through unchanged, and refused `../../Desktop/shot`. The check is from `9360cfd88`; the hole opened when the 0.44 upgrade (`6630c9df8`) brought the CLI's Windows rule in.

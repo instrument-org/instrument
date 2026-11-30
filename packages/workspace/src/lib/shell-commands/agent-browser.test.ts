@@ -2088,4 +2088,37 @@ describe("agent-browser file operands spelled as the host spells them", () => {
       error: expect.stringContaining("/c/Users/other/shot.png"),
     });
   });
+
+  it.each([
+    String.raw`C:\Users\other\shot`,
+    String.raw`C:\Users\other\Shot.PNG`,
+    "C:/Users/other/shot",
+    String.raw`\\server\share\shot`,
+  ])(
+    "refuses screenshot's only operand %s as the file it names",
+    async (named) => {
+      const result = await resolveAgentBrowserPathArgs(
+        ["screenshot", named],
+        { cwd: "/c/Users/sam/chat/work", fs },
+        layout,
+      );
+
+      expect(result).toMatchObject({
+        error: expect.stringContaining("Permission denied"),
+      });
+    },
+  );
+
+  it.each(["a:hover", String.raw`\\31 23`, String.raw`a\b`])(
+    "passes screenshot's only operand %s as a selector",
+    async (selector) => {
+      expect(
+        await resolveAgentBrowserPathArgs(
+          ["screenshot", selector],
+          { cwd: "/c/Users/sam/chat/work", fs },
+          layout,
+        ),
+      ).toEqual({ args: ["screenshot", selector] });
+    },
+  );
 });

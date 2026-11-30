@@ -402,12 +402,28 @@ describe("a strip that scrolls", () => {
     );
     const whole = tab("t0").getBoundingClientRect().width;
 
+    // The motion is asked for only until its length has passed, which on a
+    // slow machine is before the rerender returns, so it is watched for as
+    // the tab is drawn rather than looked for after.
+    let hasArrived = false;
+    const watch = new MutationObserver(() => {
+      hasArrived ||= !!document
+        .querySelector('[data-tab-key="t2"]')
+        ?.classList.contains("pane-tab-arriving");
+    });
+    watch.observe(document.body, {
+      attributeFilter: ["class"],
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
     await screen.rerender(
       <Scrolling selectedKey="t0" shown={many.slice(0, 3)} />,
     );
+    watch.disconnect();
     // The setup cuts CSS motion to nothing, so what is seen is the motion
     // being asked for and where it lands.
-    expect(tab("t2").classList).toContain("pane-tab-arriving");
+    expect(hasArrived).toBe(true);
     await expect
       .poll(() => tab("t2").getBoundingClientRect().width)
       .toBe(whole);

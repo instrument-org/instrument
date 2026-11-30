@@ -82,6 +82,31 @@ export function clickOpensOfTarget(target: OpenTarget): ClickOpens {
   return target.kind === "path" ? "inApp" : clickOpensOf(target.href);
 }
 
+/**
+ * The tab a side panel pick of something at `href` (none for a site) opens
+ * across from, by the rule for plain clicks (`clickPlaceOf`): the panel
+ * belongs to the tab up on the side with the keyboard, so a pick in it is a
+ * plain click there. Undefined for a pick that opens in that tab's place,
+ * and for a chat, whose row brings up where the chat is open instead.
+ */
+export function panelPickBeside(
+  layout: GroupLayout,
+  href: string | undefined,
+): string | undefined {
+  if (href !== undefined && matchScreen(href).kind === "chat") {
+    return undefined;
+  }
+  const side = layout.sides[layout.focused];
+  const tab = side?.tabs.find((entry) => entry.id === side.up);
+  return tab !== undefined &&
+    clickPlaceOf(
+      pageTypeOf(tab),
+      href === undefined ? "web" : clickOpensOf(href),
+    ) === "across"
+    ? tab.id
+    : undefined;
+}
+
 /** What a tab shows (`PageType`). */
 export function pageTypeOf(tab: WindowTab): PageType {
   if (tab.kind === "page") {

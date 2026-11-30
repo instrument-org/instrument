@@ -174,7 +174,7 @@ import {
 } from "./side-panel-state";
 import { useGroupTab } from "./group-tab";
 import { useWindowTabs } from "./window-tabs";
-import { isChatTab } from "./tab-model";
+import { panelPickBeside } from "./beside-chat";
 import { useProjectShift } from "./use-project-shift";
 import { PickList } from "./pick-list";
 import { projectColor } from "./project-colors";
@@ -184,7 +184,7 @@ import { projectTint } from "./project-tint";
 import { NoSearchResults, SearchField } from "./search-field";
 import { useShell } from "./shell-context";
 import { useMinuteClock } from "./use-minute-clock";
-import { chatHref, matchScreen, newChatHref } from "./window-href";
+import { chatHref, newChatHref } from "./window-href";
 
 /** How many chats the panel lists before All chats, newest first. */
 const RECENT_CHATS_SHOWN = 4;
@@ -445,15 +445,11 @@ export function SidePanel({
   const { setOpen, keepForPick } = useSidePanel(group);
   const appWindow = useWindow();
   const windowTabs = useWindowTabs();
-  // Whether a click on something at `href` (none for a site) opens beside
-  // the chat the group shows alone rather than in its place.
-  const opensBesideChat = (href: string | undefined) => {
-    if (href !== undefined && matchScreen(href).kind === "chat") {
-      return false;
-    }
-    const [only, other] = windowTabs.layoutOf(group).sides;
-    const up = only?.tabs.find((tab) => tab.id === only.up);
-    return other === undefined && up !== undefined && isChatTab(up);
+  // A pick across from the panel's tab, where the rule for plain clicks
+  // says (`panelPickBeside`); undefined for one in its own place.
+  const besideOf = (href: string | undefined) => {
+    const beside = panelPickBeside(windowTabs.layoutOf(group), href);
+    return beside === undefined ? undefined : { beside };
   };
   const openAddress = useOpenAddress({
     loadHere: (url) => {
@@ -476,15 +472,12 @@ export function SidePanel({
       target === undefined || target.kind === "page"
         ? undefined
         : hrefOfTarget(target);
-    openAddress(
-      address,
-      asked ??
-        (target && opensBesideChat(href) ? { into: "split" } : undefined),
-    );
+    openAddress(address, asked ?? (target && besideOf(href)));
   };
   const openScreen: OpenAddress = (href, asked) => {
-    if (asked === undefined && opensBesideChat(href)) {
-      appWindow.openScreen(href, { into: "split" });
+    const beside = asked === undefined ? besideOf(href) : undefined;
+    if (beside) {
+      appWindow.openScreen(href, beside);
     } else if (asked === undefined) {
       keepForPick();
       onVisit(href);

@@ -11,6 +11,7 @@ import {
   handOverBesideChat,
   openBesideChat,
   pageTypeOf,
+  panelPickBeside,
   previousOpenedIn,
 } from "./beside-chat";
 import { groupLayoutOf, type WindowTabs } from "./tab-model";
@@ -683,6 +684,45 @@ describe("where a plain click on each surface opens", () => {
     ["a built-in page", screenAt("/settings"), "builtIn"],
   ])("reads %s", (_label, tab, type) => {
     expect(pageTypeOf(tab)).toBe(type);
+  });
+});
+
+describe("a side panel pick", () => {
+  const SITE = undefined;
+  const FOLDER = folderHref("/Users/mac-user/Downloads");
+  it.each<[string, WindowTabs, string | undefined, string | undefined]>([
+    [
+      "over a chat alone opens across",
+      windowOf([chatTab], "chat"),
+      SITE,
+      "chat",
+    ],
+    [
+      "over a chat in a split opens across",
+      windowOf([chatTab, onRight(page("doc", 1))], "chat", "doc"),
+      FOLDER,
+      "chat",
+    ],
+    [
+      "over a page across from a chat opens in its place",
+      windowOf([chatTab, onRight(page("doc", 1))], "doc", "chat"),
+      SITE,
+      undefined,
+    ],
+    [
+      "of a chat brings up where it is open",
+      windowOf([chatTab], "chat"),
+      chatHref(CHAT),
+      undefined,
+    ],
+    [
+      "over a built-in page opens in its place",
+      windowOf([screenAt("/help")], "screen"),
+      FOLDER,
+      undefined,
+    ],
+  ])("%s", (_label, state, href, beside) => {
+    expect(panelPickBeside(groupLayoutOf(state, G), href)).toBe(beside);
   });
 });
 

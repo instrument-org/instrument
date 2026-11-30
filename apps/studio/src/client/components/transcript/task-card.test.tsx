@@ -245,17 +245,17 @@ describe("TaskCardRow as a link to its task", () => {
   it("raises a link's menu over a card in a chat", () => {
     expect(card(ChatIdSchema.parse("pricing-chat")).rows)
       .toMatchInlineSnapshot(`
-      [
-        "Open",
-        "Open in Split",
-        "Open in New Tab",
-        "Open in New Tab Group",
-        "Open in New Window",
-        "—",
-        "Add to Bookmarks",
-        "Copy Link",
-      ]
-    `);
+        [
+          "Open",
+          "Open in New Tab",
+          "Open in New Window",
+          "Open in Split",
+          "Open in New Tab Group",
+          "—",
+          "Add to Bookmarks",
+          "Copy Link",
+        ]
+      `);
   });
 
   it("opens the task's page in a tab behind on a Command-click", () => {

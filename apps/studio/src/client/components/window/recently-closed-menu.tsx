@@ -19,7 +19,7 @@ import { SCREENS } from "@/shared/instrument-screens";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { useAtomValue } from "jotai";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { appTabsAtom } from "./app-tabs";
 import { useAppsBySlug } from "./apps-by-slug";
@@ -129,28 +129,14 @@ export function RecentlyClosedMenu() {
 }
 
 /**
- * The sidebar's History button: a press opens the tab groups closed lately
- * over the sidebar, newest first, each as the sidebar's row showed it as it
- * closed, and a pick brings that group back up. Over them, the groups the
- * workspace's other computers have open, a pick opening a copy here. ⌘Y opens History's page
- * itself, as the popover's last row does.
+ * The sidebar's History button: a press opens `HistoryPopover` up from the
+ * sidebar's foot. ⌘Y opens History's page itself, as the popover's last row
+ * does.
  */
 export function HistoryButton() {
-  const shell = useShell();
   const [isOpen, setOpen] = useState(false);
-  const hasPicked = useRef(false);
-  const closed = closedGroupsOf(useAtomValue(appTabsAtom).recentlyClosed).slice(
-    0,
-    MOST_LISTED,
-  );
-  const elsewhere = useTabGroupsOnOtherComputers(isOpen);
-  const pick = (run: () => void) => {
-    hasPicked.current = true;
-    setOpen(false);
-    run();
-  };
   return (
-    <Popover onOpenChange={setOpen} open={isOpen}>
+    <HistoryPopover isOpen={isOpen} onOpenChange={setOpen} side="top">
       <ToolbarTooltip chord="showActivity" label={SCREENS.activity.title}>
         <PopoverTrigger asChild>
           <button
@@ -163,8 +149,46 @@ export function HistoryButton() {
         </PopoverTrigger>
       </ToolbarTooltip>
       <SidebarPopoverAnchor side="top" />
+    </HistoryPopover>
+  );
+}
+
+/**
+ * The tab groups closed lately, over the sidebar, newest first, each as the
+ * sidebar's row showed it as it closed, and a pick brings that group back
+ * up. Over them, the groups the workspace's other computers have open, a
+ * pick opening a copy here; under them, a row opening History's page.
+ * `children` are what it opens from: a trigger or an anchor as wide as the
+ * sidebar's rows, which the popover takes the width of.
+ */
+export function HistoryPopover({
+  children,
+  isOpen,
+  onOpenChange,
+  side,
+}: {
+  children: ReactNode;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  side: "bottom" | "top";
+}) {
+  const shell = useShell();
+  const hasPicked = useRef(false);
+  const closed = closedGroupsOf(useAtomValue(appTabsAtom).recentlyClosed).slice(
+    0,
+    MOST_LISTED,
+  );
+  const elsewhere = useTabGroupsOnOtherComputers(isOpen);
+  const pick = (run: () => void) => {
+    hasPicked.current = true;
+    onOpenChange(false);
+    run();
+  };
+  return (
+    <Popover onOpenChange={onOpenChange} open={isOpen}>
+      {children}
       {/* As wide as the sidebar's rows and in line with them, on the sidebar's own
-          ground, so it reads as the sidebar's list growing up from its foot. */}
+          ground, so it reads as the sidebar's list growing from where it opened. */}
       <PopoverContent
         align="start"
         aria-label="Recently Closed"
@@ -173,7 +197,7 @@ export function HistoryButton() {
         onCloseAutoFocus={(event) => {
           focusHomeAfterPick(event, hasPicked);
         }}
-        side="top"
+        side={side}
         sideOffset={6}
         style={{ width: SIDEBAR_POPOVER_WIDTH }}
       >

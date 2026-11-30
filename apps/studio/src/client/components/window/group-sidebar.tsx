@@ -31,7 +31,8 @@ import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { ChordHint } from "./chord-hint";
-import { HistoryButton } from "./recently-closed-menu";
+import { HistoryButton, HistoryPopover } from "./recently-closed-menu";
+import { PopoverAnchor } from "@/client/components/ui/popover";
 import {
   groupChordLabel,
   groupChordNumbers,
@@ -781,20 +782,37 @@ function ListDropLine({
   );
 }
 
-/** New, under which a tab held over it stands as a group of its own. */
+/**
+ * New, under which a tab held over it stands as a group of its own. A right
+ * click opens History's popover under it, as a right click on a strip's plus
+ * lists the tabs closed lately.
+ */
 function NewRow({ onNew }: { onNew: () => void }) {
+  const [isHistoryOpen, setHistoryOpen] = useState(false);
   return (
-    <button
-      className="flex h-9 w-full shrink-0 items-center gap-2 rounded-lg px-2.5 text-[13px] font-medium text-foreground/70 hover:bg-foreground/5 hover:text-foreground"
-      onClick={onNew}
-      type="button"
+    <HistoryPopover
+      isOpen={isHistoryOpen}
+      onOpenChange={setHistoryOpen}
+      side="bottom"
     >
-      <PlusIcon className="size-4" />
-      <span className="flex-1 text-left">New</span>
-      <SoftKey>
-        {formatAcceleratorText(WINDOW_SHORTCUTS.newChat.accelerator)}
-      </SoftKey>
-    </button>
+      <PopoverAnchor asChild>
+        <button
+          className="flex h-9 w-full shrink-0 items-center gap-2 rounded-lg px-2.5 text-[13px] font-medium text-foreground/70 hover:bg-foreground/5 hover:text-foreground"
+          onClick={onNew}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setHistoryOpen(true);
+          }}
+          type="button"
+        >
+          <PlusIcon className="size-4" />
+          <span className="flex-1 text-left">New</span>
+          <SoftKey>
+            {formatAcceleratorText(WINDOW_SHORTCUTS.newChat.accelerator)}
+          </SoftKey>
+        </button>
+      </PopoverAnchor>
+    </HistoryPopover>
   );
 }
 

@@ -46,6 +46,8 @@ import {
   distinct,
   liveRead,
 } from "@instrument-org/workspace/electron";
+import { noteCommandsAnswered as noteAnswered } from "@/electron-main/menus/surface-answers";
+import { SURFACE_COMMANDS } from "@/shared/surface-commands";
 import { Menu } from "electron";
 import { z } from "zod";
 
@@ -241,6 +243,13 @@ const phoneChatListed = base
     notePhoneChatListed(input.chat);
   });
 
+/** What something on the calling window's side with the keyboard answers, for the menu bar to gray the rest. */
+const noteCommandsAnswered = base
+  .input(z.object({ answered: z.array(z.enum(SURFACE_COMMANDS)) }))
+  .handler(({ context, input }) => {
+    noteAnswered(context.webContentsId, input.answered);
+  });
+
 /** Whether this window is the one to clear what the launch left over. */
 const takeLaunchSweep = base
   .output(z.boolean())
@@ -379,6 +388,7 @@ export const window = {
   live: { others, tabGroupsElsewhere },
   mergeAll,
   moveTab,
+  noteCommandsAnswered,
   noteDrawn,
   noteTabCarry,
   openLink,

@@ -1,4 +1,8 @@
 import {
+  SURFACE_COMMANDS,
+  type SurfaceCommand,
+} from "@/shared/surface-commands";
+import {
   type BrowserTargetId,
   browserTargetOf,
 } from "@instrument-org/workspace/client";
@@ -189,19 +193,6 @@ export type CommandAnswers = {
   zoom?: (chord: ZoomChord) => void;
 };
 
-export type SurfaceCommand = keyof CommandAnswers;
-
-export const SURFACE_COMMANDS = [
-  "bookmarkTab",
-  "editPage",
-  "fileInfo",
-  "findAgain",
-  "findInPage",
-  "printPage",
-  "reloadPage",
-  "zoom",
-] as const satisfies readonly SurfaceCommand[];
-
 /** A surface that answers some of the commands, by the element it is drawn as. */
 export type CommandSurface = {
   answers: CommandAnswers;
@@ -263,10 +254,14 @@ export function commandTarget(
 
 /** The commands some surface in reach answers, wherever the caret is, for the menu bar to gray the rest. */
 export function commandsAnswered(): SurfaceCommand[] {
-  return SURFACE_COMMANDS.filter((command) => eligible(command).length > 0);
+  // Opacity left out: a screen fading in as the tab comes up is asked about
+  // once, mid-fade.
+  return SURFACE_COMMANDS.filter(
+    (command) => eligible(command, { opacity: false }).length > 0,
+  );
 }
 
-function eligible(command: SurfaceCommand) {
+function eligible(command: SurfaceCommand, { opacity = true } = {}) {
   const anySideHasKeyboard = keyboardSide() !== null;
   return surfaces.flatMap(({ stamp, surface }) => {
     const element = surface.element();
@@ -274,7 +269,7 @@ function eligible(command: SurfaceCommand) {
       surface.answers[command] !== undefined &&
       !(anySideHasKeyboard && isOnSideWithoutKeyboard(element)) &&
       // Drawn, and not under something that put it out of reach.
-      isShown(element, { opacity: true })
+      isShown(element, { opacity })
       ? [
           {
             element,

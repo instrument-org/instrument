@@ -400,6 +400,8 @@ export function runGuestTabSwitchChord(
 export interface WindowMenuActions {
   canMerge: boolean;
   canReopenClosed: boolean;
+  /** Whether the focused window has something to act on for a chord's item (`isMenuItemAnswered`); the rest are gray. */
+  isAnswered: (id: WindowShortcutId | undefined) => boolean;
   mergeAll: () => void;
   openNew: () => void;
   /** A new window, with a new tab group up in it. */
@@ -643,6 +645,7 @@ function menuItem(
       }
     },
     label,
+    ...(windows.isAnswered(id) ? {} : { enabled: false }),
     ...(visible === false ? { visible } : symbol ? menuSymbol(symbol) : {}),
   };
 }

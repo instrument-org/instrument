@@ -5,6 +5,7 @@ import {
   askWindow,
   canMergeWindows,
   canReopenClosedAppWindow,
+  getAppWindow,
   isAppWindow,
   mergeAllWindows,
   openNewAppWindow,
@@ -19,6 +20,7 @@ import {
 
 import { createAppWindowMenu } from "./app-window";
 import { createOtherWindowMenu } from "./other-window";
+import { isMenuItemAnswered, onCommandsAnswered } from "./surface-answers";
 import { setMenuUpdateReady } from "./utils";
 
 export function createApplicationMenu(): void {
@@ -41,6 +43,15 @@ export function createApplicationMenu(): void {
 
   void publisher.subscribe("setup.updated", () => {
     updateApplicationMenu();
+  });
+
+  // Find, Print, Info and the rest gray out where the focused window's side
+  // with the keyboard has nothing to act on.
+  onCommandsAnswered((webContentsId) => {
+    const window = BrowserWindow.getFocusedWindow() ?? getAppWindow();
+    if (window?.webContents.id === webContentsId) {
+      updateApplicationMenu();
+    }
   });
 
   // Only when what it offers changes: a window's title changes as its tabs do.
@@ -86,6 +97,10 @@ function updateApplicationMenu(): void {
       : createAppWindowMenu({
           canMerge: canMergeWindows(),
           canReopenClosed: canReopenClosedAppWindow(),
+          // The window in front when none is focused, as one held off
+          // screen is: its items show what it would act on.
+          isAnswered: (id) =>
+            isMenuItemAnswered(focusedWindow ?? getAppWindow(), id),
           mergeAll: mergeAllWindows,
           openNew: openNewAppWindow,
           openNewWithChat: () => {

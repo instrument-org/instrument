@@ -44,6 +44,7 @@ const PLATFORM = process.platform;
 const NO_WINDOW_ACTIONS = {
   canMerge: false,
   canReopenClosed: false,
+  isAnswered: () => true,
   mergeAll: () => {},
   openNew: () => {},
   openNewWithChat: () => {},
@@ -235,6 +236,49 @@ describe("Info", () => {
       });
     },
   );
+});
+
+describe("the items acting on the tab up", () => {
+  it("are gray where the side with the keyboard has nothing to act on", async () => {
+    vi.resetModules();
+    const { createAppWindowMenu } = await import("./app-window");
+    const { isMenuItemAnswered, noteCommandsAnswered } =
+      await import("./surface-answers");
+    const window = { isDestroyed: () => false, webContents: { id: 9 } };
+    const grayed = () =>
+      createAppWindowMenu({
+        ...NO_WINDOW_ACTIONS,
+        isAnswered: (id) => isMenuItemAnswered(window, id),
+      })
+        .flatMap((menu) => (Array.isArray(menu.submenu) ? menu.submenu : []))
+        .filter((item) => item.enabled === false && item.visible !== false)
+        .map((item) => item.label)
+        // Gray by what the windows offer, not by the tab up.
+        .filter((label) => label !== "Reopen Closed Window");
+    // Nothing said yet: every item stays enabled.
+    expect(grayed()).toEqual([]);
+    // A chat: find, find again, reload and its bookmark.
+    noteCommandsAnswered(9, [
+      "bookmarkTab",
+      "findAgain",
+      "findInPage",
+      "reloadPage",
+      "zoom",
+    ]);
+    expect(grayed().toSorted()).toEqual(["Edit Page", "Info", "Print…"]);
+    // A new tab: nothing but the app's zoom.
+    noteCommandsAnswered(9, ["zoom"]);
+    expect(grayed().toSorted()).toEqual([
+      "Bookmark This Tab…",
+      "Edit Page",
+      "Find",
+      "Find Next",
+      "Find Previous",
+      "Info",
+      "Print…",
+      "Reload Page",
+    ]);
+  });
 });
 
 describe("a window chord from the menu", () => {

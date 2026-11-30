@@ -1,4 +1,5 @@
 import { noteAppWindowClosed } from "@/electron-main/windows/tab-groups-file";
+import { forgetCommandsAnswered } from "@/electron-main/menus/surface-answers";
 import {
   BOOT_MARK_CHANNEL,
   BOOT_MARKS,
@@ -205,6 +206,8 @@ function stopListening(webContentsId: number) {
   }
   listening.delete(webContentsId);
   phoneChatGroups.stopped(webContentsId);
+  // Said again by the page that listens next.
+  forgetCommandsAnswered(webContentsId);
   if (listening.size === 0) {
     asks.stopTaking();
   }

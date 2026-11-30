@@ -50,6 +50,7 @@ async function macMenuBar() {
     return createAppWindowMenu({
       canMerge: true,
       canReopenClosed: true,
+      isAnswered: () => true,
       mergeAll: () => {},
       openNew: () => {},
       openNewWithChat: () => {},

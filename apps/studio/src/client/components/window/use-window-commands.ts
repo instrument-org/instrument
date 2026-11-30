@@ -30,7 +30,11 @@ import {
   openFindForKeyboard,
 } from "@/client/lib/find-targets";
 import { stepForKeyboard, stepSurfaceAt } from "@/client/lib/history-surfaces";
-import { commandTarget } from "@/client/lib/keyboard-place";
+import {
+  commandsAnswered,
+  commandTarget,
+  onAnswersChange,
+} from "@/client/lib/keyboard-place";
 import { runPageChord } from "@/client/lib/page-chords";
 import { isBackspaceBackPress } from "@/client/components/extend/file-system-keys";
 import { commandKeyHeld, currentOs, isLinux } from "@/client/lib/utils";
@@ -588,6 +592,20 @@ export function useWindowCommands(
       window.removeEventListener("mouseup", onMouseUp, { capture: true });
       window.removeEventListener("auxclick", swallow, { capture: true });
     };
+  }, []);
+  // The menu bar grays Find, Print, Info and the rest where nothing on the
+  // side with the keyboard acts on them: said whenever that may have
+  // changed (a tab or side coming up, a surface mounting), never per key.
+  useEffect(() => {
+    let said = "";
+    return onAnswersChange(() => {
+      const answered = commandsAnswered();
+      const now = answered.join(",");
+      if (now !== said) {
+        said = now;
+        void safe(rpcClient.window.noteCommandsAnswered.call({ answered }));
+      }
+    });
   }, []);
   // What links and files from outside asked for while this window was
   // opening: the command stream could not carry them to a renderer not yet

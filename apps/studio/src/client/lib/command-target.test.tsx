@@ -1,3 +1,7 @@
+import {
+  SURFACE_COMMANDS,
+  type SurfaceCommand,
+} from "@/shared/surface-commands";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -5,8 +9,6 @@ import {
   type CommandAnswers,
   commandsAnswered,
   commandTarget,
-  SURFACE_COMMANDS,
-  type SurfaceCommand,
 } from "./keyboard-place";
 
 /**

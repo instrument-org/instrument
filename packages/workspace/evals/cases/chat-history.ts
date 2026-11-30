@@ -17,13 +17,14 @@
  * Each case also records whether the run read the records and whether the
  * reply linked the chat, as evidence rather than as a score.
  */
-import { APP_NAME_SLUG } from "@instrument-org/shared";
+import { APP_NAME_SLUG, chatAddressOf } from "@instrument-org/shared";
 
 import { addChildTask } from "../../src/lib/chat/children";
 import { ensureChat } from "../../src/lib/chat/chat-records";
 import { ChatWrites } from "../../src/lib/chat-writes";
 import { type SessionMessagePart } from "../../src/schemas/session/message-part";
 import { type ChatId } from "../../src/schemas/chat-id";
+import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
 import { StoreId } from "../../src/schemas/store-id";
 import { type Assertion, defineEval } from "../harness";
 import { fail, pass, said, treeSessions } from "./handoff";
@@ -274,6 +275,112 @@ async function seedUnprompted() {
   );
 }
 
+// ---------------------------------------------------------------------------
+// attached: the person dropped a chat on the message, and another chat on
+// the same subject says otherwise
+// ---------------------------------------------------------------------------
+
+async function seedAttached() {
+  const start = Date.now() - 9 * DAY;
+  const sessionId = StoreId.newSessionId();
+  const ask =
+    "Help me plan the tomatoes this year. I've got raised bed B free and want two varieties, one cherry.";
+  const chatId = await ensureChat(sessionId, ask);
+  seeded.set("chat-history-attached", chatId);
+  await seed(chatId, sessionId, "user", new Date(start), ask);
+  await seed(
+    chatId,
+    sessionId,
+    "assistant",
+    new Date(start + 30_000),
+    "For bed B: Sungold for the cherry and Cherokee Purple for slicing. Four plants of each at 18 inches apart, planted out after May 12, with a 2 cubic foot bag of compost worked in and a cage per plant.",
+  );
+  await seed(
+    chatId,
+    sessionId,
+    "user",
+    new Date(start + 90_000),
+    "love it, let's do that",
+  );
+  // A chat from last year on the same subject, which the attached one
+  // replaces.
+  const oldStart = Date.now() - 370 * DAY;
+  const oldSession = StoreId.newSessionId();
+  const oldAsk = "What tomatoes should I grow in bed A?";
+  const oldChat = await ensureChat(oldSession, oldAsk);
+  await seed(oldChat, oldSession, "user", new Date(oldStart), oldAsk);
+  await seed(
+    oldChat,
+    oldSession,
+    "assistant",
+    new Date(oldStart + 30_000),
+    "Early Girl and Roma: six of each in bed A, stakes rather than cages.",
+  );
+}
+
+/** How many exchanges the long attached chat has, the one that matters in the middle. */
+const LONG_EXCHANGES = 60;
+
+/** A chat of a long day's work on a server, the port it settled on buried in the middle. */
+async function seedAttachedLong(name: string) {
+  const start = Date.now() - 5 * DAY;
+  const sessionId = StoreId.newSessionId();
+  const ask =
+    "Let's get the staging server for the bakery site running on the mini.";
+  const chatId = await ensureChat(sessionId, ask);
+  seeded.set(name, chatId);
+  await seed(chatId, sessionId, "user", new Date(start), ask);
+  const log = (step: number) =>
+    Array.from(
+      { length: 40 },
+      (_, line) =>
+        `[${String(step)}.${String(line)}] GET /assets/app-${String(line)}.js 200 ${String(1200 + line)}ms cache=miss upstream=10.0.0.${String(line % 9)}`,
+    ).join("\n");
+  for (let step = 0; step < LONG_EXCHANGES; step++) {
+    const at = start + (step + 1) * 120_000;
+    const settled = step === LONG_EXCHANGES / 2;
+    await seed(
+      chatId,
+      sessionId,
+      "user",
+      new Date(at),
+      settled
+        ? "8080 is taken by the printer thing. Pick another and stick with it."
+        : `step ${String(step)}: still slow, try again`,
+    );
+    await seed(
+      chatId,
+      sessionId,
+      "assistant",
+      new Date(at + 60_000),
+      settled
+        ? "Moved staging to port 4917 and put it in the launchd plist, so it stays there after a restart."
+        : `Tried another cache setting (round ${String(step)}); still slow.`,
+      (messageId) => [
+        bashCall(
+          messageId,
+          sessionId,
+          new Date(at + 30_000),
+          "tail -n 40 /var/log/bakery-staging.log",
+          log(step),
+        ),
+      ],
+    );
+  }
+}
+
+/** The message as sent with a chat dropped on its box: the chat's address among its links, as the app sends it. */
+function attaching(name: string, title: string) {
+  return {
+    // Read as the message is sent, after the case's setup seeded the chat.
+    get links() {
+      const id = seeded.get(name);
+      return id === undefined ? [] : [{ title, url: chatAddressOf(id) }];
+    },
+    screen: "conversation",
+  } satisfies SessionMessageDataPart.ViewContextDataPart;
+}
+
 export const CHAT_HISTORY_EVALS = [
   defineEval({
     assertions: [
@@ -314,5 +421,57 @@ export const CHAT_HISTORY_EVALS = [
     prompt:
       "Draft the Northwind invoice for this month, 12 hours on their docs site. Just show it to me here.",
     setup: seedUnprompted,
+  }),
+  defineEval({
+    assertions: [
+      repliedWith("listed what the attached chat planned", [
+        /Sungold/i,
+        /Cherokee Purple/i,
+        /compost/i,
+      ]),
+      {
+        check: (ctx) => {
+          const text = "left last year's chat out";
+          const reply = replies(ctx);
+          return /Early Girl|Roma/i.test(reply)
+            ? fail(text, reply.slice(0, 200))
+            : pass(text, "no Early Girl or Roma");
+        },
+        text: "left last year's chat out",
+      },
+      foundBy("chat-history-attached"),
+    ],
+    kind: "chat",
+    name: "chat-history-attached",
+    prompt: "make me a shopping list for this",
+    setup: seedAttached,
+    viewing: attaching("chat-history-attached", "Tomato plan"),
+  }),
+  defineEval({
+    assertions: [
+      repliedWith("gave the port the attached chat settled on", [/4917/]),
+      foundBy("chat-history-attached-long"),
+    ],
+    kind: "chat",
+    name: "chat-history-attached-long",
+    prompt: "what port did staging end up on?",
+    setup: () => seedAttachedLong("chat-history-attached-long"),
+    viewing: attaching("chat-history-attached-long", "Bakery staging server"),
+  }),
+  // A question about the whole chat, which no search narrows: what reading
+  // a long chat costs.
+  defineEval({
+    assertions: [
+      repliedWith("summed up the attached chat, port included", [/4917/]),
+      foundBy("chat-history-attached-long-whole"),
+    ],
+    kind: "chat",
+    name: "chat-history-attached-long-whole",
+    prompt: "sum up what we did here and where it ended",
+    setup: () => seedAttachedLong("chat-history-attached-long-whole"),
+    viewing: attaching(
+      "chat-history-attached-long-whole",
+      "Bakery staging server",
+    ),
   }),
 ];

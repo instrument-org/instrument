@@ -451,12 +451,12 @@ describe("the command menu's tab groups", () => {
     await screen.findByRole("button", { name: "Suite plans" });
     expect(listed().slice(0, 6)).toMatchInlineSnapshot(`
       [
+        "# Currently open",
         "Suite plans",
         "# Recent chats",
         "All chats",
         "# This tab",
         "New Tab in Split",
-        "New Tab Group",
       ]
     `);
   });
@@ -482,6 +482,7 @@ describe("the command menu's tab groups", () => {
     expect(rows.slice(0, rows.indexOf("# Recent chats")))
       .toMatchInlineSnapshot(`
         [
+          "# Currently open",
           "Suite plans",
           "Page g1",
           "Page g2",

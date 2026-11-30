@@ -1013,7 +1013,7 @@ export function useCommandMenuRows({
               .filter((row) => row.entry.group !== frontTab?.group)
               .slice(0, GROUPS_SHOWN)
               .map((row) => groupItem(row, `group:${row.entry.group}`)),
-            label: "",
+            label: "Currently open",
           },
           {
             // In the chat list's order, less the ones the groups over them

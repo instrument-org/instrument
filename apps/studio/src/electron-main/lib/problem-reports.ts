@@ -546,7 +546,7 @@ export async function sendReport(
     });
   } catch (error) {
     // Chromium's failures read as `net::ERR_INTERNET_DISCONNECTED` and the like.
-    throw new Error("Error sending. Check your connection and try again.", {
+    throw new Error("Check your connection and try again.", {
       cause: error,
     });
   }

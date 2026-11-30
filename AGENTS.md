@@ -37,7 +37,7 @@ In this order:
 
 - **Cut what the screen already says.** A title or button that explains itself needs no description, and a true clause that changes nothing ("then comes right back here") goes.
 - **Use the familiar phrase**: what macOS, Chrome or ChatGPT say for the same thing, or what the app's own sibling message says.
-- **State what happened or what the person can do.** A status or an error can be a fragment or passive: "Thanks! Feedback submitted.", "Error sending your feedback", "Icon updated". A description is a full sentence.
+- **State what happened or what the person can do.** A status or an error can be a fragment or passive: "Thanks! Feedback sent.", "Couldn't send feedback", "Icon updated". A description is a full sentence.
 - **Trust the reader with the ordinary word**: "Scale the app" over "Make the app larger or smaller". Data is stored, and a folder the app won't open is protected.
 - **Keep the app a tool.** It has no "we" or "us" and doesn't keep, want or hear, and a thing has no possessions ("model limits" over "the model's limit"). The people behind it are "the Instrument team".
 - **Echo the button.** A line beside Send again says "try sending again", and a link to Send feedback says "send feedback".

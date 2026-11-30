@@ -386,7 +386,7 @@ describe("problem reports", () => {
         surface: "rail",
         title: "The list jumps.",
       }),
-    ).rejects.toThrow("Error sending. Check your connection and try again.");
+    ).rejects.toThrow("Check your connection and try again.");
   });
 
   it("holds a problem back from sending automatically while the account is unknown", async () => {

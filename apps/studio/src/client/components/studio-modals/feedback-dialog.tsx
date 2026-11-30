@@ -492,8 +492,8 @@ export function FeedbackDialogContent({
     keepUnsentFeedback(draft);
     onClose();
     toast.work({
-      done: "Thanks! Feedback submitted.",
-      failed: "Error sending your feedback",
+      done: "Thanks! Feedback sent.",
+      failed: "Couldn't send your feedback",
       onDone: () => {
         setDraft((current) =>
           current?.request === request

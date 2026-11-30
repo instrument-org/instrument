@@ -207,7 +207,7 @@ const sendFeedback = base
         cause: error,
         message:
           error instanceof TypeError
-            ? "Error sending. Check your connection and try again."
+            ? "Check your connection and try again."
             : error instanceof Error
               ? error.message
               : String(error),

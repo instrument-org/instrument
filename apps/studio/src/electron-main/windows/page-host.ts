@@ -17,9 +17,11 @@ let idleClose: NodeJS.Timeout | undefined;
 /**
  * Mounts the pages an agent opens while no app window is open (macOS, where
  * the app runs on with none) in a window out of sight, made when the first
- * such page needs one. Its pages are ordinary tabs in their chat's tab group:
- * the first window to show one takes it (`moveTarget`), with its history, and
- * the window closes once it has had no pages for a while.
+ * such page needs one, and those of a tab group only a window closed to come
+ * back lists, open windows or none (`pageHostId`). Its pages are ordinary
+ * tabs in their chat's tab group: the first window to show one takes it
+ * (`moveTarget`), with its history, and the window closes once it has had no
+ * pages for a while.
  */
 export function servePageHost() {
   getBrowserViewManager().whenNoHost(openPageHost);
@@ -39,6 +41,25 @@ function openPageHost() {
   ) {
     return;
   }
+  makePageHost();
+}
+
+/**
+ * The web contents of the window out of sight, made if there is none, for a
+ * page of a tab group only a window closed to come back lists: the page
+ * waits there for a window to show the group, which an open window may not
+ * do for a while. Outside macOS the last app window's close quits, closing
+ * this one too. Undefined while no window may open yet.
+ */
+export function pageHostId(): number | undefined {
+  if (!windowsMayOpen()) {
+    return undefined;
+  }
+  const open = host !== null && !host.isDestroyed() ? host : makePageHost();
+  return open.webContents.id;
+}
+
+function makePageHost() {
   const window = new BrowserWindow(pageHostOptions());
   host = window;
   window.on("closed", () => {
@@ -48,6 +69,9 @@ function openPageHost() {
   });
   getBrowserViewManager().bindHost(window.webContents, { isHidden: true });
   loadWindowURL(window.webContents, pageHostURL());
+  // Made for a page that may yet not come.
+  closeWhenIdle();
+  return window;
 }
 
 function closeWhenIdle() {

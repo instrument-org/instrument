@@ -106,6 +106,29 @@ export function agentPageOpen(
 }
 
 /**
+ * The groups a chat's agent works in, for `agentPageOpen`: those `isOpen`
+ * counts, and for a chat with no tab in one of those, the groups only a
+ * window closed to come back lists (`isInClosedWindow`), where its tab waits
+ * for that window. A chat whose tab no group holds has none.
+ */
+export function groupsWorkedIn(
+  tabs: readonly WindowTab[],
+  chat: ChatId | undefined,
+  {
+    isInClosedWindow,
+    isOpen,
+  }: {
+    isInClosedWindow: (group: string) => boolean;
+    isOpen: (group: string) => boolean;
+  },
+): (group: string) => boolean {
+  if (chat === undefined || workingTabOf(tabs, chat, isOpen) !== undefined) {
+    return isOpen;
+  }
+  return (group) => isOpen(group) || isInClosedWindow(group);
+}
+
+/**
  * The change that gives a chat a tab group of its own with no window open,
  * for the pages its agent opens: the chat's tab in a new group, as a chat
  * sent from a phone gets one, outside any project. None for a chat with a

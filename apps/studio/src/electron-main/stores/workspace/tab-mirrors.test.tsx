@@ -1,3 +1,4 @@
+import { NO_CHAT_TAB } from "@/client/components/window/agent-opens";
 import {
   joinTabGroups,
   splitTabGroups,
@@ -17,7 +18,11 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
 
-import { agentPageOpen, chatGroupGiven } from "./agent-page-opens";
+import {
+  agentPageOpen,
+  chatGroupGiven,
+  groupsWorkedIn,
+} from "./agent-page-opens";
 import { agentTabClose } from "./agent-tab-closes";
 import { changesOfAsk, tabMembersIn } from "./tab-service";
 
@@ -34,7 +39,9 @@ import { changesOfAsk, tabMembersIn } from "./tab-service";
  * its own (`chatGroupGiven`), and closes tabs and groups as main makes the
  * close (`agentTabClose`), which
  * a window with nothing of its own on the way must hear of while it still
- * shows what closed.
+ * shows what closed. Apart from those sequences, an agent whose chat's group
+ * only a closed window lists opens its page there (`groupsWorkedIn`), which
+ * that window shows as it comes back.
  */
 
 const GROUPS = ["group:a", "group:b"] as const;
@@ -547,5 +554,84 @@ it(
       }),
       { numRuns: 150, seed: 1 },
     );
+  },
+);
+
+it.each([
+  { isWindowOpen: true, name: "with a window open" },
+  { isWindowOpen: false, name: "with no window open" },
+])(
+  "opens an agent's page in its chat's group a closed window lists, $name, and that window shows it when it comes back",
+  async ({ isWindowOpen }) => {
+    const inClosedWindow = "group:closed";
+    const chatInClosedWindow = "chat-c" as ChatId;
+    const initial = new Map<string, unknown>(
+      splitTabGroups({
+        ...start,
+        activeByGroup: { ...start.activeByGroup, [inClosedWindow]: "c1" },
+        tabs: [
+          ...start.tabs,
+          {
+            group: inClosedWindow,
+            href: `/chats/${chatInClosedWindow}`,
+            id: "c1",
+            kind: "screen",
+          },
+        ],
+      }),
+    );
+    const main = mainProcess(initial);
+    const tabs = () => joinTabGroups(main.members(undefined)).tabs;
+    // The open window lists the start's groups; with none open, no group is
+    // open and none was given.
+    const isOpen = (group: string) =>
+      isWindowOpen && (GROUPS as readonly string[]).includes(group);
+    const id = StoreId.TabSchema.parse(`tab_${"1".padStart(26, "0")}`);
+    const openFor = (chat: ChatId) =>
+      agentPageOpen(
+        tabs(),
+        groupsWorkedIn(tabs(), chat, {
+          isInClosedWindow: (group) => group === inClosedWindow,
+          isOpen,
+        }),
+        {
+          action: {
+            kind: "open",
+            show: false,
+            target: { kind: "page", url: "https://example.com/" },
+          },
+          chatId: chat,
+        },
+        { id, now: 0 },
+      );
+
+    const open = openFor(chatInClosedWindow);
+    expect(open).toMatchObject({ group: inClosedWindow, id });
+    // The chat has its group, so none is given.
+    expect(
+      chatGroupGiven(tabs(), chatInClosedWindow, {
+        group: "group:given",
+        id: StoreId.newTabId(),
+      }),
+    ).toBeUndefined();
+    if (open === undefined || "error" in open || open.command === undefined) {
+      throw new Error("the agent's page did not open");
+    }
+    main.ask(undefined, { command: open.command, id: "agent-open" });
+
+    // The closed window, back, reads the groups main keeps.
+    const reopened = await openWindow(main.members(undefined), []);
+    const shown = reopened.shown();
+    expect(
+      shown.tabs
+        .filter((tab) => tab.group === inClosedWindow)
+        .map((tab) => tab.id),
+    ).toEqual(["c1", id]);
+    expect(new Set(shown.tabs.map((tab) => tab.group))).toEqual(
+      new Set([...GROUPS, inClosedWindow]),
+    );
+
+    // A chat whose tab the person closed, in no group, still opens nothing.
+    expect(openFor(CHAT_WITH_NO_TAB)).toEqual({ error: NO_CHAT_TAB });
   },
 );

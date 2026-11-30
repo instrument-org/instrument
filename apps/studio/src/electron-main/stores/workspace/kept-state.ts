@@ -731,6 +731,21 @@ export function chatGroupNoWindowLists(chat: string): string | undefined {
 }
 
 /**
+ * Whether a tab group is listed by a window closed to come back and by no
+ * open window: it is that window's until a window shows it.
+ */
+export function isGroupInClosedWindow(group: string): boolean {
+  const open = openAppWindowIds();
+  const listers = everyWindowId().filter(
+    (id) =>
+      keptTabGroupsOf(getWindowKeptState(id, TAB_GROUPS_KEY))?.includes(
+        group,
+      ) === true,
+  );
+  return listers.length > 0 && listers.every((id) => !open.has(id));
+}
+
+/**
  * Whether a tab group waits for the next window to list it: no window lists
  * it, and it has a tab of a chat kept for that window.
  */

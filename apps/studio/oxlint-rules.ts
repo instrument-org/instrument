@@ -214,8 +214,7 @@ function stringsOf(node: ESTree.Node | null | undefined): string[] {
 
 /**
  * Icons are Phosphor's bold weight, which `ICON_CONTEXT_VALUE` sets for the
- * whole app; a sidebar row's hover controls are the one place drawn regular,
- * and `RowActionBar` sets that for everything in it. So an icon names no
+ * whole app. So an icon names no
  * lighter weight, and an icon drawn by hand on Phosphor's 256 grid strokes at
  * 24 units, the bold weight's, to sit beside them.
  */
@@ -264,7 +263,7 @@ const boldIcons = defineRule({
   meta: {
     messages: {
       lightWeight:
-        'Icons are bold (lib/icon-context.ts), and a sidebar row\'s hover controls get regular from RowActionBar. Leave weight out, or pass "fill" for an on state.',
+        'Icons are bold (lib/icon-context.ts). Leave weight out, or pass "fill" for an on state.',
       strokeWidth:
         "An icon on Phosphor's 256 grid strokes at 24 units, its bold weight, to match the app's other icons.",
     },

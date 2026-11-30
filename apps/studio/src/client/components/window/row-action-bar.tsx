@@ -4,15 +4,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
-import { ICON_CONTEXT_VALUE } from "@/client/lib/icon-context";
-import { type IconProps } from "@phosphor-icons/react";
-import { IconContext } from "@phosphor-icons/react/dist/lib/context";
 import { type ReactNode } from "react";
 
 import { type RowAction, stopHere } from "./row-shell";
-
-/** The app's icon defaults, at the regular weight. */
-const ROW_ICONS: IconProps = { ...ICON_CONTEXT_VALUE, weight: "regular" };
 
 /**
  * The end of a row's first line, which wears what the row says at rest (its
@@ -24,8 +18,7 @@ const ROW_ICONS: IconProps = { ...ICON_CONTEXT_VALUE, weight: "regular" };
  * tooltip, and a click on one stops short of the row under it; a right click
  * is the row's. Each control is a 24px square around a 16px mark, the box a
  * starred row's star stands in at rest, so the star the bar ends on lands
- * where that star was. The marks are drawn in the regular weight rather than
- * the app's bold, which reads heavy as a row of five.
+ * where that star was.
  */
 
 export function RowActionBar({
@@ -64,35 +57,33 @@ export function RowActionBar({
         onClick={stopHere}
         onKeyDown={stopHere}
       >
-        <IconContext.Provider value={ROW_ICONS}>
-          {leading}
-          {shown.map((action) => (
-            // The tooltip lets the pointer through to the row it covers: one
-            // that took it would end the row's hover, hide the control it
-            // hangs from, and come back as the row is hovered again.
-            <Tooltip disableHoverableContent key={action.id}>
-              <TooltipTrigger asChild>
-                <button
-                  aria-label={action.label}
-                  className={ROW_CONTROL}
-                  onClick={(event) => {
-                    // The press leaves the button, or the bar would stay for
-                    // the focus it left there after the pointer had gone.
-                    event.currentTarget.blur();
-                    action.run();
-                  }}
-                  type="button"
-                >
-                  {action.icon}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent className="flex items-center gap-2" side="bottom">
-                {action.label}
-                {action.chord && <ShortcutKeys accelerator={action.chord} />}
-              </TooltipContent>
-            </Tooltip>
-          ))}
-        </IconContext.Provider>
+        {leading}
+        {shown.map((action) => (
+          // The tooltip lets the pointer through to the row it covers: one
+          // that took it would end the row's hover, hide the control it
+          // hangs from, and come back as the row is hovered again.
+          <Tooltip disableHoverableContent key={action.id}>
+            <TooltipTrigger asChild>
+              <button
+                aria-label={action.label}
+                className={ROW_CONTROL}
+                onClick={(event) => {
+                  // The press leaves the button, or the bar would stay for
+                  // the focus it left there after the pointer had gone.
+                  event.currentTarget.blur();
+                  action.run();
+                }}
+                type="button"
+              >
+                {action.icon}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent className="flex items-center gap-2" side="bottom">
+              {action.label}
+              {action.chord && <ShortcutKeys accelerator={action.chord} />}
+            </TooltipContent>
+          </Tooltip>
+        ))}
       </span>
     </span>
   );

@@ -22,7 +22,7 @@ import { type OpenOptions } from "./context";
 import { openLinkAddress } from "./open-link-address";
 import { useOpeners } from "./use-openers";
 import { taskHref } from "./tab-location";
-import { chatHref, groupHref } from "./window-href";
+import { chatHref, groupHref, newChatHref } from "./window-href";
 import {
   useWindowTabs,
   useWindowTabsChange,
@@ -1971,5 +1971,134 @@ describe("an agent naming a tab on an HTML file", () => {
     const pages = (listed: typeof before) =>
       listed.pages?.map(({ id, targetId }) => ({ id, targetId }));
     expect(pages(after)).toEqual(pages(before));
+  });
+});
+
+// The one rule for plain clicks (`clickPlaceOf`), read through the window's
+// openers the way each surface asks them: a chat names itself, every other
+// screen names the tab it was clicked in (`from`). The surface is up on the
+// left of a split, a page up on the right with another behind it.
+describe("where a plain click on each surface opens", () => {
+  const CHAT = ChatIdSchema.parse("2026-11-14-renewals");
+  const OTHER_CHAT = ChatIdSchema.parse("2026-11-20-budget");
+  const SURFACES: [string, string, OpenOptions][] = [
+    [
+      "chat",
+      chatHref(CHAT),
+      { chat: CHAT, from: CHAT_TAB, ownTab: true, show: true },
+    ],
+    ["file", fileHref("/Users/mac-user/notes.md"), { from: CHAT_TAB }],
+    ["New Tab", newChatHref(), { from: CHAT_TAB }],
+    ["Help", "/help", { from: CHAT_TAB }],
+    ["History", "/activity", { from: CHAT_TAB }],
+    ["Bookmarks", "/bookmarks", { from: CHAT_TAB }],
+    ["Settings › Memory", "/settings/memory", { from: CHAT_TAB }],
+    ["Settings › Skills", "/settings/skills", { from: CHAT_TAB }],
+    ["Settings › Apps", "/settings/apps", { from: CHAT_TAB }],
+  ];
+  const SCREEN_TARGETS: [string, string][] = [
+    ["chat", chatHref(OTHER_CHAT)],
+    ["app", "/apps/github"],
+    ["file", fileHref("/Users/mac-user/plan.md")],
+  ];
+
+  function screenLanded(surface: string, href: string, asked: OpenOptions) {
+    const { result, store } = windowOnTwoSides({
+      up: { href: surface, id: CHAT_TAB, kind: "screen" },
+    });
+    const before = new Set(store.get(windowTabsAtom).tabs.map((tab) => tab.id));
+    act(() => {
+      result.current.openers.openScreen(href, asked);
+    });
+    const tab = store
+      .get(windowTabsAtom)
+      .tabs.find((each) => each.kind === "screen" && each.href === href);
+    if (tab?.group === undefined) {
+      return "nowhere";
+    }
+    const layout = result.current.windowTabs.layoutOf(tab.group);
+    const side = layout.sides.findIndex(({ tabs }) =>
+      tabs.some((each) => each.id === tab.id),
+    );
+    return [
+      side === 0 ? "left" : "right",
+      before.has(tab.id) || tab.id === CHAT_TAB ? "in place" : "new tab",
+      layout.sides[side]?.up === tab.id ? "up" : "behind",
+    ].join(", ");
+  }
+
+  function pageAsked(surface: string, asked: OpenOptions) {
+    const asks: string[] = [];
+    const say = (name: string) => (_url?: string, options?: object) => {
+      asks.push(
+        `${name} ${JSON.stringify(options ?? {}, (key, value: unknown) => (key === "replacing" ? "the tab up" : value))}`,
+      );
+      return name === "openBeside"
+        ? { front: true, id: StoreId.newTabId() }
+        : StoreId.newTabId();
+    };
+    const { result } = windowOnTwoSides({
+      browser: {
+        navigate: say("navigate"),
+        open: say("open"),
+        openBeside: say("openBeside"),
+        openOrFocus: say("openOrFocus"),
+      } as unknown as BrowserTabsHandle,
+      up: { href: surface, id: CHAT_TAB, kind: "screen" },
+    });
+    act(() => {
+      result.current.openers.openPage("https://example.com/", asked);
+    });
+    return asks.join("; ");
+  }
+
+  it("places each kind of thing as the surface's row of the table says", () => {
+    const table = SURFACES.flatMap(([name, surface, asked]) => [
+      ...SCREEN_TARGETS.map(
+        ([kind, href]) =>
+          `${name} | ${kind} | ${screenLanded(surface, href, asked)}`,
+      ),
+      `${name} | web page | ${pageAsked(surface, asked)}`,
+    ]);
+    expect(`\n${table.join("\n")}\n`).toMatchInlineSnapshot(`
+      "
+      chat | chat | right, new tab, up
+      chat | app | left, new tab, up
+      chat | file | right, new tab, up
+      chat | web page | openBeside {"chatTab":"tab_chat","gesture":"click"}
+      file | chat | left, new tab, up
+      file | app | left, new tab, up
+      file | file | left, in place, up
+      file | web page | open {"replacing":"the tab up"}
+      New Tab | chat | left, new tab, up
+      New Tab | app | left, new tab, up
+      New Tab | file | left, in place, up
+      New Tab | web page | open {"replacing":"the tab up"}
+      Help | chat | left, new tab, up
+      Help | app | left, new tab, up
+      Help | file | left, in place, up
+      Help | web page | open {"replacing":"the tab up"}
+      History | chat | left, new tab, up
+      History | app | left, new tab, up
+      History | file | left, in place, up
+      History | web page | open {"replacing":"the tab up"}
+      Bookmarks | chat | left, new tab, up
+      Bookmarks | app | left, new tab, up
+      Bookmarks | file | left, in place, up
+      Bookmarks | web page | open {"replacing":"the tab up"}
+      Settings › Memory | chat | left, new tab, up
+      Settings › Memory | app | left, new tab, up
+      Settings › Memory | file | left, in place, up
+      Settings › Memory | web page | open {"replacing":"the tab up"}
+      Settings › Skills | chat | left, new tab, up
+      Settings › Skills | app | left, new tab, up
+      Settings › Skills | file | left, in place, up
+      Settings › Skills | web page | open {"replacing":"the tab up"}
+      Settings › Apps | chat | left, new tab, up
+      Settings › Apps | app | left, new tab, up
+      Settings › Apps | file | left, in place, up
+      Settings › Apps | web page | open {"replacing":"the tab up"}
+      "
+    `);
   });
 });

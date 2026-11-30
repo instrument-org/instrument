@@ -122,10 +122,29 @@ const appMark = (size: "size-16" | "size-20") =>
     class="${size} drop-shadow-md"
   />`;
 
+const SVG_BASE64 = "data:image/svg+xml;base64,";
+
+// A service's mark as drawn on the white plate in both themes. A directory
+// SVG that swaps to a light mark under `prefers-color-scheme: dark` would draw
+// white on white on a dark page, so its dark query is made one that never
+// matches and the light mark always shows.
+const markOnWhite = (mark: string) =>
+  mark.startsWith(SVG_BASE64)
+    ? SVG_BASE64 +
+      Buffer.from(
+        Buffer.from(mark.slice(SVG_BASE64.length), "base64")
+          .toString("utf8")
+          .replaceAll(
+            /prefers-color-scheme\s*:\s*dark/g,
+            "prefers-color-scheme:never",
+          ),
+      ).toString("base64")
+    : mark;
+
 const serviceMark = (service: AuthService, extra = "") =>
   service.mark
     ? html`<img
-        src="${service.mark}"
+        src="${markOnWhite(service.mark)}"
         alt="${service.name}"
         class="size-16 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5 ${extra}"
       />`
@@ -148,7 +167,7 @@ const accountChip = (email: string, service: AuthService) =>
     ${
       service.mark
         ? html`<img
-            src="${service.mark}"
+            src="${markOnWhite(service.mark)}"
             alt=""
             class="size-7 rounded-full bg-white p-1.5 ring-1 ring-black/10"
           />`

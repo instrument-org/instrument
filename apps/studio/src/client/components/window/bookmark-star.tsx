@@ -16,7 +16,7 @@ import {
   PopoverContent,
 } from "@/client/components/ui/popover";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
-import { keyboardPlace } from "@/client/lib/keyboard-place";
+import { answerCommands, commandTarget } from "@/client/lib/keyboard-place";
 import {
   Select,
   SelectContent,
@@ -38,44 +38,12 @@ import { BookmarkEditor, PlaceIndent } from "./bookmark-editor";
 import { rowFold } from "./tab-row-folds";
 
 /**
- * The stars on screen that ⌘D may mean, each with the element it is drawn
- * as. The one nearest the keyboard answers (`requestBookmarkTab`).
- */
-const stars = new Set<{
-  element: () => HTMLElement | null;
-  press: () => void;
-}>();
-
-/**
- * The window's Bookmark This Tab: the star of the tab the keyboard is in
- * keeps it, or shows its bookmark when it is kept already. Among the stars
- * on screen, the one sharing the most of its surroundings with where the
- * keyboard is (`keyboardPlace`) answers, so a chat's own row and the row of the tab
- * beside it each answer for their side.
+ * The window's Bookmark This Tab: the star of the tab up on the side with
+ * the keyboard keeps it, or shows its bookmark when it is kept already
+ * (`commandTarget`).
  */
 export function requestBookmarkTab() {
-  const held = keyboardPlace();
-  let best: { depth: number; press: () => void } | undefined;
-  for (const star of stars) {
-    const element = star.element();
-    // A star its narrow row folded away still answers, through the field
-    // it stands in, and shows again with its card.
-    const shown =
-      element?.dataset.rowFold === undefined ? element : element.parentElement;
-    if (!shown?.checkVisibility({ visibilityProperty: true })) {
-      continue;
-    }
-    let depth = 0;
-    for (let at: Element | null = element; at; at = at.parentElement) {
-      if (held && at.contains(held)) {
-        depth += 1;
-      }
-    }
-    if (!best || depth >= best.depth) {
-      best = { depth, press: star.press };
-    }
-  }
-  best?.press();
+  commandTarget("bookmarkTab")?.bookmarkTab?.();
 }
 
 /** Apps and Chats, which the bookmarks bar always starts with. */
@@ -142,18 +110,23 @@ export function BookmarkStar({
     setCard("added");
   };
   const pressForChord = useEffectEvent(press);
-  useEffect(() => {
-    const star = {
-      element: () => button.current,
-      press: () => {
-        pressForChord();
-      },
-    };
-    stars.add(star);
-    return () => {
-      stars.delete(star);
-    };
-  }, []);
+  // The window's Bookmark This Tab (⌘D) presses the star of the tab up on
+  // the side with the keyboard, wherever the caret is in it. The star is
+  // drawn in the row: out of sight on a page the bar always has, or folded
+  // into the row's field, it still answers.
+  useEffect(
+    () =>
+      answerCommands({
+        answers: {
+          bookmarkTab: () => {
+            pressForChord();
+          },
+        },
+        element: () => button.current?.parentElement ?? null,
+        wholeSide: true,
+      }),
+    [],
+  );
 
   const keep = (name: string, place: string | undefined) => {
     if (!kept) {

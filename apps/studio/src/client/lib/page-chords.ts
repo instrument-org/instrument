@@ -1,7 +1,12 @@
 import { getGuest, stepPage } from "@/client/lib/browser-pool";
 import { pageHoldingKeyboard } from "@/client/lib/page-keyboard";
 import { foregroundBrowser } from "@/client/lib/foreground-browser-registry";
-import { keyboardSide, pageOfSide } from "@/client/lib/keyboard-place";
+import {
+  answerCommands,
+  type CommandAnswers,
+  keyboardSide,
+  pageOfSide,
+} from "@/client/lib/keyboard-place";
 import { BROWSER_ZOOM_MAX, BROWSER_ZOOM_MIN } from "@/shared/browser";
 import { steppedZoom } from "@/shared/zoom";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
@@ -26,8 +31,10 @@ export type PageChord =
  * The page a chord means, or null when it means the window's own (its tab's
  * history, its zoom) or nothing at all:
  *
- * - in a tab group, the page up on the side with the keyboard, wherever the
- *   caret is, and none when that side shows something else.
+ * - in a tab group, back and forward mean the page up on the side with the
+ *   keyboard, wherever the caret is, and none when that side shows
+ *   something else. The rest are `commandTarget`'s there, where the page
+ *   answers for its side (`usePageCommands`).
  * - elsewhere, history and zoom mean the page on screen that holds the
  *   keyboard, as they would in a browser; with the caret anywhere else they
  *   are the window's.
@@ -38,7 +45,7 @@ export type PageChord =
 export function pageForChord(chord: PageChord): BrowserTargetId | null {
   const side = keyboardSide();
   if (side !== null) {
-    return pageOfSide(side);
+    return chord === "back" || chord === "forward" ? pageOfSide(side) : null;
   }
   switch (chord) {
     case "printPage":
@@ -61,9 +68,14 @@ export function pageForChord(chord: PageChord): BrowserTargetId | null {
  */
 export function runPageChord(chord: PageChord): boolean {
   const target = pageForChord(chord);
-  if (!target) {
-    return false;
-  }
+  return target !== null && runPageChordOn(target, chord);
+}
+
+/** Does what a chord means to a page; false when the page is gone. */
+export function runPageChordOn(
+  target: BrowserTargetId,
+  chord: PageChord,
+): boolean {
   switch (chord) {
     case "back":
     case "forward": {
@@ -100,4 +112,33 @@ export function runPageChord(chord: PageChord): boolean {
       return true;
     }
   }
+}
+
+/**
+ * Makes a page drawn into `element` answer print, reload and zoom for its
+ * side (`commandTarget`), and Edit Page where `editPage` is given, until the
+ * returned function is called.
+ */
+export function answerForPage(
+  element: () => Element | null,
+  target: BrowserTargetId,
+  { editPage }: Pick<CommandAnswers, "editPage"> = {},
+): () => void {
+  return answerCommands({
+    answers: {
+      ...(editPage ? { editPage } : {}),
+      printPage: () => {
+        runPageChordOn(target, "printPage");
+      },
+      reloadPage: () => {
+        runPageChordOn(target, "reloadPage");
+      },
+      zoom: (chord) => {
+        runPageChordOn(target, chord);
+      },
+    },
+    element,
+    holdsKeyboard: () => pageHoldingKeyboard() === target,
+    wholeSide: true,
+  });
 }

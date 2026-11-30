@@ -1,4 +1,4 @@
-import { runPictureChord } from "@/client/lib/picture-keys";
+import { commandTarget } from "@/client/lib/keyboard-place";
 import { renderWithProviders } from "@/tests/render";
 import { act, screen } from "@testing-library/react";
 import { useState } from "react";
@@ -42,7 +42,9 @@ function Viewer({ hasFit }: { hasFit: boolean }) {
 const chord = (name: "zoomIn" | "zoomOut" | "zoomReset") => {
   let answered = false;
   act(() => {
-    answered = runPictureChord(name);
+    const zoom = commandTarget("zoom")?.zoom;
+    zoom?.(name);
+    answered = zoom !== undefined;
   });
   return answered;
 };

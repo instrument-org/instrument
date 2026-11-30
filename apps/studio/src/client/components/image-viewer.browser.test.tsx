@@ -1,10 +1,8 @@
+import { commandTarget } from "@/client/lib/keyboard-place";
 import { renderInBrowser } from "@/tests/render-browser";
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  pictureHoldingKeyboard,
-  runPictureChord,
-} from "@/client/lib/picture-keys";
+import { pictureHoldingKeyboard } from "@/client/lib/picture-keys";
 
 import { ImageViewer } from "./image-viewer";
 
@@ -55,6 +53,13 @@ const transformOf = (image: Element) =>
   image.parentElement?.style.transform ?? "";
 const scaleOf = (image: Element) =>
   Number(/scale\(([\d.]+)\)/.exec(transformOf(image))?.[1] ?? 1);
+
+/** A zoom chord as the window sends it (`commandTarget`); whether something answered it. */
+function zoomChord(chord: "zoomIn" | "zoomOut" | "zoomReset") {
+  const zoom = commandTarget("zoom")?.zoom;
+  zoom?.(chord);
+  return zoom !== undefined;
+}
 
 describe("ImageViewer", () => {
   it("puts its zoom in a bar under the picture and nothing over it", async () => {
@@ -279,7 +284,7 @@ describe("ImageViewer", () => {
       .element(screen.getByRole("button", { name: "Zoom: Fit" }))
       .toBeVisible();
     const image = screen.getByRole("img").element();
-    expect(runPictureChord("zoomIn")).toBe(false);
+    expect(zoomChord("zoomIn")).toBe(false);
     expect(scaleOf(image)).toBe(1);
 
     wheel(image, { ctrlKey: true, deltaY: 1 });
@@ -287,9 +292,9 @@ describe("ImageViewer", () => {
       new PointerEvent("pointerdown", { bubbles: true, button: 0 }),
     );
     expect(pictureHoldingKeyboard()).not.toBeNull();
-    expect(runPictureChord("zoomIn")).toBe(true);
+    expect(zoomChord("zoomIn")).toBe(true);
     expect(scaleOf(image)).toBeGreaterThan(1);
-    expect(runPictureChord("zoomReset")).toBe(true);
+    expect(zoomChord("zoomReset")).toBe(true);
     expect(scaleOf(image)).toBe(1);
   });
 
@@ -306,7 +311,7 @@ describe("ImageViewer", () => {
     if (panel instanceof HTMLElement) {
       panel.focus();
     }
-    expect(runPictureChord("zoomIn")).toBe(true);
+    expect(zoomChord("zoomIn")).toBe(true);
   });
 
   it("leaves a press alone while the picture has nowhere to move", async () => {

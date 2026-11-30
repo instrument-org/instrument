@@ -1,4 +1,8 @@
-import { insideViewer } from "@/client/lib/find-targets";
+import {
+  answerCommands,
+  insideViewer,
+  type ZoomChord,
+} from "@/client/lib/keyboard-place";
 
 /**
  * What the keyboard does to the picture holding it. A picture can hold the
@@ -11,17 +15,26 @@ export type PictureKeys = {
   zoom: (chord: PictureChord) => void;
 };
 
-export type PictureChord = "zoomIn" | "zoomOut" | "zoomReset";
+export type PictureChord = ZoomChord;
 
 const HOLDER_SELECTOR = "[data-picture-keys]";
 
 const keysOf = new WeakMap<Element, PictureKeys>();
 
-/** Makes `element`, marked `data-picture-keys`, answer for a picture. */
+/**
+ * Makes `element`, marked `data-picture-keys`, answer for a picture: its
+ * arrows while it holds the keyboard, and the zoom chords as
+ * `commandTarget` sends them.
+ */
 export function setPictureKeys(element: Element, keys: PictureKeys) {
   keysOf.set(element, keys);
+  const stopZoom = answerCommands({
+    answers: { zoom: keys.zoom },
+    element: () => element,
+  });
   return () => {
     keysOf.delete(element);
+    stopZoom();
   };
 }
 
@@ -31,8 +44,8 @@ const viewerOf = (element: Element | null) =>
 
 /**
  * Makes the file viewer a zoom control is in (a PDF, a Word document, a
- * deck or a spreadsheet) answer the zoom chords with its own zoom while the
- * keyboard is anywhere in it, as a picture does.
+ * deck or a spreadsheet) answer the zoom chords with its own zoom, as a
+ * picture does.
  */
 export function setViewerZoomKeys(
   control: Element,
@@ -42,12 +55,10 @@ export function setViewerZoomKeys(
   if (!viewer) {
     return () => {};
   }
-  keysOf.set(viewer, { canPan: () => false, pan: () => {}, zoom });
-  return () => {
-    keysOf.delete(viewer);
-  };
+  return answerCommands({ answers: { zoom }, element: () => viewer });
 }
 
+/** The picture whose arrows the keyboard means, for panning it. */
 export function pictureHoldingKeyboard(): null | PictureKeys {
   const place = document.activeElement;
   const holder =
@@ -55,19 +66,5 @@ export function pictureHoldingKeyboard(): null | PictureKeys {
     (place?.getAttribute("role") === "dialog"
       ? place.querySelector(HOLDER_SELECTOR)
       : null);
-  return (
-    (holder && keysOf.get(holder)) ??
-    keysOf.get(viewerOf(place) ?? document.body) ??
-    null
-  );
-}
-
-/**
- * Does what a zoom chord means to the picture or file viewer holding the
- * keyboard; false when none is, and the chord means the window's own zoom.
- */
-export function runPictureChord(chord: PictureChord) {
-  const keys = pictureHoldingKeyboard();
-  keys?.zoom(chord);
-  return keys !== null;
+  return (holder && keysOf.get(holder)) ?? null;
 }

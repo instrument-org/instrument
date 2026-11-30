@@ -21,6 +21,10 @@ afterEach(resetStudioModals);
 // a test that opened a tab or set the zoom would hand it to the next one.
 afterEach(clearKeptState);
 
+// jsdom draws nothing and has no `checkVisibility`: everything it holds counts
+// as shown, and what a hidden element does is a browser test's to check.
+Element.prototype.checkVisibility ??= () => true;
+
 // jsdom has no layout engine and so no ResizeObserver. A component that measures
 // itself would throw on construction here, which is a harsher failure than the
 // blindness it stands for: this stub observes nothing and reports nothing, so

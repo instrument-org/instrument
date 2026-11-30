@@ -1,10 +1,11 @@
 import { renderWithProviders } from "@/tests/render";
 import { act, fireEvent, screen } from "@testing-library/react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type FileInfoItem, requestFileInfo, useFileInfo } from "./file-info";
-import { GroupTabContext } from "./group-tab";
+import { commandTarget } from "@/client/lib/keyboard-place";
+
+import { type FileInfoItem, useFileInfo } from "./file-info";
 
 const { isActive } = vi.hoisted(() => ({ isActive: { current: true } }));
 
@@ -75,13 +76,14 @@ function Screen({
   folder?: string;
   selection: FileInfoItem[];
 }) {
-  const info = useFileInfo({ belowRow: true, file, folder });
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const info = useFileInfo({ belowRow: true, element, file, folder });
   const { onInfoSelection } = info.props;
   useEffect(() => {
     onInfoSelection(selection);
   }, [onInfoSelection, selection]);
   return (
-    <div>
+    <div ref={setElement}>
       <input aria-label="Name" />
       <button onClick={info.openOnFile} type="button">
         File's menu
@@ -94,7 +96,7 @@ function Screen({
 const card = () => screen.queryByRole("complementary", { name: "Info" });
 const press = () => {
   act(() => {
-    requestFileInfo();
+    commandTarget("fileInfo")?.fileInfo?.();
   });
 };
 
@@ -262,24 +264,15 @@ describe("the info card", () => {
   });
 
   it("opens only on the side of a split with the keyboard", () => {
-    const sideTab = (id: string, hasKeyboard: boolean) => ({
-      close: () => {},
-      hasKeyboard,
-      id,
-      isShown: true,
-      showPage: () => {},
-      step: () => {},
-      versionsOf: undefined,
-    });
     renderWithProviders(
-      <>
-        <GroupTabContext value={sideTab("left", false)}>
+      <div data-app-tab-active>
+        <div data-group-side="0">
           <Screen selection={[note]} />
-        </GroupTabContext>
-        <GroupTabContext value={sideTab("right", true)}>
+        </div>
+        <div data-group-side="1" data-keyboard>
           <Screen selection={[sheet]} />
-        </GroupTabContext>
-      </>,
+        </div>
+      </div>,
     );
     press();
     expect(

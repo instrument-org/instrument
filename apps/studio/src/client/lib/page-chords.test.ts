@@ -69,27 +69,19 @@ describe("pageForChord", () => {
     },
   );
 
-  it("means the page of the tab group's side with the keyboard, or none, wherever the caret is", () => {
+  it("means the page of the tab group's side with the keyboard for back and forward, wherever the caret is", () => {
     where({ keyboard: TYPED_IN, looking: LOOKED_AT });
     keyboardSide.mockReturnValue({});
     pageOfSide.mockReturnValue(LOOKED_AT);
-    for (const chord of [
-      "back",
-      "reloadPage",
-      "zoomIn",
-      "printPage",
-    ] as const) {
+    for (const chord of ["back", "forward"] as const) {
       expect(pageForChord(chord)).toBe(LOOKED_AT);
     }
-    pageOfSide.mockReturnValue(null);
-    for (const chord of [
-      "back",
-      "reloadPage",
-      "zoomIn",
-      "printPage",
-    ] as const) {
+    // The rest are the side's page's through `commandTarget`.
+    for (const chord of ["reloadPage", "zoomIn", "printPage"] as const) {
       expect(pageForChord(chord)).toBeNull();
     }
+    pageOfSide.mockReturnValue(null);
+    expect(pageForChord("back")).toBeNull();
   });
 
   it("means no page when none is on screen", () => {

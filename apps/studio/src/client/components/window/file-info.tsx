@@ -18,6 +18,7 @@ import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
 import { getFileType } from "@/client/lib/get-file-type";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
+import { answerCommands } from "@/client/lib/keyboard-place";
 import { cn, currentOs } from "@/client/lib/utils";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
 import { rpcClient } from "@/client/rpc/client";
@@ -28,9 +29,8 @@ import { StackIcon } from "@phosphor-icons/react/Stack";
 import { XIcon } from "@phosphor-icons/react/X";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
-import { useGroupTab } from "./group-tab";
 import { parentFolderOf } from "./host-path";
 
 /** One file or folder the card can say something about, as its row has it. */
@@ -52,15 +52,6 @@ export type FileInfoItem = {
 /** The files that give themselves a title: pages and Markdown. */
 export const TITLED_NAME = /\.(?:x?html?|markdown|mdx?)$/i;
 
-const requests = new Set<() => void>();
-
-/** The window's Info command, which the screen in the tab up on the side with the keyboard answers. */
-export function requestFileInfo() {
-  for (const request of requests) {
-    request();
-  }
-}
-
 /**
  * The Info key on a selected file or folder, showing what is known about it in
  * a small card at the screen's corner. Nothing behind it is dimmed and the
@@ -73,10 +64,13 @@ export function requestFileInfo() {
  */
 export function useFileInfo({
   belowRow,
+  element,
   file,
   folder,
 }: {
   belowRow: boolean;
+  /** The screen, which answers the window's Info for its side (`commandTarget`). */
+  element: Element | null;
   file?: string | undefined;
   /** The folder on screen, which the card is about when nothing is open or selected, as the Finder's is. */
   folder?: string | undefined;
@@ -94,8 +88,6 @@ export function useFileInfo({
   };
 } {
   const isActiveTab = useIsActiveTab();
-  // In a split both sides' tabs are up; Info is the one with the keyboard's.
-  const hasKeyboard = useGroupTab()?.hasKeyboard ?? true;
   const [isOpen, setOpen] = useState(false);
   const [selection, setSelection] = useState<FileInfoItem[]>([]);
   // The path the card was put up on by a person, which macOS may be asked
@@ -127,24 +119,28 @@ export function useFileInfo({
       : selection;
   const isShown = isOpen && items.length > 0;
 
-  // Subscribed afresh each render, so a press reads what is selected now.
-  useEffect(() => {
-    if (!isActiveTab || !hasKeyboard) {
+  // The window's Info, read when it comes, so a press reads what is selected now.
+  const toggle = useEffectEvent(() => {
+    // A key a field left alone is still that field's to ignore.
+    if (isTypingTarget(document.activeElement)) {
       return;
     }
-    const toggle = () => {
-      // A key a field left alone is still that field's to ignore.
-      if (isTypingTarget(document.activeElement)) {
-        return;
-      }
-      setAskedFor(items[0]?.hostPath);
-      setOpen(!isOpen && items.length > 0);
-    };
-    requests.add(toggle);
-    return () => {
-      requests.delete(toggle);
-    };
+    setAskedFor(items[0]?.hostPath);
+    setOpen(!isOpen && items.length > 0);
   });
+  useEffect(() => {
+    if (!element || !isActiveTab) {
+      return;
+    }
+    return answerCommands({
+      answers: {
+        fileInfo: () => {
+          toggle();
+        },
+      },
+      element: () => element,
+    });
+  }, [element, isActiveTab]);
 
   const closeOnEscape = (event: EscapePress) => {
     if (

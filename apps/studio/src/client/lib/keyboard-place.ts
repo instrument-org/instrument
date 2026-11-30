@@ -158,7 +158,254 @@ function listen() {
   );
 }
 
-/** Starts reading presses before the first chord asks, so the first one already knows. */
-export function listenForKeyboardPlace() {
+/**
+ * Where an element counts as being: in a toolbar drawn outside its viewer
+ * (`data-find-surface-of`), the mark the toolbar left inside it, and anywhere
+ * else, itself.
+ */
+export function insideViewer(element: Element | null): Element | null {
+  const markId = element
+    ?.closest("[data-find-surface-of]")
+    ?.getAttribute("data-find-surface-of");
+  return (markId ? document.getElementById(markId) : null) ?? element;
+}
+
+export type ZoomChord = "zoomIn" | "zoomOut" | "zoomReset";
+
+/**
+ * What a surface on screen does for the window's commands that mean "the
+ * thing in front of you", each a menu item with its chord. The menu grays
+ * an item nothing on screen answers (`commandsAnswered`).
+ */
+export type CommandAnswers = {
+  bookmarkTab?: () => void;
+  editPage?: () => void;
+  fileInfo?: () => void;
+  /** Cmd+G and Shift+Cmd+G: the next or previous match, for a search that has matches to step through. */
+  findAgain?: (forward: boolean) => void;
+  findInPage?: () => void;
+  printPage?: () => void;
+  reloadPage?: () => void;
+  zoom?: (chord: ZoomChord) => void;
+};
+
+export type SurfaceCommand = keyof CommandAnswers;
+
+export const SURFACE_COMMANDS = [
+  "bookmarkTab",
+  "editPage",
+  "fileInfo",
+  "findAgain",
+  "findInPage",
+  "printPage",
+  "reloadPage",
+  "zoom",
+] as const satisfies readonly SurfaceCommand[];
+
+/** A surface that answers some of the commands, by the element it is drawn as. */
+export type CommandSurface = {
+  answers: CommandAnswers;
+  /** The element it is drawn as; null while it is not mounted. */
+  element: () => Element | null;
+  /** The keyboard is in it although no element of it holds the caret: a page, whose `<webview>` is on the body. */
+  holdsKeyboard?: () => boolean;
+  /** Answers for its whole side wherever the caret is in that side, as the page up on a side does. */
+  wholeSide?: boolean;
+};
+
+const surfaces: { stamp: number; surface: CommandSurface }[] = [];
+let visitClock = 0;
+
+/** Makes a surface answer its commands until the returned function is called. */
+export function answerCommands(surface: CommandSurface): () => void {
   listen();
+  listenForVisits();
+  const entry = { stamp: 0, surface };
+  surfaces.push(entry);
+  noteAnswersChanged();
+  return () => {
+    const at = surfaces.indexOf(entry);
+    if (at !== -1) {
+      surfaces.splice(at, 1);
+      noteAnswersChanged();
+    }
+  };
+}
+
+/**
+ * The answers of the surface a command acts on. One rule for every such
+ * command:
+ *
+ * 1. Only surfaces on screen count, and of a tab group's two sides only the
+ *    one with the keyboard (`keyboardSide`).
+ * 2. The innermost surface the keyboard is in (`keyboardPlace`, or a page
+ *    holding it).
+ * 3. With the caret in a dialog, only the dialog's own surfaces; with none
+ *    there, nothing behind it.
+ * 4. The page up on the side, which answers for the whole side.
+ * 5. Of the surfaces inside what holds the caret (the side itself, with
+ *    the caret on nothing there; a pane around a picture), and failing
+ *    those of all in reach, the one the person was last in, else the one
+ *    that came on screen last. Zoom takes only the first kind: with the
+ *    caret on something that does not zoom (a list, the composer), ⌘+ is
+ *    the app's zoom.
+ */
+export function commandTarget(
+  command: SurfaceCommand,
+): CommandAnswers | undefined {
+  listen();
+  const place = insideViewer(keyboardPlace());
+  const chosen = chooseSurface(eligible(command), place, {
+    fallback: command !== "zoom",
+  });
+  return chosen?.surface.answers;
+}
+
+/** The commands some surface in reach answers, wherever the caret is, for the menu bar to gray the rest. */
+export function commandsAnswered(): SurfaceCommand[] {
+  return SURFACE_COMMANDS.filter((command) => eligible(command).length > 0);
+}
+
+function eligible(command: SurfaceCommand) {
+  const anySideHasKeyboard = keyboardSide() !== null;
+  return surfaces.flatMap(({ stamp, surface }) => {
+    const element = surface.element();
+    return element !== null &&
+      surface.answers[command] !== undefined &&
+      !(anySideHasKeyboard && isOnSideWithoutKeyboard(element)) &&
+      // Drawn, and not under something that put it out of reach.
+      isShown(element, { opacity: true })
+      ? [
+          {
+            element,
+            holdsKeyboard: surface.holdsKeyboard?.() ?? false,
+            stamp,
+            surface,
+            wholeSide: surface.wholeSide ?? false,
+          },
+        ]
+      : [];
+  });
+}
+
+/**
+ * The choice behind {@link commandTarget}, given what it reads: entries in
+ * the order they registered, all on screen and in reach.
+ */
+export function chooseSurface<
+  Entry extends {
+    element: Element;
+    holdsKeyboard: boolean;
+    stamp: number;
+    wholeSide: boolean;
+  },
+>(
+  entries: Entry[],
+  place: Element | null,
+  { fallback = true }: { fallback?: boolean } = {},
+): Entry | undefined {
+  const holding = entries.filter(
+    (entry) =>
+      entry.holdsKeyboard || (place !== null && entry.element.contains(place)),
+  );
+  if (holding.length > 0) {
+    return holding.reduce((inner, entry) =>
+      inner.element.contains(entry.element) ? entry : inner,
+    );
+  }
+  const dialog = place?.closest('[role="dialog"], [role="alertdialog"]');
+  const inReach = dialog
+    ? entries.filter((entry) => dialog.contains(entry.element))
+    : entries;
+  const whole = inReach.findLast((entry) => entry.wholeSide);
+  if (whole) {
+    return whole;
+  }
+  const enclosed = inReach.filter(
+    (entry) => place?.contains(entry.element) ?? false,
+  );
+  return (enclosed.length > 0 ? enclosed : fallback ? inReach : []).reduce<
+    Entry | undefined
+  >(
+    (latest, entry) =>
+      latest === undefined || entry.stamp >= latest.stamp ? entry : latest,
+    undefined,
+  );
+}
+
+let isListeningForVisits = false;
+
+/** Marks a surface as visited whenever the keyboard or a press lands in it. */
+function listenForVisits() {
+  if (isListeningForVisits) {
+    return;
+  }
+  isListeningForVisits = true;
+  const visit = (event: Event) => {
+    const into =
+      event.target instanceof Element ? insideViewer(event.target) : null;
+    visitClock += 1;
+    for (const entry of surfaces) {
+      if (
+        entry.surface.holdsKeyboard?.() ||
+        (into !== null && entry.surface.element()?.contains(into))
+      ) {
+        entry.stamp = visitClock;
+      }
+    }
+  };
+  document.addEventListener("focusin", visit, { capture: true });
+  document.addEventListener("pointerdown", visit, { capture: true });
+}
+
+const answersListeners = new Set<() => void>();
+let answersTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Calls `listener` shortly after what the surfaces in reach answer may have
+ * changed: one mounting or going, the side with the keyboard or the tab up
+ * moving. Never per key.
+ */
+export function onAnswersChange(listener: () => void): () => void {
+  answersListeners.add(listener);
+  watchTabsUp();
+  noteAnswersChanged();
+  return () => {
+    answersListeners.delete(listener);
+  };
+}
+
+/** Says the tab or group up changed, for what the DOM's own marks do not show. */
+export function noteAnswersChanged() {
+  if (answersListeners.size === 0 || answersTimer !== undefined) {
+    return;
+  }
+  // Once things settle: a tab switch mounts and unmounts many surfaces at once.
+  answersTimer = setTimeout(() => {
+    answersTimer = undefined;
+    for (const listener of answersListeners) {
+      listener();
+    }
+  }, 50);
+}
+
+let tabsUpObserver: MutationObserver | undefined;
+
+/** Watches the marks that move with the side with the keyboard and the tab up. */
+function watchTabsUp() {
+  if (tabsUpObserver) {
+    return;
+  }
+  tabsUpObserver = new MutationObserver(noteAnswersChanged);
+  tabsUpObserver.observe(document.body, {
+    attributeFilter: [
+      "data-app-tab-active",
+      "data-keyboard",
+      "data-page-tab",
+      "inert",
+      PAGE_ON_SCREEN,
+      SCREEN_UP,
+    ],
+    subtree: true,
+  });
 }

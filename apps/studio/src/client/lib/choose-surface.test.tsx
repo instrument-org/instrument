@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chooseFindTarget, insideViewer } from "./find-targets";
-import { placeOf } from "./keyboard-place";
+import { chooseSurface, insideViewer, placeOf } from "./keyboard-place";
 
 // A window with the inbox beside a screen, a viewer open in the screen, and a
 // dialog over it all.
@@ -27,20 +26,20 @@ function layout() {
     overrides: Partial<{
       holdsKeyboard: boolean;
       stamp: number;
-      visible: boolean;
+      wholeSide: boolean;
     }> = {},
   ) => ({
+    element: at(surface),
     holdsKeyboard: false,
     name,
     stamp: 0,
-    surface: at(surface),
-    visible: true,
+    wholeSide: false,
     ...overrides,
   });
   return { at, entry };
 }
 
-describe("chooseFindTarget", () => {
+describe("chooseSurface", () => {
   it("picks the innermost surface the keyboard is in", () => {
     const { at, entry } = layout();
     const entries = [
@@ -48,9 +47,9 @@ describe("chooseFindTarget", () => {
       entry("screen", "screen"),
       entry("viewer", "viewer"),
     ];
-    expect(chooseFindTarget(entries, at("page"))?.name).toBe("viewer");
-    expect(chooseFindTarget(entries, at("screen-blank"))?.name).toBe("screen");
-    expect(chooseFindTarget(entries, at("row"))?.name).toBe("inbox");
+    expect(chooseSurface(entries, at("page"))?.name).toBe("viewer");
+    expect(chooseSurface(entries, at("screen-blank"))?.name).toBe("screen");
+    expect(chooseSurface(entries, at("row"))?.name).toBe("inbox");
   });
 
   it("picks a page holding the keyboard, whose element is elsewhere", () => {
@@ -59,13 +58,13 @@ describe("chooseFindTarget", () => {
       entry("inbox", "inbox", { stamp: 5 }),
       entry("browser", "screen", { holdsKeyboard: true }),
     ];
-    expect(chooseFindTarget(entries, document.body)?.name).toBe("browser");
+    expect(chooseSurface(entries, document.body)?.name).toBe("browser");
   });
 
   it("falls back to the surface visited last, then the one registered last", () => {
     const { entry } = layout();
     expect(
-      chooseFindTarget(
+      chooseSurface(
         [
           entry("inbox", "inbox", { stamp: 2 }),
           entry("viewer", "viewer", { stamp: 1 }),
@@ -74,27 +73,51 @@ describe("chooseFindTarget", () => {
       )?.name,
     ).toBe("inbox");
     expect(
-      chooseFindTarget(
-        [entry("inbox", "inbox"), entry("viewer", "viewer")],
-        null,
-      )?.name,
+      chooseSurface([entry("inbox", "inbox"), entry("viewer", "viewer")], null)
+        ?.name,
     ).toBe("viewer");
-  });
-
-  it("passes over surfaces that are not on screen", () => {
-    const { at, entry } = layout();
-    const entries = [
-      entry("inbox", "inbox", { stamp: 1 }),
-      entry("viewer", "viewer", { stamp: 2, visible: false }),
-    ];
-    expect(chooseFindTarget(entries, at("page"))?.name).toBe("inbox");
   });
 
   it("opens nothing behind a dialog that has no search", () => {
     const { at, entry } = layout();
     expect(
-      chooseFindTarget([entry("inbox", "inbox", { stamp: 1 })], at("confirm")),
+      chooseSurface([entry("inbox", "inbox", { stamp: 1 })], at("confirm")),
     ).toBeUndefined();
+  });
+
+  it("takes a surface inside a dialog holding the keyboard on itself", () => {
+    const { at, entry } = layout();
+    at("dialog").insertAdjacentHTML("beforeend", `<div id="picture"></div>`);
+    const entries = [
+      entry("inbox", "inbox", { stamp: 3 }),
+      entry("picture", "picture"),
+    ];
+    expect(chooseSurface(entries, at("dialog"))?.name).toBe("picture");
+  });
+
+  it("takes the page up on the side before one visited last, unless the keyboard is in another", () => {
+    const { at, entry } = layout();
+    const entries = [
+      entry("page", "screen", { wholeSide: true }),
+      entry("viewer", "viewer", { stamp: 4 }),
+    ];
+    expect(chooseSurface(entries, at("row"))?.name).toBe("page");
+    expect(chooseSurface(entries, at("page"))?.name).toBe("viewer");
+  });
+
+  it("without the fallback, takes only a surface the keyboard is in or around", () => {
+    const { at, entry } = layout();
+    const entries = [entry("viewer", "viewer", { stamp: 4 })];
+    expect(
+      chooseSurface(entries, at("row"), { fallback: false }),
+    ).toBeUndefined();
+    expect(chooseSurface(entries, at("page"), { fallback: false })?.name).toBe(
+      "viewer",
+    );
+    // The keyboard on the pane the viewer is in, and on nothing inside it.
+    expect(
+      chooseSurface(entries, at("screen"), { fallback: false })?.name,
+    ).toBe("viewer");
   });
 });
 
@@ -109,7 +132,7 @@ describe("insideViewer", () => {
     const entries = [entry("inbox", "inbox"), entry("viewer", "viewer")];
     const place = insideViewer(at("field"));
     expect(place).toBe(at("mark"));
-    expect(chooseFindTarget(entries, place)?.name).toBe("viewer");
+    expect(chooseSurface(entries, place)?.name).toBe("viewer");
     expect(insideViewer(at("row"))).toBe(at("row"));
   });
 

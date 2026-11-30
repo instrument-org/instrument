@@ -35,7 +35,7 @@ import {
   StoreId,
 } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
-import { noop, omit } from "radashi";
+import { noop } from "radashi";
 import { useAtomValue, useSetAtom } from "jotai";
 import {
   memo,
@@ -52,7 +52,7 @@ import { AskTray } from "./ask-tray";
 import { type BesideAsk } from "./beside-chat";
 import { PageEditMenuItem, PageEditSession } from "./page-edit";
 import { pageHostsAtom, type PageHost } from "./page-hosts";
-import { pageEditTabsAtom, usePageEditToggleOnScreen } from "./page-edit-state";
+import { pageEditTabsAtom } from "./page-edit-state";
 import {
   pageComingBack,
   pageFileOfTab,
@@ -884,16 +884,6 @@ export function BrowserTabs({
           ),
     );
   }, [editableKey, setEditTabs]);
-  usePageEditToggleOnScreen(
-    editableId === undefined
-      ? null
-      : () => {
-          setEditTabs((current) => {
-            const rest = omit(current, [editableId]);
-            return current[editableId] ? rest : { ...rest, [editableId]: true };
-          });
-        },
-  );
 
   return (
     <div className="relative h-full min-h-0">

@@ -5,7 +5,9 @@ import { registerHistorySurface } from "@/client/lib/history-surfaces";
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import { useGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { offerScreenField } from "@/client/lib/screen-fields";
-import { offerScreenReload } from "@/client/lib/screen-reloads";
+import { answerCommands } from "@/client/lib/keyboard-place";
+import { answerForPage } from "@/client/lib/page-chords";
+import { getFileType } from "@/client/lib/get-file-type";
 import { refetchTranscripts } from "@/client/components/transcript/use-transcript-feed";
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
@@ -17,6 +19,7 @@ import {
   useIsActiveTab,
 } from "@/client/hooks/use-active-tab";
 import { useSetAtom } from "jotai";
+import { pageEditTabsAtom, withPageEditToggled } from "./page-edit-state";
 import {
   type ReactNode,
   type Ref,
@@ -276,7 +279,7 @@ export function GroupItem({
 
   // Reload draws a chat or a built-in page again from the start, a chat's
   // transcript read anew, as a browser's does a page; the window's Reload
-  // reaches it on the side with the keyboard.
+  // reaches it on the side with the keyboard (`commandTarget`).
   const isReloaded =
     screenKind !== undefined && RELOADED_SCREENS.has(screenKind);
   const queryClient = useQueryClient();
@@ -293,13 +296,35 @@ export function GroupItem({
     if (!isReloaded || !isShown) {
       return;
     }
-    return offerScreenReload({
-      element: () => anchorRef.current,
-      reload: () => {
-        reloadFromWindow();
+    return answerCommands({
+      answers: {
+        reloadPage: () => {
+          reloadFromWindow();
+        },
       },
+      element: () => anchorRef.current,
     });
   }, [isReloaded, isShown]);
+  // A page answers print, reload and zoom for its side, and Edit Page too
+  // when it shows an HTML file.
+  const setEditTabs = useSetAtom(pageEditTabsAtom);
+  const isEditablePage =
+    pageFilePath !== undefined &&
+    getFileType({ filename: pageFilePath }) === "html";
+  useEffect(() => {
+    if (targetId === undefined || !isShown) {
+      return;
+    }
+    return answerForPage(() => anchorRef.current, targetId, {
+      ...(isEditablePage
+        ? {
+            editPage: () => {
+              setEditTabs((current) => withPageEditToggled(current, up.id));
+            },
+          }
+        : {}),
+    });
+  }, [isEditablePage, isShown, setEditTabs, targetId, up.id]);
 
   // A chat has no row over it and a new tab's row has no field, and Open
   // Location brings a field up over the head of either until the caret

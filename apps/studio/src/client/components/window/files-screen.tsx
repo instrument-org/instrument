@@ -58,6 +58,7 @@ import {
 } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { omit } from "radashi";
+import { answerForPage } from "@/client/lib/page-chords";
 import {
   foldToWidth,
   hidePanel,
@@ -97,7 +98,7 @@ import {
 import { LinkSurface } from "./link-surface";
 import { PageEditMenuItem } from "./page-edit";
 import { PageMenuItems } from "./page-menu-items";
-import { pageEditTabsAtom, usePageEditToggleOnScreen } from "./page-edit-state";
+import { pageEditTabsAtom, withPageEditToggled } from "./page-edit-state";
 import { useFileInfo } from "./file-info";
 import { useQuickLook } from "./quick-look";
 import { useTabSurface } from "./tab-surface";
@@ -686,18 +687,18 @@ export function FilesScreen({
     },
   );
   const [editTabs, setEditTabs] = useAtom(pageEditTabsAtom);
-  usePageEditToggleOnScreen(
-    hostedTabId === undefined
-      ? null
-      : () => {
-          setEditTabs((current) => {
-            const rest = omit(current, [hostedTabId]);
-            return current[hostedTabId]
-              ? rest
-              : { ...rest, [hostedTabId]: true };
-          });
-        },
-  );
+  // The page answers print, reload, zoom and Edit Page for its side, as a
+  // page tab does.
+  useEffect(() => {
+    if (!pageSlot || hostedTabId === undefined) {
+      return;
+    }
+    return answerForPage(() => pageSlot, browserTargetOf(hostedTabId), {
+      editPage: () => {
+        setEditTabs((current) => withPageEditToggled(current, hostedTabId));
+      },
+    });
+  }, [pageSlot, hostedTabId, setEditTabs]);
   // Edit belongs to the file it was switched on for: leafing to another file
   // in the folder, or leaving, shows the next one as its page.
   useEffect(() => {
@@ -895,6 +896,7 @@ export function FilesScreen({
     ) : null;
   const fileInfo = useFileInfo({
     belowRow: isBesideLayout,
+    element: layout,
     file: activeFile?.hostPath,
     folder:
       folder?.hostPath && folder.hostPath !== RECENTS_ROOT

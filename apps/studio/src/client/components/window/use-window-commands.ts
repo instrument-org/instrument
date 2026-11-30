@@ -20,22 +20,18 @@ import { appZoomAfter, zoomAtom } from "@/client/atoms/zoom";
 import { requestBookmarkTab } from "@/client/components/window/bookmark-star";
 import { requestBookmarkAllTabs } from "./bookmark-all-tabs";
 import { openExtensionPopup } from "./browser-extension-buttons";
-import { requestFileInfo } from "@/client/components/window/file-info";
 import {
   holdPageKey,
   interruptHeldHints,
 } from "@/client/components/window/held-chord-hints";
-import { requestPageEditToggle } from "@/client/components/window/page-edit-state";
 import { SCREEN_ROUTES } from "@/client/components/window/window-href";
 import {
   findAgainForKeyboard,
   openFindForKeyboard,
 } from "@/client/lib/find-targets";
 import { stepForKeyboard, stepSurfaceAt } from "@/client/lib/history-surfaces";
-import { pageHoldingKeyboard } from "@/client/lib/page-keyboard";
+import { commandTarget } from "@/client/lib/keyboard-place";
 import { runPageChord } from "@/client/lib/page-chords";
-import { reloadScreenWithKeyboard } from "@/client/lib/screen-reloads";
-import { runPictureChord } from "@/client/lib/picture-keys";
 import { isBackspaceBackPress } from "@/client/components/extend/file-system-keys";
 import { commandKeyHeld, currentOs, isLinux } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
@@ -246,7 +242,7 @@ export function useWindowCommands(
         event.key.toLowerCase() === "e"
       ) {
         event.preventDefault();
-        requestPageEditToggle();
+        commandTarget("editPage")?.editPage?.();
       }
     };
     // Backspace at the rows goes back a folder where the file manager's does,
@@ -322,14 +318,14 @@ export function useWindowCommands(
           break;
         }
         case "editPage": {
-          // The page tab on screen, when it shows a page's file; nothing
-          // otherwise.
-          requestPageEditToggle();
+          // The HTML file up on the side with the keyboard; nothing
+          // elsewhere.
+          commandTarget("editPage")?.editPage?.();
           break;
         }
         case "fileInfo": {
           // The file or folder selected in the tab up; nothing elsewhere.
-          requestFileInfo();
+          commandTarget("fileInfo")?.fileInfo?.();
           break;
         }
         case "findInPage": {
@@ -395,14 +391,24 @@ export function useWindowCommands(
           break;
         }
         case "printPage": {
-          runPageChord("printPage");
+          // The page up on the side with the keyboard; else, with no tab
+          // group on screen, the page holding the keyboard or on screen.
+          const print = commandTarget("printPage")?.printPage;
+          if (print) {
+            print();
+          } else {
+            runPageChord("printPage");
+          }
           break;
         }
         case "reloadPage": {
-          // The page holding the keyboard; else a chat or a built-in
-          // page on the side with it; else the page on screen, when
-          // there is one.
-          if (pageHoldingKeyboard() !== null || !reloadScreenWithKeyboard()) {
+          // The page, chat or built-in page up on the side with the
+          // keyboard; else, with no tab group on screen, the page holding
+          // the keyboard or on screen.
+          const reload = commandTarget("reloadPage")?.reloadPage;
+          if (reload) {
+            reload();
+          } else {
             runPageChord("reloadPage");
           }
           break;
@@ -447,8 +453,14 @@ export function useWindowCommands(
         case "zoomIn":
         case "zoomOut":
         case "zoomReset": {
-          // The page or picture holding the keyboard, else the app's own zoom.
-          if (!runPageChord(command) && !runPictureChord(command)) {
+          // The page, picture or document up on the side with the
+          // keyboard; else, with no tab group on screen, the page holding
+          // the keyboard; else the app's own zoom. A chat, Markdown or a
+          // list zooms the app, in a split too.
+          const zoom = commandTarget("zoom")?.zoom;
+          if (zoom) {
+            zoom(command);
+          } else if (!runPageChord(command)) {
             getDefaultStore().set(zoomAtom, (z) => appZoomAfter(command, z));
           }
           break;

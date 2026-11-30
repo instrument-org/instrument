@@ -150,12 +150,30 @@ function onlyHomeTab(tabs: readonly WindowTab[]): WindowTab | undefined {
  * - A Cmd-click or a middle click opens one there waiting behind. A chat
  *   alone keeps it on its own side, right after the chat, since a side made
  *   for it would be up.
+ *
+ * A folder on the right side opens what it names on its own side instead,
+ * right after it, so what is on the left (a chat, most often) stays in view.
  */
 function personPlacementOf(
   layout: GroupLayout,
   { chatTab, gesture }: { chatTab: string; gesture: ChatGesture },
   opening: WindowTab,
 ): BesidePlacement {
+  const asking = layout.sides[1]?.tabs.find((tab) => tab.id === chatTab);
+  if (asking !== undefined && pageTypeOf(asking) === "folder") {
+    const same =
+      gesture === "click"
+        ? layout.sides[1]?.tabs.find((tab) => tabsShowSame(tab, opening))
+        : undefined;
+    return same === undefined
+      ? {
+          after: chatTab,
+          front: gesture !== "background",
+          kind: "insert",
+          side: 1,
+        }
+      : { kind: "show", tab: same.id };
+  }
   const across = acrossFrom(layout, chatTab);
   if (gesture === "background") {
     return layout.sides.length === 1

@@ -1,4 +1,3 @@
-import { fileHref } from "@/shared/computer-href";
 import { renderWithProviders } from "@/tests/render";
 import { StoreId } from "@instrument-org/workspace/client";
 import { fireEvent, screen } from "@testing-library/react";
@@ -17,28 +16,15 @@ const calls = vi.hoisted(() => ({
 // The row's field, as a press that names the Downloads folder.
 vi.mock("./tab-location-row", () => ({
   ChatBesideChip: () => null,
-  TabLocationRow: ({
-    onFolder,
-    onVisit,
-  }: {
-    onFolder?: () => boolean;
-    onVisit?: (href: string) => void;
-  }) => (
-    <>
-      <button
-        onClick={() => {
-          onVisit?.(DOWNLOADS);
-        }}
-        type="button"
-      >
-        Open Downloads
-      </button>
-      {onFolder && (
-        <button onClick={onFolder} type="button">
-          File&apos;s folder
-        </button>
-      )}
-    </>
+  TabLocationRow: ({ onVisit }: { onVisit?: (href: string) => void }) => (
+    <button
+      onClick={() => {
+        onVisit?.(DOWNLOADS);
+      }}
+      type="button"
+    >
+      Open Downloads
+    </button>
   ),
 }));
 
@@ -80,13 +66,7 @@ function openDownloads() {
   fireEvent.click(screen.getByRole("button", { name: "Open Downloads" }));
 }
 
-function renderPage({
-  atWindowLevel,
-  url = "https://example.org/",
-}: {
-  atWindowLevel: boolean;
-  url?: string;
-}) {
+function renderPage({ atWindowLevel }: { atWindowLevel: boolean }) {
   const id = StoreId.newTabId();
   renderWithProviders(
     <WindowContext value={appWindow}>
@@ -103,7 +83,7 @@ function renderPage({
           id,
           kind: "page",
           openedAt: 0,
-          url,
+          url: "https://example.org/",
         }}
       />
     </WindowContext>,
@@ -133,30 +113,5 @@ describe("a screen a page's field names", () => {
 
     expect(calls.visitHref).toHaveBeenLastCalledWith(id, DOWNLOADS);
     expect(calls.openScreen).not.toHaveBeenCalled();
-  });
-});
-
-describe("the folder of a file in the address", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("comes up beside a file's page, the file kept open", () => {
-    const id = renderPage({
-      atWindowLevel: false,
-      url: "file:///Users/sam/Notes/plan.html",
-    });
-    fireEvent.click(screen.getByRole("button", { name: "File's folder" }));
-
-    expect(calls.visitHref).toHaveBeenLastCalledWith(
-      id,
-      fileHref("/Users/sam/Notes/plan.html", { tree: "/Users/sam/Notes" }),
-    );
-  });
-
-  it("has no press of its own on a site", () => {
-    renderPage({ atWindowLevel: false });
-
-    expect(screen.queryByRole("button", { name: "File's folder" })).toBeNull();
   });
 });

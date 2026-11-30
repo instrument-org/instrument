@@ -27,11 +27,10 @@ const COLUMNS: SettledStep = {
   root: "~",
   view: "columns",
 };
-const BESIDE: SettledStep = {
+const FILE: SettledStep = {
   file: "/Users/sam/Documents/report.pdf",
   path: "Documents/",
   root: "~",
-  tree: "/Users/sam/Documents",
   view: "table",
 };
 
@@ -108,7 +107,7 @@ const EVENTS: [string, SettledStep, FilesIntent][] = [
   ],
   [
     "up past the root",
-    BESIDE,
+    DOCS,
     { path: "", root: "/Users/sam", select: "Documents/", type: "walk" },
   ],
   [
@@ -132,23 +131,13 @@ const EVENTS: [string, SettledStep, FilesIntent][] = [
     { from: "Documents/old.pdf", to: "Documents/new.pdf", type: "rename" },
   ],
   [
-    "a link followed from a file open beside the columns",
-    {
-      ...COLUMNS,
-      file: "/Users/sam/a/x.md",
-      select: "a/x.md",
-      tree: "/Users/sam/a",
-    },
+    "a link followed from a file opened from the columns",
+    { ...COLUMNS, file: "/Users/sam/a/x.md", select: "a/x.md" },
     { file: "/Users/sam/b/c/d.md", select: "b/c/d.md", type: "openFile" },
   ],
   [
-    "another file picked beside the columns",
-    {
-      ...COLUMNS,
-      file: "/Users/sam/a/x.md",
-      select: "a/x.md",
-      tree: "/Users/sam/a",
-    },
+    "a page going to another file, opened from the columns",
+    { ...COLUMNS, file: "/Users/sam/a/x.md", select: "a/x.md" },
     { file: "/Users/sam/b/y.md", select: "b/y.md", type: "followFile" },
   ],
   ["select", DOCS, { path: "Documents/notes.md", type: "select" }],
@@ -168,33 +157,13 @@ const EVENTS: [string, SettledStep, FilesIntent][] = [
   ],
   ["the same layout", DOCS, { type: "setLayout", view: "icons" }],
   [
-    "open a file",
-    DOCS,
-    {
-      file: "/Users/sam/Documents/report.pdf",
-      select: "Documents/report.pdf",
-      tree: "/Users/sam/Documents",
-      type: "openFile",
-    },
-  ],
-  [
     "a link to a file",
-    BESIDE,
+    FILE,
     { file: "/Users/sam/Documents/notes.md", type: "openFile" },
   ],
   [
-    "another file picked beside the folder",
-    BESIDE,
-    {
-      file: "/Users/sam/Documents/notes.md",
-      select: "Documents/notes.md",
-      type: "followFile",
-    },
-  ],
-  ["close the file", BESIDE, { type: "closeFile" }],
-  [
-    "the file open beside the folder renamed",
-    { ...BESIDE, select: "Documents/report.pdf" },
+    "the file the tab shows renamed",
+    { ...FILE, select: "Documents/report.pdf" },
     {
       from: "Documents/report.pdf",
       host: {
@@ -206,8 +175,8 @@ const EVENTS: [string, SettledStep, FilesIntent][] = [
     },
   ],
   [
-    "the folder of the file open beside it renamed",
-    BESIDE,
+    "the folder of the file the tab shows renamed",
+    FILE,
     {
       from: "Documents/",
       host: { from: "/Users/sam/Documents", to: "/Users/sam/Papers" },
@@ -239,13 +208,13 @@ describe("the step a change leads to", () => {
         "up a folder in the columns: push path=Documents/ root=~ select=Documents/ view=columns",
         "the columns left from the folder they stood in: replace path=Documents/ root=~ view=icons",
         "the columns left from a file: replace path=Documents/ query=report root=~ select=Documents/report.pdf view=icons",
-        "up past the root: push file=/Users/sam/Documents/report.pdf path= root=/Users/sam select=Documents/ tree=/Users/sam/Documents view=table",
+        "up past the root: push path= root=/Users/sam select=Documents/ view=icons",
         "the folder the columns stand in deselected (trashed): replace path= query=report root=~ view=columns",
         "a file deselected in the columns: replace path=Documents/ query=report root=~ view=columns",
         "a folder renamed while selected in the columns: replace path=Papers/ query=report root=~ select=Papers/ view=columns",
         "something renamed after a press selected another: none path=Documents/ query=report root=~ select=Documents/report.pdf view=icons",
-        "a link followed from a file open beside the columns: push file=/Users/sam/b/c/d.md path=b/c/ query=report root=~ select=b/c/d.md tree=/Users/sam/a view=columns",
-        "another file picked beside the columns: replace file=/Users/sam/b/y.md path=b/ query=report root=~ select=b/y.md tree=/Users/sam/a view=columns",
+        "a link followed from a file opened from the columns: push file=/Users/sam/b/c/d.md path=b/c/ query=report root=~ select=b/c/d.md view=columns",
+        "a page going to another file, opened from the columns: replace file=/Users/sam/b/y.md path=b/ query=report root=~ select=b/y.md view=columns",
         "select: replace path=Documents/ query=report root=~ select=Documents/notes.md view=icons",
         "select nothing: replace path=Documents/ query=report root=~ view=icons",
         "select what is selected: none path=Documents/ query=report root=~ select=Documents/report.pdf view=icons",
@@ -254,12 +223,9 @@ describe("the step a change leads to", () => {
         "change the layout: replace path=Documents/ query=report root=~ select=Documents/report.pdf view=columns",
         "the columns entered with a folder selected: replace path=Documents/Old/ query=report root=~ select=Documents/Old/ view=columns",
         "the same layout: none path=Documents/ query=report root=~ select=Documents/report.pdf view=icons",
-        "open a file: push file=/Users/sam/Documents/report.pdf path=Documents/ query=report root=~ select=Documents/report.pdf tree=/Users/sam/Documents view=icons",
-        "a link to a file: push file=/Users/sam/Documents/notes.md path=Documents/ root=~ tree=/Users/sam/Documents view=table",
-        "another file picked beside the folder: replace file=/Users/sam/Documents/notes.md path=Documents/ root=~ select=Documents/notes.md tree=/Users/sam/Documents view=table",
-        "close the file: push path=Documents/ root=~ view=table",
-        "the file open beside the folder renamed: replace file=/Users/sam/Documents/final.pdf path=Documents/ root=~ select=Documents/final.pdf tree=/Users/sam/Documents view=table",
-        "the folder of the file open beside it renamed: replace file=/Users/sam/Papers/report.pdf path=Documents/ root=~ tree=/Users/sam/Papers view=table",
+        "a link to a file: push file=/Users/sam/Documents/notes.md path=Documents/ root=~ view=table",
+        "the file the tab shows renamed: replace file=/Users/sam/Documents/final.pdf path=Documents/ root=~ select=Documents/final.pdf view=table",
+        "the folder of the file the tab shows renamed: replace file=/Users/sam/Papers/report.pdf path=Documents/ root=~ view=table",
       ]
     `);
   });
@@ -272,30 +238,17 @@ describe("the step a change leads to", () => {
     expect(nextStep(step, intent).step.view).toBe(step.view);
   });
 
-  it.each(EVENTS.filter(([, , intent]) => intent.type === "walk"))(
-    "keeps the layout and the file on a walk: %s",
-    (_name, step, intent) => {
-      const { file, tree, view } = nextStep(step, intent).step;
-      expect({ file, tree, view }).toEqual({
-        file: step.file,
-        tree: step.tree,
-        view: step.view,
-      });
-    },
-  );
-
   // A link's mark on its file is the file's alone: another file shown in the
   // tab is judged as any file the person opens is.
   it.each<[string, FilesIntent]>([
     ["another file opened", { file: "/Users/sam/b.html", type: "openFile" }],
     [
-      "another file picked beside",
+      "a page went to another file",
       { file: "/Users/sam/b.html", type: "followFile" },
     ],
-    ["the file closed", { type: "closeFile" }],
   ])("drops a link's mark on the file when %s", (_name, intent) => {
     const step: SettledStep = {
-      ...BESIDE,
+      ...FILE,
       file: "/Users/sam/a.html",
       fromLink: true,
     };
@@ -305,13 +258,12 @@ describe("the step a change leads to", () => {
   it.each<[string, FilesIntent]>([
     ["another file opened", { file: "/Users/sam/b.html", type: "openFile" }],
     [
-      "another file picked beside",
+      "a page went to another file",
       { file: "/Users/sam/b.html", type: "followFile" },
     ],
-    ["the file closed", { type: "closeFile" }],
   ])("drops the place in a page when %s", (_name, intent) => {
     const step: SettledStep = {
-      ...BESIDE,
+      ...FILE,
       file: "/Users/sam/a.html",
       place: "?frame=2",
     };
@@ -320,7 +272,7 @@ describe("the step a change leads to", () => {
 
   it("opens a file at the place in its page a link named, a step of its own", () => {
     expect(
-      nextStep(BESIDE, {
+      nextStep(FILE, {
         file: "/Users/sam/b.html",
         place: "?frame=2",
         type: "openFile",
@@ -329,15 +281,6 @@ describe("the step a change leads to", () => {
       step: { file: "/Users/sam/b.html", place: "?frame=2" },
       write: "push",
     });
-  });
-
-  it("keeps a link's mark on the file while the folder beside it walks", () => {
-    const step: SettledStep = {
-      ...BESIDE,
-      file: "/Users/sam/a.html",
-      fromLink: true,
-    };
-    expect(nextStep(step, { path: "", type: "walk" }).step.fromLink).toBe(true);
   });
 });
 
@@ -353,19 +296,7 @@ describe("an address arriving from outside the tab", () => {
     const arrivals: [string, FilesStep][] = [
       ["a place", { path: "", root: "/Users/sam/Downloads" }],
       ["a folder with a layout of its own", { path: "Music/", root: "~" }],
-      [
-        "a file opened into a tab of its own",
-        {
-          file: "/Users/sam/Music/song.mp3",
-          path: "",
-          root: "~",
-          tree: "/Users/sam/Music",
-        },
-      ],
-      [
-        "a file with no tree",
-        { file: "/Users/sam/notes.md", path: "", root: "~" },
-      ],
+      ["a file", { file: "/Users/sam/notes.md", path: "", root: "~" }],
       ["a step", DOCS],
     ];
     expect(
@@ -376,8 +307,7 @@ describe("an address arriving from outside the tab", () => {
       [
         "a place: path= root=/Users/sam/Downloads view=table",
         "a folder with a layout of its own: path=Music/ root=~ view=list",
-        "a file opened into a tab of its own: file=/Users/sam/Music/song.mp3 path= root=/Users/sam/Music select=song.mp3 tree=/Users/sam/Music view=table",
-        "a file with no tree: file=/Users/sam/notes.md path= root=~ view=table",
+        "a file: file=/Users/sam/notes.md path= root=~ view=table",
         "a step: path=Documents/ query=report root=~ select=Documents/report.pdf view=icons",
       ]
     `);
@@ -451,7 +381,7 @@ describe("what the tab shows against its address", () => {
 });
 
 it("follows a link walking the tab on a page's file to a place in it", () => {
-  const onPage: SettledStep = { ...BESIDE, file: "/Users/sam/a.html" };
+  const onPage: SettledStep = { ...FILE, file: "/Users/sam/a.html" };
   const shown = routedStep(shownStepOf(onPage), {
     ...onPage,
     place: "?frame=2",

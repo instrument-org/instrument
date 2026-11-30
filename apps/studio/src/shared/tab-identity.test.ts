@@ -118,12 +118,6 @@ describe("asksMoreThan", () => {
     ],
     ["a file's bare address", fileHref(NOTES), walkedFile, false],
     [
-      "a file beside the folder it was opened from",
-      fileHref(NOTES, { tree: HOME }),
-      walkedFile,
-      true,
-    ],
-    [
       "a place in a page's file",
       fileHref(`${HOME}/x.html`, { place: "?frame=2" }),
       `/files?file=${encodeURIComponent(`${HOME}/x.html`)}&path=&root=~&view=columns`,

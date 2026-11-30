@@ -121,7 +121,6 @@ import {
   type GestureState,
   isModifierAlone,
   step as gestureStep,
-  swallowSecondClick,
   waitFor,
 } from "./file-system-gestures";
 import { gridNeighbor } from "./file-system-grid";
@@ -374,12 +373,6 @@ export type FileSystemProps = {
    */
   onLeaveRoot?: () => void;
   /**
-   * ← or → on the one file selected, where the view has nowhere to go that
-   * way: for what shows the file beside the folder. True when it took the
-   * press; left out, or false, the press is the view's alone.
-   */
-  onArrowBesideFile?: (direction: "left" | "right") => boolean;
-  /**
    * A new folder asked for by ⇧⌘N or Ctrl+Shift+N, made by the page in the
    * folder on screen. Left out, the key is nobody's here.
    */
@@ -416,11 +409,6 @@ export type FileSystemProps = {
   /** The search field's text changed, typed or cleared, or emptied by walking to a folder. */
   onSearchChange?: (search: string) => void;
   /**
-   * Whether the toolbar's search field, in a narrow toolbar, takes the room
-   * beside it: beside a file, the folder's name folds to its icon for it.
-   */
-  onSearchNeedsRoomChange?: (needsRoom: boolean) => void;
-  /**
    * The selection moved. `item` is the one of it the keyboard is on, the last
    * picked; `items` is all of it, several after a ⌘- or Shift-click.
    */
@@ -449,23 +437,6 @@ export type FileSystemProps = {
    * menu items for the head of that menu.
    */
   renderHeaderActions?: (folded?: React.ReactNode) => React.ReactNode;
-  /**
-   * Narrowed to this width beside a file open from it, in CSS px: the
-   * columns give up their preview of the selected file, which is open beside
-   * them, and the list keeps its columns past the names, as wide as this,
-   * for a sideways scroll to reach rather than dropping them.
-   */
-  besideWidth?: number;
-  /** Whether `besideWidth` is being dragged, when the folder follows it with no slide. */
-  besideResizing?: boolean;
-  /**
-   * Whether the file beside is on its way out and the folder widening back:
-   * the columns and the list draw as they do at the folder's full width,
-   * cut off at its edge, so it widens onto the layout it ends at.
-   */
-  besideClosing?: boolean;
-  /** The file showing beside the folder, as a path under the root: its row keeps a quiet mark. */
-  besideOpenPath?: string;
   /**
    * Where the toolbar's controls go instead of a header of their own: `lead`
    * takes the views, sort, the host's actions and the search, at its right
@@ -2192,10 +2163,6 @@ const VIEW_OPTIONS: Array<{
   { icon: ListRowsGlyph, label: "List", value: "list" },
 ];
 export function FileSystem({
-  besideClosing = false,
-  besideOpenPath,
-  besideResizing = false,
-  besideWidth,
   canRenameItem,
   className,
   columnWidth: columnWidthProp,
@@ -2227,7 +2194,6 @@ export function FileSystem({
   onListColumnsChange: onListColumnsChangeGiven,
   onListColumnWidthsChange: onListColumnWidthsChangeGiven,
   onLeaveRoot: onLeaveRootGiven,
-  onArrowBesideFile: onArrowBesideFileGiven,
   onNewFolder: onNewFolderGiven,
   onOpenSeveral: onOpenSeveralGiven,
   onPathChange: onPathChangeGiven,
@@ -2235,7 +2201,6 @@ export function FileSystem({
   onOpenFolderChange: onOpenFolderChangeGiven,
   onRenameCommit: onRenameCommitGiven,
   onSearchChange: onSearchChangeGiven,
-  onSearchNeedsRoomChange: onSearchNeedsRoomChangeGiven,
   onGroupChange: onGroupChangeGiven,
   onSelectionChange: onSelectionChangeGiven,
   onShowHiddenFilesChange: onShowHiddenFilesChangeGiven,
@@ -2280,7 +2245,6 @@ export function FileSystem({
     onListColumnsChange,
     onListColumnWidthsChange,
     onLeaveRoot,
-    onArrowBesideFile,
     onNewFolder,
     onOpenSeveral,
     onPathChange,
@@ -2288,7 +2252,6 @@ export function FileSystem({
     onOpenFolderChange,
     onRenameCommit,
     onSearchChange,
-    onSearchNeedsRoomChange,
     onGroupChange,
     onSelectionChange,
     onShowHiddenFilesChange,
@@ -2309,7 +2272,6 @@ export function FileSystem({
     onListColumnsChange: onListColumnsChangeGiven,
     onListColumnWidthsChange: onListColumnWidthsChangeGiven,
     onLeaveRoot: onLeaveRootGiven,
-    onArrowBesideFile: onArrowBesideFileGiven,
     onNewFolder: onNewFolderGiven,
     onOpenSeveral: onOpenSeveralGiven,
     onPathChange: onPathChangeGiven,
@@ -2317,7 +2279,6 @@ export function FileSystem({
     onOpenFolderChange: onOpenFolderChangeGiven,
     onRenameCommit: onRenameCommitGiven,
     onSearchChange: onSearchChangeGiven,
-    onSearchNeedsRoomChange: onSearchNeedsRoomChangeGiven,
     onGroupChange: onGroupChangeGiven,
     onSelectionChange: onSelectionChangeGiven,
     onShowHiddenFilesChange: onShowHiddenFilesChangeGiven,
@@ -2929,13 +2890,9 @@ export function FileSystem({
   // alone, which takes the search and the selection with it. Going into a
   // folder in the columns keeps the columns that lead there.
   const navigateTo = React.useCallback(
-    (
-      folderPath: string,
-      select: null | string = null,
-      { keepsColumns = false } = {},
-    ) => {
+    (folderPath: string, select: null | string = null) => {
       const next = normalizeFolderPath(folderPath);
-      if (!keepsColumns) setColumnsFrom(next);
+      setColumnsFrom(next);
       setIsSearchExpanded(false);
       setSearchKinds([]);
       if (searchProp === undefined) {
@@ -2965,7 +2922,7 @@ export function FileSystem({
   }, [currentPath, ensureChildren]);
   // Navigation unmounts the focused row, dropping focus to <body> and killing
   // the ⌘ shortcuts; reclaim focus onto the component root when that happens.
-  // Going in beside a file leaves the first column where it was.
+  // In the columns the folder stood in moves while the first column stays.
   const walkedTo = `${currentPath}\n${standingIn}`;
   const previousPathRef = React.useRef(walkedTo);
   React.useEffect(() => {
@@ -3435,18 +3392,6 @@ export function FileSystem({
   React.useLayoutEffect(() => {
     canRenameRef.current = canRename;
   });
-  // Beside a file one click on a folder goes in, as one click on a file shows
-  // it: the columns keep the columns that lead there, and the gallery's stage
-  // is the selection.
-  const walksOnClick =
-    besideWidth !== undefined && view !== "columns" && view !== "gallery";
-  const walksInColumns = besideWidth !== undefined && view === "columns";
-  const walksOnClickRef = React.useRef(walksOnClick || walksInColumns);
-  const walksInColumnsRef = React.useRef(walksInColumns);
-  React.useLayoutEffect(() => {
-    walksOnClickRef.current = walksOnClick || walksInColumns;
-    walksInColumnsRef.current = walksInColumns;
-  });
   const gestureRef = React.useRef<GestureState>(GESTURE_IDLE);
   const gestureTimerRef = React.useRef<number | undefined>(undefined);
   const gestureInterruptRef = React.useRef<((event: Event) => void) | null>(
@@ -3497,12 +3442,7 @@ export function FileSystem({
       for (const effect of effects) {
         const entry = lookUp(effect.path);
         if (!entry) continue;
-        if (effect.type === "walk") {
-          swallowSecondClick(effect.point);
-          effectsRef.current.navigateTo(effect.path, null, {
-            keepsColumns: walksInColumnsRef.current,
-          });
-        } else if (effect.type === "rename") {
+        if (effect.type === "rename") {
           startRenameRef.current(effect.path);
         } else if (effect.type === "select" && effect.mode) {
           select(entry, { mode: effect.mode, order: order?.() ?? [] });
@@ -3548,9 +3488,7 @@ export function FileSystem({
             isContextClick: isMacContextClick(event),
             mode: rowPressModeOf(event),
             path: entry.path,
-            point: { x: event.clientX, y: event.clientY },
             type: "click",
-            walks: walksOnClickRef.current && entry.kind === "folder",
           },
           order,
         );
@@ -3653,18 +3591,6 @@ export function FileSystem({
           return true;
         }
         if (typeof moved === "boolean") {
-          const isOneFile =
-            lead?.kind === "file" &&
-            selectedPathsOf(selectionRef.current).length === 1;
-          const { direction } = command;
-          if (
-            (direction === "left" || direction === "right") &&
-            !command.extend &&
-            isOneFile &&
-            onArrowBesideFile?.(direction)
-          ) {
-            return true;
-          }
           return moved;
         }
         selectAndPrefetchEntry(
@@ -3758,17 +3684,12 @@ export function FileSystem({
   const viewProps: FileSystemViewProps = {
     ...(searchResults?.places ? { searchPlaces: searchResults.places } : {}),
     attachedStagePaths,
-    besideClosing,
-    besideOpenPath,
-    besideResizing,
-    besideWidth,
     columnWidth: columnWidthProp,
     currentPath,
     path: standingIn,
     draggable: dragArea.draggable,
     enabledListColumns: listColumns,
     entries: currentEntries,
-    groupedBy: group,
     grouping,
     index: sortedIndex,
     ...(isBookmarked === undefined ? {} : { isBookmarked }),
@@ -3786,7 +3707,6 @@ export function FileSystem({
     onOpen: openEntry,
     onSelect: selectAndPrefetchEntry,
     onSelectEntries: selectEntries,
-    onWalk: navigateTo,
     marquee,
     onListedCount: setListedCount,
     onSortColumnClick: toggleSortColumn,
@@ -3796,7 +3716,6 @@ export function FileSystem({
     renderFileStage,
     renderNameField,
     renderUnreadable,
-    rootTitle: title,
     rowGestures,
     isSearching,
     selectedEntry,
@@ -3959,9 +3878,6 @@ export function FileSystem({
     isSearchFieldOpen &&
     (headerLayout === "minimal" ||
       (headerLayout === "narrow" && (isSearchExpanded || isSearching)));
-  React.useLayoutEffect(() => {
-    onSearchNeedsRoomChange?.(searchNeedsRoom);
-  }, [onSearchNeedsRoomChange, searchNeedsRoom]);
   const searchField = (
     <FileSystemSearchField
       className={
@@ -4146,14 +4062,6 @@ export function FileSystem({
           </div>
         </div>
       )}
-      {walksOnClick && currentPath !== "" ? (
-        <BesideBackRow
-          name={pathName(pathParent(currentPath)) || title}
-          onBack={() => {
-            navigateTo(pathParent(currentPath), currentPath);
-          }}
-        />
-      ) : null}
       <div className="relative min-h-0 flex-1">
         {currentUnreadable !== null ? (
           currentUnreadable
@@ -4737,27 +4645,6 @@ function FileSystemSortItems({
     </>
   );
 }
-/**
- * The way back to the folder above, beside a file, named for where it goes, as
- * a phone names its back button: the folder's own name is in its section of
- * the row.
- */
-function BesideBackRow({ name, onBack }: { name: string; onBack: () => void }) {
-  return (
-    <button
-      className="flex h-8 w-full shrink-0 items-center gap-1 border-b px-2 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-      onClick={(event) => {
-        swallowSecondClick({ x: event.clientX, y: event.clientY });
-        onBack();
-      }}
-      type="button"
-    >
-      <ChevronLeft className="size-4 shrink-0" />
-      <span className="truncate">{name}</span>
-    </button>
-  );
-}
-
 /** By group rank, then by the sort the person chose. */
 function compareRankThenSort(
   ranks: ReadonlyMap<string, number>,
@@ -4794,12 +4681,8 @@ type TreeExpansion = {
 type FileSystemViewProps = {
   /** The places a search's Folder column names; see `searchResults.places`. */
   searchPlaces?: readonly SearchPlace[];
-  besideOpenPath: string | undefined;
   /** Pooled paths currently attached to the DOM (reveal instantly). */
   attachedStagePaths: string[];
-  besideClosing: boolean;
-  besideResizing: boolean;
-  besideWidth: number | undefined;
   columnWidth?: number;
   currentPath: string;
   /** The folder the browser stands in: in the columns, where the trail goes when nothing selected takes it further. */
@@ -4812,8 +4695,6 @@ type FileSystemViewProps = {
   draggable: boolean;
   enabledListColumns: FileSystemListColumn[];
   entries: FileSystemEntry[];
-  /** What the rows are grouped by, if anything. */
-  groupedBy: FileSystemGroupKey | null;
   /** Each row's group, where the rows are grouped: headings go between groups. */
   grouping: Grouping | null;
   index: FileSystemIndex;
@@ -4839,8 +4720,6 @@ type FileSystemViewProps = {
   onOpen: (entry: FileSystemEntry) => void;
   /** Selects the entry alone, or adds to the selection with a gesture. */
   onSelect: (entry: FileSystemEntry | null, gesture?: SelectionGesture) => void;
-  /** Walks to a folder, the way the folder menu does, with nothing selected in it. */
-  onWalk: (folderPath: string) => void;
   /** Selects exactly these, keeping the keyboard on the one it is on when it is among them. */
   onSelectEntries: (entries: readonly FileSystemEntry[]) => void;
   /** Where a box dragged across the rows says what it touches. */
@@ -4858,8 +4737,6 @@ type FileSystemViewProps = {
   /** The name field for the row being renamed, with the view's own spacing. */
   renderNameField: RenderNameField;
   renderUnreadable?: FileSystemProps["renderUnreadable"];
-  /** The label of the folder the browser opened at. */
-  rootTitle: string;
   /** What every row's press, click and double-click go through. */
   rowGestures: RowGestures;
   /** Whether a search (words or a kind) is on, which lists its matches flat. */
@@ -5274,7 +5151,6 @@ function FileSystemIconsView({
   rowGestures,
   selectedPath,
   selection,
-  besideOpenPath,
 }: FileSystemViewProps) {
   const itemRefs = React.useRef(new Map<string, HTMLButtonElement>());
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
@@ -5463,9 +5339,7 @@ function FileSystemIconsView({
       <span
         className={cn(
           "flex h-16 w-20 shrink-0 items-center justify-center rounded-lg p-1",
-          isSelected
-            ? "bg-accent"
-            : entry.path === besideOpenPath && OPEN_BESIDE_ROW_CLASSNAME,
+          isSelected && "bg-accent",
           entry.path === menuTargetPath && "ring-2 ring-brand-500",
         )}
       >
@@ -5690,8 +5564,6 @@ const LIST_COLUMN_WIDTH_MAX = 480;
 // the accent too, so it turns white with the text.
 const SELECTED_ROW_CLASSNAME =
   "bg-brand-500 text-white [&_[data-key-mark]]:brightness-0 [&_[data-key-mark]]:invert";
-// The file showing beside the folder, when the selection has moved off it.
-const OPEN_BESIDE_ROW_CLASSNAME = "bg-foreground/10";
 // What reads as secondary on a row (dates, sizes, the chevron), over the
 // selection or off it.
 const SELECTED_ROW_SECONDARY_CLASSNAME = "text-white/80";
@@ -5699,12 +5571,8 @@ const SELECTED_ROW_SECONDARY_CLASSNAME = "text-white/80";
 const MENU_TARGET_CLASSNAME = "ring-2 ring-brand-500 ring-inset";
 const LIST_COLUMNS: Array<{
   align: "end" | "start";
-  /** Cut to fit beside a file: its short label and short dates, as wide as `shortWidth`, with no edge to drag. */
-  compact?: boolean;
   key: FileSystemListColumn;
   label: string;
-  shortLabel: string;
-  shortWidth: number;
   /** In px, as the Name column's floor is. */
   width: number;
 }> = [
@@ -5712,32 +5580,24 @@ const LIST_COLUMNS: Array<{
     align: "start",
     key: "updatedAt",
     label: "Date Modified",
-    shortLabel: "Modified",
-    shortWidth: 88,
     width: 176,
   },
   {
     align: "start",
     key: "createdAt",
     label: "Date Created",
-    shortLabel: "Created",
-    shortWidth: 88,
     width: 176,
   },
   {
     align: "end",
     key: "size",
     label: "Size",
-    shortLabel: "Size",
-    shortWidth: 72,
     width: 88,
   },
   {
     align: "start",
     key: "kind",
     label: "Kind",
-    shortLabel: "Kind",
-    shortWidth: 96,
     width: 136,
   },
 ];
@@ -5747,8 +5607,6 @@ const FOLDER_COLUMN: (typeof LIST_COLUMNS)[number] = {
   align: "start",
   key: "folder",
   label: "Folder",
-  shortLabel: "Folder",
-  shortWidth: 96,
   width: 176,
 };
 const DEFAULT_LIST_COLUMNS: FileSystemListColumn[] = [
@@ -5780,59 +5638,20 @@ function formatListDate(value: string | undefined) {
   if (!day) return formatTimestamp(value) ?? "--";
   return `${day} at ${TIME_FORMAT.format(date)}`;
 }
-// A date short enough for the narrow column beside a file, the way the
-// Finder shortens one as its column narrows: today by its time, yesterday by
-// name, this year by its month and day, and earlier years in figures. Under
-// a heading that already names its day, yesterday is by its time as well.
-const SHORT_DAY_FORMAT = new Intl.DateTimeFormat(displayLocale, {
-  day: "numeric",
-  month: "short",
-});
-const FIGURES_DAY_FORMAT = new Intl.DateTimeFormat(displayLocale, {
-  day: "numeric",
-  month: "numeric",
-  year: "2-digit",
-});
-function formatShortListDate(
-  value: string | undefined,
-  { isDayNamed = false } = {},
-) {
-  if (!value) return "--";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "--";
-  const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-  if (calendarDayKey(date) === calendarDayKey(today)) {
-    return TIME_FORMAT.format(date);
-  }
-  if (calendarDayKey(date) === calendarDayKey(yesterday)) {
-    return isDayNamed ? TIME_FORMAT.format(date) : "Yesterday";
-  }
-  return date.getFullYear() === today.getFullYear()
-    ? SHORT_DAY_FORMAT.format(date)
-    : FIGURES_DAY_FORMAT.format(date);
-}
 function listCellText(
   entry: FileSystemEntry,
   column: FileSystemListColumn,
   {
     currentPath = "",
-    isDayNamed = false,
     places = [],
-    short = false,
   }: {
     currentPath?: string;
-    isDayNamed?: boolean;
     places?: readonly SearchPlace[] | undefined;
-    short?: boolean;
   } = {},
 ) {
-  const formatDate = (value: string | undefined) =>
-    short ? formatShortListDate(value, { isDayNamed }) : formatListDate(value);
   switch (column) {
     case "createdAt": {
-      return formatDate(entry.createdAt);
+      return formatListDate(entry.createdAt);
     }
     case "folder": {
       // A place the sidebar names is said by that name, the rest of the way
@@ -5858,23 +5677,7 @@ function listCellText(
         : "--";
     }
     case "updatedAt": {
-      return formatDate(entry.updatedAt);
-    }
-  }
-}
-// The whole date behind a shortened one, for the cell's hover.
-function listCellTitle(entry: FileSystemEntry, column: FileSystemListColumn) {
-  switch (column) {
-    case "createdAt": {
-      return formatListDate(entry.createdAt);
-    }
-    case "updatedAt": {
       return formatListDate(entry.updatedAt);
-    }
-    case "folder":
-    case "kind":
-    case "size": {
-      return undefined;
     }
   }
 }
@@ -5970,15 +5773,13 @@ function FileSystemListHeader({
               >
                 {column.key === "folder" ? (
                   <span className="flex h-full w-full items-center px-2">
-                    <span className="truncate">
-                      {column.compact ? column.shortLabel : column.label}
-                    </span>
+                    <span className="truncate">{column.label}</span>
                   </span>
                 ) : (
                   <FileSystemListColumnHeader
                     align={column.align}
                     className="w-full px-2"
-                    label={column.compact ? column.shortLabel : column.label}
+                    label={column.label}
                     onClick={onSortColumnClick}
                     sort={sort}
                     sortKey={column.key}
@@ -5990,43 +5791,41 @@ function FileSystemListHeader({
                     separates and the rest stay put: dragged left, the
                     column before it narrows and truncates, the way the
                     Finder's does. Next to Name, only this column moves. */}
-                {column.compact ? null : (
-                  <ResizeHandle
-                    className="left-0 -translate-x-1/2"
-                    getWidth={() => column.width}
-                    grows="left"
-                    // Back to their defaults, which an unset width reads as.
-                    onReset={() => {
+                <ResizeHandle
+                  className="left-0 -translate-x-1/2"
+                  getWidth={() => column.width}
+                  grows="left"
+                  // Back to their defaults, which an unset width reads as.
+                  onReset={() => {
+                    onColumnWidthsChange({
+                      [column.key]: undefined,
+                      ...(previous && { [previous.key]: undefined }),
+                    });
+                  }}
+                  onResize={(width) => {
+                    if (!previous) {
                       onColumnWidthsChange({
-                        [column.key]: undefined,
-                        ...(previous && { [previous.key]: undefined }),
+                        [column.key]: clampColumnWidth(width),
                       });
-                    }}
-                    onResize={(width) => {
-                      if (!previous) {
-                        onColumnWidthsChange({
-                          [column.key]: clampColumnWidth(width),
-                        });
-                        return;
-                      }
-                      // Both held within the bounds, so the pair's total
-                      // never changes and the divider stops where either
-                      // one would.
-                      const total = column.width + previous.width;
-                      const own = Math.min(
-                        total - LIST_COLUMN_WIDTH_MIN,
-                        Math.max(
-                          total - LIST_COLUMN_WIDTH_MAX,
-                          clampColumnWidth(width),
-                        ),
-                      );
-                      onColumnWidthsChange({
-                        [column.key]: own,
-                        [previous.key]: total - own,
-                      });
-                    }}
-                  />
-                )}
+                      return;
+                    }
+                    // Both held within the bounds, so the pair's total
+                    // never changes and the divider stops where either
+                    // one would.
+                    const total = column.width + previous.width;
+                    const own = Math.min(
+                      total - LIST_COLUMN_WIDTH_MIN,
+                      Math.max(
+                        total - LIST_COLUMN_WIDTH_MAX,
+                        clampColumnWidth(width),
+                      ),
+                    );
+                    onColumnWidthsChange({
+                      [column.key]: own,
+                      [previous.key]: total - own,
+                    });
+                  }}
+                />
               </div>
             );
           })}
@@ -6061,12 +5860,9 @@ function FileSystemListHeader({
  * them, and only those in view are drawn.
  */
 function FileSystemTableView({
-  besideResizing,
-  besideWidth,
   currentPath,
   draggable,
   enabledListColumns,
-  groupedBy,
   grouping,
   index,
   isBookmarked,
@@ -6098,7 +5894,6 @@ function FileSystemTableView({
   treeExpansion,
   openFolders,
   onOpenFolderChange,
-  besideOpenPath,
 }: FileSystemViewProps) {
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
   const rowRefs = React.useRef(new Map<string, HTMLDivElement>());
@@ -6271,32 +6066,6 @@ function FileSystemTableView({
     observer.observe(root);
     return () => observer.disconnect();
   }, []);
-  // Beside a file the list never scrolls sideways: of the columns turned on,
-  // it keeps the name and the one it is sorted by first (Date Modified for
-  // the name), cut short to fit, and more of the others as the folder is
-  // dragged wider. While the folder slides in or out it keeps the layout of
-  // its full width, drawn at that width and cut off at the folder's edge, so
-  // the columns go under the file and come back out from under it, and the
-  // cut layout takes over once the folder stands at its width beside the
-  // file. A drag of that width is never a slide, even on a frame where the
-  // measured width trails it.
-  const [wideWidth, setWideWidth] = React.useState<null | number>(null);
-  if (besideWidth === undefined && width !== null && width !== wideWidth) {
-    setWideWidth(width);
-  }
-  const isBesideNarrow =
-    besideWidth !== undefined &&
-    width !== null &&
-    (besideResizing || width <= besideWidth + 2);
-  const heldWidth =
-    besideWidth !== undefined &&
-    !isBesideNarrow &&
-    width !== null &&
-    wideWidth !== null &&
-    wideWidth > width
-      ? wideWidth
-      : null;
-  const layoutWidth = heldWidth ?? width;
   const columns = (() => {
     const shown = [
       ...(isFlat ? [FOLDER_COLUMN] : []),
@@ -6307,24 +6076,12 @@ function FileSystemTableView({
       ...column,
       width: listColumnWidths[column.key] ?? column.width,
     }));
-    if (layoutWidth === null) return shown;
-    const keptKey =
-      sort.key === "name" || sort.key === "openedAt" ? "updatedAt" : sort.key;
-    const kept = isBesideNarrow
-      ? shown.find((column) => column.key === keptKey)
-      : undefined;
-    const ordered = kept
-      ? [kept, ...shown.filter((column) => column !== kept)]
-      : shown;
-    let room = layoutWidth - LIST_EDGE_PADDING - LIST_NAME_MIN_WIDTH;
-    const fitted = ordered.filter((column) => {
+    if (width === null) return shown;
+    let room = width - LIST_EDGE_PADDING - LIST_NAME_MIN_WIDTH;
+    return shown.filter((column) => {
       room -= column.width;
       return room >= 0;
     });
-    const first = ordered[0];
-    return isBesideNarrow && first && fitted.length === 0
-      ? [{ ...first, compact: true, width: first.shortWidth }]
-      : fitted;
   })();
   const { end, start } = useVirtualWindow({
     count: rows.length,
@@ -6422,14 +6179,8 @@ function FileSystemTableView({
       ? selectedPath
       : (rows.slice(start, end).find((row) => row.entry)?.entry?.path ?? null);
   return (
-    <div
-      className={cn("size-full", heldWidth !== null && "overflow-hidden")}
-      ref={rootRef}
-    >
-      <div
-        className="flex h-full flex-col"
-        style={heldWidth === null ? {} : { width: heldWidth }}
-      >
+    <div className="size-full" ref={rootRef}>
+      <div className="flex h-full flex-col">
         <FileSystemListHeader
           columns={columns}
           enabledColumns={enabledListColumns}
@@ -6543,10 +6294,7 @@ function FileSystemTableView({
                       aria-selected={isSelected}
                       className={cn(
                         "mx-1.5 flex h-6 shrink-0 items-center rounded-md pr-1.5 pl-1 text-sm outline-none",
-                        isSelected
-                          ? SELECTED_ROW_CLASSNAME
-                          : entry.path === besideOpenPath &&
-                              OPEN_BESIDE_ROW_CLASSNAME,
+                        isSelected && SELECTED_ROW_CLASSNAME,
                         entry.path === menuTargetPath && MENU_TARGET_CLASSNAME,
                       )}
                       data-file-system-item={entry.path}
@@ -6690,12 +6438,6 @@ function FileSystemTableView({
                           {listCellText(entry, column.key, {
                             currentPath,
                             places: searchPlaces,
-                            // Its group's heading names the day by the
-                            // date this column shows.
-                            isDayNamed:
-                              row.group !== undefined &&
-                              groupedBy === column.key,
-                            short: column.compact,
                           })}
                         </span>
                       ))}
@@ -6722,16 +6464,12 @@ function titledName(entry: FileSystemEntry) {
 /**
  * The List: each file on two lines, its own title over its name, led by its
  * picture, with whatever the folder is sorted by at the end of the second
- * line, so it needs no column headers and reads the same beside a file as at
- * full width. A file with no title of its own leads with its name, and its
+ * line, so it needs no column headers. A file with no title of its own leads with its name, and its
  * kind goes under it. Folders are walked into rather than opened in place.
  */
 function FileSystemListView({
-  besideClosing,
-  besideWidth,
   draggable,
   entries,
-  groupedBy,
   grouping,
   isBookmarked,
   listingNavRef,
@@ -6747,7 +6485,6 @@ function FileSystemListView({
   selectedPath,
   selection,
   sort,
-  besideOpenPath,
 }: FileSystemViewProps) {
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
   const rowRefs = React.useRef(new Map<string, HTMLDivElement>());
@@ -6834,7 +6571,7 @@ function FileSystemListView({
       viewport: viewportRef.current,
     });
   }, [selectedUnit]);
-  // Up and down walk the rows; left and right are the page's beside a file.
+  // Up and down walk the rows; left and right go nowhere.
   useListingNav(listingNavRef, {
     move: (direction) => {
       if (direction === "left" || direction === "right") return false;
@@ -6854,8 +6591,6 @@ function FileSystemListView({
     },
     rows: entries,
   });
-  // Beside a file the dates are cut short, as the table's narrowed column's are.
-  const isShort = besideWidth !== undefined && !besideClosing;
   const sortedColumn: FileSystemListColumn =
     sort.key === "name" || sort.key === "openedAt" ? "updatedAt" : sort.key;
   const tabStopPath = visible.some(
@@ -6883,9 +6618,7 @@ function FileSystemListView({
           "absolute inset-x-1.5 flex items-center gap-2.5 rounded-md pr-2 pl-1.5 outline-none",
           isSelected
             ? SELECTED_ROW_CLASSNAME
-            : entry.path === besideOpenPath
-              ? OPEN_BESIDE_ROW_CLASSNAME
-              : line.stripe && "bg-foreground/[0.035]",
+            : line.stripe && "bg-foreground/[0.035]",
           entry.path === menuTargetPath && MENU_TARGET_CLASSNAME,
         )}
         data-file-system-item={entry.path}
@@ -6965,15 +6698,8 @@ function FileSystemListView({
                 <MiddleTruncate text={shownName(entry)} />
               </span>
             )}
-            <span
-              className={cn("shrink-0 text-xs tabular-nums", secondary)}
-              title={isShort ? listCellTitle(entry, sortedColumn) : undefined}
-            >
-              {listCellText(entry, sortedColumn, {
-                isDayNamed:
-                  line.group !== undefined && groupedBy === sortedColumn,
-                short: isShort,
-              })}
+            <span className={cn("shrink-0 text-xs tabular-nums", secondary)}>
+              {listCellText(entry, sortedColumn)}
             </span>
           </span>
         ) : (
@@ -7013,16 +6739,8 @@ function FileSystemListView({
               <span className="min-w-0 flex-1 truncate">
                 {hasTitle ? shownName(entry) : fileKindLabel(entry)}
               </span>
-              <span
-                className="shrink-0 tabular-nums"
-                title={isShort ? listCellTitle(entry, sortedColumn) : undefined}
-              >
-                {listCellText(entry, sortedColumn, {
-                  // Its group's heading names the day by the date shown.
-                  isDayNamed:
-                    line.group !== undefined && groupedBy === sortedColumn,
-                  short: isShort,
-                })}
+              <span className="shrink-0 tabular-nums">
+                {listCellText(entry, sortedColumn)}
               </span>
             </span>
           </span>
@@ -7218,8 +6936,6 @@ export function FileSystemRowGlyph({
 }
 function FileSystemColumnsView(props: FileSystemViewProps) {
   const {
-    besideClosing,
-    besideWidth,
     columnWidth: columnWidthProp,
     currentPath,
     draggable,
@@ -7236,18 +6952,15 @@ function FileSystemColumnsView(props: FileSystemViewProps) {
     marquee,
     onOpen,
     onSelect,
-    onWalk,
     path: standingIn,
     renamingPath,
     renderFileStage,
     renderNameField,
     renderUnreadable,
-    rootTitle,
     rowGestures,
     selectedEntry,
     selectedPath,
     selection,
-    besideOpenPath,
   } = props;
   const isSeveral = selection.size > 1;
   const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
@@ -7292,28 +7005,15 @@ function FileSystemColumnsView(props: FileSystemViewProps) {
     deferredSelectedPath,
     standingIn,
   ]);
-  // Beside a file one column stands, filling the folder's width: the one the
-  // selection is in, or with nothing selected there, the trail's end. The
-  // file is open beside it, so there is no preview to make room for, and the
-  // columns before it are a step back (left, or the folder's menu). As the
-  // file goes, every column and the preview are back at once, for the
-  // widening folder to uncover.
-  const isBeside = besideWidth !== undefined && !besideClosing;
-  const standingColumnPath = !isBeside
-    ? null
-    : deferredSelectedEntry && deferredSelectedPath?.startsWith(currentPath)
-      ? deferredSelectedEntry.parentPath
-      : (columnPaths.at(-1) ?? currentPath);
   // Up and down walk the column the selection is in; left goes back to the
   // folder that column lists, right into the first of a selected folder.
   // Letters and ⌘A stay within that column, like the Finder's.
-  // With nothing selected in them, the keys start in the column standing
-  // beside a file, else in the first.
+  // With nothing selected in them, the keys start in the first.
   const isInColumns =
     selectedEntry !== null && selectedPath?.startsWith(currentPath) === true;
   const activeColumn = isInColumns
     ? (index.children.get(selectedEntry.parentPath) ?? [])
-    : (index.children.get(standingColumnPath ?? currentPath) ?? []);
+    : (index.children.get(currentPath) ?? []);
   useListingNav(listingNavRef, {
     move: (direction) => {
       if (!isInColumns) {
@@ -7358,11 +7058,8 @@ function FileSystemColumnsView(props: FileSystemViewProps) {
         }
       }
     }
-    return (
-      index.children.get(standingColumnPath ?? columnPaths[0] ?? "")?.[0]
-        ?.path ?? null
-    );
-  }, [columnPaths, index, selectedPath, standingColumnPath]);
+    return index.children.get(columnPaths[0] ?? "")?.[0]?.path ?? null;
+  }, [columnPaths, index, selectedPath]);
   // The first folder in the trail that cannot be listed stands in its
   // column's place, and nothing past it can be open. The first column is the
   // folder on screen, which the browser stands in for as a whole.
@@ -7399,63 +7096,14 @@ function FileSystemColumnsView(props: FileSystemViewProps) {
     const container = scrollContainerRef.current;
     if (container) container.scrollLeft = container.scrollWidth;
   }, [columnPaths.length, deferredSelectedPath]);
-  // Where the columns were scrolled to before a file opened beside them,
-  // which they come back to: the one column standing meanwhile has nowhere
-  // to scroll. A trail walked while the file was open comes back at its end.
-  const trailKey = `${columnPaths.length}:${deferredSelectedPath ?? ""}`;
-  const scrolledToRef = React.useRef({ left: 0, trail: trailKey });
-  React.useLayoutEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container || isBeside) return;
-    container.scrollLeft =
-      scrolledToRef.current.trail === trailKey
-        ? scrolledToRef.current.left
-        : container.scrollWidth;
-    const keep = () => {
-      scrolledToRef.current = { left: container.scrollLeft, trail: trailKey };
-    };
-    keep();
-    container.addEventListener("scroll", keep, { passive: true });
-    return () => {
-      container.removeEventListener("scroll", keep);
-    };
-  }, [isBeside, trailKey]);
-  // Drawn at the folder's full width while it widens, as the list is, so
-  // the preview stands where it will be rather than growing into place.
-  const [width, setWidth] = React.useState<null | number>(null);
-  const rootRef = React.useRef<HTMLDivElement | null>(null);
-  React.useLayoutEffect(() => {
-    const root = rootRef.current;
-    if (!root || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) =>
-      setWidth(entries[0]?.contentRect.width ?? null),
-    );
-    setWidth(root.clientWidth);
-    observer.observe(root);
-    return () => observer.disconnect();
-  }, []);
-  const [wideWidth, setWideWidth] = React.useState<null | number>(null);
-  if (besideWidth === undefined && width !== null && width !== wideWidth) {
-    setWideWidth(width);
-  }
-  const heldWidth =
-    besideClosing && width !== null && wideWidth !== null && wideWidth > width
-      ? wideWidth
-      : null;
   // After the last hook, where the compiler can keep it the same function.
   const setColumnWidth = (next: number) => {
     setInternalColumnWidth(next);
     onColumnWidthChange?.(next);
   };
   return (
-    <div
-      className={cn("size-full", heldWidth !== null && "overflow-hidden")}
-      ref={rootRef}
-    >
-      <div
-        className="h-full"
-        style={heldWidth === null ? {} : { width: heldWidth }}
-      >
+    <div className="size-full">
+      <div className="h-full">
         <InlineScrollArea2
           orientation="horizontal"
           viewportClassName="overscroll-x-contain"
@@ -7472,108 +7120,70 @@ function FileSystemColumnsView(props: FileSystemViewProps) {
             wheel. The inline flex display holds the columns to the viewport's
             height; the inline min-width keeps the full-width floor. */}
           <InlineScrollAreaContent
-            className={cn("flex h-full", isBeside ? "w-full" : "w-max")}
+            className="flex h-full w-max"
             data-file-system-listing=""
             style={{ display: "flex", minWidth: "100%" }}
           >
-            {listedColumnPaths.map((columnPath, columnIndex) => {
-              if (isBeside && columnPath !== standingColumnPath) {
-                return null;
-              }
-              const column = (
-                <FileSystemColumn
-                  draggable={draggable}
-                  fills={isBeside}
-                  grouping={grouping}
-                  entries={index.children.get(columnPath) ?? []}
-                  index={index}
-                  {...(isBookmarked === undefined ? {} : { isBookmarked })}
-                  isLoading={loadingFolders.has(columnPath)}
-                  key={columnPath || "(root)"}
-                  menuTargetChildPath={
-                    menuTargetPath && pathParent(menuTargetPath) === columnPath
-                      ? menuTargetPath
-                      : null
-                  }
-                  onFolderHover={onFolderHover}
-                  onItemContextMenu={onItemContextMenu}
-                  onOpen={onOpen}
-                  onResize={setColumnWidth}
-                  onSelect={onSelect}
-                  ownFolder={
-                    columnIndex === 0
-                      ? null
-                      : (index.folders.get(columnPath) ?? null)
-                  }
-                  // Scalar per-column props so the memoized column only
-                  // re-renders when its own rows change — a selection deeper in
-                  // the trail leaves ancestor columns untouched.
-                  renamingChildPath={
-                    renamingPath && pathParent(renamingPath) === columnPath
-                      ? renamingPath
-                      : null
-                  }
-                  marquee={marquee}
-                  openBesideChildPath={
-                    besideOpenPath && pathParent(besideOpenPath) === columnPath
-                      ? besideOpenPath
-                      : null
-                  }
-                  renderNameField={renderNameField}
-                  rowGestures={rowGestures}
-                  rowRefs={rowRefs}
-                  selectedChildPath={
-                    selectedPath && pathParent(selectedPath) === columnPath
-                      ? selectedPath
-                      : null
-                  }
-                  selection={
-                    selectedPath && pathParent(selectedPath) === columnPath
-                      ? selection
-                      : null
-                  }
-                  tabStopChildPath={
-                    tabStopPath && pathParent(tabStopPath) === columnPath
-                      ? tabStopPath
-                      : null
-                  }
-                  trailChildPath={columnPaths[columnIndex + 1] ?? null}
-                  width={columnWidth}
-                />
-              );
-              if (!isBeside || columnIndex === 0) {
-                return column;
-              }
-              // The way back to the column before, with the folder this column
-              // lists selected in it, as the left arrow goes.
-              const backPath =
-                listedColumnPaths[columnIndex - 1] ?? currentPath;
-              const ownFolder = index.folders.get(columnPath);
-              return (
-                <div
-                  className="flex min-w-0 flex-1 flex-col"
-                  key={columnPath || "(root)"}
-                >
-                  <BesideBackRow
-                    name={index.folders.get(backPath)?.name ?? rootTitle}
-                    onBack={() => {
-                      if (ownFolder) {
-                        onSelect(ownFolder);
-                      } else {
-                        onWalk(backPath);
-                      }
-                    }}
-                  />
-                  {column}
-                </div>
-              );
-            })}
-            {unreadableColumnPath !== undefined &&
-            (!isBeside || unreadableColumnPath === standingColumnPath) ? (
+            {listedColumnPaths.map((columnPath, columnIndex) => (
+              <FileSystemColumn
+                draggable={draggable}
+                grouping={grouping}
+                entries={index.children.get(columnPath) ?? []}
+                index={index}
+                {...(isBookmarked === undefined ? {} : { isBookmarked })}
+                isLoading={loadingFolders.has(columnPath)}
+                key={columnPath || "(root)"}
+                menuTargetChildPath={
+                  menuTargetPath && pathParent(menuTargetPath) === columnPath
+                    ? menuTargetPath
+                    : null
+                }
+                onFolderHover={onFolderHover}
+                onItemContextMenu={onItemContextMenu}
+                onOpen={onOpen}
+                onResize={setColumnWidth}
+                onSelect={onSelect}
+                ownFolder={
+                  columnIndex === 0
+                    ? null
+                    : (index.folders.get(columnPath) ?? null)
+                }
+                // Scalar per-column props so the memoized column only
+                // re-renders when its own rows change — a selection deeper in
+                // the trail leaves ancestor columns untouched.
+                renamingChildPath={
+                  renamingPath && pathParent(renamingPath) === columnPath
+                    ? renamingPath
+                    : null
+                }
+                marquee={marquee}
+                renderNameField={renderNameField}
+                rowGestures={rowGestures}
+                rowRefs={rowRefs}
+                selectedChildPath={
+                  selectedPath && pathParent(selectedPath) === columnPath
+                    ? selectedPath
+                    : null
+                }
+                selection={
+                  selectedPath && pathParent(selectedPath) === columnPath
+                    ? selection
+                    : null
+                }
+                tabStopChildPath={
+                  tabStopPath && pathParent(tabStopPath) === columnPath
+                    ? tabStopPath
+                    : null
+                }
+                trailChildPath={columnPaths[columnIndex + 1] ?? null}
+                width={columnWidth}
+              />
+            ))}
+            {unreadableColumnPath !== undefined ? (
               <div className="min-w-72 flex-1 contain-inline-size">
                 {renderUnreadable?.(unreadableColumnPath, "pane")}
               </div>
-            ) : isBeside ? null : selectedFile ? (
+            ) : selectedFile ? (
               <InlineScrollArea2
                 className="min-w-60 flex-1 contain-inline-size"
                 orientation="vertical"
@@ -7645,7 +7255,6 @@ const COLUMN_WIDTH_MAX = 640;
 const FileSystemColumn = React.memo(function FileSystemColumn({
   draggable,
   entries,
-  fills,
   grouping,
   index,
   isBookmarked,
@@ -7657,7 +7266,6 @@ const FileSystemColumn = React.memo(function FileSystemColumn({
   onOpen,
   onResize,
   onSelect,
-  openBesideChildPath,
   ownFolder,
   renamingChildPath,
   renderNameField,
@@ -7671,8 +7279,6 @@ const FileSystemColumn = React.memo(function FileSystemColumn({
 }: {
   draggable: boolean;
   entries: FileSystemEntry[];
-  /** The only column, beside a file: as wide as the folder, with no edge to drag. */
-  fills: boolean;
   grouping: Grouping | null;
   index: FileSystemIndex;
   isBookmarked?: FileSystemViewProps["isBookmarked"];
@@ -7687,8 +7293,6 @@ const FileSystemColumn = React.memo(function FileSystemColumn({
   /** The folder this column lists, selected by a press past its rows; null for the first column. */
   ownFolder: FolderEntry | null;
   renamingChildPath: null | string;
-  /** The file showing beside the folder, when it is in this column. */
-  openBesideChildPath: null | string;
   renderNameField: RenderNameField;
   rowGestures: RowGestures;
   rowRefs: React.RefObject<Map<string, HTMLButtonElement>>;
@@ -7756,14 +7360,11 @@ const FileSystemColumn = React.memo(function FileSystemColumn({
   }, [lines, selectedChildPath]);
   return (
     <div
-      className={cn(
-        "relative",
-        fills ? "min-h-0 min-w-0 flex-1" : "shrink-0 border-r",
-      )}
+      className="relative shrink-0 border-r"
       // The folder the column lists, for a drop on its empty space; the first
       // column's is the browser's own.
       data-file-system-folder={ownFolder?.path ?? ""}
-      style={fills ? {} : { width }}
+      style={{ width }}
     >
       <InlineScrollArea2
         className="h-full w-full"
@@ -7861,9 +7462,7 @@ const FileSystemColumn = React.memo(function FileSystemColumn({
                         ? SELECTED_ROW_CLASSNAME
                         : isOnTrail
                           ? "bg-accent"
-                          : entry.path === openBesideChildPath
-                            ? OPEN_BESIDE_ROW_CLASSNAME
-                            : "hover:bg-accent/50",
+                          : "hover:bg-accent/50",
                       entry.path === menuTargetChildPath &&
                         MENU_TARGET_CLASSNAME,
                     )}
@@ -7934,23 +7533,21 @@ const FileSystemColumn = React.memo(function FileSystemColumn({
         )}
       </InlineScrollArea2>
       {/* The edge that drags: every column follows, since the width is one. */}
-      {fills ? null : (
-        <ResizeHandle
-          className="right-0 translate-x-1/2"
-          getWidth={() => width}
-          grows="right"
-          onReset={() => {
-            onResize(COLUMN_WIDTH_DEFAULT);
-          }}
-          onResize={(next) => {
-            onResize(
-              Math.round(
-                Math.min(COLUMN_WIDTH_MAX, Math.max(COLUMN_WIDTH_MIN, next)),
-              ),
-            );
-          }}
-        />
-      )}
+      <ResizeHandle
+        className="right-0 translate-x-1/2"
+        getWidth={() => width}
+        grows="right"
+        onReset={() => {
+          onResize(COLUMN_WIDTH_DEFAULT);
+        }}
+        onResize={(next) => {
+          onResize(
+            Math.round(
+              Math.min(COLUMN_WIDTH_MAX, Math.max(COLUMN_WIDTH_MIN, next)),
+            ),
+          );
+        }}
+      />
     </div>
   );
 });

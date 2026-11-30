@@ -31,9 +31,9 @@ export const ITEM_IN: Transition = {
 };
 
 /**
- * How a side of a tab group opens beside the other and closes: Files' curve
- * for a file sliding in beside its folder (`BESIDE_MOTION_CLASSNAME`), since
- * both are one thing making room for another at its side.
+ * How a side of a tab group opens beside the other and closes: the curve
+ * Files' places slide on (`PLACES_MOTION_CLASSNAME`), since both are one
+ * thing making room for another at its side.
  */
 export const SIDE_MOTION: Transition = {
   duration: 0.38,

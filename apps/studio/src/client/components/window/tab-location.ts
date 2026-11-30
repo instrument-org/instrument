@@ -106,8 +106,6 @@ export type TabLocation =
       hostPath?: string;
       kind: "folder";
       path: string;
-      /** How many are picked in it, when that is several and they stand in for a file open beside it: the place is then them. A path of "" is the recents, which are in no one folder. */
-      picked?: number;
       /** The one item selected in the folder, by host path, which the system's file manager shows selected when the folder is handed to it. */
       selected?: string;
     }
@@ -150,21 +148,11 @@ export function locationCrumbs(
     case "file": {
       return pathCrumbs(location.path, { home, volumes });
     }
-    // Several picked are the place, under the folder they are in.
     case "folder": {
       if (location.path === COMPUTER_ROOT) {
         return [{ label: osConventions().computer }];
       }
-      if (location.picked === undefined) {
-        return pathCrumbs(location.path, { home, volumes });
-      }
-      const count = { label: `${location.picked} items` };
-      return location.path === ""
-        ? [count]
-        : [
-            ...pathCrumbs(location.path, { home, linksLast: true, volumes }),
-            count,
-          ];
+      return pathCrumbs(location.path, { home, volumes });
     }
     // A project is under every chat, which the field's chip says, and every
     // chat is the chip alone.
@@ -276,16 +264,7 @@ function join(base: string, name: string, separator: string) {
  */
 function pathCrumbs(
   path: string,
-  {
-    home,
-    linksLast = false,
-    volumes,
-  }: {
-    home: string;
-    /** Whether the last name is somewhere to go too, for a place inside it. */
-    linksLast?: boolean;
-    volumes: Volume[];
-  },
+  { home, volumes }: { home: string; volumes: Volume[] },
 ): LocationCrumb[] {
   const hostPath = expandHomePath(path, home);
   // A place kept inside the home folder, iCloud Drive or a cloud service's
@@ -325,7 +304,7 @@ function pathCrumbs(
     if (!rooted) {
       return { label: name };
     }
-    return index === names.length - 1 && !linksLast
+    return index === names.length - 1
       ? { label: name, path: at }
       : { label: name, path: at, to: { href: folderHref(at), kind: "screen" } };
   });

@@ -1,15 +1,15 @@
 import type { FileSystemView } from "@/client/components/extend/file-system";
 
-import { isInside, relativeHostPath } from "./host-path";
+import { isInside } from "./host-path";
 
 /**
  * One step of a Files tab's history, as its `/files` address holds it: where
  * the folder is rooted and the folder under the root it stands in, how it is
- * laid out, what is selected and searched for in it, and the file open with
- * it.
+ * laid out, what is selected and searched for in it, and the file the tab
+ * shows in its place.
  */
 export type FilesStep = {
-  /** A file open with the folder, by where it is on the computer. */
+  /** The file the tab shows, by where it is on the computer. */
   file?: string | undefined;
   /**
    * The file is one a link from outside named while nothing was at it, so
@@ -31,8 +31,6 @@ export type FilesStep = {
   select?: string | undefined;
   /** A page's file shown as its text. */
   source?: boolean | undefined;
-  /** The folder the file's own tree is rooted at. */
-  tree?: string | undefined;
   /** A copy a chat kept of the file, shown over it. */
   version?: string | undefined;
   /** Absent on an address that arrives at a folder directly, until `settleArrival` gives it one. */
@@ -58,26 +56,14 @@ export function arrivalView(
 /**
  * An address as it comes in from outside the tab (a place, a new tab, a
  * typed or linked address, a step an earlier build wrote) made a step: one
- * with no layout takes the one its folder arrives in, and a file with no
- * layout stands beside the folder its `tree` names, selected there. Walking
- * never needs this, since every walk keeps the step's layout.
+ * with no layout takes the one its folder arrives in. Walking never needs
+ * this, since every walk keeps the step's layout.
  */
 export function settleArrival(
   step: FilesStep,
   viewOf: (root: string, path: string) => FileSystemView,
 ): SettledStep {
-  if (step.view !== undefined) {
-    return { ...step, view: step.view };
-  }
-  const beside =
-    step.file !== undefined && step.tree !== undefined
-      ? {
-          path: "",
-          root: step.tree,
-          select: relativeHostPath(step.tree, step.file) ?? undefined,
-        }
-      : { path: step.path, root: step.root };
-  return { ...step, ...beside, view: viewOf(beside.root, beside.path) };
+  return { ...step, view: step.view ?? viewOf(step.root, step.path) };
 }
 
 /** What the person did to the Files tab, as a change to where it stands. */
@@ -94,9 +80,8 @@ export type FilesIntent =
       view: FileSystemView;
     }
   /**
-   * Walking to a folder from the one on screen, the file open with it kept
-   * open and the layout kept: a double-click, up a folder, a folder chosen
-   * from the name menu beside a file.
+   * Walking to a folder from the one on screen, the layout kept: a
+   * double-click, up a folder.
    */
   | {
       path: string;
@@ -121,8 +106,8 @@ export type FilesIntent =
   /**
    * Something renamed where it sits: the selection follows it to its new
    * name if it is still on it, and stays wherever a press moved it if not.
-   * `host` is where it is on the computer, before and after, so a file open
-   * beside the folder, or inside a folder renamed, stays open under its new
+   * `host` is where it is on the computer, before and after, so the file
+   * the tab shows, or one inside a folder renamed, stays open under its new
    * path.
    */
   | {
@@ -134,20 +119,18 @@ export type FilesIntent =
   | { query: string; type: "search" }
   | { type: "setLayout"; view: FileSystemView }
   /**
-   * A file opened from the folder or a link, a step of its own; `select` is
-   * where it is under the root, when it is, and `place` the place in its
-   * page a link named.
+   * Another file in the tab's place, from a link in the one it shows, a
+   * step of its own; `select` is where it is under the root, when it is,
+   * and `place` the place in its page a link named.
    */
   | {
       file: string;
       place?: string | undefined;
       select?: string | undefined;
-      tree?: string;
       type: "openFile";
     }
-  /** The file open with the folder moving on in its own step: another one picked beside it. */
-  | { file: string; select?: string | undefined; type: "followFile" }
-  | { type: "closeFile" };
+  /** Another file in the tab's place in the step on screen: one the page it shows went to, whose step is the page's own. */
+  | { file: string; select?: string | undefined; type: "followFile" };
 
 /** How a change reaches the tab's history: as a step of its own, in place of the one on screen, or not at all. */
 export type FilesWrite = "none" | "push" | "replace";
@@ -161,7 +144,6 @@ const STEP_KEYS = [
   "root",
   "select",
   "source",
-  "tree",
   "version",
   "view",
 ] as const satisfies readonly (keyof FilesStep)[];
@@ -188,7 +170,7 @@ function columnsFolderOf(select: string, several = false) {
 /**
  * The step a change leads to, and how it is written: a walk, an arrival or a
  * file opening is a step of its own, and the search, the layout and a file
- * followed beside the folder change the step on screen. So does the
+ * a page followed change the step on screen. So does the
  * selection, except in the columns, where selecting a folder or something in
  * another column is standing somewhere else: a step of its own, the search
  * kept, since the folder on screen is always the step's `path` there.
@@ -299,10 +281,7 @@ function applied(
         hostPath !== undefined && isInside(hostPath, host.from)
           ? host.to + hostPath.slice(host.from.replace(/[/\\]$/, "").length)
           : hostPath;
-      return [
-        { ...next, file: moved(step.file), tree: moved(step.tree) },
-        "replace",
-      ];
+      return [{ ...next, file: moved(step.file) }, "replace"];
     }
     case "search":
       return [{ ...step, query: intent.query || undefined }, "replace"];
@@ -334,7 +313,6 @@ function applied(
           fromLink: undefined,
           place: intent.place,
           source: undefined,
-          tree: intent.tree ?? step.tree,
           version: undefined,
         },
         "push",
@@ -350,19 +328,6 @@ function applied(
           version: undefined,
         },
         "replace",
-      ];
-    case "closeFile":
-      return [
-        {
-          ...step,
-          file: undefined,
-          fromLink: undefined,
-          place: undefined,
-          source: undefined,
-          tree: undefined,
-          version: undefined,
-        },
-        "push",
       ];
   }
 }

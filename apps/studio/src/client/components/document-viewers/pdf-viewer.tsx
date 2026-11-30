@@ -68,7 +68,6 @@ import {
 } from "react";
 
 import { FileLoading } from "../file-loading";
-import { FILE_SCROLLER_ATTRIBUTE } from "../window/scroll-open-file";
 import { useAskSelection } from "./ask-selection-context";
 import { useCopyShortcut } from "./use-copy-shortcut";
 import { PdfOpenError } from "./viewer-error";
@@ -167,6 +166,9 @@ const leftViews = new Set<{
   /** Where each of its scrollers was, which a node taken out of the page forgets. */
   scrolls: number[];
 }>();
+
+/** Marks the element the viewer scrolls its document in. */
+const FILE_SCROLLER_ATTRIBUTE = "data-file-scroller";
 
 /** How long a viewer keeps the last one's view if its own first page never draws. */
 const HOLD_LIMIT_MS = 1000;

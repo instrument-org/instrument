@@ -672,7 +672,7 @@ describe("replaceTab", () => {
 describe("pageTakesOver", () => {
   const FOLDER = "/Users/casey/site";
   const FILE = `${FOLDER}/a.html`;
-  const fileScreen = fileHref(FILE, { tree: FOLDER });
+  const fileScreen = fileHref(FILE);
   const folderScreen = `/files?path=&root=${encodeURIComponent(FOLDER)}`;
 
   // The page's own record still names the file when the page moves on: what

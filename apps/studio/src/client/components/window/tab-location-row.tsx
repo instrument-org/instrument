@@ -48,7 +48,6 @@ import { TOOLBAR_GROUP_CLASSNAME } from "@/client/components/toolbar-control";
 import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
-import { FilesIcon } from "@phosphor-icons/react/Files";
 import { CheckSquareIcon } from "@phosphor-icons/react/CheckSquare";
 import { CodeIcon } from "@phosphor-icons/react/Code";
 import { InfoIcon } from "@phosphor-icons/react/Info";
@@ -114,7 +113,6 @@ export function TabLocationRow({
   liveAddress,
   location,
   onBack,
-  onFolder,
   onForward,
   onSite,
   onVisit,
@@ -150,8 +148,6 @@ export function TabLocationRow({
   /** Back through what the thing up has been at, drawn with forward; a row over a screen that is the tab's own route leaves both to the window's bar. */
   onBack?: () => void;
   onForward?: () => void;
-  /** What a press on the folder a file is in does: shows it beside the file, false when the press goes to the folder as any other part's does. */
-  onFolder?: () => boolean;
   /** Where a site typed into the field goes on this tab, when not a new tab of its own. */
   onSite?: (url: string) => void;
   /** Where a screen typed into the field goes, for a row over a tab the router does not follow. */
@@ -333,11 +329,7 @@ export function TabLocationRow({
               location.kind === "newTab" ||
               location.kind === "newChat" ||
               isWebStart ? undefined : (
-                <Field
-                  location={location}
-                  {...(onFolder ? { onFolder } : {})}
-                  {...(onVisit ? { onVisit } : {})}
-                />
+                <Field location={location} {...(onVisit ? { onVisit } : {})} />
               )
             }
           />
@@ -449,11 +441,9 @@ export function TabRowControl({
 /** The mark and the words, which is all that changes between page types. */
 function Field({
   location,
-  onFolder,
   onVisit,
 }: {
   location: TabLocation;
-  onFolder?: () => boolean;
   onVisit?: (href: string) => void;
 }) {
   // The disks the sidebar lists, which name where a path outside the home
@@ -552,16 +542,11 @@ function Field({
       (destination) => destination.id === "open",
     );
     const isHere = index === crumbs.length - 1;
-    const isFolderOfFile =
-      location.kind === "file" && index === crumbs.length - 2;
-    // Several picked read as a count, set apart from the folder it is in.
-    const isCount =
-      isHere && location.kind === "folder" && location.picked !== undefined;
     // A part of a path on the computer offers what the sidebar offers for a
     // place, the last one included: a press there still opens the field, and
     // its pill shows only while its menu is up.
     const menu =
-      crumb.path === undefined || isCount ? undefined : (
+      crumb.path === undefined ? undefined : (
         <PlaceMenu
           {...placeMenuProps(
             crumb.path,
@@ -580,12 +565,8 @@ function Field({
           gestures
             ?.opening(() => {
               // A part of one of the app's own pages is a step back out on
-              // this tab, the way a folder above a file is: the window would
-              // only bring up the page's tab as it is, the one tab it keeps
-              // for it.
-              if (isFolderOfFile && onFolder?.()) {
-                return;
-              }
+              // this tab: the window would only bring up the page's tab as
+              // it is, the one tab it keeps for it.
               if (
                 onVisit &&
                 crumb.to?.kind === "screen" &&
@@ -607,7 +588,6 @@ function Field({
       <span
         className={cn(
           "flex items-center px-1 select-text",
-          isCount && "rounded-md bg-foreground/8 font-medium",
           // Every part above where you are is quiet.
           !isHere && "text-muted-foreground",
           menu && "rounded data-[state=open]:bg-foreground/8",
@@ -836,9 +816,9 @@ function FieldChip({
 
 /**
  * The location's own mark where it sits beside its name: the app's icon, the
- * file's mark, still dragged out from there, a task's box, and a stack for
- * several picked. A folder has none, being a name in a trail of names, and
- * nor does a place the chip already marks (a chat, a built-in page).
+ * file's mark, still dragged out from there, and a task's box. A folder has
+ * none, being a name in a trail of names, and nor does a place the chip
+ * already marks (a chat, a built-in page).
  */
 function locationItemMark(location: TabLocation): ReactNode {
   if (
@@ -846,14 +826,10 @@ function locationItemMark(location: TabLocation): ReactNode {
     (location.kind === "chats" && location.project === undefined) ||
     location.kind === "builtin" ||
     location.kind === "apps" ||
-    location.kind === "newChat"
+    location.kind === "newChat" ||
+    location.kind === "folder"
   ) {
     return null;
-  }
-  if (location.kind === "folder") {
-    return location.picked === undefined ? null : (
-      <FilesIcon className="size-3.5 shrink-0 text-muted-foreground" />
-    );
   }
   return <LocationMark location={location} />;
 }
@@ -863,13 +839,11 @@ function draggedHostPath(location: TabLocation) {
   if (location.kind === "file") {
     return location.path;
   }
-  // The recents and the disks are no one folder, and a folder with several
-  // picked in it stands for them.
+  // The recents and the disks are no one folder.
   if (
     location.kind === "folder" &&
     location.path !== "" &&
-    location.path !== COMPUTER_ROOT &&
-    location.picked === undefined
+    location.path !== COMPUTER_ROOT
   ) {
     return location.hostPath ?? location.path;
   }

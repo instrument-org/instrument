@@ -82,10 +82,7 @@ import {
 } from "@/shared/computer-href";
 import { NO_FAVORITE_CHANGES, favoritePlaces } from "@/shared/favorite-places";
 import { expandHomePath, folderNameFromPath } from "@instrument-org/shared";
-import {
-  type BrowserTargetId,
-  WINDOW_ID,
-} from "@instrument-org/workspace/client";
+import { WINDOW_ID } from "@instrument-org/workspace/client";
 import { FileDashedIcon } from "@phosphor-icons/react/FileDashed";
 import { FolderDashedIcon } from "@phosphor-icons/react/FolderDashed";
 import {
@@ -107,7 +104,6 @@ import ms from "ms";
 import { unique } from "radashi";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
   useEffect,
   useEffectEvent,
   useRef,
@@ -115,8 +111,6 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "@/client/lib/toast";
-import { drivePage, onPageEdge, pageHasLayer } from "@/client/lib/browser-pool";
-import { giveKeyboardTo } from "@/client/lib/page-keyboard";
 import { pictureHoldingKeyboard } from "@/client/lib/picture-keys";
 
 import { openInNewWindow } from "./app-tabs";
@@ -133,7 +127,6 @@ import { FileThumbnail } from "./file-thumbnail";
 import { ComputerOverview } from "./computer-overview";
 import { type FileInfoItem, TITLED_NAME } from "./file-info";
 import { lookPathOf, type LookTarget } from "./look-at";
-import { FolderNameMenu } from "./folder-name-menu";
 import {
   folderOf,
   homeRelative,
@@ -192,11 +185,8 @@ const PLACES_BOUNDS: RailBounds = {
   min: 140,
 };
 
-/**
- * How the row's section over the folder moves as a file opens beside it and
- * closes, in step with the folder narrowing under it.
- */
-export const BESIDE_MOTION_CLASSNAME =
+/** How the row's section over the places moves as they slide away and back. */
+const PLACES_MOTION_CLASSNAME =
   "duration-[380ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
 
 /** A page's width over its height, the shape a document's picture is drawn in. */
@@ -263,7 +253,6 @@ const EDGE_DIVIDER_CLASSNAME =
  */
 export function ComputerPage({
   arrivals,
-  beside,
   go,
   onFolderChange,
   onOpenFile,
@@ -282,33 +271,6 @@ export function ComputerPage({
 }: {
   /** How many times the tab's address has moved on its own (`useFilesStep`). */
   arrivals: number;
-  /**
-   * A file open beside the folder, which narrows to `width` with its places
-   * put away and its controls in the row's section over it, behind `toggle`.
-   * `isClosing` while the file slides away: the places and the row are the
-   * folder's again, and the views keep their narrowed layout until the
-   * folder has its width back.
-   */
-  beside?: {
-    isClosing: boolean;
-    isFolderShown: boolean;
-    isResizing: boolean;
-    /** The file showing beside the folder, as a path under the root, for its row's mark. */
-    openPath?: string;
-    /** Everything picked, a folder the columns stand in included, whenever it changes. */
-    onPick: (picked: ChosenItem[]) => void;
-    /**
-     * The page the file is shown as, for a page's file: → on the file puts
-     * the keyboard in it, and an up or down arrow it has no use for walks
-     * the folder to the file before or after, the keyboard staying in the
-     * page that file shows as.
-     */
-    page?: BrowserTargetId;
-    /** Where Ask and the menu for several picked go, in the file's section of the row. */
-    pickedInto: HTMLElement | null;
-    toggle: ReactNode;
-    width: number;
-  };
   /** Moves the tab: every change to where it stands goes through here. */
   go: GoFiles;
   /** Told the folder on screen whenever it changes; null when nothing on screen is a folder. */
@@ -334,7 +296,7 @@ export function ComputerPage({
    */
   refreshInterval?: false | number;
   root: string;
-  /** What is selected in this step, as a path under the root: a file shown in its folder, the file open beside it. */
+  /** What is selected in this step, as a path under the root: a file shown in its folder. */
   select?: string;
   /** Whether the folder's controls go in the tab's row, in a tab of the window's own, rather than a header of their own. */
   toolsInRow?: boolean;
@@ -345,10 +307,7 @@ export function ComputerPage({
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
   const keptPaths = useAtomValue(keptPathsAtom);
-  const isBesideOpen = beside !== undefined && !beside.isClosing;
   const [rowTools, setRowTools] = useState<HTMLElement | null>(null);
-  // The folder's search, beside a file, takes the room its name stands in.
-  const [searchNeedsRoom, setSearchNeedsRoom] = useState(false);
   const placesWidth = useAtomValue(finderPlacesWidthAtom);
   const { resolvedTheme } = useTheme();
   const queryClient = useQueryClient();
@@ -1584,11 +1543,10 @@ export function ComputerPage({
   // on the side with the keyboard.
   const isActiveTab = useIsActiveTab();
   const hasKeyboard = useGroupTab()?.hasKeyboard ?? true;
-  // Beside a file, the file has the keyboard: the folder takes it only for an
-  // address opened in it, never as the tab comes up or the file opens.
+  // The screen's own frame, which says whether a key was pressed in the folder.
+  const frameRef = useRef<HTMLDivElement | null>(null);
   // An opening is the address moving on its own, or a new root.
   const opening = `${root}#${arrivals}`;
-  const focusedOpening = useRef(isBesideOpen ? opening : null);
   useEffect(() => {
     if (
       !isActiveTab ||
@@ -1597,22 +1555,18 @@ export function ComputerPage({
     ) {
       return;
     }
-    if (isBesideOpen && focusedOpening.current === opening) {
-      return;
-    }
     // A folder with no rows yet, or none at all, still takes a paste.
     if (!hasRows) {
       focusBrowser();
       return;
     }
-    focusedOpening.current = opening;
     const row = browserRef.current?.querySelector<HTMLElement>(
       '[role="option"][tabindex="0"]',
     );
     row?.focus({ preventScroll: true });
     // Once per opening, when its rows are first there, or when its tab or
     // its side comes up.
-  }, [opening, hasRows, isActiveTab, hasKeyboard, isBesideOpen]);
+  }, [opening, hasRows, isActiveTab, hasKeyboard]);
 
   // A folder the system refused has no listing to say where it is, so where
   // it is comes from the root and the prefix instead: the tab row and the
@@ -1687,91 +1641,6 @@ export function ComputerPage({
   useEffect(() => {
     tellFolder();
   }, [display, hostPath, mount, onFolderChange, selectedKey, walked]);
-  // The arrows a page beside the folder had no use for walk the folder, and
-  // the keyboard goes on into the page the next file shows as.
-  const besidePage = isBesideOpen ? beside.page : undefined;
-  const keyboardInPage = useRef(false);
-  // The screen's own frame, which says whether a key was pressed in the folder.
-  const frameRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (besidePage === undefined) {
-      keyboardInPage.current = false;
-      return;
-    }
-    if (keyboardInPage.current) {
-      keyboardInPage.current = false;
-      giveKeyboardTo(besidePage);
-    }
-    return onPageEdge(besidePage, (edge) => {
-      if (edge === "escape") {
-        fileSystemRef.current?.focusSelection();
-        return;
-      }
-      keyboardInPage.current = fileSystemRef.current?.step(edge) === true;
-    });
-  }, [besidePage]);
-  // With the keyboard in the folder, the page beside it is driven from
-  // here, the way a remote drives a screen: Space and ⇧Space page through
-  // it, and Escape closes what the page has open before it puts the file
-  // away. The arrows' share is the listing's (`onArrowBesideFile`). Caught
-  // on the way down, ahead of the file's own Escape.
-  useEffect(() => {
-    if (besidePage === undefined || !isActiveTab) {
-      return;
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      const inFolder =
-        event.target instanceof Node &&
-        frameRef.current?.contains(event.target) === true;
-      if (
-        !inFolder ||
-        event.defaultPrevented ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        isTypingTarget(event.target)
-      ) {
-        return;
-      }
-      if (event.key === " ") {
-        // A space in a name being typed goes on to the folder.
-        if (fileSystemRef.current?.isTypingAhead()) {
-          return;
-        }
-        event.preventDefault();
-        drivePage(besidePage, { by: event.shiftKey ? -1 : 1, type: "scroll" });
-        return;
-      }
-      if (
-        event.key === "Escape" &&
-        !event.shiftKey &&
-        pageHasLayer(besidePage)
-      ) {
-        event.preventDefault();
-        drivePage(besidePage, { type: "close-layer" });
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [besidePage, isActiveTab]);
-  // Beside a file, everything picked by where it is: the folder on screen
-  // leaves out the folder the columns stand in, which is still a pick.
-  const pickedBeside = selectedItems.flatMap((item): ChosenItem[] => {
-    const itemHostPath = hostPathOfItem(item);
-    return itemHostPath ? [{ kind: item.kind, path: itemHostPath }] : [];
-  });
-  const pickedKey = JSON.stringify(pickedBeside);
-  // Told as a file opens beside the folder and as the picks change, and
-  // only then: the file beside moving on is not a pick.
-  const tellPicked = useEffectEvent(() => {
-    beside?.onPick(pickedBeside);
-  });
-  // The selection by its key: the rows are rebuilt on every re-read.
-  useEffect(() => {
-    tellPicked();
-  }, [isBesideOpen, pickedKey]);
 
   // A type with no viewer here goes to the app the computer would use, the way
   // a double-click in the system's file manager does: a disk image mounts and
@@ -1875,12 +1744,12 @@ export function ComputerPage({
   // rename, a duplicate, a new folder, a move to the Trash), the way the
   // Finder's own Edit > Undo does. What was put back is selected; what cannot
   // be taken back safely says why. Only while the keyboard is in the folder,
-  // or nowhere with no file open beside it: a ⌘Z over a file is the file's.
+  // or nowhere.
   const undoPress = useEffectEvent((event: KeyboardEvent) => {
     const inFolder =
       event.target instanceof Node &&
       frameRef.current?.contains(event.target) === true;
-    const nowhere = event.target === document.body && !isBesideOpen;
+    const nowhere = event.target === document.body;
     if (
       event.key.toLowerCase() !== "z" ||
       event.shiftKey ||
@@ -1964,16 +1833,9 @@ export function ComputerPage({
   const [isPlacesOpen, setPlacesOpen] = useState(false);
   const [isPlacesShown, setPlacesShown] = useAtom(finderPlacesOpenAtom);
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
-  // Narrowed beside a file the folder is as wide as it was before it, so
-  // the places slide away and back rather than standing over it.
   // Measured, since the toggle that answers to it is drawn in the tab's
   // row, outside the container.
-  const isFrameNarrow = useIsNarrower(frame, NARROW_FINDER_PX) ?? false;
-  const [wasNarrow, setWasNarrow] = useState(isFrameNarrow);
-  if (beside === undefined && wasNarrow !== isFrameNarrow) {
-    setWasNarrow(isFrameNarrow);
-  }
-  const isNarrow = beside === undefined ? isFrameNarrow : wasNarrow;
+  const isNarrow = useIsNarrower(frame, NARROW_FINDER_PX) ?? false;
   const placesVisible = isNarrow ? isPlacesOpen : isPlacesShown;
   const placesToggle = (
     <PlacesToggle
@@ -2003,8 +1865,7 @@ export function ComputerPage({
         (volume) => volume.kind === "drive" && volume.path === rootHostPath,
       ),
     });
-    // A walk of the tab's own, so it keeps the layout on screen, and a file
-    // open beside the folder stays open while it goes up.
+    // A walk of the tab's own, so it keeps the layout on screen.
     if (above) {
       go({ ...above, type: "walk" });
     }
@@ -2154,8 +2015,7 @@ export function ComputerPage({
   };
   // Several opened at once cannot all stand in this tab, so each comes up in
   // a tab of its own: the first in front when they were opened, every one
-  // behind this when they were opened in new tabs. A file comes up beside the
-  // folder it was chosen in, the way one opened in place does.
+  // behind this when they were opened in new tabs.
   const openInTabs = (
     picked: FileSystemItem[],
     { behind }: { behind: boolean },
@@ -2167,11 +2027,7 @@ export function ComputerPage({
         continue;
       }
       openScreen(
-        item.kind === "folder"
-          ? folderHref(itemPath)
-          : fileHref(itemPath, {
-              tree: folderOnScreenPath ?? folderOf(itemPath),
-            }),
+        item.kind === "folder" ? folderHref(itemPath) : fileHref(itemPath),
         { behind: behind || !isFirst, newTab: true },
       );
       isFirst = false;
@@ -2185,11 +2041,7 @@ export function ComputerPage({
         return [];
       }
       return [
-        item.kind === "folder"
-          ? folderHref(itemPath)
-          : fileHref(itemPath, {
-              tree: folderOnScreenPath ?? folderOf(itemPath),
-            }),
+        item.kind === "folder" ? folderHref(itemPath) : fileHref(itemPath),
       ];
     });
     if (hrefs.length > 0) {
@@ -2218,14 +2070,7 @@ export function ComputerPage({
     }
     const isFolder = item.kind === "folder";
     const opens = placesOf((options) => {
-      openScreen(
-        isFolder
-          ? folderHref(itemPath)
-          : fileHref(itemPath, {
-              tree: folderOnScreenPath ?? folderOf(itemPath),
-            }),
-        options,
-      );
+      openScreen(isFolder ? folderHref(itemPath) : fileHref(itemPath), options);
     });
     const placed = (id: "openNewGroup" | "openSplit") =>
       opens.find((open) => open.id === id)?.run;
@@ -2373,59 +2218,6 @@ export function ComputerPage({
     event.preventDefault();
     enterListing();
   };
-  // Beside a file the folder's section of the row names it, as a menu of
-  // the folders above it and the places. Going to one keeps the file open,
-  // as walking there does, and the tab's layout with it: a file open beside
-  // a folder with no layout of its own is one just arrived from elsewhere.
-  const besideTo = (folder: string) => {
-    go({
-      path: "",
-      root: folder === "" ? RECENTS_ROOT : folder === homePath ? "~" : folder,
-      type: "walk",
-    });
-  };
-  const volumeNames = new Map(
-    places.data.volumes.map((volume) => [volume.path, volume.name]),
-  );
-  const folderNameOf = (folder: string) =>
-    volumeNames.get(folder) ?? segmentsOf(folder).at(-1) ?? folder;
-  const besideFolder =
-    folderOnScreenPath === undefined
-      ? { name: "Recents", path: "" }
-      : { name: folderNameOf(folderOnScreenPath), path: folderOnScreenPath };
-  const besideAncestors: { name: string; path: string }[] = [];
-  let above =
-    folderOnScreenPath === undefined || volumeNames.has(folderOnScreenPath)
-      ? null
-      : parentFolderOf(folderOnScreenPath);
-  while (above !== null) {
-    besideAncestors.push({ name: folderNameOf(above), path: above });
-    above = volumeNames.has(above) ? null : parentFolderOf(above);
-  }
-  const besidePlaces = [
-    {
-      places: [
-        { name: "Recents", path: "" },
-        ...(instrumentPlace
-          ? [{ name: instrumentPlace.name, path: instrumentPlace.path }]
-          : []),
-      ],
-    },
-    {
-      label: "Favorites",
-      places: favorites.map(({ name, path: favoritePath }) => ({
-        name,
-        path: favoritePath,
-      })),
-    },
-    {
-      label: "Locations",
-      places: places.data.volumes.map(({ name, path: volumePath }) => ({
-        name,
-        path: volumePath,
-      })),
-    },
-  ];
   const placeLists = (
     <FinderPlaces
       actions={placeActions}
@@ -2450,113 +2242,58 @@ export function ComputerPage({
         setFrame(element);
       }}
     >
-      {/* At the row's far left where the tab has one, the way a file's tree
-          toggle is, and as wide as the places beside the folder so the
-          folder's own controls start where the folder does; at the head of
-          the toolbar where it does not. In a tab of the window's own the
-          folder's controls follow it in a section of the row's own, which
-          with a file open beside the folder is as wide as the folder and
-          holds them all. The toggle that folds the folder away stands past
-          that section's edge, at the head of the file's own part of the
-          row, so it belongs to the file and the folder's name keeps the
-          room. */}
+      {/* At the row's far left where the tab has one, and as wide as the
+          places beside the folder so the folder's own controls start where
+          the folder does; at the head of the toolbar where it does not. In a
+          tab of the window's own the folder's controls follow it in a
+          section of the row's own. */}
       {rowLead &&
         (toolsInRow
           ? createPortal(
-              <>
+              <div
+                // The section takes the row, for the folder's controls to
+                // sit at its right edge.
+                data-fills-row
+                className="-ml-1.5 flex h-11 min-w-0 flex-1 items-center gap-1.5 pl-1.5"
+              >
                 <div
-                  // With the folder alone the section takes the row, for the
-                  // folder's controls to sit at its right edge.
-                  data-fills-row={isBesideOpen ? undefined : true}
+                  // Drawn anew as the tab's width moves the places over
+                  // the folder or beside it, so the width that follows
+                  // lands at once rather than sliding, the way the
+                  // places do.
+                  key={isNarrow ? "narrow" : "wide"}
                   className={cn(
-                    "-ml-1.5 flex h-11 shrink-0 items-center gap-1.5 pl-1.5 transition-[width] [interpolate-size:allow-keywords]",
-                    !isBesideOpen && "min-w-0 flex-1",
+                    "flex h-11 shrink-0 items-center transition-[width] [interpolate-size:allow-keywords]",
                     EDGE_DIVIDER_CLASSNAME,
-                    BESIDE_MOTION_CLASSNAME,
-                    beside?.isResizing && "transition-none",
-                    isBesideOpen && beside.isFolderShown
-                      ? "pr-2 after:opacity-100"
+                    PLACES_MOTION_CLASSNAME,
+                    placesVisible && !isNarrow
+                      ? "after:opacity-100"
                       : "after:opacity-0",
                   )}
                   style={{
+                    // Less the section's own inset, so its edge is the places'.
                     width:
-                      isBesideOpen && beside.isFolderShown
-                        ? beside.width
-                        : "auto",
+                      placesVisible && !isNarrow ? placesWidth - 6 : "auto",
                   }}
                 >
-                  {isBesideOpen ? null : (
-                    <div
-                      // Drawn anew as the tab's width moves the places over
-                      // the folder or beside it, so the width that follows
-                      // lands at once rather than sliding, the way the
-                      // places do.
-                      key={isNarrow ? "narrow" : "wide"}
-                      className={cn(
-                        "flex h-11 shrink-0 items-center transition-[width] [interpolate-size:allow-keywords]",
-                        EDGE_DIVIDER_CLASSNAME,
-                        BESIDE_MOTION_CLASSNAME,
-                        placesVisible && !isNarrow
-                          ? "after:opacity-100"
-                          : "after:opacity-0",
-                      )}
-                      style={{
-                        // Less the section's own inset, so its edge is the places'.
-                        width:
-                          placesVisible && !isNarrow ? placesWidth - 6 : "auto",
-                      }}
-                    >
-                      {placesToggle}
-                    </div>
-                  )}
-                  {isBesideOpen && beside.isFolderShown ? (
-                    <FolderNameMenu
-                      ancestors={besideAncestors}
-                      folder={besideFolder}
-                      iconOnly={searchNeedsRoom}
-                      onGo={besideTo}
-                      places={besidePlaces}
-                    />
-                  ) : null}
-                  <div
-                    className={cn(
-                      "flex min-w-0 items-center",
-                      isBesideOpen && !searchNeedsRoom ? "shrink-0" : "flex-1",
-                      isBesideOpen && !beside.isFolderShown && "hidden",
-                    )}
-                    ref={setRowTools}
-                  />
+                  {placesToggle}
                 </div>
-                {isBesideOpen ? (
-                  <div className="flex h-11 shrink-0 items-center pl-1">
-                    {beside.toggle}
-                  </div>
-                ) : null}
-              </>,
+                <div
+                  className="flex min-w-0 flex-1 items-center"
+                  ref={setRowTools}
+                />
+              </div>,
               rowLead,
             )
           : createPortal(placesToggle, rowLead))}
-      {/* Several picked beside a file stand in the file's place, so what acts
-          on them goes where the file's own actions were. */}
-      {isBesideOpen &&
-        beside.pickedInto &&
-        selectedItems.length > 1 &&
-        createPortal(
-          <FolderOverflowMenu
-            {...menuActionsFor(selectedItem)}
-            item={selectedItem}
-            onClosed={afterMenuClosed}
-          />,
-          beside.pickedInto,
-        )}
       {/* Beside the folder the way the window's own rail is: its edge
-          drags, an over-drag puts it away, and it slides at its width, away
-          while a file is open beside the folder. In a narrow tab it slides
-          over the folder instead, and a press outside it puts it away. */}
+          drags, an over-drag puts it away, and it slides at its width. In a
+          narrow tab it slides over the folder instead, and a press outside
+          it puts it away. */}
       <StudioSidebarRail
         bounds={PLACES_BOUNDS}
         handleOn="border"
-        isOpen={(isNarrow ? isPlacesOpen : isPlacesShown) && !isBesideOpen}
+        isOpen={isNarrow ? isPlacesOpen : isPlacesShown}
         isOverlay={isNarrow}
         label="Resize the sidebar"
         onCollapse={() => {
@@ -2851,18 +2588,6 @@ export function ComputerPage({
                   onShowHiddenFilesChange={setShowHiddenFiles}
                   onSortChange={sortBy}
                   onLeaveRoot={isRecents ? undefined : leaveRoot}
-                  {...(besidePage
-                    ? {
-                        onArrowBesideFile: (direction) => {
-                          drivePage(besidePage, {
-                            key:
-                              direction === "left" ? "ArrowLeft" : "ArrowRight",
-                            type: "key",
-                          });
-                          return true;
-                        },
-                      }
-                    : {})}
                   onNewFolder={
                     folderOnScreenPath === undefined
                       ? undefined
@@ -2981,7 +2706,6 @@ export function ComputerPage({
                       onClosed={afterMenuClosed}
                     />
                   )}
-                  onSearchNeedsRoomChange={setSearchNeedsRoom}
                   // Where the folder's contents would be: the whole browser for
                   // the folder on screen, its column's place beside the folder
                   // above it in the columns, a line under it in the list.
@@ -3016,21 +2740,11 @@ export function ComputerPage({
                   group={shown.group}
                   sort={shown.sort}
                   title={rootName}
-                  {...(beside === undefined
-                    ? {}
-                    : {
-                        besideClosing: beside.isClosing,
-                        besideResizing: beside.isResizing,
-                        besideWidth: beside.width,
-                        ...(beside.openPath === undefined
-                          ? {}
-                          : { besideOpenPath: beside.openPath }),
-                      })}
                   {...(toolsInRow
                     ? {
                         toolbarInto: {
                           lead: rowTools,
-                          ...(isBesideOpen ? {} : { tail: rowTail ?? null }),
+                          tail: rowTail ?? null,
                         },
                       }
                     : {})}

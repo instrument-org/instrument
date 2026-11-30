@@ -21,7 +21,7 @@ The machine folder never travels with the workspace, since what one computer's p
 
 `ActionLog` writes a line as it happens, with the day's file held open: a two-second batch would catch about one event at real rates and keep the newest one from a message sent right after it. It is bounded so a capture point stuck in a loop cannot fill the disk: a repeat of the line before within a minute is skipped, a kind writes at most 60 lines a minute, a day at most 2 MB, and the folder at most 32 MB, the oldest days going first when a day's file opens. Nothing expires by age. What a cap leaves out is written as a `capped` line. Measured on an M5 Max, a line costs 2 to 3 µs, a heavy day of 3,000 actions is about 470 KB, and reading the last 30 minutes of it about a millisecond.
 
-`history.db` has no such cap. The file screen writes a file open once the file has been up in the tab in front for three seconds (`OPENED_AFTER_MS`, [files-screen.tsx](../../apps/studio/src/client/components/window/files-screen.tsx)), so stepping through a folder with the arrow keys writes only the ones the person stopped on.
+`history.db` has no such cap. The file screen writes a file open once the file has been up in the tab in front for three seconds (`OPENED_AFTER_MS`, [files-screen.tsx](../../apps/studio/src/client/components/window/files-screen.tsx)), so a file the tab only passed through on its way back or forward is not written.
 
 ## Capture
 

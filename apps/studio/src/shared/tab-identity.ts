@@ -7,7 +7,7 @@ import { expandHomePath } from "@instrument-org/shared";
  * (Settings at any of its parts, Memory, Skills, Chats, Activity), one
  * project's chats, and the debug pages at any of theirs. Two addresses with the
  * same identity show the same thing however each tab has walked since (its
- * layout, its selection, the folder beside a file), so a tab at one is the
+ * layout, its selection), so a tab at one is the
  * tab to bring forward for the other. Undefined for an address that is not
  * one of a kind: a site, the browser's start, the new tab, the inbox.
  *
@@ -135,7 +135,7 @@ const IDENTIFYING_SEARCH: Record<string, readonly string[]> = {
 /**
  * Whether an address asks more of the tab showing its thing than the tab
  * already shows: a search entry beyond what names the thing (a selection, a
- * `since`, the folder beside a file) that the tab's own address does not
+ * `since`) that the tab's own address does not
  * have as asked. A tab found for such an address walks there; one found for
  * the bare address keeps the layout and selection it has.
  */

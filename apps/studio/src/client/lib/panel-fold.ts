@@ -1,7 +1,6 @@
 /**
  * Whether a panel kept beside what a person reads shows, the way a Mac's
- * sidebar does: Files' folder beside a file, a Markdown file's outline
- * beside its text. The person keeps it or puts it away; while they keep it,
+ * sidebar does: a Markdown file's outline beside its text. The person keeps it or puts it away; while they keep it,
  * a layout too narrow for it folds it away, and it comes back once the
  * layout has the room again.
  */
@@ -55,7 +54,7 @@ export function togglePanel(fold: PanelFold): PanelFold {
 }
 
 /** The person asked for the panel: shown, where the layout has no room for it too. */
-export function showPanel(fold: PanelFold): PanelFold {
+function showPanel(fold: PanelFold): PanelFold {
   return { ...fold, isShownAnyway: !fold.hasRoom, isWanted: true };
 }
 

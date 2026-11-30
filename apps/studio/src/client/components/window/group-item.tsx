@@ -58,8 +58,7 @@ import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { liveFileAddress, liveHostedFileAddress } from "./hosted-page";
 import { KeptScrolls } from "./kept-scrolls";
 import { isKeptScreen, keptScreensAtom, withScreenUp } from "./kept-screens";
-import { keepFolderShown } from "./folder-fold";
-import { folderOf, segmentsOf } from "./host-path";
+import { segmentsOf } from "./host-path";
 import { editField } from "./omnibar-field";
 import { leaveField } from "@/client/lib/keyboard-home";
 import { screenIdentity } from "./screen-presentation";
@@ -121,11 +120,9 @@ export function GroupItem({
   // What is up draws its own controls into the rows: a page its reload, zoom
   // and controls, a file screen its folder toggle and, under the bookmarks
   // bar, the file's actions.
-  const { rowProps, slots, viewEnd, viewTools } = useRowSlots();
+  const { rowProps, slots } = useRowSlots();
   const taskTitles = useTaskTitles();
   const { chatTitles } = useShell();
-  // What the file's screen does when its folder is pressed in the address.
-  const folderPress = useRef<(() => boolean) | undefined>(undefined);
   // What the screen up says it shows, which the row reads a folder's place off.
   const surface = useTabSurfaceOf(up.id);
 
@@ -167,12 +164,10 @@ export function GroupItem({
   const isFiles = screenKind === "computer";
   const isChat = screenKind === "chat";
   const computerTab = up.kind === "screen" ? computerTabOf(up.href) : undefined;
-  // A file with no folder beside it has one row: its controls (its
-  // versions, its menu) at the address row's end, where a folder's go in a
-  // row of their own under it.
+  // A file has one row: its controls (its versions, its menu) at the
+  // address row's end, where a folder's go in a row of their own under it.
   const isFileAlone =
-    pageFilePath !== undefined ||
-    (computerTab?.file !== undefined && computerTab.tree === undefined);
+    pageFilePath !== undefined || computerTab?.file !== undefined;
   /**
    * What a bookmark opens with a plain click: this tab goes there, whatever
    * it is and whatever it names (a chat, Files, a built-in page), as a
@@ -207,18 +202,6 @@ export function GroupItem({
     } else {
       windowTabs.visitHref(up.id, href);
     }
-  };
-  const hasFolderPress =
-    !before && (pageFilePath ?? computerTab?.file) !== undefined;
-  // A file's page has no screen under it to draw its folder beside it, so it
-  // turns into the file's screen, as a page's file opened from Files is.
-  const onFolder = () => {
-    if (pageFilePath === undefined) {
-      return folderPress.current?.() ?? false;
-    }
-    keepFolderShown(up.id, pageFilePath);
-    visitHere(fileHref(pageFilePath, { tree: folderOf(pageFilePath) }));
-    return true;
   };
   /** An open from the screen in this tab, which says so; a chat's names its own. */
   const openedHere = (options: OpenOptions = {}): OpenOptions =>
@@ -411,7 +394,6 @@ export function GroupItem({
           className="border-b-0"
           location={location}
           {...(before ? {} : { onBack: goBack, onForward: goForward })}
-          {...(hasFolderPress ? { onFolder } : {})}
           onSite={openHere}
           onVisit={visitHere}
           {...(up.kind === "page" ? { title: up.title } : {})}
@@ -454,7 +436,7 @@ export function GroupItem({
   // screen reads them.
   const tabWays = useSteadyCallbacks<
     Pick<GroupTab, "close" | "showPage" | "step"> &
-      Pick<WindowContextValue, "openPage" | "openScreen" | "takeFolderPress">
+      Pick<WindowContextValue, "openPage" | "openScreen">
   >({
     close: () => {
       closeTab(up.id);
@@ -473,9 +455,6 @@ export function GroupItem({
       browser?.open(url, { group, replacing: up });
     },
     step: steps.go,
-    takeFolderPress: (press) => {
-      folderPress.current = press;
-    },
   });
 
   // The group's side panel, drawn by the tab up on the side with the
@@ -630,20 +609,11 @@ export function GroupItem({
               />
             )}
             {sidePanel}
-            {/* Files' own row: the folder's controls over the folder, the
-              file's (its versions, then what it draws into `viewEnd`) over
-              the file beside it. */}
+            {/* Files' own row: the folder's controls over the folder. */}
             {!isFileAlone && (isFiles || versions) && (
               <ScreenToolsRow
-                end={
-                  <>
-                    {versions && <FileVersionsButton {...versions} />}
-                    {viewEnd}
-                  </>
-                }
-                {...(isFiles
-                  ? { lead: rowProps.leading, tools: viewTools }
-                  : {})}
+                end={versions && <FileVersionsButton {...versions} />}
+                {...(isFiles ? { lead: rowProps.leading } : {})}
               />
             )}
           </>
@@ -668,14 +638,10 @@ export function GroupItem({
             ...appWindow,
             openPage: tabWays.openPage,
             openScreen: tabWays.openScreen,
-            takeFolderPress: tabWays.takeFolderPress,
             rowField: slots.field,
             rowLead: slots.lead,
             rowReload: slots.reload,
             rowTail: slots.tail,
-            ...(isFiles && !isFileAlone
-              ? { rowView: slots.view, rowViewTools: slots.viewTools }
-              : {}),
           }}
         >
           {/* A chat opens at its end, as it always does, rather than where

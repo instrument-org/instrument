@@ -327,6 +327,83 @@ describe("opening beside a chat", () => {
   });
 });
 
+describe("a file opened from a folder", () => {
+  const folderTab: WindowTab = {
+    group: G,
+    href: folderHref("/Users/sam/Documents"),
+    id: "folder",
+    kind: "screen",
+  };
+  const report: WindowTab = {
+    group: G,
+    href: fileHref("/Users/sam/Documents/report.pdf"),
+    id: "report",
+    kind: "screen",
+  };
+  const fromFolder: BesideAsk = { chatTab: "folder", gesture: "click" };
+  const tabsBySide = (state: WindowTabs) =>
+    groupLayoutOf(state, G).sides.map((side) => side.tabs.map((tab) => tab.id));
+
+  it("makes the right side of a folder alone, the keyboard going with it", () => {
+    const { state } = openBesideChat(
+      windowOf([folderTab], "folder"),
+      report,
+      fromFolder,
+    );
+    expect(tabsBySide(state)).toEqual([["folder"], ["report"]]);
+    expect(groupLayoutOf(state, G).focused).toBe(1);
+  });
+
+  it("goes across to the right from a folder on the left", () => {
+    const { state } = openBesideChat(
+      windowOf([folderTab, page("a", 1)], "folder", "a"),
+      report,
+      fromFolder,
+    );
+    expect(tabsBySide(state)).toEqual([["folder"], ["a", "report"]]);
+    expect(groupLayoutOf(state, G).sides[1]?.up).toBe("report");
+  });
+
+  it("stays on the right, right after a folder there, leaving the chat on the left in view", () => {
+    const { front, state } = openBesideChat(
+      windowOf([chatTab, onRight(folderTab), page("a", 1)], "folder", "chat"),
+      report,
+      fromFolder,
+    );
+    const layout = groupLayoutOf(state, G);
+    expect(front).toBe(true);
+    expect(tabsBySide(state)).toEqual([["chat"], ["folder", "report", "a"]]);
+    expect(layout.sides[0]?.up).toBe("chat");
+    expect(layout.sides[1]?.up).toBe("report");
+    expect(layout.focused).toBe(1);
+  });
+
+  it("brings up the tab on the right already showing the file, from a folder there", () => {
+    const { id, state } = openBesideChat(
+      windowOf(
+        [chatTab, onRight(folderTab), { ...onRight(report), id: "shown" }],
+        "folder",
+        "chat",
+      ),
+      report,
+      fromFolder,
+    );
+    expect(id).toBe("shown");
+    expect(tabsBySide(state)).toEqual([["chat"], ["folder", "shown"]]);
+  });
+
+  it("waits behind the folder on the right for a Cmd-click", () => {
+    const { front, state } = openBesideChat(
+      windowOf([chatTab, onRight(folderTab)], "folder", "chat"),
+      report,
+      { ...fromFolder, gesture: "background" },
+    );
+    expect(front).toBe(false);
+    expect(tabsBySide(state)).toEqual([["chat"], ["folder", "report"]]);
+    expect(groupLayoutOf(state, G).sides[1]?.up).toBe("folder");
+  });
+});
+
 const OTHER_CHAT = ChatIdSchema.parse("2026-11-15-pricing");
 const NOTES = "/Users/mac-user/notes.md";
 

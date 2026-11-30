@@ -244,13 +244,6 @@ export const finderPlacesWidthAtom = keptAtom<number>(
   176,
 );
 
-/** How wide a folder is beside a file open in it, in CSS px, dragged at its right edge. One width for every view. */
-export const finderBesideWidthAtom = keptAtom<number>(
-  "view",
-  "finder-beside-width.v1",
-  300,
-);
-
 /**
  * The list view's columns beside Name, picked from its header's menu. One set
  * for every folder, the way the Finder's own defaults are one set.

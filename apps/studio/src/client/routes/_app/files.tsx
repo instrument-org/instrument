@@ -20,7 +20,7 @@ export const Route = createFileRoute("/_app/files")({
   },
   component: ComputerRoute,
   validateSearch: z.object({
-    /** A file open in a tab beside the folder, by where it is on the computer. */
+    /** The file the tab shows, by where it is on the computer. */
     file: z.string().optional(),
     /**
      * The file is one a link from outside named while nothing was at it: a
@@ -58,8 +58,6 @@ export const Route = createFileRoute("/_app/files")({
       .catch(undefined),
     /** A page's file shown as its text rather than as the page: view source. */
     source: z.boolean().optional().catch(undefined),
-    /** The folder a file opened from the Finder shows beside it: where the Finder stood when it was opened. */
-    tree: z.string().optional(),
     /**
      * A copy a chat kept of the file, shown over the file, which stays open
      * underneath: Restore takes the copy in there before the copy goes.

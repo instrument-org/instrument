@@ -6,9 +6,7 @@ const PAGE_FILE = /\.html?$/i;
 /**
  * The address of a file's tab: the folder view with the file open in it, by
  * where the file is on the computer. A page's file is shown as the page, and
- * `source` asks for its text instead. `tree` is the folder a file opened
- * from the Finder shows beside it: the folder the Finder was standing in.
- * `version` is a copy a chat kept of the file, shown over it. `page` is the
+ * `source` asks for its text instead. `version` is a copy a chat kept of the file, shown over it. `page` is the
  * page a PDF opens at. `place` is the place in a page's file a link named,
  * its query and fragment (`?frame=2#notes`), which the page loads at; any
  * other file has no place, and drops it. `fromLink` is a file a link from
@@ -22,14 +20,12 @@ export function fileHref(
     page,
     place,
     source = false,
-    tree,
     version,
   }: {
     fromLink?: boolean;
     page?: number;
     place?: string;
     source?: boolean;
-    tree?: string;
     version?: string;
   } = {},
 ) {
@@ -37,13 +33,13 @@ export function fileHref(
     place !== undefined && /^[?#]/.test(place) && PAGE_FILE.test(hostPath)
       ? `&place=${encodeURIComponent(place)}`
       : "";
-  return `/files?file=${encodeURIComponent(hostPath)}&path=&root=~${fromLink ? "&fromLink=true" : ""}${source ? "&source=true" : ""}${tree === undefined ? "" : `&tree=${encodeURIComponent(tree)}`}${version === undefined ? "" : `&version=${encodeURIComponent(version)}`}${page === undefined ? "" : `&page=${page}`}${inPage}`;
+  return `/files?file=${encodeURIComponent(hostPath)}&path=&root=~${fromLink ? "&fromLink=true" : ""}${source ? "&source=true" : ""}${version === undefined ? "" : `&version=${encodeURIComponent(version)}`}${page === undefined ? "" : `&page=${page}`}${inPage}`;
 }
 
 /**
  * Where a tab standing at `shown` goes for an address asking a place in its
  * page it does not stand at (`place` in `fileHref`): its own address at that
- * place, so the folder beside the file stays as the person left it, and
+ * place, so the rest of its step stays as the person left it, and
  * nothing for an address asking no new place. What a link to a place walks
  * the tab already showing the file to.
  */
@@ -100,7 +96,10 @@ export function folderHref(
   return `/files${defaultStringifySearch({ path, root: hostPath, select })}`;
 }
 
-/** The query keys of a Files address that name a folder or a file by its path. */
+/**
+ * The query keys of a Files address that name a folder or a file by its
+ * path; `tree` is one earlier builds wrote, kept in tabs and history.
+ */
 const FILES_ADDRESS_PATHS = new Set(["file", "root", "tree"]);
 
 /**

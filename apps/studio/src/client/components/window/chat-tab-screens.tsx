@@ -30,7 +30,7 @@ export function GroupChatScreen({ chatId }: { chatId: ChatId }) {
   const isShown = groupTab?.isShown ?? true;
   return (
     <div className="absolute inset-0 flex flex-col">
-      <ChatTabHead chatId={chatId} />
+      <ChatTabHead chatId={chatId} key={chatId} />
       <div className="relative min-h-0 flex-1">
         <ChatScreen
           chatId={chatId}

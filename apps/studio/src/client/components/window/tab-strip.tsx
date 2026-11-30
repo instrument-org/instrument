@@ -9,9 +9,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
+import { zoomAtom } from "@/client/atoms/zoom";
+import { layoutMoveInZoom } from "@/client/lib/motion";
 import { cn } from "@/client/lib/utils";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
+import { useAtomValue } from "jotai";
 import { clamp } from "radashi";
 import {
   animate,
@@ -842,6 +845,7 @@ function Tab({
   const isClosable = !isFixed && onClose !== undefined;
   const prefersReducedMotion = useReducedMotion();
   const isHeld = heldGrab !== undefined;
+  const zoom = useAtomValue(zoomAtom);
   // What the tab is drawn moved by from its place in the row.
   const dragX = useMotionValue(0);
   // In the hand it stands at the pointer, wherever its place in the row has got to,
@@ -1131,7 +1135,9 @@ function Tab({
       {...(isHeld
         ? // Where the pointer says, and nowhere its place in the row is on its way to.
           { transformTemplate: () => `translateX(${dragX.get()}px)` }
-        : {})}
+        : zoom === 1
+          ? {}
+          : { transformTemplate: layoutMoveInZoom(zoom) })}
     >
       {contents}
     </motion.div>

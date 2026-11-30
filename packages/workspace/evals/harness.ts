@@ -1162,7 +1162,11 @@ export async function runEvals(
           "work",
         ),
         systemSkillsDir: path.resolve(import.meta.dirname, "../system-skills"),
-        trashItem: () => Promise.reject(new Error("Not implemented")),
+        // The app moves it to the system's Trash; a run's workspace is thrown
+        // away whole, so here it goes at once. A rejection would fail every
+        // `memory forget` an agent runs.
+        trashItem: (target) =>
+          fs.promises.rm(target, { force: true, recursive: true }),
         uvBinPath: await execa({ reject: false })`which uv`.then(
           (result) => result.stdout.trim() || "uv",
         ),

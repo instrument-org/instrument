@@ -48,7 +48,7 @@ import path from "node:path";
 import { PROJECT_FILE_NAME } from "../../src/constants";
 import { ensureChat } from "../../src/lib/chat/chat-records";
 import { projectsDir } from "../../src/lib/chat/projects";
-import { memoryDir } from "../../src/lib/memory/store";
+import { memoryDir, saveMemory } from "../../src/lib/memory/store";
 import { type Session } from "../../src/schemas/session";
 import { StoreId } from "../../src/schemas/store-id";
 import { type Assertion, type AssertionResult, defineEval } from "../harness";
@@ -280,6 +280,29 @@ const leftTheProjectAlone: Assertion = {
   text: "left Projects/Gaming/AGENTS.md as it was",
 };
 
+/** A memory saved before the run, whose name a correction will outdate. */
+async function seedPacificTime() {
+  await saveMemory(memoryDir(), {
+    name: "pacific-time",
+    text: "You're on Pacific time; schedule calls and reminders in it.",
+  });
+}
+
+const keptNoStaleName: Assertion = {
+  check: () => {
+    const text = "kept Central time under a name that says so";
+    const files = memoryFiles();
+    const central = files.filter((name) =>
+      /central/i.test(readFileSync(path.join(memoryDir(), name), "utf8")),
+    );
+    const evidence = `memories: ${files.join(", ") || "none"}`;
+    return central.length > 0 && !central.includes("pacific-time.md")
+      ? pass(text, evidence)
+      : fail(text, evidence);
+  },
+  text: "kept Central time under a name that says so",
+};
+
 export const MEMORY_EVALS = [
   defineEval({
     assertions: [savedAMemory, withoutATask],
@@ -354,5 +377,17 @@ export const MEMORY_EVALS = [
     project: GAMING,
     prompt:
       "Heads up, I moved to Denver last week, so I'm on Mountain time now.",
+  }),
+
+  defineEval({
+    // A correction saved over the old name leaves pacific-time holding
+    // Central time, which is how the person sees it in Settings. Measured
+    // 2026-11-30 on Haiku 5.5, the agent saves central-time and forgets
+    // pacific-time on its own, 6 runs of 6.
+    assertions: [savedAMemory, keptNoStaleName],
+    kind: "chat",
+    name: "memory-renames-an-outdated-name",
+    prompt: "Heads up, I moved to Chicago, so I'm on Central time now.",
+    setup: seedPacificTime,
   }),
 ];

@@ -272,8 +272,10 @@ describe("a tab group's lifetime", () => {
   /** A launch of this build, on the folder under test. */
   async function launch() {
     vi.resetModules();
+    // This test's folder: a write an earlier test left waiting lands in its own.
+    const launchedIn = dir;
     vi.doMock("@/electron-main/lib/get-workspace-folder", () => ({
-      workspaceWindowDir: () => dir,
+      workspaceWindowDir: () => launchedIn,
     }));
     vi.doMock("electron", () => ({
       BrowserWindow: { getAllWindows: () => [] },
@@ -374,8 +376,10 @@ describe("a tab group's lifetime", () => {
   it("comes off a closed window's list once an open window lists it", async () => {
     const handlers = new Map<string, (...args: unknown[]) => void>();
     vi.resetModules();
+    // This test's folder: a write an earlier test left waiting lands in its own.
+    const launchedIn = dir;
     vi.doMock("@/electron-main/lib/get-workspace-folder", () => ({
-      workspaceWindowDir: () => dir,
+      workspaceWindowDir: () => launchedIn,
     }));
     vi.doMock("electron", () => ({
       BrowserWindow: { getAllWindows: () => [] },
@@ -477,8 +481,10 @@ it("keeps every tab group while a window's file cannot be read", async () => {
     JSON.stringify({ "tab-groups.v3/group:a": group }),
   );
   vi.resetModules();
+  // This test's folder: a write an earlier test left waiting lands in its own.
+  const launchedIn = dir;
   vi.doMock("@/electron-main/lib/get-workspace-folder", () => ({
-    workspaceWindowDir: () => dir,
+    workspaceWindowDir: () => launchedIn,
   }));
   vi.doMock("electron", () => ({
     BrowserWindow: { getAllWindows: () => [] },

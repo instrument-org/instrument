@@ -202,6 +202,22 @@ export function groupsInProject(
   );
 }
 
+/**
+ * The groups Close Other Tab Groups closes around `group`: the others the
+ * sidebar lists with it in `project` (`groupsInProject`), but the pinned
+ * ones, which stay open as a browser's pinned tabs do.
+ */
+export function otherGroupsInProject(
+  group: string,
+  open: readonly TabGroup[],
+  project: string | undefined,
+  projects: readonly Project[],
+): string[] {
+  return groupsInProject(open, project, projects).flatMap((entry) =>
+    entry.group === group || isPinnedGroup(entry) ? [] : [entry.group],
+  );
+}
+
 /** One open group, as its row lists it (see `TabGroup`). */
 function openEntry(
   group: string,

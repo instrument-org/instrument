@@ -84,7 +84,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 ### J. ⌘K's Close Other Tab Groups closes groups in other projects
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [command-menu-commands.tsx:356](/apps/studio/src/client/components/window/command-menu-commands.tsx#L356)
 - What: the sidebar's command of the same name closes the other rows it lists, which are the current project's (`groupsInProject`); ⌘K's closes every unpinned group in the window, across projects, though its comment says they match. In a group of project "Reading", it also closes the root group the person cannot see. Each is reopenable from the closed list. From `061ba28b3`.

@@ -18,6 +18,7 @@ import {
   isWorthKeeping,
   listedWith,
   listedWithout,
+  otherGroupsInProject,
   upkeptList,
 } from "./tab-groups";
 import {
@@ -259,6 +260,20 @@ describe("the groups of a project", () => {
       groupsInProject(open, id, projects).map((entry) => entry.group),
     ).toEqual(groups);
   });
+
+  // Close Other Tab Groups, from the sidebar's row and from ⌘K alike.
+  it.each([
+    ["filed", undefined, ["mixed", "gone", "old"]],
+    ["made", "travel", []],
+  ])(
+    "closes the others around %s in %s, the pinned staying",
+    (group, id, others) => {
+      const pinned = open.map((entry) =>
+        entry.group === "root" ? { ...entry, pinned: true } : entry,
+      );
+      expect(otherGroupsInProject(group, pinned, id, projects)).toEqual(others);
+    },
+  );
 });
 
 describe("the empty new chat a new tab or New glints over", () => {

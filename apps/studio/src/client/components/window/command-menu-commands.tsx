@@ -39,7 +39,12 @@ import { type Chat } from "./chats";
 import { useShell } from "./shell-context";
 import { type TabAction } from "./tab-actions";
 import { useGroupTabMoves } from "./tab-drag";
-import { useOpenGroups, useTabGroupActions } from "./tab-groups";
+import {
+  listedProject,
+  otherGroupsInProject,
+  useOpenGroups,
+  useTabGroupActions,
+} from "./tab-groups";
 import { chatOfTab, sideIndexOf } from "./tab-model";
 import { runWindowCommand } from "./use-window-commands";
 import { useWindowTabs } from "./window-tabs";
@@ -80,6 +85,8 @@ export function useMenuCommands({
   const groupActions = useTabGroupActions();
   const moves = useGroupTabMoves();
   const { open } = useOpenGroups();
+  const projects =
+    useQuery(rpcClient.workspace.projects.list.queryOptions()).data ?? [];
   const [isSidebarOpen, setSidebarOpen] = useAtom(sidebarOpenAtom);
   const sidePanel = useSidePanel(tab?.group);
   const preferences = useQuery(
@@ -352,10 +359,17 @@ export function useMenuCommands({
     ),
   ]);
   const entry = open.find((each) => each.group === group);
-  // Pinned groups stay open, as the sidebar's Close Other Tab Groups leaves them.
-  const others = open.flatMap((each) =>
-    each.group === group || each.pinned ? [] : [each.group],
-  );
+  // The groups the sidebar's Close Other Tab Groups closes from this group's
+  // row, in the project it is listed in.
+  const others =
+    entry === undefined
+      ? []
+      : otherGroupsInProject(
+          entry.group,
+          open,
+          listedProject(entry, projects),
+          projects,
+        );
   const groupCommands =
     group === undefined || entry === undefined
       ? []

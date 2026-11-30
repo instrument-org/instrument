@@ -95,7 +95,12 @@ import {
 } from "./sidebar-drop";
 import { useProjectShift } from "./use-project-shift";
 import { windowTabGroupsAtom } from "./open-groups";
-import { groupsInProject, isPinnedGroup, type TabGroup } from "./tab-groups";
+import {
+  groupsInProject,
+  isPinnedGroup,
+  otherGroupsInProject,
+  type TabGroup,
+} from "./tab-groups";
 import {
   useGroupLayout,
   useGroupLead,
@@ -236,6 +241,12 @@ export function GroupSidebar({
           };
     };
     const at = shownRows.findIndex((each) => each.group === entry.group);
+    const others = otherGroupsInProject(
+      entry.group,
+      open,
+      project?.id,
+      projects,
+    );
     return {
       isPinned: entry.pinned,
       onClose: () => {
@@ -243,9 +254,12 @@ export function GroupSidebar({
       },
       onCloseAbove: at === -1 ? undefined : closing(shownRows.slice(0, at)),
       onCloseBelow: at === -1 ? undefined : closing(shownRows.slice(at + 1)),
-      onCloseOthers: closing(
-        shownRows.filter((each) => each.group !== entry.group),
-      ),
+      onCloseOthers:
+        others.length === 0
+          ? undefined
+          : () => {
+              onCloseAll(others, entry.group);
+            },
       onDuplicate: () => {
         onDuplicate(entry);
       },

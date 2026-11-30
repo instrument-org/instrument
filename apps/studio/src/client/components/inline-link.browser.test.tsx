@@ -18,14 +18,16 @@ vi.mock("@/client/lib/favicon-url", async (importOriginal) => ({
 }));
 
 // An app's chip looks its icon up among the apps the workspace has, which
-// only a running app answers; here Figma wears its directory mark.
+// only a running app answers; here Figma wears a square mark. Inline, since
+// a directory mark comes over the app protocol too, and an image that never
+// loads is laid out as its alt text rather than at the chip's size.
 vi.mock("./window/apps-by-slug", () => ({
   useAppsBySlug: () =>
     new Map([
       [
         "figma",
         {
-          icon: "instrument-local://directory-icon/figma.svg",
+          icon: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" fill="black"/></svg>')}`,
           name: "Figma",
           site: "https://figma.com",
         },
@@ -217,14 +219,16 @@ describe("An inline link in a browser", () => {
   it("keeps an app's icon inside its chip in a reply", async () => {
     await renderReply("I'll retest the [Figma](instrument://app/figma) link.");
 
-    const icon = document.querySelector("img[alt=Figma]");
+    const icon = document.querySelector<HTMLImageElement>("img[alt=Figma]");
     if (!icon) {
       throw new Error("the app chip rendered without its icon");
     }
+    await expect.poll(() => icon.complete && icon.naturalWidth > 0).toBe(true);
     const { marginBottom, marginTop } = getComputedStyle(icon);
 
     expect([marginTop, marginBottom]).toEqual(["0px", "0px"]);
-    expect(icon.getBoundingClientRect().height).toBe(12);
+    // Its laid-out box: the drawn one is scaled to the mark's ink.
+    expect(icon.offsetHeight).toBe(12);
   });
 
   // A page is a page whether its label is a sentence or the URL itself, and

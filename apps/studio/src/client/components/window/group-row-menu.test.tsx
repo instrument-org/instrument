@@ -113,7 +113,7 @@ describe("a tab group row's menu", () => {
       expect(rows).toEqual([
         "Open in New Window",
         "Duplicate Tab Group",
-        entry.pinned ? "Unpin" : "Pin",
+        entry.pinned ? "Unpin Tab Group" : "Pin Tab Group",
         "Close Tab Group",
         "Close Other Tab Groups",
         "Close Tab Groups Above",
@@ -137,7 +137,9 @@ describe("a tab group row's menu", () => {
     );
 
     fireEvent.contextMenu(screen.getByRole("button"));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Pin" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Pin Tab Group" }),
+    );
 
     expect(menu.onTogglePin).toHaveBeenCalledTimes(1);
   });

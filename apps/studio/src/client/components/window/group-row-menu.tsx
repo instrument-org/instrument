@@ -92,7 +92,7 @@ export function GroupRowMenu({
           ) : (
             <PushPinIcon className="size-3.5" />
           )}
-          {menu.isPinned ? "Unpin" : "Pin"}
+          {menu.isPinned ? "Unpin Tab Group" : "Pin Tab Group"}
         </ContextMenuItem>
         {naming && (
           <ContextMenuItem

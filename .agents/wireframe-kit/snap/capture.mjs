@@ -939,10 +939,10 @@ export const STATES = {
     run: async (h) => {
       await threeGroups(h, h.chats.pricing);
       const { title } = await h.app.rpc("workspace.chats.byId", { id: h.chats.soc2 });
-      await h.app.words.group(title).menu("Pin");
+      await h.app.words.group(title).menu("Pin Tab Group");
       await wait(500);
       // Before the groups close, which a pinned one would outlast.
-      h.after(() => h.app.words.group(title).menu("Unpin"));
+      h.after(() => h.app.words.group(title).menu("Unpin Tab Group"));
     },
   },
   "tg-chat-alone-panel": {

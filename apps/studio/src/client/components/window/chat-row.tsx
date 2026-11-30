@@ -165,12 +165,16 @@ export function ChatRow({
   const appWindow = useWindow();
   const placesOf = useWindowPlaces();
   // A Cmd-click or a middle click opens the chat in a tab of the window's
-  // own behind the one up, where a plain click opens it beside the list.
+  // own behind the one up, and a Shift-click in one in front, where a plain
+  // click opens it beside the list.
   const openInNewTab = (behind: boolean) => {
     appWindow.openScreen(chatHref(chat.id), { behind, newTab: true });
   };
   const clicks = openClickGestures({
     open: onOpen,
+    openInFront: () => {
+      openInNewTab(false);
+    },
     openInNewTab: () => {
       openInNewTab(true);
     },

@@ -738,6 +738,18 @@ describe("ChatRow", () => {
     },
   );
 
+  it("opens the chat in a tab in front of the one up on a Shift-click", async () => {
+    const { onOpen, openScreen, row } = await renderRow(chat());
+    titleOf(row).dispatchEvent(
+      new MouseEvent("click", { bubbles: true, shiftKey: true }),
+    );
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(openScreen).toHaveBeenCalledWith(`/chats/${CHAT_ID}`, {
+      behind: false,
+      newTab: true,
+    });
+  });
+
   it("tints the full width on hover and swaps the time for the corner's controls", async () => {
     const { row } = await renderRow(
       chat({

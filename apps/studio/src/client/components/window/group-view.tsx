@@ -4,7 +4,7 @@ import {
   sidePanelWidthAtom,
 } from "@/client/atoms/tab-groups";
 import { NEW_TAB_HREF, type WindowTab } from "@/client/atoms/window";
-import { SCREEN_UP } from "@/client/lib/keyboard-place";
+import { SCREEN_UP, sideShowingPage } from "@/client/lib/keyboard-place";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
 import { ResizeHandle } from "@/client/components/resize-handle";
@@ -831,7 +831,13 @@ function SideCard({
     }
     if (now.tagName === "WEBVIEW") {
       const target = pageHoldingKeyboard();
+      if (target === null) {
+        return false;
+      }
+      // One of the other side's page tabs, or the page its file tab up hosts.
+      const holder = sideShowingPage(card, target);
       return (
+        (holder !== null && holder !== card) ||
         layout.sides[otherSide]?.tabs.some(
           (tab) => tab.kind === "page" && browserTargetOf(tab.id) === target,
         ) === true
@@ -856,8 +862,8 @@ function SideCard({
   // Which side has the keyboard is the group's state (`focusSide`), which
   // changes only on purpose: here, for every kind of tab rather than by each,
   // a press of the pointer anywhere on the side, on the way down (below), or
-  // in one of its pages, which a guest standing over the side takes and main
-  // reports (`onPagePress`). A caret landing in the side otherwise (a field
+  // in one of its pages or the page its file tab up hosts, which a guest
+  // standing over the side takes and main reports (`onPagePress`). A caret landing in the side otherwise (a field
   // or a page focusing itself) changes nothing, and goes back to the side
   // with the keyboard; a page is sent back by the browser pool.
   const takeKeyboard = () => {
@@ -870,12 +876,13 @@ function SideCard({
     .flatMap((tab) => (tab.kind === "page" ? [browserTargetOf(tab.id)] : []))
     .join(" ");
   useEffect(() => {
-    if (pagesKey === "") {
-      return;
-    }
     const targets = new Set(pagesKey.split(" "));
     return onPagePress((target) => {
-      if (targets.has(target)) {
+      const card = cardRef.current;
+      if (
+        targets.has(target) ||
+        (card !== null && sideShowingPage(card, target) === card)
+      ) {
         pageTakesKeyboard();
       }
     });

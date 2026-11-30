@@ -1,4 +1,8 @@
-import { pageOfSide, SCREEN_UP } from "@/client/lib/keyboard-place";
+import {
+  pageOfSide,
+  SCREEN_UP,
+  sideShowingPage,
+} from "@/client/lib/keyboard-place";
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
@@ -51,5 +55,39 @@ describe("pageOfSide", () => {
         ),
       ),
     ).toBeNull();
+  });
+});
+
+describe("sideShowingPage", () => {
+  /** A split with `left` drawn on the left side and a tab with no page on the right, which has the keyboard. */
+  function split(left: string) {
+    const sides = document.createElement("div");
+    sides.setAttribute("data-group-sides", "");
+    sides.innerHTML = `<div data-group-side="0">${left}</div><div data-group-side="1" data-keyboard=""><div ${SCREEN_UP}></div></div>`;
+    const [leftSide, rightSide] = sides.querySelectorAll("[data-group-side]");
+    return { leftSide: leftSide!, rightSide: rightSide! };
+  }
+  const page = browserTargetOf("tab_01M7EKJA7JST69N0RVMKWTP7Q8");
+
+  it("finds the side whose file tab up draws the page, from either side", () => {
+    const { leftSide, rightSide } = split(
+      hostedScreen("tab_01M7EKJA7JST69N0RVMKWTP7Q8", { isUp: true }),
+    );
+    expect(sideShowingPage(leftSide, page)).toBe(leftSide);
+    expect(sideShowingPage(rightSide, page)).toBe(leftSide);
+  });
+
+  it("finds the side a page tab is up on", () => {
+    const { rightSide } = split("");
+    rightSide.setAttribute("data-page-tab", "tab_01M7EKJA7JST69N0RVMKWTP7Q8");
+    expect(sideShowingPage(rightSide, page)).toBe(rightSide);
+  });
+
+  it("finds none for a page kept behind the file tab up", () => {
+    const { rightSide } = split(
+      hostedScreen("tab_01M7EKJA7JST69N0RVMKWTP7Q8", { isUp: false }) +
+        `<div ${SCREEN_UP}></div>`,
+    );
+    expect(sideShowingPage(rightSide, page)).toBeNull();
   });
 });

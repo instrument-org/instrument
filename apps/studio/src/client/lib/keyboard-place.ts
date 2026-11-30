@@ -60,6 +60,22 @@ export function pageOfSide(side: Element): BrowserTargetId | null {
   return tab == null ? null : browserTargetOf(tab);
 }
 
+/**
+ * The side of `side`'s tab group whose page up (`pageOfSide`) is that page,
+ * `side` itself or the other one, or null when neither shows it. A press in
+ * the page gives that side the keyboard, and a side taking the keyboard
+ * takes the caret out of the other side's page.
+ */
+export function sideShowingPage(
+  side: Element,
+  targetId: BrowserTargetId,
+): Element | null {
+  const sides = side
+    .closest("[data-group-sides]")
+    ?.querySelectorAll("[data-group-side]") ?? [side];
+  return [...sides].find((each) => pageOfSide(each) === targetId) ?? null;
+}
+
 /** Whether an element is on the side of a tab group that does not have the keyboard. */
 export function isOnSideWithoutKeyboard(element: Element) {
   const side = element.closest("[data-group-side]");

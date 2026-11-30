@@ -1,4 +1,6 @@
 import { type WindowTab } from "@/client/atoms/window";
+import { FileOpenContext } from "@/client/components/file-open-context";
+import { PageOpenContext } from "@/client/components/page-open-context";
 import { addressOfTab } from "@/client/bookmarks/actions";
 import { getGuest, onPageThumb } from "@/client/lib/browser-pool";
 import { registerHistorySurface } from "@/client/lib/history-surfaces";
@@ -23,6 +25,7 @@ import { pageEditTabsAtom, withPageEditToggled } from "./page-edit-state";
 import {
   type ReactNode,
   type Ref,
+  useContext,
   useEffect,
   useEffectEvent,
   useRef,
@@ -117,6 +120,8 @@ export function GroupItem({
   const projects = useProjectsById();
   const appWindow = useWindow();
   const { browser } = appWindow;
+  const openPathInWindow = useContext(FileOpenContext);
+  const openPageInWindow = useContext(PageOpenContext);
   // What is up draws its own controls into the rows: a page its reload, zoom
   // and controls, a file screen its folder toggle and, under the bookmarks
   // bar, the file's actions.
@@ -436,12 +441,22 @@ export function GroupItem({
   // screen reads them.
   const tabWays = useSteadyCallbacks<
     Pick<GroupTab, "close" | "showPage" | "step"> &
-      Pick<WindowContextValue, "openPage" | "openScreen">
+      Pick<WindowContextValue, "openPage" | "openPath" | "openScreen"> & {
+        openLinkedPage: (url: string, options?: OpenOptions) => void;
+      }
   >({
     close: () => {
       closeTab(up.id);
     },
+    // A link's page and path, as `PageOpenContext` and `FileOpenContext`
+    // hand them on, from this tab as every open from the screen is.
+    openLinkedPage: (url, options) => {
+      openPageInWindow?.(url, openedHere(options));
+    },
     openPage: (url, options) => appWindow.openPage(url, openedHere(options)),
+    openPath: (path, options) => {
+      openPathInWindow?.(path, openedHere(options));
+    },
     // A chat's tasks and each task's page walk this tab in place,
     // unless it is the chat's own, which stays on the chat.
     openScreen: (href, options) => {
@@ -649,23 +664,29 @@ export function GroupItem({
           {/* One shape for every screen, so a tab moving between a chat
               and another screen keeps its page rather than drawing it
               afresh. */}
-          <KeptScrolls
-            href={up.href}
-            isKept={!isChat && !isNewChat}
-            isShown={isShown}
-            {...(router ? { router } : {})}
-            tabId={up.id}
-          >
-            <div
-              className={isChat || isNewChat ? "relative h-full" : "contents"}
-            >
-              {/* Out of sight, it waits as a window tab behind the one up
-                  does: what it reads on a clock, it reads when it is back. */}
-              <ActiveTabProvider isActive={isActive && isShown}>
-                {content}
-              </ActiveTabProvider>
-            </div>
-          </KeptScrolls>
+          <FileOpenContext value={openPathInWindow && tabWays.openPath}>
+            <PageOpenContext value={openPageInWindow && tabWays.openLinkedPage}>
+              <KeptScrolls
+                href={up.href}
+                isKept={!isChat && !isNewChat}
+                isShown={isShown}
+                {...(router ? { router } : {})}
+                tabId={up.id}
+              >
+                <div
+                  className={
+                    isChat || isNewChat ? "relative h-full" : "contents"
+                  }
+                >
+                  {/* Out of sight, it waits as a window tab behind the one up
+                      does: what it reads on a clock, it reads when it is back. */}
+                  <ActiveTabProvider isActive={isActive && isShown}>
+                    {content}
+                  </ActiveTabProvider>
+                </div>
+              </KeptScrolls>
+            </PageOpenContext>
+          </FileOpenContext>
         </WindowContext>
       </GroupTabContext>
     </Bare>

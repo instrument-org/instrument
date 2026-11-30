@@ -1,4 +1,6 @@
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { buttonVariants } from "@/client/components/ui/button";
+import { type ShortcutAccelerator } from "@/shared/shortcuts";
 import { handleContentExitAnimation } from "@/client/components/ui/dialog-exit";
 import {
   DialogWindowContext,
@@ -33,24 +35,45 @@ function AlertDialog(
   );
 }
 
+/**
+ * A dialog's answer. Every one but an outline one is the dialog's default,
+ * as a desktop dialog's filled button is: Return presses it wherever the
+ * keyboard is, and it shows ↩, or `keys` where the dialog gives it another.
+ */
 function AlertDialogAction({
+  children,
   className,
+  keys,
   size = "default",
   variant = "default",
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Action> &
-  VariantProps<typeof buttonVariants>) {
+  VariantProps<typeof buttonVariants> & {
+    /** The keys shown beside the words, where they are not Return's. */
+    keys?: ShortcutAccelerator;
+  }) {
+  const isDefault = variant !== "outline";
   return (
     <AlertDialogPrimitive.Action
       className={cn(buttonVariants({ size, variant }), className)}
+      data-default={isDefault ? "" : undefined}
       data-size={size}
+      data-slot="alert-dialog-action"
       data-variant={variant}
       {...props}
-    />
+    >
+      {children}
+      {isDefault && (
+        <span aria-hidden className="contents">
+          <ShortcutKeys accelerator={keys ?? "Enter"} />
+        </span>
+      )}
+    </AlertDialogPrimitive.Action>
   );
 }
 
 function AlertDialogCancel({
+  children,
   className,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Cancel>) {
@@ -58,8 +81,40 @@ function AlertDialogCancel({
     <AlertDialogPrimitive.Cancel
       className={cn(buttonVariants({ variant: "outline" }), className)}
       {...props}
-    />
+    >
+      {children}
+      <span aria-hidden className="contents">
+        <ShortcutKeys accelerator="Escape" />
+      </span>
+    </AlertDialogPrimitive.Cancel>
   );
+}
+
+/**
+ * Return presses the dialog's default answer wherever the keyboard is, as a
+ * desktop dialog's does; Space still presses the focused button.
+ */
+function pressDefaultOnReturn(event: React.KeyboardEvent<HTMLDivElement>) {
+  if (
+    event.key !== "Enter" ||
+    event.nativeEvent.isComposing ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.shiftKey ||
+    (event.target instanceof HTMLElement &&
+      event.target.closest("input, textarea, [contenteditable='true']"))
+  ) {
+    return;
+  }
+  const answers = event.currentTarget.querySelectorAll<HTMLButtonElement>(
+    "[data-slot=alert-dialog-action][data-default]:not(:disabled)",
+  );
+  const answer = answers[answers.length - 1];
+  if (answer) {
+    event.preventDefault();
+    answer.click();
+  }
 }
 
 function AlertDialogContent({
@@ -70,6 +125,8 @@ function AlertDialogContent({
   onCloseTab,
   onExitComplete,
   onEscapeKeyDown,
+  onKeyDown,
+  onOpenAutoFocus,
   style,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
@@ -91,11 +148,29 @@ function AlertDialogContent({
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full translate-[-50%] grid-cols-1 gap-4 overflow-y-auto rounded-3xl border bg-background p-6 shadow-float-lg duration-200 scroll-fade-none has-data-[slot=alert-dialog-body]:flex has-data-[slot=alert-dialog-body]:flex-col data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+          "fixed top-[50%] left-[50%] z-50 grid w-full translate-[-50%] grid-cols-1 gap-4 overflow-y-auto rounded-3xl border bg-background p-6 outline-none shadow-float-lg duration-200 scroll-fade-none has-data-[slot=alert-dialog-body]:flex has-data-[slot=alert-dialog-body]:flex-col data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
           className,
         )}
         data-slot="alert-dialog-content"
         onEscapeKeyDown={onEscapeKeyDown}
+        // The keyboard starts on the dialog itself, with no button ringed,
+        // as a desktop dialog opens: Return and Esc answer it, and Tab
+        // reaches the buttons.
+        onOpenAutoFocus={
+          onOpenAutoFocus ??
+          ((event) => {
+            event.preventDefault();
+            if (event.currentTarget instanceof HTMLElement) {
+              event.currentTarget.focus({ preventScroll: true });
+            }
+          })
+        }
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          if (!event.defaultPrevented) {
+            pressDefaultOnReturn(event);
+          }
+        }}
         onAnimationEnd={handleContentExitAnimation(
           onAnimationEnd,
           onExitComplete,

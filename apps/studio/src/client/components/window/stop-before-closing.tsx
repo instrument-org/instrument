@@ -9,7 +9,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/client/components/ui/alert-dialog";
-import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { toast } from "@/client/lib/toast";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { rpcClient } from "@/client/rpc/client";
@@ -212,10 +211,10 @@ export function useStopBeforeClosing() {
             onClick={() => {
               settle(true);
             }}
+            keys={WINDOW_SHORTCUTS.closeTab.accelerator}
             variant="destructive"
           >
             Stop and Close
-            <ShortcutKeys accelerator={WINDOW_SHORTCUTS.closeTab.accelerator} />
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -851,7 +851,8 @@ function BackRow({ label, onBack }: { label: string; onBack: () => void }) {
  * title over what the lead tab says, a chat's state among it, then its other
  * tabs' marks. The whole row is one press. While the
  * pointer is on it, one X at its end closes the whole group, as a middle
- * click does, with nothing asked: Reopen brings it back. While a tab held
+ * click does, with nothing asked: Reopen brings it back. A pinned row has no
+ * X; its menu or a middle click closes it. While a tab held
  * over it would land in its group, it is raised and ringed in place of any
  * other tone. A right click raises its menu (`GroupRowMenu`).
  */

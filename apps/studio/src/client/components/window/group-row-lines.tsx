@@ -57,9 +57,9 @@ interface MarkRun {
  * site, or a chat's line, and a lead chat at work then wears the pulse. While
  * the person names the group, the field for it (`nameField`) stands there.
  * A row that can be pinned (`pin`) shows Pin just before the X under the
- * pointer, the X keeping the line's end on every row; a pinned row wears a
- * filled pin at the line's end at rest, which steps aside for the X as the
- * pointer comes onto the row, and the filled pin is the one that unpins.
+ * pointer, the X keeping the line's end; a pinned row has no X and wears a
+ * filled pin at the line's end, at rest and under the pointer alike, and
+ * the filled pin is the one that unpins.
  * A pin that changes presses in or lifts out (`pin-in`, `pin-out`) wherever
  * it shows, and a title that changes rolls in (`RollingText`).
  */
@@ -241,13 +241,19 @@ export function GroupRowLines({
                     },
                   ]
                 : []),
-              {
-                chord: close.chord,
-                icon: <XIcon />,
-                id: "close",
-                label: close.label,
-                run: close.run,
-              },
+              // A pinned row has no X, so its pin keeps its place on hover:
+              // unpinning comes first, or the row's menu closes it.
+              ...(pin?.isPinned
+                ? []
+                : [
+                    {
+                      chord: close.chord,
+                      icon: <XIcon />,
+                      id: "close",
+                      label: close.label,
+                      run: close.run,
+                    },
+                  ]),
             ]}
             isHeld={isCloseShown}
             resting={

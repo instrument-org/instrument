@@ -25,23 +25,25 @@ export function useFindTarget({
   useLayoutEffect(() => {
     latest.current = { findAgain, holdsKeyboard, openFind };
   });
+  // Whether the search has matches to step through, which a filter has not.
+  const hasFindAgain = findAgain !== undefined;
   useEffect(() => {
     if (!enabled) {
       return;
     }
     return registerFindTarget({
       anchor: () => anchor.current,
-      findAgain: (forward) => {
-        if (latest.current.findAgain) {
-          latest.current.findAgain(forward);
-        } else {
-          latest.current.openFind();
-        }
-      },
+      ...(hasFindAgain
+        ? {
+            findAgain: (forward: boolean) => {
+              latest.current.findAgain?.(forward);
+            },
+          }
+        : {}),
       holdsKeyboard: () => latest.current.holdsKeyboard?.() ?? false,
       openFind: () => {
         latest.current.openFind();
       },
     });
-  }, [anchor, enabled]);
+  }, [anchor, enabled, hasFindAgain]);
 }

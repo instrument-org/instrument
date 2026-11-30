@@ -43,7 +43,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 ### E. An agent can empty a tab group another window is showing
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [use-openers.ts](/apps/studio/src/client/components/window/use-openers.ts) (`close`, `moveTabs`, `groupTabs` find tabs in `windowTabs.allTabs`), [tab-groups.ts:649](/apps/studio/src/client/components/window/tab-groups.ts#L649), [app-window.tsx:1161](/apps/studio/src/client/components/window/app-window.tsx#L1161)
 - What: closing a whole group open in another window is refused ("it closes from there"), but closing or moving that group's last tab is not. A chat in window A that runs `instrument window close <tab>` on window B's only tab of an unpinned group leaves B showing a group with no tabs, and a `moveTabs` also drops the group's own record (name, project); B does not notice until its address changes. Traced by the reader through two windows; only the lookup over every window's tabs was re-read here. From `d91e5e0bf` and `dc4b62ded`.

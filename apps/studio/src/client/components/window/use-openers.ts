@@ -1202,6 +1202,21 @@ export function useOpeners({
     agentNamedTab(windowTabs.allTabs, id);
 
   /**
+   * The first of these tabs in a group this window does not list: one
+   * another window shows, which only that window closes or moves tabs out of,
+   * so an agent here never leaves it empty.
+   */
+  const tabOfOtherWindow = (
+    tabs: readonly WindowTab[],
+  ): undefined | (WindowTab & { group: string }) => {
+    const listed = store.get(windowTabGroupsAtom) ?? [];
+    return tabs.find(
+      (tab): tab is WindowTab & { group: string } =>
+        tab.group !== undefined && !listed.includes(tab.group),
+    );
+  };
+
+  /**
    * What an answer names a tab by, from the tab's own id as the window has
    * it now: the id agents know it by, and the page an agent drives in it,
    * by the page's id, where it has one.
@@ -1434,6 +1449,12 @@ export function useOpeners({
         return { error: `no tab ${missing.join(", ")} is open.` };
       }
       const moving = action.tabIds.flatMap((id) => namedTab(id) ?? []);
+      const elsewhere = tabOfOtherWindow(moving);
+      if (elsewhere !== undefined) {
+        return {
+          error: `tab ${agentIdOf(elsewhere)} is in the tab group ${elsewhere.group}, which is open in another window; it moves only from its own window.`,
+        };
+      }
       if (action.kind === "groupTabs") {
         return { group: groupTabs(moving.map(({ id }) => id)) };
       }
@@ -1613,6 +1634,12 @@ export function useOpeners({
     }
     switch (action.kind) {
       case "close": {
+        const elsewhere = tabOfOtherWindow([tab]);
+        if (elsewhere !== undefined) {
+          return {
+            error: `tab ${agentIdOf(elsewhere)} is in the tab group ${elsewhere.group}, which is open in another window; it closes from there.`,
+          };
+        }
         closeTab(tab.id);
         return { tabId: agentIdOf(tab) };
       }

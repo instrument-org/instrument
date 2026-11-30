@@ -813,6 +813,40 @@ describe("an agent and the window's other tab groups", () => {
     expect(spies.closeTab).toHaveBeenCalledWith(OTHER_BEHIND);
   });
 
+  it.each([false, true])(
+    "leaves the tabs of a group another window shows, pinned %s",
+    async (pinned) => {
+      const { result, store } = windowOnTwoSides();
+      act(() => {
+        store.set(windowTabGroupsAtom, [GROUP]);
+        result.current.windowTabs.setGroupOwn(OTHER_GROUP, {
+          pinned: pinned ? true : undefined,
+        });
+      });
+      const elsewhere = `tab ${OTHER_BEHIND} is in the tab group ${OTHER_GROUP}, which is open in another window;`;
+      expect(
+        await answerTo({ kind: "close", tabId: OTHER_BEHIND }, "e1"),
+      ).toEqual({
+        error: `${elsewhere} it closes from there.`,
+        requestId: "e1",
+      });
+      for (const action of [
+        { group: GROUP, kind: "moveTabs", tabIds: [OTHER_BEHIND] },
+        { kind: "groupTabs", tabIds: [LEFT_PAGE, OTHER_BEHIND] },
+      ] as const) {
+        expect(
+          await answerTo({ ...action, tabIds: [...action.tabIds] }, "e2"),
+        ).toEqual({
+          error: `${elsewhere} it moves only from its own window.`,
+          requestId: "e2",
+        });
+      }
+      expect(spies.closeTab).not.toHaveBeenCalled();
+      expect(spies.moveTabs).not.toHaveBeenCalled();
+      expect(spies.groupTabs).not.toHaveBeenCalled();
+    },
+  );
+
   it("steps a tab back and forward between what it showed, as its arrows do", async () => {
     const { result } = windowOnTwoSides();
     // A page's id is one its guest can be found by.

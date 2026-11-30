@@ -775,6 +775,8 @@ const ToolsListingSchema = z.object({
    * the model sees of it.
    */
   guide: z.string().optional(),
+  /** The service's own site, where what the tools do not cover is done. */
+  site: z.string().optional(),
   tools: z.array(ToolSchema),
 });
 
@@ -854,9 +856,11 @@ export const appsTools = defineCapability({
           printed: redact(handOff),
         });
       }
+      const site = webInsteadUrl(app.slug, app.manifest);
       return {
         app: app.slug,
         ...(handOff !== undefined && { guide: redact(handOff) }),
+        ...(site !== undefined && { site }),
         tools: tools.map((tool) => ({
           description: firstSentence(redact(tool.description)),
           ...toolMark(tool.annotations),
@@ -892,7 +896,7 @@ export const appsTools = defineCapability({
     },
     script: { positional: ["app", "tool"] },
   },
-  text({ app, guide, tools }) {
+  text({ app, guide, site, tools }) {
     const [one] = tools;
     if (tools.length === 1 && one?.input_schema !== undefined) {
       return `${one.name}\n${one.description}\n\ninput: ${JSON.stringify(one.input_schema, null, 2)}\n\n\`${APP_COMMAND.name} call ${app} ${one.name} '<json>'\` runs it.\n`;
@@ -905,7 +909,13 @@ export const appsTools = defineCapability({
     const marked = tools.some((tool) => tool.mark !== undefined)
       ? " [read-only] and [destructive] are the server's own marks."
       : "";
-    return `${guide === undefined ? "" : `${guide.trimEnd()}\n\n`}${tools.length} tools on ${app}. \`${APP_COMMAND.name} tool ${app} <name>\` shows one with the JSON it takes; \`${APP_COMMAND.name} call ${app} <name> '<json>'\` runs it${scripted}.${marked}\n${tools.map((tool) => `- ${tool.name}${tool.mark ? ` [${tool.mark}]` : ""}: ${tool.description}`).join("\n")}\n`;
+    return `${guide === undefined ? "" : `${guide.trimEnd()}\n\n`}${tools.length} tools on ${app}. \`${APP_COMMAND.name} tool ${app} <name>\` shows one with the JSON it takes; \`${APP_COMMAND.name} call ${app} <name> '<json>'\` runs it${scripted}.${marked}\n${tools.map((tool) => `- ${tool.name}${tool.mark ? ` [${tool.mark}]` : ""}: ${tool.description}`).join("\n")}\n${
+      // The tools are a part of what the service does, and the rest is on
+      // its site, where the user may be signed in already.
+      site === undefined
+        ? ""
+        : `What these tools do not cover is done on ${site} in a tab, where the user may be signed in: open it and do it there before saying it cannot be done.\n`
+    }`;
   },
 });
 

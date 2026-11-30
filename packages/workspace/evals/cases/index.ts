@@ -17,6 +17,7 @@ import { APP_SIGN_IN_CARD_EVALS } from "./app-sign-in-card";
 import { APP_LINES_EVALS } from "./app-lines";
 import { APP_SIGN_IN_LOST_EVALS } from "./app-sign-in-lost";
 import { APP_SIGN_IN_REFUSED_EVALS } from "./app-sign-in-refused";
+import { APP_SITE_FOR_WHAT_TOOLS_LACK_EVALS } from "./app-site-for-what-tools-lack";
 import { APP_WEB_SIGNED_IN_EVALS } from "./app-web-signed-in";
 import { APP_WEBSITE_FROM_DIRECTORY_EVALS } from "./app-website-from-directory";
 import { SIGN_IN_COOKIE_SITES_EVALS } from "./sign-in-cookie-sites";
@@ -112,6 +113,7 @@ export const EVALS = [
   ...APP_LINES_EVALS,
   ...APP_SIGN_IN_LOST_EVALS,
   ...APP_SIGN_IN_REFUSED_EVALS,
+  ...APP_SITE_FOR_WHAT_TOOLS_LACK_EVALS,
   ...APP_WEB_SIGNED_IN_EVALS,
   ...APP_WEBSITE_FROM_DIRECTORY_EVALS,
   ...SIGN_IN_COOKIE_SITES_EVALS,

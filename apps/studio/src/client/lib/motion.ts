@@ -49,3 +49,18 @@ export const BAR_MOTION: Transition = {
   duration: 0.2,
   ease: [0.2, 0, 0, 1],
 };
+
+/**
+ * A `transformTemplate` for a layout animation inside the window's zoom
+ * (`ZoomRoot`): motion measures where an element was and is on screen, which
+ * the zoom scales, then moves it inside the zoom, which scales the move
+ * again. This takes the move back to layout px.
+ */
+export function layoutMoveInZoom(zoom: number) {
+  return (_: unknown, generated: string) =>
+    generated.replace(
+      /translate3d\((-?[\d.e]+)px, (-?[\d.e]+)px/,
+      (_match, x: string, y: string) =>
+        `translate3d(${Number(x) / zoom}px, ${Number(y) / zoom}px`,
+    );
+}

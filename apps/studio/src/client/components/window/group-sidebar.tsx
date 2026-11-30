@@ -6,6 +6,8 @@ import {
   SIDEBAR_WIDTH_MIN,
   sidebarProjectAtom,
 } from "@/client/atoms/tab-groups";
+import { zoomAtom } from "@/client/atoms/zoom";
+import { layoutMoveInZoom } from "@/client/lib/motion";
 import { NetworkStatusIndicator } from "@/client/components/network-status/network-status-pill";
 import { type RailBounds } from "@/client/components/studio-sidebar-rail";
 import {
@@ -198,6 +200,12 @@ export function GroupSidebar({
   const roomSnaps = useAtomValue(roomSnapsAtom);
   const filled = useAtomValue(filledRoomAtom);
   const room = drop?.kind === "between" ? drop : undefined;
+  const pinnedKey = pinned.map((entry) => entry.group).join("\n");
+  const glides = usePinGlide(
+    pinnedKey,
+    lifted !== undefined || drop !== undefined,
+  );
+  const moves = { glides, pinnedKey };
   // The rows the list shows, in its order, which a row's menu closes around
   // and the group chords pick by place.
   const shownRows = [...pinned, ...rest];
@@ -295,6 +303,7 @@ export function GroupSidebar({
       onClose={onClose}
       onShow={onShow}
       section={section}
+      {...moves}
       {...place(`row:${entry.group}`)}
     />
   );
@@ -336,11 +345,11 @@ export function GroupSidebar({
       <AnimatePresence>
         {pinned.map((entry) => listItem(entry, "pinned"))}
         {hasDivider && (
-          <ListItem isInstant key=":divider" {...place(":divider")}>
+          <ListItem isInstant key=":divider" {...moves} {...place(":divider")}>
             <div className="mx-2.5 my-1.5 h-px bg-border" />
           </ListItem>
         )}
-        <ListItem key=":new" {...place(":new")}>
+        <ListItem key=":new" {...moves} {...place(":new")}>
           <NewRow onNew={onNew} />
         </ListItem>
         {rest.map((entry) => listItem(entry, "rest"))}
@@ -516,6 +525,7 @@ function SidebarRowView({
   chatTitles,
   chord,
   entry,
+  glides,
   isArriving,
   isDropInto,
   isLifted,
@@ -525,6 +535,7 @@ function SidebarRowView({
   menuFor,
   onClose,
   onShow,
+  pinnedKey,
   section,
   shift,
   snaps,
@@ -532,6 +543,7 @@ function SidebarRowView({
   chatTitles: Map<ChatId, string>;
   chord: number | undefined;
   entry: TabGroup;
+  glides: boolean;
   isArriving: boolean;
   isDropInto: boolean;
   isLifted: boolean;
@@ -542,16 +554,19 @@ function SidebarRowView({
   menuFor: (group: string) => GroupRowMenuActions | undefined;
   onClose: (group: string) => void;
   onShow: (group: string, options: { newWindow: boolean }) => void;
+  pinnedKey: string;
   section: "pinned" | "rest";
   shift?: number;
   snaps: boolean;
 }) {
   return (
     <ListItem
+      glides={glides}
       group={entry.group}
       isArriving={isArriving}
       isLifted={isLifted}
       item={item}
+      pinnedKey={pinnedKey}
       section={section}
       {...(shift === undefined ? {} : { shift })}
       snaps={snaps}
@@ -577,6 +592,40 @@ const ROW_MOTION = {
   duration: ROW_MOTION_MS / 1000,
   ease: [0.2, 0.8, 0.2, 1],
 } as const;
+/** A row's move to its place when pinned or unpinned, and the rows it passes making way. */
+const PIN_MOVE = { layout: ROW_MOTION } as const;
+/** A row's move to its place after a drop, which the room it was let go in already showed. */
+const PIN_LAND = { layout: { duration: 0 } } as const;
+
+/**
+ * Whether the rows glide to their places as the pinned rows change: from a
+ * row's menu, its pin control or the command menu, for as long as the move
+ * takes. Not when a drag pinned or unpinned it, during the drag or on the
+ * render that lets go, since the room it opened already put the rows there.
+ */
+function usePinGlide(pinnedKey: string, isDragging: boolean): boolean {
+  const [last, setLast] = useState({ isDragging, pinnedKey });
+  const [glides, setGlides] = useState(false);
+  if (last.pinnedKey !== pinnedKey || last.isDragging !== isDragging) {
+    setLast({ isDragging, pinnedKey });
+    if (last.pinnedKey !== pinnedKey) {
+      setGlides(!last.isDragging && !isDragging);
+    }
+  }
+  useEffect(() => {
+    if (!glides) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setGlides(false);
+    }, ROW_MOTION_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [glides, pinnedKey]);
+  return glides;
+}
+
 /** How long a row arriving wears the inbox's arrival (`chat-arrive`). */
 const ARRIVAL_MS = 320;
 
@@ -615,27 +664,34 @@ function useArrivals(listed: readonly string[]): ReadonlySet<string> {
  * it the way a chat arrives in the inbox, and one leaving closes its room as
  * it fades, out of reach meanwhile. While a drag over the list opens a room
  * in front of it, it and everything after it move aside by the room's
- * height; a row lifted out of the list shuts its place. Marked for where a
- * drag lands (`sidebarDropAt`), which measures it as laid out.
+ * height; a row lifted out of the list shuts its place. As a group is
+ * pinned or unpinned, every item glides from where it was to its new place
+ * (`usePinGlide`), measured only when the pinned rows change. Marked for
+ * where a drag lands (`sidebarDropAt`), which measures it as laid out.
  */
 function ListItem({
   children,
+  glides,
   group,
   isArriving = false,
   isInstant = false,
   isLifted = false,
   item,
+  pinnedKey,
   section,
   shift = 0,
   snaps,
 }: {
   children: ReactNode;
+  glides: boolean;
   group?: string;
   isArriving?: boolean;
   /** It comes and goes at once, as the line under the pinned rows does with the first pinned and the last unpinned. */
   isInstant?: boolean;
   isLifted?: boolean;
   item: string;
+  /** The pinned groups in order, whose change is what it glides on. */
+  pinnedKey: string;
   section?: "pinned" | "rest";
   shift?: number;
   /** The room moves at once rather than sliding. */
@@ -643,6 +699,7 @@ function ListItem({
 }) {
   const isPresent = useIsPresent();
   const isReduced = useReducedMotion() === true;
+  const zoom = useAtomValue(zoomAtom);
   return (
     <motion.div
       animate={{
@@ -658,13 +715,20 @@ function ListItem({
       data-lifted={isLifted ? "" : undefined}
       exit={{ height: 0, opacity: 0, overflow: "hidden" }}
       inert={!isPresent}
+      layout="position"
+      layoutDependency={pinnedKey}
+      {...(zoom === 1 ? {} : { transformTemplate: layoutMoveInZoom(zoom) })}
       // The room opens here, and the row fades in on its own inner box
       // (`chat-arrive`): the two on one box would fight over its opacity,
       // and the row would dip back as the room finished opening.
       initial={
         isArriving ? { height: 0, opacity: 1, overflow: "hidden" } : false
       }
-      transition={isReduced || isInstant ? { duration: 0 } : ROW_MOTION}
+      transition={
+        isReduced || isInstant
+          ? { duration: 0 }
+          : { ...ROW_MOTION, ...(glides ? PIN_MOVE : PIN_LAND) }
+      }
     >
       <div
         className={cn(

@@ -365,14 +365,20 @@ it("starts a detail's code unwrapped, so its indentation reads as written", asyn
 
 it("drops a choice the pointer only crosses before it rests", async () => {
   const { area, screen } = await renderDetail(800);
+  const own = screen.getByRole("textbox", { name: "Your own answer" });
+  // The pointer is wherever the last test left it, which can be on a choice
+  // of this card once it is drawn, and a pointer resting there shows that
+  // choice on the real clock. Moved off the choices and the first one
+  // focused, the card starts on its first choice with no rest pending.
+  await userEvent.hover(own);
+  screen.getByRole("radio", { name: /Table/ }).element().focus();
+  await expect.poll(() => area().querySelector("table")).not.toBeNull();
   // On the card's clock alone: a slow machine can take longer than the rest
   // between two hovers, and the choice has then rested.
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     await userEvent.hover(screen.getByRole("radio", { name: /Bar chart/ }));
-    await userEvent.hover(
-      screen.getByRole("textbox", { name: "Your own answer" }),
-    );
+    await userEvent.hover(own);
     vi.advanceTimersByTime(DETAIL_HOVER_REST_MS * 2);
   } finally {
     vi.useRealTimers();

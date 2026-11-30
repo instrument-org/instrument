@@ -46,6 +46,25 @@ export function normalizeSelection(selection: Selection): Selection {
     : { lead, several: null };
 }
 
+/**
+ * What of the selected is not inside another selected folder (a folder's
+ * path ends in `/`), as the Finder trashes or duplicates a folder and what
+ * was selected inside it: the folder alone, which takes the rest with it.
+ */
+export function outermostOf<Item extends { path: string }>(
+  items: readonly Item[],
+): Item[] {
+  const folders = items.flatMap((item) =>
+    item.path.endsWith("/") ? [item.path] : [],
+  );
+  return items.filter(
+    (item) =>
+      !folders.some(
+        (folder) => item.path !== folder && item.path.startsWith(folder),
+      ),
+  );
+}
+
 /** Everything selected, the lead among it. */
 export function selectedPathsOf(selection: Selection): readonly string[] {
   const { lead, several } = normalizeSelection(selection);

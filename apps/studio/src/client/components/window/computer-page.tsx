@@ -31,6 +31,7 @@ import {
   type FileSystemView,
 } from "@/client/components/extend/file-system";
 import { isQuickLookPress } from "@/client/components/extend/file-system-keys";
+import { outermostOf } from "@/client/components/extend/file-system-selection";
 import {
   type RailBounds,
   StudioSidebarRail,
@@ -802,7 +803,8 @@ export function ComputerPage({
     });
     reread();
   };
-  const duplicate = async (picked: FileSystemItem[]) => {
+  const duplicate = async (selected: FileSystemItem[]) => {
+    const picked = outermostOf(selected);
     const kept = picked.map(keptInPlace).find(Boolean);
     if (kept) {
       keptInPlaceToast("Couldn't make a copy", kept);
@@ -879,7 +881,8 @@ export function ComputerPage({
       fileActionFailed("Couldn't copy the path", error);
     }
   };
-  const trash = async (picked: FileSystemItem[]) => {
+  const trash = async (selected: FileSystemItem[]) => {
+    const picked = outermostOf(selected);
     const hostPaths = picked.map(hostPathOfItem).filter(Boolean);
     if (hostPaths.length === 0) {
       return;

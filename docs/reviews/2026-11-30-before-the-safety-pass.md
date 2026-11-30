@@ -124,7 +124,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 ### O. Files: trashing a folder and something inside it stops partway
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [file-system.tsx](/apps/studio/src/client/components/extend/file-system.tsx) (`picked()`, `case "trash"`), [computer-page.tsx](/apps/studio/src/client/components/window/computer-page.tsx) (`trashInTurn`)
 - What: with a folder opened in place and select-all, ⌘⌫ trashes the folder, fails on its child, and never reaches what comes after; ⌘D copies the child twice. Before the range (`88377cdb2`).

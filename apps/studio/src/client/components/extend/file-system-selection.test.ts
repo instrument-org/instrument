@@ -6,6 +6,7 @@ import {
   marqueeSelection,
   NOTHING_SELECTED,
   normalizeSelection,
+  outermostOf,
   rowAfterRemoving,
   type Selection,
   selectedPathsOf,
@@ -146,6 +147,23 @@ describe("what is selected once rows go to the Trash", () => {
   it("passes over the rows of an open folder that goes", () => {
     const rows = ["a.txt", "docs/", "docs/b.txt", "docs/c.txt", "d.txt"];
     expect(rowAfterRemoving(rows, ["docs/"])).toBe("d.txt");
+  });
+
+  it.each([
+    [
+      ["a.txt", "docs/", "docs/b.txt", "docs/inner/", "docs/inner/c.txt"],
+      ["a.txt", "docs/"],
+    ],
+    [["docs/inner/c.txt", "docs/inner/"], ["docs/inner/"]],
+    // A name that only starts like the folder's is beside it, not in it.
+    [
+      ["docs/", "docs-old/", "docs.txt"],
+      ["docs/", "docs-old/", "docs.txt"],
+    ],
+  ])("sends %j as %j, the folder taking what is in it", (paths, outermost) => {
+    expect(
+      outermostOf(paths.map((path) => ({ path }))).map(({ path }) => path),
+    ).toEqual(outermost);
   });
 });
 

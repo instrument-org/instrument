@@ -51,6 +51,14 @@
           "source": "github:get-bb/bb",
           "description": "bb: an open-source agent IDE on Electron with a built-in browser, solving many of the desktop and browser problems Studio does."
         },
+        "kangentic": {
+          "source": "github:Kangentic/kangentic",
+          "description": "Kangentic: an Electron app for coding agents. For visible-to-background browser handoff, read src/main/browser/browser-lane-manager.ts and src/main/browser/browser-lane-handoff.ts. Kangentic owns browser lanes by task; Studio owns browser guests by tab."
+        },
+        "bmux": {
+          "source": "github:tonisives/bmux",
+          "description": "bmux: an Electron browser workspace. For Studio tab-group restore tests, read tests/session-restore.electron.test.ts, which checks that the right window, session, and pane return after both a normal quit and a crash."
+        },
         "craft-agents-oss": {
           "source": "github:craft-ai-agents/craft-agents-oss",
           "description": "Craft Agents: craft.do's open-source, document-centric agent desktop app on Electron, built on the Claude Agent SDK and the Pi SDK."

@@ -92,15 +92,15 @@ const assignment = (text: string): Act =>
 /** The work the Shopify task does while the chat waits. */
 const shopifyWork: Act[] = [
   assignment(
-    "Compare Shopify's Hydrogen starter with Next.js Commerce for a small store.\n\n1. Read each one's current docs.\n2. Check whether either is still maintained.\n3. Build the store's home page on the better one.\n4. Check it in the browser.\n5. Say which you would pick and why.",
+    "Compare Shopify’s Hydrogen starter with Next.js Commerce for a small store.\n\n1. Read each one’s current docs.\n2. Check whether either is still maintained.\n3. Build the store’s home page on the better one.\n4. Check it in the browser.\n5. Say which you would pick and why.",
   ),
   activity("Reading the two starters' docs"),
   searched({
-    explanation: "Searching for Hydrogen's current starter",
+    explanation: "Searching for Hydrogen’s current starter",
     query: "Shopify Hydrogen starter template 2026",
     results: [
       {
-        title: "Hydrogen: Shopify's headless stack",
+        title: "Hydrogen: Shopify’s headless stack",
         url: "https://hydrogen.shopify.dev",
       },
       {
@@ -110,7 +110,7 @@ const shopifyWork: Act[] = [
     ],
   }),
   fetched({
-    explanation: "Reading Next.js Commerce's page",
+    explanation: "Reading Next.js Commerce’s page",
     text: "# Next.js Commerce\n\nThis repository was archived on October 20.",
     url: "https://vercel.com/templates/next.js/nextjs-commerce",
   }),
@@ -119,7 +119,7 @@ const shopifyWork: Act[] = [
   wrote({
     content:
       "<!doctype html>\n<html>\n  <head>\n    <title>Harbor Coffee</title>\n  </head>\n  <body>\n    <h1>Roasted on the coast</h1>\n  </body>\n</html>\n",
-    explanation: "Writing the store's home page",
+    explanation: "Writing the store’s home page",
     filePath: "harbor/index.html",
   }),
   activity("Checking the page"),
@@ -220,7 +220,7 @@ const jobNote: DataPart = {
 };
 
 const LONG_ASK =
-  "How does our pricing compare with Zendesk, Intercom and Freshdesk at the team size most of our customers are?\n\nI need the comparison for the pricing review on Thursday, so please check each one's current page rather than last year's numbers, and say which plan each of them would put a ten agent team on.";
+  "How does our pricing compare with Zendesk, Intercom and Freshdesk at the team size most of our customers are?\n\nI need the comparison for the pricing review on Thursday, so please check each one’s current page rather than last year’s numbers, and say which plan each of them would put a ten agent team on.";
 
 /** Notes on messages and rows, folded and not, enough to fill both margins. */
 const devNotesTurns = (name: string): Act[] => [
@@ -240,7 +240,7 @@ const devNotes: Act[] = [
     data: { kind: "turn", text: "Stands in for the turn note." },
     type: "data-requestNote",
   }),
-  prose("I'll read each one's pricing page first."),
+  prose("I’ll read each one’s pricing page first."),
   activity("Reading competitors' pricing pages"),
   searched({
     explanation: "Searching for current help desk prices",
@@ -249,7 +249,7 @@ const devNotes: Act[] = [
   }),
   notes(clearedNote, rolloverNote),
   fetched({
-    explanation: "Reading Zendesk's plans",
+    explanation: "Reading Zendesk’s plans",
     text: "# Suite plans\n\nSuite Team is $55 per agent a month.",
     url: "https://www.zendesk.com/pricing",
   }),
@@ -261,7 +261,7 @@ const devNotes: Act[] = [
   }),
   notes(limitNote),
   prose(
-    "We're the cheapest at the team size most customers are: **$49** against Zendesk's $55 and Intercom's $74.\n\nZendesk would put a ten agent team on Suite Team, Intercom on Essential, and Freshdesk on Growth.",
+    "We’re the cheapest at the team size most customers are: **$49** against Zendesk’s $55 and Intercom’s $74.\n\nZendesk would put a ten agent team on Suite Team, Intercom on Essential, and Freshdesk on Growth.",
     12,
   ),
   notes({
@@ -275,14 +275,14 @@ const devNotes: Act[] = [
   user("Check the second one again.", memoryNote(1)),
   activity("Checking Intercom again"),
   fetched({
-    explanation: "Reading Intercom's plans",
+    explanation: "Reading Intercom’s plans",
     text: "# Pricing\n\nEssential is $74 per seat a month.",
     url: "https://www.intercom.com/pricing",
   }),
   notes(rolloverNote, limitNote, clearedNote, dateNote),
   activity("Updating the comparison"),
   edited({
-    explanation: "Correcting Intercom's number",
+    explanation: "Correcting Intercom’s number",
     filePath: "pricing-comparison.md",
     newString: "| Team | $49 | $55 | $74 |",
     oldString: "| Team | $49 | $55 | $47 |",
@@ -355,7 +355,7 @@ const LONG_REPLY_INTRO =
   "Most of them match. The plan picker and the receipt changed, and the trial banner moved above the fold. I can go through them one at a time if that helps.";
 
 const LONG_REPLY = [
-  "Here is every screen from the October run against today's, in the order the flow shows them.",
+  "Here is every screen from the October run against today’s, in the order the flow shows them.",
   "",
   "## Plan picker",
   "",
@@ -368,7 +368,7 @@ const LONG_REPLY = [
   "## Points to note",
   "",
   "- The trial banner is above the fold on every width now, so the first screen of the picker is shorter by its height.",
-  "- The receipt's line items are grouped by plan, and the discount shows as its own row with its code.",
+  "- The receipt’s line items are grouped by plan, and the discount shows as its own row with its code.",
   "- The upgrade dialog lost its second button. Cancel is now the close control in its corner, which matches the other dialogs.",
   "- Two screens were captured at a different zoom, so their text looks heavier. Nothing in them changed.",
   "- The yearly price on the picker rounds to whole dollars, while checkout shows cents.",
@@ -399,7 +399,7 @@ const REPLY_BLOCKS = [
   "| Vela 13 | $999 | 1.2 kg | 8 h |",
   "```",
   "",
-  "At today's rate, the loan comes to this each month and over its life.",
+  "At today’s rate, the loan comes to this each month and over its life.",
   "",
   "```numbers",
   "Monthly payment: $2,377 (principal and interest)",
@@ -533,7 +533,7 @@ const REPLY_BLOCKS = [
   "---",
   "Hi Dana,",
   "",
-  "Thanks for the quote. We'd like to go ahead with the oak cabinets and start the week of March 9.",
+  "Thanks for the quote. We’d like to go ahead with the oak cabinets and start the week of March 9.",
   "",
   "Sam",
   "```",
@@ -547,7 +547,7 @@ export const scenarios: DebugScenario[] = [
       user(
         "How does our pricing compare with Zendesk, Intercom and Freshdesk?",
       ),
-      prose("I'll read each one's pricing page first."),
+      prose("I’ll read each one’s pricing page first."),
       activity("Reading competitors' pricing pages"),
       searched({
         explanation: "Searching for current help desk prices",
@@ -565,16 +565,16 @@ export const scenarios: DebugScenario[] = [
         ],
       }),
       fetched({
-        explanation: "Reading Zendesk's plans",
+        explanation: "Reading Zendesk’s plans",
         text: "Skip to main content\nSign in\n# Suite plans\n\nSuite Team is $55 per agent a month.",
         url: "https://www.zendesk.com/pricing",
       }),
       fetched({
-        explanation: "Reading Intercom's plans",
+        explanation: "Reading Intercom’s plans",
         text: "Sign in\nMenu\nStart a trial",
         url: "https://www.intercom.com/pricing",
       }),
-      activity("Looking at last year's pricing notes"),
+      activity("Looking at last year’s pricing notes"),
       browse(
         "open https://www.notion.so/team/pricing",
         "Opening the pricing notes",
@@ -585,23 +585,23 @@ export const scenarios: DebugScenario[] = [
       activity("Writing up the comparison"),
       wrote({
         content:
-          "# Pricing against three competitors\n\nWe're the cheapest at the team size most of our customers are.\n\n| Plan | Us | Zendesk | Intercom |\n| --- | --- | --- | --- |\n| Team | $49 | $55 | $74 |\n",
+          "# Pricing against three competitors\n\nWe’re the cheapest at the team size most of our customers are.\n\n| Plan | Us | Zendesk | Intercom |\n| --- | --- | --- | --- |\n| Team | $49 | $55 | $74 |\n",
         explanation: "Writing the comparison",
         filePath: "pricing-comparison.md",
       }),
       edited({
-        explanation: "Correcting Intercom's number",
+        explanation: "Correcting Intercom’s number",
         filePath: "pricing-comparison.md",
         newString: "| Team | $49 | $55 | $74 |",
         oldString: "| Team | $49 | $55 | $47 |",
       }),
       prose(
-        "We're the cheapest at the team size most customers are: **$49** against Zendesk's $55 and Intercom's $74.\n\n```files\npricing-comparison.md\n```",
+        "We’re the cheapest at the team size most customers are: **$49** against Zendesk’s $55 and Intercom’s $74.\n\n```files\npricing-comparison.md\n```",
       ),
       notes({
         data: {
           words:
-            "Read three pricing pages and last year's notes, and wrote the comparison",
+            "Read three pricing pages and last year’s notes, and wrote the comparison",
         },
         type: "data-workSummary",
       }),
@@ -737,7 +737,7 @@ export const scenarios: DebugScenario[] = [
       ),
       activity("Saving the total"),
       ran({ command: "python3 save.py", explanation: "Saving the total" }),
-      prose("It's saved."),
+      prose("It’s saved."),
     ],
   },
   {
@@ -748,7 +748,7 @@ export const scenarios: DebugScenario[] = [
         "Transcribe my Just Press Record notes from this morning and summarize them here.",
       ),
       prose(
-        "I'll look for this morning's Just Press Record clips, then transcribe them.",
+        "I’ll look for this morning’s Just Press Record clips, then transcribe them.",
       ),
       activity("Finding the morning recordings"),
       ranAndFailed({
@@ -762,7 +762,7 @@ export const scenarios: DebugScenario[] = [
         input: {
           explanation: "Opening the iCloud recordings folder",
           kind: "folder",
-          reason: "So I can read this morning's clips.",
+          reason: "So I can read this morning’s clips.",
           target: "/Users/mac-user/Library/Mobile Documents",
         },
         output: {
@@ -776,13 +776,13 @@ export const scenarios: DebugScenario[] = [
         type: "tool-ask_permission",
       }),
       prose(
-        "I found the Just Press Record folder in iCloud, but macOS won't let me read it from here.",
+        "I found the Just Press Record folder in iCloud, but macOS won’t let me read it from here.",
       ),
     ],
   },
   {
     id: "folder-turned-off",
-    name: "A folder turned off in Settings, and a file that's gone",
+    name: "A folder turned off in Settings, and a file that’s gone",
     script: [
       user("Add up my receipts from last year."),
       activity("Finding the receipts"),
@@ -802,7 +802,7 @@ export const scenarios: DebugScenario[] = [
         type: "tool-ask_permission",
       }),
       prose(
-        "Documents › Taxes is turned off, so I couldn't read the receipts.",
+        "Documents › Taxes is turned off, so I couldn’t read the receipts.",
       ),
       user("Use the ones in Downloads then."),
       activity("Reading the receipts"),
@@ -823,7 +823,7 @@ export const scenarios: DebugScenario[] = [
       }),
       call({
         input: {
-          explanation: "Reading last year's list",
+          explanation: "Reading last year’s list",
           filePath: "/Users/mac-user/Downloads/receipts.csv",
         },
         output: {
@@ -861,7 +861,7 @@ export const scenarios: DebugScenario[] = [
       prose("Checking the latest forecast."),
       activity("Checking the forecast"),
       searched({
-        explanation: "Finding Nashville's weekly forecast",
+        explanation: "Finding Nashville’s weekly forecast",
         query: "Nashville TN weather this week forecast",
         results: [
           {
@@ -956,7 +956,7 @@ export const scenarios: DebugScenario[] = [
     id: "script",
     name: "A script that makes files",
     script: [
-      user("Chart today's temperature and make it an animated GIF."),
+      user("Chart today’s temperature and make it an animated GIF."),
       activity("Animating the temperature curve"),
       ran({
         command: "python chart.py",
@@ -972,14 +972,14 @@ export const scenarios: DebugScenario[] = [
       }),
       activity("Checking the animation"),
       readImage({
-        explanation: "Reviewing the GIF's last frame",
+        explanation: "Reviewing the GIF’s last frame",
         filePath: "preview.png",
       }),
       readImage({
-        explanation: "Reviewing the GIF's first frame",
+        explanation: "Reviewing the GIF’s first frame",
         filePath: "preview-start.png",
       }),
-      prose("Here's the animated curve.\n\n```files\nnashville.gif\n```"),
+      prose("Here’s the animated curve.\n\n```files\nnashville.gif\n```"),
     ],
   },
   {
@@ -1023,7 +1023,7 @@ export const scenarios: DebugScenario[] = [
         explanation: "Setting a short timer",
         processId: "bg_3",
       }),
-      prose("Your timer is running, and I'm watching your Downloads folder."),
+      prose("Your timer is running, and I’m watching your Downloads folder."),
     ],
   },
   {
@@ -1054,7 +1054,7 @@ export const scenarios: DebugScenario[] = [
         results: [{ title: "Hydrogen", url: "https://hydrogen.shopify.dev" }],
       }),
       startsTask(SHOPIFY_TASK, "Compare the storefront starters"),
-      prose("I've started a task to compare them and build the home page."),
+      prose("I’ve started a task to compare them and build the home page."),
       stop(),
       user("", {
         data: {
@@ -1070,7 +1070,7 @@ export const scenarios: DebugScenario[] = [
         type: "data-taskEvent",
       }),
       prose(
-        "I'd pick **Hydrogen**: the Next.js Commerce repo was archived on October 20.",
+        "I’d pick **Hydrogen**: the Next.js Commerce repo was archived on October 20.",
       ),
     ],
     tasks: { [SHOPIFY_TASK]: taskOnly("Compare the storefront starters") },
@@ -1117,7 +1117,7 @@ export const scenarios: DebugScenario[] = [
         explanation: "Sending it",
         output: "SMTP refused the connection\n",
       }),
-      prose("That didn't go through. Trying another way."),
+      prose("That didn’t go through. Trying another way."),
       ran({ command: "python send.py --retry", explanation: "Trying again" }),
       fail({
         classification: "transient",

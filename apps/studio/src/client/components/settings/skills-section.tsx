@@ -167,7 +167,7 @@ function SkippedSkillFolders() {
         });
       }
     } catch (error) {
-      toast.error(`Couldn't load “${name}”`, { cause: error });
+      toast.error(`Couldn’t load “${name}”`, { cause: error });
     }
   };
   return (
@@ -283,7 +283,7 @@ function SkillMenu({ skill }: { skill: Skill }) {
       const undone = await rpcClient.files.undo.call({ journalId });
       withdrawUndoOffer(undone.journalId);
     } catch (error) {
-      toast.error("Couldn't put that back", { cause: error });
+      toast.error("Couldn’t put that back", { cause: error });
     }
     await refreshSkills(queryClient);
   };
@@ -294,7 +294,7 @@ function SkillMenu({ skill }: { skill: Skill }) {
       ({ journalId } = await trash.mutateAsync({ path: skill.path }));
       await refreshSkills(queryClient);
     } catch (error) {
-      toast.error(`Couldn't move “${skill.title}” to the ${trashName}`, {
+      toast.error(`Couldn’t move “${skill.title}” to the ${trashName}`, {
         cause: error,
       });
       return;

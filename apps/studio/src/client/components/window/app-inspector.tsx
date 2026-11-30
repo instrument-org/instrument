@@ -871,7 +871,7 @@ function LinkValue({ url }: { url: string }) {
         void safe(rpcClient.utils.openExternalLink.call({ url })).then(
           ([error]) => {
             if (error) {
-              toast.error("Couldn't open the link", { cause: error });
+              toast.error("Couldn’t open the link", { cause: error });
             }
           },
         );

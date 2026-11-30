@@ -42,7 +42,7 @@ export function createDiskQueue({
   const run = (task: () => Promise<void>) => {
     queue = queue.then(task).catch((error: unknown) => {
       logger.error(`${label}:`, error);
-      onError?.(error instanceof Error ? error.message : "Couldn't save");
+      onError?.(error instanceof Error ? error.message : "Couldn’t save");
     });
     return queue;
   };

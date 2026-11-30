@@ -178,7 +178,7 @@ describe("InstrumentLogInPage", () => {
     );
     expect(
       screen.getByText(
-        "Continue with Google to log in, or to make an account if you don't have one yet.",
+        "Continue with Google to log in, or to make an account if you don’t have one yet.",
       ),
     ).toBeTruthy();
     expect(
@@ -268,7 +268,7 @@ describe("AfterInstrumentSignIn", () => {
     renderAfter();
     expect(
       await screen.findByRole("heading", {
-        name: "Your payment didn't go through",
+        name: "Your payment didn’t go through",
       }),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Update card" })).toBeTruthy();

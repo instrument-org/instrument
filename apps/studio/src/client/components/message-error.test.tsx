@@ -244,9 +244,9 @@ describe("MessageError", () => {
   // The gateway's own sentence is written for its logs, so a refused model
   // reads as ours, naming the model the turn ran on.
   it.each([
-    ["model-not-allowed", "Your plan doesn't include Test Model."],
-    ["model-not-found", "Instrument doesn't offer Test Model anymore."],
-    ["no-model-requested", "This chat doesn't have a model chosen."],
+    ["model-not-allowed", "Your plan doesn’t include Test Model."],
+    ["model-not-found", "Instrument doesn’t offer Test Model anymore."],
+    ["no-model-requested", "This chat doesn’t have a model chosen."],
   ])("says what a %s refusal means", (code, sentence) => {
     const { container } = renderError({
       error: {
@@ -261,7 +261,7 @@ describe("MessageError", () => {
       },
     });
 
-    expect(screen.getByText("Test Model isn't available")).not.toBeNull();
+    expect(screen.getByText("Test Model isn’t available")).not.toBeNull();
     expect(screen.getByText(sentence)).not.toBeNull();
     expect(container.textContent).not.toContain("requested model");
   });
@@ -279,14 +279,14 @@ describe("MessageError", () => {
         statusCode: 400,
         url: "http://localhost/ai-gateway/providers/chatgpt-account/responses",
       },
-      line: "I had to stop here. You've reached your ChatGPT usage limit.",
+      line: "I had to stop here. You’ve reached your ChatGPT usage limit.",
       provider: "chatgpt-account",
     },
     {
       error: {
         classification: "usage-limit",
         kind: "api-call",
-        message: "You've hit your limit",
+        message: "You’ve hit your limit",
         name: "AI_APICallError",
         statusCode: 429,
         url: "claude-account://",
@@ -324,7 +324,7 @@ describe("MessageError", () => {
 
     expect(
       screen.getByText(
-        "I couldn't start on this. Grok says this account doesn't have an eligible paid plan.",
+        "I couldn’t start on this. Grok says this account doesn’t have an eligible paid plan.",
       ),
     ).not.toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
@@ -573,7 +573,7 @@ describe("MessageError", () => {
       renderError({ error: NEVER_CONNECTED, provider: "openrouter" });
       expect(
         screen.getByText(
-          "You're offline. Instrument will try again when you're back online.",
+          "You’re offline. Instrument will try again when you’re back online.",
         ),
       ).toBeTruthy();
       expect(screen.queryByText("Couldn't connect")).toBeNull();
@@ -592,7 +592,7 @@ describe("MessageError", () => {
         isLatestAttempt: true,
         provider: "openrouter",
       });
-      expect(screen.getByText(/You're offline/)).toBeTruthy();
+      expect(screen.getByText(/You’re offline/)).toBeTruthy();
     });
 
     it("gives way once a later attempt has said something", () => {
@@ -615,7 +615,7 @@ describe("MessageError", () => {
       expect(
         await screen.findByRole("button", { name: "Try again" }),
       ).toBeTruthy();
-      expect(screen.queryByText(/You're offline/)).toBeNull();
+      expect(screen.queryByText(/You’re offline/)).toBeNull();
     });
 
     it("promises nothing where there's no way to run it again", () => {
@@ -625,7 +625,7 @@ describe("MessageError", () => {
         error: NEVER_CONNECTED,
         provider: "openrouter",
       });
-      expect(screen.queryByText(/You're offline/)).toBeNull();
+      expect(screen.queryByText(/You’re offline/)).toBeNull();
       expect(screen.getByText("Couldn't connect")).toBeTruthy();
     });
 
@@ -649,7 +649,7 @@ describe("MessageError", () => {
         },
         provider: "openrouter",
       });
-      expect(screen.queryByText(/You're offline/)).toBeNull();
+      expect(screen.queryByText(/You’re offline/)).toBeNull();
     });
   });
 
@@ -674,7 +674,7 @@ describe("MessageError", () => {
       },
       {
         body: { code: "usage-limit-exceeded", window: "5h" },
-        line: "Stopped: you've reached your plan's limit for now.",
+        line: "Stopped: you’ve reached your plan’s limit for now.",
         statusCode: 429,
       },
     ])(

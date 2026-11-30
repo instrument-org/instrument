@@ -73,7 +73,7 @@ export function waitingPageCopy(
     case "back": {
       return {
         subtitle: `${APP_NAME} is getting your ${name} account ready.`,
-        title: `You're signed in to ${name}`,
+        title: `You’re signed in to ${name}`,
       };
     }
     case "browser": {
@@ -84,7 +84,7 @@ export function waitingPageCopy(
     }
     case "preparing": {
       return {
-        subtitle: `${APP_NAME} is setting up Claude Code first. Your browser opens as soon as it's ready.`,
+        subtitle: `${APP_NAME} is setting up Claude Code first. Your browser opens as soon as it’s ready.`,
         title: `Getting ready to sign in to ${name}`,
       };
     }
@@ -106,18 +106,18 @@ export function connectPageCopy(
       return provider === "chatgpt"
         ? {
             subtitle: `Continue with ChatGPT again and allow ${APP_NAME} to use your plan.`,
-            title: `${APP_NAME} can't use your ChatGPT plan yet`,
+            title: `${APP_NAME} can’t use your ChatGPT plan yet`,
           }
         : {
             subtitle: "Try again, or choose another way to use AI.",
-            title: `You didn't finish signing in ${signInTo(provider)}`,
+            title: `You didn’t finish signing in ${signInTo(provider)}`,
           };
     }
     case "failed": {
       return {
         subtitle:
           "Something went wrong. Try again, or choose another way to use AI.",
-        title: `Couldn't sign in ${signInTo(provider)}`,
+        title: `Couldn’t sign in ${signInTo(provider)}`,
       };
     }
     case "no-plan": {
@@ -142,26 +142,26 @@ export function connectPageCopy(
         subtitle: readyLine(provider, modelName),
         title:
           provider === "instrument"
-            ? `You're signed in to ${APP_NAME}`
+            ? `You’re signed in to ${APP_NAME}`
             : `${name} is ready to use`,
       };
     }
     case "sign-up-refused": {
       return {
         subtitle: `You can still use ${APP_NAME} today with a plan you already pay for, or with your own API key.`,
-        title: `${APP_NAME} isn't open to new accounts yet`,
+        title: `${APP_NAME} isn’t open to new accounts yet`,
       };
     }
     case "signed-out": {
       return {
         subtitle: `Sign in to ${name} again to use your plan here.`,
-        title: `You're signed out of ${name}`,
+        title: `You’re signed out of ${name}`,
       };
     }
     case "timed-out": {
       return {
-        subtitle: `${APP_NAME} couldn't check your ${name} plan. Try again, or choose another way to use AI.`,
-        title: `${name} didn't answer in time`,
+        subtitle: `${APP_NAME} couldn’t check your ${name} plan. Try again, or choose another way to use AI.`,
+        title: `${name} didn’t answer in time`,
       };
     }
   }
@@ -182,7 +182,7 @@ export function connectLine(
     case "declined": {
       return provider === "chatgpt"
         ? `Continue again and allow ${APP_NAME} to use your plan.`
-        : "You didn't finish signing in.";
+        : "You didn’t finish signing in.";
     }
     case "failed": {
       return "Something went wrong. Try again.";
@@ -196,13 +196,13 @@ export function connectLine(
       return outOfUsageLine(provider, outcome.resetsAt, now);
     }
     case "sign-up-refused": {
-      return `${APP_NAME} isn't open to new accounts yet.`;
+      return `${APP_NAME} isn’t open to new accounts yet.`;
     }
     case "signed-out": {
-      return "You're signed out. Sign in again.";
+      return "You’re signed out. Sign in again.";
     }
     case "timed-out": {
-      return `${name} didn't answer in time. Try again.`;
+      return `${name} didn’t answer in time. Try again.`;
     }
   }
 }
@@ -235,7 +235,7 @@ export function connectToast(
             description: `Continue with ChatGPT again and allow ${APP_NAME} to use your plan.`,
             isError: true,
             retry: "Continue",
-            title: `${APP_NAME} can't use your ChatGPT plan yet`,
+            title: `${APP_NAME} can’t use your ChatGPT plan yet`,
           }
         : undefined;
     }
@@ -243,7 +243,7 @@ export function connectToast(
       return {
         isError: true,
         retry: "Try again",
-        title: `Couldn't sign in ${signInTo(provider)}`,
+        title: `Couldn’t sign in ${signInTo(provider)}`,
       };
     }
     case "no-plan": {
@@ -274,7 +274,7 @@ export function connectToast(
       return {
         description: "You can still use your own ChatGPT, Claude or Grok plan.",
         isError: true,
-        title: `${APP_NAME} isn't open to new accounts yet`,
+        title: `${APP_NAME} isn’t open to new accounts yet`,
       };
     }
     case "signed-out": {
@@ -282,15 +282,15 @@ export function connectToast(
         description: `Sign in to ${name} again to use your plan here.`,
         isError: true,
         retry: "Sign in",
-        title: `You're signed out of ${name}`,
+        title: `You’re signed out of ${name}`,
       };
     }
     case "timed-out": {
       return {
-        description: `${APP_NAME} couldn't check your ${name} plan. Try again.`,
+        description: `${APP_NAME} couldn’t check your ${name} plan. Try again.`,
         isError: true,
         retry: "Try again",
-        title: `${name} didn't answer in time`,
+        title: `${name} didn’t answer in time`,
       };
     }
   }
@@ -314,7 +314,7 @@ export function connectNote(
       return outOfUsageLine(provider, outcome.resetsAt, now);
     }
     case "signed-out": {
-      return `You're signed out of ${name}.`;
+      return `You’re signed out of ${name}.`;
     }
     default: {
       return undefined;
@@ -330,12 +330,12 @@ function signInTo(provider: ConnectProvider) {
 }
 
 function noPlanTitle(provider: ConnectProvider) {
-  return `Your ${CONNECT_NAMES[provider]} account doesn't have a paid plan`;
+  return `Your ${CONNECT_NAMES[provider]} account doesn’t have a paid plan`;
 }
 
 function noPlanReason(provider: ConnectProvider) {
   if (provider === "instrument") {
-    return `This account doesn't have an ${APP_NAME} plan.`;
+    return `This account doesn’t have an ${APP_NAME} plan.`;
   }
   // Grok's plan can be paid through X, which counts only once the X
   // account is linked to the xAI account that signed in.
@@ -376,7 +376,7 @@ function usageLimitReason(
 function outOfUsageTitle(provider: ConnectProvider) {
   const name = CONNECT_NAMES[provider];
   return provider === "chatgpt"
-    ? `You've reached your ${name} usage limit`
+    ? `You’ve reached your ${name} usage limit`
     : `${name} is out of usage for now`;
 }
 
@@ -393,7 +393,7 @@ function outOfUsageLine(
 
 function readyLine(provider: ConnectProvider, modelName: string | undefined) {
   if (provider === "instrument") {
-    return `New chats can use ${APP_NAME}'s models.`;
+    return `New chats can use ${APP_NAME}’s models.`;
   }
   return modelName
     ? `New chats use ${modelName} from your plan.`

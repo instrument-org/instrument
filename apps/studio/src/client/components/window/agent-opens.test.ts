@@ -107,7 +107,7 @@ describe("an agent never makes a tab group", () => {
       SHOWN,
     ],
     [
-      "after the agent's last page",
+      "after the agent’s last page",
       [chatTab(), { ...page("prev", G, 1), openedBy: CHAT }],
       AGENT,
     ],
@@ -139,31 +139,31 @@ describe("a tab a page asks for", () => {
     ]
   >([
     [
-      "an agent's popup goes right after its page, in its group",
+      "an agent’s popup goes right after its page, in its group",
       { group: G, id: "p" },
       true,
       { after: "p", group: G, kind: "after" },
     ],
     [
-      "an agent's popup from a page with no tab opens nothing",
+      "an agent’s popup from a page with no tab opens nothing",
       { id: "p" },
       true,
       { kind: "none" },
     ],
     [
-      "an agent's popup from a page the window has no tab for opens nothing",
+      "an agent’s popup from a page the window has no tab for opens nothing",
       undefined,
       true,
       { kind: "none" },
     ],
     [
-      "the person's link goes right after its page",
+      "the person’s link goes right after its page",
       { group: G, id: "p" },
       false,
       { after: "p", group: G, kind: "after" },
     ],
     [
-      "the person's link from a page with no group opens as theirs would",
+      "the person’s link from a page with no group opens as theirs would",
       undefined,
       false,
       { kind: "free" },
@@ -204,7 +204,7 @@ describe("notAPageToRead", () => {
         kind: "builtIn",
         title: "Messages",
       },
-      "tab tab_1 is Instrument's page about the app apple-messages, not the app itself, and has no text to read. Reach the app with `instrument app tools apple-messages` and `instrument app call apple-messages <tool> '<json>'`; `instrument app guide apple-messages` is its guide.",
+      "tab tab_1 is Instrument’s page about the app apple-messages, not the app itself, and has no text to read. Reach the app with `instrument app tools apple-messages` and `instrument app call apple-messages <tool> '<json>'`; `instrument app guide apple-messages` is its guide.",
     ],
     [
       {
@@ -213,7 +213,7 @@ describe("notAPageToRead", () => {
         kind: "builtIn",
         title: "Shortcuts",
       },
-      "tab tab_2 is Instrument's own Shortcuts page, which has no text to read; `instrument window look` shows it.",
+      "tab tab_2 is Instrument’s own Shortcuts page, which has no text to read; `instrument window look` shows it.",
     ],
     [
       {

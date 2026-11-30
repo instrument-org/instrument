@@ -36,7 +36,15 @@
     {
       "files": ["src/client/**"],
       "rules": {
+        "studio/curly-apostrophes": "error",
         "studio/scroll-fade": "error"
+      }
+    },
+    {
+      // A test's strings are inputs and expectations, written as typed.
+      "files": ["**/*.test.*"],
+      "rules": {
+        "studio/curly-apostrophes": "off"
       }
     },
     {

@@ -25,7 +25,7 @@ it("drops the link while asking for feedback is off", () => {
 it("opens Send feedback from its link", () => {
   const onSendFeedback = vi.fn();
   expect(text({ onSendFeedback })).toBe(
-    "You stopped Instrument. If it wasn't working as expected, please send feedback.",
+    "You stopped Instrument. If it wasn’t working as expected, please send feedback.",
   );
   fireEvent.click(screen.getByRole("button", { name: "send feedback" }));
   expect(onSendFeedback).toHaveBeenCalledOnce();

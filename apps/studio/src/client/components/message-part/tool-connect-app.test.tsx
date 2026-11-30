@@ -559,7 +559,7 @@ describe("how a sign-in ended", () => {
       await screen.findByRole("button", { name: "Fix with Instrument" }),
     );
     expect(ask.mock.calls[0]?.[0]).toMatchInlineSnapshot(
-      `"[Outlook](instrument://app/outlook) didn't connect. Look for another way to connect it."`,
+      `"[Outlook](instrument://app/outlook) didn’t connect. Look for another way to connect it."`,
     );
     expect(
       await screen.findByText("Looking for another way to connect"),

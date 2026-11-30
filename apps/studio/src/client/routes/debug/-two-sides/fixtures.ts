@@ -42,7 +42,7 @@ export const CAST = {
     title: "Lisbon in March",
   },
   numbers: {
-    asked: "Pull the quarter's numbers from the budget and tell me how we did.",
+    asked: "Pull the quarter’s numbers from the budget and tell me how we did.",
     id: chatId("numbers"),
     latest: "Revenue is up 12% on the quarter.",
     status: "working",
@@ -77,7 +77,7 @@ export const CAST = {
     title: "Wedding guest list and seating for the reception",
   },
   bike: {
-    asked: "What frame size fits me? I'm 5 foot 10 with a 32 inch inseam.",
+    asked: "What frame size fits me? I’m 5 foot 10 with a 32 inch inseam.",
     id: chatId("bike"),
     latest: "A 54cm frame fits your height and inseam best.",
     title: "Road bike sizing",
@@ -102,7 +102,7 @@ export const CAST = {
     title: "Moving quotes",
   },
   podcast: {
-    asked: "Write show notes for this week's episode.",
+    asked: "Write show notes for this week’s episode.",
     id: chatId("podcast"),
     latest: "Stopped on an error",
     status: "failed",
@@ -110,15 +110,15 @@ export const CAST = {
   },
   // The pricing week the sidebar rows' wireframe draws.
   pricing: {
-    asked: "Line up Zendesk's plans against ours.",
+    asked: "Line up Zendesk’s plans against ours.",
     id: chatId("pricing"),
-    latest: "Zendesk's Suite Team is $55 an agent, so we're $16 under it.",
+    latest: "Zendesk’s Suite Team is $55 an agent, so we’re $16 under it.",
     title: "Help desk pricing",
   },
   research: {
     asked: "Find out what every help desk charges a seat.",
     id: chatId("research"),
-    latest: "Intercom's cheapest seat is $39.",
+    latest: "Intercom’s cheapest seat is $39.",
     status: "working",
     step: "Reading plans on freshworks.com",
     title: "Competitor research",

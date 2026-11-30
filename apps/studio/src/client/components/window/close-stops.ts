@@ -134,8 +134,8 @@ export function stopQuestionCopy({
     return {
       description: isUsingPage
         ? what === "tab" && closes === 1
-          ? `${using} is using this page. Closing this tab stops what it's working on.`
-          : `${using} is using a page in ${closing}. Closing it stops the chat's work.`
+          ? `${using} is using this page. Closing this tab stops what it’s working on.`
+          : `${using} is using a page in ${closing}. Closing it stops the chat’s work.`
         : isWaiting
           ? `${using} is waiting on you. Closing ${closing} cancels the request.`
           : `Closing ${closing} stops what ${named} is working on.`,

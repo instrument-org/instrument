@@ -42,7 +42,7 @@ export function ActivitySection() {
     rpcClient.preferences.live.get.experimental_liveOptions(),
   );
   const onError = (error: Error) => {
-    toast.error("Couldn't change that setting", { cause: error });
+    toast.error("Couldn’t change that setting", { cause: error });
   };
   const setKeep = useMutation(
     rpcClient.preferences.setKeepHistory.mutationOptions({ onError }),
@@ -73,7 +73,7 @@ export function ActivitySection() {
         <div className="flex items-center gap-3 rounded-xl bg-foreground/5 px-4 py-2.5 text-sm">
           <PauseCircleIcon className="size-4.5 shrink-0 text-foreground/70" />
           <span className="flex-1">
-            {`${APP_NAME} isn't keeping a history right now.`}
+            {`${APP_NAME} isn’t keeping a history right now.`}
           </span>
           <Button
             disabled={setKeep.isPending}
@@ -236,8 +236,8 @@ function StopKeepingDialog({
       <DialogContent maxWidth="28rem">
         <DialogTitle>Stop keeping a history?</DialogTitle>
         <DialogDescription>
-          New activity won't be saved. Chats won't have it for context, and the
-          address bar won't suggest pages you visit.
+          New activity won’t be saved. Chats won’t have it for context, and the
+          address bar won’t suggest pages you visit.
         </DialogDescription>
         <label className="flex items-center gap-2.5 text-sm" htmlFor={boxId}>
           <Checkbox
@@ -268,7 +268,7 @@ function StopKeepingDialog({
                   onOpenChange(false);
                 })
                 .catch((error: unknown) => {
-                  toast.error("Couldn't stop keeping a history", {
+                  toast.error("Couldn’t stop keeping a history", {
                     cause: error,
                   });
                 })

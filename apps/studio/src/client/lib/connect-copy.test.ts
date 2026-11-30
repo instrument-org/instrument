@@ -41,7 +41,7 @@ describe("connectPageCopy", () => {
     expect(connectPageCopy({ kind: "no-plan" }, "chatgpt")).toEqual({
       subtitle:
         "Instrument only works with paid ChatGPT plans. Upgrade and try again, or choose another way to use AI.",
-      title: "Your ChatGPT account doesn't have a paid plan",
+      title: "Your ChatGPT account doesn’t have a paid plan",
     });
   });
 
@@ -78,15 +78,15 @@ describe("connectPageCopy", () => {
         "canceled": undefined,
         "declined": {
           "subtitle": "Try again, or choose another way to use AI.",
-          "title": "You didn't finish signing in to Grok",
+          "title": "You didn’t finish signing in to Grok",
         },
         "failed": {
           "subtitle": "Something went wrong. Try again, or choose another way to use AI.",
-          "title": "Couldn't sign in to Grok",
+          "title": "Couldn’t sign in to Grok",
         },
         "no-plan": {
           "subtitle": "Your plan needs to include Grok API access. If you pay through X, link your X account at accounts.x.ai. Upgrade and try again, or choose another way to use AI.",
-          "title": "Your Grok account doesn't have a paid plan",
+          "title": "Your Grok account doesn’t have a paid plan",
         },
         "out-of-usage": {
           "subtitle": "Your Grok plan hit its limit for now. You can continue and use Grok once it resets, or choose another way to use AI.",
@@ -102,15 +102,15 @@ describe("connectPageCopy", () => {
         },
         "sign-up-refused": {
           "subtitle": "You can still use Instrument today with a plan you already pay for, or with your own API key.",
-          "title": "Instrument isn't open to new accounts yet",
+          "title": "Instrument isn’t open to new accounts yet",
         },
         "signed-out": {
           "subtitle": "Sign in to Grok again to use your plan here.",
-          "title": "You're signed out of Grok",
+          "title": "You’re signed out of Grok",
         },
         "timed-out": {
-          "subtitle": "Instrument couldn't check your Grok plan. Try again, or choose another way to use AI.",
-          "title": "Grok didn't answer in time",
+          "subtitle": "Instrument couldn’t check your Grok plan. Try again, or choose another way to use AI.",
+          "title": "Grok didn’t answer in time",
         },
       }
     `);
@@ -135,13 +135,13 @@ describe("connectNote", () => {
       ),
     ).toMatchInlineSnapshot(`
       [
-        "Your Grok account doesn't have a paid plan.",
-        "Your ChatGPT account doesn't have a paid plan.",
-        "Your Claude account doesn't have a paid plan.",
+        "Your Grok account doesn’t have a paid plan.",
+        "Your ChatGPT account doesn’t have a paid plan.",
+        "Your Claude account doesn’t have a paid plan.",
         "Claude is out of usage until 3:40 PM.",
         "Grok is out of usage for now.",
-        "You've reached your ChatGPT usage limit.",
-        "You're signed out of ChatGPT.",
+        "You’ve reached your ChatGPT usage limit.",
+        "You’re signed out of ChatGPT.",
         undefined,
       ]
     `);

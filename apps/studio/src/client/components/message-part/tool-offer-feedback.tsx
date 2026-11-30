@@ -39,14 +39,14 @@ export function ToolOfferFeedback({
   const settle = useMutation(
     rpcClient.workspace.chats.settleFeedbackOffer.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't update the card", { cause: error });
+        toast.error("Couldn’t update the card", { cause: error });
       },
     }),
   );
   const turnOff = useMutation(
     rpcClient.problems.setOfferFeedback.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't change that setting", { cause: error });
+        toast.error("Couldn’t change that setting", { cause: error });
       },
     }),
   );

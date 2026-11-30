@@ -548,7 +548,7 @@ describe("useDictation", () => {
       });
       await waitFor(() => {
         expect(mocks.toast.error).toHaveBeenCalledWith(
-          "Couldn't use the microphone",
+          "Couldn’t use the microphone",
           expect.objectContaining({
             description: expect.stringContaining(words),
           }),
@@ -605,7 +605,7 @@ describe("useDictation", () => {
     });
     await waitFor(() => {
       expect(mocks.toast.info).toHaveBeenCalledWith(
-        "Didn't quite catch that",
+        "Didn’t quite catch that",
         expect.anything(),
       );
     });
@@ -689,7 +689,7 @@ describe("useDictation", () => {
     });
     const [title] = mocks.toast.info.mock.calls[0] ?? [];
     const options = toastOptions(mocks.toast.info.mock.calls[0]);
-    expect(title).toBe("You've reached your plan's limit for now.");
+    expect(title).toBe("You’ve reached your plan’s limit for now.");
     expect(options.description).toBe(
       "It resets soon. Your recording is safe, so you can send it later.",
     );

@@ -41,7 +41,7 @@ export function ConnectOpenRouter({
         error:
           error instanceof Error
             ? error.message
-            : "Couldn't connect OpenRouter",
+            : "Couldn’t connect OpenRouter",
         outcome: "failed" as const,
       }));
     if (attempt !== attempts.current) {

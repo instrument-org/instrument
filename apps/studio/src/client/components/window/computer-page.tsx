@@ -389,7 +389,7 @@ export function ComputerPage({
   const favoriteChanges =
     preferences.data?.favoriteChanges ?? NO_FAVORITE_CHANGES;
   const sidebarChangeFailed = () => {
-    toast.error("Couldn't change the sidebar");
+    toast.error("Couldn’t change the sidebar");
   };
   // The Instrument folder stands with Recents, as the app's own, and the rest
   // of the defaults under Favorites with whatever the person added.
@@ -765,7 +765,7 @@ export function ComputerPage({
         parent: parent.hostPath,
       });
     } catch (error) {
-      fileActionFailed("Couldn't make a new folder", error);
+      fileActionFailed("Couldn’t make a new folder", error);
       return;
     }
     reread();
@@ -788,7 +788,7 @@ export function ComputerPage({
         path: hostPath,
       }));
     } catch (error) {
-      fileActionFailed(`Couldn't rename “${shownName}”`, error);
+      fileActionFailed(`Couldn’t rename “${shownName}”`, error);
       throw error;
     }
     // The thing renamed stays selected under its new name, so the column it
@@ -807,7 +807,7 @@ export function ComputerPage({
     const picked = outermostOf(selected);
     const kept = picked.map(keptInPlace).find(Boolean);
     if (kept) {
-      keptInPlaceToast("Couldn't make a copy", kept);
+      keptInPlaceToast("Couldn’t make a copy", kept);
       return;
     }
     const copyEach = async () => {
@@ -828,7 +828,7 @@ export function ComputerPage({
       await copyEach();
       focusBrowser();
     } catch (error) {
-      fileActionFailed("Couldn't make a copy", error);
+      fileActionFailed("Couldn’t make a copy", error);
     }
     reread();
   };
@@ -848,7 +848,7 @@ export function ComputerPage({
       store.set(filesCutAtom, []);
       focusBrowser();
     } catch (error) {
-      fileActionFailed("Couldn't copy that", error);
+      fileActionFailed("Couldn’t copy that", error);
     }
   };
   const cutFiles = async (picked: FileSystemItem[]) => {
@@ -858,7 +858,7 @@ export function ComputerPage({
     }
     const kept = hostPaths.map(keptInPlace).find(Boolean);
     if (kept) {
-      keptInPlaceToast("Couldn't move that", kept);
+      keptInPlaceToast("Couldn’t move that", kept);
       return;
     }
     try {
@@ -866,7 +866,7 @@ export function ComputerPage({
       store.set(filesCutAtom, hostPaths);
       focusBrowser();
     } catch (error) {
-      fileActionFailed("Couldn't cut that", error);
+      fileActionFailed("Couldn’t cut that", error);
     }
   };
   const copyPaths = async (picked: FileSystemItem[]) => {
@@ -878,7 +878,7 @@ export function ComputerPage({
       await navigator.clipboard.writeText(hostPaths.join("\n"));
       focusBrowser();
     } catch (error) {
-      fileActionFailed("Couldn't copy the path", error);
+      fileActionFailed("Couldn’t copy the path", error);
     }
   };
   const trash = async (selected: FileSystemItem[]) => {
@@ -890,7 +890,7 @@ export function ComputerPage({
     const kept = hostPaths.map(keptInPlace).find(Boolean);
     if (kept) {
       keptInPlaceToast(
-        `Couldn't move that to the ${osConventions().trash}`,
+        `Couldn’t move that to the ${osConventions().trash}`,
         kept,
       );
       return;
@@ -914,7 +914,7 @@ export function ComputerPage({
     } catch (error) {
       failed = true;
       fileActionFailed(
-        `Couldn't move that to the ${osConventions().trash}`,
+        `Couldn’t move that to the ${osConventions().trash}`,
         error,
       );
     }
@@ -1013,7 +1013,7 @@ export function ComputerPage({
         first = undone;
       });
     } catch (error) {
-      fileActionFailed("Couldn't put that back", error);
+      fileActionFailed("Couldn’t put that back", error);
     }
     reread();
     if (first) {
@@ -2258,7 +2258,7 @@ export function ComputerPage({
                 focusBrowser();
                 pasteTarget.name(onScreen);
                 void rpcClient.files.paste.call().catch((error: unknown) => {
-                  toast.error("Couldn't paste", { cause: error });
+                  toast.error("Couldn’t paste", { cause: error });
                 });
               };
             },
@@ -2346,7 +2346,7 @@ export function ComputerPage({
         .call({ filepath: hostPathOfItem(item) })
         .catch((error: unknown) => {
           fileActionFailed(
-            `Couldn't show it in ${osConventions().inFileManager}`,
+            `Couldn’t show it in ${osConventions().inFileManager}`,
             error,
           );
         }),

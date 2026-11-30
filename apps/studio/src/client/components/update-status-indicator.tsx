@@ -88,7 +88,7 @@ const BADGE_META = {
   "cant-update": {
     className:
       "border-warning-500/25 bg-background text-warning-700 hover:bg-warning-500/10 dark:border-warning-500/35 dark:text-warning-300",
-    label: "Can't update",
+    label: "Can’t update",
     manualOnly: false,
   },
   checking: {
@@ -293,7 +293,7 @@ function CircularProgressIcon({
 function getAriaLabel(state: UpdateStatusBadgeState) {
   switch (state.type) {
     case "cant-update": {
-      return `${APP_NAME} can't update itself`;
+      return `${APP_NAME} can’t update itself`;
     }
     case "checking": {
       return "Checking for updates";
@@ -476,7 +476,7 @@ export function useRestartToUpdate(status: string | undefined) {
 
 function toastInstallFailure(cause: unknown) {
   // Settings' update section holds the retry and manual-download recourse.
-  toast.error("Couldn't install the update", {
+  toast.error("Couldn’t install the update", {
     action: {
       label: "Open Settings",
       onClick: () => {
@@ -484,7 +484,7 @@ function toastInstallFailure(cause: unknown) {
       },
     },
     cause,
-    description: "You can try again whenever you're ready.",
+    description: "You can try again whenever you’re ready.",
   });
 }
 
@@ -585,7 +585,7 @@ function UpdateReadyCardBody({
       ) : (
         !isPending && (
           <p className="text-[13px] leading-5 text-muted-foreground">
-            Couldn't load the notes for this version.
+            Couldn’t load the notes for this version.
           </p>
         )
       )}
@@ -603,7 +603,7 @@ function UpdateReadyCardBody({
           size="sm"
           variant="link"
         >
-          {notes ? "See what's new" : "What's new"}
+          {notes ? "See what’s new" : "What’s new"}
         </Button>
         <Button onClick={onRestart} size="sm" variant="brand">
           Restart to update

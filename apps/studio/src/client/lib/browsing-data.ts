@@ -81,7 +81,7 @@ export function cookiesDetail(cookieSites: string[]): string {
   if (cookieSites.length === 0) {
     return "No sites have saved any yet.";
   }
-  return "You'll be signed out of most sites.";
+  return "You’ll be signed out of most sites.";
 }
 
 /** "12 MB", "1.4 GB", or "less than 1 MB". */

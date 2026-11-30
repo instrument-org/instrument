@@ -218,7 +218,7 @@ export function useFrontTabActions({
             void navigator.clipboard
               .writeText(filePath)
               .catch((error: unknown) => {
-                toast.error("Couldn't copy the path", { cause: error });
+                toast.error("Couldn’t copy the path", { cause: error });
               });
           },
         },

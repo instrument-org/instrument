@@ -20,7 +20,7 @@ export async function copyFileToClipboard({
     }),
   );
   if (error) {
-    toast.error("Couldn't copy the file", { cause: error });
+    toast.error("Couldn’t copy the file", { cause: error });
     throw error;
   }
 }
@@ -37,7 +37,7 @@ export async function downloadFile(file: ViewerFile) {
       blob,
     });
   } catch (error) {
-    toast.error("Couldn't save the file", { cause: error });
+    toast.error("Couldn’t save the file", { cause: error });
     throw error;
   }
 }

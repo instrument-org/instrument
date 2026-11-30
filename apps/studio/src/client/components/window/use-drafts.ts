@@ -331,7 +331,7 @@ export function useDrafts({
       } catch (error) {
         opened();
         setStartingIds((current) => withoutId(current, id));
-        toast.error("Couldn't start the chat", { cause: error });
+        toast.error("Couldn’t start the chat", { cause: error });
         return;
       }
       // The draft is claimed for its chat before anything is written to the
@@ -408,7 +408,7 @@ export function useDrafts({
         releaseDraft(id);
         turnTab(sentFrom, newChatHref(id));
         setSent((current) => withoutKey(current, chatId));
-        toast.error("Couldn't start the chat", { cause: failed.error });
+        toast.error("Couldn’t start the chat", { cause: failed.error });
         void trashIfEmpty(chatId, sessionId);
       }
       opened();
@@ -443,7 +443,7 @@ export function useDrafts({
     // Seen once on a test Mac and never reproduced: the chat was made and
     // answered while its tab stayed on New Tab. Said in the log so a report
     // shows whether this is the way it happens.
-    logger.warn("Couldn't turn the tab into the chat", {
+    logger.warn("Couldn’t turn the tab into the chat", {
       href,
       tab: tab?.kind ?? "gone",
     });
@@ -500,6 +500,6 @@ async function trashIfEmpty(chatId: ChatId, sessionId: StoreId.Session) {
       await rpcClient.workspace.chats.trash.call({ id: chatId });
     }
   } catch (error) {
-    logger.error("Couldn't take away the chat a failed send left", error);
+    logger.error("Couldn’t take away the chat a failed send left", error);
   }
 }

@@ -111,7 +111,7 @@ function ClearBrowsingDataContent({
       ]);
     },
     onError: (error) => {
-      toast.error("Couldn't clear your browsing data", { cause: error });
+      toast.error("Couldn’t clear your browsing data", { cause: error });
     },
     onSuccess: () => {
       void queryClient.resetQueries({ queryKey: ACTIONS_KEY });

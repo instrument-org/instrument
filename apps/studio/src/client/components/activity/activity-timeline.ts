@@ -321,7 +321,7 @@ export function actionText(action: ShownAction, words: Words): RowText {
             ? "Signed in"
             : action.did === "disconnected"
               ? "Disconnected"
-              : "Couldn't sign in",
+              : "Couldn’t sign in",
         title: action.name,
       };
     }
@@ -330,7 +330,7 @@ export function actionText(action: ShownAction, words: Words): RowText {
     }
     case "permission": {
       return {
-        context: `${action.did === "allowed" ? "Allowed" : "Didn't allow"} ${action.title} to use it`,
+        context: `${action.did === "allowed" ? "Allowed" : "Didn’t allow"} ${action.title} to use it`,
         title:
           action.path === undefined ? (action.app ?? "") : nameOf(action.path),
       };
@@ -666,7 +666,7 @@ const DID: Record<Purpose, string> = {
   "project-suggestion": "Suggested a project",
   "settings-search": "Searched Settings",
   task: "Worked on a task",
-  "title-check": "Checked a chat's name",
+  "title-check": "Checked a chat’s name",
   "web-search": "Searched the web",
   "work-summary": "Summarized the work",
   "x-search": "Searched X",

@@ -277,7 +277,7 @@ const LIMITED = "Stopped at a usage limit";
 const PLAN_NEEDED = "Stopped: needs a plan";
 
 /** Said once Instrument refused the turn because the plan's last payment failed. */
-const PAYMENT_FAILED = "Stopped: payment didn't go through";
+const PAYMENT_FAILED = "Stopped: payment didn’t go through";
 
 /** What a stopped-at-a-limit chat says, by what stopped it. */
 export function limitedText(chat: Pick<Chat, "stoppedFor">) {
@@ -514,10 +514,10 @@ export function emptyLineFor(
     return noResultsFor(search);
   }
   if (filters.place === "drafts") {
-    return "You don't have any drafts right now";
+    return "You don’t have any drafts right now";
   }
   if (filters.tags.includes("unread")) {
-    return "You're all caught up";
+    return "You’re all caught up";
   }
   if (filters.tags.includes("bookmarked")) {
     return "Chats you bookmark will show up here";
@@ -528,5 +528,5 @@ export function emptyLineFor(
   if (project) {
     return `Chats you file under ${project.name} will show up here`;
   }
-  return total === 0 ? "Press New to start a chat" : "There's nothing here yet";
+  return total === 0 ? "Press New to start a chat" : "There’s nothing here yet";
 }

@@ -32,9 +32,9 @@ const scenarioOf = {
   "none-chosen": "none chosen",
   "nothing-listed": "nothing listed",
   "other-computer-other-kind":
-    "another computer's connection, only another kind here",
+    "another computer’s connection, only another kind here",
   "other-computer-same-kind":
-    "another computer's connection, one of the kind here",
+    "another computer’s connection, one of the kind here",
   "provider-failed": "its provider failed to load",
   "provider-off-same-model": "provider turned off, same model elsewhere",
   "provider-removed-instrument-first":

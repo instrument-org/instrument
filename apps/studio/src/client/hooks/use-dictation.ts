@@ -373,7 +373,7 @@ export function useDictation({
                   void rpcClient.dictation.access.openSettings
                     .call()
                     .catch((error: unknown) => {
-                      toast.error("Couldn't open settings", { cause: error });
+                      toast.error("Couldn’t open settings", { cause: error });
                     });
                 },
               }
@@ -384,7 +384,7 @@ export function useDictation({
                     void rpcClient.dictation.access.reopen
                       .call()
                       .catch((error: unknown) => {
-                        toast.error(`Couldn't reopen ${APP_NAME}`, {
+                        toast.error(`Couldn’t reopen ${APP_NAME}`, {
                           cause: error,
                         });
                       });
@@ -780,7 +780,7 @@ export function useDictation({
     const microphone = resolveMicrophone(chosen, devices);
     if (microphone.missing && chosen) {
       toast.info("Using the system default microphone", {
-        description: `“${microphoneName(chosen.label)}” isn't connected right now.`,
+        description: `“${microphoneName(chosen.label)}” isn’t connected right now.`,
         id: "dictation:microphone-missing",
       });
     }

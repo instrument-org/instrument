@@ -107,7 +107,7 @@ function BrowserSearch() {
   const queryClient = useQueryClient();
   const options = {
     onError: (error: Error) => {
-      toast.error("Couldn't change that setting", { cause: error });
+      toast.error("Couldn’t change that setting", { cause: error });
     },
     // What one engine suggested is not what the next one would.
     onSuccess: () => {
@@ -211,7 +211,7 @@ function NextMessageSuggestions() {
   const setSuggestNextMessage = useMutation(
     rpcClient.preferences.setSuggestNextMessage.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't change that setting", { cause: error });
+        toast.error("Couldn’t change that setting", { cause: error });
       },
     }),
   );
@@ -273,7 +273,7 @@ function Notifications() {
   const requestPermission = useMutation(
     rpcClient.mac.notifications.request.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't ask macOS about notifications", {
+        toast.error("Couldn’t ask macOS about notifications", {
           cause: error,
         });
       },
@@ -284,10 +284,10 @@ function Notifications() {
         // macOS refused without asking anyone: in development because the
         // build is not signed, which is the one case worth explaining.
         if (error !== undefined) {
-          toast.error("macOS didn't allow notifications", {
+          toast.error("macOS didn’t allow notifications", {
             cause: error,
             description: import.meta.env.DEV
-              ? "Development builds aren't signed, and macOS lets only a signed app notify."
+              ? "Development builds aren’t signed, and macOS lets only a signed app notify."
               : undefined,
           });
         }
@@ -309,14 +309,14 @@ function Notifications() {
     const sent = await sendTestNotificationMutation
       .mutateAsync(undefined)
       .catch((error: unknown) => {
-        toast.error("Couldn't send a test notification", { cause: error });
+        toast.error("Couldn’t send a test notification", { cause: error });
         return null;
       });
     if (sent === null) {
       return;
     }
     if (!sent.supported) {
-      toast.error("This computer doesn't support notifications");
+      toast.error("This computer doesn’t support notifications");
       return;
     }
     toast.success("Test notification sent", {

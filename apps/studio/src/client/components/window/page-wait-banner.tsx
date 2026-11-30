@@ -29,7 +29,7 @@ export function PageWaitBanner({
   const answer = useMutation(
     rpcClient.workspace.permissions.answer.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't send your answer", { cause: error });
+        toast.error("Couldn’t send your answer", { cause: error });
       },
     }),
   );

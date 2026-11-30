@@ -172,14 +172,14 @@ function useAppMenu({
   const setAccount = useMutation(
     rpcClient.apps.setAccount.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't name the account", { cause: error });
+        toast.error("Couldn’t name the account", { cause: error });
       },
     }),
   );
   const test = useMutation(
     rpcClient.apps.test.mutationOptions({
       onError: (error) => {
-        toast.error(`Couldn't test ${name}`, { cause: error });
+        toast.error(`Couldn’t test ${name}`, { cause: error });
       },
       onSuccess: (report) => {
         if (report.passed) {
@@ -187,21 +187,21 @@ function useAppMenu({
           return;
         }
         const failure = report.checks.find((check) => check.status === "fail");
-        toast.error(`Couldn't connect ${name}`, { cause: failure?.detail });
+        toast.error(`Couldn’t connect ${name}`, { cause: failure?.detail });
       },
     }),
   );
   const disconnect = useMutation(
     rpcClient.apps.disconnect.mutationOptions({
       onError: (error) => {
-        toast.error(`Couldn't disconnect ${name}`, { cause: error });
+        toast.error(`Couldn’t disconnect ${name}`, { cause: error });
       },
     }),
   );
   const remove = useMutation(
     rpcClient.apps.remove.mutationOptions({
       onError: (error) => {
-        toast.error(`Couldn't remove ${name}`, { cause: error });
+        toast.error(`Couldn’t remove ${name}`, { cause: error });
       },
       onSuccess: () => {
         onRemoved?.();

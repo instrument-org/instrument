@@ -61,7 +61,7 @@ function ReleaseChannel() {
   const setReleaseChannelMutation = useMutation(
     rpcClient.preferences.setReleaseChannel.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't change the release channel", { cause: error });
+        toast.error("Couldn’t change the release channel", { cause: error });
       },
     }),
   );
@@ -152,7 +152,7 @@ function PlatformApiServerSetting() {
   const setServerMutation = useMutation(
     rpcClient.preferences.setPlatformApiServer.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't switch servers", { cause: error });
+        toast.error("Couldn’t switch servers", { cause: error });
       },
       onSuccess: ({ outcome }) => {
         if (outcome === "unsupported") {

@@ -8,7 +8,7 @@ export function useOpenFile() {
   const openPathMutation = useMutation(
     rpcClient.utils.openPath.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't open the file", { cause: error });
+        toast.error("Couldn’t open the file", { cause: error });
       },
     }),
   );
@@ -23,7 +23,7 @@ export function useOpenFileWith() {
   const openFileWithMutation = useMutation(
     rpcClient.utils.openFileWith.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't open the file", { cause: error });
+        toast.error("Couldn’t open the file", { cause: error });
       },
     }),
   );

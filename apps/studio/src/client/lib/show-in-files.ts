@@ -31,7 +31,7 @@ export async function revealInFileManager(hostPath: string) {
     rpcClient.utils.showFileInFolder.call({ filepath: hostPath }),
   );
   if (error) {
-    toast.error(`Couldn't show it in ${osConventions().inFileManager}`, {
+    toast.error(`Couldn’t show it in ${osConventions().inFileManager}`, {
       cause: error,
     });
   }
@@ -71,7 +71,7 @@ export async function showInFolder(
       rpcClient.utils.openFolder.call({ folderPath: hostPath }),
     );
     if (error) {
-      toast.error("Couldn't open the folder", { cause: error });
+      toast.error("Couldn’t open the folder", { cause: error });
     }
     return;
   }
@@ -110,7 +110,7 @@ export async function showProjectInFiles(project: { name: string }) {
     rpcClient.workspace.storage.location.call(),
   );
   if (error) {
-    toast.error("Couldn't find the project's folder", { cause: error });
+    toast.error("Couldn’t find the project’s folder", { cause: error });
     return;
   }
   await showInFolder(
@@ -130,7 +130,7 @@ export async function showProjectInFiles(project: { name: string }) {
 export async function showSkillFolder(name: string) {
   const [error, skills] = await safe(rpcClient.workspace.skill.list.call());
   if (error) {
-    toast.error("Couldn't find the skill's folder", { cause: error });
+    toast.error("Couldn’t find the skill’s folder", { cause: error });
     return;
   }
   const skill =

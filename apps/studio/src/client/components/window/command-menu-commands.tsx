@@ -526,7 +526,7 @@ export function useMenuCommands({
                 () => rpcClient.chatLocation.forAgent.call({ id: chat.id }),
                 {
                   done: "Copied for an agent",
-                  failed: "Couldn't copy it for an agent",
+                  failed: "Couldn’t copy it for an agent",
                 },
               );
             },
@@ -542,8 +542,8 @@ export function useMenuCommands({
                     rpcClient.utils.chatWorkFolderPath.call({ id: chat.id }),
                   ),
                 {
-                  done: "Copied the work folder's path",
-                  failed: "Couldn't copy the work folder's path",
+                  done: "Copied the work folder’s path",
+                  failed: "Couldn’t copy the work folder’s path",
                 },
               );
             },
@@ -562,7 +562,7 @@ export function useMenuCommands({
                     }),
                   {
                     done: "Copied developer details",
-                    failed: "Couldn't copy developer details",
+                    failed: "Couldn’t copy developer details",
                   },
                 );
               },

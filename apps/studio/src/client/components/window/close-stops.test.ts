@@ -174,8 +174,8 @@ describe("the question's words", () => {
         what,
       }).description;
     expect([asked("Trip plan", "tab"), asked("", "group")]).toEqual([
-      "“Trip plan” is using this page. Closing this tab stops what it's working on.",
-      "This chat is using a page in this tab group. Closing it stops the chat's work.",
+      "“Trip plan” is using this page. Closing this tab stops what it’s working on.",
+      "This chat is using a page in this tab group. Closing it stops the chat’s work.",
     ]);
   });
 

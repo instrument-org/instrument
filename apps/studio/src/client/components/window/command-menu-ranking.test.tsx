@@ -250,7 +250,7 @@ describe("one of the app's own pages", () => {
     ["history", "History"],
     ["bookmarks", "Bookmarks"],
     ["apps", "Apps"],
-    ["what's new", "What's new"],
+    ["what’s new", "What’s new"],
     ["extensions", "Extensions"],
   ])("is the first row for its name, %s", async (words, title) => {
     renderWithProviders(<MenuRows words={words} />);

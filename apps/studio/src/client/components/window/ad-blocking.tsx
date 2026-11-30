@@ -40,7 +40,7 @@ export function useAdBlocking() {
   );
   const report = useAdBlockingReport();
   const onError = (error: Error) => {
-    toast.error("Couldn't change ad blocking", { cause: error });
+    toast.error("Couldn’t change ad blocking", { cause: error });
   };
   const setBlockAds = useMutation(
     rpcClient.preferences.setBlockAds.mutationOptions({ onError }),

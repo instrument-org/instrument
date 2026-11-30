@@ -19,22 +19,22 @@ const examples = {
     show: () => toast.dev("Developer mode is off"),
   },
   "error-toast": {
-    note: "Stays until it's closed. In developer mode the error's own text shows under it.",
+    note: "Stays until it’s closed. In developer mode the error’s own text shows under it.",
     show: () =>
-      toast.error("Couldn't open the file", {
+      toast.error("Couldn’t open the file", {
         cause: new Error("ENOENT: no such file or directory, open 'notes.md'"),
       }),
   },
   "error-toast-action": {
     note: "The way to fix it is a button on the toast.",
     show: () =>
-      toast.error("Couldn't install the update", {
+      toast.error("Couldn’t install the update", {
         action: { label: "Open Settings", onClick: noop },
         cause: new Error("Code signature did not match"),
       }),
   },
   "info-toast": {
-    note: "Why something didn't happen yet, and what to do.",
+    note: "Why something didn’t happen yet, and what to do.",
     show: () =>
       toast.info("Models are still loading", {
         description: "Try sending again in a moment.",
@@ -43,7 +43,7 @@ const examples = {
   "message-toast": {
     note: "Something happened that the person should know about.",
     show: () =>
-      toast.message("Merged the agent's edit with yours", {
+      toast.message("Merged the agent’s edit with yours", {
         description:
           "You and the agent changed the same lines, and both edits were kept.",
       }),

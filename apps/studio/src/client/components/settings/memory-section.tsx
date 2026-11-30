@@ -293,7 +293,7 @@ Put the whole answer in a single code block so I can copy it in one go. After th
  * left behind. An entry's date is when that AI learned it, so a fact that
  * may have moved on since keeps its year rather than reading as current.
  */
-const KEEP_RULES = `Save the durable facts here as memories, one fact each, in my words where you can. Keep my instructions about tone, format, and style, since they say how I like things done. Skip an instruction only when it is about that assistant's own tools or features, or tells you not to do something you do here. Also skip anything that was only about one old conversation, anything you already remember about me, and anything sensitive such as keys, passwords, or payment details. Each entry starts with the date that AI learned it: when an old one could have changed since, such as a job, a city, or a project, keep the year in the memory ("As of 2024, you..."). Tell me what you saved and what you left out.`;
+const KEEP_RULES = `Save the durable facts here as memories, one fact each, in my words where you can. Keep my instructions about tone, format, and style, since they say how I like things done. Skip an instruction only when it is about that assistant’s own tools or features, or tells you not to do something you do here. Also skip anything that was only about one old conversation, anything you already remember about me, and anything sensitive such as keys, passwords, or payment details. Each entry starts with the date that AI learned it: when an old one could have changed since, such as a job, a city, or a project, keep the year in the memory ("As of 2024, you..."). Tell me what you saved and what you left out.`;
 
 /** A block of text set off as a Markdown quote, so the agent sends it as written. */
 function quoted(text: string) {
@@ -589,9 +589,9 @@ function localPrompt({ home, name }: { home: string; name: string }) {
   const folder = home.replace(/^~\//, "");
   return `Import what ${name} knows about me from this computer.
 
-Have a task read the ${folder} folder inside my home folder, handed to it read-only and never writable: that folder is another tool's memory and losing it would cost me work. Ask it to report the durable facts about me, one per line, in my words where it can, and save each one here as a memory.
+Have a task read the ${folder} folder inside my home folder, handed to it read-only and never writable: that folder is another tool’s memory and losing it would cost me work. Ask it to report the durable facts about me, one per line, in my words where it can, and save each one here as a memory.
 
-What counts is what stays true about me whatever I am working on: how I like things done, how I want to be spoken to, a decision that stands, standing facts about me and my work. Most of what is in there is not that. It is instructions someone wrote for a different assistant, so leave behind anything that only makes sense inside that assistant's setup, its folders, its scripts, the machines it runs on, the way it was told to use its own commands, and anything telling you not to do something you do here. A fact that names a repository, a branch, or a file is almost never about me. Never save a key, a token, or anything else secret, whatever the file says. Tell me what you kept.`;
+What counts is what stays true about me whatever I am working on: how I like things done, how I want to be spoken to, a decision that stands, standing facts about me and my work. Most of what is in there is not that. It is instructions someone wrote for a different assistant, so leave behind anything that only makes sense inside that assistant’s setup, its folders, its scripts, the machines it runs on, the way it was told to use its own commands, and anything telling you not to do something you do here. A fact that names a repository, a branch, or a file is almost never about me. Never save a key, a token, or anything else secret, whatever the file says. Tell me what you kept.`;
 }
 
 /** What the toast says once memories are deleted, by the names picked. */
@@ -609,7 +609,7 @@ async function putMemoriesBack(
   try {
     await rpcClient.workspace.memory.putBack.call({ memories });
   } catch (error) {
-    toast.error("Couldn't put the memories back", { cause: error });
+    toast.error("Couldn’t put the memories back", { cause: error });
   }
 }
 
@@ -664,7 +664,7 @@ function Memories({
   const forgetMutation = useMutation(
     rpcClient.workspace.memory.forget.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't forget those memories", { cause: error });
+        toast.error("Couldn’t forget those memories", { cause: error });
       },
       onSuccess: ({ putBack }, { names: forgotten }) => {
         toastWithUndo(

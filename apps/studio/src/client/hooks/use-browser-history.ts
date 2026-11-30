@@ -74,6 +74,6 @@ export function noteTypedPage(url: string) {
 /** Takes a page off the person's history. */
 export function removeFromHistory(url: string) {
   void rpcClient.history.remove.call({ url }).catch((error: unknown) => {
-    toast.error("Couldn't remove that from History", { cause: error });
+    toast.error("Couldn’t remove that from History", { cause: error });
   });
 }

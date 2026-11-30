@@ -177,7 +177,7 @@ function exportPicture(
       if (blob) {
         resolve(blob);
       } else {
-        reject(new Error("The picture couldn't be made"));
+        reject(new Error("The picture couldn’t be made"));
       }
     }, "image/png");
   });
@@ -378,7 +378,7 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
         rpcClient.captures.saveEdit.call({ data, name: capture.name }),
       )
       .then(capturesChanged, (error: unknown) => {
-        toast.error("Couldn't save the capture", { cause: error });
+        toast.error("Couldn’t save the capture", { cause: error });
       });
   };
 
@@ -388,7 +388,7 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
     await copyCaptureImage(capture, picture).then(
       () => toast.success("Copied the capture"),
       (error: unknown) => {
-        toast.error("Couldn't copy the capture", { cause: error });
+        toast.error("Couldn’t copy the capture", { cause: error });
       },
     );
   };
@@ -416,7 +416,7 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
     await saving.then(
       () => copyCaptureText(capture.name, kind),
       (error: unknown) => {
-        toast.error("Couldn't copy the capture", { cause: error });
+        toast.error("Couldn’t copy the capture", { cause: error });
       },
     );
   };
@@ -431,7 +431,7 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
         close();
       },
       (error: unknown) => {
-        toast.error("Couldn't revert the capture", { cause: error });
+        toast.error("Couldn’t revert the capture", { cause: error });
       },
     );
   };
@@ -599,7 +599,7 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
               void rpcClient.captures.show
                 .call({ name: capture.name })
                 .catch((error: unknown) => {
-                  toast.error("Couldn't show the capture", { cause: error });
+                  toast.error("Couldn’t show the capture", { cause: error });
                 });
             }}
             size="icon-sm"

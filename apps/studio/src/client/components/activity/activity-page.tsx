@@ -392,7 +392,7 @@ export function ActivityPage({
   const remove = useMutation(
     rpcClient.activity.remove.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't remove that from History", { cause: error });
+        toast.error("Couldn’t remove that from History", { cause: error });
       },
       onSuccess: ({ requestsKept }) => {
         setChecked(new Set());
@@ -423,7 +423,7 @@ export function ActivityPage({
   const turnOn = useMutation(
     rpcClient.preferences.setKeepHistory.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't turn the history back on", { cause: error });
+        toast.error("Couldn’t turn the history back on", { cause: error });
       },
     }),
   );
@@ -551,11 +551,11 @@ export function ActivityPage({
                     .call(show === undefined ? {} : { show })
                     .then(({ status }) => {
                       if (status === "failed") {
-                        toast.error("The file couldn't be saved.");
+                        toast.error("The file couldn’t be saved.");
                       }
                     })
                     .catch((error: unknown) => {
-                      toast.error("The file couldn't be saved.", {
+                      toast.error("The file couldn’t be saved.", {
                         cause: error,
                       });
                     });
@@ -567,7 +567,7 @@ export function ActivityPage({
         <div className="mx-4 mt-4 flex shrink-0 items-center gap-3 rounded-xl bg-foreground/5 px-4 py-2.5 text-sm @min-[640px]/activity:mx-6">
           <PauseCircleIcon className="size-4.5 shrink-0 text-foreground/70" />
           <span className="flex-1">
-            {`${APP_NAME} isn't keeping a history right now.`}
+            {`${APP_NAME} isn’t keeping a history right now.`}
           </span>
           <Button
             disabled={turnOn.isPending}

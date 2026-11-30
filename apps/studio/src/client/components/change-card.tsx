@@ -37,7 +37,7 @@ export function useChangeCardUndo({
         toast.success(skipped === 0 ? said.all : said.some);
       })
       .catch((error: unknown) => {
-        toast.error("Couldn't undo that", { cause: error });
+        toast.error("Couldn’t undo that", { cause: error });
       })
       .finally(() => {
         setUndoing(false);

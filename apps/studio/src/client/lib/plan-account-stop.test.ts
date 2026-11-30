@@ -57,18 +57,18 @@ describe("planAccountStop", () => {
       }),
     },
     {
-      line: "I had to stop here. You've reached your ChatGPT usage limit.",
+      line: "I had to stop here. You’ve reached your ChatGPT usage limit.",
       name: "ChatGPT out of usage with no reset",
-      note: "You've reached your ChatGPT usage limit.",
+      note: "You’ve reached your ChatGPT usage limit.",
       turn: stoppedTurn({
         body: { code: "subscription_sharing_usage_limit_exceeded" },
         provider: "chatgpt-account",
       }),
     },
     {
-      line: "I couldn't start on this. ChatGPT says this account can't be used in other apps without a paid plan.",
+      line: "I couldn’t start on this. ChatGPT says this account can’t be used in other apps without a paid plan.",
       name: "ChatGPT with no paid plan",
-      note: "Your ChatGPT account doesn't have a paid plan.",
+      note: "Your ChatGPT account doesn’t have a paid plan.",
       turn: stoppedTurn({
         body: { code: "subscription_sharing_user_not_eligible" },
         classification: "auth",
@@ -76,9 +76,9 @@ describe("planAccountStop", () => {
       }),
     },
     {
-      line: "I couldn't start on this. Grok says this account doesn't have an eligible paid plan.",
+      line: "I couldn’t start on this. Grok says this account doesn’t have an eligible paid plan.",
       name: "a Grok account with no plan",
-      note: "Your Grok account doesn't have a paid plan.",
+      note: "Your Grok account doesn’t have a paid plan.",
       turn: stoppedTurn({ classification: "auth", provider: "grok-account" }),
     },
     {
@@ -88,9 +88,9 @@ describe("planAccountStop", () => {
       turn: stoppedTurn({ provider: "grok-account" }),
     },
     {
-      line: "I couldn't start on this. ChatGPT says this account can't be used in other apps without a paid plan.",
+      line: "I couldn’t start on this. ChatGPT says this account can’t be used in other apps without a paid plan.",
       name: "ChatGPT with plan access left out",
-      note: "Your ChatGPT account doesn't have a paid plan.",
+      note: "Your ChatGPT account doesn’t have a paid plan.",
       turn: stoppedTurn({
         body: { code: "chatpass_v2_scope_not_authorized" },
         classification: "auth",
@@ -108,7 +108,7 @@ describe("planAccountStop", () => {
 
   it.each([
     {
-      name: "a usage limit on the person's own key",
+      name: "a usage limit on the person’s own key",
       turn: stoppedTurn({ provider: "openai" }),
     },
     {

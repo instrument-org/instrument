@@ -65,7 +65,7 @@ export function ErrorCard({
           />
         </div>
       }
-      description="Something didn't work as expected. Try again, or go back if it keeps happening."
+      description="Something didn’t work as expected. Try again, or go back if it keeps happening."
     >
       <ErrorDetails error={error} />
     </ErrorCardShell>

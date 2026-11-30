@@ -145,7 +145,7 @@ export function WindowSpaceMenu({
       <Item
         onClick={() => {
           void rpcClient.window.openNew.call().catch((error: unknown) => {
-            toast.error("Couldn't open a new window", { cause: error });
+            toast.error("Couldn’t open a new window", { cause: error });
           });
         }}
       >
@@ -159,7 +159,7 @@ export function WindowSpaceMenu({
         <Item
           onClick={() => {
             void rpcClient.window.mergeAll.call().catch((error: unknown) => {
-              toast.error("Couldn't merge the windows", { cause: error });
+              toast.error("Couldn’t merge the windows", { cause: error });
             });
           }}
         >

@@ -26,7 +26,7 @@ export function StoppedLine() {
       {stopped.onSendFeedback && (
         <>
           {" "}
-          If it wasn't working as expected, please{" "}
+          If it wasn’t working as expected, please{" "}
           <button
             className="underline decoration-current/35 underline-offset-3"
             onClick={stopped.onSendFeedback}

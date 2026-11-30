@@ -91,7 +91,7 @@ function SuggestApps() {
   const setSuggestApps = useMutation(
     rpcClient.preferences.setSuggestApps.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't change that setting", { cause: error });
+        toast.error("Couldn’t change that setting", { cause: error });
       },
     }),
   );

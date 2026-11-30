@@ -132,20 +132,20 @@ function Banner({
   const turnOff = useMutation(
     rpcClient.preferences.setSuggestApps.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't change that setting", { cause: error });
+        toast.error("Couldn’t change that setting", { cause: error });
       },
     }),
   );
   const setUp = useMutation(
     rpcClient.apps.setUp.mutationOptions({
       onError: (error) => {
-        toast.error(`Couldn't set up ${offer.name}`, { cause: error });
+        toast.error(`Couldn’t set up ${offer.name}`, { cause: error });
       },
       onSuccess: (result) => {
         if (result.kind === "set-up") {
           setSlug(result.slug);
         } else {
-          toast.error(`Couldn't set up ${offer.name}`);
+          toast.error(`Couldn’t set up ${offer.name}`);
         }
       },
     }),
@@ -153,7 +153,7 @@ function Banner({
   const startOAuth = useMutation(
     rpcClient.apps.startOAuth.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't start signing in", { cause: error });
+        toast.error("Couldn’t start signing in", { cause: error });
       },
     }),
   );
@@ -167,7 +167,7 @@ function Banner({
       {
         onSuccess: (result) => {
           if (result.status === "refused") {
-            toast.error(`Couldn't connect ${offer.name}`);
+            toast.error(`Couldn’t connect ${offer.name}`);
           } else if (result.status === "started") {
             // The window lands it: a word once it connects, and the app's
             // page, as for a sign-in started on the Apps page.

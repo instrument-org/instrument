@@ -96,7 +96,7 @@ vi.mock("@/client/rpc/client", () => ({
               "diagnostics",
               "diagnostics",
               "Diagnostics",
-              "the app's log",
+              "the app’s log",
             ),
           }),
           queryKey: ["problems.describeFeedback"],
@@ -186,7 +186,7 @@ describe("FeedbackDialogContent", () => {
     expect(getDefaultStore().get(reportDialogAtom)).toBeNull();
     expect(work.mock.calls[0]?.[0]).toMatchObject({
       done: "Thanks! Feedback sent.",
-      failed: "Couldn't send your feedback",
+      failed: "Couldn’t send your feedback",
       running: "Sending your feedback…",
     });
   });
@@ -206,7 +206,7 @@ describe("FeedbackDialogContent", () => {
       .getAllByRole("button", { name: /^View / })
       .map((button) => button.getAttribute("aria-label"));
     expect(views).toEqual([
-      "View Instrument's write-up",
+      "View Instrument’s write-up",
       "View The chat",
       "View Your activity",
       "View Diagnostics",
@@ -417,7 +417,7 @@ describe("the feedback draft", () => {
       "It stopped halfway.",
     );
     expect(
-      screen.getByRole("button", { name: "View Instrument's write-up" }),
+      screen.getByRole("button", { name: "View Instrument’s write-up" }),
     ).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Bug" }).getAttribute("aria-pressed"),
@@ -448,7 +448,7 @@ describe("the feedback draft", () => {
       "About the first chat.",
     );
     expect(
-      screen.queryByRole("button", { name: "View Instrument's write-up" }),
+      screen.queryByRole("button", { name: "View Instrument’s write-up" }),
     ).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Start new" }));
@@ -456,7 +456,7 @@ describe("the feedback draft", () => {
       chatId: chatB,
       surface: "model-error",
     });
-    await screen.findByRole("button", { name: "View Instrument's write-up" });
+    await screen.findByRole("button", { name: "View Instrument’s write-up" });
     expect(screen.getByRole("textbox", { name: "Your note" })).toHaveProperty(
       "value",
       "",

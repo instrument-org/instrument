@@ -139,7 +139,7 @@ export function PermissionsSection() {
     });
   };
   const onError = (error: Error) => {
-    toast.error("Couldn't change that setting", { cause: error });
+    toast.error("Couldn’t change that setting", { cause: error });
   };
   const setPlace = useMutation(
     rpcClient.workspace.permissions.setPlace.mutationOptions({
@@ -260,7 +260,7 @@ export function PermissionsSection() {
         <div className="flex items-start gap-2 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
           <InfoIcon className="mt-0.5 size-4 shrink-0" />
           <p>
-            On Windows, Instrument's built-in tools follow this list, but
+            On Windows, Instrument’s built-in tools follow this list, but
             programs the agent runs, including its Python and Node scripts, can
             reach any file you can.{" "}
             <ExternalLink
@@ -569,8 +569,8 @@ function EveryChatCanUse({
           {isWindows() ? (
             <p>
               {listed
-                ? "Programs run by the agent can see file names in Other apps' files, and in a folder set to Ask first when you've allowed a folder inside it. Opening a file still requires your permission."
-                : "Programs run by the agent can see file names in a folder set to Ask first when you've allowed a folder inside it. Opening a file still requires your permission."}
+                ? "Programs run by the agent can see file names in Other apps' files, and in a folder set to Ask first when you’ve allowed a folder inside it. Opening a file still requires your permission."
+                : "Programs run by the agent can see file names in a folder set to Ask first when you’ve allowed a folder inside it. Opening a file still requires your permission."}
             </p>
           ) : listed ? (
             <p>
@@ -819,7 +819,7 @@ function SandboxOffWarning({
   const setRunAnyway = useMutation(
     rpcClient.preferences.setRunProgramsWithoutSandbox.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't change that setting", { cause: error });
+        toast.error("Couldn’t change that setting", { cause: error });
       },
     }),
   );
@@ -832,7 +832,7 @@ function SandboxOffWarning({
       <AlertDescription>
         <p>{SANDBOX_OFF_REASONS[off]}</p>
         <p>
-          {copy.settings} Once you've changed something, quit and reopen
+          {copy.settings} Once you’ve changed something, quit and reopen
           Instrument so it checks again.
         </p>
         <label className="mt-1 flex w-full items-center justify-between gap-4 rounded-lg border border-border bg-card p-3">
@@ -841,7 +841,7 @@ function SandboxOffWarning({
               Run programs without a sandbox
             </span>
             <span className="block text-xs">
-              They'll be able to reach any file you can on this computer.
+              They’ll be able to reach any file you can on this computer.
             </span>
           </span>
           <Switch

@@ -184,7 +184,7 @@ export function ModelPicker({
   const placeholderText = isLoading
     ? "Loading models..."
     : isError
-      ? "Couldn't load models"
+      ? "Couldn’t load models"
       : models?.length
         ? "Select a model"
         : "No models available";
@@ -597,7 +597,7 @@ function PickerPanel({
             ) : opened?.missing && !searching ? (
               <MissingConnection notice={opened.missing} onAction={onAction} />
             ) : isError ? (
-              <EmptyMessage text="Couldn't load models">
+              <EmptyMessage text="Couldn’t load models">
                 <Button
                   onClick={() => {
                     onAction({ kind: "retry", label: "Try again" });
@@ -1095,7 +1095,7 @@ function FailedConnection({
   return (
     <EmptyMessage
       detail={error.message}
-      text={`Couldn't load models from ${error.config.displayName ?? "this provider"}`}
+      text={`Couldn’t load models from ${error.config.displayName ?? "this provider"}`}
     >
       <div className="flex gap-2">
         <Button onClick={onRetry} size="sm" variant="outline">

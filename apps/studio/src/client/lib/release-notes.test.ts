@@ -336,12 +336,12 @@ describe("updateCardOf", () => {
         "picturesNeverCame": {
           "line": "Zoom into pictures and Find in chats.",
           "media": undefined,
-          "title": "What's new in 2.0.10",
+          "title": "What’s new in 2.0.10",
         },
         "words": {
           "line": "Zoom into pictures and Find in chats.",
           "media": undefined,
-          "title": "What's new in 2.0.10",
+          "title": "What’s new in 2.0.10",
         },
       }
     `);
@@ -364,14 +364,14 @@ describe("updateCardOf", () => {
 
   it("says why the app restarted, without waiting", () => {
     expect(card(NOTES(PENDING), { restarted: true })).toMatchObject({
-      line: "You're on 2.0.10 now.",
+      line: "You’re on 2.0.10 now.",
       title: "Instrument restarted to finish updating",
     });
   });
 
   it("names the version when the release notes didn't load", () => {
     expect(card("", { list: [] })).toMatchObject({
-      line: "See what's changed since version 2.0.9.",
+      line: "See what’s changed since version 2.0.9.",
       title: "Updated to 2.0.10",
     });
   });

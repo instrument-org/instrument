@@ -49,7 +49,7 @@ export function ClaudeSignInCode({
           type="button"
         >
           {stalled
-            ? "Got Claude's email on your phone?"
+            ? "Got Claude’s email on your phone?"
             : "Signing in on another device?"}
         </button>
       </p>
@@ -61,7 +61,7 @@ export function ClaudeSignInCode({
     setError(undefined);
     const result = await rpcClient.claudeAccount.submitSignInCode
       .call({ code })
-      .catch(() => ({ error: "Claude didn't accept that code." }));
+      .catch(() => ({ error: "Claude didn’t accept that code." }));
     setSubmitting(false);
     if (result.error) {
       setError(result.error);
@@ -73,7 +73,7 @@ export function ClaudeSignInCode({
     <div className={className}>
       <div className="flex flex-col gap-2 text-left text-xs text-muted-foreground">
         <p>
-          Type the code from Claude's email into the sign-in page in your
+          Type the code from Claude’s email into the sign-in page in your
           browser.
         </p>
         <p>

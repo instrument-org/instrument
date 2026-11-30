@@ -232,7 +232,7 @@ function UnrecognizedFolders() {
       toast.success(`Moved “${folder.name}” to the ${osConventions().trash}`);
     } catch (error) {
       toast.error(
-        `Couldn't move “${folder.name}” to the ${osConventions().trash}`,
+        `Couldn’t move “${folder.name}” to the ${osConventions().trash}`,
         {
           cause: error,
         },

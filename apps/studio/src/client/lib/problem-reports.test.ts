@@ -20,7 +20,7 @@ vi.mock("@/client/lib/toast", () => ({ toast: vi.fn() }));
 
 const sent = {
   ...newFeedbackDraft(feedbackReport({ surface: "rail", tag: "bug" })),
-  note: "Here's a video: https://www.icloud.com/iclouddrive/abc",
+  note: "Here’s a video: https://www.icloud.com/iclouddrive/abc",
   sendActions: true,
 };
 
@@ -38,11 +38,11 @@ describe("unsent feedback", () => {
     keepUnsentFeedback(sent);
     restoreUnsentFeedback();
     expect(getDefaultStore().get(feedbackBarAtom)).toMatchObject({
-      note: "Here's a video: https://www.icloud.com/iclouddrive/abc",
+      note: "Here’s a video: https://www.icloud.com/iclouddrive/abc",
       sendActions: true,
       tag: "bug",
     });
-    expect(toasts()).toEqual(["Your feedback didn't finish sending."]);
+    expect(toasts()).toEqual(["Your feedback didn’t finish sending."]);
   });
 
   it("comes back again after another quit until it is sent", () => {

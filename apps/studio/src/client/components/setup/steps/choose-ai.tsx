@@ -406,8 +406,8 @@ function SubscriptionsPage({
       footer={<SetupFooter next="none" onBack={onBack} />}
       subtitle={
         offerInstrument
-          ? `${APP_NAME} will use it for AI. You'll sign in on their site, and you'll have the option to add a free ${APP_NAME} account after that.`
-          : `${APP_NAME} will use it for AI. You'll sign in on their site.`
+          ? `${APP_NAME} will use it for AI. You’ll sign in on their site, and you’ll have the option to add a free ${APP_NAME} account after that.`
+          : `${APP_NAME} will use it for AI. You’ll sign in on their site.`
       }
       title="Which subscription do you have?"
     >
@@ -534,7 +534,7 @@ function OutcomePage({
   const isOutOfUsage = outcome.kind === "out-of-usage";
   const retry =
     outcome.kind === "no-plan"
-      ? `I've upgraded. Try ${CONNECT_NAMES[provider]} again`
+      ? `I’ve upgraded. Try ${CONNECT_NAMES[provider]} again`
       : outcome.kind === "out-of-usage" || outcome.kind === "sign-up-refused"
         ? undefined
         : `Try ${provider === "instrument" ? "Google" : CONNECT_NAMES[provider]} again`;
@@ -653,7 +653,7 @@ function NoCreditsPage({
         onKey={onBack}
         retry={{
           busy: check === "checking",
-          label: "I've added credits. Try again",
+          label: "I’ve added credits. Try again",
           onClick: () => {
             void checkAgain();
           },

@@ -165,7 +165,7 @@ export function PathChip({ path }: { path: TypedPath }) {
         void navigator.clipboard
           .writeText(path.written)
           .catch((error: unknown) => {
-            toast.error("Couldn't copy the path", { cause: error });
+            toast.error("Couldn’t copy the path", { cause: error });
           });
       },
     },

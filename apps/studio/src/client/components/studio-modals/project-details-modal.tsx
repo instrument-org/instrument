@@ -29,7 +29,7 @@ export function ProjectDetailsModal() {
   const afterProjectChange = {
     onError: (error: Error) => {
       // A name a project can't take comes back in words written for people.
-      toast.error("Couldn't change the project", {
+      toast.error("Couldn’t change the project", {
         cause: error,
         description: spokenMessage(error, ["BAD_REQUEST"]),
       });

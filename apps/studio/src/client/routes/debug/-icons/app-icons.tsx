@@ -167,7 +167,7 @@ export function AppIconsTab() {
         </Surface>
         <Surface
           id="chip-in-chat-bubble"
-          label="Chip in the chat's user bubble"
+          label="Chip in the chat’s user bubble"
           source="user-message.tsx, app-mention.tsx"
         >
           <div className="max-w-xl rounded-2xl rounded-br-md bg-[oklch(from_var(--color-brand-500)_0.85_0.05_h)] px-3.5 py-2 text-sm leading-6 dark:bg-[oklch(from_var(--color-brand-500)_0.36_0.06_h)]">
@@ -180,7 +180,7 @@ export function AppIconsTab() {
         </Surface>
         <Surface
           id="chip-in-task-bubble"
-          label="Chip in a task page's user bubble"
+          label="Chip in a task page’s user bubble"
           source="user-message.tsx"
         >
           <div className="max-w-xl rounded-xl rounded-tr bg-linear-to-b from-card to-gray-25 px-4 py-3 text-sm leading-6 shadow-sm dark:from-card dark:to-card">

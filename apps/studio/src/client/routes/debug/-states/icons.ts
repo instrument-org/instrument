@@ -7,12 +7,12 @@ export const iconsStates = [
   { id: "chip-in-reply", label: "Chip in an assistant reply", tab: "apps" },
   {
     id: "chip-in-chat-bubble",
-    label: "Chip in the chat's user bubble",
+    label: "Chip in the chat’s user bubble",
     tab: "apps",
   },
   {
     id: "chip-in-task-bubble",
-    label: "Chip in a task page's user bubble",
+    label: "Chip in a task page’s user bubble",
     tab: "apps",
   },
   { id: "slash-menu-rows", label: "Slash menu rows", tab: "apps" },

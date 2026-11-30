@@ -46,7 +46,7 @@ export type SettingsEntry = {
  */
 export const SETTINGS_INDEX = [
   {
-    detail: `Who you're logged in to ${APP_NAME} as`,
+    detail: `Who you’re logged in to ${APP_NAME} as`,
     id: "account",
     tab: "Account",
     title: `${APP_NAME} account`,
@@ -214,13 +214,13 @@ export const SETTINGS_INDEX = [
     title: "Grok account",
   },
   {
-    detail: "Use any folder that isn't marked Not allowed, without asking.",
+    detail: "Use any folder that isn’t marked Not allowed, without asking.",
     id: "use-folders-without-asking",
     tab: "Permissions",
     title: "Use folders without asking",
   },
   {
-    detail: `Your Instrument folder, each chat's files, past chats and caches, which every chat can use because ${APP_NAME} needs them.`,
+    detail: `Your Instrument folder, each chat’s files, past chats and caches, which every chat can use because ${APP_NAME} needs them.`,
     id: "always-open",
     tab: "Permissions",
     title: "Folders every chat can use",
@@ -298,7 +298,7 @@ export const SETTINGS_INDEX = [
     id: "release-notes",
     mark: "version",
     tab: "About",
-    title: "What's new",
+    title: "What’s new",
   },
   {
     id: "check-for-updates",
@@ -313,7 +313,7 @@ export const SETTINGS_INDEX = [
     title: "View source on GitHub",
   },
   {
-    detail: `Tell the ${APP_NAME} team about something that isn't working.`,
+    detail: `Tell the ${APP_NAME} team about something that isn’t working.`,
     id: "send-feedback",
     tab: "Support",
     title: "Send feedback",
@@ -367,10 +367,10 @@ export const SETTINGS_PAGES: Record<
   },
   Dictation: {
     detail:
-      "The microphone you dictate into, the language you speak, and dictation's sounds.",
+      "The microphone you dictate into, the language you speak, and dictation’s sounds.",
   },
   Account: {
-    detail: `Who you're logged in to ${APP_NAME} as, your plan and its usage limits, and billing.`,
+    detail: `Who you’re logged in to ${APP_NAME} as, your plan and its usage limits, and billing.`,
   },
   Providers: {
     detail: `The AI models ${APP_NAME} can use: your ChatGPT, Claude or Grok plan, or a provider you add with your own key.`,

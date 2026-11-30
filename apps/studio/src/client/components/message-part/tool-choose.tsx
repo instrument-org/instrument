@@ -831,7 +831,7 @@ export function ToolChoose({
   const answer = useMutation(
     rpcClient.workspace.chats.answerQuestion.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't send your answer", { cause: error });
+        toast.error("Couldn’t send your answer", { cause: error });
       },
     }),
   );

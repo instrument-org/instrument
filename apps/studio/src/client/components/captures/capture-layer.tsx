@@ -60,7 +60,7 @@ async function copyImage(capture: Capture) {
     await copyCaptureImage(capture);
     toast.success("Copied the capture");
   } catch (error) {
-    toast.error("Couldn't copy the capture", { cause: error });
+    toast.error("Couldn’t copy the capture", { cause: error });
   }
 }
 
@@ -185,7 +185,7 @@ export function CaptureLayer() {
       setThumbnail,
     })
       .catch((error: unknown) => {
-        toast.error("Couldn't capture the window", { cause: error });
+        toast.error("Couldn’t capture the window", { cause: error });
       })
       .finally(() => {
         busy.current = false;
@@ -361,7 +361,7 @@ export function CaptureLayer() {
                     void rpcClient.captures.show
                       .call({ name: thumbnail.name })
                       .catch((error: unknown) => {
-                        toast.error("Couldn't show the capture", {
+                        toast.error("Couldn’t show the capture", {
                           cause: error,
                         });
                       });

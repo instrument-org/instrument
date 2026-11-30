@@ -38,8 +38,8 @@ describe("chatLines", () => {
   it.each<[string, Partial<Chat>, Pick<RowLines, "line" | "strong" | "tone">]>([
     [
       "a quiet chat",
-      { latest: line("We're $16 under it.") },
-      { line: "We're $16 under it.", strong: false, tone: "quiet" },
+      { latest: line("We’re $16 under it.") },
+      { line: "We’re $16 under it.", strong: false, tone: "quiet" },
     ],
     [
       "a chat at work",
@@ -72,7 +72,7 @@ describe("chatLines", () => {
     ],
     [
       "a chat that failed",
-      { latest: line("Here's the FAQ"), status: "failed" },
+      { latest: line("Here’s the FAQ"), status: "failed" },
       { line: "Stopped", strong: false, tone: "fail" },
     ],
     [
@@ -152,9 +152,9 @@ describe("pageLines", () => {
       { line: "freshworks.com", tone: "quiet" },
     ],
     [
-      "it can't be reached",
+      "it can’t be reached",
       ["Pricing", "https://intercom.com/pricing", "failed"],
-      { line: "Can't connect", tone: "fail" },
+      { line: "Can’t connect", tone: "fail" },
     ],
   ])("says %s", (_kind, args, expected) => {
     expect(pageLines(...args)).toMatchObject(expected);
@@ -165,10 +165,10 @@ describe("newTabLines", () => {
   it.each([
     [undefined, "", "quiet"],
     ["  ", "", "quiet"],
-    ["Line up Intercom's seats", "Line up Intercom's seats", "draft"],
+    ["Line up Intercom’s seats", "Line up Intercom’s seats", "draft"],
     [
-      "[Notion](instrument://app/notion) didn't connect.",
-      "Notion didn't connect.",
+      "[Notion](instrument://app/notion) didn’t connect.",
+      "Notion didn’t connect.",
       "draft",
     ],
   ])("says what is typed in %j", (words, expectedLine, tone) => {

@@ -73,7 +73,7 @@ function readFolder(input: {
       const first = await events.next();
       if (first.done || first.value.kind !== "snapshot") {
         controller.abort();
-        throw new Error("A folder's live listing sent no folder first");
+        throw new Error("A folder’s live listing sent no folder first");
       }
       // A read with no reader following the folder by the time it is in
       // keeps no stream.

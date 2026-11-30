@@ -97,7 +97,7 @@ function UsingOverlay({
   const takeOver = useMutation(
     rpcClient.workspace.session.takeOver.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't take over the page", { cause: error });
+        toast.error("Couldn’t take over the page", { cause: error });
       },
     }),
   );

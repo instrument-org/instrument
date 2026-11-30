@@ -42,15 +42,15 @@ function failureSentence(part: ErrorPart): string {
     return said;
   }
   if (/\bENOENT\b|no such file/iu.test(said)) {
-    return "That file isn't there anymore.";
+    return "That file isn’t there anymore.";
   }
   if (/\bEACCES\b|\bEPERM\b|permission denied/iu.test(said)) {
-    return `${APP_NAME} doesn't have permission to do this.`;
+    return `${APP_NAME} doesn’t have permission to do this.`;
   }
   if (/\bETIMEDOUT\b|timed out/iu.test(said)) {
     return "This took too long, so it was stopped.";
   }
-  return "This step didn't work.";
+  return "This step didn’t work.";
 }
 
 function ErrorCard({ part }: { part: ErrorPart }) {

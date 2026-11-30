@@ -162,14 +162,14 @@ function removeFavorite(path: string, favorites: readonly string[]) {
             void rpcClient.preferences.addFavoritePlace
               .call({ order: [...favorites], path })
               .catch(() => {
-                toast.error("Couldn't change the sidebar");
+                toast.error("Couldn’t change the sidebar");
               });
           },
         },
       });
     },
     () => {
-      toast.error("Couldn't change the sidebar");
+      toast.error("Couldn’t change the sidebar");
     },
   );
 }

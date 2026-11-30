@@ -14,7 +14,7 @@ type ChangeableSettingId = {
 }[AgentSettingId];
 
 const READ_ONLY = {
-  not: "the person's to change: `instrument settings` says what it is and links its row",
+  not: "the person’s to change: `instrument settings` says what it is and links its row",
 } as const;
 
 const NO_SWITCH = {
@@ -54,7 +54,7 @@ export const SETTING_ANSWERS = {
   "diagnostic-log": "offer-feedback",
   "grok-account": SIGN_IN,
   "instrument-folder": {
-    not: "moves where every chat, project and memory is stored, which is the person's",
+    not: "moves where every chat, project and memory is stored, which is the person’s",
   },
   "keep-history": READ_ONLY,
   libreoffice: { not: "deletes, which `instrument settings` never does" },
@@ -63,7 +63,7 @@ export const SETTING_ANSWERS = {
     not: "an import the person starts in a chat of its own; the agent saves memories with `instrument memory`",
   },
   "microphone-access": {
-    not: "the computer's permission, which only the person can give",
+    not: "the computer’s permission, which only the person can give",
   },
   notifications: "notifications",
   "open-source": NO_SWITCH,
@@ -73,7 +73,7 @@ export const SETTING_ANSWERS = {
   "search-engine": "search-engine",
   "secure-storage": NO_SWITCH,
   "send-feedback": {
-    not: "a chat offers to send a problem itself, and sends it only with the person's yes",
+    not: "a chat offers to send a problem itself, and sends it only with the person’s yes",
   },
   "share-activity": READ_ONLY,
   "new-skill": {

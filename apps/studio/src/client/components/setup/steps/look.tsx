@@ -222,7 +222,7 @@ function AllSetPage({ onFinish }: { onFinish: () => void }) {
       footer={<SetupFooter back={false} next="none" />}
       hero={<BrandMark className="mb-4 setup-logo-rise-in" size={88} />}
       subtitle={`Welcome to ${APP_NAME}`}
-      title={firstName ? `You're all set, ${firstName}!` : "You're all set!"}
+      title={firstName ? `You’re all set, ${firstName}!` : "You’re all set!"}
     >
       <Button
         className="mt-8 h-10 px-8 text-base"

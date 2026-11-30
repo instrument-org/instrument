@@ -43,14 +43,14 @@ export function PageTakeoverNote({
   const continueAfterClose = useMutation(
     rpcClient.workspace.session.continueAfterClose.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't continue the chat", { cause: error });
+        toast.error("Couldn’t continue the chat", { cause: error });
       },
     }),
   );
   const giveBack = useMutation(
     rpcClient.workspace.session.giveBack.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't give the page back", { cause: error });
+        toast.error("Couldn’t give the page back", { cause: error });
       },
     }),
   );

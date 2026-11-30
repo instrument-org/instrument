@@ -59,7 +59,7 @@ export function useDraftStaging({
 
   const trash = (draftId: string, path: string) => {
     trashFromDraft({ draftId, path }).catch((error: unknown) => {
-      toast.error("Couldn't move that file to the Trash", { cause: error });
+      toast.error("Couldn’t move that file to the Trash", { cause: error });
     });
   };
 

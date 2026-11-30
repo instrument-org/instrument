@@ -111,7 +111,7 @@ export function ProviderConfigListItem({
                   ? "Loading credits..."
                   : openRouterCredits?.credits
                     ? `$${formatCredits(openRouterCredits.credits.remaining)} remaining`
-                    : "Couldn't load credits"}
+                    : "Couldn’t load credits"}
               </p>
             )}
           </div>
@@ -166,7 +166,7 @@ export function ProviderConfigListItem({
                   { id: config.id },
                   {
                     onError: (error) => {
-                      toast.error(`Couldn't remove ${label}`, {
+                      toast.error(`Couldn’t remove ${label}`, {
                         cause: error,
                       });
                     },

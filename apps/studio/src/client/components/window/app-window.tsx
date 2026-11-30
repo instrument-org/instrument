@@ -1415,7 +1415,7 @@ function WindowShell({
     rpcClient.workspace.projects.create.mutationOptions({
       onError: (error) => {
         // A name a project can't take comes back in words written for people.
-        toast.error("Couldn't make the project", {
+        toast.error("Couldn’t make the project", {
           cause: error,
           description: spokenMessage(error, ["BAD_REQUEST"]),
         });
@@ -1749,10 +1749,10 @@ function WindowShell({
       // opens in no version.
       linkNotOpened: (unknownNoun) => {
         if (!unknownNoun || !isUpdateOnItsWay(updateStatus)) {
-          toast.error("Couldn't open this link");
+          toast.error("Couldn’t open this link");
           return;
         }
-        toast.error("Couldn't open this link", {
+        toast.error("Couldn’t open this link", {
           action: {
             label: "Check for updates",
             onClick: () => {
@@ -2189,7 +2189,7 @@ function WindowShell({
     return (
       <WindowFrame>
         <div className="flex flex-col items-start gap-3 p-4 pt-12 text-sm">
-          <p className="text-destructive">Couldn't open the chat</p>
+          <p className="text-destructive">Couldn’t open the chat</p>
           <DeveloperCause cause={ensure.error} />
           <Button
             onClick={() => {

@@ -79,7 +79,7 @@ async function placeFiles(folder: string, files: File[]): Promise<Placed[]> {
     return await Promise.all(files.map((file) => placeFile(folder, file)));
   } catch (error) {
     toast.error(
-      files.length === 1 ? "Couldn't add the file" : "Couldn't add the files",
+      files.length === 1 ? "Couldn’t add the file" : "Couldn’t add the files",
       { cause: error },
     );
     return [];
@@ -135,7 +135,7 @@ function base64Of(file: File): Promise<string> {
       resolve(url.replace(/^data:[^,]*,/, ""));
     });
     reader.addEventListener("error", () => {
-      reject(reader.error ?? new Error("Couldn't read the file"));
+      reject(reader.error ?? new Error("Couldn’t read the file"));
     });
     reader.readAsDataURL(file);
   });
@@ -326,7 +326,7 @@ export function imageView(resolveSrc: (src: string) => string) {
     missing.className = "md-image-missing";
     const handle = document.createElement("span");
     handle.className = "md-image-handle";
-    handle.title = "Drag to resize. Double-click for the picture's own size.";
+    handle.title = "Drag to resize. Double-click for the picture’s own size.";
     frame.append(img, missing, handle);
 
     img.addEventListener("load", () => {
@@ -352,7 +352,7 @@ export function imageView(resolveSrc: (src: string) => string) {
       } catch {
         // Written unescaped, as it is.
       }
-      missing.textContent = `Couldn't find “${name}”`;
+      missing.textContent = `Couldn’t find “${name}”`;
     };
     draw(node);
 

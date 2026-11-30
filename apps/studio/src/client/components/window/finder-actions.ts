@@ -66,7 +66,7 @@ export function undoFailed(error: unknown) {
   if (error instanceof ORPCError && error.code === "NOTHING_TO_UNDO") {
     return;
   }
-  fileActionFailed("Couldn't undo that", error);
+  fileActionFailed("Couldn’t undo that", error);
 }
 
 /**
@@ -175,14 +175,14 @@ export function protectionBlocked({
             if (outcome === "allowed") {
               toast(`Instrument can change “${name}” now. Try that again.`);
             } else if (outcome === "failed") {
-              toast.error(`Couldn't let Instrument into “${name}”`, {
+              toast.error(`Couldn’t let Instrument into “${name}”`, {
                 description:
                   "You can allow it under Ransomware protection in Windows Security.",
               });
             }
           })
           .catch((error: unknown) => {
-            toast.error(`Couldn't let Instrument into “${name}”`, {
+            toast.error(`Couldn’t let Instrument into “${name}”`, {
               cause: error,
             });
           });

@@ -71,7 +71,7 @@ export function StorageWorkspaces() {
     rpcClient.workspaces.remove.mutationOptions({
       onError: (error) => {
         toast.dev(
-          `Couldn't move the workspace to the ${osConventions().trash}`,
+          `Couldn’t move the workspace to the ${osConventions().trash}`,
           {
             description: error.message,
           },
@@ -86,7 +86,7 @@ export function StorageWorkspaces() {
   const { mutate: register } = useMutation(
     rpcClient.workspaces.register.mutationOptions({
       onError: (error) => {
-        toast.dev("Couldn't add the workspace", { description: error.message });
+        toast.dev("Couldn’t add the workspace", { description: error.message });
       },
       onSuccess: () => {
         void refresh();
@@ -268,7 +268,7 @@ function NewWorkspaceDialog({
   const { isPending, mutate: create } = useMutation(
     rpcClient.workspaces.create.mutationOptions({
       onError: (error) => {
-        toast.dev("Couldn't make the workspace", {
+        toast.dev("Couldn’t make the workspace", {
           description: error.message,
         });
       },
@@ -500,7 +500,7 @@ function useSwitchWorkspace() {
       {
         ...options,
         onError: (error, ...more) => {
-          toast.dev("Couldn't switch workspaces", {
+          toast.dev("Couldn’t switch workspaces", {
             description: error.message,
           });
           options?.onError?.(error, ...more);
@@ -510,7 +510,7 @@ function useSwitchWorkspace() {
             toast.dev("Switch canceled");
           } else if (result.outcome === "unsupported") {
             toast.dev(`${name} opens the next time the app starts`, {
-              description: "This run can't restart itself.",
+              description: "This run can’t restart itself.",
             });
           }
           options?.onSuccess?.(result, ...more);

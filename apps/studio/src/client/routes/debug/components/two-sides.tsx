@@ -110,10 +110,10 @@ function RouteComponent() {
           <h1 className="text-2xl font-semibold tracking-tight">Two sides</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
             Tab groups of one side or two, drawn at their real size with the
-            app's own strip, toolbar, bookmarks bar, sidebar rows and drag
+            app’s own strip, toolbar, bookmarks bar, sidebar rows and drag
             layer. A page that needs a live page or a chat this workspace does
             not have shows a stand-in, marked in its corner. Nothing here takes
-            a click. The frames follow the app's theme, which the developer
+            a click. The frames follow the app’s theme, which the developer
             strip switches.
           </p>
           <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -214,7 +214,7 @@ function PageTypes({ files }: { files: ReturnType<typeof useFiles> }) {
   }[] = [
     {
       name: "A chat",
-      note: "The workspace's latest chat, where it has one.",
+      note: "The workspace’s latest chat, where it has one.",
       tab: (id) => chat(id, "roof"),
     },
     { name: "A new chat", tab: (id) => newChat(id) },
@@ -249,7 +249,7 @@ function PageTypes({ files }: { files: ReturnType<typeof useFiles> }) {
   ];
   return (
     <Section
-      description="Each kind of page up in a side: alone in its group at a side's full width, and at half width beside a chat (beside a page, for the chat), where a built-in page narrower than 640px folds what it keeps beside its content."
+      description="Each kind of page up in a side: alone in its group at a side’s full width, and at half width beside a chat (beside a page, for the chat), where a built-in page narrower than 640px folds what it keeps beside its content."
       id="page-types"
     >
       {types.map((type, index) => {
@@ -384,7 +384,7 @@ function Layouts() {
       <WindowShot
         caption="One side at its 440px floor"
         main={group(MAIN, [[chat("m-chat", "roof")], roofPages("m-")])}
-        note="The left side's share is three quarters; the right side stops at its narrowest."
+        note="The left side’s share is three quarters; the right side stops at its narrowest."
         share={0.8}
       />
       <WindowShot
@@ -479,7 +479,7 @@ function Amounts() {
         main={group(MAIN, [
           [chat("m-chat", "roof"), ...roofPages("m-"), site("m-long", "long")],
         ])}
-        note="Pages a chat's agent opens go across from the chat; these were moved beside it."
+        note="Pages a chat’s agent opens go across from the chat; these were moved beside it."
       />
     </Section>
   );
@@ -545,7 +545,7 @@ function WorkingStrips() {
 function Rows() {
   return (
     <Section
-      description="The lead tab's mark and title are on a row's first line. The second says where it is, or for a chat, what it's doing, with the other tabs' marks at its end."
+      description="The lead tab’s mark and title are on a row’s first line. The second says where it is, or for a chat, what it’s doing, with the other tabs' marks at its end."
       id="rows"
     >
       <RowFrames />
@@ -648,7 +648,7 @@ function SidebarShot({
 function Sidebars() {
   return (
     <Section
-      description="The sidebar with the cast's groups. Pinned groups stand above the line."
+      description="The sidebar with the cast’s groups. Pinned groups stand above the line."
       id="sidebar"
     >
       <div className="flex flex-wrap gap-6">
@@ -737,7 +737,7 @@ const DRAGS: {
     }),
   },
   {
-    caption: "A tab held over its own lone side's middle",
+    caption: "A tab held over its own lone side’s middle",
     main: ONE_SIDE,
     note: "Nothing shows: a page takes no tab, and only its outer edge splits.",
     scene: overSide({
@@ -749,9 +749,9 @@ const DRAGS: {
     }),
   },
   {
-    caption: "A lone side's right half lit for a split",
+    caption: "A lone side’s right half lit for a split",
     main: ONE_SIDE,
-    note: "Once the pointer is at the page's outer edge, with a line down it.",
+    note: "Once the pointer is at the page’s outer edge, with a line down it.",
     scene: overSide({
       across: 0.995,
       group: MAIN,
@@ -761,7 +761,7 @@ const DRAGS: {
     }),
   },
   {
-    caption: "A lone chat's right half lit for a split",
+    caption: "A lone chat’s right half lit for a split",
     main: ONE_SIDE_AT_CHAT,
     scene: overSide({
       across: 0.995,
@@ -772,7 +772,7 @@ const DRAGS: {
     }),
   },
   {
-    caption: "A lone side's left half lit for a split",
+    caption: "A lone side’s left half lit for a split",
     main: ONE_SIDE,
     scene: overSide({
       across: 0.005,
@@ -783,7 +783,7 @@ const DRAGS: {
     }),
   },
   {
-    caption: "Files from another app over a lone side's middle",
+    caption: "Files from another app over a lone side’s middle",
     main: ONE_SIDE,
     note: "They open in a new tab of the side.",
     scene: overSide({
@@ -795,7 +795,7 @@ const DRAGS: {
     }),
   },
   {
-    caption: "The other side's chat lit to take a tab at its edge",
+    caption: "The other side’s chat lit to take a tab at its edge",
     main: TWO_SIDES,
     scene: overSide({
       across: 0.995,
@@ -806,7 +806,7 @@ const DRAGS: {
     }),
   },
   {
-    caption: "Files over a lone chat's edge",
+    caption: "Files over a lone chat’s edge",
     main: ONE_SIDE_AT_CHAT,
     scene: overSide({
       across: 0.995,
@@ -834,19 +834,19 @@ const DRAGS: {
   {
     caption: "A whole group carried down the list",
     main: ONE_SIDE,
-    note: "The row held over the list stands where the window's own sidebar's list is, which matches this frame's while that sidebar is open at its narrowest.",
+    note: "The row held over the list stands where the window’s own sidebar’s list is, which matches this frame’s while that sidebar is open at its narrowest.",
     scene: rowHeld({ group: "g-lisbon", over: "g-hiring" }),
   },
   {
     caption: "A tab kept on the bookmarks bar",
     main: ONE_SIDE,
-    note: "Every bar of the group shows it, as the window's do.",
+    note: "Every bar of the group shows it, as the window’s do.",
     scene: onBar({ held: HELD, index: 1 }),
   },
   {
     caption: "A bookmark moved along the bar",
     main: ONE_SIDE,
-    note: "The workspace's first bookmark on the bar, or a made-up one where it keeps none.",
+    note: "The workspace’s first bookmark on the bar, or a made-up one where it keeps none.",
     scene: bookmarkAlong(2),
   },
   {
@@ -857,13 +857,13 @@ const DRAGS: {
   {
     caption: "A tab held where nothing takes it",
     main: ONE_SIDE,
-    note: "Over the sidebar's foot: the strip closes up behind it.",
+    note: "Over the sidebar’s foot: the strip closes up behind it.",
     scene: nowhere({ at: { x: 0.1, y: 0.95 }, held: HELD }),
   },
   {
     caption: "A tab carried off the window",
     main: ONE_SIDE,
-    note: "Main draws the window's picture at the pointer; nothing is drawn here but the strip closed up.",
+    note: "Main draws the window’s picture at the pointer; nothing is drawn here but the strip closed up.",
     scene: nowhere({ at: { x: 0.5, y: 0.5 }, held: HELD, isOff: true }),
   },
 ];
@@ -871,7 +871,7 @@ const DRAGS: {
 function DragStates() {
   return (
     <Section
-      description="Drags held still: what each place that takes a drop shows as something held is over it, in the lit places' one tone, and a lone side's ends shown faintly from a drag's start."
+      description="Drags held still: what each place that takes a drop shows as something held is over it, in the lit places' one tone, and a lone side’s ends shown faintly from a drag’s start."
       id="drags"
     >
       {DRAGS.map((drag) => (

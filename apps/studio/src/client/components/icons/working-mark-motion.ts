@@ -208,7 +208,7 @@ function stepAt(steps: Step[], t: number) {
   }
   const step = steps[low];
   if (!step) {
-    throw new Error("The working mark's run has no steps");
+    throw new Error("The working mark’s run has no steps");
   }
   return { next: steps[low + 1], step };
 }
@@ -310,7 +310,7 @@ export function workingMarkAt(t: number) {
   const { frames, steps } = run();
   const frame = frames[Math.min(frames.length - 1, Math.round(t * FPS))];
   if (!frame) {
-    throw new Error("The working mark's run has no frames");
+    throw new Error("The working mark’s run has no frames");
   }
   const breath = breathAt(steps, t);
   const { step } = stepAt(steps, t);
@@ -378,7 +378,7 @@ export const workingMarkLoopTime = once(() => {
     (step) => step.kind === "split" && step.t <= LENGTH,
   );
   if (!seam) {
-    throw new Error("The working mark's run never splits");
+    throw new Error("The working mark’s run never splits");
   }
   return seam.t;
 });

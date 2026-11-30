@@ -320,7 +320,7 @@ describe("refusalNotice", () => {
           },
           "changeModel": true,
           "line": "It resets at 3:40 PM.",
-          "title": "You've reached your plan's limit for now.",
+          "title": "You’ve reached your plan’s limit for now.",
         }
       `);
   });
@@ -371,10 +371,10 @@ describe("accountNotice", () => {
       [
         "a trial under way: nothing",
         "a plan with room: nothing",
-        "the free allowance: Start your free trial to use Instrument's models. [Start free trial]",
-        "a spent window: You've reached your plan's limit for now. It resets at 3:40 PM. [Upgrade]",
-        "a failed payment: Your payment didn't go through. Update your card to keep going. [Update card]",
-        "revoked access: Instrument isn't available on this account. Get in touch with the Instrument team. [Contact support]",
+        "the free allowance: Start your free trial to use Instrument’s models. [Start free trial]",
+        "a spent window: You’ve reached your plan’s limit for now. It resets at 3:40 PM. [Upgrade]",
+        "a failed payment: Your payment didn’t go through. Update your card to keep going. [Update card]",
+        "revoked access: Instrument isn’t available on this account. Get in touch with the Instrument team. [Contact support]",
       ]
     `);
   });
@@ -465,7 +465,7 @@ describe("nextStep", () => {
       { notice: blocked("access-revoked", CONTACT), tier: "none" },
     ],
     [
-      "an outcome this build doesn't know",
+      "an outcome this build doesn’t know",
       {
         notice: blocked("seat-unassigned", {
           action: "ask-admin",
@@ -555,27 +555,27 @@ describe("nextStep", () => {
         "signed out, dictation: Sign in to use dictation. [Continue with Google→sign-in]",
         "free, spent, trial to start: Images are paused until tomorrow at 9:12 AM. Your free Instrument usage ran out. [Start free trial→start-trial]",
         "free, spent, a plan: Images are paused for now. Your free Instrument usage ran out. [Choose a plan→choose-plan]",
-        "on the trial, spent: Images are paused until tomorrow at 9:12 AM. Your free trial's usage ran out. [Choose a plan→choose-plan]",
-        "on a plan, spent, bigger plan: Images are paused until tomorrow at 9:12 AM. Your plan's usage ran out. [Upgrade→upgrade pro]",
-        "on the biggest plan, spent: Images are paused until tomorrow at 9:12 AM. Your plan's usage ran out. [Get in touch→contact]",
+        "on the trial, spent: Images are paused until tomorrow at 9:12 AM. Your free trial’s usage ran out. [Choose a plan→choose-plan]",
+        "on a plan, spent, bigger plan: Images are paused until tomorrow at 9:12 AM. Your plan’s usage ran out. [Upgrade→upgrade pro]",
+        "on the biggest plan, spent: Images are paused until tomorrow at 9:12 AM. Your plan’s usage ran out. [Get in touch→contact]",
         "no plan, trial to start: Start your free trial to make images. [Start free trial→start-trial]",
-        "no plan, trials paused, refused for it: Free trials aren't available right now. [Choose a plan→choose-plan]",
+        "no plan, trials paused, refused for it: Free trials aren’t available right now. [Choose a plan→choose-plan]",
         "no plan, trials paused, not refused for it: Choose a plan to make images. [Choose a plan→choose-plan]",
-        "no plan, a search: Choose a plan to use Instrument's web search. [Choose a plan→choose-plan]",
+        "no plan, a search: Choose a plan to use Instrument’s web search. [Choose a plan→choose-plan]",
         "trial ended: Your free trial has ended. [Choose a plan→choose-plan]",
-        "card failed: Your payment didn't go through. Update your card to keep going. [Update card→update-card]",
-        "access revoked: Instrument isn't available on this account. Get in touch with the Instrument team. [Contact support→contact]",
-        "an outcome this build doesn't know: You can't make images right now. [Ask your admin→website /team]",
+        "card failed: Your payment didn’t go through. Update your card to keep going. [Update card→update-card]",
+        "access revoked: Instrument isn’t available on this account. Get in touch with the Instrument team. [Contact support→contact]",
+        "an outcome this build doesn’t know: You can’t make images right now. [Ask your admin→website /team]",
         "an action with no page: Choose a plan to make images.",
         "usage back: Your usage limit has reset. [Continue→continue]",
-        "subscribed since: You're subscribed. [Continue→continue]",
+        "subscribed since: You’re subscribed. [Continue→continue]",
         "trial started since: Your free trial has started. [Continue→continue]",
         "card fixed since: Your payment went through. [Continue→continue]",
         "access back since: Instrument is available again. [Continue→continue]",
         "an image spent, before the account is read: Images are paused until tomorrow at 9:12 AM. [Start free trial→start-trial]",
-        "a search, free, spent: You've reached your free Instrument web search limit. It resets tomorrow at 9:12 AM. [Start free trial→start-trial]",
-        "dictation, free, spent: You've reached your free account's limit for now. It resets tomorrow at 9:12 AM. [Start free trial→start-trial]",
-        "a turn, another model to use: You've reached your plan's limit for now. It resets tomorrow at 9:12 AM. [Get in touch→contact] [Change model]",
+        "a search, free, spent: You’ve reached your free Instrument web search limit. It resets tomorrow at 9:12 AM. [Start free trial→start-trial]",
+        "dictation, free, spent: You’ve reached your free account’s limit for now. It resets tomorrow at 9:12 AM. [Start free trial→start-trial]",
+        "a turn, another model to use: You’ve reached your plan’s limit for now. It resets tomorrow at 9:12 AM. [Get in touch→contact] [Change model]",
         "a turn back, another model to use: Your usage limit has reset. [Continue→continue]",
       ]
     `);
@@ -635,15 +635,15 @@ describe("stopLineText", () => {
         "subscription-required trial-ended choose-plan: Stopped: your free trial has ended.",
         "subscription-required plan-required choose-plan: Stopped: Instrument needs a plan.",
         "subscription-required plan-required start-trial: Stopped: start your free trial to keep going.",
-        "subscription-required trials-unavailable choose-plan: Stopped: free trials aren't available right now.",
-        "subscription-required payment-failed update-card: Stopped: your payment didn't go through.",
-        "subscription-required access-revoked contact: Stopped: Instrument isn't available on this account.",
-        "usage-limit-exceeded limit-reached upgrade: Stopped: you've reached your plan's limit for now.",
+        "subscription-required trials-unavailable choose-plan: Stopped: free trials aren’t available right now.",
+        "subscription-required payment-failed update-card: Stopped: your payment didn’t go through.",
+        "subscription-required access-revoked contact: Stopped: Instrument isn’t available on this account.",
+        "usage-limit-exceeded limit-reached upgrade: Stopped: you’ve reached your plan’s limit for now.",
         "subscription-required trial-ended -: Stopped: your free trial has ended.",
         "subscription-required trial-available -: Stopped: start your free trial to keep going.",
-        "subscription-required trial-capacity -: Stopped: free trials aren't available right now.",
-        "subscription-required payment-failed -: Stopped: your payment didn't go through.",
-        "usage-limit-exceeded seat-spent -: Stopped: you've reached your plan's limit for now.",
+        "subscription-required trial-capacity -: Stopped: free trials aren’t available right now.",
+        "subscription-required payment-failed -: Stopped: your payment didn’t go through.",
+        "usage-limit-exceeded seat-spent -: Stopped: you’ve reached your plan’s limit for now.",
         "concurrency-limit - -: Stopped: too many of your tasks were running at once.",
         "meter-unavailable - -: no line",
       ]
@@ -671,7 +671,7 @@ describe("usageWarning", () => {
     const warning = usageWarning(onPlan([81, 93, 10]));
     expect(warning).toMatchObject({ kind: "window", period: "this week" });
     expect(warning && usageWarningText(warning, NOW)).toMatchInlineSnapshot(
-      `"You've used 93% of your plan for this week. It resets at 3:41 PM."`,
+      `"You’ve used 93% of your plan for this week. It resets at 3:41 PM."`,
     );
   });
 
@@ -800,7 +800,7 @@ describe("isNoteDismissed", () => {
       blocksOwnSend: true,
       dismissedAt: now - day,
       expected: false,
-      name: "a block of the person's own send",
+      name: "a block of the person’s own send",
     },
     {
       blocksOwnSend: false,

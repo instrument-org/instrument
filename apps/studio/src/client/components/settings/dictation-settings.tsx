@@ -107,14 +107,14 @@ function DictationChoices() {
   const setMicrophone = useMutation(
     rpcClient.dictation.setMicrophone.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't change the microphone", { cause: error });
+        toast.error("Couldn’t change the microphone", { cause: error });
       },
     }),
   );
   const setLanguage = useMutation(
     rpcClient.dictation.setLanguage.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't change the language", { cause: error });
+        toast.error("Couldn’t change the language", { cause: error });
       },
     }),
   );
@@ -122,7 +122,7 @@ function DictationChoices() {
   const setSounds = useMutation(
     rpcClient.dictation.setSounds.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't change dictation sounds", { cause: error });
+        toast.error("Couldn’t change dictation sounds", { cause: error });
       },
     }),
   );
@@ -159,7 +159,7 @@ function DictationChoices() {
             <Label htmlFor="dictation-microphone">Microphone</Label>
             <p className="text-xs text-muted-foreground">
               {resolved.missing && chosen
-                ? `“${microphoneName(chosen.label)}” isn't connected, so dictation uses the system default for now.`
+                ? `“${microphoneName(chosen.label)}” isn’t connected, so dictation uses the system default for now.`
                 : "Pick the microphone you dictate into."}
             </p>
           </div>
@@ -200,7 +200,7 @@ function DictationChoices() {
           <div className="min-w-0 space-y-0.5">
             <Label htmlFor="dictation-language">Language</Label>
             <p className="text-xs text-muted-foreground">
-              {APP_NAME} can work out which language you're speaking, or you can
+              {APP_NAME} can work out which language you’re speaking, or you can
               pick one.
             </p>
           </div>
@@ -290,7 +290,7 @@ function MicrophoneAccessCard({
       : "Turned off in Windows privacy settings.",
     "not-determined": "Needed for dictation.",
     reopen: `Reopen ${APP_NAME} to start using it.`,
-    restricted: `${thisComputer.charAt(0).toUpperCase()}${thisComputer.slice(1)} doesn't allow it.`,
+    restricted: `${thisComputer.charAt(0).toUpperCase()}${thisComputer.slice(1)} doesn’t allow it.`,
   }[state];
   const openSettingsButton = (
     <Button

@@ -62,7 +62,7 @@ export function MarkdownValueEditor({
       },
       (error: unknown) => {
         if (live) {
-          toast.error("Couldn't open the editor", { cause: error });
+          toast.error("Couldn’t open the editor", { cause: error });
         }
       },
     );

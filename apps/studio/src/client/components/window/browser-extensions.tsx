@@ -56,7 +56,7 @@ export function useExtensionActions() {
   const { mutate: remove } = useMutation(
     rpcClient.browserExtensions.remove.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't remove the extension", { cause: error });
+        toast.error("Couldn’t remove the extension", { cause: error });
       },
     }),
   );
@@ -65,8 +65,8 @@ export function useExtensionActions() {
       onError: (error, { enabled }) => {
         toast.error(
           enabled
-            ? "Couldn't turn on the extension"
-            : "Couldn't turn off the extension",
+            ? "Couldn’t turn on the extension"
+            : "Couldn’t turn off the extension",
           { cause: error },
         );
       },
@@ -75,7 +75,7 @@ export function useExtensionActions() {
   const { mutate: acceptUpdate } = useMutation(
     rpcClient.browserExtensions.acceptUpdate.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't update the extension", { cause: error });
+        toast.error("Couldn’t update the extension", { cause: error });
       },
     }),
   );
@@ -85,7 +85,7 @@ export function useExtensionActions() {
   const { mutate: openDesktopApp } = useMutation(
     rpcClient.browserExtensions.openDesktopApp.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't open the app", { cause: error });
+        toast.error("Couldn’t open the app", { cause: error });
       },
     }),
   );

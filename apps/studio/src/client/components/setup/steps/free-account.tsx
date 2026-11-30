@@ -34,7 +34,7 @@ const PERKS: {
   },
   {
     icon: <ImageIcon />,
-    line: "Make images in any chat with ChatGPT's image generation",
+    line: "Make images in any chat with ChatGPT’s image generation",
     tint: "bg-setup-perk-images text-setup-perk-images-ink",
     title: "Images",
   },
@@ -92,7 +92,7 @@ export function FreeAccountPage({
       align="center"
       fit={fit}
       footer={footer}
-      subtitle={`Sign in with Google for a few extras that work with any AI. It's free, and ${planName ? `it doesn't count against your ${planName} plan` : "it doesn't use your plan or your key"}.`}
+      subtitle={`Sign in with Google for a few extras that work with any AI. It’s free, and ${planName ? `it doesn’t count against your ${planName} plan` : "it doesn’t use your plan or your key"}.`}
       title={`Add a free ${APP_NAME} account`}
     >
       <div className="mt-7 flex max-w-full flex-wrap justify-center gap-1">

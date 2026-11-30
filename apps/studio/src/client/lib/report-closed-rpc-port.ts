@@ -14,7 +14,7 @@ export async function reportClosedRPCPort() {
   }
   sessionStorage.removeItem(CLOSED_PORT_TO_REPORT_KEY);
   const error = new Error(
-    "The window's RPC port closed under it; the window reloaded",
+    "The window’s RPC port closed under it; the window reloaded",
   );
   captureException(error);
   const preferences = await rpcClient.preferences.get.call({});

@@ -7,7 +7,7 @@
 export const billingScenarios = [
   {
     name: "fresh",
-    state: "a new user on the free plan who hasn't started a trial",
+    state: "a new user on the free plan who hasn’t started a trial",
   },
   { name: "trial", state: "partway through a free trial" },
   {
@@ -33,7 +33,7 @@ export const billingScenarios = [
   {
     name: "downgrade-pending",
     state:
-      "a Pro subscriber who chose to move down to Basic at the period's end",
+      "a Pro subscriber who chose to move down to Basic at the period’s end",
   },
   {
     name: "revoked",

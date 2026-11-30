@@ -88,7 +88,7 @@ function ClearActivityContent({
         since: sinceOf(range, Date.now()),
       }),
     onError: (error) => {
-      toast.error("Couldn't clear your history", { cause: error });
+      toast.error("Couldn’t clear your history", { cause: error });
     },
     onSuccess: () => {
       toast.success(activityClearedMessage({ ...picked, range }));

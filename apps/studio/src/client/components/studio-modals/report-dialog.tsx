@@ -151,7 +151,7 @@ function ReportDialogContent({
     onClose();
     toast.work({
       done: "Thanks! Report sent.",
-      failed: "Couldn't send your report",
+      failed: "Couldn’t send your report",
       onDone: request.onSent,
       run: async () => {
         await rpcClient.problems.send.call(report);
@@ -258,7 +258,7 @@ function ReportDialogContent({
 
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
-          Don't send
+          Don’t send
         </Button>
         <Button
           // Waits for dictated words, so the note goes with them.

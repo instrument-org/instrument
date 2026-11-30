@@ -62,8 +62,8 @@ describe("browsing data", () => {
     ).toMatchInlineSnapshot(`
       [
         "No sites have saved any yet.",
-        "You'll be signed out of most sites.",
-        "You'll be signed out of most sites.",
+        "You’ll be signed out of most sites.",
+        "You’ll be signed out of most sites.",
       ]
     `);
   });

@@ -212,14 +212,14 @@ function questionsFor(candidates: SettingsEntry[]) {
   const questions: Record<string, { instructions: string; type: "noul" }> = {
     [MEANINGFUL]: {
       instructions:
-        "Does the search in the state name a setting, feature, or thing someone could look for in an app's settings, rather than random keystrokes or filler?",
+        "Does the search in the state name a setting, feature, or thing someone could look for in an app’s settings, rather than random keystrokes or filler?",
       type: "noul",
     },
   };
   for (const [index, entry] of candidates.entries()) {
     const gist = entry.detail ? ` (${entry.detail})` : "";
     questions[String(index)] = {
-      instructions: `Is "${entry.title}"${gist} on the ${settingsTabTitle(entry.tab)} page of the app's settings what the search in the state is looking for?`,
+      instructions: `Is "${entry.title}"${gist} on the ${settingsTabTitle(entry.tab)} page of the app’s settings what the search in the state is looking for?`,
       type: "noul",
     };
   }

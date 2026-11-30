@@ -44,7 +44,7 @@ export async function copyFolderPath(hostPath: string) {
   try {
     await navigator.clipboard.writeText(hostPath);
   } catch (error) {
-    toast.error("Couldn't copy the path", { cause: error });
+    toast.error("Couldn’t copy the path", { cause: error });
   }
 }
 

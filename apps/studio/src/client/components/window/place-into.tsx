@@ -70,7 +70,7 @@ export function usePlaceInto({
         withdrawUndoOffer(undone.journalId);
       });
     } catch (error) {
-      fileActionFailed("Couldn't put that back", error);
+      fileActionFailed("Couldn’t put that back", error);
     }
     reread();
   };
@@ -88,7 +88,7 @@ export function usePlaceInto({
         ? sources.map((source) => keptInPlace(source.hostPath)).find(Boolean)
         : undefined;
     if (kept) {
-      keptInPlaceToast("Couldn't move that", kept);
+      keptInPlaceToast("Couldn’t move that", kept);
       return;
     }
     const paths = sources.map((source) => source.hostPath);
@@ -131,7 +131,7 @@ export function usePlaceInto({
       outcome = await askAndPlace();
     } catch (error) {
       fileActionFailed(
-        mode === "move" ? "Couldn't move that" : "Couldn't copy that",
+        mode === "move" ? "Couldn’t move that" : "Couldn’t copy that",
         error,
       );
       reread();
@@ -176,7 +176,7 @@ export function usePlaceInto({
                     inTrash: firstTrashed.inTrash,
                   })
                   .catch((error: unknown) => {
-                    toast.error("Couldn't show the Trash", { cause: error });
+                    toast.error("Couldn’t show the Trash", { cause: error });
                   });
               },
             }
@@ -223,7 +223,7 @@ export function usePlaceInto({
       protectionBlocked(protection);
     } else if (failure) {
       toast.error(
-        mode === "move" ? "Couldn't finish moving" : "Couldn't finish copying",
+        mode === "move" ? "Couldn’t finish moving" : "Couldn’t finish copying",
         { description: failure },
       );
     }

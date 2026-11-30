@@ -54,7 +54,7 @@ export async function copyCaptureText(name: string, kind: "agent" | "path") {
       kind === "agent" ? "Copied the capture for an agent" : "Copied the path",
     );
   } catch (error) {
-    toast.error("Couldn't copy the capture", { cause: error });
+    toast.error("Couldn’t copy the capture", { cause: error });
   }
 }
 
@@ -92,7 +92,7 @@ export async function trashCapture(name: string) {
     await rpcClient.captures.trash.call({ name });
   } catch (error) {
     setGone(false);
-    toast.error(`Couldn't move the capture to the ${osConventions().trash}`, {
+    toast.error(`Couldn’t move the capture to the ${osConventions().trash}`, {
       cause: error,
     });
     return;
@@ -122,7 +122,7 @@ export async function trashCapture(name: string) {
             capturesChanged();
           })
           .catch((error: unknown) => {
-            toast.error("Couldn't put the capture back", { cause: error });
+            toast.error("Couldn’t put the capture back", { cause: error });
           });
       },
     },

@@ -36,11 +36,11 @@ type WindowChange =
   | `group.${keyof GroupOwn}`;
 
 const FOLLOWING = {
-  not: "the window following what a page, a router or a chat did, not a person's action",
+  not: "the window following what a page, a router or a chat did, not a person’s action",
 } as const;
 
 const AGENTS_OWN = {
-  not: "where a task's pages or an agent's own land, which the agent asks for by opening them",
+  not: "where a task’s pages or an agent’s own land, which the agent asks for by opening them",
 } as const;
 
 /**
@@ -55,7 +55,7 @@ export const WINDOW_CHANGE_ANSWERS = {
   dropGroup: "closeGroup",
   fileTabWalked: FOLLOWING,
   focusSide: {
-    not: "the keyboard is the person's: an agent shows a tab and leaves the keyboard where it is",
+    not: "the keyboard is the person’s: an agent shows a tab and leaves the keyboard where it is",
   },
   handOverBeside: "handOver",
   joinSides: "joinSides",
@@ -104,11 +104,11 @@ export const WINDOW_CHANGE_ANSWERS = {
     not: "set as a group is made, from the project the sidebar is in; a person moves a chat to a project (chats.project), never a group",
   },
   "group.share": {
-    not: "how wide each side of a split is, which is the person's to drag",
+    not: "how wide each side of a split is, which is the person’s to drag",
   },
   "group.shownAt": FOLLOWING,
   "group.sidePanel": {
-    not: "the side panel open or closed, which is the person's to choose",
+    not: "the side panel open or closed, which is the person’s to choose",
   },
 
   "bookmark.add": "addBookmark",

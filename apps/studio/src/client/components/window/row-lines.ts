@@ -113,7 +113,7 @@ export function pageLines(
 ): RowLines {
   const site = siteOf(url);
   return load === "failed"
-    ? quiet(title, "Can't connect", "fail")
+    ? quiet(title, "Can’t connect", "fail")
     : quiet(title, site);
 }
 

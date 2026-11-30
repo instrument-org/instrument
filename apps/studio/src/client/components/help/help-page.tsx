@@ -511,7 +511,7 @@ function UpdateCard() {
             : "Your tabs come back after the restart."
       }
       icon={ArrowsClockwiseIcon}
-      link={{ label: "What's new", ...whatsNew }}
+      link={{ label: "What’s new", ...whatsNew }}
       title={
         version ? `${versionLabel(version)} is ready` : "An update is ready"
       }
@@ -533,7 +533,7 @@ function NoticeCard({ notice }: { notice: BellNotice }) {
   const dismiss = useMutation({
     mutationFn: () => rpcClient.notices.dismiss.call({ id: notice.id }),
     onError: (error) => {
-      toast.error("Couldn't dismiss it", { cause: error });
+      toast.error("Couldn’t dismiss it", { cause: error });
     },
   });
   const look = noticeLook(notice);
@@ -598,7 +598,7 @@ function ProblemCard({ problem }: { problem: PendingProblem }) {
     mutationFn: () =>
       rpcClient.problems.dismiss.call({ fingerprint: problem.fingerprint }),
     onError: (error) => {
-      toast.error("Couldn't dismiss it", { cause: error });
+      toast.error("Couldn’t dismiss it", { cause: error });
     },
   });
   const crashed = problem.kind === "crash";
@@ -627,7 +627,7 @@ function ProblemCard({ problem }: { problem: PendingProblem }) {
       title={
         crashed
           ? `${APP_NAME} quit unexpectedly`
-          : `${APP_NAME} didn't close properly`
+          : `${APP_NAME} didn’t close properly`
       }
       tone="danger"
     />
@@ -671,7 +671,7 @@ function TeamNews({ notice }: { notice: BellNotice }) {
   const dismiss = useMutation({
     mutationFn: () => rpcClient.notices.dismiss.call({ id: notice.id }),
     onError: (error) => {
-      toast.error("Couldn't dismiss it", { cause: error });
+      toast.error("Couldn’t dismiss it", { cause: error });
     },
   });
   const at = Date.parse(notice.publishedAt);
@@ -769,7 +769,7 @@ function WhatsNew() {
             See all ›
           </button>
         }
-        label="What's new"
+        label="What’s new"
       />
       <div className="grid gap-2.5 @2xl/app-content:grid-cols-3">
         {releases.map((release) => (

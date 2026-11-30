@@ -43,20 +43,20 @@ describe("describeDictationProblem", () => {
     );
     expect(notices).toMatchInlineSnapshot(`
       {
-        "capture-failed": "error: Couldn't start recording / Something went wrong with the microphone. Try again.",
-        "connection": "error: Couldn't reach Instrument / Your recording is safe. Check your connection, then try again. [retry]",
-        "microphone-busy": "error: Couldn't start recording / Another app is using the microphone. Close it, then try again.",
-        "microphone-refused": "error: Couldn't use the microphone / You can let Instrument use the microphone in System Settings. [open-settings]",
-        "microphone-reopen": "error: Couldn't use the microphone / Reopen Instrument to use the microphone. [reopen]",
-        "no-microphone": "error: Couldn't find a microphone / Plug one in, then try again.",
-        "nothing-heard": "info: Didn't quite catch that / There were no words in that recording. Try again.",
-        "rate-limited": "error: Couldn't transcribe that yet / Your recording is safe. Wait a moment, then try again. [retry]",
-        "rejected": "error: Couldn't transcribe that / Dictation couldn't use that recording. If you picked a language in Settings, try Auto-detect.",
-        "server": "error: Couldn't transcribe that / Something went wrong on the Instrument side. Your recording is safe, so you can try again. [retry]",
-        "signed-out": "error: Couldn't transcribe that / Your recording is safe, and it goes through once you log in to Instrument. [sign-in]",
-        "too-large": "error: Couldn't transcribe that / That recording is too long to send. Try a shorter one.",
-        "too-short": "info: Didn't quite catch that / Talk for a little longer before you press Stop.",
-        "unsupported-audio": "error: Couldn't transcribe that / Dictation couldn't read the audio in that recording. Try recording it again.",
+        "capture-failed": "error: Couldn’t start recording / Something went wrong with the microphone. Try again.",
+        "connection": "error: Couldn’t reach Instrument / Your recording is safe. Check your connection, then try again. [retry]",
+        "microphone-busy": "error: Couldn’t start recording / Another app is using the microphone. Close it, then try again.",
+        "microphone-refused": "error: Couldn’t use the microphone / You can let Instrument use the microphone in System Settings. [open-settings]",
+        "microphone-reopen": "error: Couldn’t use the microphone / Reopen Instrument to use the microphone. [reopen]",
+        "no-microphone": "error: Couldn’t find a microphone / Plug one in, then try again.",
+        "nothing-heard": "info: Didn’t quite catch that / There were no words in that recording. Try again.",
+        "rate-limited": "error: Couldn’t transcribe that yet / Your recording is safe. Wait a moment, then try again. [retry]",
+        "rejected": "error: Couldn’t transcribe that / Dictation couldn’t use that recording. If you picked a language in Settings, try Auto-detect.",
+        "server": "error: Couldn’t transcribe that / Something went wrong on the Instrument side. Your recording is safe, so you can try again. [retry]",
+        "signed-out": "error: Couldn’t transcribe that / Your recording is safe, and it goes through once you log in to Instrument. [sign-in]",
+        "too-large": "error: Couldn’t transcribe that / That recording is too long to send. Try a shorter one.",
+        "too-short": "info: Didn’t quite catch that / Talk for a little longer before you press Stop.",
+        "unsupported-audio": "error: Couldn’t transcribe that / Dictation couldn’t read the audio in that recording. Try recording it again.",
       }
     `);
   });
@@ -105,7 +105,7 @@ describe("billing refusals", () => {
 
   const cases: [string, DictationProblem, DictationBilling | undefined][] = [
     [
-      "upload over the plan's limit",
+      "upload over the plan’s limit",
       {
         kind: "billing-refused",
         refusal: {
@@ -178,9 +178,9 @@ describe("billing refusals", () => {
     );
     expect(notices).toMatchInlineSnapshot(`
       {
-        "stream refused for a failed payment": "Your payment didn't go through. / Update your card to keep going. [update-card: Update card]",
-        "take ended, billing silent": "You've reached your plan's limit for now. /  [upgrade: Upgrade]",
-        "upload over the plan's limit": "You've reached your plan's limit for now. / It resets soon. Your recording is safe, so you can send it later. [upgrade: Upgrade]",
+        "stream refused for a failed payment": "Your payment didn’t go through. / Update your card to keep going. [update-card: Update card]",
+        "take ended, billing silent": "You’ve reached your plan’s limit for now. /  [upgrade: Upgrade]",
+        "upload over the plan’s limit": "You’ve reached your plan’s limit for now. / It resets soon. Your recording is safe, so you can send it later. [upgrade: Upgrade]",
         "upload with a trial to start": "Start your free trial to use dictation. / Your recording is safe, so you can send it later. [start-trial: Start free trial]",
         "upload with no plan": "Choose a plan to use dictation. / Your recording is safe, so you can send it later. [choose-plan: Choose a plan]",
       }

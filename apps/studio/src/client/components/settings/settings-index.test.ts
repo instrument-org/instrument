@@ -73,7 +73,7 @@ describe("matchSettings", () => {
   });
 
   it("finds a button by its label", () => {
-    expect(titles("what's new")).toEqual(["What's new"]);
+    expect(titles("what’s new")).toEqual(["What’s new"]);
   });
 
   it("finds History's switch and rows by the words on them", () => {
@@ -185,7 +185,7 @@ describe("settingsTargetOf", () => {
         "release-notes": {
           "kind": "row",
           "mark": "version",
-          "path": "Settings › About › What's new",
+          "path": "Settings › About › What’s new",
           "tab": "About",
         },
         "text-size": {

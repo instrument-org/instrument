@@ -45,7 +45,7 @@ export function BranchFromReply({
       await onBranch();
       setOpen(false);
     } catch (error) {
-      toast.error("Couldn't branch the chat", { cause: error });
+      toast.error("Couldn’t branch the chat", { cause: error });
     }
     setBranching(false);
   };

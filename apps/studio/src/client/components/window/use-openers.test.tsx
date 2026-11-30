@@ -889,7 +889,7 @@ describe("an address no screen answers", () => {
     ["a page a later build removed", "/removed-page?from=older-build", {}],
     ["one asked for in a tab of its own", "/removed-page", { newTab: true }],
     [
-      "a task's address that names no session",
+      "a task’s address that names no session",
       "/tasks/not-a-session?chat=2026-10-01-roofer",
       {},
     ],
@@ -979,7 +979,7 @@ describe("a link to a tab group or a tab", () => {
       openLinkAddress("/window-tabs/tab_gone");
     });
     expect(spies.toast).toHaveBeenCalledWith("That tab is gone", {
-      description: "It was closed, and it's no longer in History.",
+      description: "It was closed, and it’s no longer in History.",
     });
   });
 });
@@ -1357,7 +1357,7 @@ describe("opening a bookmark folder's bookmarks together", () => {
     expect({
       app: rest,
       made,
-      opened: opened.map((line) => line.replace(id, "the app's tab")),
+      opened: opened.map((line) => line.replace(id, "the app’s tab")),
     }).toMatchInlineSnapshot(`
       {
         "app": {
@@ -1372,7 +1372,7 @@ describe("opening a bookmark folder's bookmarks together", () => {
         ],
         "opened": [
           "page https://a.example/ in group_new after nothing, up",
-          "page https://b.example/ in group_new after the app's tab",
+          "page https://b.example/ in group_new after the app’s tab",
         ],
       }
     `);

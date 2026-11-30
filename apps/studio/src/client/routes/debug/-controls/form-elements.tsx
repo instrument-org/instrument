@@ -98,7 +98,7 @@ export function FormElementsTab() {
       </Section>
 
       <Section
-        description="The browser's address bar. Its button shows when you point at the field or type in it."
+        description="The browser’s address bar. Its button shows when you point at the field or type in it."
         id="input-group"
         title="Input group"
       >

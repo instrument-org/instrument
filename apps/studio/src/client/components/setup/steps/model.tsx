@@ -220,7 +220,7 @@ export function MainModelList({
         </div>
       ) : models.length === 0 ? (
         <p className="w-140 max-w-full rounded-2xl border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
-          Your models haven't loaded yet. You can pick one later in the reply
+          Your models haven’t loaded yet. You can pick one later in the reply
           box.
         </p>
       ) : isShort ? (

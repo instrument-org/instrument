@@ -297,7 +297,7 @@ function serveGuest({
         ...input,
       });
     } catch (error) {
-      giveUp("Couldn't open this page to edit", error);
+      giveUp("Couldn’t open this page to edit", error);
       return;
     }
     generation = result.generation;
@@ -425,7 +425,7 @@ function serveGuest({
         // here shows one.
         if (message.kind === "error") {
           sendBack({ type: "editorFailed" });
-          giveUp("Couldn't start the editor", message.message);
+          giveUp("Couldn’t start the editor", message.message);
         }
         break;
       }

@@ -287,14 +287,14 @@ export function ChatConversation({
   const { isPending: isSending, mutate: sendMessage } = useMutation(
     createMessageOptions({
       onError: (error) => {
-        toast.error("Couldn't send your message", { cause: error });
+        toast.error("Couldn’t send your message", { cause: error });
       },
     }),
   );
   const { isPending: isRunningAgain, mutate: runAgain } = useMutation(
     rpcClient.workspace.session.run.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't try again", { cause: error });
+        toast.error("Couldn’t try again", { cause: error });
       },
     }),
   );
@@ -523,7 +523,7 @@ export function ChatConversation({
   const { isPending: isSendingEdit, mutate: sendEdit } = useMutation(
     createMessageOptions({
       onError: (error) => {
-        toast.error("Couldn't send your edit", { cause: error });
+        toast.error("Couldn’t send your edit", { cause: error });
       },
     }),
   );
@@ -608,7 +608,7 @@ export function ChatConversation({
 
   const handleRetry = (prompt: string) => {
     if (!selectedModelURI) {
-      toast.error("Couldn't try again", {
+      toast.error("Couldn’t try again", {
         action: { label: "Choose a model", onClick: chooseModel },
         description: "Choose a model first.",
       });
@@ -630,7 +630,7 @@ export function ChatConversation({
     options?: { ifIdle: boolean },
   ) => {
     if (!modelURI) {
-      toast.error("Couldn't try again", {
+      toast.error("Couldn’t try again", {
         action: { label: "Choose a model", onClick: chooseModel },
         description: "Choose a model first.",
       });
@@ -924,7 +924,7 @@ export function ChatConversation({
     suggestions?: SessionMessageDataPart.SuggestionsDataPart,
   ) => {
     if (!selectedModelURI) {
-      toast.error("Couldn't send your message", {
+      toast.error("Couldn’t send your message", {
         action: { label: "Choose a model", onClick: chooseModel },
         description: "Choose a model first.",
       });
@@ -952,7 +952,7 @@ export function ChatConversation({
       },
       (error: unknown) => {
         dropPending();
-        toast.error("Couldn't send your message", { cause: error });
+        toast.error("Couldn’t send your message", { cause: error });
       },
     );
   };
@@ -974,7 +974,7 @@ export function ChatConversation({
   const sendPicked = ({ files, picked }: PickedSend) =>
     new Promise<void>((resolve, reject) => {
       if (!selectedModelURI) {
-        toast.error("Couldn't send your message", {
+        toast.error("Couldn’t send your message", {
           action: { label: "Choose a model", onClick: chooseModel },
           description: "Choose a model first.",
         });
@@ -1229,7 +1229,7 @@ export function ChatConversation({
             if (draft) {
               promptInputRef.current?.restore(draft);
             }
-            toast.error("Couldn't send your message", { cause: error });
+            toast.error("Couldn’t send your message", { cause: error });
           },
         );
       }}
@@ -1345,7 +1345,7 @@ export function ChatConversation({
                     <Alert className="mt-4" variant="warning">
                       <AlertDescription className="flex flex-col gap-4">
                         <div className="font-semibold">
-                          Couldn't load the messages
+                          Couldn’t load the messages
                         </div>
                         <DeveloperCause cause={messageError} />
                         <div className="flex gap-2">

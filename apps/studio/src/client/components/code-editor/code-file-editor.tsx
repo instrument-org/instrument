@@ -85,7 +85,7 @@ export function CodeFileEditor({
   if (initial.error || !initial.data) {
     return (
       <div className="p-8 text-sm text-destructive">
-        {initial.error?.message ?? "Couldn't read the file"}
+        {initial.error?.message ?? "Couldn’t read the file"}
       </div>
     );
   }
@@ -194,7 +194,7 @@ function LiveCodeDocument({
         changedAt.current = change.at;
         onUpdated();
         if (change.overlapped) {
-          toast.message("Merged the agent's edit with yours", {
+          toast.message("Merged the agent’s edit with yours", {
             description:
               "You and the agent changed the same lines, and both edits were kept.",
           });
@@ -208,7 +208,7 @@ function LiveCodeDocument({
       onStatus: (next, detail) => {
         setStatus(next);
         if (next === "error") {
-          toast.error("Couldn't save your changes", { cause: detail });
+          toast.error("Couldn’t save your changes", { cause: detail });
         }
       },
       onUnsaveable: () => {

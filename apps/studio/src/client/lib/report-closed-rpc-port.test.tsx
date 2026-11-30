@@ -43,7 +43,7 @@ describe("reportClosedRPCPort", () => {
               "fingerprint": "error:f",
               "kind": "error",
               "surface": "window-error",
-              "title": "Error: The window's RPC port closed under it; the window reloaded",
+              "title": "Error: The window’s RPC port closed under it; the window reloaded",
             },
           },
         ],

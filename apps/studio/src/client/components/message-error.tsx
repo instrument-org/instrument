@@ -233,7 +233,7 @@ export function MessageError({
   const needsAutoRecovery =
     !!platformError && requiresAutoModelRecovery(message);
   const title = needsAutoRecovery
-    ? `${modelName ?? "This model"} isn't available`
+    ? `${modelName ?? "This model"} isn’t available`
     : summary;
   const body = needsAutoRecovery
     ? (modelRefusal(platformError.code, modelName) ??
@@ -518,7 +518,7 @@ function describePlatformRefusal(
   switch (platformError.code) {
     case "meter-unavailable": {
       return {
-        detail: `${APP_NAME} couldn't check your usage just now. Try again in a moment.`,
+        detail: `${APP_NAME} couldn’t check your usage just now. Try again in a moment.`,
         summary: "Usage check unavailable",
       };
     }
@@ -592,13 +592,13 @@ function modelRefusal(code: string | undefined, modelName: string | undefined) {
   const model = modelName ?? "this model";
   switch (code) {
     case "model-not-allowed": {
-      return `Your plan doesn't include ${model}.`;
+      return `Your plan doesn’t include ${model}.`;
     }
     case "model-not-found": {
-      return `${APP_NAME} doesn't offer ${model} anymore.`;
+      return `${APP_NAME} doesn’t offer ${model} anymore.`;
     }
     case "no-model-requested": {
-      return "This chat doesn't have a model chosen.";
+      return "This chat doesn’t have a model chosen.";
     }
     default: {
       return undefined;
@@ -863,12 +863,12 @@ function OnlineRetryNotice({ retry }: { retry: OnlineRetry }) {
       {retry === "offline" ? (
         <>
           <WifiSlashIcon className="size-3.5 shrink-0" />
-          {`You're offline. ${APP_NAME} will try again when you're back online.`}
+          {`You’re offline. ${APP_NAME} will try again when you’re back online.`}
         </>
       ) : (
         <>
           <Spinner className="size-3.5 shrink-0" delay={0} />
-          You're back online. Trying again.
+          You’re back online. Trying again.
         </>
       )}
     </div>

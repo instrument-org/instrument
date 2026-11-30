@@ -233,13 +233,13 @@ export const modelStatusScenarios = {
     models: [...listed, viaInstrument],
     modelURI: goneURI("claude-haiku-4.5", "removed-key"),
   },
-  "another computer's connection, one of the kind here": {
+  "another computer’s connection, one of the kind here": {
     connections: here,
     dismissedOffers: none,
     models: listed,
     modelURI: goneURI("claude-sonnet-5.5", "their-anthropic-key"),
   },
-  "another computer's connection, only another kind here": {
+  "another computer’s connection, only another kind here": {
     connections: here,
     dismissedOffers: none,
     models: listed,

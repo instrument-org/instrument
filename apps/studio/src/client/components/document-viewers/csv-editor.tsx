@@ -432,7 +432,7 @@ function LiveTable({
       onStatus: (saveStatus, detail) => {
         setStatus(saveStatus);
         if (saveStatus === "error") {
-          toast.error("Couldn't save your changes", { cause: detail });
+          toast.error("Couldn’t save your changes", { cause: detail });
         }
       },
     });

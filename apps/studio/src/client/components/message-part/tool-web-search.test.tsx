@@ -165,7 +165,7 @@ describe("ToolWebSearch refused for the plan", () => {
 
     expect(
       await screen.findByText(
-        /^You've reached your web search limit\. It resets /,
+        /^You’ve reached your web search limit\. It resets /,
       ),
     ).toBeDefined();
     expect(screen.getByRole("button", { name: "Choose a plan" })).toBeDefined();

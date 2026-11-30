@@ -93,7 +93,7 @@ function RouteComponent() {
         </StateSection>
         <StateSection title="Updates">
           <StateRow
-            description="Checks for an update, then pretends to download one until it's ready to install."
+            description="Checks for an update, then pretends to download one until it’s ready to install."
             id="update-downloading"
           >
             <StateButton
@@ -126,7 +126,7 @@ function RouteComponent() {
             />
           </StateRow>
           <StateRow
-            description="Shows the What's new card you get after an update installs."
+            description="Shows the What’s new card you get after an update installs."
             id="update-just-updated"
           >
             <StateButton
@@ -205,7 +205,7 @@ function RouteComponent() {
           {/* A state a dev run never reaches by itself: the prompt dev builds
             skip when an agent is running at quit. */}
           <StateRow
-            description="Asks before quitting while an agent is running, which dev builds usually skip. It turns off when you relaunch, and a rebuild while it's on waits for you to answer."
+            description="Asks before quitting while an agent is running, which dev builds usually skip. It turns off when you relaunch, and a rebuild while it’s on waits for you to answer."
             id="quit-prompt"
           >
             <Switch

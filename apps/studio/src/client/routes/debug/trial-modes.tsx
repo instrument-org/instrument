@@ -377,7 +377,7 @@ function ImageNoteSample({
                   resetsAt: new Date(Date.now() + 21 * 3_600_000).toISOString(),
                 },
               }),
-          prose("I couldn't make the image."),
+          prose("I couldn’t make the image."),
         ],
         Date.now() - 60_000,
       ).at(-1)?.messages ?? [],

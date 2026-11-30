@@ -112,7 +112,7 @@ export function LinkSurface({
               void navigator.clipboard
                 .writeText(file.path)
                 .catch((error: unknown) => {
-                  toast.error("Couldn't copy the path", { cause: error });
+                  toast.error("Couldn’t copy the path", { cause: error });
                 });
             },
           },

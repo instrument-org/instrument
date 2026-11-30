@@ -84,7 +84,7 @@ export function InstrumentLogInPage({
       fit="dialog"
       footer={<TermsFooter className="shrink-0 px-8 pt-3 pb-6" />}
       hero={<BrandMark className="size-16" />}
-      subtitle="Continue with Google to log in, or to make an account if you don't have one yet."
+      subtitle="Continue with Google to log in, or to make an account if you don’t have one yet."
       title={`Log in to ${APP_NAME}`}
     >
       <div className="mt-8">
@@ -227,7 +227,7 @@ function SeePlansPage({
         />
       }
       hero={<BrandMark className="size-16" />}
-      subtitle={`You're signed in. Choose a plan on the website to use ${APP_NAME}'s models.`}
+      subtitle={`You’re signed in. Choose a plan on the website to use ${APP_NAME}’s models.`}
       title="Choose a plan"
     >
       <div className="mt-8 flex flex-col items-center gap-y-2">

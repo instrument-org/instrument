@@ -314,7 +314,7 @@ describe("ModelPicker in a browser", () => {
             - text: Instrument models (has the chosen model)
           - button "Add a provider"
         - listbox "Suggestions":
-          - paragraph: Start your free trial to use Instrument's models.
+          - paragraph: Start your free trial to use Instrument’s models.
           - paragraph: Auto and Claude work as soon as it starts.
           - button "Start free trial""
       `);

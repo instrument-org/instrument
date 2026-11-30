@@ -166,7 +166,7 @@ export function ConnectAppCard({
         }),
       ),
     ).catch((error: unknown) => {
-      toast.error("Couldn't skip the rest", { cause: error });
+      toast.error("Couldn’t skip the rest", { cause: error });
     });
   };
 

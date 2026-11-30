@@ -55,7 +55,7 @@ export function useOpenInApp(target: OpenInAppTarget | undefined) {
   const openLink = useMutation(
     rpcClient.utils.openExternalLink.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't open the page", { cause: error });
+        toast.error("Couldn’t open the page", { cause: error });
       },
     }),
   );

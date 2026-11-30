@@ -104,14 +104,14 @@ export function restoreUnsentFeedback() {
   };
   store.set(feedbackDraftAtom, draft);
   keepUnsentFeedback(draft);
-  toast("Your feedback didn't finish sending.", {
+  toast("Your feedback didn’t finish sending.", {
     action: {
       label: "Open",
       onClick: () => {
         openReportDialog(request);
       },
     },
-    description: "It's waiting at the bottom of the window.",
+    description: "It’s waiting at the bottom of the window.",
   });
 }
 
@@ -140,11 +140,11 @@ export function pendingProblemReport(
     details: problem.details,
     dialogTitle: crashed
       ? `${APP_NAME} quit unexpectedly`
-      : `${APP_NAME} didn't close properly`,
+      : `${APP_NAME} didn’t close properly`,
     fingerprint: problem.fingerprint,
     intro: crashed
-      ? "It includes the crash, version numbers, recent errors and the end of the app's log. No chats are included."
-      : "It probably stopped responding and was quit. The report includes version numbers, recent errors and the end of the app's log. No chats are included.",
+      ? "It includes the crash, version numbers, recent errors and the end of the app’s log. No chats are included."
+      : "It probably stopped responding and was quit. The report includes version numbers, recent errors and the end of the app’s log. No chats are included.",
     events: problem.events ?? [],
     kind: problem.kind,
     noteLabel: "Comments",
@@ -169,7 +169,7 @@ export function errorReport({
     dialogTitle: "Send a report",
     error,
     intro:
-      "It includes the error, version numbers, recent errors and the app's log, which can name your files and chats.",
+      "It includes the error, version numbers, recent errors and the app’s log, which can name your files and chats.",
     kind: "error",
     noteLabel: "Comments",
     offerAlwaysSend: true,
@@ -193,7 +193,7 @@ export function conditionReport({
     condition,
     dialogTitle: "Send a report",
     focusNote: true,
-    intro: `It includes what ${APP_NAME} found, version numbers, recent errors and the app's log, which can name your files and chats.`,
+    intro: `It includes what ${APP_NAME} found, version numbers, recent errors and the app’s log, which can name your files and chats.`,
     kind: "error",
     noteLabel: "Comments",
     offerAlwaysSend: false,

@@ -66,7 +66,7 @@ export function AIProviderEditDialog({
       { id: config.id },
       {
         onError: () => {
-          setErrorMessage("Couldn't remove the provider");
+          setErrorMessage("Couldn’t remove the provider");
         },
         onSuccess: () => {
           onSuccess?.();
@@ -83,7 +83,7 @@ export function AIProviderEditDialog({
       },
       {
         onError: () => {
-          setErrorMessage("Couldn't save the provider");
+          setErrorMessage("Couldn’t save the provider");
         },
         onSuccess: () => {
           onSuccess?.();

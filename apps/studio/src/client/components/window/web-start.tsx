@@ -50,7 +50,7 @@ export function WebStart({
             label: UNDO_LABEL,
             onClick: () => {
               void setFrequentHidden(url, false).catch((error: unknown) => {
-                toast.error("Couldn't put the site back", { cause: error });
+                toast.error("Couldn’t put the site back", { cause: error });
               });
             },
           },
@@ -58,7 +58,7 @@ export function WebStart({
         });
       })
       .catch((error: unknown) => {
-        toast.error("Couldn't remove the site", { cause: error });
+        toast.error("Couldn’t remove the site", { cause: error });
       });
   };
   // A shortcut is an address the person chose, so opening one counts the

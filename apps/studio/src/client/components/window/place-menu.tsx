@@ -88,7 +88,7 @@ export function PlaceMenu({
               .call({ filepath: hostPath })
               .catch((error: unknown) => {
                 placeActionFailed(
-                  `Couldn't show it in ${osConventions().inFileManager}`,
+                  `Couldn’t show it in ${osConventions().inFileManager}`,
                   error,
                 );
               })
@@ -104,7 +104,7 @@ export function PlaceMenu({
           void rpcClient.files.copyToClipboard
             .call({ paths: [hostPath] })
             .catch((error: unknown) => {
-              placeActionFailed("Couldn't copy that", error);
+              placeActionFailed("Couldn’t copy that", error);
             })
         }
       >
@@ -116,7 +116,7 @@ export function PlaceMenu({
           void navigator.clipboard
             .writeText(hostPath)
             .catch((error: unknown) => {
-              placeActionFailed("Couldn't copy the path", error);
+              placeActionFailed("Couldn’t copy the path", error);
             })
         }
       >
@@ -195,7 +195,7 @@ export function usePlaceMenuProps() {
                 )
                   .call({ path: hostPath })
                   .catch(() => {
-                    toast.error("Couldn't change the sidebar");
+                    toast.error("Couldn’t change the sidebar");
                   }),
             },
           }

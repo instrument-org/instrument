@@ -17,7 +17,7 @@ export function useSetChatProject() {
     rpcClient.workspace.chats.setProject.mutationOptions<ChatRowPainting>({
       onError: (error, _input, painting) => {
         painting?.failed();
-        toast.error("Couldn't change the chat's project", { cause: error });
+        toast.error("Couldn’t change the chat’s project", { cause: error });
       },
       onMutate: (input) =>
         paintChatRow(queryClient, input.id, {

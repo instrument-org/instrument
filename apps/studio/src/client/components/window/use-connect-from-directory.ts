@@ -92,7 +92,7 @@ export function useConnectFromDirectory() {
       result: await rpcClient.apps.setUp.call({ slug: entry.slug }),
     }),
     onError: (error) => {
-      toast.error("Couldn't set up the app", { cause: error });
+      toast.error("Couldn’t set up the app", { cause: error });
     },
     onSuccess: ({ another, entry, result }) => {
       if (result.kind === "set-up") {

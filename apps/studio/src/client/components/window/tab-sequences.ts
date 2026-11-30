@@ -48,14 +48,14 @@ export const RULES = {
   closeKeepsUp: "Closing a tab that is not up changes nothing up",
   dragCancel: "Canceling a drag puts back what was up",
   frontComesUp: "What opens in front is up with the keyboard",
-  history: "A tab's history says where the tab is",
+  history: "A tab’s history says where the tab is",
   joinKeeps: "Joining two sides keeps every tab and what is up",
   kept: "Relaunching brings back the same layout",
   moveKeepsRest: "Moving a tab leaves the others in order",
   moveLands: "A moved tab lands on the side asked for",
   sameSides: "Opening a tab in a strip never makes or removes a side",
   openerBack: "Back from a link opened in front returns to its page",
-  pointers: "Each side's remembered tab is on that side",
+  pointers: "Each side’s remembered tab is on that side",
   reopenGroup: "Closing a group and reopening it restores its layout",
   reopenSide: "Closing a side and reopening it restores the layout",
   reopenTab: "Closing a tab and reopening it puts it back in its place",
@@ -308,12 +308,12 @@ export class Window {
       const besideTab = own.find((tab) => tab.id === beside);
       const layout = groupLayoutOf(this.state, group);
       if (active !== undefined && !activeTab) {
-        this.fail("pointers", `${group}'s tab up (${active}) is not in it`);
+        this.fail("pointers", `${group}’s tab up (${active}) is not in it`);
       }
       if (beside !== undefined && !besideTab) {
         this.fail(
           "pointers",
-          `${group}'s other tab up (${beside}) is not in it`,
+          `${group}’s other tab up (${beside}) is not in it`,
         );
       }
       if (beside !== undefined && layout.sides.length < 2) {
@@ -325,7 +325,7 @@ export class Window {
         layout.sides.length === 2 &&
         sideOf(activeTab) === sideOf(besideTab)
       ) {
-        this.fail("pointers", `${group}'s two tabs up are on one side`);
+        this.fail("pointers", `${group}’s two tabs up are on one side`);
       }
       if (
         own.some((tab) => sideOf(tab) === 1) &&
@@ -458,7 +458,7 @@ export class Window {
             openedBy: CHAT,
           });
           return {
-            label: `${name}'s reply hands over ${id}`,
+            label: `${name}’s reply hands over ${id}`,
             touched: [group],
           };
         }
@@ -475,7 +475,7 @@ export class Window {
         });
         if (action.t === "agentOpen") {
           return {
-            label: `${name}'s agent opens ${id}${action.shown ? " to show" : ""}`,
+            label: `${name}’s agent opens ${id}${action.shown ? " to show" : ""}`,
             touched: [group],
           };
         }
@@ -529,7 +529,7 @@ export class Window {
           "focused",
         );
         return {
-          label: `Press in ${group}'s ${side ? "right" : "left"} side`,
+          label: `Press in ${group}’s ${side ? "right" : "left"} side`,
           touched: [group],
         };
       }
@@ -579,7 +579,7 @@ export class Window {
         this.same("frontComesUp", now.sides[now.focused]?.up, name, "moved");
         this.settleGroups();
         return {
-          label: `Drag ${name} to ${group}'s ${side ? "right" : "left"} side${action.split ? ", splitting" : ""}, place ${String(action.at % 4)}`,
+          label: `Drag ${name} to ${group}’s ${side ? "right" : "left"} side${action.split ? ", splitting" : ""}, place ${String(action.at % 4)}`,
           touched: [from, group],
         };
       }
@@ -631,7 +631,7 @@ export class Window {
           },
           "reordered",
         );
-        return { label: `Reorder ${group}'s strip`, touched: [group] };
+        return { label: `Reorder ${group}’s strip`, touched: [group] };
       }
       case "join": {
         const group = this.group(action.g);
@@ -657,7 +657,7 @@ export class Window {
           },
           "joined",
         );
-        return { label: `Join ${group}'s sides`, touched: [group] };
+        return { label: `Join ${group}’s sides`, touched: [group] };
       }
       case "close":
       case "closeReopen": {
@@ -715,12 +715,12 @@ export class Window {
         );
         const which = side ? "right" : "left";
         if (action.t === "closeSide") {
-          return { label: `Close ${group}'s ${which} side`, touched: [group] };
+          return { label: `Close ${group}’s ${which} side`, touched: [group] };
         }
         this.reopen();
         this.same("reopenSide", this.seeOne(group), was, "side reopened");
         return {
-          label: `Close ${group}'s ${which} side, then reopen it`,
+          label: `Close ${group}’s ${which} side, then reopen it`,
           touched: [group],
         };
       }
@@ -880,7 +880,7 @@ export class Window {
           this.closedOne(group, was, name);
         }
         return {
-          label: `${name}'s page turns out to be a download`,
+          label: `${name}’s page turns out to be a download`,
           touched: [group],
         };
       }
@@ -995,14 +995,14 @@ export class Window {
       "moveKeepsRest",
       flat(this.seeOne(to)),
       flat(wasTo),
-      `${to}'s others`,
+      `${to}’s others`,
     );
     if (from !== to) {
       this.same(
         "moveKeepsRest",
         flat(this.seeOne(from)),
         flat(wasFrom),
-        `${from}'s others`,
+        `${from}’s others`,
       );
     }
     const now = this.seeOne(to).sides.flatMap((side) => side.tabs);

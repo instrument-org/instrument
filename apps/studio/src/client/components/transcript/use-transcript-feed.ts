@@ -58,7 +58,7 @@ export function transcriptFeedOptions(input: FeedInput | undefined) {
             }
             if (!feed) {
               throw new Error(
-                "The transcript's feed closed before it sent anything.",
+                "The transcript’s feed closed before it sent anything.",
               );
             }
             return feed;

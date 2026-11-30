@@ -33,7 +33,7 @@ const SEVERAL: ChooseQuestion[] = [
   {
     choices: [
       { description: "Where most of your customers are", label: "10 agents" },
-      { description: "Where Zendesk's tiers change", label: "25 agents" },
+      { description: "Where Zendesk’s tiers change", label: "25 agents" },
       { description: "Where volume discounts start", label: "50 agents" },
     ],
     header: "Team size",
@@ -117,7 +117,7 @@ const variants: {
   {
     props: {
       output: {
-        note: "Use list prices, not the promo ones on Intercom's page.",
+        note: "Use list prices, not the promo ones on Intercom’s page.",
         replies: [
           { picked: ["10 agents"] },
           { skipped: true },

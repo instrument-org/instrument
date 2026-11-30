@@ -463,7 +463,7 @@ export function useBookmarkRow() {
       void keep()
         .then(isLink ? openAddBookmark : addBookmark)
         .catch((error: unknown) => {
-          toast.error("Couldn't add to Bookmarks", { cause: error });
+          toast.error("Couldn’t add to Bookmarks", { cause: error });
         });
     },
   });
@@ -565,7 +565,7 @@ function useDestinationsFor(): (
           void copiedValue(target, copyable.value)
             .then((value) => navigator.clipboard.writeText(value))
             .catch((error: unknown) => {
-              toast.error(`Couldn't ${copyable.label.toLowerCase()}`, {
+              toast.error(`Couldn’t ${copyable.label.toLowerCase()}`, {
                 cause: error,
               });
             });
@@ -619,7 +619,7 @@ function useDestinationsFor(): (
               rpcClient.window.openLink
                 .call({ url })
                 .catch((error: unknown) => {
-                  toast.error("Couldn't open that link", { cause: error });
+                  toast.error("Couldn’t open that link", { cause: error });
                 });
               return;
             }

@@ -259,7 +259,7 @@ async function exportChat(id: ChatId) {
       ),
   );
   if (error) {
-    toast.error("Couldn't export the chat", { cause: error });
+    toast.error("Couldn’t export the chat", { cause: error });
     return;
   }
   if (saved.status === "saved") {
@@ -398,8 +398,8 @@ export function setArchived(
       painting.failed();
       toast.error(
         archived
-          ? "Couldn't archive the chat"
-          : "Couldn't move the chat to the inbox",
+          ? "Couldn’t archive the chat"
+          : "Couldn’t move the chat to the inbox",
         { cause: error },
       );
     },

@@ -407,7 +407,7 @@ export function useCommandMenuRows({
       label: "New Window",
       run: () => {
         void rpcClient.window.openNew.call().catch((error: unknown) => {
-          toast.error("Couldn't open a new window", { cause: error });
+          toast.error("Couldn’t open a new window", { cause: error });
         });
       },
     },
@@ -417,7 +417,7 @@ export function useCommandMenuRows({
       label: "Merge All Windows",
       run: () => {
         void rpcClient.window.mergeAll.call().catch((error: unknown) => {
-          toast.error("Couldn't merge the windows", { cause: error });
+          toast.error("Couldn’t merge the windows", { cause: error });
         });
       },
     },
@@ -586,7 +586,7 @@ export function useCommandMenuRows({
     {
       icon: <ScreenMark name="release-notes" />,
       id: "release-notes",
-      label: "What's new",
+      label: "What’s new",
       run: () => {
         openBuiltInPage(SCREENS["release-notes"].href);
       },

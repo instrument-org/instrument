@@ -115,7 +115,7 @@ export function AppFront({
   const openMacApp = useMutation(
     rpcClient.mac.openApp.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't open the app", { cause: error });
+        toast.error("Couldn’t open the app", { cause: error });
       },
     }),
   );

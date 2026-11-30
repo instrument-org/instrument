@@ -57,8 +57,8 @@ export function ChatCopyMenu({
                   rpcClient.utils.chatWorkFolderPath.call({ id }),
                 ),
               {
-                done: "Copied the work folder's path",
-                failed: "Couldn't copy the work folder's path",
+                done: "Copied the work folder’s path",
+                failed: "Couldn’t copy the work folder’s path",
               },
             );
           }}
@@ -70,7 +70,7 @@ export function ChatCopyMenu({
           onSelect={() => {
             void copying(() => rpcClient.chatLocation.forAgent.call({ id }), {
               done: "Copied for an agent",
-              failed: "Couldn't copy it for an agent",
+              failed: "Couldn’t copy it for an agent",
             });
           }}
         >
@@ -89,7 +89,7 @@ export function ChatCopyMenu({
                     }),
                   {
                     done: "Copied developer details",
-                    failed: "Couldn't copy developer details",
+                    failed: "Couldn’t copy developer details",
                   },
                 );
               }}

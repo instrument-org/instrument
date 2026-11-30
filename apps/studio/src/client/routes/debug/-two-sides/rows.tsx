@@ -42,7 +42,7 @@ const DRAFT: Draft = {
   createdAt: 0,
   id: "two-sides-draft",
   updatedAt: 0,
-  words: "Line up Intercom's seat prices against ours",
+  words: "Line up Intercom’s seat prices against ours",
 };
 const DRAFTS = [DRAFT];
 
@@ -63,7 +63,7 @@ const KINDS_CHATS: (Kind | "rule")[] = [
   },
   {
     label: "A chat at work",
-    note: "what it's doing now, in green",
+    note: "what it’s doing now, in green",
     tab: (id) => chat(id, "research"),
   },
   {
@@ -72,7 +72,7 @@ const KINDS_CHATS: (Kind | "rule")[] = [
     tab: (id) => chat(id, "renewals"),
   },
   {
-    label: "A reply you haven't read",
+    label: "A reply you haven’t read",
     note: "its title in bold, then the reply",
     tab: (id) => chat(id, "soc"),
   },
@@ -84,12 +84,12 @@ const KINDS_CHATS: (Kind | "rule")[] = [
   "rule",
   {
     label: "A web page",
-    note: "the page's title, then its site",
+    note: "the page’s title, then its site",
     tab: (id) => pricingSite(id, "zendesk"),
   },
   {
     label: "A web page loading",
-    note: "its favicon stays; the line says it's loading",
+    note: "its favicon stays; the line says it’s loading",
     load: "loading",
     tab: (id) => pricingSite(id, "freshdesk"),
   },
@@ -115,7 +115,7 @@ const KINDS_PLACES: (Kind | "rule")[] = [
   "rule",
   {
     label: "Settings",
-    note: "the part that's open",
+    note: "the part that’s open",
     tab: (id) => screen(id, "/settings/permissions"),
   },
   {
@@ -140,8 +140,8 @@ const KINDS_PLACES: (Kind | "rule")[] = [
   },
   { label: "Apps", note: "your apps", tab: (id) => screen(id, "/apps") },
   {
-    label: "An app's page",
-    note: "the app's icon and name, then its site",
+    label: "An app’s page",
+    note: "the app’s icon and name, then its site",
     tab: (id) => screen(id, "/apps/hubspot"),
   },
   "rule",
@@ -152,7 +152,7 @@ const KINDS_PLACES: (Kind | "rule")[] = [
   },
   {
     label: "New Tab with words typed",
-    note: "what you've typed so far",
+    note: "what you’ve typed so far",
     tab: (id) => screen(id, newChatHref(DRAFT.id)),
   },
 ];
@@ -366,7 +366,7 @@ function CloseSheet() {
     <Frame
       caption="Closing a group"
       height={400}
-      note="Under the pointer, one X at the row's end closes the whole group, with nothing asked. Reopen Closed Tab brings it back."
+      note="Under the pointer, one X at the row’s end closes the whole group, with nothing asked. Reopen Closed Tab brings it back."
       width={860}
     >
       <CastSources>
@@ -499,28 +499,28 @@ export function RowFrames() {
         <KindsSheet
           caption="Chats and web pages"
           height={640}
-          note="A chat's mark is always the bubble. Its state is in its words: green while it works, its title bold while it asks or has a reply, red when it stops."
+          note="A chat’s mark is always the bubble. Its state is in its words: green while it works, its title bold while it asks or has a reply, red when it stops."
           sheet={CHAT_SHEET}
           width={320}
         />
         <KindsSheet
           caption="Chats and web pages"
           height={640}
-          note="A chat's mark is always the bubble. Its state is in its words: green while it works, its title bold while it asks or has a reply, red when it stops."
+          note="A chat’s mark is always the bubble. Its state is in its words: green while it works, its title bold while it asks or has a reply, red when it stops."
           sheet={CHAT_SHEET}
           width={200}
         />
       </div>
       <div className="flex flex-wrap items-start gap-6">
         <KindsSheet
-          caption="Files, folders and Instrument's pages"
+          caption="Files, folders and Instrument’s pages"
           height={860}
           note="Every page keeps the mark its tab wears, and the second line says where it is or which part is open."
           sheet={PLACE_SHEET}
           width={320}
         />
         <KindsSheet
-          caption="Files, folders and Instrument's pages"
+          caption="Files, folders and Instrument’s pages"
           height={860}
           note="Every page keeps the mark its tab wears, and the second line says where it is or which part is open."
           sheet={PLACE_SHEET}

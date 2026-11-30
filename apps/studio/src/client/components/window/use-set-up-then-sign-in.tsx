@@ -61,7 +61,7 @@ export function useSetUpThenSignIn({
     rpcClient.apps.setUp.mutationOptions({
       onError: (error) => {
         stop();
-        toast.error(`Couldn't set up ${name}`, { cause: error });
+        toast.error(`Couldn’t set up ${name}`, { cause: error });
       },
       onSuccess: (result) => {
         if (result.kind === "agent") {

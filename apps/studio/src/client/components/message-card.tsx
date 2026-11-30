@@ -484,7 +484,7 @@ function PromptActions({
         sessionId: part.metadata.sessionId,
       });
     } catch (error) {
-      toast.error("Couldn't start the chat", { cause: error });
+      toast.error("Couldn’t start the chat", { cause: error });
       return;
     }
     if (started.sessionId) {

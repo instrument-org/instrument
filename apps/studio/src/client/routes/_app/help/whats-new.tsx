@@ -30,7 +30,7 @@ import { z } from "zod";
 export const Route = createFileRoute("/_app/help/whats-new")({
   component: RouteComponent,
   head: () => ({
-    meta: [{ title: "What's new" }],
+    meta: [{ title: "What’s new" }],
   }),
   staticData: { tabIcon: "file-text" },
   validateSearch: z.object({
@@ -108,7 +108,7 @@ function RouteComponent() {
         {/* Check for updates drops under the title when both don't fit. */}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-10">
           <h1 className="font-serif text-3xl leading-10 font-normal">
-            What's new
+            What’s new
           </h1>
           {staged === undefined && <CheckForUpdates />}
         </div>
@@ -432,7 +432,7 @@ function CheckForUpdates() {
     return (
       <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
         <CheckCircleIcon className="size-4 text-brand-text" />
-        You're on the newest version
+        You’re on the newest version
       </span>
     );
   }
@@ -484,7 +484,7 @@ function Unavailable({ onRetry }: { onRetry: () => void }) {
     <div className="flex flex-col items-center gap-3 rounded-xl bg-foreground/3 px-6 py-14 text-center">
       <WifiSlashIcon className="size-6 text-muted-foreground/60" />
       <p className="text-sm text-muted-foreground">
-        Couldn't load the release notes. Check your connection and try again.
+        Couldn’t load the release notes. Check your connection and try again.
       </p>
       <Button onClick={onRetry} size="sm" variant="outline">
         Try again

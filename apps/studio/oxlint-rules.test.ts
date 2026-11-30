@@ -554,3 +554,42 @@ new RuleTester({
     `fs.chmodSync(file, 0o444);`,
   ],
 });
+
+const apostropheRule = plugin.rules["curly-apostrophes"];
+if (!apostropheRule) {
+  throw new Error("The plugin has no studio/curly-apostrophes rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("curly-apostrophes", apostropheRule, {
+  invalid: [
+    {
+      code: `toast.error("Couldn't save");`,
+      errors: [{ messageId: "straight" }],
+      output: `toast.error("Couldn’t save");`,
+    },
+    {
+      code: `const line = 'the chat\\'s title';`,
+      errors: [{ messageId: "straight" }],
+      output: `const line = 'the chat’s title';`,
+    },
+    {
+      code: "const line = `${name} isn't here`;",
+      errors: [{ messageId: "straight" }],
+      output: "const line = `${name} isn’t here`;",
+    },
+    {
+      code: `const p = <p>You're all caught up</p>;`,
+      errors: [{ messageId: "straight" }],
+      output: `const p = <p>You’re all caught up</p>;`,
+    },
+  ],
+  valid: [
+    `toast.error("Couldn’t save");`,
+    `const q = "'quoted'";`,
+    `const shell = "echo 'hi'";`,
+    `const keys = { "it's": 1 };`,
+    `import x from "./it's";`,
+  ],
+});

@@ -214,7 +214,7 @@ function openNoticeLink(notice: BellNotice) {
   return rpcClient.utils.openExternalLink
     .call({ url: notice.action.url })
     .catch((error: unknown) => {
-      toast.error("Couldn't open that link", { cause: error });
+      toast.error("Couldn’t open that link", { cause: error });
     });
 }
 

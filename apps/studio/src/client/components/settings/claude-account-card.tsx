@@ -196,7 +196,7 @@ function describe(status: Status) {
     return "Connecting your Claude account.";
   }
   if (status.install?.state === "failed") {
-    return `Claude Code didn't install: ${status.install.failed}`;
+    return `Claude Code didn’t install: ${status.install.failed}`;
   }
   switch (status.kind) {
     case "signed-in": {
@@ -208,7 +208,7 @@ function describe(status: Status) {
     }
     case "signed-out": {
       return status.expired
-        ? "You're signed out."
+        ? "You’re signed out."
         : "Pay for a Claude plan? Use it here.";
     }
     case "not-a-plan": {
@@ -217,7 +217,7 @@ function describe(status: Status) {
     case "not-installed": {
       return status.canInstall
         ? "Pay for a Claude plan? Use it here."
-        : `Claude Code doesn't run on this computer, so ${APP_NAME} can't use a Claude subscription here.`;
+        : `Claude Code doesn’t run on this computer, so ${APP_NAME} can’t use a Claude subscription here.`;
     }
   }
 }
@@ -279,8 +279,8 @@ function PlanUsage() {
         <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
           <p>
             {usage.isError
-              ? "Couldn't read your subscription's usage from Claude Code."
-              : `Your Claude account's usage, including outside ${APP_NAME}.`}
+              ? "Couldn’t read your subscription’s usage from Claude Code."
+              : `Your Claude account’s usage, including outside ${APP_NAME}.`}
           </p>
           <div className="flex shrink-0 items-center gap-1">
             {usage.dataUpdatedAt > 0 && (

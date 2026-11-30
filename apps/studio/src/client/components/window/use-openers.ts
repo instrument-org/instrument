@@ -886,7 +886,7 @@ export function useOpeners({
     const entry = closedEntryOf(kind, id);
     if (entry === undefined) {
       toast(`That ${kind === "group" ? "tab group" : "tab"} is gone`, {
-        description: `It was closed, and it's no longer in History.`,
+        description: `It was closed, and it’s no longer in History.`,
       });
       return;
     }
@@ -1412,7 +1412,7 @@ export function useOpeners({
     if (action.kind === "adopt") {
       const id = StoreId.TabSchema.safeParse(action.tabId);
       if (chat === undefined || !id.success) {
-        return { error: "only a chat's page can be given a tab." };
+        return { error: "only a chat’s page can be given a tab." };
       }
       const place = agentPlaceOf(chat);
       if ("error" in place) {
@@ -1510,7 +1510,7 @@ export function useOpeners({
       const elsewhere = [group, anchor].find((each) => !listed.includes(each));
       if (elsewhere !== undefined) {
         return {
-          error: `the tab group ${elsewhere} is not in the sidebar of the window you work in, so it can't be placed from here.`,
+          error: `the tab group ${elsewhere} is not in the sidebar of the window you work in, so it can’t be placed from here.`,
         };
       }
       if (group === anchor) {

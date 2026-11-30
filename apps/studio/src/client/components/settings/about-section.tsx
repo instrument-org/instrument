@@ -80,7 +80,7 @@ export function About() {
   const openLicensesMutation = useMutation(
     rpcClient.utils.openThirdPartyLicenses.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't open the licenses", { cause: error });
+        toast.error("Couldn’t open the licenses", { cause: error });
       },
     }),
   );
@@ -150,7 +150,7 @@ export function About() {
         return (
           <div className="text-xs text-muted-foreground">
             {isLinux()
-              ? `Version ${version} is ready to install. Installing takes a few minutes, and ${APP_NAME} restarts when it's done.`
+              ? `Version ${version} is ready to install. Installing takes a few minutes, and ${APP_NAME} restarts when it’s done.`
               : `Version ${version} is ready to install. ${APP_NAME} restarts when you install it.`}
             {asksForPassword &&
               " Your computer will ask for your password first."}
@@ -316,7 +316,7 @@ export function About() {
               onContextMenu={releaseNotes.onContextMenu}
               variant="link"
             >
-              What's new
+              What’s new
             </Button>
           </div>
           <div className="shrink-0">{getActionButton()}</div>

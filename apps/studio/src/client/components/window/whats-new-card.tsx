@@ -103,7 +103,7 @@ export function WhatsNewCard() {
             }}
             type="button"
           >
-            See what's new
+            See what’s new
           </button>
         </div>
       </div>

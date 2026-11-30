@@ -367,7 +367,7 @@ export function SettingsPage({
               results
             ) : (
               <p className="px-2 py-1 text-sm text-muted-foreground">
-                Type a setting's name to find it.
+                Type a setting’s name to find it.
               </p>
             )}
           </div>

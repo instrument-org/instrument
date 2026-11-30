@@ -245,7 +245,7 @@ describe("a tab that can't be turned into its chat", () => {
     drafts?.startChat(id, { modelURI: MODEL, prompt: "Plan the trip" }, "gone");
     await waitFor(() => {
       expect(calls.warn).toHaveBeenCalledWith(
-        "Couldn't turn the tab into the chat",
+        "Couldn’t turn the tab into the chat",
         expect.objectContaining({ tab: "gone" }),
       );
     });

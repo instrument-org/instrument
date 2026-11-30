@@ -15,5 +15,5 @@ export function ToolAskPermission({
   if (part.state !== "output-available" || part.output.state !== "refused") {
     return null;
   }
-  return <StepSentence>This step didn't work.</StepSentence>;
+  return <StepSentence>This step didn’t work.</StepSentence>;
 }

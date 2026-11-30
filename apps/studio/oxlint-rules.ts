@@ -623,6 +623,58 @@ const noOsWords = defineRule({
   },
 });
 
+/** A straight apostrophe between letters, escaped or not, as in `can\'t`. */
+const straightApostrophe = /(?<=[A-Za-z}])\\?'(?=[A-Za-z])/g;
+
+/**
+ * The app's copy writes one apostrophe, the curly ’, in contractions and
+ * possessives alike ("Couldn’t", "the chat’s"). Text is checked as written in
+ * the source, so the fix keeps a literal's own quotes.
+ */
+const curlyApostrophes = defineRule({
+  create(context) {
+    const check = (node: ESTree.Node) => {
+      const written = context.sourceCode.getText(node);
+      if (written.match(straightApostrophe) === null) {
+        return;
+      }
+      context.report({
+        fix: (fixer) =>
+          fixer.replaceText(node, written.replaceAll(straightApostrophe, "’")),
+        messageId: "straight",
+        node,
+      });
+    };
+    return {
+      JSXText: check,
+      Literal(node) {
+        const parent = node.parent;
+        if (
+          typeof node.value !== "string" ||
+          parent?.type === "ImportDeclaration" ||
+          parent?.type === "ExportNamedDeclaration" ||
+          parent?.type === "ExportAllDeclaration" ||
+          parent?.type === "ImportExpression" ||
+          (parent?.type === "Property" && parent.key === node)
+        ) {
+          return;
+        }
+        check(node);
+      },
+      TemplateElement: check,
+    };
+  },
+  meta: {
+    fixable: "code",
+    messages: {
+      straight:
+        "Write the curly apostrophe ’ in text (Couldn’t, the chat’s), as the rest of the app does.",
+    },
+    schema: [],
+    type: "suggestion",
+  },
+});
+
 /** The modifier names a `||` chain reads, by the property it reads them through. */
 const modifiersRead = (node: ESTree.Expression): string[] => {
   if (node.type === "LogicalExpression" && node.operator === "||") {
@@ -1648,6 +1700,7 @@ export default definePlugin({
   meta: { name: "studio" },
   rules: {
     "bold-icons": boldIcons,
+    "curly-apostrophes": curlyApostrophes,
     "no-chmod-denial-on-windows": noChmodDenialOnWindows,
     "no-either-command-key": noEitherCommandKey,
     "no-loose-timers": noLooseTimers,

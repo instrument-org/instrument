@@ -92,7 +92,7 @@ function describeBillingRefusal(
         },
         now,
       )
-    : { title: "Couldn't transcribe that" };
+    : { title: "Couldn’t transcribe that" };
   const { action, title } = copy;
   const line = refusal ? copy.line : undefined;
   return {
@@ -123,7 +123,7 @@ export function describeDictationProblem(
       return {
         description: "Something went wrong with the microphone. Try again.",
         keepsRecording: false,
-        title: "Couldn't start recording",
+        title: "Couldn’t start recording",
         tone: "error",
       };
     }
@@ -133,7 +133,7 @@ export function describeDictationProblem(
         description:
           "Your recording is safe. Check your connection, then try again.",
         keepsRecording: true,
-        title: `Couldn't reach ${APP_NAME}`,
+        title: `Couldn’t reach ${APP_NAME}`,
         tone: "error",
       };
     }
@@ -142,16 +142,16 @@ export function describeDictationProblem(
         description:
           "Another app is using the microphone. Close it, then try again.",
         keepsRecording: false,
-        title: "Couldn't start recording",
+        title: "Couldn’t start recording",
         tone: "error",
       };
     }
     case "microphone-refused": {
       return os === "linux"
         ? {
-            description: `Your system isn't letting ${APP_NAME} use the microphone.`,
+            description: `Your system isn’t letting ${APP_NAME} use the microphone.`,
             keepsRecording: false,
-            title: "Couldn't use the microphone",
+            title: "Couldn’t use the microphone",
             tone: "error",
           }
         : {
@@ -162,7 +162,7 @@ export function describeDictationProblem(
                   `You can let ${APP_NAME} use the microphone in System Settings.`
                 : `You can let ${APP_NAME} use the microphone in Windows privacy settings.`,
             keepsRecording: false,
-            title: "Couldn't use the microphone",
+            title: "Couldn’t use the microphone",
             tone: "error",
           };
     }
@@ -171,7 +171,7 @@ export function describeDictationProblem(
         action: "reopen",
         description: `Reopen ${APP_NAME} to use the microphone.`,
         keepsRecording: false,
-        title: "Couldn't use the microphone",
+        title: "Couldn’t use the microphone",
         tone: "error",
       };
     }
@@ -179,7 +179,7 @@ export function describeDictationProblem(
       return {
         description: "Plug one in, then try again.",
         keepsRecording: false,
-        title: "Couldn't find a microphone",
+        title: "Couldn’t find a microphone",
         tone: "error",
       };
     }
@@ -187,7 +187,7 @@ export function describeDictationProblem(
       return {
         description: "There were no words in that recording. Try again.",
         keepsRecording: false,
-        title: "Didn't quite catch that",
+        title: "Didn’t quite catch that",
         tone: "info",
       };
     }
@@ -196,7 +196,7 @@ export function describeDictationProblem(
         action: "retry",
         description: "Your recording is safe. Wait a moment, then try again.",
         keepsRecording: true,
-        title: "Couldn't transcribe that yet",
+        title: "Couldn’t transcribe that yet",
         tone: "error",
       };
     }
@@ -205,16 +205,16 @@ export function describeDictationProblem(
         action: "retry",
         description: `Something went wrong on the ${APP_NAME} side. Your recording is safe, so you can try again.`,
         keepsRecording: true,
-        title: "Couldn't transcribe that",
+        title: "Couldn’t transcribe that",
         tone: "error",
       };
     }
     case "rejected": {
       return {
         description:
-          "Dictation couldn't use that recording. If you picked a language in Settings, try Auto-detect.",
+          "Dictation couldn’t use that recording. If you picked a language in Settings, try Auto-detect.",
         keepsRecording: false,
-        title: "Couldn't transcribe that",
+        title: "Couldn’t transcribe that",
         tone: "error",
       };
     }
@@ -223,7 +223,7 @@ export function describeDictationProblem(
         action: "sign-in",
         description: `Your recording is safe, and it goes through once you log in to ${APP_NAME}.`,
         keepsRecording: true,
-        title: "Couldn't transcribe that",
+        title: "Couldn’t transcribe that",
         tone: "error",
       };
     }
@@ -231,16 +231,16 @@ export function describeDictationProblem(
       return {
         description: "That recording is too long to send. Try a shorter one.",
         keepsRecording: false,
-        title: "Couldn't transcribe that",
+        title: "Couldn’t transcribe that",
         tone: "error",
       };
     }
     case "unsupported-audio": {
       return {
         description:
-          "Dictation couldn't read the audio in that recording. Try recording it again.",
+          "Dictation couldn’t read the audio in that recording. Try recording it again.",
         keepsRecording: false,
-        title: "Couldn't transcribe that",
+        title: "Couldn’t transcribe that",
         tone: "error",
       };
     }
@@ -248,7 +248,7 @@ export function describeDictationProblem(
       return {
         description: "Talk for a little longer before you press Stop.",
         keepsRecording: false,
-        title: "Didn't quite catch that",
+        title: "Didn’t quite catch that",
         tone: "info",
       };
     }

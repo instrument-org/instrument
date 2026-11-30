@@ -37,7 +37,7 @@ clientPort.addEventListener("close", () => {
   if (Date.now() - last <= RELOAD_SPACING_MS) {
     captureException(
       new Error(
-        "The window's RPC port closed again within a minute of a reload",
+        "The window’s RPC port closed again within a minute of a reload",
       ),
     );
     return;

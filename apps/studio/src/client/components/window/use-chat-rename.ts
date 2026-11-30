@@ -22,7 +22,7 @@ export function useChatRename(chat: Chat | undefined) {
     rpcClient.workspace.chats.rename.mutationOptions<ChatRowPainting>({
       onError: (error, _input, painting) => {
         painting?.failed();
-        toast.error("Couldn't rename the chat", { cause: error });
+        toast.error("Couldn’t rename the chat", { cause: error });
       },
       onMutate: (input) =>
         paintChatRow(queryClient, input.id, {
@@ -37,7 +37,7 @@ export function useChatRename(chat: Chat | undefined) {
   const retitle = useMutation(
     rpcClient.workspace.chats.retitle.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't rename the chat", { cause: error });
+        toast.error("Couldn’t rename the chat", { cause: error });
       },
     }),
   );

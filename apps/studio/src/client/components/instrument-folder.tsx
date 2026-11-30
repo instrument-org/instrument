@@ -192,7 +192,7 @@ function ShowButton({ path }: { path: string }) {
         void rpcClient.utils.openFolder
           .call({ folderPath: path })
           .catch((error: unknown) => {
-            toast.error("Couldn't show the folder", { cause: error });
+            toast.error("Couldn’t show the folder", { cause: error });
           });
       }}
       size="sm"

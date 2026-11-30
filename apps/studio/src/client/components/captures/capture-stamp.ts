@@ -101,7 +101,7 @@ async function stamped(capture: Capture, picture?: Promise<Blob>) {
       if (blob) {
         resolve(blob);
       } else {
-        reject(new Error("The picture couldn't be made"));
+        reject(new Error("The picture couldn’t be made"));
       }
     }, "image/png");
   });

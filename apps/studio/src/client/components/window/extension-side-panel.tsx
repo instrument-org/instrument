@@ -62,7 +62,7 @@ export function closeExtensionSidePanel(targetId: BrowserTargetId): void {
   void rpcClient.browserExtensions.closeSidePanel
     .call({ targetId })
     .catch((error: unknown) => {
-      toast.error("Couldn't close the side panel", { cause: error });
+      toast.error("Couldn’t close the side panel", { cause: error });
     });
 }
 

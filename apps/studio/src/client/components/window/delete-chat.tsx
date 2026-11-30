@@ -37,7 +37,7 @@ export async function deleteChat(
   try {
     trashed = await trashChat(queryClient, chat.id);
   } catch (error) {
-    toast.error("Couldn't delete the chat", {
+    toast.error("Couldn’t delete the chat", {
       cause: error,
       description:
         "Close anything using its folders, like an editor, a terminal or a server, and try again.",
@@ -74,6 +74,6 @@ async function putChatBack(id: ChatId, putBack: string[]) {
   try {
     await rpcClient.workspace.chats.putBack.call({ id, putBack });
   } catch (error) {
-    toast.error("Couldn't put the chat back", { cause: error });
+    toast.error("Couldn’t put the chat back", { cause: error });
   }
 }

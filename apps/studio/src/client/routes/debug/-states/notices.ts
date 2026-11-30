@@ -67,12 +67,12 @@ export const noticesStates = [
   },
   {
     id: "other-computer-same-kind",
-    label: "Another computer's connection, one of the kind here",
+    label: "Another computer’s connection, one of the kind here",
     tab: "model-notices",
   },
   {
     id: "other-computer-other-kind",
-    label: "Another computer's connection, only another kind here",
+    label: "Another computer’s connection, only another kind here",
     tab: "model-notices",
   },
   {

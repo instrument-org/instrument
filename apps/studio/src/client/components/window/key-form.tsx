@@ -38,7 +38,7 @@ export function KeyForm({
     rpcClient.apps.setCredential.mutationOptions({
       onError: (error) => {
         toast.error(
-          keys.length > 1 ? "Couldn't save the keys" : "Couldn't save the key",
+          keys.length > 1 ? "Couldn’t save the keys" : "Couldn’t save the key",
           { cause: error },
         );
       },

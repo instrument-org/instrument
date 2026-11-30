@@ -191,7 +191,7 @@ export function LostFolderPage({
                         pane: "FilesAndFolders",
                       })
                       .catch((error: unknown) => {
-                        toast.error("Couldn't open Settings", { cause: error });
+                        toast.error("Couldn’t open Settings", { cause: error });
                       });
                   },
                 }}

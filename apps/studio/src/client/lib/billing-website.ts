@@ -8,7 +8,7 @@ import { rpcClient, type RPCInput } from "@/client/rpc/client";
  */
 function openWebsite(input: RPCInput["billing"]["openWebsite"]) {
   rpcClient.billing.openWebsite.call(input).catch((error: unknown) => {
-    toast.error("Couldn't open the website", { cause: error });
+    toast.error("Couldn’t open the website", { cause: error });
   });
 }
 

@@ -50,7 +50,7 @@ export function useQuestionDock(chatId: ChatId) {
             left.delete(askId);
             return left;
           });
-          toast.error("Couldn't send your answer", {
+          toast.error("Couldn’t send your answer", {
             cause: error,
           });
         },

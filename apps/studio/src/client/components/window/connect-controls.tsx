@@ -134,7 +134,7 @@ export function ConnectControls({
   const startOAuth = useMutation(
     rpcClient.apps.startOAuth.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't start signing in", { cause: error });
+        toast.error("Couldn’t start signing in", { cause: error });
       },
     }),
   );
@@ -164,13 +164,13 @@ export function ConnectControls({
   const allow = useMutation(
     rpcClient.apps.allow.mutationOptions({
       onError: (error) => {
-        toast.error(`Couldn't start ${name}`, { cause: error });
+        toast.error(`Couldn’t start ${name}`, { cause: error });
       },
       onSuccess: (report) => {
         const failed = report.checks.find((check) => check.status === "fail");
         // A missing key is asked for next, in the same place.
         if (failed && failed.name !== "credential") {
-          toast.error(`Couldn't connect ${name}`, { cause: failed.detail });
+          toast.error(`Couldn’t connect ${name}`, { cause: failed.detail });
         }
       },
     }),

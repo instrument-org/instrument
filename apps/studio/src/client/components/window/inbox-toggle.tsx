@@ -155,7 +155,7 @@ function AppMenuButton() {
         void rpcClient.window.showAppMenu
           .call({ x: left, y: bottom })
           .catch((error: unknown) =>
-            toast.error("Couldn't open the menu", { cause: error }),
+            toast.error("Couldn’t open the menu", { cause: error }),
           );
       }}
       style={{

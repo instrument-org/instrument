@@ -348,8 +348,8 @@ function actionFor(
 const PURPOSE = {
   dictation: "use dictation",
   images: "make images",
-  models: `use ${APP_NAME}'s models`,
-  search: `use ${APP_NAME}'s web search`,
+  models: `use ${APP_NAME}’s models`,
+  search: `use ${APP_NAME}’s web search`,
 } satisfies Record<BlockedThing, string>;
 
 /** Everything `nextStep` decides from. */
@@ -398,7 +398,7 @@ export function nextStep(
           return {
             ...step,
             line: `Get in touch with the ${APP_NAME} team.`,
-            title: `${APP_NAME} isn't available on this account.`,
+            title: `${APP_NAME} isn’t available on this account.`,
           };
         }
         case "limit-reached": {
@@ -411,7 +411,7 @@ export function nextStep(
           return {
             ...step,
             line: "Update your card to keep going.",
-            title: "Your payment didn't go through.",
+            title: "Your payment didn’t go through.",
           };
         }
         case "plan-required": {
@@ -432,12 +432,12 @@ export function nextStep(
           return {
             ...step,
             title: notice.refused
-              ? "Free trials aren't available right now."
+              ? "Free trials aren’t available right now."
               : `Choose a plan to ${purpose}.`,
           };
         }
         default: {
-          return { ...step, title: `You can't ${purpose} right now.` };
+          return { ...step, title: `You can’t ${purpose} right now.` };
         }
       }
     }
@@ -471,7 +471,7 @@ const RESUMED = {
   "access-revoked": `${APP_NAME} is available again.`,
   "limit-reset": "Your usage limit has reset.",
   "payment-failed": "Your payment went through.",
-  subscribed: "You're subscribed.",
+  subscribed: "You’re subscribed.",
   "trial-started": "Your free trial has started.",
 } satisfies Record<
   Extract<BillingNotice, { kind: "resumed" }>["after"],
@@ -498,12 +498,12 @@ function limitWords(
       line: resets,
       title:
         tier === "free"
-          ? `You've reached your free ${APP_NAME} web search limit.`
+          ? `You’ve reached your free ${APP_NAME} web search limit.`
           : tier === "trial"
-            ? "You've reached your free trial's web search limit."
+            ? "You’ve reached your free trial’s web search limit."
             : tier === undefined
-              ? "You've reached your web search limit."
-              : "You've reached your plan's web search limit.",
+              ? "You’ve reached your web search limit."
+              : "You’ve reached your plan’s web search limit.",
     };
   }
   if (blocked === "images") {
@@ -516,8 +516,8 @@ function limitWords(
           tier === "free"
             ? `Your free ${APP_NAME} usage ran out.`
             : tier === "trial"
-              ? "Your free trial's usage ran out."
-              : "Your plan's usage ran out.",
+              ? "Your free trial’s usage ran out."
+              : "Your plan’s usage ran out.",
       }),
       title: `Images are paused ${until}.`,
     };
@@ -526,10 +526,10 @@ function limitWords(
     line: resets,
     title:
       tier === "free"
-        ? "You've reached your free account's limit for now."
+        ? "You’ve reached your free account’s limit for now."
         : tier === "trial"
-          ? "You've reached your free trial's limit for now."
-          : "You've reached your plan's limit for now.",
+          ? "You’ve reached your free trial’s limit for now."
+          : "You’ve reached your plan’s limit for now.",
   };
 }
 
@@ -575,10 +575,10 @@ export function stopLineText(refusal: BillingRefusal) {
   }
   switch (refusal.outcome ?? recordedOutcome(refusal.reason)) {
     case "access-revoked": {
-      return `Stopped: ${APP_NAME} isn't available on this account.`;
+      return `Stopped: ${APP_NAME} isn’t available on this account.`;
     }
     case "payment-failed": {
-      return "Stopped: your payment didn't go through.";
+      return "Stopped: your payment didn’t go through.";
     }
     case "plan-required": {
       return refusal.next?.action === "start-trial" ||
@@ -590,11 +590,11 @@ export function stopLineText(refusal: BillingRefusal) {
       return "Stopped: your free trial has ended.";
     }
     case "trials-unavailable": {
-      return "Stopped: free trials aren't available right now.";
+      return "Stopped: free trials aren’t available right now.";
     }
     default: {
       return refusal.code === "usage-limit-exceeded"
-        ? "Stopped: you've reached your plan's limit for now."
+        ? "Stopped: you’ve reached your plan’s limit for now."
         : `Stopped: ${APP_NAME} needs a plan.`;
     }
   }
@@ -696,7 +696,7 @@ export function usageWarningText(warning: UsageWarning, now: Date) {
   const resets = warning.resetsAt
     ? ` It resets ${describeWhen(warning.resetsAt, now)}.`
     : "";
-  return `You've used ${warning.percent}% of your plan for ${warning.period}.${resets}`;
+  return `You’ve used ${warning.percent}% of your plan for ${warning.period}.${resets}`;
 }
 
 /** A hosted feature `billing.status` reports on. */

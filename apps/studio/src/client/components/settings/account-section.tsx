@@ -74,7 +74,7 @@ function PlanAndLimits() {
           <Row
             {...settingAnchor("plan")}
             detail={error?.message ?? "Try again in a moment."}
-            title="Couldn't load your plan"
+            title="Couldn’t load your plan"
           >
             <Button
               onClick={() => {
@@ -123,7 +123,7 @@ function PlanGroup({ status }: { status: Status }) {
               {...settingAnchor("plan")}
               data-billing-row="access-revoked"
               detail={`Get in touch with the ${APP_NAME} team.`}
-              title={`${APP_NAME} isn't available on this account`}
+              title={`${APP_NAME} isn’t available on this account`}
             >
               <Button
                 onClick={() => {
@@ -175,8 +175,8 @@ function PlanGroup({ status }: { status: Status }) {
                 <WarningIcon className="size-4 shrink-0 text-warning-700 dark:text-warning-300" />
                 <p className="min-w-0 flex-1 text-sm">
                   {paymentFailed
-                    ? `Your payment didn't go through. ${APP_NAME}'s AI is paused until it does.`
-                    : "Your payment didn't go through. Update your card to keep your plan."}
+                    ? `Your payment didn’t go through. ${APP_NAME}’s AI is paused until it does.`
+                    : "Your payment didn’t go through. Update your card to keep your plan."}
                 </p>
                 <Button onClick={openAccount} size="sm">
                   Update card
@@ -259,7 +259,7 @@ function PlanGroup({ status }: { status: Status }) {
             >
               <WarningIcon className="size-4 shrink-0 text-warning-700 dark:text-warning-300" />
               <p className="min-w-0 flex-1 text-sm">
-                {`You've used your free ${listFeatures(freePause.features)} ${
+                {`You’ve used your free ${listFeatures(freePause.features)} ${
                   freePause.resetsAt
                     ? `until ${describeDate(freePause.resetsAt, now)}`
                     : "for now"
@@ -280,9 +280,9 @@ function PlanGroup({ status }: { status: Status }) {
                     offerTrial &&
                       trial &&
                       (trial.cardRequired
-                        ? `Your free trial gives you ${trial.days} days of ${APP_NAME}'s models.`
-                        : `Your free trial gives you ${trial.days} days of ${APP_NAME}'s models, with no card needed.`),
-                    `${APP_NAME}'s models need a plan. Your ChatGPT, Claude or Grok account, or your own key, works without one.`,
+                        ? `Your free trial gives you ${trial.days} days of ${APP_NAME}’s models.`
+                        : `Your free trial gives you ${trial.days} days of ${APP_NAME}’s models, with no card needed.`),
+                    `${APP_NAME}’s models need a plan. Your ChatGPT, Claude or Grok account, or your own key, works without one.`,
                   ]
                     .filter(Boolean)
                     .join(" ")
@@ -313,7 +313,7 @@ const FEATURE_WORDS = {
   decisions: "suggestions",
   dictation: "dictation",
   images: "images",
-  models: `${APP_NAME}'s models`,
+  models: `${APP_NAME}’s models`,
   search: "web search",
 } satisfies Record<HostedFeature, string>;
 
@@ -340,8 +340,8 @@ function UsageGroup({ status }: { status: Status }) {
           <Meter
             detail={
               endsAt
-                ? `Ends ${describeDay(endsAt)}, or when it's used up`
-                : "Ends when it's used up"
+                ? `Ends ${describeDay(endsAt)}, or when it’s used up`
+                : "Ends when it’s used up"
             }
             label="Free trial"
             percent={status.trial.percentUsed ?? 0}

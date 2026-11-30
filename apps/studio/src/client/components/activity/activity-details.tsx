@@ -72,7 +72,7 @@ function openLabel(action: ListedAction | undefined) {
       return "Show in Settings";
     }
     case "update": {
-      return "What's New";
+      return "What’s New";
     }
     case "app": {
       return "Open Apps";
@@ -417,7 +417,7 @@ function ActionDetails({ action, at }: { action: ListedAction; at: number }) {
             <FolderFact label="Folder" path={action.path} />
           )}
           <InfoRow label="Answer">
-            {action.did === "allowed" ? "Allowed" : "Didn't allow"}
+            {action.did === "allowed" ? "Allowed" : "Didn’t allow"}
           </InfoRow>
         </>,
         "Answered",

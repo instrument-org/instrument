@@ -219,7 +219,7 @@ export function updateCardOf({
   const label = versionLabel(to).replace(/^Version /, "");
   if (restarted) {
     return {
-      line: `You're on ${label} now.`,
+      line: `You’re on ${label} now.`,
       media: undefined,
       title: `${APP_NAME} restarted to finish updating`,
     };
@@ -252,12 +252,12 @@ export function updateCardOf({
           link: features[0].link,
         }),
       media: undefined,
-      title: `What's new in ${label}`,
+      title: `What’s new in ${label}`,
     };
   }
   const summary = between.find((release) => release.version === to)?.summary;
   return {
-    line: summary ?? `See what's changed since version ${from}.`,
+    line: summary ?? `See what’s changed since version ${from}.`,
     media: undefined,
     title: `Updated to ${label}`,
   };

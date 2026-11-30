@@ -135,17 +135,17 @@ function DiagnosticLog() {
   const saveLogMutation = useMutation(
     rpcClient.utils.saveDiagnosticLog.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't save the log", { cause: error });
+        toast.error("Couldn’t save the log", { cause: error });
       },
       onSuccess: ({ status }) => {
         switch (status) {
           case "failed": {
-            toast.error("Couldn't save the log");
+            toast.error("Couldn’t save the log");
 
             break;
           }
           case "no-log": {
-            toast.error("There's no log to save yet");
+            toast.error("There’s no log to save yet");
 
             break;
           }
@@ -303,7 +303,7 @@ function AutomaticErrorReports() {
   const setSendAutomatically = useMutation(
     rpcClient.problems.setSendAutomatically.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't change that setting", { cause: error });
+        toast.error("Couldn’t change that setting", { cause: error });
       },
     }),
   );
@@ -340,7 +340,7 @@ function FeedbackOffers() {
   const setOfferFeedback = useMutation(
     rpcClient.problems.setOfferFeedback.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't change that setting", { cause: error });
+        toast.error("Couldn’t change that setting", { cause: error });
       },
     }),
   );

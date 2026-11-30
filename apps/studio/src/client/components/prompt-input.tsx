@@ -712,7 +712,7 @@ export const PromptInput = ({
         ]);
       });
       reader.addEventListener("error", () => {
-        toast.error(`Couldn't attach “${file.name}”`, { cause: reader.error });
+        toast.error(`Couldn’t attach “${file.name}”`, { cause: reader.error });
       });
       reader.readAsDataURL(file);
     }
@@ -830,7 +830,7 @@ export const PromptInput = ({
       rpcClient.utils.showFolderPicker.call({}),
     );
     if (error) {
-      toast.error("Couldn't open the folder picker", { cause: error });
+      toast.error("Couldn’t open the folder picker", { cause: error });
       return;
     }
     if (!result) {

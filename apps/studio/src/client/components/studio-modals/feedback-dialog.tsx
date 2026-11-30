@@ -126,7 +126,7 @@ const TAGS: readonly {
   { label: "Bad result", placeholder: "What went wrong?", tag: "bad" },
   { label: "Bug", tag: "bug" },
   { label: "Too slow", placeholder: "What took too long?", tag: "slow" },
-  { label: "Idea", placeholder: "What's your idea?", tag: "idea" },
+  { label: "Idea", placeholder: "What’s your idea?", tag: "idea" },
   { label: "Other", tag: "other" },
 ];
 
@@ -137,7 +137,7 @@ function readDataUrl(file: Blob) {
       resolve(typeof reader.result === "string" ? reader.result : "");
     });
     reader.addEventListener("error", () => {
-      reject(reader.error ?? new Error("The image couldn't be read"));
+      reject(reader.error ?? new Error("The image couldn’t be read"));
     });
     reader.readAsDataURL(file);
   });
@@ -180,7 +180,7 @@ async function offerCaptures(already: number, captures: readonly Capture[]) {
     captures.map(async (capture) => {
       const response = await fetch(captureUrl(capture));
       if (!response.ok) {
-        throw new Error(`Couldn't read ${capture.name}`);
+        throw new Error(`Couldn’t read ${capture.name}`);
       }
       const blob = await response.blob();
       return {
@@ -238,7 +238,7 @@ function partsOf({
     ...writeups.map((writeup, index) => ({
       item: writeupItem(writeup, index),
       line: writeup.title,
-      title: `${APP_NAME}'s write-up`,
+      title: `${APP_NAME}’s write-up`,
     })),
     ...(chat
       ? [
@@ -264,7 +264,7 @@ function partsOf({
       ? [
           {
             item: described.diagnostics,
-            line: `${APP_NAME}'s version, ${yourComputer} and recent errors.`,
+            line: `${APP_NAME}’s version, ${yourComputer} and recent errors.`,
             title: "Diagnostics",
           },
         ]
@@ -495,7 +495,7 @@ export function FeedbackDialogContent({
     onClose();
     toast.work({
       done: "Thanks! Feedback sent.",
-      failed: "Couldn't send your feedback",
+      failed: "Couldn’t send your feedback",
       onDone: () => {
         setDraft((current) =>
           current?.request === request
@@ -535,7 +535,7 @@ export function FeedbackDialogContent({
   }, reviewed !== undefined);
 
   const problem = described.error
-    ? `Couldn't gather what goes with your feedback: ${described.error.message}`
+    ? `Couldn’t gather what goes with your feedback: ${described.error.message}`
     : undefined;
 
   // Waits for dictated words, so the note goes with them.
@@ -652,7 +652,7 @@ export function FeedbackDialogContent({
           <DialogBody className="mx-0 flex flex-col gap-5">
             <div className="flex shrink-0 flex-col gap-2">
               <p className="text-[13px] font-medium text-muted-foreground">
-                What's it about?
+                What’s it about?
               </p>
               <div className="flex flex-wrap gap-2">
                 {TAGS.map((each) => (

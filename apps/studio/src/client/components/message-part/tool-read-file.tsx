@@ -55,7 +55,7 @@ export function ToolReadFile({ part }: { part: ReadFilePart }) {
       );
     }
     case "does-not-exist": {
-      return <StepSentence>That file isn't there anymore.</StepSentence>;
+      return <StepSentence>That file isn’t there anymore.</StepSentence>;
     }
     case "exists": {
       return (

@@ -12,10 +12,10 @@ import { type LayoutTab } from "@instrument-org/workspace/client";
 
 /** Why an agent's open did nothing, for a chat with no tab in any open group. */
 export const NO_CHAT_TAB =
-  "the user closed this chat's tab, so nothing opened. Your pages open only in your chat's tab group, and it has one again once the user opens the chat.";
+  "the user closed this chat’s tab, so nothing opened. Your pages open only in your chat’s tab group, and it has one again once the user opens the chat.";
 
 /** Why an ask from outside any chat opened nothing. */
-export const NO_CHAT = "only a chat's agent opens tabs, so nothing opened.";
+export const NO_CHAT = "only a chat’s agent opens tabs, so nothing opened.";
 
 /**
  * The tab an agent's open goes beside: its chat's working tab
@@ -108,8 +108,8 @@ export function notAPageToRead(tab: LayoutTab): string {
     case "builtIn": {
       const link = instrumentLinkOf(tab.address);
       return link?.kind === "app"
-        ? `tab ${tab.id} is Instrument's page about the app ${link.name}, not the app itself, and has no text to read. Reach the app with \`instrument app tools ${link.name}\` and \`instrument app call ${link.name} <tool> '<json>'\`; \`instrument app guide ${link.name}\` is its guide.`
-        : `tab ${tab.id} is Instrument's own ${tab.title} page, which has no text to read; \`instrument window look\` shows it.`;
+        ? `tab ${tab.id} is Instrument’s page about the app ${link.name}, not the app itself, and has no text to read. Reach the app with \`instrument app tools ${link.name}\` and \`instrument app call ${link.name} <tool> '<json>'\`; \`instrument app guide ${link.name}\` is its guide.`
+        : `tab ${tab.id} is Instrument’s own ${tab.title} page, which has no text to read; \`instrument window look\` shows it.`;
     }
     case "chat": {
       return `tab ${tab.id} is a chat, which has no page to read.`;

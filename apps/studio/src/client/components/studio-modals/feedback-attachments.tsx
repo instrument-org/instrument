@@ -244,7 +244,7 @@ export function CapturePicker({
         <DialogBody className="mx-0 px-6">
           {captures.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              You don't have any captures yet.
+              You don’t have any captures yet.
             </p>
           ) : (
             <CapturesGrid

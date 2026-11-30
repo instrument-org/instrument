@@ -88,7 +88,7 @@ function answerableHere(ask: DockAsk): boolean {
 
 const onAnswerError = {
   onError: (error: Error) => {
-    toast.error("Couldn't send your answer", { cause: error });
+    toast.error("Couldn’t send your answer", { cause: error });
   },
 };
 

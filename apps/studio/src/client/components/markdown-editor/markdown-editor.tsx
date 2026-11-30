@@ -119,7 +119,7 @@ export function MarkdownEditor({
   if (initial.error || !initial.data) {
     return (
       <div className="p-8 text-sm text-destructive">
-        {initial.error?.message ?? "Couldn't read the file"}
+        {initial.error?.message ?? "Couldn’t read the file"}
       </div>
     );
   }
@@ -367,7 +367,7 @@ function LiveDocument({
       onStatus: (next, detail) => {
         setStatus(next);
         if (next === "error") {
-          toast.error("Couldn't save your changes", { cause: detail });
+          toast.error("Couldn’t save your changes", { cause: detail });
         }
       },
       renderFence: (language, content) => {
@@ -407,7 +407,7 @@ function LiveDocument({
       },
       (error: unknown) => {
         setStarting(false);
-        toast.error("Couldn't open the editor", { cause: error });
+        toast.error("Couldn’t open the editor", { cause: error });
       },
     );
     return () => {

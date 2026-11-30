@@ -105,7 +105,7 @@ describe("CatalogTile", () => {
     ["a connected one as signed in", ["connected"], "Signed in"],
     // A first run set Figma up, its test failed at once, and the tile still
     // read as connected.
-    ["a failed one as not connected", ["failed"], "Couldn't connect"],
+    ["a failed one as not connected", ["failed"], "Couldn’t connect"],
     ["several by how many", ["connected", "failed"], "2 accounts"],
     // Set up on another computer, whose sign-in stays there.
     [
@@ -308,7 +308,7 @@ describe("AppsHome on this computer", () => {
       .querySelector('img[src="icon://slack-app"]')
       ?.closest("button");
     if (!row) {
-      throw new Error("no row drawn with Slack's own icon");
+      throw new Error("no row drawn with Slack’s own icon");
     }
     fireEvent.click(row);
     expect(onOpenApp).toHaveBeenCalledWith("slack");

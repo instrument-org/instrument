@@ -131,7 +131,7 @@ describe("AddProviderSheet", () => {
   it("waits on a page of its own once back from the browser", () => {
     phases.chatgpt = "checking";
     renderWithProviders(sheet);
-    expect(screen.getByText("You're signed in to ChatGPT")).toBeTruthy();
+    expect(screen.getByText("You’re signed in to ChatGPT")).toBeTruthy();
     expect(screen.queryByText("Add an AI provider")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(cancel).toHaveBeenCalledTimes(1);

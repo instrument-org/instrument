@@ -68,7 +68,7 @@ export function ExtensionInstallModal() {
         .call({ allow, askId: state.askId })
         .catch((error: unknown) => {
           toast.error(
-            allow ? "Couldn't add the extension" : "Couldn't send your answer",
+            allow ? "Couldn’t add the extension" : "Couldn’t send your answer",
             { cause: error },
           );
         });
@@ -108,7 +108,7 @@ export function ExtensionInstallModal() {
                   <DialogDescription>
                     {content.lines.length > 0
                       ? "It will be able to:"
-                      : "It doesn't require any special permissions."}
+                      : "It doesn’t require any special permissions."}
                   </DialogDescription>
                 )}
                 {content.lines.length > 0 && (

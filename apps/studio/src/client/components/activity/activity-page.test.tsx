@@ -289,7 +289,7 @@ describe("ActivityPage", () => {
     data.set("preferences.live.get", { keepHistory: false });
     page();
     expect(
-      await screen.findByText("Instrument isn't keeping a history right now."),
+      await screen.findByText("Instrument isn’t keeping a history right now."),
     ).toBeTruthy();
   });
 

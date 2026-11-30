@@ -65,7 +65,7 @@ export function StripCaptures({ cellClass }: { cellClass: string }) {
                   void rpcClient.captures.show
                     .call({})
                     .catch((error: unknown) => {
-                      toast.error("Couldn't show the captures", {
+                      toast.error("Couldn’t show the captures", {
                         cause: error,
                       });
                     });

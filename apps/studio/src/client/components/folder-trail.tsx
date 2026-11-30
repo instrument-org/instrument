@@ -55,7 +55,7 @@ async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);
   } catch (error) {
-    toast.error("Couldn't copy the path", { cause: error });
+    toast.error("Couldn’t copy the path", { cause: error });
   }
 }
 

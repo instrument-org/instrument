@@ -50,7 +50,7 @@ function useMarkSignedIn(name: string) {
   return useMutation(
     rpcClient.apps.markWebSignedIn.mutationOptions({
       onError: (error) => {
-        toast.error(`Couldn't connect ${name}`, { cause: error });
+        toast.error(`Couldn’t connect ${name}`, { cause: error });
       },
     }),
   );

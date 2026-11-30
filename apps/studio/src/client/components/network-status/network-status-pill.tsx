@@ -36,8 +36,8 @@ function StatusIcon({ status }: { status: Shown }) {
 
 /** What setup's pill says: there is no app to fall back on yet, so offline asks to connect. */
 const SETUP_LABELS: Record<Shown, string> = {
-  offline: "You're offline. Connect to continue.",
-  "instrument-unreachable": "Can't reach Instrument",
+  offline: "You’re offline. Connect to continue.",
+  "instrument-unreachable": "Can’t reach Instrument",
 };
 
 /**
@@ -60,7 +60,7 @@ export function SetupNetworkStatusPill() {
 export function NetworkStatusIndicator({
   isSlim = false,
   labels = {
-    "instrument-unreachable": "Can't reach Instrument",
+    "instrument-unreachable": "Can’t reach Instrument",
     offline: "Offline",
   },
 }: {
@@ -103,20 +103,20 @@ export function NetworkStatusIndicator({
         {status === "offline" ? (
           <>
             <p className="text-sm font-semibold text-foreground">
-              You're offline
+              You’re offline
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Instrument can't reach AI providers until your computer is back
+              Instrument can’t reach AI providers until your computer is back
               online. Your local files and folders still work.
             </p>
           </>
         ) : (
           <>
             <p className="text-sm font-semibold text-foreground">
-              Can't reach Instrument models
+              Can’t reach Instrument models
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Chats on Instrument models, web search, and dictation aren't
+              Chats on Instrument models, web search, and dictation aren’t
               available right now.
             </p>
             {isDeveloperMode && (

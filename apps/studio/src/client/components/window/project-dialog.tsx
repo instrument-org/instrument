@@ -199,10 +199,10 @@ export function ProjectDialog(
 function nameProblem(name: string, otherNames: readonly string[]) {
   const trimmed = name.trim();
   if (NOT_IN_A_FOLDER_NAME.test(trimmed)) {
-    return `A project name can't contain any of: < > : " / \\ | ? *`;
+    return `A project name can’t contain any of: < > : " / \\ | ? *`;
   }
   if (trimmed.startsWith(".") || trimmed.endsWith(".")) {
-    return "A project name can't start or end with a period";
+    return "A project name can’t start or end with a period";
   }
   const taken = otherNames.find(
     (other) => other.toLowerCase() === trimmed.toLowerCase(),
@@ -241,7 +241,7 @@ function ProjectFolders({
     const picked = await rpcClient.utils.showFolderPicker
       .call({ buttonLabel: "Add" })
       .catch((error: unknown) => {
-        toast.error("Couldn't open the folder picker", { cause: error });
+        toast.error("Couldn’t open the folder picker", { cause: error });
         return null;
       });
     if (picked && !folders.some((folder) => folder.path === picked.path)) {

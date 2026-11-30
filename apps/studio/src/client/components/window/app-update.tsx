@@ -84,7 +84,7 @@ export function AppUpdateControls({
   const { ended, opensIn } = update;
   const { fix } = useFixConnection({
     ask: (app) =>
-      `Updating ${app} to sign in directly didn't work${ended?.error ? ` (${ended.error})` : ""}. It still works in a tab. Look for another way to update it.`,
+      `Updating ${app} to sign in directly didn’t work${ended?.error ? ` (${ended.error})` : ""}. It still works in a tab. Look for another way to update it.`,
     name,
     slug,
     updatedAt: ended?.at,
@@ -92,7 +92,7 @@ export function AppUpdateControls({
   const startUpdate = useMutation(
     rpcClient.apps.startUpdate.mutationOptions({
       onError: (error) => {
-        toast.error(`Couldn't update ${name}`, { cause: error });
+        toast.error(`Couldn’t update ${name}`, { cause: error });
       },
       onSettled: () => {
         setIsOpen(false);

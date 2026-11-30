@@ -269,7 +269,7 @@ export function ChatGPTAccountCard() {
 function describe(account: Account, off: boolean) {
   return `${account.label}${
     account.state === "plan-disabled"
-      ? ` · ${APP_NAME} isn't allowed to use this plan yet`
+      ? ` · ${APP_NAME} isn’t allowed to use this plan yet`
       : account.state === "signed-out"
         ? " · Signed out"
         : off

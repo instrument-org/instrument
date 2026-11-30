@@ -68,19 +68,19 @@ it("goes up from a disk mounted in a folder to the computer", () => {
 it("says why ⌘Z cannot put something back, outside developer mode", () => {
   setToastDeveloperMode(false);
   fileActionFailed(
-    "Couldn't undo that",
+    "Couldn’t undo that",
     new ORPCError("CANNOT_UNDO", {
       message:
-        "Instrument couldn't find “notes.txt” in the Trash. You can put it back from there in Finder.",
+        "Instrument couldn’t find “notes.txt” in the Trash. You can put it back from there in Finder.",
     }),
   );
   expect(shown).toEqual([
     {
       data: expect.objectContaining({
         description:
-          "Instrument couldn't find “notes.txt” in the Trash. You can put it back from there in Finder.",
+          "Instrument couldn’t find “notes.txt” in the Trash. You can put it back from there in Finder.",
       }),
-      title: "Couldn't undo that",
+      title: "Couldn’t undo that",
     },
   ]);
 });
@@ -93,7 +93,7 @@ it("says nothing when ⌘Z has nothing to undo, and why when an undo fails", () 
   );
   expect(shown).toEqual([]);
   undoFailed(new ORPCError("CANNOT_UNDO", { message: "It is gone." }));
-  expect(shown.map((each) => each.title)).toEqual(["Couldn't undo that"]);
+  expect(shown.map((each) => each.title)).toEqual(["Couldn’t undo that"]);
 });
 
 // The Finder's Copy leaves each file on an item of its own, which the page's

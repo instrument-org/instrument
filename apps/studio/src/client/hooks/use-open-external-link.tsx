@@ -20,7 +20,7 @@ export function useOpenExternalLink() {
           () => true,
           () => false,
         );
-        toast.error("Couldn't open the link in your browser", {
+        toast.error("Couldn’t open the link in your browser", {
           cause: error,
           description: copied
             ? "The link is copied, so you can paste it into your browser."

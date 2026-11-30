@@ -47,7 +47,7 @@ export function RatingCard({
   const settle = useMutation(
     rpcClient.workspace.chats.settleRatingCard.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't update the card", { cause: error });
+        toast.error("Couldn’t update the card", { cause: error });
       },
     }),
   );

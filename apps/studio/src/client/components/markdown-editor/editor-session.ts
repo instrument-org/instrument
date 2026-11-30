@@ -265,7 +265,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
     } catch (error) {
       options.onStatus(
         "error",
-        `Couldn't read the new file (${error instanceof Error ? error.message : "unknown"})`,
+        `Couldn’t read the new file (${error instanceof Error ? error.message : "unknown"})`,
       );
       return;
     } finally {

@@ -19,7 +19,7 @@ const fixesAskedAtom = atom<ReadonlyMap<string, number | undefined>>(new Map());
 const STARTS_WITHIN_MS = 5000;
 
 const askAnotherWay = (app: string) =>
-  `${app} didn't connect. Look for another way to connect it.`;
+  `${app} didn’t connect. Look for another way to connect it.`;
 
 /**
  * Asks Instrument for another way to connect an app: inside a chat the line

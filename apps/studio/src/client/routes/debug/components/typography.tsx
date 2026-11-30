@@ -64,7 +64,7 @@ const SECTION_LABELS = [
   "- Pull the account-level export\n- Split North by cohort\n- Re-run the chart script",
   "**After a list**",
   "A completed list already reads as a block, so this boundary is set a step tighter than the one above it.",
-  "**Priority:** an ordinary sentence that opens with a bold lead-in, which is not a section label and keeps a paragraph's own rhythm.",
+  "**Priority:** an ordinary sentence that opens with a bold lead-in, which is not a section label and keeps a paragraph’s own rhythm.",
 ].join("\n\n");
 
 const LISTS = [
@@ -131,7 +131,7 @@ function RouteComponent() {
         </p>
 
         <Specimen
-          note="An assistant turn's own size over SessionMarkdown's base, at roughly 95 characters a line."
+          note="An assistant turn’s own size over SessionMarkdown’s base, at roughly 95 characters a line."
           title="Transcript prose"
         >
           <TranscriptProse markdown={PROSE} />
@@ -145,7 +145,7 @@ function RouteComponent() {
         </Specimen>
 
         <Specimen
-          note="The same document without prose-session, the way a skill's instructions are set: serif headings, larger and editorial, over sans body text."
+          note="The same document without prose-session, the way a skill’s instructions are set: serif headings, larger and editorial, over sans body text."
           title="Headings, editorial"
         >
           <Prose className="w-full" headings="document" size="sm">
@@ -177,7 +177,7 @@ function RouteComponent() {
         </Specimen>
 
         <Specimen
-          note="The panel a thought is drawn in caps itself at 176px and fades at both edges, so its rhythm is deliberately tighter than a transcript's. The box is small here because it is small in the product."
+          note="The panel a thought is drawn in caps itself at 176px and fades at both edges, so its rhythm is deliberately tighter than a transcript’s. The box is small here because it is small in the product."
           title="A thought"
         >
           <div className="max-h-44 w-full overflow-y-auto scroll-fade-y">

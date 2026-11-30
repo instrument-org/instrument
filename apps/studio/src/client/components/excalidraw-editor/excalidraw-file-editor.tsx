@@ -102,7 +102,7 @@ function LiveCanvas({
       onExternalChange: ({ conflicts }) => {
         onUpdated();
         if (conflicts > 0) {
-          toast.message("Merged the agent's edit with yours", {
+          toast.message("Merged the agent’s edit with yours", {
             description:
               "You and the agent changed the same shapes, and your changes were kept.",
           });
@@ -111,7 +111,7 @@ function LiveCanvas({
       onStatus: (next, detail) => {
         setStatus(next);
         if (next === "error") {
-          toast.error("Couldn't save your changes", { cause: detail });
+          toast.error("Couldn’t save your changes", { cause: detail });
         }
       },
     });

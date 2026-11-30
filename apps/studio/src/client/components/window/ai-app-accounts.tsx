@@ -109,7 +109,7 @@ export function DisconnectSite({ name, slug }: { name: string; slug: string }) {
   const disconnect = useMutation(
     rpcClient.apps.disconnect.mutationOptions({
       onError: (error) => {
-        toast.error(`Couldn't disconnect ${name}`, { cause: error });
+        toast.error(`Couldn’t disconnect ${name}`, { cause: error });
       },
     }),
   );
@@ -193,7 +193,7 @@ function usePlanAccounts(provider: PlanProvider): PlanAccount[] | undefined {
           account.label,
           account.state === "signed-out" && "Signed out",
           account.state === "plan-disabled" &&
-            `${APP_NAME} isn't allowed to use this plan yet`,
+            `${APP_NAME} isn’t allowed to use this plan yet`,
         ),
       }));
     }
@@ -263,7 +263,7 @@ function usePlan({
   const signOut = ({ id }: PlanAccount) => {
     const failed = {
       onError: (error: Error) => {
-        toast.error(`Couldn't sign out of ${name}`, { cause: error });
+        toast.error(`Couldn’t sign out of ${name}`, { cause: error });
       },
     };
     switch (provider) {
@@ -385,7 +385,7 @@ function usePlan({
           end={isImpossible ? undefined : buttonFor()}
           line={
             isImpossible
-              ? `Claude Code doesn't run on this computer, so ${APP_NAME} can't use a Claude subscription here.`
+              ? `Claude Code doesn’t run on this computer, so ${APP_NAME} can’t use a Claude subscription here.`
               : isWaitingOn()
                 ? waitingWords
                 : (answer ??

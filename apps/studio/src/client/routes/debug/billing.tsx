@@ -130,7 +130,7 @@ function RouteComponent() {
           <ErrorLine error={status.error} />
           {hasToken.data === false && (
             <p className="text-muted-foreground">
-              You're signed out, so there's no status to show.
+              You’re signed out, so there’s no status to show.
             </p>
           )}
           {status.data && (

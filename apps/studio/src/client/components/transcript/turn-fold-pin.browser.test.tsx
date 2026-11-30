@@ -129,9 +129,9 @@ it.each([
     id: "narrated-browsing",
     isWhole: false,
   },
-  { answer: /^It's saved/, id: "card-between-activities", isWhole: false },
+  { answer: /^It’s saved/, id: "card-between-activities", isWhole: false },
   // The answer and the turn's end in one render, as a replay at speed has them.
-  { answer: /^It's saved/, id: "card-between-activities", isWhole: true },
+  { answer: /^It’s saved/, id: "card-between-activities", isWhole: true },
 ])(
   "keeps the answer of $id where it is on screen as the turn folds (whole: $isWhole)",
   async ({ answer, id, isWhole }) => {

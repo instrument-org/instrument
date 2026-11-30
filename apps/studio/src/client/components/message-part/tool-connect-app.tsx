@@ -121,7 +121,7 @@ function RemoteSignInCard({
   const decline = useMutation(
     rpcClient.workspace.chats.declineSignIn.mutationOptions({
       onError: (error: Error) => {
-        toast.error("Couldn't send your answer", { cause: error });
+        toast.error("Couldn’t send your answer", { cause: error });
       },
     }),
   );

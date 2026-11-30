@@ -37,7 +37,7 @@ const OPEN_LINK = {
   // A screen a reply named opens at its own address.
   namedScreen: (name) => {
     if (!isScreenName(name)) {
-      toast(`This version of ${APP_NAME} doesn't have that screen`);
+      toast(`This version of ${APP_NAME} doesn’t have that screen`);
       return undefined;
     }
     if (name === "chats") {

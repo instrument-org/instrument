@@ -407,7 +407,7 @@ export function noticeFor(status: ModelStatus): ModelNotice | null {
         secondary: switchOrChoose(status),
         detail: status.message,
         dismissible: false,
-        text: `Couldn't load models from ${status.provider}`,
+        text: `Couldn’t load models from ${status.provider}`,
         tone: "problem",
       };
     }
@@ -415,7 +415,7 @@ export function noticeFor(status: ModelStatus): ModelNotice | null {
       return {
         action: { kind: "retry", label: "Try again" },
         dismissible: false,
-        text: "Couldn't load models",
+        text: "Couldn’t load models",
         tone: "problem",
       };
     }
@@ -539,17 +539,17 @@ function goneText({
   reason,
 }: Extract<ModelStatus, { kind: "gone" }>) {
   if (account && reason === "signed-out") {
-    return `You're signed out of ${SIGN_IN_ACCOUNT_NAMES[account]}`;
+    return `You’re signed out of ${SIGN_IN_ACCOUNT_NAMES[account]}`;
   }
   if (reason === "off") {
     return provider
-      ? `${provider} is turned off, so ${name} isn't available`
-      : `${name} isn't available while its provider is turned off`;
+      ? `${provider} is turned off, so ${name} isn’t available`
+      : `${name} isn’t available while its provider is turned off`;
   }
   if (!provider) {
-    return `${name} isn't available anymore`;
+    return `${name} isn’t available anymore`;
   }
   return reason === "dropped"
-    ? `${provider} doesn't offer ${name} anymore`
-    : `${provider} isn't connected anymore, so ${name} isn't available`;
+    ? `${provider} doesn’t offer ${name} anymore`
+    : `${provider} isn’t connected anymore, so ${name} isn’t available`;
 }

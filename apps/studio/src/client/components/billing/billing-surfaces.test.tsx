@@ -462,7 +462,7 @@ describe("Settings > Account", () => {
 
     expect(
       await screen.findByText(
-        `You've used your free web search, images, and suggestions until ${periodEnd}.`,
+        `You’ve used your free web search, images, and suggestions until ${periodEnd}.`,
       ),
     ).toBeDefined();
     expect(
@@ -498,7 +498,7 @@ describe("Settings > Account", () => {
     platform.status = revoked();
     renderWithProviders(<AccountSection />);
 
-    await screen.findByText("Instrument isn't available on this account");
+    await screen.findByText("Instrument isn’t available on this account");
     expect(screen.queryByText("Change plan")).toBeNull();
     expect(screen.queryByText("Choose a plan")).toBeNull();
     expect(screen.queryByText("Keep my plan")).toBeNull();
@@ -653,7 +653,7 @@ describe("the chat's billing notice", () => {
     );
 
     expect(
-      await screen.findByText(/You've used 86% of your plan/),
+      await screen.findByText(/You’ve used 86% of your plan/),
     ).toBeDefined();
   });
 
@@ -721,7 +721,7 @@ describe("the chat's billing notice", () => {
       {
         id: "msg_reply",
         metadata: { createdAt: new Date(Date.now() - 3000), sessionId: "s" },
-        parts: [{ text: "I couldn't make it.", type: "text" }],
+        parts: [{ text: "I couldn’t make it.", type: "text" }],
         role: "assistant",
       },
     ] as unknown as SessionMessage.WithParts[];
@@ -836,7 +836,7 @@ describe("the chat's billing notice", () => {
 
     expect(
       await screen.findByText(
-        "Start your free trial to use Instrument's models.",
+        "Start your free trial to use Instrument’s models.",
       ),
     ).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
@@ -996,7 +996,7 @@ describe("the chat's billing notice", () => {
     );
 
     expect(
-      await screen.findByText("You can't use Instrument's models right now."),
+      await screen.findByText("You can’t use Instrument’s models right now."),
     ).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Ask your admin" }));
     expect(openWebsite).toHaveBeenCalledWith({ page: "/team" });

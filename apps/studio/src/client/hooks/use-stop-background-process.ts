@@ -20,14 +20,14 @@ export function useStopBackgroundProcess(
   const { isPending: isStopping, mutate: stopOne } = useMutation(
     rpcClient.workspace.chats.backgroundProcesses.stop.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't stop the process", { cause: error });
+        toast.error("Couldn’t stop the process", { cause: error });
       },
     }),
   );
   const { isPending: isStoppingAll, mutate: stopEvery } = useMutation(
     rpcClient.workspace.chats.backgroundProcesses.stopAll.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn't stop the processes", { cause: error });
+        toast.error("Couldn’t stop the processes", { cause: error });
       },
     }),
   );

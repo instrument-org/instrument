@@ -345,7 +345,7 @@ export class Windows {
         if (whole && from !== undefined) {
           win.list = listedWithout(win.list, from);
         }
-        return `${win.id}: move ${tab.id} into ${to.id}'s ${group}`;
+        return `${win.id}: move ${tab.id} into ${to.id}’s ${group}`;
       }
       case "groupToWindow": {
         const win = this.win(action.w);
@@ -520,12 +520,12 @@ export class Windows {
           return `close ${win.id}`;
         }
         this.reopenWindow();
-        this.same("windowBack", win.list, list, `${win.id}'s groups`);
+        this.same("windowBack", win.list, list, `${win.id}’s groups`);
         this.same(
           "windowBack",
           this.layouts(Object.keys(was)),
           was,
-          `${win.id}'s layouts`,
+          `${win.id}’s layouts`,
         );
         return `close ${win.id}, then reopen it`;
       }

@@ -109,7 +109,7 @@ describe("ActivitySection", () => {
     data.set("preferences.live.get", { keepHistory: false });
     renderWithProviders(<ActivitySection />);
     expect(
-      await screen.findByText("Instrument isn't keeping a history right now."),
+      await screen.findByText("Instrument isn’t keeping a history right now."),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
     await waitFor(() => {

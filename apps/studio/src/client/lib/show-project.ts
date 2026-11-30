@@ -13,7 +13,7 @@ export async function showProject(name: string) {
     rpcClient.workspace.projects.list.call(),
   );
   if (error) {
-    toast.error("Couldn't open the project", { cause: error });
+    toast.error("Couldn’t open the project", { cause: error });
     return;
   }
   const project = projectOfLink(projects, name);

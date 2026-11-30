@@ -95,7 +95,7 @@ describe("ChatTitleField", () => {
   it("opens focused and saves what the user typed on Enter", async () => {
     await renderTitle();
     await userEvent.click(page.getByRole("button", { name: TITLE }));
-    const field = page.getByRole("textbox");
+    const field = page.getByRole("textbox", { name: "Chat name" });
     await expect.element(field).toHaveFocus();
 
     await userEvent.fill(field, "Weekly shop");

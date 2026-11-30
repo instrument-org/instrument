@@ -71,6 +71,7 @@ export function ChatTitleField({
       }
     >
       <Input
+        aria-label="Chat name"
         className={cn(
           "h-7 focus-visible:-outline-offset-3",
           suggest && "pr-8",

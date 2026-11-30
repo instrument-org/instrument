@@ -23,7 +23,12 @@ afterEach(clearKeptState);
 
 // jsdom draws nothing and has no `checkVisibility`: everything it holds counts
 // as shown, and what a hidden element does is a browser test's to check.
-Element.prototype.checkVisibility ??= () => true;
+if (!("checkVisibility" in Element.prototype)) {
+  Object.defineProperty(Element.prototype, "checkVisibility", {
+    configurable: true,
+    value: () => true,
+  });
+}
 
 // jsdom has no layout engine and so no ResizeObserver. A component that measures
 // itself would throw on construction here, which is a harsher failure than the

@@ -315,15 +315,17 @@ export function GroupItem({
     if (targetId === undefined || !isShown) {
       return;
     }
-    return answerForPage(() => anchorRef.current, targetId, {
-      ...(isEditablePage
+    return answerForPage(
+      () => anchorRef.current,
+      targetId,
+      isEditablePage
         ? {
             editPage: () => {
               setEditTabs((current) => withPageEditToggled(current, up.id));
             },
           }
-        : {}),
-    });
+        : {},
+    );
   }, [isEditablePage, isShown, setEditTabs, targetId, up.id]);
 
   // A chat has no row over it and a new tab's row has no field, and Open

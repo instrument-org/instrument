@@ -178,6 +178,11 @@ const RESTORE_WAIT_MS = 5000;
 // left: Chromium hears where that page was scrolled as it unloads, a moment
 // after the new one commits.
 const LEFT_PAGE_STATE_MS = 150;
+// How long a page just parked may keep the keyboard before a key reaching it
+// counts as taken: the pool waits 500 ms for a page moving between slots
+// (`SLOT_MOVE_SETTLE_MS` in `page-keyboard.ts`), and its report of the park
+// arrives a moment before the keyboard leaves.
+const PARKED_KEYBOARD_SETTLE_MS = 1000;
 
 export interface BrowserViewManager {
   // Register the `<webview>` attach lifecycle on a window's webContents.
@@ -844,9 +849,12 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       // No slot shows a parked page, so a key of the person's reaching one
       // was meant for something on screen: the keyboard was taken from them.
+      // A page just parked keeps the keyboard while the pool waits to see
+      // whether it is moving to another slot, which is no one taking it.
       if (
         byPerson &&
         !entry.shown &&
+        Date.now() - entry.parkedAt > PARKED_KEYBOARD_SETTLE_MS &&
         (input.type === "rawKeyDown" || input.type === "keyDown")
       ) {
         alarms.raise(
@@ -2021,6 +2029,9 @@ function createBrowserViewManager(): BrowserViewManager {
         const changed = entry.shown !== shown;
         entry.shown = shown;
         if (changed) {
+          if (!shown) {
+            entry.parkedAt = Date.now();
+          }
           log.info(
             `guest ${shown ? "shown" : "parked"} targetId=${targetId} page=${pageKindOf(entry.webContents)}`,
           );

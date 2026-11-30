@@ -445,8 +445,9 @@ describe("the keyboard given back from a page", () => {
     expect(focuses).toBe(0);
 
     // An agent's press in a parked page takes the keyboard in the browser
-    // process: the person's page blurs and stays the active element.
-    page.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    // process: the person's page blurs, with no `focusout`, and stays the
+    // active element.
+    page.dispatchEvent(new FocusEvent("blur"));
     returnKeyboardFromAgent();
     expect(at()).toBe("Page");
     expect(focuses).toBe(1);

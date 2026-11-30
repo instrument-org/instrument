@@ -736,8 +736,10 @@ export function installKeyboardHome() {
     },
     { signal },
   );
+  // A page losing the keyboard to another page's guest fires only `blur` on
+  // its element, with no `focusout`, and the element stays the active one.
   document.addEventListener(
-    "focusout",
+    "blur",
     (event) => {
       if (
         event.target === lastPlace &&
@@ -747,7 +749,16 @@ export function installKeyboardHome() {
         hasPersonsPageLostKeyboard = true;
       }
     },
-    { signal },
+    { capture: true, signal },
+  );
+  document.addEventListener(
+    "focus",
+    (event) => {
+      if (event.target === lastPlace) {
+        hasPersonsPageLostKeyboard = false;
+      }
+    },
+    { capture: true, signal },
   );
   // A page pressed takes the keyboard with no `focusin` here, only the
   // document's own blur.

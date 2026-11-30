@@ -3211,7 +3211,7 @@ export function FileSystem({
     React.useState<RenameState>(RENAME_IDLE);
   const renameRef = React.useRef(renameState);
   const nameInputRef = React.useRef<HTMLInputElement | null>(null);
-  const refocusAfterRenameRef = React.useRef(false);
+  const refocusAfterRenameRef = React.useRef<"browser" | "row" | null>(null);
   // The latest of what the machines' effects call, so the senders below stay
   // one function for the component's life and the memoized columns that are
   // handed them are not drawn again.
@@ -3238,7 +3238,12 @@ export function FileSystem({
     setRenameState(state);
     for (const effect of effects) {
       if (effect.type === "ended") {
-        refocusAfterRenameRef.current = true;
+        // A rename called off (Escape, or the name left as it was) leaves
+        // the row where it was; one written or gone rebuilds it.
+        refocusAfterRenameRef.current =
+          event.type === "cancel" || event.type === "accept"
+            ? "row"
+            : "browser";
         continue;
       }
       const { entryOf: lookUp, onRenameCommit: save } = effectsRef.current;
@@ -3373,16 +3378,23 @@ export function FileSystem({
     sendRename({ type: "interrupt" });
     sendRename({ text: nameInputRef.current?.value ?? "", type: "accept" });
   }, [currentPath, sendRename]);
-  // A field put away leaves the keyboard on nothing, since the row it was in
-  // is being rebuilt under its new name. The browser itself takes it, which
-  // is where an arrow walks the folder from and Return renames again; a press
-  // that put the field away has already given it to what was pressed.
+  // A field put away leaves the keyboard on nothing. A rename called off
+  // gives it back to its row, as the Finder does. One written leaves the row
+  // being rebuilt under its new name, so the browser itself takes it, which
+  // is where an arrow walks the folder from and Return renames again. A
+  // press that put the field away has already given it to what was pressed.
   React.useLayoutEffect(() => {
-    if (!refocusAfterRenameRef.current || renamingPathOf(renameState)) return;
-    refocusAfterRenameRef.current = false;
+    const refocus = refocusAfterRenameRef.current;
+    if (refocus === null || renamingPathOf(renameState)) return;
+    refocusAfterRenameRef.current = null;
     const active = document.activeElement;
     if (!active || active === document.body) {
-      rootRef.current?.focus({ preventScroll: true });
+      const root = rootRef.current;
+      (
+        (refocus === "row"
+          ? root?.querySelector<HTMLElement>('[role="option"][tabindex="0"]')
+          : null) ?? root
+      )?.focus({ preventScroll: true });
     }
   }, [renameState]);
   const renamingPath = renamingPathOf(renameState);

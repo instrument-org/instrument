@@ -1535,6 +1535,23 @@ describe("renaming in place", () => {
     expect(onRenameCommit).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["Escape", "plans.txt"],
+    ["Enter", "b.txt"],
+  ])(
+    "leaves the keyboard on the row after %s calls the rename off",
+    (key, typed) => {
+      const { openField, row } = renderRenamable();
+
+      fireEvent.click(row("b.txt"));
+      fireEvent.keyDown(row("b.txt"), { key: "Enter" });
+      fireEvent.change(openField(), { target: { value: typed } });
+      fireEvent.keyDown(openField(), { key });
+
+      expect(document.activeElement).toBe(row("b.txt"));
+    },
+  );
+
   it("puts the keyboard back on the list from the search field's last Escape", async () => {
     const { row } = renderRenamable();
 

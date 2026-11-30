@@ -1179,10 +1179,10 @@ export function AllChats({
           inputRef={searchRef}
           offered={offered}
           onChange={(search) => {
-            setFilters({ ...filters, search });
+            setFilters((current) => ({ ...current, search }));
           }}
           onTokensChange={(tags) => {
-            setFilters({ ...filters, tags });
+            setFilters((current) => ({ ...current, tags }));
           }}
           // Floating, the panel goes away on the Escape that would only
           // have let go of the field.

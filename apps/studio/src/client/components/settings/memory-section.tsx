@@ -15,6 +15,7 @@ import {
 import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import { Input } from "@/client/components/ui/input";
+import { SearchField } from "@/client/components/window/search-field";
 import { Textarea } from "@/client/components/ui/textarea";
 import {
   Tooltip,
@@ -48,7 +49,6 @@ import { ClipboardTextIcon } from "@phosphor-icons/react/ClipboardText";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSettingsAsk } from "@/client/components/settings/settings-ask";
 import { type ReactNode, useContext, useEffect, useState } from "react";
@@ -719,19 +719,12 @@ function Memories({
         !isLoading && <EmptyMemories onImport={onImport} />
       ) : (
         <>
-          <div className="relative">
-            <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label="Search memories"
-              className="h-8 pl-8"
-              onChange={(event) => {
-                setQuery(event.target.value);
-              }}
-              placeholder="Search memories"
-              type="search"
-              value={query}
-            />
-          </div>
+          <SearchField
+            className="flex-none"
+            onChange={setQuery}
+            placeholder="Search memories"
+            value={query}
+          />
           {groups.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">
               No memories match “{query.trim()}”.

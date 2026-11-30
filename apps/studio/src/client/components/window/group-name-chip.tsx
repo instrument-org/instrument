@@ -1,19 +1,16 @@
-import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
 import { Input } from "@/client/components/ui/input";
 import { useInlineRename } from "@/client/hooks/use-inline-rename";
 import { plainGroupName } from "@instrument-org/shared";
-import { useAtomValue } from "jotai";
 
 import { useGroupName, useWindowTabs } from "./window-tabs";
 
 /**
  * A named group's name at the start of its tab strip, just after the sidebar
- * toggle, while the sidebar is away: the same gray chip its row wears there.
+ * toggle: the same gray chip its sidebar row wears.
  * Pressing it renames the group in place, and an emptied field takes the
  * name off, as Rename Tab Group does in the sidebar.
  */
 export function GroupNameChip({ group }: { group: string }) {
-  const isSidebarOpen = useAtomValue(sidebarOpenAtom);
   const name = useGroupName(group);
   const { setGroupOwn } = useWindowTabs();
   const naming = useInlineRename({
@@ -24,7 +21,7 @@ export function GroupNameChip({ group }: { group: string }) {
     },
     value: name ?? "",
   });
-  if (isSidebarOpen || (name === undefined && !naming.isEditing)) {
+  if (name === undefined && !naming.isEditing) {
     return null;
   }
   return (

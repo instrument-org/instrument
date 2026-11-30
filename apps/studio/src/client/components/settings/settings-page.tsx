@@ -129,9 +129,13 @@ export function SettingsPage({
       n: (last?.n ?? 0) + 1,
     }));
   }
-  // Each page gets a scroller of its own (keyed by its tab below), so it opens
-  // at its top, and a short page never keeps the edge fade a long one left on
-  // a shared scroller. A jump to a row scrolls in `useFlashSetting`.
+  // Each page gets a scroller of its own (keyed by its tab below), so a short
+  // page never keeps the edge fade a long one left on a shared scroller. The
+  // router's scroll restoration finds a scroller by its restoration id and
+  // writes the offset it read on one page to it on the next, so naming the
+  // page keeps one page's offset off another's: a page opens at its top, and
+  // back returns to where it was left. A jump to a row scrolls in
+  // `useFlashSetting`.
   const contentRef = useRef<HTMLElement>(null);
   useFlashSetting(contentRef, jump?.mark, jump?.n ?? 0);
   // On the rail the search opens over the part, from the magnifier.
@@ -365,6 +369,7 @@ export function SettingsPage({
       <main
         className="min-w-0 flex-1 overflow-y-auto scroll-fade-y outline-none"
         data-keyboard-home
+        data-scroll-restoration-id={`settings-${section}`}
         key={section}
         ref={contentRef}
         tabIndex={-1}

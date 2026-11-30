@@ -427,8 +427,6 @@ export type FileSystemProps = {
   onViewChange?: (view: FileSystemView) => void;
   /** What the columns view shows in its preview pane for a selected file, when something other than its icon. */
   renderFileStage?: (file: FileSystemFileItem) => React.ReactNode;
-  /** Controls drawn at the head of the toolbar, before the folder's name: back and forward. */
-  renderHeaderLead?: () => React.ReactNode;
   /** The host's primary action, drawn after the folder's name and before the view switcher. */
   renderHeaderPrimary?: () => React.ReactNode;
   /**
@@ -2214,7 +2212,6 @@ export function FileSystem({
   renderFileStage,
   renderHeaderActions,
   renderHeaderPrimary,
-  renderHeaderLead,
   renderUnreadable,
   search: searchProp,
   searchResults,
@@ -4049,7 +4046,6 @@ export function FileSystem({
           }}
         >
           <div className="flex min-w-0 flex-1 items-center gap-0.5">
-            {renderHeaderLead ? renderHeaderLead() : null}
             {headerLayout === "minimal" ? null : (
               <span className="ml-1.5 truncate text-sm font-semibold">
                 {currentFolderName}

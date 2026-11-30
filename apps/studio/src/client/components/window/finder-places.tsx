@@ -1,8 +1,5 @@
 import { DesktopIcon } from "@phosphor-icons/react/Desktop";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
-import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
-import { Button } from "@/client/components/ui/button";
-import { toolbarClassName } from "@/client/components/ui/toggle";
 import {
   ContextMenu,
   ContextMenuTrigger,
@@ -14,7 +11,6 @@ import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
 import { favoritePlaces, type FavoriteChanges } from "@/shared/favorite-places";
 import { folderNameFromPath } from "@instrument-org/shared";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
-import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { memo, type ReactNode, useRef } from "react";
 
 import { pressPlace } from "./drag/press-bookmark";
@@ -338,33 +334,5 @@ function PlaceRow({
         {menu}
       </ContextMenu>
     </li>
-  );
-}
-
-/**
- * Puts the Finder's sidebar of places away and brings it back, the way the
- * tree beside a file is toggled.
- */
-export function PlacesToggle({
-  isOpen,
-  onToggle,
-}: {
-  isOpen: boolean;
-  onToggle: () => void;
-}) {
-  const label = isOpen ? "Hide the sidebar" : "Show the sidebar";
-  return (
-    <ToolbarTooltip label={label}>
-      <Button
-        aria-label={label}
-        aria-pressed={isOpen}
-        className={toolbarClassName({ className: "shrink-0", pressed: false })}
-        onClick={onToggle}
-        size="icon-sm"
-        variant="ghost"
-      >
-        <SidebarSimpleIcon className="size-4" />
-      </Button>
-    </ToolbarTooltip>
   );
 }

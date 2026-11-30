@@ -44,6 +44,7 @@ import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { EyeIcon } from "@phosphor-icons/react/Eye";
 import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
 import { FolderPlusIcon } from "@phosphor-icons/react/FolderPlus";
+import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { MinusCircleIcon } from "@phosphor-icons/react/MinusCircle";
 import { PlusCircleIcon } from "@phosphor-icons/react/PlusCircle";
@@ -214,18 +215,24 @@ export function FolderMenu({
 export function FolderOverflowMenu({
   folded,
   onClosed,
+  sidebar,
   ...props
 }: FolderMenuActions & {
   /** The folder's views and sort, at the menu's head, where the toolbar has no room for them. */
   folded?: ReactNode;
   item: FileSystemItem | undefined;
   onClosed: () => void;
+  /** The places beside the folder, shown or hidden from the menu's foot. */
+  sidebar?: { isShown: boolean; onToggle: () => void };
 }) {
-  // The recents with nothing selected have nothing to make or paste, so the
-  // menu would open empty.
-  if (!folded && !props.item && !props.onNewFolder && !props.paste) {
+  // The recents with nothing selected have nothing to make or paste.
+  const hasFolderItems = Boolean(
+    folded || props.item || props.onNewFolder || props.paste,
+  );
+  if (!hasFolderItems && !sidebar) {
     return null;
   }
+  const { Item, Separator } = dropdownMenuComponents;
   return (
     <DropdownMenu>
       <ToolbarTooltip label="More">
@@ -253,6 +260,15 @@ export function FolderOverflowMenu({
           menuComponents={dropdownMenuComponents}
           newFolderFirst
         />
+        {sidebar ? (
+          <>
+            {hasFolderItems ? <Separator /> : null}
+            <Item onClick={sidebar.onToggle}>
+              <SidebarSimpleIcon className="size-4" />
+              <span>{sidebar.isShown ? "Hide Sidebar" : "Show Sidebar"}</span>
+            </Item>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

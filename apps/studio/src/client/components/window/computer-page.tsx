@@ -140,7 +140,7 @@ import {
 import { createPasteTarget } from "./paste-target";
 import { toastWithUndo, withdrawUndoOffer } from "./undo-offers";
 
-import { FinderPlaces, PlacesToggle, placeMenuOf } from "./finder-places";
+import { FinderPlaces, placeMenuOf } from "./finder-places";
 import {
   FolderMenu,
   type FolderMenuActions,
@@ -1833,22 +1833,22 @@ export function ComputerPage({
   const [isPlacesOpen, setPlacesOpen] = useState(false);
   const [isPlacesShown, setPlacesShown] = useAtom(finderPlacesOpenAtom);
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
-  // Measured, since the toggle that answers to it is drawn in the tab's
-  // row, outside the container.
+  // Measured, since the row's section over the places, outside the
+  // container, answers to it.
   const isNarrow = useIsNarrower(frame, NARROW_FINDER_PX) ?? false;
   const placesVisible = isNarrow ? isPlacesOpen : isPlacesShown;
-  const placesToggle = (
-    <PlacesToggle
-      isOpen={placesVisible}
-      onToggle={() => {
-        if (isNarrow) {
-          setPlacesOpen((open) => !open);
-        } else {
-          setPlacesShown((wasShown) => !wasShown);
-        }
-      }}
-    />
-  );
+  // Shown or hidden from the folder's menu; the rail's edge, dragged past
+  // its minimum, puts them away too.
+  const sidebar = {
+    isShown: placesVisible,
+    onToggle: () => {
+      if (isNarrow) {
+        setPlacesOpen((open) => !open);
+      } else {
+        setPlacesShown((wasShown) => !wasShown);
+      }
+    },
+  };
   const rootTo = (folder: string, prefix = "") => {
     setPlacesOpen(false);
     go({
@@ -2242,50 +2242,44 @@ export function ComputerPage({
         setFrame(element);
       }}
     >
-      {/* At the row's far left where the tab has one, and as wide as the
-          places beside the folder so the folder's own controls start where
-          the folder does; at the head of the toolbar where it does not. In a
-          tab of the window's own the folder's controls follow it in a
-          section of the row's own. */}
-      {rowLead &&
-        (toolsInRow
-          ? createPortal(
+      {/* In a tab of the window's own the folder's controls go in a section
+          of the row's own, after a space as wide as the places beside the
+          folder, so they start where the folder does. */}
+      {rowLead && toolsInRow
+        ? createPortal(
+            <div
+              // The section takes the row, for the folder's controls to
+              // sit at its right edge.
+              data-fills-row
+              className="-ml-1.5 flex h-11 min-w-0 flex-1 items-center gap-1.5 pl-1.5"
+            >
               <div
-                // The section takes the row, for the folder's controls to
-                // sit at its right edge.
-                data-fills-row
-                className="-ml-1.5 flex h-11 min-w-0 flex-1 items-center gap-1.5 pl-1.5"
-              >
-                <div
-                  // Drawn anew as the tab's width moves the places over
-                  // the folder or beside it, so the width that follows
-                  // lands at once rather than sliding, the way the
-                  // places do.
-                  key={isNarrow ? "narrow" : "wide"}
-                  className={cn(
-                    "flex h-11 shrink-0 items-center transition-[width] [interpolate-size:allow-keywords]",
-                    EDGE_DIVIDER_CLASSNAME,
-                    PLACES_MOTION_CLASSNAME,
-                    placesVisible && !isNarrow
-                      ? "after:opacity-100"
-                      : "after:opacity-0",
-                  )}
-                  style={{
-                    // Less the section's own inset, so its edge is the places'.
-                    width:
-                      placesVisible && !isNarrow ? placesWidth - 6 : "auto",
-                  }}
-                >
-                  {placesToggle}
-                </div>
-                <div
-                  className="flex min-w-0 flex-1 items-center"
-                  ref={setRowTools}
-                />
-              </div>,
-              rowLead,
-            )
-          : createPortal(placesToggle, rowLead))}
+                // Drawn anew as the tab's width moves the places over
+                // the folder or beside it, so the width that follows
+                // lands at once rather than sliding, the way the
+                // places do.
+                key={isNarrow ? "narrow" : "wide"}
+                className={cn(
+                  "flex h-11 shrink-0 items-center transition-[width]",
+                  EDGE_DIVIDER_CLASSNAME,
+                  PLACES_MOTION_CLASSNAME,
+                  placesVisible && !isNarrow
+                    ? "after:opacity-100"
+                    : "after:opacity-0",
+                )}
+                style={{
+                  // Less the section's own inset, so its edge is the places'.
+                  width: placesVisible && !isNarrow ? placesWidth - 6 : 0,
+                }}
+              />
+              <div
+                className="flex min-w-0 flex-1 items-center"
+                ref={setRowTools}
+              />
+            </div>,
+            rowLead,
+          )
+        : null}
       {/* Beside the folder the way the window's own rail is: its edge
           drags, an over-drag puts it away, and it slides at its width. In a
           narrow tab it slides over the folder instead, and a press outside
@@ -2320,9 +2314,6 @@ export function ComputerPage({
             : {
                 header: (
                   <div className="flex h-12 shrink-0 items-center gap-0.5 border-b bg-muted/40 px-2">
-                    <span className="flex items-center pr-1">
-                      {placesToggle}
-                    </span>
                     <span className="ml-1.5 truncate text-sm font-semibold">
                       {rootName}
                     </span>
@@ -2689,21 +2680,13 @@ export function ComputerPage({
                       />
                     );
                   }}
-                  {...(rowLead
-                    ? {}
-                    : {
-                        renderHeaderLead: () => (
-                          <span className="flex items-center pr-1">
-                            {placesToggle}
-                          </span>
-                        ),
-                      })}
                   renderHeaderActions={(folded) => (
                     <FolderOverflowMenu
                       {...menuActionsFor(selectedItem)}
                       folded={folded}
                       item={selectedItem}
                       onClosed={afterMenuClosed}
+                      sidebar={sidebar}
                     />
                   )}
                   // Where the folder's contents would be: the whole browser for

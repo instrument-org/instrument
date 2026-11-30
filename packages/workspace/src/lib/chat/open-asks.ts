@@ -29,7 +29,7 @@ export async function openAsksUntil(
     pending ? [pending.at.getTime() + ASK_FRESH_MS + 1] : [],
   );
   return {
-    asks: await asksOf(states),
+    asks: await asksOf(chatId, states),
     ...(stale.length > 0 && { staleAt: Math.min(...stale) }),
   };
 }

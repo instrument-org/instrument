@@ -545,6 +545,7 @@ export function answerableElsewhere(state: AskState): boolean {
 /** A live permission ask as this device's readers draw it. */
 async function permissionAskOf(
   state: AskState & { ask: PermissionAskRecord },
+  chatSession: StoreId.Session | undefined,
 ): Promise<PermissionAsk> {
   const { ask, askers, away, pending } = state;
   const { stage } = ask;
@@ -577,6 +578,9 @@ async function permissionAskOf(
     askedAt: ask.askedAt,
     askers,
     ...(ask.automation && { automation: true }),
+    ...(askers.some((asker) => asker.sessionId !== chatSession) && {
+      byTask: true,
+    }),
     ...(ask.file && { file: true }),
     ...(away?.kind === "permission" && {
       away: { by: await computerName(away.device), decision: away.decision },
@@ -703,8 +707,12 @@ export async function signInOfCall(
   };
 }
 
-/** The live asks among `states` as this device's readers draw them, oldest first. */
-export function asksOf(states: readonly AskState[]): Promise<Ask[]> {
+/** The live asks among `states`, the chat's, as this device's readers draw them, oldest first. */
+export function asksOf(
+  chatId: ChatId,
+  states: readonly AskState[],
+): Promise<Ask[]> {
+  const chatSession = sessionOfChat(chatId);
   return Promise.all(
     states.flatMap((state): Promise<Ask>[] => {
       if (!state.live) {
@@ -712,7 +720,7 @@ export function asksOf(states: readonly AskState[]): Promise<Ask[]> {
       }
       switch (state.ask.kind) {
         case "permission":
-          return [permissionAskOf({ ...state, ask: state.ask })];
+          return [permissionAskOf({ ...state, ask: state.ask }, chatSession)];
         case "question":
           return [questionAskOf({ ...state, ask: state.ask })];
         case "sign-in":
@@ -728,7 +736,7 @@ export function asksOf(states: readonly AskState[]): Promise<Ask[]> {
 export async function openPermissionAsks(
   chatId: ChatId,
 ): Promise<PermissionAsk[]> {
-  return (await asksOf(await chatAskStates(chatId))).filter(
+  return (await asksOf(chatId, await chatAskStates(chatId))).filter(
     (ask): ask is PermissionAsk =>
       ask.kind !== "question" && ask.kind !== "sign-in" && ask.kind !== "pick",
   );

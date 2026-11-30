@@ -42,7 +42,7 @@ Findings are ordered by severity: S1 fix now (containment, data, privacy or corr
 
 ### E. "Choose files…" on a folder card a task raised stops the task and answers the chat instead
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [permission-asks.tsx:431](/apps/studio/src/client/components/permission-asks.tsx#L431), [message.ts:288](/packages/workspace/src/rpc/routes/message.ts#L288), [asks.ts:835](/packages/workspace/src/lib/chat/asks.ts#L835)
 - What: the button shows on any folder card this computer owns and never looks at who is waiting on it. The picked files go as a message to the chat's own conversation, and the server then `dismissAsk`s the card, taking every waiting session off as a Stop, waking none. `ask_permission`, unlike `pick_files`, `choose` and `connect_app`, has no refusal for tasks. So when task t1 asks for `~/Documents/Taxes` and the person chooses files on its card, t1 is dropped and never hears of the files, and the chat's agent reads a note about a card it never put up. From `8a3eb4668` with `a0810b20c`.

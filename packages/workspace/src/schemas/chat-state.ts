@@ -74,6 +74,8 @@ const PermissionAskSchema = z.object({
   allowed: z.enum(["allowed", "always"]).optional(),
   /** About macOS's Automation permission for the app, apart from its data's. */
   automation: z.literal(true).optional(),
+  /** One of the chat's tasks is waiting on it, which files chosen in the chat would not reach. */
+  byTask: z.literal(true).optional(),
   /**
    * The answer it has: the one its computer took, or else the first fresh
    * one given, which its computer takes next. `by` names the computer that

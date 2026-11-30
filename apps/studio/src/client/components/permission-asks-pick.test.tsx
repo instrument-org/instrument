@@ -284,6 +284,17 @@ describe("a folder's card", () => {
     ).toBeDefined();
     expect(screen.queryByRole("button", { name: "Choose files…" })).toBeNull();
   });
+
+  // Files chosen go to the chat's own conversation, which would leave the
+  // task waiting on the card with nothing.
+  it("offers no files to choose on a card a task waits on", async () => {
+    show([{ ...folderAsk(), byTask: true }]);
+
+    expect(
+      await screen.findByRole("button", { name: "Allow in this chat" }),
+    ).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Choose files…" })).toBeNull();
+  });
 });
 
 describe("a card asking for one file in the home folder", () => {

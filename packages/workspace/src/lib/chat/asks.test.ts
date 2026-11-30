@@ -6,10 +6,11 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
-import { cardLine, closeAsksOf, recordAsk } from "./asks";
+import { cardLine, closeAsksOf, openPermissionAsks, recordAsk } from "./asks";
 import { openAsks } from "./open-asks";
 import { ruleRefusal } from "../permissions/rules-fs";
 import { rulesFor } from "../permissions/rules";
+import { sessionOfChat } from "../record-folders";
 
 const settings = {
   apps: [],
@@ -74,6 +75,23 @@ it("asks once per folder, and a second session joins the card", async () => {
   ]);
   await closeAsksOf(chatId, undefined);
   expect(await openAsks(chatId)).toEqual([]);
+});
+
+it("marks a card one of the chat's tasks waits on", async () => {
+  const chatId = await chatFor();
+  const own = sessionOfChat(chatId);
+  if (!own) {
+    throw new Error("no chat session");
+  }
+  const target = path.join(os.homedir(), "Pictures");
+  await recordAsk({ chatId, sessionId: own }, "folder", target);
+  expect((await openPermissionAsks(chatId))[0]?.byTask).toBeUndefined();
+  await recordAsk(
+    { chatId, sessionId: StoreId.newSessionId() },
+    "folder",
+    target,
+  );
+  expect((await openPermissionAsks(chatId))[0]?.byTask).toBe(true);
 });
 
 it("stops counting a session as waiting once it asks with a call that ends its turn", async () => {

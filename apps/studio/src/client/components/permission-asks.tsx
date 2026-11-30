@@ -427,8 +427,13 @@ function PermissionAskCard({
                   Always allow
                 </AnswerButton>
               )}
-              {/* Copies of a few files from the folder, which stays closed. */}
-              {isFolder && !ask.file && ask.here && chooseFiles.isAvailable ? (
+              {/* Copies of a few files from the folder, which stays closed,
+                  sent to the chat's own conversation, so only for its card. */}
+              {isFolder &&
+              !ask.file &&
+              !ask.byTask &&
+              ask.here &&
+              chooseFiles.isAvailable ? (
                 <AnswerButton
                   disabled={false}
                   held={busy}

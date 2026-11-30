@@ -16,6 +16,7 @@ import {
 } from "@/client/components/use-install-update";
 import { AskButton } from "@/client/components/window/app-page-parts";
 import { WindowContext } from "@/client/components/window/context";
+import { pressShortcut } from "@/client/components/window/drag/press-bookmark";
 import { groupReturnAtom } from "@/client/components/window/group-return";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { useShell } from "@/client/components/window/shell-context";
@@ -792,7 +793,8 @@ function WhatsNew() {
 /**
  * A release as a card: its version and date, the mark for the version running
  * or an update ready, and its opening line. A press opens What's new at that
- * version.
+ * version, and a drag holds it as a link to What's new (`pressShortcut`),
+ * whose address names no version, as Copy Link's does not.
  */
 function ReleaseCard({
   mark,
@@ -802,9 +804,8 @@ function ReleaseCard({
   mark: "ready" | "running" | undefined;
   release: Release;
 }) {
-  const open = useHelpPageGestures(
-    `${SCREENS["release-notes"].href}?version=${encodeURIComponent(release.version)}`,
-  );
+  const href = `${SCREENS["release-notes"].href}?version=${encodeURIComponent(release.version)}`;
+  const open = useHelpPageGestures(href);
   const at = Date.parse(release.publishedAt);
   return (
     <button
@@ -812,6 +813,9 @@ function ReleaseCard({
       onAuxClick={open.onAuxClick}
       onClick={open.onClick}
       onContextMenu={open.onContextMenu}
+      onPointerDown={(event) => {
+        pressShortcut(event, { href, title: SCREENS["release-notes"].title });
+      }}
       type="button"
     >
       <span className="flex w-full items-baseline gap-2">

@@ -153,6 +153,7 @@ const MARK_OF_PART: Record<
   "data-skillMentions": "skill",
   "data-projectMentions": "project",
   "data-stepFacts": "note",
+  "data-suggestions": "note",
   "data-summarizing": "note",
   "data-taskEvent": "task",
   "data-toolResultsCleared": "cut",
@@ -433,6 +434,13 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
         "Projects named",
         someOf(part.data.projects.map((one) => one.name)),
       );
+    }
+    case "data-suggestions": {
+      const { lines, picked } = part.data;
+      const sent = picked === undefined ? undefined : lines[picked];
+      return sent === undefined
+        ? named("Suggestions shown", someOf(lines))
+        : named("Suggestion sent", sent);
     }
     case "data-taskEvent": {
       return named(

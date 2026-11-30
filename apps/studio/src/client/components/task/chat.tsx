@@ -917,7 +917,10 @@ export function ChatConversation({
    * left as it is: the suggestion is a message of its own, and words they
    * had started stay theirs to finish.
    */
-  const sendNextStep = (prompt: string) => {
+  const sendNextStep = (
+    prompt: string,
+    suggestions?: SessionMessageDataPart.SuggestionsDataPart,
+  ) => {
     if (!selectedModelURI) {
       toast.error("Couldn't send your message", {
         action: { label: "Choose a model", onClick: chooseModel },
@@ -939,6 +942,7 @@ export function ChatConversation({
             modelURI: selectedModelURI,
             prompt,
             sessionId: selectedSessionId,
+            ...(suggestions && { suggestions }),
             viewing: withQuestionOnScreen(viewing),
           },
           { onError: dropPending },
@@ -948,6 +952,14 @@ export function ChatConversation({
         dropPending();
         toast.error("Couldn't send your message", { cause: error });
       },
+    );
+  };
+  /** Sends the suggestion the person pressed, recorded with the ones shown beside it. */
+  const pressNextStep = (line: string) => {
+    const picked = nextSteps.indexOf(line);
+    sendNextStep(
+      line,
+      picked === -1 ? undefined : { lines: [...nextSteps], picked },
     );
   };
 
@@ -1174,6 +1186,9 @@ export function ChatConversation({
                 modelURI,
                 prompt,
                 sessionId: selectedSessionId,
+                ...(nextSteps.length > 0 && {
+                  suggestions: { lines: [...nextSteps] },
+                }),
                 viewing: withDraftLinks(withQuestionOnScreen(viewing), links, {
                   chatTitle: (chat) => shell?.chatTitles.get(chat),
                   screen: "conversation",
@@ -1207,7 +1222,7 @@ export function ChatConversation({
         firstNextStep === undefined
           ? undefined
           : () => {
-              sendNextStep(firstNextStep);
+              pressNextStep(firstNextStep);
             }
       }
       onEmptyChange={setIsBoxEmpty}
@@ -1227,7 +1242,7 @@ export function ChatConversation({
   const nextStepsShown = {
     isBoxEmpty,
     lines: nextSteps,
-    onSend: sendNextStep,
+    onSend: pressNextStep,
   };
   const stopped =
     isStopped && !isLookingBack

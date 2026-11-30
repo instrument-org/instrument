@@ -63,6 +63,7 @@ export async function newMessage({
   prompt,
   sessionId,
   chatId,
+  suggestions,
   viewing,
   without,
 }: {
@@ -93,6 +94,8 @@ export async function newMessage({
   prompt: string;
   sessionId: StoreId.Session;
   chatId: ChatId;
+  /** The next messages suggested when it was sent, and the one pressed; see the suggestions part. */
+  suggestions?: SessionMessageDataPart.SuggestionsDataPart;
   /** What the sending surface had on screen; see the view-context part. */
   viewing?: SessionMessageDataPart.ViewContextDataPart;
   /**
@@ -164,6 +167,19 @@ export async function newMessage({
         sessionId,
       },
       type: "data-skillMentions",
+    });
+  }
+
+  if (suggestions) {
+    parts.push({
+      data: suggestions,
+      metadata: {
+        createdAt,
+        id: StoreId.newPartId(),
+        messageId,
+        sessionId,
+      },
+      type: "data-suggestions",
     });
   }
 

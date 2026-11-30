@@ -511,6 +511,12 @@
     "type": "data-stepFacts"
   },
   {
+    "data": { "lines": ["Make it shorter", "Add a summary"], "picked": 1 },
+    "note": "as written on 2026-11-30",
+    "reads": "data-suggestions",
+    "type": "data-suggestions"
+  },
+  {
     "data": {},
     "note": "never written: held in a running turn's memory alone",
     "reads": "data-summarizing",

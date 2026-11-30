@@ -124,6 +124,8 @@ const create = base
       sessionId: StoreId.SessionSchema.optional(),
       /** The project id for the chat this message opens, when it opens one. */
       project: z.string().optional(),
+      /** The next messages suggested under the reply at the send, and the one pressed. */
+      suggestions: SessionMessageDataPart.SuggestionsDataPartSchema.optional(),
       viewing: SessionMessageDataPart.ViewContextDataPartSchema.optional(),
     }),
   )
@@ -146,6 +148,7 @@ const create = base
         prompt,
         sessionId,
         project,
+        suggestions,
         viewing,
       },
     }) =>
@@ -227,6 +230,7 @@ const create = base
           prompt,
           sessionId: finalSessionId,
           chatId,
+          suggestions,
           viewing,
           ...(edit ? { without: new Set(edit.takesOut) } : {}),
         });

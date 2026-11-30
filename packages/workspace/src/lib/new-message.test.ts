@@ -54,6 +54,40 @@ it("tells the agent a card to run a command as administrator is still up", async
   expect(await send()).not.toContain("is still up");
 });
 
+it.each([
+  { lines: ["Make it shorter", "Add a summary"], picked: 1 },
+  { lines: ["Make it shorter"] },
+])(
+  "records the suggestions showing at a send, which the model never reads: %o",
+  async (suggestions) => {
+    createMockChatConfig(ChatIdSchema.parse("new-message-suggestions"));
+    const sessionId = StoreId.newSessionId();
+    const chatId = await chatFor(sessionId);
+
+    const message = (
+      await newMessage({
+        chatId,
+        modelURI,
+        prompt: "Add a summary",
+        sessionId,
+        suggestions,
+      })
+    )._unsafeUnwrap();
+    if (!message || !("role" in message)) throw new Error("expected a message");
+
+    expect(
+      message.parts.find((part) => part.type === "data-suggestions")?.data,
+    ).toEqual(suggestions);
+    const without = {
+      ...message,
+      parts: message.parts.filter((part) => part.type !== "data-suggestions"),
+    };
+    expect(await SessionMessage.toModelMessages([message], {})).toEqual(
+      await SessionMessage.toModelMessages([without], {}),
+    );
+  },
+);
+
 it("sends files chosen on a card as copies, grants nothing, and says which card", async () => {
   createMockChatConfig(ChatIdSchema.parse("new-message-picked"));
   const sessionId = StoreId.newSessionId();

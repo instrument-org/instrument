@@ -256,6 +256,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-stepFacts": {
       return `<data-stepFacts step="${part.data.step}" />`;
     }
+    case "data-suggestions": {
+      return `<data-suggestions${part.data.picked === undefined ? "" : ` picked="${String(part.data.picked)}"`}>${part.data.lines.join(",")}</data-suggestions>`;
+    }
     case "data-linkedTabs": {
       return `<data-linkedTabs tabs="${String(part.data.tabs.length)}" />`;
     }

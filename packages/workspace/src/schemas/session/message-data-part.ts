@@ -59,6 +59,7 @@ export namespace SessionMessageDataPart {
     "signedIn",
     "skillMentions",
     "stepFacts",
+    "suggestions",
     "summarizing",
     "maxSteps",
     "memory",
@@ -253,6 +254,10 @@ export namespace SessionMessageDataPart {
     // What a shell call did, and the line a turn folds to: the transcript reads
     // both to draw its rows, and neither is a row of its own.
     stepFacts: { author: "any", cadence: "event", shown: "hidden" },
+    // The next messages suggested under the reply when the person sent theirs,
+    // and which one they pressed: a record of uptake the model never hears,
+    // and a developer's peek.
+    suggestions: { author: "person", cadence: "event", shown: "dev" },
     // A summary being written, which the working line names while it is; only
     // ever held in a running turn's memory.
     summarizing: { author: "any", cadence: "unwritten", shown: "hidden" },
@@ -877,6 +882,19 @@ export namespace SessionMessageDataPart {
   export type SkillMentionsDataPart = z.output<
     typeof SkillMentionsDataPartSchema
   >;
+
+  /**
+   * The next messages suggested under the reply when the person sent theirs,
+   * likeliest first, three at most, and `picked`, the index of the one they
+   * sent by pressing it; absent when they wrote their own. Written only when
+   * suggestions were showing at the send, and never told to the model.
+   */
+  export const SuggestionsDataPartSchema = z.object({
+    lines: z.array(z.string()).min(1),
+    picked: z.number().int().nonnegative().optional(),
+  });
+
+  export type SuggestionsDataPart = z.output<typeof SuggestionsDataPartSchema>;
 
   /**
    * Projects the user named in their message other than the one the chat is
@@ -2195,6 +2213,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.skillMentions]: SkillMentionsDataPartSchema,
     [NameSchema.enum.projectMentions]: ProjectMentionsDataPartSchema,
     [NameSchema.enum.stepFacts]: StepFactsDataPartSchema,
+    [NameSchema.enum.suggestions]: SuggestionsDataPartSchema,
     [NameSchema.enum.summarizing]: SummarizingDataPartSchema,
     [NameSchema.enum.taskEvent]: TaskEventDataPartSchema,
     [NameSchema.enum.toolResultsCleared]: ToolResultsClearedDataPartSchema,

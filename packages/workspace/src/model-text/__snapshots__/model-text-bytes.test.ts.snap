@@ -3061,6 +3061,15 @@ exports[`the notes a stored data part renders > stepFacts 1`] = `
 ]
 `;
 
+exports[`the notes a stored data part renders > suggestions 1`] = `
+[
+  [
+    "First",
+    "data-suggestions",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > summarizing 1`] = `
 [
   [

@@ -9,8 +9,13 @@ vi.mock("./log", () => ({
   log: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 
-const { addVersion, chooseVersion, readInstalls, removeLeftoverData } =
-  await import("./extension-installs");
+const {
+  addVersion,
+  chooseVersion,
+  readInstalls,
+  removeLeftoverData,
+  writeStorageStandIn,
+} = await import("./extension-installs");
 const { extensionIdOf, verifyPackage } = await import("./extension-package");
 const { compareExtensionVersions, parseStoreAnswer } =
   await import("./extension-store-updates");
@@ -168,6 +173,29 @@ describe("what is installed", () => {
     expect(await fs.readdir(path.join(root, "IndexedDB"))).toEqual([
       "https_example.com_0.indexeddb.leveldb",
     ]);
+    await fs.rm(root, { recursive: true });
+  });
+  it("writes a stand-in with an installed extension's id and none of its code", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "extensions-"));
+    const dir = path.join(root, "extensions");
+    const installed = await addVersion(dir, id, {
+      archive: await zipOf({
+        "_locales/en/messages.json": "{}",
+        "background.js": "chrome.storage.local.set({ a: 1 });",
+        "manifest.json": manifest("8.12.44.33"),
+      }),
+      key: der(developer.publicKey),
+    });
+    const standIn = await writeStorageStandIn(dir, installed.manifest.key);
+    expect(await fs.readdir(standIn)).toEqual(["manifest.json"]);
+    const written: unknown = JSON.parse(
+      await fs.readFile(path.join(standIn, "manifest.json"), "utf8"),
+    );
+    expect(written).toMatchObject({
+      key: der(developer.publicKey).toString("base64"),
+      manifest_version: 3,
+      permissions: ["storage"],
+    });
     await fs.rm(root, { recursive: true });
   });
 });

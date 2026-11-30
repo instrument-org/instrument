@@ -156,6 +156,31 @@ export async function clearAside(extensionsDir: string): Promise<void> {
   await fs.rm(asideDir(extensionsDir), { force: true, recursive: true });
 }
 
+/**
+ * Writes, beside `extensionsDir`, an extension with nothing in it but an
+ * installed one's key, and so its id, and the `storage` permission: loaded
+ * in that one's place, a page of it reaches what that one stored with none
+ * of that one's code running. Gives its folder, which `clearAside` deletes.
+ */
+export async function writeStorageStandIn(
+  extensionsDir: string,
+  key: string,
+): Promise<string> {
+  const dir = path.join(asideDir(extensionsDir), crypto.randomUUID());
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(
+    path.join(dir, "manifest.json"),
+    JSON.stringify({
+      key,
+      manifest_version: 3,
+      name: "Storage stand-in",
+      permissions: ["storage"],
+      version: "1",
+    }),
+  );
+  return dir;
+}
+
 /** Takes an extension's every version off the disk. */
 export async function removeInstall(
   extensionsDir: string,

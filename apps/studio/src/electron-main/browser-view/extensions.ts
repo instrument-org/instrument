@@ -77,6 +77,7 @@ import {
   removeInstall,
   removeLeftoverData,
   removeOtherVersions,
+  writeStorageStandIn,
 } from "./extension-installs";
 import { reloadOpenTabsFor } from "./extension-open-tabs";
 import {
@@ -176,6 +177,9 @@ const failedPaths = new Set<string>();
 /** The extensions that ran since launch, whose stored data Chromium has open. */
 const ranSinceLaunch = new Set<string>();
 
+/** The extensions loaded only as a stand-in that clears what they stored, which nothing else is told of. */
+const standIns = new Set<string>();
+
 /** The last change to what is installed, which the next waits for. */
 let lastChange: Promise<unknown> = Promise.resolve();
 
@@ -258,6 +262,9 @@ export function enableBrowserExtensions(
     },
   });
   guestSession.extensions.on("extension-loaded", (_event, extension) => {
+    if (standIns.has(extension.id)) {
+      return;
+    }
     log.info(
       `extension loaded ${extension.name} ${extension.version} id=${extension.id}`,
     );
@@ -276,6 +283,9 @@ export function enableBrowserExtensions(
     }
   });
   guestSession.extensions.on("extension-unloaded", (_event, extension) => {
+    if (standIns.has(extension.id)) {
+      return;
+    }
     log.info(`extension unloaded ${extension.name} id=${extension.id}`);
     connections.delete(extension.id);
     publisher.publish("browser.extensions-changed", null);
@@ -966,6 +976,7 @@ export async function listBrowserExtensions(): Promise<BrowserExtension[]> {
   const running = new Map(
     guestSession.extensions
       .getAllExtensions()
+      .filter((extension) => !standIns.has(extension.id))
       .map((extension) => [extension.id, extension]),
   );
   const listed: BrowserExtension[] = [];
@@ -1148,18 +1159,25 @@ export function removeBrowserExtension(id: string): Promise<void> {
       return;
     }
     const { extensionsDir, session: guestSession } = enabled;
-    const installs = await readInstalls(extensionsDir);
-    if (!installs?.has(id)) {
+    const versions = (await readInstalls(extensionsDir))?.get(id);
+    if (!versions) {
       return;
     }
     if (guestSession.extensions.getExtension(id)) {
-      await clearExtensionStorage(guestSession, id).catch((error: unknown) => {
+      guestSession.extensions.removeExtension(id);
+    }
+    if (ranSinceLaunch.has(id)) {
+      await clearExtensionStorage(
+        guestSession,
+        extensionsDir,
+        id,
+        versions,
+      ).catch((error: unknown) => {
         log.warn(
           `extension ${id}'s storage stays until the next launch`,
           error,
         );
       });
-      guestSession.extensions.removeExtension(id);
     }
     await removeInstall(extensionsDir, id);
     forgetExtensionRecord(id);
@@ -1173,24 +1191,38 @@ export function removeBrowserExtension(id: string): Promise<void> {
 }
 
 /**
- * Empties a running extension's `chrome.storage` from a page of its own,
- * since Chromium keeps the files open and nothing of Electron's reaches them.
+ * Empties the `chrome.storage` of an extension that ran since launch, taken
+ * out of the browser, from a page of a stand-in with its id. Chromium keeps
+ * that storage open from the extension's first run until quit, and Electron's
+ * `removeExtension` never deletes it as Chrome's uninstall does, so neither
+ * deleting its files nor `clearStorageData` reaches it, and adding the
+ * extension again would find it all. `chrome.storage.session` goes with the
+ * extension as it is taken out.
  */
 async function clearExtensionStorage(
   guestSession: Session,
+  extensionsDir: string,
   id: string,
+  versions: readonly InstalledVersion[],
 ): Promise<void> {
+  const [newest] = versions;
+  if (!newest) {
+    throw new Error("no version of it is left to take its key from");
+  }
+  const standIn = await writeStorageStandIn(extensionsDir, newest.manifest.key);
+  standIns.add(id);
   const view = new WebContentsView({
     webPreferences: { session: guestSession },
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
+    await guestSession.extensions.loadExtension(standIn);
     await Promise.race([
       view.webContents
         .loadURL(`chrome-extension://${id}/manifest.json`)
         .then(() =>
           view.webContents.executeJavaScript(
-            "chrome.storage?.local?.clear().then(() => chrome.storage.session?.clear()).then(() => true)",
+            "Promise.all([chrome.storage.local.clear(), chrome.storage.sync.clear()]).then(() => true)",
           ),
         ),
       new Promise((_resolve, reject) => {
@@ -1202,6 +1234,10 @@ async function clearExtensionStorage(
   } finally {
     clearTimeout(timer);
     view.webContents.close();
+    if (guestSession.extensions.getExtension(id)) {
+      guestSession.extensions.removeExtension(id);
+    }
+    standIns.delete(id);
   }
 }
 

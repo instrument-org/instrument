@@ -289,8 +289,24 @@ function listsGroup(window: BrowserWindow, group: string) {
 }
 
 /** Whether an open window lists a tab group. */
-function isListedOpen(group: string) {
+export function isListedOpen(group: string) {
   return getAppWindows().some((window) => listsGroup(window, group));
+}
+
+/**
+ * The window to mount a page of a tab group in, by its web contents: of the
+ * open windows, the one with the group up, else one listing it, else the one
+ * the chat's asks go to (`appWindowForChat`). None with no window open.
+ */
+export function hostWindowForGroup(
+  group: string | undefined,
+  chat: string | undefined,
+): number | undefined {
+  const listing =
+    group === undefined
+      ? null
+      : windowListingGroup(group, groupListsOf(getAppWindows()));
+  return listing?.webContents.id ?? appWindowForChat(chat);
 }
 
 /**

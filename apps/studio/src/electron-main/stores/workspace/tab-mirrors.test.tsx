@@ -14,6 +14,9 @@ import fc from "fast-check";
 import { createStore } from "jotai";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
+
+import { agentPageOpen } from "./agent-page-opens";
 import { changesOfAsk, tabMembersIn } from "./tab-service";
 
 /**
@@ -23,6 +26,8 @@ import { changesOfAsk, tabMembersIn } from "./tab-service";
  * it arrives, and once everything has arrived each window shows what main
  * keeps. The windows are the real `window-tabs.ts`, one module each, and
  * main is `changesOfAsk` over the kept members as `serve-tab-asks.ts` runs it.
+ * The agent also opens pages beside its chat's tab and gives a page it made
+ * its tab, each as main answers it (`agentPageOpen`), then marked as its own.
  */
 
 const GROUPS = ["group:a", "group:b"] as const;
@@ -63,6 +68,18 @@ const commandArb = fc.oneof(
 
 type Asking = typeof commandArb extends fc.Arbitrary<infer T> ? T : never;
 
+/** The chat whose agent opens pages, with a tab in each group of the start. */
+const CHAT = "chat-a" as ChatId;
+
+/** What the agent asks that main answers itself, by the kind of the ask. */
+const agentAskArb = fc.oneof(
+  fc.record({
+    kind: fc.constant("open" as const),
+    show: fc.boolean(),
+  }),
+  fc.record({ kind: fc.constant("adopt" as const) }),
+);
+
 const stepArb = fc.oneof(
   fc.record({
     ask: commandArb,
@@ -70,6 +87,7 @@ const stepArb = fc.oneof(
     window: fc.constantFrom(...WINDOWS),
   }),
   fc.record({ ask: commandArb, kind: fc.constant("agent" as const) }),
+  fc.record({ ask: agentAskArb, kind: fc.constant("agentAsk" as const) }),
   fc.record({
     kind: fc.constant("toMain" as const),
     window: fc.constantFrom(...WINDOWS),
@@ -271,6 +289,7 @@ const start: WindowTabs = {
   tabs: [
     { group: "group:a", href: "/files", id: "a1", kind: "screen" },
     { group: "group:a", href: "/activity", id: "a2", kind: "screen" },
+    { group: "group:a", href: `/chats/${CHAT}`, id: "a3", kind: "screen" },
     { group: "group:b", href: "/settings", id: "b1", kind: "screen" },
   ],
 };
@@ -324,6 +343,37 @@ async function play(steps: readonly Step[]) {
         fresh,
       );
       tell(undefined, { command, id: `agent-${fresh()}` });
+    } else if (step.kind === "agentAsk") {
+      // A tab id of its own, the same on every run of a sequence.
+      made += 1;
+      const id = StoreId.TabSchema.parse(
+        `tab_${made.toString().padStart(26, "0")}`,
+      );
+      const open = agentPageOpen(
+        joinTabGroups(main.members(undefined)).tabs,
+        () => true,
+        {
+          action:
+            step.ask.kind === "open"
+              ? {
+                  kind: "open",
+                  show: step.ask.show,
+                  target: { kind: "page", url: "https://example.com/" },
+                }
+              : { kind: "adopt", tabId: id, url: "https://example.com/" },
+          chatId: CHAT,
+        },
+        { id, now: 0 },
+      );
+      if (open !== undefined && !("error" in open)) {
+        if (open.command !== undefined) {
+          tell(undefined, { command: open.command, id: `agent-${fresh()}` });
+        }
+        tell(undefined, {
+          command: { args: [open.id, CHAT], op: "markOpenedBy" },
+          id: `agent-${fresh()}`,
+        });
+      }
     } else if (step.kind === "toMain") {
       toMain(step.window);
     } else {

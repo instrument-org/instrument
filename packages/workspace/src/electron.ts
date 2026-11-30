@@ -323,6 +323,10 @@ export {
 } from "./lib/chat/finder-entries";
 export { type ChatId, ChatIdSchema } from "./schemas/chat-id";
 export {
+  type WindowTabAnswer,
+  type WindowTabRequest,
+} from "./schemas/window-tab";
+export {
   type SessionMessageDataPart,
   type SignInCookieSite,
 } from "./schemas/session/message-data-part";

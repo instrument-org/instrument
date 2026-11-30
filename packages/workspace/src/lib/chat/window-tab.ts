@@ -20,7 +20,8 @@ export const WINDOW_TAB_TIMEOUT_MS: number = 2000;
  * Asks the window to act on its tabs and waits for its answer, or for the
  * wait to run out, which answers undefined: no window is there to ask. The
  * answer is listened for before the ask goes out, so a window that answers at
- * once is not missed.
+ * once is not missed. What the host answers itself from the tabs it keeps
+ * (`WorkspaceConfig.answerTabAsk`) goes to no window.
  *
  * `group` is the chat the tab belongs to.
  */
@@ -39,6 +40,13 @@ export async function askWindow({
   window?: number | undefined;
 }): Promise<undefined | WindowTabAnswer> {
   const requestId = ulid();
+  const answered = getWorkspaceConfig().answerTabAsk?.({
+    action,
+    ...(group ? { chatId: group } : {}),
+  });
+  if (answered !== undefined) {
+    return { ...answered, requestId };
+  }
   const controller = new AbortController();
   const answers = publisher.subscribe("window.tabDone", {
     signal: controller.signal,

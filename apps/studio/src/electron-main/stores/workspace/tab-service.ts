@@ -82,12 +82,20 @@ export function changesOfAsk(
   members: ReadonlyMap<string, unknown>,
   ask: TabsAsk,
 ): TabsChanged["changes"] {
+  return outcomeOfAsk(members, ask).changes;
+}
+
+/** What one ask changes (`changesOfAsk`), and what its change answers (`TabOpValue`). */
+export function outcomeOfAsk(
+  members: ReadonlyMap<string, unknown>,
+  ask: TabsAsk,
+): { changes: TabsChanged["changes"]; value: unknown } {
   const { op } = ask.command;
   if (!isTabOp(op)) {
-    return [];
+    return { changes: [], value: undefined };
   }
   const before = joinTabGroups(new Map(members));
-  const { state: after } = applyTabCommand(
+  const { state: after, value: answer } = applyTabCommand(
     {
       ...before,
       // A window's own record of which tab opened which, sent as it has it.
@@ -115,5 +123,5 @@ export function changesOfAsk(
       changes.push([fileOfTabGroup(member), PREFIX + member, value]);
     }
   }
-  return changes;
+  return { changes, value: answer };
 }

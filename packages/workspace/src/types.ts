@@ -26,6 +26,10 @@ import { type AbsolutePath, type WorkspaceDir } from "./schemas/paths";
 import { StoreId } from "./schemas/store-id";
 import { type WebSearchClient } from "./schemas/web-search";
 import { type WindowBox } from "./schemas/window-look";
+import {
+  type WindowTabAnswer,
+  type WindowTabRequest,
+} from "./schemas/window-tab";
 
 /** What a page asks of a person that an agent must not try to get past. */
 export type HumanCheckReason = "account-warning" | "challenge" | "rate-limit";
@@ -295,6 +299,14 @@ export interface WorkspaceConfig {
    * given or names none.
    */
   windowForChat?: (chatId: string | undefined) => number | undefined;
+  /**
+   * Answers what an agent asks of the tabs that the host answers itself,
+   * from the tabs it keeps, with or without a window; undefined for an ask
+   * a window answers (`askWindow`).
+   */
+  answerTabAsk?: (
+    request: Omit<WindowTabRequest, "requestId">,
+  ) => Omit<WindowTabAnswer, "requestId"> | undefined;
   /** Takes the picture of a window `instrument window look` shows the agent. Absent where there is no window to take one of. */
   windowCamera?: WindowCamera;
   /**

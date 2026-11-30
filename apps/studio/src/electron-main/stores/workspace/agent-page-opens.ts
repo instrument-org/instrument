@@ -1,0 +1,104 @@
+import { type WindowTab } from "@/client/atoms/window";
+import { agentChatTabOf } from "@/client/components/window/agent-opens";
+import { type TabCommand } from "@/client/components/window/tab-ops";
+import { workingTabOf } from "@/shared/working-tab";
+import {
+  type ChatId,
+  StoreId,
+  type WindowTabRequest,
+} from "@instrument-org/workspace/electron";
+
+/**
+ * Where a page an agent opens goes, read from the tabs main keeps: a page it
+ * asks for (`open`), or one it made with no tab that went somewhere
+ * (`adopt`), lands beside its chat's working tab (`workingTabOf`), in that
+ * tab's group, never a group of its own. Answers the change that puts it
+ * there, which none is for a page that already has its tab; why nothing
+ * opens; or undefined for an ask a window answers, as an open of a screen
+ * or into a group the agent named that is not its chat's.
+ */
+export function agentPageOpen(
+  tabs: readonly WindowTab[],
+  isOpen: (group: string) => boolean,
+  { action, chatId: chat }: Omit<WindowTabRequest, "requestId">,
+  made: { id: StoreId.Tab; now: number },
+):
+  | undefined
+  | { error: string }
+  | {
+      /** The change to the tabs, none for a page whose tab is kept already. */
+      command?: TabCommand;
+      group: string;
+      id: StoreId.Tab;
+    } {
+  const workingTab = (each: ChatId) => workingTabOf(tabs, each, isOpen);
+  if (action.kind === "open") {
+    const { target } = action;
+    if (
+      target.kind !== "page" ||
+      (action.group !== undefined &&
+        action.group !==
+          (chat === undefined ? undefined : workingTab(chat)?.group))
+    ) {
+      return undefined;
+    }
+    if (action.show && target.url === undefined) {
+      return { error: "a tab on screen needs an address." };
+    }
+    const place = agentChatTabOf(chat, workingTab);
+    if ("error" in place) {
+      return place;
+    }
+    const { url } = target;
+    return {
+      command: {
+        args: [
+          {
+            ask: { chatTab: place.after, isShown: action.show },
+            id: made.id,
+            openedAt: made.now,
+            ...(chat === undefined ? {} : { openedBy: chat }),
+            ...(url ? { url } : {}),
+          },
+        ],
+        guest: { id: made.id, ...(url ? { url } : {}) },
+        op: "openPageBesideChat",
+      },
+      group: place.group,
+      id: made.id,
+    };
+  }
+  if (action.kind === "adopt") {
+    const id = StoreId.TabSchema.safeParse(action.tabId);
+    if (chat === undefined || !id.success) {
+      return { error: "only a chat's page can be given a tab." };
+    }
+    const place = agentChatTabOf(chat, workingTab);
+    if ("error" in place) {
+      return place;
+    }
+    // The page is there already, so it is given the tab as it is.
+    return {
+      ...(tabs.some((tab) => tab.id === id.data)
+        ? {}
+        : {
+            command: {
+              args: [
+                {
+                  ask: { chatTab: place.after, isShown: false },
+                  id: id.data,
+                  openedAt: made.now,
+                  openedBy: chat,
+                  url: action.url,
+                },
+              ],
+              guest: { id: id.data, isLoaded: true },
+              op: "openPageBesideChat",
+            },
+          }),
+      group: place.group,
+      id: id.data,
+    };
+  }
+  return undefined;
+}

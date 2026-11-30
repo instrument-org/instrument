@@ -122,7 +122,7 @@ run_checks() {
         projects=(--project node --project dom)
       fi
       # shellcheck disable=SC2086
-      (cd "$package" && CI=true pnpm exec vitest related --run --passWithNoTests \
+      (cd "$package" && CI=true pnpm exec vitest related --run --passWithNoTests --maxWorkers=40% \
         ${projects[@]+"${projects[@]}"} $files)
     fi
   done

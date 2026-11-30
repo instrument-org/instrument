@@ -85,6 +85,10 @@ export default defineConfig({
   },
   test: {
     clearMocks: true,
+    // Many sessions run tests on one machine at once, and Vitest's own default
+    // (every core but one per run) lets a handful of runs exhaust its memory.
+    // CI has the machine to itself; `--maxWorkers` on the command line wins.
+    maxWorkers: process.env.CI ? undefined : "25%",
     // Only the browser project retries, so only it has a test to name here.
     reporters: process.env.CI
       ? [

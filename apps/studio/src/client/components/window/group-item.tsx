@@ -480,11 +480,7 @@ export function GroupItem({
         head={
           <>
             {row(pageLocation)}
-            <BookmarksBar
-              files={{ group }}
-              onOpen={openHere}
-              onVisit={takeOver}
-            />
+            <BookmarksBar files onOpen={openHere} onVisit={takeOver} />
             {sidePanel}
             <SiteSignInBar tabId={up.id} />
             <PlanSignInBar tabId={up.id} />
@@ -600,7 +596,7 @@ export function GroupItem({
             {isWebStart && (
               <BookmarksBar
                 bleeds
-                files={{ group }}
+                files
                 isAlwaysShown
                 onOpen={openHere}
                 onVisit={takeOver}

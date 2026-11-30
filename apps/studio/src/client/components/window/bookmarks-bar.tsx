@@ -17,7 +17,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import {
@@ -127,8 +126,8 @@ export function BookmarksBar({
 type BarProps = {
   /** Drawn on the page's own ground with no line under it, where the page carries on from it: the web's start. */
   bleeds?: boolean;
-  /** Apps, Chats and Files at the bar's start, Files with the places of this group's Files sidebar. */
-  files?: { group: string };
+  /** Apps, Chats and Files at the bar's start, Files with the places of the Files sidebar. */
+  files?: boolean;
   onOpen: (url: string) => void;
   /** A place of the app's own in this tab, where a tab can stand at it; the window opens it otherwise. */
   onVisit?: (href: string) => void;
@@ -233,7 +232,7 @@ function Bar({ bleeds = false, files, onOpen, onVisit }: BarProps) {
               <div className="flex shrink-0 items-center gap-1" ref={start}>
                 <AppsMark open={openFilesAt} openSite={open} />
                 <ChatsMark open={openFilesAt} />
-                <FilesMark group={files.group} open={openFilesAt} />
+                <FilesMark open={openFilesAt} />
                 <span
                   aria-hidden
                   className="mx-1 h-4 w-px shrink-0 bg-border"
@@ -463,14 +462,14 @@ function useFolderMenusInDrag(
 /**
  * Files at the bar's start: a press opens it at the first folder under
  * Favorites, and the chevron beside it lists the places the Files sidebar
- * keeps, the group's project first, to open it at one of them. Each opens as
+ * keeps, to open it at one of them. Each opens as
  * a bookmark does (`bookmarkClicks`), and drags as the same place in Files'
  * sidebar does (`pressPlace`), the menu getting out of the way as it does.
  * Files itself drags as a link to where it opens (`pressShortcut`).
  */
-function FilesMark({ group, open }: { group: string; open: OpenAddress }) {
+function FilesMark({ open }: { open: OpenAddress }) {
   const filesHref = useFilesStartHref();
-  const { places, project } = useFilesPlaces(group);
+  const { places } = useFilesPlaces();
   const [isOpen, setOpen] = useState(false);
   const placeItem = (place: Place) => (
     <DropdownMenuItem
@@ -509,13 +508,6 @@ function FilesMark({ group, open }: { group: string; open: OpenAddress }) {
           <CaretDownIcon className="size-2.5" weight="bold" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="max-w-72 min-w-48">
-          {project && (
-            <>
-              <DropdownMenuLabel>Project</DropdownMenuLabel>
-              {placeItem(project)}
-              {places.length > 0 && <DropdownMenuSeparator />}
-            </>
-          )}
           {places.length > 0 && (
             <>
               <DropdownMenuLabel>Places</DropdownMenuLabel>

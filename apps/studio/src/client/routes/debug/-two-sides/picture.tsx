@@ -680,7 +680,7 @@ function SidePage({
   return (
     <div className="flex h-full flex-col bg-background">
       {head}
-      <BookmarksBar files={{ group }} onOpen={noop} onVisit={noop} />
+      <BookmarksBar files onOpen={noop} onVisit={noop} />
       <div className="relative min-h-0 flex-1">
         {body ?? <SideBody group={group} slots={slots} up={up} />}
       </div>

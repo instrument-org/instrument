@@ -526,7 +526,6 @@ export function SidePanel({
               }}
             />
             <FilesSection
-              group={group}
               onAll={() => {
                 setView("files");
               }}
@@ -1361,25 +1360,22 @@ function ProjectFilter({
   );
 }
 
-/** The places of this group's Files sidebar, its project's folder first where it has one. */
+/** The places of the Files sidebar, the same whatever the group shows. */
 function FilesSection({
-  group,
   onAll,
   open,
 }: {
-  group: string;
   onAll: () => void;
   open: OpenAddress;
 }) {
-  const { places, project } = useFilesPlaces(group);
-  const shown = project ? [project, ...places] : places;
-  if (shown.length === 0) {
+  const { places } = useFilesPlaces();
+  if (places.length === 0) {
     return null;
   }
   return (
     <>
       <Heading opens={{ onClick: onAll }}>Files</Heading>
-      {shown.map((place) => (
+      {places.map((place) => (
         <PlaceRow key={place.path} open={open} place={place} />
       ))}
     </>

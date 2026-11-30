@@ -553,9 +553,7 @@ function chatHead() {
 }
 
 function bar() {
-  const { store } = show(
-    <BookmarksBar files={{ group: "group" }} isAlwaysShown onOpen={none} />,
-  );
+  const { store } = show(<BookmarksBar files isAlwaysShown onOpen={none} />);
   act(() => {
     void store.set(applyBookmarkOpsAtom, [
       {

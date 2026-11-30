@@ -26,7 +26,7 @@ Findings are ordered by severity: S1 fix now (containment, data, privacy or corr
 
 ### C. Typing anywhere in the window lets a page in any tab open another app
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [external-app-links.ts:94](/apps/studio/src/electron-main/browser-view/external-app-links.ts#L94), [guest-session.ts:184](/apps/studio/src/electron-main/browser-view/guest-session.ts#L184)
 - What: `524e63434` counts a click or key press in the window's own page (chat, sidebar, address field) as consent for every tab guest in that window, shown or not and whatever it is loading. A page parked in a background tab that fires `zoommtg://` on a timer gets through each time the person types in the chat: an "Open Zoom?" sheet pops up while they type, and for a site they once told to always open that app, the app launches with no sheet. The file's own comment ("a page left open cannot do it later on its own") no longer holds.

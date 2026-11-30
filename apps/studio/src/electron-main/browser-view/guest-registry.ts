@@ -57,6 +57,12 @@ export interface GuestRecord {
    * contents whose first navigation became a download has none.
    */
   committed: boolean;
+  /**
+   * When the main frame last started loading another document, by
+   * `Date.now()`, or 0 if never: whether the page it shows came after a
+   * click elsewhere in the window.
+   */
+  documentStartedAt: number;
   /** The page being edited in place, when the guest shows one. */
   edit: null | PageEdit;
   /** The tab's entry a `webview` is bound to, from `did-attach-webview` on: its target, task and download authorization. */
@@ -188,6 +194,7 @@ export function createGuestRegistry() {
     const record: GuestRecord = {
       committed: false,
       contents,
+      documentStartedAt: 0,
       edit: null,
       edited: false,
       entry: null,
@@ -201,6 +208,11 @@ export function createGuestRegistry() {
       wasScrolled: false,
     };
     records.set(id, record);
+    contents.on("did-start-navigation", ({ isMainFrame, isSameDocument }) => {
+      if (isMainFrame && !isSameDocument) {
+        record.documentStartedAt = Date.now();
+      }
+    });
     contents.on("enter-html-full-screen", () => {
       record.htmlFullScreen = true;
     });

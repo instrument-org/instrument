@@ -229,6 +229,7 @@ function recordOf(
   return {
     committed,
     contents,
+    documentStartedAt: 0,
     edit: null,
     edited: false,
     entry,

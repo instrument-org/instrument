@@ -31,37 +31,60 @@ describe("handing a page's link to another app", () => {
     ["a popup the page opened", "popup", 1000, 1500, false],
   ] as const)("%s: %s", (_case, role, userInputAt, now, allowed) => {
     expect(
-      mayOpenInAnotherApp({ entry: null, role, userInputAt }, 0, now),
+      mayOpenInAnotherApp(
+        { documentStartedAt: 0, entry: null, role, userInputAt },
+        0,
+        now,
+      ),
     ).toBe(allowed);
   });
 
   // A link clicked in a chat opens a launch page that fires its app's link
   // as it loads, before anyone touches the page.
   it.each([
-    ["a click in the window just now", "webview", 9000, 0, true],
+    ["a click in the window just now", "webview", 9000, 0, true, 9100, true],
     [
       "a click in the window too long ago",
       "webview",
       9999 - USER_INPUT_WINDOW_MS,
       0,
+      true,
+      9100,
       false,
     ],
-    ["the window never used", "webview", 0, 0, false],
-    ["an agent at work in the tab", "webview", 9000, 9500, false],
+    ["the window never used", "webview", 0, 0, true, 9100, false],
+    ["an agent at work in the tab", "webview", 9000, 9500, true, 9100, false],
     [
       "an agent done with the tab",
       "webview",
       9000,
       9999 - USER_INPUT_WINDOW_MS,
       true,
+      9100,
+      true,
     ],
-    ["a popup the page opened", "popup", 9000, 0, false],
+    ["a popup the page opened", "popup", 9000, 0, true, 9100, false],
+    ["a page loaded before the click", "webview", 9000, 0, true, 8000, false],
+    ["a tab not shown", "webview", 9000, 0, false, 9100, false],
   ] as const)(
-    "%s: %s",
-    (_case, role, windowInputAt, lastAgentCommandAt, allowed) => {
+    "%s",
+    (
+      _case,
+      role,
+      windowInputAt,
+      lastAgentCommandAt,
+      shown,
+      documentStartedAt,
+      allowed,
+    ) => {
       expect(
         mayOpenInAnotherApp(
-          { entry: { lastAgentCommandAt }, role, userInputAt: 0 },
+          {
+            documentStartedAt,
+            entry: { lastAgentCommandAt, shown },
+            role,
+            userInputAt: 0,
+          },
           windowInputAt,
           10_000,
         ),

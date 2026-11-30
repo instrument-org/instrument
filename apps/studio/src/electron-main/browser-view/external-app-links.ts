@@ -85,16 +85,18 @@ export function forgetWindowInput(hostId: number) {
  * `zoommtg://`, any scheme an installed app registered) to the app that
  * handles it, which `askToOpenInAnotherApp` then puts to the person. Any
  * scheme goes, but only from a tab's guest and only just after a person used
- * it, or used the window showing it while no agent was at work in the tab:
- * a link clicked in a chat opens a launch page that fires its app's link as
- * it loads, before anyone touches the page. Electron drops the request's
- * user gesture before the session's permission handler sees it, so these
- * records of input are what stand in for one.
+ * it, or, from a shown tab whose page started loading after the person used
+ * the window, while no agent was at work in the tab: a link clicked in a
+ * chat opens a launch page that fires its app's link as it loads, before
+ * anyone touches the page. A page already open, shown or not, gets nothing
+ * from the person typing elsewhere in the window. Electron drops the
+ * request's user gesture before the session's permission handler sees it,
+ * so these records of input are what stand in for one.
  */
 export function mayOpenInAnotherApp(
   record:
-    | (Pick<GuestRecord, "role" | "userInputAt"> & {
-        entry: null | Pick<BrowserEntry, "lastAgentCommandAt">;
+    | (Pick<GuestRecord, "documentStartedAt" | "role" | "userInputAt"> & {
+        entry: null | Pick<BrowserEntry, "lastAgentCommandAt" | "shown">;
       })
     | undefined,
   windowInputAt: number,
@@ -105,7 +107,9 @@ export function mayOpenInAnotherApp(
   }
   return (
     record?.role === "webview" &&
+    record.entry?.shown === true &&
     windowInputAt > 0 &&
+    record.documentStartedAt >= windowInputAt &&
     now - windowInputAt <= USER_INPUT_WINDOW_MS &&
     now - (record.entry?.lastAgentCommandAt ?? 0) > USER_INPUT_WINDOW_MS
   );

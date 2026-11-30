@@ -29,8 +29,8 @@ import {
   getWindowKeptState,
   keptGroupedTabs,
   keptGroupNames,
-  keptLoneGroupOfTab,
   KeptTabGroupSchema,
+  listCarriedGroup,
   setKeptState,
   setWindowKeptState,
   tellWindowKeptState,
@@ -1055,18 +1055,9 @@ export function sendGroupTabToWindow(
   if (!listening.has(contentsId) && spareOf(contentsId)?.isUp !== true) {
     return false;
   }
-  // A group going whole is listed here before the window it leaves lets
-  // go of it, so no moment has it listed nowhere.
-  const whole = groupOfWholeKey(key) ?? keptLoneGroupOfTab(key);
   const id = appWindowIdOfWindow(window) ?? spareOf(contentsId)?.id;
-  if (landing.kind === "new" && whole !== undefined && id !== undefined) {
-    const listed = keptTabGroupsOfWindow(id);
-    if (!listed.includes(whole)) {
-      tellWindowKeptState(id, window.webContents, TAB_GROUPS_KEY, [
-        whole,
-        ...listed,
-      ]);
-    }
+  if (id !== undefined) {
+    listCarriedGroup(id, window.webContents, key, groupOfWholeKey(key));
   }
   commandWindow(window, { key, landing, type: "receiveGroupTab" });
   return true;

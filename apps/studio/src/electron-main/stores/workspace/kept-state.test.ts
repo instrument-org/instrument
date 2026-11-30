@@ -334,6 +334,43 @@ describe("a tab group's lifetime", () => {
     expect(getKeptState("groups", "tab-groups.v3/group:b")).toBeDefined();
   });
 
+  it("stays while carried whole to a window that has yet to take it, after the window it left is forgotten", async () => {
+    const { forgetWindowKeptState, getKeptState, listCarriedGroup } =
+      await launch();
+    const contents = { isDestroyed: () => false, send: vi.fn() };
+    listCarriedGroup("slow", contents as unknown as Electron.WebContents, "t1");
+    forgetWindowKeptState("open");
+    expect(getKeptState("groups", "tab-groups.v3/group:a")).toBeDefined();
+    expect(contents.send).toHaveBeenCalledWith(
+      "kept-state:changed",
+      "window",
+      "tab-group-list.v2",
+      ["group:a"],
+    );
+  });
+
+  it("finds a group's only tab by its strip key, which back or forward leaves apart from its id", async () => {
+    fs.writeFileSync(
+      path.join(dir, "windows/open.json"),
+      JSON.stringify({ "tab-group-list.v2": ["group:c"] }),
+    );
+    fs.writeFileSync(
+      path.join(dir, "groups.json"),
+      JSON.stringify({
+        "tab-groups.v3/group:c": {
+          focused: 0,
+          sides: [{ tabs: [{ id: "t6", kind: "page", stripKey: "t5" }] }],
+        },
+      }),
+    );
+    const { forgetWindowKeptState, getKeptState, listCarriedGroup } =
+      await launch();
+    const contents = { isDestroyed: () => false, send: vi.fn() };
+    listCarriedGroup("slow", contents as unknown as Electron.WebContents, "t5");
+    forgetWindowKeptState("open");
+    expect(getKeptState("groups", "tab-groups.v3/group:c")).toBeDefined();
+  });
+
   it("comes off a closed window's list once an open window lists it", async () => {
     const handlers = new Map<string, (...args: unknown[]) => void>();
     vi.resetModules();

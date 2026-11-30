@@ -593,6 +593,8 @@ export const KeptTabGroupSchema = z.object({
           id: z.string(),
           openedBy: z.string().optional(),
           promptedAt: z.number().optional(),
+          /** What the strip orders it by, where that is not its id. */
+          stripKey: z.string().optional(),
           /** Where a page tab stands, a file's page at its `file:` URL. */
           url: z.string().optional(),
         }),
@@ -647,13 +649,38 @@ export function keptGroupedTabs() {
   });
 }
 
-/** The tab group a tab is the only tab of, by the tab's id; undefined for a tab with others beside it. */
-export function keptLoneGroupOfTab(tabId: string): string | undefined {
+/** The tab group a tab is the only tab of, by the tab's strip key; undefined for a tab with others beside it. */
+function keptLoneGroupOfTab(key: string): string | undefined {
   const tabs = keptGroupedTabs();
-  const group = tabs.find((tab) => tab.id === tabId)?.group;
+  const group = tabs.find((tab) => (tab.stripKey ?? tab.id) === key)?.group;
   return tabs.filter((tab) => tab.group === group).length === 1
     ? group
     : undefined;
+}
+
+/**
+ * Lists at a window the tab group a carried key takes there whole, a whole
+ * group (`wholeGroup`, the group a whole group's key names) or a group's only
+ * tab by its strip key, before the window it leaves lets go of it, so no
+ * moment has it listed by no window: that window may close before this one
+ * has taken the tab. Wherever it lands, the window taking it drops the group
+ * from its list once the group is left with no tabs.
+ */
+export function listCarriedGroup(
+  windowId: string,
+  contents: Electron.WebContents,
+  key: string,
+  wholeGroup?: string,
+) {
+  const whole = wholeGroup ?? keptLoneGroupOfTab(key);
+  if (whole === undefined) {
+    return;
+  }
+  const listed =
+    keptTabGroupsOf(getWindowKeptState(windowId, TAB_GROUPS_KEY)) ?? [];
+  if (!listed.includes(whole)) {
+    tellWindowKeptState(windowId, contents, TAB_GROUPS_KEY, [whole, ...listed]);
+  }
 }
 
 /** The chat whose agent opened a tab, by the tab's id; undefined for one the person opened. */

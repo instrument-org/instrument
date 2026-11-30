@@ -26,7 +26,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 ### C. A tab dragged out of a one-tab window into a slow window is lost
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [tab-carry.ts:1204](/apps/studio/src/electron-main/windows/tab-carry.ts#L1204), [tab-carry.ts:518](/apps/studio/src/electron-main/windows/tab-carry.ts#L518), [kept-state.ts:536](/apps/studio/src/electron-main/stores/workspace/kept-state.ts#L536)
 - What: `land` waits at most `BRINGS_UP_LIMIT_MS` (1 s) for the receiving window to draw the tab, then closes the source window regardless. Closing runs `forgetWindowKeptState`, whose `sweepTabGroups` deletes the group no window lists any more. A receiver busy for over a second (a heavy page, just after launch) has not yet applied the move, so its `moveTab` finds no group, the pages already handed over go with it, and the closed window is forgotten rather than kept as closed, so nothing reopens it. Pre-listing covers only `landing.kind === "new"` ([app-window.ts:1060](/apps/studio/src/electron-main/windows/app-window.ts#L1060)). From `9d2b9abaf` on the 1 s close of `76c920451`.

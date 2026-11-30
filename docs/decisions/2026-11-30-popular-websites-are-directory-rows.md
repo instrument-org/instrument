@@ -33,5 +33,6 @@ The directory began as a list of services with an MCP server or an API, so it li
 
 - The bundled icons grow with the rows. App Store artwork is kept at 128 px, which covers the 44 points an icon is drawn at up to a window zoomed to about 145%.
 - More rows come from two places the first lists were thin on: App Store charts by genre, mapped to domains, for app-first and newer products, and biller directories for regional utilities and carriers.
+- The directory is part of what the main process loads at startup, 0.46 MB of it with these rows. Loading it once the window is up, or reading it from the server, would give that back; every reader takes it synchronously today.
 - WhatsApp Web refuses the in-app browser ([finding](../findings/whatsapp-web-refuses-the-in-app-browser.md)).
 - A per-site guide, shipped and kept current, is a separate piece of work: a web app's guide is copied once at set-up, so a shipped one cannot update yet.

@@ -1,6 +1,6 @@
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { applyBookmarkOpsAtom } from "@/client/bookmarks/store";
-import { type Bookmark } from "@/shared/bookmarks";
+import { type Bookmark, type BookmarkFolder } from "@/shared/bookmarks";
 import { toast } from "@/client/lib/toast";
 import { useSetAtom } from "jotai";
 
@@ -19,7 +19,7 @@ export function useBookmarkEdits() {
   return {
     remove: (bookmark: Bookmark) => {
       void applyBookmarkOps([{ id: bookmark.id, type: "remove" }]);
-      toast(`Deleted “${bookmarkName(bookmark)}”`, {
+      toast(deletedTitle({ bookmarks: [bookmark], folders: [] }), {
         action: {
           label: UNDO_LABEL,
           // Back where it was, by the order it had.
@@ -39,6 +39,29 @@ export function useBookmarkEdits() {
       ]);
     },
   };
+}
+
+/**
+ * What the toast after deleting bookmarks says: the one deleted by name, or
+ * the folders and bookmarks counted by kind, `Deleted a folder and 2 bookmarks`.
+ */
+export function deletedTitle(removed: {
+  bookmarks: readonly Bookmark[];
+  folders: readonly BookmarkFolder[];
+}): string {
+  const [onlyFolder] = removed.folders;
+  const [onlyBookmark] = removed.bookmarks;
+  if (removed.folders.length + removed.bookmarks.length === 1) {
+    return `Deleted “${onlyFolder?.title ?? (onlyBookmark ? bookmarkName(onlyBookmark) : "")}”`;
+  }
+  const counted = (count: number, kind: string) =>
+    count === 0
+      ? []
+      : [count === 1 ? `a ${kind}` : `${count.toString()} ${kind}s`];
+  return `Deleted ${[
+    ...counted(removed.folders.length, "folder"),
+    ...counted(removed.bookmarks.length, "bookmark"),
+  ].join(" and ")}`;
 }
 
 /** The site a page is on, as its bar would name it. */

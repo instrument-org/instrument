@@ -63,7 +63,10 @@ import {
 import { bareAddress } from "@/client/components/window/omnibar-match";
 import { useFindTarget } from "@/client/hooks/use-find-target";
 import { SearchField } from "@/client/components/window/search-field";
-import { bookmarkName } from "@/client/components/window/bookmark-edits";
+import {
+  bookmarkName,
+  deletedTitle,
+} from "@/client/components/window/bookmark-edits";
 import { matchScreen } from "@/client/components/window/window-href";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
 import { toast } from "@/client/lib/toast";
@@ -184,23 +187,14 @@ export function BookmarksPage({
       ),
     );
     setSelection(NOTHING_SELECTED);
-    const onlyBookmark = removed.bookmarks[0];
-    const only =
-      removed.folders[0]?.title ??
-      (onlyBookmark ? bookmarkName(onlyBookmark) : undefined);
-    toast(
-      count === 1 && only !== undefined
-        ? `Deleted “${only}”`
-        : `Deleted ${count.toString()} bookmarks`,
-      {
-        action: {
-          label: UNDO_LABEL,
-          onClick: () => {
-            void apply(restoreOps(now, removed));
-          },
+    toast(deletedTitle(removed), {
+      action: {
+        label: UNDO_LABEL,
+        onClick: () => {
+          void apply(restoreOps(now, removed));
         },
       },
-    );
+    });
   };
 
   const copy = (targets: readonly OutlineRow[]) => {

@@ -31,11 +31,7 @@ import {
   pendingProblemReport,
 } from "@/client/lib/problem-reports";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
-import {
-  type Release,
-  versionLabel,
-  whatsNewOf,
-} from "@/client/lib/release-notes";
+import { type Release, versionLabel } from "@/client/lib/release-notes";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -47,7 +43,6 @@ import { APP_NAME, SUPPORT_URL } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
-import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { ExclamationMarkIcon } from "@phosphor-icons/react/ExclamationMark";
 import { KeyboardIcon } from "@phosphor-icons/react/Keyboard";
@@ -736,9 +731,12 @@ function formatDay(at: number) {
 }
 
 /** How many of the newest releases What's new lists as cards. */
-const RELEASES_SHOWN = 4;
+const RELEASES_SHOWN = 3;
 
-/** The newest releases, a card each, and the way to every version's notes. */
+/**
+ * The newest releases, a card each side by side (stacked where Help is
+ * narrow), and the way to every version's notes.
+ */
 function WhatsNew() {
   const { data: appVersion } = useQuery(
     rpcClient.preferences.getAppVersion.queryOptions(),
@@ -772,7 +770,7 @@ function WhatsNew() {
         }
         label="What's new"
       />
-      <div className="grid gap-2.5">
+      <div className="grid gap-2.5 @2xl/app-content:grid-cols-3">
         {releases.map((release) => (
           <ReleaseCard
             key={release.version}
@@ -792,8 +790,9 @@ function WhatsNew() {
 }
 
 /**
- * A release as a card: its version and date, its opening line and the names
- * of the features it leads with. A press opens What's new at that version.
+ * A release as a card: its version and date, the mark for the version running
+ * or an update ready, and its opening line. A press opens What's new at that
+ * version.
  */
 function ReleaseCard({
   mark,
@@ -803,63 +802,46 @@ function ReleaseCard({
   mark: "ready" | "running" | undefined;
   release: Release;
 }) {
-  const { dataUpdatedAt } = useQuery(rpcClient.releases.list.queryOptions());
   const open = useHelpPageGestures(
     `${SCREENS["release-notes"].href}?version=${encodeURIComponent(release.version)}`,
   );
-  const features = whatsNewOf(release, dataUpdatedAt)?.features ?? [];
   const at = Date.parse(release.publishedAt);
   return (
     <button
-      className="flex w-full items-start gap-3 rounded-xl bg-foreground/4 px-4.5 py-4 text-left hover:bg-foreground/6"
+      className="flex min-w-0 flex-col items-start gap-1 rounded-xl bg-foreground/4 px-4 py-3.5 text-left hover:bg-foreground/6"
       onAuxClick={open.onAuxClick}
       onClick={open.onClick}
       onContextMenu={open.onContextMenu}
       type="button"
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
-          <span className="text-sm leading-5 font-semibold">
-            {versionWords(release.version)}
-          </span>
-          {mark && (
-            <span
-              className={cn(
-                "rounded-full px-2 py-px text-[11px] font-medium",
-                mark === "ready"
-                  ? "bg-brand-500/15 text-brand-text"
-                  : "bg-foreground/8 text-foreground/70",
-              )}
-            >
-              {mark === "ready" ? "Update ready" : "This version"}
-            </span>
+      <span className="flex w-full items-baseline gap-2">
+        <span className="min-w-0 truncate text-sm leading-5 font-semibold">
+          {versionWords(release.version)}
+        </span>
+        <span
+          className="ml-auto shrink-0 text-xs text-muted-foreground"
+          title={formatAbsoluteTime(new Date(at))}
+        >
+          {formatDay(at)}
+        </span>
+      </span>
+      {mark && (
+        <span
+          className={cn(
+            "rounded-full px-2 py-px text-[11px] font-medium",
+            mark === "ready"
+              ? "bg-brand-500/15 text-brand-text"
+              : "bg-foreground/8 text-foreground/70",
           )}
-          <span
-            className="ml-auto shrink-0 text-xs text-muted-foreground"
-            title={formatAbsoluteTime(new Date(at))}
-          >
-            {formatDay(at)}
-          </span>
-        </div>
-        {release.summary && (
-          <p className="mt-0.5 text-[13px] leading-5 text-pretty text-foreground/80">
-            {release.summary}
-          </p>
-        )}
-        {features.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {features.map((feature) => (
-              <span
-                className="rounded-md bg-foreground/6 px-2 py-0.5 text-xs text-foreground/75"
-                key={feature.title}
-              >
-                {feature.title}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-      <CaretRightIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+        >
+          {mark === "ready" ? "Update ready" : "This version"}
+        </span>
+      )}
+      {release.summary && (
+        <span className="line-clamp-3 text-[13px] leading-5 text-pretty text-foreground/80">
+          {release.summary}
+        </span>
+      )}
     </button>
   );
 }

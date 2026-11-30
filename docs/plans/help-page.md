@@ -12,7 +12,7 @@ The bell put what the app had to say behind a popover nobody opened on purpose, 
 - **The ways to reach the team** right under the box, so they never scroll off: Send feedback, Support, Keyboard shortcuts.
 - **What needs the person**, as cards on the page's faint gray, the tone only in the icon's tile and the card's own button solid, most urgent first: an update ready, critical notices, crashes and hangs to report, then the rest. A card's own button does its job where it already lives (Settings, the report dialog); a link that leaves for the browser reads `Label ›` under the line. A request of the agent's (the disk card's Find what's taking up space) opens a prefilled draft beside Help, as every such request in the app does (`ask`). Dismiss is a quiet word beside the buttons, on every card but a ready update, as the bell offered it on every notice.
 - **From the Instrument team**: the service's notices that need nothing done (`fromTeam`, `info`).
-- **What's new**: the four newest releases, a card each with its opening line and the names of its features, the one running and an update ready marked; a card opens What's new at that version (`?version=`), and See all opens it at the top.
+- **What's new**: the three newest releases, a card each side by side (stacked where Help is narrow) with its opening line cut to three lines, the one running and an update ready marked; a card opens What's new at that version (`?version=`), and See all opens it at the top.
 
 ## Pages inside Help
 

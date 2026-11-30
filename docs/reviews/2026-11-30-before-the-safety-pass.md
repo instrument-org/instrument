@@ -58,7 +58,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 ### G. Landing a branch skips the type check and tests of the packages that depend on what it changed
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [land.sh:178](/scripts/land.sh#L178)
 - What: `check:types --filter="[$target]"` selects only the packages the branch changed; Turbo needs `...[ref]` for their dependents, and `vitest related` gets each package's own files only. A signature change in `packages/shared` that breaks a caller in Studio lands green and turns main red at CI. The comment above it states the intent the filter misses. From `7c600a87d`, carried over by `f12172df5`.

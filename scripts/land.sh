@@ -175,11 +175,12 @@ node scripts/docs-citing.ts "$target...HEAD" || true
 # landing runs it again, all of it when the target changed a file the branch did
 # and the types alone otherwise.
 check_types() {
-  pnpm exec turbo run check:types --filter="[$target]" --output-logs errors-only
+  pnpm exec turbo run check:types --filter="...[$target]" --output-logs errors-only
 }
 run_checks() {
-  # Types across every package the branch touched, since a changed signature
-  # breaks callers in files it never opened; lint over the changed files alone,
+  # Types across every package the branch touched and every package that
+  # depends on one, since a changed signature breaks callers in files it never
+  # opened; lint over the changed files alone,
   # from the root so each resolves its own package config, since what other work
   # left on the target is not this branch's to fix.
   check_types
@@ -210,12 +211,16 @@ run_checks() {
   # The tests that import a changed source file, and the ones marked
   # `// land: every landing`, which read source as text and so are related to
   # no change, run in the package that owns them and in the projects its
-  # test:ci runs (Studio's browser project is not).
+  # test:ci runs (Studio's browser project is not). A changed file in another
+  # package is handed over too, by its path from here, so the tests of the
+  # packages that import it run.
   for package in apps/studio packages/workspace packages/ai-gateway packages/shared scripts; do
+    up=$(sed -E 's#[^/]+#..#g' <<< "$package")
     files=$({
-      grep -E "^$package/.*\.(ts|tsx)$" <<< "$changed" || true
-      git grep -l '^// land: every landing' -- "$package" || true
-    } | sed "s#^$package/##" | sort -u)
+      grep -E "^$package/.*\.(ts|tsx)$" <<< "$changed" | sed "s#^$package/##" || true
+      git grep -l '^// land: every landing' -- "$package" | sed "s#^$package/##" || true
+      grep -E '^packages/.*\.(ts|tsx)$' <<< "$changed" | grep -v "^$package/" | sed "s#^#$up/#" || true
+    } | sort -u)
     if [[ -n "$files" && -f "$package/vitest.config.ts" ]]; then
       projects=()
       if [[ "$package" == "apps/studio" ]]; then

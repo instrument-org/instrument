@@ -138,7 +138,7 @@ describe("DraftRow", () => {
 
   it("deletes from the action in the time's place, which is there only under the pointer and stops short of opening", async () => {
     const { onDelete, onOpen, row } = await renderRow(draft());
-    const remove = actionOf(row, "Delete draft");
+    const remove = actionOf(row, "Delete Draft");
     await userEvent.unhover(row);
     expect(remove.getClientRects().length).toBe(0);
     const time = timeOf(row).getBoundingClientRect();
@@ -165,8 +165,8 @@ describe("DraftRow", () => {
       [...menu.element().querySelectorAll('[role="menuitem"]')].map(
         (item) => item.textContent,
       ),
-    ).toEqual(["Open", "Delete draft"]);
-    await userEvent.click(menu.getByText("Delete draft"));
+    ).toEqual(["Open", "Delete Draft"]);
+    await userEvent.click(menu.getByText("Delete Draft"));
     expect(onDelete).toHaveBeenCalledOnce();
     expect(onOpen).not.toHaveBeenCalled();
     await userEvent.click(row, { button: "right" });

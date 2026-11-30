@@ -50,7 +50,7 @@ export function DraftRow({
     {
       icon: <TrashIcon className="size-3.5" />,
       id: "delete",
-      label: "Delete draft",
+      label: "Delete Draft",
       run: onDelete,
     },
   ];

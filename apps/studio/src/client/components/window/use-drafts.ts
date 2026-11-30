@@ -244,7 +244,7 @@ export function useDrafts({
       return undefined;
     };
     const leave = finishBeforeLeaving(() => settle(false));
-    toast("Your draft was discarded", {
+    toast("Deleted the draft", {
       action: {
         label: UNDO_LABEL,
         onClick: () => {

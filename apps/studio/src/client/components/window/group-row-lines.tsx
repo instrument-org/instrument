@@ -10,7 +10,7 @@ import {
   type ChatId,
   parseBrowserTargetId,
 } from "@instrument-org/workspace/client";
-import { type ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { useProjectsById } from "./projects-by-id";
 import { useAppsBySlug } from "./apps-by-slug";
@@ -60,7 +60,8 @@ interface MarkRun {
  * pointer, the X keeping the line's end on every row; a pinned row wears a
  * filled pin at the line's end at rest, which steps aside for the X as the
  * pointer comes onto the row, and the filled pin is the one that unpins.
- * A title that changes rolls in (`RollingText`).
+ * A pin that changes presses in or lifts out (`pin-in`, `pin-out`) wherever
+ * it shows, and a title that changes rolls in (`RollingText`).
  */
 export function GroupRowLines({
   chatTitles,
@@ -112,6 +113,7 @@ export function GroupRowLines({
     ),
   );
   const leadLines = useRowLines(lead, chatTitles);
+  const pinMotion = usePinMotion(pin?.isPinned ?? false);
   const shownName =
     name === undefined || chatOfTab(lead) !== undefined ? undefined : name;
   const lines: RowLines =
@@ -229,6 +231,8 @@ export function GroupRowLines({
                     {
                       icon: (
                         <PushPinIcon
+                          className={pinMotion.className}
+                          onAnimationEnd={pinMotion.onEnd}
                           weight={pin.isPinned ? "fill" : undefined}
                         />
                       ),
@@ -261,7 +265,8 @@ export function GroupRowLines({
                     <span className="-my-0.5 grid size-6 place-items-center text-foreground/45">
                       <PushPinIcon
                         aria-label="Pinned"
-                        className="size-4"
+                        className={cn("size-4", pinMotion.className)}
+                        onAnimationEnd={pinMotion.onEnd}
                         role="img"
                         weight="fill"
                       />
@@ -289,6 +294,25 @@ export function GroupRowLines({
       )}
     </div>
   );
+}
+
+/**
+ * How a row's pin moves as it is pinned or unpinned: pressed in or lifted
+ * out once, and still as the row first draws.
+ */
+function usePinMotion(isPinned: boolean) {
+  const [was, setWas] = useState(isPinned);
+  const [moving, setMoving] = useState<"pin-in" | "pin-out">();
+  if (isPinned !== was) {
+    setWas(isPinned);
+    setMoving(isPinned ? "pin-in" : "pin-out");
+  }
+  return {
+    className: moving,
+    onEnd: () => {
+      setMoving(undefined);
+    },
+  };
 }
 
 /** A row's second line in words, fading out at its end when it runs long, as the title does. */

@@ -8,6 +8,7 @@ import {
   type Bookmarks,
   keyOfPlace,
   orderAfter,
+  orderBefore,
   OTHER_ROOT,
   placeOf,
   placeOfKey,
@@ -41,10 +42,24 @@ export interface BookmarkEdit {
 }
 
 /**
+ * Where a bookmark filed now sorts among the others of its place: first
+ * when it is loose in All Bookmarks, so the side panel lists it at the top
+ * of what is kept there, and last on the bar or in a folder.
+ */
+function orderFiled(
+  there: readonly { order: number }[],
+  place: BookmarkPlace,
+): number {
+  return place.root === OTHER_ROOT && place.folder === undefined
+    ? orderBefore(there)
+    : orderAfter(there);
+}
+
+/**
  * The ops that make an edit so, as one batch: the new folders, each last in
  * its place, then the bookmark added (where `bookmark` is a new one, not kept
- * yet) or renamed, readdressed and moved to the end of the place picked.
- * Only what changed has an op.
+ * yet) or renamed, readdressed and moved to where a bookmark filed now goes
+ * in the place picked (`orderFiled`). Only what changed has an op.
  */
 export function bookmarkEditOps(
   state: Bookmarks,
@@ -56,10 +71,11 @@ export function bookmarkEditOps(
   const title = edit.title.trim();
   const kept = state.bookmarks.find((each) => each.id === bookmark.id);
   const place = placeOfKey(edit.folder);
-  const end = orderAfter(
+  const filed = orderFiled(
     siblingsIn(withFolders, place.folder, place.root).filter(
       (each) => each.id !== bookmark.id,
     ),
+    place,
   );
   if (!kept) {
     return [
@@ -67,7 +83,7 @@ export function bookmarkEditOps(
       {
         bookmark: {
           id: bookmark.id,
-          order: end,
+          order: filed,
           title,
           url: edit.url,
           ...place,
@@ -84,7 +100,7 @@ export function bookmarkEditOps(
     ops.push({ id: kept.id, type: "setUrl", url: edit.url });
   }
   if (edit.folder !== keyOfPlace(placeOf(state, kept))) {
-    ops.push({ id: kept.id, order: end, type: "move", ...place });
+    ops.push({ id: kept.id, order: filed, type: "move", ...place });
   }
   return ops;
 }
@@ -117,9 +133,10 @@ export function newFolderOps(
 export const NEW_FOLDER_NAME = "New folder";
 
 /**
- * Where the address bar's star keeps a bookmark made now: last in the place
+ * Where the address bar's star keeps a bookmark made now: in the place
  * picked last (`lastBookmarkFolderAtom`, by its key) while that is there,
- * and last in All Bookmarks otherwise.
+ * and in All Bookmarks otherwise, first when loose in All Bookmarks and
+ * last on the bar or in a folder (`orderFiled`).
  */
 export function newBookmarkPlace(
   state: Bookmarks,
@@ -133,7 +150,7 @@ export function newBookmarkPlace(
       ? picked
       : { root: OTHER_ROOT };
   return {
-    order: orderAfter(siblingsIn(state, place.folder, place.root)),
+    order: orderFiled(siblingsIn(state, place.folder, place.root), place),
     ...place,
   };
 }

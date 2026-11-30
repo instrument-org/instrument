@@ -309,6 +309,11 @@ export function orderAfter(items: readonly { order: number }[]): number {
   return items.reduce((last, item) => Math.max(last, item.order + 1), 0);
 }
 
+/** Where an item added now sorts among `items`: before every one there is. */
+export function orderBefore(items: readonly { order: number }[]): number {
+  return items.reduce((first, item) => Math.min(first, item.order - 1), 0);
+}
+
 /** The orders that sort some bookmarks, in turn, at a place among others, evenly between its neighbors. */
 export function ordersAt(
   there: readonly { order: number }[],

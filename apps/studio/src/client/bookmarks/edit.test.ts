@@ -170,6 +170,30 @@ describe("newBookmarkPlace", () => {
       root: OTHER_ROOT,
     });
   });
+
+  it("files a new bookmark first among the loose ones of All Bookmarks", () => {
+    const kept: Bookmarks = {
+      bookmarks: [
+        ...state.bookmarks,
+        { ...page("x", 0), root: OTHER_ROOT },
+        { ...page("y", 1), root: OTHER_ROOT },
+      ],
+      folders: state.folders,
+    };
+    for (const lastFolder of [OTHER_ROOT, "gone"]) {
+      const place = newBookmarkPlace(kept, lastFolder);
+      expect(place).toEqual({ order: -1, root: OTHER_ROOT });
+      const after = applyBookmarkOps(kept, [
+        { bookmark: { ...page("new", 0), ...place }, type: "add" },
+      ]);
+      expect(
+        bookmarksIn(rootItems(after, OTHER_ROOT)).map((each) => each.id),
+      ).toEqual(["new", "x", "y"]);
+    }
+    // The bar and a folder still take a new one at their end.
+    expect(newBookmarkPlace(kept, null)).toEqual({ order: 2 });
+    expect(newBookmarkPlace(kept, "f")).toEqual({ folder: "f", order: 2 });
+  });
 });
 
 describe("bookmarkEditOps with All Bookmarks", () => {

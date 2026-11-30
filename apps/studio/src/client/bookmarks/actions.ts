@@ -5,7 +5,7 @@ import {
   type BookmarkRoot,
   type Bookmarks,
   folderOf,
-  orderAfter,
+  orderBefore,
   OTHER_ROOT,
   OTHER_ROOT_TITLE,
   parentOf,
@@ -86,9 +86,9 @@ export function useBookmarkActions() {
 
 /**
  * Keeps an address the way every add that picks no place does, a row's
- * menu or the agent: loose and last in All Bookmarks, as Chrome files
- * them. An address kept already stays where it is, and that bookmark is
- * answered.
+ * menu or the agent: loose and first in All Bookmarks, where the side
+ * panel lists it at the top. An address kept already stays where it is,
+ * and that bookmark is answered.
  */
 export function addToAllBookmarks(
   store: ReturnType<typeof useStore>,
@@ -103,7 +103,7 @@ export function addToAllBookmarks(
   }
   const bookmark: Bookmark = {
     id: crypto.randomUUID(),
-    order: orderAfter(siblingsIn(state, undefined, OTHER_ROOT)),
+    order: orderBefore(siblingsIn(state, undefined, OTHER_ROOT)),
     root: OTHER_ROOT,
     title,
     url,

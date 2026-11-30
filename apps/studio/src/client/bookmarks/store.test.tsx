@@ -90,13 +90,20 @@ describe("bookmarks main has not read yet", () => {
       view.addToAllBookmarks(store, { title: "Again", url: KEPT.url }),
     ).toMatchObject({ bookmark: { id: "kept" }, isNew: false });
     expect(view.sent).toEqual([]);
-    view.addToAllBookmarks(store, {
+    const { bookmark: other } = view.addToAllBookmarks(store, {
       title: "Other",
       url: "https://other.example/",
     });
     expect(view.sent.flatMap((batch) => batch.ops)).toMatchObject([
       { bookmark: { url: "https://other.example/" }, type: "add" },
     ]);
+
+    // One kept after it is filed ahead of it, first in All Bookmarks.
+    const { bookmark: newest } = view.addToAllBookmarks(store, {
+      title: "Newest",
+      url: "https://newest.example/",
+    });
+    expect(newest.order).toBeLessThan(other.order);
   });
 
   it("are known read by a wait that starts after the read", async () => {

@@ -361,7 +361,7 @@ export const bookmarksAdd = defineCapability({
     };
   },
   summary:
-    "Keep a page, a file or a folder as the user's bookmark, as the app's Add to Bookmarks does: last in All Bookmarks.",
+    "Keep a page, a file or a folder as the user's bookmark, as the app's Add to Bookmarks does: first in All Bookmarks.",
   surfaces: {
     cli: {
       help: "",

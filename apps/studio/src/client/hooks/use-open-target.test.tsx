@@ -372,8 +372,8 @@ describe("a link's menu in a window with tabs", () => {
       },
       { interval: 1 },
     );
-    // Loose in All Bookmarks in the order they were added, the file's last
-    // since it is kept once its place on this computer is found.
+    // Loose in All Bookmarks, the one added last first: the file's, since
+    // it is kept once its place on this computer is found.
     expect(
       store
         .get(bookmarksAtom)
@@ -382,8 +382,8 @@ describe("a link's menu in a window with tabs", () => {
       {
         folder: undefined,
         root: OTHER_ROOT,
-        title: "",
-        url: "https://example.com/",
+        title: "plan.md",
+        url: "file:///Users/sam/Instrument/Notes/plan.md",
       },
       {
         folder: undefined,
@@ -394,8 +394,8 @@ describe("a link's menu in a window with tabs", () => {
       {
         folder: undefined,
         root: OTHER_ROOT,
-        title: "plan.md",
-        url: "file:///Users/sam/Instrument/Notes/plan.md",
+        title: "",
+        url: "https://example.com/",
       },
     ]);
     expect(toastSaid.mock.calls.map(([said]) => said).toSorted()).toEqual([

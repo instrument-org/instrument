@@ -144,7 +144,7 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("bookmarks") }),
   /**
    * Keeps an address as a bookmark the way a menu's Add to Bookmarks does:
-   * last in All Bookmarks, or left where it is when it is kept already.
+   * first in All Bookmarks, or left where it is when it is kept already.
    */
   z.object({
     kind: z.literal("addBookmark"),

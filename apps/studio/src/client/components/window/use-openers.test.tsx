@@ -2004,27 +2004,89 @@ describe("where a plain click on each surface opens", () => {
       Help | app | left, new tab, up
       Help | file | left, in place, up
       Help | web page | openOrFocus {"after":"tab_chat","behind":false,"from":{"reason":"link","tab":"tab_chat"},"group":"group_a","show":true}
-      History | chat | left, new tab, up
-      History | app | left, new tab, up
-      History | file | left, in place, up
-      History | web page | openOrFocus {"after":"tab_chat","behind":false,"from":{"reason":"link","tab":"tab_chat"},"group":"group_a","show":true}
-      Bookmarks | chat | left, new tab, up
-      Bookmarks | app | left, new tab, up
-      Bookmarks | file | left, in place, up
-      Bookmarks | web page | openOrFocus {"after":"tab_chat","behind":false,"from":{"reason":"link","tab":"tab_chat"},"group":"group_a","show":true}
-      Settings › Memory | chat | left, new tab, up
-      Settings › Memory | app | left, new tab, up
-      Settings › Memory | file | left, in place, up
-      Settings › Memory | web page | openOrFocus {"after":"tab_chat","behind":false,"from":{"reason":"link","tab":"tab_chat"},"group":"group_a","show":true}
-      Settings › Skills | chat | left, new tab, up
-      Settings › Skills | app | left, new tab, up
-      Settings › Skills | file | left, in place, up
-      Settings › Skills | web page | openOrFocus {"after":"tab_chat","behind":false,"from":{"reason":"link","tab":"tab_chat"},"group":"group_a","show":true}
-      Settings › Apps | chat | left, new tab, up
-      Settings › Apps | app | left, new tab, up
-      Settings › Apps | file | left, in place, up
-      Settings › Apps | web page | openOrFocus {"after":"tab_chat","behind":false,"from":{"reason":"link","tab":"tab_chat"},"group":"group_a","show":true}
+      History | chat | right, new tab, up
+      History | app | right, new tab, up
+      History | file | right, new tab, up
+      History | web page | openBeside {"chatTab":"tab_chat","gesture":"click"}
+      Bookmarks | chat | right, new tab, up
+      Bookmarks | app | right, new tab, up
+      Bookmarks | file | right, new tab, up
+      Bookmarks | web page | openBeside {"chatTab":"tab_chat","gesture":"click"}
+      Settings › Memory | chat | right, new tab, up
+      Settings › Memory | app | right, new tab, up
+      Settings › Memory | file | right, new tab, up
+      Settings › Memory | web page | openBeside {"chatTab":"tab_chat","gesture":"click"}
+      Settings › Skills | chat | right, new tab, up
+      Settings › Skills | app | right, new tab, up
+      Settings › Skills | file | right, new tab, up
+      Settings › Skills | web page | openBeside {"chatTab":"tab_chat","gesture":"click"}
+      Settings › Apps | chat | right, new tab, up
+      Settings › Apps | app | right, new tab, up
+      Settings › Apps | file | right, new tab, up
+      Settings › Apps | web page | openBeside {"chatTab":"tab_chat","gesture":"click"}
       "
     `);
+  });
+});
+
+describe("a list's plain clicks", () => {
+  const HISTORY = { href: "/activity", id: CHAT_TAB, kind: "screen" as const };
+  const FIRST = fileHref("/Users/mac-user/first.md");
+  const SECOND = fileHref("/Users/mac-user/second.md");
+  const sideTabs = (
+    result: ReturnType<typeof windowOnTwoSides>["result"],
+    side: 0 | 1,
+  ) =>
+    result.current.windowTabs
+      .layoutOf(GROUP)
+      .sides[side]?.tabs.map((tab) =>
+        tab.kind === "screen" ? tab.href : tab.id,
+      );
+
+  it("opens the first across, and the next in its place, the list staying put", () => {
+    const { result } = windowOnTwoSides({ up: HISTORY });
+    act(() => {
+      result.current.openers.openScreen(FIRST, { from: CHAT_TAB });
+    });
+    expect(sideTabs(result, 1)).toEqual([RIGHT_UP, FIRST, RIGHT_BEHIND]);
+    act(() => {
+      result.current.openers.openScreen(SECOND, { from: CHAT_TAB });
+    });
+    expect(sideTabs(result, 1)).toEqual([RIGHT_UP, SECOND, RIGHT_BEHIND]);
+    expect(sideTabs(result, 0)).toEqual(["/activity", LEFT_PAGE]);
+  });
+
+  it("keeps what it opened once another tab is up across, and opens beside that", () => {
+    const { result } = windowOnTwoSides({ up: HISTORY });
+    act(() => {
+      result.current.openers.openScreen(FIRST, { from: CHAT_TAB });
+    });
+    act(() => {
+      result.current.windowTabs.select(RIGHT_UP);
+    });
+    act(() => {
+      result.current.windowTabs.select(CHAT_TAB);
+    });
+    act(() => {
+      result.current.openers.openScreen(SECOND, { from: CHAT_TAB });
+    });
+    expect(sideTabs(result, 1)).toEqual([
+      RIGHT_UP,
+      SECOND,
+      FIRST,
+      RIGHT_BEHIND,
+    ]);
+  });
+
+  it("opens a Cmd-click as a tab of its own behind, as anywhere", () => {
+    const { result } = windowOnTwoSides({ up: HISTORY });
+    act(() => {
+      result.current.openers.openScreen(FIRST, {
+        behind: true,
+        from: CHAT_TAB,
+        newTab: true,
+      });
+    });
+    expect(sideTabs(result, 0)).toEqual(["/activity", FIRST, LEFT_PAGE]);
   });
 });

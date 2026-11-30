@@ -35,7 +35,12 @@ import { type BrowserTabsHandle } from "./browser-tabs";
 import { chatListOptions } from "./chat-list-query";
 import { asksOwnPlace, type OpenAllTab, type OpenOptions } from "./context";
 import { settingsHrefOf } from "@/client/components/settings/settings-href";
-import { type ClickOpens, clickPlaceOf, pageTypeOf } from "./beside-chat";
+import {
+  type ClickOpens,
+  clickPlaceOf,
+  isAcross,
+  pageTypeOf,
+} from "./beside-chat";
 import { bringForwardShowing } from "./built-in-pages";
 import { isInVersionsFolder, versionHref } from "./file-versions";
 import { isGroupScreenHref } from "./group-screen";
@@ -199,6 +204,30 @@ export function useOpeners({
     },
   };
   /**
+   * What each list's last plain click opened across from it, by the list's
+   * tab (`replaceAcross`): the tab its next click takes the place of while
+   * it is still up there. This window's alone, and gone with it.
+   */
+  const listOpened = useRef(new Map<string, string>());
+  /** What a plain click opened beside the tab `place` names, kept where that tab is a list's. */
+  const noteListOpened = (
+    place: { after: string; isFromList?: true },
+    opened: undefined | { id: string },
+  ) => {
+    if (place.isFromList && opened) {
+      listOpened.current.set(place.after, opened.id);
+    }
+  };
+  /** The ask `openBesideChat` places an open beside the tab `place` names by. */
+  const besideAskOf = (
+    place: { after: string; replaces?: string },
+    asked: OpenOptions,
+  ) => ({
+    chatTab: place.after,
+    gesture: gestureOf(asked),
+    ...(place.replaces === undefined ? {} : { replaces: place.replaces }),
+  });
+  /**
    * Where an open asked from a tab goes, by the one rule for plain clicks
    * (`clickPlaceOf`) over what that tab shows and what is opened: beside the
    * tab (`isBeside`, `openBesideChat`), or a new tab right after it.
@@ -208,13 +237,23 @@ export function useOpeners({
    * from (`chatTab`), whatever the gesture, which `openBesideChat` reads.
    * One asked from a group's tab (`beside`) opens beside that tab. A plain
    * click in any other tab (`from`, `isPlainClick`) is placed by what that
-   * tab shows. Undefined for an open the rule leaves in place, and for a
-   * chat with no tab, which open where anything else would.
+   * tab shows; a list's (`replaceAcross`) takes the place of what its last
+   * one opened across while that is up there (`replaces`, `listOpened`).
+   * Undefined for an open the rule leaves in place, and for a chat with no
+   * tab, which open where anything else would.
    */
   const placeOf = (
     options: OpenOptions,
     opens: ClickOpens,
-  ): undefined | { after: string; group: string; isBeside: boolean } => {
+  ):
+    | undefined
+    | {
+        after: string;
+        group: string;
+        isBeside: boolean;
+        isFromList?: true;
+        replaces?: string;
+      } => {
     const asking = windowTabs.allTabs.find((tab) => tab.id === options.from);
     if (options.chat === undefined) {
       const beside = windowTabs.allTabs.find(
@@ -227,13 +266,21 @@ export function useOpeners({
         return undefined;
       }
       const place = clickPlaceOf(pageTypeOf(asking), opens);
-      return place === "here"
-        ? undefined
-        : {
-            after: asking.id,
-            group: asking.group,
-            isBeside: place === "across",
-          };
+      if (place === "here") {
+        return undefined;
+      }
+      const replaces = listOpened.current.get(asking.id);
+      return {
+        after: asking.id,
+        group: asking.group,
+        isBeside: isAcross(place),
+        ...(place === "replaceAcross"
+          ? {
+              isFromList: true as const,
+              ...(replaces === undefined ? {} : { replaces }),
+            }
+          : {}),
+      };
     }
     const tab =
       asking?.group === undefined ? windowTabs.chatTab(options.chat) : asking;
@@ -242,7 +289,7 @@ export function useOpeners({
       : {
           after: tab.id,
           group: tab.group,
-          isBeside: clickPlaceOf(pageTypeOf(tab), opens) === "across",
+          isBeside: isAcross(clickPlaceOf(pageTypeOf(tab), opens)),
         };
   };
   /**
@@ -395,10 +442,9 @@ export function useOpeners({
         bringUp(place.group);
       }
       if (place.isBeside) {
-        return browser?.openBeside(url, {
-          chatTab: place.after,
-          gesture: gestureOf(asked),
-        })?.id;
+        const opened = browser?.openBeside(url, besideAskOf(place, asked));
+        noteListOpened(place, opened);
+        return opened?.id;
       }
       const isUp =
         options.behind !== true &&
@@ -478,7 +524,8 @@ export function useOpeners({
   /** Opens a chat as a tab where `chatPlacementOf` says. */
   const openChatTab = (chat: ChatId, asked: OpenOptions) => {
     const href = chatHref(chat);
-    const placement = chatPlacementOf(asked, placeOf(asked, "chat"), placing);
+    const place = placeOf(asked, "chat");
+    const placement = chatPlacementOf(asked, place, placing);
     switch (placement.kind) {
       case "menu": {
         openInto({ ...asked, into: placement.into }, (picked) => {
@@ -487,10 +534,16 @@ export function useOpeners({
         return;
       }
       case "beside": {
-        windowTabs.openScreenBeside(href, {
+        const opened = windowTabs.openScreenBeside(href, {
           chatTab: placement.chatTab,
           gesture: placement.gesture,
+          ...(place?.replaces === undefined
+            ? {}
+            : { replaces: place.replaces }),
         });
+        if (place) {
+          noteListOpened(place, opened);
+        }
         return;
       }
       case "after": {
@@ -692,10 +745,10 @@ export function useOpeners({
         bringUp(place.group);
       }
       if (place.isBeside) {
-        windowTabs.openScreenBeside(href, {
-          chatTab: place.after,
-          gesture: gestureOf(asked),
-        });
+        noteListOpened(
+          place,
+          windowTabs.openScreenBeside(href, besideAskOf(place, asked)),
+        );
         return;
       }
       const isUp =

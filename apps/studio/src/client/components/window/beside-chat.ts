@@ -1,6 +1,7 @@
 import { type WindowTab } from "@/client/atoms/window";
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import { isWebPage, type OpenTarget } from "@/client/lib/open-target";
+import { type SettingsSection } from "@/shared/instrument-screens";
 import { type ChatId } from "@instrument-org/workspace/client";
 
 import { computerTabOf } from "./file-tabs";
@@ -25,18 +26,31 @@ export type PageType =
   | "chat"
   | "file"
   | "folder"
+  | "list"
   | "newTab"
   | "website";
 
 /**
+ * The parts of Settings that list things to open, each a page of type
+ * `list` (`pageTypeOf`). The rest set things rather than open them.
+ */
+const SETTINGS_LISTS: ReadonlySet<SettingsSection> = new Set([
+  "apps",
+  "memory",
+  "skills",
+]);
+
+/**
  * Where a plain click opens what it names (`CLICK_PLACES`): across from the
  * tab it was clicked in, the other side made where the group has one
- * (`openBesideChat`); a new tab right after that tab, in front; or in place,
+ * (`openBesideChat`); the same, in place of what the tab's last plain click
+ * opened there while that is up, so a list keeps one place beside it for
+ * what is picked from it (`replaceAcross`); a new tab right after that tab, in front; or in place,
  * where the window puts an open from the tab up (`pagePlacementOf`,
  * `screenPlacementOf`, and `chatPlacementOf`, which gives a chat a tab of
  * its own right after the tab up unless that is a blank New Tab).
  */
-export type ClickPlace = "across" | "here" | "newTab";
+export type ClickPlace = "across" | "here" | "newTab" | "replaceAcross";
 
 /** What a plain click opens, as `CLICK_PLACES` tells them apart: a chat, a website, or anything else. */
 export type ClickOpens = "chat" | "inApp" | "web";
@@ -49,7 +63,10 @@ export type ClickSurface = "editor" | PageType;
  * table every plain click is placed by (`clickPlaceOf`). A chat keeps
  * itself in view; the editor never gives up its tab, so what a link in it
  * names opens in a new tab right after it, in front; a built-in page opens a website in a new tab right after
- * it, in front, as a browser's own pages do; everything else opens in place.
+ * it, in front, as a browser's own pages do; a page listing things to open
+ * (History, Bookmarks, a list in Settings) opens each across from it, the
+ * next pick in place of the last, so the list stays put; everything else
+ * opens in place.
  */
 export const CLICK_PLACES = {
   builtIn: { chat: "here", inApp: "here", web: "newTab" },
@@ -57,6 +74,7 @@ export const CLICK_PLACES = {
   editor: { chat: "newTab", inApp: "newTab", web: "newTab" },
   file: { chat: "here", inApp: "here", web: "here" },
   folder: { chat: "here", inApp: "here", web: "here" },
+  list: { chat: "replaceAcross", inApp: "replaceAcross", web: "replaceAcross" },
   newTab: { chat: "here", inApp: "here", web: "here" },
   website: { chat: "here", inApp: "here", web: "here" },
 } as const satisfies Record<ClickSurface, Record<ClickOpens, ClickPlace>>;
@@ -67,6 +85,11 @@ export function clickPlaceOf(
   opens: ClickOpens,
 ): ClickPlace {
   return CLICK_PLACES[surface][opens];
+}
+
+/** Whether a place is across from the tab clicked in (`ClickPlace`). */
+export function isAcross(place: ClickPlace): boolean {
+  return place === "across" || place === "replaceAcross";
 }
 
 /** What an address of the app's own opens, as `CLICK_PLACES` reads it. */
@@ -99,10 +122,12 @@ export function panelPickBeside(
   const side = layout.sides[layout.focused];
   const tab = side?.tabs.find((entry) => entry.id === side.up);
   return tab !== undefined &&
-    clickPlaceOf(
-      pageTypeOf(tab),
-      href === undefined ? "web" : clickOpensOf(href),
-    ) === "across"
+    isAcross(
+      clickPlaceOf(
+        pageTypeOf(tab),
+        href === undefined ? "web" : clickOpensOf(href),
+      ),
+    )
     ? tab.id
     : undefined;
 }
@@ -120,7 +145,16 @@ export function pageTypeOf(tab: WindowTab): PageType {
     return computer.file === undefined ? "folder" : "file";
   }
   const screen = matchScreen(tab.href);
-  return screen.kind === "inbox" ? "newTab" : "builtIn";
+  if (screen.kind === "inbox") {
+    return "newTab";
+  }
+  const isList =
+    screen.kind === "activity" ||
+    screen.kind === "bookmarks" ||
+    (screen.kind === "settings" &&
+      screen.section !== undefined &&
+      SETTINGS_LISTS.has(screen.section));
+  return isList ? "list" : "builtIn";
 }
 
 /**
@@ -146,6 +180,11 @@ export interface BesideAsk {
   isShown?: boolean;
   /** The agent's last page in the group, which its next one goes right after, in the same side. */
   previous?: string;
+  /**
+   * A list's plain click (`replaceAcross`): the tab its last one opened
+   * across, which this one takes the place of while it is up there.
+   */
+  replaces?: string;
 }
 
 /** Where an open beside a chat lands (`besidePlacementOf`). */
@@ -204,8 +243,9 @@ function onlyHomeTab(tabs: readonly WindowTab[]): WindowTab | undefined {
  * (`acrossFrom`), so the chat stays in view.
  *
  * - A plain click comes up there, in place of an unwritten New Tab that is
- *   all that side has, else right after the tab up there; a tab there
- *   already showing the same thing (`tabsShowSame`) comes up instead.
+ *   all that side has, or of the tab up there a list's last click opened
+ *   (`replaces`), else right after the tab up there; a tab there already
+ *   showing the same thing (`tabsShowSame`) comes up instead.
  * - Open in New Tab and a Shift-click always open a new tab right after
  *   the tab up there, in front.
  * - A Cmd-click or a middle click opens one there waiting behind. A chat
@@ -217,7 +257,11 @@ function onlyHomeTab(tabs: readonly WindowTab[]): WindowTab | undefined {
  */
 function personPlacementOf(
   layout: GroupLayout,
-  { chatTab, gesture }: { chatTab: string; gesture: ChatGesture },
+  {
+    chatTab,
+    gesture,
+    replaces,
+  }: Pick<BesideAsk, "chatTab" | "replaces"> & { gesture: ChatGesture },
   opening: WindowTab,
 ): BesidePlacement {
   const asking = layout.sides[1]?.tabs.find((tab) => tab.id === chatTab);
@@ -245,6 +289,9 @@ function personPlacementOf(
     const same = across.tabs.find((tab) => tabsShowSame(tab, opening));
     if (same !== undefined) {
       return { kind: "show", tab: same.id };
+    }
+    if (replaces !== undefined && replaces === across.up) {
+      return { kind: "replace", tab: replaces };
     }
     const blank = onlyHomeTab(across.tabs);
     if (blank !== undefined) {
@@ -309,7 +356,11 @@ function besidePlacementOf(
     ? agentPlacementOf(layout, ask)
     : personPlacementOf(
         layout,
-        { chatTab: ask.chatTab, gesture: ask.gesture },
+        {
+          chatTab: ask.chatTab,
+          gesture: ask.gesture,
+          ...(ask.replaces === undefined ? {} : { replaces: ask.replaces }),
+        },
         opening,
       );
 }

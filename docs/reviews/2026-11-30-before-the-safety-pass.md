@@ -76,7 +76,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 ### I. On Windows, a folder link in a document opens as a file
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [link-surface.tsx:62](/apps/studio/src/client/components/window/link-surface.tsx#L62), [link-surface.tsx:80](/apps/studio/src/client/components/window/link-surface.tsx#L80), [files-screen.tsx:1030](/apps/studio/src/client/components/window/files-screen.tsx#L1030)
 - What: each tells a folder by `hostPath.endsWith("/")`, but on Windows `hostPathOfFileUrl` turns every `/` into `\`, so `[notes](notes/)` in a Markdown file opens through the file view and bookmarks as a file. Probe confirmed the trailing `\`. Before the range (`e96f3874d`, `351bcd523`), in files the range edited.

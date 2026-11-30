@@ -22,18 +22,34 @@ describe("linkTargetOf", () => {
     [
       "other.md",
       "/Users/me/notes",
-      { kind: "file", path: "/Users/me/notes/other.md" },
+      { isFolder: false, kind: "file", path: "/Users/me/notes/other.md" },
     ],
     [
       "../site/b.html#top",
       "/Users/me/notes",
-      { kind: "file", path: "/Users/me/site/b.html" },
+      { isFolder: false, kind: "file", path: "/Users/me/site/b.html" },
     ],
     [
       "file:///Users/me/a%20b.html",
       undefined,
-      { kind: "file", path: "/Users/me/a b.html" },
+      { isFolder: false, kind: "file", path: "/Users/me/a b.html" },
     ],
+    [
+      "sub/",
+      "/Users/me/notes",
+      { isFolder: true, kind: "file", path: "/Users/me/notes/sub" },
+    ],
+    [
+      "sub/",
+      "C:\\Users\\me\\notes",
+      { isFolder: true, kind: "file", path: "C:\\Users\\me\\notes\\sub" },
+    ],
+    [
+      "../site/b.html",
+      "C:\\Users\\me\\notes",
+      { isFolder: false, kind: "file", path: "C:\\Users\\me\\site\\b.html" },
+    ],
+    ["file:///C:/", undefined, { isFolder: true, kind: "file", path: "C:\\" }],
     [
       "instrument://skill/pdf",
       undefined,

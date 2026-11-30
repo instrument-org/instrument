@@ -22,6 +22,8 @@ const MIDDLE_BUTTON = 1;
 
 type Gesture = "menu" | "newTab" | "newWindow" | "open";
 
+type LinkedFile = Extract<LinkTarget, { kind: "file" }>;
+
 /**
  * Keeps every plain link drawn inside it in the app: an anchor no component
  * answered for itself (a link in a Markdown file's editor, one in rendered
@@ -54,44 +56,41 @@ export function LinkSurface({
   // Absent while the window is still coming up, where a link has nowhere in
   // the window to open and the page's own answer stands.
   const appWindow = useContext(WindowContext);
-  const showFile = (hostPath: string, options?: OpenOptions) => {
+  const showFile = (file: LinkedFile, options?: OpenOptions) => {
     if (openFile) {
-      openFile(hostPath, options);
+      // A folder as `FileOpenContext` names one, by the slash after it.
+      openFile(file.isFolder ? `${file.path}/` : file.path, options);
       return;
     }
     appWindow?.openScreen(
-      hostPath.endsWith("/")
-        ? folderHref(hostPath.slice(0, -1))
-        : fileHref(hostPath),
+      file.isFolder ? folderHref(file.path) : fileHref(file.path),
       options,
     );
   };
-  const fileDestinations = (hostPath: string): OpenDestination[] => [
+  const fileDestinations = (file: LinkedFile): OpenDestination[] => [
     {
       id: "open",
       label: "Open",
       run: () => {
-        showFile(hostPath);
+        showFile(file);
       },
     },
     ...placesOf((options) => {
-      showFile(hostPath, options);
+      showFile(file, options);
     }),
-    bookmarkRow(async () => {
-      const isFolder = hostPath.endsWith("/");
-      const path = isFolder ? hostPath.slice(0, -1) : hostPath;
-      return {
-        title: segmentsOf(path).at(-1) ?? path,
-        url: fileAddressOf(path, { isFolder }),
-      };
-    }),
+    bookmarkRow(async () => ({
+      title: segmentsOf(file.path).at(-1) ?? file.path,
+      url: fileAddressOf(file.path, { isFolder: file.isFolder }),
+    })),
     {
       id: "copy",
       label: "Copy Path",
       run: () => {
-        void navigator.clipboard.writeText(hostPath).catch((error: unknown) => {
-          toast.error("Couldn't copy the path", { cause: error });
-        });
+        void navigator.clipboard
+          .writeText(file.path)
+          .catch((error: unknown) => {
+            toast.error("Couldn't copy the path", { cause: error });
+          });
       },
     },
   ];
@@ -107,11 +106,11 @@ export function LinkSurface({
     if (target.kind === "file") {
       if (gesture === "menu") {
         if (at) {
-          showOpenMenu(at, fileDestinations(target.path));
+          showOpenMenu(at, fileDestinations(target));
         }
       } else {
         showFile(
-          target.path,
+          target,
           gesture === "newWindow"
             ? { newTab: true }
             : gesture === "newTab"

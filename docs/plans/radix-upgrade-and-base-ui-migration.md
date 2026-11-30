@@ -1,6 +1,6 @@
 # Radix upgrade, and whether to move to Base UI
 
-Status: open. Phase 0 landed (`fa27ad0e2` took the July 2026 Radix releases, `894c2cdd6` the 2026-10-05 ones, `a00b6fa98` the 2026-10-12 ones); Phase 4 landed (cmdk is gone; `command.tsx` is the app's own listbox); Phase 1 spiked in `381e87427`, kept off main, with a clean result (below); phases 2 and 3 not started, no Base UI on main (checked 2026-11-30, see [the state of the field](#the-field-on-2026-11-30)). Phases 1+ are optional and should only start when `components/ui/` is otherwise quiet, because every step rewrites shared wrappers that large UI work touches.
+Status: open. Phase 0 landed (`fa27ad0e2` took the July 2026 Radix releases, `894c2cdd6` the 2026-10-05 ones, `a00b6fa98` the 2026-10-12 ones); Phase 4 landed (cmdk is gone; `command.tsx` is the app's own listbox); Phase 1 spiked in `381e87427` and `6ea1f2816`, kept off main, with a clean result (below); phases 2 and 3 not started, no Base UI on main (checked 2026-11-30, see [the state of the field](#the-field-on-2026-11-30)). Phases 1+ are optional and should only start when `components/ui/` is otherwise quiet, because every step rewrites shared wrappers that large UI work touches.
 
 ## The question
 
@@ -72,7 +72,7 @@ Steps:
 
 ## Phase 1: spike zoom-sensitive overlays on Base UI (done)
 
-The piece no upstream migration knowledge covers is how the zoom compensation in [responsive-layout.md](../architecture/responsive-layout.md) carries over when positioning moves onto a separate Positioner node. A debug page built a menu with a submenu, a select, a popover, a tooltip, a context menu and a dialog holding a select and a popover, each once on the Radix wrapper and once on `@base-ui/react` 1.9.0, and a studio-drive probe measured both at 80%, 100%, 150% and 200% in the right side of a split. The page and the probes are in `381e87427`, a commit kept off main.
+The piece no upstream migration knowledge covers is how the zoom compensation in [responsive-layout.md](../architecture/responsive-layout.md) carries over when positioning moves onto a separate Positioner node. A debug page built a menu with a submenu, a select, a popover, a tooltip, a context menu and a dialog holding a select and a popover, each once on the Radix wrapper and once on `@base-ui/react`, and a studio-drive probe measured both at 80%, 100%, 150% and 200% in the right side of a split. It ran on 1.9.0 and again on a canary of Base UI's main branch from 2026-11-30, which carried the unreleased rewrite of how popups open, close and are positioned; every reading was the same on both. The page and the probes are in `381e87427` and `6ea1f2816`, commits kept off main.
 
 What it settled:
 
@@ -81,9 +81,9 @@ What it settled:
 - **`alignItemWithTrigger` on a select is wrong under zoom** (357px off at 200%). Radix's item-aligned select drifts too (84px at 200%). The popper placement, which all but one of the app's selects ask for, is right on both.
 - **Focus matched where it matters.** A dialog traps Tab; a select or a popover inside it closes alone on Escape, leaving the dialog; typing in a popover inside a dialog works; the keyboard returns to each trigger, on the side of the split it was on.
 - **Defaults that differ and would need a decision or a prop:** a popover lets Tab leave and then closes, where ours loops (`modal="trap-focus"`); Escape in a submenu closes only the submenu, where Radix closes the whole menu; a modal menu covers the window with a backdrop, where Radix sets `pointer-events: none` on `body`; a context menu closing leaves focus in the page, where Radix drops it to `body`.
-- **The window's own overlay rules key on Radix's attributes.** [window-drag-overlays.ts](../../apps/studio/src/client/lib/window-drag-overlays.ts) finds an open overlay by `data-state="open"`, which Base UI does not set (`data-open`). A Base popup marked `data-no-window-drag` was found, and a press inside a web page then closed it through the same synthetic press that closes Radix's.
+- **The window's own overlay rules key on Radix's attributes.** [window-drag-overlays.ts](../../apps/studio/src/client/lib/window-drag-overlays.ts) finds an open overlay by `data-state="open"`, which Base UI does not set (`data-open`). A Base popup marked `data-no-window-drag` was found, and a press inside a web page then closed a popover through the same synthetic press that closes Radix's; that press, sent by hand, closes a Base menu too.
 
-Not covered: Base UI's unreleased popup rewrite (a canary build pulls a subdependency by URL, which the install policy refuses), a press inside a page while a modal menu is up, a popup over the browser panel, bundle size.
+Not covered: a real press inside a page while a modal Base menu is up, whether a modal menu's backdrop reaches the other side of a split, a popup over the browser panel, bundle size. A canary build pulls a subdependency by URL, which the install policy refuses, so the canary run had `blockExoticSubdeps` off on its own branch.
 
 ## Phase 2: adopt Base UI where it adds capability, not where it re-litigates working code
 

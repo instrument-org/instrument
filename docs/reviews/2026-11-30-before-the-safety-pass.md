@@ -91,7 +91,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 ### K. An older page that arrives after the transcript resets leaves a hole of turns that never fills
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [use-transcript-feed.ts:100](/apps/studio/src/client/components/transcript/use-transcript-feed.ts#L100)
 - What: the page is asked for `before` the first held message and applied to whatever the query holds when it arrives. If ⌘R or a stream retry reset the feed meanwhile, the late page goes on top of the last page, the turns between are gone, and `hasOlder` now comes from the late page, so later loads continue above the hole.

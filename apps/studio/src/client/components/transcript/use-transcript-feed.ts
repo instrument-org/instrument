@@ -45,6 +45,10 @@ export function transcriptFeedOptions(input: FeedInput | undefined) {
               if (signal.aborted) {
                 throw signal.reason;
               }
+              if (event.kind === "reset") {
+                // A page asked for before this holds a place it no longer has.
+                olderPages.get(client)?.delete(hashKey(queryKey));
+              }
               // From what the query holds, which has the older turns asked for since.
               feed = applyFeedEvent(
                 client.getQueryData<TranscriptFeed>(queryKey),
@@ -78,7 +82,9 @@ const olderPages = new WeakMap<QueryClient, Map<string, Promise<void>>>();
 /**
  * Puts the page before what the query holds above it. A feed has one such
  * request out at a time, and everyone asking while it is out waits on it, so
- * no page is asked for twice. Nothing is asked when no turns are above.
+ * no page is asked for twice. Nothing is asked when no turns are above. The
+ * page goes in only while the query's first message is still the one it was
+ * asked before, so one that arrives after the feed started over adds nothing.
  */
 function olderPage(client: QueryClient, input: FeedInput): Promise<void> {
   const { queryKey } = transcriptFeedOptions(input);
@@ -97,10 +103,16 @@ function olderPage(client: QueryClient, input: FeedInput): Promise<void> {
   const page = rpcClient.workspace.message.older
     .call({ ...input, before })
     .then((older) => {
-      client.setQueryData(queryKey, (current) => applyOlder(current, older));
+      client.setQueryData(queryKey, (current) =>
+        current?.messages[0]?.id === before
+          ? applyOlder(current, older)
+          : current,
+      );
     })
     .finally(() => {
-      pages.delete(key);
+      if (pages.get(key) === page) {
+        pages.delete(key);
+      }
     });
   pages.set(key, page);
   return page;

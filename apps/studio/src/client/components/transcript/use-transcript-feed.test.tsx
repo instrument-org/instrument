@@ -10,14 +10,15 @@ import { act, renderHook } from "@testing-library/react";
 import { type ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 
-const { older } = vi.hoisted(() => ({
+const { feed, older } = vi.hoisted(() => ({
+  feed: vi.fn<() => Promise<AsyncIterable<unknown>>>(),
   older: vi.fn<(input: { before: string }) => Promise<unknown>>(),
 }));
 
 vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
     workspace: {
-      message: { live: { feed: { call: vi.fn() } }, older: { call: older } },
+      message: { live: { feed: { call: feed } }, older: { call: older } },
     },
   },
 }));
@@ -133,4 +134,91 @@ it("asks once for a page two loads want, and stays loading until both end", asyn
   expect(result.current.data?.messages.map((message) => message.id)).toEqual(
     messages.map((message) => message.id),
   );
+});
+
+/** A feed that sends its end, `held`, and nothing after. */
+function feedOf(held: TranscriptMessage[], olderTurns: number) {
+  return Promise.resolve(
+    (async function* () {
+      await Promise.resolve();
+      yield { hasOlder: true, kind: "reset", messages: held, olderTurns };
+    })(),
+  );
+}
+
+it("drops a page that arrives after the feed started over, and asks again from what it holds", async () => {
+  older.mockReset();
+  const messages = Array.from({ length: 8 }, (_, at) =>
+    typed(`Message ${at.toString()}`),
+  );
+  const [fifth, sixth, seventh] = [messages[4], messages[5], messages[6]];
+  if (!fifth || !sixth || !seventh) {
+    throw new Error("The session is shorter than the test reads.");
+  }
+  feed
+    .mockReturnValueOnce(feedOf(messages.slice(4), 2))
+    .mockReturnValueOnce(feedOf(messages.slice(6), 3));
+  const input = {
+    // The id of a chat no record is read for.
+    id: "chat" as ChatId,
+    sessionId,
+  };
+  const client = new QueryClient();
+  const [stale, fresh] = [page(), page()];
+  older
+    .mockReturnValueOnce(stale.request)
+    .mockReturnValueOnce(fresh.request)
+    .mockRejectedValue(new Error("Asked for a page it holds."));
+  const { result } = renderHook(() => useTranscriptFeed(input), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  const holds = () =>
+    client.getQueryData<TranscriptFeed>(transcriptFeedOptions(input).queryKey);
+  const held = () => holds()?.messages.map((message) => message.id);
+  const idsOf = (some: TranscriptMessage[]) =>
+    some.map((message) => message.id);
+  await vi.waitFor(() => {
+    expect(held()).toEqual(idsOf(messages.slice(4)));
+  });
+
+  act(() => {
+    result.current.loadOlder();
+  });
+  // The feed starts over on its last page while that page is out.
+  await act(async () => {
+    await result.current.refetch();
+  });
+  expect(held()).toEqual(idsOf(messages.slice(6)));
+  let found: Promise<boolean> | undefined;
+  act(() => {
+    found = result.current.loadOlderThrough(sixth.id);
+  });
+  expect(older.mock.calls.map(([asked]) => asked.before)).toEqual([
+    fifth.id,
+    seventh.id,
+  ]);
+
+  await act(async () => {
+    stale.answer({
+      hasOlder: true,
+      messages: messages.slice(2, 4),
+      olderTurns: 1,
+    });
+    await stale.request;
+  });
+  expect(held()).toEqual(idsOf(messages.slice(6)));
+
+  await act(async () => {
+    fresh.answer({
+      hasOlder: true,
+      messages: messages.slice(4, 6),
+      olderTurns: 2,
+    });
+    await found;
+  });
+  await expect(found).resolves.toBe(true);
+  expect(held()).toEqual(idsOf(messages.slice(4)));
+  expect(holds()?.olderTurns).toBe(2);
 });

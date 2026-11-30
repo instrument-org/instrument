@@ -117,7 +117,6 @@
             "src/client/components/window/browser-extensions.tsx": 1,
             "src/client/components/window/browser-tabs.tsx": 7,
             "src/client/components/window/drag/use-drag-system.ts": 4,
-            "src/client/components/window/inbox-toggle.tsx": 1,
             "src/client/components/window/page-capture-mark.tsx": 1,
             "src/client/components/window/recent-chat-groups.ts": 1,
             "src/client/components/window/tab-groups.ts": 1,

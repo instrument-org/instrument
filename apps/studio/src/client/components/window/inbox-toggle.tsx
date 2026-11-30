@@ -3,6 +3,7 @@ import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { Button } from "@/client/components/ui/button";
 import { useSidebarAlert } from "@/client/hooks/use-sidebar-alert";
+import { toast } from "@/client/lib/toast";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
@@ -148,7 +149,11 @@ function AppMenuButton() {
       className="absolute top-0.5 z-30 grid size-7 shrink-0 place-items-center rounded-md text-foreground/80 hover:bg-foreground/5 [-webkit-app-region:no-drag]"
       onClick={({ currentTarget }) => {
         const { bottom, left } = currentTarget.getBoundingClientRect();
-        void rpcClient.window.showAppMenu.call({ x: left, y: bottom });
+        void rpcClient.window.showAppMenu
+          .call({ x: left, y: bottom })
+          .catch((error: unknown) =>
+            toast.error("Couldn't open the menu", { cause: error }),
+          );
       }}
       style={{
         left: "calc(env(titlebar-area-x, 0px) / var(--app-zoom, 1) + 10px)",

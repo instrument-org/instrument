@@ -107,7 +107,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 ### M. The arrow keys' ring around a message, and its scroll, are wrong at any zoom but 100%
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [message-keys.tsx:223](/apps/studio/src/client/components/transcript/message-keys.tsx#L223), [message-keys.tsx:255](/apps/studio/src/client/components/transcript/message-keys.tsx#L255)
 - What: screen-pixel rect differences are used as layout lengths and scroll amounts; `chat-find.tsx` divides by the zoom, this does not. Probe at 150%: ring `top=348`, `h=204` against an expected `228` and `144`. From `1bd70b095`.

@@ -9,7 +9,7 @@ import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClo
 import { MinusIcon } from "@phosphor-icons/react/Minus";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useAtom } from "jotai";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 
 import {
   DropdownMenu,
@@ -240,6 +240,7 @@ export function ZoomStepperControl({
   onZoomOut,
   percent,
   readout,
+  ref,
   size = "default",
   stepClassName,
 }: {
@@ -251,6 +252,7 @@ export function ZoomStepperControl({
   onZoomOut: () => void;
   percent?: number;
   readout?: ReactNode;
+  ref?: Ref<HTMLDivElement>;
   size?: "default" | "sm";
   /** Styles the two step buttons, which a narrow row may hide where the readout opens every level. */
   stepClassName?: string;
@@ -264,6 +266,7 @@ export function ZoomStepperControl({
         compact ? "h-7 rounded-md" : "h-9 rounded-lg",
         className,
       )}
+      ref={ref}
     >
       <button
         aria-label="Zoom out"

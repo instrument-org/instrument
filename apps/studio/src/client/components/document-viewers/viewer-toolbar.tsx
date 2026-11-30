@@ -1,5 +1,9 @@
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { useFindTarget } from "@/client/hooks/use-find-target";
+import {
+  type PictureChord,
+  setViewerZoomKeys,
+} from "@/client/lib/picture-keys";
 import { cn } from "@/client/lib/utils";
 import { MAX_ZOOM, MIN_ZOOM } from "@/client/lib/zoom-levels";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
@@ -345,6 +349,28 @@ export function ViewerZoomControl({
   onZoomChange: (zoom: number) => void;
   zoom: number;
 }) {
+  const zoomIn = () => {
+    onZoomChange(steppedZoom({ direction: "in", factor: zoom, max, min }));
+  };
+  const zoomOut = () => {
+    onZoomChange(steppedZoom({ direction: "out", factor: zoom, max, min }));
+  };
+  // ⌘+ and ⌘- step as the buttons do, and ⌘0 goes back to how the document
+  // opened: fit to width where it fits, else 100%.
+  const runChord = useRef<(chord: PictureChord) => void>(undefined);
+  useEffect(() => {
+    runChord.current = (chord) => {
+      if (chord === "zoomIn") {
+        zoomIn();
+      } else if (chord === "zoomOut") {
+        zoomOut();
+      } else if (onFit) {
+        onFit();
+      } else {
+        onZoomChange(1);
+      }
+    };
+  });
   return (
     <ZoomStepperControl
       canZoomIn={zoom < max}
@@ -352,12 +378,16 @@ export function ViewerZoomControl({
       // Leading the row, the stepper's own box edge is what has to land on the
       // filename's column, not a glyph inset like the ghost buttons have.
       className="first:ml-1.5"
-      onZoomIn={() => {
-        onZoomChange(steppedZoom({ direction: "in", factor: zoom, max, min }));
-      }}
-      onZoomOut={() => {
-        onZoomChange(steppedZoom({ direction: "out", factor: zoom, max, min }));
-      }}
+      onZoomIn={zoomIn}
+      onZoomOut={zoomOut}
+      // The zoom chords zoom the document while the keyboard is in its viewer.
+      ref={(element) =>
+        element
+          ? setViewerZoomKeys(element, (chord) => {
+              runChord.current?.(chord);
+            })
+          : undefined
+      }
       readout={
         <ZoomLevelMenu
           compact

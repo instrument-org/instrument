@@ -103,7 +103,9 @@ function installedMonth(): null | string {
 
 /**
  * What the day's first check adds so the service can count copies in use
- * with no id, as Brave's usage ping does: that it is the first today, and
+ * with no id, as Brave's usage ping does
+ * (docs/decisions/2026-11-30-count-copies-in-use-without-an-id.md): that it
+ * is the first today, and
  * whether it is also the first this week or month, or the first ever, with
  * the month this copy was installed. Every later check that day adds nothing.
  */

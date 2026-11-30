@@ -12,6 +12,7 @@ import { defineConfig } from "vitest/config";
 // specifier as written rather than guessing. `allowImportingTsExtensions` in
 // `tsconfig.json` is there for this import and nothing else.
 import { ariaSnapshot } from "./src/tests/commands/aria-snapshot.ts";
+import { FlakyReporter } from "./src/tests/flaky-reporter.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -84,6 +85,14 @@ export default defineConfig({
   },
   test: {
     clearMocks: true,
+    // Only the browser project retries, so only it has a test to name here.
+    reporters: process.env.CI
+      ? [
+          "default",
+          ...(process.env.GITHUB_ACTIONS ? ["github-actions"] : []),
+          new FlakyReporter({ failRun: false }),
+        ]
+      : ["default"],
     // Three environments, chosen by extension so a file declares which it wants
     // by what it is. Reach for the cheapest one that can actually observe the
     // behavior:

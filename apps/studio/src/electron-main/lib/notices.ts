@@ -35,6 +35,7 @@ import {
   type SandboxOff,
 } from "@instrument-org/workspace/electron";
 import { app } from "electron";
+import fs from "node:fs";
 import path from "node:path";
 
 import { createScopedLogger } from "./electron-logger";
@@ -78,6 +79,55 @@ function currentChannel(): string {
   return prerelease?.[1] ?? "latest";
 }
 
+/** The Monday that starts the UTC week holding `day` (`YYYY-MM-DD`). */
+function weekOf(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * The month this copy was installed, from when its data folder was made, or
+ * null where the file system doesn't keep that.
+ */
+function installedMonth(): null | string {
+  try {
+    const { birthtimeMs } = fs.statSync(app.getPath("userData"));
+    return birthtimeMs > 0
+      ? new Date(birthtimeMs).toISOString().slice(0, 7)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What the day's first check adds so the service can count copies in use
+ * with no id, as Brave's usage ping does: that it is the first today, and
+ * whether it is also the first this week or month, or the first ever, with
+ * the month this copy was installed. Every later check that day adds nothing.
+ */
+function usageParams(
+  store: NoticesStore,
+  today: string,
+): Record<string, string> {
+  const last = store.countedDay;
+  if (last === today) {
+    return {};
+  }
+  const installed = installedMonth();
+  return {
+    daily: "1",
+    ...(!last || weekOf(last) !== weekOf(today) ? { weekly: "1" } : {}),
+    ...(!last || last.slice(0, 7) !== today.slice(0, 7)
+      ? { monthly: "1" }
+      : {}),
+    // An update from a build before this count has asked before.
+    ...(!last && store.fetchedAt === 0 ? { new: "1" } : {}),
+    ...(installed ? { installed } : {}),
+  };
+}
+
 /**
  * Asks the reports service for this build's notices and keeps the answer.
  * A 304 keeps what's there; a failure is logged and the last answer stays,
@@ -91,6 +141,12 @@ export function fetchNotices(): Promise<void> {
     url.searchParams.set("platform", process.platform);
     url.searchParams.set("arch", process.arch);
     url.searchParams.set("channel", currentChannel());
+    const today = new Date().toISOString().slice(0, 10);
+    for (const [name, value] of Object.entries(
+      usageParams(store.store, today),
+    )) {
+      url.searchParams.set(name, value);
+    }
     try {
       const response = await fetch(url, {
         headers: {
@@ -99,7 +155,7 @@ export function fetchNotices(): Promise<void> {
         },
       });
       if (response.status === 304) {
-        store.set("fetchedAt", Date.now());
+        store.set({ countedDay: today, fetchedAt: Date.now() });
         return;
       }
       if (!response.ok) {
@@ -115,6 +171,7 @@ export function fetchNotices(): Promise<void> {
       const etag = response.headers.get("etag");
       store.set({
         ...(etag ? { etag } : {}),
+        countedDay: today,
         fetchedAt: Date.now(),
         notices,
         pollAfter: body.pollAfter,

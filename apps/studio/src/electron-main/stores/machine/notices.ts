@@ -44,6 +44,11 @@ const NoticesStoreSchema = z.object({
     .object({ at: z.number(), free: z.number(), total: z.number() })
     .optional()
     .catch(undefined),
+  /**
+   * The UTC day (`YYYY-MM-DD`) of the last check that said it was the day's
+   * first, so the next one knows whether it starts a new day, week or month.
+   */
+  countedDay: z.string().optional().catch(undefined),
   etag: z.string().optional(),
   /**
    * The last workspace folder a launch opened with no `.instrument/` in it,

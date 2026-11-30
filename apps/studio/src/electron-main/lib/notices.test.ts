@@ -6,7 +6,15 @@ import {
   AIGatewayModelURI,
 } from "@instrument-org/ai-gateway/schemas";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 const { env, prefs, sandbox, userData, workspace } = vi.hoisted(() => ({
   env: { version: "2.0.0-beta.58" },
@@ -120,7 +128,7 @@ describe("notices", () => {
     await notices.fetchNotices();
 
     const url = requestedUrl();
-    expect(Object.fromEntries(url.searchParams)).toEqual({
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
       arch: process.arch,
       channel: "beta",
       platform: process.platform,
@@ -129,6 +137,82 @@ describe("notices", () => {
     expect(notices.listNotices()).toMatchObject([
       { id: "2026-10-hello-beta", seen: false },
     ]);
+  });
+
+  describe("counting copies in use", () => {
+    const usage = (n: number) => {
+      const params = Object.fromEntries(requestedUrl(n).searchParams);
+      for (const name of ["arch", "channel", "platform", "version"]) {
+        delete params[name];
+      }
+      return params;
+    };
+    const at = (iso: string) =>
+      vi.useFakeTimers({ now: new Date(iso), toFake: ["Date"] });
+    const thisMonth = new Date().toISOString().slice(0, 7);
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("flags a new copy's first check, and nothing else that day", async () => {
+      const notices = await load();
+      at("2026-12-02T09:00:00Z");
+      answer([]);
+      await notices.fetchNotices();
+      at("2026-12-02T23:00:00Z");
+      answer([]);
+      await notices.fetchNotices();
+
+      expect(usage(0)).toEqual({
+        daily: "1",
+        installed: thisMonth,
+        monthly: "1",
+        new: "1",
+        weekly: "1",
+      });
+      expect(usage(1)).toEqual({});
+    });
+
+    it.each([
+      ["the next day, same week", "2026-12-02", "2026-12-03", {}],
+      ["a new week", "2026-12-02", "2026-12-07", { weekly: "1" }],
+      ["a new month mid-week", "2026-11-30", "2026-12-02", { monthly: "1" }],
+    ])("flags %s", async (_label, before, after, flags) => {
+      const notices = await load();
+      at(`${before}T09:00:00Z`);
+      answer([]);
+      await notices.fetchNotices();
+      at(`${after}T09:00:00Z`);
+      answer([]);
+      await notices.fetchNotices();
+
+      expect(usage(1)).toEqual({ daily: "1", installed: thisMonth, ...flags });
+    });
+
+    it("counts an update from an older build as returning, not new", async () => {
+      const notices = await load();
+      answer([]);
+      await notices.fetchNotices();
+      const { getNoticesStore } =
+        await import("@/electron-main/stores/machine/notices");
+      getNoticesStore().delete("countedDay");
+      answer([]);
+      await notices.fetchNotices();
+
+      expect(usage(1)).not.toHaveProperty("new");
+      expect(usage(1)).toMatchObject({ daily: "1" });
+    });
+
+    it("flags the day again after a check that failed", async () => {
+      const notices = await load();
+      fetchMock.mockRejectedValueOnce(new Error("offline"));
+      await notices.fetchNotices();
+      answer([]);
+      await notices.fetchNotices();
+
+      expect(usage(1)).toMatchObject({ daily: "1", new: "1" });
+    });
   });
 
   it("names the channel set on this Mac over the version's", async () => {

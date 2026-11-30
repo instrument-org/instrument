@@ -16,6 +16,7 @@ import { iconHostOf, useIconlessHosts } from "@/client/lib/favicon-url";
 import { type OpenTarget } from "@/client/lib/open-target";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { cn, commandKeyHeld } from "@/client/lib/utils";
+import { extensionOf } from "@/shared/rendered-kinds";
 import { type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
 
 import { AppIcon } from "./app-icon";
@@ -26,6 +27,8 @@ import { nameOf } from "./host-path";
 interface Hold {
   icon: ReactNode;
   key: string;
+  /** What its mark is, the same for holds drawn alike (every Markdown file). */
+  markKey: string;
   /** What the hold is called: the app's name, the file's name, the site's host. Never a path. */
   name: string;
   /** Whether the name is drawn beside the mark, as a chip, rather than kept for the tooltip. */
@@ -36,10 +39,19 @@ interface Hold {
 /** How many marks the row carries before the rest fold into a count. */
 const MARKS_SHOWN = 5;
 
+/** Holds drawn as one mark, with how many there are beside it. */
+interface MarkRun {
+  /** The first of them, whose mark and opener the run wears. */
+  item: Hold;
+  key: string;
+  names: string[];
+}
+
 /**
  * What a chat has made and used, as marks on a line of it: the apps as
  * their icons, the files as their type's, the sites as their favicons, a
- * handful and then a count that opens every hold by name. The marks are bare
+ * handful and then a count that opens every hold by name. Bare holds that
+ * wear the same mark (five Markdown files) are one mark and their count. The marks are bare
  * unless the files are asked for by name, when each file is a chip with its
  * name the way mail lists attachments, and the apps and sites stay bare
  * beside them. Each mark opens its thing where the surface says, and answers
@@ -81,6 +93,9 @@ export function HoldMarks({
         <FileTypeIcon className="size-4" fileName={nameOf(path)} />
       ),
       key: `file:${path}`,
+      markKey: path.endsWith("/")
+        ? "folder"
+        : `file:${extensionOf(nameOf(path))}`,
       name: nameOf(path),
       named: namedFiles,
       target: { chatId, kind: "path" as const, path },
@@ -97,6 +112,7 @@ export function HoldMarks({
           />
         ),
         key: `app:${slug}`,
+        markKey: `app:${slug}`,
         name: app?.name ?? slug,
         target: { href: `/apps/${slug}`, kind: "screen" as const },
       };
@@ -116,6 +132,7 @@ export function HoldMarks({
       .map((site) => ({
         icon: <Favicon className="size-4" url={addressOf(site)} />,
         key: `site:${site}`,
+        markKey: `site:${site}`,
         name: hostOf(site),
         target: { kind: "page" as const, url: addressOf(site) },
       })),
@@ -124,8 +141,19 @@ export function HoldMarks({
   if (items.length === 0) {
     return null;
   }
-  const marked = items.slice(0, MARKS_SHOWN);
-  const folded = items.length - marked.length;
+  const runs = items.reduce<MarkRun[]>((all, item) => {
+    const key = item.named ? item.key : item.markKey;
+    const run = all.find((each) => each.key === key);
+    if (run) {
+      run.names.push(item.name);
+    } else {
+      all.push({ item, key, names: [item.name] });
+    }
+    return all;
+  }, []);
+  const marked = runs.slice(0, MARKS_SHOWN);
+  const folded =
+    items.length - marked.reduce((sum, run) => sum + run.names.length, 0);
   const openOf = (item: Hold) => {
     const gestures = gesturesFor(item.target);
     return {
@@ -158,7 +186,7 @@ export function HoldMarks({
       onClick={stopHere}
       onKeyDown={stopHere}
     >
-      {marked.map((item) =>
+      {marked.map(({ item, names }) =>
         item.named ? (
           <button
             className="inline-flex h-5 max-w-36 shrink-0 items-center gap-1 rounded-md bg-foreground/4 pr-1.5 pl-1 text-[11px] text-muted-foreground hover:bg-foreground/8 hover:text-foreground"
@@ -179,16 +207,23 @@ export function HoldMarks({
           <Tooltip key={item.key}>
             <TooltipTrigger asChild>
               <button
-                // The mark's own size, so marks stand as far apart as chips.
-                className="grid size-4 shrink-0 cursor-default place-items-center"
+                // The mark's own height, so marks stand as far apart as chips.
+                className="flex h-4 shrink-0 cursor-default items-center gap-0.5"
                 data-inert=""
                 tabIndex={-1}
                 type="button"
               >
-                {item.icon}
+                <span className="grid size-4 place-items-center">
+                  {item.icon}
+                </span>
+                {names.length > 1 && (
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                    {names.length}
+                  </span>
+                )}
               </button>
             </TooltipTrigger>
-            <TooltipContent>{item.name}</TooltipContent>
+            <TooltipContent>{names.join(", ")}</TooltipContent>
           </Tooltip>
         ),
       )}

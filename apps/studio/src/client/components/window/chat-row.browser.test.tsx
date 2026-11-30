@@ -819,6 +819,27 @@ describe("ChatRow", () => {
     }
   });
 
+  it("at two lines, draws files of one type as one mark and their count", async () => {
+    const { row } = await renderRow(
+      chat({
+        holds: {
+          apps: [],
+          files: [
+            ...Array.from(
+              { length: 5 },
+              (_, index) => `/Users/sam/chat/out/note-${index}.md`,
+            ),
+            "/Users/sam/chat/out/data.csv",
+            "/Users/sam/chat/out/other.csv",
+          ],
+          sites: [],
+        },
+      }),
+      { density: "two" },
+    );
+    expect(marksOf(row).map((mark) => mark.textContent)).toEqual(["2", "5"]);
+  });
+
   it("raises the row's menu from a right click on the empty line past what it holds", async () => {
     const { row } = await renderRow(
       chat({ holds: { apps: [], files: [], sites: ["wakatime.com"] } }),

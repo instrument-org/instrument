@@ -23,6 +23,7 @@ import {
 } from "@/client/components/settings/settings-index";
 import { type SettingsAsk } from "@/client/components/settings/settings-ask";
 import { useSettingsSearch } from "@/client/components/settings/use-settings-search";
+import { settingsHrefOf } from "@/client/components/settings/settings-href";
 import { useSettingsTabGroups } from "@/client/components/settings/use-settings-tabs";
 import { Input } from "@/client/components/ui/input";
 import {
@@ -31,6 +32,7 @@ import {
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
 import { useFindTarget } from "@/client/hooks/use-find-target";
+import { useScreenLink } from "@/client/hooks/use-screen-link";
 import { PAGE_FOLD_PX, useIsNarrower } from "@/client/hooks/use-is-narrower";
 import { flashJumpTarget } from "@/client/lib/flash-jump-target";
 import { SIDE_MOTION } from "@/client/lib/motion";
@@ -52,6 +54,7 @@ import { WrenchIcon } from "@phosphor-icons/react/Wrench";
 import { XIcon } from "@phosphor-icons/react/X";
 import { motion, useReducedMotion } from "motion/react";
 import {
+  type ComponentProps,
   type ElementType,
   Fragment,
   type RefObject,
@@ -294,12 +297,10 @@ export function SettingsPage({
                     <div className="my-1 h-px w-6 shrink-0 bg-border" />
                   )}
                   {group.map((item) => (
-                    <RailButton
-                      icon={item.icon}
+                    <SectionRailButton
                       isActive={item.tab === section}
-                      isDeveloperMode={item.isDeveloperMode}
+                      item={item}
                       key={item.tab}
-                      label={item.title}
                       onClick={() => {
                         onSection(item.tab);
                       }}
@@ -391,6 +392,17 @@ export function SettingsPage({
   );
 }
 
+/**
+ * The link to a part of Settings that a press on it opens here, and that
+ * opens elsewhere and drags as any link does (`useScreenLink`).
+ */
+function useSectionLink(item: NavItem, onClick: () => void) {
+  return useScreenLink(settingsHrefOf({ tab: item.tab }), {
+    open: onClick,
+    title: `Settings › ${item.title}`,
+  });
+}
+
 /** A part of Settings in its sidebar: its icon and its name. */
 function SectionButton({
   isActive,
@@ -401,6 +413,7 @@ function SectionButton({
   item: NavItem;
   onClick: () => void;
 }) {
+  const link = useSectionLink(item, onClick);
   return (
     <button
       className={cn(
@@ -411,7 +424,7 @@ function SectionButton({
         item.isDeveloperMode && "text-dev-700 dark:text-dev-300",
       )}
       data-active={isActive}
-      onClick={onClick}
+      {...link}
       type="button"
     >
       <item.icon />
@@ -426,14 +439,16 @@ function RailButton({
   isActive,
   isDeveloperMode = false,
   label,
-  onClick,
+  ...presses
 }: {
   icon: ElementType;
   isActive: boolean;
   isDeveloperMode?: boolean | undefined;
   label: string;
-  onClick: () => void;
-}) {
+} & Pick<
+  ComponentProps<"button">,
+  "onAuxClick" | "onClick" | "onContextMenu" | "onMouseDown" | "onPointerDown"
+>) {
   return (
     <Tooltip delayDuration={200}>
       <TooltipTrigger asChild>
@@ -447,7 +462,7 @@ function RailButton({
             isDeveloperMode && "text-dev-700 dark:text-dev-300",
           )}
           data-active={isActive}
-          onClick={onClick}
+          {...presses}
           type="button"
         >
           <Icon className="size-4" />
@@ -455,6 +470,28 @@ function RailButton({
       </TooltipTrigger>
       <TooltipContent side="right">{label}</TooltipContent>
     </Tooltip>
+  );
+}
+
+/** A part of Settings on the folded sidebar, a link as its row in the sidebar is. */
+function SectionRailButton({
+  isActive,
+  item,
+  onClick,
+}: {
+  isActive: boolean;
+  item: NavItem;
+  onClick: () => void;
+}) {
+  const link = useSectionLink(item, onClick);
+  return (
+    <RailButton
+      icon={item.icon}
+      isActive={isActive}
+      isDeveloperMode={item.isDeveloperMode}
+      label={item.title}
+      {...link}
+    />
   );
 }
 

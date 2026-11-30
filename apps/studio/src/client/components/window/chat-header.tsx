@@ -6,6 +6,7 @@ import {
 import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
+import { chatAddressOf } from "@instrument-org/shared";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
@@ -40,6 +41,7 @@ import {
 } from "./chat-title";
 import { type Chat, type Project } from "./chats";
 import { DeleteChatDialog } from "./delete-chat-dialog";
+import { useContentDrag } from "./drag/content-drag";
 import { useGroupTab } from "./group-tab";
 import { type RowAction } from "./row-shell";
 import { ProjectMark } from "./project-mark";
@@ -149,8 +151,8 @@ function layoutWidthOf(element: HTMLElement | null) {
  * What a chat is under and its title, as the chat's head draws them: the
  * project shows its chats in the side panel and is changed there
  * (`ChatCrumb`), a press on the
- * title puts a field in its place, and the caret after it opens the chat's
- * menu.
+ * title puts a field in its place and a drag carries it out as the chat's
+ * address, and the caret after it opens the chat's menu.
  */
 function ChatHeading({
   chat,
@@ -180,6 +182,13 @@ function ChatHeading({
   );
   const chatRename = useChatRename(chat);
   const titleArrival = useTitleArrival(chat);
+  // Dragged, the title is the chat's address, held like any link, as a row
+  // of the Chats list is; a press that goes nowhere is still the click that
+  // renames it.
+  const titleDrag = useContentDrag(
+    { kind: "link", title: chat.title, url: chatAddressOf(chat.id) },
+    { isOff: chatRename.isEditing },
+  );
   // The title's width as renaming begins, which the field opens at, read
   // in layout px (offsetWidth, not a rect) since the app scales with CSS zoom.
   const [titleButton, setTitleButton] = useState<HTMLButtonElement | null>(
@@ -248,6 +257,7 @@ function ChatHeading({
         ) : (
           <div className={CHAT_TITLE_GROUP}>
             <ChatTitleButton
+              {...titleDrag}
               arrival={titleArrival}
               className={titleClassName}
               onClick={rename.start}

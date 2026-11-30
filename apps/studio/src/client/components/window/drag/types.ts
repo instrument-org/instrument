@@ -15,7 +15,7 @@ export interface DroppedFile {
  * bookmark or a folder of the bar, a shortcut at the bar's start, a place
  * of Files' sidebar or Files menu) is held by the pointer (`WindowHeld`); content (files
  * from the Finder, Files, a file card or the address field, and a link from a
- * page, a reply, a chip, a row of the Chats list or the address field) is
+ * page, a reply, a chip, a row of the Chats list, a chat's title or the address field) is
  * held by the system's drag (`ContentHeld`). A link opens as the tab its
  * address names (`targetOfAddress`) wherever it lands.
  */

@@ -354,6 +354,7 @@ export function ChatMenuItems({
   onDelete,
   onRename,
   projectMenu,
+  tabKeepsBookmark = false,
 }: {
   chat: Chat;
   components: MenuComponents;
@@ -363,8 +364,15 @@ export function ChatMenuItems({
   onRename: () => void;
   /** The projects to file the chat under, as a submenu, where the menu files it. */
   projectMenu?: ChatProjectMenu | undefined;
+  /** In a tab's menu, whose own rows already add or remove the chat's bookmark. */
+  tabKeepsBookmark?: boolean;
 }) {
   const groups = chatMenuGroups(useChatActions(chat));
+  const marks = tabKeepsBookmark
+    ? groups.marks.filter(
+        (action) => action.id !== "bookmark" && action.id !== "remove-bookmark",
+      )
+    : groups.marks;
   const [rename, remove] = chatHeadActions({ onDelete, onRename });
   const stop = useMutation(rpcClient.workspace.session.stop.mutationOptions());
   const item = (action: RowAction) => (
@@ -395,7 +403,7 @@ export function ChatMenuItems({
           <menu.Separator />
         </>
       )}
-      {groups.marks.map(item)}
+      {marks.map(item)}
       <menu.Separator />
       {rename && item(rename)}
       {projectMenu && (

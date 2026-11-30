@@ -63,6 +63,7 @@ export function ChatTabItems({
         },
         projects: shell.projects,
       }}
+      tabKeepsBookmark
     />
   );
 }

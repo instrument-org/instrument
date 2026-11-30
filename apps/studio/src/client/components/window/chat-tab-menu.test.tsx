@@ -165,6 +165,27 @@ describe("a chat tab's menu", () => {
     });
   });
 
+  it("offers the chat's bookmark once, as the tab's own row", async () => {
+    const [first] = strip();
+    if (!first) {
+      throw new Error("no such tab");
+    }
+
+    fireEvent.contextMenu(first);
+    await screen.findByRole("menuitem", { name: "Rename" });
+
+    expect(
+      screen
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent)
+        .filter((label) => label?.includes("Bookmark")),
+    ).toMatchInlineSnapshot(`
+      [
+        "Add to Bookmarks",
+      ]
+    `);
+  });
+
   it("copies the work folder path of the chat it was raised on", async () => {
     const [, second] = strip();
 

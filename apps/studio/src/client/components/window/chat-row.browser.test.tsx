@@ -1139,7 +1139,7 @@ describe("the row's actions", () => {
   it("end the title's line while the pointer is on it, out of the flow at rest", async () => {
     const { row } = await renderRow(chat());
     const { bar, labels } = barOf(row);
-    expect(labels).toEqual(["Archive", "Mark as Unread", "Bookmark"]);
+    expect(labels).toEqual(["Archive", "Mark as Unread", "Add to Bookmarks"]);
     // The pointer is wherever the last test left it, which may be here.
     await userEvent.unhover(row);
     expect(bar.getClientRects().length).toBe(0);
@@ -1177,7 +1177,7 @@ describe("the row's actions", () => {
     expect(barOf(row).labels).toEqual([
       "Unarchive",
       "Mark as Unread",
-      "Bookmark",
+      "Add to Bookmarks",
     ]);
     await userEvent.hover(titleOf(row));
     await userEvent.click(actionOf(row, "Unarchive"));
@@ -1208,7 +1208,7 @@ describe("the row's actions", () => {
     expect(barOf(row).labels).toEqual([
       "Archive",
       "Mark as Unread",
-      "Bookmark",
+      "Add to Bookmarks",
     ]);
   });
 
@@ -1230,7 +1230,7 @@ describe("the row's actions", () => {
       "Open in Split",
       "Open in New Tab Group",
       "Mark as Read",
-      "Bookmark",
+      "Add to Bookmarks",
       "Rename",
       "Project",
       "Export as Markdown…",
@@ -1322,7 +1322,7 @@ describe("the row's actions", () => {
     const menu = page.getByRole("menu");
     for (const target of [
       pillOf(row),
-      row.querySelector<HTMLElement>('[aria-label="Bookmark"]'),
+      row.querySelector<HTMLElement>('[aria-label="Add to Bookmarks"]'),
       row.querySelector<HTMLElement>('[aria-label="Project"]'),
       row.querySelector<HTMLElement>('[aria-label="Archive"]'),
     ]) {
@@ -1357,7 +1357,7 @@ describe("the row's actions", () => {
     );
     expect(plain.querySelector('[aria-label="Bookmarked"]')).toBeNull();
     // Removing the bookmark ends the corner's bar, over where the star stood.
-    expect(barOf(bookmarked).labels.at(-1)).toBe("Remove Bookmark");
+    expect(barOf(bookmarked).labels.at(-1)).toBe("Remove from Bookmarks");
     await forgetChatBookmark(store);
   });
 
@@ -1371,7 +1371,7 @@ describe("the row's actions", () => {
     await userEvent.unhover(row);
     const resting = mark.getBoundingClientRect();
     await userEvent.hover(titleOf(row));
-    const remove = actionOf(row, "Remove Bookmark");
+    const remove = actionOf(row, "Remove from Bookmarks");
     await vi.waitFor(() => {
       expect(remove.getClientRects().length).toBeGreaterThan(0);
     });

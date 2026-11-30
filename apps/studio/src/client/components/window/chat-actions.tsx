@@ -209,7 +209,7 @@ export function useChatActionsFor(): (chat: Chat) => RowAction[] {
             <StarIcon className="size-3.5 text-warning-500" weight="fill" />
           ),
           id: "remove-bookmark",
-          label: "Remove Bookmark",
+          label: "Remove from Bookmarks",
           run: () => {
             removeChatBookmark(store, chat.id);
           },
@@ -217,7 +217,7 @@ export function useChatActionsFor(): (chat: Chat) => RowAction[] {
       : {
           icon: <StarIcon className="size-3.5" />,
           id: "bookmark",
-          label: "Bookmark",
+          label: "Add to Bookmarks",
           run: () => {
             addChatBookmark(store, chat);
           },
@@ -295,7 +295,7 @@ function removeChatBookmark(store: Store, chat: ChatId) {
 /**
  * The window's Bookmark This Tab (⌘D) on a chat up on the side with the
  * keyboard, answered by the chat's head: bookmarks the chat, with an undo
- * in the toast, as its menu's Bookmark does. On a chat already bookmarked it
+ * in the toast, as its menu’s Add to Bookmarks does. On a chat already bookmarked it
  * opens the bookmark's editor, as a browser's ⌘D does; the head renders what
  * this returns.
  */

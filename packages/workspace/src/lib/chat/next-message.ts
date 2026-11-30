@@ -53,7 +53,7 @@ Answer with exactly NONE only when:
 - the person just said thanks or goodbye;
 - it touches something sensitive: passwords or keys, a security incident, harm to anyone, health, or someone's private life.
 
-Otherwise suggest. A finished answer still gets one line: the follow-up they would most likely ask for next.
+Otherwise suggest the follow-up they would most likely ask for next. When the work is clearly done and nothing plainly follows, answer NONE.
 
 Reply with only the lines or NONE: no numbering, bullets, quotes or explanation.`;
 

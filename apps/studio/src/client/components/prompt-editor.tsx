@@ -134,6 +134,18 @@ const editorAttributes = (placeholder?: string) => ({
   role: "textbox",
 });
 
+// One for every editor: a plugin keeps no state of its own, and `setValue`
+// finds it to take it out and put it back.
+const undoHistory = history();
+
+/** The same state with nothing to undo or redo. */
+const withoutHistory = (state: EditorState) =>
+  state
+    .reconfigure({
+      plugins: state.plugins.filter((plugin) => plugin !== undoHistory),
+    })
+    .reconfigure({ plugins: state.plugins });
+
 const editorPlugins = () => [
   aheadPlugin(),
   slashMenuPlugin(),
@@ -143,7 +155,7 @@ const editorPlugins = () => [
   pathQuoteKeys(),
   promptLinksPlugin(),
   promptListsPlugin(),
-  history(),
+  undoHistory,
   // A list item's own keys, ahead of the general ones below, each giving way
   // off a list item: Shift-Enter carries the marker on, Backspace just past
   // a marker takes it out, and Tab moves the item in or out.
@@ -181,6 +193,7 @@ const editorPlugins = () => [
 export interface PromptEditorRef {
   /** Put dictated words at the end, after a space on the last line. */
   appendDictation: (text: string) => void;
+  /** Empties the box as an edit, which undo takes back. */
   clear: () => void;
   /**
    * Writes `rest` in after the caret and selects it, the way an address
@@ -202,7 +215,10 @@ export interface PromptEditorRef {
   moveCaretToEnd: () => void;
   /** Put words in at the caret exactly as a paste of them would, however long. */
   pasteText: (text: string) => void;
-  /** Replace the whole document: an external reset or a prefill. */
+  /**
+   * Replace the whole document with words loaded from elsewhere (a draft, a
+   * reply, another window): undo starts again from them.
+   */
   setValue: (text: string) => void;
 }
 
@@ -910,9 +926,8 @@ export function PromptEditor({
     });
   }, [placeholder]);
 
-  // Replace the content through a transaction rather than a fresh EditorState:
-  // recreating the state drops the history stack, so an external write (the
-  // skill prefill, a clear after submit) would silently make undo a no-op.
+  // Replace the content through a transaction rather than a fresh EditorState,
+  // which would also start every plugin's state over.
   const replaceDocument = (text: string) => {
     const view = viewRef.current;
     if (!view) {
@@ -1027,7 +1042,11 @@ export function PromptEditor({
         view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)),
       );
     },
-    setValue: replaceDocument,
+    setValue: (text) => {
+      replaceDocument(text);
+      const view = viewRef.current;
+      view?.updateState(withoutHistory(view.state));
+    },
   }));
 
   const editLink = (transaction: (state: EditorState) => Transaction) => {

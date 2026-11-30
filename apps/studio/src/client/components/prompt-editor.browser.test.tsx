@@ -512,6 +512,25 @@ describe("PromptEditor in a browser", () => {
     expect(ref.current?.getValue()).toBe("");
   });
 
+  // Words loaded in (another draft, another window's typing) are where undo
+  // starts again: it never goes back to words typed for something else.
+  it("undoes nothing past words loaded in, and takes back a clear", async () => {
+    const { ref } = renderEditor();
+    const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
+
+    await userEvent.click(editor());
+    await userEvent.keyboard("for the first draft");
+    ref.current?.setValue("the second draft");
+    await userEvent.keyboard(`{${undoKey}>}z{/${undoKey}}`);
+    expect(ref.current?.getValue()).toBe("the second draft");
+
+    await userEvent.keyboard(" goes on");
+    ref.current?.clear();
+    // The clear and the typing just before it undo as one.
+    await userEvent.keyboard(`{${undoKey}>}z{/${undoKey}}`);
+    expect(ref.current?.getValue()).toBe("the second draft");
+  });
+
   it("says whether the caret is at the end and the words are on one line", async () => {
     const { ref } = renderEditor();
     const says = () => [ref.current?.isCaretAtEnd(), ref.current?.isOneLine()];

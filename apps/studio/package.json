@@ -37,6 +37,7 @@
     "fix:lint": "oxlint --type-aware --fix",
     "icons:check": "node scripts/generate-icons.ts --check",
     "icons:generate": "node scripts/generate-icons.ts",
+    "material-icons:generate": "node scripts/generate-material-file-icons.ts",
     "postinstall": "node scripts/install-electron.ts && node scripts/download-uv.ts && node scripts/download-uutils.ts && node scripts/download-ffmpeg.ts && node scripts/download-mxc.ts",
     "routes:generate": "tsr generate",
     "smoke-test": "vitest run --config vitest.smoke.config.ts",

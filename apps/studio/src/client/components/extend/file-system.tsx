@@ -19,6 +19,12 @@ import {
   FILE_TYPE_ALIASES,
   FILE_TYPE_GLYPHS,
 } from "@/client/components/extend/file-type-glyphs";
+import {
+  loadMaterialFileIcons,
+  MATERIAL_FILE_ICON_THEME_CSS,
+  materialFileIcon,
+  useMaterialFileIconSprite,
+} from "@/client/components/extend/material-file-icons";
 import { ResizeHandle } from "@/client/components/resize-handle";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -1596,6 +1602,10 @@ function filePreviewUrls(
   return file.previewImageUrl ? [file.previewImageUrl] : [];
 }
 export function FileSystemIconSpriteSheet() {
+  const materialSprite = useMaterialFileIconSprite();
+  React.useEffect(() => {
+    void loadMaterialFileIcons();
+  }, []);
   return (
     <>
       <span
@@ -1603,7 +1613,15 @@ export function FileSystemIconSpriteSheet() {
         className="hidden"
         dangerouslySetInnerHTML={{ __html: FILE_ICON_SPRITE_SHEET }}
       />
+      {materialSprite ? (
+        <span
+          aria-hidden="true"
+          className="hidden"
+          dangerouslySetInnerHTML={{ __html: materialSprite }}
+        />
+      ) : null}
       <style>{FILE_ICON_COLOR_CSS}</style>
+      <style>{MATERIAL_FILE_ICON_THEME_CSS}</style>
     </>
   );
 }
@@ -1617,9 +1635,30 @@ export function resolveFileTypeIcon(
   fileName: string,
   fallbackExtension?: string,
 ) {
-  const icon = resolveFileIcon("file-tree-icon-file", fileName);
+  const icon = withMaterialIcon(
+    fileName,
+    resolveFileIcon("file-tree-icon-file", fileName),
+  );
   if (icon.token !== "default" || !fallbackExtension) return icon;
-  return resolveFileIcon("file-tree-icon-file", `file.${fallbackExtension}`);
+  const fallbackName = `file.${fallbackExtension}`;
+  return withMaterialIcon(
+    fallbackName,
+    resolveFileIcon("file-tree-icon-file", fallbackName),
+  );
+}
+/**
+ * Material's icon in place of the set's, for a file the set draws as a blank
+ * page or one whose Material icon is preferred (material-file-icons.ts).
+ */
+function withMaterialIcon(
+  fileName: string,
+  icon: ReturnType<typeof resolveFileIcon>,
+): ReturnType<typeof resolveFileIcon> {
+  const material = materialFileIcon(fileName);
+  if (!material || !(material.preferred || icon.token === "default")) {
+    return icon;
+  }
+  return { name: material.name, viewBox: "0 0 16 16" };
 }
 /**
  * The icon for a file, by its name, except that a sound in a video's
@@ -1645,6 +1684,8 @@ export function FileTypeIcon({
   fallbackExtension?: string;
   fileName: string;
 }) {
+  // Draws again once Material's icons arrive, for the types they fill in.
+  useMaterialFileIconSprite();
   return (
     <FileTypeGlyph
       className={className}

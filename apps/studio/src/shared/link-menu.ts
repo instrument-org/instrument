@@ -86,14 +86,14 @@ export type MenuLinkRow =
   | { separator: true };
 
 /** The places of the window's own a link opens in, in the order every menu lists them. */
-export const PLACE_ROWS = [
+const PLACE_ROWS = [
   "openNewTab",
   "openNewWindow",
   "openSplit",
   "openNewGroup",
 ] as const satisfies readonly LinkMenuRowId[];
 
-export type PlaceRowId = (typeof PLACE_ROWS)[number];
+type PlaceRowId = (typeof PLACE_ROWS)[number];
 
 const PLACE_LABELS: Record<PlaceRowId, string> = {
   openNewGroup: "in New Tab Group",

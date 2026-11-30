@@ -91,6 +91,7 @@ import { serveDrafts } from "./drafts/serve-drafts";
 import { serveKeptState } from "./stores/workspace/kept-state";
 import { serveTabAsks } from "./stores/workspace/serve-tab-asks";
 import { followTabsWithGuests } from "./stores/workspace/tab-guests";
+import { servePageHost } from "./windows/page-host";
 import { serveSetupState } from "./lib/serve-setup-state";
 import { adoptSystemSidebarOnce } from "./lib/system-sidebar";
 import { serveBookmarks } from "./bookmarks/serve-bookmarks";
@@ -348,6 +349,7 @@ async function bootstrapPrimaryInstance() {
   serveKeptState();
   serveTabAsks();
   followTabsWithGuests();
+  servePageHost();
   serveDrafts();
   serveBookmarks();
   serveRendererExceptions();

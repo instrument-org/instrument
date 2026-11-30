@@ -46,8 +46,9 @@ import { BrowserWindow, webContents } from "electron";
  * With no window open, main answers every ask: what an agent reads from what
  * it keeps (`readWithNoWindow`), and what needs a window on screen with why
  * it did nothing. A chat with no tab in any group is given a group of its own
- * for its pages, which the next window lists (`chatGroupGiven`), and a page
- * waits for a window to show it before it loads.
+ * for its pages, which the next window lists (`chatGroupGiven`), and each
+ * page is mounted in a window out of sight until a window shows it
+ * (`page-host.ts`).
  */
 export async function answerAgentTabAsk(
   request: Omit<WindowTabRequest, "requestId">,
@@ -73,8 +74,9 @@ function answerInMain(
   if (action.kind === "restore") {
     const tab = namedTab(action.tabId);
     const host = hostWindowForGroup(tab?.group, chat);
-    // A file's page is its window's.
-    if (tab?.kind !== "page" || host === undefined) {
+    // A file's page is its window's. With no window open, a page comes back
+    // out of sight.
+    if (tab?.kind !== "page" || (host === undefined && isWindowOpen)) {
       return undefined;
     }
     makeTabGuest(
@@ -110,12 +112,11 @@ function answerInMain(
   let tabId: string = id;
   let behind: boolean | undefined;
   if (command !== undefined) {
+    // With no window open, none: the page is mounted out of sight.
     const host = hostWindowForGroup(group, chat);
-    // With no window to mount it in, the page loads once one shows it.
-    const { guest: _none, ...withNoGuest } = command;
     const placed = askTabsInMain(
       {
-        ...(host === undefined ? withNoGuest : command),
+        ...command,
         // A page the agent asked to show sounds as one the person opened
         // from a window with focus does.
         ...(command.guest !== undefined &&

@@ -191,7 +191,13 @@ export interface BrowserViewManager {
   // Called once the window exists, whether or not a workspace has started:
   // the manager is the app's, so a window opened during setup hosts the
   // guests of the workspace setup starts.
-  bindHost: (host: WebContents, options?: { isSpare?: () => boolean }) => void;
+  bindHost: (
+    host: WebContents,
+    options?: { isHidden?: boolean; isSpare?: () => boolean },
+  ) => void;
+  // Has `open` called when a page needs a window to mount it and no window
+  // is live to take it, so one can be made for it (`page-host.ts`).
+  whenNoHost: (open: () => void) => void;
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
   browser: BrowserConfig;
@@ -378,6 +384,12 @@ function createBrowserViewManager(): BrowserViewManager {
   // a page it happens to show is not one it gets to take.
   const spareChecks = new Map<number, () => boolean>();
   const isSpareHost = (id: number) => spareChecks.get(id)?.() ?? false;
+  // A window kept out of sight to mount pages while no window is open
+  // (`page-host.ts`): the front host only while no other is live, and any
+  // window showing one of its pages takes it without asking.
+  const hiddenHosts = new Set<number>();
+  // Called when a page has no window to go to (`whenNoHost`).
+  let openHost: (() => void) | undefined;
   // The window whose renderer mounts a target, settled on it for good as soon
   // as there is a window to ask.
   const hostIdOf = (entry: BrowserEntry) => {
@@ -1170,13 +1182,19 @@ function createBrowserViewManager(): BrowserViewManager {
 
   function bindHost(
     host: WebContents,
-    { isSpare }: { isSpare?: () => boolean } = {},
+    {
+      isHidden = false,
+      isSpare,
+    }: { isHidden?: boolean; isSpare?: () => boolean } = {},
   ) {
     liveHosts.add(host);
     if (isSpare) {
       spareChecks.set(host.id, isSpare);
     }
-    if (!isSpareHost(host.id)) {
+    if (isHidden) {
+      hiddenHosts.add(host.id);
+    }
+    if (!isSpareHost(host.id) && (!isHidden || frontHost === null)) {
       frontHost = host;
     }
     const hostWindow = BrowserWindow.fromWebContents(host);
@@ -1195,10 +1213,14 @@ function createBrowserViewManager(): BrowserViewManager {
       forgetWindowInput(host.id);
       liveHosts.delete(host);
       spareChecks.delete(host.id);
+      hiddenHosts.delete(host.id);
       forgetRasterBudget(host.id);
       if (frontHost === host) {
+        const hosts = [...liveHosts].filter((each) => !isSpareHost(each.id));
         frontHost =
-          [...liveHosts].filter((each) => !isSpareHost(each.id)).at(-1) ?? null;
+          hosts.filter((each) => !hiddenHosts.has(each.id)).at(-1) ??
+          hosts.at(-1) ??
+          null;
       }
       // A guest not yet mounted goes to a window that can mount it; one that
       // was is gone with its window, and comes back when its tab is shown.
@@ -1341,7 +1363,15 @@ function createBrowserViewManager(): BrowserViewManager {
   // has, until it is a window of its own.
   const canTakeParked = (entry: BrowserEntry, webContentsId: number) =>
     hostOf(entry.targetId) === null ||
+    isOnHiddenHost(entry) ||
     (!isInUse(entry) && !isSpareHost(webContentsId));
+
+  // Whether a page is mounted out of sight while no window was open, for
+  // the first window that shows it to take.
+  function isOnHiddenHost(entry: BrowserEntry) {
+    const id = hostIdOf(entry);
+    return id !== null && hiddenHosts.has(id);
+  }
 
   function noteAgentCommand(entry: BrowserEntry) {
     const wasInUse = isInUse(entry);
@@ -1570,6 +1600,9 @@ function createBrowserViewManager(): BrowserViewManager {
       targetId,
     });
     entries.set(targetId, entry);
+    if (hostIdOf(entry) === null) {
+      openHost?.();
+    }
     // Publishing the new desired set makes the renderer pool mount a guest
     // `<webview>` for this target; it attaches via will/did-attach-webview,
     // which binds it and resolves entry.attach. Removal (destroyEntry/
@@ -1900,6 +1933,9 @@ function createBrowserViewManager(): BrowserViewManager {
   return {
     keepHistoryFor,
     bindHost,
+    whenNoHost: (open) => {
+      openHost = open;
+    },
     browser,
     continueDespiteCertificate,
     lastLoadOf: (targetId) => {
@@ -1934,7 +1970,7 @@ function createBrowserViewManager(): BrowserViewManager {
         .filter((entry) => hostIdOf(entry) !== webContentsId)
         .map((entry) => ({
           canTake: canTakeParked(entry, webContentsId),
-          isInUse: isInUse(entry),
+          isInUse: !isOnHiddenHost(entry) && isInUse(entry),
           targetId: entry.targetId,
         })),
     isPageUsed: (targets) =>

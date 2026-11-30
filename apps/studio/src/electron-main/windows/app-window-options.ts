@@ -62,17 +62,50 @@ export function appWindowOptions(
       ? {}
       : { titleBarOverlay: captionOverlay(getAppZoom()) }),
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
-    webPreferences: {
-      additionalArguments: ["--windowType=app", ...systemRegionArguments()],
+    webPreferences: rendererPreferences("app", {
       // An agent's instance keeps drawing, and taking input, off screen or
       // behind other windows.
       backgroundThrottling: !isDrivenInstance(),
-      contextIsolation: true,
-      preload: path.join(import.meta.dirname, "../preload/index.mjs"),
-      sandbox: false,
-      session: getAppSession(),
-      // The Browser tab is a renderer-hosted `<webview>`, like a task's browser.
-      webviewTag: true,
-    },
+    }),
+  };
+}
+
+/**
+ * What the window out of sight that mounts pages while no app window is open
+ * is made with (`page-host.ts`): the app's page, which mounts only the pages
+ * it is given, at an app window's first-time size, so a page there is laid
+ * out about as a window will show it. It never stops drawing, since an agent
+ * drives what it has.
+ */
+export function pageHostOptions(): BrowserWindowConstructorOptions {
+  return {
+    height: WINDOW_HEIGHT,
+    show: false,
+    skipTaskbar: true,
+    title: "Instrument",
+    webPreferences: rendererPreferences("pages", {
+      backgroundThrottling: false,
+    }),
+    width: WINDOW_WIDTH,
+  };
+}
+
+/** The app's page's preferences, for a window of either kind. */
+function rendererPreferences(
+  windowType: "app" | "pages",
+  { backgroundThrottling }: { backgroundThrottling: boolean },
+): Electron.WebPreferences {
+  return {
+    additionalArguments: [
+      `--windowType=${windowType}`,
+      ...systemRegionArguments(),
+    ],
+    backgroundThrottling,
+    contextIsolation: true,
+    preload: path.join(import.meta.dirname, "../preload/index.mjs"),
+    sandbox: false,
+    session: getAppSession(),
+    // The Browser tab is a renderer-hosted `<webview>`, like a task's browser.
+    webviewTag: true,
   };
 }

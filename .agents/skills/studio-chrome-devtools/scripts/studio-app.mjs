@@ -210,9 +210,11 @@ export async function resolvePort({ port, workspace } = {}) {
 /**
  * The app window's page. The onboarding window serves the same renderer
  * bundle under `#/onboarding`, so both answer to `/renderer/`; the app window
- * is the other one.
+ * is the other one. The window out of sight that mounts an agent's pages
+ * while no app window is open (`page-host.ts`) loads it under `#/page-host`.
  */
-const isAppWindow = (target) => !target.url.includes("#/onboarding");
+const isAppWindow = (target) =>
+  !target.url.includes("#/onboarding") && !target.url.includes("#/page-host");
 
 /**
  * The renderer's page: the dev server's `/renderer/`, a build from before the
@@ -251,7 +253,9 @@ async function pickTarget(origin, page = "app") {
     );
   }
   const wanted = pages.find((target) =>
-    page === "onboarding" ? !isAppWindow(target) : isAppWindow(target),
+    page === "onboarding"
+      ? target.url.includes("#/onboarding")
+      : isAppWindow(target),
   );
   if (!wanted) {
     if (pages.length === 0) {

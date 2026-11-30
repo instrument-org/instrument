@@ -378,6 +378,42 @@ describe("getBrowserViewManager", () => {
       expect(idsIn(401)).not.toContain(targetId);
     });
 
+    it("gives a window showing a page the window out of sight had, though an agent used it", async () => {
+      hostWith(1201);
+      const manager = getBrowserViewManager();
+      const hidden = Object.assign(new EventEmitter(), { id: 1202 });
+      manager.bindHost(hidden as unknown as WebContents, { isHidden: true });
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1202 })
+        .catch(() => undefined);
+      attachGuest(hidden, targetId, 12001);
+      await manager.browser
+        .sendCommand(targetId, "Input.dispatchMouseEvent", {})
+        .catch(() => undefined);
+
+      expect(manager.getTargetsElsewhere(1201)).toContainEqual({
+        canTake: true,
+        isInUse: false,
+        targetId,
+      });
+      void manager.browser
+        .createTarget(targetId, partition, {
+          take: "parked",
+          webContentsId: 1201,
+        })
+        .catch(() => undefined);
+      expect(idsIn(1201)).toContain(targetId);
+
+      // A window is live, so a guest nothing asked for goes there.
+      const another = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(another, partition)
+        .catch(() => undefined);
+      expect(idsIn(1202)).not.toContain(another);
+      hidden.emit("destroyed");
+    });
+
     it("leaves a guest an agent has used where it is, until a window asks for it", async () => {
       const having = hostWith(601);
       hostWith(602);

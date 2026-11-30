@@ -259,6 +259,24 @@ const FLAGS = new Set([
   "--workspace",
 ]);
 
+// The flags among them that take no value, so the word after one is the
+// command's own (`run --quiet sequence.js` runs sequence.js).
+const SWITCHES = new Set([
+  "--allow-reload",
+  "--close",
+  "--double",
+  "--fresh",
+  "--hot",
+  "--idle",
+  "--keep-tabs",
+  "--new-tab",
+  "--own-privacy",
+  "--quiet",
+  "--right",
+  "--visible",
+  "--with-sign-ins",
+]);
+
 // A shell variable holding flags (`F="--workspace documents"; … $F`) arrives
 // as one argument in zsh, which does not split words, so it is split here.
 process.argv.splice(
@@ -1830,7 +1848,8 @@ async function cmdRun(file, rawArgs) {
   const inline = flag(argv, "-e");
   let source = inline === undefined ? file : undefined;
   let body = inline;
-  const scene = source && !/[/.]/.test(source) ? path.join(SCENES_DIR, `${source}.js`) : undefined;
+  const scene =
+    source && source !== "-" && !/[/.]/.test(source) ? path.join(SCENES_DIR, `${source}.js`) : undefined;
   if (scene) {
     if (!existsSync(scene)) {
       fail(`No scene named ${JSON.stringify(source)}. Scenes: ${listScenes().join(", ") || "none"}.`);
@@ -1838,7 +1857,15 @@ async function cmdRun(file, rawArgs) {
     body = readFileSync(scene, "utf8");
     source = undefined;
   }
-  if (body === undefined && (source === "-" || source === undefined)) {
+  // Stdin only when asked for by `-`: a pipe that is not a terminal and
+  // never closes, as an agent's shell holds, would otherwise be waited on
+  // forever by a run that was handed nothing.
+  if (body === undefined && source === undefined) {
+    fail(
+      `Nothing to run. Usage: run -e '<words>', run <scene>, run <file>, or run - with the words on stdin.`,
+    );
+  }
+  if (body === undefined && source === "-") {
     const stdin = await readStdin();
     if (!stdin.trim()) {
       fail(
@@ -2101,7 +2128,8 @@ function report(result) {
 const [command, ...argv] = process.argv.slice(2);
 const positional = argv.filter(
   (a, index) =>
-    !a.startsWith("--") && !(index > 0 && argv[index - 1].startsWith("--")),
+    !a.startsWith("--") &&
+    !(index > 0 && argv[index - 1].startsWith("--") && !SWITCHES.has(argv[index - 1])),
 );
 
 /** This checkout's instances: their records, and whether each still runs. */

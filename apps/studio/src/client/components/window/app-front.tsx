@@ -584,9 +584,17 @@ function AppSetUp({
     app?.status === "needs-key" || rejectedKey || firstNeed === "key";
   const asksGoAhead =
     app?.status === "needs-approval" || firstNeed === "go-ahead";
+  // A website is signed in to on its own pages, so the line names them.
+  const signsInOn =
+    signInKind === "web"
+      ? (entry?.domain ??
+        URL.parse(app?.home ?? "")?.hostname.replace(/^www\./, ""))
+      : undefined;
   const gets = isAi
     ? `Instrument can then look through your chats and use ${name} for you.`
-    : `Instrument can then work in ${name} for you.`;
+    : signsInOn
+      ? `Sign in on ${signsInOn} and Instrument can work there for you.`
+      : `Instrument can then work in ${name} for you.`;
 
   const title = !app
     ? isAi

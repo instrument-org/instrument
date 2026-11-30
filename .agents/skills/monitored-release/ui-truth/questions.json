@@ -36,7 +36,7 @@
   {
     "id": 3,
     "question": "How do I rename a tab group?",
-    "answer": "Right-click the group's row › Name Tab Group (Rename Tab Group once it has a name); the name shows under the row's title. It is offered only for a group with no chat in it: a group with a chat goes by the chat's title, so renaming that chat (press its title, or chat menu › Rename) renames the row.",
+    "answer": "Right-click the group's row › Name Tab Group (Rename Tab Group once it has a name); the name shows as a chip on the row's second line, under its title. Every group can be named, one with a chat in it too; the row's title stays the lead chat's, which renaming the chat (press its title, or chat menu › Rename) changes.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/group-row-menu.tsx",
@@ -44,7 +44,11 @@
       },
       {
         "file": "apps/studio/src/client/components/window/group-sidebar.tsx",
-        "text": "chatOfTab(leadTabOf(sides, held)) === undefined"
+        "text": "setGroupOwn(entry.group, { name })"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/group-row-lines.tsx",
+        "text": "line: name,"
       }
     ]
   },
@@ -268,7 +272,7 @@
   {
     "id": 19,
     "question": "How do I delete a project, and what happens to the chats in it?",
-    "answer": "Project row in the sidebar (⋯ on hover or right-click) › View project details › Delete project (or ask Instrument). Chats are kept, just no longer filed; the folder stays.",
+    "answer": "Project row in the sidebar (⋯ on hover or right-click) › View project details › Delete project (or ask Instrument). It goes at once, and the toast's Undo (or ⌘Z) puts it back. Chats are kept, just no longer filed; the folder stays.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/project-menu.tsx",
@@ -276,7 +280,11 @@
       },
       {
         "file": "apps/studio/src/client/components/window/project-dialog.tsx",
-        "text": "Your chats will stay."
+        "text": "Delete project"
+      },
+      {
+        "file": "apps/studio/src/client/components/studio-modals/project-details-modal.tsx",
+        "text": "toastWithUndo(`Deleted “${project.name}”`"
       }
     ]
   },
@@ -439,7 +447,7 @@
   {
     "id": 32,
     "question": "Can I name a tab group?",
-    "answer": "Yes, a group with no chat in it: right-click its row › Name Tab Group (Rename Tab Group once named), and the name shows under the row's title. A group with a chat goes by the chat's title, so rename the chat instead.",
+    "answer": "Yes, any group: right-click its row › Name Tab Group (Rename Tab Group once named), and the name shows as a chip on the row's second line, under its title. A group led by a chat keeps the chat's title on its first line.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/group-row-menu.tsx",
@@ -447,7 +455,7 @@
       },
       {
         "file": "apps/studio/src/client/components/window/group-row-lines.tsx",
-        "text": "chatOfTab(lead) !== undefined ? undefined : name"
+        "text": "line: name,"
       }
     ]
   },
@@ -503,7 +511,7 @@
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/whats-new-card.tsx",
-        "text": "See what's new"
+        "text": "See what’s new"
       }
     ]
   },
@@ -515,6 +523,21 @@
       {
         "file": "apps/studio/src/client/components/prompt-input.tsx",
         "text": "\"Attach photos\""
+      }
+    ]
+  },
+  {
+    "id": 38,
+    "question": "Can I open the tabs I had open on my other computer?",
+    "answer": "Yes, when both computers use the same Instrument folder: the History button at the sidebar's foot (or a right-click on New) lists the other computer's open tab groups above Recently Closed, and the History page (⌘Y) has an Other computers filter. Picking a group opens a copy of it here; the other computer's group stays as it is.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/activity/activity-timeline.ts",
+        "text": "computers: \"Other computers\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/recently-closed-menu.tsx",
+        "text": "useTabGroupsOnOtherComputers(isOpen)"
       }
     ]
   }

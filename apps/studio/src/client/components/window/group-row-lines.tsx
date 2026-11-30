@@ -30,7 +30,7 @@ import { useTaskTitles } from "./task-titles";
 /** How many marks a row draws after its title. */
 const MOST_MARKS = 5;
 
-/** A run of tabs side by side in one side that wear the same mark, drawn once with their count. */
+/** The tabs that wear the same mark, wherever each sits, drawn once with their count. */
 interface MarkRun {
   count: number;
   key: string;
@@ -45,9 +45,9 @@ interface MarkRun {
  * whichever side each is in. No mark stands under the lead tab's. The
  * lead tab is the group's first chat, else the left side's tab in front
  * when the group was last left (`leadTabOf`), so a group with a chat goes by
- * that chat wherever it sits. Tabs beside each
- * other that wear the same mark (five pages of one site, three wireframes)
- * are one mark and their count, and a tab on the very thing the lead tab is
+ * that chat wherever it sits. Tabs that wear the
+ * same mark (five pages of one site, three wireframes), wherever each sits,
+ * are one mark and their count, standing where the first of them would, and a tab on the very thing the lead tab is
  * on (one file open twice) has none. Only the first few marks are drawn, so
  * a group of many tabs still shows its title. A chat that is not the lead
  * has no line to say it is at work, so its mark wears the working pulse.
@@ -149,9 +149,9 @@ export function GroupRowLines({
   const runsOf = (tabs: readonly WindowTab[]) =>
     tabs.reduce<MarkRun[]>((runs, tab) => {
       const key = keyOf(tab);
-      const last = runs.at(-1);
-      if (last?.key === key) {
-        last.count += 1;
+      const run = runs.find((each) => each.key === key);
+      if (run) {
+        run.count += 1;
       } else {
         runs.push({ count: 1, key, tab });
       }

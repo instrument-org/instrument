@@ -49,7 +49,7 @@ describe("readModelStatus and noticeFor", () => {
           "status": "ready",
         },
         "its provider failed to load": {
-          "notice": "[problem] Couldn't load models from OpenRouter → Retry | Switch to Auto",
+          "notice": "[problem] Couldn't load models from OpenRouter → Try again | Switch to Auto",
           "status": "provider-failed",
         },
         "loading": {
@@ -91,7 +91,7 @@ describe("readModelStatus and noticeFor", () => {
           "status": "restricted",
         },
         "the list failed": {
-          "notice": "[problem] Couldn't load models → Retry",
+          "notice": "[problem] Couldn't load models → Try again",
           "status": "list-failed",
         },
         "withdrawn, its series continues": {

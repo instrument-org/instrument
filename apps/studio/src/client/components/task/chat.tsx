@@ -1335,7 +1335,7 @@ export function ChatConversation({
                         </div>
                         <DeveloperCause cause={messageError} />
                         <div className="flex gap-2">
-                          <Button onClick={() => refetch()}>Retry</Button>
+                          <Button onClick={() => refetch()}>Try again</Button>
                         </div>
                       </AlertDescription>
                     </Alert>

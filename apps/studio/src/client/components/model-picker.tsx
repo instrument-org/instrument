@@ -592,7 +592,7 @@ function PickerPanel({
                 error={opened.failed}
                 isOurs={opened.isOurs}
                 onRetry={() => {
-                  onAction({ kind: "retry", label: "Retry" });
+                  onAction({ kind: "retry", label: "Try again" });
                 }}
               />
             ) : opened?.missing && !searching ? (
@@ -601,12 +601,12 @@ function PickerPanel({
               <EmptyMessage text="Couldn't load models">
                 <Button
                   onClick={() => {
-                    onAction({ kind: "retry", label: "Retry" });
+                    onAction({ kind: "retry", label: "Try again" });
                   }}
                   size="sm"
                   variant="outline"
                 >
-                  Retry
+                  Try again
                 </Button>
               </EmptyMessage>
             ) : rows.length === 0 ? (
@@ -1100,7 +1100,7 @@ function FailedConnection({
     >
       <div className="flex gap-2">
         <Button onClick={onRetry} size="sm" variant="outline">
-          Retry
+          Try again
         </Button>
         <Button
           onClick={() => {

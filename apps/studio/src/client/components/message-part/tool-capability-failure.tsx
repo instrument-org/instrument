@@ -49,7 +49,7 @@ export function ToolCapabilityFailure({
                 }}
                 size="sm"
               >
-                Retry {capabilityLabel}
+                Try {capabilityLabel} again
               </Button>
             ) : (
               <Button

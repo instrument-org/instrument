@@ -40,7 +40,7 @@ export function ContactErrorAlert({
         </div>
         {onRetry && (
           <Button onClick={onRetry} size="sm" variant="outline">
-            Retry
+            Try again
           </Button>
         )}
       </div>

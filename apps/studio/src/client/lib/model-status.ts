@@ -403,7 +403,7 @@ export function noticeFor(status: ModelStatus): ModelNotice | null {
     }
     case "provider-failed": {
       return {
-        action: { kind: "retry", label: "Retry" },
+        action: { kind: "retry", label: "Try again" },
         secondary: switchOrChoose(status),
         detail: status.message,
         dismissible: false,
@@ -413,7 +413,7 @@ export function noticeFor(status: ModelStatus): ModelNotice | null {
     }
     case "list-failed": {
       return {
-        action: { kind: "retry", label: "Retry" },
+        action: { kind: "retry", label: "Try again" },
         dismissible: false,
         text: "Couldn't load models",
         tone: "problem",

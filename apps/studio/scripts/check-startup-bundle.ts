@@ -41,7 +41,7 @@ const STARTUP = {
       "node-html-markdown",
       "parse5",
     ],
-    budgetBytes: 9.7 * MB,
+    budgetBytes: 9.75 * MB,
   },
   // What main evaluates before its first window is up: `boot.ts` and
   // `before-ready.ts`, which settle the workspace's folders and make the

@@ -255,6 +255,24 @@ const narrowWindow = async (/** @type {any} */ h) => {
 };
 
 export const STATES = {
+  help: {
+    about: "Help scrolled to its foot: the What's new section's release cards and See all.",
+    themes: ["light"],
+    run: async (h) => {
+      await h.go("/help", 2500);
+      await h.app.eval(`document.querySelector('[data-keyboard-home]')?.scrollTo(0, 1e6)`);
+      await wait(600);
+    },
+  },
+  "whats-new-version": {
+    about: "What's new opened from Help's second release card, at that version, unfolded and scrolled to.",
+    themes: ["light"],
+    run: async (h) => {
+      await h.go("/help", 2500);
+      await h.app.eval(`[...document.querySelectorAll('section button')].filter((b) => b.querySelector('svg') && /beta|Version/.test(b.textContent))[1]?.click()`);
+      await wait(2500);
+    },
+  },
   chat: {
     about: "The pricing chat open: rail, the chat list (Search, View options, Inbox / Drafts / Archived, a Projects section, rows with project names), the chat's head, an answer with a table, the reply box.",
     themes: ["light", "dark"],

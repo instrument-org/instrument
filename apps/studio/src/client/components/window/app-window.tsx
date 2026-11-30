@@ -102,6 +102,9 @@ import {
 import { useStopBeforeClosing } from "./stop-before-closing";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { IconContext } from "@phosphor-icons/react/dist/lib/context";
+import { PushPinIcon } from "@phosphor-icons/react/PushPin";
+import { formatAcceleratorText } from "@/client/lib/format-accelerator";
+import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import {
   QueryClientProvider,
   useMutation,
@@ -159,7 +162,9 @@ import {
   selectedTabIn,
   sideIndexOf,
   tabShowing,
+  tabsIn,
 } from "./tab-model";
+import { PINNED_GROUP_CLOSE_MS, pinnedGroupCloses } from "./pinned-group-close";
 import {
   bringForwardShowing,
   setBuiltInPageGroupOpener,
@@ -1641,6 +1646,7 @@ function WindowShell({
       lightTab(tab);
     }
   };
+  const [pinnedCloses] = useState(pinnedGroupCloses);
   // The group on screen's tabs as they stand across it: the left side's
   // strip, then the right's.
   const tabsLeftToRight = () => {
@@ -1662,7 +1668,24 @@ function WindowShell({
         if (group === undefined) {
           return;
         }
-        const up = selectedTabIn(store.get(windowTabsAtom), group);
+        const state = store.get(windowTabsAtom);
+        const up = selectedTabIn(state, group);
+        // A pinned group closes on a second press, as a browser's pinned tab does.
+        if (
+          state.groups?.[group]?.pinned === true &&
+          tabsIn(state, group).every((tab) => tab.id === up?.id) &&
+          !pinnedCloses(group, Date.now())
+        ) {
+          toast(
+            `Press ${formatAcceleratorText(WINDOW_SHORTCUTS.closeTab.accelerator)} again to close the pinned tab group`,
+            {
+              duration: PINNED_GROUP_CLOSE_MS,
+              icon: <PushPinIcon className="size-4" />,
+              id: "pinned-group-close",
+            },
+          );
+          return;
+        }
         if (up) {
           askToCloseTab(up.id);
         } else {

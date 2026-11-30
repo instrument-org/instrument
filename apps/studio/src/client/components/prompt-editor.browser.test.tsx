@@ -13,6 +13,10 @@ import { page, userEvent } from "vitest/browser";
 
 import { PromptEditor, type PromptEditorRef } from "./prompt-editor";
 
+vi.mock("@/client/components/window/projects-by-id", () => ({
+  useProjectsById: () => new Map(),
+}));
+
 vi.mock("@/client/components/skill-mention", () => ({
   SkillMentionByName: ({ name }: { name: string }) => <span>/{name}</span>,
 }));
@@ -301,6 +305,7 @@ describe("PromptEditor in a browser", () => {
   it("names a project from @, ahead of the apps, and says when nothing matches", async () => {
     const named: string[] = [];
     const onChange = vi.fn();
+    const onMenuOpenChange = vi.fn();
     function Host() {
       const [bounds, setBounds] = useState<HTMLDivElement | null>(null);
       return (
@@ -315,6 +320,7 @@ describe("PromptEditor in a browser", () => {
             bounds={bounds}
             defaultValue=""
             onChange={onChange}
+            onMenuOpenChange={onMenuOpenChange}
             onNameProject={(project) => {
               named.push(project.id);
             }}
@@ -340,8 +346,12 @@ describe("PromptEditor in a browser", () => {
       // Each mark is the name's first letter here, with no emoji or icon.
       expect(rows()).toEqual(["Projects", "RReading", "Apps", "RReadwise"]);
     });
+    expect(onMenuOpenChange).toHaveBeenLastCalledWith(true);
     await userEvent.keyboard("{Enter}");
     expect(named).toEqual(["prj_read"]);
+    await vi.waitFor(() => {
+      expect(onMenuOpenChange).toHaveBeenLastCalledWith(false);
+    });
     expect(onChange).toHaveBeenLastCalledWith(
       "log it [Reading](instrument://project/prj_read) ",
     );

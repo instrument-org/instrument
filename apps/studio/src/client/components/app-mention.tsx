@@ -3,7 +3,7 @@ import {
   AppChipIcon,
   ChipBody,
   INLINE_CHIP_CLASS_NAME,
-  INLINE_CHIP_ICON_CLASS_NAME,
+  ProjectChipIcon,
 } from "@/client/components/inline-link";
 import { AppIcon } from "@/client/components/window/app-icon";
 import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
@@ -16,7 +16,6 @@ import {
   type ProjectMention as ProjectMentionRef,
 } from "@/client/lib/app-mention";
 import { cn } from "@/client/lib/utils";
-import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 
 /** What a menu needs of an app to offer it and draw its row. */
 export interface ComposerApp extends AppMentionRef {
@@ -88,9 +87,7 @@ export function ProjectMention({ project }: { project: ProjectMentionRef }) {
       className={cn(INLINE_CHIP_CLASS_NAME, "hover:bg-muted/50")}
       data-project={project.id}
     >
-      <ChipBody
-        icon={<FolderSimpleIcon className={INLINE_CHIP_ICON_CLASS_NAME} />}
-      >
+      <ChipBody icon={<ProjectChipIcon id={project.id} />}>
         {project.name}
       </ChipBody>
     </span>

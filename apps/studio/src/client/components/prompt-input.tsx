@@ -222,6 +222,8 @@ interface PromptInputProps {
   besidePlus?: React.ReactNode;
   /** The host's own commands a slash offers, after the box's. */
   commands?: ComposerCommand[];
+  /** The slash or @ menu coming up or going away, for a host whose own keys would reach the box ahead of it. */
+  onMenuOpenChange?: (open: boolean) => void;
   /** A project picked from the @ menu, once its chip is in the words: a new chat files itself under it. */
   onNameProject?: (project: ComposerProject) => void;
   /** Shows an attached file or folder on disk where the host shows what goes with the message; without it a picture opens large. */
@@ -320,6 +322,7 @@ export const PromptInput = ({
   addMenu = true,
   besidePlus,
   commands: hostCommands = [],
+  onMenuOpenChange,
   onNameProject,
   onShowItem,
   shownPath,
@@ -1438,6 +1441,7 @@ export const PromptInput = ({
             bounds={composerBounds}
             commands={commands}
             defaultValue={value}
+            onMenuOpenChange={onMenuOpenChange}
             onNameProject={onNameProject}
             projects={composerProjects}
             dictating={dictating}

@@ -378,8 +378,12 @@ export function NewChatView({
   if (isListPutAway && words === "") {
     setListPutAway(false);
   }
+  // A slash or @ menu up in the box has the keys, and the list stays out of
+  // the way under it.
+  const [isBoxMenuOpen, setBoxMenuOpen] = useState(false);
+  const isListHidden = isListPutAway || isBoxMenuOpen;
   const pageRows =
-    groupTab === undefined || isListPutAway
+    groupTab === undefined || isListHidden
       ? []
       : boxPageRows({
           completedSite: ahead?.url,
@@ -389,12 +393,12 @@ export function NewChatView({
         });
   // The words as a web search, the list's last row while they fit on one line.
   const searchWords =
-    groupTab === undefined || isListPutAway || !isOneLine
+    groupTab === undefined || isListHidden || !isOneLine
       ? undefined
       : boxSearchWords(words, typedPath);
   const rowCount = pageRows.length + (searchWords === undefined ? 0 : 1);
   // What Return opens, as the list's first row, lit while no other row is.
-  const goRow = groupTab === undefined || isListPutAway ? undefined : opens;
+  const goRow = groupTab === undefined || isListHidden ? undefined : opens;
   const isListed = rowCount > 0 || goRow !== undefined;
   // The row the arrows moved to for these words. No row is lit until Down
   // goes into the list; -1 is the box, where Return does what Send shows.
@@ -545,7 +549,8 @@ export function NewChatView({
           // Project list's field would reach the box's list here first.
           if (
             !(event.target instanceof Node) ||
-            !event.currentTarget.contains(event.target)
+            !event.currentTarget.contains(event.target) ||
+            isBoxMenuOpen
           ) {
             return;
           }
@@ -649,6 +654,7 @@ export function NewChatView({
           }
           autoFocus={takesCaret}
           commands={commands}
+          onMenuOpenChange={setBoxMenuOpen}
           // The first project named files the chat; one named after the chat
           // has a project only goes with the message.
           onNameProject={(named) => {

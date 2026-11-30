@@ -329,6 +329,17 @@ const applyMenuEntry = (
   }
 };
 
+// The element a chip in the words is drawn into. A box of its own rather than
+// inline: with the caret just past an inline uneditable span, Chrome draws it
+// at the end of the span's last word, inside the chip, though the selection
+// is after it.
+const tokenTarget = () => {
+  const target = document.createElement("span");
+  target.contentEditable = "false";
+  target.className = "inline-block";
+  return target;
+};
+
 const preventDefault = (event: Event) => {
   event.preventDefault();
 };
@@ -345,6 +356,7 @@ export function PromptEditor({
   onChange,
   onCommandEnter,
   onEscape,
+  onMenuOpenChange,
   onNameProject,
   onPaste,
   onShowQuote,
@@ -385,6 +397,8 @@ export function PromptEditor({
   onCommandEnter?: () => void;
   /** Escape in the box, when no menu of its own takes it. */
   onEscape?: () => void;
+  /** The slash or @ menu coming up or going away, for a surface whose own keys would reach the box ahead of it. */
+  onMenuOpenChange?: (open: boolean) => void;
   /** A project picked from the @ menu, once its chip is in the words. */
   onNameProject?: (project: ComposerProject) => void;
   /** Shows where a quote's words are, when its card is pressed. */
@@ -502,6 +516,12 @@ export function PromptEditor({
     bounds,
     open: menuOpen,
   });
+  const onMenuOpenChangeEvent = useEffectEvent((open: boolean) => {
+    onMenuOpenChange?.(open);
+  });
+  useEffect(() => {
+    onMenuOpenChangeEvent(menuOpen);
+  }, [menuOpen]);
 
   const selectEntry = (entry: MenuEntry) => {
     const view = viewRef.current;
@@ -688,8 +708,7 @@ export function PromptEditor({
       nodeViews: {
         app: (node) => {
           const app = appOfNode(node);
-          const target = document.createElement("span");
-          target.contentEditable = "false";
+          const target = tokenTarget();
           target.dataset.app = app?.slug;
           const id = (chipIdRef.current += 1);
           if (app) {
@@ -709,8 +728,7 @@ export function PromptEditor({
         },
         project: (node) => {
           const project = projectOfNode(node);
-          const target = document.createElement("span");
-          target.contentEditable = "false";
+          const target = tokenTarget();
           target.dataset.project = project?.id;
           const id = (chipIdRef.current += 1);
           if (project) {
@@ -763,8 +781,7 @@ export function PromptEditor({
         },
         skill: (node) => {
           const name = String(node.attrs.name);
-          const target = document.createElement("span");
-          target.contentEditable = "false";
+          const target = tokenTarget();
           target.dataset.skill = name;
           const id = (chipIdRef.current += 1);
           setChips((current) => [

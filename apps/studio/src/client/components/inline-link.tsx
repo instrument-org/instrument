@@ -46,6 +46,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { LinkedTabsContext } from "./transcript/linked-tabs-context";
 import { AppIcon } from "./window/app-icon";
 import { appTabsAtom } from "./window/app-tabs";
+import { ProjectMark } from "./window/project-mark";
+import { useProjectsById } from "./window/projects-by-id";
 import { useAppsBySlug } from "./window/apps-by-slug";
 import { contentOfAddress, useContentDrag } from "./window/drag/content-drag";
 import { agentNamedTab } from "./window/hosted-page";
@@ -308,6 +310,23 @@ export function AppChipIcon({ slug }: { slug: string }) {
 }
 
 /**
+ * A project's own mark at the chip's size, looked up by id; an id the
+ * workspace has no project for (one since removed) gets the folder.
+ */
+export function ProjectChipIcon({ id }: { id: string }) {
+  const project = useProjectsById().get(id);
+  if (!project) {
+    return <FolderSimpleIcon className={INLINE_CHIP_ICON_CLASS_NAME} />;
+  }
+  return (
+    <ProjectMark
+      className="size-3! rounded-[3px] text-[8px]"
+      project={project}
+    />
+  );
+}
+
+/**
  * A link to something inside the app, as a chip naming what kind of thing.
  *
  * A chip for the same reason a file is one: what it opens is not a page, and
@@ -403,9 +422,8 @@ function AppLinkIcon({ link }: { link: InstrumentLink }) {
     case "memory": {
       return <FingerprintIcon className={INLINE_CHIP_ICON_CLASS_NAME} />;
     }
-    // A project is a folder of the workspace's, whatever mark it wears.
     case "project": {
-      return <FolderSimpleIcon className={INLINE_CHIP_ICON_CLASS_NAME} />;
+      return <ProjectChipIcon id={link.name} />;
     }
     case "screen": {
       return link.name === "shortcuts" ? (

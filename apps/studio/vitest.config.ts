@@ -165,6 +165,14 @@ export default defineConfig({
           // on CI it is worth a second look before failing the run.
           retry: process.env.CI ? 2 : 0,
           setupFiles: ["src/tests/setup-browser.ts"],
+          // Every command a test sends the browser (a click, a key, a hover)
+          // is answered by this process, whose one thread also compiles each
+          // file a test file imports, the React Compiler and Tailwind
+          // included. A file importing the whole window holds it for seconds
+          // at a time, and every other file's commands wait that long. On a
+          // CI runner that came to more than the default 15 s for tests
+          // that take a second on their own.
+          testTimeout: process.env.CI ? 60_000 : 15_000,
         },
       },
     ],

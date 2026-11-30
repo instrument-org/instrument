@@ -65,6 +65,13 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import {
+  aheadPlugin,
+  applyAroundAhead,
+  dropAhead,
+  pastAhead,
+  writeAhead,
+} from "./prompt-editor-ahead";
 import { dictationKey, dictationPlugin } from "./prompt-editor-dictation";
 import {
   linkAtCaret,
@@ -128,6 +135,7 @@ const editorAttributes = (placeholder?: string) => ({
 });
 
 const editorPlugins = () => [
+  aheadPlugin(),
   slashMenuPlugin(),
   dictationPlugin(),
   pathsPlugin(window.electron.process.platform),
@@ -149,15 +157,15 @@ const editorPlugins = () => [
   keymap({
     Backspace: deleteTokenBackward,
     Delete: deleteTokenForward,
-    "Mod-y": redo,
-    "Mod-z": undo,
+    "Mod-y": pastAhead(redo),
+    "Mod-z": pastAhead(undo),
     // A line in this document is a paragraph -- `promptTextFromDoc` joins them
     // with newlines -- so splitting the block is the soft break. `baseKeymap`
     // binds nothing to Shift-Enter, and the line break the browser would insert
     // on its own has no home in a schema without a hard-break node, so without
     // this the key does nothing at all.
     "Shift-Enter": splitBlock,
-    "Shift-Mod-z": redo,
+    "Shift-Mod-z": pastAhead(redo),
   }),
   keymap(baseKeymap),
 ];
@@ -557,7 +565,7 @@ export function PromptEditor({
           promptTextFromDoc(promptSchema.nodes.doc.create(null, slice.content)),
         ),
       dispatchTransaction: (transaction) => {
-        const nextState = view.state.apply(transaction);
+        const nextState = applyAroundAhead(view.state, transaction);
         view.updateState(nextState);
         // Only an edit is a change worth reporting. Focus and caret movement
         // dispatch transactions too, and announcing the document on those means
@@ -679,6 +687,12 @@ export function PromptEditor({
         return true;
       },
       handlePaste: (editorView, event) => {
+        // What is pasted goes in place of letters written in ahead, never
+        // over them, so it links nothing and its undo leaves nothing behind.
+        const dropped = dropAhead(editorView.state);
+        if (dropped) {
+          editorView.dispatch(dropped);
+        }
         const clipboardData = event.clipboardData;
         const text =
           clipboardData?.getData("text/plain") ||
@@ -965,10 +979,7 @@ export function PromptEditor({
       if (!selection.empty || at !== TextSelection.atEnd(doc).to) {
         return false;
       }
-      const tr = view.state.tr.insertText(rest, at);
-      tr.setSelection(TextSelection.create(tr.doc, at, at + rest.length));
-      // Undo goes back over what the person typed, never to these letters.
-      view.dispatch(tr.setMeta("addToHistory", false));
+      view.dispatch(writeAhead(view.state, rest));
       return true;
     },
     focus: () => viewRef.current?.focus(),

@@ -458,6 +458,60 @@ describe("PromptEditor in a browser", () => {
     expect(ref.current?.getValue()).toBe("gitl");
   });
 
+  // The letters written in are no one's typing, so an undo neither puts them
+  // back nor leaves them behind once the typing before them is undone.
+  it("undoes and redoes only the letters typed around what it wrote in", async () => {
+    const { ref } = renderEditor();
+    const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
+
+    await userEvent.click(editor());
+    await userEvent.keyboard("g");
+    ref.current?.completeAhead("ithub.com");
+    await userEvent.keyboard("i");
+    ref.current?.completeAhead("thub.com");
+    expect(ref.current?.getValue()).toBe("github.com");
+
+    await userEvent.keyboard(`{${undoKey}>}z{/${undoKey}}`);
+    expect(ref.current?.getValue()).toBe("");
+    await userEvent.keyboard(`{${undoKey}>}{Shift>}z{/Shift}{/${undoKey}}`);
+    expect(ref.current?.getValue()).toBe("gi");
+  });
+
+  it("keeps what it wrote in once the caret moves past it, as an edit that undoes", async () => {
+    const { ref } = renderEditor();
+    const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
+
+    await userEvent.click(editor());
+    await userEvent.keyboard("git");
+    ref.current?.completeAhead("hub.com");
+    await userEvent.keyboard("{ArrowRight}/");
+    expect(ref.current?.getValue()).toBe("github.com/");
+
+    await userEvent.keyboard(`{${undoKey}>}z{/${undoKey}}`);
+    expect(ref.current?.getValue()).toBe("");
+  });
+
+  it("pastes in place of what it wrote in, and an undo leaves none of it behind", async () => {
+    const { ref } = renderEditor();
+    const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
+
+    await userEvent.click(editor());
+    await userEvent.keyboard("git");
+    ref.current?.completeAhead("hub.com");
+    // Into the box as it is: a click first would move the caret past them.
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", " and more");
+    document
+      .querySelector('[aria-label="Prompt"]')
+      ?.dispatchEvent(
+        new ClipboardEvent("paste", { bubbles: true, clipboardData }),
+      );
+    expect(ref.current?.getValue()).toBe("git and more");
+
+    await userEvent.keyboard(`{${undoKey}>}z{/${undoKey}}`);
+    expect(ref.current?.getValue()).toBe("");
+  });
+
   it("says whether the caret is at the end and the words are on one line", async () => {
     const { ref } = renderEditor();
     const says = () => [ref.current?.isCaretAtEnd(), ref.current?.isOneLine()];

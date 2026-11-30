@@ -28,7 +28,7 @@ import { agentIdOf } from "./tab-history";
  * inherit them, so their edges follow the card's corners rather than run on
  * square past them.
  */
-const OVER_PAGE = "pointer-events-none absolute inset-0 z-10 rounded-b-[18px]";
+const OVER_PAGE = "pointer-events-none absolute inset-0 z-10 rounded-b-pane";
 
 const USING_WORDS = "Instrument is using this page";
 

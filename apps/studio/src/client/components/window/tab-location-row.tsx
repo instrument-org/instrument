@@ -247,7 +247,7 @@ export function TabLocationRow({
       {hasField ? (
         <div
           className={cn(
-            "group/field @container/field relative flex h-8 min-w-26 flex-1 cursor-text items-center gap-2 rounded-[14px] bg-(--field-fill) px-3 text-[13px] ring-1 ring-foreground/[0.06] [--field-fill:color-mix(in_oklab,var(--foreground)_4.5%,var(--background))] [-webkit-app-region:no-drag] focus-within:ring-foreground/20 focus-within:[--field-fill:var(--card)] has-[[data-field-zoom]]:min-w-36",
+            "group/field @container/field relative flex h-8 min-w-26 flex-1 cursor-text items-center gap-2 rounded-pane-row bg-(--field-fill) px-3 text-[13px] ring-1 ring-foreground/[0.06] [--field-fill:color-mix(in_oklab,var(--foreground)_4.5%,var(--background))] [-webkit-app-region:no-drag] focus-within:ring-foreground/20 focus-within:[--field-fill:var(--card)] has-[[data-field-zoom]]:min-w-36",
             // The app's icon and the star sit at the field's end, with room
             // to breathe inside the curve.
             (openIn || address) && "pr-2",
@@ -426,7 +426,7 @@ export function TabRowControl({
       <button
         data-row-fold={folds?.["data-row-fold"]}
         className={cn(
-          "shrink-0 rounded-xl",
+          "shrink-0 rounded-pane-row-sm",
           folds?.className,
           word === undefined
             ? "grid size-7 place-items-center"

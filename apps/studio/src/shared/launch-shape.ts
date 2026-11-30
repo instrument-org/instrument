@@ -1,8 +1,8 @@
 import { TOOLBAR_HEIGHT, WINDOW_CARD_GAP, windowCardTop } from "./constants";
 import { type CardInsets } from "./kept-state";
 
-/** The card's corners, `rounded-[18px]` in `window-frame.tsx`, in layout px. */
-const CARD_RADIUS = 18;
+/** The card's corners, `--pane-radius` in `globals.css`, in layout px. */
+const CARD_RADIUS = 10;
 
 /**
  * The window's shape with nothing in it, drawn until the page's own first

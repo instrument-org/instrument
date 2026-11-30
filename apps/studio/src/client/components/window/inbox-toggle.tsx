@@ -37,7 +37,7 @@ function InboxToggle() {
     <ToolbarTooltip chord="toggleSidebar" label={label}>
       <Button
         aria-label={label}
-        className="relative size-7 shrink-0 rounded-xl text-muted-foreground/70"
+        className="relative size-7 shrink-0 rounded-pane-row-sm text-muted-foreground/70"
         onClick={() => {
           setOpen(!isOpen);
         }}

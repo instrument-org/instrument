@@ -26,7 +26,7 @@ const SIDEBAR_FOOT_HEIGHT = 44;
 
 /** The card everything past the rail stands on: rounded, lifted off the window's ground. */
 export const WINDOW_CARD =
-  "overflow-hidden rounded-[18px] bg-background shadow-xs";
+  "overflow-hidden rounded-pane bg-background shadow-xs";
 
 /** The ground left between the card and the window's edges, in layout px, and between two cards side by side. */
 export { WINDOW_CARD_GAP } from "@/shared/constants";
@@ -118,7 +118,7 @@ export function WindowFrame({
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
             <div
               className={cn(
-                "relative mr-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col [--background:var(--pane)] [--guest-bottom-radius:18px]",
+                "relative mr-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col [--background:var(--pane)] [--guest-bottom-radius:var(--pane-radius)]",
                 WINDOW_CARD,
                 "has-[[data-own-cards]]:overflow-visible has-[[data-own-cards]]:bg-transparent has-[[data-own-cards]]:shadow-none",
                 // Clear of the rail too, which comes and goes beside it.

@@ -215,6 +215,11 @@ body {
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  /* The card's corner, and what stands at its top corners: a 32px control
+     4px in and a 28px one 6px in, each concentric with it. */
+  --radius-pane: var(--pane-radius);
+  --radius-pane-row: calc(var(--pane-radius) - 4px);
+  --radius-pane-row-sm: calc(var(--pane-radius) - 6px);
 
   --color-white: #ffffff;
   --color-black: #000000;
@@ -401,6 +406,9 @@ body {
    ========================= */
 :root {
   --radius: 0.5rem;
+  /* The window card's corner: the Mac window's own corner, as Electron
+     draws it, less the card's 8px gap, so the two curves nest. */
+  --pane-radius: 10px;
   /* Setup's ground: a green wash at the top fading to the page, and the
      glow over it. */
   --setup-ground-top: var(--brand-50);

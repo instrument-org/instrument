@@ -42,7 +42,7 @@ function popupAgentOverlayPage(look: PopupAgentOverlayLook): string {
   const css = (value: string) => value.replace(/[;{}<>]/g, "");
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{margin:0;height:100%;background:transparent;overflow:hidden;cursor:default;user-select:none;-webkit-user-select:none;font:12.5px system-ui,-apple-system,sans-serif}
-.glow{position:fixed;inset:0;border-radius:0 0 18px 18px;box-shadow:${css(look.glow)};animation:breathe 2.4s ease-in-out infinite alternate}
+.glow{position:fixed;inset:0;border-radius:0 0 10px 10px;box-shadow:${css(look.glow)};animation:breathe 2.4s ease-in-out infinite alternate}
 @keyframes breathe{from{opacity:.75}to{opacity:1}}
 .foot{position:fixed;inset:auto 0 16px 0;display:flex;justify-content:center}
 .chip{display:flex;align-items:center;gap:4px;height:32px;box-sizing:border-box;padding:0 4px 0 12px;border-radius:999px;border:1px solid ${css(look.chip.border)};background:${css(look.chip.background)};color:${css(look.chip.color)};box-shadow:0 4px 6px -1px rgb(0 0 0/.1),0 2px 4px -2px rgb(0 0 0/.1)}

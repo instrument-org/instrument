@@ -1006,7 +1006,7 @@ export function FilesScreen({
               <div
                 className={
                   isBesideSomething
-                    ? "h-full [--guest-bottom-radius:0_var(--pane-bottom-right-radius,18px)]"
+                    ? "h-full [--guest-bottom-radius:0_var(--pane-bottom-right-radius,var(--pane-radius))]"
                     : "h-full"
                 }
                 // After the file list: the page has the keyboard when the
@@ -1310,7 +1310,7 @@ export function FilesScreen({
                                   "relative size-full",
                                   // Square at the bottom left against the folder.
                                   isFolderShown &&
-                                    "[--guest-bottom-radius:0_var(--pane-bottom-right-radius,18px)]",
+                                    "[--guest-bottom-radius:0_var(--pane-bottom-right-radius,var(--pane-radius))]",
                                 )}
                               >
                                 <div className="contents" inert={isVersionOver}>

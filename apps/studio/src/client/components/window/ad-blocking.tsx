@@ -116,7 +116,9 @@ export function AdBlockingButton({
             aria-label="Ad blocking"
             className={cn(
               "relative grid shrink-0 place-items-center text-foreground/60 hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground",
-              compact ? "size-7 rounded-xl" : "size-8 rounded-[14px]",
+              compact
+                ? "size-7 rounded-pane-row-sm"
+                : "size-8 rounded-pane-row",
               className,
             )}
             type="button"

@@ -23,10 +23,9 @@ import {
 /**
  * Which page has the keyboard, for the pool of browser pages
  * (`browser-pool.ts`): a page opened in place of the view takes it as it
- * comes on screen, one the person sent it to takes it, a press or a drag
- * holds every page off it, a page no slot shows gives it back, and a page on
- * the side of a tab group without the keyboard keeps none it took without a
- * press of the person's.
+ * comes on screen, a press or a drag holds every page off it, a page no slot
+ * shows gives it back, and a page on the side of a tab group without the
+ * keyboard keeps none it took without a press of the person's.
  */
 
 /** What this reads of the pool, which the pool gives as it loads (`setPagePool`). */
@@ -104,21 +103,6 @@ export function takeKeyboardOnArrival(targetId: BrowserTargetId) {
 }
 
 /**
- * Pages the person sent the keyboard into from the keys, by target, with
- * when the send lapses: an arrow into the page beside a folder, or one that
- * stepped from a page to the next file's. Unlike an heir's, the claim holds
- * wherever the keyboard is meanwhile (the step itself focuses the folder's
- * row), and only a press of the pointer in the window calls it off.
- */
-const keyboardSends = new Map<BrowserTargetId, number>();
-
-/** Puts the keyboard in the page now, or as it comes on screen and ready. */
-export function giveKeyboardTo(targetId: BrowserTargetId) {
-  keyboardSends.set(targetId, Date.now() + HEIR_WAIT_MS);
-  passKeyboardTo(targetId);
-}
-
-/**
  * Holds keeping every page from taking the keyboard, and the pages that
  * would have taken it meanwhile. A page with the keyboard hears the window's
  * keys, and the window's loss of focus, in a process of its own, so a press
@@ -149,10 +133,8 @@ export function holdKeyboardFromPages(): () => void {
     heldBack.clear();
     const lapses = Date.now() + HEIR_WAIT_MS;
     for (const targetId of waiting) {
-      for (const claims of [keyboardSends, keyboardHeirs]) {
-        if (claims.has(targetId)) {
-          claims.set(targetId, lapses);
-        }
+      if (keyboardHeirs.has(targetId)) {
+        keyboardHeirs.set(targetId, lapses);
       }
       passKeyboardTo(targetId);
     }
@@ -165,27 +147,15 @@ export function passKeyboardTo(targetId: BrowserTargetId) {
     return;
   }
   if (keyboardHolds > 0) {
-    const now = Date.now();
-    if (
-      [keyboardSends, keyboardHeirs].some(
-        (claims) => (claims.get(targetId) ?? 0) >= now,
-      )
-    ) {
+    if ((keyboardHeirs.get(targetId) ?? 0) >= Date.now()) {
       heldBack.add(targetId);
     }
     return;
   }
-  const sent = keyboardSends.get(targetId);
   const lapses = keyboardHeirs.get(targetId);
-  keyboardSends.delete(targetId);
   keyboardHeirs.delete(targetId);
   // A page on the side without the keyboard never takes it.
   if (isPageOnSideWithoutKeyboard(targetId)) {
-    return;
-  }
-  if (sent !== undefined && Date.now() <= sent) {
-    notePersonInPage(guest);
-    guest.focus({ preventScroll: true });
     return;
   }
   if (lapses === undefined || Date.now() > lapses || !isKeyboardNowhere()) {
@@ -193,10 +163,6 @@ export function passKeyboardTo(targetId: BrowserTargetId) {
   }
   notePersonInPage(guest);
   guest.focus({ preventScroll: true });
-}
-
-export function callOffKeyboardSends() {
-  keyboardSends.clear();
 }
 
 export function recordHostFocus(event: FocusEvent) {

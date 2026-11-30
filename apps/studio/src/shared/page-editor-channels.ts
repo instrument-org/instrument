@@ -21,33 +21,11 @@ export const PAGE_EDITOR_CHANNEL = "page-editor";
 export const PAGE_THUMB_CHANNEL = "page-thumb";
 
 /**
- * A key a local page had no use for, from the guest to the window that
- * embeds it: `"up"` or `"down"`, an arrow the page neither answered nor had
- * anything left to scroll with, which a surface walking a folder beside the
- * page takes as a step to the file before or after; or `"escape"`, pressed
- * with nothing of the page's open, which hands the keyboard back to that
- * folder.
+ * An Escape a local page had no use for, from the guest to the window that
+ * embeds it: `"escape"`, pressed alone, outside anything typed in, not
+ * answered by the page's own scripts, and with nothing of the page's open.
  */
 export const PAGE_EDGE_CHANNEL = "page-edge";
-
-/**
- * Whether a local page has something open over itself that Escape closes (a
- * modal dialog, full screen, a popover), from the guest to the window, sent
- * each time that changes.
- */
-export const PAGE_LAYER_CHANNEL = "page-layer";
-
-/**
- * The window driving a local page while the keyboard stays beside it, from
- * the window to the guest (`PageRemoteMessage`): a key handed to the page,
- * a scroll by a screen, or closing what the page has open.
- */
-export const PAGE_REMOTE_CHANNEL = "page-remote";
-
-export type PageRemoteMessage =
-  | { key: "ArrowLeft" | "ArrowRight"; type: "key" }
-  | { by: -1 | 1; type: "scroll" }
-  | { type: "close-layer" };
 
 /**
  * What a page is capturing, from the guest's preload to main: `"audio"`,

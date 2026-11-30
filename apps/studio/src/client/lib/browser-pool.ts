@@ -7,7 +7,6 @@ import {
 } from "@/client/lib/keyboard-place";
 import {
   askAfterKeyboard,
-  callOffKeyboardSends,
   focusGuest,
   forgetPageKeyboard,
   handKeyboardBackFromParked,
@@ -37,10 +36,7 @@ import {
 } from "@/shared/browser";
 import {
   PAGE_EDGE_CHANNEL,
-  PAGE_LAYER_CHANNEL,
-  PAGE_REMOTE_CHANNEL,
   PAGE_THUMB_CHANNEL,
-  type PageRemoteMessage,
 } from "@/shared/page-editor-channels";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { sleep } from "radashi";
@@ -402,7 +398,6 @@ export function initBrowserPool(): () => void {
   const controller = new AbortController();
   const { signal } = controller;
   document.addEventListener("focusin", recordHostFocus);
-  document.addEventListener("pointerdown", callOffKeyboardSends, true);
   document.addEventListener("fullscreenchange", onFullScreenChange);
   window.addEventListener("resize", onWindowResize);
 
@@ -566,7 +561,6 @@ export function initBrowserPool(): () => void {
     stopPopups();
     stopAskingAfterKeyboard();
     document.removeEventListener("focusin", recordHostFocus);
-    document.removeEventListener("pointerdown", callOffKeyboardSends, true);
     document.removeEventListener("fullscreenchange", onFullScreenChange);
     window.removeEventListener("resize", onWindowResize);
   };
@@ -617,37 +611,19 @@ export function onPageThumb(
   };
 }
 
-type PageEdge = "down" | "escape" | "up";
-
 /**
- * Who hears the keys each page had no use for (see `PAGE_EDGE_CHANNEL`), by
+ * Who hears the Escape each page had no use for (see `PAGE_EDGE_CHANNEL`), by
  * the page's target.
  */
-const edgeHandlers = new Map<BrowserTargetId, (edge: PageEdge) => void>();
-
-/** Pages with something of their own open over them that Escape closes (see `PAGE_LAYER_CHANNEL`). */
-const layeredPages = new Set<BrowserTargetId>();
-
-/** Whether the page has something of its own open over it that Escape closes. */
-export function pageHasLayer(targetId: BrowserTargetId) {
-  return layeredPages.has(targetId);
-}
-
-/** Drives a local page while the keyboard stays beside it; see `PAGE_REMOTE_CHANNEL`. */
-export function drivePage(
-  targetId: BrowserTargetId,
-  message: PageRemoteMessage,
-) {
-  getGuest(targetId)?.send(PAGE_REMOTE_CHANNEL, message);
-}
+const edgeHandlers = new Map<BrowserTargetId, (edge: "escape") => void>();
 
 /**
- * Takes the keys one page had no use for, until the returned function lets
- * them go. The latest surface to ask has them.
+ * Takes the Escape one page had no use for, until the returned function lets
+ * it go. The latest surface to ask has it.
  */
 export function onPageEdge(
   targetId: BrowserTargetId,
-  handler: (edge: PageEdge) => void,
+  handler: (edge: "escape") => void,
 ): () => void {
   edgeHandlers.set(targetId, handler);
   return () => {
@@ -942,7 +918,6 @@ function disposeWebview(targetId: BrowserTargetId) {
   pool.delete(targetId);
   paintOwners.delete(targetId);
   slotClaims.delete(targetId);
-  layeredPages.delete(targetId);
   agentZooms.delete(targetId);
   agentLayouts.delete(targetId);
   shownOnce.delete(targetId);
@@ -992,8 +967,8 @@ function ensureWebview(
     void rpcClient.browser.syncFocus.call({ focused: false, targetId });
   });
   // A thumb button pressed over the page, which steps it as a history chord
-  // pressed in it does; and an arrow it had no use for, for whoever walks
-  // what it is shown beside.
+  // pressed in it does; and an Escape it had no use for, for whoever shows
+  // it.
   webview.addEventListener("ipc-message", (event) => {
     // The guest's message, as Electron's `<webview>` fires it.
     const { args, channel } = event as Event & {
@@ -1002,16 +977,8 @@ function ensureWebview(
     };
     if (channel === PAGE_EDGE_CHANNEL) {
       const [edge] = args ?? [];
-      if (edge === "up" || edge === "down" || edge === "escape") {
+      if (edge === "escape") {
         edgeHandlers.get(targetId)?.(edge);
-      }
-      return;
-    }
-    if (channel === PAGE_LAYER_CHANNEL) {
-      if (args?.[0] === true) {
-        layeredPages.add(targetId);
-      } else {
-        layeredPages.delete(targetId);
       }
       return;
     }
@@ -1021,11 +988,10 @@ function ensureWebview(
     stepPage(targetId, args?.[0] === "forward" ? "forward" : "back");
   });
 
-  // A new document has nothing of its own open until it says so. The agent's
-  // zoom is given again on each one, as a document from another site is laid
-  // out at its own zoom while the guest still answers with the old one.
+  // The agent's zoom is given again on each new document, as a document from
+  // another site is laid out at its own zoom while the guest still answers
+  // with the old one.
   webview.addEventListener("did-navigate", () => {
-    layeredPages.delete(targetId);
     const zoom = agentZooms.get(targetId);
     if (zoom !== undefined) {
       void zoomAlone(targetId, zoom);
@@ -1065,8 +1031,8 @@ function ensureWebview(
 
   // A file's page keeps the color it paints behind itself on its element, so
   // the moment between one file's document going and the next one's first
-  // paint (a folder of pages walked with the arrows) shows that color, which
-  // the next page most often shares, rather than the surface behind the page.
+  // paint shows that color, which the next page most often shares, rather
+  // than the surface behind the page.
   webview.addEventListener("did-stop-loading", () => {
     if (!webview.getURL().startsWith("file:")) {
       return;

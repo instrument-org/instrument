@@ -1,6 +1,6 @@
 # Scheduled chats
 
-Status: open. Designed and wireframed, not started. Phase one is the in-app scheduler, the agent's `schedule` command, the schedule card and chip, catch-up on wake, and a page for a run with no window on screen. Where scheduled chats live besides the side panel is still to be decided. Written 2026-11-30.
+Status: open. Designed and wireframed, not started. Phase one is the in-app scheduler, the agent's `schedule` command, the schedule card and chip, catch-up on wake, and a page for a run with no window on screen. It ships only with the menu bar or tray icon that keeps the app running with every window closed. Written 2026-11-30.
 
 ## Problem
 
@@ -14,7 +14,7 @@ Coding agents have started shipping this as "automations" (OpenCode, Claude Code
 - **Setting one up.** The person asks in their own words, in any chat. The agent says the schedule back in a card ("Every weekday at 8:00 AM, next: tomorrow at 8:00 AM") with Change and Cancel. A chat's menu and the command menu also have Schedule…, which opens the same card. A cadence is one of: once, every day, weekdays, every week, every month, at a time; nothing shows cron or an interval builder.
 - **One mark.** A plain clock, in the color of the icons around it, takes the chat's glyph wherever the chat shows: the sidebar, the side panel, the chat head, the command menu, the Scheduled list, the menu bar menu and the phone. The chat head adds a chip with the schedule in words; the chip opens the schedule's controls: what it repeats, the next run, Run Now, Pause, Stop Scheduling.
 - **Model and everything else** are the chat's own settings, changed where any chat changes them. Each run uses what is set when it starts, and the run's line names the model.
-- **Where the list lives.** The side panel has a Scheduled section above Chats, and its heading opens the full list. One more home is undecided: a plain Scheduled row in the sidebar's Projects area opening a Scheduled page, or a clock at the sidebar's foot; the menu bar menu adds a Scheduled section to either.
+- **Where the list lives.** The side panel has a Scheduled section above Chats, and its heading lists every scheduled chat in the panel, the way the Chats heading lists every chat; there is no Scheduled page. Right-clicking a row offers Run Now, Pause and Stop Scheduling. The menu bar or tray menu has a Scheduled section, soonest first, whose All Scheduled Chats… opens a window on that list.
 - **After a run.** The chat is marked unread. A run that ends waiting on the person (a question, a permission card, a sign-in) sends a notification saying so; asks wait in the chat as they do now.
 - **Missed and late runs.** A run whose time passed while the computer was asleep or the app was closed runs once when it can (see Catch-up), and its line says when it was due and when it ran. A slot skipped because the last run was still going says so in the chat.
 
@@ -26,7 +26,7 @@ The scheduler lives in the main process and owns nothing but timing; a run is an
 - **Catch-up.** On launch and on a full wake, a chat whose slot passed runs once, for the most recent missed slot, if it was missed within the last 7 days; older misses are recorded as skipped. This is Claude Code Desktop's rule. Never a run per missed slot.
 - **Dark wakes.** A run never starts in a macOS maintenance dark wake: the computer is back asleep in seconds ([A sleeping Mac answers in dark wakes](../findings/a-sleeping-mac-answers-in-dark-wakes.md)). The device status file already knows when one is under way.
 - **No pile-up.** A chat runs at most one scheduled turn at a time. A slot that comes while the last run is still working, or while the person is mid-turn in that chat, is skipped and noted, never queued.
-- **The app must be running.** The app runs schedules only while it is open. On macOS it stays in the Dock when the last window closes (`quitsWithLastWindow` in `apps/studio/src/electron-main/lib/quit.ts`); on Windows and Linux closing the last window quits it. Keeping it alive behind a menu bar or tray icon, and starting it at login (`app.setLoginItemSettings`, read back with `wasOpenedAtLogin`), is separate work that scheduled chats depend on for those platforms and for ⌘Q.
+- **The app must be running.** The app runs schedules only while it is open. On macOS it stays in the Dock when the last window closes (`quitsWithLastWindow` in `apps/studio/src/electron-main/lib/quit.ts`); on Windows and Linux closing the last window quits it. Keeping it alive behind a menu bar or tray icon, and starting it at login (`app.setLoginItemSettings`, read back with `wasOpenedAtLogin`), is required before scheduled chats ship, on every platform: nobody should set a schedule and then close the last window without knowing the app quit. The first time closing the last window (or ⌘Q on macOS) leaves the app running with something scheduled, a notification says it is still running and how to quit; the icon's Quit asks first and says how many scheduled chats won't run.
 - **Nothing wakes the computer.** Waking a Mac on a schedule needs root (`pmset`, `IOPMSchedulePowerEvent`), Windows Modern Standby stops desktop apps, and Linux freezes user space. A `powerSaveBlocker` holds the computer awake only while a run is working.
 
 ## A page with no window
@@ -75,11 +75,6 @@ More than one computer is still new ground and needs its own review before a sch
 - Keeping the computer awake, or waking it, beyond a run already under way.
 - Running on a computer in the cloud.
 - Computer use beyond the browser (agent-desktop is the chosen layer, separately).
-
-## Open
-
-- The second home for the Scheduled list: a row in the Projects area, a clock at the sidebar's foot, and the menu bar menu as an addition to either.
-- Whether Windows and Linux wait for the menu bar or tray work before scheduled chats ship there.
 
 ## Prior art
 

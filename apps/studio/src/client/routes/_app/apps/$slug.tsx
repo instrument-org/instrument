@@ -17,8 +17,11 @@ function AppRoute() {
   // Beside a chat an app's front goes back to the apps it was picked from,
   // and says nothing of itself.
   const groupTab = useGroupTab();
+  // The route keeps its component across slugs; a fresh front per app keeps
+  // one app's box and open dialogs off another's page.
   return (
     <AppFront
+      key={slug}
       onToApps={() => {
         if (groupTab && router.history.canGoBack()) {
           router.history.back();

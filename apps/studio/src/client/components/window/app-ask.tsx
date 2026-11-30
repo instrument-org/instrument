@@ -50,7 +50,9 @@ export function AppAskBox({
   const store = useStore();
   const createDraft = useSetAtom(createDraftAtom);
   const setWords = useSetAtom(typedWordsAtom);
-  const key = { id: `app:${tabId}`, scope: "transient" as const };
+  // Words are kept per app, so a tab moving between apps never carries one
+  // app's words or chip into another's box.
+  const key = { id: `app:${tabId}:${slug}`, scope: "transient" as const };
   const token = appMentionToken({ name, slug });
   // The app's chip goes in once, ahead of anything typed: words kept from
   // the last time this tab showed the page already have it, or had it taken

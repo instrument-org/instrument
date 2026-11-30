@@ -35,6 +35,7 @@ import { useFindTarget } from "@/client/hooks/use-find-target";
 import { useScreenLink } from "@/client/hooks/use-screen-link";
 import { PAGE_FOLD_PX, useIsNarrower } from "@/client/hooks/use-is-narrower";
 import { flashJumpTarget } from "@/client/lib/flash-jump-target";
+import { leaveField } from "@/client/lib/keyboard-home";
 import { SIDE_MOTION } from "@/client/lib/motion";
 import { cn } from "@/client/lib/utils";
 import { CpuIcon } from "@phosphor-icons/react/Cpu";
@@ -197,15 +198,19 @@ export function SettingsPage({
           onSearch(event.target.value);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Escape" && (q || isNarrow)) {
-            // Clears the search, then on the rail puts it away, rather
-            // than leaving the tab.
+          if (event.key === "Escape") {
+            // Clears the search, then hands the keyboard to the section,
+            // on the rail putting the search away, rather than leaving the
+            // tab.
             event.preventDefault();
             event.stopPropagation();
             if (q) {
               onSearch("");
             } else {
-              setSearchOpen(false);
+              leaveField(event.currentTarget);
+              if (isNarrow) {
+                setSearchOpen(false);
+              }
             }
           } else if (event.key === "ArrowDown") {
             event.preventDefault();

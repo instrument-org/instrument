@@ -3968,6 +3968,7 @@ export function FileSystem({
       offeredKinds={offeredKinds}
       onExpandedChange={setIsSearchExpanded}
       onKindsChange={setSearchKinds}
+      onLeave={focusListing}
       onValueChange={changeSearch}
       placeholder={
         headerLayout === "full" || headerLayout === "compact"
@@ -4339,6 +4340,7 @@ function FileSystemSearchField({
   offeredKinds,
   onExpandedChange,
   onKindsChange,
+  onLeave,
   onValueChange,
   placeholder,
   value,
@@ -4356,6 +4358,8 @@ function FileSystemSearchField({
   offeredKinds: ReadonlyArray<{ kind: string; sample: FileSystemEntry }>;
   onExpandedChange: (isExpanded: boolean) => void;
   onKindsChange: (kinds: readonly string[]) => void;
+  /** Escape in the empty field: the keyboard goes back to the listing. */
+  onLeave: () => void;
   onValueChange: (value: string) => void;
   placeholder: string;
   value: string;
@@ -4488,6 +4492,7 @@ function FileSystemSearchField({
           } else {
             onExpandedChange(false);
             event.currentTarget.blur();
+            onLeave();
           }
         }}
         onFocus={() => onExpandedChange(true)}

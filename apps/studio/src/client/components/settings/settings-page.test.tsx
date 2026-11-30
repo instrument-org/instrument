@@ -1,6 +1,6 @@
 import { renderWithDefaultStore } from "@/tests/render";
 import { installWindowStubs } from "@/tests/window-stubs";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsPage } from "./settings-page";
@@ -121,5 +121,20 @@ describe("Settings parts", () => {
     // or the edge fade a longer part left on it.
     expect(screen.getByRole("main")).not.toBe(scroller);
     expect(screen.getByRole("main").scrollTop).toBe(0);
+  });
+
+  it("hands the keyboard to the part from the empty search's Escape", async () => {
+    setPlatform("darwin");
+    setWidth(1000);
+    // jsdom draws nothing, so it has no say in what is shown.
+    HTMLElement.prototype.checkVisibility = () => true;
+    renderWithDefaultStore(<div data-app-tab-active="">{page()}</div>);
+    const search = screen.getByRole("searchbox", { name: "Search settings" });
+    search.focus();
+    fireEvent.keyDown(search, { key: "Escape" });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole("main"));
+    });
+    Reflect.deleteProperty(HTMLElement.prototype, "checkVisibility");
   });
 });

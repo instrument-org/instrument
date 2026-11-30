@@ -78,10 +78,10 @@ type Asking = typeof commandArb extends fc.Arbitrary<infer T> ? T : never;
 /** The chat whose agent opens pages, with a tab in each group of the start. */
 const CHAT = "chat-a" as ChatId;
 
-/** What the agent asks that main answers itself, by the kind of the ask. */
 /** A chat with no tab at the start, which with no window open is given a group of its own. */
 const CHAT_WITH_NO_TAB = "chat-b" as ChatId;
 
+/** What the agent asks that main answers itself, by the kind of the ask. */
 const agentAskArb = fc.oneof(
   fc.record({
     chat: fc.constantFrom(CHAT, CHAT_WITH_NO_TAB),

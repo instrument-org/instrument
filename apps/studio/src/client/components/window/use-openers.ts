@@ -200,6 +200,8 @@ export function useOpeners({
   const queryClient = useQueryClient();
   const store = useStore();
   const { active } = windowTabs;
+  /** A tab's title as a chat reads it. */
+  const titleOf = (tab: WindowTab) => tabTitle(tab, names);
   /** The window as an open is placed against, read at the ask. */
   const placing: PlacementContext = {
     groupOnScreen: windowTabs.groupOnScreen,
@@ -1121,7 +1123,7 @@ export function useOpeners({
         ...(window.isThisWindow ? { isThisWindow: true } : {}),
         groups: pinnedFirst(listed.filter(hasTabs)).map((group) => {
           const { isShown: _shownHere, ...layout } = groupLayoutFor(
-            { titleOf: (tab: WindowTab) => tabTitle(tab, names), windowTabs },
+            { titleOf, windowTabs },
             group,
             chatTab,
           );
@@ -1283,10 +1285,7 @@ export function useOpeners({
     if (up === undefined) {
       return undefined;
     }
-    const tab = describedTab(
-      { titleOf: (tab: WindowTab) => tabTitle(tab, names), windowTabs },
-      up,
-    );
+    const tab = describedTab({ titleOf, windowTabs }, up);
     const root =
       up.kind === "screen" ? computerTabOf(up.href)?.root : undefined;
     return { ...(root === undefined ? {} : { root }), tab };
@@ -1596,7 +1595,7 @@ export function useOpeners({
               ];
         }),
         read: groupReadOf(
-          { titleOf: (tab: WindowTab) => tabTitle(tab, names), windowTabs },
+          { titleOf, windowTabs },
           group,
           own?.group === group ? own.id : undefined,
         ),
@@ -1666,15 +1665,7 @@ export function useOpeners({
         const named = agentIdOf(tab);
         if (pageId === undefined) {
           return {
-            error: notAPageToRead(
-              describedTab(
-                {
-                  titleOf: (tab: WindowTab) => tabTitle(tab, names),
-                  windowTabs,
-                },
-                tab,
-              ),
-            ),
+            error: notAPageToRead(describedTab({ titleOf, windowTabs }, tab)),
           };
         }
         const text = await browser?.readPageText(pageId);

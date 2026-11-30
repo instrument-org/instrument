@@ -48,16 +48,17 @@ const CASES = [
   ],
 ] as const;
 
+// The editor never gives up its tab: what a link names opens in a new tab
+// right after it, in front, a web page as much as a file or a chat.
 it.each([
-  ...CASES.map(([href, target]) => [href, target, "open"] as const),
-  // A web page leaves the file where it is, in a tab of its own beside it.
+  ...CASES.map(([href, target]) => [href, target, "inFront"] as const),
   [
     "https://example.com/",
     { kind: "page", url: "https://example.com/" },
-    "behind",
+    "inFront",
   ],
 ] as const)(
-  "clicking %s in the link tooltip opens what it names in the app",
+  "clicking %s in the link tooltip opens what it names in a tab in front",
   async (href, target, place) => {
     const onOpenLink = vi.fn();
     const view = await openMarkdownEditor(`See [the plan](${href}) here.\n`, {

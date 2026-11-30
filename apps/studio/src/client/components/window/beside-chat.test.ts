@@ -654,7 +654,7 @@ describe("where a plain click on each surface opens", () => {
       "
       builtIn | chat: here, inApp: here, web: newTab
       chat | chat: across, inApp: across, web: across
-      editor | chat: here, inApp: here, web: here
+      editor | chat: newTab, inApp: newTab, web: newTab
       file | chat: here, inApp: here, web: here
       folder | chat: here, inApp: here, web: here
       newTab | chat: here, inApp: here, web: here

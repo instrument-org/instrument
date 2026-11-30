@@ -10,6 +10,10 @@ import {
 } from "@/client/lib/open-target";
 import { commandKeyHeld } from "@/client/lib/utils";
 import { openClickGestures } from "@/client/hooks/use-open-target";
+import {
+  clickOpensOfTarget,
+  clickPlaceOf,
+} from "@/client/components/window/beside-chat";
 import { type InstrumentLink, instrumentLinkOf } from "@instrument-org/shared";
 import { type Mark, type Node as PMNode } from "@milkdown/kit/prose/model";
 import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
@@ -144,10 +148,15 @@ export function linksPlugin({
               ? { place: read.place }
               : {}),
           };
+    // A plain click is placed by the one rule for plain clicks, which
+    // never navigates away from the editor.
     if (target) {
       open(
         target,
-        place === "open" && target.kind === "page" ? "behind" : place,
+        place === "open" &&
+          clickPlaceOf("editor", clickOpensOfTarget(target)) === "newTab"
+          ? "inFront"
+          : place,
       );
     }
   };

@@ -1,5 +1,6 @@
 import { type WindowTab } from "@/client/atoms/window";
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { isWebPage, type OpenTarget } from "@/client/lib/open-target";
 import { type ChatId } from "@instrument-org/workspace/client";
 
 import { computerTabOf } from "./file-tabs";
@@ -46,13 +47,14 @@ export type ClickSurface = "editor" | PageType;
 /**
  * Where a plain click on each surface opens each kind of thing: the one
  * table every plain click is placed by (`clickPlaceOf`). A chat keeps
- * itself in view; a built-in page opens a website in a new tab right after
+ * itself in view; the editor never gives up its tab, so what a link in it
+ * names opens in a new tab right after it, in front; a built-in page opens a website in a new tab right after
  * it, in front, as a browser's own pages do; everything else opens in place.
  */
 export const CLICK_PLACES = {
   builtIn: { chat: "here", inApp: "here", web: "newTab" },
   chat: { chat: "across", inApp: "across", web: "across" },
-  editor: { chat: "here", inApp: "here", web: "here" },
+  editor: { chat: "newTab", inApp: "newTab", web: "newTab" },
   file: { chat: "here", inApp: "here", web: "here" },
   folder: { chat: "here", inApp: "here", web: "here" },
   newTab: { chat: "here", inApp: "here", web: "here" },
@@ -68,8 +70,16 @@ export function clickPlaceOf(
 }
 
 /** What an address of the app's own opens, as `CLICK_PLACES` reads it. */
-export function clickOpensOf(href: string): ClickOpens {
+function clickOpensOf(href: string): ClickOpens {
   return matchScreen(href).kind === "chat" ? "chat" : "inApp";
+}
+
+/** What a link's target opens, as `CLICK_PLACES` reads it. */
+export function clickOpensOfTarget(target: OpenTarget): ClickOpens {
+  if (target.kind === "page") {
+    return isWebPage(target.url) ? "web" : "inApp";
+  }
+  return target.kind === "path" ? "inApp" : clickOpensOf(target.href);
 }
 
 /** What a tab shows (`PageType`). */

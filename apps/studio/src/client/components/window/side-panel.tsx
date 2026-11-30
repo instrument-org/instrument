@@ -65,7 +65,11 @@ import {
   rootItems,
   siblingsIn,
 } from "@/shared/bookmarks";
-import { folderHref } from "@/shared/computer-href";
+import {
+  COMPUTER_ROOT,
+  folderHref,
+  RECENTS_ROOT,
+} from "@/shared/computer-href";
 import { WINDOW_CARD_GAP, windowCardTop } from "@/shared/constants";
 import {
   type BrowserTargetId,
@@ -76,11 +80,10 @@ import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
-import { CloudIcon } from "@phosphor-icons/react/Cloud";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
-import { HardDriveIcon } from "@phosphor-icons/react/HardDrive";
-import { HouseIcon } from "@phosphor-icons/react/House";
+import { DesktopIcon } from "@phosphor-icons/react/Desktop";
 import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
@@ -107,7 +110,6 @@ import {
   useExtensionSidePanelOf,
   useExtensionSidePanelPages,
 } from "./extension-side-panel";
-import { FolderMark } from "./folder-mark";
 import { BookmarkNameDialog, FolderContextMenu } from "./bookmark-folders";
 import {
   type OpenAddress,
@@ -183,6 +185,8 @@ import { chatHref, matchScreen, newChatHref } from "./window-href";
 
 /** How many chats the panel lists before All chats, newest first. */
 const RECENT_CHATS_SHOWN = 4;
+/** How many places the panel lists before All files. */
+const FILES_SHOWN = 4;
 /** How many loose bookmarks the panel lists before All bookmarks. */
 const BOOKMARKS_SHOWN = 5;
 
@@ -541,7 +545,7 @@ export function SidePanel({
         )}
         {view === "apps" && <AllApps open={open} openScreen={openScreen} />}
         {view === "chats" && <AllChats group={group} open={openScreen} />}
-        {view === "files" && <ComputerPlaces open={openScreen} />}
+        {view === "files" && <AllFiles open={openScreen} />}
         {view === "bookmarks" && (
           <PanelScroll>
             <BookmarkTree isBarOpenAtFirst open={open} />
@@ -1025,7 +1029,7 @@ const VIEW_TITLES = {
   apps: "Apps",
   bookmarks: "Bookmarks",
   chats: "Chats",
-  files: osConventions().computer,
+  files: "Files",
 } satisfies Record<Exclude<SidePanelView, "home">, string>;
 
 /**
@@ -1360,7 +1364,7 @@ function ProjectFilter({
   );
 }
 
-/** The places of the Files sidebar, the same whatever the group shows. */
+/** The first places of the Files sidebar, with All files after them while it keeps more. */
 function FilesSection({
   onAll,
   open,
@@ -1375,68 +1379,59 @@ function FilesSection({
   return (
     <>
       <Heading opens={{ onClick: onAll }}>Files</Heading>
-      {places.map((place) => (
+      {places.slice(0, FILES_SHOWN).map((place) => (
         <PlaceRow key={place.path} open={open} place={place} />
       ))}
+      {places.length > FILES_SHOWN && (
+        <MoreRow label="All files" onClick={onAll} />
+      )}
     </>
   );
 }
 
 /**
- * The computer from the top, as Files' This Mac has it: the person's own
- * folders, the disks, and the folders cloud services keep in step.
+ * The Files sidebar as Files has it: Recents and the Instrument folder,
+ * Favorites, then Locations with the computer and its volumes.
  */
-function ComputerPlaces({ open }: { open: OpenAddress }) {
-  const places = useQuery(
-    rpcClient.workspace.computer.places.queryOptions(),
-  ).data;
-  const drives = useQuery(rpcClient.workspace.computer.drives.queryOptions());
-  const home = window.api.homeDir;
-  // A folder wears the mark the Files places above wear, the home its house.
-  const rows = (
-    list: { name: string; path: string }[],
-    icon: ReactNode | undefined,
-  ) =>
-    list.map((each) => (
-      <PlaceRow
-        key={each.path}
-        open={open}
-        place={{
-          icon:
-            each.path === home ? (
-              <HouseIcon className="size-4" />
-            ) : (
-              (icon ?? <FolderMark path={each.path} size="large" />)
-            ),
-          name: each.name,
-          path: each.path,
-        }}
-      />
+function AllFiles({ open }: { open: OpenAddress }) {
+  const { favorites, instrument, volumes } = useFilesPlaces();
+  const screenRow = (name: string, icon: ReactNode, root: string) => (
+    <button
+      className={ROW}
+      {...bookmarkClicks(folderHref(root), open)}
+      type="button"
+    >
+      <span className="flex size-4 shrink-0 items-center justify-center">
+        {icon}
+      </span>
+      <span className="min-w-0 truncate">{name}</span>
+    </button>
+  );
+  const rows = (places: Place[]) =>
+    places.map((place) => (
+      <PlaceRow key={place.path} open={open} place={place} />
     ));
   return (
     <PanelScroll>
-      <Heading>Folders</Heading>
-      {rows(
-        (places?.favorites ?? []).filter(
-          (place) => place.kind === "home" || place.kind === "folder",
-        ),
-        undefined,
+      {screenRow(
+        "Recents",
+        <ClockCounterClockwiseIcon className="size-4 text-muted-foreground" />,
+        RECENTS_ROOT,
       )}
-      {drives.data && drives.data.length > 0 && (
+      {instrument && rows([instrument])}
+      {favorites.length > 0 && (
         <>
-          <Heading>Drives</Heading>
-          {rows(drives.data, <HardDriveIcon className="size-4" />)}
+          <Heading>Favorites</Heading>
+          {rows(favorites)}
         </>
       )}
-      {places?.volumes.some((volume) => volume.kind === "cloud") && (
-        <>
-          <Heading>Cloud storage</Heading>
-          {rows(
-            places.volumes.filter((volume) => volume.kind === "cloud"),
-            <CloudIcon className="size-4" />,
-          )}
-        </>
+      <Heading>Locations</Heading>
+      {screenRow(
+        osConventions().computer,
+        <DesktopIcon className="size-4 text-muted-foreground" />,
+        COMPUTER_ROOT,
       )}
+      {rows(volumes)}
     </PanelScroll>
   );
 }

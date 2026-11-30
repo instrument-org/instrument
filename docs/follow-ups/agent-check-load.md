@@ -8,7 +8,7 @@ With a dozen or more agent sessions at work, the development machine sat near a 
 
 ## The signal
 
-`.git/check-slots/log` in the primary checkout gets one line per slot taken or given up: `<time> <name> took|gave-up <seconds waited>`, `<name>` being `land` or `stop-checks`.
+`.git/check-slots/log` in the primary checkout gets one line per slot taken or given up: `<time> <name> took|gave-up <seconds waited>`, `<name>` being `land` or `stop-checks`. Its `land-checks` lines are [landing-batches](landing-batches.md)'s.
 
 - `stop-checks gave-up` lines: a session waited 7 minutes and skipped its checks, which its next Stop picks up.
 - `took` lines with long waits: how long landings and turns are held up.

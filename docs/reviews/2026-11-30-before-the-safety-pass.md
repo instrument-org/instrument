@@ -23,6 +23,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 - Where: [instrument.ts:272](/packages/workspace/src/agents/instrument.ts#L272), [turn-originals.ts:125](/packages/workspace/src/lib/chat/turn-originals.ts#L125)
 - What: `keepTurnFileVersions`, the only caller of `takeOriginals`, runs in `shouldContinue` when a turn ends normally. A Stop, an error and the step limit go to `Finishing` without it. The copy taken before the turn's first write stays in `Versions/`, but no `data-fileVersions` part names it, and the next turn's `beginTurnFileVersions` throws the list away. So the turn the person stopped because it was wrecking `~/Documents/plan.md` offers no Undo, the next turn that touches the file keeps the wrecked version as its "original", and `trimVersions` drops the real one first as the oldest. From `c25489e9e` and `88206ad4d`.
 - Fix: record the kept originals at every turn end (`Finishing`), on the turn's last assistant message; keep the named-file versions on the normal path only.
+- Note: `ea2fe134e` records a stopped, failed or step-limited turn's originals on its last reply, so the person's file is among its versions and a later turn no longer takes the stopped turn's output for the original. The stopped reply itself still offers no Undo button, since the reply-level Undo lists only files a reply named.
 
 ### C. A tab dragged out of a one-tab window into a slow window is lost
 

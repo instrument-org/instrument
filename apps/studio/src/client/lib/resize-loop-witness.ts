@@ -19,8 +19,11 @@
 /** The message Chromium raises the loop with, matched as its start. */
 const LOOP_MESSAGE = "ResizeObserver loop";
 
-/** How many callbacks of one step are kept, and how much of each. */
-const KEPT_CALLBACKS = 24;
+/**
+ * How many callbacks of one step are listed, and how much of each. Every
+ * callback is kept, so a cause is named wherever in the step it ran.
+ */
+const LISTED_CALLBACKS = 24;
 const TARGETS_PER_CALLBACK = 3;
 const STACK_FRAMES = 4;
 
@@ -83,7 +86,7 @@ export function watchResizeObservers(watching?: { closely?: boolean }) {
       super((entries, observer) => {
         const ran = noteRun(watched, entries);
         callback(entries, observer);
-        if (ran && isClose()) {
+        if (isClose()) {
           // After the callback's microtasks, so a commit React flushes there
           // counts as the callback's.
           queueMicrotask(() => {
@@ -117,10 +120,7 @@ function isClose() {
   return isAlwaysClose || performance.now() < closeUntil;
 }
 
-function noteRun(
-  observer: Watched,
-  entries: ResizeObserverEntry[],
-): Ran | undefined {
+function noteRun(observer: Watched, entries: ResizeObserverEntry[]): Ran {
   if (!step) {
     step = [];
     // The next frame's animation callbacks run before its observer step.
@@ -131,9 +131,6 @@ function noteRun(
     if (isClose()) {
       remeasure();
     }
-  }
-  if (step.length >= KEPT_CALLBACKS) {
-    return undefined;
   }
   const last = step.at(-1);
   const ran: Ran = {
@@ -233,15 +230,19 @@ export function resizeLoopWitnesses(message: unknown): string[] | undefined {
           `began observing ${describeElement(target)} ← ${ran.observer.created}`,
       ),
   ]);
+  const unlisted = runs.length - LISTED_CALLBACKS;
   return [
     ...causes,
-    ...runs.map(
-      (ran) =>
-        `pass ${ran.pass}: ${ran.targets
-          .slice(0, TARGETS_PER_CALLBACK)
-          .map(describeElement)
-          .join(", ")} ← ${ran.observer.created}`,
-    ),
+    ...runs
+      .slice(0, LISTED_CALLBACKS)
+      .map(
+        (ran) =>
+          `pass ${ran.pass}: ${ran.targets
+            .slice(0, TARGETS_PER_CALLBACK)
+            .map(describeElement)
+            .join(", ")} ← ${ran.observer.created}`,
+      ),
+    ...(unlisted > 0 ? [`and ${unlisted.toString()} more callbacks`] : []),
   ];
 }
 

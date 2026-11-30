@@ -50,11 +50,12 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 ### F. Opening or reloading one window deletes the other windows' hover pictures and page thumbnails
 
-- Status: open
+- Status: not a defect
 - Severity: S2
 - Where: [hover-pictures.ts:199](/apps/studio/src/electron-main/windows/hover-pictures.ts#L199), [page-thumbnails.ts:131](/apps/studio/src/electron-main/browser-view/page-thumbnails.ts#L131)
 - What: `keepOnlyHoverPictures` and `keepOnlyPageThumbnails` delete every cached file not in the keys they are given, and each window's housekeeping passes only its own tabs. So a third window's first render blanks the pictures of every tab in the other two until they are captured again. Hover pictures from `4c1150ada`; thumbnails had it before the range (`f8ad353bf`).
 - Fix: sweep once in main at launch against every kept tab; windows only report keys they forget.
+- Note: each window's housekeeping passes the tabs of every group in the shared tab groups file (`joinTabGroups` over every member), so another window's grouped tabs are kept. The pages drawn inside another window (`page:` groups) are in that window's own file, so their thumbnails can go, and are captured again when shown.
 
 ### G. Landing a branch skips the type check and tests of the packages that depend on what it changed
 

@@ -217,4 +217,7 @@ it.each([
     const moved = tops.filter((top) => Math.abs(top - (before ?? 0)) > 1);
     expect(moved).toEqual([]);
   },
+  // A few hundred frames, each waited for as the browser paints it, which a
+  // CI runner does at 10 to 13 s a case, near the default 15 s.
+  60_000,
 );

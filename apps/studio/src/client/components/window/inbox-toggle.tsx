@@ -37,7 +37,7 @@ function InboxToggle() {
     <ToolbarTooltip chord="toggleSidebar" label={label}>
       <Button
         aria-label={label}
-        className="relative size-7 shrink-0 text-muted-foreground/70"
+        className="relative size-7 shrink-0 rounded-xl text-muted-foreground/70"
         onClick={() => {
           setOpen(!isOpen);
         }}
@@ -62,10 +62,13 @@ function InboxToggle() {
 /**
  * Where the sidebar toggle stands: first in the leftmost side's tab strip,
  * just before its first tab, the same spot whether the sidebar is out or
- * away, centered on the strip as its tabs are.
+ * away, centered on the strip as its tabs are, and as far from the pane's
+ * side (6px) as from its top, so its hover follows the pane's corner.
  */
 export function SidebarToggleSlot({ children }: { children: ReactNode }) {
-  return <div className="flex shrink-0 items-center px-1">{children}</div>;
+  return (
+    <div className="flex shrink-0 items-center pr-1 pl-1.5">{children}</div>
+  );
 }
 
 /** The sidebar toggle in its slot at the start of the leftmost tab strip. */
@@ -146,7 +149,7 @@ function AppMenuButton() {
   return (
     <button
       aria-label="Menu"
-      className="absolute top-0.5 z-30 grid size-7 shrink-0 place-items-center rounded-md text-foreground/80 hover:bg-foreground/5 [-webkit-app-region:no-drag]"
+      className="absolute top-0.5 z-30 grid size-7 shrink-0 place-items-center rounded-md text-foreground/80 [-webkit-app-region:no-drag] hover:bg-foreground/5"
       onClick={({ currentTarget }) => {
         const { bottom, left } = currentTarget.getBoundingClientRect();
         void rpcClient.window.showAppMenu

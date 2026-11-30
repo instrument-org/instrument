@@ -373,9 +373,9 @@ export function PaneTabs({
       <TabStrip
         carriedKey={carriedKey}
         heldAt={heldAt}
-        // The first tab starts at the location row's 6px inset, over its
-        // back button.
-        className="min-w-0 flex-1 pr-0 pl-1.5"
+        // The first tab starts where the location row's back button does:
+        // 4px in, as far as it is from the pane's top, or past the toggle.
+        className={cn("min-w-0 flex-1 pr-0", lead ? "pl-1.5" : "pl-1")}
         {...(split ? { groupKey: split.group } : {})}
         label={
           split?.hasOtherSide

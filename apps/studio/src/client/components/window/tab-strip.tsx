@@ -902,7 +902,7 @@ function Tab({
   );
 
   const className = cn(
-    "group/pane-tab relative flex h-8 cursor-default items-center rounded-xl text-sm font-medium",
+    "group/pane-tab relative flex h-8 cursor-default items-center rounded-[14px] text-sm font-medium",
     "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
     sizing,
     isSelected

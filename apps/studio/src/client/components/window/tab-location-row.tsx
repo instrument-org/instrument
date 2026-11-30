@@ -190,10 +190,13 @@ export function TabLocationRow({
       // up its words for its mark when the row is narrow, and a group, so
       // its controls fold only where its menu lists them (`ROW_FOLDS`).
       className={cn(
-        "group/tabrow @container/tabrow flex h-10 shrink-0 items-center gap-1.5 border-b border-border bg-background pr-1.5",
+        "group/tabrow @container/tabrow flex h-10 shrink-0 items-center gap-1.5 border-b border-border bg-background",
         // The sidebar toggle's slot brings its own inset, so the toggle
         // stands where it does at the start of a strip.
-        top?.lead ? "pl-0" : "pl-1.5",
+        // A 32px control at either end sits 4px in, as far as from the
+        // pane's top; the pane's corner controls are 28px, so 6px.
+        top?.lead ? "pl-0" : "pl-1",
+        top ? "pr-1.5" : "pr-1",
         top && PANE_TOP_ROW,
         className,
       )}
@@ -244,7 +247,7 @@ export function TabLocationRow({
       {hasField ? (
         <div
           className={cn(
-            "group/field @container/field relative flex h-8 min-w-26 flex-1 cursor-text items-center gap-2 rounded-xl bg-(--field-fill) px-3 text-[13px] ring-1 ring-foreground/[0.06] [--field-fill:color-mix(in_oklab,var(--foreground)_4.5%,var(--background))] [-webkit-app-region:no-drag] focus-within:ring-foreground/20 focus-within:[--field-fill:var(--card)] has-[[data-field-zoom]]:min-w-36",
+            "group/field @container/field relative flex h-8 min-w-26 flex-1 cursor-text items-center gap-2 rounded-[14px] bg-(--field-fill) px-3 text-[13px] ring-1 ring-foreground/[0.06] [--field-fill:color-mix(in_oklab,var(--foreground)_4.5%,var(--background))] [-webkit-app-region:no-drag] focus-within:ring-foreground/20 focus-within:[--field-fill:var(--card)] has-[[data-field-zoom]]:min-w-36",
             // The app's icon and the star sit at the field's end, with room
             // to breathe inside the curve.
             (openIn || address) && "pr-2",
@@ -423,7 +426,7 @@ export function TabRowControl({
       <button
         data-row-fold={folds?.["data-row-fold"]}
         className={cn(
-          "shrink-0 rounded-lg",
+          "shrink-0 rounded-xl",
           folds?.className,
           word === undefined
             ? "grid size-7 place-items-center"

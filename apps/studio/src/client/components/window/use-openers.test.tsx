@@ -30,31 +30,34 @@ import {
   windowTabsAtom,
 } from "./window-tabs";
 
-/** What a page tells the window, sent down a stream the test feeds. */
-const pageEvents = vi.hoisted(() => {
-  const waiting: unknown[] = [];
-  let wake = () => {};
-  return {
-    send: (event: unknown) => {
-      waiting.push(event);
-      wake();
-    },
-    async *stream(signal: AbortSignal) {
-      while (!signal.aborted) {
-        const next = waiting.shift();
-        if (next) {
-          yield next;
-        } else {
-          await new Promise<void>((resolve) => {
-            wake = resolve;
-            signal.addEventListener("abort", () => {
-              resolve();
+/** What a page tells the window, sent down streams the test feeds. */
+const { newTabAsks, pageEvents, showPageAsks } = vi.hoisted(() => {
+  const feed = () => {
+    const waiting: unknown[] = [];
+    let wake = () => {};
+    return {
+      send: (event: unknown) => {
+        waiting.push(event);
+        wake();
+      },
+      async *stream(signal: AbortSignal) {
+        while (!signal.aborted) {
+          const next = waiting.shift();
+          if (next) {
+            yield next;
+          } else {
+            await new Promise<void>((resolve) => {
+              wake = resolve;
+              signal.addEventListener("abort", () => {
+                resolve();
+              });
             });
-          });
+          }
         }
-      }
-    },
+      },
+    };
   };
+  return { newTabAsks: feed(), pageEvents: feed(), showPageAsks: feed() };
 });
 
 const { agent, tabDone } = vi.hoisted(() => {
@@ -151,11 +154,18 @@ vi.mock("@/client/rpc/client", () => ({
     browser: {
       events: {
         bookmarkLink: { call: async () => silent() },
-        openInNewTab: { call: async () => silent() },
+        openInNewTab: {
+          call: async (_input: undefined, options: { signal: AbortSignal }) =>
+            newTabAsks.stream(options.signal),
+        },
         pageBecameDownload: { call: async () => silent() },
         popupClosed: {
           call: async (_input: undefined, options: { signal: AbortSignal }) =>
             pageEvents.stream(options.signal),
+        },
+        showPage: {
+          call: async (_input: undefined, options: { signal: AbortSignal }) =>
+            showPageAsks.stream(options.signal),
         },
       },
       pageMarks: { call: async () => spies.pageMarks },
@@ -369,6 +379,88 @@ describe("a page's own asks", () => {
         RIGHT_BEHIND,
       );
     });
+  });
+});
+
+// An HTML file's tab draws its page from a group of the tab's own, which the
+// window never shows as a group, so a link the page opens elsewhere opens as
+// one from the file's tab.
+describe("a link a file tab's page opens elsewhere", () => {
+  const URL = "https://github.com/example/repo";
+
+  function fileTabWithPage() {
+    const open = vi.fn<BrowserTabsHandle["open"]>(() => StoreId.newTabId());
+    const openBehind = vi.fn<BrowserTabsHandle["openBehind"]>();
+    const page = StoreId.newTabId();
+    const { result } = windowOnTwoSides({
+      browser: {
+        open,
+        openBehind,
+      } as Partial<BrowserTabsHandle> as BrowserTabsHandle,
+    });
+    act(() => {
+      result.current.change("openPageTab", {
+        behind: false,
+        into: hostGroupOf(LEFT_PAGE),
+        newTab: false,
+        page: { id: page, openedAt: 6 },
+        show: false,
+      });
+    });
+    return { open, openBehind, page };
+  }
+
+  it("opens a middle-click behind the file's tab, in its group", async () => {
+    const { openBehind, page } = fileTabWithPage();
+    newTabAsks.send({ background: true, targetId: page, url: URL });
+    await waitFor(() => {
+      expect(openBehind).toHaveBeenCalledWith(
+        URL,
+        expect.objectContaining({ after: LEFT_PAGE, group: GROUP }),
+      );
+    });
+  });
+
+  it("opens Open Link in New Tab after the file's tab, in its group", async () => {
+    const { open, page } = fileTabWithPage();
+    newTabAsks.send({ background: false, targetId: page, url: URL });
+    await waitFor(() => {
+      expect(open).toHaveBeenCalledWith(
+        URL,
+        expect.objectContaining({ after: LEFT_PAGE, group: GROUP }),
+      );
+    });
+  });
+
+  it("opens Open Link in New Split across from the file's tab", async () => {
+    const { open, page } = fileTabWithPage();
+    newTabAsks.send({
+      background: false,
+      into: "split",
+      targetId: page,
+      url: URL,
+    });
+    await waitFor(() => {
+      expect(open).toHaveBeenCalledWith(URL, {
+        after: RIGHT_UP,
+        group: GROUP,
+        show: true,
+        side: 1,
+      });
+    });
+    expect(spies.showGroup).not.toHaveBeenCalled();
+  });
+
+  it("shows the file's tab when its page asks to be seen before leaving", async () => {
+    const { page } = fileTabWithPage();
+    act(() => {
+      spies.showGroup.mockClear();
+    });
+    showPageAsks.send({ targetId: page });
+    await waitFor(() => {
+      expect(spies.showGroup).toHaveBeenCalledWith(GROUP);
+    });
+    expect(spies.showGroup).not.toHaveBeenCalledWith(hostGroupOf(LEFT_PAGE));
   });
 });
 

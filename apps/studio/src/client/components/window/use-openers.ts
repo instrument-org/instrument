@@ -1723,6 +1723,20 @@ export function useOpeners({
   };
 
   /**
+   * The tab a page is shown as. A page drawn inside a file tab is that tab:
+   * its own group is the tab's alone and draws one page, so a tab opened
+   * into it would take the file's place unseen by the tab's row, and showing
+   * it would show no group. Quick Look's page has no tab and is none.
+   */
+  const tabOfPage = (targetId: string) => {
+    const page = windowTabs.allTabs.find((tab) => tab.id === targetId);
+    const owner = ownerOfHostGroup(page?.group);
+    return owner === undefined
+      ? page
+      : windowTabs.allTabs.find((tab) => tab.id === owner);
+  };
+
+  /**
    * A tab a page asked for (a `target=_blank` link, a sign-in button, a
    * middle-, Cmd- or Shift-click, the page's menu) opens right after the page
    * that asked, on its side of its group, so a sign-in started there stays
@@ -1759,12 +1773,11 @@ export function useOpeners({
       );
       return;
     }
+    const asking = tabOfPage(targetId);
     // A place the page's menu picked, the split across from the page's tab.
-    const asking = windowTabs.allTabs.find((tab) => tab.id === targetId);
     if (into) {
-      const from = pageOpenPlaceOf(asking, { isAgent: false });
       openPage(url, {
-        from: from.kind === "after" ? from.after : targetId,
+        ...(asking === undefined ? {} : { from: asking.id }),
         into,
       });
       return;
@@ -1816,7 +1829,7 @@ export function useOpeners({
 
   /** A page main is about to ask whether to leave for, up in its window so the person sees the question. */
   const showPage = (targetId: string) => {
-    const tab = windowTabs.allTabs.find((each) => each.id === targetId);
+    const tab = tabOfPage(targetId);
     if (!tab) {
       return;
     }

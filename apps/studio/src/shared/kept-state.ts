@@ -132,6 +132,20 @@ export interface TabGuestOpen {
 export interface TabsChanged {
   answers?: string;
   changes: [file: KeptFile, key: string, value: unknown][];
+  /** What an agent's close took out, told with the change that takes it out (`AgentClosed`). */
+  closed?: AgentClosed;
+}
+
+/**
+ * A tab or a whole tab group an agent closed, which main applies. The window
+ * listing the group hears it before the change itself and puts it on its own
+ * closed list, as a person's close would, where `keeps` says it goes there:
+ * a tab by its id, or the whole group where none is named.
+ */
+export interface AgentClosed {
+  group: string;
+  keeps: boolean;
+  tab?: string;
 }
 
 /** The tab groups, kept a group at a time under this key and the group's id. */

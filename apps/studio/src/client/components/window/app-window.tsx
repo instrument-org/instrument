@@ -2,8 +2,8 @@ import { DeveloperCause } from "@/client/components/developer-cause";
 import { Button } from "@/client/components/ui/button";
 import { showScreenFieldWithKeyboard } from "@/client/lib/screen-fields";
 import { type FileGroup } from "@/shared/tab-groups-file";
-import { writeKept } from "@/client/lib/kept-state";
-import { CARD_INSETS_KEY } from "@/shared/kept-state";
+import { onAgentClosed, writeKept } from "@/client/lib/kept-state";
+import { type AgentClosed, CARD_INSETS_KEY } from "@/shared/kept-state";
 import { describeTabs } from "@/client/lib/studio-drive";
 import { keyboardSide } from "@/client/lib/keyboard-place";
 import {
@@ -157,6 +157,7 @@ import {
   isHomeTab,
   isSplit,
   isNewChatTab,
+  groupLayoutOf,
   isTabNamed,
   reopenedTab,
   selectedTabIn,
@@ -611,6 +612,33 @@ function WindowShell({
     groupList.open.map((entry) => entry.group),
   );
   useCloseStrandedHostedPages();
+  /**
+   * A group onto the window's closed list whole, as it stands now, so
+   * Shift+Cmd+T brings it back as it was, where `keeps` says so of its tabs
+   * as they are kept; a group of only blank new tabs leaves nothing to bring
+   * back. Answers the entry it made.
+   */
+  const listClosedGroup = (
+    group: string,
+    keeps: (kept: WindowTab[]) => boolean,
+  ): TabId | undefined => {
+    const state = store.get(windowTabsAtom);
+    const kept = keptOf(tabsIn(state, group), closingAsWritten);
+    if (kept.length === 0 || !keeps(kept)) {
+      return undefined;
+    }
+    const id = freshTabId();
+    const isPinned = state.groups?.[group]?.pinned === true;
+    store.set(appTabsAtom, (current) =>
+      withGroupClosed(current, groupLayoutOf(state, group), kept, {
+        id,
+        pathname: groupHref(group),
+        ...(isPinned ? { pinned: true } : {}),
+        project: groupList.open.find((entry) => entry.group === group)?.project,
+      }),
+    );
+    return id;
+  };
   // Closing a group stops none of its chats here: the person's close has
   // stopped them once asked (`askToCloseGroups`), and an agent's leaves them
   // working. With `keep`, the group a row's menu asked from, which the
@@ -620,34 +648,17 @@ function WindowShell({
     keep?: string,
     { byAgent = false }: { byAgent?: boolean } = {},
   ): TabId[] => {
-    const entries: TabId[] = [];
-    // Each group goes on the window's closed list whole, so Shift+Cmd+T
-    // brings it back as it was; a group of only blank new tabs leaves
-    // nothing to bring back, and neither does an agent's close of a group
-    // of only agents' own tabs (`agentCloseKeeps`) the person has not pinned.
-    for (const group of closed) {
-      const kept = keptOf(
-        windowTabs.allTabs.filter((tab) => tab.group === group),
-        closingAsWritten,
-      );
-      const isPinned = windowTabs.groupOwn[group]?.pinned === true;
-      if (
-        kept.length > 0 &&
-        (!byAgent || isPinned || agentCloseKeeps(kept, wasPagePressed))
-      ) {
-        const id = freshTabId();
-        store.set(appTabsAtom, (current) =>
-          withGroupClosed(current, windowTabs.layoutOf(group), kept, {
-            id,
-            pathname: groupHref(group),
-            ...(isPinned ? { pinned: true } : {}),
-            project: groupList.open.find((entry) => entry.group === group)
-              ?.project,
-          }),
-        );
-        entries.push(id);
-      }
-    }
+    // An agent's close of a group of only agents' own tabs
+    // (`agentCloseKeeps`) the person has not pinned leaves nothing to bring
+    // back.
+    const entries = closed.flatMap(
+      (group) =>
+        listClosedGroup(group, (kept) => {
+          const isPinned =
+            store.get(windowTabsAtom).groups?.[group]?.pinned === true;
+          return !byAgent || isPinned || agentCloseKeeps(kept, wasPagePressed);
+        }) ?? [],
+    );
     if (keep === undefined) {
       for (const group of closed) {
         groups.close(group, groupList.open);
@@ -1179,6 +1190,31 @@ function WindowShell({
     windowTabs.close(id, up === undefined ? {} : { up });
   };
   /**
+   * An agent's close main made, onto this window's closed list as a close
+   * here would put it, for a group this window lists where main says the
+   * close keeps it (`AgentClosed`). Heard while the tabs are still here,
+   * just before the change that takes them out.
+   */
+  const listAgentClose = ({ group, keeps, tab: id }: AgentClosed) => {
+    if (!keeps || !groupList.open.some((entry) => entry.group === group)) {
+      return;
+    }
+    if (id === undefined) {
+      listClosedGroup(group, () => true);
+      return;
+    }
+    const state = store.get(windowTabsAtom);
+    const closedAs = closingAsWritten(state.tabs.find((tab) => tab.id === id));
+    if (closedAs) {
+      store.set(appTabsAtom, (current) =>
+        withTabClosed(current, groupLayoutOf(state, group), closedAs, {
+          id: freshTabId(),
+          pathname: groupHref(group),
+        }),
+      );
+    }
+  };
+  /**
    * The whole side a tab stands on closed, onto the window's closed list as
    * one entry that brings the side back; a group of one side closes whole.
    */
@@ -1210,8 +1246,10 @@ function WindowShell({
   const closers = useSteadyCallbacks({
     closeGroups,
     closeSideOf,
+    listAgentClose,
     requestClose,
   });
+  useEffect(() => onAgentClosed(closers.listAgentClose), [closers]);
   const tabsOfGroups = (closing: readonly string[]) =>
     windowTabs.allTabs.filter(
       (tab) => tab.group !== undefined && closing.includes(tab.group),

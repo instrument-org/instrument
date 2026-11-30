@@ -5,6 +5,7 @@ import {
 import { type WindowTabs } from "@/client/components/window/tab-model";
 import { type TabCommand } from "@/client/components/window/tab-ops";
 import {
+  type AgentClosed,
   type TabsAsk,
   type TabsChanged,
   WINDOW_KEPT_FILE,
@@ -17,6 +18,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
 
 import { agentPageOpen } from "./agent-page-opens";
+import { agentTabClose } from "./agent-tab-closes";
 import { changesOfAsk, tabMembersIn } from "./tab-service";
 
 /**
@@ -27,7 +29,10 @@ import { changesOfAsk, tabMembersIn } from "./tab-service";
  * keeps. The windows are the real `window-tabs.ts`, one module each, and
  * main is `changesOfAsk` over the kept members as `serve-tab-asks.ts` runs it.
  * The agent also opens pages beside its chat's tab and gives a page it made
- * its tab, each as main answers it (`agentPageOpen`), then marked as its own.
+ * its tab, each as main answers it (`agentPageOpen`), then marked as its own,
+ * and closes tabs and groups as main makes the close (`agentTabClose`), which
+ * a window with nothing of its own on the way must hear of while it still
+ * shows what closed.
  */
 
 const GROUPS = ["group:a", "group:b"] as const;
@@ -78,6 +83,8 @@ const agentAskArb = fc.oneof(
     show: fc.boolean(),
   }),
   fc.record({ kind: fc.constant("adopt" as const) }),
+  fc.record({ kind: fc.constant("close" as const), tab: fc.nat(20) }),
+  fc.record({ group: fc.nat(1), kind: fc.constant("closeGroup" as const) }),
 );
 
 const stepArb = fc.oneof(
@@ -220,22 +227,38 @@ function mainProcess(initial: Map<string, unknown>) {
  * The window whose page is running: each window's module reads the preload's
  * bridge as it runs, and there is one `window.api` for both.
  */
-let running: { hear: (told: TabsChanged) => void; outbox: TabsAsk[] } = {
+let running: {
+  hear: (told: TabsChanged) => void;
+  inFlight: Set<string>;
+  outbox: TabsAsk[];
+} = {
   hear: () => undefined,
+  inFlight: new Set(),
   outbox: [],
 };
 
-/** One window: its own `window-tabs.ts`, with a bridge that queues what it asks and hears what it is told. */
-async function openWindow(initial: Map<string, unknown>) {
+/**
+ * One window: its own `window-tabs.ts`, with a bridge that queues what it
+ * asks and hears what it is told. It notes each agent's close it hears while
+ * no ask of its own is unanswered that it does not show as it hears it: main
+ * tells a close with the change that makes it, which the window has to put
+ * on its closed list from the tabs it still shows.
+ */
+async function openWindow(
+  initial: Map<string, unknown>,
+  missed: AgentClosed[],
+) {
   vi.resetModules();
   const own = {
     hear: (_told: TabsChanged) => undefined as void,
+    inFlight: new Set<string>(),
     outbox: [] as TabsAsk[],
   };
   running = own;
   window.api.keptState = {
     askTabs: (ask) => {
       running.outbox.push(ask);
+      running.inFlight.add(ask.id);
     },
     initial: {
       groups: Object.fromEntries(
@@ -252,9 +275,22 @@ async function openWindow(initial: Map<string, unknown>) {
   };
   const { tabsChangeAtom, windowTabsAtom } =
     await import("@/client/components/window/window-tabs");
+  const { onAgentClosed } = await import("@/client/lib/kept-state");
   const store = createStore();
   // Mounted, as a drawn window's are, so it hears main's answers.
   store.sub(windowTabsAtom, () => undefined);
+  onAgentClosed((closed) => {
+    const { tabs } = store.get(windowTabsAtom);
+    const isShown =
+      closed.tab === undefined
+        ? tabs.some((tab) => tab.group === closed.group)
+        : tabs.some(
+            (tab) => tab.id === closed.tab && tab.group === closed.group,
+          );
+    if (own.inFlight.size === 0 && !isShown) {
+      missed.push(closed);
+    }
+  });
   return {
     ask: (command: TabCommand) => {
       running = own;
@@ -263,6 +299,9 @@ async function openWindow(initial: Map<string, unknown>) {
     hear: (told: TabsChanged) => {
       running = own;
       own.hear(told);
+      if (told.answers !== undefined) {
+        own.inFlight.delete(told.answers);
+      }
     },
     outbox: own.outbox,
     shown: () => store.get(windowTabsAtom),
@@ -297,9 +336,10 @@ const start: WindowTabs = {
 async function play(steps: readonly Step[]) {
   const initial = new Map<string, unknown>(splitTabGroups(start));
   const main = mainProcess(initial);
+  const missed: AgentClosed[] = [];
   const windows = new Map<WindowName, Awaited<ReturnType<typeof openWindow>>>();
   for (const name of WINDOWS) {
-    windows.set(name, await openWindow(initial));
+    windows.set(name, await openWindow(initial, missed));
   }
   const inbox = new Map<WindowName, TabsChanged[]>(
     WINDOWS.map((name) => [name, []]),
@@ -309,14 +349,19 @@ async function play(steps: readonly Step[]) {
     made += 1;
     return `new-${made.toString()}`;
   };
-  const tell = (asker: undefined | WindowName, ask: TabsAsk) => {
+  const tell = (
+    asker: undefined | WindowName,
+    ask: TabsAsk,
+    closed?: AgentClosed,
+  ) => {
     const changes = main.ask(asker, ask);
     const shared = changes.filter(([file]) => file !== WINDOW_KEPT_FILE);
+    const told = closed === undefined || shared.length === 0 ? {} : { closed };
     for (const name of WINDOWS) {
       if (name === asker) {
-        inbox.get(name)?.push({ answers: ask.id, changes });
+        inbox.get(name)?.push({ answers: ask.id, changes, ...told });
       } else if (shared.length > 0) {
-        inbox.get(name)?.push({ changes: shared });
+        inbox.get(name)?.push({ changes: shared, ...told });
       }
     }
   };
@@ -343,6 +388,41 @@ async function play(steps: readonly Step[]) {
         fresh,
       );
       tell(undefined, { command, id: `agent-${fresh()}` });
+    } else if (
+      step.kind === "agentAsk" &&
+      (step.ask.kind === "close" || step.ask.kind === "closeGroup")
+    ) {
+      const state = joinTabGroups(main.members(undefined));
+      const ids = state.tabs.map((tab) => tab.id);
+      const close = agentTabClose(
+        state,
+        {
+          action:
+            step.ask.kind === "close"
+              ? {
+                  kind: "close",
+                  tabId: ids[step.ask.tab % Math.max(ids.length, 1)] ?? "none",
+                }
+              : {
+                  group: GROUPS[step.ask.group % GROUPS.length] ?? "group:a",
+                  kind: "closeGroup",
+                },
+        },
+        {
+          isListedOpen: () => true,
+          newTabId: fresh(),
+          personUsed: () => false,
+        },
+      );
+      if (close !== undefined && !("error" in close)) {
+        close.commands.forEach((command, at) => {
+          tell(
+            undefined,
+            { command, id: `agent-${fresh()}` },
+            at === close.commands.length - 1 ? close.closed : undefined,
+          );
+        });
+      }
     } else if (step.kind === "agentAsk") {
       // A tab id of its own, the same on every run of a sequence.
       made += 1;
@@ -395,11 +475,14 @@ async function play(steps: readonly Step[]) {
       toWindow(name);
     }
   }
-  return WINDOWS.map((name) => ({
-    main: keptOf(joinTabGroups(main.members(name))),
-    name,
-    shown: keptOf(windows.get(name)?.shown() ?? start),
-  }));
+  return {
+    missed,
+    windows: WINDOWS.map((name) => ({
+      main: keptOf(joinTabGroups(main.members(name))),
+      name,
+      shown: keptOf(windows.get(name)?.shown() ?? start),
+    })),
+  };
 }
 
 const was = window.api.keptState;
@@ -413,9 +496,11 @@ it(
   async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(stepArb, { maxLength: 40 }), async (steps) => {
-        for (const { main, name, shown } of await play(steps)) {
+        const { missed, windows } = await play(steps);
+        for (const { main, name, shown } of windows) {
           expect({ name, shown }).toEqual({ name, shown: main });
         }
+        expect(missed).toEqual([]);
       }),
       { numRuns: 150, seed: 1 },
     );

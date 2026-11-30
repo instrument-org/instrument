@@ -2,6 +2,7 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import { appWindowIdOf } from "@/electron-main/windows/app-window-ids";
 import { type TabCommand } from "@/client/components/window/tab-ops";
 import {
+  type AgentClosed,
   KEPT_STATE_CHANNEL,
   type TabsAsk,
   type TabsChanged,
@@ -19,16 +20,19 @@ import { outcomeOfAsk, tabMembersIn, TabsAskSchema } from "./tab-service";
  * and tells the windows: every window what changed in the groups, and the
  * window that asked its own pages' too, with the ask this answers, changes
  * or none. A page tab the ask opened has its guest made, in `host`, once
- * the tab is kept. Answers what the change answers.
+ * the tab is kept. An agent's close is told with the change that makes it
+ * (`closed`). Answers what the change answers.
  */
 function applyTabAsk(
   ask: TabsAsk,
   {
     asker,
+    closed,
     host,
   }: {
     /** The window that asked; none for an ask of main's own. */
     asker?: WebContents;
+    closed?: AgentClosed | undefined;
     /** The window that mounts the guest the ask opens, by its web contents. */
     host: number | undefined;
   },
@@ -64,6 +68,7 @@ function applyTabAsk(
   if (shared.length > 0) {
     publisher.publish("window.tab-groups-changed", null);
   }
+  const told = closed === undefined || shared.length === 0 ? {} : { closed };
   for (const window of BrowserWindow.getAllWindows()) {
     if (window.isDestroyed()) {
       continue;
@@ -72,10 +77,12 @@ function applyTabAsk(
       window.webContents.send(KEPT_STATE_CHANNEL.tabsChanged, {
         answers: ask.id,
         changes,
+        ...told,
       } satisfies TabsChanged);
     } else if (shared.length > 0) {
       window.webContents.send(KEPT_STATE_CHANNEL.tabsChanged, {
         changes: shared,
+        ...told,
       } satisfies TabsChanged);
     }
   }
@@ -86,10 +93,14 @@ let ownAsks = 0;
 
 /**
  * One change main asks of the shared tab groups itself, as it answers an
- * agent, applied after whatever the windows asked before it. Answers what
- * the change answers.
+ * agent, applied after whatever the windows asked before it, with what an
+ * agent's close took out where it is one (`closed`). Answers what the change
+ * answers.
  */
-export function askTabsInMain(command: TabCommand, host?: number): unknown {
+export function askTabsInMain(
+  command: TabCommand,
+  { closed, host }: { closed?: AgentClosed; host?: number | undefined } = {},
+): unknown {
   ownAsks += 1;
   const { guest, ...change } = command;
   return applyTabAsk(
@@ -98,7 +109,7 @@ export function askTabsInMain(command: TabCommand, host?: number): unknown {
       ...(guest === undefined ? {} : { guest }),
       id: `main-${ownAsks.toString()}`,
     },
-    { host },
+    { closed, host },
   );
 }
 

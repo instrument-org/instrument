@@ -1,15 +1,4 @@
 import { FolderRow } from "@/client/components/folder-row";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/client/components/ui/alert-dialog";
 import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
@@ -162,7 +151,7 @@ export function ProjectDialog(
         rather than showing the last project's name. */}
       <ProjectForm
         action="Save"
-        deleting={{ name: project.name, onDelete }}
+        deleting={{ onDelete }}
         description="Changes apply to every chat filed under this project."
         folderName={project.name}
         initial={{
@@ -325,42 +314,18 @@ function ProjectFolders({
 }
 
 /**
- * Deleting a project, behind a confirmation: the tag goes, and the chats
- * filed under it keep everything else they have.
+ * Deleting a project, at once: the tag goes, and the chats filed under it
+ * keep everything else they have. The toast after it offers Undo.
  */
-function DeleteProjectButton({
-  name,
-  onDelete,
-}: {
-  name: string;
-  onDelete: () => void;
-}) {
+function DeleteProjectButton({ onDelete }: { onDelete: () => void }) {
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button
-          className="text-destructive hover:text-destructive"
-          variant="ghost"
-        >
-          Delete project
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{`Delete “${name}”?`}</AlertDialogTitle>
-          <AlertDialogDescription>
-            Your chats will stay. They just won’t be filed under “{name}”
-            anymore.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onDelete} variant="destructive">
-            Delete
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <Button
+      className="text-destructive hover:text-destructive"
+      onClick={onDelete}
+      variant="ghost"
+    >
+      Delete project
+    </Button>
   );
 }
 
@@ -389,8 +354,8 @@ function ProjectForm({
   title,
 }: {
   action: string;
-  /** Offered at the foot when the project exists to be deleted: whose name to confirm, and what deleting does. */
-  deleting?: { name: string; onDelete: () => void };
+  /** Offered at the foot when the project exists to be deleted: what deleting does. */
+  deleting?: { onDelete: () => void };
   description: string;
   /** The name the project's own folder has on disk, once it has one. */
   folderName?: string;
@@ -562,7 +527,6 @@ function ProjectForm({
             {deleting && (
               <div className="mt-auto -ml-3 pt-2">
                 <DeleteProjectButton
-                  name={deleting.name}
                   onDelete={() => {
                     deleting.onDelete();
                     onOpenChange(false);

@@ -18,6 +18,7 @@ import {
   createProject,
   folderProjectId,
   listProjects,
+  restoreProject,
   retireProject,
   PROJECT_FILE_NAME,
   PROJECT_ID_FILE_NAME,
@@ -150,6 +151,20 @@ describe("retireProject", () => {
     expect(listed.map((project) => [project.id, project.retired])).toEqual([
       [home.id, undefined],
       [reddit.id, true],
+    ]);
+  });
+});
+
+describe("restoreProject", () => {
+  it("puts a retired project back among the ones in use", async () => {
+    const reddit = await createProject({ name: "Reddit" });
+    await retireProject(reddit.id);
+
+    await restoreProject(reddit.id);
+
+    const listed = await listProjects();
+    expect(listed.map((project) => [project.name, project.retired])).toEqual([
+      ["Reddit", undefined],
     ]);
   });
 });

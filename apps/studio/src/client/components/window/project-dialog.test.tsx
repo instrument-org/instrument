@@ -183,6 +183,28 @@ describe("ProjectDialog", () => {
     expect(screen.getByRole("button", { name: "Delete project" })).toBeTruthy();
   });
 
+  it("deletes a project from its details without asking first", () => {
+    const onDelete = vi.fn();
+    const onOpenChange = vi.fn();
+    renderWithProviders(
+      <ProjectDialog
+        mode="edit"
+        onChange={vi.fn()}
+        onDelete={onDelete}
+        onOpenChange={onOpenChange}
+        open
+        otherNames={[]}
+        project={{ id: "top_2", name: "Garden" }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete project" }));
+
+    expect(onDelete).toHaveBeenCalled();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
   it("swaps a project's emoji for an icon, keeping its color", async () => {
     const onChange = vi.fn();
     renderWithProviders(

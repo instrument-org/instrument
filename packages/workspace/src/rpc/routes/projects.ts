@@ -5,6 +5,7 @@ import {
   createProject,
   ListedProjectSchema,
   listProjects,
+  restoreProject,
   retireProject,
   PROJECT_NAME_MAX,
   ProjectFolderSchema,
@@ -146,6 +147,13 @@ const retireProjectRoute = base
     await sayingRefusals(() => retireProject(input.projectId));
   });
 
+/** Puts a retired project back in the menus, as Undo after deleting it does. */
+const restoreProjectRoute = base
+  .input(z.object({ projectId: z.string() }))
+  .handler(async ({ input }) => {
+    await sayingRefusals(() => restoreProject(input.projectId));
+  });
+
 /**
  * A revision that moves whenever a project's folder or its record changes on
  * disk, whoever changed it: the app, the agent, the person in their files,
@@ -196,6 +204,7 @@ export const projects = {
   events: { changed: changedProjectsRoute },
   get: getProjectRoute,
   list: listProjectsRoute,
+  restore: restoreProjectRoute,
   retire: retireProjectRoute,
   undoChanges: undoProjectChangesRoute,
   update: updateProjectRoute,

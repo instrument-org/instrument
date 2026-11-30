@@ -458,6 +458,11 @@ export function retireProject(projectId: string): Promise<void> {
   return updateProject(projectId, { retired: true });
 }
 
+/** Puts a retired project back in the menus, as its Undo does. */
+export function restoreProject(projectId: string): Promise<void> {
+  return updateProject(projectId, { retired: false });
+}
+
 /** What a name becomes: no hash, one space between words, bounded. */
 export function projectName(raw: string): string {
   return raw

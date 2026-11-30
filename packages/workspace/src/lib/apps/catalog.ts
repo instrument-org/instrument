@@ -5,7 +5,7 @@ import {
   searchDirectory,
 } from "@instrument-org/shared/app-directory";
 import { createHash } from "node:crypto";
-import { isEqual } from "radashi";
+import { cluster, isEqual } from "radashi";
 import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
@@ -646,6 +646,12 @@ const MEANT_AT_LEAST = 0.6;
 const MEANT_WITHIN = 0.2;
 /** How many services a search by meaning offers. */
 const MEANT_SHOWN = 8;
+/**
+ * How many services one decision request asks about. The model answered 500
+ * questions of this shape and refused 651, and half of what it takes leaves
+ * room for longer names and taglines.
+ */
+const MEANING_ASKED_AT_ONCE = 250;
 
 /**
  * Services a search means without naming them, asked of the decision model:
@@ -670,20 +676,29 @@ export async function searchAppCatalogByMeaning(
 ): Promise<AppCatalogEntry[]> {
   const browsed = getAppCatalog().filter((entry) => entry.tier !== "hidden");
   const bySlug = new Map(browsed.map((entry) => [entry.slug, entry]));
-  try {
-    const asked = await askDecisionModel({
-      body: appMeaningRequest(query, browsed),
-      configs,
-      signal,
-      activity,
-    });
-    return pickMeant(asked?.response.answers ?? {}).flatMap((slug) => {
-      const entry = bySlug.get(slug);
-      return entry ? [entry] : [];
-    });
-  } catch {
-    return [];
+  // One request for the whole directory is refused, and a refusal leaves the
+  // decision model alone for a minute, so the directory is asked about in
+  // parts, at once. A part that fails costs its services, not the search.
+  const asked = await Promise.allSettled(
+    cluster(browsed, MEANING_ASKED_AT_ONCE).map((part) =>
+      askDecisionModel({
+        body: appMeaningRequest(query, part),
+        configs,
+        signal,
+        activity,
+      }),
+    ),
+  );
+  const answers: Record<string, { noul?: number }> = {};
+  for (const each of asked) {
+    if (each.status === "fulfilled") {
+      Object.assign(answers, each.value?.response.answers);
+    }
   }
+  return pickMeant(answers).flatMap((slug) => {
+    const entry = bySlug.get(slug);
+    return entry ? [entry] : [];
+  });
 }
 
 /** The decision request a search by meaning makes: one yes-or-no per service, keyed by slug. */

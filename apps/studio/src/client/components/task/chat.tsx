@@ -18,6 +18,7 @@ import {
 import { DraftLinkChips } from "@/client/components/window/draft-link-chips";
 import {
   draftLinksOf,
+  withChatAttached,
   withDraftLinks,
 } from "@/client/components/window/draft-links";
 import { ShellContext } from "@/client/components/window/shell-context";
@@ -1110,6 +1111,19 @@ export function ChatConversation({
       modelChoice={modelChoice}
       modelURI={selectedModelURI}
       note={note}
+      onChatDropped={
+        draftKey.scope === "chat"
+          ? (chat) => {
+              const replyId = staging.draftId();
+              if (replyId !== undefined) {
+                updateDraft({
+                  id: replyId,
+                  update: (current) => withChatAttached(current, chat),
+                });
+              }
+            }
+          : undefined
+      }
       onDictatingChange={setComposerDictating}
       onItemRemoved={draftKey.scope === "chat" ? staging.removeItem : undefined}
       onItemsChange={draftKey.scope === "chat" ? staging.keepItems : undefined}

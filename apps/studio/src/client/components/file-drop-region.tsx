@@ -1,3 +1,4 @@
+import { chatOfHeld } from "@/client/components/window/drag/held-chat";
 import {
   dragAtom,
   useDropTarget,
@@ -7,7 +8,8 @@ import {
   whenUnheard,
 } from "@/client/components/window/drag/native-drag";
 import { DROP_LOOK } from "@/client/components/window/drag/tone";
-import { placeOf } from "@/client/components/window/drag/types";
+import { type Held, placeOf } from "@/client/components/window/drag/types";
+import { windowTabsAtom } from "@/client/components/window/window-tabs";
 import { type DropHandlers } from "@/client/hooks/use-file-drop-region";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import {
@@ -18,7 +20,8 @@ import { captureException } from "@/client/lib/capture-exception";
 import { splitTransferItems } from "@/client/lib/transfer-items";
 import { cn } from "@/client/lib/utils";
 import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
-import { useAtomValue } from "jotai";
+import { type ChatId } from "@instrument-org/workspace/client";
+import { getDefaultStore, useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 /**
@@ -27,18 +30,26 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
  * around it still takes what is held as the page does (a side, a split).
  * A place of Files' sidebar or Files menu held by the window's own drag goes
  * in as the folder it names, the way that folder dragged from Files' listing
- * does, under the same outline.
+ * does, under the same outline. A chat held, by the pointer or the
+ * system's drag, goes with the message as its chip (`onChatDropped`), all
+ * but the chat the box is for.
  */
 export function FileDropRegion({
   children,
   className,
   enabled = true,
   note,
+  onChatDropped,
   onFilesDropped,
   onFoldersDropped,
+  ownChat,
 }: DropHandlers & {
   children: ReactNode;
   className?: string;
+  /** Puts a chat let go on the box on the message. */
+  onChatDropped?: (chat: ChatId) => void;
+  /** The chat the box writes in, which never goes with its own message. */
+  ownChat?: ChatId;
   // Off where the box is not in front: every open tab stays mounted in one
   // web contents, so without this a single drop fans out to every tab's
   // composer.
@@ -48,35 +59,64 @@ export function FileDropRegion({
   const [isDragging, setIsDragging] = useState(false);
   const box = useId();
   const landing = useAtomValue(dragAtom)?.landing;
-  // A place the window's drag holds, over this box.
-  const isPlaceHere = landing?.kind === "attach" && landing.box === box;
+  // A place or a chat the window's drag holds, over this box.
+  const isHeldHere = landing?.kind === "attach" && landing.box === box;
   // Where the window's drag has a landing of its own (a split target drawn
   // over the box), letting go goes there, so the box says nothing.
-  const isTakenElsewhere = landing !== undefined && !isPlaceHere;
+  const isTakenElsewhere = landing !== undefined && !isHeldHere;
   const regionRef = useRef<HTMLDivElement>(null);
   const dragDepthRef = useRef(0);
 
   // The handlers are rebuilt every render (one closes over the attachment
   // list), so they are held steady: binding them would rebind the region's
   // listeners mid-drag.
-  const handlers = useSteadyCallbacks({ onFilesDropped, onFoldersDropped });
+  const handlers = useSteadyCallbacks({
+    onChatDropped,
+    onFilesDropped,
+    onFoldersDropped,
+  });
+
+  /** What of something held the box takes: a place, or a chat other than its own. */
+  const takenOf = (
+    held: Held,
+  ): undefined | { chat: ChatId } | { place: string } => {
+    const place = onFoldersDropped ? placeOf(held) : undefined;
+    if (place) {
+      return { place: place.path };
+    }
+    const chat = onChatDropped
+      ? chatOfHeld(held, getDefaultStore().get(windowTabsAtom).tabs)
+      : undefined;
+    return chat !== undefined && chat !== ownChat ? { chat } : undefined;
+  };
 
   useDropTarget(
-    enabled && onFoldersDropped
+    enabled && (onFoldersDropped || onChatDropped)
       ? {
           land: (held) => {
-            const place = placeOf(held);
-            if (place) {
+            const taken = takenOf(held);
+            if (taken && "chat" in taken) {
+              handlers.onChatDropped?.(taken.chat);
+              return;
+            }
+            if (taken) {
               handlers.onFoldersDropped?.([
-                { path: place.path, type: "folder" },
+                { path: taken.place, type: "folder" },
               ]);
             }
           },
-          landingAt: (_, { held }) =>
-            placeOf(held) ? { box, kind: "attach" } : undefined,
+          landingAt: (_, { held }) => {
+            const taken = takenOf(held);
+            if (!taken) {
+              return undefined;
+            }
+            return "chat" in taken
+              ? { box, chat: taken.chat, kind: "attach" }
+              : { box, kind: "attach" };
+          },
           rect: ({ held }) => {
             const region = regionRef.current;
-            if (!placeOf(held) || !region?.checkVisibility()) {
+            if (!takenOf(held) || !region?.checkVisibility()) {
               return undefined;
             }
             const { height, left, top, width } = region.getBoundingClientRect();
@@ -210,7 +250,7 @@ export function FileDropRegion({
       ref={regionRef}
     >
       {children}
-      {((isDragging && !isTakenElsewhere) || isPlaceHere) && (
+      {((isDragging && !isTakenElsewhere) || isHeldHere) && (
         <div
           className={cn(
             "pointer-events-none absolute -inset-1.5 z-10 flex items-center justify-center rounded-[26px]",

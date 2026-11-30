@@ -66,7 +66,7 @@ import { ProjectMark } from "./project-mark";
 import { projectTint } from "./project-tint";
 import { includedItemsOf } from "./draft-context";
 import { DraftLinkChips } from "./draft-link-chips";
-import { draftLinksOf } from "./draft-links";
+import { draftLinksOf, withChatAttached } from "./draft-links";
 import { useShell } from "./shell-context";
 import { useGroupTab } from "./group-tab";
 import { useFieldPages } from "./known-pages";
@@ -679,6 +679,15 @@ export function NewChatView({
                     go(opens);
                   }
           }
+          onChatDropped={(chat) => {
+            const id = staging.draftId();
+            if (id !== undefined) {
+              updateDraft({
+                id,
+                update: (current) => withChatAttached(current, chat),
+              });
+            }
+          }}
           onFolders={(paths) => {
             for (const path of paths) {
               openBeside(folderHref(path));

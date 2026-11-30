@@ -21,6 +21,14 @@ export function draftLinksOf(draft: Draft | undefined): DraftLink[] {
   );
 }
 
+/** A draft with a chat put on it, as one dropped on its box is; a chat on it already stays where it is. */
+export function withChatAttached(draft: Draft, chat: ChatId): Draft {
+  const context = draft.context ?? [];
+  return context.some((item) => item.kind === "chat" && item.chat === chat)
+    ? draft
+    : { ...draft, context: [...context, { chat, kind: "chat" }] };
+}
+
 /** A link as a message names it to the agent, and as the transcript's chip of it. */
 export function sentLinkOf(
   item: DraftLink,

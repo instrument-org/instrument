@@ -46,10 +46,11 @@ export type ClickSurface = "editor" | PageType;
 /**
  * Where a plain click on each surface opens each kind of thing: the one
  * table every plain click is placed by (`clickPlaceOf`). A chat keeps
- * itself in view; everything else opens in place.
+ * itself in view; a built-in page opens a website in a new tab right after
+ * it, in front, as a browser's own pages do; everything else opens in place.
  */
 export const CLICK_PLACES = {
-  builtIn: { chat: "here", inApp: "here", web: "here" },
+  builtIn: { chat: "here", inApp: "here", web: "newTab" },
   chat: { chat: "across", inApp: "across", web: "across" },
   editor: { chat: "here", inApp: "here", web: "here" },
   file: { chat: "here", inApp: "here", web: "here" },

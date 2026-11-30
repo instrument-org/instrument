@@ -2077,27 +2077,27 @@ describe("where a plain click on each surface opens", () => {
       Help | chat | left, new tab, up
       Help | app | left, new tab, up
       Help | file | left, in place, up
-      Help | web page | open {"replacing":"the tab up"}
+      Help | web page | openOrFocus {"after":"tab_chat","behind":false,"from":{"reason":"link","tab":"tab_chat"},"group":"group_a","show":true}
       History | chat | left, new tab, up
       History | app | left, new tab, up
       History | file | left, in place, up
-      History | web page | open {"replacing":"the tab up"}
+      History | web page | openOrFocus {"after":"tab_chat","behind":false,"from":{"reason":"link","tab":"tab_chat"},"group":"group_a","show":true}
       Bookmarks | chat | left, new tab, up
       Bookmarks | app | left, new tab, up
       Bookmarks | file | left, in place, up
-      Bookmarks | web page | open {"replacing":"the tab up"}
+      Bookmarks | web page | openOrFocus {"after":"tab_chat","behind":false,"from":{"reason":"link","tab":"tab_chat"},"group":"group_a","show":true}
       Settings › Memory | chat | left, new tab, up
       Settings › Memory | app | left, new tab, up
       Settings › Memory | file | left, in place, up
-      Settings › Memory | web page | open {"replacing":"the tab up"}
+      Settings › Memory | web page | openOrFocus {"after":"tab_chat","behind":false,"from":{"reason":"link","tab":"tab_chat"},"group":"group_a","show":true}
       Settings › Skills | chat | left, new tab, up
       Settings › Skills | app | left, new tab, up
       Settings › Skills | file | left, in place, up
-      Settings › Skills | web page | open {"replacing":"the tab up"}
+      Settings › Skills | web page | openOrFocus {"after":"tab_chat","behind":false,"from":{"reason":"link","tab":"tab_chat"},"group":"group_a","show":true}
       Settings › Apps | chat | left, new tab, up
       Settings › Apps | app | left, new tab, up
       Settings › Apps | file | left, in place, up
-      Settings › Apps | web page | open {"replacing":"the tab up"}
+      Settings › Apps | web page | openOrFocus {"after":"tab_chat","behind":false,"from":{"reason":"link","tab":"tab_chat"},"group":"group_a","show":true}
       "
     `);
   });

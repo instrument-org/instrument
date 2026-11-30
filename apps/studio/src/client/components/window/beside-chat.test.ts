@@ -652,7 +652,7 @@ describe("where a plain click on each surface opens", () => {
     );
     expect(`\n${table.join("\n")}\n`).toMatchInlineSnapshot(`
       "
-      builtIn | chat: here, inApp: here, web: here
+      builtIn | chat: here, inApp: here, web: newTab
       chat | chat: across, inApp: across, web: across
       editor | chat: here, inApp: here, web: here
       file | chat: here, inApp: here, web: here

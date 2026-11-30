@@ -1,6 +1,6 @@
 # Radix upgrade, and whether to move to Base UI
 
-Status: open. Phase 0 landed (`fa27ad0e2` took the July 2026 Radix releases, `894c2cdd6` the 2026-10-05 ones); phases 1 to 4 not started, no Base UI (checked 2026-10-29). Phases 1+ are optional and should only start when `components/ui/` is otherwise quiet, because every step rewrites shared wrappers that large UI work touches.
+Status: open. Phase 0 landed (`fa27ad0e2` took the July 2026 Radix releases, `894c2cdd6` the 2026-10-05 ones, `a00b6fa98` the 2026-10-12 ones); phases 1 to 4 not started, no Base UI (checked 2026-11-30, see [the state of the field](#the-field-on-2026-11-30)). Phase 1 waits on Base UI releasing its fix for popups under CSS zoom. Phases 1+ are optional and should only start when `components/ui/` is otherwise quiet, because every step rewrites shared wrappers that large UI work touches.
 
 ## The question
 
@@ -16,6 +16,27 @@ Verified July 2026. Version claims here go stale fast; re-check before acting on
 
 **shadcn supports both.** Base UI is the default for new projects; Radix stays supported via `shadcn init -b radix`, and every component ships for both bases. Upstream's own statement is that they are not migrating their production app and that switching component libraries is the worst thing to do to a working product. A migration skill exists (`npx skills add shadcn/ui`, then ask an agent to migrate one component at a time); it carries the full rename/prop/behavior mapping and works progressively with both libraries installed.
 
+## The field on 2026-11-30
+
+Checked against GitHub and npm on that date. Like the section above, these go stale fast.
+
+**Radix has one maintainer who works in bursts.** One WorkOS engineer merged all 149 pull requests of the preceding 12 months. Since January 2025 the main branch has gone 36 to 106 days without a commit seven times; the gap that began 2026-10-14 is of that kind. Nothing from Radix or WorkOS says anything about its status. 147 issues and 164 pull requests were open, with no maintainer reply to any opened after 2026-10-14. The 2026-10-12 releases are mostly a types change (optional props accept an explicit `undefined`). The fixes with more reach (outside click deferred, pointer transfer to a flipped submenu, IME keydowns, an `aria-hidden` fork) exist only as 2026-10-14 release candidates, pinned to exact versions, which cmdk's range does not accept without an override. They matched the released line on every reading of the overlay probe below; nothing of ours is known to need them.
+
+**Base UI is the best staffed, and has an open bug on our zoom.** Ten or more people merge, most of them at MUI. [mui/base-ui#6252](https://github.com/mui/base-ui/issues/6252) reports popups landing in the wrong place when an ancestor sets CSS `zoom`, which is how this app scales (see [responsive-layout.md](../architecture/responsive-layout.md)); its fix was an open pull request. 1.9.0 (2026-10-09) was the last release, and main held an unreleased rewrite of how every popup opens, closes and is positioned. Phase 1 tests exactly that code, so it waits for a release that carries both. Published migrations from Radix ran 134 to 604 files, and each found behavior changes only by using the app (a disabled context-menu trigger that made its content unclickable, radio menu items that no longer close).
+
+**The rest of the field, each with its blocker for this app:**
+
+| Library | State | Blocker here |
+| --- | --- | --- |
+| UI SDK (`@ui-sdk/react`, from shadcn at Vercel Labs) | A beta begun 2026-10-26, one committer; behaviors for several frameworks, a `Command` component, popups in the browser top layer | Escape reaches only the last layer opened, with no way to raise another (vercel-labs/ui#1065), which is two layers side by side in a split |
+| Ark UI | Mature, two people merging; the most explicit focus controls; a published Radix migration (DXOS, 597 files) | Positions through Floating UI, whose zoom fix was unreleased; no copy-in wrappers for Tailwind |
+| React Aria Components | Five people merging at Adobe; an official shadcn base | Popover placement under CSS `zoom` open since 2024 (adobe/react-spectrum#6431); modals always trap focus; open bugs with a second window |
+| Ariakit | One maintainer, before 1.0 | No slider, switch, scroll area, progress, avatar, accordion or toggle |
+| Headless UI | No merges in 90 days | No tooltip, submenu, context menu or hover card |
+| Chromium's own primitives (Electron 44 is Chromium 152) | Popover API, anchor positioning, `closedby` dialogs, `interestfor` hover intent and `focusgroup` are shipped | Menu elements and combobox are behind flags; the top layer orders by show order and cannot paint over a `WebContentsView`. Keybase's desktop app moved onto the top layer and off it again a day later, keeping only anchor positioning |
+
+**How the Radix bumps were checked.** One scripted run on the documents fixture, old and new side by side, reading the keyboard's place and the open overlays after each step: a click in each side of a split, the command menu opened and closed from each side, a dropdown's arrow keys and outside press, a sidebar row's menu, the Project and History popovers, the Model list, the New project dialog's tab trap and focus return, the Theme select with typeahead, select and popover boxes at two zoom levels, and a press inside a page with a popover open. A hover tooltip never showed for a scripted hover on either version, so tooltips were not compared.
+
 ## Our exposure
 
 Counted 2026-10-02:
@@ -27,7 +48,7 @@ Counted 2026-10-02:
 - 11 files using `onOpenAutoFocus` / `onCloseAutoFocus` / `onFocusOutside` / `onInteractOutside` with `preventDefault`.
 - One non-modal overlay over the browser view ([browser-panel.tsx](../../apps/studio/src/client/components/window/browser-panel.tsx)).
 
-Not affected either way: sonner, react-resizable-panels. cmdk is affected indirectly: it depends on Radix internally and has not released since March 2025, so Radix stays installed until the command palette moves too.
+Not affected either way: sonner, react-resizable-panels. cmdk is affected indirectly: it depends on Radix internally (`react-dialog` among them) and has not released since March 2025, so Radix stays installed until its users move too. Those are the model picker, the provider picker, the project picker on a new chat and three debug pages, all through [command.tsx](../../apps/studio/src/client/components/ui/command.tsx). The command menu and the omnibar do not use it: each drives a listbox of its own.
 
 Our wrappers are heavily customized. Most diverge from the stock shadcn originals by roughly their own file length, so any golden-pair three-way merge conflicts as the rule, not the exception. The largest are sidebar (567 lines), context-menu (325), menubar (307), dropdown-menu (288), command (215), select (209).
 
@@ -69,7 +90,7 @@ The upstream skill drives this and writes a per-component report. Its structural
 
 ## Phase 4: retire cmdk
 
-The command palette is the last Radix holdout, through cmdk. Moving it onto Base UI Combobox is what actually removes Radix from the dependency tree, and it is a rewrite of [command.tsx](../../apps/studio/src/client/components/ui/command.tsx) plus its call sites, not a mapping exercise. Worth doing on its own merits given cmdk's release cadence, but it is a separate piece of work.
+cmdk is the last thing that would keep Radix installed, through its own `react-dialog`. It serves three pickers and three debug pages (see [Our exposure](#our-exposure)), so retiring it is a rewrite of [command.tsx](../../apps/studio/src/client/components/ui/command.tsx) and those call sites. It does not depend on the other phases: the pickers can move onto a listbox the app already has the makings of, or onto Base UI Combobox. Teams that replaced cmdk report rebuilding what it did implicitly (its ranking, its key bindings), which the model picker already does for itself with `shouldFilter={false}`.
 
 ## What changes at call sites
 

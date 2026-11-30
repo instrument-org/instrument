@@ -18,7 +18,7 @@ import {
 } from "./tab-model";
 import { matchScreen, showsSame } from "./window-href";
 
-/** What a tab shows, as the rule for where its links open reads it. */
+/** What a tab shows, as the rule for where a click in it opens reads it. */
 export type PageType =
   | "builtIn"
   | "chat"
@@ -28,18 +28,48 @@ export type PageType =
   | "website";
 
 /**
- * Which page types open what is clicked in them beside them
- * (`besidePlacementOf`), rather than in a new tab right after them in the
- * same side, as a browser does. Only a chat for now.
+ * Where a plain click opens what it names (`CLICK_PLACES`): across from the
+ * tab it was clicked in, the other side made where the group has one
+ * (`openBesideChat`); a new tab right after that tab, in front; or in place,
+ * where the window puts an open from the tab up (`pagePlacementOf`,
+ * `screenPlacementOf`, and `chatPlacementOf`, which gives a chat a tab of
+ * its own right after the tab up unless that is a blank New Tab).
  */
-export const OPENS_BESIDE = {
-  builtIn: false,
-  chat: true,
-  file: false,
-  folder: false,
-  newTab: false,
-  website: false,
-} as const satisfies Record<PageType, boolean>;
+export type ClickPlace = "across" | "here" | "newTab";
+
+/** What a plain click opens, as `CLICK_PLACES` tells them apart: a chat, a website, or anything else. */
+export type ClickOpens = "chat" | "inApp" | "web";
+
+/** What a plain click is on: a tab by what it shows, or the Markdown editor in one. */
+export type ClickSurface = "editor" | PageType;
+
+/**
+ * Where a plain click on each surface opens each kind of thing: the one
+ * table every plain click is placed by (`clickPlaceOf`). A chat keeps
+ * itself in view; everything else opens in place.
+ */
+export const CLICK_PLACES = {
+  builtIn: { chat: "here", inApp: "here", web: "here" },
+  chat: { chat: "across", inApp: "across", web: "across" },
+  editor: { chat: "here", inApp: "here", web: "here" },
+  file: { chat: "here", inApp: "here", web: "here" },
+  folder: { chat: "here", inApp: "here", web: "here" },
+  newTab: { chat: "here", inApp: "here", web: "here" },
+  website: { chat: "here", inApp: "here", web: "here" },
+} as const satisfies Record<ClickSurface, Record<ClickOpens, ClickPlace>>;
+
+/** Where a plain click on `surface` opens what it names (`CLICK_PLACES`). */
+export function clickPlaceOf(
+  surface: ClickSurface,
+  opens: ClickOpens,
+): ClickPlace {
+  return CLICK_PLACES[surface][opens];
+}
+
+/** What an address of the app's own opens, as `CLICK_PLACES` reads it. */
+export function clickOpensOf(href: string): ClickOpens {
+  return matchScreen(href).kind === "chat" ? "chat" : "inApp";
+}
 
 /** What a tab shows (`PageType`). */
 export function pageTypeOf(tab: WindowTab): PageType {
@@ -55,11 +85,6 @@ export function pageTypeOf(tab: WindowTab): PageType {
   }
   const screen = matchScreen(tab.href);
   return screen.kind === "inbox" ? "newTab" : "builtIn";
-}
-
-/** Whether what is clicked in a tab opens beside it (`OPENS_BESIDE`). */
-export function opensBeside(tab: WindowTab): boolean {
-  return OPENS_BESIDE[pageTypeOf(tab)];
 }
 
 /**

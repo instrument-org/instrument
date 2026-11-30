@@ -214,6 +214,23 @@ export function gestureOf(options: OpenOptions): ChatGesture {
     : "click";
 }
 
+/**
+ * Whether an open is a plain click on something a tab shows: one asking for
+ * no place of its own (a tab, a window, a menu's place, a group, the tab up
+ * whatever it is), which the rule for plain clicks places (`clickPlaceOf`).
+ */
+export function isPlainClick(options: OpenOptions): boolean {
+  return (
+    !options.newTab &&
+    !options.newWindow &&
+    options.into === undefined &&
+    options.behind !== true &&
+    options.group === undefined &&
+    options.here !== true &&
+    options.ownTab !== true
+  );
+}
+
 /** Where a chat opened from inside the window goes (`chatPlacementOf`). */
 export type ChatPlacement =
   /** From the chat it was clicked in (`openBesideChat`). */

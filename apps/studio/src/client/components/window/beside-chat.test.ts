@@ -7,10 +7,9 @@ import {
   agentPlacementOf,
   type BesideAsk,
   type ChatGesture,
+  CLICK_PLACES,
   handOverBesideChat,
-  OPENS_BESIDE,
   openBesideChat,
-  opensBeside,
   pageTypeOf,
   previousOpenedIn,
 } from "./beside-chat";
@@ -643,13 +642,25 @@ describe("a draft asked from an app's page", () => {
   });
 });
 
-describe("which pages open beside them", () => {
-  it("is only a chat for now", () => {
-    expect(
-      Object.entries(OPENS_BESIDE)
-        .filter(([, on]) => on)
-        .map(([type]) => type),
-    ).toEqual(["chat"]);
+describe("where a plain click on each surface opens", () => {
+  it("is one table over what is clicked on and what it opens", () => {
+    const table = Object.entries(CLICK_PLACES).map(
+      ([surface, places]) =>
+        `${surface} | ${Object.entries(places)
+          .map(([opens, place]) => `${opens}: ${place}`)
+          .join(", ")}`,
+    );
+    expect(`\n${table.join("\n")}\n`).toMatchInlineSnapshot(`
+      "
+      builtIn | chat: here, inApp: here, web: here
+      chat | chat: across, inApp: across, web: across
+      editor | chat: here, inApp: here, web: here
+      file | chat: here, inApp: here, web: here
+      folder | chat: here, inApp: here, web: here
+      newTab | chat: here, inApp: here, web: here
+      website | chat: here, inApp: here, web: here
+      "
+    `);
   });
 
   it.each<[string, WindowTab, string]>([
@@ -672,7 +683,6 @@ describe("which pages open beside them", () => {
     ["a built-in page", screenAt("/settings"), "builtIn"],
   ])("reads %s", (_label, tab, type) => {
     expect(pageTypeOf(tab)).toBe(type);
-    expect(opensBeside(tab)).toBe(type === "chat");
   });
 });
 

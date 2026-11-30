@@ -687,13 +687,10 @@ export function useOpeners({
       sayNoChat();
       return;
     }
-    // What a chat opened lands where the person's gesture there says
-    // (`openBesideChat`).
-    if (
-      place !== undefined &&
-      isGroupScreenHref(href) &&
-      screen.kind !== "app"
-    ) {
+    // What a chat opened, an app included, lands where the person's gesture
+    // there says (`openBesideChat`), and a plain click elsewhere where the
+    // tab it was clicked in says (`placeOf`).
+    if (place !== undefined && isGroupScreenHref(href)) {
       if (options.show) {
         bringUp(place.group);
       }

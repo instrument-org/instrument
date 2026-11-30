@@ -2063,7 +2063,7 @@ describe("where a plain click on each surface opens", () => {
     expect(`\n${table.join("\n")}\n`).toMatchInlineSnapshot(`
       "
       chat | chat | right, new tab, up
-      chat | app | left, new tab, up
+      chat | app | right, new tab, up
       chat | file | right, new tab, up
       chat | web page | openBeside {"chatTab":"tab_chat","gesture":"click"}
       file | chat | left, new tab, up

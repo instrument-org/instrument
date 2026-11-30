@@ -11,6 +11,7 @@ import {
 import { workspaceLayout } from "./workspace-layout";
 import { SKILLS_FOLDER_NAME } from "../constants";
 import { type ChatId } from "../schemas/chat-id";
+import { WINDOW_ID } from "../schemas/window-id";
 import { chatFor } from "../test/helpers/chat-record";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import {
@@ -193,6 +194,25 @@ describe("resolveWorkspaceFilePath", () => {
     });
 
     expect(resolved).toBe(skillFile);
+  });
+
+  // What a window's link to a file opens, where no chat is in view.
+  it("resolves a workspace file for the window, which no chat is", async () => {
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      outputDir: AbsolutePathSchema.parse(root),
+      rootDir: WorkspaceDirSchema.parse(root),
+    });
+    const notes = path.join(root, "Notes", "plan.md");
+    await fs.mkdir(path.dirname(notes), { recursive: true });
+    await fs.writeFile(notes, "# Plan");
+
+    const resolved = await resolveWorkspaceFilePaths({
+      chatId: WINDOW_ID,
+      filePaths: [shellPath(notes)],
+    });
+
+    expect(Object.fromEntries(resolved)).toEqual({ [shellPath(notes)]: notes });
   });
 
   it("reads a relative path the work folder lacks from the workspace's top level, after the work folder", async () => {

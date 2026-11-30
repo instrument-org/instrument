@@ -1,16 +1,6 @@
 import { FolderRow } from "@/client/components/folder-row";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { SkillList } from "@/client/components/skills/skill-list";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/client/components/ui/alert-dialog";
 import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenu,
@@ -31,7 +21,7 @@ import { APP_NAME } from "@instrument-org/shared";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useContext, useState } from "react";
+import { useContext } from "react";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
 import { skillMentionToken } from "@instrument-org/shared/skill-mention";
 import { toast } from "@/client/lib/toast";
@@ -286,7 +276,6 @@ function fixSkillAsk(skill: BrokenSkill) {
 function SkillMenu({ skill }: { skill: Skill }) {
   const queryClient = useQueryClient();
   const trash = useMutation(rpcClient.files.trash.mutationOptions());
-  const [isConfirming, setConfirming] = useState(false);
   const trashName = osConventions().trash;
 
   const putBack = async (journalId: string) => {
@@ -299,7 +288,7 @@ function SkillMenu({ skill }: { skill: Skill }) {
     await refreshSkills(queryClient);
   };
 
-  const confirmTrash = async () => {
+  const moveToTrash = async () => {
     let journalId: string | null;
     try {
       ({ journalId } = await trash.mutateAsync({ path: skill.path }));
@@ -310,7 +299,6 @@ function SkillMenu({ skill }: { skill: Skill }) {
       });
       return;
     }
-    setConfirming(false);
     toastWithUndo(
       `Moved “${skill.title}” to the ${trashName}`,
       journalId === null
@@ -325,63 +313,34 @@ function SkillMenu({ skill }: { skill: Skill }) {
   };
 
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button size="icon-sm" variant="ghost">
-            <DotsThreeIcon className="size-4" weight="bold" />
-            <span className="sr-only">{`More for ${skill.title}`}</span>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onSelect={() => {
-              void showInFolder(skill.path, { kind: "folder" });
-            }}
-          >
-            <ShowInFolderIcon className="size-4" kind="folder" />
-            <span>{showInFolderLabel()}</span>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onSelect={() => {
-              setConfirming(true);
-            }}
-            variant="destructive"
-          >
-            <TrashIcon className="size-4" />
-            <span>{`Move to ${trashName}…`}</span>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <AlertDialog onOpenChange={setConfirming} open={isConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{`Move “${skill.title}” to the ${trashName}?`}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {`Chats stop using it. You can put it back from the ${trashName}.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={trash.isPending}>
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={trash.isPending}
-              onClick={(event) => {
-                // Held open until the move lands, so a failure is said
-                // over the dialog it came from.
-                event.preventDefault();
-                void confirmTrash();
-              }}
-              variant="destructive"
-            >
-              {`Move to ${trashName}`}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="icon-sm" variant="ghost">
+          <DotsThreeIcon className="size-4" weight="bold" />
+          <span className="sr-only">{`More for ${skill.title}`}</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem
+          onSelect={() => {
+            void showInFolder(skill.path, { kind: "folder" });
+          }}
+        >
+          <ShowInFolderIcon className="size-4" kind="folder" />
+          <span>{showInFolderLabel()}</span>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={() => {
+            void moveToTrash();
+          }}
+          variant="destructive"
+        >
+          <TrashIcon className="size-4" />
+          <span>{`Move to ${trashName}`}</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

@@ -85,7 +85,7 @@ export function CodeFileEditor({
   if (initial.error || !initial.data) {
     return (
       <div className="p-8 text-sm text-destructive">
-        {initial.error?.message ?? "Could not read the file"}
+        {initial.error?.message ?? "Couldn't read the file"}
       </div>
     );
   }

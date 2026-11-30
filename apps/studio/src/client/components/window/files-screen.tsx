@@ -809,7 +809,7 @@ export function FilesScreen({
       return;
     }
     toast.error(
-      `Can’t find that version of “${segmentsOf(file).at(-1) ?? file}”`,
+      `Couldn’t find that version of “${segmentsOf(file).at(-1) ?? file}”`,
     );
     showFile(file, { replace: true });
   });

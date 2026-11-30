@@ -105,7 +105,7 @@ describe("CatalogTile", () => {
     ["a connected one as signed in", ["connected"], "Signed in"],
     // A first run set Figma up, its test failed at once, and the tile still
     // read as connected.
-    ["a failed one as not connected", ["failed"], "Could not connect"],
+    ["a failed one as not connected", ["failed"], "Couldn't connect"],
     ["several by how many", ["connected", "failed"], "2 accounts"],
     // Set up on another computer, whose sign-in stays there.
     [

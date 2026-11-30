@@ -210,7 +210,7 @@ function FileTextError({ error }: { error: unknown }) {
   return (
     <div className="flex size-full items-center justify-center p-8">
       <Alert className="max-w-2xl" variant="destructive">
-        <AlertTitle>Failed to load file</AlertTitle>
+        <AlertTitle>Couldn't open the file</AlertTitle>
         <AlertDescription>
           <DeveloperCause cause={error} />
         </AlertDescription>

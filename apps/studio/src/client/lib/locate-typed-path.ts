@@ -62,7 +62,7 @@ export function missedPathNotice(missed: MissedPath, written: string) {
     (missed.code === "UNKNOWN" && missed.path.startsWith("\\\\")
       ? "The network share it’s on isn’t answering."
       : undefined);
-  return `Can’t open ${shown}.${why ? ` ${why}` : ""}`;
+  return `Couldn’t open ${shown}.${why ? ` ${why}` : ""}`;
 }
 
 /** The failures a person can do something about, said the way they would say them. */

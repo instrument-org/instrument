@@ -1743,10 +1743,10 @@ function WindowShell({
       // opens in no version.
       linkNotOpened: (unknownNoun) => {
         if (!unknownNoun || !isUpdateOnItsWay(updateStatus)) {
-          toast.error("Can’t open this link");
+          toast.error("Couldn't open this link");
           return;
         }
-        toast.error("Can’t open this link", {
+        toast.error("Couldn't open this link", {
           action: {
             label: "Check for updates",
             onClick: () => {

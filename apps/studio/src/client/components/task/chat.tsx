@@ -1345,7 +1345,7 @@ export function ChatConversation({
                     <Alert className="mt-4" variant="warning">
                       <AlertDescription className="flex flex-col gap-4">
                         <div className="font-semibold">
-                          Failed to load messages
+                          Couldn't load the messages
                         </div>
                         <DeveloperCause cause={messageError} />
                         <div className="flex gap-2">

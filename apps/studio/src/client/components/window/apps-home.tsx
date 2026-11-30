@@ -1031,7 +1031,7 @@ export function waitingLine(
       // the app's page, where there is room to read them and something to
       // press. A mark says which app is the problem; that is the whole of
       // its job.
-      return "Could not connect";
+      return "Couldn't connect";
     }
     case "needs-approval": {
       return "Needs your go-ahead";

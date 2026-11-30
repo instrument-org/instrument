@@ -111,7 +111,7 @@ export function ProviderConfigListItem({
                   ? "Loading credits..."
                   : openRouterCredits?.credits
                     ? `$${formatCredits(openRouterCredits.credits.remaining)} remaining`
-                    : "Unable to load credits"}
+                    : "Couldn't load credits"}
               </p>
             )}
           </div>

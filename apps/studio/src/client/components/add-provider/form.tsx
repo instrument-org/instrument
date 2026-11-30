@@ -265,7 +265,7 @@ export function AddProviderForm({
             } else {
               dispatch({
                 allowBypass: false,
-                message: "Failed to validate provider",
+                message: "Couldn't check the provider",
                 type: "SET_ERROR",
                 validationFailed: true,
               });

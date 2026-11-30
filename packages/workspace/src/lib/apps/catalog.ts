@@ -42,9 +42,10 @@ const AppCatalogEntrySchema = z.object({
   /** Other names a person calls the product by: "jira" for Atlassian, "excel" for OneDrive. */
   aliases: z.array(z.string()).optional(),
   /**
-   * What connecting the service gets the person, as the words that finish
-   * "Connect <name> to": "track orders, start returns and browse your lists".
-   * The banner over the service's site says it.
+   * What connecting the service lets the app do for the person, as the words
+   * that finish "Connect <name> so Instrument can": "track your orders, start
+   * returns and find past purchases". The banner over the service's site
+   * says it.
    */
   benefit: z.string().optional(),
   category: z.literal(APP_CATEGORY_IDS),

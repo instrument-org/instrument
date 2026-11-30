@@ -62,7 +62,7 @@ vi.mock("@/client/rpc/client", () => {
 });
 
 const COSTCO = {
-  benefit: "check orders, find receipts and see your renewal date",
+  benefit: "check your orders and find receipts",
   host: "www.costco.com",
   name: "Costco",
   signInKind: "web",
@@ -87,12 +87,12 @@ describe("ConnectBanner", () => {
     mocks.markWebSignedIn.mockResolvedValue(undefined);
   });
 
-  it("says what connecting the service gets the person", async () => {
+  it("says what connecting the service lets the app do", async () => {
     mocks.connectBannerAt.mockResolvedValue(COSTCO);
     banner("https://www.costco.com/");
     expect(
       await screen.findByText(
-        "Connect Costco to check orders, find receipts and see your renewal date",
+        "Connect Costco so Instrument can check your orders and find receipts",
       ),
     ).toBeTruthy();
   });

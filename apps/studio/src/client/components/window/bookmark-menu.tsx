@@ -168,7 +168,7 @@ export function BookmarkContextMenu({
             }}
           >
             <CopyIcon className="size-4" />
-            <span>Copy Address</span>
+            <span>Copy Link</span>
           </ContextMenuItem>
           <MoveToItems bookmark={bookmark} />
           <ContextMenuSeparator />

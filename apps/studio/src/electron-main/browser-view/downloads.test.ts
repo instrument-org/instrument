@@ -15,6 +15,7 @@ import { clearDownloads, listDownloads } from "./download-list";
 import {
   applyDownloadBehavior,
   captureDownloadWillBeginGuid,
+  downloadFromPage,
   holdsDownloadEvent,
   retryDownloadFrom,
   routeGuestDownloads,
@@ -556,6 +557,67 @@ describe("routeGuestDownloads", () => {
         path.join(home.downloads, "cat.jpg"),
       );
     });
+  });
+
+  describe("a link the person picked Download Linked File for", () => {
+    it("lands in their Downloads folder, even with the agent's folder set", () => {
+      const entries = new Map<BrowserTargetId, BrowserEntry>();
+      const entry = makeEntry();
+      entry.authorizedDownloadPath = "/tmp/dl";
+      entries.set(TARGET_ID, entry);
+      const { session, trigger } = makeSession();
+      routeGuestDownloads(session, lookupIn(entries));
+      const url = "https://example.com/report.pdf";
+      const guest = { downloadURL: vi.fn(), id: ++webContentsCounter };
+      entry.webContents = guest as unknown as WebContents;
+
+      downloadFromPage(entry.webContents, url);
+      const item = makeFakeItem({ url });
+      trigger(item, entry);
+
+      expect(guest.downloadURL).toHaveBeenCalledWith(url);
+      expect(item.setSavePath).toHaveBeenCalledWith(
+        path.join(home.downloads, "report.pdf"),
+      );
+      expect(entry.authorizedDownloadPath).toBe("/tmp/dl");
+    });
+  });
+
+  // A popup that stays a window of its own has no tab's entry, so any other
+  // download from it is canceled.
+  describe("a download a popup window's menu asked for", () => {
+    it.each([
+      ["Save Image As…", saveAsFromPage, "asks"],
+      ["Download Linked File As…", saveAsFromPage, "asks"],
+      ["Download Linked File", downloadFromPage, "saves"],
+    ] as const)(
+      "is the person's from %s, and %s where it goes",
+      (_row, ask, does) => {
+        const entries = new Map<BrowserTargetId, BrowserEntry>();
+        const popup = makeEntry(browserTargetOf(StoreId.newTabId()));
+        const { session, trigger } = makeSession();
+        routeGuestDownloads(session, lookupIn(entries));
+        const url = "https://example.com/report.pdf";
+        const guest = { downloadURL: vi.fn(), id: ++webContentsCounter };
+        popup.webContents = guest as unknown as WebContents;
+
+        ask(popup.webContents, url);
+        const item = makeFakeItem({ url });
+        trigger(item, popup);
+
+        expect(item.cancel).not.toHaveBeenCalled();
+        if (does === "asks") {
+          expect(item.setSavePath).not.toHaveBeenCalled();
+          expect(item.setSaveDialogOptions).toHaveBeenCalledWith({
+            defaultPath: "report.pdf",
+          });
+        } else {
+          expect(item.setSavePath).toHaveBeenCalledWith(
+            path.join(home.downloads, "report.pdf"),
+          );
+        }
+      },
+    );
   });
 
   it("routes a download by the guest that started it when several share the session", () => {

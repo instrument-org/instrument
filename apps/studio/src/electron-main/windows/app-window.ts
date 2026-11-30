@@ -1372,11 +1372,8 @@ function createAppWindow(
 
   createContextMenu({
     browserWindow: window,
-    onOpenLink: (options) => {
-      publisher.publish("window.open-menu-link", {
-        ...options,
-        webContentsId,
-      });
+    onLinkRow: (row) => {
+      publisher.publish("window.open-menu-link", { id: row, webContentsId });
     },
   });
 

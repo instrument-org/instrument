@@ -4,6 +4,7 @@ import { type AppWindowAsk } from "@/electron-main/windows/app-window-asks";
 import { type AppCommand } from "@/shared/app-command";
 import { type PopupEvent, type PopupState } from "@/shared/browser";
 import { type ConnectProvider } from "@/shared/connect-outcome";
+import { type LinkMenuRowId } from "@/shared/link-menu";
 import { type PageKey } from "@/shared/page-key";
 import {
   type GroupTabLanding,
@@ -91,6 +92,8 @@ interface PublisherEvents {
     background: boolean;
     /** A popup an agent's click opened, whose tab is linked to nothing and never makes a group. */
     byAgent?: boolean;
+    /** With `asBookmark`, an app link's Open Link from the page's menu: in the page's own tab. */
+    here?: boolean;
     /** A place the page's menu picked: the other side of the page's tab group, a new tab group, or a new window. */
     into?: "group" | "split" | "window";
     /** A Shift-click, whose tab opens in front like any other not opened behind. */
@@ -119,8 +122,8 @@ interface PublisherEvents {
   // A person pressed Take over on the agent's overlay over a popup, which
   // the window takes the page over for as it does for any tab.
   "browser.popup-take-over": { targetId: BrowserTargetId };
-  // A link a person kept from a page's menu (Bookmark Link), named by its
-  // text; the window keeps it and says so.
+  // A link a person asked a page's menu to keep (Add Link to Bookmarks…),
+  // named by its text; the window opens the bookmark editor on it.
   "browser.bookmark-link": {
     targetId: BrowserTargetId;
     title: string;
@@ -200,10 +203,10 @@ interface PublisherEvents {
   };
   // A window came to the front, or one closed, which names none.
   "window.focus-changed": { webContentsId: null | number };
-  // A link under the pointer in text being edited, which the window's native
-  // menu offers to open: the page that drew it opens it, in place or in a tab
-  // of the window's own.
-  "window.open-menu-link": { newTab: boolean; webContentsId: number };
+  // A row picked from the window's native menu over a link in text being
+  // edited, by its id: the page that drew the link offered the rows, and
+  // does what the picked one says.
+  "window.open-menu-link": { id: LinkMenuRowId; webContentsId: number };
   "window.state-changed": null;
 }
 

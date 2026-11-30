@@ -701,6 +701,20 @@ function createBrowserViewManager(): BrowserViewManager {
       bookmark: (url, title) => {
         publisher.publish("browser.bookmark-link", { targetId, title, url });
       },
+      // Opened as a bookmark of the same address opens.
+      openApp: (url, place) => {
+        publisher.publish("browser.open-in-new-tab", {
+          asBookmark: true,
+          background: false,
+          ...(place === "tab"
+            ? {}
+            : place === "here"
+              ? { here: true }
+              : { into: place }),
+          targetId,
+          url,
+        });
+      },
       openIn: (url, place) => {
         publisher.publish("browser.open-in-new-tab", {
           background: false,

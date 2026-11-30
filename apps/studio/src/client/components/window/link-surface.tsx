@@ -1,4 +1,5 @@
 import {
+  destinationsOf,
   type OpenDestination,
   openClickGestures,
   useBookmarkRow,
@@ -8,6 +9,7 @@ import {
 } from "@/client/hooks/use-open-target";
 import { fileAddressOf } from "@/client/bookmarks/address";
 import { fileHref, folderHref } from "@/shared/computer-href";
+import { linkMenuRows } from "@/shared/link-menu";
 import { type ReactNode, useContext } from "react";
 import { toast } from "@/client/lib/toast";
 
@@ -25,12 +27,13 @@ type LinkedFile = Extract<LinkTarget, { kind: "file" }>;
  * answered for itself (a link in a Markdown file's editor, one in rendered
  * HTML) opens where the surface opens things rather than leaving the window
  * for the OS browser. A click opens in place, a middle, Cmd- or Shift-click
- * opens a tab of the window's own (`openClickGestures`), and a right click offers the list, the OS browser
- * one row of it.
+ * opens a tab of the window's own (`openClickGestures`), and a right click
+ * offers the link's rows from the list every link menu reads
+ * (`linkMenuRows`).
  *
- * Inside text being edited a plain click places the caret, and the editor's
- * own menu is the one a right click raises there; only the new-tab gestures
- * are taken.
+ * Inside text being edited a plain click places the caret, and the window's
+ * native menu is the one a right click raises there, with the same rows
+ * ahead of the editor's own; only the new-tab gestures are taken.
  *
  * `base` is the folder of the document the links are written in, for the
  * relative ones; `openFile` is where a file goes, for a surface with a place
@@ -63,57 +66,95 @@ export function LinkSurface({
       options,
     );
   };
-  const fileDestinations = (file: LinkedFile): OpenDestination[] => [
-    {
-      id: "open",
-      label: "Open",
-      run: () => {
-        showFile(file);
-      },
-    },
-    ...placesOf((options) => {
-      showFile(file, options);
-    }),
-    bookmarkRow(async () => ({
-      title: segmentsOf(file.path).at(-1) ?? file.path,
-      url: fileAddressOf(file.path, { isFolder: file.isFolder }),
-    })),
-    {
-      id: "copy",
-      label: "Copy Path",
-      run: () => {
-        void navigator.clipboard
-          .writeText(file.path)
-          .catch((error: unknown) => {
-            toast.error("Couldn't copy the path", { cause: error });
-          });
-      },
-    },
-  ];
+  /** A link to a file's rows, a link's wording with the file's path to copy, named by the link's words. */
+  const fileDestinations = (
+    file: LinkedFile,
+    named: string | undefined,
+  ): OpenDestination[] =>
+    destinationsOf(
+      linkMenuRows(
+        "file",
+        {
+          bookmarks: true,
+          copiesPath: true,
+          downloads: false,
+          hasSplits: true,
+          hasTabs: true,
+          opensHere: true,
+          opensOutside: false,
+        },
+        { noun: "link" },
+      ),
+      Object.fromEntries(
+        [
+          {
+            id: "open" as const,
+            run: () => {
+              showFile(file);
+            },
+          },
+          ...placesOf(
+            (options) => {
+              showFile(file, options);
+            },
+            { isLink: true },
+          ),
+          bookmarkRow(
+            async () => ({
+              title: named ?? segmentsOf(file.path).at(-1) ?? file.path,
+              url: fileAddressOf(file.path, { isFolder: file.isFolder }),
+            }),
+            { isLink: true },
+          ),
+          {
+            id: "copy" as const,
+            run: () => {
+              void navigator.clipboard
+                .writeText(file.path)
+                .catch((error: unknown) => {
+                  toast.error("Couldn't copy the path", { cause: error });
+                });
+            },
+          },
+        ].map((row) => [row.id, row]),
+      ),
+    );
 
-  const follow = (
-    target: LinkTarget,
-    gesture: Gesture,
-    at?: Pick<React.MouseEvent, "clientX" | "clientY">,
-  ) => {
+  /** The link's rows, named by its words, as its menu offers them. */
+  const rowsOf = (target: LinkTarget, named: string | undefined) => {
+    if (target.kind === "none" || target.kind === "stay") {
+      return [];
+    }
+    if (target.kind === "file") {
+      return fileDestinations(target, named);
+    }
+    // With Open Link first, as a page's own menu has it: a click here
+    // opens in place.
+    return gesturesFor(
+      target.kind === "page"
+        ? { kind: "page", url: target.url }
+        : { href: target.href, kind: "screen" },
+      {
+        addReferral: false,
+        isLink: true,
+        ...(named === undefined ? {} : { title: named }),
+      },
+    ).destinations;
+  };
+
+  const follow = (target: LinkTarget, gesture: Gesture) => {
     if (target.kind === "none" || target.kind === "stay") {
       return;
     }
     if (target.kind === "file") {
-      if (gesture === "menu") {
-        if (at) {
-          showOpenMenu(at, fileDestinations(target));
-        }
-      } else {
-        showFile(
-          target,
-          gesture === "inFront"
-            ? { newTab: true }
-            : gesture === "newTab"
-              ? { behind: true, newTab: true }
-              : undefined,
-        );
-      }
+      showFile(
+        target,
+        gesture === "inFront"
+          ? { newTab: true }
+          : gesture === "newTab"
+            ? { behind: true, newTab: true }
+            : undefined,
+      );
       return;
     }
     const gestures = gesturesFor(
@@ -122,14 +163,6 @@ export function LinkSurface({
         : { href: target.href, kind: "screen" },
       { addReferral: false, isLink: true },
     );
-    if (gesture === "menu") {
-      // With Open Link first, as a page's own menu has it: a click here
-      // opens in place.
-      if (at && gestures.destinations.length > 0) {
-        showOpenMenu(at, gestures.destinations);
-      }
-      return;
-    }
     (gesture === "inFront"
       ? gestures.inFront
       : gesture === "newTab"
@@ -155,26 +188,37 @@ export function LinkSurface({
       base === undefined ? {} : { base },
     );
     const isEditing = anchor.closest("[contenteditable=true]") !== null;
-    if (isEditing && gesture === "menu") {
-      // The editor's menu is the native one, which offers the link's rows
-      // and hands the pick back here.
-      setMenuLink(
-        target.kind === "stay" || target.kind === "none"
-          ? null
-          : ({ newTab }) => {
-              follow(target, newTab ? "newTab" : "open");
-            },
-      );
+    if (gesture === "menu") {
+      const rows = rowsOf(target, anchor.textContent?.trim() || undefined);
+      if (rows.length === 0) {
+        // Left to a surface around this one, which may know the folder a
+        // relative link is read against, or to the page.
+        return;
+      }
+      if (isEditing) {
+        // The editor's menu is the native one, which offers the link's rows
+        // and hands the pick back here.
+        setMenuLink(rows);
+      } else {
+        event.preventDefault();
+        showOpenMenu(event, rows);
+      }
       return;
     }
     if (isEditing && gesture !== "newTab" && gesture !== "inFront") {
       return;
     }
     if (target.kind === "stay") {
+      // A place in this document: a click goes there, and a new tab or
+      // window has nothing to open, so the browser's own is refused rather
+      // than opening the app's page in the system browser.
+      if (gesture !== "open") {
+        event.preventDefault();
+      }
       return;
     }
     event.preventDefault();
-    follow(target, gesture, event);
+    follow(target, gesture);
   };
 
   const clicksOf = (event: React.MouseEvent) =>

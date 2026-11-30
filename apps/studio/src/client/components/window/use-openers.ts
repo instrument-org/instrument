@@ -4,7 +4,6 @@ import {
   bookmarkListing,
   changeBookmarks,
   listedBookmark,
-  useAddBookmark,
 } from "@/client/bookmarks/actions";
 import { bookmarkChangesBetween } from "@/client/bookmarks/agent-changes";
 import {
@@ -12,6 +11,7 @@ import {
   openAddressBy,
 } from "@/client/bookmarks/open-address";
 import { bookmarksRead, bookmarksStateAtom } from "@/client/bookmarks/store";
+import { openAddBookmark } from "@/client/atoms/add-bookmark-modal";
 import { fileUrlOf } from "@/client/lib/file-url";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { takeKeyboardOnArrival } from "@/client/lib/page-keyboard";
@@ -1774,6 +1774,7 @@ export function useOpeners({
     asBookmark = false,
     background,
     byAgent = false,
+    here = false,
     into,
     isLoaded = false,
     tabId,
@@ -1783,6 +1784,7 @@ export function useOpeners({
     asBookmark?: boolean;
     background: boolean;
     byAgent?: boolean;
+    here?: boolean;
     into?: "group" | "split" | "window";
     isLoaded?: boolean;
     newWindow?: boolean;
@@ -1790,17 +1792,22 @@ export function useOpeners({
     targetId: string;
     url: string;
   }) => {
-    // An address an extension asked for that the app opens itself, as a
-    // bookmark of it opens in a tab of its own.
+    const asking = tabOfPage(targetId);
+    // An address the app opens itself, as a bookmark of it opens: in a tab
+    // of its own for an extension, and where a page's menu picked for a
+    // link into the app, its Open Link in the page's own tab.
     if (asBookmark) {
       openAddressBy(
         url,
-        askedOfBookmark({ behind: background, newTab: true }),
+        here
+          ? { here: true }
+          : into
+            ? { ...(asking === undefined ? {} : { from: asking.id }), into }
+            : askedOfBookmark({ behind: background, newTab: true }),
         { openPage, openScreen },
       );
       return;
     }
-    const asking = tabOfPage(targetId);
     // A place the page's menu picked, the split across from the page's tab.
     if (into) {
       openPage(url, {
@@ -1866,11 +1873,9 @@ export function useOpeners({
     }
   };
 
-  const addBookmark = useAddBookmark();
   // Each listener calls the latest of these, though it starts listening once.
   const latest = useSteadyCallbacks({
     actOnTab,
-    addBookmark,
     openFromPage,
     pageBecameDownload: windowTabs.pageBecameDownload,
     popupClosed: windowTabs.popupClosed,
@@ -1885,21 +1890,19 @@ export function useOpeners({
   }, [latest]);
   useEffect(() => {
     const controller = new AbortController();
-    // A link in text being edited, opened from the window's native menu.
+    // A row of a link in text being edited, picked from the window's native menu.
     void keepListening({
       signal: controller.signal,
       start: (signal) =>
         rpcClient.window.events.openMenuLink.call(undefined, { signal }),
       onEach: openMenuLink,
     });
-    // A link a person kept from a page's menu.
+    // A link a person asked a page's menu to keep, in the bookmark editor.
     void keepListening({
       signal: controller.signal,
       start: (signal) =>
         rpcClient.browser.events.bookmarkLink.call(undefined, { signal }),
-      onEach: ({ title, url }) => {
-        latest.addBookmark({ title, url });
-      },
+      onEach: openAddBookmark,
     });
     // A link a person asked a page for in a tab of its own.
     void keepListening({

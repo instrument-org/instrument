@@ -123,17 +123,17 @@ describe.each(BOOKMARKS)(
         place.run();
       }
       expect(places.map((place) => place.label)).toEqual([
-        "Open in Split",
         "Open in New Tab",
-        "Open in New Tab Group",
         "Open in New Window",
+        "Open in Split",
+        "Open in New Tab Group",
       ]);
       const sink = isPage ? "open page" : "open screen";
       expect(calls).toEqual([
-        [sink, lands, { into: "split" }],
         [sink, lands, { newTab: true }],
-        [sink, lands, { into: "group" }],
         [sink, lands, { into: "window" }],
+        [sink, lands, { into: "split" }],
+        [sink, lands, { into: "group" }],
       ]);
     });
   },

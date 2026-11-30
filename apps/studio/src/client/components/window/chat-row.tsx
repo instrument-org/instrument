@@ -3,9 +3,6 @@ import { hasReplyWaitingAtom } from "@/client/drafts/store";
 import { chatHref } from "@/client/components/window/window-href";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
-import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
-import { openInNewWindow } from "./app-tabs";
-import { NewTabIcon } from "@/client/components/icons/new-tab-icon";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import {
   ContextMenu,
@@ -14,7 +11,11 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
-import { openClickGestures } from "@/client/hooks/use-open-target";
+import {
+  openClickGestures,
+  useWindowPlaces,
+} from "@/client/hooks/use-open-target";
+import { PlaceItems } from "./place-items";
 import { withoutPathQuotes } from "@/client/lib/path-text";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { cn } from "@/client/lib/utils";
@@ -162,9 +163,9 @@ export function ChatRow({
 }) {
   const filed = projects.find((entry) => entry.id === chat.project);
   const appWindow = useWindow();
+  const placesOf = useWindowPlaces();
   // A Cmd-click or a middle click opens the chat in a tab of the window's
-  // own behind the one up, and the menu's row in front, where a plain click
-  // opens it beside the list.
+  // own behind the one up, where a plain click opens it beside the list.
   const openInNewTab = (behind: boolean) => {
     appWindow.openScreen(chatHref(chat.id), { behind, newTab: true });
   };
@@ -460,22 +461,12 @@ export function ChatRow({
         }}
       >
         <ContextMenuItem onSelect={onOpen}>Open</ContextMenuItem>
-        <ContextMenuItem
-          onSelect={() => {
-            openInNewTab(false);
-          }}
-        >
-          <NewTabIcon className="size-4" />
-          Open in New Tab
-        </ContextMenuItem>
-        <ContextMenuItem
-          onSelect={() => {
-            void openInNewWindow(chatHref(chat.id));
-          }}
-        >
-          <AppWindowIcon className="size-4" />
-          Open in New Window
-        </ContextMenuItem>
+        <PlaceItems
+          components={contextMenuComponents}
+          destinations={placesOf((options) => {
+            appWindow.openScreen(chatHref(chat.id), options);
+          })}
+        />
         <ContextMenuSeparator />
         {groups.marks.map(item)}
         <ContextMenuSeparator />

@@ -4,6 +4,7 @@ import {
   CAPTURE_EXCEPTION_CHANNEL,
   CODE_EDITOR_FOCUS_CHANNEL,
   LAUNCH_PAGE_PATH,
+  MENU_LINK_CHANNEL,
   RESOLVE_THEME_CHANNEL,
   SETUP_STATE_CHANNEL,
   START_FILE_DRAG_CHANNEL,
@@ -369,6 +370,11 @@ const api: Window["api"] = {
   // reads it as each key press arrives.
   codeEditorFocus: (focused) => {
     ipcRenderer.send(CODE_EDITOR_FOCUS_CHANNEL, focused);
+  },
+  // Sent, not invoked: the main process builds the menu as the right click
+  // arrives, and this goes out ahead of it on the same frame.
+  menuLinkRows: (rows) => {
+    ipcRenderer.send(MENU_LINK_CHANNEL, rows);
   },
   drafts: {
     apply: async (batch: DraftOpBatch) => {

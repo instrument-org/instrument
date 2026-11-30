@@ -20,7 +20,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 - A website's tab also has: Add to Bookmarks, Reload (⌘R / Ctrl+R), Copy URL
 - Right-click the row's empty space: New Tab (⌘T / Ctrl+T), Reopen Closed Tab (⇧⌘T / Ctrl+Shift+T); New Tab in Split (⌥⌘N / Alt+Shift+N), Join Sides, Close Split (⌥⌘W / Alt+Shift+W); New Window (⇧⌘N / Ctrl+Shift+N), Merge All Windows
 - Right-click the New tab button: <tabs and groups closed lately>; Show All History
-- Right-click a link in the app's own pages: Open in Default Browser, Open in Split, Open in New Tab, Open in New Tab Group, Open in New Window, Add to Bookmarks, Copy Link
+- Right-click a link in the app's own pages: Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, Open in Default Browser, Add to Bookmarks, Copy Link
 
 ## A website's tab
 
@@ -33,7 +33,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 - Left to right: Apps, Open an app, Chats, Open a recent chat, Files, Open Files at a place, <folder>, <bookmark>
 - Right-click the bar: New Folder…, Manage Bookmarks…; Show Bookmarks Bar
-- Right-click a bookmark: Open, Open in Split, Open in New Tab, Open in New Tab Group, Open in New Window; Edit…, Copy Address, Move To › [<folder>, All Bookmarks]; Delete; New Folder…, Manage Bookmarks…; Show Bookmarks Bar
+- Right-click a bookmark: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Edit…, Copy Link, Move To › [<folder>, All Bookmarks]; Delete; New Folder…, Manage Bookmarks…; Show Bookmarks Bar
 - Right-click a folder: Open All, Open All in New Window; Rename…, Delete; New Folder…, Manage Bookmarks…; Show Bookmarks Bar
 
 ## A chat
@@ -50,21 +50,21 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 ## Side panel
 
 - Top to bottom, a heading opening all of its list: Close Side Panel, Apps, Chats, Files, Bookmarks
-- Right-click an app in it: Open, Open in Split, Open in New Tab, Open in New Tab Group, Open in New Window; Manage
+- Right-click an app in it: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Manage
 
 ## Chats in the side panel
 
 - Top of the list: Search chats, View options, Drafts, Archived, All projects
 - View options, at the search's right: Three lines (Title, preview, project and files), Two lines (Title, then project or last reply), One line (Just the titles)
 - On a chat, pointing at it: Project, Archive, Mark as Unread, Bookmark
-- Right-click a chat: Open, Open in New Tab, Open in New Window; Mark as Unread, Bookmark; Rename, Project › [No project, <project>, New project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive; Delete Chat
+- Right-click a chat: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Mark as Unread, Bookmark; Rename, Project › [No project, <project>, New project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive; Delete Chat
 
 ## Files
 
 - Right-click a file: Open (⌘O / Enter), Open in Split, Open in New Tab, Open in New Tab Group, Open in New Window, Move to Recycle Bin (Del, Windows only); Open With (Mac only) › [<apps that open it>; Show in Finder]; Move to Trash (⌘⌫ / Del, Mac and Linux only); Rename (↩ / F2), Cut (Ctrl+X, Windows and Linux only), Copy (⌘C / Ctrl+C), Duplicate (⌘D), Preview (Space), Properties (Alt+Enter, Windows and Linux only), Info (⌘I, Mac only); Add to Bookmarks, Copy Path (⌥⌘C / Ctrl+Shift+C), Show in File Manager (Linux only), Show in File Explorer (Windows only)
 - A folder also has: Add to Favorites
 - Right-click the empty space: New Folder (⇧⌘N / Ctrl+Shift+N); Paste into “<folder>” (⌘V / Ctrl+V), Move into “<folder>” (⌥⌘V, Mac only)
-- Right-click a place in the sidebar or the address: Open, Open in Split, Open in New Tab, Open in New Tab Group, Open in New Window, Show in File Manager (Linux only), Show in File Explorer (Windows only); Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Copy Path; Remove from Favorites
+- Right-click a place in the sidebar or the address: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, Show in File Manager (Linux only), Show in File Explorer (Windows only); Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Copy Path; Remove from Favorites
 - Right-click a file in a chat: Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Save as…; Show in Files
 
 ## Apps

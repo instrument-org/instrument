@@ -1,3 +1,4 @@
+import { AddBookmarkModal } from "@/client/components/studio-modals/add-bookmark-modal";
 import { ClearBrowsingDataModal } from "@/client/components/studio-modals/clear-browsing-data-modal";
 import { ExtensionInstallModal } from "@/client/components/studio-modals/extension-install-modal";
 import { LoginModal } from "@/client/components/studio-modals/login-modal";
@@ -17,6 +18,7 @@ import { BuiltInPageOpener } from "@/client/components/window/built-in-pages";
 export function StudioModals() {
   return (
     <>
+      <AddBookmarkModal />
       <ClearBrowsingDataModal />
       <ExtensionInstallModal />
       <LoginModal />

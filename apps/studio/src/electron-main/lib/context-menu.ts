@@ -1,24 +1,75 @@
 import { isDeveloperMode } from "@/electron-main/stores/workspace/preferences";
-import { type BrowserWindow, type ContextMenuParams } from "electron";
+import { MENU_LINK_CHANNEL } from "@/shared/constants";
+import {
+  copiedLinkOf,
+  type LinkMenuRowId,
+  linkKindOf,
+  linkMenuRows,
+  type MenuLinkRow,
+} from "@/shared/link-menu";
+import {
+  type BrowserWindow,
+  clipboard,
+  type ContextMenuParams,
+  type MenuItemConstructorOptions,
+} from "electron";
 import contextMenu from "electron-context-menu";
 
 import { saveContextMenuMediaAs } from "./context-menu-download";
+import { withDefaultBrowserNamed } from "./default-browser";
+
+/** How long rows a page sent wait for the menu its right click raises; past it, a right click the page answered itself left them behind. */
+const LINK_ROWS_MS = 2000;
+
+/** A row as the page sent it, checked, since anything can arrive over IPC. */
+function isMenuLinkRow(value: unknown): value is MenuLinkRow {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (("separator" in value && value.separator === true) ||
+      ("id" in value &&
+        typeof value.id === "string" &&
+        "label" in value &&
+        typeof value.label === "string"))
+  );
+}
 
 export function createContextMenu({
   browserWindow,
-  onOpenLink,
+  onLinkRow,
 }: {
   browserWindow: BrowserWindow;
   /**
-   * Opens the link under the pointer where the page says, for a window that
-   * keeps links in the app. The menu raised over a link at all is the one
-   * over text being edited: everywhere else the page answers the right click
-   * with a menu of its own.
+   * Hands a picked row back to the page that offered it, for a window whose
+   * surfaces keep links in the app. The menu raised over a link at all is the
+   * one over text being edited, a Shift-right-click, or a link no surface
+   * answers for: everywhere else the page answers the right click with a menu
+   * of its own.
    */
-  onOpenLink?: (options: { newTab: boolean }) => void;
+  onLinkRow?: (id: LinkMenuRowId) => void;
 }) {
   // Whether this right click offers Select All, set by `shouldShowMenu`.
   let showSelectAll = false;
+  // The rows the page said the link under this right click has, sent as the
+  // click went down (`MENU_LINK_CHANNEL`), and taken by the menu it raises.
+  // A surface that names none, a Shift-right-click past every surface
+  // included, leaves the menu with no rows that open the link.
+  let linkRows: { at: number; rows: MenuLinkRow[] } | undefined;
+  if (onLinkRow) {
+    browserWindow.webContents.ipc.on(
+      MENU_LINK_CHANNEL,
+      (_event, rows: unknown) => {
+        linkRows = Array.isArray(rows)
+          ? { at: Date.now(), rows: rows.filter(isMenuLinkRow) }
+          : undefined;
+      },
+    );
+  }
+  const takeLinkRows = () => {
+    const taken = linkRows;
+    linkRows = undefined;
+    return taken && Date.now() - taken.at < LINK_ROWS_MS ? taken.rows : [];
+  };
   // Keep the library's native default template (spellcheck suggestions, Learn
   // Spelling, Look Up, cut/copy/paste, image/link/video actions) and shape it
   // with flags + append/prepend instead of replacing it with a custom `menu`.
@@ -32,28 +83,30 @@ export function createContextMenu({
       }
       return [defaultActions.inspect()];
     },
-    // Offer "Copy Link" for links that lead somewhere outside the app; see
-    // `isCopyableLink`.
-    prepend: (defaultActions, parameters) => [
-      ...(onOpenLink && parameters.linkURL
-        ? [
-            {
-              click: () => {
-                onOpenLink({ newTab: false });
+    // The rows the page offered for the link, Copy Link among them; with
+    // none, Copy Link alone for a link that leads somewhere outside the app
+    // (`isCopyableLink`).
+    prepend: (_defaultActions, parameters) => {
+      const taken = takeLinkRows();
+      const rows = parameters.linkURL ? taken : [];
+      return [
+        ...withDefaultBrowserNamed(rows).map((row) =>
+          "separator" in row
+            ? { type: "separator" as const }
+            : {
+                click: () => {
+                  onLinkRow?.(row.id);
+                },
+                label: row.label,
               },
-              label: "Open Link",
-            },
-            {
-              click: () => {
-                onOpenLink({ newTab: true });
-              },
-              label: "Open Link in New Tab",
-            },
-          ]
-        : []),
-      ...(isCopyableLink(parameters) ? [defaultActions.copyLink({})] : []),
-      ...getSaveMediaAsItems({ browserWindow, parameters }),
-    ],
+        ),
+        ...(rows.length > 0 ? [{ type: "separator" as const }] : []),
+        ...(rows.length === 0 && isCopyableLink(parameters)
+          ? [copyLinkItem(parameters.linkURL)]
+          : []),
+        ...getSaveMediaAsItems({ browserWindow, parameters }),
+      ];
+    },
     // Copy Link is conditional, so suppress the template's unconditional one
     // and supply it from `prepend`.
     showCopyLink: false,
@@ -79,6 +132,28 @@ export function createContextMenu({
     },
     window: browserWindow,
   });
+}
+
+/**
+ * The Copy row of a link no surface offered rows for, worded as every link
+ * menu words it (`linkMenuRows`): Copy Email Address for a mail link, which
+ * copies the address alone.
+ */
+function copyLinkItem(linkURL: string): MenuItemConstructorOptions {
+  const copy = linkMenuRows(linkKindOf(linkURL), {
+    bookmarks: false,
+    downloads: false,
+    hasSplits: false,
+    hasTabs: false,
+    opensHere: false,
+    opensOutside: false,
+  }).find((row) => row.id === "copy");
+  return {
+    click: () => {
+      void clipboard.writeText(copiedLinkOf(linkURL));
+    },
+    label: copy?.label ?? "Copy Link",
+  };
 }
 
 function getSaveMediaAsItems({

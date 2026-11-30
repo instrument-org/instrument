@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  copiedLinkOf,
+  defaultBrowserLabel,
+  type LinkKind,
+  linkKindOf,
+  linkMenuRows,
+  type LinkSurface,
+} from "./link-menu";
+
+/** The rows as one line, a group's first after a bar, so a case reads as the menu it draws. */
+const menuOf = (...args: Parameters<typeof linkMenuRows>) =>
+  linkMenuRows(...args)
+    .map((row) => `${row.startsGroup ? "| " : ""}${row.label}`)
+    .join(", ");
+
+/** A page in a tab of the app window: the page's own menu. */
+const PAGE: LinkSurface = {
+  bookmarks: true,
+  downloads: true,
+  hasSplits: true,
+  hasTabs: true,
+  opensHere: true,
+  opensOutside: false,
+};
+/** A page in a popup that stays a window of its own: no tabs, no bookmarks. */
+const POPUP: LinkSurface = {
+  ...PAGE,
+  bookmarks: false,
+  hasSplits: false,
+  hasTabs: false,
+};
+/** A reply's link in the window, whose click opens it beside the chat. */
+const REPLY: LinkSurface = {
+  bookmarks: true,
+  downloads: false,
+  hasSplits: true,
+  hasTabs: true,
+  opensHere: false,
+  opensOutside: true,
+};
+/** A document's link, read or edited, whose Open Link opens it in place. */
+const DOCUMENT: LinkSurface = { ...REPLY, copiesPath: true, opensHere: true };
+/** A link where the window has no tabs: setup, a dialog. */
+const NO_WINDOW: LinkSurface = {
+  bookmarks: false,
+  downloads: false,
+  hasSplits: false,
+  hasTabs: false,
+  opensHere: false,
+  opensOutside: true,
+};
+
+describe("linkKindOf", () => {
+  it.each<[string, LinkKind]>([
+    ["https://example.com/a", "web"],
+    ["HTTP://example.com", "web"],
+    ["file:///Users/mac-user/notes.md", "file"],
+    ["/Users/mac-user/notes.md", "file"],
+    ["notes.md", "file"],
+    ["instrument://chat/abc", "app"],
+    ["mailto:sam@example.com", "mail"],
+    ["tel:+15551234", "other"],
+    ["#plan", "place"],
+    ["javascript:void(0)", "place"],
+    ["", "place"],
+  ])("reads %s as %s", (url, kind) => {
+    expect(linkKindOf(url)).toBe(kind);
+  });
+});
+
+describe("linkMenuRows", () => {
+  it.each<[string, LinkKind, LinkSurface, string]>([
+    [
+      "a website's link on a page",
+      "web",
+      PAGE,
+      "Open Link, Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group, | Download Linked File, Download Linked File As…, | Add Link to Bookmarks…, Copy Link",
+    ],
+    [
+      "a website's link in a popup window",
+      "web",
+      POPUP,
+      "Open Link, | Download Linked File, Download Linked File As…, | Copy Link",
+    ],
+    [
+      "a file's link on a local page",
+      "file",
+      { ...PAGE, downloads: false },
+      "Open Link, Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group, | Add Link to Bookmarks…, Copy Link",
+    ],
+    [
+      "an app link on a website, which opens nothing of the app's",
+      "app",
+      {
+        ...PAGE,
+        bookmarks: false,
+        hasSplits: false,
+        hasTabs: false,
+        opensHere: false,
+      },
+      "Copy Link",
+    ],
+    ["a mail link on a page", "mail", PAGE, "Copy Email Address"],
+    [
+      "a website's link in a reply",
+      "web",
+      REPLY,
+      "Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group, | Open Link in Default Browser, | Add Link to Bookmarks…, Copy Link",
+    ],
+    [
+      "an app chip in a reply",
+      "app",
+      REPLY,
+      "Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group, | Add Link to Bookmarks…, Copy Link",
+    ],
+    [
+      "a mail chip in a reply",
+      "mail",
+      REPLY,
+      "Open Link, | Copy Email Address",
+    ],
+    [
+      "a file's link in a document",
+      "file",
+      DOCUMENT,
+      "Open Link, Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group, | Add Link to Bookmarks…, Copy Path",
+    ],
+    [
+      "a website's link in a document",
+      "web",
+      DOCUMENT,
+      "Open Link, Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group, | Open Link in Default Browser, | Add Link to Bookmarks…, Copy Link",
+    ],
+    [
+      "a website's link where the window has no tabs",
+      "web",
+      NO_WINDOW,
+      "Open Link in Default Browser, | Copy Link",
+    ],
+    ["a footnote or a # link", "place", DOCUMENT, ""],
+    ["a javascript: link on a page", "place", PAGE, ""],
+    ["another program's link", "other", REPLY, "Open Link, | Copy Link"],
+  ])("offers %s", (_case, kind, surface, rows) => {
+    expect(menuOf(kind, surface)).toBe(rows);
+  });
+
+  it("says Open over a bookmark or a file's chip", () => {
+    expect(
+      menuOf(
+        "web",
+        { ...PAGE, bookmarks: false, downloads: false },
+        { noun: "item" },
+      ),
+    ).toBe(
+      "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Copy Link",
+    );
+    expect(
+      menuOf("file", { ...DOCUMENT, opensOutside: false }, { noun: "item" }),
+    ).toBe(
+      "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Add to Bookmarks, Copy Path",
+    );
+  });
+});
+
+describe("defaultBrowserLabel", () => {
+  it.each<[string, string | undefined, string]>([
+    ["Open Link in Default Browser", "Safari", "Open Link in Safari"],
+    ["Open in Default Browser", "Google Chrome", "Open in Google Chrome"],
+    ["Open Link in Default Browser", "", "Open Link in Default Browser"],
+    ["Open Link in Default Browser", undefined, "Open Link in Default Browser"],
+  ])("names %s for %s", (label, name, named) => {
+    expect(defaultBrowserLabel(label, name)).toBe(named);
+  });
+});
+
+describe("copiedLinkOf", () => {
+  it.each([
+    ["mailto:sam@example.com", "sam@example.com"],
+    ["mailto:sam%40example.com?subject=Hi", "sam@example.com"],
+    ["https://example.com/a?b=1", "https://example.com/a?b=1"],
+  ])("copies %s as %s", (url, copied) => {
+    expect(copiedLinkOf(url)).toBe(copied);
+  });
+});

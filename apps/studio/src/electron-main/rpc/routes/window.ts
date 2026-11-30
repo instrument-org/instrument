@@ -88,14 +88,14 @@ const events = {
       }
     }
   }),
-  /** Open Link or Open Link in New Tab, picked from the window's native menu over a link in text being edited. */
+  /** A row picked from the window's native menu over a link in text being edited, by its id. */
   openMenuLink: base.handler(async function* ({ context, signal }) {
-    for await (const { newTab, webContentsId } of publisher.subscribe(
+    for await (const { id, webContentsId } of publisher.subscribe(
       "window.open-menu-link",
       { signal },
     )) {
       if (webContentsId === context.webContentsId) {
-        yield { newTab };
+        yield { id };
       }
     }
   }),

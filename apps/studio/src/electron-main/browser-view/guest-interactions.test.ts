@@ -19,8 +19,11 @@ vi.mock("@/electron-main/lib/open-external", () => ({
 vi.mock("@/electron-main/stores/workspace/preferences", () => ({
   isDeveloperMode: () => false,
 }));
-const { saveAsFromPage } = vi.hoisted(() => ({ saveAsFromPage: vi.fn() }));
-vi.mock("./downloads", () => ({ saveAsFromPage }));
+const { downloadFromPage, saveAsFromPage } = vi.hoisted(() => ({
+  downloadFromPage: vi.fn(),
+  saveAsFromPage: vi.fn(),
+}));
+vi.mock("./downloads", () => ({ downloadFromPage, saveAsFromPage }));
 
 const CAT = "https://example.com/cat.jpg";
 
@@ -30,6 +33,7 @@ function buildMenu(linkURL: string, params: Record<string, unknown> = {}) {
   const handlers = new Map<string, (event: unknown, params: unknown) => void>();
   const loadURL = vi.fn(() => Promise.resolve());
   const bookmark = vi.fn();
+  const openApp = vi.fn();
   const openIn = vi.fn();
   const step = vi.fn();
   const goBack = vi.fn();
@@ -56,6 +60,7 @@ function buildMenu(linkURL: string, params: Record<string, unknown> = {}) {
   attachGuestInteractions(guest, {
     bookmark,
     mayOpen: () => true,
+    openApp,
     openIn,
     step,
   });
@@ -98,6 +103,7 @@ function buildMenu(linkURL: string, params: Record<string, unknown> = {}) {
     loadURL,
     replaceMisspelling,
     bookmark,
+    openApp,
     openIn,
     openLink: items.find((item) => item.label === "Open Link"),
     openLinkInNewTab: items.find(
@@ -156,6 +162,58 @@ describe("the guest context menu", () => {
     );
   });
 
+  // A website could steer the app through its links, so only a page on
+  // this computer opens one.
+  it.each([
+    ["a website", "https://example.com/", ["Copy Link"]],
+    [
+      "a file's page",
+      "file:///Users/mac-user/site/index.html",
+      [
+        "Open Link",
+        "Open Link in New Tab",
+        "Open Link in New Window",
+        "Open Link in Split",
+        "Open Link in New Tab Group",
+        "Add Link to Bookmarks…",
+        "Copy Link",
+      ],
+    ],
+  ])("opens a link into the app from %s as listed", (_name, pageURL, rows) => {
+    const { click, labels, openApp } = buildMenu(
+      "instrument://screen/shortcuts",
+      { pageURL },
+    );
+
+    expect(labels).toEqual(rows);
+    click("Open Link");
+    click("Open Link in Split");
+    expect(openApp.mock.calls).toEqual(
+      rows.includes("Open Link")
+        ? [
+            ["instrument://screen/shortcuts", "here"],
+            ["instrument://screen/shortcuts", "split"],
+          ]
+        : [],
+    );
+  });
+
+  it("downloads a linked file through the page", () => {
+    const { click } = buildMenu("https://example.com/report.pdf");
+
+    click("Download Linked File");
+    click("Download Linked File As…");
+
+    expect(downloadFromPage).toHaveBeenCalledWith(
+      expect.anything(),
+      "https://example.com/report.pdf",
+    );
+    expect(saveAsFromPage).toHaveBeenCalledWith(
+      expect.anything(),
+      "https://example.com/report.pdf",
+    );
+  });
+
   it("offers the link in a tab of the window's own", () => {
     const { openIn, openLinkInNewTab } = buildMenu(
       "file:///Users/me/site/b.html",
@@ -183,7 +241,7 @@ describe("the guest context menu", () => {
       linkText: "  Next page ",
     });
 
-    click("Bookmark Link");
+    click("Add Link to Bookmarks…");
 
     expect(bookmark).toHaveBeenCalledWith(
       "https://example.com/next",
@@ -206,24 +264,20 @@ describe("the guest context menu", () => {
     const { labels } = buildMenu("mailto:someone@example.com");
 
     expect(labels).not.toContain("Open Link");
-    expect(labels).toContain("Copy Link");
+    expect(labels).toEqual(["Copy Email Address"]);
   });
 
   it("reads as a browser's over plain text", () => {
     expect(buildMenu("", { selectionText: "a cat" }).lines)
       .toMatchInlineSnapshot(`
-      [
-        "Back",
-        "Forward (disabled)",
-        "Reload",
-        "---",
-        "Cut (disabled)",
-        "Copy",
-        "Paste (disabled)",
-        "---",
-        "Select All",
-      ]
-    `);
+        [
+          "Cut (disabled)",
+          "Copy",
+          "Paste (disabled)",
+          "---",
+          "Select All",
+        ]
+      `);
   });
 
   it("offers an image's own items over an image", () => {
@@ -232,16 +286,11 @@ describe("the guest context menu", () => {
         .lines,
     ).toMatchInlineSnapshot(`
       [
-        "Back",
-        "Forward (disabled)",
-        "Reload",
-        "---",
         "Open Image in New Tab",
         "Save Image As…",
         "Copy Image",
         "Copy Image Address",
         "---",
-        "Copy",
       ]
     `);
   });
@@ -255,16 +304,16 @@ describe("the guest context menu", () => {
       }).lines,
     ).toMatchInlineSnapshot(`
       [
-        "Back",
-        "Forward (disabled)",
-        "Reload",
-        "---",
         "Open Link",
-        "Open Link in Split",
         "Open Link in New Tab",
-        "Open Link in New Tab Group",
         "Open Link in New Window",
-        "Bookmark Link",
+        "Open Link in Split",
+        "Open Link in New Tab Group",
+        "---",
+        "Download Linked File",
+        "Download Linked File As…",
+        "---",
+        "Add Link to Bookmarks…",
         "Copy Link",
         "---",
         "Open Image in New Tab",
@@ -272,7 +321,6 @@ describe("the guest context menu", () => {
         "Copy Image",
         "Copy Image Address",
         "---",
-        "Copy",
       ]
     `);
   });
@@ -292,10 +340,6 @@ describe("the guest context menu", () => {
         "cast",
         "---",
         "Add to Dictionary",
-        "---",
-        "Back",
-        "Forward (disabled)",
-        "Reload",
         "---",
         "Cut",
         "Copy",

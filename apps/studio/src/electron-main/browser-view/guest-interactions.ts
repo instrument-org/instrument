@@ -1,5 +1,11 @@
 import { isDeveloperMode } from "@/electron-main/stores/workspace/preferences";
 import {
+  copiedLinkOf,
+  type LinkMenuRowId,
+  linkKindOf,
+  linkMenuRows,
+} from "@/shared/link-menu";
+import {
   clipboard,
   type ContextMenuParams,
   Menu,
@@ -8,7 +14,7 @@ import {
 } from "electron";
 import { noop } from "radashi";
 
-import { saveAsFromPage } from "./downloads";
+import { downloadFromPage, saveAsFromPage } from "./downloads";
 import { isFileUrl, isHttpUrl, pageAddressOfLink } from "./window-open-policy";
 
 /**
@@ -28,6 +34,8 @@ export interface GuestLinkPlaces {
   bookmark?: (url: string, title: string) => void;
   /** Whether this page may send a tab to the address: see `mayPageNavigateTo`. */
   mayOpen: (url: string) => boolean;
+  /** Opens a link into the app (`instrument://`) in the page's own tab (`here`) or a place of the window's own; absent where the window has none. */
+  openApp?: (url: string, place: GuestLinkPlace | "here") => void;
   /** Opens the address in a place of the window's own; absent where the window has none. */
   openIn?: (url: string, place: GuestLinkPlace) => void;
   /** Asks the window to step the tab the page is in, which runs into the page's own history first. */
@@ -52,80 +60,45 @@ function contextMenuTemplate(
   places: GuestLinkPlaces,
 ): MenuItemConstructorOptions[] {
   const { editFlags } = params;
-  const items: MenuItemConstructorOptions[] = [
-    ...spellingItems(guest, params),
-    {
-      click: () => {
-        places.step("back");
-      },
-      enabled: guest.navigationHistory.canGoBack(),
-      label: "Back",
-    },
-    {
-      click: () => {
-        places.step("forward");
-      },
-      enabled: guest.navigationHistory.canGoForward(),
-      label: "Forward",
-    },
-    {
-      click: () => {
-        guest.reload();
-      },
-      label: "Reload",
-    },
-    { type: "separator" },
-  ];
+  const media = mediaItems(guest, params, places);
+  const hasText = params.isEditable || params.selectionText !== "";
+  const items: MenuItemConstructorOptions[] = [...spellingItems(guest, params)];
 
-  if (params.linkURL) {
-    const url = pageAddressOfLink(params.linkURL);
-    // "Open Link" is the manual path for a link the guest would otherwise
-    // decline, and the only one for a link that opens no tab at all -- a
-    // download target, a form-driven link. Offered only for what the guest
-    // can actually navigate to: the web, and a file a local page links to.
-    if (isOpenable(url, places)) {
-      items.push({
-        click: () => {
-          void guest.loadURL(url).catch(noop);
-        },
-        label: "Open Link",
-      });
-      const { bookmark, openIn } = places;
-      if (openIn) {
-        items.push(
-          ...LINK_PLACES.map(
-            ({ label, place }): MenuItemConstructorOptions => ({
-              click: () => {
-                openIn(url, place);
-              },
-              label,
-            }),
-          ),
-        );
-      }
-      if (bookmark) {
-        items.push({
-          click: () => {
-            bookmark(url, params.linkText.trim());
-          },
-          label: "Bookmark Link",
-        });
-      }
-    }
+  // Back, Forward and Reload are about the page, so they are offered over
+  // the page itself and not over a link, a picture or text, as a browser
+  // offers them.
+  if (!params.linkURL && media.length === 0 && !hasText) {
     items.push(
       {
         click: () => {
-          void clipboard.writeText(params.linkURL);
+          places.step("back");
         },
-        label: "Copy Link",
+        enabled: guest.navigationHistory.canGoBack(),
+        label: "Back",
       },
-      { type: "separator" },
+      {
+        click: () => {
+          places.step("forward");
+        },
+        enabled: guest.navigationHistory.canGoForward(),
+        label: "Forward",
+      },
+      {
+        click: () => {
+          guest.reload();
+        },
+        label: "Reload",
+      },
     );
   }
 
-  items.push(...mediaItems(guest, params, places));
+  if (params.linkURL) {
+    items.push(...linkItems(guest, params, places), { type: "separator" });
+  }
 
-  if (params.isEditable || params.selectionText) {
+  items.push(...media);
+
+  if (hasText) {
     items.push(
       { enabled: editFlags.canCut, label: "Cut", role: "cut" },
       { enabled: editFlags.canCopy, label: "Copy", role: "copy" },
@@ -133,8 +106,6 @@ function contextMenuTemplate(
       { type: "separator" },
       { label: "Select All", role: "selectAll" },
     );
-  } else {
-    items.push({ enabled: editFlags.canCopy, label: "Copy", role: "copy" });
   }
 
   if (isDeveloperMode()) {
@@ -152,14 +123,96 @@ function contextMenuTemplate(
   return items;
 }
 
-// The places of the window's own a link opens in, in the order every menu
-// over a link lists them.
-const LINK_PLACES: { label: string; place: GuestLinkPlace }[] = [
-  { label: "Open Link in Split", place: "split" },
-  { label: "Open Link in New Tab", place: "tab" },
-  { label: "Open Link in New Tab Group", place: "group" },
-  { label: "Open Link in New Window", place: "window" },
-];
+const PLACE_OF_ROW: Partial<Record<LinkMenuRowId, GuestLinkPlace>> = {
+  openNewGroup: "group",
+  openNewTab: "tab",
+  openNewWindow: "window",
+  openSplit: "split",
+};
+
+/**
+ * The rows over a link, from the list every link menu reads (`linkMenuRows`).
+ * "Open Link" is the manual path for a link the guest would otherwise
+ * decline, and the only one for a link that opens no tab at all -- a
+ * download target, a form-driven link. The guest opens what it can navigate
+ * to: the web, and a file a local page links to. A link into the app opens
+ * only from a page on this computer, through the window, and never from a
+ * website.
+ */
+function linkItems(
+  guest: WebContents,
+  params: ContextMenuParams,
+  places: GuestLinkPlaces,
+): MenuItemConstructorOptions[] {
+  const url = pageAddressOfLink(params.linkURL);
+  const kind = linkKindOf(url);
+  const { bookmark, openApp, openIn } = places;
+  const mayOpen =
+    kind === "app"
+      ? isFileUrl(params.pageURL) && openApp !== undefined
+      : isOpenable(url, places);
+  const hasPlaces =
+    mayOpen && (kind === "app" ? openApp : openIn) !== undefined;
+  const rows = linkMenuRows(kind, {
+    bookmarks: mayOpen && bookmark !== undefined,
+    downloads: kind === "web",
+    hasSplits: hasPlaces,
+    hasTabs: hasPlaces,
+    opensHere: mayOpen,
+    opensOutside: false,
+  });
+  const run = (id: LinkMenuRowId) => {
+    const place = PLACE_OF_ROW[id];
+    if (place !== undefined) {
+      if (kind === "app") {
+        openApp?.(url, place);
+      } else {
+        openIn?.(url, place);
+      }
+      return;
+    }
+    switch (id) {
+      case "open": {
+        if (kind === "app") {
+          openApp?.(url, "here");
+        } else {
+          void guest.loadURL(url).catch(noop);
+        }
+        return;
+      }
+      case "download": {
+        downloadFromPage(guest, url);
+        return;
+      }
+      case "downloadAs": {
+        saveAsFromPage(guest, url);
+        return;
+      }
+      case "bookmark": {
+        bookmark?.(url, params.linkText.trim());
+        return;
+      }
+      case "copy": {
+        void clipboard.writeText(
+          kind === "mail" ? copiedLinkOf(url) : params.linkURL,
+        );
+        return;
+      }
+      default: {
+        return;
+      }
+    }
+  };
+  return rows.flatMap((row): MenuItemConstructorOptions[] => [
+    ...(row.startsGroup ? [{ type: "separator" as const }] : []),
+    {
+      click: () => {
+        run(row.id);
+      },
+      label: row.label,
+    },
+  ]);
+}
 
 // Whether the guest can show the address itself: the web, and a file a local
 // page links to, where the page may send a tab.

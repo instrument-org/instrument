@@ -17,6 +17,12 @@ export const START_FILE_DRAG_CHANNEL = "start-file-drag";
 // bindAppWindowChords in electron-main/menus/app-window.
 export const CODE_EDITOR_FOCUS_CHANNEL = "code-editor-focus";
 
+// One-way word of the rows a link's surface offers in the window's native
+// menu, sent as a right click goes down and before that menu is built, which
+// a message on the same frame keeps in order. See
+// electron-main/lib/context-menu.
+export const MENU_LINK_CHANNEL = "menu-link";
+
 // The renderer's captured exceptions, serialized, for the main process to
 // build and keep as events. Its own channel rather than oRPC, so a capture
 // still arrives when RPC is what broke. See electron-main/lib/renderer-exceptions.

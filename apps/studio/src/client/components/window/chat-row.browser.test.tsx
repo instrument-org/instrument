@@ -1201,7 +1201,7 @@ describe("the row's actions", () => {
   });
 
   it("raises the row's menu on a right click: the way in, the actions, and the projects", async () => {
-    const { onOpen, onSetProject, row } = await renderRow(
+    const { onOpen, onSetProject, openScreen, row } = await renderRow(
       chat({ unread: true }),
     );
     await userEvent.click(titleOf(row), { button: "right" });
@@ -1215,6 +1215,8 @@ describe("the row's actions", () => {
       "Open",
       "Open in New Tab",
       "Open in New Window",
+      "Open in Split",
+      "Open in New Tab Group",
       "Mark as Read",
       "Bookmark",
       "Rename",
@@ -1231,6 +1233,17 @@ describe("the row's actions", () => {
       page.getByRole("menuitem", { exact: true, name: "Open" }),
     );
     expect(onOpen).toHaveBeenCalledTimes(1);
+
+    // The places every menu over something that opens lists, as a folder's
+    // row in the side panel has them.
+    await userEvent.click(titleOf(row), { button: "right" });
+    await userEvent.click(
+      page.getByRole("menuitem", { name: "Open in Split" }),
+    );
+    expect(openScreen).toHaveBeenLastCalledWith(
+      expect.stringContaining("chat"),
+      expect.objectContaining({ into: "split" }),
+    );
 
     await userEvent.click(titleOf(row), { button: "right" });
     await userEvent.click(page.getByRole("menuitem", { name: "Archive" }));

@@ -1,4 +1,5 @@
 import { instrumentAddressOf } from "@/shared/instrument-screens";
+import { copiedLinkOf } from "@/shared/link-menu";
 import {
   appAddressOfOpenPageLink,
   filePathOfInstrumentLink,
@@ -43,7 +44,8 @@ export type OpenTarget =
  * same address a reply links it by, so a chat, a task or a built-in page
  * (`instrument://screen/chats`, `instrument://settings/providers`) can be
  * pasted anywhere a link can and comes back here. A screen no address names
- * copies as nothing.
+ * copies as nothing. A mail link copies as its address alone
+ * (`copiedLinkOf`).
  */
 export function copyableOf(target: OpenTarget):
   | undefined
@@ -52,7 +54,7 @@ export function copyableOf(target: OpenTarget):
       value: string;
     } {
   if (target.kind === "page") {
-    return { label: "Copy Link", value: target.url };
+    return { label: "Copy Link", value: copiedLinkOf(target.url) };
   }
   if (target.kind === "path") {
     return { label: "Copy Path", value: target.path };

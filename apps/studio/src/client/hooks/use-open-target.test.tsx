@@ -1,3 +1,4 @@
+import { addBookmarkModalAtom } from "@/client/atoms/add-bookmark-modal";
 import { bookmarksAtom } from "@/client/bookmarks/store";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
@@ -9,7 +10,7 @@ import { GroupTabContext } from "@/client/components/window/group-tab";
 import { OTHER_ROOT } from "@/shared/bookmarks";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { renderHook, waitFor } from "@testing-library/react";
-import { createStore, Provider } from "jotai";
+import { createStore, getDefaultStore, Provider } from "jotai";
 import { type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -36,6 +37,11 @@ const { toastError, toastSaid } = vi.hoisted(() => ({
 vi.mock("@/client/lib/toast", () => ({
   toast: Object.assign(toastSaid, { error: toastError }),
 }));
+const { defaultBrowser } = vi.hoisted(() => ({
+  defaultBrowser: vi.fn(() =>
+    Promise.resolve<{ name: null | string }>({ name: "Safari" }),
+  ),
+}));
 
 // Nothing here opens a link.
 vi.mock("@/client/hooks/use-open-external-link", () => ({
@@ -43,6 +49,7 @@ vi.mock("@/client/hooks/use-open-external-link", () => ({
 }));
 vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
+    utils: { defaultBrowser: { call: defaultBrowser } },
     workspace: {
       chats: {
         files: {
@@ -202,6 +209,7 @@ describe("a link's menu in a window with tabs", () => {
   const rightClick = {
     clientX: 0,
     clientY: 0,
+    currentTarget: { textContent: "" },
     preventDefault: vi.fn(),
   } as unknown as React.MouseEvent;
   /** The right-click menu's rows as it was last raised, a line as `---`. */
@@ -211,6 +219,8 @@ describe("a link's menu in a window with tabs", () => {
       ?.rows.map((row) => ("separator" in row ? "---" : row.label));
 
   afterEach(() => {
+    store.set(rightClickMenuAtom, null);
+    defaultBrowser.mockClear();
     openPage.mockClear();
     openPath.mockClear();
     openScreen.mockClear();
@@ -224,10 +234,11 @@ describe("a link's menu in a window with tabs", () => {
   ] as const)("lists the places for a $kind in one order", (target) => {
     expect(menuOf(target).destinations.map((row) => row.label)).toEqual([
       "Open",
-      "Open in Split",
       "Open in New Tab",
-      "Open in New Tab Group",
       "Open in New Window",
+      "Open in Split",
+      "Open in New Tab Group",
+      ...(target.kind === "page" ? ["Open in Default Browser"] : []),
       "Add to Bookmarks",
       target.kind === "path" ? "Copy Path" : "Copy Link",
     ]);
@@ -238,16 +249,23 @@ describe("a link's menu in a window with tabs", () => {
     { href: "/chat-list", kind: "screen" },
   ] as const)(
     "words a link's menu as a browser does, without the Open its click does, for a $kind",
-    (target) => {
+    async (target) => {
       const link = menuOf(target, { isLink: true });
-      link.onContextMenu(rightClick);
+      link.onContextMenu({
+        ...rightClick,
+        currentTarget: { textContent: "the docs" },
+      } as unknown as React.MouseEvent);
+      await waitFor(() => {
+        expect(menuRows()).toBeDefined();
+      });
       expect(menuRows()).toEqual([
-        "Open Link in Split",
         "Open Link in New Tab",
-        "Open Link in New Tab Group",
         "Open Link in New Window",
+        "Open Link in Split",
+        "Open Link in New Tab Group",
         "---",
-        "Bookmark Link",
+        ...(target.kind === "page" ? ["Open Link in Safari", "---"] : []),
+        "Add Link to Bookmarks…",
         "Copy Link",
       ]);
       link.onClick({
@@ -388,20 +406,80 @@ describe("a link's menu in a window with tabs", () => {
     ]);
   });
 
-  it("sets keeping and copying apart from the places in its menu", () => {
+  it("sets keeping and copying apart from the places in its menu", async () => {
     menuOf({ kind: "page", url: "https://example.com/" }).onContextMenu(
       rightClick,
     );
+    await waitFor(() => {
+      expect(menuRows()).toBeDefined();
+    });
     expect(menuRows()).toEqual([
       "Open",
-      "Open in Split",
       "Open in New Tab",
-      "Open in New Tab Group",
       "Open in New Window",
+      "Open in Split",
+      "Open in New Tab Group",
+      "---",
+      "Open in Safari",
       "---",
       "Add to Bookmarks",
       "Copy Link",
     ]);
+  });
+
+  // Where Instrument is the default browser, the row would open the link
+  // back here.
+  it("leaves the default browser's row out where it is this app", async () => {
+    defaultBrowser.mockResolvedValueOnce({ name: null });
+    menuOf(
+      { kind: "page", url: "https://example.com/" },
+      { isLink: true },
+    ).onContextMenu(rightClick);
+    await waitFor(() => {
+      expect(menuRows()).toBeDefined();
+    });
+    expect(menuRows()).toEqual([
+      "Open Link in New Tab",
+      "Open Link in New Window",
+      "Open Link in Split",
+      "Open Link in New Tab Group",
+      "---",
+      "Add Link to Bookmarks…",
+      "Copy Link",
+    ]);
+  });
+
+  // A reply's link passes no name of its own, so its bookmark is named by
+  // the words it shows, in the editor Add Link to Bookmarks… opens.
+  it("opens the bookmark editor on a link, named by its words", async () => {
+    menuOf(
+      { kind: "page", url: "https://example.com/docs" },
+      { isLink: true },
+    ).onContextMenu({
+      ...rightClick,
+      currentTarget: { textContent: " the docs " },
+    } as unknown as React.MouseEvent);
+    await waitFor(() => {
+      expect(menuRows()).toBeDefined();
+    });
+    const row = store
+      .get(rightClickMenuAtom)
+      ?.rows.find(
+        (each) => "label" in each && each.label === "Add Link to Bookmarks…",
+      );
+    if (!row || !("run" in row)) {
+      throw new Error("no Add Link to Bookmarks… row");
+    }
+    row.run();
+    await waitFor(() => {
+      expect(
+        getDefaultStore().get(addBookmarkModalAtom)?.bookmark,
+      ).toMatchObject({
+        title: "the docs",
+        url: "https://example.com/docs",
+      });
+    });
+    expect(getDefaultStore().get(addBookmarkModalAtom)?.isNew).toBe(true);
   });
 });
 

@@ -65,10 +65,23 @@ export function applyDownloadBehavior(
   return {};
 }
 
-// The addresses a person picked Save Image As… (or Video, or Audio) for in a
-// page's menu, by the id of the guest the menu was raised in. Each is taken by
-// the download it starts.
-const askedSaves = new Map<number, Set<string>>();
+/**
+ * How a person asked a page's menu for a download: Save Image As… (or Video,
+ * or Audio) and Download Linked File As…, which ask where it goes, or
+ * Download Linked File, which saves it where the person's downloads go.
+ */
+type AskedDownload = "save" | "saveAs";
+
+// The addresses a person asked a page's menu to download, by the id of the
+// guest the menu was raised in. Each is taken by the download it starts.
+const askedDownloads = new Map<number, Map<string, AskedDownload>>();
+
+function askDownload(guest: WebContents, url: string, asked: AskedDownload) {
+  const urls = askedDownloads.get(guest.id) ?? new Map<string, AskedDownload>();
+  urls.set(url, asked);
+  askedDownloads.set(guest.id, urls);
+  guest.downloadURL(url);
+}
 
 /**
  * Downloads `url` from the guest the way a browser's Save Image As… does:
@@ -76,30 +89,37 @@ const askedSaves = new Map<number, Set<string>>();
  * on the download list, but asking the person where to put it.
  */
 export function saveAsFromPage(guest: WebContents, url: string) {
-  const urls = askedSaves.get(guest.id) ?? new Set<string>();
-  urls.add(url);
-  askedSaves.set(guest.id, urls);
-  guest.downloadURL(url);
+  askDownload(guest, url, "saveAs");
 }
 
-// Whether the download is one the person asked to save as, which it then
-// stops being. A redirect leaves the address asked for first in the chain.
-function takeAskedSave(webContentsId: number, item: DownloadItem) {
-  const urls = askedSaves.get(webContentsId);
+/** Downloads `url` from the guest as a browser's Download Linked File does: the person's own, wherever their downloads go. */
+export function downloadFromPage(guest: WebContents, url: string) {
+  askDownload(guest, url, "save");
+}
+
+// How the person asked for the download from a page's menu, which it then
+// stops being asked. A redirect leaves the address asked for first in the
+// chain.
+function takeAskedDownload(
+  webContentsId: number,
+  item: DownloadItem,
+): AskedDownload | undefined {
+  const urls = askedDownloads.get(webContentsId);
   if (!urls) {
-    return false;
+    return undefined;
   }
   const url = [item.getURLChain()[0], item.getURL()].find(
     (candidate) => candidate !== undefined && urls.has(candidate),
   );
   if (url === undefined) {
-    return false;
+    return undefined;
   }
+  const asked = urls.get(url);
   urls.delete(url);
   if (urls.size === 0) {
-    askedSaves.delete(webContentsId);
+    askedDownloads.delete(webContentsId);
   }
-  return true;
+  return asked;
 }
 
 // Where a held save question put a download, by its address, for the
@@ -124,8 +144,10 @@ function takeAnsweredSave(item: DownloadItem) {
 // Without one, the download is the person's own, from a click in the browser
 // panel, and lands in their Downloads folder under its own name, or wherever
 // they say when that folder takes no file. Only a download from a contents no
-// tab's entry owns is canceled. One the person picked Save Image As… for asks
-// them where it goes, whatever the agent authorized. Every finished download
+// tab's entry owns is canceled, unless the person asked for it from its menu.
+// One the person picked Save Image As… or Download Linked File As… for asks
+// them where it goes, and one they picked Download Linked File for is theirs,
+// whatever the agent authorized. Every finished download
 // carries the system's downloaded-from-the-internet mark, as a browser's does,
 // so a link from outside reveals a page saved here rather than opening it; a
 // mark that cannot be written leaves the download as it is. The agent hears
@@ -213,7 +235,19 @@ export function routeGuestDownloads(
       extensionAsk.started(saveForExtension(item, extensionAsk));
       return;
     }
+    const asked = takeAskedDownload(webContents.id, item);
     const entry = registry.entryOf(webContents.id);
+    // A popup that stays a window of its own has no tab's entry, and what
+    // its menu asked for is the person's as any page's is.
+    if (!entry && asked !== undefined) {
+      log.info(`download for=asked-${asked} ${describeDownload(item)}`);
+      if (asked === "saveAs") {
+        askWhereToSave(item, null);
+      } else {
+        saveForPerson(item, null);
+      }
+      return;
+    }
     if (!entry) {
       log.info(
         `download refused from=${registry.get(webContents.id)?.role ?? "unknown"} ${describeDownload(item)}`,
@@ -266,13 +300,16 @@ export function routeGuestDownloads(
     const agentFolder = agentStartedIt
       ? agentFolderOf(entry.targetId)
       : undefined;
-    const owner = takeAskedSave(webContents.id, item)
-      ? "asked"
-      : entry.authorizedDownloadPath && !usedSinceAuthorized
-        ? "agent"
-        : agentFolder === undefined
+    const owner =
+      asked === "saveAs"
+        ? "asked"
+        : asked === "save"
           ? "person"
-          : "agent-page";
+          : entry.authorizedDownloadPath && !usedSinceAuthorized
+            ? "agent"
+            : agentFolder === undefined
+              ? "person"
+              : "agent-page";
     log.info(
       `download for=${owner} targetId=${entry.targetId} committed=${String(!leftNothing)} ${describeDownload(item)}`,
     );

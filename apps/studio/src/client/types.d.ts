@@ -3,6 +3,7 @@ import type { DraftsBridge } from "@/shared/drafts";
 import type { BookmarksBridge } from "@/shared/bookmarks";
 import type { BootMark } from "@/shared/constants";
 import type { KeptFile, KeptSnapshot } from "@/shared/kept-state";
+import type { MenuLinkRow } from "@/shared/link-menu";
 import type { SetupState } from "@/shared/setup";
 import type { ElectronAPI } from "@electron-toolkit/preload";
 import type { CaptureContext } from "@instrument-org/shared";
@@ -46,6 +47,10 @@ declare global {
       // the window's chords that are also the editor's keys reach it first.
       // Absent outside Electron.
       codeEditorFocus?: (focused: boolean) => void;
+      // The rows a link's surface offers in the window's native menu, sent
+      // as a right click goes down, which the menu main
+      // builds for it next takes. Absent outside Electron.
+      menuLinkRows?: (rows: MenuLinkRow[]) => void;
       getFilePath: (file: File) => string;
       // The drafts main owns (`shared/drafts.ts`, `client/drafts/store.ts`):
       // every draft as the window loaded, ops sent back, and every change

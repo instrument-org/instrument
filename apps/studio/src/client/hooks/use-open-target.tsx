@@ -1,4 +1,5 @@
 import { useAddBookmark } from "@/client/bookmarks/actions";
+import { openAddBookmark } from "@/client/atoms/add-bookmark-modal";
 import { fileAddressOf } from "@/client/bookmarks/address";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
@@ -29,6 +30,15 @@ import {
   isInWorkspacePath,
   WINDOW_ID,
 } from "@instrument-org/workspace/client";
+import {
+  defaultBrowserLabel,
+  type LinkKind,
+  linkKindOf,
+  type LinkMenuRow,
+  type LinkMenuRowId,
+  linkMenuRows,
+  type LinkSurface,
+} from "@/shared/link-menu";
 import { isInstrumentAddress } from "@instrument-org/shared";
 import { safe } from "@orpc/client";
 import { useContext } from "react";
@@ -77,30 +87,54 @@ function isHostPath(path: string) {
 const MIDDLE_BUTTON = 1;
 
 /** One place a target can be opened, as a row of a menu and the thing that row does. */
-export interface OpenDestination {
-  /** Stable across surfaces. */
-  id:
-    | "bookmark"
-    | "copy"
-    | "open"
-    | "openBrowser"
-    | "openNewGroup"
-    | "openNewTab"
-    | "openNewWindow"
-    | "openSplit";
-  label: string;
+export interface OpenDestination extends LinkMenuRow {
+  /** The row that opens a website in the default browser, which the menu names for the browser as it opens. */
+  opensInDefaultBrowser?: true;
   run: () => void;
   /** Open in New Tab's tab waiting behind, as a Cmd-click or a middle click asks. */
   runBehind?: () => void;
 }
 
-/** The rows after the places a thing opens: keeping it and copying it. */
-const isKeepingRow = (destination: OpenDestination) =>
-  destination.id === "bookmark" || destination.id === "copy";
+/** What a row of the shared list does on a surface, for each row the surface can do. */
+type RowRuns = Partial<
+  Record<LinkMenuRowId, Pick<OpenDestination, "run" | "runBehind">>
+>;
 
 /**
- * Raises the destinations as the window's right-click menu, keeping and
- * copying set apart from the places a thing opens.
+ * The rows of the list every link menu reads (`linkMenuRows`), each with what
+ * it does here: a row the surface has nothing to run for is left out, and a
+ * line above it moves to the next row of its group.
+ */
+export function destinationsOf(
+  rows: LinkMenuRow[],
+  runs: RowRuns,
+): OpenDestination[] {
+  let startsGroup = false;
+  return rows.flatMap((row): OpenDestination[] => {
+    startsGroup ||= row.startsGroup === true;
+    const does = runs[row.id];
+    if (!does) {
+      return [];
+    }
+    const destination: OpenDestination = {
+      id: row.id,
+      label: row.label,
+      ...does,
+      ...(startsGroup ? { startsGroup: true as const } : {}),
+      ...(row.id === "openBrowser"
+        ? { opensInDefaultBrowser: true as const }
+        : {}),
+    };
+    startsGroup = false;
+    return [destination];
+  });
+}
+
+/**
+ * Raises the destinations as the window's right-click menu, a line above
+ * each group after the first. The default browser's row is named for the
+ * browser the system has as the menu opens, and left out where that is this
+ * app.
  */
 export function useShowOpenMenu() {
   const showMenu = useShowRightClickMenu();
@@ -108,17 +142,45 @@ export function useShowOpenMenu() {
     event: Pick<React.MouseEvent, "clientX" | "clientY">,
     destinations: OpenDestination[],
   ) => {
-    showMenu(
-      event,
-      destinations.flatMap((destination, index) => {
-        const before = destinations[index - 1];
-        return [
-          ...(isKeepingRow(destination) && before && !isKeepingRow(before)
+    const at = { clientX: event.clientX, clientY: event.clientY };
+    const show = (browser: null | string | undefined) => {
+      const shown = destinations.flatMap((destination): OpenDestination[] => {
+        if (!destination.opensInDefaultBrowser) {
+          return [destination];
+        }
+        return browser === null
+          ? []
+          : [
+              {
+                ...destination,
+                label: defaultBrowserLabel(destination.label, browser),
+              },
+            ];
+      });
+      showMenu(
+        at,
+        shown.flatMap((destination, index) => [
+          ...(destination.startsGroup && index > 0
             ? [{ separator: true as const }]
             : []),
           { label: destination.label, run: destination.run },
-        ];
-      }),
+        ]),
+      );
+    };
+    if (
+      !destinations.some((destination) => destination.opensInDefaultBrowser)
+    ) {
+      show(undefined);
+      return;
+    }
+    // Unnamed where the system cannot say, as the row reads before it is.
+    rpcClient.utils.defaultBrowser.call().then(
+      ({ name }) => {
+        show(name);
+      },
+      () => {
+        show(undefined);
+      },
     );
   };
 }
@@ -148,15 +210,19 @@ export function useGesturesFor() {
   const showOpenMenu = useShowOpenMenu();
   return (target: OpenTarget, options?: OpenAsked) => {
     const destinations = destinationsFor(target, options);
-    const menu =
-      options?.isLink === true
-        ? destinations.filter((destination) => destination.id !== "open")
-        : destinations;
-    // The first place on the list, which is the surface's own wherever it
-    // has one: the OS browser is first only where the surface has none.
-    const primary = destinations.find(
-      (destination) => destination.id !== "copy",
-    );
+    // A link's menu leaves out the plain Open its click does, where that
+    // opens it in the app; a mail link's Open is the only way to open it.
+    const menuOf = (rows: OpenDestination[]) =>
+      options?.isLink === true &&
+      (target.kind !== "page" || isWebPage(target.url))
+        ? rows.filter((destination) => destination.id !== "open")
+        : rows;
+    const menu = menuOf(destinations);
+    // The surface's own place wherever it has one, and the OS browser only
+    // where it has none.
+    const primary =
+      destinations.find((destination) => destination.id === "open") ??
+      destinations.find((destination) => destination.id === "openBrowser");
     const newTab = destinations.find(
       (destination) => destination.id === "openNewTab",
     );
@@ -183,7 +249,15 @@ export function useGesturesFor() {
           return;
         }
         event.preventDefault();
-        showOpenMenu(event, menu);
+        // A link in text is kept as a bookmark by the words it shows, where
+        // the surface named it nothing.
+        const text = event.currentTarget.textContent?.trim();
+        showOpenMenu(
+          event,
+          options?.isLink === true && options.title === undefined && text
+            ? menuOf(destinationsFor(target, { ...options, title: text }))
+            : menu,
+        );
       },
       /** The rows, for a surface that draws a menu of its own. */
       destinations,
@@ -304,60 +378,73 @@ export function wantsNewWindow(event: {
   return event.shiftKey && !event.altKey && !commandKeyHeld(event);
 }
 
+/** Only the window's places: a surface that opens in nothing else. */
+const PLACES_ONLY: LinkSurface = {
+  bookmarks: false,
+  downloads: false,
+  hasSplits: true,
+  hasTabs: true,
+  opensHere: false,
+  opensOutside: false,
+};
+
 /**
  * The places of the window's own a link or a file opens in from its menu,
- * after its own Open, in this order wherever one is offered: Open in Split,
- * on the other side from the tab the menu was raised in, made where the
- * group has one side; Open in New Tab, in front; Open in New
- * Tab Group; and Open in New Window. A link's rows say Open Link, as a
- * browser's do. `open` opens the target with the options the row picked.
+ * after its own Open, in the order every link menu lists them
+ * (`PLACE_ROWS`): Open in New Tab, in front; Open in New Window; Open in
+ * Split, on the other side from the tab the menu was raised in, made where
+ * the group has one side; and Open in New Tab Group. A link's rows say Open
+ * Link, as a browser's do. `open` opens the target with the options the row
+ * picked.
  */
 export function useWindowPlaces() {
   const from = useContext(GroupTabContext)?.id;
   return (
     open: (options: OpenOptions) => void,
     { isLink = false }: { isLink?: boolean } = {},
-  ): OpenDestination[] => {
-    const opens = isLink ? "Open Link" : "Open";
-    return [
-      {
-        id: "openSplit",
-        label: `${opens} in Split`,
-        run: () => {
-          open({ into: "split", ...(from === undefined ? {} : { from }) });
-        },
+  ): OpenDestination[] =>
+    destinationsOf(
+      linkMenuRows("web", PLACES_ONLY, { noun: isLink ? "link" : "item" }),
+      placeRuns(open, from),
+    );
+}
+
+/** What each of the window's places does for `open`, from the tab `from` names. */
+function placeRuns(
+  open: (options: OpenOptions) => void,
+  from: string | undefined,
+): RowRuns {
+  return {
+    openNewGroup: {
+      run: () => {
+        open({ into: "group" });
       },
-      {
-        id: "openNewTab",
-        label: `${opens} in New Tab`,
-        run: () => {
-          open({ newTab: true });
-        },
-        runBehind: () => {
-          open({ behind: true, newTab: true });
-        },
+    },
+    openNewTab: {
+      run: () => {
+        open({ newTab: true });
       },
-      {
-        id: "openNewGroup",
-        label: `${opens} in New Tab Group`,
-        run: () => {
-          open({ into: "group" });
-        },
+      runBehind: () => {
+        open({ behind: true, newTab: true });
       },
-      {
-        id: "openNewWindow",
-        label: `${opens} in New Window`,
-        run: () => {
-          open({ into: "window" });
-        },
+    },
+    openNewWindow: {
+      run: () => {
+        open({ into: "window" });
       },
-    ];
+    },
+    openSplit: {
+      run: () => {
+        open({ into: "split", ...(from === undefined ? {} : { from }) });
+      },
+    },
   };
 }
 
 /**
- * The Add to Bookmarks row of a menu over a file, or Bookmark Link over a
- * link, keeping the address and title `keep` works out when it is picked.
+ * The Add to Bookmarks row of a menu over a file, kept at once, or Add Link
+ * to Bookmarks… over a link, which opens the bookmark editor on it: each with
+ * the address and title `keep` works out when it is picked.
  */
 export function useBookmarkRow() {
   const addBookmark = useAddBookmark();
@@ -366,10 +453,15 @@ export function useBookmarkRow() {
     { isLink = false }: { isLink?: boolean } = {},
   ): OpenDestination => ({
     id: "bookmark",
-    label: isLink ? "Bookmark Link" : "Add to Bookmarks",
+    label:
+      linkMenuRows(
+        "web",
+        { ...PLACES_ONLY, bookmarks: true },
+        { noun: isLink ? "link" : "item" },
+      ).find((row) => row.id === "bookmark")?.label ?? "Add to Bookmarks",
     run: () => {
       void keep()
-        .then(addBookmark)
+        .then(isLink ? openAddBookmark : addBookmark)
         .catch((error: unknown) => {
           toast.error("Couldn't add to Bookmarks", { cause: error });
         });
@@ -461,31 +553,26 @@ function useDestinationsFor(): (
   const openPageOnSurface = useContext(PageOpenContext);
   const openPathOnSurface = useContext(FileOpenContext);
   const openExternalLink = useOpenExternalLink();
-  const placesOf = useWindowPlaces();
+  const from = useContext(GroupTabContext)?.id;
   const bookmarkRowOf = useTargetBookmarkRow();
 
   return (target, { addReferral = true, isLink = false, title } = {}) => {
-    const opens = isLink ? "Open Link" : "Open";
     const copyable = copyableOf(target);
-    const copy: OpenDestination[] = copyable
-      ? [
-          {
-            id: "copy",
-            label: copyable.label,
-            run: () => {
-              void copiedValue(target, copyable.value)
-                .then((value) => navigator.clipboard.writeText(value))
-                .catch((error: unknown) => {
-                  toast.error(`Couldn't ${copyable.label.toLowerCase()}`, {
-                    cause: error,
-                  });
-                });
-            },
-          },
-        ]
-      : [];
-    // Keeping it and copying it, after the places, where the window has
-    // places of its own.
+    const runs: RowRuns = {};
+    if (copyable) {
+      runs.copy = {
+        run: () => {
+          void copiedValue(target, copyable.value)
+            .then((value) => navigator.clipboard.writeText(value))
+            .catch((error: unknown) => {
+              toast.error(`Couldn't ${copyable.label.toLowerCase()}`, {
+                cause: error,
+              });
+            });
+        },
+      };
+    }
+    // Keeping it, where the window has places of its own.
     const bookmarkRow = appWindow
       ? bookmarkRowOf(
           target.kind === "path" && target.chatId === undefined
@@ -500,7 +587,23 @@ function useDestinationsFor(): (
           isLink,
         )
       : undefined;
-    const keeping = [...(bookmarkRow ? [bookmarkRow] : []), ...copy];
+    if (bookmarkRow) {
+      runs.bookmark = bookmarkRow;
+    }
+    const surface: LinkSurface = {
+      bookmarks: bookmarkRow !== undefined,
+      copiesPath: true,
+      downloads: false,
+      hasSplits: appWindow !== null,
+      hasTabs: appWindow !== null,
+      opensHere: false,
+      opensOutside: true,
+    };
+    const rowsOf = (kind: LinkKind, on: LinkSurface) =>
+      destinationsOf(
+        linkMenuRows(kind, on, { noun: isLink ? "link" : "item" }),
+        runs,
+      );
 
     if (target.kind === "page") {
       const { url } = target;
@@ -508,99 +611,91 @@ function useDestinationsFor(): (
       // is clicked. Offering the app's browser for a `mailto:` would be offering
       // to open a page that does not exist.
       if (!isWebPage(url)) {
-        return [
-          {
-            id: "openBrowser",
-            label: opens,
-            run: () => {
-              // An app address none of the window's screens opens (several
-              // tabs in one `files` link) is the app's to read, not the OS's.
-              if (isInstrumentAddress(url)) {
-                rpcClient.window.openLink
-                  .call({ url })
-                  .catch((error: unknown) => {
-                    toast.error("Couldn't open that link", { cause: error });
-                  });
-                return;
-              }
-              openExternalLink(url, { addReferral });
-            },
-          },
-          ...copy,
-        ];
-      }
-      return [
-        // The surface's own place for a page, or the default browser where
-        // the surface has none: a page is never opened beside a chat by
-        // something that is not that chat's.
-        openPageOnSurface
-          ? {
-              id: "open" as const,
-              label: opens,
-              run: () => {
-                openPageOnSurface(url);
-              },
+        runs.open = {
+          run: () => {
+            // An app address none of the window's screens opens (several
+            // tabs in one `files` link) is the app's to read, not the OS's.
+            if (isInstrumentAddress(url)) {
+              rpcClient.window.openLink
+                .call({ url })
+                .catch((error: unknown) => {
+                  toast.error("Couldn't open that link", { cause: error });
+                });
+              return;
             }
-          : {
-              id: "openBrowser" as const,
-              label: `${opens} in Default Browser`,
-              run: () => {
-                openExternalLink(url, { addReferral });
-              },
-            },
-        ...(appWindow
-          ? placesOf(
-              (options) => {
-                appWindow.openPage(url, options);
-              },
-              { isLink },
-            )
-          : []),
-        ...keeping,
-      ];
+            openExternalLink(url, { addReferral });
+          },
+        };
+        const kind = linkKindOf(url);
+        return rowsOf(kind === "mail" ? kind : "other", surface);
+      }
+      // The surface's own place for a page, or the default browser where
+      // the surface has none: a page is never opened beside a chat by
+      // something that is not that chat's.
+      if (openPageOnSurface) {
+        runs.open = {
+          run: () => {
+            openPageOnSurface(url);
+          },
+        };
+      }
+      runs.openBrowser = {
+        run: () => {
+          openExternalLink(url, { addReferral });
+        },
+      };
+      if (appWindow) {
+        Object.assign(
+          runs,
+          placeRuns((options) => {
+            appWindow.openPage(url, options);
+          }, from),
+        );
+      }
+      return rowsOf("web", { ...surface, opensHere: runs.open !== undefined });
     }
 
     if (target.kind === "path") {
       const { path } = target;
       if (!openPathOnSurface) {
-        return copy;
+        return rowsOf("file", {
+          ...surface,
+          bookmarks: false,
+          hasSplits: false,
+          hasTabs: false,
+        });
       }
-      return [
-        {
-          id: "open",
-          label: "Open",
-          run: () => {
-            openPathOnSurface(path);
-          },
+      runs.open = {
+        run: () => {
+          openPathOnSurface(path);
         },
-        ...(appWindow
-          ? placesOf((options) => {
-              openPathOnSurface(path, options);
-            })
-          : []),
-        ...keeping,
-      ];
+      };
+      if (appWindow) {
+        Object.assign(
+          runs,
+          placeRuns((options) => {
+            openPathOnSurface(path, options);
+          }, from),
+        );
+      }
+      return rowsOf("file", { ...surface, opensHere: true });
     }
 
     const { href } = target;
     if (!appWindow) {
-      return copy;
+      return rowsOf("app", surface);
     }
-    return [
-      {
-        id: "open",
-        label: opens,
-        run: () => {
-          appWindow.openScreen(href);
-        },
+    runs.open = {
+      run: () => {
+        appWindow.openScreen(href);
       },
-      ...placesOf(
-        (options) => {
-          appWindow.openScreen(href, options);
-        },
-        { isLink },
-      ),
-      ...keeping,
-    ];
+    };
+    Object.assign(
+      runs,
+      placeRuns((options) => {
+        appWindow.openScreen(href, options);
+      }, from),
+    );
+    return rowsOf("app", { ...surface, opensHere: true });
   };
 }

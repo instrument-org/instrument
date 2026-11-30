@@ -1,3 +1,4 @@
+import { hostPathOfFileUrl } from "./file-url";
 import { getFileType } from "./get-file-type";
 
 /**
@@ -174,27 +175,6 @@ function isPlaceInPage(address: string) {
 
 /** A `file://` address as the path it names, the home folder as `~`. */
 function pathOfFileUrl(address: string) {
-  let url: URL;
-  try {
-    url = new URL(address);
-  } catch {
-    return;
-  }
-  let pathname: string;
-  try {
-    pathname = decodeURIComponent(url.pathname);
-  } catch {
-    return;
-  }
-  if (url.host !== "" && url.host !== "localhost") {
-    return `\\\\${url.host}${pathname.replaceAll("/", "\\")}`;
-  }
-  if (/^\/~(?:\/|$)/.test(pathname)) {
-    return pathname.slice(1);
-  }
-  const drive = /^\/([a-z]:)(\/.*)?$/i.exec(pathname);
-  if (drive) {
-    return `${drive[1] ?? ""}${(drive[2] ?? "\\").replaceAll("/", "\\")}`;
-  }
-  return pathname;
+  const path = hostPathOfFileUrl(address);
+  return path !== undefined && /^\/~(?:\/|$)/.test(path) ? path.slice(1) : path;
 }

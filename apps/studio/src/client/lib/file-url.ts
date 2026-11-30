@@ -8,33 +8,45 @@ import { isWindowsPath } from "@instrument-org/shared";
  *
  * Written per segment so the separators survive and a name's own characters
  * do not read as syntax. A Windows path's drive letter becomes the first
- * segment, `file:///C:/Users/...`, which is how Chromium spells one. A
- * backslash separates only in a Windows path (a drive's or a share's); on a
- * Mac or Linux it is a letter a name may hold.
+ * segment, `file:///C:/Users/...`, which is how Chromium spells one, and a
+ * share's server becomes the host, `file://server/share/...`. A backslash
+ * separates only in a Windows path (a drive's or a share's); on a Mac or
+ * Linux it is a letter a name may hold.
  */
 export function fileUrlOf(hostPath: string): string {
-  const encoded = hostPath
+  const share = /^\\\\([^/\\]+)(.*)$/s.exec(hostPath);
+  const encoded = (share ? (share[2] ?? "") : hostPath)
     .split(isWindowsPath(hostPath) ? /[/\\]/ : "/")
     .filter((segment, index) => index === 0 || segment !== "")
     .map(encodeURIComponent)
     .join("/");
-  return `file://${encoded.startsWith("/") ? "" : "/"}${encoded}`;
+  return `file://${share?.[1] ?? ""}${encoded.startsWith("/") ? "" : "/"}${encoded}`;
 }
 
-/** The path on the computer behind a `file://` address; nothing for any other kind of address. */
+/**
+ * The path on the computer behind a `file://` address: a share's from the
+ * address's host (`\\server\share\...`), and a drive's with the separator at
+ * its top (`C:\`). Nothing for any other kind of address.
+ */
 export function hostPathOfFileUrl(url: string | undefined): string | undefined {
-  if (!url || !url.startsWith("file:")) {
+  if (!url || !/^file:/i.test(url)) {
     return;
   }
+  let parsed: URL;
   let pathname: string;
   try {
-    pathname = decodeURIComponent(new URL(url).pathname);
+    parsed = new URL(url);
+    pathname = decodeURIComponent(parsed.pathname);
   } catch {
     return;
   }
+  if (parsed.host !== "" && parsed.host !== "localhost") {
+    return `\\\\${parsed.host}${pathname.replaceAll("/", "\\")}`;
+  }
   // The leading slash the URL form put in front of a drive letter.
-  if (/^\/[A-Z]:\//i.test(pathname)) {
-    return pathname.slice(1).replaceAll("/", "\\");
+  const drive = /^\/([a-z]:)(\/.*)?$/i.exec(pathname);
+  if (drive) {
+    return `${drive[1] ?? ""}${(drive[2] ?? "/").replaceAll("/", "\\")}`;
   }
   return pathname;
 }

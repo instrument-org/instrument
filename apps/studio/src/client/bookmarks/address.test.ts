@@ -83,6 +83,18 @@ describe("targetOfAddress", () => {
         path: "/Users/mac-user/Notes/plan #2.md",
       },
     ],
+    [
+      fileAddressOf("C:\\", { isFolder: true }),
+      { isFolder: true, kind: "path", path: "C:\\" },
+    ],
+    [
+      fileAddressOf("\\\\server\\share\\Specs", { isFolder: true }),
+      { isFolder: true, kind: "path", path: "\\\\server\\share\\Specs" },
+    ],
+    [
+      fileAddressOf("\\\\server\\share\\doc.html"),
+      { isFolder: false, kind: "path", path: "\\\\server\\share\\doc.html" },
+    ],
     // The link the agent's tools write for one file or folder.
     [
       "instrument://files?path=%2FUsers%2Fmac-user%2FSpecs%2F&group=Specs",

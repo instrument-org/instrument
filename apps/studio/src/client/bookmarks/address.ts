@@ -114,13 +114,22 @@ export function targetOfAddress(address: string): AddressTarget | undefined {
   );
 }
 
-/** A path as an address names it, a folder's by the separator after it. */
+/**
+ * A path as an address names it, a folder's by the separator after it. A
+ * drive's top keeps its separator, since `C:` alone is the current folder on
+ * that drive.
+ */
 function pathTarget(path: string | undefined): AddressTarget | undefined {
   if (path === undefined || path === "") {
     return undefined;
   }
   const isFolder = path.length > 1 && /[/\\]$/.test(path);
-  return { isFolder, kind: "path", path: isFolder ? path.slice(0, -1) : path };
+  const isDriveTop = /^[a-z]:[/\\]$/i.test(path);
+  return {
+    isFolder,
+    kind: "path",
+    path: isFolder && !isDriveTop ? path.slice(0, -1) : path,
+  };
 }
 
 /** Whether a `file://` address names a place in its page, by a query or a fragment. */

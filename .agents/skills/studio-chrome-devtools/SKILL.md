@@ -71,7 +71,7 @@ A script is statements with every word in scope, `args` for `--args`, and a `ret
 - `toast()`: the toasts showing, as text; toast.button(name) inside the front one ("Undo")
 - `chat(name?)`: a chat, opened from the command menu by name; chat() is the one up. .open(), .state() (title, working, model), .idle() waits for its agent to stop
 - `files`: the Files screen. files.open(folder?) opens it, files.item(name) a file or folder in it (.click(), .dblclick(), .menu(...))
-- `page()`: the web page up in the side with the keyboard (tab(name).page() for another). page.url(), .title(), .text(), .eval(js), .see(text), .click(name?), .menu(name?, ...items), .type(text), .shot(file)
+- `page()`: the web page up in the side with the keyboard, or the HTML file a file tab draws (tab(name).page() for another). page.url(), .title(), .text(), .eval(js), .see(text), .click(name?, { button, modifiers }), .menu(name?, ...items), .type(text), .shot(file)
 - `drag(thing)`: drags it with the mouse. drag(tab("A")).to(target) drops it where it lands on arrival (between rows, beside a tab); .into(group("B")) rests on it until it goes in; .over(target) holds it there and returns the app's drag; .drop() / .cancel() end it
 - `dropFiles(paths).on(thing)`: drops files from the Finder onto it; .over(thing) holds them there
 - `shot(file?)`: a picture of the window; returns its path

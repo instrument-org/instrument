@@ -1197,7 +1197,7 @@ export function createWords(app, config = {}) {
   };
 
   /**
-   * @word page(): the web page up in the side with the keyboard (tab(name).page() for another). page.url(), .title(), .text(), .eval(js), .see(text), .click(name?), .menu(name?, ...items), .type(text), .shot(file)
+   * @word page(): the web page up in the side with the keyboard, or the HTML file a file tab draws (tab(name).page() for another). page.url(), .title(), .text(), .eval(js), .see(text), .click(name?, { button, modifiers }), .menu(name?, ...items), .type(text), .shot(file)
    */
   const pageWord = (tabThing) => {
     let isShown = !tabThing;
@@ -1207,10 +1207,11 @@ export function createWords(app, config = {}) {
         isShown = true;
       }
       const up = await upTab();
-      if (up?.kind !== "page") {
+      // A file tab showing an HTML file draws it in a page of its own.
+      const id = up ? await evaluate(`window.__studioDrive.pageOf(${JSON.stringify(up.id)})`) : null;
+      if (up?.kind !== "page" && id === null) {
         throw await missing(`The tab up is ${up ? `a screen (${up.address})` : "missing"}, not a web page.`);
       }
-      const id = await evaluate(`window.__studioDrive.pageOf(${JSON.stringify(up.id)})`);
       if (id === null) {
         throw await missing(`The page in "${up.title}" has not loaded.`);
       }
@@ -1241,10 +1242,9 @@ export function createWords(app, config = {}) {
           await sleep(100);
         }
       },
-      /** Clicks a link, button or field in the page by its name, with the mouse the app's window has. */
-      /** Clicks a control in the page by name (the page's middle with no name). */
-      click: (name, { button: which = "left", count = 1 } = {}) =>
-        step(`page ${which === "right" ? "right-click" : "click"} ${name === undefined ? "" : quote(name)}`.trim(), async () => {
+      /** Clicks a control in the page by name (the page's middle with no name), with the keys in `modifiers` held. */
+      click: (name, { button: which = "left", count = 1, modifiers = [] } = {}) =>
+        step(`page ${[...[modifiers].flat(), which === "left" ? "click" : `${which}-click`].join("+")} ${name === undefined ? "" : quote(name)}`.trim(), async () => {
           const target = await connection();
           let inner;
           if (name === undefined) {
@@ -1266,10 +1266,11 @@ export function createWords(app, config = {}) {
           // Sent to the page itself: input sent to the app's window at the
           // page's place stops at the <webview> and never reaches it.
           const point = { x: Math.round(inner.x), y: Math.round(inner.y) };
-          const press = (type, extra) => target.send("Input.dispatchMouseEvent", { type, ...point, ...extra });
+          const press = (type, extra) =>
+            target.send("Input.dispatchMouseEvent", { type, ...point, modifiers: modifierBits(modifiers), ...extra });
           await press("mouseMoved", {});
           for (let at = 1; at <= count; at++) {
-            await press("mousePressed", { button: which, buttons: which === "right" ? 2 : 1, clickCount: at });
+            await press("mousePressed", { button: which, buttons: { middle: 4, right: 2 }[which] ?? 1, clickCount: at });
             await press("mouseReleased", { button: which, buttons: 0, clickCount: at });
           }
           await settle();

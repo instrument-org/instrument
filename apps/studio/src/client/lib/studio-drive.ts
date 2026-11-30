@@ -20,6 +20,7 @@ import {
   windowTabsAtom,
 } from "@/client/components/window/window-tabs";
 import { getGuest } from "@/client/lib/browser-pool";
+import { hostGroupOf } from "@/shared/kept-state";
 import { callsInFlight } from "@/client/lib/calls-in-flight";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { freshTabId } from "@/client/lib/tab-actions";
@@ -52,6 +53,8 @@ const MODAL_OPENERS = {
 interface StudioDrive {
   /** What the window is still doing, each in a few words; empty once it has settled. */
   busy: () => string[];
+  /** Closes tab groups by id, as a row's menu closes several, bringing up `keep` when the one on screen goes; false before the window has mounted. */
+  closeGroups: (groups: string[], keep: string) => boolean;
   closeModal: () => void;
   /** The drag the window has going, if any: what is held, how, and where letting go would land it. */
   drag: () => ReturnType<typeof currentDrag>;
@@ -62,7 +65,7 @@ interface StudioDrive {
   look: () => StudioDriveLook;
   modals: () => StudioModalName[];
   openModal: (name: StudioModalName) => void;
-  /** The web contents of the page a tab shows, by the tab's id; null for a screen or a page not loaded yet. */
+  /** The web contents of the page a tab shows, by the tab's id: a page tab's own, or the one a file tab draws its file in; null for any other screen or a page not loaded yet. */
   pageOf: (tabId: string) => null | number;
   /** Opens an address as the window opens one asked of it, with nothing typed; false before the window has mounted. */
   openPage: (url: string) => boolean;
@@ -161,6 +164,17 @@ export function setStudioDriveOpenPage(
   open: ((url: string) => void) | undefined,
 ) {
   windowOpenPage = open;
+}
+
+let windowCloseGroups:
+  | ((groups: readonly string[], keep: string) => void)
+  | undefined;
+
+/** The app window's own close of several tab groups, which `__studioDrive.closeGroups` calls; the window sets it while mounted. */
+export function setStudioDriveCloseGroups(
+  close: ((groups: readonly string[], keep: string) => void) | undefined,
+) {
+  windowCloseGroups = close;
 }
 
 /**
@@ -279,6 +293,10 @@ export function initStudioDrive() {
 
   window.__studioDrive = {
     busy,
+    closeGroups: (groups, keep) => {
+      windowCloseGroups?.(groups, keep);
+      return windowCloseGroups !== undefined;
+    },
     closeModal: resetStudioModals,
     drag: currentDrag,
     goto: (href, options) => {
@@ -358,7 +376,16 @@ export function initStudioDrive() {
     openModal: (name) => {
       MODAL_OPENERS[name]();
     },
-    pageOf: (tabId) => getGuest(browserTargetOf(tabId))?.webContentsId ?? null,
+    pageOf: (tabId) => {
+      const hosted = store
+        .get(windowTabsAtom)
+        .tabs.find(
+          (tab) => tab.group === hostGroupOf(tabId) && tab.kind === "page",
+        );
+      return (
+        getGuest(browserTargetOf(hosted?.id ?? tabId))?.webContentsId ?? null
+      );
+    },
     openPage: (url) => {
       windowOpenPage?.(url);
       return windowOpenPage !== undefined;

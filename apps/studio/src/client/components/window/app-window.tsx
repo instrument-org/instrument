@@ -237,7 +237,10 @@ import { flashStripTab, flashStripTabOnceDrawn } from "./tab-strip";
 import { forgetMovedAway, hasMovedAway, receiveTab } from "./move-tab";
 import { sitesLeaving, sitesNoLongerHere, sitesPutAway } from "./site-let-go";
 import { useBootMarks } from "./boot-marks";
-import { setStudioDriveOpenPage } from "@/client/lib/studio-drive";
+import {
+  setStudioDriveCloseGroups,
+  setStudioDriveOpenPage,
+} from "@/client/lib/studio-drive";
 import {
   SidePanelFloat,
   SidePanelRail,
@@ -1040,13 +1043,16 @@ function WindowShell({
     },
     windowTabs,
   });
-  // A driving script opens its pages the way an address typed here would.
+  // A driving script opens its pages the way an address typed here would,
+  // and closes groups the way a row's menu does.
   useEffect(() => {
     setStudioDriveOpenPage((url) => {
       openPage(url);
     });
+    setStudioDriveCloseGroups(groups.closeAll);
     return () => {
       setStudioDriveOpenPage(undefined);
+      setStudioDriveCloseGroups(undefined);
     };
   });
   // Show in Files, from anywhere in the window, opens Files beside the tab

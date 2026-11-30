@@ -3,6 +3,14 @@
  * `instrument app catalog` and the Apps page find and rank services the same way.
  */
 
+import {
+  foldName,
+  foldWords,
+  MATCH_STEPS,
+  matchRank,
+  stepOf,
+} from "./name-match";
+
 /** The directory's categories, in the order the Apps page lists them. */
 export const APP_CATEGORIES = [
   { id: "mail", label: "Mail & messages" },
@@ -83,7 +91,8 @@ export function directoryByUse<T extends DirectoryListing>(entries: T[]): T[] {
 
 /**
  * Entries matching every word typed, the ones the words name before the ones
- * that only mention them, then by use. A hidden entry comes back only when
+ * that only mention them, then by use. When none does, the entries whose name
+ * is one wrong letter from a word typed. A hidden entry comes back only when
  * the words are its name or an alias, so a documentation server never crowds a search for the
  * product it documents.
  */
@@ -96,7 +105,7 @@ export function searchDirectory<T extends DirectoryListing>(
   if (words.length === 0) {
     return directoryByUse(entries);
   }
-  return entries
+  const found = entries
     .filter((entry) => {
       const haystack = [
         entry.slug,
@@ -115,6 +124,23 @@ export function searchDirectory<T extends DirectoryListing>(
     .filter(({ entry, tier }) => entry.tier !== "hidden" || tier === 0)
     .sort((a, b) => a.tier - b.tier || byUse(a.entry, b.entry))
     .map(({ entry }) => entry);
+  if (found.length > 0) {
+    return found;
+  }
+  // Nothing has the words as typed, so a name one wrong letter away is what
+  // was meant: "cosco" for Costco, "netflx" for Netflix.
+  const typed = foldWords(needle);
+  return entries
+    .filter(
+      (entry) =>
+        entry.tier !== "hidden" &&
+        [entry.name, ...(entry.aliases ?? [])].some(
+          (name) =>
+            stepOf(matchRank(foldName(name), typed, true)) ===
+            MATCH_STEPS.wrongLetter,
+        ),
+    )
+    .toSorted(byUse);
 }
 
 function byUse(a: DirectoryListing, b: DirectoryListing): number {

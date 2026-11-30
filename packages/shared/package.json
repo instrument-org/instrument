@@ -24,6 +24,7 @@
     "./home-folder": "./src/home-folder.ts",
     "./icons": "./src/icons.ts",
     "./merge-generators": "./src/merge-generators.ts",
+    "./name-match": "./src/name-match.ts",
     "./page-distill": "./src/page-distill.ts",
     "./page-text": "./src/page-text.ts",
     "./process-holds": "./src/process-holds.ts",

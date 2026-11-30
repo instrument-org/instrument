@@ -38,6 +38,15 @@ import {
 } from "@/client/components/activity/recently-closed";
 import { OtherComputersCards } from "@/client/components/activity/other-computers-cards";
 import { useTabGroupsOnOtherComputers } from "@/client/components/window/other-computers-rows";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/client/components/ui/alert-dialog";
 import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import {
@@ -369,6 +378,7 @@ export function ActivityPage({
     setChecked,
   });
   const [clearing, setClearing] = useState(false);
+  const [isRemovingChecked, setRemovingChecked] = useState(false);
 
   // Read again from now, so what was taken out is gone and anything new is in.
   const startOver = () => {
@@ -498,7 +508,7 @@ export function ActivityPage({
             <Button
               disabled={remove.isPending}
               onClick={() => {
-                removeEntries(checkedEntries);
+                setRemovingChecked(true);
               }}
               size="sm"
               variant="destructive"
@@ -672,6 +682,28 @@ export function ActivityPage({
         onOpenChange={setClearing}
         open={clearing}
       />
+      {/* Removing several asks first, as Chrome does: what History removes
+          is gone for good. One entry from its menu goes at once. */}
+      <AlertDialog onOpenChange={setRemovingChecked} open={isRemovingChecked}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {removeCheckedTitle(checkedEntries.length)}
+            </AlertDialogTitle>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                removeEntries(checkedEntries);
+              }}
+              variant="destructive"
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -758,6 +790,13 @@ function Empty({
       )}
     </div>
   );
+}
+
+/** The question before the bar's Remove from History takes the entries ticked. */
+export function removeCheckedTitle(count: number) {
+  return count === 1
+    ? "Remove this item from History?"
+    : `Remove ${count} items from History?`;
 }
 
 /**

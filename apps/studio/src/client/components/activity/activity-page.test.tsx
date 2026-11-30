@@ -205,7 +205,7 @@ describe("ActivityPage", () => {
     });
   });
 
-  it("removes the rows ticked, together", async () => {
+  it("asks before removing the rows ticked, then removes them together", async () => {
     const remove = vi.fn(() => ({ requestsKept: 0 }));
     calls.set("activity.remove", remove);
     page();
@@ -217,6 +217,12 @@ describe("ActivityPage", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Remove from History" }),
     );
+    const question = await screen.findByRole("alertdialog");
+    expect(question.querySelector("h2")?.textContent).toMatchInlineSnapshot(
+      `"Remove 2 items from History?"`,
+    );
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     await waitFor(() => {
       expect(remove).toHaveBeenCalledWith({
         actions: [

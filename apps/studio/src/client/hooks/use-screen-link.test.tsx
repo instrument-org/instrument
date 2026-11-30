@@ -51,6 +51,7 @@ const mouse = (fields: Partial<React.MouseEvent>) =>
     clientX: 10,
     clientY: 20,
     ctrlKey: false,
+    currentTarget: { textContent: "" },
     metaKey: false,
     preventDefault: vi.fn(),
     shiftKey: false,
@@ -103,10 +104,10 @@ describe("a page's link drawn as a button", () => {
     expect(rows).toMatchInlineSnapshot(`
       [
         "Open",
-        "Open in Split",
         "Open in New Tab",
-        "Open in New Tab Group",
         "Open in New Window",
+        "Open in Split",
+        "Open in New Tab Group",
         "—",
         "Add to Bookmarks",
         "Copy Link",

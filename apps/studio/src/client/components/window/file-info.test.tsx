@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type FileInfoItem, requestFileInfo, useFileInfo } from "./file-info";
+import { GroupTabContext } from "./group-tab";
 
 const { isActive } = vi.hoisted(() => ({ isActive: { current: true } }));
 
@@ -258,5 +259,33 @@ describe("the info card", () => {
     expect(card()?.textContent).toContain(
       "1 Markdown Document, 1 CSV Document, 1 Folder",
     );
+  });
+
+  it("opens only on the side of a split with the keyboard", () => {
+    const sideTab = (id: string, hasKeyboard: boolean) => ({
+      close: () => {},
+      hasKeyboard,
+      id,
+      isShown: true,
+      showPage: () => {},
+      step: () => {},
+      versionsOf: undefined,
+    });
+    renderWithProviders(
+      <>
+        <GroupTabContext value={sideTab("left", false)}>
+          <Screen selection={[note]} />
+        </GroupTabContext>
+        <GroupTabContext value={sideTab("right", true)}>
+          <Screen selection={[sheet]} />
+        </GroupTabContext>
+      </>,
+    );
+    press();
+    expect(
+      screen
+        .getAllByRole("complementary", { name: "Info" })
+        .map((each) => each.textContent?.includes("sheet.csv") ?? false),
+    ).toEqual([true]);
   });
 });

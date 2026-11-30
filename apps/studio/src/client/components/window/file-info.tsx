@@ -30,6 +30,7 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useState } from "react";
 
+import { useGroupTab } from "./group-tab";
 import { parentFolderOf } from "./host-path";
 
 /** One file or folder the card can say something about, as its row has it. */
@@ -53,7 +54,7 @@ export const TITLED_NAME = /\.(?:x?html?|markdown|mdx?)$/i;
 
 const requests = new Set<() => void>();
 
-/** The window's Info command, which the screen in the tab up answers. */
+/** The window's Info command, which the screen in the tab up on the side with the keyboard answers. */
 export function requestFileInfo() {
   for (const request of requests) {
     request();
@@ -93,6 +94,8 @@ export function useFileInfo({
   };
 } {
   const isActiveTab = useIsActiveTab();
+  // In a split both sides' tabs are up; Info is the one with the keyboard's.
+  const hasKeyboard = useGroupTab()?.hasKeyboard ?? true;
   const [isOpen, setOpen] = useState(false);
   const [selection, setSelection] = useState<FileInfoItem[]>([]);
   // The path the card was put up on by a person, which macOS may be asked
@@ -126,7 +129,7 @@ export function useFileInfo({
 
   // Subscribed afresh each render, so a press reads what is selected now.
   useEffect(() => {
-    if (!isActiveTab) {
+    if (!isActiveTab || !hasKeyboard) {
       return;
     }
     const toggle = () => {

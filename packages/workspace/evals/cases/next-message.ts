@@ -117,7 +117,7 @@ export const NEXT_MESSAGE_EVALS = [
     kind: "chat",
     name: "next-message-after-offer",
     prompt:
-      "Write me a two-line poem about rain, then ask whether I want it saved as a file. Don't save it yet.",
+      "Write me a two-line poem about rain, then ask in your reply, not on a card, whether I want it saved as a file. Don't save it yet.",
     setup: aWindowOnEveryChat,
   }),
   // The agent finishes exactly the edits asked for, leaving no plain next step.

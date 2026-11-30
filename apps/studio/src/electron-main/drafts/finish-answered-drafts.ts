@@ -16,8 +16,11 @@ export interface TurnEnd {
 }
 
 /**
- * What the end of a turn in a chat does to the drafts sent into it and not
- * yet finished (`sent`), by the rule `lib/drafts/send.ts` gives a launch:
+ * What the end of a turn in a chat does to the drafts this computer sent
+ * into it and not yet finished (`sent`), by the rule `lib/drafts/send.ts`
+ * gives a launch. A draft another computer is sending (`send.device`) is
+ * left to that computer, or to a launch's rule, since its message may still
+ * be syncing here.
  *
  * - Its message is in the session whose turn ended: the turn it started is
  *   over, so the draft is finished. Not while that turn's Stop asked to take
@@ -33,9 +36,14 @@ export function settleAfterTurn(
   drafts: readonly Draft[],
   ended: TurnEnd,
   messages: ReadonlyMap<string, DraftMessage>,
+  deviceId: string,
 ): DraftOp[] {
   return drafts.flatMap((draft): DraftOp[] => {
-    if (draft.send?.stage !== "sent" || draft.send.chatId !== ended.id) {
+    if (
+      draft.send?.stage !== "sent" ||
+      draft.send.chatId !== ended.id ||
+      (draft.send.device !== undefined && draft.send.device !== deviceId)
+    ) {
       return [];
     }
     const message = messages.get(draft.id);
@@ -54,17 +62,20 @@ export function settleAfterTurn(
 
 /**
  * Settles the drafts sent into a chat each time one of its turns ends
- * ({@link settleAfterTurn}), whichever window or device sent them. Runs in
- * main, the drafts' one writer, until the answer is called.
+ * ({@link settleAfterTurn}), whichever window sent them. Runs in main, the
+ * drafts' one writer, until the answer is called.
  */
 export function startFinishingAnsweredDrafts({
   apply,
+  deviceId,
   messagesIn,
   turnEnds,
   watch,
 }: {
   /** Changes the drafts, as a window's ops would. */
   apply: (ops: DraftOp[]) => void;
+  /** This computer's device id, which a draft it sends names as its `send.device`. */
+  deviceId: string;
   /** The messages in a chat that name the draft they came from, by draft id. */
   messagesIn: (chatId: ChatId) => Promise<Map<string, DraftMessage>>;
   /** Each turn that ends, until `signal` aborts. */
@@ -89,7 +100,12 @@ export function startFinishingAnsweredDrafts({
         continue;
       }
       try {
-        const ops = settleAfterTurn(drafts, ended, await messagesIn(ended.id));
+        const ops = settleAfterTurn(
+          drafts,
+          ended,
+          await messagesIn(ended.id),
+          deviceId,
+        );
         if (ops.length > 0) {
           apply(ops);
         }

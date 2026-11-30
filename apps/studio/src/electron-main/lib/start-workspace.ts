@@ -133,11 +133,12 @@ export function startWorkspace(): Promise<void> {
         watch: watchDrafts,
       }),
     );
-    // A draft is kept until the turn its message started ends, whichever
-    // window or device sent it.
+    // A draft this computer sent is kept until the turn its message started
+    // ends, whichever window sent it.
     timeBootStepSync("startFinishingAnsweredDrafts", () =>
       startFinishingAnsweredDrafts({
         apply: applyDraftOpsInMain,
+        deviceId,
         messagesIn: draftMessagesIn,
         turnEnds,
         watch: watchDrafts,

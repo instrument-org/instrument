@@ -15,6 +15,7 @@ vi.mock("../lib/electron-logger", () => ({
 const CHAT = "2026-11-26-quiet-dishwashers" as ChatId;
 const OWN = StoreId.newSessionId();
 const TASK = StoreId.newSessionId();
+const HERE = "device-here";
 
 const sent = (id: string, chatId = CHAT): Draft => ({
   createdAt: 1,
@@ -81,7 +82,7 @@ describe("a turn's end", () => {
     ],
   ])("%s", (_name, turn, message, op) => {
     const messages = new Map(message === undefined ? [] : [["a", message]]);
-    expect(settleAfterTurn([sent("a")], turn, messages)).toEqual(
+    expect(settleAfterTurn([sent("a")], turn, messages, HERE)).toEqual(
       op === undefined ? [] : [{ id: "a", type: op }],
     );
   });
@@ -94,7 +95,22 @@ describe("a turn's end", () => {
       send: { chatId: CHAT, stage: "sending" },
     };
     expect(
-      settleAfterTurn([elsewhere, writing, sending], ended(), new Map()),
+      settleAfterTurn([elsewhere, writing, sending], ended(), new Map(), HERE),
     ).toEqual([]);
+  });
+
+  it("leaves a draft another computer is sending to that computer", () => {
+    const from = (id: string, device: string): Draft => ({
+      ...sent(id),
+      send: { chatId: CHAT, device, messageId: `m-${id}`, stage: "sent" },
+    });
+    expect(
+      settleAfterTurn(
+        [from("a", "device-there"), from("b", "device-there"), from("c", HERE)],
+        ended(),
+        new Map([["b", standing(false)]]),
+        HERE,
+      ),
+    ).toEqual([{ id: "c", type: "release" }]);
   });
 });

@@ -19,6 +19,7 @@ import {
 } from "../drafts/serve-drafts";
 import { getDefaultModelURI } from "../stores/workspace/preferences";
 import { getAppWindow, listChatFromPhone } from "../windows/app-window";
+import { startTabGroupsFile } from "../windows/tab-groups-file";
 import { revealChat } from "../windows/reveal-chat";
 import { startAgentCompletionNotifications } from "./agent-completion-notifications";
 import { timeBootStep, timeBootStepSync } from "./boot-timing";
@@ -54,6 +55,11 @@ export function startWorkspace(): Promise<void> {
     // waits for them. On a synced folder after a restart, reading them has
     // taken most of a minute.
     void timeBootStep("serveBookmarks", () => openBookmarks(deviceId));
+    // Lists this computer's open tab groups in the workspace, for its other
+    // computers to open a copy of from History.
+    timeBootStepSync("startTabGroupsFile", () => {
+      startTabGroupsFile(deviceId);
+    });
     await timeBootStep("adoptFinderView", adoptFinderViewOnce);
     timeBootStepSync("openDrafts", () => {
       openDrafts(deviceId);

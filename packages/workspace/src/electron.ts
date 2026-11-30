@@ -219,10 +219,12 @@ export { chatRecords } from "./lib/records/chat-records";
 export {
   chooseDeviceId,
   type DeviceId,
+  DeviceIdSchema,
   newDeviceId,
 } from "./lib/records/device-id";
 export {
   readComputerName,
+  readDeviceName,
   whenWorkspaceHasPhone,
   writeDeviceFile,
 } from "./lib/records/device-file";

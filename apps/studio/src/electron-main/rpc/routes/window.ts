@@ -4,6 +4,7 @@ import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { outsideOpensOf } from "@/electron-main/windows/app-window-asks";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
+import { readTabGroupsOnOtherComputers } from "@/electron-main/windows/tab-groups-file";
 import {
   askWindow,
   mergeAllWindows,
@@ -188,10 +189,16 @@ const openNew = base
 /** Whether a window closed lately can come back. */
 const canReopenClosed = base.handler(() => canReopenClosedAppWindow());
 
+/** The tab groups the workspace's other computers have open, for History to list. */
+const tabGroupsOnOtherComputers = base.handler(() =>
+  readTabGroupsOnOtherComputers(),
+);
+
 /**
  * A window closed lately, as it was, where one can come back; with `after`,
  * only one closed later than that. Answers whether one came back.
  */
+
 const reopenClosed = base
   .input(z.object({ after: z.number().optional() }).optional())
   .handler(({ input }) => reopenClosedAppWindow({ after: input?.after }));
@@ -379,6 +386,7 @@ export const window = {
   placeTabCarry,
   openNew,
   reopenClosed,
+  tabGroupsOnOtherComputers,
   tabGroupsByWindow,
   showAppMenu,
   showInOtherWindow,

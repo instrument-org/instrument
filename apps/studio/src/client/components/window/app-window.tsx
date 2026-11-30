@@ -1,4 +1,5 @@
 import { showScreenFieldWithKeyboard } from "@/client/lib/screen-fields";
+import { type FileGroup } from "@/shared/tab-groups-file";
 import { writeKept } from "@/client/lib/kept-state";
 import { CARD_INSETS_KEY } from "@/shared/kept-state";
 import { describeTabs } from "@/client/lib/studio-drive";
@@ -221,6 +222,7 @@ import {
   SCREEN_ROUTES,
 } from "./window-href";
 import { newScreenId, useWindowTabs, windowTabsAtom } from "./window-tabs";
+import { windowTabsOfFileGroup } from "./other-computers";
 import { stripKeyOf } from "./pane-tabs";
 import { flashStripTab, flashStripTabOnceDrawn } from "./tab-strip";
 import { forgetMovedAway, hasMovedAway, receiveTab } from "./move-tab";
@@ -1311,6 +1313,28 @@ function WindowShell({
     }
   };
   /**
+   * A copy of another computer's open tab group as a new group here, up at
+   * once: its tabs open as new tabs at the addresses they stood at there, in
+   * the group's project, with its name. Unpinned, since it is picked up for
+   * now rather than kept.
+   */
+  const openTabGroupCopy = (file: FileGroup) => {
+    groups.make({
+      fill: (group) => {
+        const copy = windowTabsOfFileGroup(file, {
+          group,
+          newId: newScreenId,
+          now: Date.now(),
+        });
+        windowTabs.restoreGroup(group, copy.tabs, copy.ups);
+        if (file.name !== undefined) {
+          windowTabs.setGroupOwn(group, { name: file.name });
+        }
+      },
+      project: file.project ?? null,
+    });
+  };
+  /**
    * What this window closed last back, unless a window closed since, which
    * comes back instead, the way a browser's one chord brings back either.
    */
@@ -2020,6 +2044,7 @@ function WindowShell({
       | "onNewDraftProject"
       | "onNewProject"
       | "openProject"
+      | "openTabGroupCopy"
       | "openProjectInFiles"
       | "reopenClosed"
       | "reopenTab"
@@ -2052,6 +2077,7 @@ function WindowShell({
       setNewProject({ chatId, ...(name ? { name } : {}) });
     },
     openProject: enterProject,
+    openTabGroupCopy,
     openProjectInFiles: (project) => {
       void showProjectInFiles(project);
     },

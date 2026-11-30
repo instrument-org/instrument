@@ -1,3 +1,4 @@
+import { noteAppWindowClosed } from "@/electron-main/windows/tab-groups-file";
 import {
   BOOT_MARK_CHANNEL,
   BOOT_MARKS,
@@ -1288,6 +1289,7 @@ function createAppWindow(
       comingToFront = null;
     }
     forgetAppWindowName(webContentsId);
+    noteAppWindowClosed();
     stopListening(webContentsId);
     // What waited for this window, which may never have come up to take it,
     // goes to the window now in front when that one is listening.

@@ -1,4 +1,5 @@
 import { PACKAGED_RESOURCES } from "@instrument-org/shared";
+import { writeTabGroupsFileNow } from "@/electron-main/windows/tab-groups-file";
 import { agentSettings } from "@/electron-main/lib/agent-settings";
 import { windowCamera } from "@/electron-main/windows/window-camera";
 import {
@@ -423,6 +424,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           // app.exit skips everything after it, so what the windows wrote in
           // the last moments goes to disk here.
           flushKeptState();
+          writeTabGroupsFileNow();
           writeDeviceStatusClosed();
           app.exit(quitExitCode());
         },

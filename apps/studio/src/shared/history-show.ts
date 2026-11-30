@@ -1,4 +1,4 @@
-/** History's filters, past All: the kinds of row, and the tab groups closed, which are cards. */
+/** History's filters, past All: the kinds of row, and the tab groups closed and open on other computers, which are cards. */
 export const SHOWS = [
   "pages",
   "files",
@@ -6,6 +6,7 @@ export const SHOWS = [
   "changes",
   "ai",
   "closed",
+  "computers",
 ] as const;
 
 export type Show = (typeof SHOWS)[number];
@@ -14,7 +15,9 @@ export type Show = (typeof SHOWS)[number];
  * The filter a thing the person did shows under, by its kind: what History's
  * list, its CSV and the boxes of its Clear dialog all go by.
  */
-export function showOfAction(kind: string): Exclude<Show, "ai" | "closed"> {
+export function showOfAction(
+  kind: string,
+): Exclude<Show, "ai" | "closed" | "computers"> {
   switch (kind) {
     case "page": {
       return "pages";

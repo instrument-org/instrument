@@ -25,6 +25,10 @@ import { appTabsAtom } from "./app-tabs";
 import { useAppsBySlug } from "./apps-by-slug";
 import { closedGroupsOf } from "./closed-groups";
 import { GroupRowLines } from "./group-row-lines";
+import {
+  OtherComputersRows,
+  useTabGroupsOnOtherComputers,
+} from "./other-computers-rows";
 import { TabMark } from "./row-half";
 import { useShell } from "./shell-context";
 import {
@@ -127,7 +131,8 @@ export function RecentlyClosedMenu() {
 /**
  * The sidebar's History button: a press opens the tab groups closed lately
  * over the sidebar, newest first, each as the sidebar's row showed it as it
- * closed, and a pick brings that group back up. ⌘Y opens History's page
+ * closed, and a pick brings that group back up. Over them, the groups the
+ * workspace's other computers have open, a pick opening a copy here. ⌘Y opens History's page
  * itself, as the popover's last row does.
  */
 export function HistoryButton() {
@@ -138,6 +143,7 @@ export function HistoryButton() {
     0,
     MOST_LISTED,
   );
+  const elsewhere = useTabGroupsOnOtherComputers(isOpen);
   const pick = (run: () => void) => {
     hasPicked.current = true;
     setOpen(false);
@@ -171,35 +177,43 @@ export function HistoryButton() {
         sideOffset={6}
         style={{ width: SIDEBAR_POPOVER_WIDTH }}
       >
-        <p className="shrink-0 px-2.5 pt-1 pb-1.5 text-[12px] font-medium text-muted-foreground">
-          {RECENTLY_CLOSED}
-        </p>
-        {closed.length === 0 ? (
-          <p className="px-2.5 pb-2 text-[13px] text-muted-foreground">
-            Tab groups you close show up here.
+        <div className="flex min-h-0 flex-col overflow-y-auto scroll-fade-y">
+          {elsewhere.length > 0 ? (
+            <>
+              <OtherComputersRows computers={elsewhere} onPick={pick} />
+              <div className="mx-2.5 my-1.5 h-px shrink-0 bg-border/60" />
+            </>
+          ) : null}
+          <p className="shrink-0 px-2.5 pt-1 pb-1.5 text-[12px] font-medium text-muted-foreground">
+            {RECENTLY_CLOSED}
           </p>
-        ) : (
-          <div className="flex min-h-0 flex-col gap-0.5 overflow-y-auto scroll-fade-y">
-            {closed.map((group) => (
-              <button
-                className="flex shrink-0 rounded-lg px-2.5 py-1.5 text-left hover:bg-foreground/[0.04] focus-visible:-outline-offset-2"
-                key={group.id}
-                onClick={() => {
-                  pick(() => {
-                    shell.reopenClosed(group.id);
-                  });
-                }}
-                type="button"
-              >
-                <GroupRowLines
-                  chatTitles={shell.chatTitles}
-                  isOnScreen={false}
-                  sides={group.sides}
-                />
-              </button>
-            ))}
-          </div>
-        )}
+          {closed.length === 0 ? (
+            <p className="shrink-0 px-2.5 pb-2 text-[13px] text-muted-foreground">
+              Tab groups you close show up here.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-0.5">
+              {closed.map((group) => (
+                <button
+                  className="flex shrink-0 rounded-lg px-2.5 py-1.5 text-left hover:bg-foreground/[0.04] focus-visible:-outline-offset-2"
+                  key={group.id}
+                  onClick={() => {
+                    pick(() => {
+                      shell.reopenClosed(group.id);
+                    });
+                  }}
+                  type="button"
+                >
+                  <GroupRowLines
+                    chatTitles={shell.chatTitles}
+                    isOnScreen={false}
+                    sides={group.sides}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="mt-1 shrink-0 border-t border-border/60 pt-1">
           <button
             className="flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-foreground/70 hover:bg-foreground/5 hover:text-foreground focus-visible:-outline-offset-2"

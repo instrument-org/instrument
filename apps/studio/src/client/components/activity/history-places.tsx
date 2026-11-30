@@ -7,6 +7,7 @@ import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { FileIcon } from "@phosphor-icons/react/File";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
+import { LaptopIcon } from "@phosphor-icons/react/Laptop";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { type ComponentType, Fragment } from "react";
 
@@ -21,20 +22,24 @@ const PLACES: {
   { icon: PencilSimpleIcon, show: "changes" },
   { icon: ChartBarIcon, show: "ai" },
   { icon: TabGroupIcon, show: "closed" },
+  { icon: LaptopIcon, show: "computers" },
 ];
 
 /**
  * What History shows, one at a time: everything, one kind of row, or, past a
- * line, the tab groups closed lately. A list beside the rows, or on a page
- * too narrow for one a line of pills over them.
+ * line, the tab groups closed lately and, while another computer has some
+ * open, the groups open there. A list beside the rows, or on a page too
+ * narrow for one a line of pills over them.
  */
 export function HistoryPlaces({
   closedCount,
+  hasOtherComputers,
   isNarrow,
   onShow,
   show,
 }: {
   closedCount: number;
+  hasOtherComputers: boolean;
   isNarrow: boolean;
   onShow: (show: Show | undefined) => void;
   show: Show | undefined;
@@ -49,6 +54,9 @@ export function HistoryPlaces({
       }
     >
       {PLACES.map(({ icon: Icon, show: each }) => {
+        if (each === "computers" && !hasOtherComputers && show !== each) {
+          return null;
+        }
         const label = each === undefined ? "All" : SHOW_LABELS[each];
         return (
           <Fragment key={label}>

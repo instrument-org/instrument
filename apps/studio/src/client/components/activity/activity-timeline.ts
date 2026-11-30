@@ -356,6 +356,7 @@ export const SHOW_LABELS: Record<Show, string> = {
   changes: "Changes",
   chats: "Chats",
   closed: "Recently closed",
+  computers: "Other computers",
   files: "Files",
   pages: "Websites",
 };

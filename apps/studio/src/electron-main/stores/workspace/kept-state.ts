@@ -40,9 +40,12 @@ export function createKeptStateStore(
   {
     keptFiles = SHARED_KEPT_FILES,
     nameOf = keptFileName,
+    onSet,
   }: {
     keptFiles?: readonly KeptFile[];
     nameOf?: (file: KeptFile) => string;
+    /** Hears each key set, as it lands in memory. */
+    onSet?: (file: KeptFile, key: string) => void;
   } = {},
 ) {
   let files: Map<KeptFile, Record<string, unknown>> | null = null;
@@ -161,6 +164,7 @@ export function createKeptStateStore(
       }
       dirty.add(file);
       timer ??= setTimeout(flushLater, WRITE_DELAY_MS);
+      onSet?.(file, key);
     },
     /** Every file's keys, for a window loading. */
     snapshot: (): KeptSnapshot => Object.fromEntries(loaded()),
@@ -343,13 +347,33 @@ function setAside(file: string): boolean {
 
 let STORE: null | ReturnType<typeof createKeptStateStore> = null;
 
+const tabGroupsListeners = new Set<() => void>();
+
+/** Hears every change to a tab group or to the groups a window lists; answers what stops it. */
+export function onTabGroupsKept(listener: () => void): () => void {
+  tabGroupsListeners.add(listener);
+  return () => {
+    tabGroupsListeners.delete(listener);
+  };
+}
+
+function tellTabGroupsKept(_file: KeptFile, key: string) {
+  if (key === TAB_GROUPS_KEY || key.startsWith(`${WINDOW_TABS_KEY}/`)) {
+    for (const listener of tabGroupsListeners) {
+      listener();
+    }
+  }
+}
+
 /**
  * Where the person left off and how they like things laid out are this
  * computer's, whose screens and paths they are measured against.
  */
 function getStore() {
   if (!STORE) {
-    STORE = createKeptStateStore(() => workspaceWindowDir());
+    STORE = createKeptStateStore(() => workspaceWindowDir(), {
+      onSet: tellTabGroupsKept,
+    });
     // A launch starts with only the groups some window lists.
     sweepTabGroups();
   }
@@ -369,6 +393,7 @@ function windowStoreOf(windowId: string) {
     {
       keptFiles: [WINDOW_KEPT_FILE],
       nameOf: () => `${windowId}.json`,
+      onSet: tellTabGroupsKept,
     },
   );
   windowStores.set(windowId, store);

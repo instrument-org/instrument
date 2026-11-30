@@ -1,4 +1,5 @@
 import { type Draft } from "@/shared/drafts";
+import { type FileGroup } from "@/shared/tab-groups-file";
 import { type TabId } from "@/shared/tabs";
 import { type AppPlace } from "@/client/atoms/window";
 import {
@@ -73,6 +74,8 @@ export interface WindowShell {
    * tab nobody wrote in, or a tab on the chat list's address alone.
    */
   reopenClosed: (id: TabId, options?: { from?: string }) => void;
+  /** A copy of another computer's open tab group, as a new group here; the other computer's stays as it is. */
+  openTabGroupCopy: (group: FileGroup) => void;
   /** What was closed last back, as Shift+Cmd+T does, a window closed since included. */
   reopenTab: () => void;
   /**

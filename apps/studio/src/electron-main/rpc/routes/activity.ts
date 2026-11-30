@@ -33,7 +33,11 @@ import { z } from "zod";
  * to move or delete by accident.
  */
 const saveCsv = base
-  .input(z.object({ show: z.enum(SHOWS).exclude(["closed"]).optional() }))
+  .input(
+    z.object({
+      show: z.enum(SHOWS).exclude(["closed", "computers"]).optional(),
+    }),
+  )
   .output(z.object({ status: z.enum(["canceled", "failed", "saved"]) }))
   .handler(async ({ context, input }) => {
     const { show } = input;

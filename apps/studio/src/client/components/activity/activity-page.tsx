@@ -36,6 +36,8 @@ import {
   RecentlyClosedCards,
   useClosedGroups,
 } from "@/client/components/activity/recently-closed";
+import { OtherComputersCards } from "@/client/components/activity/other-computers-cards";
+import { useTabGroupsOnOtherComputers } from "@/client/components/window/other-computers-rows";
 import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import {
@@ -127,6 +129,10 @@ const EMPTY: Record<"all" | Show, { line: string; title: string }> = {
   closed: {
     line: "Tab groups you close show up here.",
     title: "No closed tab groups",
+  },
+  computers: {
+    line: "Tab groups open on your other computers show up here.",
+    title: "No other computers",
   },
   files: { line: "Files you open show up here.", title: "No files yet" },
   pages: { line: "Websites you visit show up here.", title: "No websites yet" },
@@ -303,6 +309,7 @@ export function ActivityPage({
   }
 
   const closed = useClosedGroups();
+  const elsewhere = useTabGroupsOnOtherComputers(true);
   const { entries, waitingOn } = timelineOf({
     actions: {
       complete: isComplete(actions),
@@ -516,8 +523,8 @@ export function ActivityPage({
             setClearing(true);
           }}
           onExport={
-            // The closed groups are no record to save.
-            show === "closed"
+            // The closed groups and other computers' are no record to save.
+            show === "closed" || show === "computers"
               ? undefined
               : () => {
                   void rpcClient.activity.saveCsv
@@ -562,6 +569,7 @@ export function ActivityPage({
       >
         <HistoryPlaces
           closedCount={closed.length}
+          hasOtherComputers={elsewhere.length > 0}
           isNarrow={isNarrow}
           onShow={(next) => {
             narrow({ show: next });
@@ -572,7 +580,15 @@ export function ActivityPage({
           className="@container/list relative flex min-h-0 min-w-0 flex-1"
           ref={setListFrame}
         >
-          {show === "closed" ? (
+          {show === "computers" ? (
+            elsewhere.length === 0 ? (
+              <Empty q="" show={show} />
+            ) : (
+              <div className={cn(LIST_PANE, "py-4")}>
+                <OtherComputersCards computers={elsewhere} />
+              </div>
+            )
+          ) : show === "closed" ? (
             closedGroups.length === 0 ? (
               <Empty q={q} show={show} />
             ) : (

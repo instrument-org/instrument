@@ -313,7 +313,7 @@ export const SETTINGS_INDEX = [
     title: "View source on GitHub",
   },
   {
-    detail: "Tell us about something that isn't working.",
+    detail: `Tell the ${APP_NAME} team about something that isn't working.`,
     id: "send-feedback",
     tab: "Support",
     title: "Send feedback",

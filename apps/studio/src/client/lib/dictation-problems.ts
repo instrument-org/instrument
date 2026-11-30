@@ -203,8 +203,7 @@ export function describeDictationProblem(
     case "server": {
       return {
         action: "retry",
-        description:
-          "Something went wrong on our side. Your recording is safe, so you can try again.",
+        description: `Something went wrong on the ${APP_NAME} side. Your recording is safe, so you can try again.`,
         keepsRecording: true,
         title: "Couldn't transcribe that",
         tone: "error",

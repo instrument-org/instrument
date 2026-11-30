@@ -323,7 +323,8 @@ function actionFor(
     case "contact": {
       return {
         kind: "contact",
-        label: outcome === "access-revoked" ? "Contact support" : "Contact us",
+        label:
+          outcome === "access-revoked" ? "Contact support" : "Get in touch",
       };
     }
     case "start-trial": {
@@ -396,7 +397,7 @@ export function nextStep(
         case "access-revoked": {
           return {
             ...step,
-            line: "Get in touch and we'll sort it out.",
+            line: `Get in touch with the ${APP_NAME} team.`,
             title: `${APP_NAME} isn't available on this account.`,
           };
         }

@@ -52,7 +52,7 @@ describe("describeDictationProblem", () => {
         "nothing-heard": "info: Didn't quite catch that / There were no words in that recording. Try again.",
         "rate-limited": "error: Couldn't transcribe that yet / Your recording is safe. Wait a moment, then try again. [retry]",
         "rejected": "error: Couldn't transcribe that / Dictation couldn't use that recording. If you picked a language in Settings, try Auto-detect.",
-        "server": "error: Couldn't transcribe that / Something went wrong on our side. Your recording is safe, so you can try again. [retry]",
+        "server": "error: Couldn't transcribe that / Something went wrong on the Instrument side. Your recording is safe, so you can try again. [retry]",
         "signed-out": "error: Couldn't transcribe that / Your recording is safe, and it goes through once you log in to Instrument. [sign-in]",
         "too-large": "error: Couldn't transcribe that / That recording is too long to send. Try a shorter one.",
         "too-short": "info: Didn't quite catch that / Talk for a little longer before you press Stop.",

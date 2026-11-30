@@ -60,7 +60,8 @@ function SendFeedback() {
         <div className="min-w-0 flex-1 space-y-0.5">
           <p className="text-sm font-medium">Something isn&apos;t working?</p>
           <p className="text-xs text-muted-foreground">
-            Tell us what happened and we&apos;ll look into it.
+            Tell the {APP_NAME} team what happened, and they&apos;ll look into
+            it.
           </p>
         </div>
         <Button
@@ -349,8 +350,8 @@ function FeedbackOffers() {
         <span className="block text-sm font-medium">Ask for feedback</span>
         <span className="block text-xs text-muted-foreground">
           Now and then, {APP_NAME} asks how a chat went, and it can offer to
-          send us what happened when something breaks. Nothing is sent unless
-          you say so.
+          send the {APP_NAME} team what happened when something breaks. Nothing
+          is sent unless you say so.
         </span>
       </span>
       <Switch

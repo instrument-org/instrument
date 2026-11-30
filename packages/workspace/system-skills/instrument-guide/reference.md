@@ -94,7 +94,7 @@ Where your Instrument folder is, and chats in it that can’t be opened.
 Sending feedback, what Instrument sends when something goes wrong, and the diagnostic log.
 
 - **Diagnostic log** (`diagnostic-log`): A log on this computer to send with a problem report. On it: View log (`view-log`).
-- **Send feedback** (`send-feedback`): Tell us about something that isn't working.
+- **Send feedback** (`send-feedback`): Tell the Instrument team about something that isn't working.
 
 ### About (`about`)
 

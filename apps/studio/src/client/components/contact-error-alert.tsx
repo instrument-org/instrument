@@ -33,7 +33,7 @@ export function ContactErrorAlert({
                 }}
                 type="button"
               >
-                Contact us
+                Contact support
               </button>
             </div>
           </AlertDescription>

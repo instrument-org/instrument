@@ -533,7 +533,7 @@ export function FeedbackDialogContent({
   }, reviewed !== undefined);
 
   const problem = described.error
-    ? `We couldn't gather what goes with your feedback: ${described.error.message}`
+    ? `Couldn't gather what goes with your feedback: ${described.error.message}`
     : undefined;
 
   const sendButton = (
@@ -995,7 +995,7 @@ function ActionsReview({
   return (
     <div className="flex flex-col">
       <p className="px-3 pt-1 pb-2 text-xs text-muted-foreground">
-        {`From ${timeOfDay(readAt - FEEDBACK_ACTIONS_MS)} to ${timeOfDay(readAt)}, exactly as we'll see it.`}
+        {`From ${timeOfDay(readAt - FEEDBACK_ACTIONS_MS)} to ${timeOfDay(readAt)}, exactly as the ${APP_NAME} team will see it.`}
       </p>
       {actions.map((action, index) => {
         const text = actionText(action, words);

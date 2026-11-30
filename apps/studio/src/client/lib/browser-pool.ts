@@ -279,24 +279,31 @@ const desiredSurfaces = new Map<
   { height: number; width: number }
 >();
 
-// The zoom an agent's page was given so it lays out at a width the side is
-// too narrow for: the desktop width a page the agent opened starts at, or the
-// width the agent asked for with a viewport request while the page was shown.
-// It holds across the tab's navigations until the person zooms the page
-// themselves, which takes it out of here, and is what the address field's
-// zoom chip tells apart from the person's own zoom.
+// The zoom an agent's page is at so it lays out at its agent layout width
+// (`agentLayouts`) in the slot showing it, while that is not 100%. It holds
+// across the tab's navigations until the person zooms the page themselves,
+// which takes it out of here, and is what the address field's zoom chip tells
+// apart from the person's own zoom.
 const agentZooms = new Map<BrowserTargetId, number>();
 
-// A layout width waiting to become a zoom: worked out once, against the
-// slot's width, the next time a slot shows the guest and it is ready to drive.
-const pendingLayouts = new Map<BrowserTargetId, number>();
+// The width an agent's page lays out at in whatever slot shows it, refit to
+// the slot's width each time the slot is measured: the desktop width a page
+// the agent opened starts at (`desktop`), which only ever zooms out and only
+// in a slot that asks for it, or the width the agent asked for with a viewport
+// request, which can zoom in too. The person zooming the page takes it out.
+const agentLayouts = new Map<
+  BrowserTargetId,
+  { desktop: boolean; width: number }
+>();
 
-// Targets a slot has shown, so the desktop width a page the agent opened starts
-// at is decided once, by the first slot that shows it.
+// Targets a slot asking for a desktop width has shown, so a page the agent
+// opened is given the desktop width once, by the first such slot, and not
+// again after the person has zoomed it themselves.
 const shownOnce = new Set<BrowserTargetId>();
 
-// The narrowest zoom an agent's page starts at. Under it the text is too small
-// to read, and the page lays out narrower than desktop instead.
+// The narrowest zoom an agent's page is at for the desktop width. Under it the
+// text is too small to read, and the page lays out narrower than desktop
+// instead.
 const AGENT_PAGE_MIN_ZOOM = 0.5;
 
 // Ids of targets whose guest has attached, mirrored from the desired-targets
@@ -705,9 +712,10 @@ export function showOverSlot(
   // scroller: the guest is cut to it, since a guest on the body is no child
   // of the scroller to be clipped by it.
   clip?: Bounds,
-  // The width a page an agent opened lays out at when this slot is the first
-  // to show it and is narrower: the page is zoomed out once, so it lays out at
-  // that width and fits the slot, and keeps that zoom wherever it goes after.
+  // The width a page an agent opened lays out at while this slot is narrower:
+  // the page is zoomed out to lay out at that width and fit the slot, and
+  // follows the slot's width as it changes. A slot without one shows a page at
+  // its own width, unless the agent asked for a viewport.
   layoutWidth?: number,
 ) {
   if (isPopupTarget(targetId)) {
@@ -773,17 +781,24 @@ export function subscribeAttachedTargets(listener: () => void): () => void {
 // Record a size the agent asked for. A parked guest is put at it, at its own
 // size. A guest a slot shows keeps the slot's bounds, since the user is looking
 // at it, and lays out at the width asked for by zooming to fit the slot, which
-// it also does the next time a slot shows a guest asked about while parked.
+// it also does whenever a slot shows a guest asked about while parked. Clearing
+// the request lays the page out at the slot's own width again.
 function applyDesiredSurface(
   targetId: BrowserTargetId,
   size: null | { height: number; width: number },
 ) {
   if (size) {
     desiredSurfaces.set(targetId, size);
-    pendingLayouts.set(targetId, size.width);
+    agentLayouts.set(targetId, { desktop: false, width: size.width });
   } else {
     desiredSurfaces.delete(targetId);
-    pendingLayouts.delete(targetId);
+    if (agentLayouts.get(targetId)?.desktop === false) {
+      agentLayouts.delete(targetId);
+      const pooled = pool.get(targetId);
+      if (pooled && agentZooms.has(targetId)) {
+        setAgentZoom(pooled, 1);
+      }
+    }
   }
 
   const pooled = pool.get(targetId);
@@ -811,8 +826,11 @@ function setAgentZoom(pooled: PooledWebview, factor: number) {
   } else {
     agentZooms.set(pooled.targetId, factor);
   }
-  zoomAlone(pooled.targetId, factor);
-  pooled.webview.dispatchEvent(new Event("zoom-set"));
+  // Once main has zoomed it, so a chip reading the guest's own zoom (the
+  // agent's zoom gone back to 100%) reads the new one.
+  void zoomAlone(pooled.targetId, factor).finally(() => {
+    pooled.webview.dispatchEvent(new Event("zoom-set"));
+  });
   const shownAt = paintOwners.has(pooled.targetId)
     ? pooled.lastVisibleBounds
     : null;
@@ -821,29 +839,42 @@ function setAgentZoom(pooled: PooledWebview, factor: number) {
   }
 }
 
-// Turn a layout width waiting for this guest into a zoom against the slot
-// showing it, once the guest can be driven. A request it answers is spent, so
-// parking the guest keeps the slot's size and zoom rather than the size asked.
-function applyPendingLayout(pooled: PooledWebview, bounds: Bounds) {
+// Zoom the guest so it lays out at its agent layout width in the slot showing
+// it, once the guest can be driven. A viewport request a slot answers is spent
+// as a size, so parking the guest keeps the slot's size rather than the size
+// asked. The desktop width zooms out only, and only in a slot asking for it.
+function fitAgentLayout(
+  pooled: PooledWebview,
+  bounds: Bounds,
+  slotLayoutWidth: number | undefined,
+) {
   const { targetId } = pooled;
-  const layoutWidth = pendingLayouts.get(targetId);
-  if (layoutWidth === undefined || !pooled.handle) {
+  const layout = agentLayouts.get(targetId);
+  if (!layout || !pooled.handle) {
     return;
   }
-  pendingLayouts.delete(targetId);
-  desiredSurfaces.delete(targetId);
-  pooled.desiredSurface = null;
-  setAgentZoom(
-    pooled,
-    Math.min(
-      BROWSER_ZOOM_MAX,
-      Math.max(BROWSER_ZOOM_MIN, bounds.width / layoutWidth),
-    ),
-  );
+  if (!layout.desktop) {
+    desiredSurfaces.delete(targetId);
+    pooled.desiredSurface = null;
+  }
+  const fit = layout.desktop
+    ? slotLayoutWidth === undefined
+      ? 1
+      : Math.min(1, Math.max(AGENT_PAGE_MIN_ZOOM, bounds.width / layout.width))
+    : Math.min(
+        BROWSER_ZOOM_MAX,
+        Math.max(BROWSER_ZOOM_MIN, bounds.width / layout.width),
+      );
+  // In whole percents, so a side being dragged wider zooms the page a step
+  // at a time rather than on every pixel.
+  const zoom = Math.round(fit * 100) / 100;
+  if (zoom !== (agentZooms.get(targetId) ?? 1)) {
+    setAgentZoom(pooled, zoom);
+  }
 }
 
 function zoomAlone(targetId: BrowserTargetId, factor: number) {
-  void rpcClient.browser.zoomGuestAlone.call({ factor, targetId });
+  return rpcClient.browser.zoomGuestAlone.call({ factor, targetId });
 }
 
 /** The zoom the agent's side gave the target's page, while the person has not zoomed it themselves. */
@@ -913,7 +944,7 @@ function disposeWebview(targetId: BrowserTargetId) {
   slotClaims.delete(targetId);
   layeredPages.delete(targetId);
   agentZooms.delete(targetId);
-  pendingLayouts.delete(targetId);
+  agentLayouts.delete(targetId);
   shownOnce.delete(targetId);
   if (pooled.lastReportedShown === true) {
     notifyShown();
@@ -997,7 +1028,7 @@ function ensureWebview(
     layeredPages.delete(targetId);
     const zoom = agentZooms.get(targetId);
     if (zoom !== undefined) {
-      zoomAlone(targetId, zoom);
+      void zoomAlone(targetId, zoom);
     }
   });
 
@@ -1081,7 +1112,7 @@ function ensureWebview(
         );
         const zoom = agentZooms.get(targetId);
         if (zoom !== undefined) {
-          zoomAlone(targetId, zoom);
+          void zoomAlone(targetId, zoom);
         }
         if (paintOwners.has(targetId)) {
           placeGuest(targetId);
@@ -1202,6 +1233,7 @@ function guestHandle(
     setZoom: (factor) => {
       // The person's own zoom, which the agent's side never gives back.
       agentZooms.delete(targetId);
+      agentLayouts.delete(targetId);
       guard(() => {
         webview.setZoomFactor(factor);
       }, undefined);
@@ -1409,18 +1441,11 @@ function placeGuest(targetId: BrowserTargetId) {
   }
   if (layoutWidth !== undefined && !shownOnce.has(targetId)) {
     shownOnce.add(targetId);
-    if (
-      bounds.width < layoutWidth &&
-      !pendingLayouts.has(targetId) &&
-      !agentZooms.has(targetId)
-    ) {
-      pendingLayouts.set(
-        targetId,
-        Math.min(layoutWidth, bounds.width / AGENT_PAGE_MIN_ZOOM),
-      );
+    if (!agentLayouts.has(targetId)) {
+      agentLayouts.set(targetId, { desktop: true, width: layoutWidth });
     }
   }
-  applyPendingLayout(pooled, bounds);
+  fitAgentLayout(pooled, bounds, layoutWidth);
   // After the commit that put it here, once the view it replaced is gone.
   queueMicrotask(() => {
     passKeyboardTo(targetId);

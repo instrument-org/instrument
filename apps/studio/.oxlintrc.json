@@ -128,7 +128,7 @@
             "src/client/hooks/use-dictation.ts": 1,
             "src/client/hooks/use-recent-files.ts": 1,
             "src/client/hooks/use-search-picks.ts": 1,
-            "src/client/lib/browser-pool.ts": 6,
+            "src/client/lib/browser-pool.ts": 5,
             "src/client/lib/network-status-forwarding.ts": 1,
             "src/client/lib/page-keyboard.ts": 2
           }

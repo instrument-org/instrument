@@ -181,7 +181,7 @@ export function BrowserPanel({
    * guest's own black default over the surface.
    */
   layer?: number;
-  /** The width an agent's page lays out at when the first slot to show it is narrower, zoomed out to fit (see showOverSlot). */
+  /** The width an agent's page lays out at while the slot is narrower, zoomed out to fit (see showOverSlot). */
   layoutWidth?: number;
   /** Opens the page's text for editing, when the page is a file; the menu offers it. */
   onEditSource?: () => void;

@@ -17,6 +17,7 @@ import {
   ChatIdSchema,
   lastTurnsOf,
   type SessionMessage,
+  StoreId,
   type TranscriptFeed,
 } from "@instrument-org/workspace/client";
 import { useState } from "react";
@@ -136,6 +137,7 @@ function Paged({
   height = VIEW,
   messages,
   sent = 0,
+  session,
   zoom = 1,
 }: {
   /** The view's height. */
@@ -143,6 +145,8 @@ function Paged({
   messages: readonly SessionMessage.WithParts[];
   /** How many of the last turns are not held yet, for `sendTurn` to add. */
   sent?: number;
+  /** The session read, when it is a task's; its first message's otherwise. */
+  session?: StoreId.Session;
   zoom?: number;
 }) {
   const turnStarts = messages.flatMap((message, at) =>
@@ -151,7 +155,7 @@ function Paged({
   const [shown, setShown] = useState(turnStarts.length - sent);
   const upTo = turnStarts[shown] ?? messages.length;
   const [feed, setFeed] = useState<TranscriptFeed>(() =>
-    lastTurnsOf(messages.slice(0, upTo), { turns: PAGE }),
+    lastTurnsOf(messages.slice(0, upTo), { sessionId: session, turns: PAGE }),
   );
   sendTurn = () => {
     const next = turnStarts[shown + 1] ?? messages.length;
@@ -163,7 +167,7 @@ function Paged({
     setShown(shown + 1);
   };
   const [isLoading, setIsLoading] = useState(false);
-  const sessionId = messages[0]?.metadata.sessionId;
+  const sessionId = session ?? messages[0]?.metadata.sessionId;
   if (!sessionId) {
     throw new Error("no session");
   }
@@ -177,7 +181,10 @@ function Paged({
     const give = () => {
       if (!failsPages) {
         setFeed((current) =>
-          applyOlder(current, lastTurnsOf(messages, { before, turns: PAGE })),
+          applyOlder(
+            current,
+            lastTurnsOf(messages, { before, sessionId: session, turns: PAGE }),
+          ),
         );
       }
       setIsLoading(false);
@@ -497,6 +504,21 @@ it("asks once for a page that failed, until the reader comes near again", async 
   await frames(5);
   scrollTo(0);
   await expect.poll(() => asks).toBe(2);
+});
+
+it("loads a task's whole chat history, page after page, though no page adds a turn of its own", async () => {
+  resetPages();
+  // A task's one turn under the 30 turns of the chat it was started from.
+  const messages = unevenChat(31);
+  const task = StoreId.newSessionId();
+  const own = messages.findLastIndex((message) => message.role === "user");
+  for (const message of messages.slice(own)) {
+    message.metadata.sessionId = task;
+  }
+  await renderInBrowser(<Paged messages={messages} session={task} />);
+  await expect.poll(() => asks).toBe(3);
+  await expect.poll(room).toBeNull();
+  expect(asks).toBe(3);
 });
 
 it("keeps the room as it is while a message is sent and answered under it", async () => {

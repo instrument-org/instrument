@@ -99,7 +99,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 ### L. A task's inherited chat history stops loading after one page
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [transcript.tsx:198](/apps/studio/src/client/components/transcript/transcript.tsx#L198), [transcript.tsx:353](/apps/studio/src/client/components/transcript/transcript.tsx#L353)
 - What: the loader asks again only when `held` changes, and `held` counts the task's own turns, which an inherited page never changes. So a task forked from a 50-turn chat loads one page of it, "Earlier in the chat" shows too few, and opening it starts mid-conversation. From `24fd3c3ad`.

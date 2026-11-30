@@ -195,6 +195,7 @@ export function Transcript({
         {hasOlder && onLoadOlder && (
           <OlderTurns
             count={olderTurns}
+            first={messages[0]?.id}
             held={own.filter((turn) => turn.opener).length}
             isLoading={isLoadingOlder}
             onNear={onLoadOlder}
@@ -298,12 +299,15 @@ const OLDER_TURNS_MIN_PX = 24;
  */
 function OlderTurns({
   count,
+  first,
   held,
   isLoading,
   onNear,
 }: {
   /** How many turns are above the first one held; unknown leaves only the loader. */
   count: number | undefined;
+  /** The first message held, which every page that added turns changes. */
+  first: StoreId.Message | undefined;
   /** How many turns are held, by the messages that open one. */
   held: number;
   isLoading: boolean;
@@ -337,8 +341,8 @@ function OlderTurns({
       window.clearTimeout(timeout);
     };
   }, [isLoading]);
-  // How many turns were held when it last asked.
-  const askedAt = useRef<number | undefined>(undefined);
+  // The first message held when it last asked.
+  const askedAt = useRef<StoreId.Message | undefined>(undefined);
   useEffect(() => {
     const element = ref.current;
     if (!element || isLoading) {
@@ -350,10 +354,10 @@ function OlderTurns({
     let isFirst = true;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        const asks = !isFirst || askedAt.current !== held;
+        const asks = !isFirst || askedAt.current !== first;
         isFirst = false;
         if (entry?.isIntersecting && asks) {
-          askedAt.current = held;
+          askedAt.current = first;
           latest.current.onNear();
         }
       },
@@ -366,7 +370,7 @@ function OlderTurns({
     return () => {
       observer.disconnect();
     };
-  }, [held, isLoading]);
+  }, [first, isLoading]);
   return (
     <div
       className="flex min-h-6 flex-col justify-end [overflow-anchor:none]"

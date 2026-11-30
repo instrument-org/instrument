@@ -1205,7 +1205,7 @@ export function unsandboxedOperandRefusal(
   const hostPath = inMount?.hostPath ?? hostPathOf(path);
   const spelled =
     inMount === null
-      ? outsideFolderRefusal(layout, path, op)
+      ? outsideFolderRefusal(layout, path, op, { unsandboxed: true })
       : ruleRefusal({ hostPath, op, rules: layout.rules, spell: shellPath });
   if (spelled !== undefined) {
     return spelled;
@@ -1228,23 +1228,28 @@ export function unsandboxedOperandRefusal(
  * about it. A change this account
  * could not make whatever the person said asks nothing and says why.
  * Undefined for a read in the system's own folders, a lookup on the shell's
- * PATH, a folder above a mount, and a path nothing on disk holds.
+ * PATH, a folder above a mount, and a path nothing on disk holds. A write by
+ * a program outside the sandbox (`unsandboxed`) meets the rules even at a
+ * folder above a mount or on the PATH, since that program fills it as the
+ * person.
  */
 export function outsideFolderRefusal(
   layout: WorkspaceFsLayout,
   path: string,
   op: "read" | "write",
+  { unsandboxed = false }: { unsandboxed?: boolean } = {},
 ): string | undefined {
   const { rules } = layout;
   // The shell looking a command up on its PATH, or reading a program it
   // found there, is not the agent asking, and a folder above a mount answers
   // as one, which a walk to the mount looks at first.
   if (
-    SHELL_PATH_DIRS.has(nodePath.posix.dirname(path)) ||
-    (op === "read" && foundPrograms.has(path)) ||
-    allMounts(layout).some((mount) =>
-      mount.shellRoot.startsWith(`${path === "/" ? "" : path}/`),
-    )
+    !(unsandboxed && op === "write") &&
+    (SHELL_PATH_DIRS.has(nodePath.posix.dirname(path)) ||
+      (op === "read" && foundPrograms.has(path)) ||
+      allMounts(layout).some((mount) =>
+        mount.shellRoot.startsWith(`${path === "/" ? "" : path}/`),
+      ))
   ) {
     return undefined;
   }

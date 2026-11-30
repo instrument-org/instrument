@@ -19,7 +19,7 @@ import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { withTurnContext } from "./turn-context";
-import { type Rule } from "./permissions/rules";
+import { rulesFor, type Rule } from "./permissions/rules";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { createWalkBudget } from "./walk-budget";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
@@ -34,6 +34,7 @@ import {
   outsideFolderRefusal,
   shellPath,
   shellPathOfHostSpelling,
+  unsandboxedOperandRefusal,
 } from "./workspace-fs-layout";
 import { beginSetupChangeTracking, consumeSetupChanges } from "./setup-changes";
 
@@ -985,6 +986,62 @@ describe.runIf(process.platform !== "win32")("outsideFolderRefusal", () => {
     );
   });
 });
+
+// A program outside the sandbox fills a folder it is handed as the person:
+// Photos' export, the browser's downloads.
+describe.runIf(process.platform !== "win32")(
+  "unsandboxedOperandRefusal",
+  () => {
+    let tmpDir: string;
+
+    beforeEach(async () => {
+      tmpDir = await fs.realpath(
+        await fs.mkdtemp(path.join(os.tmpdir(), "unsandboxed-")),
+      );
+    });
+
+    afterEach(async () => {
+      await fs.rm(tmpDir, { force: true, recursive: true });
+    });
+
+    it("asks before a write to a folder above the chat's folder, which the shell walks through", async () => {
+      const home = path.join(tmpDir, "home");
+      const work = path.join(home, ".instrument", "work", "ws", "chat");
+      await fs.mkdir(work, { recursive: true });
+      const layout = buildWorkspaceFsLayout({
+        chatHostRoot: WorkDirSchema.parse(work),
+        rules: {
+          ...rulesFor({
+            home,
+            settings: {
+              apps: [],
+              chats: {},
+              dangerouslyAllowEveryFolder: false,
+              folders: [],
+              places: {},
+              projects: {},
+            },
+          }),
+          asker: {
+            chatId: ChatIdSchema.parse("unsandboxed-test"),
+            sessionId: StoreId.newSessionId(),
+          },
+        },
+      });
+      expect({
+        home: unsandboxedOperandRefusal(layout, shellPath(home), "write"),
+        homeRead: unsandboxedOperandRefusal(layout, shellPath(home), "read"),
+        shellWalk: outsideFolderRefusal(layout, shellPath(home), "write"),
+        work: unsandboxedOperandRefusal(layout, shellPath(work), "write"),
+      }).toEqual({
+        home: expect.stringContaining("is the home folder") as unknown,
+        homeRead: undefined,
+        shellWalk: undefined,
+        work: undefined,
+      });
+    });
+  },
+);
 
 describe("shellPath on Windows", () => {
   const platform = process.platform;

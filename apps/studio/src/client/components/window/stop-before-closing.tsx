@@ -9,7 +9,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/client/components/ui/alert-dialog";
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { toast } from "@/client/lib/toast";
+import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { rpcClient } from "@/client/rpc/client";
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -193,7 +195,13 @@ export function useStopBeforeClosing() {
       }}
       open={isOpen}
     >
-      <AlertDialogContent>
+      {/* Cmd+W again stops and closes, as it closes a pinned tab group the
+          second time. */}
+      <AlertDialogContent
+        onCloseTab={() => {
+          settle(true);
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{copy?.title}</AlertDialogTitle>
           <AlertDialogDescription>{copy?.description}</AlertDialogDescription>
@@ -207,6 +215,7 @@ export function useStopBeforeClosing() {
             variant="destructive"
           >
             Stop and Close
+            <ShortcutKeys accelerator={WINDOW_SHORTCUTS.closeTab.accelerator} />
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

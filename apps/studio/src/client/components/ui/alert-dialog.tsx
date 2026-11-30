@@ -67,11 +67,14 @@ function AlertDialogContent({
   maxHeight,
   maxWidth = "32rem",
   onAnimationEnd,
+  onCloseTab,
   onExitComplete,
   onEscapeKeyDown,
   style,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
+  /** What Cmd+W does while the dialog is up, where it does more than dismiss it. */
+  onCloseTab?: () => void;
   /** Intrinsic height the dialog wants, capped by the window. Omit for as tall as fits. */
   maxHeight?: string;
   /** Intrinsic width the dialog wants, capped by the window. */
@@ -82,7 +85,7 @@ function AlertDialogContent({
   // had time to play instead of guessing its duration.
   onExitComplete?: () => void;
 }) {
-  useDialogWindowHold(onEscapeKeyDown);
+  useDialogWindowHold(onEscapeKeyDown, onCloseTab);
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />

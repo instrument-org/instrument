@@ -35,9 +35,14 @@ export function useDialogWindowState({
   };
 }
 
-/** Tab chords dismiss a dialog only when its Escape handler permits it. */
+/**
+ * Tab chords dismiss a dialog only when its Escape handler permits it, or
+ * run `onCloseTab` in its place where the dialog gives Cmd+W an answer of
+ * its own.
+ */
 export function useDialogWindowHold(
   onEscapeKeyDown?: (event: KeyboardEvent) => void,
+  onCloseTab?: () => void,
 ) {
   const dialog = useContext(DialogWindowContext);
   const isActiveTab = useIsActiveTab();
@@ -46,6 +51,10 @@ export function useDialogWindowHold(
     key: dialog?.key,
     ancestors: dialog?.ancestors,
     onClose: () => {
+      if (onCloseTab) {
+        onCloseTab();
+        return true;
+      }
       const event = new KeyboardEvent("keydown", {
         key: "Escape",
         cancelable: true,

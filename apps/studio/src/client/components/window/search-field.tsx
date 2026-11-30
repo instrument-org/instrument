@@ -1,4 +1,5 @@
 import { FieldKeys } from "@/client/components/field-keys";
+import { Button } from "@/client/components/ui/button";
 import {
   Popover,
   PopoverAnchor,
@@ -9,6 +10,35 @@ import { cn, osConventions } from "@/client/lib/utils";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { XIcon } from "@phosphor-icons/react/X";
 import { type ReactNode, type Ref, useId, useState } from "react";
+
+/**
+ * What a list searched down to nothing shows: its line, and Clear search,
+ * which empties the search as the field's x does.
+ */
+export function NoSearchResults({
+  children,
+  className,
+  onClear,
+}: {
+  /** The line saying nothing matched. */
+  children: ReactNode;
+  className?: string;
+  onClear: () => void;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex flex-col items-center gap-3 text-center text-sm text-muted-foreground",
+        className,
+      )}
+    >
+      <p className="max-w-80 break-words">{children}</p>
+      <Button onClick={onClear} size="sm" variant="outline">
+        Clear search
+      </Button>
+    </div>
+  );
+}
 
 /** A mark the search can narrow by, as it is offered and as its token reads. */
 export interface SearchToken<T extends string> {

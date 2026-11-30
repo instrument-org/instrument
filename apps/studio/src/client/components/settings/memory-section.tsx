@@ -15,7 +15,10 @@ import {
 import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import { Input } from "@/client/components/ui/input";
-import { SearchField } from "@/client/components/window/search-field";
+import {
+  NoSearchResults,
+  SearchField,
+} from "@/client/components/window/search-field";
 import { Textarea } from "@/client/components/ui/textarea";
 import {
   Tooltip,
@@ -726,9 +729,14 @@ function Memories({
             value={query}
           />
           {groups.length === 0 ? (
-            <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+            <NoSearchResults
+              className="px-3 py-6"
+              onClear={() => {
+                setQuery("");
+              }}
+            >
               No memories match “{query.trim()}”.
-            </p>
+            </NoSearchResults>
           ) : (
             <div className="space-y-3">
               {groups.map((group) => (

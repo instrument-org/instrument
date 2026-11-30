@@ -58,7 +58,10 @@ import {
   type MenuComponents,
 } from "@/client/components/ui/menu-components";
 import { useFindTarget } from "@/client/hooks/use-find-target";
-import { SearchField } from "@/client/components/window/search-field";
+import {
+  NoSearchResults,
+  SearchField,
+} from "@/client/components/window/search-field";
 import {
   refreshWhileShown,
   useIsActiveTab,
@@ -590,7 +593,13 @@ export function ActivityPage({
             )
           ) : show === "closed" ? (
             closedGroups.length === 0 ? (
-              <Empty q={q} show={show} />
+              <Empty
+                onClear={() => {
+                  narrow({ q: "" });
+                }}
+                q={q}
+                show={show}
+              />
             ) : (
               <div className={cn(LIST_PANE, "py-4")}>
                 <ClosedGroupDays
@@ -603,10 +612,22 @@ export function ActivityPage({
             cards ? (
               <div className={cn(LIST_PANE, "flex flex-col py-4")}>
                 {cards}
-                <Empty q={q} show={show} />
+                <Empty
+                  onClear={() => {
+                    narrow({ q: "" });
+                  }}
+                  q={q}
+                  show={show}
+                />
               </div>
             ) : (
-              <Empty q={q} show={show} />
+              <Empty
+                onClear={() => {
+                  narrow({ q: "" });
+                }}
+                q={q}
+                show={show}
+              />
             )
           ) : (
             <ActivityList
@@ -714,12 +735,22 @@ function FloatingDetails({
 }
 
 /** What a list with nothing in it says, in its middle. */
-function Empty({ q, show }: { q: string; show: Show | undefined }) {
+function Empty({
+  onClear,
+  q,
+  show,
+}: {
+  onClear?: () => void;
+  q: string;
+  show: Show | undefined;
+}) {
   const { line, title } = EMPTY[show ?? "all"];
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
-      {q ? (
-        <p className="text-sm text-muted-foreground">{`Nothing matches “${q}”.`}</p>
+      {q && onClear ? (
+        <NoSearchResults
+          onClear={onClear}
+        >{`Nothing matches “${q}”.`}</NoSearchResults>
       ) : (
         <>
           <p className="text-sm font-medium">{title}</p>

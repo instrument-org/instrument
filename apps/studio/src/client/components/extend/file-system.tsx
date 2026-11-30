@@ -4128,6 +4128,10 @@ export function FileSystem({
           (searchResults?.asks.length ?? 0) > 0 ? (
           <NothingFoundWithAsks
             asks={searchResults?.asks ?? []}
+            onClearSearch={() => {
+              clearSearch();
+              setIsSearchExpanded(false);
+            }}
             label={
               searchInput.trim()
                 ? `Nothing here matches “${searchInput.trim()}”.`
@@ -4993,12 +4997,14 @@ function NothingFoundWithAsks({
   asks,
   label,
   onAllowFolder,
+  onClearSearch,
   onOpenPrivacySettings,
   onSearchInFolder,
 }: {
   asks: FolderAsks;
   label: string;
   onAllowFolder?: FileSystemProps["onAllowFolder"];
+  onClearSearch: () => void;
   onOpenPrivacySettings?: FileSystemProps["onOpenPrivacySettings"];
   onSearchInFolder?: FileSystemProps["onSearchInFolder"];
 }) {
@@ -5058,6 +5064,9 @@ function NothingFoundWithAsks({
           </Button>
         </div>
       ) : null}
+      <Button onClick={onClearSearch} size="sm" variant="outline">
+        Clear search
+      </Button>
     </div>
   );
 }

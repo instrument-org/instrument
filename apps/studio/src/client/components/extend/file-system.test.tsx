@@ -1056,7 +1056,7 @@ describe("FileSystem", () => {
         screen.getByText("Nothing here matches “zebra”.").parentElement
           ?.textContent,
       ).toMatchInlineSnapshot(
-        `"Nothing here matches “zebra”.Documents and Downloads weren’t searched.Search DocumentsSearch DownloadsmacOS keeps Instrument out of Desktop.Open System Settings"`,
+        `"Nothing here matches “zebra”.Documents and Downloads weren’t searched.Search DocumentsSearch DownloadsmacOS keeps Instrument out of Desktop.Open System SettingsClear search"`,
       );
       fireEvent.click(screen.getByRole("button", { name: "Search Downloads" }));
       expect(onAllowFolder.mock.calls).toEqual([["/Users/mac-user/Downloads"]]);

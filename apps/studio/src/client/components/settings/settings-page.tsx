@@ -1,4 +1,5 @@
 import { type SettingsTab } from "@/client/atoms/settings-modal";
+import { NoSearchResults } from "@/client/components/window/search-field";
 import { AccountSection } from "@/client/components/settings/account-section";
 import { ActivitySection } from "@/client/components/settings/activity-section";
 import { AppsSection } from "@/client/components/settings/apps-section";
@@ -247,6 +248,9 @@ export function SettingsPage({
       onHighlight={(entry) => {
         setCursor({ index: ordered.indexOf(entry), query: q });
       }}
+      onClear={() => {
+        onSearch("");
+      }}
       onOpen={openResult}
     />
   );
@@ -466,6 +470,7 @@ function SearchResults({
   isLooking,
   matches,
   navItems,
+  onClear,
   onHighlight,
   onOpen,
 }: {
@@ -475,14 +480,20 @@ function SearchResults({
   isLooking: boolean;
   matches: SettingsMatch[];
   navItems: NavItem[];
+  onClear: () => void;
   onHighlight: (entry: SettingsEntry) => void;
   onOpen: (entry: SettingsEntry) => void;
 }) {
   if (matches.length === 0) {
-    return (
-      <p className="px-2 py-2 text-sm text-muted-foreground">
-        {isLooking ? "Searching…" : "No results"}
-      </p>
+    return isLooking ? (
+      <p className="px-2 py-2 text-sm text-muted-foreground">Searching…</p>
+    ) : (
+      <NoSearchResults
+        className="items-start px-2 py-2 text-left"
+        onClear={onClear}
+      >
+        No results
+      </NoSearchResults>
     );
   }
   return (

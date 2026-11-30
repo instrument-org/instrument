@@ -61,7 +61,10 @@ import {
 } from "@/client/components/window/drag/use-bookmarks-drag";
 import { bareAddress } from "@/client/components/window/omnibar-match";
 import { useFindTarget } from "@/client/hooks/use-find-target";
-import { SearchField } from "@/client/components/window/search-field";
+import {
+  NoSearchResults,
+  SearchField,
+} from "@/client/components/window/search-field";
 import {
   bookmarkName,
   deletedTitle,
@@ -576,9 +579,15 @@ export function BookmarksPage({
       </div>
       {empty ? (
         <div className="grid flex-1 place-items-center p-6 text-center text-sm text-muted-foreground">
-          {isSearch
-            ? `Nothing matches “${q}”.`
-            : "Press the star at the end of an address to bookmark it."}
+          {isSearch ? (
+            <NoSearchResults
+              onClear={() => {
+                onSearch("");
+              }}
+            >{`Nothing matches “${q}”.`}</NoSearchResults>
+          ) : (
+            "Press the star at the end of an address to bookmark it."
+          )}
         </div>
       ) : (
         <div

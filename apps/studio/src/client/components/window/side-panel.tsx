@@ -181,7 +181,7 @@ import { projectColor } from "./project-colors";
 import { ProjectMark } from "./project-mark";
 import { NoProjectMark } from "./project-menu";
 import { projectTint } from "./project-tint";
-import { SearchField } from "./search-field";
+import { NoSearchResults, SearchField } from "./search-field";
 import { useShell } from "./shell-context";
 import { useMinuteClock } from "./use-minute-clock";
 import { chatHref, matchScreen, newChatHref } from "./window-href";
@@ -1237,7 +1237,16 @@ export function AllChats({
         />
       </div>
       <PanelScroll>
-        {isEmpty ? (
+        {isEmpty && filters.search.trim() !== "" ? (
+          <NoSearchResults
+            className="items-start px-2 py-1.5 text-left text-[13px]"
+            onClear={() => {
+              setFilters({ ...filters, search: "", tags: [] });
+            }}
+          >
+            {emptyLineFor(filters, chats.length, chosenProject)}
+          </NoSearchResults>
+        ) : isEmpty ? (
           <p className="px-2 py-1.5 text-[13px] text-muted-foreground">
             {emptyLineFor(filters, chats.length, chosenProject)}
           </p>

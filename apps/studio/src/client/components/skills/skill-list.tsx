@@ -2,6 +2,7 @@ import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
 import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
 import { RevealPath } from "@/client/components/reveal-path";
 import { Button } from "@/client/components/ui/button";
+import { NoSearchResults } from "@/client/components/window/search-field";
 import { Input } from "@/client/components/ui/input";
 import { joinHostPath } from "@/client/components/window/host-path";
 import { FolderMark } from "@/client/components/window/folder-mark";
@@ -122,9 +123,12 @@ export function SkillList({
       </div>
 
       {isSearching && groups.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {`No skills match “${deferredQuery}”.`}
-        </p>
+        <NoSearchResults
+          className="items-start text-left"
+          onClear={() => {
+            setQuery("");
+          }}
+        >{`No skills match “${deferredQuery}”.`}</NoSearchResults>
       ) : (
         <div className="grid gap-8">
           {isSearching ? null : (

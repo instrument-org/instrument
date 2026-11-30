@@ -30,6 +30,7 @@ import {
   chatHeadActions,
   chatMenuGroups,
   useChatActions,
+  useChatBookmarkChord,
 } from "./chat-actions";
 import { type ChatHeadAsk, listChatHead } from "./chat-head-requests";
 import { ChatCrumb } from "./chat-crumb";
@@ -88,6 +89,8 @@ export function ChatHeader({
 }) {
   const top = usePaneTop();
   const deleteChat = useDeleteChat();
+  const head = useRef<HTMLDivElement>(null);
+  useChatBookmarkChord(chat, () => head.current);
   return (
     <>
       <div
@@ -98,6 +101,7 @@ export function ChatHeader({
           top && PANE_TOP_ROW,
           className,
         )}
+        ref={head}
       >
         {top?.lead}
         <div className="flex h-8 min-w-0 flex-1 items-center gap-x-1">

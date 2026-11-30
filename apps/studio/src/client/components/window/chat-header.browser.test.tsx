@@ -3,6 +3,10 @@ import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { bookmarksAtom } from "@/client/bookmarks/store";
+import { chatAddressOf } from "@instrument-org/shared";
+
+import { requestBookmarkTab } from "./bookmark-star";
 import { ChatHeader } from "./chat-header";
 import { type Chat } from "./chats";
 import { currentDrag } from "./drag/session";
@@ -47,7 +51,7 @@ afterEach(() => {
 });
 
 async function renderHeader() {
-  await renderInBrowser(
+  const { store } = await renderInBrowser(
     <ChatHeader
       chat={CHAT}
       onDeleted={() => undefined}
@@ -59,7 +63,7 @@ async function renderHeader() {
   );
   const title = page.getByRole("button", { name: "Roofer quotes" });
   await expect.element(title).toBeVisible();
-  return title.element();
+  return { store, title: title.element() };
 }
 
 /** A place outside the head that takes whatever is dropped on it, and says what it carried. */
@@ -88,7 +92,7 @@ function dropZone() {
 }
 
 it("carries the chat's address out of its title by the system's drag", async () => {
-  const title = await renderHeader();
+  const { title } = await renderHeader();
   const { dropped, zone } = dropZone();
   expect(title.getAttribute("draggable")).toBe("true");
 
@@ -105,11 +109,26 @@ it("carries the chat's address out of its title by the system's drag", async () 
 });
 
 it("renames the chat on a click of its title, which drags nothing while renaming", async () => {
-  const title = await renderHeader();
+  const { title } = await renderHeader();
 
   await userEvent.click(title);
 
   const field = page.getByRole("textbox");
   await expect.element(field).toHaveValue("Roofer quotes");
   expect(document.querySelector("[draggable=true]")).toBeNull();
+});
+
+it("bookmarks the chat on ⌘D, once however often it is pressed", async () => {
+  const { store } = await renderHeader();
+  const kept = () =>
+    store
+      .get(bookmarksAtom)
+      .filter((bookmark) => bookmark.url === chatAddressOf(CHAT.id))
+      .map((bookmark) => bookmark.title);
+
+  requestBookmarkTab();
+  await expect.poll(kept).toEqual(["Roofer quotes"]);
+  requestBookmarkTab();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(kept()).toEqual(["Roofer quotes"]);
 });

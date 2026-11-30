@@ -30,7 +30,9 @@ import {
   lastBookmarkFolderAtom,
 } from "@/client/bookmarks/store";
 import { chatAddressOf } from "@instrument-org/shared";
+import { answerCommands } from "@/client/lib/keyboard-place";
 import { useAtomValue, useStore } from "jotai";
+import { useEffect, useEffectEvent } from "react";
 
 import { type ChatRowPainting, paintChatRow } from "./chat-list-query";
 import { type Chat } from "./chats";
@@ -207,30 +209,15 @@ export function useChatActionsFor(): (chat: Chat) => RowAction[] {
           id: "remove-bookmark",
           label: "Remove Bookmark",
           run: () => {
-            void store.set(
-              applyBookmarkOpsAtom,
-              removeChatBookmarkOps(store.get(bookmarksStateAtom), chat.id),
-            );
+            removeChatBookmark(store, chat.id);
           },
         }
       : {
           icon: <StarIcon className="size-3.5" />,
           id: "bookmark",
           label: "Bookmark",
-          // Kept where the address bar's star keeps a bookmark made now.
           run: () => {
-            const state = store.get(bookmarksStateAtom);
-            void store.set(applyBookmarkOpsAtom, [
-              {
-                bookmark: {
-                  id: crypto.randomUUID(),
-                  ...newBookmarkPlace(state, store.get(lastBookmarkFolderAtom)),
-                  title: chat.title,
-                  url: chatAddressOf(chat.id),
-                },
-                type: "add",
-              },
-            ]);
+            addChatBookmark(store, chat);
           },
         };
     const exported: RowAction = {
@@ -276,6 +263,85 @@ async function exportChat(id: ChatId) {
   if (saved.status === "saved") {
     toast.success("Exported the chat");
   }
+}
+
+type Store = ReturnType<typeof useStore>;
+
+/** Bookmarks a chat where the address bar's star keeps a bookmark made now. */
+function addChatBookmark(store: Store, chat: Pick<Chat, "id" | "title">) {
+  const state = store.get(bookmarksStateAtom);
+  void store.set(applyBookmarkOpsAtom, [
+    {
+      bookmark: {
+        id: crypto.randomUUID(),
+        ...newBookmarkPlace(state, store.get(lastBookmarkFolderAtom)),
+        title: chat.title,
+        url: chatAddressOf(chat.id),
+      },
+      type: "add",
+    },
+  ]);
+}
+
+function removeChatBookmark(store: Store, chat: ChatId) {
+  void store.set(
+    applyBookmarkOpsAtom,
+    removeChatBookmarkOps(store.get(bookmarksStateAtom), chat),
+  );
+}
+
+/**
+ * The window's Bookmark This Tab (⌘D) on a chat up on the side with the
+ * keyboard, answered by the chat's head: bookmarks the chat, with an undo
+ * in the toast, as its menu's Bookmark does. A chat already bookmarked says
+ * so and offers to remove it.
+ */
+export function useChatBookmarkChord(
+  chat: Pick<Chat, "id" | "title"> | undefined,
+  element: () => Element | null,
+) {
+  const store = useStore();
+  const press = useEffectEvent(() => {
+    if (!chat) {
+      return;
+    }
+    if (store.get(bookmarkedChatsAtom).has(chat.id)) {
+      toast("Already bookmarked", {
+        action: {
+          label: "Remove",
+          onClick: () => {
+            removeChatBookmark(store, chat.id);
+          },
+        },
+      });
+      return;
+    }
+    addChatBookmark(store, chat);
+    toast("Bookmark added", {
+      action: {
+        label: UNDO_LABEL,
+        onClick: () => {
+          removeChatBookmark(store, chat.id);
+        },
+      },
+    });
+  });
+  const getElement = useEffectEvent(element);
+  const hasChat = chat !== undefined;
+  useEffect(() => {
+    if (!hasChat) {
+      return;
+    }
+    return answerCommands({
+      answers: {
+        bookmarkTab: () => {
+          press();
+        },
+      },
+      element: () => getElement(),
+      wholeSide: true,
+    });
+  }, [hasChat]);
 }
 
 /**

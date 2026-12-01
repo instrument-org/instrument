@@ -20,7 +20,7 @@ describe("the star at the end of the address", () => {
         .find((bookmark) => bookmark.url === "instrument://chat/one");
 
     await userEvent.click(
-      page.getByRole("button", { name: "Bookmark this tab" }),
+      page.getByRole("button", { name: "Bookmark This Tab…" }),
     );
     await expect.element(page.getByText("Bookmark added")).toBeVisible();
     expect(kept()).toMatchObject({ title: "Trip plans" });
@@ -81,7 +81,7 @@ describe("the star at the end of the address", () => {
           .filter((url) => url === address || url.includes("beside"));
       // The site's star is the only one there to press.
       expect(
-        page.getByRole("button", { name: "Bookmark this tab" }).all(),
+        page.getByRole("button", { name: "Bookmark This Tab…" }).all(),
       ).toHaveLength(1);
 
       await userEvent.click(page.getByLabelText("fixed field"));
@@ -105,7 +105,7 @@ describe("the star at the end of the address", () => {
       </>,
     );
     expect(
-      page.getByRole("button", { name: "Bookmark this tab" }).all(),
+      page.getByRole("button", { name: "Bookmark This Tab…" }).all(),
     ).toHaveLength(3);
   });
 
@@ -122,7 +122,7 @@ describe("the star at the end of the address", () => {
         .find((bookmark) => bookmark.url === "https://third.example/");
 
     await userEvent.click(
-      page.getByRole("button", { name: "Bookmark this tab" }),
+      page.getByRole("button", { name: "Bookmark This Tab…" }),
     );
     await userEvent.click(page.getByRole("combobox"));
     await userEvent.click(page.getByRole("option", { name: "Reading" }));

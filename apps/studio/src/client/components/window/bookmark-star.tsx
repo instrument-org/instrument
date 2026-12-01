@@ -151,7 +151,7 @@ export function BookmarkStar({
       >
         <ToolbarTooltip
           chord="bookmarkTab"
-          label={kept ? "Edit bookmark" : "Bookmark this tab"}
+          label={kept ? "Edit bookmark" : undefined}
         >
           <PopoverAnchor asChild>
             <button

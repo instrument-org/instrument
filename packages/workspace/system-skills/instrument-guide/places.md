@@ -15,7 +15,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## Tabs
 
-- A side's row of tabs: Close <page>, New tab
+- A side's row of tabs: Close <page>, New Tab
 - Right-click any tab: Open in Split, Move to Other Side, New Tab in Split (⌥⌘N / Alt+Shift+N), Join Sides, Move to New Tab Group, Move to Another Window › [New Window; <window>], Move to New Window; Duplicate; Close (⌘W / Ctrl+W), Close Other Tabs, Close Tabs to the Left, Close Tabs to the Right, Close Split (⌥⌘W / Alt+Shift+W)
 - A website's tab also has: Add to Bookmarks, Reload (⌘R / Ctrl+R), Copy Link
 - Right-click the row's empty space: New Tab (⌘T / Ctrl+T), Reopen Closed Tab (⇧⌘T / Ctrl+Shift+T); New Tab in Split (⌥⌘N / Alt+Shift+N), Join Sides, Close Split (⌥⌘W / Alt+Shift+W); New Window (⇧⌘N / Ctrl+Shift+N), Merge All Windows

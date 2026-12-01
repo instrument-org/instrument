@@ -18,6 +18,7 @@ import {
 import { zoomAtom } from "@/client/atoms/zoom";
 import { layoutMoveInZoom } from "@/client/lib/motion";
 import { cn } from "@/client/lib/utils";
+import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useAtomValue } from "jotai";
@@ -242,7 +243,7 @@ export function TabStrip({
   const scrolls = overflow === "scroll" || (squeezes && !iconsFit);
   const plus = onNew ? (
     <ContextMenu>
-      <ToolbarTooltip chord="newTab" label="New tab">
+      <ToolbarTooltip chord="newTab">
         <ContextMenuTrigger asChild disabled={newMenu === undefined}>
           <NewTabButton onClick={onNew} />
         </ContextMenuTrigger>
@@ -641,7 +642,7 @@ export function TabStrip({
 function NewTabButton(props: ComponentProps<"button">) {
   return (
     <button
-      aria-label="New tab"
+      aria-label={WINDOW_SHORTCUTS.newTab.label}
       className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground/70 hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground"
       type="button"
       {...props}

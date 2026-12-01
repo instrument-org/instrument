@@ -33,7 +33,7 @@ const FOLDED: {
     chord: "bookmarkTab",
     fold: "star",
     icon: <StarIcon className="size-4" />,
-    label: "Bookmark this tab",
+    label: WINDOW_SHORTCUTS.bookmarkTab.label,
   },
   {
     fold: "downloads",

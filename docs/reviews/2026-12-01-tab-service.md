@@ -1,0 +1,35 @@
+# Tab service
+
+Reviewed: `c10ea9624^..8d3fcde43`
+
+The refactor that moved every tab into the main process (`docs/plans/tab-service.md`, steps B to E), read by two reviewers with no history: one the main-process half (the tab service, guests, the window out of sight, agent asks, the closed list kept in main, memory discards), the other the window half (commands and mirroring, the open ask and its table, the closed list in the window, kept screens).
+
+## Findings
+
+### A. Window › Reopen Closed Window brings back another window's closed tab
+
+- Status: fixed `e9af93fdb`
+- Where: [index.ts:117](/apps/studio/src/electron-main/menus/index.ts#L117)
+- What: the menu item called ⇧⌘T's action, which reopens whatever closed last over every window. With a tab closed after the window, it reopened that tab and left the window closed; a window an earlier build closed has no time and lost to every timed close.
+
+### B. An agent's waiting closes can be lost by the window that takes them
+
+- Status: fixed `7525c92f1`
+- Where: [kept-state.ts:530](/apps/studio/src/electron-main/stores/workspace/kept-state.ts#L530)
+- What: closes kept for the next window were taken by a spare window, whose tabs adoption writes over; a window with no tabs saved read them back as its fresh default with an empty closed list and its first write took them off disk; and `putOnClosedList` dropped a close for an open window that had never saved its tabs.
+
+### C. Main's rewrite of a window's tabs can cross the window's own write
+
+- Status: open
+- Where: [app-window.ts:1054](/apps/studio/src/electron-main/windows/app-window.ts#L1054)
+- What: `putOnClosedList` tells a window its closed list over main's last stored copy of its tabs, so a strip change on its way shows the older tabs for one round trip before `mergedClosed` corrects it. `forgetClosedSince` and `mergeAllWindows` tell a window its whole tabs with no merge, so a write crossing them is lost; both start from a menu or settings.
+
+### D. The plan describes revision numbers the code does not have
+
+- Status: fixed (this commit)
+- Where: [tab-service.md](/docs/plans/tab-service.md)
+- What: "How a change travels" said each change has a revision and a window that misses one asks for the whole state. Changes carry the ask they answer over ordered IPC, every ask is answered, and nothing re-syncs, which is enough.
+
+## Not covered
+
+Most of `app-window.ts` in both halves, `tab-carry.ts`, `app-window-asks.ts`, `agent-group-changes.ts` and `agent-page-opens.ts` beyond the open paths, the browser view manager's `moveTarget`, `placement.ts` internals, most of `tab-model.ts` (`openBesideChat`, `normalizeSides`, the page conversions), and the step A table's rows for pages and files.

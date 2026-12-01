@@ -35,9 +35,9 @@ A tab's id never changes: not when it moves, changes owner, comes into a strip o
 ### How a change travels
 
 1. A window sends a command: open, place, select, close. It names ids, so a command means the same whatever else has happened.
-2. The service applies commands in the order they arrive, through the same pure functions the windows use (`tab-model.ts`), and gives each result the next revision number.
-3. It sends the change, with its revision and the command it answers, to every window.
-4. A window shows its own commands at once, over the last state it heard, and replays the ones not yet answered over each new state. A window that misses a revision asks for the whole state.
+2. The service applies commands in the order they arrive, through the same pure functions the windows use (`tab-model.ts`).
+3. It sends what changed, with the ask it answers, to every window. Every ask is answered, one that changes nothing too, and messages from main to one window arrive in order, so no window can miss a change and none needs a revision number.
+4. A window shows its own commands at once, over the last state it heard, and replays the ones not yet answered over each new state.
 
 A command that no longer applies (a tab closed under it) does nothing, and the window shows what the service has.
 

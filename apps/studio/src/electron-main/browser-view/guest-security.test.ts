@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   createCertificateExceptions,
+  createCertificateRequests,
   createSignInRequests,
   guardGuestSecurity,
   isSignInTrustworthy,
@@ -212,8 +213,10 @@ describe("guardGuestSecurity", () => {
     const guest = Object.assign(new EventEmitter(), { id: 7 });
     const signIns = createSignInRequests(vi.fn());
     const exceptions = createCertificateExceptions(vi.fn());
+    const certificates = createCertificateRequests(vi.fn());
     // A fake standing in for the guest's contents: only its events are read.
     guardGuestSecurity(guest as unknown as WebContents, tab, {
+      certificates,
       exceptions,
       signIns,
     });
@@ -235,7 +238,7 @@ describe("guardGuestSecurity", () => {
       );
       return { callback, event };
     };
-    return { exceptions, guest, login, signIns };
+    return { certificates, exceptions, guest, login, signIns };
   }
 
   it("holds a login for the person and passes their answer to Chromium", () => {
@@ -296,4 +299,87 @@ describe("guardGuestSecurity", () => {
     exceptions.allowRefused(7, "https://self-signed.badssl.com/");
     expect(certificateError()).toHaveBeenCalledWith(true);
   });
+
+  const work = clientCertificate("Sam at Work", "sha256/W");
+  const home = clientCertificate("Sam at Home", "sha256/H");
+  const askForCertificate = (
+    guest: EventEmitter,
+    list: readonly ReturnType<typeof clientCertificate>[],
+    hostAndPort = "client.badssl.com:443",
+  ) => {
+    const callback = vi.fn();
+    const event = { preventDefault: vi.fn() };
+    guest.emit("select-client-certificate", event, hostAndPort, list, callback);
+    return { callback, event };
+  };
+
+  it("asks which certificate to send, even with only one, and sends the pick", () => {
+    const { certificates, guest } = setup();
+    const { callback, event } = askForCertificate(guest, [work]);
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(callback).not.toHaveBeenCalled();
+    expect(certificates.list()).toMatchInlineSnapshot(`
+      [
+        {
+          "certificates": [
+            {
+              "fingerprint": "sha256/W",
+              "issuer": "Example CA",
+              "subject": "Sam at Work",
+              "validExpiry": 1800000000,
+            },
+          ],
+          "id": "1",
+          "site": "client.badssl.com",
+          "targetId": "tab-1",
+        },
+      ]
+    `);
+    certificates.answer("1", "sha256/W");
+    expect(callback).toHaveBeenCalledExactlyOnceWith(work);
+  });
+
+  it("answers a site's next ask with the certificate picked for it, and asks another site", () => {
+    const { certificates, guest } = setup();
+    askForCertificate(guest, [work, home]);
+    certificates.answer("1", "sha256/H");
+    const again = askForCertificate(guest, [work, home]);
+    expect(again.callback).toHaveBeenCalledExactlyOnceWith(home);
+    const elsewhere = askForCertificate(guest, [work, home], "intranet:8443");
+    expect(elsewhere.callback).not.toHaveBeenCalled();
+    expect(certificates.list()).toMatchObject([{ site: "intranet:8443" }]);
+  });
+
+  it("sends none on Cancel, and asks again next time", () => {
+    const { certificates, guest } = setup();
+    const first = askForCertificate(guest, [work]);
+    certificates.answer("1", null);
+    expect(first.callback).toHaveBeenCalledExactlyOnceWith(undefined);
+    const second = askForCertificate(guest, [work]);
+    expect(second.callback).not.toHaveBeenCalled();
+    expect(certificates.list()).toHaveLength(1);
+  });
+
+  it("sends none when the guest starts another page while the pick waits", () => {
+    const { certificates, guest } = setup();
+    const { callback } = askForCertificate(guest, [work]);
+    guest.emit("did-start-navigation", {
+      isMainFrame: true,
+      isSameDocument: false,
+    });
+    expect(callback).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(certificates.list()).toEqual([]);
+  });
 });
+
+/** The fields of a client certificate the picker reads. */
+function clientCertificate(subject: string, fingerprint: string) {
+  return {
+    fingerprint,
+    issuer: { commonName: "Example CA" },
+    issuerName: "Example CA",
+    subject: { commonName: subject },
+    subjectName: subject,
+    validExpiry: 1_800_000_000,
+  };
+}

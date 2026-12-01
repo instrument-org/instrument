@@ -81,6 +81,7 @@ import { resyncPagesAfterFullScreen } from "./full-screen-exit";
 import { guests, isHeldForMedia } from "./guest-registry";
 import {
   createCertificateExceptions,
+  createCertificateRequests,
   createSignInRequests,
   guardGuestSecurity,
 } from "./guest-security";
@@ -344,6 +345,11 @@ const lastLoads = new WeakMap<BrowserEntry, GuestLastLoad>();
 /** The sign-ins the window's tabs are waiting on, which the window draws. */
 export const guestSignIns = createSignInRequests(() => {
   publisher.publish("browser.sign-ins-changed", null);
+});
+
+/** The sites the window's tabs are waiting on a certificate pick for, which the window draws. */
+export const guestCertificateRequests = createCertificateRequests(() => {
+  publisher.publish("browser.certificate-requests-changed", null);
 });
 
 /** The certificates a person chose to trust anyway, for as long as the app runs. */
@@ -715,6 +721,7 @@ function createBrowserViewManager(): BrowserViewManager {
       return response;
     });
     guardGuestSecurity(guest, targetId, {
+      certificates: guestCertificateRequests,
       exceptions: certificateExceptions,
       signIns: guestSignIns,
     });

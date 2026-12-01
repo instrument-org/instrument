@@ -8,9 +8,15 @@ import {
 } from "@/client/components/window/browser-page-dialog";
 import {
   CertificateErrorNotice,
+  CertificatePickerSheet,
   SignInSheet,
+  useGuestCertificateRequest,
   useGuestSignIn,
 } from "@/client/components/window/browser-guest-security";
+import {
+  ScreenShareSheet,
+  useGuestScreenShare,
+} from "@/client/components/window/browser-screen-share";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
@@ -264,6 +270,14 @@ export function BrowserPanel({
   // A site asking for a username and password, drawn over the page while
   // its request waits.
   const signIn = useGuestSignIn(active ? targetId : null);
+  // A site asking which certificate identifies the person, and a page asking
+  // which screen or window to share, each drawn over the page the same way.
+  const certificateRequest = useGuestCertificateRequest(
+    active ? targetId : null,
+  );
+  const screenShare = useGuestScreenShare(active ? targetId : null);
+  const asking =
+    signIn !== null || certificateRequest !== null || screenShare !== null;
   // The page's own alert, confirm, prompt or leave question, over the page.
   const pageDialog = useGuestPageDialog(active ? targetId : null);
   // The page stopped answering the person, shown only while its tab is.
@@ -288,9 +302,7 @@ export function BrowserPanel({
     // A guest raised above its floating host is above the card this panel
     // draws over a blank page, so it stays parked until the page is there.
     hasLoadError:
-      Boolean(loadError) ||
-      signIn !== null ||
-      (layer !== undefined && blankPage),
+      Boolean(loadError) || asking || (layer !== undefined && blankPage),
     isVisible,
     layer,
     layoutWidth,
@@ -987,7 +999,7 @@ export function BrowserPanel({
             runFind={find.runFind}
             setFindQuery={find.setFindQuery}
           />
-          {blankPage && !loadError && !signIn && (
+          {blankPage && !loadError && !asking && (
             <div
               aria-hidden
               className="pointer-events-none absolute inset-0 z-10 bg-card"
@@ -997,11 +1009,18 @@ export function BrowserPanel({
             <PageDialogSheet dialog={pageDialog} key={pageDialog.id} />
           )}
           {pageHang && !pageDialog && <PageHangCard targetId={targetId} />}
-          {!blankPage && !loadError && !signIn && (
+          {!blankPage && !loadError && !asking && (
             <LinkAddressBubble pageUrl={nav.url} targetId={targetId} />
           )}
           {signIn ? (
             <SignInSheet key={signIn.id} signIn={signIn} />
+          ) : certificateRequest ? (
+            <CertificatePickerSheet
+              key={certificateRequest.id}
+              request={certificateRequest}
+            />
+          ) : screenShare ? (
+            <ScreenShareSheet key={screenShare.id} share={screenShare} />
           ) : loadError?.certificate ? (
             <CertificateErrorNotice
               error={loadError.certificate}

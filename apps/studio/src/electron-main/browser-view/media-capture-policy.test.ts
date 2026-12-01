@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { USER_INPUT_WINDOW_MS } from "./external-app-links";
-import { mediaDecision } from "./media-capture-policy";
+import { mayAskToShareScreen, mediaDecision } from "./media-capture-policy";
 
 const clicked = {
   grantedBefore: false,
@@ -69,5 +69,36 @@ describe("deciding a page's request for the microphone or camera", () => {
     ],
   ] as const)("refuses %s", (_case, change) => {
     expect(mediaDecision({ ...clicked, ...change }, 1500)).toBe("refuse");
+  });
+});
+
+describe("deciding a page's request to share a screen or window", () => {
+  const asked = {
+    record: { role: "webview", userInputAt: 1000 },
+    shown: true,
+    windowFocused: true,
+  } as const;
+
+  it.each([
+    ["a click just now", {}, 1500, true],
+    ["a click at the window's edge", {}, 1000 + USER_INPUT_WINDOW_MS, true],
+    ["a click too long ago", {}, 1001 + USER_INPUT_WINDOW_MS, false],
+    [
+      "a popup the page opened",
+      { record: { role: "popup", userInputAt: 1000 } },
+      1500,
+      false,
+    ],
+    ["a contents with no record", { record: undefined }, 1500, false],
+    ["a parked tab", { shown: false }, 1500, false],
+    ["a tab in a window without focus", { windowFocused: false }, 1500, false],
+    [
+      "a tab nobody used, as when only an agent clicked",
+      { record: { role: "webview", userInputAt: 0 } },
+      1500,
+      false,
+    ],
+  ] as const)("on %s", (_case, change, now, allowed) => {
+    expect(mayAskToShareScreen({ ...asked, ...change }, now)).toBe(allowed);
   });
 });

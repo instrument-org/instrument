@@ -49,3 +49,27 @@ export function mediaDecision(
   }
   return personJustUsedTab(guest.record, now) ? "ask" : "refuse";
 }
+
+/**
+ * Whether a page may ask to share a screen or window (`getDisplayMedia`,
+ * the `display-capture` permission): only a tab's guest a person is looking
+ * at, in the focused window, that a person clicked, tapped or typed in within
+ * the last few seconds. An agent's CDP click is left out of that record of
+ * input, so an agent never raises the picker. Nothing is kept per site, as in
+ * a browser: the picker that follows is the ask, every time.
+ */
+export function mayAskToShareScreen(
+  guest: {
+    record: Pick<GuestRecord, "role" | "userInputAt"> | undefined;
+    shown: boolean;
+    windowFocused: boolean;
+  },
+  now = Date.now(),
+): boolean {
+  return (
+    guest.record?.role === "webview" &&
+    guest.shown &&
+    guest.windowFocused &&
+    personJustUsedTab(guest.record, now)
+  );
+}

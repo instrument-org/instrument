@@ -37,6 +37,12 @@ interface PublisherEvents {
   // person sees the question, as Chromium shows each such tab in turn.
   "browser.show-page": { targetId: BrowserTargetId };
   "browser.sign-ins-changed": null;
+  // A tab's page asked which certificate to identify the person with, or
+  // stopped waiting for one.
+  "browser.certificate-requests-changed": null;
+  // A tab's page asked to share a screen or window where the system has no
+  // picker of its own, or stopped waiting for one.
+  "browser.screen-shares-changed": null;
   // A tab's page stopped answering the person, answered again, or the
   // person chose Wait on it.
   "browser.page-hangs-changed": null;

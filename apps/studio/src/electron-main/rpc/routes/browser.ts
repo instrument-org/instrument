@@ -16,8 +16,10 @@ import { configureGuestSession } from "@/electron-main/browser-view/guest-sessio
 import {
   certificateExceptions,
   getBrowserViewManager,
+  guestCertificateRequests,
   guestSignIns,
 } from "@/electron-main/browser-view/manager";
+import { screenShares } from "@/electron-main/browser-view/screen-share";
 import {
   allowCapture,
   answerAsk,
@@ -299,6 +301,26 @@ const live = {
       read: () => guestSignIns.list(),
     });
   }),
+  // The certificate picks tabs' pages are waiting on, oldest first.
+  certificateRequests: base.handler(async function* ({ signal }) {
+    yield* liveRead({
+      changes: [
+        publisher.subscribe("browser.certificate-requests-changed", {
+          signal,
+        }),
+      ],
+      read: () => guestCertificateRequests.list(),
+    });
+  }),
+  // The screen and window picks tabs' pages are waiting on, oldest first.
+  screenShares: base.handler(async function* ({ signal }) {
+    yield* liveRead({
+      changes: [
+        publisher.subscribe("browser.screen-shares-changed", { signal }),
+      ],
+      read: () => screenShares.list(),
+    });
+  }),
   // Stream the browser targets. The renderer pool reconciles its guests to this
   // set (mount on add, dispose on remove) and the UI reads `attached`.
   // Re-subscribing always yields the current set, so nothing is stranded by a
@@ -547,6 +569,23 @@ const answerSignIn = base
   )
   .handler(({ input }) => {
     guestSignIns.answer(input.id, input.credentials);
+  });
+
+/**
+ * The person's pick of a certificate to identify them to a site, by its
+ * fingerprint, or null for Cancel, which sends none.
+ */
+const answerCertificateRequest = base
+  .input(z.object({ fingerprint: z.string().nullable(), id: z.string() }))
+  .handler(({ input }) => {
+    guestCertificateRequests.answer(input.id, input.fingerprint);
+  });
+
+/** The person's pick of a screen or window for a page to share, by its id, or null for Cancel. */
+const answerScreenShare = base
+  .input(z.object({ id: z.string(), sourceId: z.string().nullable() }))
+  .handler(({ input }) => {
+    screenShares.answer(input.id, input.sourceId);
   });
 
 /**
@@ -982,6 +1021,8 @@ export const browser = {
   allowPageCapture,
   answerPageCapture,
   answerPageDialog,
+  answerCertificateRequest,
+  answerScreenShare,
   answerSignIn,
   askBeforeClosingPages,
   askSystemForCapture,

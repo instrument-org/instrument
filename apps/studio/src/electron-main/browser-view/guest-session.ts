@@ -20,6 +20,8 @@ import {
   registerExtensionWindow,
 } from "./extensions";
 import { mayEnterFullScreen } from "./full-screen-policy";
+import { mayAskToShareScreen } from "./media-capture-policy";
+import { dropScreenSharesOnLeave, shareScreensFrom } from "./screen-share";
 import { attachGuestInteractions } from "./guest-interactions";
 import { guests } from "./guest-registry";
 import { noteHumanCheckResponse } from "./human-check";
@@ -84,6 +86,7 @@ export function configureGuestSession(profileDir: string): Session {
     (contents) => (contents.getType() === "webview" ? "webview" : "popup"),
     (record) => {
       watchPageMedia(record);
+      dropScreenSharesOnLeave(record.contents);
       record.contents.on("did-create-window", (window) => {
         registerExtensionWindow(window);
       });
@@ -185,6 +188,26 @@ export function configureGuestSession(profileDir: string): Session {
         callback(allowed);
         return;
       }
+      // Sharing a screen or window: the session's display media handler
+      // (`screen-share.ts`) asks which once this lets the page ask at all.
+      if (permission === "display-capture") {
+        const record = guests.get(wc.id);
+        const host = wc.hostWebContents;
+        const asked = {
+          record,
+          shown: record?.entry?.shown ?? false,
+          windowFocused:
+            !!host &&
+            !host.isDestroyed() &&
+            !!BrowserWindow.fromWebContents(host)?.isFocused(),
+        };
+        const allowed = mayAskToShareScreen(asked);
+        log.info(
+          `screen share ${allowed ? "may ask" : "refused"} guest=${wc.id} role=${record?.role ?? "none"} shown=${String(asked.shown)} windowFocused=${String(asked.windowFocused)} inputAgoMs=${record?.userInputAt ? Date.now() - record.userInputAt : "never"}`,
+        );
+        callback(allowed);
+        return;
+      }
       if (permission !== "openExternal") {
         callback(permission === "clipboard-sanitized-write");
         return;
@@ -230,6 +253,7 @@ export function configureGuestSession(profileDir: string): Session {
     noteHumanCheckResponse(details);
     return cspResponse(details);
   });
+  shareScreensFrom(guestSession);
   routeGuestDownloads(guestSession, guests, { askHeld: askSaveWhileHeld });
   enableBrowserExtensions(guestSession, extensionsDirOf(profileDir));
   listenForPageCapture();

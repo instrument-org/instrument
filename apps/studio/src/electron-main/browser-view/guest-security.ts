@@ -1,7 +1,7 @@
 import type { BrowserTargetId } from "@instrument-org/workspace/electron";
-import type { AuthInfo, WebContents } from "electron";
+import type { AuthInfo, Certificate, WebContents } from "electron";
 
-import type { GuestSignIn } from "@/shared/browser";
+import type { GuestCertificateRequest, GuestSignIn } from "@/shared/browser";
 
 import { isPotentiallyTrustworthy } from "@/shared/potentially-trustworthy";
 
@@ -12,19 +12,18 @@ export interface Credentials {
 }
 
 /**
- * The sign-ins pages are waiting on (HTTP basic or digest auth, or a proxy
- * asking), each with the reply Chromium is waiting for, in the order they
- * were asked. A request is answered once: by the person, or with no
- * credentials when its guest navigates away, stops, or goes. Credentials
- * pass straight to Chromium, whose own auth cache is the only place they
- * are kept.
+ * What tabs' pages are waiting on the person for, each with the reply
+ * Chromium is waiting for, in the order they were asked. A request is
+ * answered once: by the person, or with nothing when its guest navigates
+ * away, stops, or goes.
  */
-export function createSignInRequests(onChange: () => void) {
+export function createGuestRequests<Request, Answer>(onChange: () => void) {
   const pending = new Map<
     string,
     {
-      reply: (credentials?: Credentials) => void;
-      request: GuestSignIn & { guestId: number };
+      guestId: number;
+      reply: (answer?: Answer) => void;
+      request: Request;
     }
   >();
   let next = 0;
@@ -32,33 +31,34 @@ export function createSignInRequests(onChange: () => void) {
   return {
     /** Records a request and answers its id. */
     add(
-      request: Omit<GuestSignIn, "id"> & { guestId: number },
-      reply: (credentials?: Credentials) => void,
+      guestId: number,
+      request: Request,
+      reply: (answer?: Answer) => void,
     ): string {
       next += 1;
       const id = String(next);
-      pending.set(id, { reply, request: { ...request, id } });
+      pending.set(id, { guestId, reply, request });
       onChange();
       return id;
     },
     /**
-     * Answers request `id`, with no credentials for null (Cancel). False
-     * when it is no longer waiting.
+     * Answers request `id`, with nothing for null (Cancel). False when it is
+     * no longer waiting.
      */
-    answer(id: string, credentials: Credentials | null): boolean {
+    answer(id: string, answer: Answer | null): boolean {
       const waiting = pending.get(id);
       if (!waiting) {
         return false;
       }
       pending.delete(id);
       onChange();
-      waiting.reply(credentials ?? undefined);
+      waiting.reply(answer ?? undefined);
       return true;
     },
     /** Cancels everything guest `guestId` is waiting on. */
     dropGuest(guestId: number) {
       const dropped = [...pending].filter(
-        ([, { request }]) => request.guestId === guestId,
+        ([, waiting]) => waiting.guestId === guestId,
       );
       if (dropped.length === 0) {
         return;
@@ -72,10 +72,28 @@ export function createSignInRequests(onChange: () => void) {
       }
     },
     /** The requests waiting, oldest first, as the window draws them. */
-    list(): GuestSignIn[] {
-      return [...pending.values()].map(
-        ({ request: { guestId: _guestId, ...request } }) => request,
-      );
+    list(): (Request & { id: string })[] {
+      return [...pending].map(([id, { request }]) => ({ ...request, id }));
+    },
+  };
+}
+
+/**
+ * The sign-ins pages are waiting on (HTTP basic or digest auth, or a proxy
+ * asking). Credentials pass straight to Chromium, whose own auth cache is the
+ * only place they are kept.
+ */
+export function createSignInRequests(onChange: () => void) {
+  const requests = createGuestRequests<Omit<GuestSignIn, "id">, Credentials>(
+    onChange,
+  );
+  return {
+    ...requests,
+    add(
+      { guestId, ...request }: Omit<GuestSignIn, "id"> & { guestId: number },
+      reply: (credentials?: Credentials) => void,
+    ): string {
+      return requests.add(guestId, request, reply);
     },
   };
 }
@@ -163,6 +181,56 @@ export type CertificateExceptions = ReturnType<
   typeof createCertificateExceptions
 >;
 
+/**
+ * The sites asking which certificate to identify the person with, as a
+ * browser's certificate picker does, answered with the fingerprint of the one
+ * picked. The pick is kept by site for as long as the app runs, so the site's
+ * next ask is answered with it; Cancel is not kept. Nothing here is written
+ * to disk.
+ */
+export function createCertificateRequests(onChange: () => void) {
+  const requests = createGuestRequests<
+    Omit<GuestCertificateRequest, "id">,
+    string
+  >(onChange);
+  const picked = new Map<string, string>();
+  return {
+    ...requests,
+    /** The certificate picked for `site` earlier this run, when it is among `certificates`. */
+    pickedFor(
+      site: string,
+      certificates: readonly Certificate[],
+    ): Certificate | undefined {
+      const fingerprint = picked.get(site);
+      return certificates.find(
+        (certificate) => certificate.fingerprint === fingerprint,
+      );
+    },
+    remember(site: string, fingerprint: string) {
+      picked.set(site, fingerprint);
+    },
+  };
+}
+
+export type CertificateRequests = ReturnType<typeof createCertificateRequests>;
+
+/** What the picker shows of a certificate the person can identify themself with. */
+function certificateChoiceOf(
+  certificate: Certificate,
+): GuestCertificateRequest["certificates"][number] {
+  return {
+    fingerprint: certificate.fingerprint,
+    issuer: certificate.issuer.commonName || certificate.issuerName,
+    subject: certificate.subject.commonName || certificate.subjectName,
+    validExpiry: certificate.validExpiry,
+  };
+}
+
+/** The site Chromium names as `host:port`, without the port when it is https's own. */
+function certificateSiteOf(hostAndPort: string): string {
+  return hostAndPort.replace(/:443$/, "");
+}
+
 /** The site a sign-in names: its host, and its port when not the scheme's own. */
 export function signInSiteOf(authInfo: AuthInfo, url: string): string {
   const page = URL.parse(url);
@@ -189,18 +257,23 @@ export function isSignInTrustworthy(authInfo: AuthInfo, url: string): boolean {
 }
 
 /**
- * Asks the person for a guest's sign-ins and decides its certificate
- * errors. A sign-in still waiting is answered with nothing when the guest
- * starts another page, stops loading, or goes, since Chromium has given up
- * on it by then.
+ * Asks the person for a guest's sign-ins and which certificate to identify
+ * them with, and decides its certificate errors. A sign-in or certificate
+ * ask still waiting is answered with nothing when the guest starts another
+ * page, stops loading, or goes, since Chromium has given up on it by then.
  */
 export function guardGuestSecurity(
   guest: WebContents,
   targetId: BrowserTargetId,
   {
+    certificates,
     exceptions,
     signIns,
-  }: { exceptions: CertificateExceptions; signIns: SignInRequests },
+  }: {
+    certificates: CertificateRequests;
+    exceptions: CertificateExceptions;
+    signIns: SignInRequests;
+  },
 ) {
   const guestId = guest.id;
   guest.on("login", (event, details, authInfo, callback) => {
@@ -232,8 +305,41 @@ export function guardGuestSecurity(
       );
     },
   );
+  // Chromium sends the first certificate on its own unless this is
+  // prevented, and names the site as `host:port`. It never asks with none to
+  // pick from; with one, sending it is still the person's call, as in a
+  // browser.
+  guest.on(
+    "select-client-certificate",
+    (event, hostAndPort, list, callback) => {
+      event.preventDefault();
+      // Electron's type leaves out that the callback also takes nothing,
+      // which sends no certificate (`OnClientCertificateSelected`).
+      const reply = callback as (certificate?: Certificate) => void;
+      const site = certificateSiteOf(hostAndPort);
+      const earlier = certificates.pickedFor(site, list);
+      if (earlier) {
+        reply(earlier);
+        return;
+      }
+      certificates.add(
+        guestId,
+        { certificates: list.map(certificateChoiceOf), site, targetId },
+        (fingerprint) => {
+          const certificate = list.find(
+            (each) => each.fingerprint === fingerprint,
+          );
+          if (certificate) {
+            certificates.remember(site, certificate.fingerprint);
+          }
+          reply(certificate);
+        },
+      );
+    },
+  );
   const drop = () => {
     signIns.dropGuest(guestId);
+    certificates.dropGuest(guestId);
   };
   guest.on("did-start-navigation", (details) => {
     if (details.isMainFrame && !details.isSameDocument) {

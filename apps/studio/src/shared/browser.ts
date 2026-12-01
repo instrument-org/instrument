@@ -102,6 +102,43 @@ export interface GuestSignIn {
 }
 
 /**
+ * A site asking which certificate to identify the person with (TLS client
+ * authentication), waiting on their pick in the tab's window.
+ */
+export interface GuestCertificateRequest {
+  /** The certificates on this computer the site accepts, as the picker lists them. */
+  certificates: {
+    fingerprint: string;
+    issuer: string;
+    subject: string;
+    /** When it expires, in seconds since the epoch. */
+    validExpiry: number;
+  }[];
+  id: string;
+  /** The host asking, with its port when not https's own. */
+  site: string;
+  targetId: BrowserTargetId;
+}
+
+/**
+ * A page asking to share a screen or window, waiting on the person's pick in
+ * the tab's window. Asked only where the system has no picker of its own.
+ */
+export interface GuestScreenShare {
+  id: string;
+  /** The host of the page asking. */
+  site: string;
+  sources: {
+    id: string;
+    kind: "screen" | "window";
+    name: string;
+    /** A picture of it, as a data URL; empty when there is none. */
+    thumbnail: string;
+  }[];
+  targetId: BrowserTargetId;
+}
+
+/**
  * Whether a failed load's error code is a certificate error: Chromium's
  * `ERR_CERT_*` range, -200 down to -218 (`ERR_CERT_END` is -219).
  */

@@ -1,8 +1,13 @@
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/client/components/ui/radio-group";
+import { displayLocale } from "@/client/lib/display-locale";
 import { rpcClient } from "@/client/rpc/client";
-import { type GuestSignIn } from "@/shared/browser";
+import {
+  type GuestCertificateRequest,
+  type GuestSignIn,
+} from "@/shared/browser";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -98,6 +103,111 @@ export function SignInSheet({ signIn }: { signIn: GuestSignIn }) {
           </Button>
           <Button disabled={isPending} size="sm" type="submit">
             Sign in
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/** The oldest certificate pick a tab's page is waiting on, or null. */
+export function useGuestCertificateRequest(
+  targetId: BrowserTargetId | null,
+): GuestCertificateRequest | null {
+  const { data } = useQuery(
+    rpcClient.browser.live.certificateRequests.experimental_liveOptions(),
+  );
+  return data?.find((request) => request.targetId === targetId) ?? null;
+}
+
+/**
+ * What a site asking which certificate identifies the person puts over its
+ * tab, the way a browser's certificate picker does. The first is picked to
+ * start with; Cancel sends none.
+ */
+export function CertificatePickerSheet({
+  request,
+}: {
+  request: GuestCertificateRequest;
+}) {
+  const [picked, setPicked] = useState(
+    request.certificates[0]?.fingerprint ?? "",
+  );
+  const { isPending, mutate } = useMutation(
+    rpcClient.browser.answerCertificateRequest.mutationOptions(),
+  );
+  const ids = useId();
+  const cancel = () => {
+    mutate({ fingerprint: null, id: request.id });
+  };
+  return (
+    <div className="absolute inset-0 flex items-start justify-center overflow-y-auto bg-card p-6 pt-[12%] scroll-fade-none">
+      <form
+        className="w-full max-w-md space-y-4 rounded-xl border bg-popover p-5 shadow-float-lg"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            cancel();
+          }
+        }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          mutate({ fingerprint: picked, id: request.id });
+        }}
+      >
+        <div className="space-y-1">
+          <p className="font-medium" id={`${ids}-title`}>
+            Select a certificate
+          </p>
+          <p className="text-sm break-words text-muted-foreground">
+            Select a certificate to identify yourself to {request.site}.
+          </p>
+        </div>
+        <RadioGroup
+          aria-labelledby={`${ids}-title`}
+          className="gap-1"
+          onValueChange={setPicked}
+          value={picked}
+        >
+          {request.certificates.map((certificate, index) => (
+            <Label
+              className="flex items-start gap-3 rounded-lg p-2 font-normal hover:bg-foreground/5"
+              htmlFor={`${ids}-${String(index)}`}
+              key={certificate.fingerprint}
+            >
+              <RadioGroupItem
+                autoFocus={certificate.fingerprint === picked}
+                className="mt-0.5"
+                id={`${ids}-${String(index)}`}
+                value={certificate.fingerprint}
+              />
+              <span className="min-w-0 space-y-0.5">
+                <span className="block font-medium break-words">
+                  {certificate.subject}
+                </span>
+                <span className="block text-xs break-words text-muted-foreground">
+                  Issued by {certificate.issuer} · Expires{" "}
+                  {new Date(certificate.validExpiry * 1000).toLocaleDateString(
+                    displayLocale,
+                    { dateStyle: "medium" },
+                  )}
+                </span>
+              </span>
+            </Label>
+          ))}
+        </RadioGroup>
+        <div className="flex justify-end gap-2">
+          <Button
+            disabled={isPending}
+            onClick={cancel}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            Cancel
+          </Button>
+          <Button disabled={isPending || !picked} size="sm" type="submit">
+            OK
           </Button>
         </div>
       </form>

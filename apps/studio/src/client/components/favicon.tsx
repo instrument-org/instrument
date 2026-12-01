@@ -5,6 +5,7 @@ import { getComputerFileUrl } from "@/client/lib/computer-file-url";
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import {
   markIconlessThisSession,
+  pageIconUrl,
   useFaviconUrl,
   useIsIconlessThisSession,
 } from "@/client/lib/favicon-url";
@@ -167,9 +168,9 @@ function isNamelessHost(host: string): boolean {
 }
 
 /**
- * A page's mark: the icon the page announced for itself where the renderer
- * may draw it (embedded bytes; a remote icon is refused by the page's
- * `img-src`), else its site's icon from the app's store, else the site's
+ * A page's mark: the icon the page announced for itself, as Chromium's tab
+ * strip draws it (embedded bytes as they are, a web address fetched by main
+ * for the page), else its site's icon from the app's store, else the site's
  * initial. The one way every surface draws a site: tabs, rows, chips,
  * menus. A page of a file on the computer has the icon it names on the
  * computer, else its file's type. A page with no web address (a fresh tab)
@@ -200,6 +201,25 @@ export function PageFavicon({
           setFailed(favicon);
         }}
         src={favicon}
+      />
+    );
+  }
+  // An icon the page named on the web, fetched by main for the page; the
+  // site's icon where it can't be had.
+  const namedSrc =
+    favicon && url && /^https?:/i.test(favicon) && /^https?:/i.test(url)
+      ? pageIconUrl(favicon, url)
+      : undefined;
+  if (namedSrc && failed !== namedSrc) {
+    return (
+      <img
+        alt=""
+        className={cn("size-4 shrink-0 rounded-sm", className)}
+        draggable={false}
+        onError={() => {
+          setFailed(namedSrc);
+        }}
+        src={namedSrc}
       />
     );
   }

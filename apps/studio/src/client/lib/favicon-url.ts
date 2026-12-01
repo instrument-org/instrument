@@ -25,6 +25,15 @@ export function getFaviconUrl(url: string, retry = 0): string {
 }
 
 /**
+ * The address to draw the icon a page named for itself from, as main fetches
+ * it for the page it is on: the web is not the renderer's to load images
+ * from. A browser tab draws this ahead of its site's icon, as Chromium does.
+ */
+export function pageIconUrl(iconUrl: string, pageUrl: string): string {
+  return `${APP_PROTOCOL}://page-icon/?${new URLSearchParams({ icon: iconUrl, page: pageUrl })}`;
+}
+
+/**
  * The address to draw a site's icon from, redrawing its reader when the theme
  * changes or the site is given another icon.
  */

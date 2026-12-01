@@ -15,16 +15,19 @@ import { isPublicPage } from "@/electron-main/browser-view/page-title-fetch";
  * costs a read from disk rather than a request per chip per mount, so icons are
  * there when the row is, on every launch after the first sighting.
  *
+ * A page open in a browser tab draws the icon it names, as Chromium does
+ * (`pageIconFor`). This is for every place that names a site without having
+ * its page loaded, and must not load it to draw an icon: there, a site the
+ * person opened here wears the icon its page named then, as Chromium's
+ * favicon store keeps one per page visited, signed in or not. Only a site
+ * never opened here takes the service's guess.
+ *
  * What the service says is a site's icon is its icon: it has one per theme,
  * made to be seen there, and the app does nothing to it. The answer is kept for
  * as long as the service says, then served as it is while it is asked for
  * again. A request that failed says nothing about the site, so it is never
- * kept.
- *
- * Where the service has none, or cannot be asked and nothing is kept, the icon
- * is the one a page named for itself when it was opened in one of the app's
- * browser tabs. Failing that too, Google's stands in for a service that cannot
- * be asked, for a few minutes.
+ * kept. Failing a kept icon and the service, Google's stands in for a few
+ * minutes.
  *
  * Only the host is ever sent to either. A page's path and query are the half
  * worth keeping private, and an icon belongs to the site.
@@ -38,6 +41,8 @@ const DEFAULT_TTL_MS = DAY_MS;
 const MAX_TTL_MS = 30 * DAY_MS;
 const STAND_IN_TTL_MS = 5 * MINUTE_MS;
 const PAGE_ICON_TTL_MS = 30 * DAY_MS;
+/** How often a visit records its page's icon again, so a site's new icon, or one a page dressed with a count, gives way. */
+const PAGE_ICON_REFRESH_MS = DAY_MS;
 const FETCH_TIMEOUT_MS = 10_000;
 const SVG_TYPE = "image/svg+xml";
 const MAX_SVG_BYTES = 256 * 1024;
@@ -84,9 +89,10 @@ const inFlight = new Map<string, Promise<"failed" | "none" | SiteIcon>>();
 const failedPageIcons = new Set<string>();
 
 /**
- * Keeps the icon a page named for itself, for a site the service has none for.
- * Told by a browser tab whenever its page names its icons; says whether the
- * site's icon may be another than before, so the caller can draw it.
+ * Keeps the icon a page named for itself as its site's, ahead of the
+ * service's. Told by a browser tab whenever its page names its icons; says
+ * whether the site's icon may be another than before, so the caller can draw
+ * it.
  */
 export async function rememberPageIcon(
   {
@@ -107,17 +113,13 @@ export async function rememberPageIcon(
   const icons = iconUrls.filter((iconUrl) =>
     /^https?:$/.test(URL.parse(iconUrl)?.protocol ?? ""),
   );
-  try {
-    if (icons.length === 0 || (await servedIcon(host, theme, deps))) {
-      return false;
-    }
-  } catch {
-    // The service could not be asked; the page's own icon can be drawn until it can.
+  if (icons.length === 0) {
+    return false;
   }
   const site = siteOf(host);
   const slot: Slot = `page-${theme}`;
   const kept = await readStored(site, slot, deps.dir);
-  if (kept && deps.now() - kept.at < kept.ttl) {
+  if (kept && deps.now() - kept.at < Math.min(kept.ttl, PAGE_ICON_REFRESH_MS)) {
     return false;
   }
   for (const url of [
@@ -137,6 +139,53 @@ export async function rememberPageIcon(
   return false;
 }
 
+/** Icons pages named, by address, newest last, so a tab drawn again draws at once. */
+const pageIcons = new Map<string, SiteIcon>();
+const MAX_KEPT_PAGE_ICONS = 200;
+
+/**
+ * The icon a page named for itself, as a browser tab draws it: the page's
+ * choice over anything known about its site, as Chromium's tab strip does. A
+ * page that changes its icon as it goes (an unread count) names a new
+ * address each time. Held in memory only; the address is the page's to change.
+ */
+export async function pageIconFor(
+  { iconUrl, pageUrl }: { iconUrl: string; pageUrl: string },
+  deps: Deps,
+): Promise<SiteIcon | undefined> {
+  const page = URL.parse(pageUrl);
+  const icon = URL.parse(iconUrl);
+  if (
+    !page ||
+    !icon ||
+    !/^https?:$/.test(page.protocol) ||
+    !/^https?:$/.test(icon.protocol) ||
+    !isSiteIconHost(page.hostname) ||
+    failedPageIcons.has(iconUrl)
+  ) {
+    return undefined;
+  }
+  const kept = pageIcons.get(iconUrl);
+  if (kept) {
+    pageIcons.delete(iconUrl);
+    pageIcons.set(iconUrl, kept);
+    return kept;
+  }
+  const fetched = await fetchPageIcon(iconUrl, page.hostname, deps);
+  if (!fetched) {
+    failedPageIcons.add(iconUrl);
+    return undefined;
+  }
+  pageIcons.set(iconUrl, fetched);
+  for (const oldest of pageIcons.keys()) {
+    if (pageIcons.size <= MAX_KEPT_PAGE_ICONS) {
+      break;
+    }
+    pageIcons.delete(oldest);
+  }
+  return fetched;
+}
+
 /**
  * The icon for a host in a theme, or none. Throws when there is no copy and
  * the service could not be reached, so the caller can answer "not now" rather
@@ -150,16 +199,6 @@ export async function siteIconFor(
   if (!isSiteIconHost(host)) {
     return undefined;
   }
-  let failure: Error | undefined;
-  try {
-    const served = await servedIcon(host, theme, deps);
-    if (served) {
-      return served;
-    }
-  } catch (error) {
-    failure =
-      error instanceof Error ? error : new Error("No icon", { cause: error });
-  }
   const other: Theme = theme === "dark" ? "light" : "dark";
   for (const slot of [`page-${theme}`, `page-${other}`] as const) {
     const kept = await readIcon(siteOf(host), slot, deps.dir);
@@ -167,8 +206,12 @@ export async function siteIconFor(
       return kept;
     }
   }
-  if (failure === undefined) {
-    return undefined;
+  let failure: Error;
+  try {
+    return await servedIcon(host, theme, deps);
+  } catch (error) {
+    failure =
+      error instanceof Error ? error : new Error("No icon", { cause: error });
   }
   const standIn = await fetchStandIn(host, deps);
   if (!standIn) {

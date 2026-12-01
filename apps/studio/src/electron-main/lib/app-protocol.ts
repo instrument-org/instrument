@@ -19,7 +19,11 @@ import path from "node:path";
 
 import { handleLivePageRequest } from "./live-page-frame";
 import { getResourcePath } from "./resource-path";
-import { type Deps as SiteIconDeps, siteIconFor } from "./site-icons";
+import {
+  type Deps as SiteIconDeps,
+  pageIconFor,
+  siteIconFor,
+} from "./site-icons";
 import {
   RENDERER_DOCUMENT_POLICY,
   RENDERER_HOST,
@@ -27,6 +31,7 @@ import {
 } from "./renderer-host";
 
 const FILE_OPEN_ICON_HOST = "file-open-icon";
+const PAGE_ICON_HOST = "page-icon";
 const SITE_ICON_HOST = "site-icon";
 // The document viewers load their wasm engines from here rather than from the
 // renderer's bundle (see `client/lib/document-viewers.ts`).
@@ -92,6 +97,9 @@ export function registerAppProtocol(ses: Session) {
       }
       case LIVE_PAGE_HOST: {
         return handleLivePageRequest({ request, url });
+      }
+      case PAGE_ICON_HOST: {
+        return handlePageIconRequest({ request, url });
       }
       case SITE_ICON_HOST: {
         return handleSiteIconRequest({ request, url });
@@ -252,6 +260,39 @@ async function handleFileOpenIconRequest({
   } catch {
     return new Response(null, { status: 404 });
   }
+}
+
+/**
+ * The icon a browser tab's page named for itself (`?icon=`), for the page it
+ * is on (`?page=`), which the renderer's own `img-src` would refuse to load
+ * from the web. A 404 is an icon that could not be had; the renderer draws
+ * the site's icon then.
+ */
+async function handlePageIconRequest({
+  request,
+  url,
+}: {
+  request: Request;
+  url: URL;
+}) {
+  const iconUrl = url.searchParams.get("icon");
+  const pageUrl = url.searchParams.get("page");
+  const icon =
+    request.method === "GET" && iconUrl && pageUrl
+      ? await pageIconFor({ iconUrl, pageUrl }, siteIconDeps())
+      : undefined;
+  if (!icon) {
+    return new Response(null, { status: 404 });
+  }
+  return new Response(new Uint8Array(icon.bytes), {
+    headers: {
+      "Cache-Control": "no-cache",
+      // An icon is a site's own file, and draws itself and nothing else.
+      "Content-Security-Policy":
+        "default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+      "Content-Type": icon.type,
+    },
+  });
 }
 
 /**

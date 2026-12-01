@@ -3,7 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type Deps, rememberPageIcon, siteIconFor } from "./site-icons";
+import {
+  type Deps,
+  pageIconFor,
+  rememberPageIcon,
+  siteIconFor,
+} from "./site-icons";
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -170,13 +175,37 @@ describe("rememberPageIcon", () => {
     theme: "light" as const,
   };
 
-  it("leaves the site alone when the service has its icon", async () => {
+  it("keeps a page's own over the service's, without asking the service", async () => {
+    const iconUrl = "https://over.com/a.ico";
+    const iconUrls = [iconUrl];
     site.light = image("the service's");
-    expect(await rememberPageIcon(page, deps)).toBe(false);
-    expect(fetch).toHaveBeenCalledOnce();
+    site.pages = { [iconUrl]: image("the page's") };
+    expect(
+      await rememberPageIcon(
+        { ...page, iconUrls, pageUrl: "https://over.com/" },
+        deps,
+      ),
+    ).toBe(true);
+    expect(await iconOf("light", "over.com")).toBe("the page's");
+    expect(fetch.mock.calls.at(0)?.[0]).toBe(iconUrl);
   });
 
-  it("keeps a page's own for a site the service has none for, its SVG first", async () => {
+  it("records a visit's icon again after a day", async () => {
+    const visit = {
+      ...page,
+      iconUrls: ["https://again.com/a.ico"],
+      pageUrl: "https://again.com/",
+    };
+    site.pages = { "https://again.com/a.ico": image("one") };
+    await rememberPageIcon(visit, deps);
+    site.pages = { "https://again.com/a.ico": image("two") };
+    expect(await rememberPageIcon(visit, deps)).toBe(false);
+    now += DAY_MS;
+    expect(await rememberPageIcon(visit, deps)).toBe(true);
+    expect(await iconOf("light", "again.com")).toBe("two");
+  });
+
+  it("keeps a page's own, its SVG first", async () => {
     site.light = none;
     site.dark = none;
     site.pages = { [SVG]: image("svg", "image/svg+xml"), [ICO]: image("ico") };
@@ -200,13 +229,11 @@ describe("rememberPageIcon", () => {
     expect(await iconOf("light", "second.com")).toBe("ico");
   });
 
-  it("gives way once the service has one", async () => {
+  it("stays ahead of the service once it has one", async () => {
     site.pages = { [SVG]: image("the page's", "image/svg+xml") };
     await rememberPageIcon(page, deps);
-    expect(await iconOf()).toBe("the page's");
-
     site.light = image("the service's");
-    expect(await iconOf()).toBe("the service's");
+    expect(await iconOf()).toBe("the page's");
   });
 
   it("keeps one for a name the service cannot see, asking only the page's own host", async () => {
@@ -264,5 +291,37 @@ describe("rememberPageIcon", () => {
     expect(await rememberPageIcon({ ...page, iconUrls: [iconUrl] }, deps)).toBe(
       false,
     );
+  });
+});
+
+describe("pageIconFor", () => {
+  const ask = (iconUrl: string, pageUrl = "https://mail.example.com/inbox") =>
+    pageIconFor({ iconUrl, pageUrl }, deps).then((icon) =>
+      icon?.bytes.toString(),
+    );
+
+  it("draws the icon the page named over the service's for its site", async () => {
+    site.light = image("service");
+    site.pages["https://static.example.net/mail.ico"] = image("page");
+    expect(await ask("https://static.example.net/mail.ico")).toBe("page");
+    expect(fetch).not.toHaveBeenCalledWith(
+      expect.stringContaining("icons.tryinstrument.com"),
+      expect.anything(),
+    );
+  });
+
+  it("asks for an icon once, and not again after it failed", async () => {
+    site.pages["https://static.example.net/unread-3.png"] = image("three");
+    expect(await ask("https://static.example.net/unread-3.png")).toBe("three");
+    expect(await ask("https://static.example.net/unread-3.png")).toBe("three");
+    expect(await ask("https://static.example.net/gone.png")).toBeUndefined();
+    expect(await ask("https://static.example.net/gone.png")).toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses an icon off the page's host that is not public https", async () => {
+    site.pages["http://static.example.net/a.png"] = image("plain");
+    expect(await ask("http://static.example.net/a.png")).toBeUndefined();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

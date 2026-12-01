@@ -1546,7 +1546,8 @@ export function ComputerPage({
   // and one behind another is not where the keyboard is. In a tab group, only
   // on the side with the keyboard.
   const isActiveTab = useIsActiveTab();
-  const hasKeyboard = useGroupTab()?.hasKeyboard ?? true;
+  const groupTab = useGroupTab();
+  const hasKeyboard = groupTab?.hasKeyboard ?? true;
   // The screen's own frame, which says whether a key was pressed in the folder.
   const frameRef = useRef<HTMLDivElement | null>(null);
   // An opening is the address moving on its own, or a new root.
@@ -2053,7 +2054,9 @@ export function ComputerPage({
     }
   };
   // Opening several, as a double-click or ⌘O on a selection does: each file
-  // goes where opening it alone would, and the rest come up in tabs.
+  // goes where opening it alone would, and the rest come up in tabs. In a
+  // group, the files open across from this tab, as one does, the first in
+  // front and the rest behind it; what else there is opens in tabs behind.
   const openSeveral = (picked: FileSystemItem[]) => {
     const inTabs = picked.filter((item) => {
       const tab = item.kind === "file" ? fileTabOf(item) : undefined;
@@ -2063,7 +2066,27 @@ export function ComputerPage({
       }
       return true;
     });
-    openInTabs(inTabs, { behind: false });
+    if (!groupTab) {
+      openInTabs(inTabs, { behind: false });
+      return;
+    }
+    const [first, ...rest] = inTabs.flatMap((item) => {
+      const tab = item.kind === "file" ? fileTabOf(item) : undefined;
+      return tab ? [tab.hostPath] : [];
+    });
+    if (first !== undefined) {
+      const from = { kind: "besideTab", tab: groupTab.id } as const;
+      openScreen(fileHref(first), { from });
+      // Each behind goes right after the one up across, so the last goes
+      // first to leave them in the order picked.
+      for (const behind of rest.toReversed()) {
+        openScreen(fileHref(behind), { from, gesture: "background" });
+      }
+    }
+    openInTabs(
+      inTabs.filter((item) => item.kind !== "file"),
+      { behind: first !== undefined },
+    );
   };
   // The places a row opens in that one thing can: across from this tab, a
   // tab group of its own, and a bookmark.

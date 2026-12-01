@@ -78,7 +78,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### J. Double-clicking several files opens them over Files instead of across from it
 
-- Status: open
+- Status: fixed
 - Severity: S3
 - Where: [computer-page.tsx:2053](/apps/studio/src/client/components/window/computer-page.tsx#L2053)
 - What: `3a6537246` sends one double-clicked file across, into the split; `openSeveral` still opens a selection's files in tabs on Files' own side. The `openFile` prop of `LinkSurface` it left without a caller can go with it.

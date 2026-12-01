@@ -257,8 +257,10 @@ export interface WindowMask {
 
 /** A frame of a window, kept where it was taken until it is blanked. */
 interface WindowFrame {
-  /** The frame as a PNG with every part the mask names blanked. */
+  /** The frame as a PNG with every part the mask names blanked, and the pointer drawn where it is. */
   masked: (mask: WindowMask) => Buffer;
+  /** Where the mouse pointer is, as fractions of the window's width and height; undefined when it is outside the window. */
+  pointer?: { x: number; y: number };
 }
 
 export interface WindowCamera {

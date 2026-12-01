@@ -68,6 +68,8 @@ interface HiddenPart {
 export interface WindowPicture {
   hidden: HiddenPart[];
   png: Buffer;
+  /** Whether the mouse pointer is in the window, drawn in the picture. */
+  pointer: boolean;
 }
 
 /** What the decisions read, beside the window's own account. */
@@ -144,6 +146,7 @@ export async function takeWindowPicture({
       png: frame.masked({
         blanked: [...after.blanked.parts, ...after.blanked.fields],
       }),
+      pointer: frame.pointer !== undefined,
     };
   }
   return { error: "the window kept changing, so no picture was taken." };

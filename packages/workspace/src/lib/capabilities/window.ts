@@ -519,6 +519,7 @@ export const windowLook = defineCapability({
   name: "window.look",
   output: z.object({
     hidden: z.array(z.object({ tab: z.string().optional(), why: z.string() })),
+    pointer: z.boolean(),
   }),
   async run(_input, ctx) {
     const window = await windowJustSentFrom(ctx);
@@ -534,14 +535,17 @@ export const windowLook = defineCapability({
       throw new Error(picture.error);
     }
     recordWindowPicture(picture.png);
-    return { hidden: picture.hidden };
+    return { hidden: picture.hidden, pointer: picture.pointer };
   },
   summary:
     "Shows you the user's window as it looks now, in a picture with this call's result, what you can't read in it left gray; only while you answer a message they just sent.",
   surfaces: { cli: { help: "", words: ["window", "look"] } },
-  text: ({ hidden }) =>
+  text: ({ hidden, pointer }) =>
     [
       "The user's window as it looks now is in the picture with this result.",
+      pointer
+        ? "The mouse pointer is the black arrow edged in white in it, its tip where the pointer is."
+        : "The mouse pointer is outside the window.",
       ...(hidden.length === 0
         ? []
         : [

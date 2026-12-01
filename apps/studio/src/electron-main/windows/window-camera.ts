@@ -5,6 +5,7 @@ import {
 import {
   BrowserWindow,
   nativeImage,
+  screen,
   type WebFrameMain,
   webContents,
 } from "electron";
@@ -14,6 +15,7 @@ import { captureFrame } from "../browser-view/capture-frame";
 import { guests } from "../browser-view/guest-registry";
 import { createScopedLogger } from "../lib/electron-logger";
 import { isDrivenInstance } from "./on-screen";
+import { drawPointer } from "./window-pointer";
 
 const log = createScopedLogger("WindowCamera");
 
@@ -107,15 +109,26 @@ export const windowCamera: WindowCamera = {
         deadlineMs: DEADLINE_MS,
         rejectEmpty: true,
       });
+      const pointer = pointerIn(window);
       return {
         masked: (mask) => {
           const { height, width } = image.getSize();
           const bitmap = image.toBitmap();
           blank({ bitmap, height, mask, width });
+          if (pointer) {
+            drawPointer({
+              bitmap,
+              height,
+              pointer,
+              scale: width / window.getContentBounds().width,
+              width,
+            });
+          }
           return nativeImage
             .createFromBitmap(bitmap, { height, width })
             .toPNG();
         },
+        pointer,
       };
     } catch (error) {
       log.info(
@@ -235,6 +248,17 @@ function blank({
       }
     }
   }
+}
+
+/** Where the mouse pointer is in a window's content, as fractions of it; undefined outside it. */
+function pointerIn(
+  window: BrowserWindow,
+): undefined | { x: number; y: number } {
+  const at = screen.getCursorScreenPoint();
+  const bounds = window.getContentBounds();
+  const x = (at.x - bounds.x) / bounds.width;
+  const y = (at.y - bounds.y) / bounds.height;
+  return x >= 0 && x < 1 && y >= 0 && y < 1 ? { x, y } : undefined;
 }
 
 async function withDeadline<T>(answer: Promise<T>): Promise<T> {

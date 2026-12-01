@@ -353,7 +353,7 @@ export function SidePanelFloat({
   return (
     <aside
       aria-label="Side Panel"
-      className="absolute right-3 bottom-3 z-30 flex min-h-0 flex-col rounded-xl bg-ground pr-1 pb-1 pl-1 shadow-xl ring-1 ring-foreground/10"
+      className="absolute right-3 bottom-3 z-30 flex min-h-0 flex-col rounded-xl bg-background pr-1 pb-1 pl-1 shadow-xl"
       ref={setSlot}
       style={{ top: windowCardTop(isMacOS()) + 4, width }}
     />

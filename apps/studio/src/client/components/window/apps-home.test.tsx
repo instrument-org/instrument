@@ -429,7 +429,7 @@ describe("AppsHome ready to set up", () => {
     expect(onOpenPart).toHaveBeenCalledWith("ready");
   });
 
-  it("leaves an AI found here to the band and the AI card", async () => {
+  it("offers an AI found here as a row too", async () => {
     served.catalog = [figma, chatgpt];
     served.fromBrowser = [
       { host: "chatgpt.com", slug: "chatgpt" },
@@ -438,7 +438,10 @@ describe("AppsHome ready to set up", () => {
     served.onThisMac = [{ slug: "chatgpt" }];
     page();
     await waitFor(async () => {
-      expect(await rows()).toEqual(["Figma: In this browser"]);
+      expect(await rows()).toEqual([
+        "ChatGPT: On this Mac",
+        "Figma: In this browser",
+      ]);
     });
   });
 

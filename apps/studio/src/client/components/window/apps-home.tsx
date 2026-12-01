@@ -32,6 +32,7 @@ import { useDebouncedValue } from "@/client/hooks/use-debounced-value";
 import { useFindTarget } from "@/client/hooks/use-find-target";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { hasNoPlan, planOfApp } from "@/client/lib/ai-apps";
+import { SubscriptionMark } from "@/client/components/setup/steps/choose-ai";
 import { CONNECT_PLANS } from "@/client/lib/connect-copy";
 import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
@@ -41,6 +42,7 @@ import {
   directoryByUse,
   searchDirectory,
 } from "@instrument-org/shared/app-directory";
+import { APP_NAME } from "@instrument-org/shared";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -79,7 +81,7 @@ function aiOrder(slug: string) {
 /** The words of the band shown while no AI plan is connected. */
 const AI_BAND = {
   button: "Set up",
-  line: "Instrument can look through your chats and run on the plan you already have.",
+  line: `Access all your chats and use your existing plan to power ${APP_NAME}.`,
   title: "Use ChatGPT, Claude or Grok in Instrument",
 };
 
@@ -662,8 +664,8 @@ function useOnThisMac(
 
 /**
  * The services ready to set up (`readyToSetUp`): put aside in setup,
- * installed on this computer, or used in this browser, less the AIs found
- * here and the ones whose row the person closed here. Closing one takes it
+ * installed on this computer, or used in this browser, less the ones whose
+ * row the person closed here. Closing one takes it
  * off at once and tells main, which keeps it away for good on this computer.
  */
 function useReadyToSetUp({
@@ -677,13 +679,8 @@ function useReadyToSetUp({
   mineOf: (entry: CatalogEntry) => App[];
   putAside: CatalogEntry[];
 }) {
-  // An AI found here is the band's and the AI card's to offer, never a row's.
-  const fromBrowser = useFromBrowser(listed, mineOf, isListRead).filter(
-    (entry) => entry.category !== "ai",
-  );
-  const onThisComputer = useOnThisMac(listed, mineOf, isListRead).filter(
-    ({ entry }) => entry.category !== "ai",
-  );
+  const fromBrowser = useFromBrowser(listed, mineOf, isListRead);
+  const onThisComputer = useOnThisMac(listed, mineOf, isListRead);
   const queryClient = useQueryClient();
   const closedOptions = rpcClient.apps.readyToSetUpClosed.queryOptions();
   const closed = useQuery(closedOptions).data;
@@ -732,9 +729,20 @@ function AiBand({
   );
   return (
     <section className="flex items-center gap-3.5 rounded-2xl bg-card px-4 py-3.5 shadow-xs">
-      {/* The icons go where the page is narrow, so the words keep their lines. */}
-      <span className="hidden shrink-0 gap-1.5 @4xl/apps:flex">
-        {apps.map((entry) => iconOf(entry, "size-8 rounded-lg p-0"))}
+      <span className="flex shrink-0 -space-x-2.5">
+        {apps.flatMap((entry) => {
+          const plan = planOfApp(entry);
+          return plan === undefined
+            ? []
+            : [
+                <span
+                  className="flex size-10 items-center justify-center rounded-xl border bg-card shadow-xs ring-2 ring-card"
+                  key={entry.slug}
+                >
+                  <SubscriptionMark className="size-6" provider={plan} />
+                </span>,
+              ];
+        })}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm leading-snug font-medium">

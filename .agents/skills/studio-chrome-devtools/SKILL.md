@@ -72,7 +72,7 @@ A script is statements with every word in scope, `args` for `--args`, and a `ret
 - `chat(name?)`: a chat, opened from the command menu by name; chat() is the one up. .open(), .state() (title, working, model), .idle() waits for its agent to stop
 - `files`: the Files screen. files.open(folder?) opens it, files.item(name) a file or folder in it (.click(), .dblclick(), .menu(...))
 - `page()`: the web page up in the side with the keyboard, or the HTML file a file tab draws (tab(name).page() for another). page.url(), .title(), .text(), .eval(js), .see(text), .click(name?, { button, modifiers }), .menu(name?, ...items), .type(text), .shot(file)
-- `drag(thing)`: drags it with the mouse. drag(tab("A")).to(target) drops it where it lands on arrival (between rows, beside a tab); .into(group("B")) rests on it until it goes in; .over(target) holds it there and returns the app's drag; .drop() / .cancel() end it
+- `drag(thing)`: drags it with the mouse. drag(tab("A")).to(target) drops it where it lands on arrival (between rows, beside a tab); .into(group("B")) rests on it until it goes in; .over(target) holds it there and returns the app's drag; .drop() / .cancel() end it. Refuses a file, link or anything else the system drags (see Traps) unless given { systemDrag: true }
 - `dropFiles(paths).on(thing)`: drops files from the Finder onto it; .over(thing) holds them there
 - `shot(file?)`: a picture of the window; returns its path
 - `burst(action, { every, max, dir })`: pictures of the window every `every` ms (50) while action runs; returns their paths
@@ -321,6 +321,7 @@ The words handle these, so they matter for a module or a single command:
 - Keys sent over CDP never reach `before-input-event` or the menu bar, so Cmd+T, Cmd+W and the other main-process chords do nothing that way. `press` sends them through the window (`webContents.sendInputEvent`) and falls back to the menu item the chord belongs to.
 - Mouse events sent to the app's page do not reach a `<webview>` guest; `page()` drives the guest on its own CDP target.
 - A native menu or dialog (a context menu, the folder picker, a message box, a download's Save As) is held in main for a driven instance, and `menu(…)` and `dialog` answer it. A link, file or folder the app would open outside itself (system browser, Finder, another app) is kept rather than opened, and `opened()` and `state()` show it.
+- A drag from a file row, a link or anything else `draggable` is the system's, not the page's: it follows the real pointer, so on the person's Mac it takes over their mouse until the instance quits. `drag()` refuses one; `dropFiles()` stands in for a drop from Finder, and a real one is for the macOS test host, with `drag(thing, { systemDrag: true })`.
 - A side with one tab draws no tab strip, so `tab(name)` finds nothing there; `tab()` still means the tab up.
 - `use-stick-to-bottom` releases auto-follow on `wheel`, so assigning `scrollTop` is overridden immediately.
 - After a main-process edit, stop and boot again: a booted instance keeps main at the bytes it started with (`--hot` for one that should reload).

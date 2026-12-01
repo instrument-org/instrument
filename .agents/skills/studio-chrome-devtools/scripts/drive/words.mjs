@@ -1306,9 +1306,9 @@ export function createWords(app, config = {}) {
   // --- drags ---------------------------------------------------------
 
   /**
-   * @word drag(thing): drags it with the mouse. drag(tab("A")).to(target) drops it where it lands on arrival (between rows, beside a tab); .into(group("B")) rests on it until it goes in; .over(target) holds it there and returns the app's drag; .drop() / .cancel() end it
+   * @word drag(thing): drags it with the mouse. drag(tab("A")).to(target) drops it where it lands on arrival (between rows, beside a tab); .into(group("B")) rests on it until it goes in; .over(target) holds it there and returns the app's drag; .drop() / .cancel() end it. Refuses a file, link or anything else the system drags (see Traps) unless given { systemDrag: true }
    */
-  const dragWord = (from, { steps = 12 } = {}) => {
+  const dragWord = (from, { steps = 12, systemDrag = false } = {}) => {
     let at;
     let pressed = false;
     const pointOf = async (target) => {
@@ -1316,9 +1316,28 @@ export function createWords(app, config = {}) {
       const box = await target.box();
       return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
     };
+    // A file row hands its drag to macOS (`webContents.startDrag`) and a
+    // link or anything else `draggable` hands it to Chromium's own drag;
+    // either way the system then follows the real pointer, not this run's,
+    // and holds it until the app quits. So no press goes to one.
+    const refuseSystemDrag = async () => {
+      if (systemDrag) return;
+      const held = await evaluate(`(() => {
+        for (let at = document.elementFromPoint(${at.x}, ${at.y}); at; at = at.parentElement) {
+          if (at.draggable) return at.outerHTML.slice(0, 120);
+        }
+        return null;
+      })()`);
+      if (held) {
+        throw await missing(
+          `${from.label ?? "point"} is dragged by the system, which would take over the real mouse until the app quits (${held}). Drop files with dropFiles(), or drag it on the macOS test host (test-studio-on-mac) with { systemDrag: true }.`,
+        );
+      }
+    };
     const start = async () => {
       if (pressed) return;
       at = await pointOf(from);
+      await refuseSystemDrag();
       await mouse("mouseMoved", at);
       await mouse("mousePressed", at, { button: "left", buttons: 1, clickCount: 1 });
       pressed = true;

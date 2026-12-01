@@ -29,10 +29,10 @@ import { z } from "zod";
 import { logger } from "../../lib/electron-logger";
 import {
   type ClosedEntry,
-  forgetClosedHeard,
+  forgetClosedTold,
   mergedClosed,
   newestFirst,
-  noteClosedHeard,
+  noteClosedTold,
 } from "./closed-list";
 
 /** The key the closes no window lists are kept under, in `layout`, until the next window to open takes them onto its closed list. */
@@ -447,9 +447,6 @@ export function setWindowKeptState(
   value: unknown,
 ) {
   windowStoreOf(windowId).set(WINDOW_KEPT_FILE, key, value);
-  if (key === APP_TABS_KEY) {
-    noteClosedHeard(windowId, value);
-  }
 }
 
 /** A value a window keeps, written from outside it and told to its page as it runs. */
@@ -500,7 +497,20 @@ export function putOnClosedList(
   const { recentlyClosed } = add(model);
   // The window's own object, which keeps what a later build added to it.
   const base = typeof value === "object" && value !== null ? value : {};
-  tellWindowById(windowId, APP_TABS_KEY, { ...base, recentlyClosed });
+  const contents = openContentsOf(windowId);
+  if (contents === undefined) {
+    setWindowKeptState(windowId, APP_TABS_KEY, { ...base, recentlyClosed });
+    return;
+  }
+  const had = new Set(model.recentlyClosed.map((entry) => entry.id));
+  noteClosedTold(
+    windowId,
+    recentlyClosed.flatMap((entry) => (had.has(entry.id) ? [] : [entry.id])),
+  );
+  tellWindowKeptState(windowId, contents, APP_TABS_KEY, {
+    ...base,
+    recentlyClosed,
+  });
 }
 
 /** The closes kept for the next window to open (`putOnClosedList`). */
@@ -532,16 +542,11 @@ function takeClosesWaiting(windowId: string) {
   setKeptState("layout", CLOSES_WAITING_KEY, undefined);
 }
 
-/** A value a window keeps, told to it where it is open, else only kept. */
-function tellWindowById(windowId: string, key: string, value: unknown) {
-  const contents = BrowserWindow.getAllWindows()
+/** The page of a window that is open; none for one closed to come back. */
+function openContentsOf(windowId: string) {
+  return BrowserWindow.getAllWindows()
     .map((window) => window.webContents)
     .find((each) => !each.isDestroyed() && appWindowIdOf(each.id) === windowId);
-  if (contents === undefined) {
-    setWindowKeptState(windowId, key, value);
-  } else {
-    tellWindowKeptState(windowId, contents, key, value);
-  }
 }
 
 /** Every window that keeps something, open or closed to come back, on disk and in memory alike. */
@@ -639,7 +644,7 @@ function sweepTabGroups() {
  * groups only it listed.
  */
 export function forgetWindowKeptState(windowId: string) {
-  forgetClosedHeard(windowId);
+  forgetClosedTold(windowId);
   windowStores.get(windowId)?.discard();
   windowStores.delete(windowId);
   const file = path.join(
@@ -923,7 +928,7 @@ export function serveKeptState() {
     const windowId = appWindowIdOf(event.sender.id);
     if (windowId !== undefined) {
       takeClosesWaiting(windowId);
-      noteClosedHeard(windowId, getWindowKeptState(windowId, APP_TABS_KEY));
+      forgetClosedTold(windowId);
     }
     event.returnValue = {
       ...getStore().snapshot(),

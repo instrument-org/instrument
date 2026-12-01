@@ -1,7 +1,9 @@
 import {
+  APP_TABS_KEY,
   type KeptFile,
   type TabsAsk,
   type TabsChanged,
+  WINDOW_KEPT_FILE,
 } from "@/shared/kept-state";
 import { atomWithStorage } from "jotai/utils";
 
@@ -38,6 +40,11 @@ function kept(): Map<string, unknown> {
     remember(file, key, value);
     for (const listener of listeners) {
       listener(file, key, value);
+    }
+    // Main keeps an entry it put on the closed list until a write of the
+    // window's has it (`mergedClosed`): this is that write.
+    if (file === WINDOW_KEPT_FILE && key === APP_TABS_KEY) {
+      bridge()?.set(file, key, value);
     }
   });
   bridge()?.onTabsChanged(hearTabsChanged);

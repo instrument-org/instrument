@@ -6,63 +6,70 @@ import { type TabsModel, TabsModelSchema } from "@/shared/tabs";
  * (`APP_TABS_KEY`), as every build has kept them, and the closes no window
  * lists yet, which the next window to open takes. Main is the one writer:
  * a window's write of its tabs is merged entry by entry (`mergedClosed`), so
- * an entry main put there meanwhile, an agent's close, is never written
- * over. One kind of record serves a tab, a side and a whole group
+ * an entry main put there, an agent's close, stays until the window's own
+ * write shows it has it. A window writes its tabs back as it takes in main's
+ * (`kept()` in the window's `kept-state.ts`), so that write is the sign. One
+ * kind of record serves a tab, a side and a whole group
  * (`TabsModel["recentlyClosed"]`).
  */
 
 export type ClosedEntry = TabsModel["recentlyClosed"][number];
 
-/** What each open window was last known to hold on its closed list, by entry id: what it was told, or what it wrote. */
-const heard = new Map<string, ReadonlySet<string>>();
+/** Entries main put on an open window's closed list that no write of the window's has had yet, by window. */
+const unheard = new Map<string, Set<string>>();
 
-/** Notes what a window holds on its closed list, as main tells it its tabs or hears them from it. */
-export function noteClosedHeard(windowId: string, tabs: unknown) {
-  const closed = closedOf(tabs);
-  if (closed !== undefined) {
-    heard.set(windowId, new Set(closed.map((entry) => entry.id)));
+/** Notes entries main put on an open window's closed list, which stay there until a write of the window's has them. */
+export function noteClosedTold(windowId: string, entries: readonly string[]) {
+  if (entries.length === 0) {
+    return;
   }
+  const waiting = unheard.get(windowId) ?? new Set();
+  for (const entry of entries) {
+    waiting.add(entry);
+  }
+  unheard.set(windowId, waiting);
 }
 
-/** Forgets what a window held, for a window that closed. */
-export function forgetClosedHeard(windowId: string) {
-  heard.delete(windowId);
-}
-
-/** The closed list in a window's kept tabs, or undefined for a value that is not its tabs. */
-function closedOf(tabs: unknown): ClosedEntry[] | undefined {
-  return TabsModelSchema.safeParse(tabs).data?.recentlyClosed;
+/** Forgets what a window had yet to hear: it loads its tabs whole as it opens, and a window that can no longer come back hears nothing. */
+export function forgetClosedTold(windowId: string) {
+  unheard.delete(windowId);
 }
 
 /**
  * A window's write of its tabs, with its closed list merged into the one
- * main keeps (`stored`): what the window took off since it last heard the
- * list goes, what it put on comes on, and what main put on that the window
- * had not heard of stays. Newest first, as many as the list keeps.
- * `isWindowBehind` says the window should be told the result.
+ * main keeps (`stored`): an entry main put on that the write does not have
+ * yet stays, since the window wrote before it took it in, and an entry the
+ * write has is heard. Everything else is as the window wrote it, so what it
+ * took off goes. Newest first, as many as the list keeps. `isWindowBehind`
+ * says the window should be told the result.
  */
 export function mergedClosed(
   windowId: string,
   stored: unknown,
   written: unknown,
 ): { isWindowBehind: boolean; value: unknown } {
+  const waiting = unheard.get(windowId);
   const writtenModel = TabsModelSchema.safeParse(written).data;
-  const kept = closedOf(stored);
-  if (writtenModel === undefined || kept === undefined) {
+  const kept = TabsModelSchema.safeParse(stored).data?.recentlyClosed;
+  if (
+    waiting === undefined ||
+    writtenModel === undefined ||
+    kept === undefined
+  ) {
     return { isWindowBehind: false, value: written };
   }
-  const writtenIds = new Set(
-    writtenModel.recentlyClosed.map((entry) => entry.id),
-  );
-  const known = heard.get(windowId) ?? new Set(kept.map((entry) => entry.id));
-  const unheard = kept.filter(
-    (entry) => !known.has(entry.id) && !writtenIds.has(entry.id),
-  );
-  if (unheard.length === 0) {
+  for (const entry of writtenModel.recentlyClosed) {
+    waiting.delete(entry.id);
+  }
+  if (waiting.size === 0) {
+    unheard.delete(windowId);
+  }
+  const missing = kept.filter((entry) => waiting.has(entry.id));
+  if (missing.length === 0) {
     return { isWindowBehind: false, value: written };
   }
   const recentlyClosed = newestFirst([
-    ...unheard,
+    ...missing,
     ...writtenModel.recentlyClosed,
   ]);
   // The window's own object, which keeps what a later build added to it.

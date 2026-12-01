@@ -3,8 +3,18 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  closedTabsOf,
+  type WindowTabs,
+} from "@/client/components/window/tab-model";
+import { groupHref } from "@/client/components/window/window-href";
+import { reopenClosed } from "@/client/lib/tabs-model";
 import { folderHref } from "@/shared/computer-href";
+import { APP_TABS_KEY } from "@/shared/kept-state";
+import { TabIdSchema, TabsModelSchema } from "@/shared/tabs";
+import { z } from "zod";
 
+import { agentCloseOnList } from "./agent-tab-closes";
 import { createKeptStateStore, rewriteFolderAddresses } from "./kept-state";
 
 let dir: string;
@@ -507,4 +517,117 @@ it("keeps every tab group while a window's file cannot be read", async () => {
     vi.doUnmock("electron");
   }
   expect(read("groups.json")).toEqual({ "tab-groups.v3/group:a": group });
+});
+
+describe("an agent's close on the closed list", () => {
+  const handlers = new Map<string, (...args: unknown[]) => void>();
+  /** The open window's page, which main tells what it keeps. */
+  const page = { id: 1, isDestroyed: () => false, send: vi.fn() };
+  const state: WindowTabs = {
+    activeByGroup: {},
+    groups: {},
+    tabs: [
+      { group: "group:a", href: "/settings", id: "a1", kind: "screen" },
+      { group: "group:z", href: "/bookmarks", id: "z1", kind: "screen" },
+    ],
+  };
+  const fresh = { recentlyClosed: [], selectedId: null, tabs: [] };
+
+  /** A launch with the window `open` open, listing `group:a`, and main serving the windows. */
+  async function launch() {
+    vi.resetModules();
+    handlers.clear();
+    page.send.mockClear();
+    fs.mkdirSync(path.join(dir, "windows"));
+    fs.writeFileSync(
+      path.join(dir, "windows/open.json"),
+      JSON.stringify({
+        "app-tabs.v2": fresh,
+        "tab-group-list.v2": ["group:a"],
+      }),
+    );
+    // This test's folder: a write an earlier test left waiting lands in its own.
+    const launchedIn = dir;
+    vi.doMock("@/electron-main/lib/get-workspace-folder", () => ({
+      workspaceWindowDir: () => launchedIn,
+    }));
+    vi.doMock("electron", () => ({
+      BrowserWindow: { getAllWindows: () => [{ webContents: page }] },
+      ipcMain: {
+        on: (channel: string, handler: (...args: unknown[]) => void) => {
+          handlers.set(channel, handler);
+        },
+      },
+    }));
+    const kept = await import("./kept-state");
+    const { nameAppWindow } =
+      await import("@/electron-main/windows/app-window-ids");
+    nameAppWindow(page.id, "open");
+    kept.serveKeptState();
+    return { ...kept, nameAppWindow };
+  }
+
+  afterEach(() => {
+    vi.doUnmock("@/electron-main/lib/get-workspace-folder");
+    vi.doUnmock("electron");
+  });
+
+  const closedIds = (value: unknown) =>
+    TabsModelSchema.parse(value).recentlyClosed.map((entry) => entry.id);
+
+  it("stays on the window's list through a write the window sent before it took it in", async () => {
+    const { getWindowKeptState, putOnClosedList } = await launch();
+    const add = agentCloseOnList(
+      state,
+      { group: "group:a", keeps: true, tab: "a1" },
+      TabIdSchema.parse("agent"),
+    );
+    putOnClosedList("group:a", add ?? ((model) => model));
+    expect(closedIds(getWindowKeptState("open", APP_TABS_KEY))).toEqual([
+      "agent",
+    ]);
+    // The window's write, on its way before main's change reached it.
+    const set = handlers.get("kept-state:set");
+    set?.({ sender: page }, "window", APP_TABS_KEY, fresh);
+    expect(closedIds(getWindowKeptState("open", APP_TABS_KEY))).toEqual([
+      "agent",
+    ]);
+    // The window took it in and wrote it back, then reopened it.
+    set?.(
+      { sender: page },
+      "window",
+      APP_TABS_KEY,
+      getWindowKeptState("open", APP_TABS_KEY),
+    );
+    set?.({ sender: page }, "window", APP_TABS_KEY, fresh);
+    expect(closedIds(getWindowKeptState("open", APP_TABS_KEY))).toEqual([]);
+  });
+
+  it("waits for the next window to open when no window lists its group, which can bring it back", async () => {
+    const { getKeptState, getWindowKeptState, nameAppWindow, putOnClosedList } =
+      await launch();
+    const add = agentCloseOnList(
+      state,
+      { group: "group:z", keeps: true },
+      TabIdSchema.parse("agent"),
+    );
+    putOnClosedList("group:z", add ?? ((model) => model));
+    expect(closedIds(getWindowKeptState("open", APP_TABS_KEY))).toEqual([]);
+    expect(getKeptState("layout", "closes-waiting.v1")).toHaveLength(1);
+
+    nameAppWindow(2, "next");
+    const load = { returnValue: undefined as unknown, sender: { id: 2 } };
+    handlers.get("kept-state:load")?.(load);
+    expect(getKeptState("layout", "closes-waiting.v1")).toBeUndefined();
+    // The window loads it with its tabs, and Undo has it to bring back.
+    const loaded = z
+      .object({ window: z.object({ [APP_TABS_KEY]: TabsModelSchema }) })
+      .parse(load.returnValue).window[APP_TABS_KEY];
+    const [entry] = loaded.recentlyClosed;
+    expect(entry?.id).toBe("agent");
+    expect(closedTabsOf(entry ?? {}).map((tab) => tab.id)).toEqual(["z1"]);
+    expect(
+      reopenClosed(loaded, { id: TabIdSchema.parse("back") }).tabs,
+    ).toMatchObject([{ id: "back", pathname: groupHref("group:z") }]);
+  });
 });

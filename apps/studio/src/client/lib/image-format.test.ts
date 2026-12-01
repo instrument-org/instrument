@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatOfBytes, formatOfName } from "./image-format";
+import { formatOfBytes, formatOfName, photoshopPixels } from "./image-format";
 
 const bytes = (...values: (number | string)[]) =>
   new Uint8Array(
@@ -42,5 +42,41 @@ describe("formatOfName", () => {
     ["README", undefined],
   ])("reads %s", (name, format) => {
     expect(formatOfName(name)).toBe(format);
+  });
+});
+
+describe("photoshopPixels", () => {
+  it("reads the width and height a Photoshop header names", () => {
+    // "8BPS", version 1, six reserved bytes, 3 channels, then height and width.
+    const header = bytes(
+      "8BPS",
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0x05,
+      0xdc,
+      0,
+      0,
+      0x09,
+      0x60,
+      0,
+      8,
+      0,
+      3,
+    );
+    expect(photoshopPixels(header)).toEqual({ height: 1500, width: 2400 });
+  });
+
+  it("names nothing for another format", () => {
+    expect(photoshopPixels(bytes(0x89, "PNG\r\n", 0x1a, "\n"))).toBeUndefined();
   });
 });

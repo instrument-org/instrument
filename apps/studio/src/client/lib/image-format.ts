@@ -79,3 +79,21 @@ export function formatOfBytes(bytes: Uint8Array): ImageFormat | undefined {
   }
   return undefined;
 }
+
+/**
+ * A Photoshop document's width and height from its header, which names them
+ * at fixed places after the "8BPS" signature (height, then width, each a
+ * big-endian 32-bit count), where the first bytes are one's.
+ */
+export function photoshopPixels(
+  bytes: Uint8Array,
+): undefined | { height: number; width: number } {
+  if (
+    bytes.length < 22 ||
+    String.fromCharCode(...bytes.subarray(0, 4)) !== "8BPS"
+  ) {
+    return undefined;
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return { height: view.getUint32(14), width: view.getUint32(18) };
+}

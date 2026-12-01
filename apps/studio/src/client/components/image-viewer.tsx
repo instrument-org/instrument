@@ -11,6 +11,7 @@ import {
   formatOfBytes,
   formatOfName,
   IMAGE_SIGNATURE_LENGTH,
+  photoshopPixels,
 } from "@/client/lib/image-format";
 import { setPictureKeys } from "@/client/lib/picture-keys";
 import { cn } from "@/client/lib/utils";
@@ -159,8 +160,10 @@ export function ImageViewer({
       ? sizeLine({
           facts: facts.data,
           filename,
-          // A rendered preview's pixels are the preview's, not the file's.
-          pixels: previewUrl === undefined ? pixels : null,
+          // A rendered preview's pixels are the preview's; the file's own
+          // come from its header where it names them.
+          pixels:
+            previewUrl === undefined ? pixels : (facts.data?.pixels ?? null),
         })
       : null;
   const line = ownLine ?? heldLine;
@@ -560,10 +563,13 @@ function sizeLine({
 type ImageFileFacts = {
   bytes: number | undefined;
   format: ReturnType<typeof formatOfBytes>;
+  /** Width and height from the header, for a file shown through a rendered preview. */
+  pixels: ReturnType<typeof photoshopPixels>;
 };
 
 /**
- * The file's size in bytes and the format its first bytes name, from one
+ * The file's size in bytes, the format its first bytes name and, for a
+ * Photoshop document, the width and height its header names, from one
  * read of its opening bytes: the file channel answers a range with the whole
  * length in `Content-Range`. Skipped for a picture with no file behind it.
  */
@@ -599,6 +605,7 @@ function useImageFileFacts(url: string | undefined) {
             return {
               bytes,
               format: head === undefined ? undefined : formatOfBytes(head),
+              pixels: head === undefined ? undefined : photoshopPixels(head),
             } satisfies ImageFileFacts;
           },
     queryKey: ["image-file-facts", url],

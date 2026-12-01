@@ -101,6 +101,7 @@ import { createPortal } from "react-dom";
 
 import { AddressMark } from "./app-chip";
 import { AppIcon } from "./app-icon";
+import { AppContextMenu } from "./app-menu";
 import { FolderEditor } from "./bookmark-editor";
 import {
   ExtensionSidePanelView,
@@ -792,7 +793,8 @@ function appClicks(app: OwnApp, open: OpenAddress, openScreen: OpenAddress) {
 /**
  * The menu over one of the panel's apps: opening it here or in a place of
  * the window's own, as over a bookmark, then Manage, its page in Instrument,
- * where a press goes to its site instead.
+ * where a press goes to its site instead, then the app's own menu
+ * (`AppContextMenu`), the one its tile on the Apps page has.
  */
 function AppMenu({
   app,
@@ -815,6 +817,33 @@ function AppMenu({
       open(opensAt, options);
     }
   };
+  const manage =
+    opensAt === undefined
+      ? undefined
+      : () => {
+          openScreen(page);
+        };
+  if (app.record) {
+    return (
+      <AppContextMenu
+        app={app.record}
+        name={app.name}
+        onManage={manage}
+        opens={[
+          {
+            id: "open",
+            label: "Open",
+            run: () => {
+              go();
+            },
+          },
+          ...placesOf(go),
+        ]}
+      >
+        {children}
+      </AppContextMenu>
+    );
+  }
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>

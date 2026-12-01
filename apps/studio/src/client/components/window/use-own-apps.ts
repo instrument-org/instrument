@@ -49,10 +49,13 @@ export function useOwnApps() {
         app.type === "web" && app.status === "connected"
           ? (app.home ?? bySlug.get(app.slug)?.home)
           : undefined,
+      /** The app's own record, which its menu checks, names and removes. */
+      record: app,
     })),
     ...plansOnly.map((entry) => ({
       ...own(entry.slug, false),
       opensAt: undefined,
+      record: undefined,
     })),
   ];
 }

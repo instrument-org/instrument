@@ -89,10 +89,13 @@ export function AppMenuButton(props: AppMenuProps) {
  */
 export function AppContextMenu({
   children,
+  onManage,
   opens,
   ...props
 }: AppMenuProps & {
   children: ReactElement;
+  /** Its page in Instrument, where a press on it goes to its site instead. */
+  onManage?: (() => void) | undefined;
   opens: OpenDestination[];
 }) {
   const { dialog, items, onCloseAutoFocus } = useAppMenu(props);
@@ -113,7 +116,13 @@ export function AppContextMenu({
               </ContextMenuItem>
             </Fragment>
           ))}
-          {opens.length > 0 ? <ContextMenuSeparator /> : null}
+          {onManage ? (
+            <>
+              {opens.length > 0 ? <ContextMenuSeparator /> : null}
+              <ContextMenuItem onSelect={onManage}>Manage</ContextMenuItem>
+            </>
+          ) : null}
+          {opens.length > 0 || onManage ? <ContextMenuSeparator /> : null}
           {items(contextMenuComponents)}
         </ContextMenuContent>
       </ContextMenu>

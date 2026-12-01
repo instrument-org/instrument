@@ -50,7 +50,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 ## Side panel
 
 - Top to bottom, a heading opening all of its list: Close Side Panel, Apps, Chats, Files, Bookmarks
-- Right-click an app in it: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Manage
+- Right-click an app in it: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Manage; Check Connection; Name Account…, Connect Another Account; Disconnect, Remove…
 
 ## Chats in the side panel
 

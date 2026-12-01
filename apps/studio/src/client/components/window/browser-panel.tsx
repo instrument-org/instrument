@@ -66,7 +66,7 @@ import {
   webSearchUrl,
 } from "@/client/lib/resolve-url-or-search";
 import { leaveField } from "@/client/lib/keyboard-home";
-import { showInFolder } from "@/client/lib/show-in-files";
+import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import {
   type FailedLoad,
   failedLoadCopy,
@@ -1172,7 +1172,7 @@ function LoadErrorNotice({
             size="sm"
             variant="outline"
           >
-            Show in Files
+            {showInFolderLabel()}
           </Button>
         )}
         {typed && (

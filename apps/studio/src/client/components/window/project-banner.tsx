@@ -1,3 +1,4 @@
+import { showInFolderLabel } from "@/client/lib/show-in-files";
 import { rpcClient } from "@/client/rpc/client";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { useQuery } from "@tanstack/react-query";
@@ -52,7 +53,7 @@ export function ProjectBanner({
           }}
           type="button"
         >
-          Show in Files
+          {showInFolderLabel()}
         </button>
       </div>
     </div>

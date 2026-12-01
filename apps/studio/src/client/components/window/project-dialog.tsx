@@ -30,6 +30,7 @@ import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import {
   projectFolderPath,
   showInFolder,
+  showInFolderLabel,
   showProjectInFiles,
 } from "@/client/lib/show-in-files";
 import { rpcClient } from "@/client/rpc/client";
@@ -637,7 +638,7 @@ function ProjectOwnFolder({
           onClick={open}
           variant="ghost"
         >
-          Show in Files
+          {showInFolderLabel()}
           <ArrowUpRightIcon className="size-3.5" />
         </Button>
       </div>

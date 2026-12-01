@@ -35,6 +35,7 @@ vi.mock("@/client/rpc/client", () => ({
 }));
 vi.mock(import("@/client/lib/show-in-files"), async (importOriginal) => ({
   ...(await importOriginal()),
+  showInFolderLabel: () => "Show in Files",
   showProjectInFiles,
 }));
 // The Markdown editor needs a real browser (the browser test drives it); a

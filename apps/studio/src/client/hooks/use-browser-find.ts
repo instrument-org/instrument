@@ -260,8 +260,10 @@ export function useBrowserFind({
     };
   }, [isForeground, targetId]);
 
+  // Closing leaves the match the find was on selected, as a browser does, so
+  // the person can copy it or carry on from it.
   const closeFind = () => {
-    getGuest(targetId)?.stopFind("clearSelection");
+    getGuest(targetId)?.stopFind("keepSelection");
     setFindOpen(false);
     setFindQuery("");
     setFindResult(null);

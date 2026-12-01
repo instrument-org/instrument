@@ -23,6 +23,7 @@ import { APP_NAME } from "@instrument-org/shared";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
 import { MicrophoneSlashIcon } from "@phosphor-icons/react/MicrophoneSlash";
+import { MonitorArrowUpIcon } from "@phosphor-icons/react/MonitorArrowUp";
 import { PauseIcon } from "@phosphor-icons/react/Pause";
 import { VideoCameraIcon } from "@phosphor-icons/react/VideoCamera";
 import { VideoCameraSlashIcon } from "@phosphor-icons/react/VideoCameraSlash";
@@ -46,18 +47,35 @@ function devicesWords({ audio, video }: CaptureDevices) {
       : "microphone";
 }
 
+/** What a page shares, in the words its mark says it in. */
+function sharingWords(sharing: "screen" | "window") {
+  return sharing === "screen" ? "your screen" : "a window";
+}
+
 /**
- * The mark a tab carries while its page uses the microphone or camera, in
- * place of its icon: the camera for a page using only that, else the mic,
- * and grey while paused.
+ * The mark a tab carries while its page shares a screen or uses the
+ * microphone or camera, in place of its icon: the shared screen first, as
+ * Chromium's tab puts it ahead of a call, then the camera for a page using
+ * only that, else the mic, and grey while paused.
  */
 export function CaptureTabIcon({
   paused,
+  sharing,
   using,
 }: {
   paused: boolean;
+  sharing: GuestCapture["sharing"];
   using: CaptureDevices;
 }) {
+  if (sharing) {
+    return (
+      <MonitorArrowUpIcon
+        aria-label={`Sharing ${sharingWords(sharing)}`}
+        className="size-3.5 text-brand-700 dark:text-brand-300"
+        weight="fill"
+      />
+    );
+  }
   if (paused) {
     return (
       <PauseIcon
@@ -78,12 +96,12 @@ export function CaptureTabIcon({
 }
 
 /**
- * What a page has of the microphone and camera, at the end of its address
- * field, where a browser says it. The first time a site asks after a click
+ * What a page has of the microphone and camera, and what it shares of a
+ * screen, at the end of its address field, where a browser says it. The first time a site asks after a click
  * of the person's, the ask opens here by itself, with a picture of them, their
  * mic's level and a menu for each device. Later the mark is where they pause
- * or stop a call, change what the site gets, allow a page that asked with no
- * click, and find the switch the Mac turned off.
+ * or stop a call or a share, change what the site gets, allow a page that
+ * asked with no click, and find the switch the Mac turned off.
  */
 export function PageCaptureMark({ targetId }: { targetId: BrowserTargetId }) {
   const [isOpen, setOpen] = useState(false);
@@ -97,8 +115,9 @@ export function PageCaptureMark({ targetId }: { targetId: BrowserTargetId }) {
   if (!capture) {
     return null;
   }
-  const { ask, blocked, paused, refused, system, using } = capture;
+  const { ask, blocked, paused, refused, sharing, system, using } = capture;
   const inUse = using.audio || using.video;
+  const hasDevices = !!ask || inUse || !!system || !!blocked || !!refused;
   const shown: CaptureDevices = ask
     ? ask
     : inUse
@@ -122,22 +141,29 @@ export function PageCaptureMark({ targetId }: { targetId: BrowserTargetId }) {
       open={isOpen || !!ask}
     >
       <PopoverTrigger
-        aria-label={
-          ask
-            ? `Asking to use your ${devicesWords(ask)}`
-            : inUse
-              ? paused
-                ? `Paused your ${devicesWords(using)}`
-                : `Using your ${devicesWords(using)}`
-              : `Can’t use your ${devicesWords(shown)}`
-        }
+        aria-label={[
+          sharing && `Sharing ${sharingWords(sharing)}`,
+          hasDevices &&
+            (ask
+              ? `Asking to use your ${devicesWords(ask)}`
+              : inUse
+                ? paused
+                  ? `Paused your ${devicesWords(using)}`
+                  : `Using your ${devicesWords(using)}`
+                : `Can’t use your ${devicesWords(shown)}`),
+        ]
+          .filter(Boolean)
+          .join(", ")}
         className={cn(
           "flex h-5 shrink-0 cursor-default items-center gap-1 rounded-full px-1.5 hover:bg-foreground/8 data-[state=open]:bg-foreground/8",
-          inUse && !paused
+          (inUse && !paused) || (sharing && !hasDevices)
             ? "text-brand-700 dark:text-brand-300"
             : "text-muted-foreground hover:text-foreground",
         )}
       >
+        {sharing && (
+          <MonitorArrowUpIcon className="size-3.5 text-brand-700 dark:text-brand-300" />
+        )}
         {inUse && paused ? (
           <PauseIcon className="size-3.5" weight="fill" />
         ) : (
@@ -157,20 +183,72 @@ export function PageCaptureMark({ targetId }: { targetId: BrowserTargetId }) {
             }}
           />
         ) : (
-          <CaptureState
-            capture={capture}
-            onDone={() => {
-              setOpen(false);
-            }}
-            targetId={targetId}
-          />
+          <>
+            {sharing && (
+              <ScreenShareState
+                capture={capture}
+                onDone={() => {
+                  setOpen(false);
+                }}
+                sharing={sharing}
+                targetId={targetId}
+              />
+            )}
+            {hasDevices && (
+              <div className={cn(sharing && "mt-4 border-t pt-4")}>
+                <CaptureState
+                  capture={capture}
+                  onDone={() => {
+                    setOpen(false);
+                  }}
+                  targetId={targetId}
+                />
+              </div>
+            )}
+          </>
         )}
       </PopoverContent>
     </Popover>
   );
 }
 
-/** What the mark's popover says once nothing is being asked. */
+/** What the mark's popover says of a screen or window the page shares, with the browser's Stop sharing. */
+function ScreenShareState({
+  capture,
+  onDone,
+  sharing,
+  targetId,
+}: {
+  capture: GuestCapture;
+  onDone: () => void;
+  sharing: "screen" | "window";
+  targetId: BrowserTargetId;
+}) {
+  const stop = useMutation(
+    rpcClient.browser.stopPageScreenShare.mutationOptions(),
+  );
+  return (
+    <>
+      <p className="font-medium">
+        {capture.site} is sharing {sharingWords(sharing)}.
+      </p>
+      <div className="mt-3 flex justify-end">
+        <Button
+          disabled={stop.isPending}
+          onClick={() => {
+            stop.mutate({ targetId });
+            onDone();
+          }}
+          size="sm"
+        >
+          Stop sharing
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/** What the mark's popover says of the microphone and camera once nothing is being asked. */
 function CaptureState({
   capture,
   onDone,

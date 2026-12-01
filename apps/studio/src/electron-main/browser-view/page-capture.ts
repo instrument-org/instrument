@@ -37,9 +37,11 @@ type MediaType = "audio" | "video";
  * and whether that is paused, and what it was refused and why. A frame below
  * the main one has no preload to report its tracks, so what such a frame was
  * let have (`frames`) counts as in use until the tab loads another document
- * or the person stops it. Main reads it to keep a page in a call from
- * sleeping, closing or restarting under the person, and the window draws it
- * at the omnibar's end and on the tab.
+ * or the person stops it. What the page shares of a screen or window, which
+ * its preload reports the same way, counts only once the page was let ask to
+ * share in that guest (`shareAsked`). Main reads it to keep a page in a call
+ * or a share from sleeping, closing or restarting under the person, and the
+ * window draws it at the omnibar's end and on the tab.
  */
 interface PageCapture {
   ask: null | {
@@ -55,6 +57,9 @@ interface PageCapture {
   granted: string;
   paused: boolean;
   refused: (CaptureDevices & { origin: string }) | null;
+  /** The origin let ask to share a screen or window in this guest. */
+  shareAsked: string;
+  sharing: GuestCapture["sharing"];
   system: GuestCapture["system"];
   using: CaptureDevices;
 }
@@ -101,6 +106,8 @@ function stateOf(contents: WebContents): PageCapture {
       granted: "",
       paused: false,
       refused: null,
+      shareAsked: "",
+      sharing: null,
       system: null,
       using: NONE,
     };
@@ -128,6 +135,8 @@ function stateOf(contents: WebContents): PageCapture {
       page.refused = null;
       page.blocked = null;
       page.system = null;
+      page.sharing = null;
+      page.shareAsked = "";
       if (page.granted !== originOf(url)) {
         page.granted = "";
       }
@@ -399,30 +408,38 @@ export function forgetSiteCapture() {
   changed();
 }
 
-/** Whether a page is using the microphone or camera right now, or a frame of it may be. */
-export function isCapturing(contents: WebContents | null | undefined) {
-  const state = contents ? pages.get(contents.id) : undefined;
-  const using = state ? usingOf(state) : undefined;
-  return !!using && (using.audio || using.video);
+/** Whether a page uses the microphone or camera, a frame of it may, or it shares a screen or window. */
+function capturing(state: PageCapture) {
+  const using = usingOf(state);
+  return using.audio || using.video || state.sharing !== null;
 }
 
-/** Whether any page is using the microphone or camera, or a frame of it may be, which a restart would cut off. */
+/** Whether a page is using the microphone or camera or sharing a screen right now, or a frame of it may be using a device. */
+export function isCapturing(contents: WebContents | null | undefined) {
+  const state = contents ? pages.get(contents.id) : undefined;
+  return !!state && capturing(state);
+}
+
+/** Whether any page is capturing as `isCapturing` counts it, which a restart would cut off. */
 export function anyPageCapturing() {
-  return [...pages.values()].some((state) => {
-    const using = usingOf(state);
-    return using.audio || using.video;
-  });
+  return [...pages.values()].some(capturing);
+}
+
+/**
+ * The guest's page was let ask to share a screen or window, so what its
+ * preload then reports sharing counts.
+ */
+export function letAskToShareScreen(contents: WebContents) {
+  stateOf(contents).shareAsked = originOf(contents.getURL());
 }
 
 /** Every tab's page with something to show about the microphone or camera. */
 export function listCaptures(): GuestCapture[] {
   return [...pages].flatMap(([id, state]) => {
     const targetId = guests.get(id)?.entry?.targetId;
-    const using = usingOf(state);
     if (
       !targetId ||
-      (!using.audio &&
-        !using.video &&
+      (!capturing(state) &&
         !state.ask &&
         !state.refused &&
         !state.blocked &&
@@ -430,6 +447,7 @@ export function listCaptures(): GuestCapture[] {
     ) {
       return [];
     }
+    const using = usingOf(state);
     const contents = allWebContents.fromId(id);
     const url = contents?.getURL() ?? "";
     const origin = originOf(url);
@@ -449,6 +467,7 @@ export function listCaptures(): GuestCapture[] {
           audio: settingOf(site, "audio"),
           video: settingOf(site, "video"),
         },
+        sharing: state.sharing,
         site: URL.parse(url)?.host ?? "",
         system: state.system,
         targetId,
@@ -492,6 +511,21 @@ export function stopCapture(targetId: BrowserTargetId) {
   }
   contents.send(PAGE_CAPTURE_STOP_CHANNEL);
   log.info(`media stopped guest=${contents.id}`);
+}
+
+/**
+ * Ends the page's share of a screen or window, as a browser's Stop sharing
+ * does, leaving its microphone and camera as they are. The page needs a
+ * fresh click to share again.
+ */
+export function stopScreenShare(targetId: BrowserTargetId) {
+  const contents = contentsOf(targetId);
+  if (!contents) {
+    return;
+  }
+  stateOf(contents).shareAsked = "";
+  contents.send(PAGE_CAPTURE_STOP_CHANNEL, "screen");
+  log.info(`screen share stopped guest=${contents.id}`);
 }
 
 /**
@@ -569,8 +603,9 @@ export async function systemRefusal(
 /**
  * Takes what a guest's preload says its page is capturing. A page's own
  * scripts can raise the same event the preload listens for, so a report
- * counts only from a page whose origin was granted in that guest: otherwise
- * it could only be a page claiming a call it cannot have.
+ * counts only from a page whose origin was granted the devices in that guest,
+ * or let ask to share a screen: otherwise it could only be a page claiming a
+ * call or a share it cannot have.
  */
 export function listenForPageCapture() {
   ipcMain.on(PAGE_CAPTURE_CHANNEL, (event, kinds: unknown) => {
@@ -578,29 +613,38 @@ export function listenForPageCapture() {
     if (typeof kinds !== "string" || !guests.get(contents.id)) {
       return;
     }
+    const all = kinds.split(",");
     const using = {
-      audio: kinds.split(",").includes("audio"),
-      video: kinds.split(",").includes("video"),
+      audio: all.includes("audio"),
+      video: all.includes("video"),
     };
+    const sharing = all.includes("screen")
+      ? "screen"
+      : all.includes("window")
+        ? "window"
+        : null;
+    const origin = originOf(contents.getURL());
     if (
-      (using.audio || using.video) &&
-      !grantedTo(contents, originOf(contents.getURL()))
+      ((using.audio || using.video) && !grantedTo(contents, origin)) ||
+      (sharing && (!origin || pages.get(contents.id)?.shareAsked !== origin))
     ) {
       return;
     }
     const state = stateOf(contents);
     if (
       state.using.audio === using.audio &&
-      state.using.video === using.video
+      state.using.video === using.video &&
+      state.sharing === sharing
     ) {
       return;
     }
     state.using = using;
+    state.sharing = sharing;
     if (!using.audio && !using.video) {
       state.paused = false;
     }
     log.info(
-      `media using guest=${contents.id} audio=${String(using.audio)} video=${String(using.video)}`,
+      `media using guest=${contents.id} audio=${String(using.audio)} video=${String(using.video)} sharing=${sharing ?? "none"}`,
     );
     changed();
   });

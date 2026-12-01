@@ -211,13 +211,14 @@ const CAPTURE_EVENTS = {
 
 /**
  * Tells main what the page is capturing, which no Electron event says: the
- * page's `getUserMedia` and its tracks' `stop` and `clone` are wrapped in the
- * page's own world before its first script, and each change goes out as a
- * DOM event this world hears, with only a string on it (an object would not
- * cross between the worlds). Main's Stop comes back the same way, and ends
- * every track as though its device went away; so do Pause, which turns the
- * tracks off without ending them, and the devices the person picked for the
- * site, which replace a default device the page did not choose itself.
+ * page's `getUserMedia` and `getDisplayMedia` and its tracks' `stop` and
+ * `clone` are wrapped in the page's own world before its first script, and
+ * each change goes out as a DOM event this world hears, with only a string on
+ * it (an object would not cross between the worlds). Main's Stop comes back
+ * the same way, and ends the device tracks, or with "screen" the shared
+ * screen's, as though the source went away; so do Pause, which turns the
+ * device tracks off without ending them, and the devices the person picked
+ * for the site, which replace a default device the page did not choose itself.
  */
 function reportCapture() {
   if (!/^https?:$/.test(location.protocol)) {
@@ -231,8 +232,8 @@ function reportCapture() {
   const toPage = (name: string, detail = "") => {
     document.dispatchEvent(new CustomEvent(name, { detail }));
   };
-  ipcRenderer.on(PAGE_CAPTURE_STOP_CHANNEL, () => {
-    toPage(CAPTURE_EVENTS.stop);
+  ipcRenderer.on(PAGE_CAPTURE_STOP_CHANNEL, (_event, what: unknown) => {
+    toPage(CAPTURE_EVENTS.stop, what === "screen" ? "screen" : "");
   });
   ipcRenderer.on(PAGE_CAPTURE_PAUSE_CHANNEL, (_event, paused: unknown) => {
     toPage(CAPTURE_EVENTS.pause, paused === true ? "1" : "");
@@ -264,20 +265,26 @@ function watchCaptureInPage(names: {
     return;
   }
   const live = new Set<MediaStreamTrack>();
+  /** The live tracks that share a screen or window, by what was shared. */
+  const shared = new WeakMap<MediaStreamTrack, "screen" | "window">();
   let told = "";
   const tell = () => {
     let audio = false;
     let video = false;
+    let sharing: "" | "screen" | "window" = "";
     for (const track of live) {
+      const surface = shared.get(track);
       if (track.readyState !== "live") {
         live.delete(track);
+      } else if (surface) {
+        sharing = sharing === "screen" ? sharing : surface;
       } else if (track.kind === "audio") {
         audio = true;
       } else {
         video = true;
       }
     }
-    const kinds = [audio && "audio", video && "video"]
+    const kinds = [audio && "audio", video && "video", sharing]
       .filter(Boolean)
       .join(",");
     if (kinds !== told) {
@@ -291,9 +298,17 @@ function watchCaptureInPage(names: {
   const watch = (track: MediaStreamTrack) => {
     live.add(track);
     track.addEventListener("ended", tell);
-    if (paused) {
+    if (paused && !shared.has(track)) {
       track.enabled = false;
     }
+  };
+  /** Watches a track that shares a screen or window. */
+  const watchShared = (
+    track: MediaStreamTrack,
+    surface: "screen" | "window",
+  ) => {
+    shared.set(track, surface);
+    watch(track);
   };
   const getUserMedia = devices.getUserMedia.bind(devices);
   const enumerate = devices.enumerateDevices.bind(devices);
@@ -348,6 +363,22 @@ function watchCaptureInPage(names: {
     tell();
     return stream;
   };
+  if (typeof devices.getDisplayMedia === "function") {
+    const getDisplayMedia = devices.getDisplayMedia.bind(devices);
+    devices.getDisplayMedia = async (options) => {
+      const stream = await getDisplayMedia(options);
+      // A whole screen says "monitor"; a window, or a tab, is one window.
+      const surface =
+        stream.getVideoTracks()[0]?.getSettings().displaySurface === "monitor"
+          ? "screen"
+          : "window";
+      for (const track of stream.getTracks()) {
+        watchShared(track, surface);
+      }
+      tell();
+      return stream;
+    };
+  }
   const trackProto = MediaStreamTrack.prototype;
   // oxlint-disable-next-line typescript/unbound-method -- kept to call on each track with `.call`, past the wrapper
   const stop = trackProto.stop;
@@ -361,8 +392,13 @@ function watchCaptureInPage(names: {
   const cloneTrack = trackProto.clone;
   trackProto.clone = function (this: MediaStreamTrack) {
     const copy = cloneTrack.call(this);
+    const surface = shared.get(this);
     if (live.has(this)) {
-      watch(copy);
+      if (surface) {
+        watchShared(copy, surface);
+      } else {
+        watch(copy);
+      }
     }
     return copy;
   };
@@ -370,9 +406,18 @@ function watchCaptureInPage(names: {
   const cloneStream = MediaStream.prototype.clone;
   MediaStream.prototype.clone = function (this: MediaStream) {
     const copy = cloneStream.call(this);
-    if (this.getTracks().some((track) => live.has(track))) {
-      copy.getTracks().forEach(watch);
-    }
+    const tracks = this.getTracks();
+    copy.getTracks().forEach((track, index) => {
+      const from = tracks[index];
+      const surface = from && shared.get(from);
+      if (from && live.has(from)) {
+        if (surface) {
+          watchShared(track, surface);
+        } else {
+          watch(track);
+        }
+      }
+    });
     return copy;
   };
   document.addEventListener(names.devices, (event) => {
@@ -387,15 +432,20 @@ function watchCaptureInPage(names: {
   document.addEventListener(names.pause, (event) => {
     paused = event instanceof CustomEvent && event.detail === "1";
     for (const track of live) {
-      track.enabled = !paused;
+      if (!shared.has(track)) {
+        track.enabled = !paused;
+      }
     }
   });
-  document.addEventListener(names.stop, () => {
+  document.addEventListener(names.stop, (event) => {
+    const screen = event instanceof CustomEvent && event.detail === "screen";
     for (const track of live) {
-      stop.call(track);
-      track.dispatchEvent(new Event("ended"));
+      if (shared.has(track) === screen) {
+        stop.call(track);
+        live.delete(track);
+        track.dispatchEvent(new Event("ended"));
+      }
     }
-    live.clear();
     tell();
   });
 }

@@ -28,6 +28,7 @@ import {
   reloadCapturePage,
   setSiteCapture,
   stopCapture,
+  stopScreenShare,
   systemRefusal,
 } from "@/electron-main/browser-view/page-capture";
 import { pageHangs } from "@/electron-main/browser-view/page-hangs";
@@ -677,6 +678,13 @@ const stopPageCapture = base
     stopCapture(input.targetId);
   });
 
+/** Stop sharing on a page sharing a screen or window: the share ends, and the page needs a fresh click to share again. */
+const stopPageScreenShare = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) => {
+    stopScreenShare(input.targetId);
+  });
+
 /** Pause or Resume on a page in a call: its tracks stay, sending silence and a black picture while paused. */
 const pausePageCapture = base
   .input(z.object({ paused: z.boolean(), targetId: BrowserTargetIdSchema }))
@@ -1073,6 +1081,7 @@ export const browser = {
   reloadPageForCapture,
   setPageCaptureSetting,
   stopPageCapture,
+  stopPageScreenShare,
   waitForHungPage,
   downloads,
   events,

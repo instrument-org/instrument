@@ -29,6 +29,7 @@ import { log } from "./log";
 import {
   grantedTo,
   handleMediaRequest,
+  letAskToShareScreen,
   listenForPageCapture,
   originOf,
 } from "./page-capture";
@@ -205,6 +206,9 @@ export function configureGuestSession(profileDir: string): Session {
         log.info(
           `screen share ${allowed ? "may ask" : "refused"} guest=${wc.id} role=${record?.role ?? "none"} shown=${String(asked.shown)} windowFocused=${String(asked.windowFocused)} inputAgoMs=${record?.userInputAt ? Date.now() - record.userInputAt : "never"}`,
         );
+        if (allowed) {
+          letAskToShareScreen(wc);
+        }
         callback(allowed);
         return;
       }

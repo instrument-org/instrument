@@ -225,8 +225,8 @@ export function PaneTabs({
     const capture =
       tab.kind === "page"
         ? captures.find(
-            ({ targetId, using }) =>
-              (using.audio || using.video) &&
+            ({ sharing, targetId, using }) =>
+              (using.audio || using.video || sharing !== null) &&
               targetId === browserTargetOf(tab.id),
           )
         : undefined;
@@ -241,7 +241,13 @@ export function PaneTabs({
     const mediaMark =
       target === undefined ? undefined : mediaMarkOf(media, [target]);
     if (capture) {
-      icon = <CaptureTabIcon paused={capture.paused} using={capture.using} />;
+      icon = (
+        <CaptureTabIcon
+          paused={capture.paused}
+          sharing={capture.sharing}
+          using={capture.using}
+        />
+      );
     } else if (isWaiting || isDialogWaiting) {
       icon = <ChatAskIcon className="size-3.5 shrink-0" />;
     } else if (tab.kind === "page") {

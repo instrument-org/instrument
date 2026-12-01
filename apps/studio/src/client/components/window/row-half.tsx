@@ -381,8 +381,8 @@ export function TabMark({
   const { chats } = useRowSources();
   const chat = chatOfTab(tab);
   const capture = usePageCaptures().find(
-    ({ targetId, using }) =>
-      (using.audio || using.video) &&
+    ({ sharing, targetId, using }) =>
+      (using.audio || using.video || sharing !== null) &&
       tab.kind === "page" &&
       targetId === browserTargetOf(tab.id),
   );
@@ -390,7 +390,11 @@ export function TabMark({
   if (capture) {
     return (
       <span className="grid size-3.5 shrink-0 place-items-center">
-        <CaptureTabIcon paused={capture.paused} using={capture.using} />
+        <CaptureTabIcon
+          paused={capture.paused}
+          sharing={capture.sharing}
+          using={capture.using}
+        />
       </span>
     );
   }

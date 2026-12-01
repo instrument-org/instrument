@@ -42,10 +42,12 @@ const {
   anyPageCapturing,
   handleMediaRequest,
   isCapturing,
+  letAskToShareScreen,
   listCaptures,
   listenForPageCapture,
   pauseCapture,
   stopCapture,
+  stopScreenShare,
 } = await import("./page-capture");
 const { PAGE_CAPTURE_CHANNEL, PAGE_CAPTURE_STOP_CHANNEL } =
   await import("@/shared/page-editor-channels");
@@ -278,6 +280,65 @@ describe("a frame's microphone and camera", () => {
       }),
     ).toBe(false);
 
+    expect(isCapturing(contents)).toBe(false);
+  });
+});
+
+describe("a page sharing a screen", () => {
+  beforeEach(() => {
+    mocks.sites = {};
+    listenForPageCapture();
+  });
+
+  it("ignores a share reported by a page never let ask to share", () => {
+    const { contents, targetId } = guest();
+
+    report(contents, "screen");
+
+    expect(isCapturing(contents)).toBe(false);
+    expect(captureOf(targetId)).toBeUndefined();
+  });
+
+  it("counts a share once the page was let ask, apart from its devices", () => {
+    const { contents, emit, targetId } = guest();
+    letAskToShareScreen(contents);
+
+    report(contents, "window");
+
+    expect(isCapturing(contents)).toBe(true);
+    expect(anyPageCapturing()).toBe(true);
+    expect(captureOf(targetId)).toMatchObject({
+      sharing: "window",
+      using: { audio: false, video: false },
+    });
+
+    report(contents, "");
+    expect(isCapturing(contents)).toBe(false);
+    emit("did-navigate", {}, `${PAGE}/left`);
+  });
+
+  it("stops only the share through the preload, and forgets the ask", () => {
+    const { contents, fake, targetId } = guest();
+    letAskToShareScreen(contents);
+    report(contents, "screen");
+
+    stopScreenShare(targetId);
+
+    expect(fake.send).toHaveBeenCalledWith(PAGE_CAPTURE_STOP_CHANNEL, "screen");
+    report(contents, "");
+    report(contents, "screen");
+    expect(isCapturing(contents)).toBe(false);
+  });
+
+  it("forgets the share and the ask on a new document", () => {
+    const { contents, emit } = guest();
+    letAskToShareScreen(contents);
+    report(contents, "screen");
+
+    emit("did-navigate", {}, `${PAGE}/next`);
+
+    expect(isCapturing(contents)).toBe(false);
+    report(contents, "screen");
     expect(isCapturing(contents)).toBe(false);
   });
 });

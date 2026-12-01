@@ -72,6 +72,7 @@ function ask(devices: GuestCapture["devices"]): GuestCapture {
     paused: false,
     refused: null,
     settings: { audio: "ask", video: "ask" },
+    sharing: null,
     site: "call.example",
     system: null,
     targetId: TARGET,
@@ -104,4 +105,17 @@ it("goes to the site's own camera", async () => {
     true,
     { deviceId: { exact: "desk" } },
   ]);
+});
+
+it("marks a page sharing a window, with Stop sharing", async () => {
+  captures.current = [
+    { ...ask({}), ask: null, sharing: "window" } satisfies GuestCapture,
+  ];
+  renderWithProviders(<PageCaptureMark targetId={TARGET} />);
+
+  const mark = await screen.findByRole("button", { name: "Sharing a window" });
+  mark.click();
+
+  await screen.findByText("call.example is sharing a window.");
+  expect(screen.getByRole("button", { name: "Stop sharing" })).toBeTruthy();
 });

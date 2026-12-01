@@ -239,6 +239,8 @@ export interface GuestCapture {
   /** Asked for and refused because no person had just clicked in the tab. */
   refused: CaptureDevices | null;
   settings: { audio: SiteCaptureSetting; video: SiteCaptureSetting };
+  /** What the page shares, as the surface the person picked reports it. */
+  sharing: "screen" | "window" | null;
   /** The page's host, as the popover names it. */
   site: string;
   /** Turned off for the app in the system's privacy settings. */

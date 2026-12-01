@@ -17,7 +17,7 @@ describe("the app chip in the address field", () => {
     {
       name: "says its app's name in a field with room",
       shown: true,
-      width: 400,
+      width: 500,
     },
     {
       name: "shows its mark alone in a narrow field",

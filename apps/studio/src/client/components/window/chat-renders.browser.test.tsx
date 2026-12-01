@@ -203,6 +203,20 @@ async function open(id: ChatId, turns: number) {
   expectShown(id, turns);
 }
 
+/** Brings up the group showing the chat seeded with `turns`, by its row in the sidebar. */
+async function bringUp(id: ChatId, turns: number) {
+  const title = `Passes over ${turns.toString()} turns`;
+  const row = [
+    ...document.querySelectorAll<HTMLElement>("[data-group-row]"),
+  ].find((each) => each.textContent.includes(title));
+  if (!row) {
+    throw new Error(`no group row shows ${title}`);
+  }
+  await userEvent.click(row);
+  await settled();
+  expectShown(id, turns);
+}
+
 /** The chat up, its reply's updates and keys typed into its box, each run apart. */
 async function measure(updates: (() => void)[]) {
   const streamed: Renders[] = [];
@@ -248,14 +262,10 @@ it("costs a streamed update and a keystroke the same however many turns are abov
   runWindowCommand("newChat");
   await settled();
   await open(longId, LONG);
-  runWindowCommand("nextChat");
-  await settled();
-  expectShown(shortId, SHORT);
+  await bringUp(shortId, SHORT);
   const shortDrawn = turnsShown().drawn;
   const short = await measure(shortUpdates);
-  runWindowCommand("previousChat");
-  await settled();
-  expectShown(longId, LONG);
+  await bringUp(longId, LONG);
   const longDrawn = turnsShown().drawn;
   const long = await measure(longUpdates);
   // A turn far from view stands as an empty box, so the turns the long chat

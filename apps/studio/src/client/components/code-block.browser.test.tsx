@@ -416,7 +416,7 @@ describe("code in a reply", () => {
       .toMatchInlineSnapshot(`
       "- text: Shell
       - button "Wrap lines" [pressed]
-      - button "Copy" [disabled]
+      - button "Copy code" [disabled]
       - code: rm -rf build"
     `);
   });

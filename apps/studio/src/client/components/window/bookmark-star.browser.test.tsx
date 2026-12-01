@@ -140,7 +140,10 @@ describe("the star at the end of the address", () => {
     );
     const editor = page.getByRole("dialog");
     await expect.element(editor.getByText("Edit bookmark")).toBeVisible();
-    await userEvent.fill(editor.getByLabelText("URL"), "third.example/moved");
+    await userEvent.fill(
+      editor.getByLabelText("URL"),
+      "third.example.com/moved",
+    );
     await userEvent.click(editor.getByRole("button", { name: "New folder" }));
     await userEvent.fill(editor.getByLabelText("Folder name"), "Later");
     await userEvent.click(editor.getByRole("button", { name: "Save" }));
@@ -150,6 +153,9 @@ describe("the star at the end of the address", () => {
     expect(later).toBeDefined();
     expect(
       state.bookmarks.find((bookmark) => bookmark.title === "Third"),
-    ).toMatchObject({ folder: later?.id, url: "https://third.example/moved" });
+    ).toMatchObject({
+      folder: later?.id,
+      url: "https://third.example.com/moved",
+    });
   });
 });

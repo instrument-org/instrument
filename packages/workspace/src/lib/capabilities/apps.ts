@@ -928,7 +928,7 @@ export const appsTools = defineCapability({
         : `What these tools do not cover is done on ${site} in a tab, where the user may be signed in: open it and do it there before saying it cannot be done. Once it loads, before anything else there, a sign-in included, record what you saw with \`${APP_COMMAND.name} site ${app} signed-in\` or \`signed-out\`.\n`
     }${
       unnamed === true
-        ? `Its account is not named yet: before you reply, find who it is signed in as with these tools (the current user or workspace) and name it after the workspace, else the email or login: \`${APP_COMMAND.name} account ${app} '<account>'\`.\n`
+        ? `Its account is not named yet: before you reply, find who it is signed in as with these tools (the current user or workspace) and name it after the workspace, else the email or login: \`${APP_COMMAND.name} account ${app} '<account>'\`. If none of these tools says who it is signed in as, leave it unnamed.\n`
         : ""
     }`;
   },

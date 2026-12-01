@@ -1,8 +1,4 @@
-import {
-  answerCommands,
-  insideViewer,
-  type ZoomChord,
-} from "@/client/lib/keyboard-place";
+import { answerCommands, type ZoomChord } from "@/client/lib/keyboard-place";
 
 /**
  * What the keyboard does to the picture holding it. A picture can hold the
@@ -38,9 +34,9 @@ export function setPictureKeys(element: Element, keys: PictureKeys) {
   };
 }
 
-/** The file viewer an element is in, its toolbar drawn outside it included. */
+/** The file viewer an element is in. */
 const viewerOf = (element: Element | null) =>
-  insideViewer(element)?.closest("[data-find-surface]") ?? null;
+  element?.closest("[data-find-surface]") ?? null;
 
 /**
  * Makes the file viewer a zoom control is in (a PDF, a Word document, a

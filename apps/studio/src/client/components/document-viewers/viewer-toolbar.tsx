@@ -11,19 +11,10 @@ import { steppedZoom } from "@/shared/zoom";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
-import {
-  type ReactNode,
-  useContext,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
-import { createPortal } from "react-dom";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { FindRow } from "../find-row";
 import { ThumbnailsIcon } from "../icons/thumbnails-icon";
-import { ViewerToolbarIntoContext } from "./viewer-toolbar-into";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
@@ -283,32 +274,8 @@ export function ViewerRailToggle({
  * Declares a container so the controls inside can collapse against the panel's
  * own width. The artifact panel is resizable and the window is zoomable, so a
  * viewport breakpoint would be measuring the wrong thing.
- *
- * Under a file viewer that has a row to draw into
- * (`ViewerToolbarIntoContext`), the controls go there and this is no row at
- * all; a mark stays in the viewer, so the search in the controls is still the
- * viewer's.
  */
 export function ViewerToolbar({ children }: { children: ReactNode }) {
-  const into = useContext(ViewerToolbarIntoContext);
-  const markId = useId();
-  if (into !== undefined) {
-    return (
-      <>
-        <span hidden id={markId} />
-        {into &&
-          createPortal(
-            <div
-              className="@container/viewer-toolbar flex min-w-0 flex-1 items-center gap-3 px-1.5 select-none"
-              data-find-surface-of={markId}
-            >
-              {children}
-            </div>,
-            into,
-          )}
-      </>
-    );
-  }
   return (
     <div className="@container/viewer-toolbar flex h-10 shrink-0 items-center gap-3 px-2 pb-3 viewer-chrome-stroke select-none in-data-headless:pb-0">
       {children}

@@ -5,8 +5,7 @@
  *   a list, whose open or selected row takes the keyboard (its first row
  *   when none is), a composer, whose words do, or the element itself. A
  *   lower value wins where more than one is on show, so a chat's composer
- *   goes ahead of the chat list beside it, and the file list ahead of the
- *   page beside it. A part the window cannot focus itself (a page, drawn by
+ *   goes ahead of the chat list beside it. A part the window cannot focus itself (a page, drawn by
  *   a guest of its own) says how with `setHomeFocus`. In a tab group only
  *   the side with the keyboard (`data-keyboard`) counts, and the caret on
  *   the other side counts as on nothing. A tab come back to (`data-tab-up`)

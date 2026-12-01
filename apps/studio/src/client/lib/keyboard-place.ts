@@ -162,18 +162,6 @@ function listen() {
   );
 }
 
-/**
- * Where an element counts as being: in a toolbar drawn outside its viewer
- * (`data-find-surface-of`), the mark the toolbar left inside it, and anywhere
- * else, itself.
- */
-export function insideViewer(element: Element | null): Element | null {
-  const markId = element
-    ?.closest("[data-find-surface-of]")
-    ?.getAttribute("data-find-surface-of");
-  return (markId ? document.getElementById(markId) : null) ?? element;
-}
-
 export type ZoomChord = "zoomIn" | "zoomOut" | "zoomReset";
 
 /**
@@ -248,7 +236,7 @@ export function commandTarget(
   command: SurfaceCommand,
 ): CommandAnswers | undefined {
   listen();
-  const place = insideViewer(keyboardPlace());
+  const place = keyboardPlace();
   const chosen = chooseSurface(eligible(command), place, {
     fallback: command !== "zoom",
   });
@@ -340,8 +328,7 @@ function listenForVisits() {
   }
   isListeningForVisits = true;
   const visit = (event: Event) => {
-    const into =
-      event.target instanceof Element ? insideViewer(event.target) : null;
+    const into = event.target instanceof Element ? event.target : null;
     visitClock += 1;
     for (const entry of surfaces) {
       if (

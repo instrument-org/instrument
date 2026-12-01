@@ -68,7 +68,6 @@ import { useFileOpenControl } from "../hooks/use-file-open-control";
 import { useSyntaxHighlighting } from "../hooks/use-syntax-highlighting";
 import { AskSelection } from "./document-viewers/ask-selection";
 import { ViewerSurface } from "./document-viewers/viewer-surface";
-import { ViewerToolbarIntoContext } from "./document-viewers/viewer-toolbar-into";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { FileLoading } from "./file-loading";
 import { FilePreviewFallback } from "./file-preview-fallback";
@@ -921,7 +920,6 @@ export function FileViewer({
   pageEdit,
   pageMenu,
   silent = false,
-  toolbarInto,
 }: {
   /** The page a PDF opens at, as a link to a page in it names. */
   atPage?: number;
@@ -955,7 +953,7 @@ export function FileViewer({
   /**
    * Whether the screen showing the file is worked from it, so the keyboard
    * lands in it as the screen comes up (`keyboard-home.ts`): in a live
-   * editor's words, or the file's view, after a file list beside it.
+   * editor's words, or the file's view.
    */
   keyboardHome?: boolean;
   onClose?: () => void;
@@ -981,11 +979,6 @@ export function FileViewer({
   pageMenu?: ReactNode;
   /** Set where video and audio must never play sound, such as a thumbnail. */
   silent?: boolean;
-  /**
-   * Where a format with a toolbar of its own draws it, in a row the surface
-   * around the viewer has; null while that row has no place for it.
-   */
-  toolbarInto?: HTMLElement | null;
 }) {
   const { filename, hostPath, mimeType, url } = file;
   const [sourceChosen, setSourceChosen] = useState(false);
@@ -1177,11 +1170,7 @@ export function FileViewer({
     wrapLines,
   };
 
-  const rendered = (
-    <ViewerToolbarIntoContext value={toolbarInto}>
-      {viewer.render(viewerContext)}
-    </ViewerToolbarIntoContext>
-  );
+  const rendered = viewer.render(viewerContext);
 
   const note = (
     <UpdatedNote ago={updated.ago} shown={updated.shown} turn={updated.turn} />

@@ -1,8 +1,4 @@
-import {
-  answerCommands,
-  commandTarget,
-  insideViewer,
-} from "@/client/lib/keyboard-place";
+import { answerCommands, commandTarget } from "@/client/lib/keyboard-place";
 
 /**
  * The surfaces Cmd+F can open a search in. Cmd+G and Shift+Cmd+G go to the
@@ -61,6 +57,5 @@ export function findAgainForKeyboard(forward: boolean): boolean {
 
 function surfaceOf(target: FindTarget): Element | null {
   const anchor = target.anchor();
-  const inside = insideViewer(anchor);
-  return inside?.closest("[data-find-surface]") ?? anchor;
+  return anchor?.closest("[data-find-surface]") ?? anchor;
 }

@@ -5,32 +5,27 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import { ViewerToolbar, ViewerZoomControl } from "./viewer-toolbar";
-import { ViewerToolbarIntoContext } from "./viewer-toolbar-into";
 
-/** A file viewer whose toolbar is drawn into the row above it, as a file beside its folder has. */
+/** A file viewer with its zoom in its toolbar, and a field outside it. */
 function Viewer({ hasFit }: { hasFit: boolean }) {
-  const [row, setRow] = useState<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(1);
   return (
     <>
-      <div ref={setRow} />
       <input aria-label="Folder search" />
       <div data-find-surface="">
-        <ViewerToolbarIntoContext value={row}>
-          <ViewerToolbar>
-            <ViewerZoomControl
-              onFit={
-                hasFit
-                  ? () => {
-                      setZoom(0.99);
-                    }
-                  : undefined
-              }
-              onZoomChange={setZoom}
-              zoom={zoom}
-            />
-          </ViewerToolbar>
-        </ViewerToolbarIntoContext>
+        <ViewerToolbar>
+          <ViewerZoomControl
+            onFit={
+              hasFit
+                ? () => {
+                    setZoom(0.99);
+                  }
+                : undefined
+            }
+            onZoomChange={setZoom}
+            zoom={zoom}
+          />
+        </ViewerToolbar>
         <div aria-label="Document" tabIndex={-1}>
           {`zoom ${zoom}`}
         </div>

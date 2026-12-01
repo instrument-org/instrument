@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chooseSurface, insideViewer, placeOf } from "./keyboard-place";
+import { chooseSurface, placeOf } from "./keyboard-place";
 
 // A window with the inbox beside a screen, a viewer open in the screen, and a
 // dialog over it all.
@@ -118,28 +118,6 @@ describe("chooseSurface", () => {
     expect(
       chooseSurface(entries, at("screen"), { fallback: false })?.name,
     ).toBe("viewer");
-  });
-});
-
-describe("insideViewer", () => {
-  it("puts a toolbar drawn outside its viewer inside it", () => {
-    const { at, entry } = layout();
-    at("page").innerHTML = `<span hidden id="mark"></span>`;
-    at("inbox").insertAdjacentHTML(
-      "beforeend",
-      `<div data-find-surface-of="mark"><input id="field" /></div>`,
-    );
-    const entries = [entry("inbox", "inbox"), entry("viewer", "viewer")];
-    const place = insideViewer(at("field"));
-    expect(place).toBe(at("mark"));
-    expect(chooseSurface(entries, place)?.name).toBe("viewer");
-    expect(insideViewer(at("row"))).toBe(at("row"));
-  });
-
-  it("leaves an element where it is once its viewer is gone", () => {
-    const { at } = layout();
-    at("row").setAttribute("data-find-surface-of", "gone");
-    expect(insideViewer(at("row"))).toBe(at("row"));
   });
 });
 

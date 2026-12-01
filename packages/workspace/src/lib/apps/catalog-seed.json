@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-01T16:39:09.893Z",
-  "entriesHash": "15c0fa2f67cb9733",
+  "revision": "2026-12-01T17:31:46.604Z",
+  "entriesHash": "75a65e48bb29597c",
   "entries": [
     {
       "slug": "17track",
@@ -2469,7 +2469,7 @@
       "slug": "chatgpt",
       "name": "ChatGPT",
       "tagline": "Chats, projects, and memory.",
-      "benefit": "look through your chats and run on your plan",
+      "benefit": "access all your chats and use your existing plan",
       "examples": [
         "Import what ChatGPT remembers about me",
         "What have I asked ChatGPT about most?",
@@ -2737,7 +2737,7 @@
       "slug": "claude",
       "name": "Claude",
       "tagline": "Chats, projects, and artifacts.",
-      "benefit": "look through your chats and run on your plan",
+      "benefit": "access all your chats and use your existing plan",
       "examples": [
         "Import what Claude remembers about me",
         "What have I asked Claude about most?",
@@ -5439,7 +5439,7 @@
       "slug": "gemini",
       "name": "Gemini",
       "tagline": "Chats and Gems.",
-      "benefit": "look through your chats and use Gemini for you",
+      "benefit": "access all your chats",
       "examples": ["Find an old Gemini chat", "Back up all my Gemini chats"],
       "description": "Work in your Gemini account on Google's site: find and read past chats, export them, and use your Gems.",
       "domain": "gemini.google.com",
@@ -6124,7 +6124,7 @@
       "slug": "grok",
       "name": "Grok",
       "tagline": "Chats and projects.",
-      "benefit": "look through your chats and run on your plan",
+      "benefit": "access all your chats and use your existing plan",
       "examples": [
         "Import what Grok remembers about me",
         "What have I asked Grok about most?",

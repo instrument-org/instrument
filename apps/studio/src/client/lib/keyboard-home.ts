@@ -222,9 +222,13 @@ let hasPersonsPageLostKeyboard = false;
  * out, to where a person last had it. A page the person was in that lost
  * the keyboard with nothing here focused in its place is blurred and
  * focused again, since only focus on its element moves the keyboard back
- * into it.
+ * into it. `taken` is main's word that the agent's page holds the keyboard,
+ * which the window does not always hear: while its document has no focus,
+ * a page losing the keyboard fires no blur here.
  */
-export function returnKeyboardFromAgent() {
+export function returnKeyboardFromAgent({
+  taken = false,
+}: { taken?: boolean } = {}) {
   const held = document.activeElement;
   if (held?.tagName === "WEBVIEW" && held !== lastPlace) {
     if (!returnLentKeyboard()) {
@@ -235,7 +239,7 @@ export function returnKeyboardFromAgent() {
   const page = lastPlace;
   if (
     page?.tagName !== "WEBVIEW" ||
-    !hasPersonsPageLostKeyboard ||
+    !(hasPersonsPageLostKeyboard || taken) ||
     (held !== page && held !== null && held !== document.body)
   ) {
     return;

@@ -175,12 +175,12 @@ const events = {
     }
   }),
   restoreHostFocus: base.handler(async function* ({ context, signal }) {
-    for await (const { targetId } of publisher.subscribe(
+    for await (const { taken, targetId } of publisher.subscribe(
       "browser.restore-host-focus",
       { signal },
     )) {
       if (isForHost(context.webContentsId, targetId)) {
-        yield null;
+        yield { taken };
       }
     }
   }),

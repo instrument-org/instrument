@@ -64,7 +64,7 @@ const asks = vi.hoisted(() => {
     focus: feed<{ targetId: string }>(),
     hostFocus: { synced: 0 },
     pressed: feed<{ targetId: string }>(),
-    restore: feed<null>(),
+    restore: feed<{ taken: boolean }>(),
     // Whether main says a page holding the keyboard gives it back.
     returns: { value: false },
   };
@@ -239,7 +239,7 @@ describe("the keyboard after an agent's command", () => {
   it("leaves a page the agent's command put it in", async () => {
     const guest = guestOf(behind);
     guest.focus();
-    asks.restore.send(null);
+    asks.restore.send({ taken: false });
     await settled();
     expect(document.activeElement).toBe(document.body);
   });
@@ -249,7 +249,7 @@ describe("the keyboard after an agent's command", () => {
     asks.pressed.send({ targetId: target });
     await settled();
     guest.focus();
-    asks.restore.send(null);
+    asks.restore.send({ taken: false });
     await settled();
     expect(document.activeElement).toBe(guest);
     guest.blur();

@@ -456,8 +456,8 @@ export function initBrowserPool(): () => void {
           await rpcClient.browser.events.restoreHostFocus.call(undefined, {
             signal,
           });
-        for await (const _ of subscription) {
-          returnKeyboardFromAgent();
+        for await (const { taken } of subscription) {
+          returnKeyboardFromAgent({ taken });
         }
       } catch (error) {
         if (controller.signal.aborted) {

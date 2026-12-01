@@ -139,7 +139,10 @@ interface PublisherEvents {
   "browser.page-became-download": { targetId: BrowserTargetId };
   // Agent-driven browser input can move Chromium keyboard focus into a guest.
   // The renderer owns the exact Studio element that must be restored.
-  "browser.restore-host-focus": { targetId: BrowserTargetId };
+  // `taken` says the guest holds Chromium's keyboard focus, which the window
+  // does not always hear: a page the person is in loses the keyboard to it
+  // with no event on its element while the window's document has no focus.
+  "browser.restore-host-focus": { taken: boolean; targetId: BrowserTargetId };
   // The size a target's parked guest should lay out at, or null to fall back to
   // the size the panel last showed it at. Only the renderer can resize a guest:
   // the `<webview>` element is its DOM.

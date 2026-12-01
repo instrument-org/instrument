@@ -456,6 +456,24 @@ describe("the keyboard given back from a page", () => {
     expect(focuses).toBe(1);
   });
 
+  it("focuses a page the person put it in again when main says an agent's page took it unheard", () => {
+    const { page } = windowWithPages();
+    notePersonInPage(page);
+    page.focus();
+    let focuses = 0;
+    page.addEventListener("focus", () => {
+      focuses += 1;
+    });
+    // With the window's document unfocused, an agent's press in a parked
+    // page takes the keyboard with no blur on the person's page, so only
+    // main's word says it moved.
+    returnKeyboardFromAgent();
+    expect(focuses).toBe(0);
+    returnKeyboardFromAgent({ taken: true });
+    expect(at()).toBe("Page");
+    expect(focuses).toBe(1);
+  });
+
   it("goes back to the page a person was in when the window holds nothing", () => {
     const { page } = windowWithPages();
     notePersonInPage(page);

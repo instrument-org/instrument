@@ -497,7 +497,14 @@ function createBrowserViewManager(): BrowserViewManager {
     if (!host || host.isDestroyed()) {
       return;
     }
-    publisher.publish("browser.restore-host-focus", { targetId });
+    // Chromium's own answer, which holds in a window with the system's focus:
+    // the page a person is in can lose the keyboard to this guest without
+    // the window hearing of it.
+    const guest = entries.get(targetId)?.webContents;
+    publisher.publish("browser.restore-host-focus", {
+      taken: guest != null && !guest.isDestroyed() && guest.isFocused(),
+      targetId,
+    });
   }
 
   // Ask the renderer to put keyboard focus on a guest. Only renderer-side DOM

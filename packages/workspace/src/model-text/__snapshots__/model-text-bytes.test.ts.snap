@@ -2300,6 +2300,18 @@ exports[`the exported text constants > memoryCommand 1`] = `
 }
 `;
 
+exports[`the exported text constants > messageCommand 1`] = `
+{
+  "MESSAGE_CARDS_ARE_THE_CHATS": "only the chat marks its message cards sent. Say in your report what you sent.",
+  "MESSAGE_COMMAND": {
+    "description": "Message cards in your replies: \`instrument message sent --card <card> [--link <url>]\` marks one sent once you sent it for the user, after they pressed its Send.",
+    "name": "instrument message",
+    "summary": "Mark a message card sent once you sent it for the user.",
+    "word": "message",
+  },
+}
+`;
+
 exports[`the exported text constants > messageGap 1`] = `{}`;
 
 exports[`the exported text constants > modelChange 1`] = `{}`;
@@ -2823,6 +2835,32 @@ exports[`the notes a stored data part renders > messageGap 1`] = `
     "
 <instrument-system-note>
 The user last wrote in this chat about 2 hours ago. Anything since was you and your tasks. Answer what they say now, and offer what you owed them from before in a sentence.
+</instrument-system-note>",
+  ],
+]
+`;
+
+exports[`the notes a stored data part renders > messageSend 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-messageSend",
+    "</user_message>",
+    "
+<instrument-system-note>
+The user pressed Send on your email card. Send it for them exactly as written, from where they send mail (the Gmail or mail app they use), finding the address if the card names none:
+To: Dana Whitfield <dana@whitfield.studio>
+Subject: Moving Thursday's walkthrough to Friday
+
+Hi Dana,
+
+Could we move the walkthrough to Friday at 10?
+
+Thanks,
+Sam
+
+Once it has gone, run \`instrument message sent --card <id>:0 --link <the sent email's address>\` (leave out --link when it has none). If you can't send it, say why and don't run it.
 </instrument-system-note>",
   ],
 ]

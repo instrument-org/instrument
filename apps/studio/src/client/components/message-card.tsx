@@ -1,12 +1,14 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { CopyButton } from "@/client/components/copy-button";
 import { Button } from "@/client/components/ui/button";
+import { ButtonGroup } from "@/client/components/ui/button-group";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { Spinner } from "@/client/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import {
   Tooltip,
@@ -24,9 +26,12 @@ import { rpcClient } from "@/client/rpc/client";
 import {
   type ChatId,
   ChatIdSchema,
+  isAgentSendable,
   isSendablePrompt,
   type MessageDraft,
   type MessageKind,
+  messageFenceOf,
+  messageSentAt,
   parseMessage,
   promptFenceOf,
   promptSentAt,
@@ -45,6 +50,7 @@ import { isSameYear } from "date-fns/isSameYear";
 import { type ReactNode, useContext, useState } from "react";
 
 import { MarkdownChatContext } from "./markdown-chat-context";
+import { MessageCardSendsContext } from "./message-card-sends";
 import { messageKindOf } from "./message-kind";
 import {
   type EditStretch,
@@ -69,6 +75,12 @@ const GMAIL_HOME = "https://mail.google.com/";
  * The ways out of a message: Copy takes the whole, and Send opens an email
  * filled in, in the mail app or in Gmail, or shares anything else. A message
  * the agent sends itself has Copy alone, since the user only reads it.
+ *
+ * An email card in a chat's own reply has a split Send instead: Send asks the
+ * chat's agent to send it, and the caret has the ways out. The card says it is
+ * being sent while that turn runs, and once the agent marks it sent, when,
+ * with the sent email a click away; a turn that ends without the mark leaves
+ * Send to press again.
  */
 function MessageActions({
   disabled = false,
@@ -93,6 +105,8 @@ function MessageActions({
   const browser = useOpenInApp(
     kind === "email" ? { url: GMAIL_HOME } : undefined,
   );
+  const part = useContext(ReplyPartContext);
+  const sends = useContext(MessageCardSendsContext);
   const canShare = isMacOS();
   const userSends = sender !== "agent";
 
@@ -100,52 +114,14 @@ function MessageActions({
     share.mutate({ text: getMessage().body });
   };
 
-  return (
-    <>
-      <CopyWholeButton disabled={disabled} getMessage={getMessage} />
-      {!userSends ? null : kind === "email" ? (
-        // Not modal: a modal menu takes focus and the page from under it, and
-        // a card drawn inside the Markdown editor is redrawn when the editor
-        // loses them, taking the menu's trigger, and so the menu, with it.
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button disabled={disabled} size="xs" variant="brand">
-              Send
-              <CaretDownIcon />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" side="bottom">
-            <DropdownMenuItem
-              onSelect={() => {
-                openExternal(mailtoOf(getMessage()), { addReferral: false });
-              }}
-            >
-              <AppIcon
-                fallback={<EnvelopeSimpleIcon />}
-                target={targets?.mail}
-              />
-              Open in {targets?.mail?.name ?? "Mail"}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => {
-                openExternal(gmailOf(getMessage()), { addReferral: false });
-              }}
-            >
-              <AppIcon fallback={<ArrowSquareOutIcon />} target={browser} />
-              {browser.appName
-                ? `Open Gmail in ${browser.appName}`
-                : "Open in Gmail"}
-            </DropdownMenuItem>
-            {canShare && (
-              <DropdownMenuItem onSelect={shareIt}>
-                <ExportIcon className="size-4" />
-                Share…
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : (
-        canShare && (
+  if (!userSends) {
+    return <CopyWholeButton disabled={disabled} getMessage={getMessage} />;
+  }
+  if (kind !== "email") {
+    return (
+      <>
+        <CopyWholeButton disabled={disabled} getMessage={getMessage} />
+        {canShare && (
           <Button
             disabled={disabled}
             onClick={shareIt}
@@ -155,10 +131,148 @@ function MessageActions({
             <ExportIcon />
             Share
           </Button>
-        )
+        )}
+      </>
+    );
+  }
+
+  const waysOut = (
+    <DropdownMenuContent align="end" side="bottom">
+      <DropdownMenuItem
+        onSelect={() => {
+          openExternal(mailtoOf(getMessage()), { addReferral: false });
+        }}
+      >
+        <AppIcon fallback={<EnvelopeSimpleIcon />} target={targets?.mail} />
+        Open in {targets?.mail?.name ?? "Mail"}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onSelect={() => {
+          openExternal(gmailOf(getMessage()), { addReferral: false });
+        }}
+      >
+        <AppIcon fallback={<ArrowSquareOutIcon />} target={browser} />
+        {browser.appName ? `Open Gmail in ${browser.appName}` : "Open in Gmail"}
+      </DropdownMenuItem>
+      {canShare && (
+        <DropdownMenuItem onSelect={shareIt}>
+          <ExportIcon className="size-4" />
+          Share…
+        </DropdownMenuItem>
       )}
+    </DropdownMenuContent>
+  );
+
+  const message = getMessage();
+  const fence =
+    part && sends && isAgentSendable(message)
+      ? messageFenceOf(part.text, message.body)
+      : undefined;
+  if (!part || !sends || fence === undefined) {
+    return (
+      <>
+        <CopyWholeButton disabled={disabled} getMessage={getMessage} />
+        {/* Not modal: a modal menu takes focus and the page from under it,
+        and a card drawn inside the Markdown editor is redrawn when the editor
+        loses them, taking the menu's trigger, and so the menu, with it. */}
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button disabled={disabled} size="xs" variant="brand">
+              Send
+              <CaretDownIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          {waysOut}
+        </DropdownMenu>
+      </>
+    );
+  }
+
+  const sent = messageSentAt(part.metadata, fence);
+  if (sent) {
+    const at = new Date(sent.at);
+    const { link } = sent;
+    return (
+      <>
+        <span
+          className="mr-auto text-xs text-muted-foreground"
+          title={formatAbsoluteTime(at)}
+        >
+          Sent {sentTime(at)}
+        </span>
+        <CopyWholeButton disabled={disabled} getMessage={getMessage} />
+        {link && (
+          <Button
+            onClick={() => {
+              openExternal(link, { addReferral: false });
+            }}
+            size="xs"
+            variant="default"
+          >
+            <ArrowSquareOutIcon />
+            {isGmail(link) ? "Open in Gmail" : "Open email"}
+          </Button>
+        )}
+      </>
+    );
+  }
+
+  const card = {
+    fence,
+    messageId: part.metadata.messageId,
+    partId: part.metadata.id,
+  };
+  const isSending = sends.isSending(card);
+  return (
+    <>
+      {isSending && (
+        <span className="mr-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Spinner className="size-3" />
+          Sending…
+        </span>
+      )}
+      <CopyWholeButton disabled={disabled} getMessage={getMessage} />
+      <ButtonGroup aria-label="Send">
+        <Button
+          className="rounded-r-none"
+          disabled={disabled || isSending}
+          onClick={() => {
+            sends.send({
+              body: message.body,
+              card,
+              kind: "email",
+              ...(message.subject ? { subject: message.subject } : {}),
+              ...(message.to ? { to: message.to } : {}),
+            });
+          }}
+          size="xs"
+          variant="brand"
+        >
+          Send
+        </Button>
+        {/* Not modal, for the same reason as the menu above. */}
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              aria-label="More ways to send"
+              className="rounded-l-none pr-1.5 pl-1"
+              disabled={disabled}
+              size="xs"
+              variant="brand"
+            >
+              <CaretDownIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          {waysOut}
+        </DropdownMenu>
+      </ButtonGroup>
     </>
   );
+}
+
+/** Whether a sent email's address is Gmail's, which the button then names. */
+function isGmail(link: string): boolean {
+  return URL.parse(link)?.hostname === "mail.google.com";
 }
 
 /**
@@ -167,10 +281,10 @@ function MessageActions({
  * control that shows while they are hovered, an address copies when clicked,
  * and Copy takes the whole.
  *
- * Nothing sends from here. An email opens filled in, in the mail app or in
- * Gmail in the browser, each named with its icon, and on macOS anything shares
- * to Messages or wherever the user picks. One the agent sends itself only
- * shows the words and copies.
+ * An email opens filled in, in the mail app or in Gmail in the browser, each
+ * named with its icon, and on macOS anything shares to Messages or wherever
+ * the user picks; in a chat's own reply, Send asks the chat's agent to send
+ * it. One the agent sends itself only shows the words and copies.
  *
  * A message that is a new version of earlier text (`edit`) switches between
  * the two, Revised first. Revised shows the new words tinted, while the card

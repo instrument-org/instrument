@@ -65,6 +65,7 @@ export namespace SessionMessageDataPart {
     "maxSteps",
     "memory",
     "messageGap",
+    "messageSend",
     "modelAnswered",
     "modelChange",
     "outputLimit",
@@ -220,6 +221,10 @@ export namespace SessionMessageDataPart {
     // note telling the model how long the user was away, which the user knows
     // better than the model does.
     messageGap: { author: "any", cadence: "event", shown: "dev" },
+    // The message card the person pressed Send on, for the agent to send: the
+    // card reads it to show it is being sent, and the person's words beside
+    // it are all the transcript shows of it.
+    messageSend: { author: "person", cadence: "event", shown: "hidden" },
     // Which model wrote the last reply, which the reply's own footer shows.
     modelAnswered: { author: "any", cadence: "diff", shown: "dev" },
     // Shown to everyone, unlike the rollover above it. The model a task runs on
@@ -899,6 +904,26 @@ export namespace SessionMessageDataPart {
   });
 
   export type SuggestionsDataPart = z.output<typeof SuggestionsDataPartSchema>;
+
+  /**
+   * The message card in a reply the person pressed Send on, for the agent to
+   * send for them: the card by its reply's part and its place among that
+   * part's message fences, and its words as the card showed them at the
+   * press, which is what the agent sends.
+   */
+  export const MessageSendDataPartSchema = z.object({
+    body: z.string(),
+    card: z.object({
+      fence: z.number().int().nonnegative(),
+      messageId: StoreId.MessageSchema,
+      partId: StoreId.PartSchema,
+    }),
+    kind: z.literal("email"),
+    subject: z.string().optional(),
+    to: z.string().optional(),
+  });
+
+  export type MessageSendDataPart = z.output<typeof MessageSendDataPartSchema>;
 
   /**
    * Projects the user named in their message other than the one the chat is
@@ -2263,6 +2288,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.maxSteps]: MaxStepsDataPartSchema,
     [NameSchema.enum.memory]: MemoryDataPartSchema,
     [NameSchema.enum.messageGap]: MessageGapDataPartSchema,
+    [NameSchema.enum.messageSend]: MessageSendDataPartSchema,
     [NameSchema.enum.modelAnswered]: ModelAnsweredDataPartSchema,
     [NameSchema.enum.modelChange]: ModelChangeDataPartSchema,
     [NameSchema.enum.outputLimit]: OutputLimitDataPartSchema,

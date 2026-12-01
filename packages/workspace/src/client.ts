@@ -179,6 +179,11 @@ export {
   promptFenceOf,
   promptSentAt,
 } from "./lib/prompt-card";
+export {
+  isAgentSendable,
+  messageFenceOf,
+  messageSentAt,
+} from "./lib/message-card-sends";
 export { pathsNamedInMessage } from "./lib/paths-named-in-message";
 export { shellPath } from "./lib/shell-path";
 export { stateNotes } from "./lib/state-notes";

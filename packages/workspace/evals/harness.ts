@@ -745,6 +745,14 @@ export interface EvalCase {
     sessionId: StoreId.Session;
   }) => Promise<void>;
   /**
+   * The Send the user pressed on an email card in `history`, carried on the
+   * prompt as the app's Send carries it, given the case's chat once
+   * `history` has written it.
+   */
+  messageSend?: (chat: {
+    chatId: ChatId;
+  }) => SessionMessageDataPart.MessageSendDataPart;
+  /**
    * AI requests the app made before the case's first message, written to
    * this computer's request log once the case's chat exists, given its id
    * and own session so a request can be the chat's own, and the earlier
@@ -1308,6 +1316,9 @@ export async function runEvals(
               fromWindow: evalCase.windowPicture !== undefined,
               kind: evalCase.kind ?? "task",
               ...(evalCase.layout ? { layout: evalCase.layout } : {}),
+              ...(evalCase.messageSend
+                ? { messageSend: evalCase.messageSend }
+                : {}),
               modelURI: uri,
               name: evalCase.name,
               prompt: evalCase.prompt,

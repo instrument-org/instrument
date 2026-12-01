@@ -44,6 +44,7 @@ export async function startRun(
     fromWindow,
     kind,
     layout,
+    messageSend,
     modelURI,
     name,
     prompt,
@@ -62,6 +63,10 @@ export async function startRun(
     kind: "chat" | "task";
     /** The chat's tab group as the first message was sent. */
     layout?: LayoutRead;
+    /** The Send pressed on an email card, carried on the first message. */
+    messageSend?: (chat: {
+      chatId: ChatId;
+    }) => SessionMessageDataPart.MessageSendDataPart;
     modelURI: string;
     name: string;
     prompt: string;
@@ -114,6 +119,7 @@ export async function startRun(
     sessionId,
     chatId,
     ...(layout ? { layout } : {}),
+    ...(messageSend ? { messageSend: messageSend({ chatId }) } : {}),
     ...(viewing ? { viewing } : {}),
   });
   if (sent.isErr()) {

@@ -47,6 +47,7 @@ import * as setupNews from "./notes/setup-news-model-text";
 import * as appCommand from "./commands/app-command";
 import * as instrumentCommand from "./commands/instrument-command";
 import * as memoryCommand from "./commands/memory-command";
+import * as messageCommand from "./commands/message-command";
 import * as officeCommand from "./commands/office-command";
 import * as taskCommand from "./commands/task-command";
 import * as windowCommand from "./commands/window-command";
@@ -216,6 +217,7 @@ const MODULES = {
   maxSteps,
   memory,
   memoryCommand,
+  messageCommand,
   messageGap,
   modelChange,
   nativeSandboxRefusals,

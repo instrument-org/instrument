@@ -132,6 +132,7 @@ import {
   MessageKeys,
   type MessageKeysHandle,
 } from "../transcript/message-keys";
+import { MessageCardSendsContext, messageCardKey } from "../message-card-sends";
 import { LeftOpenLine } from "../transcript/left-open-line";
 import { NextStepsContext } from "../transcript/next-steps";
 import { StoppedContext } from "../transcript/stopped-line";
@@ -163,6 +164,9 @@ import { ScrollToEndBridge } from "./scroll-to-end-bridge";
 const SUBMIT_FOLLOW_TIMEOUT_MS = 5000;
 
 const NO_NEXT_STEPS: readonly string[] = [];
+
+/** The person's words when they press Send on an email card for the agent to send it. */
+const SEND_THIS_EMAIL = "Send this email";
 
 // Layout px: the composer's whole box, notes inside it and buttons included.
 const CONVERSATION_COMPOSER_MAX_HEIGHT = 280;
@@ -918,24 +922,37 @@ export function ChatConversation({
       : NO_NEXT_STEPS;
   const firstNextStep = nextSteps[0];
   /**
-   * Sends a suggested message as the person's own. The reply in the box is
-   * left as it is: the suggestion is a message of its own, and words they
-   * had started stay theirs to finish.
+   * Sends a suggested message as the person's own, or the one a card's
+   * button sends for them. The reply in the box is left as it is: the
+   * suggestion is a message of its own, and words they had started stay
+   * theirs to finish. Returns whether it went out to be sent.
    */
   const sendNextStep = (
     prompt: string,
-    suggestions?: SessionMessageDataPart.SuggestionsDataPart,
-  ) => {
+    {
+      messageSend,
+      onFailed,
+      suggestions,
+    }: {
+      messageSend?: SessionMessageDataPart.MessageSendDataPart;
+      onFailed?: () => void;
+      suggestions?: SessionMessageDataPart.SuggestionsDataPart;
+    } = {},
+  ): boolean => {
     if (!selectedModelURI) {
       toast.error("Couldn’t send your message", {
         action: { label: "Choose a model", onClick: chooseModel },
         description: "Choose a model first.",
       });
-      return;
+      return false;
     }
     setIsFollowingSubmit(true);
     slideToSentRef.current();
     const dropPending = showPending(prompt, selectedModelURI);
+    const failed = () => {
+      dropPending();
+      onFailed?.();
+    };
     const layout = layoutContext();
     void sendContext().then(
       (viewing) => {
@@ -943,6 +960,7 @@ export function ChatConversation({
           {
             id,
             ...(layout ? { layout } : {}),
+            ...(messageSend && { messageSend }),
             modelChoice: sentChoice,
             modelURI: selectedModelURI,
             prompt,
@@ -950,23 +968,81 @@ export function ChatConversation({
             ...(suggestions && { suggestions }),
             viewing: withQuestionOnScreen(viewing),
           },
-          { onError: dropPending },
+          { onError: failed },
         );
       },
       (error: unknown) => {
-        dropPending();
+        failed();
         toast.error("Couldn’t send your message", { cause: error });
       },
     );
+    return true;
   };
   /** Sends the suggestion the person pressed, recorded with the ones shown beside it. */
   const pressNextStep = (line: string) => {
     const picked = nextSteps.indexOf(line);
-    sendNextStep(
-      line,
-      picked === -1 ? undefined : { lines: [...nextSteps], picked },
-    );
+    sendNextStep(line, {
+      ...(picked !== -1 && {
+        suggestions: { lines: [...nextSteps], picked },
+      }),
+    });
   };
+
+  // A card's Send, from the press until the message it sent is stored: the
+  // card, and how many messages the transcript had then.
+  const [pressedCard, setPressedCard] = useState<{
+    after: number;
+    key: string;
+  }>();
+  // The card the person's newest message asked the agent to send, which
+  // stays being sent while that turn runs.
+  const askedCard = messages
+    .findLast((message) => message.role === "user")
+    ?.parts.find(
+      (
+        part,
+      ): part is Extract<
+        SessionMessagePart.Type,
+        { type: "data-messageSend" }
+      > => part.type === "data-messageSend",
+    )?.data.card;
+  // Through the send too, so the turn does not read as finished between its
+  // message being stored and its session starting.
+  const isTranscriptRunning =
+    !isLookingBack &&
+    (isAgentRunning ||
+      isRunningAgain ||
+      isAgentAlive ||
+      isFollowingSubmit ||
+      shownMessages.length > messages.length);
+  const messageCardSends =
+    draftKey.scope === "chat" && !isLookingBack && !isArchived
+      ? {
+          isSending: (card: { fence: number; partId: string }) => {
+            const key = messageCardKey(card);
+            return (
+              isTranscriptRunning &&
+              ((askedCard !== undefined && messageCardKey(askedCard) === key) ||
+                (pressedCard?.key === key &&
+                  pressedCard.after === messages.length))
+            );
+          },
+          send: (messageSend: SessionMessageDataPart.MessageSendDataPart) => {
+            const sent = sendNextStep(SEND_THIS_EMAIL, {
+              messageSend,
+              onFailed: () => {
+                setPressedCard(undefined);
+              },
+            });
+            if (sent) {
+              setPressedCard({
+                after: messages.length,
+                key: messageCardKey(messageSend.card),
+              });
+            }
+          },
+        }
+      : undefined;
 
   /**
    * Sends the files the person chose on a card as their message to the
@@ -1364,47 +1440,42 @@ export function ChatConversation({
                         <StoppedContext value={stopped}>
                           <FoldsOpenedByFind value={foldsOpenedByFind}>
                             <MessageEditingContext value={messageEditing}>
-                              <TranscriptStream
-                                chatId={chatId}
-                                hasOlder={messagesQuery.data?.hasOlder ?? false}
-                                isDeveloperMode={isDeveloperMode}
-                                isLoadingOlder={messagesQuery.isLoadingOlder}
-                                // Through the send too, so the turn does not read as finished
-                                // between its message being stored and its session starting.
-                                isRunning={
-                                  !isLookingBack &&
-                                  (isAgentRunning ||
-                                    isRunningAgain ||
-                                    isAgentAlive ||
-                                    isFollowingSubmit ||
-                                    shownMessages.length > messages.length)
-                                }
-                                messages={transcriptMessages}
-                                olderTurns={messagesQuery.data?.olderTurns}
-                                onBranch={handleBranch}
-                                // An archived chat has no reply box, so no picker.
-                                onChooseModel={
-                                  isArchived ? undefined : chooseModel
-                                }
-                                onLoadOlder={messagesQuery.loadOlder}
-                                slideToSentRef={slideToSentRef}
-                                sessionId={selectedSessionId}
-                                onContinue={
-                                  isLookingBack ? undefined : handleContinue
-                                }
-                                onModelChange={(modelURI) => {
-                                  setSelectedModelURI(modelURI);
-                                  handleRunAgain(modelURI);
-                                }}
-                                onRetry={handleRetry}
-                                onRunAgain={
-                                  isLookingBack
-                                    ? undefined
-                                    : (options) => {
-                                        handleRunAgain(undefined, options);
-                                      }
-                                }
-                              />
+                              <MessageCardSendsContext value={messageCardSends}>
+                                <TranscriptStream
+                                  chatId={chatId}
+                                  hasOlder={
+                                    messagesQuery.data?.hasOlder ?? false
+                                  }
+                                  isDeveloperMode={isDeveloperMode}
+                                  isLoadingOlder={messagesQuery.isLoadingOlder}
+                                  isRunning={isTranscriptRunning}
+                                  messages={transcriptMessages}
+                                  olderTurns={messagesQuery.data?.olderTurns}
+                                  onBranch={handleBranch}
+                                  // An archived chat has no reply box, so no picker.
+                                  onChooseModel={
+                                    isArchived ? undefined : chooseModel
+                                  }
+                                  onLoadOlder={messagesQuery.loadOlder}
+                                  slideToSentRef={slideToSentRef}
+                                  sessionId={selectedSessionId}
+                                  onContinue={
+                                    isLookingBack ? undefined : handleContinue
+                                  }
+                                  onModelChange={(modelURI) => {
+                                    setSelectedModelURI(modelURI);
+                                    handleRunAgain(modelURI);
+                                  }}
+                                  onRetry={handleRetry}
+                                  onRunAgain={
+                                    isLookingBack
+                                      ? undefined
+                                      : (options) => {
+                                          handleRunAgain(undefined, options);
+                                        }
+                                  }
+                                />
+                              </MessageCardSendsContext>
                             </MessageEditingContext>
                           </FoldsOpenedByFind>
                         </StoppedContext>

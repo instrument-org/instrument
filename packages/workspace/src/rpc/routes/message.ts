@@ -111,6 +111,8 @@ const create = base
       edits: StoreId.MessageSchema.optional(),
       /** The tab group the chat works in, as the window read it at the send. */
       layout: LayoutReadSchema.optional(),
+      /** The message card the person pressed Send on, for the agent to send. */
+      messageSend: SessionMessageDataPart.MessageSendDataPartSchema.optional(),
       /** What was chosen for the model, `null` for its defaults; left out, the chat's stands. */
       modelChoice: ModelChoiceSchema.nullable().optional(),
       modelURI: AIGatewayModelURI.Schema,
@@ -142,6 +144,7 @@ const create = base
         fromDraft,
         id,
         layout,
+        messageSend,
         modelChoice,
         modelURI,
         picked,
@@ -224,6 +227,7 @@ const create = base
           folders: sending.folders,
           ...(fromDraft ? { fromDraft } : {}),
           ...(layout ? { layout } : {}),
+          ...(messageSend ? { messageSend } : {}),
           modelChoice,
           modelURI,
           ...(picked ? { picked } : {}),

@@ -136,6 +136,7 @@ const MARK_OF_PART: Record<
   "data-maxSteps": "limit",
   "data-memory": "memory",
   "data-messageGap": "time",
+  "data-messageSend": "note",
   "data-modelAnswered": "model",
   "data-modelChange": "model",
   "data-outputLimit": "limit",
@@ -428,6 +429,9 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-signedIn": {
       return "Signed in";
+    }
+    case "data-messageSend": {
+      return named("Send pressed", part.data.subject ?? part.data.to ?? "");
     }
     case "data-skillMentions": {
       return named("Skills named", someOf(part.data.names));

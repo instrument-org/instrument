@@ -9,6 +9,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { AssistantMessage } from "./assistant-message";
+import { MessageCardSendsContext } from "./message-card-sends";
 import { type EditSource } from "./reply-blocks/message-edits";
 import { MessageEditSourcesContext } from "./transcript/message-edit-sources";
 
@@ -197,6 +198,109 @@ test("a prompt for another app's agent only copies", async () => {
     - button "Copy body"
     - button "Copy""
   `);
+});
+
+describe("an email card in a chat's own reply", () => {
+  function sends(isSending = false) {
+    return { isSending: vi.fn(() => isSending), send: vi.fn() };
+  }
+
+  test("Send asks the chat to send it, and the caret has the ways out", async () => {
+    const part = textPart(EMAIL);
+    const value = sends();
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={value}>
+          <AssistantMessage part={part} chatId={chatId} />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await expect
+      .element(screen.getByText("Dishwasher still broken"))
+      .toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { exact: true, name: "Send" }),
+    );
+    expect(value.send).toHaveBeenCalledWith({
+      body: "Hi Marcy,\n\nThe dishwasher has been out for two weeks now. Could someone come by this week?\n\nThanks,\nCasey",
+      card: {
+        fence: 0,
+        messageId: part.metadata.messageId,
+        partId: part.metadata.id,
+      },
+      kind: "email",
+      subject: "Dishwasher still broken",
+      to: "Marcy <marcy@example.com>",
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "More ways to send" }),
+    );
+    await expect
+      .element(screen.getByRole("menuitem", { name: /Share/ }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("menuitem", { name: /Open in/ }).first())
+      .toBeVisible();
+  });
+
+  test("while its turn runs, it says it is sending and Send waits", async () => {
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={sends(true)}>
+          <AssistantMessage part={textPart(EMAIL)} chatId={chatId} />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await expect.element(screen.getByText("Sending…")).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { exact: true, name: "Send" }))
+      .toBeDisabled();
+  });
+
+  test("once marked sent, it says when and opens the sent email", async () => {
+    const part = textPart(EMAIL);
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={sends()}>
+          <AssistantMessage
+            chatId={chatId}
+            part={{
+              ...part,
+              metadata: {
+                ...part.metadata,
+                messagesSent: [
+                  {
+                    asked: StoreId.newMessageId(),
+                    at: "2024-03-05T11:31:00.000Z",
+                    fence: 0,
+                    link: "https://mail.google.com/mail/u/0/#sent/19ad",
+                  },
+                ],
+              },
+            }}
+          />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await expect.element(screen.getByText("Sent Mar 5, 2024")).toBeVisible();
+    await expect(ariaSnapshot(screen.locator)).resolves.toMatchInlineSnapshot(`
+      "- paragraph: Here's a note for Marcy.
+      - text: Email to Marcy <
+      - button "marcy@example.com"
+      - text: ">"
+      - paragraph: Subject Dishwasher still broken
+      - button "Copy subject"
+      - paragraph: Hi Marcy, The dishwasher has been out for two weeks now. Could someone come by this week? Thanks, Casey
+      - button "Copy body"
+      - text: Sent Mar 5, 2024
+      - button "Copy"
+      - button "Open in Gmail""
+    `);
+  });
 });
 
 describe("a message that is a new version of earlier text", () => {

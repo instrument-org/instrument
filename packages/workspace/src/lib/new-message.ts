@@ -57,6 +57,7 @@ export async function newMessage({
   fromChat,
   fromDraft,
   layout,
+  messageSend,
   modelChoice,
   modelURI,
   picked,
@@ -82,6 +83,8 @@ export async function newMessage({
   fromDraft?: string;
   /** The tab group the chat works in, as the window read it at the send; see `layoutParts`. */
   layout?: LayoutRead;
+  /** The message card the person pressed Send on, for the agent to send; see the message-send part. */
+  messageSend?: SessionMessageDataPart.MessageSendDataPart;
   /** What the composer chose for the model, `null` for its defaults; left out, the chat's stands. */
   modelChoice?: ModelChoice | null;
   modelURI: AIGatewayModelURI.Type;
@@ -140,6 +143,19 @@ export async function newMessage({
       },
       text: prompt.trim(),
       type: "text",
+    });
+  }
+
+  if (messageSend) {
+    parts.push({
+      data: messageSend,
+      metadata: {
+        createdAt,
+        id: StoreId.newPartId(),
+        messageId,
+        sessionId,
+      },
+      type: "data-messageSend",
     });
   }
 

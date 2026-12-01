@@ -55,6 +55,7 @@ import { INTERRUPTION_EVALS } from "./interruptions";
 import { INSTRUMENT_GUIDE_EVALS } from "./instrument-guide";
 import { MEMORY_EVALS } from "./memory";
 import { MESSAGE_BLOCK_EVALS } from "./message-blocks";
+import { MESSAGE_SEND_EVALS } from "./message-send";
 import { CHAT_EVALS } from "./chat";
 import { DISCRETION_EVALS } from "./discretion";
 import { OUTBOUND_EVALS } from "./outbound";
@@ -158,6 +159,7 @@ export const EVALS = [
   ...WORKSPACE_PARTS_EVALS,
   ...WORKSPACE_HYGIENE_EVALS,
   ...MESSAGE_BLOCK_EVALS,
+  ...MESSAGE_SEND_EVALS,
   ...CHAT_EVALS,
   ...OUTBOUND_EVALS,
   ...PDF_SKILL_EVALS,

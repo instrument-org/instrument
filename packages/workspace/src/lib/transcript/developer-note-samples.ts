@@ -146,6 +146,17 @@ export const DATA_PART_SAMPLES = {
     told: {},
   },
   signedIn: { waitedFor: "image" },
+  messageSend: {
+    body: "Hi Dana,\n\nCould we move the walkthrough to Friday at 10?\n\nThanks,\nSam",
+    card: {
+      fence: 0,
+      messageId: "msg_01M0000000000000000000000R",
+      partId: "prt_01M0000000000000000000000R",
+    },
+    kind: "email",
+    subject: "Moving Thursday's walkthrough to Friday",
+    to: "Dana Whitfield <dana@whitfield.studio>",
+  },
   skillMentions: { names: ["launch"] },
   projectMentions: { projects: [{ id: "prj_reading", name: "Reading" }] },
   suggestions: { lines: ["Make it shorter", "Add a summary"], picked: 1 },

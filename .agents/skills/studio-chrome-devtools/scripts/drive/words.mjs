@@ -1451,8 +1451,10 @@ export function createWords(app, config = {}) {
     step(`shot ${file ?? ""}`.trim(), async () => {
       const out = file ? path.resolve(file) : path.join(PICTURES, `shot-${Date.now()}-${++pictureCount}.png`);
       mkdirSync(path.dirname(out), { recursive: true });
+      // Never `captureBeyondViewport`: it lays the window out again for the
+      // capture, and a page's frames inside a <webview> (the PDF viewer's
+      // document) come out stale or drawn out of place.
       const { data } = await cdp.send("Page.captureScreenshot", {
-        captureBeyondViewport: true,
         format: "png",
         fromSurface: true,
         ...(clip && {

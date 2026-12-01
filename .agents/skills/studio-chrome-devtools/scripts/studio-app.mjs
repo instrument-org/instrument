@@ -1212,8 +1212,10 @@ export async function assertRenderable(cdp) {
 export async function capture(cdp, file, { pad = 0, selector, text } = {}) {
   await assertRenderable(cdp);
 
+  // Never `captureBeyondViewport`: it lays the window out again for the
+  // capture, and a page's frames inside a <webview> (the PDF viewer's
+  // document) come out stale or drawn out of place.
   const parameters = {
-    captureBeyondViewport: true,
     format: "png",
     fromSurface: true,
   };

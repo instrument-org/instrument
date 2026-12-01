@@ -458,7 +458,7 @@ export default defineConfig(({ command }) => {
             command === "serve" ? [] : mainKeepsExternal,
         },
         lib: {
-          // `boot.ts` turns on the compile cache before it loads `index.ts`,
+          // `boot.ts` puts the first window up before it loads `index.ts`,
           // and is what `out/main/index.js` (package.json's `main`) runs.
           entry: {
             index: path.join(process.cwd(), "src/electron-main/boot.ts"),

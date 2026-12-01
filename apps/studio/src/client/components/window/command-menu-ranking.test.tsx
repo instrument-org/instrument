@@ -313,11 +313,11 @@ describe("sending feedback", () => {
     shell.chats = [];
     renderWithProviders(<MenuRows words="feedback" />);
 
-    await screen.findByRole("button", { name: "Send Feedback" });
+    await screen.findByRole("button", { name: "Send Feedback…" });
     expect(listed()).toMatchInlineSnapshot(`
       [
         "# Commands",
-        "Send Feedback",
+        "Send Feedback…",
         "Search the web for “feedback”",
       ]
     `);

@@ -254,6 +254,20 @@ describe("the command menu's actions for the tab in front", () => {
     `);
   });
 
+  it("offers feedback about the chat in place of the general row", async () => {
+    front.tab = CHAT_TAB;
+    renderWithProviders(<MenuRows words="feedback" />);
+
+    await screen.findByRole("button", { name: "Send Feedback… · This chat" });
+    expect(listed()).toMatchInlineSnapshot(`
+      [
+        "# Commands",
+        "Send Feedback… · This chat",
+        "Search the web for “feedback”",
+      ]
+    `);
+  });
+
   it("asks the chat's own head to rename it", async () => {
     front.tab = CHAT_TAB;
     const asked = vi.fn();

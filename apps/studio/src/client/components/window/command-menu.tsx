@@ -466,16 +466,22 @@ export function useCommandMenuRows({
           },
         ]
       : []),
-    {
-      icon: <MegaphoneSimpleIcon />,
-      id: "send-feedback",
-      label: "Send Feedback",
-      run: () => {
-        openReportDialog(
-          feedbackReport({ surface: "command-menu", tag: undefined }),
-        );
-      },
-    },
+    // Feedback about the chat in front names the chat, so that row stands
+    // in for this one while it is offered.
+    ...(front?.actions.some((action) => action.id === "feedback")
+      ? []
+      : [
+          {
+            icon: <MegaphoneSimpleIcon />,
+            id: "send-feedback",
+            label: "Send Feedback…",
+            run: () => {
+              openReportDialog(
+                feedbackReport({ surface: "command-menu", tag: undefined }),
+              );
+            },
+          },
+        ]),
     {
       icon: <BugIcon />,
       id: "report-bug",

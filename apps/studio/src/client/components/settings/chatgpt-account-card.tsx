@@ -20,8 +20,7 @@ import {
   useProviderSwitch,
 } from "@/client/components/settings/provider-switch";
 import { cn } from "@/client/lib/utils";
-import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
-import { CHATGPT_USAGE_URL } from "@/client/lib/plan-account-stop";
+import { useOpenChatGPTUsage } from "@/client/hooks/use-open-chatgpt-usage";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
 import { AIProviderConfigIdSchema, APP_NAME } from "@instrument-org/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -54,7 +53,7 @@ export function ChatGPTAccountCard() {
   const { data: status } = useQuery(
     rpcClient.chatgptAccount.live.status.experimental_liveOptions(),
   );
-  const openLink = useOpenExternalLink();
+  const openUsage = useOpenChatGPTUsage();
   const connect = usePlanConnect();
   const waitingIn = connect.waitingIn("chatgpt");
   // Which button opened the browser, while the flow is under way.
@@ -121,7 +120,7 @@ export function ChatGPTAccountCard() {
   const manageUsage = (
     <Button
       onClick={() => {
-        openLink(CHATGPT_USAGE_URL, { addReferral: false });
+        openUsage();
       }}
       variant="outline"
     >

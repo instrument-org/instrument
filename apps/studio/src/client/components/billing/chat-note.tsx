@@ -25,9 +25,8 @@ import {
 import { keptAtom } from "@/client/lib/kept-state";
 import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
 import { feedbackReport } from "@/client/lib/problem-reports";
-import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
+import { useOpenChatGPTUsage } from "@/client/hooks/use-open-chatgpt-usage";
 import {
-  CHATGPT_USAGE_URL,
   hasUsageReturned,
   lastPlanAccountStop,
   planAccountNoteText,
@@ -582,7 +581,7 @@ function PlanAccountNote({
   stop: PlanAccountStop;
 }) {
   const openSettings = useOpenSettings();
-  const openLink = useOpenExternalLink();
+  const openUsage = useOpenChatGPTUsage();
   const { line, title } = planAccountNoteText(stop, now);
   if (isReady) {
     return (
@@ -620,7 +619,7 @@ function PlanAccountNote({
           ) : stop.provider === "chatgpt-account" ? (
             <ReplyNoteButton
               onClick={() => {
-                openLink(CHATGPT_USAGE_URL, { addReferral: false });
+                openUsage();
               }}
             >
               Manage usage

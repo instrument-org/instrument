@@ -7,6 +7,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountSection } from "../settings/account-section";
+import { WindowContext, type WindowContextValue } from "../window/context";
 import { useChatNote } from "./chat-note";
 
 const OURS =
@@ -47,11 +48,13 @@ type Status = RPCOutput["billing"]["status"];
 const { mutation, openLink, openWebsite, platform, query, toastError } =
   vi.hoisted(() => {
     const answers: {
+      apps: unknown[];
       models: unknown[];
       offer: unknown;
       signedIn: boolean;
       status: unknown;
     } = {
+      apps: [],
       models: [],
       offer: null,
       signedIn: true,
@@ -88,6 +91,15 @@ vi.mock("@/client/lib/toast", async (importOriginal) => ({
 
 vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
+    apps: {
+      live: {
+        list: {
+          experimental_liveOptions: query("apps", () => ({
+            apps: platform.apps,
+          })),
+        },
+      },
+    },
     auth: {
       live: {
         hasToken: {
@@ -360,8 +372,10 @@ const onTrial = (percentUsed = 0): Status => ({
 });
 
 beforeEach(() => {
+  openLink.mockClear();
   openWebsite.mockClear();
   toastError.mockClear();
+  platform.apps = [];
   platform.models = [];
   platform.offer = OFFER;
   platform.signedIn = true;
@@ -729,6 +743,61 @@ describe("the chat's billing notice", () => {
         role: "assistant",
       },
     ] as unknown as SessionMessage.WithParts[];
+
+  const chatgptStop = () =>
+    [
+      {
+        id: "msg_refused",
+        metadata: {
+          aiGatewayModel: {
+            name: "GPT",
+            params: { provider: "chatgpt-account" },
+          },
+          createdAt: new Date(),
+          error: {
+            classification: "usage-limit",
+            kind: "api-call",
+            message: "Refused",
+            name: "AI_APICallError",
+            responseBody: JSON.stringify({
+              error: { resets_in_seconds: 3600 },
+            }),
+            statusCode: 429,
+            url: "https://chatgpt.com",
+          },
+          sessionId: "s",
+        },
+        parts: [],
+        role: "assistant",
+      },
+    ] as unknown as SessionMessage.WithParts[];
+
+  it("opens ChatGPT's usage page in a split where the ChatGPT app is connected", async () => {
+    platform.apps = [{ slug: "chatgpt", status: "connected" }];
+    const openPage = vi.fn(() => undefined);
+    renderWithProviders(
+      // Only openPage is read by the note.
+      <WindowContext.Provider
+        value={{ openPage } as unknown as WindowContextValue}
+      >
+        <ChatNoteHarness
+          isAgentRunning={false}
+          messages={chatgptStop()}
+          modelURI={CHATGPT}
+        />
+      </WindowContext.Provider>,
+    );
+
+    const manage = await screen.findByRole("button", { name: "Manage usage" });
+    // Long enough for the apps list the note reads the connection from.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    fireEvent.click(manage);
+    expect(openPage).toHaveBeenCalledWith(
+      "https://chatgpt.com/settings/usage",
+      { gesture: "split" },
+    );
+    expect(openLink).not.toHaveBeenCalled();
+  });
 
   it("offers ChatGPT's usage page and Try again before a ChatGPT plan's limit resets", async () => {
     const onContinue = vi.fn();

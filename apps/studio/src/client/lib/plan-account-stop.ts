@@ -8,9 +8,6 @@ import { z } from "zod";
 import { describeWhen } from "./billing";
 import { CONNECT_NAMES, connectNote, outOfUsageTitle } from "./connect-copy";
 
-/** ChatGPT's own page for a plan's usage, where more can be bought. */
-export const CHATGPT_USAGE_URL = "https://chatgpt.com/settings/usage";
-
 /** A plan the person brings from ChatGPT, Claude or Grok, signed in to its account. */
 export type PlanAccountProvider =
   | "chatgpt-account"

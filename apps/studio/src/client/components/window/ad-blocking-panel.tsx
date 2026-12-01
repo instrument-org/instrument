@@ -96,10 +96,8 @@ export function AdBlockingPanel({
       <div className="flex items-center justify-between gap-3 border-t px-4 py-2 text-xs text-muted-foreground">
         {site && !siteOn && blocking.on ? (
           <span>Blocking is on for other sites</span>
-        ) : blocking.listsUpdatedAt === null ? (
-          <span />
         ) : (
-          <ListsUpdated at={blocking.listsUpdatedAt} />
+          <span />
         )}
         <Button
           className="-mr-2"

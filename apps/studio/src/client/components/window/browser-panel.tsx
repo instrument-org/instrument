@@ -1116,11 +1116,10 @@ function CrashedPageNotice({ onReload }: { onReload: () => void }) {
       <WarningCircleIcon className="size-8 text-muted-foreground" />
       <div className="max-w-md space-y-1.5">
         <p className="text-base font-medium text-foreground">
-          This page crashed
+          This page keeps crashing
         </p>
         <p className="text-sm text-muted-foreground">
-          Something went wrong while showing it. Reloading usually brings it
-          back.
+          Try reloading it, or come back later.
         </p>
       </div>
       <Button onClick={onReload} size="sm" variant="outline">

@@ -26,10 +26,17 @@ const summary = base
   )
   .handler(() => browsingDataSummary());
 
+/**
+ * Clears what was asked, and with the site data marks every connected web
+ * app signed out, since its sign-in went with the cookies.
+ */
 const clear = base
   .input(z.object({ cache: z.boolean(), siteData: z.boolean() }))
   .handler(async ({ input }) => {
     await clearBrowsingData(input);
+    if (input.siteData) {
+      await signOutWebAppsOn(undefined);
+    }
   });
 
 /** The site a page is on and how many cookies the browser keeps for it, for the site card. */
@@ -54,9 +61,10 @@ const deleteSite = base
 
 /**
  * Marks signed out each connected web app whose site, sign-in page or
- * recorded sign-in cookies are on `site`.
+ * recorded sign-in cookies are on `deletedSite`, or every one when the data
+ * of all sites was cleared.
  */
-async function signOutWebAppsOn(deletedSite: string) {
+async function signOutWebAppsOn(deletedSite: string | undefined) {
   const { apps } = await listApps();
   for (const { manifest, slug } of apps) {
     if (manifest.type !== "web") {
@@ -84,7 +92,7 @@ async function signOutWebAppsOn(deletedSite: string) {
         registrableDomainOf(cookieSite.site),
       ),
     ]);
-    if (sites.has(deletedSite)) {
+    if (deletedSite === undefined || sites.has(deletedSite)) {
       await recordConnection(slug, {
         site: { at: Date.now(), by: "person", state: "signed-out" },
         status: "needs-sign-in",

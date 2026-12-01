@@ -156,11 +156,8 @@ export function CertificatePickerSheet({
         }}
       >
         <div className="space-y-1">
-          <p className="font-medium" id={`${ids}-title`}>
-            Select a certificate
-          </p>
-          <p className="text-sm break-words text-muted-foreground">
-            Select a certificate to identify yourself to {request.site}.
+          <p className="font-medium break-words" id={`${ids}-title`}>
+            Choose a certificate for {request.site}
           </p>
         </div>
         <RadioGroup
@@ -207,7 +204,7 @@ export function CertificatePickerSheet({
             Cancel
           </Button>
           <Button disabled={isPending || !picked} size="sm" type="submit">
-            OK
+            Continue
           </Button>
         </div>
       </form>
@@ -265,9 +262,7 @@ export function CertificateErrorNotice({
           <span className="font-medium text-foreground">{host}</span> to steal
           what you send it, like passwords, messages, or card numbers.
         </p>
-        <p className="font-mono text-xs text-muted-foreground">
-          NET::{error.replace(/^net::/, "")}
-        </p>
+        <p>{certificateProblemOf(error)}</p>
         <div className="flex flex-wrap items-center gap-2 pt-2">
           <Button onClick={onGoBack} size="sm">
             Go back
@@ -285,9 +280,9 @@ export function CertificateErrorNotice({
         </div>
         {advanced && (
           <div className="space-y-3 border-t pt-4 text-muted-foreground">
-            <p>
-              Instrument can’t confirm this is really {host}.{" "}
-              {certificateProblemOf(error)}
+            <p>Instrument can’t confirm this is really {host}.</p>
+            <p className="font-mono text-xs">
+              NET::{error.replace(/^net::/, "")}
             </p>
             <Button
               className="h-auto p-0 text-destructive"
@@ -299,6 +294,7 @@ export function CertificateErrorNotice({
             >
               Continue to {host} (unsafe)
             </Button>
+            <p>Continuing trusts this site’s certificate until you quit.</p>
             {data?.continued === false && <p>Reload the page and try again.</p>}
           </div>
         )}

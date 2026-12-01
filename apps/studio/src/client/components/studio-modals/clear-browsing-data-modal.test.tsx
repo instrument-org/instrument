@@ -65,7 +65,9 @@ describe("ClearBrowsingDataModal", () => {
     await open();
 
     expect(
-      screen.getByText("You’ll be signed out of most sites."),
+      screen.getByText(
+        "You’ll be signed out of most sites, including apps you connected by signing in.",
+      ),
     ).toBeTruthy();
     expect(screen.getByText(/^Clearing it frees up 11 MB,/)).toBeTruthy();
     expect(checkbox("Browsing history").getAttribute("aria-checked")).toBe(

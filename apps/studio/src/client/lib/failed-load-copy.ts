@@ -102,7 +102,7 @@ export function failedLoadCopy(failure: FailedLoad): FailedLoadCopy {
     heading: known?.heading ?? NOT_AVAILABLE,
     summary:
       known?.summary(host, failure.url) ??
-      `The page at ${failure.url} might be down right now, or it may have moved to a new address.`,
+      `The page at ${failure.url} might be down, or it may have moved.`,
   };
 }
 
@@ -144,7 +144,7 @@ function httpErrorCopy(status: number, host: string, url: string) {
     default: {
       return {
         heading: PAGE_NOT_WORKING,
-        summary: "If this keeps happening, contact the site’s owner.",
+        summary: "Try reloading, or come back later.",
       };
     }
   }

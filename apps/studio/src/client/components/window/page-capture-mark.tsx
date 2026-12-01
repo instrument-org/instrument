@@ -639,7 +639,7 @@ function CaptureAsk({
           }}
           size="sm"
         >
-          Allow while visiting
+          Always allow
         </Button>
         <Button
           onClick={() => {

@@ -79,9 +79,9 @@ export function historyDetail({
 
 export function cookiesDetail(cookieSites: string[]): string {
   if (cookieSites.length === 0) {
-    return "No sites have saved any yet.";
+    return "No sites have saved cookies yet.";
   }
-  return "You’ll be signed out of most sites.";
+  return "You’ll be signed out of most sites, including apps you connected by signing in.";
 }
 
 /** "12 MB", "1.4 GB", or "less than 1 MB". */

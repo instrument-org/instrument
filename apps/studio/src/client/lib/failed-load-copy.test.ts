@@ -67,12 +67,12 @@ describe("failedLoadCopy", () => {
     [
       -21,
       "ERR_NETWORK_CHANGED",
-      "This site can’t be reached | The page at https://shop.example.com/cart might be down right now, or it may have moved to a new address. | ERR_NETWORK_CHANGED",
+      "This site can’t be reached | The page at https://shop.example.com/cart might be down, or it may have moved. | ERR_NETWORK_CHANGED",
     ],
     [
       -999,
       "",
-      "This site can’t be reached | The page at https://shop.example.com/cart might be down right now, or it may have moved to a new address. | Error -999",
+      "This site can’t be reached | The page at https://shop.example.com/cart might be down, or it may have moved. | Error -999",
     ],
   ])("%i %s", (errorCode, errorDescription, expected) => {
     expect(said(failedLoadCopy({ errorCode, errorDescription, url }))).toBe(
@@ -117,7 +117,7 @@ describe("failedLoadCopy", () => {
     ],
     [
       418,
-      "This page isn’t working | If this keeps happening, contact the site’s owner. | HTTP ERROR 418",
+      "This page isn’t working | Try reloading, or come back later. | HTTP ERROR 418",
     ],
   ])("HTTP %i with nothing in it", (httpStatus, expected) => {
     expect(said(failedLoadCopy({ httpStatus, url }))).toBe(expected);

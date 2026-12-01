@@ -222,8 +222,8 @@ export function SiteInfo({
             <>
               <SubpageHead onBack={back} title="Connection is secure" />
               <p className="px-4 pb-3 text-muted-foreground">
-                Your information (for example, passwords or credit card numbers)
-                is private when it is sent to this site.
+                Passwords, card numbers and anything else you send this site are
+                encrypted.
               </p>
               <div className="px-1.5 pb-1.5">
                 <Row
@@ -482,13 +482,17 @@ function ConnectionWarning({
       )}
       <div className="min-w-0">
         <p className="font-medium">
-          Your connection to this site is not secure
-        </p>
-        <p className="mt-1 text-[13px] text-muted-foreground">
           {connection === "certificate"
-            ? "You chose to continue even though this site’s certificate isn’t valid, so someone could be pretending to be it."
-            : "You should not enter any sensitive information on this site (for example, passwords or credit cards), because it could be stolen by attackers."}
+            ? "Your connection to this site is not secure"
+            : "Connection isn’t secure"}
         </p>
+        {connection !== "local" && (
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            {connection === "certificate"
+              ? "You chose to continue even though this site’s certificate isn’t valid, so someone could be pretending to be it."
+              : "Others on your network could see what you type here, so don’t enter passwords or card numbers."}
+          </p>
+        )}
         {connection === "certificate" && (
           <Button
             className="mt-2.5"

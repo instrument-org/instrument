@@ -2,7 +2,6 @@ import { sidebarProjectAtom } from "@/client/atoms/tab-groups";
 import { NEW_TAB_HREF, type WindowTab } from "@/client/atoms/window";
 import { draftsAtom, draftsLoadedAtom } from "@/client/drafts/store";
 import { keptInOtherWindows } from "@/client/lib/kept-state";
-import { leaveField } from "@/client/lib/keyboard-home";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
 import { rpcClient } from "@/client/rpc/client";
@@ -42,7 +41,6 @@ import {
   draftOfTab,
   groupLayoutOf,
   groupsOfOneTab,
-  isBlankNewTab,
   isNewChatTab,
   selectedTabIn,
   sideIndexOf,
@@ -362,12 +360,6 @@ export function upkeptList(
     return isPinned;
   });
   return { kept, opening };
-}
-
-/** Whether a group is one new tab and nothing else: nothing written in it, and nowhere to go back to. */
-function isEmptyGroup(state: WindowTabs, group: string): boolean {
-  const [only, ...others] = tabsIn(state, group);
-  return only !== undefined && others.length === 0 && isBlankNewTab(only);
 }
 
 /**
@@ -812,42 +804,22 @@ export function useTabGroupActions() {
   };
 
   /**
-   * New, as the person asks for it: the empty group this window already
-   * has in the project the sidebar stands in comes up, its box with the
-   * keyboard, and a group is made only when there is none, so the window
-   * never has two of them. Asked over an empty new chat, where nothing on
-   * screen would change, the composer that comes up glints.
+   * New, as the person asks for it: a group made at the top of the list,
+   * up with its box's keyboard, as a new tab always is. Asked over an empty
+   * new chat, the composer that comes up glints.
    */
   const openNew = () => {
-    const state = store.get(windowTabsAtom);
-    const project = store.get(sidebarProjectAtom);
-    const empty = (store.get(windowTabGroupsAtom) ?? []).find(
-      (group) =>
-        isEmptyGroup(state, group) &&
-        state.groups?.[group]?.project === project,
+    const asked = askNew(
+      emptyNewChatUp(store.get(windowTabsAtom), groupUp())?.id,
+      {
+        opensTab: true,
+      },
     );
-    const over = emptyNewChatUp(state, groupUp())?.id;
-    if (empty === undefined) {
-      const asked = askNew(over, { opensTab: true });
-      const group = make({ returns: "once" });
-      const tab = selectedTabIn(store.get(windowTabsAtom), group)?.id;
-      asked.made(tab);
-      if (asked.glints) {
-        glint(tab);
-      }
-    } else if (empty === groupUp()) {
-      const asked = askNew(over, { opensTab: false });
-      asked.made(undefined);
-      // The keyboard may be elsewhere on the group, on a row under its box,
-      // where the home would leave it.
-      leaveField(document.activeElement);
-      if (asked.glints) {
-        glint(over);
-      }
-    } else {
-      askNew(undefined, { opensTab: false }).made(undefined);
-      setReturn(empty, "once");
-      appTabs.navigate(groupHref(empty));
+    const group = make({ returns: "once" });
+    const tab = selectedTabIn(store.get(windowTabsAtom), group)?.id;
+    asked.made(tab);
+    if (asked.glints) {
+      glint(tab);
     }
   };
 

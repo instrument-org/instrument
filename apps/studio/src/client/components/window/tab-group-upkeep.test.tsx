@@ -174,58 +174,24 @@ describe("the window's tab at a link address", () => {
 });
 
 describe("New", () => {
-  it("comes back to the empty group the window has rather than making a second", () => {
-    const { actions, history, store } = windowWithGroup();
-    act(() => {
-      history.replace(groupHref(GROUP));
-    });
-    let other = "";
-    act(() => {
-      other = actions().make({ href: "/files?path=/a" });
-    });
-    expect(history.location.href).toBe(groupHref(other));
-    act(() => {
-      actions().openNew();
-    });
-    expect(history.location.href).toBe(groupHref(GROUP));
-    expect(store.get(windowTabGroupsAtom)).toEqual([other, GROUP]);
-  });
-
-  it("takes the keyboard off a row of the empty group already up, for its box", () => {
-    const { actions, history, store } = windowWithGroup();
-    act(() => {
-      history.replace(groupHref(GROUP));
-      store.set(appTabsAtom, {
-        recentlyClosed: [],
-        selectedId: WINDOW_TAB,
-        tabs: [{ id: WINDOW_TAB, pathname: groupHref(GROUP) }],
-      });
-    });
-    const row = document.createElement("button");
-    document.body.append(row);
-    onTestFinished(() => {
-      row.remove();
-    });
-    row.focus();
-    expect(document.activeElement).toBe(row);
-    act(() => {
-      actions().openNew();
-    });
-    expect(history.location.href).toBe(groupHref(GROUP));
-    expect(document.activeElement).toBe(document.body);
-  });
-
-  it("makes a group where none is empty", () => {
+  it.each([
+    ["from another group", "/files?path=/a"],
+    ["over an empty group", undefined],
+  ])("makes a group at the top of the list %s", (_case, href) => {
     const { actions, history, store } = windowWithGroup();
     act(() => {
       history.replace(groupHref(GROUP));
     });
     act(() => {
-      store.set(windowTabGroupsAtom, []);
+      actions().make(href === undefined ? {} : { href });
+    });
+    const before = store.get(windowTabGroupsAtom) ?? [];
+    act(() => {
       actions().openNew();
     });
-    const [made] = store.get(windowTabGroupsAtom) ?? [];
-    expect(made).not.toBe(GROUP);
+    const [made, ...rest] = store.get(windowTabGroupsAtom) ?? [];
+    expect(before).not.toContain(made);
+    expect(rest).toEqual(before);
     expect(history.location.href).toBe(groupHref(made ?? ""));
   });
 });

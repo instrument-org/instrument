@@ -30,6 +30,7 @@ const state: WindowTabs = {
   ],
 };
 const made = {
+  hostedPageOwner: (id: string) => (id === "file-page" ? "b1" : undefined),
   newTabId: "new-tab",
   personUsed: () => false,
 };
@@ -103,10 +104,23 @@ describe("an agent's close as main makes it", () => {
     ).toEqual({ error: "no tab group group:gone is open." });
   });
 
-  it("leaves a tab it keeps in no shared group to the window", () => {
+  it("answers a tab no group has as no open tab", () => {
     expect(
       agentTabClose(state, { action: { kind: "close", tabId: "other" } }, made),
-    ).toBeUndefined();
+    ).toEqual({ error: "no tab other is open." });
+  });
+
+  it("closes the tab a page is drawn inside, by the page's id", () => {
+    expect(
+      agentTabClose(
+        state,
+        { action: { kind: "close", tabId: "file-page" } },
+        made,
+      ),
+    ).toMatchObject({
+      answer: { tabId: "b1" },
+      commands: [{ args: ["group:b"], op: "dropGroup" }],
+    });
   });
 });
 

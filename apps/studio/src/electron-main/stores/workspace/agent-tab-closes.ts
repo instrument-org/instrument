@@ -25,17 +25,21 @@ import { type WindowTabRequest } from "@instrument-org/workspace/electron";
  * agent is answered. A group's last tab closes the group, unless
  * the group is pinned, which gets a new tab first. What goes on the closed
  * list is what the person had: anything but an agent's own tab the person
- * never used (`agentCloseKeeps`), and a pinned group whole. Undefined for an
- * ask this does not answer, and for a tab main keeps in no shared group (a
- * window's own, a page drawn in a file's tab), which a window answers.
+ * never used (`agentCloseKeeps`), and a pinned group whole. A page drawn
+ * inside a tab (a file's page) names that tab, as it does when shown, so its
+ * close is the tab's; any other id main does not keep is no open tab.
+ * Undefined for an ask this does not answer.
  */
 export function agentTabClose(
   state: WindowTabs,
   { action }: Pick<WindowTabRequest, "action">,
   {
+    hostedPageOwner,
     newTabId,
     personUsed,
   }: {
+    /** The tab a page drawn inside a tab is drawn for, by the page's id. */
+    hostedPageOwner: (tabId: string) => string | undefined;
     /** The id a pinned group's new tab takes. */
     newTabId: string;
     /** Whether the person has used a tab's page. */
@@ -69,11 +73,14 @@ export function agentTabClose(
   if (action.kind !== "close") {
     return undefined;
   }
+  const named = (id: string) =>
+    state.tabs.find((each) => agentIdOf(each) === id) ??
+    state.tabs.find((each) => each.id === id);
+  const owner = hostedPageOwner(action.tabId);
   const tab =
-    state.tabs.find((each) => agentIdOf(each) === action.tabId) ??
-    state.tabs.find((each) => each.id === action.tabId);
+    named(action.tabId) ?? (owner === undefined ? undefined : named(owner));
   if (tab === undefined) {
-    return undefined;
+    return { error: `no tab ${action.tabId} is open.` };
   }
   const answer = { tabId: agentIdOf(tab) };
   const { group } = tab;

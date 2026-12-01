@@ -134,7 +134,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### R. An agent closing a tab main does not keep is told the window does not answer
 
-- Status: open
+- Status: fixed
 - Severity: S3
 - Where: [agent-tab-closes.ts:74](/apps/studio/src/electron-main/stores/workspace/agent-tab-closes.ts#L74)
 - What: an unknown id or a tab in a `site:` or hosted group goes to the window, which refuses `close` since `3f0e7c2fe`, so the agent hears "the window does not answer that." instead of "no tab X is open.", and cannot close those tabs at all.

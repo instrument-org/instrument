@@ -456,6 +456,7 @@ async function play(steps: readonly Step[]) {
                 },
         },
         {
+          hostedPageOwner: () => undefined,
           newTabId: fresh(),
           personUsed: () => false,
         },
@@ -1749,7 +1750,11 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
         const close = agentTabClose(
           state,
           { action },
-          { newTabId: fresh("pinned-new-"), personUsed: () => false },
+          {
+            hostedPageOwner: () => undefined,
+            newTabId: fresh("pinned-new-"),
+            personUsed: () => false,
+          },
         );
         if (close === undefined || "error" in close) {
           return undefined;

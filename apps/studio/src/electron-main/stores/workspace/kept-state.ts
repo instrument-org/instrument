@@ -15,11 +15,13 @@ import type { TabsModel } from "@/shared/tabs";
 import {
   APP_TABS_KEY,
   type ClosedChange,
+  isHostedPageKey,
   isKeptFile,
   KEPT_STATE_CHANNEL,
   type KeptFile,
   keptTabGroupsOf,
   type KeptSnapshot,
+  ownerOfHostGroup,
   SHARED_KEPT_FILES,
   type TabsChanged,
   TAB_GROUPS_KEY,
@@ -772,6 +774,26 @@ export function keptGroupedTabs() {
       side.tabs.map((tab) => ({ ...tab, group })),
     );
   });
+}
+
+/**
+ * The tab a page drawn inside a window's surface is drawn for, such as a
+ * file's tab for its page (`ownerOfHostGroup`), by the page's tab id, as
+ * every window keeps its own; undefined for any other id.
+ */
+export function hostedPageOwner(tabId: string): string | undefined {
+  const prefix = `${WINDOW_TABS_KEY}/`;
+  for (const { keys } of everyKeptTabs()) {
+    for (const [key, value] of Object.entries(keys)) {
+      const sides = isHostedPageKey(key)
+        ? KeptTabGroupSchema.safeParse(value).data?.sides
+        : undefined;
+      if (sides?.some((side) => side.tabs.some((tab) => tab.id === tabId))) {
+        return ownerOfHostGroup(key.slice(prefix.length));
+      }
+    }
+  }
+  return undefined;
 }
 
 /** The tab group a tab is the only tab of, by the tab's strip key; undefined for a tab with others beside it. */

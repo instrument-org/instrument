@@ -27,6 +27,7 @@ import {
   agentTabClose,
 } from "@/electron-main/stores/workspace/agent-tab-closes";
 import {
+  hostedPageOwner,
   isGroupInClosedWindow,
   isGroupWaitingForWindow,
   keptTabsOf,
@@ -327,6 +328,7 @@ function reopenForAgent(entry: string) {
 function closeForAgent(request: Omit<WindowTabRequest, "requestId">) {
   const state = keptGroups();
   const close = agentTabClose(state, request, {
+    hostedPageOwner,
     newTabId: StoreId.newTabId(),
     personUsed: (tabId) => {
       const target = parseBrowserTargetId(tabId);

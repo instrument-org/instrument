@@ -3,7 +3,7 @@ import {
   type MenuItemConstructorOptions,
   type WebContents,
 } from "electron";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { attachGuestInteractions } from "./guest-interactions";
 
@@ -13,7 +13,9 @@ const { buildFromTemplate } = vi.hoisted(() => ({
   })),
 }));
 
+const { WINDOW } = vi.hoisted(() => ({ WINDOW: { id: "window" } }));
 vi.mock("electron", () => ({
+  BrowserWindow: { fromWebContents: () => WINDOW },
   clipboard: { writeText: vi.fn() },
   Menu: { buildFromTemplate },
 }));
@@ -21,8 +23,25 @@ vi.mock("@/electron-main/lib/open-external", () => ({
   openExternal: vi.fn(),
 }));
 vi.mock("@/electron-main/stores/workspace/preferences", () => ({
+  getWorkspacePreferences: () => ({ get: () => "duckduckgo" }),
   isDeveloperMode: () => false,
 }));
+const { savePageWithDialog } = vi.hoisted(() => ({
+  savePageWithDialog: vi.fn(),
+}));
+vi.mock("./save-page", () => ({ savePageWithDialog }));
+
+const PLATFORM = process.platform;
+function setPlatform(value: NodeJS.Platform) {
+  Object.defineProperty(process, "platform", { configurable: true, value });
+}
+// Look Up is the Mac's alone; every other row reads the same everywhere.
+beforeEach(() => {
+  setPlatform("linux");
+});
+afterEach(() => {
+  setPlatform(PLATFORM);
+});
 const { downloadFromPage, saveAsFromPage } = vi.hoisted(() => ({
   downloadFromPage: vi.fn(),
   saveAsFromPage: vi.fn(),
@@ -33,7 +52,11 @@ const CAT = "https://example.com/cat.jpg";
 
 // Electron's event payloads are far wider than the handful of fields the menu
 // reads, so the doubles carry those fields and are shaped on the way in.
-function buildMenu(linkURL: string, params: Record<string, unknown> = {}) {
+function buildMenu(
+  linkURL: string,
+  params: Record<string, unknown> = {},
+  { inPopup = false } = {},
+) {
   const handlers = new Map<string, (event: unknown, params: unknown) => void>();
   const loadURL = vi.fn(() => Promise.resolve());
   const bookmark = vi.fn();
@@ -44,8 +67,11 @@ function buildMenu(linkURL: string, params: Record<string, unknown> = {}) {
   const copyImageAt = vi.fn();
   const replaceMisspelling = vi.fn();
   const addWordToSpellCheckerDictionary = vi.fn();
+  const print = vi.fn();
+  const showDefinitionForSelection = vi.fn();
   const guest = {
     copyImageAt,
+    hostWebContents: {},
     executeJavaScript: vi.fn(() => Promise.resolve()),
     loadURL,
     navigationHistory: {
@@ -56,18 +82,19 @@ function buildMenu(linkURL: string, params: Record<string, unknown> = {}) {
     on: (event: string, handler: (event: unknown, params: unknown) => void) => {
       handlers.set(event, handler);
     },
+    print,
     reload: vi.fn(),
     replaceMisspelling,
     session: { addWordToSpellCheckerDictionary },
+    showDefinitionForSelection,
   } as unknown as WebContents;
 
-  attachGuestInteractions(guest, {
-    bookmark,
-    mayOpen: () => true,
-    openApp,
-    openIn,
-    step,
-  });
+  attachGuestInteractions(
+    guest,
+    inPopup
+      ? { mayOpen: () => true, step }
+      : { bookmark, mayOpen: () => true, openApp, openIn, step },
+  );
   handlers.get("context-menu")?.(null, {
     dictionarySuggestions: [],
     editFlags: { canCopy: true, canCut: false, canPaste: false },
@@ -76,6 +103,7 @@ function buildMenu(linkURL: string, params: Record<string, unknown> = {}) {
     linkText: "",
     linkURL,
     mediaType: "none",
+    pageURL: "https://example.com/post",
     misspelledWord: "",
     selectionText: "",
     srcURL: "",
@@ -105,8 +133,10 @@ function buildMenu(linkURL: string, params: Record<string, unknown> = {}) {
         : `${item.label ?? ""}${item.enabled === false ? " (disabled)" : ""}`,
     ),
     loadURL,
+    print,
     replaceMisspelling,
     bookmark,
+    showDefinitionForSelection,
     openApp,
     openIn,
     openLink: items.find((item) => item.label === "Open Link"),
@@ -277,11 +307,123 @@ describe("the guest context menu", () => {
         [
           "Cut (disabled)",
           "Copy",
+          "Copy Link to Highlight",
+          "Search DuckDuckGo for “a cat”",
           "Paste (disabled)",
           "---",
           "Select All",
         ]
       `);
+  });
+
+  it("reads as Chrome's over the page itself", () => {
+    expect(buildMenu("").lines).toMatchInlineSnapshot(`
+      [
+        "Back",
+        "Forward (disabled)",
+        "Reload",
+        "---",
+        "Save As…",
+        "Print…",
+        "---",
+        "View Page Source",
+      ]
+    `);
+  });
+
+  it("saves, prints and opens the page's source in a tab", () => {
+    const { click, openIn, print } = buildMenu("");
+
+    click("Save As…");
+    click("Print…");
+    click("View Page Source");
+
+    expect(savePageWithDialog).toHaveBeenCalledWith(expect.anything(), WINDOW);
+    expect(print).toHaveBeenCalled();
+    expect(openIn).toHaveBeenCalledWith(
+      "view-source:https://example.com/post",
+      "tab",
+    );
+  });
+
+  it("offers no source of a file's page", () => {
+    expect(
+      buildMenu("", { pageURL: "file:///tmp/a.html" }).labels,
+    ).not.toContain("View Page Source");
+  });
+
+  it("keeps a popup window's menu to the page's own steps", () => {
+    expect(buildMenu("", {}, { inPopup: true }).lines).toMatchInlineSnapshot(`
+      [
+        "Back",
+        "Forward (disabled)",
+        "Reload",
+      ]
+    `);
+  });
+
+  it("searches the chosen engine for the selection in a tab", () => {
+    const { click, labels, openIn } = buildMenu("", {
+      selectionText: "  the   cat\nsat ",
+    });
+
+    expect(labels).toContain("Search DuckDuckGo for “the cat sat”");
+    click("Search DuckDuckGo for “the cat sat”");
+    expect(openIn).toHaveBeenCalledWith(
+      "https://duckduckgo.com/?q=the%20%20%20cat%0Asat",
+      "tab",
+    );
+  });
+
+  it("cuts a long selection short in the rows that quote it", () => {
+    setPlatform("darwin");
+    const { lines } = buildMenu("", { selectionText: "word ".repeat(20) });
+
+    expect(lines.slice(0, 2)).toMatchInlineSnapshot(`
+      [
+        "Look Up “word word word word word word word word word word…”",
+        "---",
+      ]
+    `);
+  });
+
+  it("looks up the selection on a Mac", () => {
+    setPlatform("darwin");
+    const { click, showDefinitionForSelection } = buildMenu("", {
+      selectionText: "cat",
+    });
+
+    click("Look Up “cat”");
+    expect(showDefinitionForSelection).toHaveBeenCalled();
+  });
+
+  it("reads as a browser's in a field", () => {
+    expect(
+      buildMenu("", {
+        editFlags: {
+          canCopy: true,
+          canCut: true,
+          canPaste: true,
+          canRedo: false,
+          canUndo: true,
+        },
+        isEditable: true,
+        selectionText: "cat",
+      }).lines,
+    ).toMatchInlineSnapshot(`
+      [
+        "Undo",
+        "Redo (disabled)",
+        "---",
+        "Cut",
+        "Copy",
+        "Search DuckDuckGo for “cat”",
+        "Paste",
+        "Paste and Match Style",
+        "---",
+        "Select All",
+      ]
+    `);
   });
 
   it("copies a link to the text selected on a web page", () => {
@@ -373,9 +515,13 @@ describe("the guest context menu", () => {
         "---",
         "Add to Dictionary",
         "---",
+        "Undo",
+        "Redo",
+        "---",
         "Cut",
         "Copy",
         "Paste",
+        "Paste and Match Style",
         "---",
         "Select All",
       ]

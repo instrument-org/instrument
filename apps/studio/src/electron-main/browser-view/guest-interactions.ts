@@ -1,12 +1,17 @@
-import { isDeveloperMode } from "@/electron-main/stores/workspace/preferences";
+import {
+  getWorkspacePreferences,
+  isDeveloperMode,
+} from "@/electron-main/stores/workspace/preferences";
 import {
   copiedLinkOf,
   type LinkMenuRowId,
   linkKindOf,
   linkMenuRows,
 } from "@/shared/link-menu";
+import { SEARCH_ENGINES } from "@/shared/search-engines";
 import { linkToHighlight } from "@/shared/text-fragment";
 import {
+  BrowserWindow,
   clipboard,
   type ContextMenuParams,
   Menu,
@@ -16,6 +21,7 @@ import {
 import { noop } from "radashi";
 
 import { downloadFromPage, saveAsFromPage } from "./downloads";
+import { savePageWithDialog } from "./save-page";
 import { isFileUrl, isHttpUrl, pageAddressOfLink } from "./window-open-policy";
 
 /**
@@ -63,11 +69,14 @@ function contextMenuTemplate(
   const { editFlags } = params;
   const media = mediaItems(guest, params, places);
   const hasText = params.isEditable || params.selectionText !== "";
-  const items: MenuItemConstructorOptions[] = [...spellingItems(guest, params)];
+  const items: MenuItemConstructorOptions[] = [
+    ...spellingItems(guest, params),
+    ...lookUpItems(guest, params),
+  ];
 
   // Back, Forward and Reload are about the page, so they are offered over
   // the page itself and not over a link, a picture or text, as a browser
-  // offers them.
+  // offers them, with what Chrome has under them for a tab's page.
   if (!params.linkURL && media.length === 0 && !hasText) {
     items.push(
       {
@@ -90,6 +99,7 @@ function contextMenuTemplate(
         },
         label: "Reload",
       },
+      ...tabPageItems(guest, params, places),
     );
   }
 
@@ -100,11 +110,28 @@ function contextMenuTemplate(
   items.push(...media);
 
   if (hasText) {
+    if (params.isEditable) {
+      items.push(
+        { enabled: editFlags.canUndo, label: "Undo", role: "undo" },
+        { enabled: editFlags.canRedo, label: "Redo", role: "redo" },
+        { type: "separator" },
+      );
+    }
     items.push(
       { enabled: editFlags.canCut, label: "Cut", role: "cut" },
       { enabled: editFlags.canCopy, label: "Copy", role: "copy" },
       ...highlightLinkItems(params),
+      ...searchItems(params, places),
       { enabled: editFlags.canPaste, label: "Paste", role: "paste" },
+      ...(params.isEditable
+        ? [
+            {
+              enabled: editFlags.canPaste,
+              label: "Paste and Match Style",
+              role: "pasteAndMatchStyle" as const,
+            },
+          ]
+        : []),
       { type: "separator" },
       { label: "Select All", role: "selectAll" },
     );
@@ -123,6 +150,108 @@ function contextMenuTemplate(
   }
 
   return items;
+}
+
+/**
+ * Save As…, Print… and View Page Source under Reload, as Chrome has them over
+ * a page. Only in a tab, as a window a page opened keeps its menu to the
+ * page's own steps and has no tab for the source to open in. The source of a
+ * file is not offered, as a typed `view-source:` address is not
+ * (`typedAddress`).
+ */
+function tabPageItems(
+  guest: WebContents,
+  { pageURL }: ContextMenuParams,
+  { openIn }: GuestLinkPlaces,
+): MenuItemConstructorOptions[] {
+  if (openIn === undefined) {
+    return [];
+  }
+  return [
+    { type: "separator" },
+    {
+      click: () => {
+        const host = guest.hostWebContents;
+        void savePageWithDialog(
+          guest,
+          host ? BrowserWindow.fromWebContents(host) : null,
+        );
+      },
+      label: "Save As…",
+    },
+    {
+      click: () => {
+        guest.print();
+      },
+      label: "Print…",
+    },
+    ...(isHttpUrl(pageURL)
+      ? [
+          { type: "separator" as const },
+          {
+            click: () => {
+              openIn(`view-source:${pageURL}`, "tab");
+            },
+            label: "View Page Source",
+          },
+        ]
+      : []),
+  ];
+}
+
+/** The longest selection a row quotes, as Chrome cuts it. */
+const QUOTED_SELECTION_LENGTH = 50;
+
+/** Selected text as a row quotes it: on one line, cut short with an ellipsis. */
+function quotedSelection(text: string) {
+  const line = text.replaceAll(/\s+/g, " ").trim();
+  return line.length > QUOTED_SELECTION_LENGTH
+    ? `${line.slice(0, QUOTED_SELECTION_LENGTH).trimEnd()}…`
+    : line;
+}
+
+/** Look Up “…” at the top of the menu over selected text on a Mac, as every Mac app has it. */
+function lookUpItems(
+  guest: WebContents,
+  { selectionText }: ContextMenuParams,
+): MenuItemConstructorOptions[] {
+  const quoted = quotedSelection(selectionText);
+  if (process.platform !== "darwin" || quoted === "") {
+    return [];
+  }
+  return [
+    {
+      click: () => {
+        guest.showDefinitionForSelection();
+      },
+      label: `Look Up “${quoted}”`,
+    },
+    { type: "separator" },
+  ];
+}
+
+/**
+ * Search <engine> for “…” over selected text, Chrome's row, with the engine
+ * the person chose, in a tab after the page's. Not over a misspelled word,
+ * whose fixes are at the top, as Chrome leaves it out there.
+ */
+function searchItems(
+  { misspelledWord, selectionText }: ContextMenuParams,
+  { openIn }: GuestLinkPlaces,
+): MenuItemConstructorOptions[] {
+  const words = selectionText.trim();
+  if (openIn === undefined || words === "" || misspelledWord) {
+    return [];
+  }
+  const engine = SEARCH_ENGINES[getWorkspacePreferences().get("searchEngine")];
+  return [
+    {
+      click: () => {
+        openIn(engine.results + encodeURIComponent(words), "tab");
+      },
+      label: `Search ${engine.name} for “${quotedSelection(words)}”`,
+    },
+  ];
 }
 
 /**

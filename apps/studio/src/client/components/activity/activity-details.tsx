@@ -35,7 +35,7 @@ import { displayLocale } from "@/client/lib/display-locale";
 import { type OpenTarget } from "@/client/lib/open-target";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { commandKeyHeld, osConventions } from "@/client/lib/utils";
-import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
+import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { XIcon } from "@phosphor-icons/react/X";
 import { type ReactNode, useState } from "react";
@@ -158,7 +158,7 @@ export function ActivityDetails({
             size="sm"
             variant="ghost"
           >
-            <ArrowLeftIcon />
+            <CaretLeftIcon />
             Back
           </Button>
         )}

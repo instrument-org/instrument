@@ -56,7 +56,7 @@ import grok from "@lobehub/icons-static-svg/icons/grok.svg?raw";
 import openai from "@lobehub/icons-static-svg/icons/openai.svg?raw";
 import opencode from "@lobehub/icons-static-svg/icons/opencode.svg?raw";
 import { type ChatId, type Memory } from "@instrument-org/workspace/client";
-import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
+import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { ClipboardTextIcon } from "@phosphor-icons/react/ClipboardText";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
@@ -169,7 +169,7 @@ export function MemorySection() {
           }}
           type="button"
         >
-          <ArrowLeftIcon className="size-4" />
+          <CaretLeftIcon className="size-4" />
           Memory
         </button>
         <ImportPage />

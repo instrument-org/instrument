@@ -1,18 +1,47 @@
 import { NO_CHAT_TAB } from "@/client/components/window/agent-opens";
 import {
+  closedTabsOf,
+  MAX_RECENTLY_CLOSED,
+} from "@/client/components/window/closed-entry";
+import {
+  keptOf as keptOfClosing,
+  reopeningOf,
+  withGroupClosed,
+  withSideClosed,
+  withTabClosed,
+} from "@/client/components/window/closed-tabs";
+import {
   joinTabGroups,
   splitTabGroups,
 } from "@/client/components/window/tab-members";
-import { type WindowTabs } from "@/client/components/window/tab-model";
-import { type TabCommand } from "@/client/components/window/tab-ops";
 import {
+  groupLayoutOf,
+  reopenedTab,
+  sideIndexOf,
+  tabsIn,
+  type WindowTabs,
+} from "@/client/components/window/tab-model";
+import { type TabCommand } from "@/client/components/window/tab-ops";
+import { groupHref } from "@/client/components/window/window-href";
+import { forgetClosed, setTabPathname } from "@/client/lib/tabs-model";
+import {
+  APP_TABS_KEY,
+  KEPT_STATE_CHANNEL,
+  type KeptFile,
+  type KeptSnapshot,
+  keptTabGroupsOf,
+  TAB_GROUPS_KEY,
   type TabsAsk,
   type TabsChanged,
   WINDOW_KEPT_FILE,
   WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
+import { type TabId, type TabsModel } from "@/shared/tabs";
 import fc from "fast-check";
 import { createStore } from "jotai";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
@@ -26,8 +55,13 @@ import {
   chatGroupGiven,
   groupsWorkedIn,
 } from "./agent-page-opens";
-import { agentTabClose } from "./agent-tab-closes";
-import { changesOfAsk, tabMembersIn } from "./tab-service";
+import { agentCloseOnList, agentTabClose } from "./agent-tab-closes";
+import { type ClosedEntry, closedListOf } from "./closed-list";
+import { changesOfAsk, outcomeOfAsk, tabMembersIn } from "./tab-service";
+
+// A window's modules load again for each page, and the RPC client would
+// open a channel each time, holding every copy; nothing here calls it.
+vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
 
 /**
  * Two windows and an agent changing the tabs at once, every message on its
@@ -668,5 +702,1329 @@ it.each([
 
     // A chat whose tab the person closed, in no group, still opens nothing.
     expect(openFor(CHAT_WITH_NO_TAB)).toEqual({ error: NO_CHAT_TAB });
+  },
+);
+
+/**
+ * The closed list across windows, main and an agent. Main here is the real
+ * `kept-state.ts` (its IPC handlers, `putOnClosedList`, the closes waiting
+ * in `closes-waiting.v1`, the merge of a window's write in `closed-list.ts`)
+ * with Electron faked: `ipcMain` hands the test its handlers and
+ * `BrowserWindow` lists the open windows, whose `send` queues what main
+ * tells each one. A window's changes to the tabs are applied as
+ * `applyTabAsk` in `serve-tab-asks.ts` applies them, less the guests. Each
+ * window is its own `window-tabs.ts`, `app-tabs.ts` and `open-groups.ts`
+ * over its own `client/lib/kept-state.ts`, and a person's close, side
+ * close, group close and reopen compose them as `app-window.tsx` does
+ * (`requestClose`, `closeSideOf`, `closeGroups`, `reopenClosed`). Reopen
+ * Closed Tab across windows is `reopenTab` in `app-window.tsx` over
+ * `reopenClosedAppWindow` in `windows/app-window.ts`, followed here, since
+ * that module needs the whole app. One queue each way per window, as
+ * Electron keeps one page's messages in order.
+ *
+ * `CLOSED_LIST_SEQUENCES` gives the number of sequences in place of the
+ * default, and `CLOSED_LIST_SEQUENCES_SEED` picks other ones. Run long after
+ * a change to the closed list, closes or reopening:
+ *
+ *   CLOSED_LIST_SEQUENCES=5000 pnpm --filter @instrument-org/studio exec vitest run src/electron-main/stores/workspace/tab-mirrors.test.tsx -t "closed list"
+ *
+ * The three sequences below `KNOWN_CLOSED_LIST_FAILURES` break rules today,
+ * and the property leaves those rules unchecked, and opens no new window,
+ * until they are fixed. `CLOSED_LIST_SKIP` names the rules to leave
+ * unchecked in their place, `newWindow` for no new window, and empty to
+ * check every one.
+ */
+
+const CLOSED_LIST_RULES = {
+  converges:
+    "Every open window ends showing the tabs and closed list main keeps",
+  newest: "Reopen Closed Tab brings back the newest close over every window",
+  noLoss:
+    "A close main put on a list stays on the stored list until it is reopened or falls off the end",
+  noLossSettled:
+    "Once every message has arrived, every close not reopened is on its window's list",
+  offAfterReopen: "A close reopened stays off every list",
+  oneList: "No close is on two lists, or twice on one",
+  reopenOnce: "Reopening brings back the tabs the close held, once",
+  throws: "Nothing throws",
+  uniqueTabs: "No tab is in two places",
+  waiting:
+    "A close no window lists waits for the next window to open, which shows it",
+} as const;
+type ClosedListRule = keyof typeof CLOSED_LIST_RULES;
+
+/** What the property leaves unchecked: the rules broken today (`KNOWN_CLOSED_LIST_FAILURES`), and a new window, which breaks several. */
+const CLOSED_LIST_SKIPPED: ReadonlySet<string> = new Set(
+  (
+    (process.env as Record<string, string | undefined>).CLOSED_LIST_SKIP ??
+    "noLossSettled,offAfterReopen,newWindow"
+  )
+    .split(",")
+    .filter((each) => each !== ""),
+);
+
+const SLOTS = ["first", "second", "third"] as const;
+type SlotName = (typeof SLOTS)[number];
+
+/** Closes already on each window's list at the start, near the cap, so a run reaches it. */
+const OLD_CLOSES = MAX_RECENTLY_CLOSED - 4;
+
+const slotArb = fc.constantFrom(...SLOTS);
+
+const closedListStepArb = fc.oneof(
+  {
+    arbitrary: fc.record({
+      ask: commandArb,
+      kind: fc.constant("command" as const),
+      window: slotArb,
+    }),
+    weight: 2,
+  },
+  {
+    arbitrary: fc.record({
+      kind: fc.constant("close" as const),
+      tab: fc.nat(20),
+      what: fc.constantFrom("tab" as const, "side" as const, "group" as const),
+      window: slotArb,
+    }),
+    weight: 3,
+  },
+  {
+    arbitrary: fc.record({
+      kind: fc.constant("reopen" as const),
+      settled: fc.boolean(),
+      window: slotArb,
+    }),
+    weight: 2,
+  },
+  {
+    arbitrary: fc.record({
+      group: fc.nat(3),
+      kind: fc.constant("navigate" as const),
+      window: slotArb,
+    }),
+    weight: 1,
+  },
+  {
+    arbitrary: fc.record({
+      kind: fc.constant("reload" as const),
+      window: slotArb,
+    }),
+    weight: 1,
+  },
+  {
+    arbitrary: fc.record({
+      kind: fc.constant("closeWindow" as const),
+      window: slotArb,
+    }),
+    weight: 1,
+  },
+  {
+    arbitrary: fc.record({
+      kind: fc.constant("openWindow" as const),
+      window: slotArb,
+    }),
+    weight: 1,
+  },
+  {
+    arbitrary: fc.record({
+      kind: fc.constant("agentClose" as const),
+      tab: fc.nat(20),
+    }),
+    weight: 2,
+  },
+  {
+    arbitrary: fc.record({
+      group: fc.nat(5),
+      kind: fc.constant("agentCloseGroup" as const),
+    }),
+    weight: 1,
+  },
+  {
+    arbitrary: fc.record({
+      group: fc.nat(2),
+      kind: fc.constant("agentOpen" as const),
+    }),
+    weight: 1,
+  },
+  {
+    arbitrary: fc.record({
+      kind: fc.constant("toMain" as const),
+      window: slotArb,
+    }),
+    weight: 4,
+  },
+  {
+    arbitrary: fc.record({
+      kind: fc.constant("toWindow" as const),
+      window: slotArb,
+    }),
+    weight: 4,
+  },
+);
+type ClosedListStep =
+  typeof closedListStepArb extends fc.Arbitrary<infer T> ? T : never;
+
+/** What a window's page sends main, in order. */
+type Sent =
+  | { ask: TabsAsk; kind: "tabs" }
+  | { file: KeptFile; key: string; kind: "set"; value: unknown };
+
+/** What main sends a window's page, in order: kept state, a change to the tabs, or an ask to reopen an entry (`askWindow`). */
+type Told =
+  | { entry: string; kind: "reopen" }
+  | { file: KeptFile; key: string; kind: "kept"; value: unknown }
+  | { kind: "tabs"; told: TabsChanged };
+
+/** A window's page as loaded: its own modules, store and atoms. */
+type Page = Awaited<ReturnType<typeof loadPage>>;
+
+/** One window, open or not, with its web contents and a queue each way. */
+interface Slot {
+  closedAt?: number;
+  contents: {
+    id: number;
+    isDestroyed: () => boolean;
+    send: (channel: string, ...args: unknown[]) => void;
+  };
+  everOpened: boolean;
+  hearKept: (file: KeptFile, key: string, value: unknown) => void;
+  hearTabs: (told: TabsChanged) => void;
+  inbox: Told[];
+  name: SlotName;
+  open: boolean;
+  outbox: Sent[];
+  page?: Page;
+}
+
+/** The window whose page code is running, which the one preload bridge sends for. */
+let runningSlot: Slot | undefined;
+
+function slotRunning(): Slot {
+  if (runningSlot === undefined) {
+    throw new Error("no page is running");
+  }
+  return runningSlot;
+}
+
+/** A window's page loading on a snapshot, as a reload or a window opening loads one. */
+async function loadPage(slot: Slot, snapshot: unknown) {
+  vi.resetModules();
+  runningSlot = slot;
+  window.api.keptState = {
+    askTabs: (ask) => {
+      slotRunning().outbox.push({ ask, kind: "tabs" });
+    },
+    // The load handler's answer, a `KeptSnapshot`.
+    initial: snapshot as KeptSnapshot,
+    onChange: (listener) => {
+      slotRunning().hearKept = listener;
+      return () => undefined;
+    },
+    onTabsChanged: (listener) => {
+      slotRunning().hearTabs = listener;
+      return () => undefined;
+    },
+    otherWindows: () => [],
+    set: (file, key, value) => {
+      slotRunning().outbox.push({ file, key, kind: "set", value });
+    },
+  };
+  const [{ tabsChangeAtom, windowTabsAtom }, { appTabsAtom }, groupsModule] =
+    await Promise.all([
+      import("@/client/components/window/window-tabs"),
+      import("@/client/components/window/app-tabs"),
+      import("@/client/components/window/open-groups"),
+    ]);
+  const { windowTabGroupsAtom } = groupsModule;
+  const store = createStore();
+  // Mounted, as a drawn window's are, so each hears what main tells it.
+  store.sub(windowTabsAtom, () => undefined);
+  store.sub(appTabsAtom, () => undefined);
+  store.sub(windowTabGroupsAtom, () => undefined);
+  const asPage = <T,>(work: () => T): T => {
+    runningSlot = slot;
+    return work();
+  };
+  return {
+    appTabs: () => store.get(appTabsAtom),
+    ask: (op: TabCommand["op"], ...args: unknown[]) => {
+      asPage(() => store.set(tabsChangeAtom, { args, op } as TabCommand));
+    },
+    command: (command: TabCommand) => {
+      asPage(() => store.set(tabsChangeAtom, command));
+    },
+    listed: () => store.get(windowTabGroupsAtom) ?? [],
+    setAppTabs: (change: (current: TabsModel) => TabsModel) => {
+      asPage(() => {
+        store.set(appTabsAtom, change);
+      });
+    },
+    setListed: (change: (current: readonly string[]) => string[]) => {
+      asPage(() => {
+        store.set(
+          windowTabGroupsAtom,
+          change(store.get(windowTabGroupsAtom) ?? []),
+        );
+      });
+    },
+    shown: () => store.get(windowTabsAtom),
+  };
+}
+
+/** A window's own closes at the start, each a tab of a group closed long ago. */
+function oldCloses(slot: number): ClosedEntry[] {
+  return Array.from({ length: OLD_CLOSES }, (_, at) => {
+    const name = `${slot.toString()}-${at.toString()}`;
+    const group = `group:old-${name}`;
+    return {
+      // Newest first, every one older than anything the run closes.
+      closedAt: (OLD_CLOSES - at) * SLOTS.length + slot,
+      groupTab: { group, href: "/settings", id: `old-${name}`, kind: "screen" },
+      id: `old-close-${name}` as TabId,
+      index: 0,
+      pathname: groupHref(group),
+    };
+  });
+}
+
+/** Ids that appear more than once. */
+function twiceIn(ids: readonly string[]): string[] {
+  const seen = new Set<string>();
+  return [
+    ...new Set(
+      ids.filter((id) => {
+        const isSeen = seen.has(id);
+        seen.add(id);
+        return isSeen;
+      }),
+    ),
+  ];
+}
+
+/** The closes of a window's tabs as written, the old ones left out, for a story. */
+function closesIn(value: unknown) {
+  return (closedListOf(value) ?? [])
+    .map((entry) => entry.id)
+    .filter((id) => !id.startsWith("old-"))
+    .join(", ");
+}
+
+/** The start: `first` lists group:a, of two sides, `second` group:b, and no window group:c. `third` has never opened. */
+const closedListStart: WindowTabs = {
+  activeByGroup: { "group:a": "a1", "group:b": "b1", "group:c": "c1" },
+  besideByGroup: { "group:a": "a3" },
+  groups: {},
+  tabs: [
+    { group: "group:a", href: "/files", id: "a1", kind: "screen" },
+    { group: "group:a", href: "/activity", id: "a2", kind: "screen" },
+    {
+      group: "group:a",
+      href: `/chats/${CHAT}`,
+      id: "a3",
+      kind: "screen",
+      side: 1,
+    },
+    { group: "group:b", href: "/settings", id: "b1", kind: "screen" },
+    { group: "group:b", href: "/bookmarks", id: "b2", kind: "screen" },
+    { group: "group:c", href: "/apps", id: "c1", kind: "screen" },
+    { group: "group:c", href: "/browser", id: "c2", kind: "screen" },
+  ],
+};
+
+/**
+ * Plays a sequence, checking every rule but those `skipped` names, and
+ * answers what each step did and broke, up to the first step that broke a
+ * rule.
+ */
+async function playClosedList(
+  steps: readonly ClosedListStep[],
+  skipped: ReadonlySet<string> = new Set(),
+) {
+  const record: { label: string; violations: string[] }[] = [];
+  let violations: string[] = [];
+  const fail = (rule: ClosedListRule, detail: string) => {
+    if (!skipped.has(rule)) {
+      violations.push(`BROKE "${CLOSED_LIST_RULES[rule]}": ${detail}`);
+    }
+  };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "closed-list-"));
+  let clock = 10_000;
+  // Nothing is written to disk: main's writes wait on a timer that never runs.
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(clock);
+
+  const slots = new Map<SlotName, Slot>(
+    SLOTS.map((name) => [
+      name,
+      {
+        contents: { id: 0, isDestroyed: () => true, send: () => undefined },
+        everOpened: false,
+        hearKept: () => undefined,
+        hearTabs: () => undefined,
+        inbox: [],
+        name,
+        open: false,
+        outbox: [],
+      },
+    ]),
+  );
+  const slotOf = (name: SlotName) => {
+    const slot = slots.get(name);
+    if (slot === undefined) {
+      throw new Error(`no window ${name}`);
+    }
+    return slot;
+  };
+  const openSlots = () => [...slots.values()].filter((slot) => slot.open);
+  let contentsMade = 0;
+  const contentsFor = (slot: Slot): Slot["contents"] => {
+    contentsMade += 1;
+    const id = contentsMade;
+    return {
+      id,
+      isDestroyed: () => !slot.open || slot.contents.id !== id,
+      send: (channel, ...args) => {
+        if (channel === KEPT_STATE_CHANNEL.tabsChanged) {
+          // What main sends on a channel is that channel's own.
+          slot.inbox.push({ kind: "tabs", told: args[0] as TabsChanged });
+        } else if (channel === KEPT_STATE_CHANNEL.changed) {
+          slot.inbox.push({
+            file: args[0] as KeptFile,
+            key: String(args[1]),
+            kind: "kept",
+            value: args[2],
+          });
+        }
+      },
+    };
+  };
+
+  // Main, launched on this run's folder.
+  vi.resetModules();
+  const handlers = new Map<string, (...args: unknown[]) => void>();
+  vi.doMock("@/electron-main/lib/get-workspace-folder", () => ({
+    workspaceWindowDir: () => dir,
+  }));
+  // electron-log holds on to the process's streams, and with them every run.
+  vi.doMock("@/electron-main/lib/electron-logger", () => ({
+    logger: {
+      debug: () => undefined,
+      error: () => undefined,
+      info: () => undefined,
+      warn: () => undefined,
+    },
+  }));
+  vi.doMock("electron", () => ({
+    BrowserWindow: {
+      getAllWindows: () =>
+        openSlots().map((slot) => ({
+          isDestroyed: () => false,
+          webContents: slot.contents,
+        })),
+    },
+    ipcMain: {
+      on: (channel: string, handler: (...args: unknown[]) => void) => {
+        handlers.set(channel, handler);
+      },
+    },
+  }));
+  const kept = await import("./kept-state");
+  const ids = await import("@/electron-main/windows/app-window-ids");
+  kept.serveKeptState();
+  const handler = (channel: string) => {
+    const found = handlers.get(channel);
+    if (found === undefined) {
+      throw new Error(`main serves no ${channel}`);
+    }
+    return found;
+  };
+
+  for (const [member, value] of splitTabGroups(closedListStart)) {
+    kept.setKeptState("groups", `${PREFIX}${member}`, value);
+  }
+  for (const [at, name] of (["first", "second"] as const).entries()) {
+    kept.setWindowKeptState(name, APP_TABS_KEY, {
+      recentlyClosed: oldCloses(at),
+      selectedId: `app-${name}`,
+      tabs: [{ id: `app-${name}`, pathname: groupHref(GROUPS[at] ?? "") }],
+    });
+    kept.setWindowKeptState(name, TAB_GROUPS_KEY, [GROUPS[at]]);
+  }
+
+  let made = 0;
+  const fresh = (prefix: string) => {
+    made += 1;
+    return `${prefix}${made.toString()}`;
+  };
+
+  /** What main keeps: each window's closed list, the closes waiting, and the shared groups' tabs. */
+  const storedList = (name: SlotName) =>
+    closedListOf(kept.getWindowKeptState(name, APP_TABS_KEY)) ?? [];
+  const waitingList = () =>
+    closedListOf(kept.getKeptState("layout", "closes-waiting.v1")) ?? [];
+  const listOf = (holder: "waiting" | SlotName) =>
+    holder === "waiting" ? waitingList() : storedList(holder);
+  const nameOf = (holder: "waiting" | SlotName) =>
+    holder === "waiting" ? "the closes waiting" : `${holder}'s stored list`;
+  const mainGroups = () =>
+    joinTabGroups(
+      new Map(tabMembersIn("groups", kept.keptTabsOf(undefined).groups)),
+    );
+  const listedBy = (name: SlotName) =>
+    keptTabGroupsOf(kept.getWindowKeptState(name, TAB_GROUPS_KEY)) ?? [];
+
+  /** Every close the run made: where it should be, and whether main put it there. */
+  const ledger = new Map<
+    string,
+    { byAgent: boolean; closedAt: number; holder: "waiting" | SlotName }
+  >();
+  /** Closes reopened, by the window that reopened each. */
+  const reopened = new Map<string, SlotName>();
+  /** Windows closed to come back, newest first. */
+  const closedOrder: SlotName[] = [];
+
+  // `applyTabAsk` in serve-tab-asks.ts, less the guests.
+  const applyAsk = (ask: TabsAsk, asker?: Slot) => {
+    const windowId =
+      asker === undefined ? undefined : ids.appWindowIdOf(asker.contents.id);
+    const { groups, own } = kept.keptTabsOf(windowId);
+    const members = new Map([
+      ...tabMembersIn("groups", groups),
+      ...tabMembersIn(WINDOW_KEPT_FILE, own),
+    ]);
+    let changes: TabsChanged["changes"] = [];
+    try {
+      ({ changes } = outcomeOfAsk(members, ask));
+    } catch (error) {
+      fail("throws", `${ask.command.op}: ${String(error)}`);
+    }
+    kept.keepTabChanges(windowId, changes);
+    const shared = changes.filter(([file]) => file !== WINDOW_KEPT_FILE);
+    for (const slot of openSlots()) {
+      if (slot === asker) {
+        slot.contents.send(KEPT_STATE_CHANNEL.tabsChanged, {
+          answers: ask.id,
+          changes,
+        } satisfies TabsChanged);
+      } else if (shared.length > 0) {
+        slot.contents.send(KEPT_STATE_CHANNEL.tabsChanged, {
+          changes: shared,
+        } satisfies TabsChanged);
+      }
+    }
+  };
+
+  const toMain = (slot: Slot) => {
+    const sent = slot.outbox.shift();
+    if (sent?.kind === "tabs") {
+      applyAsk(sent.ask, slot);
+    } else if (sent?.kind === "set") {
+      handler(KEPT_STATE_CHANNEL.set)(
+        { sender: slot.contents },
+        sent.file,
+        sent.key,
+        sent.value,
+      );
+    }
+    return sent !== undefined;
+  };
+  const toWindow = (slot: Slot) => {
+    const told = slot.inbox.shift();
+    if (told === undefined || !slot.open) {
+      return false;
+    }
+    runningSlot = slot;
+    if (told.kind === "tabs") {
+      slot.hearTabs(told.told);
+    } else if (told.kind === "kept") {
+      slot.hearKept(told.file, told.key, told.value);
+    } else {
+      reopenInWindow(slot, told.entry);
+    }
+    return true;
+  };
+  const settle = () => {
+    let isMoving = true;
+    while (isMoving) {
+      isMoving = false;
+      for (const slot of slots.values()) {
+        while (toMain(slot)) {
+          isMoving = true;
+        }
+      }
+      for (const slot of slots.values()) {
+        while (toWindow(slot)) {
+          isMoving = true;
+        }
+      }
+    }
+  };
+
+  /** A window loading, as it opens or reloads: main answers its load, and its page reads that. */
+  const load = async (slot: Slot) => {
+    const waiting = waitingList().map((entry) => entry.id);
+    const event = { returnValue: undefined as unknown, sender: slot.contents };
+    handler(KEPT_STATE_CHANNEL.load)(event);
+    slot.inbox = [];
+    slot.page = await loadPage(slot, event.returnValue);
+    const stored = new Set(storedList(slot.name).map((entry) => entry.id));
+    const shown = new Set(
+      slot.page.appTabs().recentlyClosed.map((entry) => entry.id),
+    );
+    for (const id of waiting) {
+      const entry = ledger.get(id);
+      if (entry !== undefined) {
+        entry.holder = slot.name;
+      }
+      if (!stored.has(id) || !shown.has(id)) {
+        fail(
+          "waiting",
+          `${id} waited for a window, and ${slot.name} opened, ${stored.has(id) ? "keeping" : "not keeping"} it and ${shown.has(id) ? "showing" : "not showing"} it`,
+        );
+      }
+    }
+    if (waitingList().length > 0) {
+      fail("waiting", `closes still wait after ${slot.name} opened`);
+    }
+  };
+  const openSlot = async (slot: Slot) => {
+    const at = closedOrder.indexOf(slot.name);
+    if (at !== -1) {
+      closedOrder.splice(at, 1);
+    }
+    slot.contents = contentsFor(slot);
+    slot.open = true;
+    slot.everOpened = true;
+    slot.closedAt = undefined;
+    ids.nameAppWindow(slot.contents.id, slot.name);
+    await load(slot);
+  };
+  /** A window's page goes: what it sent arrives, what main sent it does not. */
+  const leavePage = (slot: Slot) => {
+    while (toMain(slot)) {
+      // Sent before the page went.
+    }
+    slot.inbox = [];
+  };
+
+  /** The entry the last reopen brought back, or the window. */
+  let lastReopen: string | undefined;
+  /** The last reopen's new tab ids. */
+  let reopenedTabs: string[] = [];
+
+  /** A window's reopen of one entry of its list (`reopenClosed` in app-window.tsx). */
+  function reopenInWindow(slot: Slot, id: string) {
+    const page = slot.page;
+    const entry = page?.appTabs().recentlyClosed.find((each) => each.id === id);
+    if (!page || !entry) {
+      return;
+    }
+    lastReopen = id;
+    const before = reopened.get(id);
+    if (before !== undefined) {
+      fail(
+        "offAfterReopen",
+        `${slot.name} reopened ${id} again, after ${before}`,
+      );
+    }
+    reopened.set(id, slot.name);
+    page.setAppTabs((current) => forgetClosed(current, { id: entry.id }));
+    const state = page.shown();
+    const listed = page.listed();
+    const again: string[] = [];
+    const reopening = reopeningOf(entry, {
+      again: (tab) => {
+        const tabId = fresh("again-");
+        again.push(tabId);
+        return reopenedTab(tab, tabId);
+      },
+      isOpen: (group) =>
+        listed.includes(group) &&
+        state.tabs.some((each) => each.group === group),
+    });
+    reopenedTabs = again;
+    const held = closedTabsOf(entry).length;
+    if (again.length !== held) {
+      fail(
+        "reopenOnce",
+        `${id} held ${held.toString()} tabs and ${again.length.toString()} came back`,
+      );
+    }
+    if (reopening?.kind === "side") {
+      page.ask("reopenSide", reopening.placing);
+    } else if (reopening?.kind === "tab") {
+      page.ask("reopenTab", {
+        index: reopening.placing.index,
+        tab: reopening.placing.tab,
+      });
+    } else if (reopening?.kind === "group") {
+      // `groups.make` with `fill`.
+      const group = fresh("group:again-");
+      page.setListed((list) =>
+        list.includes(group) ? [...list] : [group, ...list],
+      );
+      if (reopening.isWholeGroup && entry.pinned === true) {
+        page.ask("withGroupOwn", group, { pinned: true });
+      }
+      page.ask(
+        "restoreGroup",
+        group,
+        reopening.tabs.map((each) => ({ ...each, group })),
+        reopening.ups,
+      );
+    }
+  }
+
+  const isPastCap = (list: readonly ClosedEntry[], closedAt: number) =>
+    list.length >= MAX_RECENTLY_CLOSED &&
+    list.every((entry) => (entry.closedAt ?? 0) >= closedAt);
+
+  /** After every step: no close twice, no tab twice, and every close main put on a list still there. */
+  const checkStep = () => {
+    const lists: [string, string[]][] = [
+      ...SLOTS.filter((name) => slotOf(name).everOpened).map(
+        (name): [string, string[]] => [
+          nameOf(name),
+          storedList(name).map((entry) => entry.id),
+        ],
+      ),
+      [nameOf("waiting"), waitingList().map((entry) => entry.id)],
+    ];
+    for (const [where, list] of lists) {
+      const twice = twiceIn(list);
+      if (twice.length > 0) {
+        fail("oneList", `${twice.join(", ")} twice on ${where}`);
+      }
+    }
+    const across = twiceIn(lists.flatMap(([, list]) => [...new Set(list)]));
+    if (across.length > 0) {
+      fail("oneList", `${across.join(", ")} on two lists`);
+    }
+    for (const slot of openSlots()) {
+      const shown =
+        slot.page?.appTabs().recentlyClosed.map((entry) => entry.id) ?? [];
+      const twice = twiceIn(shown);
+      if (twice.length > 0) {
+        fail("oneList", `${twice.join(", ")} twice on ${slot.name}'s list`);
+      }
+      const tabs = twiceIn(slot.page?.shown().tabs.map((tab) => tab.id) ?? []);
+      if (tabs.length > 0) {
+        fail("uniqueTabs", `${tabs.join(", ")} twice in ${slot.name}`);
+      }
+    }
+    const mainTwice = twiceIn(mainGroups().tabs.map((tab) => tab.id));
+    if (mainTwice.length > 0) {
+      fail("uniqueTabs", `${mainTwice.join(", ")} twice in main's groups`);
+    }
+    for (const [id, { byAgent, closedAt, holder }] of ledger) {
+      const list = listOf(holder);
+      if (
+        byAgent &&
+        !reopened.has(id) &&
+        !list.some((entry) => entry.id === id) &&
+        !isPastCap(list, closedAt)
+      ) {
+        fail(
+          "noLoss",
+          `the agent's close ${id} is gone from ${nameOf(holder)}`,
+        );
+      }
+    }
+  };
+
+  /** With every message arrived: each close on its window's list, none reopened still there, and every window showing what main keeps. */
+  const checkSettled = () => {
+    for (const [id, { closedAt, holder }] of ledger) {
+      const list = listOf(holder);
+      const isListed = list.some((entry) => entry.id === id);
+      if (reopened.has(id)) {
+        if (isListed) {
+          fail(
+            "offAfterReopen",
+            `${id} was reopened and is on ${nameOf(holder)}`,
+          );
+        }
+      } else if (!isListed && !isPastCap(list, closedAt)) {
+        fail("noLossSettled", `${id} is not on ${nameOf(holder)}`);
+      }
+    }
+    for (const slot of openSlots()) {
+      const page = slot.page;
+      if (!page) {
+        continue;
+      }
+      const shown = page.appTabs().recentlyClosed.map((entry) => entry.id);
+      const stored = storedList(slot.name).map((entry) => entry.id);
+      if (JSON.stringify(shown) !== JSON.stringify(stored)) {
+        const recent = (list: string[]) =>
+          list.filter((id) => !id.startsWith("old-")).join(", ");
+        fail(
+          "converges",
+          `${slot.name} shows closes [${recent(shown)}] and main keeps [${recent(stored)}] (${shown.length.toString()} and ${stored.length.toString()} with the old ones)`,
+        );
+      }
+      const { groups, own } = kept.keptTabsOf(slot.name);
+      const mainTabs = keptOf(
+        joinTabGroups(
+          new Map([
+            ...tabMembersIn("groups", groups),
+            ...tabMembersIn(WINDOW_KEPT_FILE, own),
+          ]),
+        ),
+      );
+      if (keptOf(page.shown()) !== mainTabs) {
+        fail("converges", `${slot.name} shows other tabs than main keeps`);
+      }
+    }
+  };
+
+  /** A list's close with tabs that `newestClosedInOtherWindow` and `reopenTab` take: the first. */
+  const firstWithTabs = (list: readonly ClosedEntry[]) =>
+    list.find((entry) => closedTabsOf(entry).length > 0);
+
+  /** Reopen Closed Tab in a window: `reopenTab` in app-window.tsx, over `reopenClosedAppWindow` in main. */
+  const reopenClosedTab = async (slot: Slot, settled: boolean) => {
+    const page = slot.page;
+    if (!page) {
+      return "nothing";
+    }
+    let expected: string | undefined;
+    if (settled) {
+      settle();
+      checkSettled();
+      // The newest close over every open window's list, or the window closed last.
+      let newest: undefined | { at: number; what: string };
+      for (const each of openSlots()) {
+        for (const entry of each.page?.appTabs().recentlyClosed ?? []) {
+          const at = entry.closedAt ?? Number.NEGATIVE_INFINITY;
+          if (
+            closedTabsOf(entry).length > 0 &&
+            (newest === undefined || at > newest.at)
+          ) {
+            newest = { at, what: entry.id };
+          }
+        }
+      }
+      for (const each of slots.values()) {
+        if (
+          !each.open &&
+          each.closedAt !== undefined &&
+          (newest === undefined || each.closedAt > newest.at)
+        ) {
+          newest = { at: each.closedAt, what: `window ${each.name}` };
+        }
+      }
+      expected = newest?.what;
+    }
+    lastReopen = undefined;
+    reopenedTabs = [];
+    const own = firstWithTabs(page.appTabs().recentlyClosed);
+    const after = own === undefined ? undefined : (own.closedAt ?? 0);
+    // Main: the window closed last, and the newest close on another open window's list.
+    const closedWindow = closedOrder.find((name) => !slotOf(name).open);
+    const windowAt =
+      closedWindow === undefined ? undefined : slotOf(closedWindow).closedAt;
+    let other: undefined | { at: number; entry: string; slot: Slot };
+    for (const each of openSlots()) {
+      const entry =
+        each === slot ? undefined : firstWithTabs(storedList(each.name));
+      const at = entry?.closedAt ?? Number.NEGATIVE_INFINITY;
+      if (entry !== undefined && (other === undefined || at > other.at)) {
+        other = { at, entry: entry.id, slot: each };
+      }
+    }
+    let label: string;
+    if (
+      other !== undefined &&
+      (after === undefined || other.at > after) &&
+      (windowAt === undefined || other.at >= windowAt)
+    ) {
+      other.slot.inbox.push({ entry: other.entry, kind: "reopen" });
+      label = `asks ${other.slot.name} to reopen ${other.entry}`;
+    } else if (
+      closedWindow !== undefined &&
+      !(after !== undefined && windowAt !== undefined && windowAt <= after)
+    ) {
+      await openSlot(slotOf(closedWindow));
+      lastReopen = `window ${closedWindow}`;
+      label = `brings back window ${closedWindow}`;
+    } else if (own === undefined) {
+      label = "has nothing to reopen";
+    } else {
+      reopenInWindow(slot, own.id);
+      label = `reopens its own ${own.id}`;
+    }
+    if (settled) {
+      settle();
+      if (lastReopen !== expected) {
+        fail(
+          "newest",
+          `the newest close was ${expected ?? "none"}, and ${lastReopen ?? "nothing"} came back`,
+        );
+      }
+      const mainTabs = mainGroups().tabs.map((tab) => tab.id);
+      for (const tabId of reopenedTabs) {
+        const count = mainTabs.filter((each) => each === tabId).length;
+        if (count !== 1) {
+          fail(
+            "reopenOnce",
+            `reopened tab ${tabId} is in main's groups ${count.toString()} times`,
+          );
+        }
+      }
+      checkSettled();
+    }
+    return label;
+  };
+
+  for (const name of ["first", "second"] as const) {
+    await openSlot(slotOf(name));
+  }
+
+  /** The tab a step names, among the tabs of the groups a window lists. */
+  const listedTab = (page: Page, at: number) => {
+    const listed = page.listed();
+    const tabs = page
+      .shown()
+      .tabs.filter(
+        (tab) => tab.group !== undefined && listed.includes(tab.group),
+      );
+    return tabs[at % Math.max(tabs.length, 1)];
+  };
+  /** A close the window put on its list, into the ledger. */
+  const noteMade = (slot: Slot, page: Page, id: string) => {
+    const entry = page.appTabs().recentlyClosed.find((each) => each.id === id);
+    if (entry !== undefined) {
+      ledger.set(id, {
+        byAgent: false,
+        closedAt: entry.closedAt ?? 0,
+        holder: slot.name,
+      });
+    }
+  };
+  /** A whole group onto the window's list and off its sidebar (`closeGroups`, `listClosedGroup`, `groups.close`). */
+  const closeGroupInWindow = (slot: Slot, page: Page, group: string) => {
+    const state = page.shown();
+    const closing = keptOfClosing(tabsIn(state, group));
+    const id = fresh("closed-") as TabId;
+    if (closing.length > 0) {
+      const isPinned = state.groups?.[group]?.pinned === true;
+      page.setAppTabs((current) =>
+        withGroupClosed(current, groupLayoutOf(state, group), closing, {
+          id,
+          pathname: groupHref(group),
+          ...(isPinned ? { pinned: true } : {}),
+          project: undefined,
+        }),
+      );
+      noteMade(slot, page, id);
+    }
+    page.setListed((list) => list.filter((entry) => entry !== group));
+    page.ask("dropGroup", group);
+    return `${slot.name}: close group ${group} (${id})`;
+  };
+
+  const doStep = async (step: ClosedListStep): Promise<string | undefined> => {
+    switch (step.kind) {
+      case "command": {
+        const slot = slotOf(step.window);
+        const page = slot.open ? slot.page : undefined;
+        if (!page) {
+          return undefined;
+        }
+        const command = commandOf(step.ask, page.shown(), () => fresh("new-"));
+        page.command(command);
+        return `${step.window}: ${command.op} ${JSON.stringify(command.args)}`;
+      }
+      case "close": {
+        const slot = slotOf(step.window);
+        const page = slot.open ? slot.page : undefined;
+        const tab = page && listedTab(page, step.tab);
+        if (!page || tab?.group === undefined) {
+          return undefined;
+        }
+        const { group } = tab;
+        const state = page.shown();
+        const layout = groupLayoutOf(state, group);
+        if (step.what === "group") {
+          return closeGroupInWindow(slot, page, group);
+        }
+        if (step.what === "side") {
+          // `closeSideOf`: a group of one side closes whole.
+          const side = sideIndexOf(layout, tab.id);
+          if (side === undefined || layout.sides.length < 2) {
+            return `${closeGroupInWindow(slot, page, group)}, as the side of ${tab.id}`;
+          }
+          const closing = keptOfClosing(layout.sides[side]?.tabs ?? []);
+          const id = fresh("closed-") as TabId;
+          page.setAppTabs((current) =>
+            withSideClosed(current, layout, side, closing, {
+              id,
+              pathname: groupHref(group),
+            }),
+          );
+          noteMade(slot, page, id);
+          page.ask("closeSide", group, side);
+          return `${step.window}: close side ${side.toString()} of ${group} (${id})`;
+        }
+        // `requestClose`: a group's last tab closes the group.
+        if (
+          state.tabs.every((each) => each.group !== group || each.id === tab.id)
+        ) {
+          return `${closeGroupInWindow(slot, page, group)}, as its last tab ${tab.id}`;
+        }
+        const id = fresh("closed-") as TabId;
+        page.setAppTabs((current) =>
+          withTabClosed(current, layout, tab, {
+            id,
+            pathname: groupHref(group),
+          }),
+        );
+        noteMade(slot, page, id);
+        page.ask("closeTab", tab.id, {});
+        return `${step.window}: close tab ${tab.id} of ${group} (${id})`;
+      }
+      case "reopen": {
+        const slot = slotOf(step.window);
+        if (!slot.open) {
+          return undefined;
+        }
+        const label = await reopenClosedTab(slot, step.settled);
+        return `${step.window}: Reopen Closed Tab${step.settled ? " with nothing on its way" : ""}, ${label}`;
+      }
+      case "navigate": {
+        const slot = slotOf(step.window);
+        const page = slot.open ? slot.page : undefined;
+        if (!page) {
+          return undefined;
+        }
+        const listed = page.listed();
+        const pathname =
+          listed.length === 0
+            ? "/chats"
+            : groupHref(listed[step.group % listed.length] ?? "");
+        page.setAppTabs((current) => {
+          const id = current.selectedId ?? current.tabs[0]?.id;
+          return id === undefined
+            ? current
+            : setTabPathname(current, { id, pathname });
+        });
+        return `${step.window}: goes to ${pathname}, writing its tabs`;
+      }
+      case "reload": {
+        const slot = slotOf(step.window);
+        if (!slot.open) {
+          return undefined;
+        }
+        leavePage(slot);
+        await load(slot);
+        return `${step.window}: reloads`;
+      }
+      case "closeWindow": {
+        const slot = slotOf(step.window);
+        if (!slot.open) {
+          return undefined;
+        }
+        leavePage(slot);
+        slot.open = false;
+        slot.page = undefined;
+        slot.closedAt = clock;
+        ids.forgetAppWindowName(slot.contents.id);
+        closedOrder.unshift(slot.name);
+        return `${step.window}: closes, to come back`;
+      }
+      case "openWindow": {
+        const slot = slotOf(step.window);
+        if (slot.open) {
+          return undefined;
+        }
+        const isNew = !slot.everOpened;
+        if (isNew && skipped.has("newWindow")) {
+          return undefined;
+        }
+        await openSlot(slot);
+        return isNew
+          ? `${step.window}: opens as a new window`
+          : `${step.window}: comes back`;
+      }
+      case "agentClose":
+      case "agentCloseGroup": {
+        const state = mainGroups();
+        const tabIds = state.tabs.map((tab) => tab.id);
+        const groups = [
+          ...new Set([
+            ...state.tabs.flatMap((tab) =>
+              tab.group === undefined ? [] : [tab.group],
+            ),
+            "group:c",
+          ]),
+        ];
+        const action =
+          step.kind === "agentClose"
+            ? {
+                kind: "close" as const,
+                tabId: tabIds[step.tab % Math.max(tabIds.length, 1)] ?? "none",
+              }
+            : {
+                group: groups[step.group % groups.length] ?? "group:c",
+                kind: "closeGroup" as const,
+              };
+        // `closeForAgent` in agent-tab-asks.ts.
+        const close = agentTabClose(
+          state,
+          { action },
+          { newTabId: fresh("pinned-new-"), personUsed: () => false },
+        );
+        if (close === undefined || "error" in close) {
+          return undefined;
+        }
+        const id = fresh("agent-closed-") as TabId;
+        const onList =
+          close.closed === undefined
+            ? undefined
+            : agentCloseOnList(state, close.closed, id);
+        const isNoneOpen = openSlots().length === 0;
+        if (close.closed !== undefined && onList !== undefined) {
+          const { group } = close.closed;
+          kept.putOnClosedList(group, onList);
+          const [holder] = [...SLOTS, "waiting" as const].filter(
+            (each) =>
+              (each === "waiting" || slotOf(each).everOpened) &&
+              listOf(each).some((entry) => entry.id === id),
+          );
+          if (holder === undefined) {
+            fail(
+              "noLoss",
+              `the agent's close ${id} of ${group} went on no list`,
+            );
+          } else {
+            const entry = listOf(holder).find((each) => each.id === id);
+            ledger.set(id, {
+              byAgent: true,
+              closedAt: entry?.closedAt ?? 0,
+              holder,
+            });
+          }
+          const isListed = SLOTS.some((name) => listedBy(name).includes(group));
+          if (isNoneOpen && !isListed && holder !== "waiting") {
+            fail(
+              "waiting",
+              `the agent's close ${id} with no window open went on ${holder ?? "no list"}`,
+            );
+          }
+        }
+        for (const command of close.commands) {
+          applyAsk({ command, id: fresh("main-") });
+        }
+        const what =
+          action.kind === "close"
+            ? `tab ${action.tabId}`
+            : `group ${action.group}`;
+        return `agent: close ${what}${isNoneOpen ? " with no window open" : ""}${onList === undefined ? ", keeping nothing" : ` (${id})`}`;
+      }
+      case "agentOpen": {
+        const group =
+          ["group:a", "group:b", "group:c"][step.group] ?? "group:c";
+        made += 1;
+        const id = StoreId.TabSchema.parse(
+          `tab_${made.toString().padStart(26, "0")}`,
+        );
+        const open = agentPageInNamedGroup(
+          mainGroups(),
+          { group, isOnScreen: false, url: "https://example.com/" },
+          { id, now: 0 },
+        );
+        if ("error" in open) {
+          return undefined;
+        }
+        applyAsk({ command: open.command, id: fresh("main-") });
+        applyAsk({
+          command: { args: [id, CHAT], op: "markOpenedBy" },
+          id: fresh("main-"),
+        });
+        return `agent: open its page ${id} in ${group}`;
+      }
+      case "toMain": {
+        const slot = slotOf(step.window);
+        const sent = slot.outbox[0];
+        if (sent === undefined || !toMain(slot)) {
+          return undefined;
+        }
+        return `${step.window} → main: ${
+          sent.kind === "tabs"
+            ? sent.ask.command.op
+            : `${sent.key}${sent.key === APP_TABS_KEY ? ` [${closesIn(sent.value)}]` : ""}`
+        }`;
+      }
+      case "toWindow": {
+        const slot = slotOf(step.window);
+        const told = slot.inbox[0];
+        if (told === undefined || !toWindow(slot)) {
+          return undefined;
+        }
+        return `main → ${step.window}: ${
+          told.kind === "tabs"
+            ? `tabs changed${told.told.answers === undefined ? "" : `, answering ${told.told.answers}`}`
+            : told.kind === "reopen"
+              ? `reopen ${told.entry}`
+              : `${told.key}${told.key === APP_TABS_KEY ? ` [${closesIn(told.value)}]` : ""}`
+        }`;
+      }
+    }
+  };
+
+  try {
+    for (const step of steps) {
+      clock += 10;
+      vi.setSystemTime(clock);
+      let label: string | undefined;
+      try {
+        label = await doStep(step);
+      } catch (error) {
+        fail(
+          "throws",
+          error instanceof Error
+            ? (error.stack ?? error.message)
+            : String(error),
+        );
+        label = `${step.kind} threw`;
+      }
+      if (label === undefined) {
+        continue;
+      }
+      checkStep();
+      record.push({ label, violations });
+      if (violations.length > 0) {
+        return record;
+      }
+      violations = [];
+    }
+    settle();
+    checkStep();
+    checkSettled();
+    record.push({ label: "everything on its way arrives", violations });
+    return record;
+  } finally {
+    vi.useRealTimers();
+    vi.doUnmock("@/electron-main/lib/get-workspace-folder");
+    vi.doUnmock("electron");
+    vi.doUnmock("@/electron-main/lib/electron-logger");
+    fs.rmSync(dir, { force: true, recursive: true });
+  }
+}
+
+/** A played sequence as a story, each step with the rules it broke. */
+function storyOf(record: Awaited<ReturnType<typeof playClosedList>>) {
+  return record
+    .map(({ label, violations }) =>
+      [label, ...violations.map((each) => `  ${each}`)].join("\n"),
+    )
+    .join("\n");
+}
+
+it(
+  "keeps the closed list whole whatever order windows', main's and an agent's closes and reopens arrive in",
+  { timeout: 3_600_000 },
+  async () => {
+    const env: Record<string, string | undefined> = process.env;
+    const result = await fc.check(
+      fc.asyncProperty(
+        fc.array(closedListStepArb, { maxLength: 50, size: "max" }),
+        async (steps) =>
+          !(await playClosedList(steps, CLOSED_LIST_SKIPPED)).some(
+            ({ violations }) => violations.length > 0,
+          ),
+      ),
+      {
+        numRuns: Number(env.CLOSED_LIST_SEQUENCES ?? 150),
+        seed: Number(env.CLOSED_LIST_SEQUENCES_SEED ?? 1),
+      },
+    );
+    const [shortest] = result.counterexample ?? [];
+    if (shortest) {
+      expect.fail(
+        `found after ${result.numRuns.toString()} sequences, seed ${String(result.seed)}\n${storyOf(await playClosedList(shortest, CLOSED_LIST_SKIPPED))}`,
+      );
+    }
+  },
+);
+
+/**
+ * The shortest sequences the property found that break a rule today, each
+ * checked against every rule. Fixing one makes its test fail here: take its
+ * `.fails` off, and its rules out of `CLOSED_LIST_SKIPPED`'s default.
+ */
+const KNOWN_CLOSED_LIST_FAILURES: {
+  name: string;
+  steps: ClosedListStep[];
+}[] = [
+  {
+    // agent: close tab a1 (agent-closed-2)
+    // agent: close group group:a (agent-closed-5)
+    // first: close tab a1 of group:a (closed-7)
+    // everything on its way arrives
+    //   BROKE "Once every message has arrived, every close not reopened is
+    //   on its window's list": closed-7 is not on first's stored list
+    //
+    // `first` writes its list with closed-7 before it hears main's two
+    // tells. It takes in the first tell whole, which has no closed-7, and
+    // writes it back; main takes that echo as the window's list, keeping
+    // only what it told the window of (`mergedClosed`), so closed-7 goes,
+    // and tells the window the result, which lands after the list that had
+    // closed-7.
+    name: "a person's close made while main's tells are on their way",
+    steps: [
+      { kind: "agentClose", tab: 0 },
+      { group: 0, kind: "agentCloseGroup" },
+      { kind: "close", tab: 0, what: "tab", window: "first" },
+    ],
+  },
+  {
+    // agent: close tab b1 (agent-closed-2)
+    // agent: close tab b2 (agent-closed-5)
+    // first: Reopen Closed Tab, asks second to reopen agent-closed-5
+    // everything on its way arrives
+    //   BROKE "A close reopened stays off every list": agent-closed-5 was
+    //   reopened and is on second's stored list
+    //
+    // `second` echoes main's first tell, which has agent-closed-2 and not
+    // agent-closed-5, then reopens agent-closed-5. Main merges the echo,
+    // puts agent-closed-5 back as one the window has not heard, and tells
+    // the window, which takes it in after the reopen. Reopen Closed Tab
+    // then brings the same tabs back a second time.
+    name: "an agent's close reopened while main's tells are on their way",
+    steps: [
+      { kind: "agentClose", tab: 3 },
+      { kind: "agentClose", tab: 3 },
+      { kind: "reopen", settled: false, window: "first" },
+    ],
+  },
+  {
+    // agent: close tab c1 (agent-closed-2)
+    // third: opens as a new window
+    //   BROKE "A close no window lists waits for the next window to open,
+    //   which shows it": agent-closed-2 waited for a window, and third
+    //   opened, keeping it and not showing it
+    //
+    // A window opened with no tabs kept (New Window) takes the closes
+    // waiting in tabs with none (`takeClosesWaiting`), which the window
+    // reads as nothing kept (`tabsAtomOf`), so it shows a fresh strip with
+    // no closes, and its first write of its tabs takes the close off.
+    name: "an agent's close waiting for a window, and a new window opens",
+    steps: [
+      { kind: "agentClose", tab: 5 },
+      { kind: "openWindow", window: "third" },
+    ],
+  },
+];
+
+it.fails.each(KNOWN_CLOSED_LIST_FAILURES)(
+  "keeps the closed list whole: $name",
+  async ({ steps }) => {
+    const record = await playClosedList(steps);
+    if (record.some(({ violations }) => violations.length > 0)) {
+      expect.fail(storyOf(record));
+    }
   },
 );

@@ -127,7 +127,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### Q. File bookmarks, memories and skills say Copy Link and copy a file: address
 
-- Status: open
+- Status: fixed
 - Severity: S4
 - Where: [bookmark-menu.tsx:167](/apps/studio/src/client/components/window/bookmark-menu.tsx#L167)
 - What: the shared list says Copy Path for a file and copies the path; the hand-built rows on these menus say Copy Link and copy `file:///…`.

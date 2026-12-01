@@ -1,6 +1,7 @@
 import { type WindowTab } from "@/client/atoms/window";
 import { joinHostPath } from "@/client/components/window/host-path";
 import { fileUrlOf, hostPathOfFileUrl } from "@/client/lib/file-url";
+import { copyableOf } from "@/client/lib/open-target";
 import { matchScreen } from "@/client/components/window/window-href";
 import { missingHref } from "@/client/components/window/missing-page";
 import {
@@ -72,6 +73,24 @@ export function fileAddressOf(
 ): string {
   const url = fileUrlOf(hostPath);
   return isFolder && !url.endsWith("/") ? `${url}/` : url;
+}
+
+/**
+ * What a kept address's Copy row says and puts on the clipboard: a file's or
+ * a folder's path on this computer, as every menu over one has it
+ * (`copyableOf`), and the address itself otherwise.
+ */
+export function copyableOfAddress(address: string): {
+  label: string;
+  value: string;
+} {
+  const target = targetOfAddress(address);
+  return (
+    (target?.kind === "path" ? copyableOf(target) : undefined) ?? {
+      label: "Copy Link",
+      value: address,
+    }
+  );
 }
 
 /** What an address opens: a page, a screen of the app by its href, or a file or folder by its path. */

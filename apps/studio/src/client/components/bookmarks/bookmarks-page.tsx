@@ -2,7 +2,7 @@ import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
-import { targetOfAddress } from "@/client/bookmarks/address";
+import { copyableOfAddress, targetOfAddress } from "@/client/bookmarks/address";
 import {
   bookmarksToOpen,
   useOpenAddress,
@@ -295,7 +295,8 @@ export function BookmarksPage({
     const isOne = targets.length === 1;
     const pages = targets.filter((each) => each.kind === "bookmark");
     // One bookmark has the bar's menu (`BookmarkContextMenu`): opening it,
-    // then Edit…, Copy Link and Move To, with the page's clipboard after.
+    // then Edit…, Copy Link (Copy Path for a file) and Move To, with the
+    // page's clipboard after.
     const one = isOne && row.kind === "bookmark" ? row.bookmark : undefined;
     return [
       ...(one
@@ -337,9 +338,11 @@ export function BookmarksPage({
       ...(one
         ? [
             {
-              label: "Copy Link",
+              label: copyableOfAddress(one.url).label,
               run: () => {
-                void navigator.clipboard.writeText(one.url);
+                void navigator.clipboard.writeText(
+                  copyableOfAddress(one.url).value,
+                );
               },
             },
             { moveTo: one },

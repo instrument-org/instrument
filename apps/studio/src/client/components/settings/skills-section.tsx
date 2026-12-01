@@ -16,7 +16,7 @@ import {
 } from "@/client/hooks/use-open-target";
 import { isProvidedSource } from "@/client/lib/skill-source";
 import { fileHref } from "@/shared/computer-href";
-import { fileAddressOf } from "@/client/bookmarks/address";
+import { copyableOfAddress, fileAddressOf } from "@/client/bookmarks/address";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import {
@@ -301,25 +301,25 @@ function fixSkillAsk(skill: BrokenSkill) {
 
 /**
  * What a skill's ⋯ and its right click have, a folder's rows: opening it in
- * Files here or in a place of the window's own, Copy Link (its `file:`
- * address, as a tab showing it has), Show in Files and,
- * for the workspace's own skills, Move to Trash (`useTrashSkill`).
+ * Files here or in a place of the window's own, Copy Path, Show in Files
+ * and, for the workspace's own skills, Move to Trash (`useTrashSkill`).
  */
 function useSkillRows() {
   const gesturesFor = useGesturesFor();
   const trashSkill = useTrashSkill();
   return (skill: Skill): OpenDestination[] => {
     const words = fileRowWords();
+    const copyable = copyableOfAddress(
+      fileAddressOf(skill.path, { isFolder: true }),
+    );
     return [
       ...gesturesFor({ href: fileHref(skill.path), kind: "screen" })
         .destinations,
       {
         id: "copy",
-        label: "Copy Link",
+        label: copyable.label,
         run: () => {
-          void navigator.clipboard.writeText(
-            fileAddressOf(skill.path, { isFolder: true }),
-          );
+          void navigator.clipboard.writeText(copyable.value);
         },
         startsGroup: true,
       },

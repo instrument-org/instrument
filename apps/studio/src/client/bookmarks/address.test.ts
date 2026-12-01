@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   addressOfTab,
+  copyableOfAddress,
   fileAddressOf,
   keptPaths,
   opensWhenDropped,
@@ -198,4 +199,29 @@ it("keeps the paths of the files and folders bookmarked, as Files names them", (
       "/Users/mac-user/Old Notes",
     ]),
   );
+});
+
+it("copies a kept file or folder as its path, and anything else as its address", () => {
+  expect(
+    [
+      fileAddressOf(`${HOME}/Notes/plan.md`),
+      fileAddressOf(`${HOME}/Skills/writing`, { isFolder: true }),
+      "https://example.com/",
+    ].map(copyableOfAddress),
+  ).toMatchInlineSnapshot(`
+    [
+      {
+        "label": "Copy Path",
+        "value": "/Users/mac-user/Notes/plan.md",
+      },
+      {
+        "label": "Copy Path",
+        "value": "/Users/mac-user/Skills/writing",
+      },
+      {
+        "label": "Copy Link",
+        "value": "https://example.com/",
+      },
+    ]
+  `);
 });

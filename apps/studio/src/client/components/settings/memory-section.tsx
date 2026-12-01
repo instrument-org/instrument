@@ -45,7 +45,7 @@ import {
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCInput } from "@/client/rpc/client";
 import { fileHref } from "@/shared/computer-href";
-import { fileAddressOf } from "@/client/bookmarks/address";
+import { copyableOfAddress, fileAddressOf } from "@/client/bookmarks/address";
 import { APP_NAME } from "@instrument-org/shared";
 import claudeCode from "@lobehub/icons-static-svg/icons/claudecode-color.svg?raw";
 import claude from "@lobehub/icons-static-svg/icons/claude-color.svg?raw";
@@ -912,8 +912,7 @@ function MemoryGroupList({
  * the file it is: pressing it opens the file, where it reads in full and can
  * be changed. The name leads because it is the file's, which is how the
  * Memory folder lists it. Its ⋯ and its right click have a file's rows:
- * opening it, Copy Link (its `file:` address, as a tab showing it has),
- * Show in Files and Move to Trash.
+ * opening it, Copy Path, Show in Files and Move to Trash.
  */
 function MemoryRow({
   isPicked,
@@ -941,13 +940,14 @@ function MemoryRow({
   });
   const showOpenMenu = useShowOpenMenu();
   const words = fileRowWords();
+  const copyable = copyableOfAddress(fileAddressOf(memory.path));
   const rows: OpenDestination[] = [
     ...gestures.destinations,
     {
       id: "copy",
-      label: "Copy Link",
+      label: copyable.label,
       run: () => {
-        void navigator.clipboard.writeText(fileAddressOf(memory.path));
+        void navigator.clipboard.writeText(copyable.value);
       },
       startsGroup: true,
     },

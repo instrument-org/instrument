@@ -19,6 +19,7 @@ import {
   useWindowPlaces,
 } from "@/client/hooks/use-open-target";
 import { rpcClient } from "@/client/rpc/client";
+import { copyableOfAddress } from "@/client/bookmarks/address";
 import { useBookmarkFolders } from "@/client/bookmarks/folders";
 import {
   bookmarksToOpen,
@@ -125,6 +126,7 @@ export function BookmarkContextMenu({
   // The editor asked for is opened as the menu closes: a dialog opened
   // while the menu still holds the keyboard loses it at once.
   const editing = useRef(false);
+  const copyable = copyableOfAddress(bookmark.url);
   return (
     <>
       <ContextMenu>
@@ -164,11 +166,11 @@ export function BookmarkContextMenu({
           </ContextMenuItem>
           <ContextMenuItem
             onClick={() => {
-              void navigator.clipboard.writeText(bookmark.url);
+              void navigator.clipboard.writeText(copyable.value);
             }}
           >
             <CopyIcon className="size-4" />
-            <span>Copy Link</span>
+            <span>{copyable.label}</span>
           </ContextMenuItem>
           <MoveToItems bookmark={bookmark} components={contextMenuComponents} />
           <ContextMenuSeparator />

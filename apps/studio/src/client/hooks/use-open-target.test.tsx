@@ -239,8 +239,14 @@ describe("a link's menu in a window with tabs", () => {
       "Open in Split",
       "Open in New Tab Group",
       ...(target.kind === "page" ? ["Open in Default Browser"] : []),
+      // A file shows where it is from wherever a link to it is: over the
+      // window, at its corner, in the file manager (this window has no
+      // Files of its own), and in the Mac's share menu.
+      ...(target.kind === "path" ? ["Preview", "Info"] : []),
       "Add to Bookmarks",
-      target.kind === "path" ? "Copy Path" : "Copy Link",
+      ...(target.kind === "path"
+        ? ["Copy Path", "Show in Finder", "Share…"]
+        : ["Copy Link"]),
     ]);
   });
 

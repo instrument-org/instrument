@@ -143,6 +143,23 @@ const shareText = base
  * null where that browser is this app and the row would open the link back
  * here.
  */
+/**
+ * Hands files or folders on this computer to the OS's share menu, drawn where
+ * the pointer is, as Files' Share… and a file's ⋮ offer it. macOS only, as
+ * `shareText` is.
+ */
+const shareFiles = base
+  .input(z.object({ paths: z.array(z.string().min(1)).min(1) }))
+  .output(z.object({ shown: z.boolean() }))
+  .handler(({ context, input }) => {
+    if (process.platform !== "darwin") {
+      return { shown: false };
+    }
+    const window = getCallingWindow(context.webContentsId);
+    new ShareMenu({ filePaths: input.paths }).popup(window ? { window } : {});
+    return { shown: true };
+  });
+
 const defaultBrowser = base
   .output(z.object({ name: z.string().nullable() }))
   .handler(() => ({ name: defaultBrowserName() }));
@@ -743,6 +760,7 @@ export const utils = {
   saveDiagnosticLog,
   saveTextFile,
   sendTargets,
+  shareFiles,
   shareText,
   showFileInFolder,
   showFilesPicker,

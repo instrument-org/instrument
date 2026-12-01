@@ -28,10 +28,11 @@ import { CircleNotchIcon } from "@phosphor-icons/react/CircleNotch";
 import { StackIcon } from "@phosphor-icons/react/Stack";
 import { XIcon } from "@phosphor-icons/react/X";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { parentFolderOf } from "./host-path";
+import { fileInfoAtAtom } from "./look-at";
 
 /** One file or folder the card can say something about, as its row has it. */
 export type FileInfoItem = {
@@ -199,6 +200,50 @@ export function useFileInfo({
       },
     },
   };
+}
+
+/**
+ * The window's Info card, for what `fileInfoAtAtom` asks: the card Files
+ * puts up for its selection, at the window's corner. Mounted once; its
+ * close or Esc puts it away.
+ */
+export function WindowFileInfo() {
+  const [asked, setAsked] = useAtom(fileInfoAtAtom);
+  const item = useFileItem(asked?.hostPath);
+  useEffect(() => {
+    if (!asked) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        setAsked(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [asked, setAsked]);
+  if (!asked) {
+    return null;
+  }
+  const shown = item ?? bareItem(asked.hostPath);
+  return (
+    <div className="pointer-events-none fixed inset-0 z-40">
+      <FileInfoCard
+        askedFor={asked.hostPath}
+        className="pointer-events-auto top-12"
+        items={[
+          asked.kind === "folder"
+            ? { ...shown, kind: "folder", kindLabel: "Folder" }
+            : shown,
+        ]}
+        onClose={() => {
+          setAsked(null);
+        }}
+      />
+    </div>
+  );
 }
 
 type EscapePress = Pick<

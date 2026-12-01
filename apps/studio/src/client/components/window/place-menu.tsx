@@ -1,142 +1,126 @@
-import { NewTabIcon } from "@/client/components/icons/new-tab-icon";
-import { RevealInFolderIcon } from "@/client/components/icons/reveal-in-folder";
-import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { OpenWithMenu } from "@/client/components/open-with-menu";
-import {
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-} from "@/client/components/ui/context-menu";
+import { ContextMenuContent } from "@/client/components/ui/context-menu";
 import { contextMenuComponents } from "@/client/components/ui/menu-components";
-import { useWindowPlaces } from "@/client/hooks/use-open-target";
+import {
+  destinationsOf,
+  useBookmarkRow,
+  useFileRowRuns,
+  useWindowPlaces,
+} from "@/client/hooks/use-open-target";
+import { fileAddressOf } from "@/client/bookmarks/address";
+import { fileRowWords, revealInFileManager } from "@/client/lib/show-in-files";
 import { toast } from "@/client/lib/toast";
-import { isMacOS, osConventions } from "@/client/lib/utils";
+import { isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import { NO_FAVORITE_CHANGES, favoritePlaces } from "@/shared/favorite-places";
-import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
-import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
+import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { MinusCircleIcon } from "@phosphor-icons/react/MinusCircle";
-import { PlusCircleIcon } from "@phosphor-icons/react/PlusCircle";
-import { SquareSplitHorizontalIcon } from "@phosphor-icons/react/SquareSplitHorizontal";
 import { useQuery } from "@tanstack/react-query";
 
 import { type OpenOptions, useWindow } from "./context";
-
-/** The mark beside each of the window's places, by the row's id. */
-const PLACE_ICONS: Record<string, typeof AppWindowIcon | typeof NewTabIcon> = {
-  openNewGroup: TabGroupIcon,
-  openNewTab: NewTabIcon,
-  openNewWindow: AppWindowIcon,
-  openSplit: SquareSplitHorizontalIcon,
-};
+import { segmentsOf } from "./host-path";
+import { LinkRowItems } from "./place-items";
 
 /**
- * What can be done to a place in the sidebar or a part of the address: the
- * folder menu's ways of opening it (Open, the window's places, Open With),
- * copying it and pointing at it, and none of the ways of changing it. A place
- * is a folder a person keeps things in, and Rename, Duplicate or the Trash one
- * misplaced click away from the whole of it is not worth the row.
+ * What can be done to a place (Files' sidebar, a part of the address, the
+ * side panel), from the list every file and folder menu reads
+ * (`FILE_SURFACES.place`): opening it, Open With, copying it, its Info,
+ * keeping it as a bookmark, and its place in Favorites; none of the ways of
+ * changing it.
  */
 export function PlaceMenu({
-  hostPath,
-  onOpen,
   favorite,
+  hostPath,
+  kind = "folder",
+  onOpen,
 }: {
-  hostPath: string;
-  /** Opens it where a press does, or, given options, in the place a row picked. */
-  onOpen: (options?: OpenOptions) => void;
   /** Adding it to Favorites, or removing it; left out where neither is offered. */
   favorite?: { isFavorite: boolean; onToggle: () => void } | undefined;
+  hostPath: string;
+  kind?: "file" | "folder";
+  /** Opens it where a press does, or, given options, in the place a row picked. */
+  onOpen: (options?: OpenOptions) => void;
 }) {
   const placesOf = useWindowPlaces();
-  return (
-    <ContextMenuContent className="min-w-48">
-      <ContextMenuItem
-        onClick={() => {
-          onOpen();
-        }}
-      >
-        <FolderOpenIcon className="size-4" />
-        <span>Open</span>
-      </ContextMenuItem>
-      {placesOf(onOpen).map((place) => {
-        const Icon = PLACE_ICONS[place.id] ?? AppWindowIcon;
-        return (
-          <ContextMenuItem key={place.id} onClick={place.run}>
-            <Icon className="size-4" />
-            <span>{place.label}</span>
-          </ContextMenuItem>
-        );
-      })}
-      <ContextMenuSeparator />
-      {/* The Open With list already offers the Finder, so a row of its own
-          would name it twice. */}
-      {isMacOS() ? (
-        <OpenWithMenu
-          file={{ hostPath }}
-          menuComponents={contextMenuComponents}
-        />
-      ) : (
-        <ContextMenuItem
-          onClick={() =>
-            void rpcClient.utils.showFileInFolder
-              .call({ filepath: hostPath })
-              .catch((error: unknown) => {
-                placeActionFailed(
-                  `Couldn’t show it in ${osConventions().inFileManager}`,
-                  error,
-                );
-              })
-          }
-        >
-          <RevealInFolderIcon className="size-4" />
-          <span>{osConventions().showInFileManager}</span>
-        </ContextMenuItem>
-      )}
-      <ContextMenuSeparator />
-      <ContextMenuItem
-        onClick={() =>
-          void rpcClient.files.copyToClipboard
-            .call({ paths: [hostPath] })
-            .catch((error: unknown) => {
-              placeActionFailed("Couldn’t copy that", error);
-            })
-        }
-      >
-        <CopyIcon className="size-4" />
-        <span>Copy</span>
-      </ContextMenuItem>
-      <ContextMenuItem
-        onClick={() =>
+  const bookmarkRow = useBookmarkRow();
+  const fileRows = useFileRowRuns()(() => hostPath, kind);
+  const rows = destinationsOf(
+    linkMenuRows(
+      "file",
+      {
+        ...FILE_SURFACES.place,
+        ...(favorite
+          ? { favorites: favorite.isFavorite ? "remove" : "add" }
+          : {}),
+        // The Open With list already offers the Finder, so a row of its
+        // own would name it twice.
+        opensWith: isMacOS(),
+        showsInFiles: !isMacOS(),
+      },
+      { noun: "item", words: fileRowWords({ inFiles: true }) },
+    ),
+    {
+      ...Object.fromEntries(
+        placesOf(onOpen).map((place) => [place.id, { run: place.run }]),
+      ),
+      bookmark: {
+        run: bookmarkRow(async () => ({
+          title: segmentsOf(hostPath).at(-1) ?? hostPath,
+          url: fileAddressOf(hostPath, { isFolder: kind === "folder" }),
+        })).run,
+      },
+      copy: {
+        run: () =>
           void navigator.clipboard
             .writeText(hostPath)
             .catch((error: unknown) => {
               placeActionFailed("Couldn’t copy the path", error);
-            })
+            }),
+      },
+      copyItem: {
+        run: () =>
+          void rpcClient.files.copyToClipboard
+            .call({ paths: [hostPath] })
+            .catch((error: unknown) => {
+              placeActionFailed("Couldn’t copy that", error);
+            }),
+      },
+      ...(favorite ? { favorite: { run: favorite.onToggle } } : {}),
+      ...(fileRows.info ? { info: fileRows.info } : {}),
+      open: {
+        run: () => {
+          onOpen();
+        },
+      },
+      // Drawn by the row itself (`render` below).
+      openWith: { run: () => {} },
+      showInFiles: {
+        run: () => {
+          void revealInFileManager(hostPath);
+        },
+      },
+    },
+  );
+  return (
+    <ContextMenuContent className="min-w-48">
+      <LinkRowItems
+        components={contextMenuComponents}
+        destinations={rows}
+        icons={
+          favorite?.isFavorite
+            ? { favorite: <MinusCircleIcon className="size-4" /> }
+            : {}
         }
-      >
-        <CopyIcon className="size-4" />
-        <span>Copy Path</span>
-      </ContextMenuItem>
-      {favorite ? (
-        <>
-          <ContextMenuSeparator />
-          <ContextMenuItem onClick={favorite.onToggle}>
-            {favorite.isFavorite ? (
-              <MinusCircleIcon className="size-4" />
-            ) : (
-              <PlusCircleIcon className="size-4" />
-            )}
-            <span>
-              {favorite.isFavorite
-                ? "Remove from Favorites"
-                : "Add to Favorites"}
-            </span>
-          </ContextMenuItem>
-        </>
-      ) : null}
+        render={{
+          openWith: (
+            <OpenWithMenu
+              file={{ hostPath }}
+              menuComponents={contextMenuComponents}
+            />
+          ),
+        }}
+      />
     </ContextMenuContent>
   );
 }
@@ -169,6 +153,7 @@ export function usePlaceMenuProps() {
     const isFavorite = favorites.some((place) => place.path === hostPath);
     return {
       hostPath,
+      kind,
       onOpen: (options?: OpenOptions) => {
         openScreen(
           kind === "folder" ? folderHref(hostPath) : fileHref(hostPath),

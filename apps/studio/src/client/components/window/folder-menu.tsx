@@ -1,5 +1,3 @@
-import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
-import { DuplicateIcon } from "@/client/components/icons/duplicate-icon";
 import {
   type FileSystemItem,
   type FileSystemSortKey,
@@ -7,8 +5,6 @@ import {
 } from "@/client/components/extend/file-system";
 import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { listingKeys } from "@/client/components/extend/file-system-keys";
-import { NewTabIcon } from "@/client/components/icons/new-tab-icon";
-import { RevealInFolderIcon } from "@/client/components/icons/reveal-in-folder";
 import { IconWithFallback } from "@/client/components/icon-with-fallback";
 import { OpenTargetIcon } from "@/client/components/open-target-icon";
 import { OpenWithMenu } from "@/client/components/open-with-menu";
@@ -33,29 +29,29 @@ import {
 } from "@/client/components/ui/menu-components";
 import { useFileOpenTarget } from "@/client/hooks/use-file-open-target";
 import { useOpenFile } from "@/client/hooks/use-open-file";
-import { currentOs, isMacOS, osConventions } from "@/client/lib/utils";
+import { currentOs, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
-import { SquareSplitHorizontalIcon } from "@phosphor-icons/react/SquareSplitHorizontal";
-import { StarIcon } from "@phosphor-icons/react/Star";
 import { ClipboardIcon } from "@phosphor-icons/react/Clipboard";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
-import { EyeIcon } from "@phosphor-icons/react/Eye";
 import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
 import { FolderPlusIcon } from "@phosphor-icons/react/FolderPlus";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
-import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { MinusCircleIcon } from "@phosphor-icons/react/MinusCircle";
-import { PlusCircleIcon } from "@phosphor-icons/react/PlusCircle";
-import { ScissorsIcon } from "@phosphor-icons/react/Scissors";
 import { SortAscendingIcon } from "@phosphor-icons/react/SortAscending";
-import { TrashIcon } from "@phosphor-icons/react/Trash";
-import { InfoIcon } from "@phosphor-icons/react/Info";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode } from "react";
 
+import { destinationsOf } from "@/client/hooks/use-open-target";
+import { fileRowWords, shareFiles } from "@/client/lib/show-in-files";
+import {
+  FILE_SURFACES,
+  linkMenuRows,
+  type LinkSurface,
+} from "@/shared/link-menu";
+
 import { fileTabOf, hostPathOfItem } from "./finder-actions";
+import { LinkRowItems } from "./place-items";
 /**
  * The orders the folder's menu offers, in the Finder's words, each opening in
  * the direction the toolbar's sort opens it in. The recents add the order
@@ -338,6 +334,71 @@ export function FolderMenuItems({
     const hostPath = hostPathOfItem(each);
     return hostPath && hostPath !== itemHostPath ? [{ hostPath }] : [];
   });
+  // Everything the menu acts on, by where it is, which Share hands over.
+  const sharedPaths = [
+    ...(itemHostPath ? [itemHostPath] : []),
+    ...openInOthers.map((each) => each.hostPath),
+  ];
+  // Where one thing is has no answer for several: Copy Path, Show in, a
+  // bookmark and Favorites name one.
+  const one = !several;
+  const surface: LinkSurface = {
+    ...FILE_SURFACES.listing,
+    bookmarks: one && onAddToBookmarks !== undefined,
+    ...(one && favorite
+      ? { favorites: favorite.isFavorite ? "remove" : "add" }
+      : {}),
+    info: onInfo !== undefined,
+    opensWith:
+      openIn !== undefined ||
+      (file !== undefined && showOpen && !opensUnnamed && !opensOutside),
+    packages: one && onShowPackageContents !== undefined,
+    previews: one && onQuickLook !== undefined,
+    shares: isMacOS() && sharedPaths.length > 0,
+    // The Open With list already offers the Finder, so a row of its own
+    // would name it twice.
+    showsInFiles: one && !openIn,
+  };
+  const rows = destinationsOf(
+    linkMenuRows("file", surface, {
+      noun: "item",
+      words: fileRowWords({ inFiles: true }),
+    }),
+    {
+      ...(one ? { copy: { run: onCopyPath } } : {}),
+      copyItem: { run: onCopy },
+      ...(keys.cut ? { cut: { run: onCut } } : {}),
+      duplicate: { run: onDuplicate },
+      ...(favorite ? { favorite: { run: favorite.onToggle } } : {}),
+      ...(onAddToBookmarks ? { bookmark: { run: onAddToBookmarks } } : {}),
+      ...(onInfo ? { info: { run: onInfo } } : {}),
+      open: { run: onOpen },
+      ...(onOpenInNewGroup ? { openNewGroup: { run: onOpenInNewGroup } } : {}),
+      openNewTab: { run: onOpenInNewTab },
+      openNewWindow: { run: onOpenInNewWindow },
+      ...(onOpenInSplit ? { openSplit: { run: onOpenInSplit } } : {}),
+      // Drawn by the row itself (`render` below).
+      openWith: { run: () => {} },
+      ...(onQuickLook ? { preview: { run: onQuickLook } } : {}),
+      ...(onRename ? { rename: { run: onRename } } : {}),
+      share: {
+        run: () => {
+          void shareFiles(sharedPaths);
+        },
+      },
+      showInFiles: { run: onReveal },
+      ...(onShowPackageContents
+        ? { showPackageContents: { run: onShowPackageContents } }
+        : {}),
+      trash: { run: onTrash },
+    },
+  ).map((row) =>
+    row.id === "open" && opensOutside === "file"
+      ? { ...row, label: openLabel }
+      : row.id === "openNewTab" && several
+        ? { ...row, label: "Open in New Tabs" }
+        : row,
+  );
   return (
     <>
       {newFolderFirst && onNewFolder ? (
@@ -352,168 +413,72 @@ export function FolderMenuItems({
       ) : null}
       {item ? (
         <>
-          {/* Open is drawn as where the file goes: an app runs, and a file
-              with no viewer here comes up in the app the computer picks for
-              it, so neither looks like it opens in this window. */}
-          <Item onClick={onOpen}>
-            {!opensOutside ? (
-              <FolderOpenIcon className="size-4" />
-            ) : opensOutside === "app" && item.kind === "file" ? (
-              <IconWithFallback
-                className="size-4"
-                fallback={<AppWindowIcon className="size-4" />}
-                src={item.previewImageUrl ?? null}
-              />
-            ) : file ? (
-              <OpenTargetIcon className="size-4" file={file} />
-            ) : (
-              <AppWindowIcon className="size-4" />
-            )}
-            <span>{opensOutside === "file" ? openLabel : "Open"}</span>
-            {/* The key opens the one row the keyboard is on. */}
-            {several ? null : <Shortcut>{keys.open}</Shortcut>}
-          </Item>
-          {onOpenInSplit ? (
-            <Item onClick={onOpenInSplit}>
-              <SquareSplitHorizontalIcon className="size-4" />
-              <span>Open in Split</span>
-            </Item>
-          ) : null}
-          <Item onClick={onOpenInNewTab}>
-            <NewTabIcon className="size-4" />
-            <span>{several ? "Open in New Tabs" : "Open in New Tab"}</span>
-          </Item>
-          {onOpenInNewGroup ? (
-            <Item onClick={onOpenInNewGroup}>
-              <TabGroupIcon className="size-4" />
-              <span>Open in New Tab Group</span>
-            </Item>
-          ) : null}
-          <Item onClick={onOpenInNewWindow}>
-            <AppWindowIcon className="size-4" />
-            <span>Open in New Window</span>
-          </Item>
-          {onShowPackageContents && !several ? (
-            <Item onClick={onShowPackageContents}>
-              <FolderOpenIcon className="size-4" />
-              <span>Show Package Contents</span>
-            </Item>
-          ) : null}
-          {/* The apps are listed where the Mac can be asked for them, and the
-                submenu asks only once it is opened, so the row is there from
-                the first frame rather than arriving under the pointer once a
-                lookup has answered. Elsewhere the one row hands the file to
-                whichever program the system has chosen for it. */}
-          {openIn ? (
-            <>
-              <Separator />
-              <OpenWithMenu
-                file={openIn}
-                menuComponents={menuComponents}
-                others={openInOthers}
-              />
-            </>
-          ) : file && showOpen && !opensUnnamed && !opensOutside ? (
-            <>
-              <Separator />
-              <Item
-                onClick={() => {
-                  openFile(file);
-                }}
-              >
+          <LinkRowItems
+            components={menuComponents}
+            destinations={rows}
+            disabled={{
+              cut: kept !== undefined,
+              duplicate: kept !== undefined,
+              rename: kept !== undefined,
+              trash: kept !== undefined,
+            }}
+            icons={{
+              // Open is drawn as where the file goes: an app runs, and a
+              // file with no viewer here comes up in the app the computer
+              // picks for it, so neither looks like it opens in this window.
+              open: !opensOutside ? (
+                <FolderOpenIcon className="size-4" />
+              ) : opensOutside === "app" && item.kind === "file" ? (
+                <IconWithFallback
+                  className="size-4"
+                  fallback={<AppWindowIcon className="size-4" />}
+                  src={item.previewImageUrl ?? null}
+                />
+              ) : file ? (
                 <OpenTargetIcon className="size-4" file={file} />
-                <span>{openLabel}</span>
-              </Item>
-            </>
-          ) : null}
-          <Separator />
-          <Item
-            disabled={kept !== undefined}
-            onClick={onTrash}
-            variant="destructive"
-          >
-            <TrashIcon className="size-4" />
-            <span>Move to {osConventions().trash}</span>
-            <Shortcut>{keys.trash}</Shortcut>
-          </Item>
-          <Separator />
-          {onRename ? (
-            <Item disabled={kept !== undefined} onClick={onRename}>
-              <PencilSimpleIcon className="size-4" />
-              <span>Rename</span>
-              <Shortcut>{keys.rename}</Shortcut>
-            </Item>
-          ) : null}
-          {keys.cut ? (
-            <Item disabled={kept !== undefined} onClick={onCut}>
-              <ScissorsIcon className="size-4" />
-              <span>Cut</span>
-              <Shortcut>{keys.cut}</Shortcut>
-            </Item>
-          ) : null}
-          <Item onClick={onCopy}>
-            <CopyIcon className="size-4" />
-            <span>Copy</span>
-            <Shortcut>{keys.copy}</Shortcut>
-          </Item>
-          <Item disabled={kept !== undefined} onClick={onDuplicate}>
-            <DuplicateIcon className="size-4" />
-            <span>Duplicate</span>
-            {keys.duplicate ? <Shortcut>{keys.duplicate}</Shortcut> : null}
-          </Item>
-          {!several && onQuickLook ? (
-            <Item onClick={onQuickLook}>
-              <EyeIcon className="size-4" />
-              <span>Preview</span>
-              <Shortcut>{keys.preview}</Shortcut>
-            </Item>
-          ) : null}
-          {onInfo ? (
-            <Item onClick={onInfo}>
-              <InfoIcon className="size-4" />
-              <span>{osConventions().files.infoLabel}</span>
-              <Shortcut>{keys.info}</Shortcut>
-            </Item>
-          ) : null}
-          {/* Where one thing is has no answer for several. */}
-          {several ? null : (
-            <>
-              <Separator />
-              {onAddToBookmarks ? (
-                <Item onClick={onAddToBookmarks}>
-                  <StarIcon className="size-4" />
-                  <span>Add to Bookmarks</span>
+              ) : (
+                <AppWindowIcon className="size-4" />
+              ),
+              ...(favorite?.isFavorite
+                ? { favorite: <MinusCircleIcon className="size-4" /> }
+                : {}),
+            }}
+            render={{
+              // The apps are listed where the Mac can be asked for them, and
+              // the submenu asks only once it is opened, so the row is there
+              // from the first frame rather than arriving under the pointer
+              // once a lookup has answered. Elsewhere the one row hands the
+              // file to whichever program the system has chosen for it.
+              openWith: openIn ? (
+                <OpenWithMenu
+                  file={openIn}
+                  menuComponents={menuComponents}
+                  others={openInOthers}
+                />
+              ) : file ? (
+                <Item
+                  onClick={() => {
+                    openFile(file);
+                  }}
+                >
+                  <OpenTargetIcon className="size-4" file={file} />
+                  <span>{openLabel}</span>
                 </Item>
-              ) : null}
-              <Item onClick={onCopyPath}>
-                <CopyIcon className="size-4" />
-                <span>Copy Path</span>
-                {keys.copyPath ? <Shortcut>{keys.copyPath}</Shortcut> : null}
-              </Item>
-              {/* The Open With list already offers the Finder, so a row of
-                    its own would name it twice. */}
-              {openIn ? null : (
-                <Item onClick={onReveal}>
-                  <RevealInFolderIcon className="size-4" />
-                  <span>{osConventions().showInFileManager}</span>
-                </Item>
-              )}
-              {favorite ? (
-                <Item onClick={favorite.onToggle}>
-                  {favorite.isFavorite ? (
-                    <MinusCircleIcon className="size-4" />
-                  ) : (
-                    <PlusCircleIcon className="size-4" />
-                  )}
-                  <span>
-                    {favorite.isFavorite
-                      ? "Remove from Favorites"
-                      : "Add to Favorites"}
-                  </span>
-                </Item>
-              ) : null}
-            </>
-          )}
+              ) : null,
+            }}
+            shortcuts={{
+              copy: keys.copyPath,
+              copyItem: keys.copy,
+              cut: keys.cut,
+              duplicate: keys.duplicate,
+              info: keys.info,
+              // The key opens the one row the keyboard is on.
+              open: several ? undefined : keys.open,
+              preview: keys.preview,
+              rename: keys.rename,
+              trash: keys.trash,
+            }}
+          />
           {/* Said up front, since a turned-off item cannot be pointed at
               for a tooltip. */}
           {kept === undefined ? null : (

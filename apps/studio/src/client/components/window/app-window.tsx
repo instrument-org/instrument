@@ -178,6 +178,7 @@ import {
 import { PlanSignInsWindow } from "./plan-sign-in";
 import { useSiteSignInsEnd } from "./site-sign-in";
 import { useSignInLanding } from "./use-sign-in-landing";
+import { WindowFileInfo } from "./file-info";
 import { WindowLook } from "./look-panel";
 import { ProjectDialog } from "./project-dialog";
 import { screenActionOf, useRecordScreen } from "./screen-action";
@@ -2436,6 +2437,8 @@ function WindowShell({
           </WindowFrame>
           {/* Quick Look for what a message or the reply box asks to see large. */}
           <WindowLook />
+          {/* Info for a file or folder a menu outside Files asks about. */}
+          <WindowFileInfo />
           {stopping.dialog}
         </PageOpenContext>
       </FileOpenContext>

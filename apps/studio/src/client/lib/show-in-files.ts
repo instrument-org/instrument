@@ -6,6 +6,7 @@ import {
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { folderHref } from "@/shared/computer-href";
+import { type FileRowWords } from "@/shared/link-menu";
 import {
   PROJECT_FILE_NAME,
   PROJECTS_FOLDER_NAME,
@@ -141,4 +142,31 @@ export async function showSkillFolder(name: string) {
     return;
   }
   await showInFolder(skill.path, { kind: "folder" });
+}
+
+/**
+ * The words of a file menu's rows that name a part of the system here: the
+ * Trash's, Info's, and the row that shows a thing where it is, which is the
+ * system's file manager inside Files itself (`inFiles`) and this window's
+ * Show in Files elsewhere.
+ */
+export function fileRowWords({
+  inFiles = false,
+}: { inFiles?: boolean } = {}): FileRowWords {
+  const os = osConventions();
+  return {
+    info: os.files.infoLabel,
+    showInFiles: inFiles ? os.showInFileManager : showInFolderLabel(),
+    trash: `Move to ${os.trash}`,
+  };
+}
+
+/** Hands files or folders to the system's share menu, saying so when it could not. */
+export async function shareFiles(paths: readonly string[]) {
+  const [error] = await safe(
+    rpcClient.utils.shareFiles.call({ paths: [...paths] }),
+  );
+  if (error) {
+    toast.error("Couldn’t share that", { cause: error });
+  }
 }

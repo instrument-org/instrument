@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   copiedLinkOf,
   defaultBrowserLabel,
+  FILE_SURFACES,
   type LinkKind,
   linkKindOf,
   linkMenuRows,
@@ -160,6 +161,71 @@ describe("linkMenuRows", () => {
       menuOf("file", { ...DOCUMENT, opensOutside: false }, { noun: "item" }),
     ).toBe(
       "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Add to Bookmarks, Copy Path",
+    );
+  });
+});
+
+describe("linkMenuRows over a file or folder", () => {
+  // On a Mac a file's apps are listed and it can be shared; elsewhere the
+  // system's file manager shows it and no menu shares.
+  const ON_MAC = { opensWith: true, shares: true };
+  const ELSEWHERE = { showsInFiles: true };
+  const WINDOWS_WORDS = {
+    info: "Properties",
+    showInFiles: "Show in File Explorer",
+    trash: "Move to Recycle Bin",
+  };
+
+  // Every surface over every system in one snapshot, so a row out of
+  // order on one surface reads against the same row on the others.
+  it("lists one order on every surface", () => {
+    expect(
+      Object.fromEntries(
+        Object.entries(FILE_SURFACES).flatMap(([surface, can]) => [
+          [
+            `${surface} on a Mac`,
+            menuOf("file", { ...can, ...ON_MAC }, { noun: "item" }),
+          ],
+          [
+            `${surface} elsewhere`,
+            menuOf(
+              "file",
+              { ...can, ...ELSEWHERE },
+              { noun: "item", words: WINDOWS_WORDS },
+            ),
+          ],
+        ]),
+      ),
+    ).toMatchInlineSnapshot(`
+      {
+        "link elsewhere": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Preview, Properties, | Add to Bookmarks, Copy Path, Show in File Explorer",
+        "link on a Mac": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Open With, | Preview, Info, | Add to Bookmarks, Copy Path, Show in Files, Share…",
+        "listing elsewhere": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Move to Recycle Bin, | Rename, Cut, Copy, Duplicate, Preview, Properties, | Add to Bookmarks, Copy Path, Show in File Explorer",
+        "listing on a Mac": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Open With, | Move to Trash, | Rename, Cut, Copy, Duplicate, Preview, Info, | Add to Bookmarks, Copy Path, Share…",
+        "place elsewhere": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Copy, Properties, | Add to Bookmarks, Copy Path, Show in File Explorer",
+        "place on a Mac": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Open With, | Copy, Info, | Add to Bookmarks, Copy Path, Share…",
+        "tab elsewhere": "Copy, Properties, | Copy Path, Show in File Explorer",
+        "tab on a Mac": "Open With, | Copy, Info, | Copy Path, Show in Files, Share…",
+      }
+    `);
+  });
+
+  it.each<["add" | "remove", string]>([
+    ["add", "Add to Favorites"],
+    ["remove", "Remove from Favorites"],
+  ])(
+    "ends a folder's menu with its place in Favorites (%s)",
+    (favorites, row) => {
+      expect(
+        linkMenuRows("file", { ...FILE_SURFACES.place, favorites }).at(-1)
+          ?.label,
+      ).toBe(row);
+    },
+  );
+
+  it("shares a website's link where the surface shares", () => {
+    expect(menuOf("web", { ...REPLY, shares: true })).toMatchInlineSnapshot(
+      `"Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group, | Open Link in Default Browser, | Add Link to Bookmarks…, Copy Link, Share…"`,
     );
   });
 });

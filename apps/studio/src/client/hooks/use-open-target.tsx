@@ -10,6 +10,7 @@ import {
 import { GroupTabContext } from "@/client/components/window/group-tab";
 import { useShowRightClickMenu } from "@/client/components/window/right-click-menu";
 import { segmentsOf } from "@/client/components/window/host-path";
+import { fileInfoAtAtom, lookAtAtom } from "@/client/components/window/look-at";
 import { chatOfHref } from "@/client/components/window/window-href";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import {
@@ -17,7 +18,12 @@ import {
   isWebPage,
   type OpenTarget,
 } from "@/client/lib/open-target";
-import { commandKeyHeld } from "@/client/lib/utils";
+import {
+  fileRowWords,
+  shareFiles,
+  showInFolder,
+} from "@/client/lib/show-in-files";
+import { commandKeyHeld, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
   instrumentAddressOf,
@@ -41,6 +47,7 @@ import {
 } from "@/shared/link-menu";
 import { isInstrumentAddress } from "@instrument-org/shared";
 import { safe } from "@orpc/client";
+import { useStore } from "jotai";
 import { useContext } from "react";
 import { toast } from "@/client/lib/toast";
 
@@ -96,7 +103,7 @@ export interface OpenDestination extends LinkMenuRow {
 }
 
 /** What a row of the shared list does on a surface, for each row the surface can do. */
-type RowRuns = Partial<
+export type RowRuns = Partial<
   Record<LinkMenuRowId, Pick<OpenDestination, "run" | "runBehind">>
 >;
 
@@ -435,6 +442,56 @@ function placeRuns(
 }
 
 /**
+ * What the rows a file or folder has on any menu outside Files do, by where
+ * it is on this computer (`where`, worked out when a row is picked): Preview
+ * over the window, Info at its corner, Show in Files, Copy Path and, on a
+ * Mac, Share. Only in a window with places of its own, where the panel and
+ * the card are drawn.
+ */
+export function useFileRowRuns() {
+  const store = useStore();
+  const appWindow = useContext(WindowContext);
+  return (
+    where: () => Promise<string> | string,
+    kind: "file" | "folder",
+  ): RowRuns => {
+    const act = (does: (hostPath: string) => unknown) => ({
+      run: () => {
+        void Promise.resolve(where())
+          .then(does)
+          .catch((error: unknown) => {
+            toast.error("Couldn’t find it on this computer", { cause: error });
+          });
+      },
+    });
+    const nameOf = (hostPath: string) =>
+      segmentsOf(hostPath).at(-1) ?? hostPath;
+    return {
+      copy: act((hostPath) => navigator.clipboard.writeText(hostPath)),
+      ...(appWindow
+        ? {
+            info: act((hostPath) => {
+              store.set(fileInfoAtAtom, { hostPath, kind });
+            }),
+            preview: act((hostPath) => {
+              store.set(
+                lookAtAtom,
+                kind === "folder"
+                  ? { folder: { hostPath, name: nameOf(hostPath) }, kind }
+                  : { kind, tab: { hostPath, name: nameOf(hostPath) } },
+              );
+            }),
+          }
+        : {}),
+      ...(isMacOS()
+        ? { share: act((hostPath) => shareFiles([hostPath])) }
+        : {}),
+      showInFiles: act((hostPath) => showInFolder(hostPath, { kind })),
+    };
+  };
+}
+
+/**
  * The Add to Bookmarks row of a menu over a file, kept at once, or Add Link
  * to Bookmarks… over a link, which opens the bookmark editor on it: each with
  * the address and title `keep` works out when it is picked.
@@ -548,6 +605,7 @@ function useDestinationsFor(): (
   const openExternalLink = useOpenExternalLink();
   const from = useContext(GroupTabContext)?.id;
   const bookmarkRowOf = useTargetBookmarkRow();
+  const fileRowRuns = useFileRowRuns();
 
   return (target, { addReferral = true, isLink = false, title } = {}) => {
     const copyable = copyableOf(target);
@@ -594,7 +652,10 @@ function useDestinationsFor(): (
     };
     const rowsOf = (kind: LinkKind, on: LinkSurface) =>
       destinationsOf(
-        linkMenuRows(kind, on, { noun: isLink ? "link" : "item" }),
+        linkMenuRows(kind, on, {
+          noun: isLink ? "link" : "item",
+          words: fileRowWords(),
+        }),
         runs,
       );
 
@@ -650,9 +711,33 @@ function useDestinationsFor(): (
 
     if (target.kind === "path") {
       const { path, place } = target;
+      // What shows the file where it is, from where it is on this computer.
+      const fileRows = fileRowRuns(
+        async () => {
+          const hostPath = await copiedValue(target, path);
+          if (!isHostPath(hostPath)) {
+            throw new Error(`No file on this computer at ${path}`);
+          }
+          return hostPath.replace(/[\\/]$/, "");
+        },
+        isFolderPath(path) ? "folder" : "file",
+      );
+      Object.assign(runs, {
+        ...(fileRows.info ? { info: fileRows.info } : {}),
+        ...(fileRows.preview ? { preview: fileRows.preview } : {}),
+        ...(fileRows.share ? { share: fileRows.share } : {}),
+        ...(fileRows.showInFiles ? { showInFiles: fileRows.showInFiles } : {}),
+      });
+      const shows = {
+        info: runs.info !== undefined,
+        previews: runs.preview !== undefined,
+        shares: runs.share !== undefined,
+        showsInFiles: true,
+      };
       if (!openPathOnSurface) {
         return rowsOf("file", {
           ...surface,
+          ...shows,
           bookmarks: false,
           hasSplits: false,
           hasTabs: false,
@@ -674,7 +759,7 @@ function useDestinationsFor(): (
           }, from),
         );
       }
-      return rowsOf("file", { ...surface, opensHere: true });
+      return rowsOf("file", { ...surface, ...shows, opensHere: true });
     }
 
     const { href } = target;

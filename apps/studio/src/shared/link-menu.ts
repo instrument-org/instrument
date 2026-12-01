@@ -4,9 +4,10 @@ import { isInstrumentAddress } from "@instrument-org/shared";
  * The rows a menu over a link offers, for every menu that has them: a page's
  * own (built in main), the window's native one over text being edited, the
  * OS menu a reply's link raises, and the menus the app draws over a bookmark,
- * a page in a list or a file. Each menu renders this list and runs the rows
- * its own way, so a row is offered only where the surface can do it and
- * reads the same everywhere.
+ * a page in a list, a file or a folder (Files' listing and sidebar, the
+ * address bar's parts, the side panel, a file's ⋮). Each menu renders this
+ * list and runs the rows its own way, so a row is offered only where the
+ * surface can do it and reads the same everywhere.
  */
 
 /**
@@ -41,14 +42,26 @@ export function linkKindOf(url: string): LinkKind {
 export type LinkMenuRowId =
   | "bookmark"
   | "copy"
+  | "copyItem"
+  | "cut"
   | "download"
   | "downloadAs"
+  | "duplicate"
+  | "favorite"
+  | "info"
   | "open"
   | "openBrowser"
   | "openNewGroup"
   | "openNewTab"
   | "openNewWindow"
-  | "openSplit";
+  | "openSplit"
+  | "openWith"
+  | "preview"
+  | "rename"
+  | "share"
+  | "showInFiles"
+  | "showPackageContents"
+  | "trash";
 
 /** What the surface a link is drawn on can do with it. A row is offered only where its part is true. */
 export interface LinkSurface {
@@ -66,7 +79,43 @@ export interface LinkSurface {
   opensHere: boolean;
   /** Hands it to the program the system opens it with: the default browser for a website, the mail app for an address. */
   opensOutside: boolean;
+  /** A file or folder changed where it is: Move to Trash, Rename, Cut and Duplicate. */
+  changes?: boolean;
+  /** Puts a file or folder itself on the clipboard, as Files' Copy does. */
+  copiesItem?: boolean;
+  /** Adds a folder to Favorites (`"add"`), or takes one off (`"remove"`). */
+  favorites?: "add" | "remove";
+  /** Shows what is known about a file or folder. */
+  info?: boolean;
+  /** Lists the apps that open a file or folder, or names the one that does. */
+  opensWith?: boolean;
+  /** A package (an app) gone into as the folder it is. */
+  packages?: boolean;
+  /** Shows a file or folder over the window. */
+  previews?: boolean;
+  /** Hands it to the system's share menu. */
+  shares?: boolean;
+  /** Shows a file or folder in the folder it is in. */
+  showsInFiles?: boolean;
 }
+
+/**
+ * The words of the rows that name a part of the system, which the client
+ * reads for the system and window it is in (`fileRowWords`): Move to Trash
+ * or Recycle Bin, Info or Properties, Show in Files or the system's file
+ * manager.
+ */
+export interface FileRowWords {
+  info: string;
+  showInFiles: string;
+  trash: string;
+}
+
+const MAC_WORDS: FileRowWords = {
+  info: "Info",
+  showInFiles: "Show in Files",
+  trash: "Move to Trash",
+};
 
 export interface LinkMenuRow {
   id: LinkMenuRowId;
@@ -85,8 +134,73 @@ export type MenuLinkRow =
   | { id: LinkMenuRowId; label: string; opensInDefaultBrowser?: true }
   | { separator: true };
 
+/**
+ * What each menu over a file or folder can do, before what the system and the
+ * moment add: Open With and Share on a Mac, a folder's place in Favorites,
+ * what several picked leave out.
+ */
+export const FILE_SURFACES = {
+  /** A file shown by a link to it: a reply's, a path in a message, a History row. */
+  link: {
+    bookmarks: true,
+    copiesPath: true,
+    downloads: false,
+    hasSplits: true,
+    hasTabs: true,
+    info: true,
+    opensHere: true,
+    opensOutside: false,
+    previews: true,
+    showsInFiles: true,
+  },
+  /** A row of Files' listing, where the file is and can be changed. */
+  listing: {
+    bookmarks: true,
+    changes: true,
+    copiesItem: true,
+    copiesPath: true,
+    downloads: false,
+    hasSplits: true,
+    hasTabs: true,
+    info: true,
+    opensHere: true,
+    opensOutside: false,
+    previews: true,
+  },
+  /**
+   * A place a person keeps things in (Files' sidebar, a part of the
+   * address, the side panel): opened, copied and kept, and never changed,
+   * since Rename, Duplicate or the Trash one misplaced click away from the
+   * whole of a folder is not worth the row.
+   */
+  place: {
+    bookmarks: true,
+    copiesItem: true,
+    copiesPath: true,
+    downloads: false,
+    hasSplits: true,
+    hasTabs: true,
+    info: true,
+    opensHere: true,
+    opensOutside: false,
+  },
+  /** A file open in its own tab, under the tab's ⋮. */
+  tab: {
+    bookmarks: false,
+    copiesItem: true,
+    copiesPath: true,
+    downloads: false,
+    hasSplits: false,
+    hasTabs: false,
+    info: true,
+    opensHere: false,
+    opensOutside: false,
+    showsInFiles: true,
+  },
+} as const satisfies Record<string, LinkSurface>;
+
 /** The places of the window's own a link opens in, in the order every menu lists them. */
-const PLACE_ROWS = [
+export const PLACE_ROWS = [
   "openNewTab",
   "openNewWindow",
   "openSplit",
@@ -112,15 +226,20 @@ export function defaultBrowserLabel(label: string, name: string | undefined) {
 
 /**
  * The rows over a link of a kind on a surface, in order, in groups: opening
- * it (here, then the window's places), the default browser, downloading it,
- * then keeping and copying it. A link's rows say Open Link, as a browser's
- * do; a thing that is not a link in text (a bookmark, a file's chip) says
- * Open (`noun: "item"`).
+ * it (here, then the window's places), the default browser or the apps that
+ * open a file, downloading it, then for a file or folder the Trash apart and
+ * what changes or shows it, then keeping, copying and sharing it, a folder's
+ * place in Favorites last. A link's rows say Open Link, as a browser's do; a
+ * thing that is not a link in text (a bookmark, a file's chip, a row in
+ * Files) says Open (`noun: "item"`).
  */
 export function linkMenuRows(
   kind: LinkKind,
   surface: LinkSurface,
-  { noun = "link" }: { noun?: "item" | "link" } = {},
+  {
+    noun = "link",
+    words = MAC_WORDS,
+  }: { noun?: "item" | "link"; words?: FileRowWords } = {},
 ): LinkMenuRow[] {
   const opens = noun === "link" ? "Open Link" : "Open";
   const isOpenedInside = kind === "app" || kind === "file" || kind === "web";
@@ -130,14 +249,47 @@ export function linkMenuRows(
         ...PLACE_ROWS.filter((id) =>
           id === "openSplit" ? surface.hasSplits : surface.hasTabs,
         ).map((id) => ({ id, label: `${opens} ${PLACE_LABELS[id]}` })),
+        ...(kind === "file" && surface.packages
+          ? [
+              {
+                id: "showPackageContents" as const,
+                label: "Show Package Contents",
+              },
+            ]
+          : []),
       ]
     : surface.opensOutside && (kind === "mail" || kind === "other")
       ? [{ id: "open", label: opens }]
       : [];
+  const isFile = kind === "file";
   const outside: LinkMenuRow[] =
     kind === "web" && surface.opensOutside
       ? [{ id: "openBrowser", label: `${opens} in ${DEFAULT_BROWSER}` }]
-      : [];
+      : isFile && surface.opensWith
+        ? [{ id: "openWith", label: "Open With" }]
+        : [];
+  const trash: LinkMenuRow[] =
+    isFile && surface.changes ? [{ id: "trash", label: words.trash }] : [];
+  const changing: LinkMenuRow[] = isFile
+    ? [
+        ...(surface.changes
+          ? [
+              { id: "rename" as const, label: "Rename" },
+              { id: "cut" as const, label: "Cut" },
+            ]
+          : []),
+        ...(surface.copiesItem
+          ? [{ id: "copyItem" as const, label: "Copy" }]
+          : []),
+        ...(surface.changes
+          ? [{ id: "duplicate" as const, label: "Duplicate" }]
+          : []),
+        ...(surface.previews
+          ? [{ id: "preview" as const, label: "Preview" }]
+          : []),
+        ...(surface.info ? [{ id: "info" as const, label: words.info }] : []),
+      ]
+    : [];
   const downloading: LinkMenuRow[] =
     kind === "web" && surface.downloads
       ? [
@@ -169,8 +321,25 @@ export function linkMenuRows(
                   ? "Copy Path"
                   : "Copy Link",
           },
+          ...(isFile && surface.showsInFiles
+            ? [{ id: "showInFiles" as const, label: words.showInFiles }]
+            : []),
+          ...((isFile || kind === "web") && surface.shares
+            ? [{ id: "share" as const, label: "Share…" }]
+            : []),
+          ...(isFile && surface.favorites
+            ? [
+                {
+                  id: "favorite" as const,
+                  label:
+                    surface.favorites === "add"
+                      ? "Add to Favorites"
+                      : "Remove from Favorites",
+                },
+              ]
+            : []),
         ];
-  return [opening, outside, downloading, keeping]
+  return [opening, outside, downloading, trash, changing, keeping]
     .filter((group) => group.length > 0)
     .flatMap((group, index) =>
       group.map((row, at) =>

@@ -84,3 +84,13 @@ export const lookContentSlotAtom = atom<{
   element: HTMLElement;
   id: string;
 } | null>(null);
+
+/**
+ * What the window's Info card is about, asked for from a menu outside Files
+ * (a link to a file, a History row, a place in a sidebar): a file or folder
+ * by where it is (`WindowFileInfo`).
+ */
+export const fileInfoAtAtom = atom<{
+  hostPath: string;
+  kind: "file" | "folder";
+} | null>(null);

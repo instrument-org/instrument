@@ -1,5 +1,4 @@
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { targetOfAddress } from "@/client/bookmarks/address";
 import {
   askedOfBookmark,
@@ -17,7 +16,6 @@ import {
   bookmarkedChatsAtom,
   bookmarksStateAtom,
 } from "@/client/bookmarks/store";
-import { copyFolderPath } from "@/client/components/folder-row";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -163,6 +161,7 @@ import { type Place, useFilesPlaces } from "./files-places";
 import { useFolderRowsTarget } from "./favorites-drops";
 import { usePlaceInto } from "./place-into";
 import { PlaceItems } from "./place-items";
+import { PlaceMenu } from "./place-menu";
 import { TabRowControl } from "./tab-location-row";
 import { useOwnApps } from "./use-own-apps";
 import {
@@ -1459,7 +1458,7 @@ function AllFiles({ open }: { open: OpenAddress }) {
   );
 }
 
-/** A folder of Files' sidebar: it opens and drags as a bookmark does, and its menu opens it elsewhere or copies its path. With `takesFiles`, files held over it go into its folder (`useFolderRowsTarget`). */
+/** A folder of Files' sidebar: it opens and drags as a bookmark does, and its menu is the one every place has (`PlaceMenu`). With `takesFiles`, files held over it go into its folder (`useFolderRowsTarget`). */
 function PlaceRow({
   open,
   place,
@@ -1470,7 +1469,6 @@ function PlaceRow({
   takesFiles?: boolean;
 }) {
   const href = folderHref(place.path);
-  const placesOf = useWindowPlaces();
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -1492,27 +1490,12 @@ function PlaceRow({
           <span className="min-w-0 truncate">{place.name}</span>
         </button>
       </ContextMenuTrigger>
-      <ContextMenuContent className="min-w-52">
-        <ContextMenuItem
-          onClick={() => {
-            open(href);
-          }}
-        >
-          <ArrowSquareInIcon className="size-4" />
-          <span>Open</span>
-        </ContextMenuItem>
-        <PlaceItems
-          components={contextMenuComponents}
-          destinations={placesOf((options) => {
-            open(href, options);
-          })}
-        />
-        <ContextMenuSeparator />
-        <ContextMenuItem onClick={() => void copyFolderPath(place.path)}>
-          <CopyIcon className="size-4" />
-          <span>Copy Path</span>
-        </ContextMenuItem>
-      </ContextMenuContent>
+      <PlaceMenu
+        hostPath={place.path}
+        onOpen={(options) => {
+          open(href, options);
+        }}
+      />
     </ContextMenu>
   );
 }

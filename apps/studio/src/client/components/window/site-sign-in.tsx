@@ -80,14 +80,21 @@ function useMarkSignedIn(name: string) {
  * opening it again shows the tab it is in, or opens it anew once that tab is
  * closed.
  * A tab of the group on screen already on the site, such as one the agent
- * opened to look, is where it opens first.
+ * opened to look, is where it opens first, unless it opens `beside` a tab.
  */
 export function useSiteSignIn({
   askedIn,
+  beside,
   name,
   slug,
 }: {
   askedIn: ChatId | undefined;
+  /**
+   * A group's tab the sign-in page opens beside, on the other side of its
+   * group, and never in a tab already on the site: one signed in as another
+   * account of the service is no place to add one.
+   */
+  beside?: string | undefined;
   name: string;
   slug: string;
 }) {
@@ -141,6 +148,15 @@ export function useSiteSignIn({
         return;
       }
       if (signInPage === undefined) {
+        return;
+      }
+      if (beside !== undefined) {
+        opened(
+          appWindow?.openPage(signInPage, {
+            from: { kind: "besideTab", tab: beside },
+          }),
+          true,
+        );
         return;
       }
       // The agent opens the site before it asks, so the sign-in goes in that

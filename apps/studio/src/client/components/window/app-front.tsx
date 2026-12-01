@@ -16,6 +16,7 @@ import {
   AppRecentChats,
   useAppRecentChats,
 } from "@/client/components/window/app-ask";
+import { accountMention } from "@/client/lib/account-mention";
 import { AppIcon } from "@/client/components/window/app-icon";
 import { useContentDrag } from "@/client/components/window/drag/content-drag";
 import {
@@ -45,7 +46,11 @@ import {
 import { ConnectControls } from "@/client/components/window/connect-controls";
 import { useWindow } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
-import { isChatTab, isNewChatTab } from "@/client/components/window/tab-model";
+import {
+  isChatTab,
+  isNewChatTab,
+  sideOf,
+} from "@/client/components/window/tab-model";
 import {
   useTabsAtom,
   useWindowTabs,
@@ -56,21 +61,26 @@ import {
   useFixConnection,
 } from "@/client/components/window/fix-connection";
 import { SignInWaitingLine } from "@/client/components/window/sign-in-button";
-import { useSiteSignIn } from "@/client/components/window/site-sign-in";
+import {
+  useSiteSignIn,
+  useSiteSignIns,
+} from "@/client/components/window/site-sign-in";
 import { useTabSurface } from "@/client/components/window/tab-surface";
 import { signInsWaitingAtom } from "@/client/components/window/use-sign-in-landing";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { planOfApp } from "@/client/lib/ai-apps";
-import { appMentionToken } from "@/client/lib/app-mention";
+import { appMentionToken, splitAppMentions } from "@/client/lib/app-mention";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { osConventions } from "@/client/lib/utils";
+import { cn, osConventions } from "@/client/lib/utils";
 import { privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { toast } from "@/client/lib/toast";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
+import { UserIcon } from "@phosphor-icons/react/User";
+import { SITE_SIGN_IN_WORDS } from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { withoutWww, APP_NAME_SLUG } from "@instrument-org/shared";
 import { useAtom, useAtomValue } from "jotai";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useAppTest } from "@/client/components/window/use-app-test";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
@@ -86,14 +96,18 @@ type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
  */
 
 export function AppFront({
+  onToAccount,
   onToApps,
   reportsScreen = true,
-  slug,
+  slug: openedFor,
 }: {
+  /** Puts the page at another account of its service in place of the one it was opened for, once that one is removed. */
+  onToAccount?: (slug: string) => void;
   /** Back to the apps, as the host shows them: after the app is removed, or when there is none by that name. */
   onToApps: () => void;
   /** Whether the front tells the conversation it is the screen up; off inside a draft, which says that itself. */
   reportsScreen?: boolean;
+  /** The app the page was opened for: any account of a service opens the service's one page. */
   slug: string;
 }) {
   const { ask: askWindow, browser, openPage, openScreen } = useWindow();
@@ -114,11 +128,47 @@ export function AppFront({
   const groupProject =
     useAtomValue(useTabsAtom()).groups?.[groupTab?.group ?? ""]?.project;
   const boxRef = useRef<PromptInputRef>(null);
-  const recentChats = useAppRecentChats(slug);
   const ask = (line: string) => {
     askWindow(line, { from: groupTabId });
   };
   const list = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const openedApp = list.data?.apps.find((entry) => entry.slug === openedFor);
+  // The service stays the page's once the account it was opened for is
+  // removed, so the person stays on it with the accounts left.
+  const [kept, setKept] = useState(openedApp?.service);
+  if (openedApp?.service !== undefined && openedApp.service !== kept) {
+    setKept(openedApp.service);
+  }
+  // Every account of the service here: each is its own app, and any of
+  // them opens this one page.
+  const serviceOf = openedApp?.service ?? kept;
+  const accounts = (list.data?.apps ?? []).filter(
+    (each) =>
+      each === openedApp ||
+      (serviceOf !== undefined && each.service === serviceOf),
+  );
+  // The account the page stands for where one has to be (its menu, its
+  // set-up card, its keys): the one it was opened for, unless that is an
+  // account still being added beside a connected one.
+  const app =
+    openedApp !== undefined && !isNewAccount(openedApp)
+      ? openedApp
+      : (accounts.find((each) => each.status === "connected") ??
+        openedApp ??
+        accounts[0]);
+  const slug = app?.slug ?? openedFor;
+  // Once the account the page was opened for is gone, the page's address
+  // names one still here, so the tab is titled by an app that exists.
+  const isGone =
+    list.data !== undefined && openedApp === undefined && app !== undefined;
+  useEffect(() => {
+    if (isGone) {
+      onToAccount?.(slug);
+    }
+  }, [isGone, onToAccount, slug]);
+  const recentChats = useAppRecentChats(
+    accounts.length > 0 ? accounts.map((each) => each.slug) : [slug],
+  );
   const openMacApp = useMutation(
     rpcClient.mac.openApp.mutationOptions({
       onError: (error) => {
@@ -129,21 +179,19 @@ export function AppFront({
   const catalog = useQuery(
     rpcClient.apps.live.catalog.experimental_liveOptions(),
   );
-  const app = list.data?.apps.find((entry) => entry.slug === slug);
   // The directory's entry for the service, which a second account set up
   // beside the first (gmail-2) shares with it.
-  const service = app?.service ?? slug;
+  const service = app?.service ?? serviceOf ?? slug;
   const entry = catalog.data?.find((candidate) => candidate.slug === service);
-  // The other accounts of the service here, which the account line lists.
-  const otherAccounts =
-    app?.service === undefined
-      ? []
-      : (list.data?.apps ?? []).filter(
-          (other) => other.service === app.service && other.slug !== slug,
-        );
+  const otherAccounts = accounts.filter((other) => other.slug !== slug);
   // Drawn as every other surface draws the app, the chip and the tab included.
   const drawn = useAppsBySlug().get(slug);
-  const name = drawn?.name ?? slug;
+  // A page of several accounts is the service's, named as the directory
+  // names it rather than after one account's app (Gmail 2).
+  const name =
+    accounts.length > 1 && entry !== undefined
+      ? entry.name
+      : (drawn?.name ?? slug);
   const site = drawn?.site;
   const icon = drawn?.icon;
   const home = app?.home ?? entry?.home ?? site;
@@ -227,7 +275,6 @@ export function AppFront({
   // X searches on the Grok plan and is worked on its site, a row each.
   const xApp = app?.type === "web" && app.plan === "grok" ? app : undefined;
   // Every account of the service is a row once one of them is connected.
-  const accounts = [...(app ? [app] : []), ...otherAccounts];
   const hasRows = accounts.some((each) => each.status === "connected");
   const rows =
     isOnAiSite || xApp
@@ -241,6 +288,16 @@ export function AppFront({
   // Not connected yet: the card that connects it is what the page offers,
   // with no box to ask it.
   const isSettingUp = !(isConnected || isOnAiSite || isRow || xApp);
+  // Two accounts or more, past any still being added: each row opens its
+  // own, the head opens none, and the box names which the chat may use.
+  const added =
+    isOnAiSite || xApp ? [] : accounts.filter((each) => !isNewAccount(each));
+  const isSeveral = added.length > 1;
+  const boxAccounts = isSeveral
+    ? added.map((each) => ({ label: accountTitle(each), slug: each.slug }))
+    : undefined;
+  // Remove leaves the page only with the service's last account.
+  const onLastRemoved = accounts.length > 1 ? undefined : onToApps;
   const openHome = () => {
     if (macApp !== undefined) {
       openMacApp.mutate({ bundleId: macApp });
@@ -276,8 +333,8 @@ export function AppFront({
             {/* The site is a site whether or not the app is connected, so
               the way to it is always here, except for an AI, whose sign-in
               is the way there. */}
-            {macApp !== undefined ||
-            (home && browser && (isConnected || !isOnAiSite)) ? (
+            {isSeveral ? null : macApp !== undefined ||
+              (home && browser && (isConnected || !isOnAiSite)) ? (
               <Button
                 className="text-foreground"
                 onClick={openHome}
@@ -294,7 +351,7 @@ export function AppFront({
                 onInspect={() => {
                   setIsInspecting(true);
                 }}
-                onRemoved={onToApps}
+                {...(onLastRemoved && { onRemoved: onLastRemoved })}
               />
             ) : null}
           </div>
@@ -325,23 +382,39 @@ export function AppFront({
 
         {rows.length > 0 ? (
           <AccountsCard>
-            {rows.map((each) => (
-              <AppAccountRow
-                app={each}
-                isThisPage={each.slug === slug}
-                key={each.slug}
-                name={name}
-                onOpen={() => {
-                  openScreen(`/apps/${each.slug}`);
-                }}
-                onRemoved={each.slug === slug ? onToApps : undefined}
-              />
-            ))}
+            {rows.map((each) =>
+              isNewAccount(each) ? (
+                <NewAccountRow
+                  app={each}
+                  hasAvatar={rows.length > 1}
+                  key={each.slug}
+                  name={name}
+                />
+              ) : (
+                <AppAccountRow
+                  app={each}
+                  hasAvatar={rows.length > 1}
+                  key={each.slug}
+                  name={name}
+                  onOpen={
+                    isSeveral && each.home !== undefined && browser
+                      ? () => {
+                          if (each.home !== undefined) {
+                            openPage(each.home);
+                          }
+                        }
+                      : undefined
+                  }
+                  onRemoved={onLastRemoved}
+                />
+              ),
+            )}
             {entry && !isBundled ? (
               <AddAccountRow
                 disabled={isConnecting}
                 onAdd={() => {
-                  connect(entry, { another: true });
+                  // The new account's row starts its sign-in beside the page.
+                  connect(entry, { another: true, opensPage: false });
                 }}
               />
             ) : null}
@@ -351,6 +424,7 @@ export function AppFront({
         {boxTabId === undefined || isSettingUp ? null : (
           <div className="mt-8">
             <AppAskBox
+              accounts={boxAccounts}
               inputRef={boxRef}
               name={name}
               projectId={groupProject}
@@ -370,8 +444,25 @@ export function AppFront({
           <ThingsToDo
             lines={examples}
             onPick={(example) => {
-              const token = appMentionToken({ name, slug });
               const box = boxRef.current;
+              // The box's own chip goes with the line, with the account
+              // picked on it.
+              const chip = splitAppMentions(box?.snapshot().prompt ?? "").find(
+                (segment) =>
+                  segment.type === "app" &&
+                  accounts.some((each) => each.slug === segment.app.slug),
+              );
+              const token = appMentionToken(
+                chip?.type === "app"
+                  ? chip.app
+                  : boxAccounts
+                    ? accountMention({
+                        accounts: boxAccounts,
+                        name,
+                        pick: { kind: "all" },
+                      })
+                    : { name, slug },
+              );
               if (box) {
                 box.swapIn({
                   items: box.snapshot().items,
@@ -464,40 +555,88 @@ function asksForSignIn(app: App): boolean {
   );
 }
 
+/**
+ * Whether an account is still being added: set up, as Add another account
+ * does, and never connected on any computer since. Its row stands in for it
+ * until its sign-in lands.
+ */
+function isNewAccount(app: App): boolean {
+  return app.neverConnected === true && app.status !== "connected";
+}
+
+/** What an account's row is titled: whose it is, else its app's name or slug. */
+function accountTitle(app: App): string {
+  return app.account ?? (app.slug === app.service ? app.name : app.slug);
+}
+
+/**
+ * Takes the sign-in a Connect press left due for an account
+ * (`signInsDueAtom`) off once the row has started it, or at once where the
+ * row has nothing to start it with: left, it would start whenever the page
+ * next draws the set-up card, as when Remove disconnects the account
+ * before it goes.
+ */
+function useDueSignIn(slug: string, startsHere: boolean) {
+  const [signInsDue, setSignInsDue] = useAtom(signInsDueAtom);
+  const due = signInsDue.get(slug);
+  const settle = () => {
+    setSignInsDue((current) => {
+      if (!current.has(slug)) {
+        return current;
+      }
+      const next = new Map(current);
+      next.delete(slug);
+      return next;
+    });
+  };
+  const isStranded = due !== undefined && !startsHere;
+  useEffect(() => {
+    if (!isStranded) {
+      return;
+    }
+    setSignInsDue((current) => {
+      const next = new Map(current);
+      next.delete(slug);
+      return next;
+    });
+  }, [isStranded, setSignInsDue, slug]);
+  return { due: startsHere ? due : undefined, settle };
+}
+
 /** One account of the app's service: whose it is, where it stands, and what to do about it. */
 function AppAccountRow({
   app,
-  isThisPage,
+  hasAvatar,
   name,
   onOpen,
   onRemoved,
 }: {
   app: App;
-  isThisPage: boolean;
+  hasAvatar: boolean;
   name: string;
-  onOpen: () => void;
+  /** Opens the account's own address, for a service with several. */
+  onOpen: (() => void) | undefined;
   onRemoved: (() => void) | undefined;
 }) {
   const waitingIn = useAtomValue(signInsWaitingAtom).get(app.slug)?.where;
-  // The page's own account drawn as a row starts no sign-in a Connect press
-  // left due for it (`signInsDueAtom`), so the press's due goes: left, it
-  // would start the moment the page draws the set-up card instead, as when
-  // Remove disconnects the account before it goes.
-  const [signInsDue, setSignInsDue] = useAtom(signInsDueAtom);
-  const isDue = isThisPage && signInsDue.has(app.slug);
-  useEffect(() => {
-    if (!isDue) {
-      return;
-    }
-    setSignInsDue((current) => {
-      const next = new Map(current);
-      next.delete(app.slug);
-      return next;
-    });
-  }, [app.slug, isDue, setSignInsDue]);
   const isConnected = app.status === "connected";
   const isSignedOut = asksForSignIn(app);
-  const title = app.account ?? (app.slug === app.service ? app.name : app.slug);
+  const { due, settle } = useDueSignIn(
+    app.slug,
+    isSignedOut && !hasWaysIn(app),
+  );
+  const title = accountTitle(app);
+  const lead = hasAvatar ? <AccountAvatar title={title} /> : undefined;
+  const open = onOpen ? (
+    <Button
+      className="text-foreground"
+      onClick={onOpen}
+      size="sm"
+      variant="outline"
+    >
+      Open
+    </Button>
+  ) : null;
   const menu = (
     <AppMenuButton
       app={app}
@@ -510,8 +649,13 @@ function AppAccountRow({
     return (
       <div>
         <AccountRow
-          end={menu}
-          {...(isThisPage ? {} : { onOpen })}
+          end={
+            <>
+              {open}
+              {menu}
+            </>
+          }
+          lead={lead}
           title={title}
         />
         <AppWaysIn
@@ -532,14 +676,19 @@ function AppAccountRow({
               kind={app.type === "web" ? "web" : "sign-in"}
               label="Sign in again"
               name={name}
+              onStarted={settle}
               primary={false}
               slug={app.slug}
+              startsIn={due}
             />
-          ) : null}
+          ) : (
+            open
+          )}
           {menu}
         </>
       }
       isWarning={!isConnected && waitingIn === undefined}
+      lead={lead}
       line={
         waitingIn !== undefined && !isConnected ? (
           <SignInWaitingLine where={waitingIn} />
@@ -551,9 +700,166 @@ function AppAccountRow({
           waitingLine(app)
         )
       }
-      {...(isThisPage ? {} : { onOpen })}
       title={title}
     />
+  );
+}
+
+/**
+ * An account being added from the page: a placeholder row whose sign-in
+ * opens beside the page, on the other side of its tab group, as soon as
+ * the account is here. Cancel takes the account away, and its sign-in page
+ * with it; once the sign-in lands the account has a row of its own.
+ */
+function NewAccountRow({
+  app,
+  hasAvatar,
+  name,
+}: {
+  app: App;
+  hasAvatar: boolean;
+  name: string;
+}) {
+  const groupTab = useGroupTab();
+  const windowTabs = useWindowTabs();
+  const isWeb = app.type === "web";
+  const site = useSiteSignIn({
+    askedIn: undefined,
+    beside: groupTab?.id,
+    name,
+    slug: app.slug,
+  });
+  const signInTab = useSiteSignIns().get(app.slug)?.tab;
+  const waitingIn = useAtomValue(signInsWaitingAtom).get(app.slug)?.where;
+  const { due, settle } = useDueSignIn(app.slug, true);
+  const startDue = isWeb && due !== undefined && site.canOpen;
+  const startNow = useEffectEvent(() => {
+    site.open();
+    settle();
+  });
+  useEffect(() => {
+    if (startDue) {
+      startNow();
+    }
+  }, [startDue]);
+  const remove = useMutation(
+    rpcClient.apps.remove.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t cancel adding the account", { cause: error });
+      },
+    }),
+  );
+  // Which side the sign-in page is on, when it is across from this page.
+  const tabs = windowTabs.allTabs;
+  const pageTab = tabs.find((tab) => tab.id === groupTab?.id);
+  const signInPage = tabs.find((tab) => tab.id === signInTab);
+  const across =
+    pageTab !== undefined &&
+    signInPage !== undefined &&
+    pageTab.group === signInPage.group &&
+    sideOf(pageTab) !== sideOf(signInPage)
+      ? sideOf(signInPage) === 1
+        ? "right"
+        : "left"
+      : undefined;
+  return (
+    <AccountRow
+      end={
+        <>
+          {isWeb ? (
+            site.isWaiting ? null : (
+              <Button
+                className="text-foreground"
+                disabled={!site.canOpen}
+                onClick={site.open}
+                size="sm"
+                variant="outline"
+              >
+                {SITE_SIGN_IN_WORDS.signIn}
+              </Button>
+            )
+          ) : (
+            <ConnectControls
+              kind="sign-in"
+              name={name}
+              onStarted={settle}
+              primary={false}
+              slug={app.slug}
+              startsIn={due}
+            />
+          )}
+          <Button
+            className="text-foreground"
+            disabled={remove.isPending}
+            onClick={() => {
+              settle();
+              if (signInTab !== undefined) {
+                windowTabs.close(signInTab);
+              }
+              remove.mutate({ slug: app.slug });
+            }}
+            size="sm"
+            variant="outline"
+          >
+            Cancel
+          </Button>
+        </>
+      }
+      lead={hasAvatar ? <AccountAvatar /> : undefined}
+      line={
+        waitingIn !== undefined ? (
+          <SignInWaitingLine where={waitingIn} />
+        ) : site.isWaiting ? (
+          across === undefined ? (
+            `Sign in on the ${name} page that opened`
+          ) : (
+            `Sign in on the ${across}`
+          )
+        ) : (
+          "Not signed in yet"
+        )
+      }
+      title="New account"
+    />
+  );
+}
+
+/** Tones an account's avatar takes, picked by its title so each keeps one. */
+const AVATAR_TONES = [
+  "bg-brand-600",
+  "bg-warning-500",
+  "bg-success-700",
+  "bg-brown-500",
+  "bg-yellow-700",
+];
+
+/**
+ * An account's initial in a circle, telling a service's accounts apart at
+ * a glance; with no title, the dashed circle of one still being added.
+ */
+function AccountAvatar({ title }: { title?: string }) {
+  if (title === undefined) {
+    return (
+      <span className="grid size-7 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-muted-foreground/50 text-muted-foreground">
+        <UserIcon className="size-3.5" />
+      </span>
+    );
+  }
+  const tone =
+    AVATAR_TONES[
+      Array.from({ length: title.length }, (_, at) =>
+        title.charCodeAt(at),
+      ).reduce((sum, code) => sum + code, 0) % AVATAR_TONES.length
+    ];
+  return (
+    <span
+      className={cn(
+        "grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-semibold text-white",
+        tone,
+      )}
+    >
+      {title.charAt(0).toUpperCase()}
+    </span>
   );
 }
 

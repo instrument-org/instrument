@@ -129,6 +129,13 @@ img:not([draggable="true"]) {
   content: attr(data-placeholder);
   pointer-events: none;
 }
+
+/* A line of chips and nothing typed: the placeholder follows them. */
+.prompt-editor[data-only-tokens] > p:only-child::after {
+  color: var(--muted-foreground);
+  content: var(--prompt-placeholder);
+  pointer-events: none;
+}
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));

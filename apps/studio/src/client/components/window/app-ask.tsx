@@ -4,14 +4,25 @@ import {
   PromptInput,
   type PromptInputRef,
 } from "@/client/components/prompt-input";
+import { AppChipContext } from "@/client/components/app-mention";
 import { createDraftAtom } from "@/client/drafts/store";
-import { appMentionToken } from "@/client/lib/app-mention";
+import {
+  accountMention,
+  accountPickOf,
+  type ServiceAccount,
+} from "@/client/lib/account-mention";
+import {
+  type AppMention,
+  appMentionToken,
+  splitAppMentions,
+} from "@/client/lib/app-mention";
 import { type Draft } from "@/shared/drafts";
 import { useQuery } from "@tanstack/react-query";
 import { useSetAtom, useStore } from "jotai";
 import { type RefObject, useEffect } from "react";
 import { ulid } from "ulid";
 
+import { AccountChip } from "./app-account-chip";
 import { chatListOptions } from "./chat-list-query";
 import { byLastUserMessage, type Chat } from "./chats";
 import { RecentChatRow } from "./chats-mark";
@@ -30,15 +41,19 @@ const RECENT_CHATS_SHOWN = 5;
  * at its head, as if picked from the @ menu. What it sends starts a chat in
  * this tab, the page turning into the chat the way a new tab's box does
  * (`startChat`), filed as a new chat in this group would be, with back going
- * to the page.
+ * to the page. A service with several accounts wears a chip naming which
+ * the chat may use, every one until one is picked from its menu.
  */
 export function AppAskBox({
+  accounts = [],
   inputRef,
   name,
   projectId,
   slug,
   tabId,
 }: {
+  /** The service's accounts, for one with several. */
+  accounts?: readonly ServiceAccount[];
   inputRef: RefObject<PromptInputRef | null>;
   name: string;
   /** The project the tab's group is in, which the chat is filed under. */
@@ -53,7 +68,12 @@ export function AppAskBox({
   // Words are kept per app, so a tab moving between apps never carries one
   // app's words or chip into another's box.
   const key = { id: `app:${tabId}:${slug}`, scope: "transient" as const };
-  const token = appMentionToken({ name, slug });
+  const several = accounts.length > 1;
+  const token = appMentionToken(
+    several
+      ? accountMention({ accounts, name, pick: { kind: "all" } })
+      : { name, slug },
+  );
   // The app's chip goes in once, ahead of anything typed: words kept from
   // the last time this tab showed the page already have it, or had it taken
   // out.
@@ -63,42 +83,79 @@ export function AppAskBox({
       input.insertText(`${token} `);
     }
   }, [inputRef, token]);
+  const chip = (mention: AppMention) => {
+    const pick = several
+      ? accountPickOf(mention, { accounts, name })
+      : undefined;
+    if (pick === undefined) {
+      return undefined;
+    }
+    return (
+      <AccountChip
+        accounts={accounts}
+        name={name}
+        onClosed={() => {
+          inputRef.current?.focusEnd();
+        }}
+        onPick={(picked) => {
+          const box = inputRef.current;
+          if (!box) {
+            return;
+          }
+          const { items, prompt } = box.snapshot();
+          box.swapIn({
+            items,
+            prompt: prompt.replace(
+              appMentionToken(mention),
+              appMentionToken(accountMention({ accounts, name, pick: picked })),
+            ),
+          });
+        }}
+        pick={pick}
+      />
+    );
+  };
   return (
-    <PromptInput
-      draftKey={key}
-      isLoading={false}
-      modelChoice={shell.defaultModelChoice}
-      modelURI={shell.defaultModelURI}
-      onModelChange={shell.setDefaultModelURI}
-      onModelChoiceChange={shell.setDefaultModelChoice}
-      onSubmit={(sending) => {
-        // The app's chip alone asks nothing.
-        if (
-          sending.prompt.replace(token, "").trim() === "" &&
-          sending.files === undefined &&
-          sending.folders === undefined
-        ) {
-          return;
-        }
-        const filed = projectId ?? store.get(sidebarProjectAtom);
-        const now = Date.now();
-        const draft: Draft = {
-          createdAt: now,
-          id: ulid(),
-          ...(shell.projects.some((project) => project.id === filed)
-            ? { projectId: filed }
-            : {}),
-          updatedAt: now,
-          words: sending.prompt,
-        };
-        createDraft(draft);
-        shell.startChat(draft.id, sending, tabId, { fromPage: true });
-        // The page comes back to this tab with an empty box.
-        setWords({ key, words: "" });
-      }}
-      placeholder={`Ask ${name}`}
-      ref={inputRef}
-    />
+    <AppChipContext value={chip}>
+      <PromptInput
+        draftKey={key}
+        isLoading={false}
+        modelChoice={shell.defaultModelChoice}
+        modelURI={shell.defaultModelURI}
+        onModelChange={shell.setDefaultModelURI}
+        onModelChoiceChange={shell.setDefaultModelChoice}
+        onSubmit={(sending) => {
+          // The app's chip alone asks nothing.
+          if (
+            splitAppMentions(sending.prompt)
+              .map((segment) => (segment.type === "text" ? segment.text : ""))
+              .join("")
+              .trim() === "" &&
+            sending.files === undefined &&
+            sending.folders === undefined
+          ) {
+            return;
+          }
+          const filed = projectId ?? store.get(sidebarProjectAtom);
+          const now = Date.now();
+          const draft: Draft = {
+            createdAt: now,
+            id: ulid(),
+            ...(shell.projects.some((project) => project.id === filed)
+              ? { projectId: filed }
+              : {}),
+            updatedAt: now,
+            words: sending.prompt,
+          };
+          createDraft(draft);
+          shell.startChat(draft.id, sending, tabId, { fromPage: true });
+          // The page comes back to this tab with an empty box.
+          setWords({ key, words: "" });
+        }}
+        placeholder={`Ask ${name}`}
+        ref={inputRef}
+      />
+    </AppChipContext>
   );
 }
 
@@ -147,12 +204,13 @@ export function AppRecentChats({
   );
 }
 
-/** The chats that called the app or named it, newest first, as many as its page lists. */
-export function useAppRecentChats(slug: string): Chat[] {
+/** The chats that called any of the apps or named one, newest first, as many as their page lists. */
+export function useAppRecentChats(slugs: readonly string[]): Chat[] {
   const { data } = useQuery(chatListOptions());
   return byLastUserMessage(
     (data ?? []).filter(
-      (chat) => !chat.archived && chat.holds.apps.includes(slug),
+      (chat) =>
+        !chat.archived && chat.holds.apps.some((slug) => slugs.includes(slug)),
     ),
   ).slice(0, RECENT_CHATS_SHOWN);
 }

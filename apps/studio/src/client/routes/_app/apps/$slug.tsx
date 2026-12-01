@@ -29,6 +29,13 @@ function AppRoute() {
           void navigate({ to: "/apps" });
         }
       }}
+      onToAccount={(account) => {
+        void navigate({
+          params: { slug: account },
+          replace: true,
+          to: "/apps/$slug",
+        });
+      }}
       reportsScreen={groupTab === null}
       slug={slug}
     />

@@ -83,25 +83,30 @@ export function useConnectFromDirectory() {
     mutationFn: async ({
       another,
       entry,
+      opensPage,
     }: {
       another: boolean;
       entry: { name: string; slug: string };
+      opensPage: boolean;
     }) => ({
       another,
       entry,
+      opensPage,
       result: await rpcClient.apps.setUp.call({ slug: entry.slug }),
     }),
     onError: (error) => {
       toast.error("Couldn’t set up the app", { cause: error });
     },
-    onSuccess: ({ another, entry, result }) => {
+    onSuccess: ({ another, entry, opensPage, result }) => {
       if (result.kind === "set-up") {
         if (result.signsIn) {
           setSignInsDue((current) =>
             new Map(current).set(result.slug, "external"),
           );
         }
-        openScreen(`/apps/${result.slug}`);
+        if (opensPage) {
+          openScreen(`/apps/${result.slug}`);
+        }
       } else {
         askAgent(
           another
@@ -116,9 +121,16 @@ export function useConnectFromDirectory() {
     askAgent,
     connect: (
       entry: { name: string; slug: string },
-      { another = false }: { another?: boolean } = {},
+      {
+        another = false,
+        opensPage = true,
+      }: {
+        another?: boolean;
+        /** Off for a press on the service's own page, which shows the new account where it stands. */
+        opensPage?: boolean;
+      } = {},
     ) => {
-      setUp.mutate({ another, entry });
+      setUp.mutate({ another, entry, opensPage });
     },
     isConnecting: setUp.isPending,
   };

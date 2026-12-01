@@ -56,16 +56,16 @@ export function AccountsCard({ children }: { children: ReactNode }) {
 export function AccountRow({
   end,
   isWarning = false,
+  lead,
   line,
-  onOpen,
   title,
 }: {
   end?: ReactNode;
   isWarning?: boolean;
+  /** Ahead of the title: the account's avatar, where the card tells several apart. */
+  lead?: ReactNode;
   /** Where the account stands; none for one whose ways in stand under it. */
   line?: ReactNode;
-  /** Opens the account's own page, for an account this page is not. */
-  onOpen?: () => void;
   title: string;
 }) {
   return (
@@ -75,18 +75,9 @@ export function AccountRow({
         line === undefined ? "pt-3 pb-1" : "min-h-16 py-2.5",
       )}
     >
+      {lead}
       <div className="min-w-0 flex-1">
-        {onOpen ? (
-          <button
-            className="block max-w-full truncate text-left text-sm font-medium hover:underline"
-            onClick={onOpen}
-            type="button"
-          >
-            {title}
-          </button>
-        ) : (
-          <p className="truncate text-sm font-medium">{title}</p>
-        )}
+        <p className="truncate text-sm font-medium">{title}</p>
         {line === undefined ? null : (
           <div
             className={cn(

@@ -42,7 +42,7 @@ import {
   undoDepth,
 } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
-import { Slice } from "prosemirror-model";
+import { type Node as ProseMirrorNode, Slice } from "prosemirror-model";
 import {
   EditorState,
   TextSelection,
@@ -125,14 +125,40 @@ import { PromptQuote } from "./prompt-quote";
 
 // `baseKeymap` deliberately leaves history out, so undo/redo only work once the
 // keys are bound alongside the history plugin.
-const editorAttributes = (placeholder?: string) => ({
+// A box holding only chips (an app's page puts the app's in) still shows the
+// placeholder, after them (`data-only-tokens`).
+const editorAttributes = (placeholder?: string) => (state: EditorState) => ({
   "aria-label": placeholder ?? "Prompt",
   "aria-multiline": "true",
   class:
     "prompt-editor min-h-12 flex-1 whitespace-pre-wrap break-words text-sm outline-none",
   "data-placeholder": placeholder ?? "",
+  ...(placeholder && holdsOnlyTokens(state.doc)
+    ? {
+        "data-only-tokens": "",
+        style: `--prompt-placeholder: ${JSON.stringify(placeholder)}`,
+      }
+    : {}),
   role: "textbox",
 });
+
+/** Whether a prompt is one line of chips and nothing typed beside them. */
+function holdsOnlyTokens(doc: ProseMirrorNode): boolean {
+  const line = doc.firstChild;
+  if (doc.childCount !== 1 || line === null) {
+    return false;
+  }
+  let tokens = 0;
+  let typed = false;
+  line.forEach((node) => {
+    if (node.isText) {
+      typed ||= (node.text ?? "").trim() !== "";
+    } else if (node.type.spec.atom) {
+      tokens += 1;
+    }
+  });
+  return tokens > 0 && !typed;
+}
 
 // One for every editor: a plugin keeps no state of its own, and `setValue`
 // finds it to take it out and put it back.

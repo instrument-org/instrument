@@ -18,6 +18,7 @@ import {
 } from "@/client/lib/page-connection";
 import { fingerprintHex } from "@/client/lib/certificate-fingerprint";
 import { toast } from "@/client/lib/toast";
+import { osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { SITE_SIGN_IN_WORDS } from "@instrument-org/workspace/client";
@@ -47,7 +48,7 @@ import { useShowAppPage } from "./use-show-app-page";
 
 type Service = NonNullable<RPCOutput["apps"]["serviceAt"]>;
 type OwnApp = ReturnType<typeof useOwnApps>[number];
-type Page = "certificate" | "connection" | "cookies" | "main";
+type Page = "certificate" | "connection" | "main";
 
 /**
  * The control at the start of a page's address field and the card it opens
@@ -207,12 +208,12 @@ export function SiteInfo({
                     }}
                   />
                 )}
-                <Row
-                  Icon={CookieIcon}
-                  label="Cookies and site data"
+                <CookiesRow
                   onClick={() => {
-                    go("cookies");
+                    open(false);
+                    setDataOpen(true);
                   }}
+                  url={url}
                 />
               </div>
               <CaptureRows origin={parsed.origin} />
@@ -234,21 +235,12 @@ export function SiteInfo({
                 />
               </div>
             </>
-          ) : page === "certificate" ? (
+          ) : (
             <CertificatePage
               hostname={parsed.hostname}
               onBack={() => {
                 go(connection === "certificate" ? "main" : "connection");
               }}
-            />
-          ) : (
-            <CookiesPage
-              onBack={back}
-              onManage={() => {
-                open(false);
-                setDataOpen(true);
-              }}
-              url={url}
             />
           )}
         </PopoverContent>
@@ -256,6 +248,7 @@ export function SiteInfo({
       <Dialog onOpenChange={setDataOpen} open={isDataOpen}>
         {isDataOpen && (
           <SiteDataDialog
+            appName={app === undefined ? undefined : chipName}
             onDone={() => {
               setDataOpen(false);
             }}
@@ -267,25 +260,35 @@ export function SiteInfo({
   );
 }
 
-/** One row of the card that opens a page of its own. */
+/** One row of the card that opens a page or dialog of its own, with what it would show at its end. */
 function Row({
   Icon,
+  disabled = false,
+  end,
   label,
   onClick,
 }: {
   Icon: ComponentType<{ className?: string }>;
+  disabled?: boolean;
+  end?: string | undefined;
   label: string;
   onClick: () => void;
 }) {
   return (
     <button
-      className="flex h-9 w-full cursor-default items-center gap-3 rounded-md px-2.5 text-left hover:bg-foreground/6"
+      className="flex h-9 w-full cursor-default items-center gap-3 rounded-md px-2.5 text-left enabled:hover:bg-foreground/6"
+      disabled={disabled}
       onClick={onClick}
       type="button"
     >
       <Icon className="size-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      <CaretRightIcon className="size-3 shrink-0 text-muted-foreground/70" />
+      {end !== undefined && (
+        <span className="shrink-0 text-muted-foreground">{end}</span>
+      )}
+      {!disabled && (
+        <CaretRightIcon className="size-3 shrink-0 text-muted-foreground/70" />
+      )}
     </button>
   );
 }
@@ -560,45 +563,46 @@ function cookiesLine(count: number) {
   return count === 1 ? "1 cookie" : `${count} cookies`;
 }
 
-function CookiesPage({
-  onBack,
-  onManage,
-  url,
-}: {
-  onBack: () => void;
-  onManage: () => void;
-  url: string;
-}) {
+/**
+ * The site's cookies, counted on the card's row, which opens the dialog that
+ * deletes them; with none there is nothing to open.
+ */
+function CookiesRow({ onClick, url }: { onClick: () => void; url: string }) {
   const { data } = useQuery(
     rpcClient.browsingData.site.queryOptions({ input: { url } }),
   );
   return (
-    <>
-      <SubpageHead onBack={onBack} title="Cookies and site data" />
-      {data && (
-        <p className="px-4 pb-3 text-muted-foreground">
-          {data.cookies === 0
-            ? `${data.site} has no cookies.`
-            : `${data.site} has ${cookiesLine(data.cookies)}.`}
-        </p>
-      )}
-      <div className="px-1.5 pb-1.5">
-        <Row
-          Icon={CookieIcon}
-          label="Manage on-device site data"
-          onClick={onManage}
-        />
-      </div>
-    </>
+    <Row
+      Icon={CookieIcon}
+      disabled={data?.cookies === 0}
+      end={
+        data == null
+          ? undefined
+          : data.cookies === 0
+            ? "None"
+            : cookiesLine(data.cookies)
+      }
+      label="Cookies and site data"
+      onClick={onClick}
+    />
   );
 }
 
 /**
- * On-device site data, as Chromium's dialog of the name: the page's site,
- * what it keeps, and a trash button that deletes it, which also signs out
- * an app the site signed in.
+ * What the page's site saves on this computer, why, and a trash button that
+ * deletes it, which also signs out an app the site signed in: the line under
+ * it says so before and after.
  */
-function SiteDataDialog({ onDone, url }: { onDone: () => void; url: string }) {
+function SiteDataDialog({
+  appName,
+  onDone,
+  url,
+}: {
+  /** The app this site signs in, which deleting signs out. */
+  appName: string | undefined;
+  onDone: () => void;
+  url: string;
+}) {
   const site = useQuery(
     rpcClient.browsingData.site.queryOptions({ input: { url } }),
   );
@@ -613,32 +617,52 @@ function SiteDataDialog({ onDone, url }: { onDone: () => void; url: string }) {
     }),
   );
   const data = site.data;
+  const signedOutOf = appName ?? data?.site;
   return (
     <DialogContent aria-describedby={undefined} maxWidth="26rem">
-      <DialogTitle>On-device site data</DialogTitle>
+      <DialogTitle>Cookies and site data</DialogTitle>
       <DialogBody>
         {data && (
-          <div className="flex items-center gap-3 rounded-md py-1">
-            <div className="min-w-0 flex-1">
-              <p className="truncate">{data.site}</p>
-              <p className="text-xs text-muted-foreground">
-                {data.cookies === 0
-                  ? "No site data"
-                  : cookiesLine(data.cookies)}
-              </p>
+          <>
+            <p className="text-muted-foreground">
+              {data.site} saves these on {osConventions().thisComputer} to keep
+              you signed in and remember things like your cart.
+            </p>
+            <div className="mt-2 flex items-center gap-3 rounded-md py-1">
+              <div className="min-w-0 flex-1">
+                <p className="truncate">{data.site}</p>
+                <p className="text-xs text-muted-foreground">
+                  {data.cookies === 0
+                    ? "No cookies"
+                    : `${cookiesLine(data.cookies)} and other site data`}
+                </p>
+              </div>
+              <Button
+                aria-label={`Delete data for ${data.site}`}
+                disabled={remove.isPending || data.cookies === 0}
+                onClick={() => {
+                  remove.mutate({ url });
+                }}
+                size="icon-sm"
+                variant="ghost"
+              >
+                <TrashIcon />
+              </Button>
             </div>
-            <Button
-              aria-label={`Delete data for ${data.site}`}
-              disabled={remove.isPending || data.cookies === 0}
-              onClick={() => {
-                remove.mutate({ url });
-              }}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <TrashIcon />
-            </Button>
-          </div>
+            {remove.isSuccess ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                You’re signed out of {signedOutOf}.
+              </p>
+            ) : (
+              data.cookies > 0 && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {appName === undefined
+                    ? `Deleting them signs you out of ${data.site}.`
+                    : `Deleting them signs you out of ${appName}, here and in chats.`}
+                </p>
+              )
+            )}
+          </>
         )}
       </DialogBody>
       <DialogFooter>

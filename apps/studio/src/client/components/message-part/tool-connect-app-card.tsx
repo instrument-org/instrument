@@ -409,7 +409,9 @@ function ConnectRow({
 
   const head = (
     <>
+      {/* A little taller than the name and the line beside it. */}
       <AppIcon
+        className="size-10 p-1.25"
         icon={drawn?.icon}
         name={row.name}
         site={drawn?.site ?? row.site}

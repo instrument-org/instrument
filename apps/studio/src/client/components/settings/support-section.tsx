@@ -67,7 +67,9 @@ function SendFeedback() {
         <Button
           className="shrink-0 rounded-full px-5"
           onClick={() => {
-            openReportDialog(feedbackReport({ surface: "settings" }));
+            openReportDialog(
+              feedbackReport({ surface: "settings", tag: undefined }),
+            );
           }}
           size="sm"
           variant="brand"

@@ -416,6 +416,7 @@ describe("MessageError", () => {
         "kind": "feedback",
         "onSent": [Function],
         "surface": "model-error",
+        "tag": "bug",
         "writeup": {
           "text": "Error: Internal Server Error
       Model: Test Model

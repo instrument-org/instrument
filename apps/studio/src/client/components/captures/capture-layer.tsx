@@ -346,6 +346,7 @@ export function CaptureLayer() {
                       feedbackReport({
                         captures: [thumbnail],
                         surface: "capture",
+                        tag: "bug",
                       }),
                     );
                   }}

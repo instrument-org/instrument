@@ -80,4 +80,4 @@ Someone moving to Instrument from ChatGPT, Claude, Gemini or another AI brings w
 
 ## Something wrong
 
-Send feedback, under the box in Help (the ? at the foot of the sidebar), sends the team a problem or an idea. Typing /feedback in the reply box, or Send Feedback… in a chat's menu or the Help menu, opens the same thing. The diagnostic log goes with it if the user wants: [Diagnostic log](instrument://settings/diagnostic-log). Send error reports automatically, on the same Support page, sends a report of a crash or an error without asking, never a chat; it is the user's to turn on or off there.
+Send feedback, under the box in Help (the ? at the foot of the sidebar), sends the team a problem or an idea. Typing /feedback or /bug in the reply box, or Send Feedback… in a chat's menu or the Help menu, opens the same thing. The diagnostic log goes with it if the user wants: [Diagnostic log](instrument://settings/diagnostic-log). Send error reports automatically, on the same Support page, sends a report of a crash or an error without asking, never a chat; it is the user's to turn on or off there.

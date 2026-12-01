@@ -278,6 +278,7 @@ describe("FeedbackDialogContent", () => {
             },
           ],
           surface: "capture",
+          tag: "bug",
         }),
       );
     });
@@ -330,7 +331,7 @@ describe("the feedback draft", () => {
     expect(store.get(feedbackBarAtom)?.note).toBe("The list jumps to the top.");
 
     act(() => {
-      openReportDialog(feedbackReport({ surface: "rail" }));
+      openReportDialog(feedbackReport({ surface: "rail", tag: undefined }));
     });
     expect(store.get(reportDialogAtom)).toMatchObject({ surface: "test" });
     expect(store.get(feedbackBarAtom)).toBeNull();
@@ -379,7 +380,7 @@ describe("the feedback draft", () => {
     expect(store.get(feedbackBarAtom)).toBeNull();
 
     act(() => {
-      openReportDialog(feedbackReport({ surface: "rail" }));
+      openReportDialog(feedbackReport({ surface: "rail", tag: undefined }));
     });
     expect(store.get(reportDialogAtom)).toMatchObject({ surface: "rail" });
     expect(screen.getByRole("textbox", { name: "Your note" })).toHaveProperty(
@@ -394,7 +395,9 @@ describe("the feedback draft", () => {
   it("takes in what another opening about the same chat brings", async () => {
     renderWithDefaultStore(<ReportDialog />);
     act(() => {
-      openReportDialog(feedbackReport({ chatId: chatA, surface: "rail" }));
+      openReportDialog(
+        feedbackReport({ chatId: chatA, surface: "rail", tag: undefined }),
+      );
     });
     await screen.findByRole("button", { name: "View Diagnostics" });
     typeNote("It stopped halfway.");
@@ -428,7 +431,9 @@ describe("the feedback draft", () => {
   it("asks before starting feedback about another chat", async () => {
     renderWithDefaultStore(<ReportDialog />);
     act(() => {
-      openReportDialog(feedbackReport({ chatId: chatA, surface: "rail" }));
+      openReportDialog(
+        feedbackReport({ chatId: chatA, surface: "rail", tag: undefined }),
+      );
     });
     await screen.findByRole("button", { name: "View Diagnostics" });
     typeNote("About the first chat.");
@@ -439,6 +444,7 @@ describe("the feedback draft", () => {
         feedbackReport({
           chatId: chatB,
           surface: "model-error",
+          tag: "bug",
           writeup: { text: "Details.", title: "Model error" },
         }),
       );

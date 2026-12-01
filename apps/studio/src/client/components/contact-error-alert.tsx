@@ -29,7 +29,9 @@ export function ContactErrorAlert({
               <button
                 className="inline underline hover:no-underline"
                 onClick={() => {
-                  openReportDialog(feedbackReport({ surface: "error-alert" }));
+                  openReportDialog(
+                    feedbackReport({ surface: "error-alert", tag: "bug" }),
+                  );
                 }}
                 type="button"
               >

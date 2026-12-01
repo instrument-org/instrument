@@ -238,7 +238,11 @@ export function useChatActionsFor(): (chat: Chat) => RowAction[] {
       menuOnly: true,
       run: () => {
         openReportDialog(
-          feedbackReport({ chatId: chat.id, surface: "chat-menu" }),
+          feedbackReport({
+            chatId: chat.id,
+            surface: "chat-menu",
+            tag: undefined,
+          }),
         );
       },
     };

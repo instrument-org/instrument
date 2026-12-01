@@ -298,7 +298,9 @@ function AccountNoticePage({
           className="mt-8 h-10 px-5 text-base"
           onClick={() => {
             if (step.action?.kind === "contact") {
-              openReportDialog(feedbackReport({ surface: "usage-limit" }));
+              openReportDialog(
+                feedbackReport({ surface: "usage-limit", tag: "other" }),
+              );
             } else {
               openAccount();
             }

@@ -309,6 +309,7 @@ export function MessageError({
           setReportSent(true);
         },
         surface: "model-error",
+        tag: "bug",
         writeup: {
           text: detailsText(detailFacts(error, message), detailBody(error)),
           title: `${title}: ${error.message}`.slice(0, 300),

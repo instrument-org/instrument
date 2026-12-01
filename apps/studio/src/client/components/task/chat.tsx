@@ -469,7 +469,9 @@ export function ChatConversation({
     preferences?.offerFeedback === false
       ? undefined
       : () => {
-          openReportDialog(feedbackReport({ chatId: id, surface: "stopped" }));
+          openReportDialog(
+            feedbackReport({ chatId: id, surface: "stopped", tag: "bad" }),
+          );
         };
   const { data: isArchived = false } = useQuery({
     ...chatListOptions(),

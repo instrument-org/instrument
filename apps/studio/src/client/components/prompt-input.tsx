@@ -55,7 +55,7 @@ import { type DroppedFolder } from "@/client/hooks/use-file-drop-region";
 import { appMentionToken } from "@/client/lib/app-mention";
 import {
   type ComposerCommand,
-  FEEDBACK_COMMAND_ALIASES,
+  BUG_COMMAND_ALIASES,
 } from "@/client/lib/app-commands";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import {
@@ -86,6 +86,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { safe } from "@orpc/client";
 import { InfoIcon } from "@phosphor-icons/react/Info";
+import { BugIcon } from "@phosphor-icons/react/Bug";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
 import { StopIcon } from "@phosphor-icons/react/Stop";
@@ -978,17 +979,32 @@ export const PromptInput = ({
     },
   ];
 
-  // What a slash starting the box answers with besides: feedback about the
-  // chat, or with no chat, about the app.
+  // What a slash starting the box answers with besides: feedback or a bug
+  // report about the chat, or with no chat, about the app.
   const commands: ComposerCommand[] = [
     {
-      aliases: FEEDBACK_COMMAND_ALIASES,
+      aliases: ["feedback"],
       description: id ? "Send feedback about this chat" : "Send feedback",
       icon: ChatTextIcon,
       id: "feedback",
       onSelect: () => {
         openReportDialog(
-          feedbackReport({ chatId: id, surface: "slash-command" }),
+          feedbackReport({
+            chatId: id,
+            surface: "slash-command",
+            tag: undefined,
+          }),
+        );
+      },
+    },
+    {
+      aliases: BUG_COMMAND_ALIASES,
+      description: id ? "Report a bug in this chat" : "Report a bug",
+      icon: BugIcon,
+      id: "bug",
+      onSelect: () => {
+        openReportDialog(
+          feedbackReport({ chatId: id, surface: "slash-command", tag: "bug" }),
         );
       },
     },

@@ -29,8 +29,8 @@ export function projectCommand(onSelect: () => void): ComposerCommand {
   };
 }
 
-/** What `/feedback` also answers to. */
-export const FEEDBACK_COMMAND_ALIASES = ["feedback", "bug", "report"] as const;
+/** What `/bug` also answers to. */
+export const BUG_COMMAND_ALIASES = ["bug", "report"] as const;
 
 /**
  * The commands a slash answers with, each under the first of its names the

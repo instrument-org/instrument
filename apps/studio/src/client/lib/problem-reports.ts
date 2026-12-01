@@ -121,14 +121,18 @@ export function restoreUnsentFeedback() {
  * chat to send.
  */
 export function feedbackReport(
-  request: Omit<FeedbackRequest, "kind">,
+  // `tag` is required so every way in says which it suggests, `undefined`
+  // where the way in does not say what the feedback is about.
+  request: Omit<FeedbackRequest, "kind" | "tag"> & {
+    tag: FeedbackRequest["tag"];
+  },
 ): FeedbackRequest {
   return { ...request, kind: "feedback" };
 }
 
 /** Feedback from Help, about no chat in particular. */
 export function helpMenuReport(): FeedbackRequest {
-  return feedbackReport({ surface: "help-menu" });
+  return feedbackReport({ surface: "help-menu", tag: undefined });
 }
 
 /** A crash or hang from an earlier session, waiting in Help. */

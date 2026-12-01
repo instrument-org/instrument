@@ -207,7 +207,11 @@ function HelpLinks() {
         onClick={() => {
           const chatId = chatHelpCameFrom(store, groupTab?.group);
           openReportDialog(
-            feedbackReport({ ...(chatId && { chatId }), surface: "help" }),
+            feedbackReport({
+              ...(chatId && { chatId }),
+              surface: "help",
+              tag: undefined,
+            }),
           );
         }}
         type="button"

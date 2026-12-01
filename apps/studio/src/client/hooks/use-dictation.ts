@@ -306,7 +306,9 @@ export function useDictation({
         break;
       }
       case "contact": {
-        openReportDialog(feedbackReport({ surface: "usage-limit" }));
+        openReportDialog(
+          feedbackReport({ surface: "usage-limit", tag: "other" }),
+        );
         break;
       }
       case "continue": {

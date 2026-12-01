@@ -127,6 +127,7 @@ import {
   WINDOW_SHORTCUTS,
 } from "@/shared/window-shortcuts";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
+import { BugIcon } from "@phosphor-icons/react/Bug";
 import { ArrowsInIcon } from "@phosphor-icons/react/ArrowsIn";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
@@ -470,7 +471,19 @@ export function useCommandMenuRows({
       id: "send-feedback",
       label: "Send Feedback",
       run: () => {
-        openReportDialog(feedbackReport({ surface: "command-menu" }));
+        openReportDialog(
+          feedbackReport({ surface: "command-menu", tag: undefined }),
+        );
+      },
+    },
+    {
+      icon: <BugIcon />,
+      id: "report-bug",
+      label: "Report a Bug",
+      run: () => {
+        openReportDialog(
+          feedbackReport({ surface: "command-menu", tag: "bug" }),
+        );
       },
     },
     {

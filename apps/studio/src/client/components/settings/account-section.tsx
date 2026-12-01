@@ -128,7 +128,7 @@ function PlanGroup({ status }: { status: Status }) {
               <Button
                 onClick={() => {
                   openReportDialog(
-                    feedbackReport({ surface: "access-revoked" }),
+                    feedbackReport({ surface: "access-revoked", tag: "other" }),
                   );
                 }}
                 size="sm"

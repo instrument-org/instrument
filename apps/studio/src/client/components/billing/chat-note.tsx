@@ -259,7 +259,9 @@ export function useChatNote({
         break;
       }
       case "contact": {
-        openReportDialog(feedbackReport({ chatId, surface: "usage-limit" }));
+        openReportDialog(
+          feedbackReport({ chatId, surface: "usage-limit", tag: "other" }),
+        );
         break;
       }
       case "continue": {

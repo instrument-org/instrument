@@ -80,4 +80,4 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## Command menu
 
-- Commands: Actual Size, Check for Updates, Clear Browsing Data…, Hide Sidebar, Keyboard Shortcuts, Merge All Windows, New Skill, New Tab, New Tab Group, New Window, Reopen Closed Tab, Send Feedback, Show Bookmarks Bar, Use Dark Theme, Use Light Theme, Zoom In, Zoom Out
+- Commands: Actual Size, Check for Updates, Clear Browsing Data…, Hide Sidebar, Keyboard Shortcuts, Merge All Windows, New Skill, New Tab, New Tab Group, New Window, Reopen Closed Tab, Report a Bug, Send Feedback, Show Bookmarks Bar, Use Dark Theme, Use Light Theme, Zoom In, Zoom Out

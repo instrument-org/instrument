@@ -10,6 +10,7 @@ import { initBrowserNavigationNotices } from "./lib/browser-navigation-notices";
 import { initBrowserPool } from "./lib/browser-pool";
 import { initExceptionCapture } from "./lib/capture-exception";
 import { firstAnswers } from "./lib/first-answers";
+import { initWheelZoom } from "./lib/page-chords";
 import { initNetworkStatusForwarding } from "./lib/network-status-forwarding";
 import { reportClosedRPCPort } from "./lib/report-closed-rpc-port";
 import { watchScrollFades } from "./lib/scroll-fades";
@@ -66,6 +67,7 @@ function start() {
     // commands for the lifetime of the renderer: every browser guest is
     // mounted here.
     initBrowserPool();
+    initWheelZoom();
     initBrowserNavigationNotices();
     // The window's tabs, for driving scripts.
     initStudioDrive();

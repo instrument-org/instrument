@@ -17,6 +17,22 @@ export function popupState(page: WebContents): PopupState {
   };
 }
 
+/** Sends the window a popup's page's state, as it is now. */
+export function publishPopupState(
+  targetId: BrowserTargetId,
+  page: WebContents,
+  event: PopupEvent | null = null,
+): void {
+  if (page.isDestroyed()) {
+    return;
+  }
+  publisher.publish("browser.popup-changed", {
+    event,
+    state: popupState(page),
+    targetId,
+  });
+}
+
 /**
  * Sends the window what a popup's page does, in the shapes a `<webview>`'s
  * own events carry, each with the page's state after it, so the window's
@@ -26,15 +42,8 @@ export function forwardPopupEvents(
   targetId: BrowserTargetId,
   page: WebContents,
 ): void {
-  const send = (event: PopupEvent | null) => {
-    if (page.isDestroyed()) {
-      return;
-    }
-    publisher.publish("browser.popup-changed", {
-      event,
-      state: popupState(page),
-      targetId,
-    });
+  const send = (event: PopupEvent) => {
+    publishPopupState(targetId, page, event);
   };
   page.on("did-start-loading", () => {
     send({ detail: {}, name: "did-start-loading" });
@@ -78,9 +87,6 @@ export function forwardPopupEvents(
   });
   page.on("found-in-page", (_event, result) => {
     send({ detail: { result }, name: "found-in-page" });
-  });
-  page.on("zoom-changed", () => {
-    send(null);
   });
 }
 

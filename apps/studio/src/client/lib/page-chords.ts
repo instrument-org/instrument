@@ -1,6 +1,7 @@
 import { getGuest, stepPage } from "@/client/lib/browser-pool";
 import { pageHoldingKeyboard } from "@/client/lib/page-keyboard";
 import { foregroundBrowser } from "@/client/lib/foreground-browser-registry";
+import { keepListening } from "@/client/lib/keep-listening";
 import {
   answerCommands,
   type CommandAnswers,
@@ -110,6 +111,28 @@ function runPageChordOn(target: BrowserTargetId, chord: PageChord): boolean {
       return true;
     }
   }
+}
+
+/**
+ * Zooms a page the way Zoom In and Zoom Out do when Ctrl and the wheel ask
+ * over it, which main passes on (Windows and Linux; Chromium never asks on
+ * macOS). Runs until the returned function is called.
+ */
+export function initWheelZoom(): () => void {
+  const controller = new AbortController();
+  void import("@/client/rpc/client").then(({ rpcClient }) =>
+    keepListening({
+      signal: controller.signal,
+      start: (signal) =>
+        rpcClient.browser.events.zoomPage.call(undefined, { signal }),
+      onEach: ({ direction, targetId }) => {
+        runPageChordOn(targetId, direction === "in" ? "zoomIn" : "zoomOut");
+      },
+    }),
+  );
+  return () => {
+    controller.abort();
+  };
 }
 
 /**

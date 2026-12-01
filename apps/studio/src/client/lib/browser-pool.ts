@@ -1,4 +1,5 @@
 import { captureException } from "@/client/lib/capture-exception";
+import { keepListening } from "@/client/lib/keep-listening";
 import { returnKeyboardFromAgent } from "@/client/lib/keyboard-home";
 import { onKeyboardLentToPage } from "@/client/lib/keyboard-loan";
 import {
@@ -39,6 +40,7 @@ import {
   PAGE_THUMB_CHANNEL,
 } from "@/shared/page-editor-channels";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
+import { safe } from "@orpc/client";
 import { sleep } from "radashi";
 
 // Backoff before re-establishing a dropped desired-targets stream so a hard
@@ -573,6 +575,18 @@ export function initBrowserPool(): () => void {
   const stopAskingAfterKeyboard = onKeyboardLentToPage(askAfterKeyboard);
   void runGuestSurfaces();
   void runPageSteps();
+  // A page whose zoom main moved with its site's, which its readout reads
+  // again.
+  void keepListening({
+    signal,
+    start: (streamSignal) =>
+      rpcClient.browser.events.pageZoomed.call(undefined, {
+        signal: streamSignal,
+      }),
+    onEach: ({ targetId }) => {
+      pool.get(targetId)?.webview.dispatchEvent(new Event("zoom-set"));
+    },
+  });
   const stopPopups = initPopupPool();
 
   return () => {
@@ -1219,10 +1233,12 @@ function guestHandle(
       // The person's own zoom, which the agent's side never gives back.
       agentZooms.delete(targetId);
       agentLayouts.delete(targetId);
-      guard(() => {
-        webview.setZoomFactor(factor);
-      }, undefined);
-      webview.dispatchEvent(new Event("zoom-set"));
+      // Main zooms it, as its site's zoom, which it remembers for the site.
+      void safe(rpcClient.browser.zoomGuest.call({ factor, targetId })).then(
+        () => {
+          webview.dispatchEvent(new Event("zoom-set"));
+        },
+      );
     },
     step: (direction) =>
       guard(() => {

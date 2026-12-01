@@ -163,6 +163,15 @@ interface PublisherEvents {
     direction: "back" | "forward";
     targetId: BrowserTargetId;
   };
+  // Ctrl and the wheel over a page asked to zoom it, which the window does
+  // as it does for the zoom chords.
+  "browser.zoom-page": {
+    direction: "in" | "out";
+    targetId: BrowserTargetId;
+  };
+  // A page's zoom moved without its window asking: a page on its site was
+  // zoomed, or it opened at the zoom remembered for its site.
+  "browser.page-zoomed": { targetId: BrowserTargetId };
   // Fired whenever the set of browser targets (entries) changes, so the
   // renderer pool can reconcile its `<webview>` guests to the desired set.
   "browser.targets-changed": null;

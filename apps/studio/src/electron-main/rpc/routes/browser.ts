@@ -213,6 +213,24 @@ const events = {
       }
     }
   }),
+  zoomPage: base.handler(async function* ({ context, signal }) {
+    for await (const event of publisher.subscribe("browser.zoom-page", {
+      signal,
+    })) {
+      if (isForHost(context.webContentsId, event.targetId)) {
+        yield event;
+      }
+    }
+  }),
+  pageZoomed: base.handler(async function* ({ context, signal }) {
+    for await (const event of publisher.subscribe("browser.page-zoomed", {
+      signal,
+    })) {
+      if (isForHost(context.webContentsId, event.targetId)) {
+        yield event;
+      }
+    }
+  }),
 };
 
 /** What ad blocking did on each tab's page, by its tab rather than its web contents. */
@@ -375,6 +393,20 @@ const zoomGuestAlone = base
   .handler(({ context, input }) => {
     if (isForHost(context.webContentsId, input.targetId)) {
       getBrowserViewManager().zoomGuestAlone(input.targetId, input.factor);
+    }
+  });
+
+// A guest zoomed by the person, whose zoom is its site's.
+const zoomGuest = base
+  .input(
+    z.object({
+      factor: z.number().positive(),
+      targetId: BrowserTargetIdSchema,
+    }),
+  )
+  .handler(({ context, input }) => {
+    if (isForHost(context.webContentsId, input.targetId)) {
+      getBrowserViewManager().zoomGuest(input.targetId, input.factor);
     }
   });
 
@@ -993,9 +1025,9 @@ const popup = {
   setZoom: base
     .input(popupInput.extend({ factor: z.number().positive() }))
     .handler(({ context, input }) => {
-      popupPage(context.webContentsId, input.targetId)?.setZoomFactor(
-        input.factor,
-      );
+      if (popupPage(context.webContentsId, input.targetId)) {
+        getBrowserViewManager().zoomGuest(input.targetId, input.factor);
+      }
     }),
   capture: base.input(popupInput).handler(async ({ context, input }) => {
     const popupContents = popupPage(context.webContentsId, input.targetId);
@@ -1047,6 +1079,7 @@ export const browser = {
   setEmulatedDevice,
   syncFocus,
   syncGuestShown,
+  zoomGuest,
   zoomGuestAlone,
   keepHistory,
   syncGuestSurface,

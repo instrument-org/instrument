@@ -133,7 +133,13 @@ import {
   openPopupAgentOverlay,
   type PopupAgentOverlayLook,
 } from "./popup-agent-overlay";
-import { forwardPopupEvents, placePopupView, popupState } from "./popup-tabs";
+import {
+  forwardPopupEvents,
+  placePopupView,
+  popupState,
+  publishPopupState,
+} from "./popup-tabs";
+import { applySiteZoom, siteZoomKey, zoomPageForPerson } from "./site-zoom";
 import { pageMediaChanged } from "./page-media";
 import { createPutAwaySound } from "./put-away-sound";
 import { stopScreencast } from "./screencast";
@@ -303,6 +309,9 @@ export interface BrowserViewManager {
   // person's own tabs on the same site. One call, so the zoom is never set
   // while the guest still shares its site's.
   zoomGuestAlone: (targetId: BrowserTargetId, factor: number) => void;
+  // Zoom a guest for the person, which zooms every page of its site, as a
+  // browser does, and is remembered for the site (`site-zoom.ts`).
+  zoomGuest: (targetId: BrowserTargetId, factor: number) => void;
   // Let a guest play sound, as a page the person opened from the window
   // does (every guest starts muted).
   allowSound: (targetId: BrowserTargetId) => void;
@@ -597,6 +606,29 @@ function createBrowserViewManager(): BrowserViewManager {
       });
   }
 
+  // Tells the windows that the zoom of the page in `targetId` moved, and with
+  // it every page on the same site, which Chromium zooms together.
+  function tellZoomMoved(targetId: BrowserTargetId) {
+    const page = entries.get(targetId)?.webContents;
+    const key = page && !page.isDestroyed() ? siteZoomKey(page.getURL()) : null;
+    for (const entry of entries.values()) {
+      const other = entry.webContents;
+      if (
+        !other ||
+        other.isDestroyed() ||
+        (entry.targetId !== targetId &&
+          (key === null || siteZoomKey(other.getURL()) !== key))
+      ) {
+        continue;
+      }
+      if (entry.popupView) {
+        publishPopupState(entry.targetId, other);
+      } else {
+        publisher.publish("browser.page-zoomed", { targetId: entry.targetId });
+      }
+    }
+  }
+
   function bindGuest(
     entry: BrowserEntry,
     guest: WebContents,
@@ -798,6 +830,12 @@ function createBrowserViewManager(): BrowserViewManager {
       setTimer: setTimeout,
       takeHttpsByDefault,
     });
+    // Ctrl and the wheel over the page, which Chromium leaves to the browser
+    // to zoom by (never on macOS): the window zooms it as it does for the
+    // zoom chords.
+    guest.on("zoom-changed", (_event, direction) => {
+      publisher.publish("browser.zoom-page", { direction, targetId });
+    });
     guest.on("audio-state-changed", (event) => {
       if (event.audible) {
         closeIfPlaying(targetId);
@@ -847,6 +885,9 @@ function createBrowserViewManager(): BrowserViewManager {
         url,
       });
       noteSignInCommit(targetId, url);
+      if (applySiteZoom(guest, url)) {
+        tellZoomMoved(targetId);
+      }
       if (url !== "about:blank") {
         dropBlankStart(guest);
       }
@@ -2202,6 +2243,14 @@ function createBrowserViewManager(): BrowserViewManager {
     },
     setEmulatedDevice,
     setGuestFocus,
+    zoomGuest: (targetId, factor) => {
+      const guest = entries.get(targetId)?.webContents;
+      if (!guest || guest.isDestroyed()) {
+        return;
+      }
+      zoomPageForPerson(guest, factor);
+      tellZoomMoved(targetId);
+    },
     zoomGuestAlone: (targetId, factor) => {
       const guest = entries.get(targetId)?.webContents;
       if (!guest || guest.isDestroyed()) {

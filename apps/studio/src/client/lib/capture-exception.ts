@@ -5,11 +5,6 @@ import {
 } from "@instrument-org/shared/exceptions";
 import type { ErrorInfo } from "react";
 
-import {
-  resizeLoopWitnesses,
-  watchResizeObservers,
-} from "./resize-loop-witness";
-
 /** How the main process names a captured exception: its event and its problem. */
 export type CapturedException = { fingerprint: string; id: string };
 
@@ -64,17 +59,15 @@ export function captureComponentError(error: unknown, errorInfo: ErrorInfo) {
 /**
  * Capture what nothing in the window caught: an uncaught throw and a
  * rejection nobody handled, both as unhandled. Also gives the renderer's
- * stacks as many frames as an event keeps. A ResizeObserver loop, which
- * Chromium raises with no stack, carries the observers that ran in its frame
- * (`resize-loop-witness.ts`).
+ * stacks as many frames as an event keeps.
  */
 export function initExceptionCapture() {
   Error.stackTraceLimit = STACK_FRAME_LIMIT;
-  watchResizeObservers();
   window.addEventListener("error", (event) => {
-    const observers = resizeLoopWitnesses(event.message);
+    if (isResizeLoop(event.message) && !isSustainedResizeLoop()) {
+      return;
+    }
     captureException(event.error ?? event.message, {
-      ...(observers && { data: { observers } }),
       handled: false,
       mechanism: "onerror",
     });
@@ -85,4 +78,40 @@ export function initExceptionCapture() {
       mechanism: "onunhandledrejection",
     });
   });
+}
+
+/**
+ * Chromium raises "ResizeObserver loop completed with undelivered
+ * notifications" when an observer's callback resizes a box in the same frame;
+ * the notification arrives a frame later, so one loop is harmless and resizing
+ * the window makes many.
+ */
+function isResizeLoop(message: unknown) {
+  return (
+    typeof message === "string" && message.startsWith("ResizeObserver loop")
+  );
+}
+
+/**
+ * Boxes resizing each other every frame raise a loop in every second without
+ * end. A loop is reported once a window has raised one in each of this many
+ * seconds in a row, longer than a window resize lasts, and then once only.
+ */
+const SUSTAINED_LOOP_SECONDS = 10;
+let loopSecond = -1;
+let loopSecondsInARow = 0;
+let isSustainedLoopReported = false;
+
+function isSustainedResizeLoop() {
+  const second = Math.floor(performance.now() / 1000);
+  if (second === loopSecond) {
+    return false;
+  }
+  loopSecondsInARow = second === loopSecond + 1 ? loopSecondsInARow + 1 : 1;
+  loopSecond = second;
+  if (isSustainedLoopReported || loopSecondsInARow < SUSTAINED_LOOP_SECONDS) {
+    return false;
+  }
+  isSustainedLoopReported = true;
+  return true;
 }

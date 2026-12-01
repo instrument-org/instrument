@@ -65,7 +65,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 - A folder also has: Add to Favorites
 - Right-click the empty space: New Folder (⇧⌘N / Ctrl+Shift+N); Paste into “<folder>” (⌘V / Ctrl+V), Move into “<folder>” (⌥⌘V, Mac only)
 - Right-click a place in the sidebar or the address: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Properties (Windows and Linux only), Info (Mac only); Add to Bookmarks, Copy Path, Show in File Manager (Linux only), Show in File Explorer (Windows only), Remove from Favorites
-- Right-click a file in a chat: Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Save As…; Show in Files
+- Right-click a file in a chat: Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Save As…, Properties (Windows and Linux only), Info (Mac only); Copy Path, Show in Files, Share… (Mac only)
 
 ## Apps
 

@@ -7,12 +7,14 @@ import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
 import { useTranscriptHostPaths } from "@/client/components/transcript/transcript-data";
 import {
+  destinationsOf,
   useBookmarkRow,
   useWindowPlaces,
   openClickGestures,
 } from "@/client/hooks/use-open-target";
 import { fileAddressOf } from "@/client/bookmarks/address";
-import { PlaceItems } from "@/client/components/window/place-items";
+import { LinkRowItems } from "@/client/components/window/place-items";
+import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
 import { isSettingsLink, SETTINGS_LINK_SCHEMES } from "@/shared/settings-links";
 import {
@@ -129,8 +131,6 @@ import { TimelineBlock } from "./reply-blocks/timeline-block";
 import {
   ContextMenu,
   ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "./ui/context-menu";
 import { contextMenuComponents } from "./ui/menu-components";
@@ -687,12 +687,39 @@ const ChatFileLink = ({
     </ChipButton>
   );
 
-  // The file-action menu needs the chat and where the file is; without the
-  // ambient chat context (e.g. reasoning or a previewed markdown file), or
-  // before the place is known, the chip still opens the file on a left click,
-  // just without a right-click menu.
+  // A chip whose file is not known on this computer (no chat around it, as
+  // in reasoning or a previewed Markdown file, or before the place is known)
+  // still opens on a click and copies the path it names.
   if (!chatId || !hostPath) {
-    return chip;
+    return (
+      <ContextMenu>
+        <ContextMenuTrigger asChild>{chip}</ContextMenuTrigger>
+        <ContextMenuContent>
+          <LinkRowItems
+            components={contextMenuComponents}
+            destinations={destinationsOf(
+              linkMenuRows(
+                "file",
+                {
+                  ...FILE_SURFACES.link,
+                  hasSplits: false,
+                  hasTabs: false,
+                },
+                { noun: "item" },
+              ),
+              {
+                copy: {
+                  run: () => {
+                    void navigator.clipboard.writeText(filePath);
+                  },
+                },
+                open: { run: show({}) },
+              },
+            )}
+          />
+        </ContextMenuContent>
+      </ContextMenu>
+    );
   }
 
   const viewerFile: ViewerFile = {
@@ -706,30 +733,6 @@ const ChatFileLink = ({
     <ContextMenu>
       <ContextMenuTrigger asChild>{chip}</ContextMenuTrigger>
       <ContextMenuContent>
-        {hasTabs && (
-          <>
-            <ContextMenuItem
-              onSelect={() => {
-                showChatFile(filePath, atPage);
-              }}
-            >
-              Open
-            </ContextMenuItem>
-            <PlaceItems
-              components={contextMenuComponents}
-              destinations={[
-                ...placesOf((options) => {
-                  showChatFile(filePath, { ...options, ...atPage });
-                }),
-                bookmarkRow(async () => ({
-                  title: filename,
-                  url: fileAddressOf(hostPath),
-                })),
-              ]}
-            />
-            <ContextMenuSeparator />
-          </>
-        )}
         <FileActionsMenuItems
           file={viewerFile}
           menuComponents={contextMenuComponents}
@@ -738,6 +741,26 @@ const ChatFileLink = ({
               ? () => {
                   appendToPrompt({ key: composerDraft, update: filePath });
                 }
+              : undefined
+          }
+          opening={
+            hasTabs
+              ? [
+                  {
+                    id: "open",
+                    label: "Open",
+                    run: () => {
+                      showChatFile(filePath, atPage);
+                    },
+                  },
+                  ...placesOf((options) => {
+                    showChatFile(filePath, { ...options, ...atPage });
+                  }),
+                  bookmarkRow(async () => ({
+                    title: filename,
+                    url: fileAddressOf(hostPath),
+                  })),
+                ]
               : undefined
           }
         />

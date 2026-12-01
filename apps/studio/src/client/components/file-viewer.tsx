@@ -29,23 +29,23 @@ import {
 } from "@/client/lib/get-file-type";
 import { UNTRUSTED_TASK_FILE_IMAGE_KINDS } from "@/client/lib/image-policy";
 import {
+  fileRowWords,
   hasFilesView,
   showInFolder,
-  showInFolderLabel,
 } from "@/client/lib/show-in-files";
-import { cn, osConventions } from "@/client/lib/utils";
+import { cn } from "@/client/lib/utils";
+import { LinkRowItems } from "@/client/components/window/place-items";
+import { destinationsOf, useFileRowRuns } from "@/client/hooks/use-open-target";
+import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
-import { InfoIcon } from "@phosphor-icons/react/Info";
 import { rpcClient } from "@/client/rpc/client";
 import {
   isMessageDocument,
   parseMessage,
 } from "@instrument-org/workspace/client";
 import { ArrowElbowDownLeftIcon } from "@phosphor-icons/react/ArrowElbowDownLeft";
-import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CodeIcon } from "@phosphor-icons/react/Code";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { DotsThreeOutlineVerticalIcon } from "@phosphor-icons/react/DotsThreeOutlineVertical";
 import { XIcon } from "@phosphor-icons/react/X";
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
@@ -1076,6 +1076,39 @@ export function FileViewer({
   const handleDownload = async () => {
     await downloadFile(file);
   };
+  const fileRowRuns = useFileRowRuns()(() => hostPath, "file");
+  // The file's rows from the list every file menu reads: its apps where the
+  // tab's row folds them in, copying or saving it, its Info, its path,
+  // where it is, and the Mac's share menu.
+  const fileRows = destinationsOf(
+    linkMenuRows(
+      "file",
+      {
+        ...FILE_SURFACES.tab,
+        copiesItem: canCopy,
+        info: onInfo !== undefined,
+        opensWith: isInRow,
+        savesAs: fileActions.showDownload,
+        shares: fileRowRuns.share !== undefined,
+        showsInFiles: fileActions.showReveal,
+      },
+      { noun: "item", words: fileRowWords() },
+    ),
+    {
+      ...(fileRowRuns.copy ? { copy: fileRowRuns.copy } : {}),
+      copyItem: { run: () => void handleCopy() },
+      ...(onInfo ? { info: { run: onInfo } } : {}),
+      // Drawn by the rows themselves (`render` below).
+      openWith: { run: () => {} },
+      saveAs: { run: () => void handleDownload() },
+      ...(fileRowRuns.share ? { share: fileRowRuns.share } : {}),
+      showInFiles: {
+        run: () => {
+          handleRevealInFolder();
+        },
+      },
+    },
+  );
 
   const handleCopy = async () => {
     try {
@@ -1083,7 +1116,8 @@ export function FileViewer({
         hostPath,
         isImage: fileType === "image",
       });
-      toast.success("Copied");
+      // The menu is gone by now, so the toast says what was copied.
+      toast.success(`Copied ${filename}`);
     } catch {
       // copyFileToClipboard already toasts on error
     }
@@ -1218,43 +1252,26 @@ export function FileViewer({
             align="end"
             onCloseAutoFocus={folded.onCloseAutoFocus}
           >
-            {isInRow && (
-              <>
-                {folded.items}
-                <OpenInAppMenuItems
-                  menuComponents={dropdownMenuComponents}
-                  target={{ hostPath }}
-                />
-                {(hasHeaderMenuActions ||
-                  richView !== undefined ||
-                  showsFileText) && <DropdownMenuSeparator />}
-              </>
-            )}
-            {fileActions.showDownload && (
-              <DropdownMenuItem onClick={() => void handleDownload()}>
-                <ArrowLineDownIcon className="size-4" />
-                <span>Save As…</span>
-              </DropdownMenuItem>
-            )}
-            {canCopy && (
-              <DropdownMenuItem onClick={() => void handleCopy()}>
-                <CopyIcon className="size-4" />
-                <span>Copy</span>
-              </DropdownMenuItem>
-            )}
-            {fileActions.showReveal && (
-              <DropdownMenuItem onClick={handleRevealInFolder}>
-                <ShowInFolderIcon className="size-4" kind="file" />
-                <span>{showInFolderLabel()}</span>
-              </DropdownMenuItem>
-            )}
-            {/* No key here: while the file is being typed in, the key is the editor's. */}
-            {onInfo && (
-              <DropdownMenuItem onClick={onInfo}>
-                <InfoIcon className="size-4" />
-                <span>{osConventions().files.infoLabel}</span>
-              </DropdownMenuItem>
-            )}
+            {isInRow && folded.items}
+            {/* No key beside Info: while the file is being typed in, the
+                key is the editor's. */}
+            <LinkRowItems
+              components={dropdownMenuComponents}
+              destinations={fileRows}
+              icons={{
+                showInFiles: (
+                  <ShowInFolderIcon className="size-4" kind="file" />
+                ),
+              }}
+              render={{
+                openWith: (
+                  <OpenInAppMenuItems
+                    menuComponents={dropdownMenuComponents}
+                    target={{ hostPath }}
+                  />
+                ),
+              }}
+            />
             {page !== undefined && pageMenu !== undefined && !showsSource && (
               <>
                 <DropdownMenuSeparator />
@@ -1289,7 +1306,7 @@ export function FileViewer({
                 }}
               >
                 <ArrowElbowDownLeftIcon className="size-4" />
-                <span>Wrap lines</span>
+                <span>Wrap Lines</span>
               </DropdownMenuCheckboxItem>
             )}
           </DropdownMenuContent>

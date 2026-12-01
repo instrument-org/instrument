@@ -8,6 +8,7 @@ import { type LinkMenuRowId } from "@/shared/link-menu";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
+import { ChatTextIcon } from "@phosphor-icons/react/ChatText";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { ExportIcon } from "@phosphor-icons/react/Export";
 import { EyeIcon } from "@phosphor-icons/react/Eye";
@@ -27,6 +28,7 @@ export const LINK_ROW_ICONS: Record<
   LinkMenuRowId,
   ComponentType<{ className?: string }>
 > = {
+  addToChat: ChatTextIcon,
   bookmark: StarIcon,
   copy: CopyIcon,
   copyItem: CopyIcon,
@@ -45,6 +47,7 @@ export const LINK_ROW_ICONS: Record<
   openWith: ArrowSquareOutIcon,
   preview: EyeIcon,
   rename: PencilSimpleIcon,
+  saveAs: ArrowLineDownIcon,
   share: ExportIcon,
   showInFiles: RevealInFolderIcon,
   showPackageContents: FolderOpenIcon,

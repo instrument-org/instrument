@@ -40,6 +40,7 @@ export function linkKindOf(url: string): LinkKind {
 
 /** One row of a menu over a link, stable across menus, and what a pick hands back. */
 export type LinkMenuRowId =
+  | "addToChat"
   | "bookmark"
   | "copy"
   | "copyItem"
@@ -58,6 +59,7 @@ export type LinkMenuRowId =
   | "openWith"
   | "preview"
   | "rename"
+  | "saveAs"
   | "share"
   | "showInFiles"
   | "showPackageContents"
@@ -79,6 +81,8 @@ export interface LinkSurface {
   opensHere: boolean;
   /** Hands it to the program the system opens it with: the default browser for a website, the mail app for an address. */
   opensOutside: boolean;
+  /** Adds a file to what is being written in the chat's reply box. */
+  addsToChat?: boolean;
   /** A file or folder changed where it is: Move to Trash, Rename, Cut and Duplicate. */
   changes?: boolean;
   /** Puts a file or folder itself on the clipboard, as Files' Copy does. */
@@ -93,6 +97,8 @@ export interface LinkSurface {
   packages?: boolean;
   /** Shows a file or folder over the window. */
   previews?: boolean;
+  /** Saves a copy of a file wherever the person picks. */
+  savesAs?: boolean;
   /** Hands it to the system's share menu. */
   shares?: boolean;
   /** Shows a file or folder in the folder it is in. */
@@ -268,6 +274,10 @@ export function linkMenuRows(
       : isFile && surface.opensWith
         ? [{ id: "openWith", label: "Open With" }]
         : [];
+  const writing: LinkMenuRow[] =
+    isFile && surface.addsToChat
+      ? [{ id: "addToChat", label: "Add to Chat" }]
+      : [];
   const trash: LinkMenuRow[] =
     isFile && surface.changes ? [{ id: "trash", label: words.trash }] : [];
   const changing: LinkMenuRow[] = isFile
@@ -280,6 +290,9 @@ export function linkMenuRows(
           : []),
         ...(surface.copiesItem
           ? [{ id: "copyItem" as const, label: "Copy" }]
+          : []),
+        ...(surface.savesAs
+          ? [{ id: "saveAs" as const, label: "Save As…" }]
           : []),
         ...(surface.changes
           ? [{ id: "duplicate" as const, label: "Duplicate" }]
@@ -339,7 +352,7 @@ export function linkMenuRows(
               ]
             : []),
         ];
-  return [opening, outside, downloading, trash, changing, keeping]
+  return [opening, outside, writing, downloading, trash, changing, keeping]
     .filter((group) => group.length > 0)
     .flatMap((group, index) =>
       group.map((row, at) =>

@@ -99,6 +99,11 @@ describe("settleConnection", () => {
               "manifestHash": "now",
               "seenSignedIn": undefined,
               "signInCookieSites": undefined,
+              "site": {
+                "at": 1000,
+                "by": "person",
+                "state": "signed-in",
+              },
               "status": "connected",
             },
           ],
@@ -219,6 +224,11 @@ describe("settleConnection", () => {
               "site": "x.com",
             },
           ],
+          "site": {
+            "at": 1000,
+            "by": "person",
+            "state": "signed-in",
+          },
           "status": "connected",
         },
       ]

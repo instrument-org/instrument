@@ -1,5 +1,6 @@
 import { AddBookmarkModal } from "@/client/components/studio-modals/add-bookmark-modal";
 import { ClearBrowsingDataModal } from "@/client/components/studio-modals/clear-browsing-data-modal";
+import { DeleteChatModal } from "@/client/components/studio-modals/delete-chat-modal";
 import { ExtensionInstallModal } from "@/client/components/studio-modals/extension-install-modal";
 import { LoginModal } from "@/client/components/studio-modals/login-modal";
 import { ReportDialog } from "@/client/components/studio-modals/report-dialog";
@@ -20,6 +21,7 @@ export function StudioModals() {
     <>
       <AddBookmarkModal />
       <ClearBrowsingDataModal />
+      <DeleteChatModal />
       <ExtensionInstallModal />
       <LoginModal />
       <ReportDialog />

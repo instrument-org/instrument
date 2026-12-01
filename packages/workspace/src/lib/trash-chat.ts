@@ -1,5 +1,5 @@
 import ms from "ms";
-import { ResultAsync } from "neverthrow";
+import { errAsync, ResultAsync } from "neverthrow";
 import fs from "node:fs/promises";
 
 import { type WorkspaceActorRef } from "../machines/workspace";
@@ -51,7 +51,8 @@ const RETRY_DELAYS_MS = [ms("500 milliseconds"), ms("1.5 seconds")];
  *
  * Answers what puts the chat back (`putBackChat`): the Trash's ids for its
  * records and its work folder, or null when either can't come back from
- * there.
+ * there. Refuses a chat already being trashed, whose first trash answers
+ * that.
  */
 export async function trashChat({
   id,
@@ -62,6 +63,11 @@ export async function trashChat({
   workspaceConfig: WorkspaceConfig;
   workspaceRef: WorkspaceActorRef;
 }) {
+  if (workspaceRef.getSnapshot().context.chatsBeingTrashed.includes(id)) {
+    return errAsync(
+      new TypedError.Conflict("That chat is already being deleted."),
+    );
+  }
   return ResultAsync.fromPromise(
     (async () => {
       workspaceRef.send({ type: "prepareToTrashChat", value: { id } });

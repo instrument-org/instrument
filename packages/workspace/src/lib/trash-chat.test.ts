@@ -32,13 +32,17 @@ let trashed: string[];
 function fakeWorkspaceRef({
   running = () => false,
   sent = [],
-}: { running?: () => boolean; sent?: string[] } = {}) {
+  trashing = [],
+}: { running?: () => boolean; sent?: string[]; trashing?: string[] } = {}) {
   const session = {
     getSnapshot: () => ({ status: running() ? "active" : "done" }),
   };
   return {
     getSnapshot: () => ({
-      context: { sessionRefsByChatId: { get: () => [session] } },
+      context: {
+        chatsBeingTrashed: trashing,
+        sessionRefsByChatId: { get: () => [session] },
+      },
     }),
     send: (event: {
       type: string;
@@ -263,6 +267,21 @@ describe("trashChat", () => {
 
     expect(result.isErr()).toBe(true);
     expect(sent).toEqual(["prepareToTrashChat", "removeChatBeingTrashed"]);
+  });
+
+  it("refuses a chat already being trashed, leaving the first trash to finish", async () => {
+    const chat = await chatFor();
+    const sent: string[] = [];
+
+    const result = await trashChat({
+      id: chat,
+      workspaceConfig: getWorkspaceConfig(),
+      workspaceRef: fakeWorkspaceRef({ sent, trashing: [chat] }) as never,
+    });
+
+    expect(result.isErr()).toBe(true);
+    expect(sent).toEqual([]);
+    expect(trashed).toEqual([]);
   });
 
   it("waits for the chat's sessions to end before its folders go", async () => {

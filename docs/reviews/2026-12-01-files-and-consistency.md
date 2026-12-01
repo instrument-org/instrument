@@ -34,7 +34,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### D. Delete Chat on a working chat acts without asking, and Undo returns only its files
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [delete-chat.tsx:24](/apps/studio/src/client/components/window/delete-chat.tsx#L24), [trash-chat.ts:74](/packages/workspace/src/lib/trash-chat.ts#L74)
 - What: since `e9042a605` one click cuts the turn and its tasks, kills background processes, closes the chat's tabs and deletes `node_modules` for good; Undo brings back the records and the work folder. The toast waits for the sessions to stop (up to about 8 s), and a second Delete in that gap runs a second `trashChat`, whose toast has no Undo and sits in front of the real one.

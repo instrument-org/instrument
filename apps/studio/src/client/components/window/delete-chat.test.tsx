@@ -1,12 +1,16 @@
+import { DeleteChatModal } from "@/client/components/studio-modals/delete-chat-modal";
+import { renderWithProviders } from "@/tests/render";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { QueryClient } from "@tanstack/react-query";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Chat } from "./chats";
-import { deleteChat, tasksGoneLine } from "./delete-chat";
+import { deleteChat, tasksGoneLine, useDeleteChat } from "./delete-chat";
 
-const { putBack, tasks, toastWithUndo, trash } = vi.hoisted(() => ({
+const { putBack, running, tasks, toastWithUndo, trash } = vi.hoisted(() => ({
   putBack: vi.fn<(input: { id: string; putBack: string[] }) => Promise<null>>(),
+  running: vi.fn<(input: { id: string }) => Promise<unknown[]>>(),
   tasks: vi.fn<(input: { id: string }) => Promise<unknown[]>>(),
   toastWithUndo:
     vi.fn<
@@ -26,6 +30,7 @@ vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
     workspace: {
       chats: {
+        backgroundProcesses: { list: { call: running } },
         putBack: { call: putBack },
         session: { queryKey: () => ["session"] },
         tasks: { call: tasks },
@@ -45,6 +50,7 @@ const CHAT = {
 beforeEach(() => {
   vi.clearAllMocks();
   putBack.mockResolvedValue(null);
+  running.mockResolvedValue([]);
   tasks.mockResolvedValue([{ id: "task" }]);
   trash.mockResolvedValue({ at: null, putBack: ["records", "work"] });
 });
@@ -87,6 +93,44 @@ describe("deleting a chat", () => {
     expect(toastWithUndo.mock.calls[0]?.[1]).toBeNull();
   });
 
+  it("ignores a second Delete while the first is still trashing", async () => {
+    const first = deleteChat(new QueryClient(), CHAT);
+    await deleteChat(new QueryClient(), CHAT);
+    await first;
+
+    expect(trash).toHaveBeenCalledTimes(1);
+    expect(toastWithUndo).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { chat: { ...CHAT, working: true }, why: "is working" },
+    { chat: CHAT, running: [{ id: "server" }], why: "left a server running" },
+  ])(
+    "asks before deleting a chat that $why",
+    async ({ chat, running: left = [] }) => {
+      running.mockResolvedValue(left);
+      renderWithProviders(<DeleteButton chat={chat} />);
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+      await screen.findByText("Stop and delete the chat?");
+      expect(trash).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Stop and Delete" }));
+      await waitFor(() => {
+        expect(trash).toHaveBeenCalledWith({ id: CHAT.id });
+      });
+    },
+  );
+
+  it("deletes an idle chat without asking", async () => {
+    renderWithProviders(<DeleteButton chat={CHAT} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => {
+      expect(trash).toHaveBeenCalledWith({ id: CHAT.id });
+    });
+    expect(screen.queryByText("Stop and delete the chat?")).toBeNull();
+  });
+
   it("says what went of the chat's tasks", () => {
     expect([0, 1, 3].map(tasksGoneLine)).toMatchInlineSnapshot(`
       [
@@ -97,3 +141,20 @@ describe("deleting a chat", () => {
     `);
   });
 });
+
+function DeleteButton({ chat }: { chat: Chat }) {
+  const deleteIt = useDeleteChat();
+  return (
+    <>
+      <button
+        onClick={() => {
+          deleteIt(chat);
+        }}
+        type="button"
+      >
+        Delete
+      </button>
+      <DeleteChatModal />
+    </>
+  );
+}

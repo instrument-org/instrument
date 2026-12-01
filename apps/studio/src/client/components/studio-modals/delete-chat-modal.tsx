@@ -1,0 +1,59 @@
+import { deleteChatModalAtom } from "@/client/atoms/delete-chat-modal";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/client/components/ui/alert-dialog";
+import { deleteChat } from "@/client/components/window/delete-chat";
+import { useQueryClient } from "@tanstack/react-query";
+import { useAtom } from "jotai";
+
+/**
+ * Asks before deleting a chat at work, since the delete stops its turn and
+ * whatever it left running, which Undo does not bring back.
+ */
+export function DeleteChatModal() {
+  const [asking, setAsking] = useAtom(deleteChatModalAtom);
+  const queryClient = useQueryClient();
+  if (!asking) {
+    return null;
+  }
+  const { chat, onDeleted } = asking;
+  const named = chat.title.trim() === "" ? "this chat" : `“${chat.title}”`;
+  return (
+    <AlertDialog
+      onOpenChange={(open) => {
+        if (!open) {
+          setAsking(null);
+        }
+      }}
+      open
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Stop and delete the chat?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {`Deleting ${named} stops what it’s working on.`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              setAsking(null);
+              void deleteChat(queryClient, chat, onDeleted);
+            }}
+            variant="destructive"
+          >
+            Stop and Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

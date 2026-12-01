@@ -73,7 +73,6 @@ import { FolderMark } from "@/client/components/window/folder-mark";
 import { useShell } from "@/client/components/window/shell-context";
 import { screenIdentity } from "@/client/components/window/screen-presentation";
 import { ScreenMark } from "@/client/components/window/app-chip";
-import { RailMegaphoneIcon } from "@/client/components/icons/rail-megaphone-icon";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import { useFrontTabActions } from "@/client/components/window/tab-actions";
@@ -128,6 +127,7 @@ import {
 } from "@/shared/window-shortcuts";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { BugIcon } from "@phosphor-icons/react/Bug";
+import { MegaphoneSimpleIcon } from "@phosphor-icons/react/MegaphoneSimple";
 import { ArrowsInIcon } from "@phosphor-icons/react/ArrowsIn";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
@@ -467,7 +467,7 @@ export function useCommandMenuRows({
         ]
       : []),
     {
-      icon: <RailMegaphoneIcon />,
+      icon: <MegaphoneSimpleIcon />,
       id: "send-feedback",
       label: "Send Feedback",
       run: () => {

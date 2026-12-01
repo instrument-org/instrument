@@ -29,6 +29,7 @@ Each entry is the plan's title and the opening of its status.
 
 - [What the classic window took with it](after-the-classic-window.md): Open list.
 - [An agent pointer in the in-app browser](agent-browser-cursor.md): The pointer is built;
+- [One browser tool for agents' page checks](agent-browser-for-dev-page-checks.md): Paused before any work: nothing installed or changed yet.
 - [Cut the harness cost of an agent driving Studio](agent-driving-studio-friction.md): Proposal, largely addressed.
 - [Move the agent turn off the Electron main thread](agent-turn-off-the-main-thread.md): Active.
 - [The app directory, made connectable and drawn well](app-directory-uplift.md): In progress.

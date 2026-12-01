@@ -9,7 +9,6 @@ import {
 } from "@/client/lib/keyboard-place";
 import { BROWSER_ZOOM_MAX, BROWSER_ZOOM_MIN } from "@/shared/browser";
 import { steppedZoom } from "@/shared/zoom";
-import { rpcClient } from "@/client/rpc/client";
 import { toast } from "@/client/lib/toast";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 
@@ -114,6 +113,16 @@ function runPageChordOn(target: BrowserTargetId, chord: PageChord): boolean {
 }
 
 /**
+ * What a page's menu asks of the main process, loaded when first asked: the
+ * RPC client opens its port to the window as it loads, which this module's
+ * tests, run outside a window, have none of.
+ */
+async function pageRpc() {
+  const { rpcClient } = await import("@/client/rpc/client");
+  return rpcClient.browser.page;
+}
+
+/**
  * Makes a page drawn into `element` answer print, reload, save, share and
  * zoom for its side (`commandTarget`), and Edit Page where `editPage` is
  * given, until the returned function is called.
@@ -135,8 +144,10 @@ export function answerForPage(
       savePage: () => {
         const guest = getGuest(target);
         if (guest) {
-          rpcClient.browser.page.saveAs
-            .call({ webContentsId: guest.webContentsId })
+          pageRpc()
+            .then((page) =>
+              page.saveAs.call({ webContentsId: guest.webContentsId }),
+            )
             .catch((error: unknown) => {
               toast.error("Couldn’t save the page", { cause: error });
             });
@@ -145,9 +156,11 @@ export function answerForPage(
       sharePage: () => {
         const url = getGuest(target)?.url();
         if (url) {
-          rpcClient.browser.page.share.call({ url }).catch((error: unknown) => {
-            toast.error("Couldn’t share that", { cause: error });
-          });
+          pageRpc()
+            .then((page) => page.share.call({ url }))
+            .catch((error: unknown) => {
+              toast.error("Couldn’t share that", { cause: error });
+            });
         }
       },
       zoom: (chord) => {

@@ -17,6 +17,7 @@ import {
   useAppRecentChats,
 } from "@/client/components/window/app-ask";
 import { AppIcon } from "@/client/components/window/app-icon";
+import { useContentDrag } from "@/client/components/window/drag/content-drag";
 import {
   AccountRow,
   AccountsCard,
@@ -66,6 +67,7 @@ import { privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { toast } from "@/client/lib/toast";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { APP_NAME_SLUG } from "@instrument-org/shared";
 import { useAtomValue } from "jotai";
 import { useRef, useState } from "react";
 import { useAppTest } from "@/client/components/window/use-app-test";
@@ -178,6 +180,12 @@ export function AppFront({
     screen: "apps" as const,
   };
   useTabSurface("view", reportsScreen ? screen : null);
+  // Dragged, the icon is the app's address, held like any link.
+  const iconDrag = useContentDrag({
+    kind: "link",
+    title: name,
+    url: `${APP_NAME_SLUG}://app/${slug}`,
+  });
   if (list.isPending || catalog.isPending) {
     return (
       <div className="flex h-full items-center justify-center">
@@ -243,13 +251,9 @@ export function AppFront({
       <div className="mx-auto w-full max-w-2xl">
         {/* No way back up to Apps here: the row above says where this is. */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
-          <AppIcon
-            className="-ml-2"
-            icon={icon}
-            name={name}
-            site={site}
-            size="xl"
-          />
+          <span className="-ml-2 shrink-0" {...iconDrag}>
+            <AppIcon icon={icon} name={name} site={site} size="xl" />
+          </span>
           <div className="min-w-40 flex-1">
             <h1 className="truncate font-serif text-3xl leading-tight font-normal tracking-tight">
               {name}

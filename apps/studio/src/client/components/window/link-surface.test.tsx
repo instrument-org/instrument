@@ -1,6 +1,7 @@
 // What the rows of a link's menu do in text being edited.
 import { renderWithProviders } from "@/tests/render";
 import { fileHref } from "@/shared/computer-href";
+import { type MenuLinkRow } from "@/shared/link-menu";
 import { fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
@@ -48,4 +49,31 @@ it("opens a file from the editor's Open Link in a new tab in front", () => {
     fileHref("/Users/mac-user/notes.md"),
     { gesture: "newTab" },
   );
+});
+
+it("offers a file link the rows every link to a file has", () => {
+  const menuLinkRows = vi.fn<(rows: MenuLinkRow[]) => void>();
+  Object.assign(window.api, { menuLinkRows });
+  renderEditor("file:///Users/mac-user/notes.md");
+  expect(
+    menuLinkRows.mock.lastCall?.[0].map((row) =>
+      "label" in row ? row.label : "separator",
+    ),
+  ).toMatchInlineSnapshot(`
+    [
+      "Open Link",
+      "Open Link in New Tab",
+      "Open Link in New Window",
+      "Open Link in Split",
+      "Open Link in New Tab Group",
+      "separator",
+      "Preview",
+      "Info",
+      "separator",
+      "Add Link to Bookmarks…",
+      "Copy Path",
+      "Show in Finder",
+      "Share…",
+    ]
+  `);
 });

@@ -99,7 +99,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### M. A file link in a Markdown file or HTML page has fewer menu rows than in a reply
 
-- Status: open
+- Status: fixed
 - Severity: S3
 - Where: [link-surface.tsx:70](/apps/studio/src/client/components/window/link-surface.tsx#L70)
 - What: `fileDestinations` builds its own surface with no Info, Preview, Show in Files or Share…, where a reply's file link uses `FILE_SURFACES.link` and `useFileRowRuns`. From `e777b475c`.

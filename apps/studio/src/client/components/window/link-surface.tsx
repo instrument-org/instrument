@@ -2,16 +2,18 @@ import {
   destinationsOf,
   type OpenDestination,
   openClickGestures,
+  type RowRuns,
   useBookmarkRow,
+  useFileRowRuns,
   useGesturesFor,
   useShowOpenMenu,
   useWindowPlaces,
 } from "@/client/hooks/use-open-target";
 import { fileAddressOf } from "@/client/bookmarks/address";
 import { fileHref, folderHref } from "@/shared/computer-href";
-import { linkMenuRows } from "@/shared/link-menu";
+import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
+import { fileRowWords } from "@/client/lib/show-in-files";
 import { type ReactNode, useContext } from "react";
-import { toast } from "@/client/lib/toast";
 
 import { clickOpensOfTarget, clickPlaceOf } from "./beside-chat";
 import { WindowContext } from "./context";
@@ -38,56 +40,42 @@ type LinkedFile = Extract<LinkTarget, { kind: "file" }>;
  * ahead of the editor's own; only the new-tab gestures are taken.
  *
  * `base` is the folder of the document the links are written in, for the
- * relative ones; `openFile` is where a file goes, for a surface with a place
- * of its own for one (a file tab's tree), and the file's own tab otherwise.
+ * relative ones. A file opens in its own tab.
  */
 export function LinkSurface({
   base,
   children,
-  openFile,
 }: {
   base?: string;
   children: ReactNode;
-  openFile?: (hostPath: string, options?: OpenAsk) => void;
 }) {
   const gesturesFor = useGesturesFor();
   const showOpenMenu = useShowOpenMenu();
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
+  const fileRowRuns = useFileRowRuns();
   // Absent while the window is still coming up, where a link has nowhere in
   // the window to open and the page's own answer stands.
   const appWindow = useContext(WindowContext);
   const showFile = (file: LinkedFile, options?: OpenAsk) => {
-    if (openFile) {
-      // A folder as `FileOpenContext` names one, by the slash after it.
-      openFile(file.isFolder ? `${file.path}/` : file.path, options);
-      return;
-    }
     appWindow?.openScreen(
       file.isFolder ? folderHref(file.path) : fileHref(file.path),
       options,
     );
   };
-  /** A link to a file's rows, a link's wording with the file's path to copy, named by the link's words. */
+  /**
+   * A link to a file's rows, as every link to a file has them
+   * (`FILE_SURFACES.link`): a link's wording, the file's path to copy, and
+   * Preview, Info, Show in Files and Share where it is, named by the link's
+   * words.
+   */
   const fileDestinations = (
     file: LinkedFile,
     named: string | undefined,
-  ): OpenDestination[] =>
-    destinationsOf(
-      linkMenuRows(
-        "file",
-        {
-          bookmarks: true,
-          copiesPath: true,
-          downloads: false,
-          hasSplits: true,
-          hasTabs: true,
-          opensHere: true,
-          opensOutside: false,
-        },
-        { noun: "link" },
-      ),
-      Object.fromEntries(
+  ): OpenDestination[] => {
+    const runs: RowRuns = {
+      ...fileRowRuns(() => file.path, file.isFolder ? "folder" : "file"),
+      ...Object.fromEntries(
         [
           {
             id: "open" as const,
@@ -108,19 +96,23 @@ export function LinkSurface({
             }),
             { isLink: true },
           ),
-          {
-            id: "copy" as const,
-            run: () => {
-              void navigator.clipboard
-                .writeText(file.path)
-                .catch((error: unknown) => {
-                  toast.error("Couldn’t copy the path", { cause: error });
-                });
-            },
-          },
         ].map((row) => [row.id, row]),
       ),
+    };
+    return destinationsOf(
+      linkMenuRows(
+        "file",
+        {
+          ...FILE_SURFACES.link,
+          info: runs.info !== undefined,
+          previews: runs.preview !== undefined,
+          shares: runs.share !== undefined,
+        },
+        { noun: "link", words: fileRowWords() },
+      ),
+      runs,
     );
+  };
 
   /** The link's rows, named by its words, as its menu offers them. */
   const rowsOf = (target: LinkTarget, named: string | undefined) => {

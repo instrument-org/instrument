@@ -1,0 +1,93 @@
+import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
+import { ToolbarTooltipProvider } from "@/client/components/toolbar-tooltip-surface";
+import { renderInBrowser } from "@/tests/render-browser";
+import { describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+async function renderRow() {
+  await renderInBrowser(
+    <ToolbarTooltipProvider>
+      <div className="flex gap-1 p-10">
+        <ToolbarTooltip chord="back">
+          <button className="size-7" type="button" />
+        </ToolbarTooltip>
+        <ToolbarTooltip chord="forward">
+          <button className="size-7" type="button" />
+        </ToolbarTooltip>
+      </div>
+      <div className="mt-40 flex p-10">
+        <ToolbarTooltip label="Below">
+          <button className="size-7" type="button" />
+        </ToolbarTooltip>
+      </div>
+    </ToolbarTooltipProvider>,
+  );
+  return {
+    back: page.getByRole("button", { name: "Back" }),
+    below: page.getByRole("button", { name: "Below" }),
+    forward: page.getByRole("button", { name: "Forward" }),
+    tooltip: page.getByRole("tooltip"),
+  };
+}
+
+/** The positioned box around the tooltip, which carries the slide. */
+const slideOf = (tooltip: Element) => {
+  const box = tooltip.parentElement;
+  if (!box) {
+    throw new Error("tooltip has no positioned box");
+  }
+  return box.style.transition;
+};
+
+describe("ToolbarTooltipProvider", () => {
+  it("slides one tooltip from a control to its neighbor", async () => {
+    const { back, forward, tooltip } = await renderRow();
+
+    await userEvent.hover(back);
+    await expect.element(tooltip).toMatchTextContent("Back");
+    const first = tooltip.element();
+    expect(slideOf(first)).toBe("");
+
+    await userEvent.hover(forward);
+    await expect.element(tooltip).toMatchTextContent("Forward");
+    expect(tooltip.element()).toBe(first);
+    expect(slideOf(first)).toContain("transform");
+  });
+
+  it("moves without sliding to a control on another line", async () => {
+    const { back, below, tooltip } = await renderRow();
+
+    await userEvent.hover(back);
+    await expect.element(tooltip).toMatchTextContent("Back");
+    await userEvent.hover(below);
+    await expect.element(tooltip).toMatchTextContent("Below");
+    expect(slideOf(tooltip.element())).toBe("");
+  });
+
+  // The toolbar sits over the browser's page, whose guest sends the document
+  // no moves once the pointer is in it.
+  it("goes when the pointer leaves with no move after it", async () => {
+    const { back, tooltip } = await renderRow();
+
+    await userEvent.hover(back);
+    await expect.element(tooltip).toBeInTheDocument();
+    back
+      .element()
+      .dispatchEvent(
+        new PointerEvent("pointerout", { bubbles: true, relatedTarget: null }),
+      );
+
+    await expect.element(tooltip).not.toBeInTheDocument();
+  });
+
+  it("goes on a press and stays gone while the pointer stays", async () => {
+    const { back, tooltip } = await renderRow();
+
+    await userEvent.hover(back);
+    await expect.element(tooltip).toBeInTheDocument();
+    await userEvent.click(back);
+    await userEvent.hover(back, { position: { x: 2, y: 2 } });
+
+    await expect.element(tooltip).not.toBeInTheDocument();
+  });
+});

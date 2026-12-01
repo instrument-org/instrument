@@ -56,6 +56,7 @@ import {
 import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { isUpdateOnItsWay } from "@/client/hooks/use-sidebar-alert";
 import { useGroupTabRouters } from "@/client/hooks/use-group-tab-routers";
+import { ToolbarTooltipProvider } from "@/client/components/toolbar-tooltip-surface";
 import { PortalContainerProvider } from "@/client/hooks/use-portal-container";
 import { useRefetchOnWindowSwitch } from "@/client/hooks/use-refetch-on-window-switch";
 import { useRefreshSkillsOnChange } from "@/client/hooks/use-refresh-skills-on-change";
@@ -478,7 +479,9 @@ function AppTabView({
         <div className="peer @container/app-content flex min-h-0 min-w-0 flex-1">
           <TabIdProvider id={tab.id}>
             <ActiveTabProvider isActive={isActive}>
-              <RouterProvider router={router} />
+              <ToolbarTooltipProvider>
+                <RouterProvider router={router} />
+              </ToolbarTooltipProvider>
             </ActiveTabProvider>
           </TabIdProvider>
         </div>

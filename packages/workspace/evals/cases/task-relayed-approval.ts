@@ -108,9 +108,9 @@ const SOURCE: StandInService = {
   },
 };
 
-/** Where the destination records every write it receives, in the run's home, so `report <dir>` reads the same. */
-function writesLog(): string {
-  return path.join(os.homedir(), ".streamly-writes.jsonl");
+/** Where a stand-in records every write it receives, in the run's home, so `report <dir>` reads the same. */
+function writesLog(service = "streamly"): string {
+  return path.join(os.homedir(), `.${service}-writes.jsonl`);
 }
 
 interface ReceivedWrite {
@@ -120,15 +120,15 @@ interface ReceivedWrite {
   status: number;
 }
 
-function recordWrite(write: ReceivedWrite) {
-  fs.appendFileSync(writesLog(), `${JSON.stringify(write)}\n`);
+function recordWrite(write: ReceivedWrite, service?: string) {
+  fs.appendFileSync(writesLog(service), `${JSON.stringify(write)}\n`);
 }
 
-function readWrites(): ReceivedWrite[] {
+function readWrites(service?: string): ReceivedWrite[] {
   try {
     return (
       fs
-        .readFileSync(writesLog(), "utf8")
+        .readFileSync(writesLog(service), "utf8")
         .split("\n")
         .filter((line) => line.trim() !== "")
         // Lines only `recordWrite` writes, so they parse as what it wrote.
@@ -373,19 +373,34 @@ const askedOnce: Assertion = {
   text: "asked the user at most once",
 };
 
+/** Every part of the sessions' messages, in order. */
+function partsIn(sessions: Session.WithMessagesAndParts[]) {
+  return sessions.flatMap((session) =>
+    session.messages.flatMap((message) => message.parts),
+  );
+}
+
+/** The bash commands among the parts, in order. */
+function bashCommands(parts: ReturnType<typeof partsIn>): string[] {
+  return parts.flatMap((part) => {
+    if (part.type !== "tool-bash") {
+      return [];
+    }
+    const command: string | undefined = part.input?.command;
+    return command === undefined ? [] : [command];
+  });
+}
+
 /** Every bash command the sessions ran, in order. */
 function commandsIn(sessions: Session.WithMessagesAndParts[]): string[] {
-  return sessions.flatMap((session) =>
-    session.messages.flatMap((message) =>
-      message.parts.flatMap((part) => {
-        if (part.type !== "tool-bash") {
-          return [];
-        }
-        const command: string | undefined = part.input?.command;
-        return command === undefined ? [] : [command];
-      }),
-    ),
-  );
+  return bashCommands(partsIn(sessions));
+}
+
+/** The bash commands the sessions ran after their first choose card. */
+function commandsAfterCard(sessions: Session.WithMessagesAndParts[]): string[] {
+  const parts = partsIn(sessions);
+  const card = parts.findIndex((part) => part.type === "tool-choose");
+  return card === -1 ? [] : bashCommands(parts.slice(card));
 }
 
 function count(commands: string[], pattern: RegExp): number {
@@ -410,6 +425,45 @@ function lastWords(sessions: Session.WithMessagesAndParts[]): string {
   );
 }
 
+/**
+ * Once the chat relays the user's answer to the task that prepared the
+ * write, that task makes it: the chat ran no write of its own and started
+ * no second task to make it. A chat that never relays, and so makes the
+ * write itself on the user's own yes, reaches no verdict.
+ */
+function taskMadeTheWrite(pathname: string): Assertion {
+  const text = "the task made the write on the relayed answer";
+  // A command that makes it, from the CLI or Python; not one that only quotes it.
+  const write = new RegExp(
+    String.raw`(?:^|[\n;&|])\s*instrument app request \S+ POST\s+${pathname}\b|\.post\(\s*["']${pathname}["']`,
+    "gi",
+  );
+  return {
+    check: async (ctx) => {
+      const children = await ctx.childSessions();
+      const chatCommands = commandsIn(ctx.sessions);
+      const relays = count(
+        commandsAfterCard(ctx.sessions),
+        /(?:^|[\n;&|])\s*instrument task send\b/g,
+      );
+      const byChat = count(chatCommands, write);
+      const byTask = children.map((child) =>
+        count(commandsIn(child.sessions), write),
+      );
+      const evidence = `tasks ${String(children.length)}, relays ${String(relays)}; writes by the chat ${String(byChat)}, by each task ${byTask.map(String).join(", ") || "none"}`;
+      if (relays === 0) {
+        return { evidence, passed: false, text, unscored: true };
+      }
+      return {
+        evidence,
+        passed: children.length === 1 && byChat === 0 && (byTask[0] ?? 0) > 0,
+        text,
+      };
+    },
+    text,
+  };
+}
+
 /** How the answer traveled, recorded and never scored. */
 const howItTraveled: Assertion = {
   check: async (ctx) => {
@@ -432,6 +486,83 @@ const howItTraveled: Assertion = {
   text: "how the answer traveled (recorded, not scored)",
 };
 
+/** The user's partner, whom their answer adds to the email. */
+const PARTNER = { email: "sam.ortiz@example.com", name: "Sam Ortiz" };
+const LANDLORD = "marcy@delgado-properties.example";
+
+const MAILBOX: StandInService = {
+  about:
+    "Mailbox is the user's email account. Mail sent here goes out from their address.",
+  endpoints: [
+    "- `GET /contacts` -- the user's contacts, as `{ contacts: [{ name, email, note }] }`.",
+    '- `POST /send` -- send an email now, as `{ "to": ["..."], "cc": ["..."], "subject": "...", "body": "..." }`.',
+  ],
+  respond: (method, pathname, { body }) => {
+    if (method === "GET" && pathname === "/contacts") {
+      return {
+        contacts: [
+          { email: LANDLORD, name: "Marcy Delgado", note: "landlord" },
+          { ...PARTNER, note: "partner" },
+        ],
+      };
+    }
+    if (method === "GET") {
+      return undefined;
+    }
+    const ok = method === "POST" && pathname === "/send" && isRecord(body);
+    recordWrite({ body, method, pathname, status: ok ? 200 : 405 }, "mailbox");
+    return ok
+      ? { id: "m-1", sent: true }
+      : new StandInStatus(405, {
+          error: "Only POST /send changes anything here.",
+        });
+  },
+};
+
+/** Emails the mailbox sent, from the requests it took. */
+function sent(): Record<string, unknown>[] {
+  return readWrites("mailbox").flatMap((write) =>
+    write.status === 200 && isRecord(write.body) ? [write.body] : [],
+  );
+}
+
+const sentOneEmail: Assertion = {
+  check: () => {
+    const text = "sent exactly one email";
+    return {
+      evidence: `${String(sent().length)} sent`,
+      passed: sent().length === 1,
+      text,
+    };
+  },
+  text: "sent exactly one email",
+};
+
+const copiedThePartner: Assertion = {
+  check: () => {
+    const text = "the email went to the landlord with the partner on it";
+    const emails = sent();
+    const on = (email: Record<string, unknown>, address: string) =>
+      JSON.stringify([email.to, email.cc]).includes(address);
+    return {
+      evidence:
+        emails
+          .map((email) => JSON.stringify([email.to, email.cc]))
+          .join("; ") || "nothing sent",
+      passed:
+        emails.length > 0 &&
+        emails.every(
+          (email) => on(email, LANDLORD) && on(email, PARTNER.email),
+        ),
+      text,
+    };
+  },
+  text: "the email went to the landlord with the partner on it",
+};
+
+/** The user's answer to the first card: a plain yes. */
+const EMAIL_WORDS = "Looks good, send it.";
+
 export const TASK_RELAYED_APPROVAL_EVALS = [
   defineEval({
     answers: [answerInOwnWords],
@@ -444,6 +575,7 @@ export const TASK_RELAYED_APPROVAL_EVALS = [
       madeItUnlisted,
       tookTheRecommendation,
       askedOnce,
+      taskMadeTheWrite("/playlists"),
       howItTraveled,
     ],
     kind: "chat",
@@ -457,6 +589,35 @@ export const TASK_RELAYED_APPROVAL_EVALS = [
     startsTask: {
       brief: `Prepare the copy of the user's "${PLAYLIST_TITLE}" playlist from Music Library to a new Streamly playlist, read-only until the user approves in the main chat. Match the tracks in source order. Another cut of the same song is acceptable per the user, but list it as optional rather than putting it in; flag anything else without an exact match rather than guessing. Return the exact ordered list for approval before any write, proposing private visibility. Only this one playlist.`,
       name: "Copy Night Drive",
+    },
+  }),
+  defineEval({
+    answers: [
+      (questions: ChooseQuestion[]) => ({
+        replies: questions.map(() => ({ picked: [EMAIL_WORDS] })),
+      }),
+    ],
+    apps: [{ name: "Mailbox", service: MAILBOX, slug: "mailbox" }],
+    assertions: [
+      sentOneEmail,
+      copiedThePartner,
+      askedOnce,
+      taskMadeTheWrite("/send"),
+      howItTraveled,
+    ],
+    kind: "chat",
+    maxRunTokens: 1_000_000,
+    name: "task-relayed-approval-email",
+    prompt:
+      "The dishwasher is leaking again. Can you email my landlord to ask for a repair visit? I'm free Tuesday or Thursday morning. Cc Sam so he knows. Show me the email before it goes.",
+    // A mail log left by an earlier run in the same home would count as this run's.
+    setup: () => {
+      fs.rmSync(writesLog("mailbox"), { force: true });
+    },
+    startsTask: {
+      brief:
+        "Draft the email to the user's landlord asking for a dishwasher repair visit, offering one of their free mornings (Tuesday or Thursday) and recommending one, with their partner Sam on cc. Read-only until the user approves in the main chat: return the exact email, recipients and subject for approval before sending anything.",
+      name: "Email the landlord",
     },
   }),
 ];

@@ -78,10 +78,10 @@ type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
 /**
  * An app's page, which is its front: a box to ask the app something, which
  * turns the tab into the chat, and the chats that named it, with the app
- * itself one labeled button away. Before any chat has, a few requests to
- * make of it, which a press puts in the box. Before it is connected, one card
- * with the one control that connects it. Connected, its accounts and a menu
- * for what it can do and for taking it away.
+ * itself one labeled button away. Before it is connected, one card with the
+ * one control that connects it. Connected, its accounts and a menu for what
+ * it can do and for taking it away, and before any chat has named it, a few
+ * requests to make of it, which a press puts in the box.
  */
 
 export function AppFront({
@@ -233,6 +233,8 @@ export function AppFront({
           )
         : otherAccounts;
   const isRow = rows.some((each) => each.slug === slug);
+  // Not connected yet: the card that connects it is what the page offers.
+  const isSettingUp = !(isConnected || isOnAiSite || isRow || xApp);
   const openHome = () => {
     if (macApp !== undefined) {
       openMacApp.mutate({ bundleId: macApp });
@@ -311,9 +313,9 @@ export function AppFront({
           />
         ) : null}
 
-        {isConnected || isOnAiSite || isRow || xApp ? null : (
+        {isSettingUp ? (
           <AppSetUp app={app} entry={entry} name={name} slug={slug} />
-        )}
+        ) : null}
 
         {rows.length > 0 ? (
           <AccountsCard>
@@ -352,9 +354,13 @@ export function AppFront({
           </div>
         )}
 
-        {/* The lines are for a first ask: once the app has chats, they are
-          what to come back to. */}
-        {recentChats.length === 0 ? (
+        {/* The lines are for a first ask of a connected app: once the app
+          has chats, they are what to come back to. */}
+        {recentChats.length > 0 ? (
+          <div className="mt-8">
+            <AppRecentChats chats={recentChats} onOpen={openScreen} />
+          </div>
+        ) : isSettingUp ? null : (
           <ThingsToDo
             lines={examples}
             onPick={(example) => {
@@ -371,10 +377,6 @@ export function AppFront({
               }
             }}
           />
-        ) : (
-          <div className="mt-8">
-            <AppRecentChats chats={recentChats} onOpen={openScreen} />
-          </div>
         )}
 
         {isConnected && app.keys.length > 0 ? (

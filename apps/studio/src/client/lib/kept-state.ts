@@ -1,3 +1,4 @@
+import { withClosedChanged } from "@/client/components/window/closed-entry";
 import {
   APP_TABS_KEY,
   type KeptFile,
@@ -41,11 +42,6 @@ function kept(): Map<string, unknown> {
     for (const listener of listeners) {
       listener(file, key, value);
     }
-    // Main keeps an entry it put on the closed list until a write of the
-    // window's has it (`mergedClosed`): this is that write.
-    if (file === WINDOW_KEPT_FILE && key === APP_TABS_KEY) {
-      bridge()?.set(file, key, value);
-    }
   });
   bridge()?.onTabsChanged(hearTabsChanged);
   return values;
@@ -59,13 +55,26 @@ const answerListeners = new Set<(id: string) => void>();
  * member is taken in before anyone hears of one, so no reader sees half of a
  * tab's move, and the ask it answers is let go only after.
  */
-function hearTabsChanged({ answers, changes }: TabsChanged) {
+function hearTabsChanged({ answers, changes, closed }: TabsChanged) {
   for (const [file, key, value] of changes) {
     remember(file, key, value);
   }
   for (const [file, key, value] of changes) {
     for (const listener of listeners) {
       listener(file, key, value);
+    }
+  }
+  // Main's change to the closed list, merged into this window's own and
+  // written back with its tabs: that write is how main knows it was heard
+  // (`mergedClosed`).
+  if (closed !== undefined) {
+    const value = withClosedChanged(
+      kept().get(slotOf(WINDOW_KEPT_FILE, APP_TABS_KEY)),
+      closed,
+    );
+    writeKept(WINDOW_KEPT_FILE, APP_TABS_KEY, value);
+    for (const listener of listeners) {
+      listener(WINDOW_KEPT_FILE, APP_TABS_KEY, value);
     }
   }
   if (answers !== undefined) {

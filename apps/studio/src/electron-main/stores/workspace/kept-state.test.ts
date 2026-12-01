@@ -585,12 +585,20 @@ describe("an agent's close on the closed list", () => {
     expect(closedIds(getWindowKeptState("open", APP_TABS_KEY))).toEqual([
       "agent",
     ]);
+    // The window is told the close alone, never its whole tabs.
+    expect(page.send.mock.calls).toMatchObject([
+      [
+        "kept-state:tabs-changed",
+        { changes: [], closed: { added: [{ id: "agent" }], forgotten: [] } },
+      ],
+    ]);
     // The window's write, on its way before main's change reached it.
     const set = handlers.get("kept-state:set");
     set?.({ sender: page }, "window", APP_TABS_KEY, fresh);
     expect(closedIds(getWindowKeptState("open", APP_TABS_KEY))).toEqual([
       "agent",
     ]);
+    expect(page.send).toHaveBeenCalledTimes(1);
     // The window took it in and wrote it back, then reopened it.
     set?.(
       { sender: page },

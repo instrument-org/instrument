@@ -1,7 +1,12 @@
 import { TabIdSchema } from "@/shared/tabs";
 import { describe, expect, it } from "vitest";
 
-import { mergedClosed, newestFirst, noteClosedTold } from "./closed-list";
+import {
+  newestFirst,
+  withClosedChanged,
+} from "@/client/components/window/closed-entry";
+
+import { forgetClosedTold, mergedClosed, noteClosedTold } from "./closed-list";
 
 const entry = (id: string, closedAt?: number) => ({
   id: TabIdSchema.parse(id),
@@ -28,45 +33,73 @@ describe("the closed list main keeps", () => {
       { ...tabs(entry("a", 1)), later: true },
       tabs(entry("b", 2), entry("a", 1)),
     ]) {
-      const merged = mergedClosed("w1", stored, written);
-      expect(merged.isWindowBehind).toBe(true);
-      expect(idsOf(merged.value)).toContain("agent");
-      stored = merged.value;
+      stored = mergedClosed("w1", stored, written);
+      expect(idsOf(stored)).toContain("agent");
     }
     expect(idsOf(stored)).toEqual(["agent", "b", "a"]);
     // What a later build added to the window's tabs stays.
     expect(
-      mergedClosed("w1", stored, { ...tabs(entry("a", 1)), later: true }).value,
+      mergedClosed("w1", stored, { ...tabs(entry("a", 1)), later: true }),
     ).toMatchObject({ later: true });
   });
 
   it("lets the window take a close off once a write of its own had it", () => {
     noteClosedTold("w2", ["agent"]);
     const stored = tabs(entry("agent", 3), entry("a", 1));
-    // The window's write as it takes main's in.
-    expect(mergedClosed("w2", stored, stored).isWindowBehind).toBe(false);
+    // The window's write once it took main's change in.
+    expect(mergedClosed("w2", stored, stored)).toBe(stored);
     // Reopened since: off the list for good.
     const written = tabs(entry("a", 1));
-    expect(mergedClosed("w2", stored, written)).toEqual({
-      isWindowBehind: false,
-      value: written,
-    });
+    expect(mergedClosed("w2", stored, written)).toBe(written);
+  });
+
+  it("lets a write take off a close main itself took off before the window heard of it", () => {
+    noteClosedTold("w5", ["agent", "other"]);
+    forgetClosedTold("w5", ["agent"]);
+    const written = tabs(entry("a", 1));
+    expect(
+      idsOf(
+        mergedClosed(
+          "w5",
+          tabs(entry("agent", 3), entry("other", 2), entry("a", 1)),
+          written,
+        ),
+      ),
+    ).toEqual(["other", "a"]);
   });
 
   it("takes a window's write as it is when main told it nothing", () => {
     const written = tabs(entry("a", 1));
-    expect(mergedClosed("w3", tabs(entry("x", 5)), written)).toEqual({
-      isWindowBehind: false,
-      value: written,
-    });
+    expect(mergedClosed("w3", tabs(entry("x", 5)), written)).toBe(written);
   });
 
   it("takes a write that is not the window's tabs as it is", () => {
     noteClosedTold("w4", ["a"]);
-    expect(mergedClosed("w4", tabs(entry("a", 1)), "other")).toEqual({
-      isWindowBehind: false,
-      value: "other",
+    expect(mergedClosed("w4", tabs(entry("a", 1)), "other")).toBe("other");
+  });
+});
+
+describe("a change main makes to a window's closed list", () => {
+  it("adds its closes in place of any with the same id and takes off the ones forgotten, newest first", () => {
+    const value = {
+      ...tabs(entry("b", 4), entry("same", 2), entry("gone", 1)),
+      later: true,
+    };
+    expect(
+      withClosedChanged(value, {
+        added: [entry("new", 5), entry("same", 3)],
+        forgotten: ["gone"],
+      }),
+    ).toEqual({
+      ...value,
+      recentlyClosed: [entry("new", 5), entry("b", 4), entry("same", 3)],
     });
+  });
+
+  it("gives a window with no tabs kept yet tabs with none", () => {
+    expect(
+      withClosedChanged(undefined, { added: [entry("a", 1)], forgotten: [] }),
+    ).toEqual(tabs(entry("a", 1)));
   });
 
   it("orders newest first, one never timed last, in the order given otherwise", () => {

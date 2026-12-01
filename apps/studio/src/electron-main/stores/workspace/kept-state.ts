@@ -1,6 +1,10 @@
 import { workspaceWindowDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
+  newestFirst,
+  withClosedChanged,
+} from "@/client/components/window/closed-entry";
+import {
   appWindowIdOf,
   isSpareAppWindow,
   openAppWindowIds,
@@ -10,6 +14,7 @@ import { chatOfAddress } from "@/shared/tab-identity";
 import type { TabsModel } from "@/shared/tabs";
 import {
   APP_TABS_KEY,
+  type ClosedChange,
   isKeptFile,
   KEPT_STATE_CHANNEL,
   type KeptFile,
@@ -33,7 +38,6 @@ import {
   closedListOf,
   forgetClosedTold,
   mergedClosed,
-  newestFirst,
   noteClosedTold,
 } from "./closed-list";
 
@@ -491,34 +495,41 @@ export function putOnClosedList(
     );
     return;
   }
-  const value = getWindowKeptState(windowId, APP_TABS_KEY);
-  // A window that has not written its tabs yet has an empty closed list.
-  const listed = closedListOf(value) ?? [];
-  // Only the closed list is read back; the tabs stay as the window has them.
-  const { recentlyClosed } = add({
-    recentlyClosed: listed,
+  // What the close puts on a list, read over an empty one.
+  const { recentlyClosed: added } = add({
+    recentlyClosed: [],
     selectedId: null,
     tabs: [],
   });
-  // The window's own object, which keeps what a later build added to it.
-  const base =
-    typeof value === "object" && value !== null
-      ? value
-      : { selectedId: null, tabs: [] };
-  const contents = openContentsOf(windowId);
-  if (contents === undefined) {
-    setWindowKeptState(windowId, APP_TABS_KEY, { ...base, recentlyClosed });
+  changeClosedList(windowId, { added, forgotten: [] });
+}
+
+/**
+ * Changes a window's closed list from main: kept at once, and for an open
+ * window told as the change alone (`TabsChanged.closed`), which the window
+ * merges into its own list, so a list of the window's that crosses it on
+ * its way is never undone. An entry added stays on the stored list until a
+ * write of the window's has it (`mergedClosed`).
+ */
+export function changeClosedList(windowId: string, change: ClosedChange) {
+  if (change.added.length === 0 && change.forgotten.length === 0) {
     return;
   }
-  const had = new Set(listed.map((entry) => entry.id));
+  const value = getWindowKeptState(windowId, APP_TABS_KEY);
+  setWindowKeptState(windowId, APP_TABS_KEY, withClosedChanged(value, change));
+  const contents = openContentsOf(windowId);
+  if (contents === undefined) {
+    return;
+  }
+  forgetClosedTold(windowId, change.forgotten);
   noteClosedTold(
     windowId,
-    recentlyClosed.flatMap((entry) => (had.has(entry.id) ? [] : [entry.id])),
+    change.added.map((entry) => entry.id),
   );
-  tellWindowKeptState(windowId, contents, APP_TABS_KEY, {
-    ...base,
-    recentlyClosed,
-  });
+  contents.send(KEPT_STATE_CHANNEL.tabsChanged, {
+    changes: [],
+    closed: change,
+  } satisfies TabsChanged);
 }
 
 /** The closes kept for the next window to open (`putOnClosedList`). */
@@ -957,18 +968,13 @@ export function serveKeptState() {
       if (file === WINDOW_KEPT_FILE) {
         const windowId = appWindowIdOf(event.sender.id);
         if (windowId !== undefined && key === APP_TABS_KEY) {
-          // Main keeps the closed list: what it put there that the window
-          // had not heard of stays, and the window is told so.
-          const merged = mergedClosed(
+          // What main put on the closed list that the window had not heard
+          // of yet stays.
+          setWindowKeptState(
             windowId,
-            getWindowKeptState(windowId, key),
-            value,
+            key,
+            mergedClosed(windowId, getWindowKeptState(windowId, key), value),
           );
-          if (merged.isWindowBehind) {
-            tellWindowKeptState(windowId, event.sender, key, merged.value);
-          } else {
-            setWindowKeptState(windowId, key, value);
-          }
         } else if (windowId !== undefined) {
           windowStoreOf(windowId).set(file, key, value);
         }

@@ -132,6 +132,18 @@ export interface TabGuestOpen {
 export interface TabsChanged {
   answers?: string;
   changes: [file: KeptFile, key: string, value: unknown][];
+  /** What main put on the window's closed list or took off it, which the window merges into its own (`withClosedChanged`). */
+  closed?: ClosedChange;
+}
+
+/**
+ * A change main makes to a window's closed list (`APP_TABS_KEY`), by entry:
+ * closes it put there, an agent's or another window's, and closes it took
+ * off. Never the whole list, which the window writes itself.
+ */
+export interface ClosedChange {
+  added: readonly { closedAt?: number; id: string }[];
+  forgotten: readonly string[];
 }
 
 /**

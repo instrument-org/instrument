@@ -20,7 +20,7 @@ The refactor that moved every tab into the main process (`docs/plans/tab-service
 
 ### C. Main's rewrite of a window's tabs can cross the window's own write
 
-- Status: open
+- Status: fixed (this commit)
 - Where: [app-window.ts:1054](/apps/studio/src/electron-main/windows/app-window.ts#L1054)
 - What: `putOnClosedList` tells a window its closed list over main's last stored copy of its tabs, so a strip change on its way shows the older tabs for one round trip before `mergedClosed` corrects it. `forgetClosedSince` and `mergeAllWindows` tell a window its whole tabs with no merge, so a write crossing them is lost; both start from a menu or settings.
 

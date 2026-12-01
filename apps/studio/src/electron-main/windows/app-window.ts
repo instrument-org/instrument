@@ -25,6 +25,7 @@ import { bindAppWindowChords } from "@/electron-main/menus/app-window";
 import { bindShortcutAccelerators } from "@/electron-main/menus/shortcuts";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
+  changeClosedList,
   chatGroupNoWindowLists,
   forgetWindowKeptState,
   getKeptState,
@@ -1052,18 +1053,15 @@ export function countClosedSince(since: number | undefined) {
 
 /** Forgets the tabs, tab groups and windows closed at or after `since`, or all of them, so none comes back in any window. */
 export function forgetClosedSince(since: number | undefined) {
-  for (const [id, window] of openWindows) {
-    const kept = keptTabsOf(id);
-    const recentlyClosed = kept.recentlyClosed.filter(
-      (each) => !closedSince(each, since),
+  for (const id of openWindows.keys()) {
+    const forgotten = keptTabsOf(id).recentlyClosed.filter((each) =>
+      closedSince(each, since),
     );
-    if (recentlyClosed.length < kept.recentlyClosed.length) {
-      keepDraftsNamedIn(
-        kept.recentlyClosed.filter((each) => closedSince(each, since)),
-      );
-      tellWindowKeptState(id, window.webContents, APP_TABS_KEY, {
-        ...kept,
-        recentlyClosed,
+    if (forgotten.length > 0) {
+      keepDraftsNamedIn(forgotten);
+      changeClosedList(id, {
+        added: [],
+        forgotten: forgotten.map((each) => each.id),
       });
     }
   }
@@ -1103,13 +1101,12 @@ export function mergeAllWindows() {
     return;
   }
   const manager = getBrowserViewManager();
-  const kept = keptTabsOf(to);
-  const recentlyClosed = [...kept.recentlyClosed];
+  const added: TabsModel["recentlyClosed"] = [];
   const groups = new Set(keptTabGroupsOfWindow(to));
   for (const other of others) {
     const from = appWindowIdOfWindow(other);
     if (from !== undefined) {
-      recentlyClosed.push(...keptTabsOf(from).recentlyClosed);
+      added.push(...keptTabsOf(from).recentlyClosed);
       for (const group of keptTabGroupsOfWindow(from)) {
         groups.add(group);
       }
@@ -1120,10 +1117,7 @@ export function mergeAllWindows() {
       );
     }
   }
-  tellWindowKeptState(to, front.webContents, APP_TABS_KEY, {
-    ...kept,
-    recentlyClosed,
-  });
+  changeClosedList(to, { added, forgotten: [] });
   tellWindowKeptState(to, front.webContents, TAB_GROUPS_KEY, [...groups]);
   for (const other of others) {
     closeEmptiedWindow(other);

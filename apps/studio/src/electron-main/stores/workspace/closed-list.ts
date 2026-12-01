@@ -1,15 +1,17 @@
-import { MAX_RECENTLY_CLOSED } from "@/client/components/window/closed-entry";
+import { newestFirst } from "@/client/components/window/closed-entry";
 import type { TabsModel } from "@/shared/tabs";
 
 /**
  * The closed list, kept by main: each window's entries in its own tabs
  * (`APP_TABS_KEY`), as every build has kept them, and the closes no window
- * lists yet, which the next window to open takes. Main is the one writer:
- * a window's write of its tabs is merged entry by entry (`mergedClosed`), so
- * an entry main put there, an agent's close, stays until the window's own
- * write shows it has it. A window writes its tabs back as it takes in main's
- * (`kept()` in the window's `kept-state.ts`), so that write is the sign. One
- * kind of record serves a tab, a side and a whole group
+ * lists yet, which the next window to open takes. A window's own write of
+ * its tabs is its list. Main tells a window only what it adds or takes off
+ * (`ClosedChange`), which the window merges into its own list and writes
+ * back with the rest of its tabs, so nothing main sends can stand in for a
+ * newer list of the window's. Until a write of the window's has an entry
+ * main added, main keeps it on the stored list (`mergedClosed`): the window
+ * may never hear of it, reloading or closing first, and the next load reads
+ * what is stored. One kind of record serves a tab, a side and a whole group
  * (`TabsModel["recentlyClosed"]`).
  */
 
@@ -58,9 +60,25 @@ export function noteClosedTold(windowId: string, entries: readonly string[]) {
   unheard.set(windowId, waiting);
 }
 
-/** Forgets what a window had yet to hear: it loads its tabs whole as it opens, and a window that can no longer come back hears nothing. */
-export function forgetClosedTold(windowId: string) {
-  unheard.delete(windowId);
+/**
+ * Forgets what a window had yet to hear: every entry, as it loads its tabs
+ * whole or can no longer come back, or the `entries` main took off its list.
+ */
+export function forgetClosedTold(
+  windowId: string,
+  entries?: readonly string[],
+) {
+  const waiting = unheard.get(windowId);
+  if (entries === undefined || waiting === undefined) {
+    unheard.delete(windowId);
+    return;
+  }
+  for (const entry of entries) {
+    waiting.delete(entry);
+  }
+  if (waiting.size === 0) {
+    unheard.delete(windowId);
+  }
 }
 
 /**
@@ -68,14 +86,14 @@ export function forgetClosedTold(windowId: string) {
  * main keeps (`stored`): an entry main put on that the write does not have
  * yet stays, since the window wrote before it took it in, and an entry the
  * write has is heard. Everything else is as the window wrote it, so what it
- * took off goes. Newest first, as many as the list keeps. `isWindowBehind`
- * says the window should be told the result.
+ * took off goes. Newest first, as many as the list keeps. The window is told
+ * nothing: what it has yet to take in is on its way to it.
  */
 export function mergedClosed(
   windowId: string,
   stored: unknown,
   written: unknown,
-): { isWindowBehind: boolean; value: unknown } {
+): unknown {
   const waiting = unheard.get(windowId);
   const writtenList =
     typeof written === "object" && written !== null && !Array.isArray(written)
@@ -87,7 +105,7 @@ export function mergedClosed(
     writtenList === undefined ||
     kept === undefined
   ) {
-    return { isWindowBehind: false, value: written };
+    return written;
   }
   for (const entry of writtenList) {
     waiting.delete(entry.id);
@@ -97,23 +115,10 @@ export function mergedClosed(
   }
   const missing = kept.filter((entry) => waiting.has(entry.id));
   if (missing.length === 0) {
-    return { isWindowBehind: false, value: written };
+    return written;
   }
   const recentlyClosed = newestFirst([...missing, ...writtenList]);
   // The window's own object, which keeps what a later build added to it.
   const base = typeof written === "object" && written !== null ? written : {};
-  return { isWindowBehind: true, value: { ...base, recentlyClosed } };
-}
-
-/** Entries newest first by when each closed, one never timed last, as many as the list keeps. */
-export function newestFirst(entries: readonly ClosedEntry[]): ClosedEntry[] {
-  return entries
-    .map((entry, at) => ({ at, entry }))
-    .toSorted(
-      (a, b) =>
-        (b.entry.closedAt ?? Number.NEGATIVE_INFINITY) -
-          (a.entry.closedAt ?? Number.NEGATIVE_INFINITY) || a.at - b.at,
-    )
-    .map(({ entry }) => entry)
-    .slice(0, MAX_RECENTLY_CLOSED);
+  return { ...base, recentlyClosed };
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { type AskAnswer, type AskRecord } from "../../schemas/ask";
 import { DeviceIdSchema } from "../../schemas/device-id";
 import { StoreId } from "../../schemas/store-id";
-import { askStates } from "./ask-states";
+import { askStates, movedPastOf } from "./ask-states";
 import { answerableElsewhere } from "./asks";
 
 const owner = DeviceIdSchema.parse("dev_0WNER000");
@@ -275,6 +275,50 @@ describe("askStates", () => {
     expect(up && answerableElsewhere(up)).toBe(false);
     expect(states(StoreId.newMessageId())[0]?.live).toBe(false);
   });
+
+  it.each([
+    ["carries an app change", { carried: true }, true],
+    ["is an app's own note", {}, false],
+  ])(
+    "counts a message that %s as what the person wrote past a card",
+    (_, carried, wrote) => {
+      const sessionId = own;
+      const id = StoreId.newMessageId();
+      const metadata = () => ({
+        createdAt: at(2),
+        id: StoreId.newPartId(),
+        messageId: id,
+        sessionId,
+      });
+      const { typed } = movedPastOf(
+        [
+          {
+            id,
+            metadata: { createdAt: at(2), sessionId },
+            parts: [
+              ...(wrote
+                ? [
+                    {
+                      metadata: metadata(),
+                      text: "Here they are",
+                      type: "text" as const,
+                    },
+                  ]
+                : []),
+              {
+                data: { apps: {}, events: [], ...carried },
+                metadata: metadata(),
+                type: "data-appEvent" as const,
+              },
+            ],
+            role: "user",
+          },
+        ],
+        undefined,
+      );
+      expect(typed === id).toBe(wrote);
+    },
+  );
 
   it("marks a question written past as answered in the reply, and one stopped past as not", () => {
     const question: AskRecord = {

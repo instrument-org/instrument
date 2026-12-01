@@ -115,6 +115,9 @@ export const WorkspacePreferencesSchema = z.object({
   // Browser extensions whose button the person took out of the browser's
   // row, by id; the rest show there.
   unpinnedExtensions: z.array(z.string()).catch([]),
+  // Browser extensions the person chose to use without the desktop app that
+  // refuses this browser, by id: their button opens them as they are.
+  extensionsWithoutDesktopApp: z.array(z.string()).catch([]),
 });
 
 type WorkspacePreferences = z.output<typeof WorkspacePreferencesSchema>;

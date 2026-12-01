@@ -972,6 +972,9 @@ export async function listBrowserExtensions(): Promise<BrowserExtension[]> {
   }
   const { extensionsDir, session: guestSession } = enabled;
   const unpinned = getWorkspacePreferences().get("unpinnedExtensions");
+  const withoutDesktopApp = getWorkspacePreferences().get(
+    "extensionsWithoutDesktopApp",
+  );
   const installs = await readInstalls(extensionsDir);
   const running = new Map(
     guestSession.extensions
@@ -1010,6 +1013,7 @@ export async function listBrowserExtensions(): Promise<BrowserExtension[]> {
           version: awaiting.version.version,
         },
         version: extension?.version ?? loadable?.version ?? "",
+        withoutDesktopApp: withoutDesktopApp.includes(id),
       });
     }
   }
@@ -1023,6 +1027,22 @@ export function setBrowserExtensionPinned(id: string, pinned: boolean): void {
     .get("unpinnedExtensions")
     .filter((other) => other !== id);
   preferences.set("unpinnedExtensions", pinned ? unpinned : [...unpinned, id]);
+  publisher.publish("browser.extensions-changed", null);
+}
+
+/** Lets an extension's button open it as it is while its desktop app refuses this browser, or puts the steps to connect it back in front of it. */
+export function setBrowserExtensionWithoutDesktopApp(
+  id: string,
+  without: boolean,
+): void {
+  const preferences = getWorkspacePreferences();
+  const others = preferences
+    .get("extensionsWithoutDesktopApp")
+    .filter((other) => other !== id);
+  preferences.set(
+    "extensionsWithoutDesktopApp",
+    without ? [...others, id] : others,
+  );
   publisher.publish("browser.extensions-changed", null);
 }
 

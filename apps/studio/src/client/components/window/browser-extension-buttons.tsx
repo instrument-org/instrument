@@ -43,8 +43,8 @@ import { AdBlockingButton, useAdBlocking } from "./ad-blocking";
 import {
   type BrowserExtension,
   ExtensionIcon,
+  ConnectDesktopApp,
   isRefused,
-  NotConnectedSteps,
   useBrowserExtensions,
   useExtensionActions,
 } from "./browser-extensions";
@@ -122,7 +122,9 @@ export function openExtensionPopup(extensionId: string): void {
  * every pinned extension's button, each opening its popup under itself,
  * the puzzle piece's menu listing them all with pin and more, and a
  * right-click menu on each button. An extension whose desktop app refuses
- * this browser gets an amber dot and, once, a popover with the steps.
+ * this browser gets an amber dot and a popover to connect it, put up once
+ * by itself and again at each press of its button, until the person chooses
+ * to use it without the app.
  * With nothing installed the puzzle piece stands alone, so the menu that
  * leads to the store is in sight. Ad blocking's shield leads the group, as
  * the built-in extension it is, for the page in `targetId`, which every
@@ -160,6 +162,9 @@ export function BrowserExtensionButtons({
     y: number;
   }>(null);
   const [noticeId, setNoticeId] = useState<null | string>(null);
+  // Extensions let through to their own button while the list still reads
+  // them as refused, after Use without the app.
+  const passing = useRef(new Set<string>());
   const pointStyle = useWindowPointStyle(buttonMenu ?? { x: 0, y: 0 });
   useCloseOnWindowBlur(buttonMenu !== null, () => {
     setButtonMenu(null);
@@ -284,6 +289,22 @@ export function BrowserExtensionButtons({
           )}
           data-row-fold={fold["data-row-fold"]}
           ref={groupRef}
+          // A press on the button of an extension whose desktop app refuses
+          // this browser shows the way to connect it, ahead of the button's
+          // own listener, which would hand it to the extension.
+          onClickCapture={(event) => {
+            const target = event.nativeEvent.composedPath()[0];
+            const extension =
+              target instanceof HTMLElement && !passing.current.has(target.id)
+                ? refused.find((candidate) => candidate.id === target.id)
+                : undefined;
+            if (!extension) {
+              return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            setNoticeId(extension.id);
+          }}
           // The buttons live in the list's shadow root, which stops a
           // right-click on its own; this runs first and takes it for the
           // button's menu.
@@ -310,8 +331,15 @@ export function BrowserExtensionButtons({
             open={shieldOpen}
             targetId={targetId}
           />
+          {/* Its buttons are in a shadow root, out of reach of a drag row's
+              `[&_button]` rule, and inherit the row's drag unless the list
+              itself takes the pointer. */}
           <browser-action-list
-            className={cn(!hasPinned && "hidden", PINNED_EXTENSIONS_FOLD)}
+            className={cn(
+              "[-webkit-app-region:no-drag]",
+              !hasPinned && "hidden",
+              PINNED_EXTENSIONS_FOLD,
+            )}
             partition={BROWSER_EXTENSIONS_SESSION}
             ref={listRef}
             {...(tabId === undefined ? {} : { tab: tabId })}
@@ -404,22 +432,18 @@ export function BrowserExtensionButtons({
         </div>
       </PopoverAnchor>
       {notice && (
-        <PopoverContent align="end" className="w-96 p-4">
-          <p className="flex items-center gap-2.5 text-sm font-medium">
-            <ExtensionIcon className="size-6 shrink-0" extension={notice} />
-            <span className="min-w-0 truncate">
-              {notice.desktopApp?.name} isn’t connected to {APP_NAME} yet.
-            </span>
-          </p>
-          <div className="mt-2">
-            <NotConnectedSteps
-              extension={notice}
-              onDismiss={() => {
-                setNoticeId(null);
-              }}
-              tone="muted"
-            />
-          </div>
+        <PopoverContent align="end" className="w-[22rem] p-4">
+          <ConnectDesktopApp
+            extension={notice}
+            onDismiss={() => {
+              setNoticeId(null);
+            }}
+            onUseWithoutApp={() => {
+              passing.current.add(notice.id);
+              setNoticeId(null);
+              activate(notice);
+            }}
+          />
         </PopoverContent>
       )}
     </Popover>

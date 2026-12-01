@@ -20,6 +20,8 @@ export const BrowserExtensionSchema = z.object({
   name: z.string(),
   /** The line saying its main job does not work in the in-app browser, for one known not to. */
   notWorking: z.string().nullable(),
+  /** Whether the person chose to use it without the desktop app that refuses this browser, so its button opens it as it is. */
+  withoutDesktopApp: z.boolean(),
   /** Whether its button is in the browser's row. */
   pinned: z.boolean(),
   /** Its features that will not work in the in-app browser, in a person's words. */

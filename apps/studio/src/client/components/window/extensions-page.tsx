@@ -5,7 +5,6 @@ import {
   CollapsibleTrigger,
 } from "@/client/components/ui/collapsible";
 import { Switch } from "@/client/components/ui/switch";
-import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { StorefrontIcon } from "@phosphor-icons/react/Storefront";
 import { useId } from "react";
@@ -14,8 +13,8 @@ import { AdBlockingExtensionRow } from "./ad-blocking-extension-row";
 import {
   type BrowserExtension,
   ExtensionIcon,
-  isRefused,
-  NotConnectedSteps,
+  canConnect,
+  ConnectDesktopAppLine,
   NotWorkingNote,
   useBrowserExtensions,
   useExtensionActions,
@@ -127,15 +126,9 @@ function ExtensionRow({ extension }: { extension: BrowserExtension }) {
             </Button>
           </div>
         )}
-        {isRefused(extension) && (
-          <div className="mt-3 rounded-lg bg-warning-500/10 px-3 py-2.5 ring-1 ring-warning-500/30">
-            <div className="flex items-center gap-1.5 text-[13px] font-medium text-warning-700 dark:text-warning-300">
-              <WarningCircleIcon className="size-4" />
-              Not connected to the {extension.desktopApp?.name} app
-            </div>
-            <div className="mt-1.5">
-              <NotConnectedSteps extension={extension} />
-            </div>
+        {canConnect(extension) && (
+          <div className="mt-3">
+            <ConnectDesktopAppLine extension={extension} />
           </div>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">

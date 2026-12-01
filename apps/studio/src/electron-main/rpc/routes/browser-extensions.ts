@@ -7,6 +7,7 @@ import {
   removeBrowserExtension,
   setBrowserExtensionEnabled,
   setBrowserExtensionPinned,
+  setBrowserExtensionWithoutDesktopApp,
 } from "@/electron-main/browser-view/extensions";
 import {
   closeExtensionSidePanel,
@@ -133,6 +134,12 @@ const setPinned = base
     setBrowserExtensionPinned(input.id, input.pinned);
   });
 
+const setWithoutDesktopApp = base
+  .input(z.object({ id: z.string(), without: z.boolean() }))
+  .handler(({ input }) => {
+    setBrowserExtensionWithoutDesktopApp(input.id, input.without);
+  });
+
 export const browserExtensions = {
   acceptUpdate,
   answerInstall,
@@ -144,4 +151,5 @@ export const browserExtensions = {
   remove,
   setEnabled,
   setPinned,
+  setWithoutDesktopApp,
 };

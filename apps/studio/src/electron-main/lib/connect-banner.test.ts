@@ -58,7 +58,7 @@ describe("connectBannerEntry", () => {
     );
   });
 
-  it("offers nothing on the vendor's marketing site", () => {
-    expect(offered({ address: "https://www.intercom.com/" })).toBeUndefined();
+  it("offers the service on the vendor's marketing site too", () => {
+    expect(offered({ address: "https://www.intercom.com/" })).toBe("intercom");
   });
 });

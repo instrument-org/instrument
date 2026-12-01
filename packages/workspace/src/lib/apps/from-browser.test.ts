@@ -224,30 +224,30 @@ describe("catalogEntryOfferedAt", () => {
       "https://app.chatter.example/a/inbox",
       "chatter",
     ],
-    ["not its marketing site", "https://chatter.example/pricing", undefined],
-    ["not its marketing site's www", "https://www.chatter.example/", undefined],
+    ["its marketing site", "https://chatter.example/pricing", "chatter"],
+    ["its marketing site's www", "https://www.chatter.example/", "chatter"],
     [
-      "not a host below its web app's",
+      "a host below its web app's",
       "https://eu.app.chatter.example/",
-      undefined,
+      "chatter",
     ],
     [
       "a web app that is a path of its site",
       "https://boards.example/app/b/1",
       "boards",
     ],
-    ["not the rest of that site", "https://boards.example/pricing", undefined],
-    [
-      "not a path that only starts the same",
-      "https://boards.example/apple",
-      undefined,
-    ],
+    ["the rest of that site", "https://boards.example/pricing", "boards"],
     [
       "a service at its bare domain",
       "https://tickets.example/acme/1",
       "tickets",
     ],
-    ["not its domain's www", "https://www.tickets.example/", undefined],
+    ["its domain's www", "https://www.tickets.example/", "tickets"],
+    [
+      "not a host that only ends the same",
+      "https://mytickets.example/",
+      undefined,
+    ],
     ["a server open to all", "https://www.weather.example/today", "weather"],
     [
       "an API its own client signs in to",
@@ -278,7 +278,9 @@ describe("catalogEntryOfferedAt", () => {
 
   it.each([
     ["https://app.intercom.com/a/inbox", "intercom"],
-    ["https://www.intercom.com/", undefined],
+    ["https://www.intercom.com/", "intercom"],
+    ["https://www.notion.com/", "notion"],
+    ["https://www.tella.com/", "tella"],
     ["https://linear.app/acme/issue/ENG-1", "linear"],
     // Gmail connects by a sign-in only for those served Google's client.
     ["https://mail.google.com/mail/u/0/", undefined],

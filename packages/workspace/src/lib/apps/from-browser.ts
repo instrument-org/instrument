@@ -2,7 +2,6 @@ import {
   type AppCatalogEntry,
   catalogEntryFinder,
   getAppCatalog,
-  isPathWithin,
 } from "./catalog";
 import { catalogWayIn } from "./way-in";
 
@@ -119,11 +118,11 @@ function connectsBySignIn(entry: AppCatalogEntry): boolean {
 /**
  * The directory's service to offer on a page in the in-app browser, when
  * there is one: a service `connectsBySignIn` connects or one worked on its
- * own site, whose signed-in web app the page is in, by its host and path
- * (`home`, else its domain). The vendor's other hosts, its marketing site
- * among them where the web app is elsewhere, offer nothing, and neither does
- * a host below the web app's. A service that takes a key or runs a server
- * here is never offered, since a press cannot finish connecting it.
+ * own site, whose site the page is anywhere on. The entry whose web app or
+ * domain names the page's host most exactly wins, so `drive.google.com` is
+ * Drive's; where two name it equally, neither is offered. A service that
+ * takes a key or runs a server here is never offered, since a press cannot
+ * finish connecting it.
  */
 export function catalogEntryOfferedAt(
   address: string,
@@ -133,21 +132,29 @@ export function catalogEntryOfferedAt(
   if (url === null || (url.protocol !== "https:" && url.protocol !== "http:")) {
     return undefined;
   }
-  const entry = catalogEntryFinder(
-    catalog.filter(
-      (candidate) =>
-        candidate.tier !== "hidden" &&
-        !isMacAppOnly(candidate) &&
-        (connectsBySignIn(candidate) || catalogWayIn(candidate).kind === "web"),
-    ),
-  )(url);
-  const app =
-    entry === undefined
-      ? null
-      : URL.parse(entry.home ?? `https://${entry.domain}`);
-  return app !== null &&
-    app.host === url.host &&
-    isPathWithin(url.pathname, app.pathname)
-    ? entry
-    : undefined;
+  const offered = catalog.filter(
+    (candidate) =>
+      candidate.tier !== "hidden" &&
+      !isMacAppOnly(candidate) &&
+      (connectsBySignIn(candidate) || catalogWayIn(candidate).kind === "web"),
+  );
+  const atWebApp = catalogEntryFinder(offered)(url);
+  if (atWebApp !== undefined) {
+    return atWebApp;
+  }
+  let best: { entries: Set<AppCatalogEntry>; length: number } | undefined;
+  for (const entry of offered) {
+    for (const host of ownHosts(entry)) {
+      const site = host.replace(/^www\./, "");
+      if (url.hostname !== site && !url.hostname.endsWith(`.${site}`)) {
+        continue;
+      }
+      if (best === undefined || site.length > best.length) {
+        best = { entries: new Set([entry]), length: site.length };
+      } else if (site.length === best.length) {
+        best.entries.add(entry);
+      }
+    }
+  }
+  return best?.entries.size === 1 ? [...best.entries][0] : undefined;
 }

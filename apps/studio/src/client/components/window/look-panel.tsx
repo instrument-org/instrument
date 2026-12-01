@@ -360,7 +360,14 @@ function FolderCard({
       />
       <div className="min-w-0 space-y-1">
         <div className="truncate text-base font-semibold">{folder.name}</div>
-        <div className="text-sm text-muted-foreground">
+        {/* Unseen until the listing is in, so the count appears once
+            rather than after a moment of the word "Folder". */}
+        <div
+          className={cn(
+            "text-sm text-muted-foreground",
+            listing.isPending && "invisible",
+          )}
+        >
           {count === undefined
             ? data?.kind === "refused"
               ? "Can’t be read"

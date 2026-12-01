@@ -4,7 +4,7 @@ import { locationCrumbs } from "@/client/components/window/tab-location";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
-import { osConventions } from "@/client/lib/utils";
+import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { WINDOW_ID } from "@instrument-org/workspace/client";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
@@ -66,7 +66,7 @@ export function FilePreviewFallback({
   // A version shows what tells it from the others: its number and line, and
   // its size, which the copy on disk would not say.
   const version = useContext(ShownVersionContext);
-  const facts = useFileFacts(version ? undefined : file);
+  const { data: facts, settled } = useFileFacts(version ? undefined : file);
   const name = version?.name ?? filename;
   const page = (
     <BlankPage fallbackExtension={fallbackExtension} filename={name} />
@@ -108,11 +108,23 @@ export function FilePreviewFallback({
               <span className="truncate">{version.line}</span>
             </p>
           )}
-          <p className="mt-1 text-sm text-muted-foreground">
+          {/* Laid out but unseen until the file's facts are in, so its kind
+              and size appear once rather than a guess and then the answer. */}
+          <p
+            className={cn(
+              "mt-1 text-sm text-muted-foreground",
+              !settled && "invisible",
+            )}
+          >
             {[kind, size].filter(Boolean).join(" · ")}
           </p>
           {modified && !version && (
-            <p className="mt-0.5 text-sm text-muted-foreground">
+            <p
+              className={cn(
+                "mt-0.5 text-sm text-muted-foreground",
+                !settled && "invisible",
+              )}
+            >
               Modified {modified}
             </p>
           )}
@@ -171,12 +183,13 @@ export function FilePreviewFallback({
 
 /** What the disk says of the file now: its size, when it was written, its type. */
 function useFileFacts(file: ViewerFile | undefined) {
-  const { data } = useQuery(
+  const { data, isPending } = useQuery(
     rpcClient.workspace.computer.describe.queryOptions({
       input: file ? { id: WINDOW_ID, paths: [file.hostPath] } : skipToken,
     }),
   );
-  return data?.[0];
+  // Settled once answered or failed, and at once when there is nothing to ask.
+  return { data: data?.[0], settled: !file || !isPending };
 }
 
 /**

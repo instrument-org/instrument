@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appOfPage, type SiteApp } from "./app-visits";
+import { appsOfPage, type SiteApp } from "./app-visits";
 
 const app = (slug: string, ...sites: string[]): SiteApp => ({
   name: slug,
@@ -15,17 +15,18 @@ const APPS = [
   app("gmail", "https://gmail.com", "https://mail.google.com"),
   app("notion", "https://www.notion.so"),
   app("notes"),
+  app("gmail-work", "https://gmail.com", "https://mail.google.com"),
 ];
 
 describe("the app a page is on the site of", () => {
   it.each([
-    ["https://drive.google.com/drive/my-drive", "drive"],
-    ["https://mail.google.com/mail/u/0", "gmail"],
-    ["https://docs.google.com/document", "google"],
-    ["https://notion.so/page", "notion"],
-    ["https://notnotion.so", undefined],
-    ["about:blank", undefined],
-  ])("%s is %s", (url, slug) => {
-    expect(appOfPage(url, APPS)?.slug).toBe(slug);
+    ["https://drive.google.com/drive/my-drive", ["drive"]],
+    ["https://mail.google.com/mail/u/0", ["gmail", "gmail-work"]],
+    ["https://docs.google.com/document", ["google"]],
+    ["https://notion.so/page", ["notion"]],
+    ["https://notnotion.so", []],
+    ["about:blank", []],
+  ])("%s is %j", (url, slugs) => {
+    expect(appsOfPage(url, APPS).map(({ slug }) => slug)).toEqual(slugs);
   });
 });

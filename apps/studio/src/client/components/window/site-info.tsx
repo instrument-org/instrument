@@ -34,7 +34,8 @@ import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
 
 import { AppIcon } from "./app-icon";
-import { appOfPage } from "./app-visits";
+import { appsOfPage } from "./app-visits";
+import { useAppsBySlug } from "./apps-by-slug";
 import { waitingLine } from "./apps-home";
 import { SiteAppChip } from "./app-chip";
 import { useConnectOnSite } from "./connect-banner";
@@ -91,7 +92,9 @@ export function SiteInfo({
   const connection = pageConnection(url, exceptions);
   const parsed = URL.parse(url);
   const isWeb = parsed?.protocol === "https:" || parsed?.protocol === "http:";
-  const app = appOfPage(url, useOwnApps());
+  const apps = appsOfPage(url, useOwnApps());
+  const app = apps[0];
+  const bySlug = useAppsBySlug();
   const { data: service } = useQuery(
     rpcClient.apps.serviceAt.queryOptions({
       input: isWeb ? { url } : skipToken,
@@ -102,7 +105,20 @@ export function SiteInfo({
     return null;
   }
   const offer = app === undefined ? (service ?? undefined) : undefined;
-  const status = app?.record?.status ?? "connected";
+  // Several accounts of one service share its site, and nothing says which
+  // the page is signed in to: the chip names the service, usable while any
+  // account is, and the card has a box for each.
+  const statuses = apps.map((each) => each.record?.status ?? "connected");
+  const status = statuses.includes("connected")
+    ? "connected"
+    : statuses.every((each) => each === "failed")
+      ? "failed"
+      : statuses[0];
+  const serviceSlug = app?.record?.service;
+  const chipName =
+    apps.length > 1 && serviceSlug !== undefined
+      ? (bySlug.get(serviceSlug)?.name ?? app?.name)
+      : app?.name;
 
   const trigger =
     app !== undefined ? (
@@ -110,7 +126,7 @@ export function SiteInfo({
         faded={status !== "connected"}
         failed={status === "failed"}
         icon={app.icon}
-        name={app.name}
+        name={chipName ?? app.name}
         site={app.site}
       />
     ) : offer !== undefined ? (
@@ -159,16 +175,17 @@ export function SiteInfo({
               <p className="truncate px-4 pt-3 pb-2 font-medium">
                 {parsed.hostname.replace(/^www\./, "")}
               </p>
-              {app !== undefined && (
+              {apps.map((each) => (
                 <AppBox
-                  app={app}
-                  onVisit={onVisit}
+                  app={each}
                   benefit={service?.benefit}
+                  key={each.slug}
                   onDone={() => {
                     open(false);
                   }}
+                  onVisit={onVisit}
                 />
-              )}
+              ))}
               {offer !== undefined && <OfferBox offer={offer} />}
               <ConnectionWarning connection={connection} host={parsed.host} />
               <div className="px-1.5 pb-1.5">

@@ -24,26 +24,32 @@ export interface SiteApp {
 }
 
 /**
- * The app a page is on the site of: the one whose site names the page's host
- * most exactly, so a page in Google Drive is Drive's and not Google's, and
- * the first listed where two name it the same.
+ * The apps a page is on the site of: those whose site names the page's host
+ * most exactly, so a page in Google Drive is Drive's and not Google's. More
+ * than one where several accounts of a service share its site, since nothing
+ * about the page says which account it is signed in to.
  */
-export function appOfPage<App extends SiteApp>(
+export function appsOfPage<App extends SiteApp>(
   url: string,
   apps: readonly App[],
-): App | undefined {
-  let best: { app: App; length: number } | undefined;
+): App[] {
+  let best: { apps: App[]; length: number } | undefined;
   for (const app of apps) {
-    for (const site of app.sites) {
-      if (isOnSite(url, site)) {
-        const { length } = new URL(site).hostname.replace(/^www\./, "");
-        if (best === undefined || length > best.length) {
-          best = { app, length };
-        }
-      }
+    const length = Math.max(
+      -1,
+      ...app.sites
+        .filter((site) => isOnSite(url, site))
+        .map((site) => new URL(site).hostname.replace(/^www\./, "").length),
+    );
+    if (length < 0 || (best !== undefined && length < best.length)) {
+      continue;
     }
+    best =
+      best === undefined || length > best.length
+        ? { apps: [app], length }
+        : { apps: [...best.apps, app], length };
   }
-  return best?.app;
+  return best?.apps ?? [];
 }
 
 /** The host an address is on, without a leading `www.`; nothing for words that are not an address. */

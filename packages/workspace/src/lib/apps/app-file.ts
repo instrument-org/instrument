@@ -148,6 +148,27 @@ export function unusedAppName(raw: string, taken: readonly string[]): string {
 }
 
 /**
+ * What an app is called on screen: the service's own name where the app's is
+ * that name as `unusedAppName` numbered it for another account ("Gmail 2"
+ * reads "Gmail"), else the app's own, so a name the person chose stays.
+ */
+export function shownAppName(
+  name: string,
+  serviceName: string | undefined,
+): string {
+  if (serviceName === undefined) {
+    return name;
+  }
+  const base = appFolderName(serviceName);
+  const number = name.startsWith(`${base} `)
+    ? name.slice(base.length + 1)
+    : undefined;
+  return name === base || (number !== undefined && /^[1-9]\d*$/.test(number))
+    ? serviceName
+    : name;
+}
+
+/**
  * A name as a folder can hold it: the characters a folder name cannot have
  * become a dash, and a name left with nothing becomes "App". The name comes
  * from the service or from the agent rather than from the person typing one,

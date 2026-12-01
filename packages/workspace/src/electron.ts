@@ -133,6 +133,7 @@ export {
   readAppGuide,
   removeApp,
 } from "./lib/apps/store";
+export { shownAppName } from "./lib/apps/app-file";
 export { grokPlanSignedInHere, grokPlanSwitchedOnHere } from "./lib/apps/x-app";
 export { isXApp } from "./lib/apps/x-site";
 export { type AppTestReport, runAppTest } from "./lib/apps/test-app";

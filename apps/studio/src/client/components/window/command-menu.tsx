@@ -905,8 +905,9 @@ export function useCommandMenuRows({
         )
         .map(([slug, app]) => ({
           id: `app:${slug}`,
-          name: app.name,
-          value: (ranges) => appItem(slug, app, ranges),
+          name: app.title ?? app.name,
+          value: (ranges) =>
+            appItem(slug, { ...app, name: app.title ?? app.name }, ranges),
         })),
       label: "Apps",
     },

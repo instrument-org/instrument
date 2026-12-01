@@ -10,6 +10,7 @@ import {
   type ComposerApp,
   type ComposerProject,
 } from "@/client/components/app-mention";
+import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { useProjectsById } from "@/client/components/window/projects-by-id";
 import { AttachedFilePreview } from "@/client/components/attached-file-preview";
 import {
@@ -487,9 +488,11 @@ export const PromptInput = ({
   const { data: appList } = useQuery(
     rpcClient.apps.live.list.experimental_liveOptions(),
   );
+  const appsBySlug = useAppsBySlug();
+  // Named with the account where the service has several, so two Gmails read apart.
   const composerApps: ComposerApp[] = (appList?.apps ?? []).map((app) => ({
     icon: app.icon,
-    name: app.name,
+    name: appsBySlug.get(app.slug)?.title ?? app.name,
     site: app.site,
     slug: app.slug,
   }));

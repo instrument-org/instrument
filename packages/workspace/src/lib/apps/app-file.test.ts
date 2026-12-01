@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appFileOf, unusedAppName } from "./app-file";
+import { appFileOf, shownAppName, unusedAppName } from "./app-file";
 
 const notion = {
   account: "name@example.com",
@@ -61,5 +61,29 @@ describe("the name a new app takes", () => {
     { expected: "App", name: " . ", taken: [] },
   ])("is $expected for $name", ({ expected, name, taken }) => {
     expect(unusedAppName(name, taken)).toBe(expected);
+  });
+});
+
+describe("the name an app is shown by", () => {
+  it.each([
+    { expected: "Gmail", name: "Gmail", service: "Gmail" },
+    { expected: "Gmail", name: "Gmail 2", service: "Gmail" },
+    { expected: "Gmail", name: "Gmail 13", service: "Gmail" },
+    {
+      expected: "Gmail (personal)",
+      name: "Gmail (personal)",
+      service: "Gmail",
+    },
+    { expected: "Work mail", name: "Work mail", service: "Gmail" },
+    { expected: "Gmail 2b", name: "Gmail 2b", service: "Gmail" },
+    { expected: "Gmail 02", name: "Gmail 02", service: "Gmail" },
+    {
+      expected: "Google/Drive",
+      name: "Google-Drive 2",
+      service: "Google/Drive",
+    },
+    { expected: "Notes 2", name: "Notes 2", service: undefined },
+  ])("is $expected for $name of $service", ({ expected, name, service }) => {
+    expect(shownAppName(name, service)).toBe(expected);
   });
 });

@@ -76,6 +76,7 @@ import {
   requireAppKeys,
   runAppTest,
   searchAppCatalogByMeaning,
+  shownAppName,
   withAppMcpClient,
   appCatalogChanges,
   appChanged,
@@ -183,6 +184,7 @@ const AppListItemBaseSchema = z.object({
   home: z.string().optional(),
   /** The app's own icon, else its Mac app's for a local server that drives one, else the directory's; drawn in place of the site's. */
   icon: z.string().optional(),
+  /** What the app is called on screen (`shownAppName`): a second account's numbered name reads as the service's. */
   name: z.string(),
   /** The directory's slug for the service the app reaches, shared by every app of that service. */
   service: z.string().optional(),
@@ -373,6 +375,7 @@ const list = base.output(AppListSchema).handler(async () => {
         const status = statusOf(connection, app.manifestHash);
         const elsewhereClause =
           status === "connected" ? undefined : elsewhere.get(app.slug);
+        const entry = catalogEntryForApp(app.slug, app.manifest);
         const listed = {
           ...(app.manifest.account ? { account: app.manifest.account } : {}),
           connection,
@@ -385,8 +388,8 @@ const list = base.output(AppListSchema).handler(async () => {
           ...(app.neverConnected && { neverConnected: true }),
           home: appHomeFor(app.slug, app.manifest),
           ...(await iconFor(app)),
-          name: app.name,
-          ...withService(catalogEntryForApp(app.slug, app.manifest)?.slug),
+          name: shownAppName(app.name, entry?.name),
+          ...withService(entry?.slug),
           site: appSiteFor(app.slug, app.manifest),
           slug: app.slug,
           status,

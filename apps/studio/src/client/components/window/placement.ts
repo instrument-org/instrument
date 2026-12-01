@@ -8,7 +8,7 @@ import { matchScreen } from "./window-href";
  * before anything is opened. `useOpeners` applies the answer.
  */
 export interface PlacementContext {
-  /** The group on screen: the chat's id or the site's key the window's tab up stands on. */
+  /** The group on screen: the key of the one the window's tab up stands on. */
   groupOnScreen: string | undefined;
   /** Whether the group on screen is a chat, whose tabs are beside it in a pane. */
   isChatOnScreen: boolean;
@@ -26,13 +26,13 @@ export interface PlacementContext {
 }
 
 export type PagePlacement =
-  /** A tab of the window's own, the site its page. */
+  /** Asked for in a new tab with no group on screen: the first tab of a new group. */
   | { behind: boolean; kind: "window-tab" }
   /** Into a group not on screen, the window staying where it is; up in that group when asked for a new tab in front. */
   | { activate: boolean; group: string; kind: "group-behind" }
   /** A tab of its own right after the one up in the group on screen, waiting behind it when asked. */
   | { behind: boolean; kind: "group-new-tab" }
-  /** No group on screen: the window's tab up goes to the site. */
+  /** No group on screen: the first tab of a new group. */
   | { kind: "window-site" }
   /** The page up in the group on screen goes to the address. */
   | { kind: "navigate-up" }
@@ -43,9 +43,9 @@ export type PagePlacement =
 
 /**
  * Where a page opens: asked for in a new tab, right after the tab up in
- * the group on screen, or a window tab of its own with no group on screen;
- * into a group other than the one on screen, waiting there; as a site in the window's tab
- * up when no group is on screen; otherwise in the group on screen, where the
+ * the group on screen, or the first tab of a new group with no group on
+ * screen; into a group other than the one on screen, waiting there; the
+ * first tab of a new group when no group is on screen; otherwise in the group on screen, where the
  * page up goes there, or a tab of its own is opened (a website again however
  * many tabs are on it, a file's tab brought forward), or the new page takes
  * the place of the tab up.

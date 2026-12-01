@@ -15,7 +15,7 @@ import {
 import { groupHref } from "@/client/components/window/window-href";
 import { type TabId, type TabsModel } from "@/shared/tabs";
 import { type TabCommand } from "@/client/components/window/tab-ops";
-import { type AgentClosed, SITE_GROUP_PREFIX } from "@/shared/kept-state";
+import { type AgentClosed } from "@/shared/kept-state";
 import { type WindowTabRequest } from "@instrument-org/workspace/electron";
 
 /**
@@ -27,8 +27,7 @@ import { type WindowTabRequest } from "@instrument-org/workspace/electron";
  * list is what the person had: anything but an agent's own tab the person
  * never used (`agentCloseKeeps`), and a pinned group whole. Undefined for an
  * ask this does not answer, and for a tab main keeps in no shared group (a
- * window's own, a page drawn in a file's tab, a site at a window's own
- * level), which a window answers.
+ * window's own, a page drawn in a file's tab), which a window answers.
  */
 export function agentTabClose(
   state: WindowTabs,
@@ -53,7 +52,7 @@ export function agentTabClose(
   if (action.kind === "closeGroup") {
     const { group } = action;
     const tabs = tabsIn(state, group);
-    if (tabs.length === 0 || group.startsWith(SITE_GROUP_PREFIX)) {
+    if (tabs.length === 0) {
       return { error: `no tab group ${group} is open.` };
     }
     const keeps =
@@ -73,7 +72,7 @@ export function agentTabClose(
   const tab =
     state.tabs.find((each) => agentIdOf(each) === action.tabId) ??
     state.tabs.find((each) => each.id === action.tabId);
-  if (tab === undefined || tab.group?.startsWith(SITE_GROUP_PREFIX)) {
+  if (tab === undefined) {
     return undefined;
   }
   const answer = { tabId: agentIdOf(tab) };

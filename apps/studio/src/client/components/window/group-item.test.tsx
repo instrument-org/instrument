@@ -66,14 +66,11 @@ function openDownloads() {
   fireEvent.click(screen.getByRole("button", { name: "Open Downloads" }));
 }
 
-function renderPage({ atWindowLevel }: { atWindowLevel: boolean }) {
+function renderPage() {
   const id = StoreId.newTabId();
   renderWithProviders(
     <WindowContext value={appWindow}>
       <GroupItem
-        {...(atWindowLevel
-          ? { before: { back: () => undefined, canGoBack: true } }
-          : {})}
         closeTab={() => undefined}
         group="site-1"
         onPageChrome={() => undefined}
@@ -96,19 +93,8 @@ describe("a screen a page's field names", () => {
     vi.clearAllMocks();
   });
 
-  // A site at the window's level is the window tab's page, so the window's
-  // tab goes to the screen, the way the command menu sends it: it becomes
-  // that screen's tab, and back returns to the page.
-  it("takes the window's tab there from a site of the window's own", () => {
-    renderPage({ atWindowLevel: true });
-    openDownloads();
-
-    expect(calls.openScreen).toHaveBeenLastCalledWith(DOWNLOADS);
-    expect(calls.visitHref).not.toHaveBeenCalled();
-  });
-
   it("turns a chat's page into the screen in its place", () => {
-    const id = renderPage({ atWindowLevel: false });
+    const id = renderPage();
     openDownloads();
 
     expect(calls.visitHref).toHaveBeenLastCalledWith(id, DOWNLOADS);

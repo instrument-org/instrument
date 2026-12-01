@@ -1492,9 +1492,8 @@ export function markPrompted(
 
 /**
  * A tab into another group, at the end of the side with the keyboard there:
- * a page drawn inside a tab becoming a site of the window's own, or a tab
- * dragged to another tab group. The group it leaves keeps nothing of it, and
- * the side it left gives way as on a close.
+ * a tab dragged to another tab group. The group it leaves keeps nothing of
+ * it, and the side it left gives way as on a close.
  */
 export function moveToGroup(
   state: WindowTabs,

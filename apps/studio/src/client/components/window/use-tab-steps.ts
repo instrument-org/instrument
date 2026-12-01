@@ -14,7 +14,7 @@ import {
 } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
 
-import { appTabsAtom, groupOfHref, isSiteGroup } from "./app-tabs";
+import { appTabsAtom, groupOfHref } from "./app-tabs";
 import { groupReturnAtom, groupToStepBackTo } from "./group-return";
 import { windowTabGroupsAtom } from "./open-groups";
 import {
@@ -38,20 +38,12 @@ export interface TabSteps {
 /**
  * Back and forward for a group's tab up, by the one rule every way in takes
  * (`stepOf`): the row's arrows over it, the mouse's thumb buttons and the
- * history chords over its page, the page's own menu, and, for a site of the
- * window's own, the window's arrows and chords. `outer` is the window tab's
- * history a site's page runs out into, and `closeTab` closes the tab for a
- * step back past its start, bringing `up` up in its place.
+ * history chords over its page, and the page's own menu. `closeTab` closes
+ * the tab for a step back past its start, bringing `up` up in its place.
  */
 export function useTabSteps(
   up: undefined | WindowTab,
-  {
-    closeTab,
-    outer,
-  }: {
-    closeTab: CloseTab;
-    outer?: { back: () => void; canGoBack: boolean };
-  },
+  { closeTab }: { closeTab: CloseTab },
 ): TabSteps {
   const { allTabs, backToOpenerOf, stepTab, stepVisitOf } = useWindowTabs();
   const { guest, target } = usePageGuest(
@@ -65,7 +57,6 @@ export function useTabSteps(
   const stack = stepStackOf(up, {
     guest,
     hasOpener: opener !== undefined,
-    ...(outer ? { outer } : {}),
     returnsToGroup: groupBack !== undefined,
   });
   return {
@@ -92,10 +83,6 @@ export function useTabSteps(
           }
           break;
         }
-        case "outer": {
-          outer?.back();
-          break;
-        }
         case "screen": {
           if (up) {
             stepTab(up.id, sign);
@@ -120,11 +107,9 @@ export function useTabSteps(
  * Back and forward for the window's tab up, which its arrows and chords
  * walk wherever the keyboard is: in a tab group, the group's tab up alone,
  * so a step never moves to another group, and to another tab only back from
- * the start of one a link opened, which closes; for a site, its page first
- * and then the tab's history before the site, the way a browser's back
- * leaves a site at its start; anything else, the tab's own router, after the
- * history of a page its file screen draws beside the tree. Read under the
- * tab up's router.
+ * the start of one a link opened, which closes; anything else, the tab's own
+ * router, after the history of a page its file screen draws beside the tree.
+ * Read under the tab up's router.
  */
 export function useWindowSteps({ closeTab }: { closeTab: CloseTab }): TabSteps {
   const router = useRouter();
@@ -142,20 +127,9 @@ export function useWindowSteps({ closeTab }: { closeTab: CloseTab }): TabSteps {
   });
   const href = useRouterState({ select: (state) => state.location.href });
   const group = groupOfHref(href);
-  const site = isSiteGroup(group) ? group : undefined;
   const page = useTabSteps(
     group === undefined ? undefined : selectedTabIn(group),
-    site === undefined
-      ? { closeTab }
-      : {
-          closeTab,
-          outer: {
-            back: () => {
-              router.history.back();
-            },
-            canGoBack: routerCanGoBack,
-          },
-        },
+    { closeTab },
   );
   if (group !== undefined) {
     return page;
@@ -166,7 +140,6 @@ export function useWindowSteps({ closeTab }: { closeTab: CloseTab }): TabSteps {
     guest: hosted.guest
       ? { back: hosted.guest.canGoBack, forward: hosted.guest.canGoForward }
       : NOWHERE,
-    outer: NOWHERE,
     screen: { back: routerCanGoBack, forward: routerCanGoForward },
     visits: NOWHERE,
   };

@@ -20,7 +20,6 @@ import {
   appTabsAtom,
   groupOfHref,
   INBOX_HREF,
-  isSiteGroup,
   openInNewWindow,
   useAppTabs,
 } from "./app-tabs";
@@ -794,10 +793,9 @@ export function useTabGroupActions() {
       windowTabs.setGroupOwn(group, { sidePanel: true });
     }
     if (isShownHere) {
-      // From a screen or page that is no tab group's, the new group takes its place.
-      const up = groupUp();
+      // From a screen that is no tab group's, the new group takes its place.
       appTabs.navigate(groupHref(group), {
-        replace: replace || up === undefined || isSiteGroup(up),
+        replace: replace || groupUp() === undefined,
       });
     }
     return group;
@@ -1345,7 +1343,7 @@ export function useTabGroupUpkeep(href: string, open: readonly TabGroup[]) {
     }
     asked.current = undefined;
     const group = groupOfHref(href);
-    if (group !== undefined && !isSiteGroup(group)) {
+    if (group !== undefined) {
       if (!kept.includes(group)) {
         if (tabsIn(state, group).length === 0) {
           groups.moveOff(group, open);
@@ -1371,22 +1369,6 @@ export function useTabGroupUpkeep(href: string, open: readonly TabGroup[]) {
         groups.make();
       } else {
         appTabs.navigate(groupHref(next), { replace: true });
-      }
-      return;
-    }
-    if (group !== undefined) {
-      // A page opened at the window's own level: its tabs move into a group.
-      const pages = windowTabs.allTabs.filter((tab) => tab.group === group);
-      const fill = (target: string) => {
-        for (const tab of pages) {
-          groups.moveTab(tab.id, target);
-        }
-      };
-      if (into === undefined) {
-        groups.make({ fill });
-      } else {
-        fill(into);
-        appTabs.navigate(groupHref(into), { replace: true });
       }
       return;
     }

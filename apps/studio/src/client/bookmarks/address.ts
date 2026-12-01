@@ -53,7 +53,6 @@ export function addressOfTab(
     }
     case "debug":
     case "inbox":
-    case "site":
     case "unknown": {
       return undefined;
     }

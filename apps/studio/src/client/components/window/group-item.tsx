@@ -84,7 +84,6 @@ import { useWindowTabs } from "./window-tabs";
  * cannot draw, with the way to where it can be.
  */
 export function GroupItem({
-  before,
   closeTab,
   group,
   hasKeyboard = true,
@@ -94,8 +93,6 @@ export function GroupItem({
   onPageHost,
   up,
 }: {
-  /** Where back goes from the start of the tab: the window's own tab history, for a site standing at the window's level. */
-  before?: { back: () => void; canGoBack: boolean };
   closeTab: (id: string, options?: { up?: string }) => void;
   group: string;
   /** Whether its side of the group has the keyboard: a chat or a new chat on the other side leaves the caret alone. */
@@ -175,18 +172,9 @@ export function GroupItem({
    */
   const takeOver = (href: string) => {
     windowTabs.startedOver(up.id);
-    if (before) {
-      appWindow.openScreen(href);
-    } else {
-      windowTabs.visitHref(up.id, href);
-    }
+    windowTabs.visitHref(up.id, href);
   };
-  /**
-   * A screen in this tab. A site at the window's level is the window tab's
-   * page, so the window's tab goes to the screen the way the command menu
-   * sends it, and back returns to the page; in a chat's or a draft's group
-   * the tab up becomes the screen in its place.
-   */
+  /** A screen in this tab: the tab up becomes the screen in its place. */
   const visitHere = (href: string) => {
     // A task's crumb back to its chat brings up the chat's tab in this
     // group where it has one, rather than a second tab on the chat.
@@ -197,11 +185,7 @@ export function GroupItem({
       windowTabs.select(chatTab.id);
       return;
     }
-    if (before) {
-      appWindow.openScreen(href);
-    } else {
-      windowTabs.visitHref(up.id, href);
-    }
+    windowTabs.visitHref(up.id, href);
   };
   /** An open from the screen in this tab, which says so, unless it names where it was asked from. */
   const openedHere = (options?: OpenAsk): OpenAsk =>
@@ -216,14 +200,9 @@ export function GroupItem({
     }
   };
   // Back walks what is up (the page's own history, the screen's trail),
-  // then what the tab showed before it, then, for a tab that is a site of
-  // the window's own, where the window's tab was before the site. The row's
-  // arrows and every step asked of the page take these; a site's are the
-  // window's own arrows, which read the same steps.
-  const steps = useTabSteps(up, {
-    closeTab,
-    ...(before ? { outer: before } : {}),
-  });
+  // then what the tab showed before it. The row's arrows and every step
+  // asked of the page take these.
+  const steps = useTabSteps(up, { closeTab });
   const { canGoBack, canGoForward } = steps;
   const goBack = () => {
     steps.go("back");
@@ -393,7 +372,8 @@ export function GroupItem({
             : {})}
           className="border-b-0"
           location={location}
-          {...(before ? {} : { onBack: goBack, onForward: goForward })}
+          onBack={goBack}
+          onForward={goForward}
           onSite={openHere}
           onVisit={visitHere}
           {...(up.kind === "page" ? { title: up.title } : {})}
@@ -501,19 +481,17 @@ export function GroupItem({
             <SiteSignInBar tabId={up.id} />
             <PlanSignInBar tabId={up.id} />
             <ConnectBanner tabId={up.id} url={up.url} />
-            {!before && <PageWaitBanner askingChat={chatId} tab={up} />}
+            <PageWaitBanner askingChat={chatId} tab={up} />
           </>
         }
       >
         <div className="relative h-full">
           <div className="h-full" data-keyboard-home ref={onPageHost} />
-          {!before && (
-            <PageAgentOverlay
-              askingChat={chatId}
-              hasKeyboard={hasKeyboard}
-              tab={up}
-            />
-          )}
+          <PageAgentOverlay
+            askingChat={chatId}
+            hasKeyboard={hasKeyboard}
+            tab={up}
+          />
         </div>
       </Bare>
     );

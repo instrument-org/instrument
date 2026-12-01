@@ -324,7 +324,8 @@ describe("a tab group's lifetime", () => {
     const { getKeptState } = await launch();
     expect(getKeptState("groups", "tab-groups.v3/group:gone")).toBeUndefined();
     expect(getKeptState("groups", "tab-groups.v3/group:empty")).toBeUndefined();
-    for (const kept of ["-", "group:a", "group:b", "site:s"]) {
+    expect(getKeptState("groups", "tab-groups.v3/site:s")).toBeUndefined();
+    for (const kept of ["-", "group:a", "group:b"]) {
       expect(getKeptState("groups", `tab-groups.v3/${kept}`)).toBeDefined();
     }
   });

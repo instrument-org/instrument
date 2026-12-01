@@ -125,9 +125,7 @@ describe("screenIdentity", () => {
   });
 
   // Every route a window tab can stand on, from the generated tree, so a new
-  // screen with no name here fails rather than reading as "Tab". The chat and a
-  // site's page are named by the tab strip itself, from the window's tabs.
-  const NAMED_BY_THE_STRIP = new Set(["/sites/$id"]);
+  // screen with no name here fails rather than reading as "Tab".
   // Every full path but the root, which no tab stands on.
   const routes = new Set(
     Array.from(
@@ -135,22 +133,19 @@ describe("screenIdentity", () => {
       ([, path = ""]) => path,
     ),
   );
-  it.each([...routes].filter((path) => !NAMED_BY_THE_STRIP.has(path)))(
-    "names every tab on %s",
-    (path) => {
-      // A task's address names it by its session, and Settings' by one of
-      // its parts.
-      const href = path.replaceAll(
-        /\$\w+/g,
-        path.startsWith("/tasks/")
-          ? StoreId.newSessionId()
-          : path.startsWith("/settings/")
-            ? "general"
-            : "x",
-      );
-      expect(screenIdentity(href, CONTEXT).title).not.toBe("Tab");
-    },
-  );
+  it.each([...routes])("names every tab on %s", (path) => {
+    // A task's address names it by its session, and Settings' by one of
+    // its parts.
+    const href = path.replaceAll(
+      /\$\w+/g,
+      path.startsWith("/tasks/")
+        ? StoreId.newSessionId()
+        : path.startsWith("/settings/")
+          ? "general"
+          : "x",
+    );
+    expect(screenIdentity(href, CONTEXT).title).not.toBe("Tab");
+  });
 });
 
 describe("screenIdentity location", () => {

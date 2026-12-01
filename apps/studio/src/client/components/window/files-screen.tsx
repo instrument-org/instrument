@@ -34,7 +34,6 @@ import { answerForPage } from "@/client/lib/page-chords";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { toast } from "@/client/lib/toast";
 
-import { newSiteGroup, pageHrefOf } from "./app-tabs";
 import { AskTray } from "./ask-tray";
 import {
   ComputerPage,
@@ -372,23 +371,17 @@ export function FilesScreen({
         });
         return;
       }
-      if (hostedTabId === undefined) {
+      if (hostedTabId === undefined || !groupTab) {
         return;
       }
       // The page goes on as the tab's, so leaving this screen must not
       // close it with the rest of the pages drawn here.
       releaseHosted(hostedTabId);
-      if (groupTab) {
-        changeTabs("pageTakesOver", {
-          page: hostedTabId,
-          tab: groupTab.id,
-          url: step.url,
-        });
-        return;
-      }
-      const group = newSiteGroup();
-      changeTabs("moveToGroup", hostedTabId, group);
-      router.history.push(pageHrefOf(group));
+      changeTabs("pageTakesOver", {
+        page: hostedTabId,
+        tab: groupTab.id,
+        url: step.url,
+      });
     },
   );
   const [editTabs, setEditTabs] = useAtom(pageEditTabsAtom);

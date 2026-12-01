@@ -55,8 +55,6 @@ export type Screen =
   | { kind: "setting"; name: string }
   /** Settings, at one of its parts; none named is Settings wherever it stands. */
   | { kind: "settings"; section?: SettingsSection }
-  /** A site opened at the window's own level, by the id its group is kept under. */
-  | { id: string; kind: "site" }
   | { kind: "skill"; name: string }
   /** The skills tasks can use, as a page of their own. */
   | { chat?: ChatId; kind: "task"; task: StoreId.Session }
@@ -96,7 +94,6 @@ export const SCREEN_ROUTES = {
   releaseNotes: "/release-notes",
   settings: "/settings/$section",
   settingsStart: "/settings/",
-  site: "/sites/$id",
   task: "/tasks/$sessionId",
   whatsNew: "/help/whats-new",
 } as const satisfies Record<string, RoutePath>;
@@ -230,10 +227,6 @@ export function matchScreen(href: string): Screen {
     return session.success
       ? { kind: "chatOfSession", session: session.data }
       : { kind: "chatLink", segment: chat.id };
-  }
-  const site = at(SCREEN_ROUTES.site);
-  if (site) {
-    return { id: site.id, kind: "site" };
   }
   const forChat = ChatIdSchema.safeParse(search.get("chat"));
   const tasksChat = forChat.success ? { chat: forChat.data } : {};
@@ -444,8 +437,8 @@ export function showsSame(a: string, b: string) {
 
 /**
  * Two addresses show exactly the same one-of-a-kind thing
- * (`tabIdentityOf`), as main reads the windows' tabs: a site or a new tab
- * at the same address is not.
+ * (`tabIdentityOf`), as main reads the windows' tabs: a new tab at the same
+ * address is not.
  */
 export function showsSameThing(a: string, b: string) {
   return isSameTabIdentity(a, b, homeDirOfWindow());

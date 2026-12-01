@@ -9,7 +9,6 @@ import {
 } from "@instrument-org/workspace/client";
 import ms from "ms";
 
-import { isSiteGroup } from "./app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { heldChipOf } from "./context-chip";
 import { chatContextItems, type ContextItem } from "./context-items";
@@ -169,7 +168,7 @@ export function contextReaders({
               ...words,
               ...(owned
                 ? { tab: agentIdOf(tab) }
-                : tab.group === undefined || isSiteGroup(tab.group)
+                : tab.group === undefined
                   ? { tab: agentIdOf(tab), theirs: true }
                   : {}),
               ...(ownTabs.length > 0 ? { tabs: ownTabs } : {}),

@@ -158,34 +158,6 @@ describe("which history a step walks", () => {
       "forward",
       "visits",
     ],
-    [
-      "a site's window tab from its page's first entry, past the new tab it opened with",
-      { ...PAGE, past: [HOME] },
-      { guest: NO_HISTORY, outer: { canGoBack: true } },
-      "back",
-      "outer",
-    ],
-    [
-      "a site's page before its window tab",
-      PAGE,
-      { guest: FULL_HISTORY, outer: { canGoBack: true } },
-      "back",
-      "guest",
-    ],
-    [
-      "never the window tab forward",
-      PAGE,
-      { guest: NO_HISTORY, outer: { canGoBack: true } },
-      "forward",
-      undefined,
-    ],
-    [
-      "the window tab when a site has no page up",
-      undefined,
-      { guest: undefined, outer: { canGoBack: true } },
-      "back",
-      "outer",
-    ],
   ])("steps %s", (_case, tab, context, direction, expected) => {
     expect(stepOf(stepStackOf(tab, context), direction)).toBe(expected);
   });

@@ -84,7 +84,6 @@ describe("isSameTabIdentity", () => {
   });
 
   it.each([
-    ["a site", "/sites/one"],
     ["the web's start", "/browser"],
     ["a new tab", "/new-tab"],
     ["the inbox", "/chats"],

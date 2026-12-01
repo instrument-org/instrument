@@ -54,7 +54,6 @@ describe("the group on screen", () => {
     ["a group", ON_GROUP, GROUP],
     ["a chat asked for by its address", `/chats/${CHAT}`, undefined],
     ["the inbox alone", "/chats", undefined],
-    ["a site of the window's own", "/sites/abc", "site:abc"],
     ["a screen that is its own route", "/files", undefined],
   ])("is the one %s stands on", (_case, pathname, expected) => {
     const { result, store } = at(pathname);

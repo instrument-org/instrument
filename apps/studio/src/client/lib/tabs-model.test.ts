@@ -316,15 +316,15 @@ describe("duplicateTab", () => {
 
   it("puts a copy at a place of its own where one is given", () => {
     const start = model(
-      [tab({ id: id("a"), pathname: "/sites/one" })],
+      [tab({ id: id("a"), pathname: "/files?path=a" })],
       id("a"),
     );
     const next = duplicateTab(start, {
       id: id("a"),
       newId: id("copy"),
-      pathname: "/sites/two",
+      pathname: "/files?path=b",
     });
-    expect(next.tabs[1]?.pathname).toBe("/sites/two");
+    expect(next.tabs[1]?.pathname).toBe("/files?path=b");
     expect(next.tabs[1]?.history).toBeUndefined();
   });
 });

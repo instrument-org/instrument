@@ -9,7 +9,7 @@ import { expandHomePath } from "@instrument-org/shared";
  * same identity show the same thing however each tab has walked since (its
  * layout, its selection), so a tab at one is the
  * tab to bring forward for the other. Undefined for an address that is not
- * one of a kind: a site, the browser's start, the new tab, the inbox.
+ * one of a kind: the browser's start, the new tab, the inbox.
  *
  * `homeDir` reads a folder rooted at `~` as the folder it is, so a tab that
  * walked there from the home folder and one opened at its whole path agree.

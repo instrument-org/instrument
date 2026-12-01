@@ -28,7 +28,7 @@ describe("tabTooltip", () => {
         detail: "zendesk.com",
         title: "Suite plans · Zendesk",
       },
-      href: "/sites/a",
+      href: "/browser",
       name: "a page names its site",
       url: "https://www.zendesk.com/pricing",
     },

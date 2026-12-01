@@ -8,22 +8,13 @@ export type StepDirection = "back" | "forward";
 /**
  * The histories a tab can step through, innermost first: the page's own (its
  * guest's, whether the page is the tab or is drawn beside a file screen's
- * tree), the screen's own router, the visits across the boundary between pages
- * and screens, and, for a site standing at the window's own level, the
- * window tab's history before the site. Past them all, back from a tab a
- * link opened closes it and returns to the tab the link was in
- * (`backToOpenerOf`), and back from the one tab of a group made to step back
- * from closes the group and returns to the group it was opened from
- * (`groupToStepBackTo`).
+ * tree), the screen's own router, and the visits across the boundary between
+ * pages and screens. Past them all, back from a tab a link opened closes it
+ * and returns to the tab the link was in (`backToOpenerOf`), and back from
+ * the one tab of a group made to step back from closes the group and returns
+ * to the group it was opened from (`groupToStepBackTo`).
  */
-const STEP_LAYERS = [
-  "guest",
-  "screen",
-  "visits",
-  "outer",
-  "opener",
-  "group",
-] as const;
+const STEP_LAYERS = ["guest", "screen", "visits", "opener", "group"] as const;
 
 export type StepLayer = (typeof STEP_LAYERS)[number];
 
@@ -49,16 +40,14 @@ export function stepOf(
 /**
  * What a tab can step through: its page's history as the guest reports it
  * (the tab's own page, or the one a screen draws in a file's viewer, whose
- * links leave the screen where it stands), its screen's history, its
- * visits, and the window tab's history behind a site. A site of the window's own has nothing of its own before its page (the new
- * tab a page opens with is no stop there), so its visits never step back.
+ * links leave the screen where it stands), its screen's history, and its
+ * visits.
  */
 export function stepStackOf(
   tab: undefined | WindowTab,
   {
     guest,
     hasOpener = false,
-    outer,
     returnsToGroup = false,
   }: {
     /**
@@ -68,8 +57,6 @@ export function stepStackOf(
     guest: { canGoBack: boolean; canGoForward: boolean } | undefined;
     /** Whether the tab a link to this one was in is there to return to. */
     hasOpener?: boolean;
-    /** The window tab's own history, for a site standing at its level. */
-    outer?: { canGoBack: boolean };
     /** Whether closing the tab's group returns to the group it was opened from. */
     returnsToGroup?: boolean;
   },
@@ -79,7 +66,6 @@ export function stepStackOf(
       group: NOWHERE,
       guest: NOWHERE,
       opener: NOWHERE,
-      outer: { back: outer?.canGoBack ?? false, forward: false },
       screen: NOWHERE,
       visits: NOWHERE,
     };
@@ -93,7 +79,6 @@ export function stepStackOf(
       ? { back: guest.canGoBack, forward: guest.canGoForward }
       : NOWHERE,
     opener: { back: hasOpener && isKnownStart, forward: false },
-    outer: { back: outer?.canGoBack ?? false, forward: false },
     screen: history
       ? {
           back: history.index > 0,
@@ -101,7 +86,7 @@ export function stepStackOf(
         }
       : NOWHERE,
     visits: {
-      back: outer === undefined && Boolean(tab.past?.length),
+      back: Boolean(tab.past?.length),
       forward: Boolean(tab.future?.length),
     },
   };

@@ -120,7 +120,6 @@ it("reads every kind of address", () => {
     "/chats/2026-10-02-trip/",
     "/chats/ses_01JAAAAAAAAAAAAAAAAAAAAAAA",
     "/chats/2026-10",
-    "/sites/a%3Ab",
     "/tasks",
     "/tasks?chat=2026-10-02-trip",
     "/tasks?chat=nope",
@@ -286,10 +285,6 @@ it("reads every kind of address", () => {
         "/settings/theme": {
           "kind": "setting",
           "name": "theme",
-        },
-        "/sites/a%3Ab": {
-          "id": "a:b",
-          "kind": "site",
         },
         "/skills": {
           "kind": "unknown",

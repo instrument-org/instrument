@@ -10,9 +10,8 @@ vi.mock("@/client/rpc/client", () => ({
   rpcClient: { window: { moveTab: { call: moveTabCall } } },
 }));
 
-const { appTabsAtom, groupOfHref } = await import("./app-tabs");
-const { forgetMovedAway, hasMovedAway, letTabGo, moveTabOut, receiveTab } =
-  await import("./move-tab");
+const { appTabsAtom } = await import("./app-tabs");
+const { letTabGo, moveTabOut, receiveTab } = await import("./move-tab");
 const { showTabCarryView, stripIndexAt, tabCarryViewAtom, tabsInView } =
   await import("./tab-carry-view");
 
@@ -163,25 +162,6 @@ describe("where a held tab stands along a strip", () => {
 });
 
 describe("a window as a tab is let go", () => {
-  it("leaves another window every site the tab can go back to when it goes there", () => {
-    const sites = ["/sites/one", "/sites/two"];
-    store.set(appTabsAtom, (current) => ({
-      ...current,
-      tabs: [
-        {
-          ...asTab("a"),
-          history: { entries: sites, index: 1 },
-          pathname: "/sites/two",
-        } as Tab,
-        asTab("b"),
-      ],
-    }));
-    letTabGo("a");
-    const groups = sites.map((href) => groupOfHref(href) ?? "");
-    expect(groups.map(hasMovedAway)).toEqual([true, true]);
-    groups.forEach(forgetMovedAway);
-  });
-
   it("lets the tab go when another window has it, and brings its neighbor up", () => {
     letTabGo("a");
     expect(seen().tabs).toEqual(["b", "c"]);

@@ -75,7 +75,6 @@ import {
   READ_RESPONSE_DOCUMENT,
 } from "@/client/lib/failed-load-copy";
 import { segmentsOf } from "@/client/components/window/host-path";
-import { isSiteGroup } from "@/client/components/window/app-tabs";
 import { useTabsAtom } from "@/client/components/window/window-tabs";
 import { type TypedPath } from "@/client/lib/typed-path";
 import { fileHref } from "@/shared/computer-href";
@@ -621,7 +620,7 @@ export function BrowserPanel({
     (tab) => tab.id === tabId,
   )?.group;
   const openInBrowserTab =
-    windowContext && group !== undefined && !isSiteGroup(group)
+    windowContext && group !== undefined
       ? (url: string) => {
           windowContext.openPage(url, { gesture: "newTab" });
         }

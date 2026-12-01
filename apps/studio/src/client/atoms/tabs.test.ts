@@ -22,3 +22,31 @@ it("opens on its first tab, with the closes an agent made, where main kept no ta
 it("opens on its first tab where the kept value does not parse", () => {
   expect(keptTabsOf({ tabs: "no" }, initial)).toBe(initial);
 });
+
+it("leaves out a tab on a website opened at the window's own level", () => {
+  const site = { id: "site", pathname: "/sites/abc" };
+  const chat = { id: "chat", pathname: "/chats/" };
+  expect(
+    keptTabsOf(
+      {
+        recentlyClosed: [{ ...site, closedAt: 1 }],
+        selectedId: "site",
+        tabs: [site, chat],
+      },
+      initial,
+    ),
+  ).toEqual({ recentlyClosed: [], selectedId: "chat", tabs: [chat] });
+});
+
+it("opens on its first tab where every kept tab was on such a website", () => {
+  expect(
+    keptTabsOf(
+      {
+        recentlyClosed: [],
+        selectedId: "site",
+        tabs: [{ id: "site", pathname: "/sites/abc" }],
+      },
+      initial,
+    ),
+  ).toEqual(initial);
+});

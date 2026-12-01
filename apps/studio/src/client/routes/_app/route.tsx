@@ -1,16 +1,7 @@
-import {
-  INBOX_HREF,
-  putAwaySitesAtom,
-  siteGroupOf,
-} from "@/client/components/window/app-tabs";
-import { type PageChromeSlots } from "@/client/components/window/browser-tabs";
+import { INBOX_HREF } from "@/client/components/window/app-tabs";
 import { GroupView } from "@/client/components/window/group-view";
-import { GroupItem } from "@/client/components/window/group-item";
 import { useGroupTab } from "@/client/components/window/group-tab";
-import { useShell } from "@/client/components/window/shell-context";
-import { useTabSurface } from "@/client/components/window/tab-surface";
 import { chatHref, matchScreen } from "@/client/components/window/window-href";
-import { useWindowTabs } from "@/client/components/window/window-tabs";
 import { rpcClient } from "@/client/rpc/client";
 import { StoreId } from "@instrument-org/workspace/client";
 import {
@@ -20,78 +11,16 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useAtom } from "jotai";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 export const Route = createFileRoute("/_app")({
   component: TabContent,
 });
 
 /**
- * A site opened at the window's own level: the page its group has up, under
- * the address row a chat's page wears. The window's own arrows walk the
- * page's history, then the tab's, so the row leaves its arrows to them.
- */
-function SiteView({ group }: { group: string }) {
-  const shell = useShell();
-  const windowTabs = useWindowTabs();
-  const up = windowTabs.selectedTabIn(group);
-  const [pageHost, setPageHost] = useState<HTMLDivElement | null>(null);
-  const [pageChrome, setPageChrome] = useState<PageChromeSlots>();
-  usePageSlot(up?.kind === "page" ? pageHost : null, pageChrome, true);
-  // A tab reopened after its page was put away brings the page back, at
-  // the address it had.
-  const [putAway, setPutAway] = useAtom(putAwaySitesAtom);
-  const stashed = up === undefined ? putAway[group] : undefined;
-  useEffect(() => {
-    if (!stashed) {
-      return;
-    }
-    // Its guest went with it, and comes back when the page shows, at the
-    // address it held, the way a launch brings a tab's page back: from
-    // blank, so with none of the page's own history behind it.
-    windowTabs.restoreGroup(group, stashed);
-    setPutAway((current) => {
-      const { [group]: _restored, ...rest } = current;
-      return rest;
-    });
-    // Once per group put back; the task it opens under does not change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group, setPutAway, stashed]);
-  // Back from the page's start is the window tab's own back, to where the
-  // site was opened from.
-  const router = useRouter();
-  if (!up) {
-    return (
-      <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-        {stashed ? null : "This page is closed."}
-      </div>
-    );
-  }
-  return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <GroupItem
-        before={{
-          back: () => {
-            router.history.back();
-          },
-          canGoBack: router.history.canGoBack(),
-        }}
-        closeTab={shell.requestClose}
-        group={group}
-        onPageChrome={setPageChrome}
-        onPageHost={setPageHost}
-        up={up}
-      />
-    </div>
-  );
-}
-
-/**
- * One of the window's tabs, as its address has it: a tab group, or a site
- * opened at the window's level. The window around the tabs is drawn once,
- * by the window, whatever tab is up. A tab of a group is the screen alone,
- * under the row its group's view draws.
+ * One of the window's tabs, as its address has it: a tab group. The window
+ * around the tabs is drawn once, by the window, whatever tab is up. A tab of
+ * a group is the screen alone, under the row its group's view draws.
  */
 function TabContent() {
   const href = useRouterState({
@@ -115,9 +44,6 @@ function TabContent() {
     }
     case "chatOfSession": {
       return <ChatOfSession sessionId={screen.session} />;
-    }
-    case "site": {
-      return <SiteView group={siteGroupOf(screen.id)} />;
     }
     // Anything else the window was sent to (a screen, a link address, an
     // address no screen answers) goes to a group's tab or where it lives
@@ -149,16 +75,4 @@ function ChatOfSession({ sessionId }: { sessionId: StoreId.Session }) {
     }
   }, [answer, router]);
   return <GroupView group={undefined} />;
-}
-
-/**
- * Where this tab wants the window's page drawn, told to the window under the
- * tab's id; the window draws the page where the tab up wants it.
- */
-function usePageSlot(
-  host: HTMLElement | null,
-  chrome: PageChromeSlots | undefined,
-  isShown: boolean,
-) {
-  useTabSurface("slot", host ? { chrome, host, isShown } : null);
 }

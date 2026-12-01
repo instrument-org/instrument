@@ -27,7 +27,6 @@ export const SKIPPED: Record<string, string> = {
   "components/window/command-menu.tsx#ResultRows": "IncompatibleLibrary",
   "components/window/use-window-commands.ts#useWindowCommands": "Todo",
   "hooks/use-steady-callbacks.ts#useSteadyCallbacks": "Refs",
-  "routes/_app/route.tsx#SiteView": "Suppression",
 };
 
 /**

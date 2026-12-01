@@ -27,7 +27,7 @@ import { sleep } from "radashi";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { toast } from "@/client/lib/toast";
 
-import { isSiteGroup, type useAppTabs } from "./app-tabs";
+import { type useAppTabs } from "./app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { chatListOptions } from "./chat-list-query";
 import { type OpenAllTab } from "./context";
@@ -825,7 +825,7 @@ export function useOpeners({
         const { groupOnScreen } = windowTabs;
         if (!isGroupScreenHref(href)) {
           appTabs.navigate(href);
-        } else if (groupOnScreen === undefined || isSiteGroup(groupOnScreen)) {
+        } else if (groupOnScreen === undefined) {
           newGroup((group) => {
             windowTabs.openScreen(href, { group, select: true });
           });

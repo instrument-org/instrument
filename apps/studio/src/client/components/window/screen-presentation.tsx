@@ -261,7 +261,6 @@ export function screenIdentity(
     case "namedScreen":
     case "project":
     case "setting":
-    case "site":
     case "skill":
     case "tabGroup":
     case "windowTab": {

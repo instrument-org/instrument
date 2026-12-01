@@ -130,16 +130,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import {
-  appTabsAtom,
-  groupOfHref,
-  isSiteGroup,
-  placeOfHref,
-  putAwaySitesAtom,
-  siteGroupsInOtherWindows,
-  siteGroupsOf,
-  useAppTabs,
-} from "./app-tabs";
+import { appTabsAtom, groupOfHref, placeOfHref, useAppTabs } from "./app-tabs";
 import { addressOfTab } from "@/client/bookmarks/address";
 import { useMoveChatStarsToBookmarks } from "@/client/bookmarks/chat-stars";
 import { BookmarkAllTabs } from "./bookmark-all-tabs";
@@ -237,8 +228,7 @@ import { newScreenId, useWindowTabs, windowTabsAtom } from "./window-tabs";
 import { windowTabsOfFileGroup } from "./other-computers";
 import { stripKeyOf } from "./pane-tabs";
 import { flashStripTab, flashStripTabOnceDrawn } from "./tab-strip";
-import { forgetMovedAway, hasMovedAway, receiveTab } from "./move-tab";
-import { sitesLeaving, sitesNoLongerHere, sitesPutAway } from "./site-let-go";
+import { receiveTab } from "./move-tab";
 import { useBootMarks } from "./boot-marks";
 import {
   setStudioDriveCloseGroups,
@@ -900,67 +890,6 @@ function WindowShell({
     }
   }, [draftsLoaded]);
 
-  // A site opened at the window's level lives for as long as an open tab
-  // can come back to it, by its history as its router holds it now. Past
-  // that its page goes, guest and all, so a closed tab's video stops; its
-  // record is put aside for as long as Shift+Cmd+T can reopen the tab, which
-  // brings the page back at its address.
-  const setPutAway = useSetAtom(putAwaySitesAtom);
-  const sitesHeldHere = useRef(new Set<string>());
-  const siteGroups = [
-    ...new Set(
-      windowTabs.allTabs.flatMap((tab) =>
-        tab.group !== undefined && isSiteGroup(tab.group) ? [tab.group] : [],
-      ),
-    ),
-  ].join("\n");
-  const settleSites = useEffectEvent(() => {
-    const open = new Set(
-      appTabs.model.tabs.flatMap((tab) => {
-        const router = routers.get(tab.id);
-        return siteGroupsOf([
-          ...(router
-            ? getRouterHistory(router).entries
-            : (tab.history?.entries ?? [])),
-          tab.pathname,
-        ]);
-      }),
-    );
-    const reopenable = new Set(
-      appTabs.model.recentlyClosed.flatMap((tab) =>
-        siteGroupsOf([...(tab.history?.entries ?? []), tab.pathname]),
-      ),
-    );
-    for (const group of open) {
-      sitesHeldHere.current.add(group);
-      forgetMovedAway(group);
-    }
-    const noLongerHere = sitesNoLongerHere(
-      siteGroups.split("\n").filter(Boolean),
-      open,
-      sitesHeldHere.current,
-    );
-    const leaving =
-      noLongerHere.length === 0
-        ? []
-        : sitesLeaving(noLongerHere, siteGroupsInOtherWindows(), hasMovedAway);
-    setPutAway((current) =>
-      sitesPutAway(current, {
-        noLongerHere,
-        open,
-        recordOf: (group) =>
-          windowTabs.allTabs.filter((tab) => tab.group === group),
-        reopenable,
-      }),
-    );
-    for (const group of leaving) {
-      windowTabs.dropGroup(group);
-    }
-  });
-  useEffect(() => {
-    settleSites();
-  }, [siteGroups, appTabs.model]);
-
   // Where the tab up wants the window's page drawn. The browser's own face
   // lives in one element for the window's whole life, handed from tab to tab,
   // so a page and its edit session never remount as tabs are switched.
@@ -1235,8 +1164,7 @@ function WindowShell({
       },
     );
   };
-  // What the window's arrows and chords walk: the tab up's history, through
-  // a site's page first.
+  // What the window's arrows and chords walk: the tab up's history.
   const windowSteps = useWindowSteps({ closeTab: askToCloseTab });
   const askToCloseSide = (id: string) => {
     const group = windowTabs.allTabs.find((tab) => tab.id === id)?.group;

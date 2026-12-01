@@ -15,27 +15,9 @@ import {
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
 
-import { appTabsAtom, groupOfHref, INBOX_HREF, siteGroupsOf } from "./app-tabs";
+import { appTabsAtom, groupOfHref, INBOX_HREF } from "./app-tabs";
 import { showTabCarryView } from "./tab-carry-view";
 import { windowTabsAtom } from "./window-tabs";
-
-/** The groups whose tabs went to another window, whose pages are that window's to keep or let go, until a tab comes back. */
-const groupsMovedAway = new Set<string>();
-
-export function hasMovedAway(group: string) {
-  return groupsMovedAway.has(group);
-}
-
-export function forgetMovedAway(group: string) {
-  groupsMovedAway.delete(group);
-}
-
-/** The sites a tab stands on or can go back to, by its history as its router holds it now. */
-function sitesItCanGoTo(tab: Tab) {
-  const router = getTabRouter(tab.id);
-  const history = router ? getRouterHistory(router) : tab.history;
-  return siteGroupsOf([...(history?.entries ?? []), tab.pathname]);
-}
 
 /** What handing a tab to another window would hand over, as it stands now. */
 function tabStanding(id: TabId): TabStanding | undefined {
@@ -95,9 +77,6 @@ export function letTabGo(key: string) {
   const tab = store.get(appTabsAtom).tabs.find((each) => each.id === key);
   if (!tab) {
     return;
-  }
-  for (const group of sitesItCanGoTo(tab)) {
-    groupsMovedAway.add(group);
   }
   store.set(appTabsAtom, (current) =>
     removeTab(current, {

@@ -1,12 +1,6 @@
 import { tabsAtomOf } from "@/client/atoms/tabs";
-import {
-  type AppPlace,
-  APPS_HREF,
-  BROWSER_HREF,
-  type WindowTab,
-} from "@/client/atoms/window";
+import { type AppPlace, APPS_HREF, BROWSER_HREF } from "@/client/atoms/window";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
-import { keptInOtherWindows } from "@/client/lib/kept-state";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
 import {
@@ -22,53 +16,19 @@ import {
   selectTab,
   setTabPathname,
 } from "@/client/lib/tabs-model";
-import { APP_TABS_KEY, SITE_GROUP_PREFIX } from "@/shared/kept-state";
+import { APP_TABS_KEY } from "@/shared/kept-state";
 import { asksMoreThan } from "@/shared/tab-identity";
-import { type Tab, type TabsModel, TabsModelSchema } from "@/shared/tabs";
+import { type Tab, type TabsModel } from "@/shared/tabs";
 import { rpcClient } from "@/client/rpc/client";
 import { folderHref, walkedToPlace } from "@/shared/computer-href";
 import { type TabId } from "@/shared/tabs";
-import { atom, getDefaultStore, useAtom, useAtomValue, useStore } from "jotai";
+import { getDefaultStore, useAtom, useStore } from "jotai";
 
 import { openLinkAddress } from "./open-link-address";
-import { matchScreen, pathOf, SCREEN_ROUTES, showsSame } from "./window-href";
+import { matchScreen, showsSame } from "./window-href";
 
 /** The chat with no chat open: the inbox, and where a tab opens when the last one closes. */
 export const INBOX_HREF = "/chats";
-
-/** Whether a group is a site opened at the window's own level, whose back past its page is the window tab's. */
-export function isSiteGroup(group: string | undefined): boolean {
-  return group?.startsWith(SITE_GROUP_PREFIX) ?? false;
-}
-
-/**
- * The pages of sites whose tabs were closed, by their group, kept for this
- * launch so a tab reopened with Shift+Cmd+T gets its page back at the
- * address it had, while the page itself (its guest, its sound) is gone.
- */
-export const putAwaySitesAtom = atom<Record<string, WindowTab[]>>({});
-
-/** Whether an address is a site opened at the window's own level. */
-function isSiteHref(href: string): boolean {
-  return matchScreen(href).kind === "site";
-}
-
-/**
- * Whether a closed tab is a site with no page left to give it, as one closed before
- * this launch or in another renderer is.
- */
-function isGoneSite(
-  { pathname }: { pathname: string },
-  putAway: Record<string, WindowTab[]>,
-) {
-  const group = isSiteHref(pathname) ? groupOfHref(pathname) : undefined;
-  return group !== undefined && !putAway[group];
-}
-
-/** A fresh group for a site opened at the window's own level. */
-export function newSiteGroup(): string {
-  return siteGroupOf(crypto.randomUUID());
-}
 
 /** Addresses in a window of their own beside this one, each a tab, the first up. */
 export function openInNewWindow(...hrefs: string[]): Promise<boolean> {
@@ -77,29 +37,15 @@ export function openInNewWindow(...hrefs: string[]): Promise<boolean> {
   });
 }
 
-/** The address of the tab that shows a site's group. */
-export function pageHrefOf(group: string): string {
-  return pathOf(SCREEN_ROUTES.site, {
-    id: group.slice(SITE_GROUP_PREFIX.length),
-  });
-}
-
-/** The group key a site opened at the window's own level is kept under, one per site opened. */
-export function siteGroupOf(id: string): string {
-  return `${SITE_GROUP_PREFIX}${id}`;
-}
-
 /**
  * The window's tabs, across its bar: each one a chat, a folder or file, the
- * apps or an app, or a site, kept across launches with each tab's
- * own history.
+ * apps or an app, kept across launches with each tab's own history.
  */
 export const appTabsAtom = tabsAtomOf(APP_TABS_KEY, INBOX_HREF);
 
 /**
- * The tab group an app tab's address stands on: the group it names, or a
- * site's for a site opened at the window's own level, and none for
- * everything else. A chat's or a draft's address names no group: it asks
+ * The tab group an app tab's address stands on: the group it names, and
+ * none for everything else. A chat's or a draft's address names no group: it asks
  * for the group with that chat or draft in it (`useTabGroupUpkeep`).
  */
 export function groupOfHref(href: string): string | undefined {
@@ -107,9 +53,6 @@ export function groupOfHref(href: string): string | undefined {
   switch (screen.kind) {
     case "group": {
       return screen.group;
-    }
-    case "site": {
-      return siteGroupOf(screen.id);
     }
     default: {
       return undefined;
@@ -142,8 +85,7 @@ export function placeOfHref(href: string): AppPlace | undefined {
     case "computer": {
       return "files";
     }
-    case "browser":
-    case "site": {
+    case "browser": {
       return "browser";
     }
     case "app":
@@ -154,33 +96,6 @@ export function placeOfHref(href: string): AppPlace | undefined {
       return undefined;
     }
   }
-}
-
-/** The sites' groups among some addresses. */
-export function siteGroupsOf(hrefs: readonly string[]) {
-  return hrefs.flatMap((href) => {
-    const group = groupOfHref(href);
-    return group !== undefined && isSiteGroup(group) ? [group] : [];
-  });
-}
-
-/**
- * The sites' groups a tab in another window stands on, closed windows that can
- * come back included. A tab another window closed is not one of them: that
- * window has let go of its page, and keeps what it needs to bring it back.
- */
-export function siteGroupsInOtherWindows() {
-  const models = keptInOtherWindows(APP_TABS_KEY).flatMap((value) => {
-    const model = TabsModelSchema.safeParse(value);
-    return model.success ? [model.data] : [];
-  });
-  return new Set(
-    models.flatMap((model) =>
-      model.tabs.flatMap((tab) =>
-        siteGroupsOf([...(tab.history?.entries ?? []), tab.pathname]),
-      ),
-    ),
-  );
 }
 
 /**
@@ -260,7 +175,6 @@ function showTabHere(
 export function useAppTabs() {
   const store = useStore();
   const [model, setModel] = useAtom(appTabsAtom);
-  const putAwaySites = useAtomValue(putAwaySitesAtom);
   const filesStart = useFilesStartHref();
   const activeRouter = getTabRouter(model.selectedId);
 
@@ -317,7 +231,7 @@ export function useAppTabs() {
     if (activeRouter.history.location.href === href) {
       return;
     }
-    if (replace || isChatHref(href) || isSiteHref(href)) {
+    if (replace || isChatHref(href)) {
       activeRouter.history.replace(href);
     } else {
       activeRouter.history.push(href);
@@ -401,10 +315,7 @@ export function useAppTabs() {
     // Whichever closed last, this window's tab or a whole window, the way a
     // browser's one chord brings back either.
     reopen: () => {
-      // A site no record is left of has nothing to come back to, here as in the menu.
-      const tab = model.recentlyClosed.find(
-        (each) => !isGoneSite(each, putAwaySites),
-      );
+      const tab = model.recentlyClosed[0];
       void rpcClient.window.reopenClosed
         .call(tab && { after: tab.closedAt ?? 0 })
         .catch(() => false)

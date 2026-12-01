@@ -28,11 +28,6 @@ const NO_GROUP: PlacementContext = {
   isChatOnScreen: false,
   up: undefined,
 };
-const SITE: PlacementContext = {
-  groupOnScreen: "site:abc",
-  isChatOnScreen: false,
-  up: OWN_PAGE,
-};
 
 describe("where a page opens", () => {
   it.each<[string, OpenAsk, PlacementContext, unknown]>([
@@ -55,13 +50,12 @@ describe("where a page opens", () => {
       { activate: false, group: OTHER, kind: "group-behind" },
     ],
     [
-      "as a site in the window's tab when no group is on screen",
+      "as the first tab of a new group when no group is on screen",
       {},
       NO_GROUP,
       { kind: "window-site" },
     ],
     ["in the page up", {}, inChat(OWN_PAGE), { kind: "navigate-up" }],
-    ["in a site's page up", {}, SITE, { kind: "navigate-up" }],
     [
       "in place of a screen up",
       {},
@@ -171,7 +165,7 @@ describe("where a screen opens", () => {
       "in the window's tab outside a chat",
       FOLDER,
       {},
-      SITE,
+      NO_GROUP,
       { kind: "window-navigate" },
     ],
     [

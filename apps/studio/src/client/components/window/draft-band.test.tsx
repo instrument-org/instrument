@@ -3,7 +3,6 @@ import { type Draft } from "@/shared/drafts";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { describe, expect, it, vi } from "vitest";
 
-import { siteGroupOf } from "./app-tabs";
 import { pagesForChat, pageToChat } from "./draft-band";
 
 const DRAFT: Draft = { createdAt: 0, id: "d1", updatedAt: 0, words: "" };
@@ -20,7 +19,7 @@ const page = (id: string, url: string): WindowTab => ({
 
 describe("a page the draft names, at the send", () => {
   const theirs: WindowTab = {
-    group: siteGroupOf("s1"),
+    group: "group:2",
     id: "tab_theirs",
     kind: "page",
     openedAt: 0,

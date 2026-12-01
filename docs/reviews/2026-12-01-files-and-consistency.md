@@ -57,7 +57,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### G. `window read` waits forever on a page that never answers
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [agent-tab-reads.ts:110](/apps/studio/src/electron-main/windows/agent-tab-reads.ts#L110), [window-tab.ts:43](/packages/workspace/src/lib/chat/window-tab.ts#L43)
 - What: reads answered in main run `executeJavaScript` with no time limit, and `answerTabAsk` is awaited with no timer. A page in a script loop or held on an `alert` hangs the agent's command; the window path gave up after 2 s. From `9de40a4a8` and `3f0e7c2fe`.

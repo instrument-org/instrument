@@ -2,6 +2,7 @@
 import { applyBookmarkOpsAtom } from "@/client/bookmarks/store";
 import { BranchFromReply } from "@/client/components/branch-from-reply";
 import { FileActionsMenuItems } from "@/client/components/file-actions-menu";
+import { MemorySection } from "@/client/components/settings/memory-section";
 import { SkillsSection } from "@/client/components/settings/skills-section";
 import { PermissionAsksFoot } from "@/client/components/permission-asks";
 import { PromptInput } from "@/client/components/prompt-input";
@@ -29,7 +30,11 @@ import { ChatRow } from "@/client/components/window/chat-row";
 import { RightClickMenu } from "@/client/components/window/right-click-menu";
 import { type Chat, type Project } from "@/client/components/window/chats";
 import { useCommandMenuRows } from "@/client/components/window/command-menu";
-import { FolderMenuItems } from "@/client/components/window/folder-menu";
+import {
+  FolderMenuItems,
+  FolderOverflowMenu,
+} from "@/client/components/window/folder-menu";
+import { LinkSurface } from "@/client/components/window/link-surface";
 import {
   WindowContext,
   type WindowContextValue,
@@ -63,6 +68,8 @@ import { type FileSystemItem } from "@/client/components/extend/file-system";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { APP_PROTOCOL } from "@instrument-org/shared";
 import { MessageBubble } from "@/client/components/user-message";
+import { attachGuestInteractions } from "@/electron-main/browser-view/guest-interactions";
+import { SEARCH_ENGINES } from "@/shared/search-engines";
 import { renderWithProviders } from "@/tests/render";
 import {
   BrowserTargetIdSchema,
@@ -71,6 +78,11 @@ import {
   StoreId,
 } from "@instrument-org/workspace/client";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import {
+  type ContextMenuParams,
+  type MenuItemConstructorOptions,
+  type WebContents,
+} from "electron";
 import { atom } from "jotai";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -115,6 +127,29 @@ vi.mock("@/client/rpc/client", () => {
 vi.mock("@/client/components/theme-provider", () => ({
   useTheme: () => ({ setTheme: () => undefined, theme: "system" }),
 }));
+
+/** The menu a web page's right click raises, which the main process builds. */
+const pageMenuBuilt = vi.hoisted(() => ({
+  template: [] as MenuItemConstructorOptions[],
+}));
+// The little of Electron and the main process the page's menu touches while
+// it is built; none of what its rows do runs.
+vi.mock("electron", () => ({
+  BrowserWindow: { fromWebContents: () => null },
+  clipboard: {},
+  Menu: {
+    buildFromTemplate: (template: MenuItemConstructorOptions[]) => {
+      pageMenuBuilt.template = template;
+      return { popup: () => undefined };
+    },
+  },
+}));
+vi.mock("@/electron-main/stores/workspace/preferences", () => ({
+  getWorkspacePreferences: () => ({ get: () => "google" }),
+  isDeveloperMode: () => false,
+}));
+vi.mock("@/electron-main/browser-view/downloads", () => ({}));
+vi.mock("@/electron-main/browser-view/save-page", () => ({}));
 
 const none = () => undefined;
 
@@ -270,6 +305,17 @@ rpc.answers["workspace.skill.list"] = [
     userInvocable: true,
   },
 ];
+rpc.answers["workspace.memory.live.list"] = {
+  dir: "/Users/mac-user/Memory",
+  memories: [
+    {
+      at: 0,
+      name: "<memory>",
+      path: "/Users/mac-user/Memory/<memory>.md",
+      text: "",
+    },
+  ],
+};
 rpc.answers["workspace.storage.location"] = { rootDir: "/Users/mac-user" };
 rpc.answers["window.live.others"] = [{ id: "other", title: "<window>" }];
 
@@ -580,6 +626,81 @@ function projects() {
   );
 }
 
+/**
+ * A web page's own right-click menu over what the click lands on (`params`),
+ * as the main process builds it for a page in a tab, on the system read.
+ */
+function pageMenu(params: Partial<ContextMenuParams>): Offer[][] {
+  const platform = process.platform;
+  Object.defineProperty(process, "platform", {
+    configurable: true,
+    value: window.electron.process.platform,
+  });
+  try {
+    let raise: ((event: null, params: ContextMenuParams) => void) | undefined;
+    // Only what building the menu reads of the page is here.
+    const guest = {
+      navigationHistory: { canGoBack: () => true, canGoForward: () => true },
+      on: (_event: string, handler: typeof raise) => {
+        raise = handler;
+      },
+    } as unknown as WebContents;
+    attachGuestInteractions(guest, {
+      bookmark: none,
+      mayOpen: () => true,
+      openApp: none,
+      openIn: none,
+      step: none,
+    });
+    // Electron's params are far wider than the fields the menu reads.
+    raise?.(null, {
+      dictionarySuggestions: [],
+      editFlags: {
+        canCopy: true,
+        canCut: true,
+        canPaste: true,
+        canRedo: true,
+        canUndo: true,
+      },
+      frameURL: "",
+      hasImageContents: true,
+      isEditable: false,
+      linkText: "",
+      linkURL: "",
+      mediaType: "none",
+      misspelledWord: "",
+      pageURL: PAGE.url,
+      selectionText: "",
+      srcURL: "",
+      x: 0,
+      y: 0,
+      ...params,
+    } as ContextMenuParams);
+  } finally {
+    Object.defineProperty(process, "platform", {
+      configurable: true,
+      value: platform,
+    });
+  }
+  const groups: Offer[][] = [[]];
+  for (const { label, type } of pageMenuBuilt.template) {
+    if (type === "separator") {
+      groups.push([]);
+    } else if (label !== undefined) {
+      groups.at(-1)?.push({
+        keys: "",
+        // The engine is the one picked in Settings.
+        label: label.replace(
+          `Search ${SEARCH_ENGINES.google.name} `,
+          "Search <search engine> ",
+        ),
+        under: [],
+      });
+    }
+  }
+  return groups.filter((group) => group.length > 0);
+}
+
 /** Each place, by section: how it is reached, then what reads it. */
 const SECTIONS: {
   places: [reach: string, read: () => Promise<Offer[][]> | Offer[][]][];
@@ -778,6 +899,23 @@ const SECTIONS: {
           );
           return menuOf("More actions");
         },
+      ],
+      ["Right-click the page", () => pageMenu({})],
+      [
+        "Right-click selected text",
+        () => pageMenu({ selectionText: "<selected text>" }),
+      ],
+      [
+        "Right-click in a text field",
+        () => pageMenu({ isEditable: true, selectionText: "<selected text>" }),
+      ],
+      [
+        "Right-click a link",
+        () => pageMenu({ linkText: "<link>", linkURL: PAGE.url }),
+      ],
+      [
+        "Right-click a picture",
+        () => pageMenu({ mediaType: "image", srcURL: `${PAGE.url}/<picture>` }),
       ],
       [
         "Downloads, in the toolbar once something was downloaded",
@@ -1038,6 +1176,39 @@ const SECTIONS: {
             />,
           ),
       ],
+      [
+        "Right-click a link to a file in a page or a Markdown file",
+        () => {
+          show(
+            <LinkSurface>
+              <a href="file:///Users/mac-user/notes.md">notes</a>
+            </LinkSurface>,
+          );
+          return rightClick(screen.getByText("notes"));
+        },
+      ],
+      [
+        "More, the ⋯ at the toolbar's right, with nothing selected",
+        async () => {
+          const more = (isShown: boolean) => {
+            show(
+              <FolderOverflowMenu
+                {...FILE_ACTIONS}
+                item={undefined}
+                onClosed={none}
+                sidebar={{ isShown, onToggle: none }}
+              />,
+            );
+            return menuOf("More");
+          };
+          const shown = await more(true);
+          cleanup();
+          const hidden = await more(false);
+          // The sidebar's row, as it reads with the sidebar shown and hidden.
+          const toggle = [...except(shown, hidden), ...except(hidden, shown)];
+          return [...except(shown, toggle), toggle.flat()];
+        },
+      ],
     ],
     title: "Files",
   },
@@ -1098,6 +1269,16 @@ const SECTIONS: {
         () => {
           show(<SkillsSection />);
           return menuOf(/^More for/);
+        },
+      ],
+      [
+        "Memory, a memory's ⋯ or a right-click on it",
+        async () => {
+          show(<MemorySection />);
+          const more = await menuOf(/^More for/);
+          cleanup();
+          show(<MemorySection />);
+          return either(more, await rightClick(screen.getByText("<memory>")));
         },
       ],
     ],

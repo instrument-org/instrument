@@ -25,6 +25,11 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 ## A website's tab
 
 - More actions, the ⋮ at the toolbar's right end: History › [<recent pages>; Show All History], Bookmarks › [Bookmark This Tab… (⌘D / Ctrl+D), Bookmark All Tabs… (⇧⌘D / Ctrl+Shift+D), Show Bookmarks Bar, Bookmark Manager (⌥⌘B / Ctrl+Shift+O)], Clear Browsing Data…; Zoom out, 100% › [50%, 75%, 100%, 125%, 150%, 200%, 300%, 400%], Zoom in; Print… (⌘P / Ctrl+P), Find in Page (⌘F / Ctrl+F), Save Page As… (⌘S / Ctrl+S), Copy Link, Share… (Mac only), Open With <default browser>; Extensions › [Manage Extensions, Chrome Web Store]; View As › [Actual Size; Mobile (390×844), Tablet (820×1180), Desktop (1440×900)], Hard Reload, Developer Tools
+- Right-click the page: Back, Forward, Reload; Save As…, Print…; View Page Source
+- Right-click selected text: Look Up “<selected text>” (Mac only); Cut, Copy, Copy Link to Highlight, Search <search engine> for “<selected text>”, Paste; Select All
+- Right-click in a text field: Look Up “<selected text>” (Mac only); Undo, Redo; Cut, Copy, Search <search engine> for “<selected text>”, Paste, Paste and Match Style; Select All
+- Right-click a link: Open Link, Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group; Download Linked File, Download Linked File As…; Add Link to Bookmarks…, Copy Link
+- Right-click a picture: Open Image in New Tab, Save Image As…, Copy Image, Copy Image Address
 - Downloads, in the toolbar once something was downloaded: Downloads, Clear, Show in Files, Remove from list
 - Ad blocking, the shield at the toolbar's right: Block ads and trackers (<site>), Settings
 - Ad blocking's row on the Extensions page: Show in the row, Turn off ad blocking
@@ -66,6 +71,8 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 - Right-click the empty space: New Folder (⇧⌘N / Ctrl+Shift+N); Paste into “<folder>” (⌘V / Ctrl+V), Move into “<folder>” (⌥⌘V, Mac only)
 - Right-click a place in the sidebar or the address: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Properties (Windows and Linux only), Info (Mac only); Add to Bookmarks, Copy Path, Show in File Manager (Linux only), Show in File Explorer (Windows only), Remove from Favorites
 - Right-click a file in a chat: Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Save As…, Properties (Windows and Linux only), Info (Mac only); Copy Path, Show in Files, Share… (Mac only)
+- Right-click a link to a file in a page or a Markdown file: Open Link, Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group; Preview, Properties (Windows and Linux only), Info (Mac only); Add Link to Bookmarks…, Copy Path, Show in Files, Share… (Mac only)
+- More, the ⋯ at the toolbar's right, with nothing selected: New Folder (⇧⌘N / Ctrl+Shift+N); Paste into “<folder>” (⌘V / Ctrl+V), Move into “<folder>” (⌥⌘V, Mac only); Hide Sidebar, Show Sidebar
 
 ## Apps
 
@@ -77,6 +84,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 - Skills, top to bottom: Skills, New skill, Can’t load, <skill> (This folder has no SKILL.md), Fix in chat, Search skills, Your skills, Show in Files, <skill>, More for <skill>
 - ⋯ on a skill of the user's own: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Copy Path, Show in Files, Move to Recycle Bin (Windows only); Move to Trash (Mac and Linux only)
+- Memory, a memory's ⋯ or a right-click on it: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Copy Path, Show in Files, Move to Recycle Bin (Windows only); Move to Trash (Mac and Linux only)
 
 ## Command menu
 

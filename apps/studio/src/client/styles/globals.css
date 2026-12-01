@@ -10,6 +10,14 @@
 @import "./code-colors.css";
 @import "../components/videojs/styles/tailwind.css";
 
+/* The app's own pictures (icons, favicons, illustrations) are part of its
+   interface and stay put, as a native app's do. A picture that is content
+   drags as what it shows by saying so (`useFileDrag`, `useContentDrag`),
+   since its own address is the app's protocol and names nothing elsewhere. */
+img:not([draggable="true"]) {
+  -webkit-user-drag: none;
+}
+
 .prompt-editor {
   position: relative;
 }

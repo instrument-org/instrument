@@ -199,6 +199,9 @@ export async function loadDiagram(
     });
 }
 
+/** The long side of a diagram opened in Quick Look, in px, before it is fitted to the panel. */
+const DIAGRAM_LONG_SIDE = 2000;
+
 // Every variable pele colors and sets a diagram's type from.
 const PELE_VARIABLES = [
   "--pele-bg",
@@ -224,7 +227,9 @@ const PELE_VARIABLES = [
  * on nothing. The values in effect where the diagram is drawn go onto the copy
  * instead, with the surface as its background, and the width cap that fitted
  * it to the chat column comes off, since the modal has the whole window to
- * spend.
+ * spend. A vector scales without loss, so the copy is drawn at least
+ * `DIAGRAM_LONG_SIDE` px on its long side, which the viewer fits down to the
+ * panel rather than leaving a small diagram at its chat size.
  */
 export function toDiagramImageUrl(svg: SVGSVGElement): string | undefined {
   const styles = globalThis.getComputedStyle(svg);
@@ -241,6 +246,17 @@ export function toDiagramImageUrl(svg: SVGSVGElement): string | undefined {
   }
   image.style.backgroundColor = "var(--pele-bg)";
   image.style.maxWidth = "none";
+  const box = svg.viewBox.baseVal;
+  if (box && box.width > 0 && box.height > 0) {
+    const scale = Math.max(
+      1,
+      DIAGRAM_LONG_SIDE / Math.max(box.width, box.height),
+    );
+    image.style.removeProperty("width");
+    image.style.removeProperty("height");
+    image.setAttribute("width", String(Math.round(box.width * scale)));
+    image.setAttribute("height", String(Math.round(box.height * scale)));
+  }
 
   const serialized = new XMLSerializer().serializeToString(image);
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(serialized)}`;

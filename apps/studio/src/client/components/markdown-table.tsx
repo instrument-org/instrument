@@ -1,4 +1,5 @@
 import { logger } from "@/client/lib/logger";
+import { TOOLBAR_HEIGHT } from "@/shared/constants";
 import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/ArrowsOutSimple";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
@@ -26,7 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
-import { lookAtAtom } from "./window/look-at";
+import { LOOK_CONTENT_SIDES, lookAtAtom } from "./window/look-at";
 import { LookedAtContent } from "./window/looked-at-content";
 
 /**
@@ -50,6 +51,48 @@ const COPIED_MS = 2000;
 // control's own box (see `data-outside` in globals.css), so the gap is part of
 // the control rather than a strip of transcript between the two.
 const CONTROL_GAP = 8;
+
+// How much wider than the chat shows it Quick Look has to show a table for
+// Open to be offered.
+const OPEN_GAIN = 32;
+
+/**
+ * The table's width with every cell on one line and in its table shape, in
+ * layout px: the width Quick Look opens it at. Read by taking the frame's
+ * floor and cap off it and its narrow shape for one layout, then putting them
+ * back before anything is drawn.
+ */
+const naturalWidth = (table: HTMLTableElement) => {
+  const { narrow } = table.dataset;
+  delete table.dataset.narrow;
+  table.style.minWidth = "0";
+  table.style.maxWidth = "none";
+  const width = table.offsetWidth;
+  table.style.removeProperty("min-width");
+  table.style.removeProperty("max-width");
+  if (narrow !== undefined) {
+    table.dataset.narrow = narrow;
+  }
+  return width;
+};
+
+/**
+ * Whether Quick Look would show more of the table than the chat does: it is
+ * restacked into records, or scrolls or wraps where the panel has room to lay
+ * it out wider.
+ */
+const isCutOff = (frame: HTMLElement, table: HTMLTableElement) => {
+  if (getComputedStyle(table).display === "block") {
+    return true;
+  }
+  const scrolls = frame.scrollWidth - frame.clientWidth > 1;
+  const shown = scrolls ? frame.clientWidth : table.offsetWidth;
+  // The window in layout px, under the app's zoom, less the panel's margins.
+  const zoom = frame.getBoundingClientRect().width / frame.offsetWidth || 1;
+  const room =
+    window.innerWidth / zoom - 2 * TOOLBAR_HEIGHT - LOOK_CONTENT_SIDES;
+  return Math.min(naturalWidth(table), room) > shown + OPEN_GAIN;
+};
 
 /**
  * Writes that skip a value already in place.
@@ -357,6 +400,20 @@ export const MarkdownTable = ({
     };
   }, []);
 
+  /**
+   * Offers Open while the pointer or the keyboard is on the block, and only on
+   * a table the chat cuts off. Asked then rather than on every measurement,
+   * since finding the table's own width costs a layout.
+   */
+  const offerOpen = () => {
+    const frame = frameRef.current;
+    const table = element();
+    const toolbar = toolbarRef.current;
+    if (expandable && frame && table && toolbar) {
+      setFlag(toolbar, "data-cut-off", isCutOff(frame, table));
+    }
+  };
+
   const copyTable = (format: TableCopyFormat) => {
     const table = element();
     if (table) {
@@ -439,6 +496,8 @@ export const MarkdownTable = ({
     <div
       className="markdown-table-row"
       data-stream-block={streamBlockFade}
+      onFocus={offerOpen}
+      onMouseEnter={offerOpen}
       onMouseLeave={hideRowControl}
       onMouseMove={trackRow}
     >
@@ -470,10 +529,15 @@ export const MarkdownTable = ({
             <TooltipTrigger asChild>
               <button
                 aria-label="Open table"
-                className="markdown-table-control"
+                className="markdown-table-control markdown-table-open"
                 onClick={() => {
+                  const table = element();
                   setLookAt({
-                    content: { id: lookId, title: "Table" },
+                    content: {
+                      id: lookId,
+                      title: "Table",
+                      ...(table ? { width: naturalWidth(table) } : {}),
+                    },
                     kind: "content",
                   });
                 }}

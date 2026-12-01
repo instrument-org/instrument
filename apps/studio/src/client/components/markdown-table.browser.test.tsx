@@ -149,3 +149,40 @@ test("a table wider than the room wraps into it rather than scrolling", async ()
   );
   expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth + 1);
 });
+
+test("offers no Open on a table that fits", async () => {
+  const { row } = await renderWideTranscript();
+  await userEvent.hover(row);
+  await expect
+    .element(page.getByRole("button", { name: "Copy table" }))
+    .toBeVisible();
+  // Not drawn, so not among the toolbar's buttons at all.
+  await expect
+    .element(page.getByRole("button", { name: "Open table" }))
+    .not.toBeInTheDocument();
+});
+
+test("offers Open on a table the transcript wraps", async () => {
+  const notes =
+    "A note long enough that the column wraps inside the transcript but reads on one line in Quick Look";
+  const wide = await renderWideTranscript(
+    <>
+      <thead>
+        <tr>
+          <th>Plan</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Team</td>
+          <td>{notes}</td>
+        </tr>
+      </tbody>
+    </>,
+  );
+  await userEvent.hover(wide.row);
+  await expect
+    .element(page.getByRole("button", { name: "Open table" }))
+    .toBeVisible();
+});

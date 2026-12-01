@@ -26,7 +26,12 @@ export type LookContent = {
   /** The drawing's own id, which tells it the panel is showing it. */
   id: string;
   title: string;
+  /** Its own width in layout px, which the panel is sized to; the panel's usual width without one. */
+  width?: number;
 };
+
+/** The panel's width around a part's own: the body's padding, the panel's border and a scrollbar. */
+export const LOOK_CONTENT_SIDES = 56;
 
 /** A folder in the panel, with what its card says about it. */
 export type LookFolder = {

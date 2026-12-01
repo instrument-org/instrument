@@ -46,6 +46,7 @@ import {
 } from "react";
 
 import {
+  LOOK_CONTENT_SIDES,
   type LookContent,
   lookAtAtom,
   lookContentSlotAtom,
@@ -113,8 +114,11 @@ export function LookPanel({
       : undefined;
   const { page, pageTarget } = useLookedAtPage(pageUrl);
 
-  const [video, setVideo] = useState<VideoShape | null>(null);
-  const videoShape = video && video.hostPath === file?.hostPath ? video : null;
+  const [measured, setMeasured] = useState<MediaShape | null>(null);
+  const mediaShape =
+    measured && measured.source === (file?.hostPath ?? picture?.url)
+      ? measured
+      : null;
   // Read from the element's own callbacks, which are made once per panel.
   const latest = useRef({ file, from, pageUrl, shown });
   useLayoutEffect(() => {
@@ -143,13 +147,56 @@ export function LookPanel({
         ) {
           return;
         }
-        setVideo({
+        setMeasured({
           aspect: element.videoWidth / element.videoHeight,
           // The head and edges around the video, which the panel adds to the
           // video's own height.
           chrome: node.offsetHeight - element.offsetHeight,
-          hostPath,
+          sides: 0,
+          source: hostPath,
           width: element.videoWidth,
+        });
+      },
+      true,
+    );
+    // A picture with no file behind it (a diagram, a pasted or web image)
+    // gives the panel its shape too, fitted to the room the viewer keeps for
+    // it inside its padding.
+    node.addEventListener(
+      "load",
+      (event) => {
+        const element = event.target;
+        const shown = latest.current.shown;
+        const room =
+          element instanceof HTMLImageElement
+            ? element.closest("[data-picture-keys]")
+            : null;
+        if (
+          !(element instanceof HTMLImageElement) ||
+          !(room instanceof HTMLElement) ||
+          shown?.kind !== "picture" ||
+          element.naturalWidth === 0 ||
+          element.naturalHeight === 0
+        ) {
+          return;
+        }
+        const padding = getComputedStyle(room);
+        const inner = {
+          height:
+            room.clientHeight -
+            Number.parseFloat(padding.paddingTop) -
+            Number.parseFloat(padding.paddingBottom),
+          width:
+            room.clientWidth -
+            Number.parseFloat(padding.paddingLeft) -
+            Number.parseFloat(padding.paddingRight),
+        };
+        setMeasured({
+          aspect: element.naturalWidth / element.naturalHeight,
+          chrome: node.offsetHeight - inner.height,
+          sides: node.offsetWidth - inner.width,
+          source: shown.picture.url,
+          width: element.naturalWidth,
         });
       },
       true,
@@ -189,16 +236,19 @@ export function LookPanel({
         maxHeight={LOOK_HEIGHT}
         // A document's shape rather than the window's: on a wide screen
         // the panel would otherwise stretch a page into a banner. A video
-        // takes its own shape, the way the Finder's Quick Look sizes one.
+        // or a picture takes its own shape, the way the Finder's Quick Look
+        // sizes one, and a part of a message its own width, up to the window's.
         maxWidth={
           folder
             ? "30rem"
-            : videoShape
-              ? videoWidth(videoShape)
-              : "min(calc(88vw / var(--content-zoom)), calc(85vh * 1.25 / var(--content-zoom)), 64rem)"
+            : part?.width
+              ? `max(${LOOK_MIN_WIDTH}, ${part.width + LOOK_CONTENT_SIDES}px)`
+              : mediaShape
+                ? mediaWidth(mediaShape)
+                : "min(calc(88vw / var(--content-zoom)), calc(85vh * 1.25 / var(--content-zoom)), 64rem)"
         }
         ref={setContent}
-        {...(videoShape ? { style: { height: videoHeight(videoShape) } } : {})}
+        {...(mediaShape ? { style: { height: mediaHeight(mediaShape) } } : {})}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onClosed?.();
@@ -402,28 +452,32 @@ function isPageFile(name: string) {
   return getFileType({ filename: name }) === "html";
 }
 
-/** A video's own shape, once it has loaded enough to say. */
-type VideoShape = {
+/** A video's or a picture's own shape, once it has loaded enough to say. */
+type MediaShape = {
   aspect: number;
+  /** The panel's height around it: the head, the bar and any padding. */
   chrome: number;
-  hostPath: string;
+  /** The panel's width around it. */
+  sides: number;
+  /** The file's path, or the picture's address. */
+  source: string;
   width: number;
 };
 
 /**
- * The panel's width for a video: the video's own width, or less where the
- * window is too small for it, so the panel is the video's shape with no
- * bands around the picture.
+ * The panel's width for a video or a picture: its own width, or less where
+ * the window is too small for it, so the panel is its shape with no bands
+ * around it.
  */
-function videoWidth({ aspect, chrome, width }: VideoShape) {
+function mediaWidth({ aspect, chrome, sides, width }: MediaShape) {
   const height = dialogMaxSize("height", LOOK_HEIGHT);
-  return `max(${LOOK_MIN_WIDTH}, min(calc(88vw / var(--content-zoom)), ${width}px, calc((${height} - ${chrome}px) * ${aspect})))`;
+  return `max(${LOOK_MIN_WIDTH}, min(calc(88vw / var(--content-zoom)), ${width + sides}px, calc((${height} - ${chrome}px) * ${aspect} + ${sides}px)))`;
 }
 
-/** The panel's height for a video, matching `videoWidth`. */
-function videoHeight({ aspect, chrome, width }: VideoShape) {
+/** The panel's height for a video or a picture, matching `mediaWidth`. */
+function mediaHeight({ aspect, chrome, sides, width }: MediaShape) {
   const most = dialogMaxSize("width", "calc(88vw / var(--content-zoom))");
-  return `min(${dialogMaxSize("height", LOOK_HEIGHT)}, calc(${chrome}px + min(${most}, ${width}px) / ${aspect}))`;
+  return `min(${dialogMaxSize("height", LOOK_HEIGHT)}, calc(${chrome}px + (min(${most}, ${width + sides}px) - ${sides}px) / ${aspect}))`;
 }
 
 /**

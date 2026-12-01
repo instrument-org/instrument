@@ -2238,6 +2238,12 @@ code:has(> [data-stream-word]) {
   opacity: 1;
 }
 
+/* Open only on a table the chat cuts off, which Quick Look shows more of
+   (`offerOpen`). */
+.markdown-table-toolbar:not([data-cut-off]) .markdown-table-open {
+  display: none;
+}
+
 /* Placed from the table's trailing edge, and translated back over it unless
    the transcript had room to stand it beside the table instead. Which of the
    two is measured, since it depends on how much of the pane the table took.

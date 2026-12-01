@@ -327,12 +327,15 @@ async function renderRows(
     onOpen = vi.fn(),
     onSetProject = vi.fn(),
     openScreen = vi.fn(),
+    panelWidth,
     store,
   }: {
     density?: RowDensity;
     onOpen?: Mock<() => void>;
     onSetProject?: Mock<(project: null | string) => void>;
     openScreen?: Mock<(href: string) => void>;
+    /** The width of a side panel around the rows, as the container their `@` classes read. */
+    panelWidth?: number;
     /** A store with atoms already set, for what the row reads beyond its props. */
     store?: ReturnType<typeof createStore>;
   } = {},
@@ -341,7 +344,14 @@ async function renderRows(
   function Rows() {
     const actionsFor = useChatActionsFor();
     return chats.map((entry, index) => (
-      <div key={index} style={{ width: "400px" }}>
+      <div
+        key={index}
+        style={
+          panelWidth === undefined
+            ? { width: "400px" }
+            : { containerType: "inline-size", width: `${panelWidth}px` }
+        }
+      >
         <ChatRow
           actions={actionsFor(entry)}
           appsBySlug={
@@ -456,26 +466,54 @@ describe("ChatRow", () => {
     }
   });
 
-  it("at one line, names the project just before the time rather than ahead of the title", async () => {
-    const { rows } = await renderRows(
-      [chat({ project: "house" }), chat({ project: undefined })],
-      { density: "one" },
-    );
-    const [filed, loose] = rows;
-    if (!filed || !loose) {
-      throw new Error("no rows");
-    }
-    const project = pillOf(filed);
-    expect(project?.textContent).toBe("House");
-    expect(firstLineOf(filed).contains(project)).toBe(true);
-    // Every title starts at the same edge, filed or not.
-    expect(titleOf(filed).getBoundingClientRect().left).toBe(
-      titleOf(loose).getBoundingClientRect().left,
-    );
-    const time = timeOf(filed).getBoundingClientRect();
-    const words = project?.getBoundingClientRect();
-    expect(words?.right).toBeLessThanOrEqual(time.left);
-    expect(words?.right).toBeGreaterThan(time.left - 16);
+  it.each([
+    ["the project's mark in a narrow panel", 264, '[role="img"]'],
+    ["the project's name in a wide panel", 400, '[data-slot="project-words"]'],
+  ])(
+    "at one line, shows %s just before the time rather than ahead of the title",
+    async (_case, panelWidth, selector) => {
+      const { rows } = await renderRows(
+        [chat({ project: "house" }), chat({ project: undefined })],
+        { density: "one", panelWidth },
+      );
+      const [filed, loose] = rows;
+      if (!filed || !loose) {
+        throw new Error("no rows");
+      }
+      const shown = [...filed.querySelectorAll<HTMLElement>(selector)].find(
+        (each) => each.getBoundingClientRect().width > 0,
+      );
+      expect(shown?.getAttribute("aria-label") ?? shown?.textContent).toBe(
+        "House",
+      );
+      // The other form takes no room.
+      expect(
+        [
+          ...filed.querySelectorAll<HTMLElement>(
+            '[role="img"][aria-label="House"], [data-slot="project-words"]',
+          ),
+        ].filter((each) => each.getBoundingClientRect().width > 0),
+      ).toEqual([shown]);
+      expect(firstLineOf(filed).contains(shown ?? null)).toBe(true);
+      // Every title starts at the same edge, filed or not.
+      expect(titleOf(filed).getBoundingClientRect().left).toBe(
+        titleOf(loose).getBoundingClientRect().left,
+      );
+      const time = timeOf(filed).getBoundingClientRect();
+      const project = shown?.getBoundingClientRect();
+      expect(project?.right).toBeLessThanOrEqual(time.left);
+      expect(project?.right).toBeGreaterThan(time.left - 16);
+    },
+  );
+
+  it("names the project in full on its own line in a narrow panel", async () => {
+    const { rows } = await renderRows([chat({ project: "house" })], {
+      density: "two",
+      panelWidth: 264,
+    });
+    const shown = rows[0] && pillOf(rows[0]);
+    expect(shown?.textContent).toBe("House");
+    expect(shown?.getBoundingClientRect().width).toBeGreaterThan(0);
   });
 
   it("at two lines, ends what the chat holds at the time's right edge", async () => {

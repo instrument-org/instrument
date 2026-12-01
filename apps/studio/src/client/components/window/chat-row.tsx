@@ -369,9 +369,9 @@ export function ChatRow({
               {title}
               {/* At one line the project stands just before the time, so
                   every title starts at the same edge. */}
-              {density === "one" && projectWords && (
+              {density === "one" && shownProject && (
                 <span className="flex shrink-0 grow justify-end pl-1">
-                  {projectWords}
+                  <ProjectWords foldsToMark project={shownProject} />
                 </span>
               )}
               {/* The time and the star step aside for the row's controls
@@ -530,16 +530,45 @@ function RowDot({ chat, density }: { chat: Chat; density: RowDensity }) {
   );
 }
 
-/** The project a chat is filed under, as its name in the project's ink. */
-export function ProjectWords({ project }: { project: Project }) {
-  return (
+/**
+ * The project a chat is filed under, as its name in the project's ink. Folded
+ * to the mark, it is the project's mark alone until its container is `@sm`
+ * wide, for a line the title shares, with the name on hover.
+ */
+export function ProjectWords({
+  foldsToMark = false,
+  project,
+}: {
+  foldsToMark?: boolean;
+  project: Project;
+}) {
+  const words = (
     <span
-      className="max-w-32 shrink-0 truncate text-[12px] leading-5 font-medium text-(--project-tint-ink) project-tint"
+      className={cn(
+        "max-w-32 shrink-0 truncate text-[12px] leading-5 font-medium text-(--project-tint-ink) project-tint",
+        foldsToMark && "hidden @sm:inline",
+      )}
       data-slot="project-words"
       style={projectTint(projectColor(project))}
     >
       {project.name}
     </span>
+  );
+  if (!foldsToMark) {
+    return words;
+  }
+  return (
+    <>
+      <span
+        aria-label={project.name}
+        className="flex shrink-0 @sm:hidden"
+        role="img"
+        title={project.name}
+      >
+        <ProjectMark project={project} size="sm" />
+      </span>
+      {words}
+    </>
   );
 }
 

@@ -54,7 +54,7 @@ export function DraftRow({
       run: onDelete,
     },
   ];
-  const pill = project && <ProjectWords project={project} />;
+  const pill = project && <ProjectWords foldsToMark project={project} />;
   const title = (
     <span className="min-w-0 flex-1 truncate text-[13px] text-foreground/90">
       {draftTitle(draft.words)}

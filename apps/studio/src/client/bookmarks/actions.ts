@@ -70,7 +70,7 @@ export function useBookmarkActions() {
  * panel lists it at the top. An address kept already stays where it is,
  * and that bookmark is answered.
  */
-export function addToAllBookmarks(
+function addToAllBookmarks(
   store: ReturnType<typeof useStore>,
   { title, url }: { title: string; url: string },
 ): { bookmark: Bookmark; isNew: boolean } {

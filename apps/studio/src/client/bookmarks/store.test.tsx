@@ -84,24 +84,25 @@ describe("bookmarks main has not read yet", () => {
     stop();
 
     // Once read, the address is known kept, so keeping it again adds no twin.
-    expect(
-      view.addToAllBookmarks(store, { title: "Again", url: KEPT.url }),
-    ).toMatchObject({ bookmark: { id: "kept" }, isNew: false });
-    expect(view.sent).toEqual([]);
-    const { bookmark: other } = view.addToAllBookmarks(store, {
-      title: "Other",
-      url: "https://other.example/",
+    const { Provider } = await import("jotai");
+    const { result } = view.testing.renderHook(() => view.useAddBookmark(), {
+      wrapper: ({ children }) => <Provider store={store}>{children}</Provider>,
     });
-    expect(view.sent.flatMap((batch) => batch.ops)).toMatchObject([
+    result.current({ title: "Again", url: KEPT.url });
+    expect(view.sent).toEqual([]);
+    result.current({ title: "Other", url: "https://other.example/" });
+    result.current({ title: "Newest", url: "https://newest.example/" });
+    const ops = view.sent.flatMap((batch) => batch.ops);
+    expect(ops).toMatchObject([
       { bookmark: { url: "https://other.example/" }, type: "add" },
+      { bookmark: { url: "https://newest.example/" }, type: "add" },
     ]);
 
     // One kept after it is filed ahead of it, first in All Bookmarks.
-    const { bookmark: newest } = view.addToAllBookmarks(store, {
-      title: "Newest",
-      url: "https://newest.example/",
-    });
-    expect(newest.order).toBeLessThan(other.order);
+    const [other, newest] = ops.map((op) =>
+      op.type === "add" ? op.bookmark.order : Number.NaN,
+    );
+    expect(newest).toBeLessThan(other ?? Number.NaN);
   });
 
   it("leave a menu's Add to Bookmarks keeping nothing until they are read", async () => {

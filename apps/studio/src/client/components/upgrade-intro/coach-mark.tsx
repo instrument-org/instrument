@@ -1,0 +1,160 @@
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from "@/client/components/ui/popover";
+import { Button } from "@/client/components/ui/button";
+import { usePortalContainer } from "@/client/hooks/use-portal-container";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { createPortal } from "react-dom";
+
+/** A box on screen, in on-screen px, as `getBoundingClientRect` reads it. */
+type Box = Pick<DOMRect, "height" | "left" | "top" | "width">;
+
+const isSameBox = (a: Box | undefined, b: Box | undefined) =>
+  a?.left === b?.left &&
+  a?.top === b?.top &&
+  a?.width === b?.width &&
+  a?.height === b?.height;
+
+/**
+ * Where `find` places what a coach mark points at, read every frame while
+ * the mark is up, so it follows a sidebar sliding out or a panel opening;
+ * undefined while there is nothing to point at.
+ */
+function useTargetBox(find: () => Box | undefined): Box | undefined {
+  const [box, setBox] = useState<Box>();
+  const findNow = useEffectEvent(find);
+  useEffect(() => {
+    let frame = 0;
+    let last: Box | undefined;
+    const read = () => {
+      const next = findNow();
+      const shown =
+        next && next.width > 0 && next.height > 0 ? next : undefined;
+      if (!isSameBox(last, shown)) {
+        last = shown && {
+          height: shown.height,
+          left: shown.left,
+          top: shown.top,
+          width: shown.width,
+        };
+        setBox(last);
+      }
+      frame = requestAnimationFrame(read);
+    };
+    read();
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  return box;
+}
+
+/** How far the ring stands off what it rings, in on-screen px. */
+const RING_GAP = 3;
+
+/**
+ * One step of an upgrade introduction: an even teal ring around part of the
+ * window, the window left as it is under it, and a card beside it with a
+ * picture, what the part is for, and the one way on. Neither Escape nor a
+ * click elsewhere puts it away.
+ */
+export function CoachMark({
+  action,
+  children,
+  find,
+  picture,
+  side,
+  step,
+  title,
+}: {
+  /** The button that goes on, and what it does. */
+  action: { label: string; onClick: () => void };
+  children: ReactNode;
+  /** What the mark points at, found fresh each frame. */
+  find: () => Box | undefined;
+  picture: ReactNode;
+  side: "left" | "right";
+  /** Which step this is of how many. */
+  step: { at: number; of: number };
+  title: string;
+}) {
+  const box = useTargetBox(find);
+  const container = usePortalContainer();
+  if (!box) {
+    return null;
+  }
+  const anchor = {
+    current: {
+      getBoundingClientRect: () =>
+        DOMRect.fromRect({
+          height: box.height,
+          width: box.width,
+          x: box.left,
+          y: box.top,
+        }),
+    },
+  };
+  return (
+    <>
+      {createPortal(
+        <div
+          aria-hidden
+          className="pointer-events-none fixed z-40 rounded-xl border-2 border-brand-500 shadow-[0_0_0_4px_color-mix(in_oklab,var(--color-brand-500)_12%,transparent)]"
+          data-coach-ring=""
+          style={{
+            height: box.height + RING_GAP * 2,
+            left: box.left - RING_GAP,
+            top: box.top - RING_GAP,
+            width: box.width + RING_GAP * 2,
+          }}
+        />,
+        container ?? document.body,
+      )}
+      <Popover open>
+        <PopoverAnchor virtualRef={anchor} />
+        <PopoverContent
+          align="center"
+          aria-label={title}
+          className="w-82 overflow-visible rounded-2xl bg-linear-to-b from-setup-ground-top to-popover to-[13rem] p-0 shadow-float-md"
+          collisionPadding={16}
+          onEscapeKeyDown={(event) => {
+            event.preventDefault();
+          }}
+          onInteractOutside={(event) => {
+            event.preventDefault();
+          }}
+          side={side}
+          sideOffset={14}
+          updatePositionStrategy="always"
+        >
+          <PopoverPrimitive.Arrow asChild height={7} width={14}>
+            <span className="block">
+              <span className="block size-3 -translate-y-1.5 rotate-45 bg-[color-mix(in_oklab,var(--color-popover)_65%,var(--color-setup-ground-top))] ring-1 ring-foreground/8" />
+            </span>
+          </PopoverPrimitive.Arrow>
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-44 rounded-t-2xl bg-[radial-gradient(ellipse_70%_70%_at_50%_0%,var(--color-setup-glow)_0%,transparent_74%)]" />
+          <div className="relative flex justify-center pt-7 pb-6">
+            {picture}
+          </div>
+          <div className="relative px-4 pb-4">
+            <h2 className="text-[15px] leading-6 font-semibold">{title}</h2>
+            <p className="mt-1 text-[13px] leading-5 text-pretty text-muted-foreground">
+              {children}
+            </p>
+            <div className="mt-4 flex items-center">
+              <span className="flex-1 text-xs text-muted-foreground tabular-nums">
+                {step.at} of {step.of}
+              </span>
+              <Button onClick={action.onClick} size="sm" variant="brand">
+                {action.label}
+              </Button>
+            </div>
+          </div>
+        </PopoverContent>
+      </Popover>
+    </>
+  );
+}

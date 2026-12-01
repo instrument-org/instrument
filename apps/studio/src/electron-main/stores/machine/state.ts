@@ -81,6 +81,16 @@ const MachineStateSchema = z.object({
    * (`lib/setup-state.ts`); setup's record is the workspace's now.
    */
   setup: SetupRecordSchema.optional().catch(undefined),
+  /**
+   * The upgrade introductions (`shared/upgrade-intros.ts`) by id: `due`
+   * from the launch that found the version before it older than the
+   * introduction's, `seen` once the person went through it, so it never
+   * shows again, a later downgrade and upgrade included.
+   */
+  upgradeIntros: z
+    .record(z.string(), z.enum(["due", "seen"]))
+    .optional()
+    .catch(undefined),
 });
 
 type MachineState = z.output<typeof MachineStateSchema>;

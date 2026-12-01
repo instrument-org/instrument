@@ -33,6 +33,7 @@ import { providerConfig } from "./provider-config";
 import { releases } from "./releases";
 import { setup } from "./setup";
 import { updates } from "./updates";
+import { upgradeIntros } from "./upgrade-intros";
 import { user } from "./user";
 import { utils } from "./utils";
 import { window } from "./window";
@@ -72,6 +73,7 @@ export const router = {
   releases,
   setup,
   updates,
+  upgradeIntros,
   user,
   utils,
   window,

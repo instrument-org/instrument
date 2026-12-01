@@ -189,6 +189,7 @@ import { useSetChatProject } from "./use-set-chat-project";
 import { useWindowCommands } from "./use-window-commands";
 import { useWindowDropFallback } from "./use-window-drop-fallback";
 import { WindowFrame } from "./window-frame";
+import { UpgradeIntro } from "@/client/components/upgrade-intro/upgrade-intro";
 import { groupTitleOf, useGroupLeadUpkeep } from "./group-leads";
 import { GroupSidebar, sidebarBounds } from "./group-sidebar";
 import { WindowCorner } from "./inbox-toggle";
@@ -2288,6 +2289,7 @@ function WindowShell({
               stage,
             )}
             <KeptComposerReads />
+            <UpgradeIntro groupUp={groupUp} />
             <BookmarkAllTabs
               pages={() =>
                 tabsLeftToRight().flatMap((tab) => {

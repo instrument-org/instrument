@@ -525,6 +525,7 @@ export function SidePanel({
     <div
       className="@container flex min-h-0 flex-1 flex-col opacity-85 grayscale transition-[filter,opacity] duration-200 has-focus-visible:opacity-100 has-focus-visible:grayscale-0 has-data-[state=open]:opacity-100 has-data-[state=open]:grayscale-0 data-pointer-in:opacity-100 data-pointer-in:grayscale-0"
       data-pointer-in={pointer.isIn || isHeldOver || undefined}
+      data-side-panel=""
       onPointerEnter={pointer.onPointerEnter}
       ref={columnRef}
     >
@@ -1010,12 +1011,16 @@ function ChatsSection({
   if (chats.length === 0) {
     return null;
   }
+  // One box, which the upgrade introduction's coach mark rings.
   return (
-    <>
+    <div
+      className="flex shrink-0 flex-col not-first:mt-2"
+      data-side-panel-chats=""
+    >
       <Heading opens={{ onClick: onAll }}>Chats</Heading>
       <ChatRows chats={chats.slice(0, count)} group={group} open={open} />
       {chats.length > count && <MoreRow label="All chats" onClick={onAll} />}
-    </>
+    </div>
   );
 }
 

@@ -4,6 +4,7 @@ import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { type WindowTab } from "@/client/atoms/window";
 import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
 import { getGuest } from "@/client/lib/browser-pool";
+import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { STOP_CHAT } from "@/shared/shortcut-guide";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
@@ -182,6 +183,25 @@ export function useMenuCommands({
               for (const each of working) {
                 stopChat.mutate({ id: each.id });
               }
+            },
+          },
+        ]
+      : []),
+    // The introduction someone coming from 2.0 sees, again, in this window.
+    ...(developerMode
+      ? [
+          {
+            icon: <TabGroupIcon className={ICON} />,
+            id: "show-upgrade-introduction",
+            label: "Show Upgrade Introduction",
+            run: () => {
+              rpcClient.upgradeIntros.replay
+                .call({ id: "tab-groups" })
+                .catch((error: unknown) => {
+                  toast.error("Couldn’t show the upgrade introduction", {
+                    cause: error,
+                  });
+                });
             },
           },
         ]

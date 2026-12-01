@@ -8,6 +8,7 @@ import {
 } from "@/electron-main/lib/idle-restart-policy";
 import { noteInstallFailed, noteUpdate } from "@/electron-main/lib/notices";
 import { launchOutcome } from "@/electron-main/lib/update-status";
+import { noteUpgradeIntros } from "@/electron-main/lib/upgrade-intros";
 import { getMachineState } from "@/electron-main/stores/machine/state";
 import { app } from "electron";
 
@@ -48,8 +49,9 @@ export function takeRelaunchMarker():
 // strictly-newer running version means the app was updated since the last
 // launch, which Help's notices say, with a toast when the person asked for
 // that install. Any change of version goes in the action log too. An install they asked for that left an older version running
-// failed after the app quit, where nothing else could say so. Persists the
-// current version so the next launch has a baseline.
+// failed after the app quit, where nothing else could say so. A version older
+// than an upgrade introduction's makes it due. Persists the current version so
+// the next launch has a baseline.
 //
 // Only packaged builds can be updated, and only there does the version track
 // installs: unpackaged builds read it from the checked-out package.json, so
@@ -88,6 +90,7 @@ export function checkRecentVersionBump({
     noteInstallFailed({ from: current, to: outcome.to });
   }
 
+  noteUpgradeIntros(previous);
   store.delete("installRequested");
   store.set("lastLaunchedVersion", current);
 }

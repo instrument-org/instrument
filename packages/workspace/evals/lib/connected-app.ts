@@ -45,6 +45,12 @@ export interface AppFixture {
    * for a service a case needs, such as a mailbox or a store.
    */
   service?: StandInService;
+  /**
+   * For an `api` app, the directory's slug for the service it reaches, as
+   * the manifest's `service` carries it: two fixtures with one are two
+   * accounts of that service.
+   */
+  serviceSlug?: string;
   slug: string;
   /** For a web app, where it is worked. */
   url?: string;
@@ -285,7 +291,9 @@ export async function seedConnectedApps(
     await seedApp(
       fixture,
       {
+        ...(fixture.account ? { account: fixture.account } : {}),
         auth: { kind: "none" },
+        ...(fixture.serviceSlug ? { service: fixture.serviceSlug } : {}),
         test: { path: "/health" },
         type: "api",
         url: `http://127.0.0.1:${address.port}`,

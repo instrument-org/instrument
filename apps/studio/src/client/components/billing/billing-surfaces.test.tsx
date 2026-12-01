@@ -11,6 +11,8 @@ import { useChatNote } from "./chat-note";
 
 const OURS =
   "instrument/auto?provider=instrument&providerConfigId=instrument" as AIGatewayModelURI.Type;
+const CHATGPT =
+  "openai/gpt-6.2?provider=chatgpt-account&providerConfigId=chatgpt" as AIGatewayModelURI.Type;
 const CLAUDE =
   "anthropic/claude-sonnet-5-5?provider=claude-account&providerConfigId=claude" as AIGatewayModelURI.Type;
 
@@ -19,12 +21,14 @@ function ChatNoteHarness({
   isAgentRunning,
   messages,
   modelURI = OURS,
+  onContinue,
 }: {
   isAgentRunning: boolean;
   messages: SessionMessage.WithParts[];
   modelURI?: AIGatewayModelURI.Type;
+  onContinue?: () => void;
 }) {
-  const note = useChatNote({ isAgentRunning, messages, modelURI });
+  const note = useChatNote({ isAgentRunning, messages, modelURI, onContinue });
   return note ? (
     <div data-holds-send={String(note.holdsSend)}>
       {note.render({ nudge: 0, openModelPicker: vi.fn() })}
@@ -40,8 +44,8 @@ type Offer = RPCOutput["billing"]["offer"];
 type Status = RPCOutput["billing"]["status"];
 
 // What the mocked platform answers, set per test.
-const { mutation, openWebsite, platform, query, toastError } = vi.hoisted(
-  () => {
+const { mutation, openLink, openWebsite, platform, query, toastError } =
+  vi.hoisted(() => {
     const answers: {
       models: unknown[];
       offer: unknown;
@@ -63,6 +67,7 @@ const { mutation, openWebsite, platform, query, toastError } = vi.hoisted(
           mutationFn: answer,
           ...options,
         }),
+      openLink: vi.fn((_input: { url: string }) => Promise.resolve()),
       openWebsite: vi.fn((_input: RPCInput["billing"]["openWebsite"]) =>
         Promise.resolve(),
       ),
@@ -74,8 +79,7 @@ const { mutation, openWebsite, platform, query, toastError } = vi.hoisted(
       }),
       toastError: vi.fn(),
     };
-  },
-);
+  });
 
 vi.mock("@/client/lib/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -130,7 +134,7 @@ vi.mock("@/client/rpc/client", () => ({
           experimental_liveOptions: query("focus", () => null),
         },
       },
-      openExternalLink: { mutationOptions: mutation() },
+      openExternalLink: { mutationOptions: mutation(openLink) },
     },
   },
 }));
@@ -725,6 +729,56 @@ describe("the chat's billing notice", () => {
         role: "assistant",
       },
     ] as unknown as SessionMessage.WithParts[];
+
+  it("offers ChatGPT's usage page and Try again before a ChatGPT plan's limit resets", async () => {
+    const onContinue = vi.fn();
+    renderWithProviders(
+      <ChatNoteHarness
+        isAgentRunning={false}
+        messages={
+          [
+            {
+              id: "msg_refused",
+              metadata: {
+                aiGatewayModel: {
+                  name: "GPT",
+                  params: { provider: "chatgpt-account" },
+                },
+                createdAt: new Date(),
+                error: {
+                  classification: "usage-limit",
+                  kind: "api-call",
+                  message: "Refused",
+                  name: "AI_APICallError",
+                  responseBody: JSON.stringify({
+                    error: { resets_in_seconds: 3600 },
+                  }),
+                  statusCode: 429,
+                  url: "https://chatgpt.com",
+                },
+                sessionId: "s",
+              },
+              parts: [],
+              role: "assistant",
+            },
+          ] as unknown as SessionMessage.WithParts[]
+        }
+        modelURI={CHATGPT}
+        onContinue={onContinue}
+      />,
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Manage usage" }),
+    );
+    await vi.waitFor(() => {
+      expect(openLink.mock.calls[0]?.[0]).toEqual({
+        url: "https://chatgpt.com/settings/usage",
+      });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onContinue).toHaveBeenCalledOnce();
+  });
 
   it("offers the free account in a Claude chat that couldn't make an image", async () => {
     platform.signedIn = false;

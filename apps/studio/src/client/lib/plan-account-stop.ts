@@ -6,7 +6,10 @@ import {
 import { z } from "zod";
 
 import { describeWhen } from "./billing";
-import { CONNECT_NAMES, connectNote } from "./connect-copy";
+import { CONNECT_NAMES, connectNote, outOfUsageTitle } from "./connect-copy";
+
+/** ChatGPT's own page for a plan's usage, where more can be bought. */
+export const CHATGPT_USAGE_URL = "https://chatgpt.com/settings/usage";
 
 /** A plan the person brings from ChatGPT, Claude or Grok, signed in to its account. */
 export type PlanAccountProvider =
@@ -148,23 +151,36 @@ export function hasUsageReturned(stop: PlanAccountStop, now: Date) {
   );
 }
 
-/** The words of the note over the reply box. */
-export function planAccountNoteText(stop: PlanAccountStop, now: Date) {
+/**
+ * The words of the note over the reply box: what stopped the chat, and when
+ * the provider said the usage comes back, as a line of its own.
+ */
+export function planAccountNoteText(
+  stop: PlanAccountStop,
+  now: Date,
+): { line?: string; title: string } {
+  const name = planAccountName(stop.provider);
   if (hasUsageReturned(stop, now)) {
-    return `Your ${planAccountName(stop.provider)} usage limit has reset.`;
+    return { title: `Your ${name} usage limit has reset.` };
   }
-  return (
-    connectNote(
-      stop.kind === "not-eligible"
-        ? { kind: "no-plan" }
-        : {
-            kind: "out-of-usage",
-            ...(stop.resetsAt && { resetsAt: stop.resetsAt.toISOString() }),
-          },
-      CONNECT_PROVIDER[stop.provider],
-      { now },
-    ) ?? ""
-  );
+  if (stop.kind === "usage-limit" && stop.resetsAt) {
+    // "at 3:40 PM", "tomorrow at 9:12 AM", "Monday at 9:12 AM", or a date.
+    const when = describeWhen(stop.resetsAt, now);
+    return {
+      line: `It resets ${/^(at|tomorrow) |^\w+day at /.test(when) ? when : `on ${when}`}.`,
+      title: `${outOfUsageTitle(CONNECT_PROVIDER[stop.provider])}.`,
+    };
+  }
+  return {
+    title:
+      connectNote(
+        stop.kind === "not-eligible"
+          ? { kind: "no-plan" }
+          : { kind: "out-of-usage" },
+        CONNECT_PROVIDER[stop.provider],
+        { now },
+      ) ?? "",
+  };
 }
 
 /**

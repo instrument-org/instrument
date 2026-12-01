@@ -373,7 +373,7 @@ function usageLimitReason(
  * ChatGPT refuses the same way for a spent plan and for the weekly cap a
  * person can put on one app, so its words name a limit and never the plan.
  */
-function outOfUsageTitle(provider: ConnectProvider) {
+export function outOfUsageTitle(provider: ConnectProvider) {
   const name = CONNECT_NAMES[provider];
   return provider === "chatgpt"
     ? `You’ve reached your ${name} usage limit`

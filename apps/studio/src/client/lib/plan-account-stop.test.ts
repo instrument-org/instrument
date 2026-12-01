@@ -47,7 +47,10 @@ describe("planAccountStop", () => {
     {
       line: "I had to stop here. Your Claude plan is out of usage until 3:40 PM.",
       name: "Claude out of usage with its reset",
-      note: "Claude is out of usage until 3:40 PM.",
+      note: {
+        line: "It resets at 3:40 PM.",
+        title: "Claude is out of usage for now.",
+      },
       turn: stoppedTurn({
         body: {
           resets_at: RESET,
@@ -59,7 +62,7 @@ describe("planAccountStop", () => {
     {
       line: "I had to stop here. You’ve reached your ChatGPT usage limit.",
       name: "ChatGPT out of usage with no reset",
-      note: "You’ve reached your ChatGPT usage limit.",
+      note: { title: "You’ve reached your ChatGPT usage limit." },
       turn: stoppedTurn({
         body: { code: "subscription_sharing_usage_limit_exceeded" },
         provider: "chatgpt-account",
@@ -68,7 +71,7 @@ describe("planAccountStop", () => {
     {
       line: "I couldn’t start on this. ChatGPT says this account can’t be used in other apps without a paid plan.",
       name: "ChatGPT with no paid plan",
-      note: "Your ChatGPT account doesn’t have a paid plan.",
+      note: { title: "Your ChatGPT account doesn’t have a paid plan." },
       turn: stoppedTurn({
         body: { code: "subscription_sharing_user_not_eligible" },
         classification: "auth",
@@ -78,19 +81,19 @@ describe("planAccountStop", () => {
     {
       line: "I couldn’t start on this. Grok says this account doesn’t have an eligible paid plan.",
       name: "a Grok account with no plan",
-      note: "Your Grok account doesn’t have a paid plan.",
+      note: { title: "Your Grok account doesn’t have a paid plan." },
       turn: stoppedTurn({ classification: "auth", provider: "grok-account" }),
     },
     {
       line: "I had to stop here. Your Grok plan is out of usage for now.",
       name: "Grok out of usage",
-      note: "Grok is out of usage for now.",
+      note: { title: "Grok is out of usage for now." },
       turn: stoppedTurn({ provider: "grok-account" }),
     },
     {
       line: "I couldn’t start on this. ChatGPT says this account can’t be used in other apps without a paid plan.",
       name: "ChatGPT with plan access left out",
-      note: "Your ChatGPT account doesn’t have a paid plan.",
+      note: { title: "Your ChatGPT account doesn’t have a paid plan." },
       turn: stoppedTurn({
         body: { code: "chatpass_v2_scope_not_authorized" },
         classification: "auth",
@@ -103,7 +106,7 @@ describe("planAccountStop", () => {
       throw new Error("expected a stop");
     }
     expect(planAccountStopLine(stop, STOPPED_AT)).toBe(line);
-    expect(planAccountNoteText(stop, STOPPED_AT)).toBe(note);
+    expect(planAccountNoteText(stop, STOPPED_AT)).toEqual(note);
   });
 
   it.each([
@@ -133,9 +136,9 @@ describe("planAccountStop", () => {
     if (!stop) {
       throw new Error("expected a stop");
     }
-    expect(
-      planAccountNoteText(stop, new Date(2026, 9, 8, 16, 0)),
-    ).toMatchInlineSnapshot(`"Your Claude usage limit has reset."`);
+    expect(planAccountNoteText(stop, new Date(2026, 9, 8, 16, 0))).toEqual({
+      title: "Your Claude usage limit has reset.",
+    });
   });
 });
 

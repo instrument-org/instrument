@@ -25,7 +25,9 @@ import {
 import { keptAtom } from "@/client/lib/kept-state";
 import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
 import { feedbackReport } from "@/client/lib/problem-reports";
+import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import {
+  CHATGPT_USAGE_URL,
   hasUsageReturned,
   lastPlanAccountStop,
   planAccountNoteText,
@@ -547,20 +549,22 @@ function BillingNote({
       }
       data-billing-notice={name}
       icon={icon ?? (isReady ? CheckCircleIcon : WarningIcon)}
+      line={step.line}
       nudge={context.nudge}
       onDismiss={onDismiss}
       tone={isReady || quiet ? "neutral" : "warn"}
     >
       <span className="font-medium">{step.title}</span>
-      {step.line && ` ${step.line}`}
     </ReplyNote>
   );
 }
 
 /**
- * A stop the person's own ChatGPT or Claude plan made: when its usage comes
- * back, with its usage in Settings and Change model beside it, then Continue
- * once it has.
+ * A stop the person's own ChatGPT, Claude or Grok plan made: when its usage
+ * comes back, with Change model and where to see its usage beside it
+ * (ChatGPT's own page, or the plan's row in Settings), and Try again, since
+ * usage bought on the provider's site comes back before any reset it named.
+ * Continue once the reset has passed.
  */
 function PlanAccountNote({
   context,
@@ -578,7 +582,8 @@ function PlanAccountNote({
   stop: PlanAccountStop;
 }) {
   const openSettings = useOpenSettings();
-  const text = planAccountNoteText(stop, now);
+  const openLink = useOpenExternalLink();
+  const { line, title } = planAccountNoteText(stop, now);
   if (isReady) {
     return (
       <ReplyNote
@@ -592,7 +597,7 @@ function PlanAccountNote({
         onDismiss={onDismiss}
         tone="neutral"
       >
-        <span className="font-medium">{text}</span>
+        <span className="font-medium">{title}</span>
       </ReplyNote>
     );
   }
@@ -612,6 +617,14 @@ function PlanAccountNote({
             >
               Use another account
             </ReplyNoteButton>
+          ) : stop.provider === "chatgpt-account" ? (
+            <ReplyNoteButton
+              onClick={() => {
+                openLink(CHATGPT_USAGE_URL, { addReferral: false });
+              }}
+            >
+              Manage usage
+            </ReplyNoteButton>
           ) : (
             <ReplyNoteButton
               onClick={() => {
@@ -629,14 +642,20 @@ function PlanAccountNote({
               See usage
             </ReplyNoteButton>
           )}
+          {stop.kind === "usage-limit" && (
+            <ReplyNoteButton emphasis onClick={onContinue}>
+              Try again
+            </ReplyNoteButton>
+          )}
         </>
       }
       data-plan-account-note={stop.kind}
       icon={WarningIcon}
+      line={line}
       nudge={context.nudge}
       tone="warn"
     >
-      <span className="font-medium">{text}</span>
+      <span className="font-medium">{title}</span>
     </ReplyNote>
   );
 }

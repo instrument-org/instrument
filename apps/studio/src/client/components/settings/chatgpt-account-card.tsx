@@ -21,6 +21,7 @@ import {
 } from "@/client/components/settings/provider-switch";
 import { cn } from "@/client/lib/utils";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
+import { CHATGPT_USAGE_URL } from "@/client/lib/plan-account-stop";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
 import { AIProviderConfigIdSchema, APP_NAME } from "@instrument-org/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -32,8 +33,6 @@ import {
 import { usePlanConnect } from "@/client/components/window/use-plan-connect";
 import { type SignInDestination } from "@/client/components/window/use-sign-in-landing";
 import { type ReactNode, useState } from "react";
-
-const USAGE_URL = "https://chatgpt.com/settings/usage";
 
 /** Which button opened the browser: an account's, or the one adding a new one. */
 const NEW_ACCOUNT = "new";
@@ -122,7 +121,7 @@ export function ChatGPTAccountCard() {
   const manageUsage = (
     <Button
       onClick={() => {
-        openLink(USAGE_URL, { addReferral: false });
+        openLink(CHATGPT_USAGE_URL, { addReferral: false });
       }}
       variant="outline"
     >

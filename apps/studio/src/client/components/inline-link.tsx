@@ -1,7 +1,10 @@
 import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
-import { useOpenGestures } from "@/client/hooks/use-open-target";
+import {
+  useGesturesFor,
+  useOpenGestures,
+} from "@/client/hooks/use-open-target";
 import {
   markIconlessThisSession,
   useFaviconUrl,
@@ -456,7 +459,8 @@ function TabLink(props: {
   const { address, children, className, link } = props;
   const saved = useContext(LinkedTabsContext)?.get(link.name);
   const here = useAtomValue(useMemo(() => tabHereAtom(link.name), [link.name]));
-  const gestures = useOpenGestures(
+  const gesturesFor = useGesturesFor();
+  const gestures = gesturesFor(
     { href: link.href, kind: "screen" },
     { isLink: true },
   );
@@ -481,6 +485,14 @@ function TabLink(props: {
   if (!page || !url || !open) {
     return <AppLink {...props} />;
   }
+  // A plain click brings up the tab where it is. Every other gesture asks
+  // for a place of its own, which only the page it shows can have, so those
+  // and the menu are a link to that page's.
+  const pageGestures = gesturesFor(
+    { kind: "page", url: page.url },
+    { isLink: true },
+  );
+  const clicks = pageGestures.opening(open.run);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -488,13 +500,15 @@ function TabLink(props: {
           {...dragProps}
           className={cn(
             INLINE_LINK_CLASS_NAME,
-            // Prose colors only an anchor as a link.
-            "text-(--tw-prose-links)",
+            // Prose colors only an anchor as a link, and only an
+            // `ExternalLink` gets the pointer.
+            "cursor-pointer! text-(--tw-prose-links)",
             className,
           )}
-          onAuxClick={gestures.onAuxClick}
-          onClick={open.run}
-          onContextMenu={gestures.onContextMenu}
+          onAuxClick={pageGestures.onAuxClick}
+          onClick={clicks.onClick}
+          onContextMenu={pageGestures.onContextMenu}
+          onMouseDown={clicks.onMouseDown}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();

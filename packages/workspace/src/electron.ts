@@ -274,6 +274,7 @@ export {
   appListChanges,
   chatReads,
   chatSettles,
+  taskAskOpens,
   turnEnds,
 } from "./lib/host-events";
 export { settleIsNews } from "./lib/chat/chats";

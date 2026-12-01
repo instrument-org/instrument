@@ -4,7 +4,7 @@ import { publisher } from "../rpc/publisher";
 import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { appChanged } from "./apps/changed";
-import { appListChanges, chatSettles } from "./host-events";
+import { appListChanges, chatSettles, taskAskOpens } from "./host-events";
 
 describe("host events", () => {
   it("hands the host each chat that settled", async () => {
@@ -17,6 +17,26 @@ describe("host events", () => {
     };
     publisher.publish("chat.settled", settled);
     expect((await next).value).toEqual(settled);
+    controller.abort();
+  });
+
+  it("hands the host a task's card while its chat works", async () => {
+    const controller = new AbortController();
+    const id = ChatIdSchema.parse("host-events-asks");
+    const settledChat = ChatIdSchema.parse("host-events-settled");
+    const opens = taskAskOpens({
+      isWorking: (chat) => Promise.resolve(chat !== settledChat),
+      signal: controller.signal,
+    });
+    const next = opens.next();
+    publisher.publish("ask.opened", { askId: "own", byTask: false, id });
+    publisher.publish("ask.opened", {
+      askId: "settled",
+      byTask: true,
+      id: settledChat,
+    });
+    publisher.publish("ask.opened", { askId: "task", byTask: true, id });
+    expect((await next).value).toEqual({ askId: "task", id });
     controller.abort();
   });
 

@@ -22,6 +22,7 @@ import {
   chatSettles,
   openAsks,
   siteOf,
+  taskAskOpens,
   settleIsNews,
   workspaceRouter,
 } from "@instrument-org/workspace/electron";
@@ -252,6 +253,57 @@ export function startAgentCompletionNotifications({
     });
   }
 
+  /**
+   * Tells the person of a card one of a chat's tasks put up while the chat
+   * still works, which its settling would not tell of until every other task
+   * is done: the card's line, with Allow and Don’t allow on a folder card.
+   */
+  async function showCardNotification({
+    askId,
+    id,
+  }: {
+    askId: string;
+    id: ChatId;
+  }) {
+    if (
+      offered.has(askId) ||
+      !(await canShowAgentCompletionNotification({
+        canRevealChat,
+        inFront: false,
+      }))
+    ) {
+      return;
+    }
+    const ask = (await asksOf(id)).find((one) => one.id === askId);
+    const notice = ask && cardNotice(ask);
+    if (!notice) {
+      return;
+    }
+    const context = { workspaceConfig, workspaceRef };
+    const chat = await chatOf({ context, id });
+
+    const inFront = await isAppInFront();
+    if (
+      offered.has(askId) ||
+      !(await canShowAgentCompletionNotification({ canRevealChat, inFront }))
+    ) {
+      return;
+    }
+
+    offered.add(askId);
+    presentNotification({
+      ...(notice.buttons && {
+        actions: folderActions({ askId, context, id }),
+      }),
+      body: notice.line,
+      chat: { id, overApp: inFront },
+      onClick: () => {
+        revealChat(id);
+      },
+      title: chat?.title ?? "Task complete",
+    });
+  }
+
   /** The cards the chat waits on the person for, oldest first. */
   async function asksOf(id: ChatId): Promise<Ask[]> {
     try {
@@ -357,7 +409,24 @@ export function startAgentCompletionNotifications({
     }
   }
 
+  async function subscribeToCards() {
+    while (true) {
+      try {
+        for await (const opened of taskAskOpens()) {
+          await showCardNotification(opened);
+        }
+      } catch (error) {
+        logger
+          .scope("agentCompletionNotifications")
+          .error("Card notification subscription failed", error);
+      }
+
+      await sleep(SUBSCRIPTION_RETRY_DELAY_MS);
+    }
+  }
+
   void subscribe();
+  void subscribeToCards();
   void closeOnRead();
   app.on("browser-window-focus", chatNotifications.appCameForward);
 }

@@ -92,6 +92,15 @@ export const publisher = new EventPublisherWithDropAlarm<{
     /** The chat's own session. */
     sessionId: StoreId.Session;
   };
+  /**
+   * This computer put up a new permission card in a chat (`recordAsk`), and
+   * whether one of the chat's tasks asked for it rather than its own session.
+   */
+  "ask.opened": {
+    askId: string;
+    byTask: boolean;
+    id: ChatId;
+  };
   /** A chat was marked read on this computer. */
   "chat.read": {
     id: ChatId;

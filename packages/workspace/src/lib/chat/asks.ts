@@ -20,6 +20,7 @@ import {
 import { type DeviceId } from "../../schemas/device-id";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
+import { publisher } from "../../rpc/publisher";
 import { createWriteQueue } from "../create-write-queue";
 import { getCurrentDate } from "../get-current-date";
 import { askLine, type ChooseQuestion } from "../choose-call";
@@ -251,6 +252,11 @@ export async function recordAsk(
         ...(system?.programs && { programs: system.programs }),
         stage: waiting ?? { is: "open" },
         target,
+      });
+      publisher.publish("ask.opened", {
+        askId: id,
+        byTask: asker.sessionId !== sessionId,
+        id: asker.chatId,
       });
       return id;
     }

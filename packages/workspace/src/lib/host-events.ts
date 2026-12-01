@@ -1,4 +1,6 @@
+import { type ChatId } from "../schemas/chat-id";
 import { publisher } from "../rpc/publisher";
+import { chatIsWorking } from "./chat/chats";
 import { changesTo } from "./live-changes";
 
 /**
@@ -48,6 +50,26 @@ export function chatSettles({
  */
 export function turnEnds(signal?: AbortSignal) {
   return publisher.subscribe("session.done", { signal });
+}
+
+/**
+ * Each permission card one of a chat's tasks put up while the chat is still
+ * working, until `signal` aborts: a card the chat's settling would not tell
+ * the person of until every other task is done. A card the chat's own
+ * session asked for ends its turn, and the chat's settling tells of it.
+ */
+export async function* taskAskOpens({
+  isWorking = chatIsWorking,
+  signal,
+}: {
+  isWorking?: (id: ChatId) => Promise<boolean>;
+  signal?: AbortSignal;
+} = {}) {
+  for await (const opened of publisher.subscribe("ask.opened", { signal })) {
+    if (opened.byTask && (await isWorking(opened.id))) {
+      yield { askId: opened.askId, id: opened.id };
+    }
+  }
 }
 
 /** Each chat marked read on this computer, until `signal` aborts. */

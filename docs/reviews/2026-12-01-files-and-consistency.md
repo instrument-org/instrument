@@ -141,7 +141,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### S. Smaller notes
 
-- Status: open
+- Status: fixed
 - Severity: S4
 - What: `commandsAnswered` in `keyboard-place.ts` leaves out the dialog rule `commandTarget` follows, so Print…, Reload and Save Page As… stay enabled behind a dialog and do nothing (`f1a8c41ba`). `app-window.tsx:1770` still says "Error saving the page from {host}", missed by `c8e1f5b5d`.
 

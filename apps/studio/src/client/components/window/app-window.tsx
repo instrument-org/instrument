@@ -1674,7 +1674,7 @@ function WindowShell({
             description: "Try the link again in a moment.",
           });
         } else {
-          toast.error(`Error saving the page from ${host}`, {
+          toast.error(`Couldn’t save the page from ${host}`, {
             description: "Check that your Downloads folder has room.",
           });
         }

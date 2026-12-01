@@ -245,12 +245,18 @@ export function commandTarget(
   return chosen?.surface.answers;
 }
 
-/** The commands some surface in reach answers, wherever the caret is, for the menu bar to gray the rest. */
+/**
+ * The commands some surface in reach answers, wherever the caret is, for the
+ * menu bar to gray the rest: with the caret in a dialog, only the dialog's
+ * own surfaces are in reach, as for {@link commandTarget}.
+ */
 export function commandsAnswered(): SurfaceCommand[] {
+  const place = keyboardPlace();
   // Opacity left out: a screen fading in as the tab comes up is asked about
   // once, mid-fade.
   return SURFACE_COMMANDS.filter(
-    (command) => eligible(command, { opacity: false }).length > 0,
+    (command) =>
+      chooseSurface(eligible(command, { opacity: false }), place) !== undefined,
   );
 }
 
@@ -350,8 +356,8 @@ let answersTimer: ReturnType<typeof setTimeout> | undefined;
 
 /**
  * Calls `listener` shortly after what the surfaces in reach answer may have
- * changed: one mounting or going, the side with the keyboard or the tab up
- * moving. Never per key.
+ * changed: one mounting or going, the side with the keyboard, the tab up or
+ * the caret moving. Never per key.
  */
 export function onAnswersChange(listener: () => void): () => void {
   answersListeners.add(listener);
@@ -378,11 +384,16 @@ function noteAnswersChanged() {
 
 let tabsUpObserver: MutationObserver | undefined;
 
-/** Watches the marks that move with the side with the keyboard and the tab up. */
+/**
+ * Watches the marks that move with the side with the keyboard and the tab up,
+ * and the caret, which a dialog takes and gives back.
+ */
 function watchTabsUp() {
   if (tabsUpObserver) {
     return;
   }
+  document.addEventListener("focusin", noteAnswersChanged);
+  document.addEventListener("focusout", noteAnswersChanged);
   tabsUpObserver = new MutationObserver(noteAnswersChanged);
   tabsUpObserver.observe(document.body, {
     attributeFilter: [

@@ -245,6 +245,17 @@ describe("commandTarget", () => {
     expect(press("zoom")).toBe("zoom: picture left");
   });
 
+  it("answers nothing behind a dialog with the caret in it", () => {
+    split("web", "web", "left");
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<div role="dialog"><button class="in-dialog"></button></div>`,
+    );
+    document.querySelector<HTMLElement>(".in-dialog")!.focus();
+    expect(commandsAnswered()).toEqual([]);
+    expect(press("printPage")).toBe("nothing");
+  });
+
   it("puts Edit Page on the marked side's HTML file, whichever side mounted last", () => {
     split("html", "html", "left");
     expect(press("editPage")).toBe("editPage: html left");

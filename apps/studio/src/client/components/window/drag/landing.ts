@@ -9,6 +9,13 @@ import { clamp } from "radashi";
 /** How far a press moves before it is a drag, for everything that can be held. */
 export const START_PX = 8;
 
+/**
+ * How far from where it was pressed a link held by the pointer goes before
+ * a page's middle opens it as a new tab: a press that wanders back, or a
+ * short wiggle off a menu standing over a page, lands nothing.
+ */
+export const PRESS_REACH_PX = 48;
+
 /** Where along the tab files would open as the pointer holds it: its mark under the pointer. */
 export const FILE_GRAB_PX = 18;
 

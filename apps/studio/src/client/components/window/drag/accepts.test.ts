@@ -52,6 +52,12 @@ const PINNED_PLACE: Held = {
 };
 const PANEL_PLACE: Held = { ...PLACE, shortcut: true };
 const TAB: Held = { group: "g", id: "t", key: "t", kind: "tab", side: 0 };
+const FOLDER: Held = {
+  folder: "f",
+  kind: "folder",
+  links: [{ id: "b", title: "Example", url: "https://example.com/" }],
+  title: "Reading",
+};
 
 /** What letting go over a side's page does, said in a word. */
 const landing = ({
@@ -60,12 +66,14 @@ const landing = ({
   (held.kind === "link" && !held.bookmark && !held.place && !held.shortcut)
     ? "native"
     : "pointer",
+  isNearPress,
   shows = "other",
   under,
   zone = JOIN,
 }: {
   held: Held;
   input?: "native" | "pointer";
+  isNearPress?: boolean;
   shows?: SideShows;
   under?: UnderPoint;
   /** Where the side's page says it goes (`sideZoneAt`), or nowhere (`null`). */
@@ -75,7 +83,9 @@ const landing = ({
     group: "g",
     held,
     input,
+    isNearPress,
     page: LIT,
+    side: 0,
     shows,
     tab: "up",
     under,
@@ -84,7 +94,10 @@ const landing = ({
   if (found === "native" || found === undefined) {
     return found ?? "nothing";
   }
-  return found.kind === "side" ? (found.split ? "split" : "side") : found.kind;
+  if (found.kind !== "side") {
+    return found.kind;
+  }
+  return found.split ? "split" : found.isMiddle ? "middle" : "side";
 };
 
 describe("pageLandingOf", () => {
@@ -156,28 +169,36 @@ describe("pageLandingOf", () => {
     // A tab lands on no page, only at its edge (`sideZoneAt` says none).
     { expected: "nothing", held: TAB, under: "box", zone: null },
     { expected: "nothing", held: TAB, shows: "newTab", zone: null },
-    // A bookmark opens as a tab from a strip or an edge, never from a
-    // page's content.
-    { expected: "nothing", held: BOOKMARK },
-    { expected: "nothing", held: BOOKMARK, shows: "site" },
-    { expected: "nothing", held: BOOKMARK, under: "text" },
-    { expected: "nothing", held: BOOKMARK, under: "box" },
-    { expected: "nothing", held: BOOKMARK, shows: "newTab" },
+    // A bookmark opens as a new tab from a page's middle, whatever the page
+    // has under the pointer, and never in a new tab's place.
+    { expected: "middle", held: BOOKMARK },
+    { expected: "middle", held: BOOKMARK, zone: null },
+    { expected: "middle", held: BOOKMARK, shows: "site" },
+    { expected: "middle", held: BOOKMARK, under: "text" },
+    { expected: "middle", held: BOOKMARK, under: "box" },
+    { expected: "middle", held: BOOKMARK, shows: "newTab" },
+    // Near where it was pressed, nothing.
+    { expected: "nothing", held: BOOKMARK, isNearPress: true },
     // So does a shortcut at the bar's start, as a bookmark does.
-    { expected: "nothing", held: SHORTCUT, shows: "site" },
-    { expected: "nothing", held: SHORTCUT, under: "box" },
-    { expected: "nothing", held: SHORTCUT, shows: "newTab" },
+    { expected: "middle", held: SHORTCUT, shows: "site" },
+    { expected: "middle", held: SHORTCUT, under: "box" },
+    { expected: "middle", held: SHORTCUT, shows: "newTab" },
     { expected: "split", held: SHORTCUT, zone: EDGE },
+    // A folder of the bar opens as its bookmarks' tabs from a strip or an
+    // edge alone.
+    { expected: "nothing", held: FOLDER },
+    { expected: "split", held: FOLDER, zone: EDGE },
     // A place of Files' sidebar is a link to Files there, never the folder.
     { expected: "nothing", held: PLACE, under: "folder" },
-    // One from the side panel or the bar's Files menu opens as a tab from
-    // an edge, as a shortcut does, and is still never handed to a page.
-    { expected: "nothing", held: PANEL_PLACE, under: "folder" },
-    { expected: "nothing", held: PANEL_PLACE, shows: "newTab" },
+    // One from the side panel or the bar's Files menu opens as a shortcut
+    // does, and is still never handed to a page.
+    { expected: "middle", held: PANEL_PLACE, under: "folder" },
+    { expected: "middle", held: PANEL_PLACE, shows: "newTab" },
     { expected: "split", held: PANEL_PLACE, zone: EDGE },
   ] satisfies {
     expected: string;
     held: Held;
+    isNearPress?: boolean;
     shows?: SideShows;
     under?: UnderPoint;
     zone?: SideZone | null;

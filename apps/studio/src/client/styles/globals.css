@@ -198,6 +198,14 @@ body {
   [data-drop-refused] * {
     cursor: not-allowed !important;
   }
+
+  /* A link held by the pointer over a page's middle, where letting go opens
+     it as a new tab: the system's copy pointer says so, and nothing is
+     drawn over the page. */
+  [data-drop-opens],
+  [data-drop-opens] * {
+    cursor: copy !important;
+  }
 }
 
 /* =========================

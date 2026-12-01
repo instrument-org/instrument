@@ -120,6 +120,12 @@ export type Landing =
       group: string;
       /** Joining the group's only side, as a new tab of it. */
       isLone?: true;
+      /**
+       * Let go on the middle of a page, a link held by the pointer opening
+       * as a new tab of that side, in front: nothing is drawn over the page,
+       * and only the pointer says so (`data-drop-opens`).
+       */
+      isMiddle?: true;
       kind: "side";
       lit: Rect;
       side: 0 | 1;

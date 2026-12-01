@@ -40,8 +40,11 @@ export type SideShows = "newTab" | "other" | "site";
  *
  * A piece of the window (a tab, a group, a bookmark, a shortcut at the
  * bar's start or in the side panel, a place) skips step 2: it is never
- * handed to a page. A bookmark or a shortcut stops after step 1, as a tab
- * does, so it opens as a tab only from a strip or an edge; a place of
+ * handed to a page. A bookmark or a shortcut skips 3 and 4 too: past the
+ * edge it opens as a new tab of the side under the pointer, in front, as a
+ * browser's bookmark let go on a page does, though never near where it was
+ * pressed (`isNearPress`), so a press that wanders back lands nothing. A
+ * folder of the bar stops after step 1, as a tab does, and a place of
  * Files' own sidebar lands nowhere on a page, its edge included, and opens
  * as a tab from a strip.
  */
@@ -49,7 +52,9 @@ export function pageLandingOf({
   group,
   held,
   input,
+  isNearPress = false,
   page,
+  side,
   shows,
   tab,
   under,
@@ -58,8 +63,12 @@ export function pageLandingOf({
   group: string;
   held: Held;
   input: "native" | "pointer" | "remote";
+  /** Whether the pointer is still near where the press that holds it was. */
+  isNearPress?: boolean;
   /** The side's page under the point, as much of it as shows. */
   page: Rect | undefined;
+  /** The side whose page is under the point. */
+  side: 0 | 1 | undefined;
   shows: SideShows;
   /** The tab up on the side, which a new tab is. */
   tab: string | undefined;
@@ -82,7 +91,9 @@ export function pageLandingOf({
     return landingOf(zone);
   }
   if (opensAsBookmark(held)) {
-    return undefined;
+    return held.kind === "link" && page && side !== undefined && !isNearPress
+      ? { group, isMiddle: true, kind: "side", lit: page, side, split: false }
+      : undefined;
   }
   const isContent =
     input === "native" && (held.kind === "files" || held.kind === "link");

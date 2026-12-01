@@ -38,6 +38,8 @@ import {
 
 /** A drag as the window draws it: what is held, how, where it would land, and where in it the pointer holds it. */
 export interface Drag {
+  /** Where the press that holds it was, in the window's px, for a drag the pointer holds. */
+  from?: Point;
   /** Where in what is held the pointer holds it, in the window's px: a tab's left edge stands `grab.x` left of the pointer. */
   grab: Point;
   held: Held;
@@ -74,7 +76,7 @@ export interface DropTarget {
    */
   landingAt: (
     point: Point,
-    drag: Pick<Drag, "grab" | "held" | "input">,
+    drag: Pick<Drag, "from" | "grab" | "held" | "input">,
   ) => Landing | "native" | "refused" | undefined;
   /** Where it takes drops of what is held, in the window's px, as laid out now. */
   rect: (drag: Pick<Drag, "held">) => Rect | undefined;
@@ -213,6 +215,12 @@ function publish(drag: Drag | undefined) {
     "data-drop-refused",
     drag?.isRefused === true && drag.input === "pointer",
   );
+  document.documentElement.toggleAttribute(
+    "data-drop-opens",
+    drag?.input === "pointer" &&
+      drag.landing?.kind === "side" &&
+      drag.landing.isMiddle === true,
+  );
   if (
     was === drag ||
     (was !== undefined &&
@@ -274,7 +282,7 @@ function targetsAt(point: Point, drag: Pick<Drag, "held">) {
  */
 function measure(
   point: Point,
-  drag: Pick<Drag, "grab" | "held" | "input">,
+  drag: Pick<Drag, "from" | "grab" | "held" | "input">,
 ): { by?: DropTarget; landing?: Landing; native?: true; refused?: true } {
   for (const target of targetsAt(point, drag)) {
     const found = target.landingAt(point, drag);
@@ -520,7 +528,7 @@ export function pressToDrag(
     stop();
     const started = begin();
     if (started) {
-      startPointerDrag(started.held, started.grab, move);
+      startPointerDrag(started.held, started.grab, move, from);
     }
     letGoOfKeyboard();
   };
@@ -564,7 +572,12 @@ function isPageFrame(element: Element | null): element is HTMLElement {
 }
 
 /** A drag the pointer holds, from its first movement past the start. */
-function startPointerDrag(held: WindowHeld, grab: Point, event: PointerEvent) {
+function startPointerDrag(
+  held: WindowHeld,
+  grab: Point,
+  event: PointerEvent,
+  from: Point,
+) {
   if (session) {
     end(session);
   }
@@ -650,7 +663,14 @@ function startPointerDrag(held: WindowHeld, grab: Point, event: PointerEvent) {
   };
   const current: Session = {
     carry: undefined,
-    drag: { grab, held, input: "pointer", isOff: false, landing: undefined },
+    drag: {
+      from,
+      grab,
+      held,
+      input: "pointer",
+      isOff: false,
+      landing: undefined,
+    },
     scrolling: new Map(),
     steady: new Map(),
     steadyAsked: new Set(),

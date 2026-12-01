@@ -63,8 +63,11 @@ export function DragLayer({
   const zoom = useAtomValue(zoomAtom);
   const isFlashing = useAtomValue(springFlashAtom);
   const landing = drag?.landing;
+  // A page's middle that opens a link held as a new tab lights nothing:
+  // only the pointer says so.
   const lit =
-    landing?.kind === "side" || landing?.kind === "newTab"
+    (landing?.kind === "side" && !landing.isMiddle) ||
+    landing?.kind === "newTab"
       ? landing.lit
       : undefined;
   // The place last lit, which the light fades out over.

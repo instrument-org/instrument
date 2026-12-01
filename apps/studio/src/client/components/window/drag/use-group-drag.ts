@@ -15,6 +15,7 @@ import {
   onPages,
   pagesReach,
   type Point,
+  PRESS_REACH_PX,
   type Rect,
   sideZoneAt,
 } from "./landing";
@@ -461,7 +462,7 @@ export function useSidePagesTarget({
   useDropTarget(
     isOn
       ? {
-          landingAt: (reached, { held, input }) => {
+          landingAt: (reached, { from, held, input }) => {
             // A group lands on another group's pages, from this window or
             // another.
             if (held.kind === "group" && held.group === group) {
@@ -487,7 +488,12 @@ export function useSidePagesTarget({
               group,
               held,
               input,
+              isNearPress:
+                from !== undefined &&
+                Math.hypot(reached.x - from.x, reached.y - from.y) <
+                  PRESS_REACH_PX,
               page: sides[at],
+              side: at === 0 || at === 1 ? at : undefined,
               shows: sideShows(up),
               tab: up?.id,
               under:

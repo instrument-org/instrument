@@ -141,6 +141,14 @@ const LANDINGS: Record<string, Landing | undefined> = {
     split: false,
   },
   "new tab's page": { group: "g1", kind: "newTab", lit: LIT, tab: "n1" },
+  "page's middle, held link": {
+    group: "g1",
+    isMiddle: true,
+    kind: "side",
+    lit: LIT,
+    side: 0,
+    split: false,
+  },
   "sidebar row": {
     drop: { group: "g3", kind: "into" },
     kind: "sidebar",
@@ -208,6 +216,7 @@ describe("outcomeOf", () => {
         right side of two → move · "Move to the right"
         right edge, two sides → move · "Move to the right"
         new tab's page → nothing
+        page's middle, held link → nothing
         sidebar row → move · "Move to Reading"
         sidebar room → move · "New tab group"
         sidebar line → move · "New tab group"
@@ -230,6 +239,7 @@ describe("outcomeOf", () => {
         right side of two → move · "Open on the right"
         right edge, two sides → move · "Open on the right"
         new tab's page → nothing
+        page's middle, held link → nothing
         sidebar row → nothing
         sidebar room → move
         sidebar line → move
@@ -252,6 +262,7 @@ describe("outcomeOf", () => {
         right side of two → open · "Open on the right"
         right edge, two sides → open · "Open on the right"
         new tab's page → open · "Open in this tab"
+        page's middle, held link → nothing
         sidebar row → open · "Add to Reading"
         sidebar room → open · "New tab group"
         sidebar line → open · "New tab group"
@@ -274,6 +285,7 @@ describe("outcomeOf", () => {
         right side of two → open · "Open on the right"
         right edge, two sides → open · "Open on the right"
         new tab's page → open · "Open in this tab"
+        page's middle, held link → nothing
         sidebar row → open · "Add to Reading"
         sidebar room → open · "New tab group"
         sidebar line → open · "New tab group"
@@ -296,6 +308,7 @@ describe("outcomeOf", () => {
         right side of two → open · "Open on the right"
         right edge, two sides → open · "Open on the right"
         new tab's page → open · "Open in this tab"
+        page's middle, held link → nothing
         sidebar row → open · "Add to Reading"
         sidebar room → open · "New tab group"
         sidebar line → open · "New tab group"
@@ -318,6 +331,7 @@ describe("outcomeOf", () => {
         right side of two → nothing
         right edge, two sides → open · "Open on the right"
         new tab's page → nothing
+        page's middle, held link → open
         sidebar row → open · "Add to Reading"
         sidebar room → open · "New tab group"
         sidebar line → open · "New tab group"
@@ -340,6 +354,7 @@ describe("outcomeOf", () => {
         right side of two → nothing
         right edge, two sides → open · "Open on the right"
         new tab's page → nothing
+        page's middle, held link → nothing
         sidebar row → open · "Add to Reading"
         sidebar room → open · "New tab group"
         sidebar line → open · "New tab group"
@@ -362,6 +377,7 @@ describe("outcomeOf", () => {
         right side of two → nothing
         right edge, two sides → nothing
         new tab's page → nothing
+        page's middle, held link → nothing
         sidebar row → nothing
         sidebar room → nothing
         sidebar line → nothing
@@ -384,6 +400,7 @@ describe("outcomeOf", () => {
         right side of two → nothing
         right edge, two sides → open · "Open on the right"
         new tab's page → nothing
+        page's middle, held link → open
         sidebar row → open · "Add to Reading"
         sidebar room → open · "New tab group"
         sidebar line → open · "New tab group"
@@ -406,6 +423,7 @@ describe("outcomeOf", () => {
         right side of two → nothing
         right edge, two sides → nothing
         new tab's page → nothing
+        page's middle, held link → nothing
         sidebar row → open · "Add to Reading"
         sidebar room → open · "New tab group"
         sidebar line → open · "New tab group"
@@ -428,6 +446,7 @@ describe("outcomeOf", () => {
         right side of two → nothing
         right edge, two sides → nothing
         new tab's page → nothing
+        page's middle, held link → nothing
         sidebar row → open · "Add to Reading"
         sidebar room → open · "New tab group"
         sidebar line → open · "New tab group"
@@ -450,6 +469,7 @@ describe("outcomeOf", () => {
         right side of two → nothing
         right edge, two sides → open · "Open on the right"
         new tab's page → nothing
+        page's middle, held link → open
         sidebar row → open · "Add to Reading"
         sidebar room → open · "New tab group"
         sidebar line → open · "New tab group"

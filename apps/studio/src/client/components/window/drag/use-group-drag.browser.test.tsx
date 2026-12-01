@@ -330,23 +330,71 @@ it("arms nothing at the left edge a sidebar row comes free inside until the poin
 });
 
 it.each([
-  { at: 200, expected: undefined, sides: 1 },
-  { at: 600, expected: undefined, sides: 2 },
-  { at: 400 - PIECE_EDGE_PX - 1, expected: undefined, sides: 1 },
-  { at: 400 - PIECE_EDGE_PX, expected: { side: 1, split: true }, sides: 1 },
+  { at: 200, expected: { middle: true, side: 0, split: false }, sides: 1 },
+  { at: 600, expected: { middle: true, side: 1, split: false }, sides: 2 },
+  {
+    at: 400 - PIECE_EDGE_PX - 1,
+    expected: { middle: true, side: 0, split: false },
+    sides: 1,
+  },
+  {
+    at: 400 - PIECE_EDGE_PX,
+    expected: { middle: false, side: 1, split: true },
+    sides: 1,
+  },
 ] as const)(
-  "lands a bookmark nowhere in a page's content, and splits at its outer edge, as deep as a tab's (x $at, $sides sides)",
+  "opens a bookmark as a new tab from a page's middle, and splits at its outer edge, as deep as a tab's (x $at, $sides sides)",
   async ({ at, expected, sides }) => {
     await renderInBrowser(<Pages sides={sides} />);
     carryTo(BOOKMARK, at, 400);
     const { landing } = currentDrag() ?? {};
     expect(
       landing?.kind === "side"
-        ? { side: landing.side, split: landing.split }
+        ? {
+            middle: landing.isMiddle === true,
+            side: landing.side,
+            split: landing.split,
+          }
         : landing,
     ).toEqual(expected);
   },
 );
+
+it("opens a bookmark let go on a page's middle as a new tab, said by the pointer alone", async () => {
+  const landed = vi.fn();
+  setLander(landed);
+  await renderInBrowser(<Pages sides={1} />);
+  carryTo(BOOKMARK, 200, 400);
+  expect(document.documentElement.hasAttribute("data-drop-opens")).toBe(true);
+  pointer("pointerup", 200, 400);
+  expect(landed).toHaveBeenCalledWith(BOOKMARK, {
+    group: "up",
+    isMiddle: true,
+    kind: "side",
+    lit: { height: 600, left: 0, top: 100, width: 400 },
+    side: 0,
+    split: false,
+  });
+  expect(document.documentElement.hasAttribute("data-drop-opens")).toBe(false);
+});
+
+it("lands a bookmark pressed over a page nowhere while the pointer wanders near the press", async () => {
+  const landed = vi.fn();
+  setLander(landed);
+  await renderInBrowser(<Pages sides={1} />);
+  pressToDrag(
+    { button: 0, clientX: 200, clientY: 400, isPrimary: true },
+    () => ({ grab: { x: 0, y: 0 }, held: BOOKMARK }),
+  );
+  pointer("pointermove", 230, 400);
+  expect(currentDrag()?.landing).toBeUndefined();
+  pointer("pointermove", 300, 400);
+  expect(currentDrag()?.landing).toMatchObject({ isMiddle: true });
+  pointer("pointermove", 205, 405);
+  expect(currentDrag()?.landing).toBeUndefined();
+  pointer("pointerup", 205, 405);
+  expect(landed).toHaveBeenCalledWith(BOOKMARK, undefined);
+});
 
 it.each([5, 200, 395])(
   "lands a place nowhere on a page, its edges included (x %i)",

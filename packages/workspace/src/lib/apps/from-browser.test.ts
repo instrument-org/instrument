@@ -282,9 +282,9 @@ describe("catalogEntryOfferedAt", () => {
     ["https://www.notion.com/", "notion"],
     ["https://www.tella.com/", "tella"],
     ["https://linear.app/acme/issue/ENG-1", "linear"],
-    // Gmail connects by a sign-in only for those served Google's client.
-    ["https://mail.google.com/mail/u/0/", undefined],
     // Worked on their sites until their sign-in clients are approved.
+    ["https://mail.google.com/mail/u/0/", "gmail"],
+    ["https://calendar.google.com/calendar/u/0/r", "google-calendar"],
     ["https://www.figma.com/files", "figma"],
     ["https://app.slack.com/client", "slack"],
     ["https://www.costco.com/OrderStatusCmd", "costco"],

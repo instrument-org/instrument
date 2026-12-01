@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-01T17:31:46.604Z",
-  "entriesHash": "75a65e48bb29597c",
+  "revision": "2026-12-01T18:48:07.598Z",
+  "entriesHash": "d32052424c61e8af",
   "entries": [
     {
       "slug": "17track",
@@ -5632,11 +5632,6 @@
           "approval": {
             "why": "Instrument's Google client is not verified by Google yet"
           }
-        },
-        {
-          "format": "mac-app",
-          "name": "Mail",
-          "bundleId": "com.apple.mail"
         }
       ],
       "category": "mail",
@@ -5748,11 +5743,6 @@
           "approval": {
             "why": "Instrument's Google client is not verified by Google yet"
           }
-        },
-        {
-          "format": "mac-app",
-          "name": "Calendar",
-          "bundleId": "com.apple.iCal"
         }
       ],
       "category": "calendar",

@@ -416,8 +416,10 @@ export function TabMark({
   if (chat !== undefined && isAsking(chats.find((each) => each.id === chat))) {
     return <ChatAskIcon className="size-3.5 shrink-0" />;
   }
+  // Every mark is capped at the slot's 14px, so a larger one (a 16px version
+  // badge) never spills into the count beside it.
   return (
-    <span className="grid size-3.5 shrink-0 place-items-center [&_svg]:size-3.5">
+    <span className="grid size-3.5 shrink-0 place-items-center *:max-h-3.5 *:max-w-3.5 [&_svg]:size-3.5">
       <ScreenMark
         appsBySlug={appsBySlug}
         chatId={chatUp}

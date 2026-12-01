@@ -153,7 +153,7 @@ export function AppChip({
       )}
       <span
         className={cn(
-          nameFolds ? "@max-[18rem]/field:sr-only" : "min-w-0 truncate",
+          nameFolds ? "@max-[28rem]/field:sr-only" : "min-w-0 truncate",
         )}
       >
         {appName(app)}
@@ -162,7 +162,7 @@ export function AppChip({
   );
   const className = cn(
     CHIP,
-    nameFolds ? "@max-[18rem]/field:pr-1.5" : "min-w-0 shrink",
+    nameFolds ? "@max-[28rem]/field:pr-1.5" : "min-w-0 shrink",
   );
   if (!onPress) {
     return (
@@ -202,13 +202,13 @@ export function SiteAppChip({
     <button
       className={cn(
         CHIP,
-        "max-w-40 hover:bg-foreground/10 @max-[18rem]/field:pr-1.5",
+        "max-w-32 hover:bg-foreground/10 @max-[28rem]/field:pr-1.5",
       )}
       onClick={onPress}
       type="button"
     >
       <AppIcon icon={icon} name={name} site={site} size="sm" />
-      <span className="truncate @max-[18rem]/field:sr-only">{name}</span>
+      <span className="truncate @max-[28rem]/field:sr-only">{name}</span>
     </button>
   );
 }

@@ -374,7 +374,7 @@ export function ChatBesideChip({ onClick }: { onClick: () => void }) {
     <ToolbarTooltip chord="newTabInSplit" label="New Chat in Split">
       <button
         aria-label="Chat"
-        className="flex h-6 shrink-0 cursor-default items-center gap-1.5 rounded-lg bg-card pr-2 pl-1.5 text-[13px] font-medium text-foreground/80 ring-1 ring-foreground/8 hover:text-foreground hover:ring-foreground/15 @max-[18rem]/field:pr-1.5"
+        className="flex h-6 shrink-0 cursor-default items-center gap-1.5 rounded-lg bg-card pr-2 pl-1.5 text-[13px] font-medium text-foreground/80 ring-1 ring-foreground/8 hover:text-foreground hover:ring-foreground/15 @max-[28rem]/field:pr-1.5"
         onClick={onClick}
         type="button"
       >
@@ -382,7 +382,7 @@ export function ChatBesideChip({ onClick }: { onClick: () => void }) {
           className="size-3.5 shrink-0 text-brand-400 dark:text-brand-300"
           weight="fill"
         />
-        <span className="@max-[18rem]/field:sr-only">Chat</span>
+        <span className="@max-[28rem]/field:sr-only">Chat</span>
       </button>
     </ToolbarTooltip>
   );

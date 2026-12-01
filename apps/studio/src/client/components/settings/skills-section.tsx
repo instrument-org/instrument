@@ -16,6 +16,7 @@ import {
 } from "@/client/hooks/use-open-target";
 import { isProvidedSource } from "@/client/lib/skill-source";
 import { fileHref } from "@/shared/computer-href";
+import { fileAddressOf } from "@/client/bookmarks/address";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import {
@@ -292,7 +293,8 @@ function fixSkillAsk(skill: BrokenSkill) {
 
 /**
  * What a skill's ⋯ and its right click have, a folder's rows: opening it in
- * Files here or in a place of the window's own, Copy Link, Show in Files and,
+ * Files here or in a place of the window's own, Copy Link (its `file:`
+ * address, as a tab showing it has), Show in Files and,
  * for the workspace's own skills, Move to Trash (`useTrashSkill`).
  */
 function useSkillRows() {
@@ -303,6 +305,16 @@ function useSkillRows() {
     return [
       ...gesturesFor({ href: fileHref(skill.path), kind: "screen" })
         .destinations,
+      {
+        id: "copy",
+        label: "Copy Link",
+        run: () => {
+          void navigator.clipboard.writeText(
+            fileAddressOf(skill.path, { isFolder: true }),
+          );
+        },
+        startsGroup: true,
+      },
       {
         id: "showInFiles",
         label: words.showInFiles,

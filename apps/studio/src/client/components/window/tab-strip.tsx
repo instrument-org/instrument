@@ -728,9 +728,11 @@ export function flashTabOnceDrawn(tab: { id: string; stripKey?: string }) {
       };
       side.addEventListener("animationend", done);
     } else if (++frames < FLASH_WAIT_FRAMES) {
+      // oxlint-disable-next-line studio/no-loose-timers -- a bounded wait for a tab to be drawn; a missed flash costs nothing
       requestAnimationFrame(attempt);
     }
   };
+  // oxlint-disable-next-line studio/no-loose-timers -- a bounded wait for a tab to be drawn; a missed flash costs nothing
   requestAnimationFrame(attempt);
 }
 

@@ -206,6 +206,8 @@ export function createVelopackPort({
   let verified: undefined | Verified;
   // Set by an install, which quits to apply it and start the new version.
   let installing: undefined | Verified;
+  // Whether a person asked for that install, rather than the automatic restart.
+  let installAsked = false;
 
   const current = (): UpdateInfo => ({
     files: [],
@@ -294,7 +296,9 @@ export function createVelopackPort({
   // Velopack applies an update only once this process has exited, which is
   // what electron-updater does on Windows too: an install the person or the
   // automatic restart asked for relaunches, and an ordinary quit with a
-  // checked update waiting installs it quietly and starts nothing.
+  // checked update waiting installs it quietly and starts nothing. Only an
+  // install a person asked for shows Velopack's progress window, since
+  // nothing of the app is on screen while the package unpacks.
   app.on("quit", () => {
     const apply = installing ?? verified;
     if (!apply || !manager || !isUnchanged(apply)) {
@@ -303,7 +307,7 @@ export function createVelopackPort({
     try {
       manager.waitExitThenApplyUpdate(
         apply.update,
-        true,
+        !installAsked,
         installing !== undefined,
       );
     } catch (error) {
@@ -360,6 +364,7 @@ export function createVelopackPort({
         );
       }
       installing = verified;
+      installAsked = !automatic;
       onInstall({
         automatic,
         version: verified.update.TargetFullRelease.Version,

@@ -2,6 +2,7 @@ import { workspaceWindowDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   appWindowIdOf,
+  isSpareAppWindow,
   openAppWindowIds,
 } from "@/electron-main/windows/app-window-ids";
 import { movedFilesAddress } from "@/shared/computer-href";
@@ -491,10 +492,8 @@ export function putOnClosedList(
     return;
   }
   const value = getWindowKeptState(windowId, APP_TABS_KEY);
-  const listed = closedListOf(value);
-  if (listed === undefined) {
-    return;
-  }
+  // A window that has not written its tabs yet has an empty closed list.
+  const listed = closedListOf(value) ?? [];
   // Only the closed list is read back; the tabs stay as the window has them.
   const { recentlyClosed } = add({
     recentlyClosed: listed,
@@ -502,7 +501,10 @@ export function putOnClosedList(
     tabs: [],
   });
   // The window's own object, which keeps what a later build added to it.
-  const base = typeof value === "object" && value !== null ? value : {};
+  const base =
+    typeof value === "object" && value !== null
+      ? value
+      : { selectedId: null, tabs: [] };
   const contents = openContentsOf(windowId);
   if (contents === undefined) {
     setWindowKeptState(windowId, APP_TABS_KEY, { ...base, recentlyClosed });
@@ -928,7 +930,11 @@ export function serveKeptState() {
   ipcMain.on(KEPT_STATE_CHANNEL.load, (event) => {
     const windowId = appWindowIdOf(event.sender.id);
     if (windowId !== undefined) {
-      takeClosesWaiting(windowId);
+      // A spare's tabs are written over as it is adopted, so the closes
+      // wait for a window of the person's.
+      if (!isSpareAppWindow(windowId)) {
+        takeClosesWaiting(windowId);
+      }
       forgetClosedTold(windowId);
     }
     event.returnValue = {

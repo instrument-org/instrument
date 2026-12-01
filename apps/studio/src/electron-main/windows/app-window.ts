@@ -86,6 +86,7 @@ import {
 import {
   FIRST_APP_WINDOW_ID,
   forgetAppWindowName,
+  noteSpareAppWindow,
   nameAppWindow,
 } from "@/electron-main/windows/app-window-ids";
 import { askBeforeClosing } from "@/electron-main/windows/ask-before-closing";
@@ -879,6 +880,7 @@ export function adoptSpareWindow(adopted: SpareWindow) {
   window.setSkipTaskbar(false);
   window.excludedFromShownWindowsMenu = false;
   spares.delete(adopted);
+  noteSpareAppWindow(id, false);
   if (isUp) {
     listening.add(window.webContents.id);
   } else {
@@ -1255,6 +1257,7 @@ function createAppWindow(
   const webContentsId = window.webContents.id;
   // Named before it loads: its preload asks for what it kept as it does.
   nameAppWindow(webContentsId, id);
+  noteSpareAppWindow(id, isSpare);
   if (!isSpare) {
     openWindows.set(id, window);
     inFront = [window, ...inFront];

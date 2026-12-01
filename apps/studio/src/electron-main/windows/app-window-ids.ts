@@ -22,5 +22,25 @@ export function nameAppWindow(webContentsId: number, windowId: string) {
 }
 
 export function forgetAppWindowName(webContentsId: number) {
+  const windowId = idsByContents.get(webContentsId);
+  if (windowId !== undefined) {
+    spareIds.delete(windowId);
+  }
   idsByContents.delete(webContentsId);
+}
+
+/** The ids of the spare windows: made ahead of a drag, holding none of the person's tabs until adopted. */
+const spareIds = new Set<string>();
+
+/** Whether an app window is a spare (`noteSpareAppWindow`). */
+export function isSpareAppWindow(windowId: string): boolean {
+  return spareIds.has(windowId);
+}
+
+export function noteSpareAppWindow(windowId: string, isSpare: boolean) {
+  if (isSpare) {
+    spareIds.add(windowId);
+  } else {
+    spareIds.delete(windowId);
+  }
 }

@@ -628,4 +628,20 @@ describe("an agent's close on the closed list", () => {
       reopenClosed(loaded, { id: TabIdSchema.parse("back") }).tabs,
     ).toMatchObject([{ id: "back", pathname: groupHref("group:z") }]);
   });
+
+  it("keeps waiting while a spare window loads, for a window of the person's", async () => {
+    const { getKeptState, nameAppWindow, putOnClosedList } = await launch();
+    const { noteSpareAppWindow } =
+      await import("@/electron-main/windows/app-window-ids");
+    const add = agentCloseOnList(
+      state,
+      { group: "group:z", keeps: true },
+      TabIdSchema.parse("agent"),
+    );
+    putOnClosedList("group:z", add ?? ((model) => model));
+    nameAppWindow(2, "spare");
+    noteSpareAppWindow("spare", true);
+    handlers.get("kept-state:load")?.({ sender: { id: 2 } });
+    expect(getKeptState("layout", "closes-waiting.v1")).toHaveLength(1);
+  });
 });

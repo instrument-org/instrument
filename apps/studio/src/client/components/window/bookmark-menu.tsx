@@ -38,7 +38,7 @@ import { useAtomValue } from "jotai";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
-import { XCircleIcon } from "@phosphor-icons/react/XCircle";
+import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactElement, useRef, useState } from "react";
 
@@ -177,7 +177,7 @@ export function BookmarkContextMenu({
               edits.remove(bookmark);
             }}
           >
-            <XCircleIcon className="size-4" />
+            <TrashIcon className="size-4" />
             <span>Delete</span>
           </ContextMenuItem>
           <ContextMenuSeparator />

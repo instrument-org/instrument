@@ -41,7 +41,7 @@ import {
 import { CaretDoubleRightIcon } from "@phosphor-icons/react/CaretDoubleRight";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
-import { XCircleIcon } from "@phosphor-icons/react/XCircle";
+import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { useAtomValue, useStore } from "jotai";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 
@@ -194,7 +194,7 @@ export function FolderContextMenu({
             edits.remove(folder);
           }}
         >
-          <XCircleIcon className="size-4" />
+          <TrashIcon className="size-4" />
           <span>Delete</span>
         </ContextMenuItem>
         <ContextMenuSeparator />

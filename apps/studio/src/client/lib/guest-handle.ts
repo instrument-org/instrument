@@ -29,6 +29,8 @@ export interface GuestEventMap {
   "ipc-message": { args: unknown[]; channel: string };
   "page-favicon-updated": { favicons: string[] };
   "page-title-updated": { title: string };
+  /** The address of the link under the pointer; empty once the pointer is on none. */
+  "update-target-url": { url: string };
   /** The pool's own, fired once `leaveHistory` has cleared the guest's history. */
   "history-left": object;
   /** The pool's own, fired after `setZoom`: Electron says nothing when a guest's zoom changes. */

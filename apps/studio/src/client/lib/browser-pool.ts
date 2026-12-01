@@ -378,6 +378,25 @@ export function getGuest(targetId: BrowserTargetId): GuestHandle | null {
 }
 
 /**
+ * Where a point in a target's page, in the page's own pixels, stands in the
+ * window, for an overlay keeping clear of the pointer: a page laid out wider
+ * than its slot and zoomed out to fit draws its pixels smaller. Null while
+ * the target has no guest.
+ */
+export function pagePointInWindow(
+  targetId: BrowserTargetId,
+  point: { x: number; y: number },
+): null | { x: number; y: number } {
+  const webview = pool.get(targetId)?.webview;
+  if (!webview) {
+    return null;
+  }
+  const page = webview.getBoundingClientRect();
+  const scale = webview.offsetWidth > 0 ? page.width / webview.offsetWidth : 1;
+  return { x: page.left + point.x * scale, y: page.top + point.y * scale };
+}
+
+/**
  * The element a target's guest stands in on the body, for an overlay drawing
  * the page to count as its own; null until the guest is mounted and once it
  * is gone.

@@ -76,6 +76,9 @@ interface PublisherEvents {
   // The person pressed the pointer in a guest, which the host document
   // never sees, so the renderer can give the side showing it the keyboard.
   "browser.page-pressed": { targetId: BrowserTargetId };
+  // Where the pointer is in a page, in the page's own pixels, while it is on
+  // a link: the window keeps the bubble showing the link's address clear of it.
+  "browser.link-pointer": { targetId: BrowserTargetId; x: number; y: number };
   // A page in a tab an agent drives tried to go to a file outside the agent's
   // folders and was kept where it is. The app window says so,
   // since otherwise a link the person clicked just does nothing.

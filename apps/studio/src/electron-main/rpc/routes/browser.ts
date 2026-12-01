@@ -108,6 +108,15 @@ const events = {
       }
     }
   }),
+  linkPointer: base.handler(async function* ({ context, signal }) {
+    for await (const event of publisher.subscribe("browser.link-pointer", {
+      signal,
+    })) {
+      if (isForHost(context.webContentsId, event.targetId)) {
+        yield event;
+      }
+    }
+  }),
   navigationRefused: base.handler(async function* ({ context, signal }) {
     for await (const event of publisher.subscribe(
       "browser.navigation-refused",

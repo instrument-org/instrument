@@ -119,6 +119,7 @@ import {
 } from "@/client/components/window/browser-page-hang";
 import { createPortal } from "react-dom";
 import { tabCarryViewAtom } from "@/client/components/window/tab-carry-view";
+import { LinkAddressBubble } from "@/client/components/window/link-address-bubble";
 
 /** How many times a page on screen is opened inside `AUTO_OPEN_WINDOW_MS` before its crashing is shown instead. */
 const AUTO_OPENS = 3;
@@ -995,6 +996,9 @@ export function BrowserPanel({
             <PageDialogSheet dialog={pageDialog} key={pageDialog.id} />
           )}
           {pageHang && !pageDialog && <PageHangCard targetId={targetId} />}
+          {!blankPage && !loadError && !signIn && (
+            <LinkAddressBubble pageUrl={nav.url} targetId={targetId} />
+          )}
           {signIn ? (
             <SignInSheet key={signIn.id} signIn={signIn} />
           ) : loadError?.certificate ? (

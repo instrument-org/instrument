@@ -33,7 +33,7 @@ import {
   WebContentsView,
   type WindowOpenHandlerResponse,
 } from "electron";
-import { noop } from "radashi";
+import { noop, throttle } from "radashi";
 
 import { applyProductBrandedMetadata } from "../lib/user-agent";
 import { pageEditorPreloadPath } from "../page-editor/sessions";
@@ -881,10 +881,35 @@ function createBrowserViewManager(): BrowserViewManager {
         );
       }
     });
+    // While the pointer is on a link, the window hears where it goes, so the
+    // bubble showing the link's address can stand clear of it. The page
+    // reports the link under the pointer; its address goes to the window as
+    // the `<webview>`'s own event.
+    let onLink = false;
+    let pointer: null | { x: number; y: number } = null;
+    const tellPointer = throttle({ interval: 50, trailing: true }, () => {
+      if (onLink && pointer) {
+        publisher.publish("browser.link-pointer", { targetId, ...pointer });
+      }
+    });
+    guest.on("update-target-url", (_event, url) => {
+      onLink = url !== "";
+      tellPointer();
+    });
     guest.on("input-event", (_event, input) => {
       const record = guests.get(guest.id);
       if (record && input.type === "mouseWheel") {
         record.wasScrolled = true;
+      }
+      if (
+        input.type === "mouseMove" &&
+        "x" in input &&
+        "y" in input &&
+        typeof input.x === "number" &&
+        typeof input.y === "number"
+      ) {
+        pointer = { x: input.x, y: input.y };
+        tellPointer();
       }
       const countedBefore = record?.userInputAt ?? 0;
       const byPerson = noteUserInput(

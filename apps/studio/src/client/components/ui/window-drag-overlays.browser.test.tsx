@@ -237,6 +237,30 @@ describe("a window drag area while an overlay is open", () => {
     expect(bandRegion()).toBe("drag");
   });
 
+  it("lets go while something is in full screen, and drags again once it leaves", async () => {
+    await renderInBrowser(
+      <>
+        <Band />
+        <button
+          onClick={(event) => {
+            void event.currentTarget.requestFullscreen();
+          }}
+          type="button"
+        >
+          Full screen
+        </button>
+      </>,
+    );
+    expect(bandRegion()).toBe("drag");
+
+    await userEvent.click(page.getByRole("button", { name: "Full screen" }));
+    await expect.poll(bandRegion).toBe("no-drag");
+    expect(document.fullscreenElement).not.toBeNull();
+
+    await document.exitFullscreen();
+    await expect.poll(bandRegion).toBe("drag");
+  });
+
   it("keeps dragging while a tooltip shows", async () => {
     await renderInBrowser(
       <>

@@ -24,7 +24,17 @@ const holdsOverlay = (node: Node) =>
   node instanceof Element &&
   (node.matches(OPEN_OVERLAY) || node.querySelector(OPEN_OVERLAY) !== null);
 
-/** Keeps `data-overlay-open` on the root in step with the document. Returns the function that stops. */
+/**
+ * Keeps `data-overlay-open` on the root in step with the document, and
+ * `data-full-screen` while an element of it is in full screen: a page's
+ * `<webview>` for a video's full-screen button, or the file viewer's player.
+ * That element covers the window, but Chromium still takes every drag area
+ * laid out under it, so a press on the video's controls would move the window
+ * and never reach the page. Electron skips drag areas in a full-screen window
+ * only by asking views whether the widget is full screen, which on macOS stays
+ * false: its window delegate takes the full-screen notifications that would
+ * tell views. Returns the function that stops.
+ */
 export function watchOpenOverlays(root = document.documentElement) {
   const settle = () => {
     root.toggleAttribute(
@@ -32,6 +42,13 @@ export function watchOpenOverlays(root = document.documentElement) {
       root.querySelector(OPEN_OVERLAY) !== null,
     );
   };
+  const settleFullScreen = () => {
+    root.toggleAttribute(
+      "data-full-screen",
+      root.ownerDocument.fullscreenElement !== null,
+    );
+  };
+  root.ownerDocument.addEventListener("fullscreenchange", settleFullScreen);
   const observer = new MutationObserver((records) => {
     // A record that cannot have opened or closed one is most of them while a
     // reply streams in, so only one that can reads the whole document.
@@ -52,7 +69,12 @@ export function watchOpenOverlays(root = document.documentElement) {
     subtree: true,
   });
   settle();
+  settleFullScreen();
   return () => {
     observer.disconnect();
+    root.ownerDocument.removeEventListener(
+      "fullscreenchange",
+      settleFullScreen,
+    );
   };
 }

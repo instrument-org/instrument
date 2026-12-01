@@ -1520,6 +1520,15 @@ body {
   -webkit-app-region: no-drag !important;
 }
 
+/* Nor while something is in full screen (a page's video, the file viewer's
+ * player): it covers the whole window, and every drag area under it would take
+ * a press on its controls as a window move. Electron's own guard for this
+ * never fires on macOS, and the root carries it for the reason above
+ * (`lib/window-drag-overlays.ts`). */
+:root[data-full-screen] * {
+  -webkit-app-region: no-drag !important;
+}
+
 /* A tooltip's positioning box takes no pointer, so the content alone decides
  * whether the pointer reaches what the tooltip covers (`ui/tooltip.tsx`). */
 [data-radix-popper-content-wrapper]:has(> [data-slot="tooltip-content"]) {

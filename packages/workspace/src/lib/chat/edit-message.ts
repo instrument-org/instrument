@@ -51,7 +51,8 @@ export async function beginEdit({
 
   const tasks = (await listChildTasks(chatId))
     .filter((task) => ulidOf(task.id) > ulidOf(messageId))
-    .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    // By id, a monotonic ULID, which orders tasks started in one millisecond.
+    .toSorted((a, b) => ulidOf(a.id).localeCompare(ulidOf(b.id)));
   const told = tasks.map(({ handle, id, title }) => ({
     handle,
     title,

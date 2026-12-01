@@ -838,7 +838,7 @@ function PageMenu({
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={openClearBrowsingData}>
           <BroomIcon className="size-4" />
-          Clear Browsing Data
+          Clear Browsing Data…
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onClear}>
           <TrashIcon className="size-4" />

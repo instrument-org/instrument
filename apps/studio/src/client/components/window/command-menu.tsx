@@ -476,7 +476,7 @@ export function useCommandMenuRows({
     {
       icon: <BroomIcon />,
       id: "clear-browsing-data",
-      label: "Clear Browsing Data",
+      label: "Clear Browsing Data…",
       run: openClearBrowsingData,
     },
     // The themes but the one in use, which there is no switching to.

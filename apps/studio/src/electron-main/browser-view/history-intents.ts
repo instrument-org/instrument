@@ -1,13 +1,15 @@
 /**
  * What the app knows about a navigation before the guest makes it, which
  * Electron's events cannot say: that the person typed the address or picked
- * a bookmark, that the app is reopening a page to restore a tab, and that a
- * tab is on the app's own sign-in flow. Each is told here by the code that
+ * a bookmark, that the address field gave a typed address `https` on its own,
+ * that the app is reopening a page to restore a tab, and that a tab is on the
+ * app's own sign-in flow. Each is told here by the code that
  * starts the navigation and read by the history recorder when it commits.
  *
- * A typed mark is keyed by address, since the renderer often starts the
- * load before it knows which tab will make it; a restored one by the tab and
- * the address. Both expire, so a mark never used cannot claim a later visit.
+ * A typed mark and an `https` one are keyed by address, since the renderer
+ * often starts the load before it knows which tab will make it; a restored
+ * one by the tab and the address. All expire, so a mark never used cannot
+ * claim a later visit.
  */
 
 /** How long a typed or restored mark waits for its navigation. */
@@ -16,6 +18,7 @@ const MARK_TTL_MS = 30_000;
 const SIGN_IN_TTL_MS = 15 * 60_000;
 
 const typed = new Map<string, number>();
+const httpsByDefault = new Map<string, number>();
 const restored = new Map<string, number>();
 const signIns = new Map<string, { until: number; url: string }>();
 
@@ -41,6 +44,18 @@ function take(marks: Map<string, number>, keys: readonly string[]): boolean {
 
 export function noteTyped(url: string) {
   typed.set(normalized(url), Date.now() + MARK_TTL_MS);
+}
+
+/**
+ * The address was typed without a scheme and given `https`, so a load of it
+ * that fails is tried again over `http` (`https-fallback.ts`).
+ */
+export function noteHttpsByDefault(url: string) {
+  httpsByDefault.set(normalized(url), Date.now() + MARK_TTL_MS);
+}
+
+export function takeHttpsByDefault(url: string): boolean {
+  return take(httpsByDefault, [normalized(url)]);
 }
 
 /** The tab's guest is about to be taken back to the page it was on; the key is the tab's target id. */

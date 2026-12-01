@@ -35,9 +35,24 @@ describe("resolveUrlOrSearch", () => {
     { expected: "http://0.0.0.0:5173", input: "0.0.0.0:5173" },
     { expected: "http://app.localhost", input: "app.localhost" },
 
-    // Non-loopback IP literals and explicit ports navigate over https.
-    { expected: "https://192.168.1.5:8080", input: "192.168.1.5:8080" },
-    { expected: "https://myserver:3000", input: "myserver:3000" },
+    // Hosts only a local network has load over http, as in Chrome: IP
+    // literals, one-word names (with a port, or a slash after them).
+    { expected: "http://192.168.1.5:8080", input: "192.168.1.5:8080" },
+    { expected: "http://8.8.8.8", input: "8.8.8.8" },
+    { expected: "http://[fe80::1]/admin", input: "[fe80::1]/admin" },
+    { expected: "http://myserver:3000", input: "myserver:3000" },
+    { expected: "http://go/foo", input: "go/foo" },
+    { expected: "http://wiki/page?x=1", input: "wiki/page?x=1" },
+    { expected: "http://nas/", input: "nas/" },
+    { expected: "http://build-01/", input: "build-01/" },
+
+    // One word alone, or numbers before a slash, are words.
+    { expected: "https://www.google.com/search?q=nas", input: "nas" },
+    { expected: "https://www.google.com/search?q=1%2F2", input: "1/2" },
+    {
+      expected: "https://www.google.com/search?q=go%2Ffoo%20bar",
+      input: "go/foo bar",
+    },
 
     // Anything that isn't host-shaped falls back to a web search.
     {

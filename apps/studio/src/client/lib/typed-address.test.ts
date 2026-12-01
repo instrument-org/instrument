@@ -7,6 +7,25 @@ describe("typedAddress", () => {
     ["example.com", "https://example.com/", "example.com"],
     ["  example.com  ", "https://example.com/", "example.com"],
     [
+      "news.bbc.co.uk/sport",
+      "https://news.bbc.co.uk/sport",
+      "news.bbc.co.uk/sport",
+    ],
+    ["user.github.io", "https://user.github.io/", "user.github.io"],
+  ])(
+    "reads %s as a public address tried over https first",
+    (words, url, shown) => {
+      expect(typedAddress(words)).toEqual({
+        httpsByDefault: true,
+        kind: "page",
+        shown,
+        url,
+      });
+    },
+  );
+
+  it.each([
+    [
       "https://www.zendesk.com/pricing/",
       "https://www.zendesk.com/pricing/",
       "zendesk.com/pricing",
@@ -16,16 +35,15 @@ describe("typedAddress", () => {
       "http://example.com/a?b=1",
       "example.com/a?b=1",
     ],
-    [
-      "news.bbc.co.uk/sport",
-      "https://news.bbc.co.uk/sport",
-      "news.bbc.co.uk/sport",
-    ],
     ["localhost", "http://localhost/", "localhost"],
     ["localhost:3000", "http://localhost:3000/", "localhost:3000"],
     ["127.0.0.1:3000", "http://127.0.0.1:3000/", "127.0.0.1:3000"],
     ["foo.localhost", "http://foo.localhost/", "foo.localhost"],
-    ["myserver:8080", "https://myserver:8080/", "myserver:8080"],
+    ["myserver:8080", "http://myserver:8080/", "myserver:8080"],
+    ["192.168.1.5", "http://192.168.1.5/", "192.168.1.5"],
+    ["[::1]:8080", "http://[::1]:8080/", "[::1]:8080"],
+    ["go/foo", "http://go/foo", "go/foo"],
+    ["nas/", "http://nas/", "nas"],
     [
       "file:///Users/mac-user/wireframes/new%20tab.html?frame=3",
       "file:///Users/mac-user/wireframes/new%20tab.html?frame=3",
@@ -36,9 +54,10 @@ describe("typedAddress", () => {
   });
 
   it.each([
-    ["node.js", "https://node.js/", "node.js"],
-    ["foo.zzzzz", "https://foo.zzzzz/", "foo.zzzzz"],
-    ["node.js/docs", "https://node.js/docs", "node.js/docs"],
+    ["node.js", "http://node.js/", "node.js"],
+    ["foo.zzzzz", "http://foo.zzzzz/", "foo.zzzzz"],
+    ["node.js/docs", "http://node.js/docs", "node.js/docs"],
+    ["raspberrypi.local", "http://raspberrypi.local/", "raspberrypi.local"],
   ])("doubts the host of %s", (words, url, shown) => {
     expect(typedAddress(words)).toEqual({
       doubt: "host",

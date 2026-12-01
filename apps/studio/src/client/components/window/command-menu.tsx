@@ -14,6 +14,7 @@ import { type WindowTab } from "@/client/atoms/window";
 import { openShortcutGuide } from "@/client/atoms/shortcut-guide-modal";
 import { APPS_HREF, CHATS_HREF } from "@/client/atoms/window";
 import { openAddressBy } from "@/client/bookmarks/open-address";
+import { noteHttpsByDefault } from "@/client/hooks/use-browser-history";
 import { PageFavicon } from "@/client/components/favicon";
 import { useSearchPicks } from "@/client/hooks/use-search-picks";
 import {
@@ -1134,6 +1135,9 @@ export function useCommandMenuRows({
                       // A page loads in a tab, and one of the app's own
                       // opens the screen it names.
                       run: () => {
+                        if (address.kind === "page" && address.httpsByDefault) {
+                          noteHttpsByDefault(address.url);
+                        }
                         openAddressBy(
                           address.kind === "page"
                             ? address.url

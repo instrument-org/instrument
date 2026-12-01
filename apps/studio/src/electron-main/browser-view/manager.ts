@@ -89,11 +89,14 @@ import { configureGuestSession } from "./guest-session";
 import { mayGuestSleep, sleepGuest, wakeGuest } from "./guest-sleep";
 import {
   noteRestored,
+  noteTyped,
   signInAt,
   signInPending,
+  takeHttpsByDefault,
   takeRestored,
   takeTyped,
 } from "./history-intents";
+import { createHttpsFallback } from "./https-fallback";
 import {
   createTabRecorder,
   type NavigationSnapshot,
@@ -766,6 +769,21 @@ function createBrowserViewManager(): BrowserViewManager {
     });
 
     const history = recordHistory(entry, guest);
+    const httpsFallback = createHttpsFallback({
+      clearTimer: clearTimeout,
+      // Deferred out of the event that decided it, as above; the `http`
+      // load is still the one the person typed.
+      load: (url) => {
+        setImmediate(() => {
+          if (!guest.isDestroyed()) {
+            noteTyped(url);
+            void guest.loadURL(url).catch(noop);
+          }
+        });
+      },
+      setTimer: setTimeout,
+      takeHttpsByDefault,
+    });
     guest.on("audio-state-changed", (event) => {
       if (event.audible) {
         closeIfPlaying(targetId);
@@ -777,11 +795,13 @@ function createBrowserViewManager(): BrowserViewManager {
         focusGuard.onNavigationStart(targetId);
         markNavigated(entry, details.url);
         history.start(details.url);
+        httpsFallback.start(details.url);
         noteSignInPage(targetId, details.url);
       }
     });
     guest.on("did-redirect-navigation", (details) => {
       if (details.isMainFrame) {
+        httpsFallback.answered();
         history.redirect(details.url);
         noteSignInPage(targetId, details.url);
       }
@@ -802,6 +822,7 @@ function createBrowserViewManager(): BrowserViewManager {
       }
     };
     guest.on("did-navigate", (_event, url, httpResponseCode) => {
+      httpsFallback.answered();
       pageHangs.forget(guest.id);
       if (!lastLoads.get(entry)?.errorCode) {
         lastLoads.set(entry, { httpResponseCode, url });
@@ -1024,6 +1045,9 @@ function createBrowserViewManager(): BrowserViewManager {
     guest.on(
       "did-fail-load",
       (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+        if (isMainFrame) {
+          httpsFallback.failed(validatedURL, errorCode);
+        }
         if (isMainFrame && errorCode !== -3) {
           history.failed(validatedURL);
           lastLoads.set(entry, {
@@ -1053,6 +1077,7 @@ function createBrowserViewManager(): BrowserViewManager {
     );
 
     guest.on("destroyed", () => {
+      httpsFallback.forget();
       pageHangs.forget(guest.id);
       if (entries.get(targetId) !== entry) {
         return;

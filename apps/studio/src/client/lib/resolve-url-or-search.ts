@@ -25,12 +25,40 @@ export function resolveUrlOrSearch(input: string): string | undefined {
   // Only the authority decides URL-vs-search; a path or query after a real host
   // doesn't turn the input into a search.
   const authority = trimmed.split(/[/?#]/, 1)[0] ?? trimmed;
-  if (looksLikeHost(authority)) {
-    // Loopback hosts don't serve https by default; everything else defaults to it.
-    const scheme = isLoopbackHost(authority) ? "http" : "https";
-    return `${scheme}://${trimmed}`;
+  if (looksLikeHost(authority) || isIntranetAddress(trimmed)) {
+    return `${defaultSchemeOf(authority)}://${trimmed}`;
   }
   return webSearchUrl(trimmed);
+}
+
+/**
+ * A name on the local network followed by a path, as Chrome reads one: a
+ * single word with a letter in it and then a slash (`go/foo`, `wiki/page`,
+ * `nas/`). The word alone is a search.
+ */
+export function isIntranetAddress(input: string): boolean {
+  return /^(?=[\w-]*[a-z])[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\/\S*$/i.test(input);
+}
+
+/**
+ * The scheme a typed address without one loads over, Chrome's rule: `http`
+ * for a host only a local network can have (an IP address, loopback, a name
+ * of one word, a name whose ending no public registry gives out such as
+ * `raspberrypi.local`), `https` for a public name. A public name tried over
+ * `https` falls back to `http` when that fails (the main process does it,
+ * told by `noteHttpsByDefault`).
+ */
+export function defaultSchemeOf(authority: string): "http" | "https" {
+  if (isLoopbackHost(authority)) {
+    return "http";
+  }
+  const { domain, isIcann, isIp, isPrivate } = parse(
+    authority.replace(/:\d+$/, ""),
+    { allowPrivateDomains: true },
+  );
+  return isIp || domain == null || (isIcann !== true && isPrivate !== true)
+    ? "http"
+    : "https";
 }
 
 let searchEngine: SearchEngineId = DEFAULT_SEARCH_ENGINE;

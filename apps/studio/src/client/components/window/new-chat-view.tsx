@@ -1,5 +1,6 @@
 import { sidebarProjectAtom } from "@/client/atoms/tab-groups";
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
+import { noteHttpsByDefault } from "@/client/hooks/use-browser-history";
 import { AnimatedOutlineBrandIconGlyph } from "@/client/components/brand-icon";
 import { APPS_HREF, BROWSER_HREF } from "@/client/atoms/window";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
@@ -465,6 +466,9 @@ export function NewChatView({
     } else if (to.kind === "site") {
       openAddress(to.url);
     } else {
+      if (to.address.kind === "page" && to.address.httpsByDefault) {
+        noteHttpsByDefault(to.address.url);
+      }
       openAddress(
         to.address.kind === "page" ? to.address.url : to.address.address,
       );

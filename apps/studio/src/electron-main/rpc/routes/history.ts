@@ -1,4 +1,7 @@
-import { noteTyped } from "@/electron-main/browser-view/history-intents";
+import {
+  noteHttpsByDefault as noteHttpsMark,
+  noteTyped,
+} from "@/electron-main/browser-view/history-intents";
 import {
   getHistoryStore,
   recordFileOpen,
@@ -86,6 +89,17 @@ const noteTypedPage = base
   .input(z.object({ url: z.string() }))
   .handler(({ input }) => {
     noteTyped(input.url);
+  });
+
+/**
+ * The person is opening an address they typed without a scheme, which the
+ * field gave `https`: a load of it that fails is tried over `http`. Said
+ * before the load starts.
+ */
+const noteHttpsByDefault = base
+  .input(z.object({ url: z.string() }))
+  .handler(({ input }) => {
+    noteHttpsMark(input.url);
   });
 
 /**
@@ -231,6 +245,7 @@ export const history = {
   clear,
   live,
   noteFileOpened,
+  noteHttpsByDefault,
   noteSearchPicked,
   noteTypedPage,
   remove,

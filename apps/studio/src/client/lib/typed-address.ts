@@ -1,7 +1,12 @@
 import { targetOfAddress } from "@/client/bookmarks/address";
 import { isInstrumentAddress } from "@instrument-org/shared";
 
-import { looksLikeHost, resolveUrlOrSearch } from "./resolve-url-or-search";
+import {
+  defaultSchemeOf,
+  isIntranetAddress,
+  looksLikeHost,
+  resolveUrlOrSearch,
+} from "./resolve-url-or-search";
 
 /**
  * An address typed words are: a page, with how a row names it, or one of the
@@ -16,6 +21,11 @@ export type TypedAddress =
        * address a browser would go to without asking.
        */
       doubt?: "host" | "scheme";
+      /**
+       * Typed without a scheme and given `https`, so a load that fails is
+       * tried again over `http` (`noteHttpsByDefault`).
+       */
+      httpsByDefault?: true;
       kind: "page";
       /** The address as a person reads it: host and path, no scheme, no `www.`, no trailing slash. */
       shown: string;
@@ -32,9 +42,12 @@ export type TypedAddress =
  * - an address with a scheme (`https://`, `file://`), as written; any scheme
  *   but `http`, `https` and `file` is in `doubt`;
  * - a host a browser would go to (a domain with a known ending, an IP,
- *   localhost, a host with a port), with or without a path, over `http` on
- *   this computer and `https` anywhere else;
- * - a name with a dot in it and an ending no site has, in `doubt`.
+ *   localhost, a host with a port), with or without a path, or one word
+ *   followed by a slash (`go/foo`, `nas/`), over the scheme Chrome gives it
+ *   (`defaultSchemeOf`): `http` for a host on this computer or the local
+ *   network, `https` for a public one;
+ * - a name with a dot in it and an ending no site has, over `http`, in
+ *   `doubt`.
  *
  * `url` is the address as a browser loads it (`https://example.com/`).
  *
@@ -52,15 +65,17 @@ export function typedAddress(words: string): TypedAddress | undefined {
   }
   let url: string | undefined;
   let doubt: "host" | "scheme" | undefined;
+  let httpsByDefault = false;
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(word)) {
     url = word;
     doubt = /^(?:https?|file):\/\//i.test(word) ? undefined : "scheme";
   } else if (!/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(word) && !word.includes("@")) {
     const authority = word.split(/[/?#]/, 1)[0] ?? word;
-    if (looksLikeHost(authority)) {
+    if (looksLikeHost(authority) || isIntranetAddress(word)) {
       url = resolveUrlOrSearch(word);
+      httpsByDefault = defaultSchemeOf(authority) === "https";
     } else if (/^[\w-]+(?:\.[\w-]+)+$/.test(authority)) {
-      url = `https://${word}`;
+      url = `http://${word}`;
       doubt = "host";
     }
   }
@@ -84,5 +99,11 @@ export function typedAddress(words: string): TypedAddress | undefined {
       /\/$/,
       "",
     );
-  return { ...(doubt ? { doubt } : {}), kind: "page", shown, url: parsed.href };
+  return {
+    ...(doubt ? { doubt } : {}),
+    ...(httpsByDefault ? { httpsByDefault: true } : {}),
+    kind: "page",
+    shown,
+    url: parsed.href,
+  };
 }

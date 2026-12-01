@@ -71,6 +71,19 @@ export function noteTypedPage(url: string) {
   void rpcClient.history.noteTypedPage.call({ url }).catch(() => null);
 }
 
+/**
+ * Tells the browser the person is opening an address they typed without a
+ * scheme, which the field gave `https` (`TypedAddress.httpsByDefault`), so a
+ * load that fails is tried over `http`, as Chrome does. Said before the page
+ * loads.
+ */
+export function noteHttpsByDefault(url: string) {
+  void rpcClient.history.noteHttpsByDefault.call({ url }).catch(() => {
+    // The page still loads over https; only the http retry is lost.
+    return null;
+  });
+}
+
 /** Takes a page off the person's history. */
 export function removeFromHistory(url: string) {
   void rpcClient.history.remove.call({ url }).catch((error: unknown) => {

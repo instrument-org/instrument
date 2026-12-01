@@ -2,7 +2,10 @@ import { useDebouncedValue } from "@/client/hooks/use-debounced-value";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { PageFavicon } from "@/client/components/favicon";
 import { RelativeTime } from "@/client/components/relative-time";
-import { noteTypedPage } from "@/client/hooks/use-browser-history";
+import {
+  noteHttpsByDefault,
+  noteTypedPage,
+} from "@/client/hooks/use-browser-history";
 import {
   type AddressTarget,
   sameAddress,
@@ -866,6 +869,9 @@ function useOmnibarRows({
         run: () => {
           // A page the window knows opens at the address it was at, the
           // one the field finished the words as.
+          if (!known && site.httpsByDefault) {
+            noteHttpsByDefault(site.url);
+          }
           open.openSite(known?.url ?? site.url);
         },
       }

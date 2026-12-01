@@ -256,6 +256,8 @@ const WORDS = [
   "myserver:8080",
   "127.0.0.1:3000",
   "foo.localhost",
+  "go/foo",
+  "nas",
   "node.js",
   "foo.zzzzz",
   "ftp://example.com",
@@ -308,9 +310,9 @@ describe("typed words across the menu, the field and the box", () => {
         field: “Go to localhost:3000” (no site icon); Return: page http://localhost:3000/
         box:   “Go to localhost:3000” (no site icon); Return: page http://localhost:3000/
       myserver:8080
-        menu:  “Go to myserver:8080” (no site icon); Return: page https://myserver:8080/
-        field: “Go to myserver:8080” (no site icon); Return: page https://myserver:8080/
-        box:   “Go to myserver:8080” (no site icon); Return: page https://myserver:8080/
+        menu:  “Go to myserver:8080” (no site icon); Return: page http://myserver:8080/
+        field: “Go to myserver:8080” (no site icon); Return: page http://myserver:8080/
+        box:   “Go to myserver:8080” (no site icon); Return: page http://myserver:8080/
       127.0.0.1:3000
         menu:  “Go to 127.0.0.1:3000” (no site icon); Return: page http://127.0.0.1:3000/
         field: “Go to 127.0.0.1:3000” (no site icon); Return: page http://127.0.0.1:3000/
@@ -319,13 +321,21 @@ describe("typed words across the menu, the field and the box", () => {
         menu:  “Go to foo.localhost” (no site icon); Return: page http://foo.localhost/
         field: “Go to foo.localhost” (no site icon); Return: page http://foo.localhost/
         box:   “Go to foo.localhost” (no site icon); Return: page http://foo.localhost/
+      go/foo
+        menu:  “Go to go/foo” (no site icon); Return: page http://go/foo
+        field: “Go to go/foo” (no site icon); Return: page http://go/foo
+        box:   “Go to go/foo” (no site icon); Return: page http://go/foo
+      nas
+        menu:  “Search the web for “nas”” (no site icon), web search offered; Return: page https://www.google.com/search?q=nas
+        field: “Search the web for “nas”” (no site icon); Return: page https://www.google.com/search?q=nas
+        box:   no row; Return: sends a message
       node.js
-        menu:  “Go to node.js” (no site icon), web search offered; Return: page https://node.js/
-        field: “Go to node.js” (no site icon), web search offered; Return: page https://node.js/
+        menu:  “Go to node.js” (no site icon), web search offered; Return: page http://node.js/
+        field: “Go to node.js” (no site icon), web search offered; Return: page http://node.js/
         box:   no row; Return: sends a message
       foo.zzzzz
-        menu:  “Go to foo.zzzzz” (no site icon), web search offered; Return: page https://foo.zzzzz/
-        field: “Go to foo.zzzzz” (no site icon), web search offered; Return: page https://foo.zzzzz/
+        menu:  “Go to foo.zzzzz” (no site icon), web search offered; Return: page http://foo.zzzzz/
+        field: “Go to foo.zzzzz” (no site icon), web search offered; Return: page http://foo.zzzzz/
         box:   no row; Return: sends a message
       ftp://example.com
         menu:  “Go to ftp://example.com” (no site icon); Return: page ftp://example.com/

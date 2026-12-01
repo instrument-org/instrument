@@ -113,6 +113,7 @@ import {
   interruptibleWait,
   type WaitInterrupt,
 } from "../lib/wait-interrupts";
+import { awakeMs } from "../lib/awake-clock";
 
 /**
  * Long enough that a build, an install or a loop over a few dozen things ends
@@ -492,6 +493,9 @@ const bashCapability = defineCapability({
           settleStepFacts(partId, touched);
         };
         const startedAt = performance.now();
+        // The awake clock reads the wall clock, so the duration the result
+        // reports starts from it.
+        const startedOnClock = Date.now();
         // The chat's own commands are its conversation's: a task of the chat's
         // runs in the same folder with a task's shell.
         const role = sessionRole(chatId, sessionId) ?? "task";
@@ -595,7 +599,7 @@ const bashCapability = defineCapability({
             ...(browserNews.length > 0 ? { browserNews } : {}),
             command: input.command,
             commands: [],
-            durationMs: Math.round(performance.now() - startedAt),
+            durationMs: awakeMs(startedOnClock, Date.now()),
             ...(handOffs.length > 0 ? { handOffs: [...handOffs] } : {}),
             logFilePath: info.logFilePath,
             logOmittedBytes: info.logOmittedBytes,
@@ -668,7 +672,7 @@ const bashCapability = defineCapability({
             );
           }
         }
-        const durationMs = Math.round(performance.now() - startedAt);
+        const durationMs = awakeMs(startedOnClock, Date.now());
         if (outcome !== "still-running") {
           // What its programs left running in their groups is still the agent's.
           rememberForegroundPrograms(sessionId, handle);

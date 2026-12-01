@@ -80,7 +80,7 @@ type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
  * An app's page, which is its front: a box to ask the app something, which
  * turns the tab into the chat, and the chats that named it, with the app
  * itself one labeled button away. Before it is connected, one card with the
- * one control that connects it. Connected, its accounts and a menu for what
+ * one control that connects it, and no box. Connected, its accounts and a menu for what
  * it can do and for taking it away, and before any chat has named it, a few
  * requests to make of it, which a press puts in the box.
  */
@@ -238,7 +238,8 @@ export function AppFront({
           )
         : otherAccounts;
   const isRow = rows.some((each) => each.slug === slug);
-  // Not connected yet: the card that connects it is what the page offers.
+  // Not connected yet: the card that connects it is what the page offers,
+  // with no box to ask it.
   const isSettingUp = !(isConnected || isOnAiSite || isRow || xApp);
   const openHome = () => {
     if (macApp !== undefined) {
@@ -347,7 +348,7 @@ export function AppFront({
           </AccountsCard>
         ) : null}
 
-        {boxTabId === undefined ? null : (
+        {boxTabId === undefined || isSettingUp ? null : (
           <div className="mt-8">
             <AppAskBox
               inputRef={boxRef}

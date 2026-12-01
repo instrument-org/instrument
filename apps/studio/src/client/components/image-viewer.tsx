@@ -54,6 +54,8 @@ const PICTURE_CLASS =
 class DrawnPicture {
   /** Whether the viewer that drew it is still up. */
   isMounted = true;
+  /** What the bar under it said, for a viewer holding it to keep saying. */
+  line: null | string = null;
   private letGo: ReturnType<typeof setTimeout> | undefined;
 
   constructor(readonly src: string) {}
@@ -82,9 +84,11 @@ class DrawnPicture {
 let drawnPicture: DrawnPicture | null = null;
 
 /** The picture a viewer mounting for `src` keeps on screen until its own is decoded. */
-function heldPictureFor(src: string): null | string {
+function heldPictureFor(
+  src: string,
+): null | { line: null | string; src: string } {
   return drawnPicture !== null && drawnPicture.src !== src
-    ? drawnPicture.src
+    ? { line: drawnPicture.line, src: drawnPicture.src }
     : null;
 }
 
@@ -128,6 +132,7 @@ export function ImageViewer({
   // picture it took the place of stays drawn until this one's is decoded,
   // so the step is one frame from picture to picture with no ground between.
   const [held, setHeld] = useState(() => heldPictureFor(src));
+  const [heldLine, setHeldLine] = useState(() => held?.line ?? null);
   const [handoff] = useState(() => drawnPicture);
   useLayoutEffect(() => {
     // Gone before this commit, or its viewer still up after it: not a step
@@ -135,6 +140,7 @@ export function ImageViewer({
     if (handoff !== drawnPicture || handoff?.isMounted) {
       // oxlint-disable-next-line react/set-state-in-effect -- whether the last viewer went in this commit is known only once it is committed, and before the frame is painted
       setHeld(null);
+      setHeldLine(null);
       return;
     }
     handoff?.keep();
@@ -144,6 +150,25 @@ export function ImageViewer({
     setHeld(null);
     drawnPicture = new DrawnPicture(src);
   };
+  // The bar's line appears whole, once the picture and its file have both
+  // been read, rather than a reading at a time. Until then a step keeps the
+  // line of the picture it took the place of, as it keeps the picture.
+  const facts = useImageFileFacts(hostPath === undefined ? undefined : url);
+  const ownLine =
+    isLoaded && facts.settled
+      ? sizeLine({
+          facts: facts.data,
+          filename,
+          // A rendered preview's pixels are the preview's, not the file's.
+          pixels: previewUrl === undefined ? pixels : null,
+        })
+      : null;
+  const line = ownLine ?? heldLine;
+  useLayoutEffect(() => {
+    if (drawnPicture?.src === src) {
+      drawnPicture.line = line;
+    }
+  });
   const zoom = useImagePanzoom({ contentRef, viewportRef });
   // Always on: which of the two gestures a press means is settled by the
   // panzoom hook, which leaves the press alone once the image has nowhere to
@@ -221,22 +246,20 @@ export function ImageViewer({
               alt=""
               className={cn(PICTURE_CLASS, "checkerboard")}
               decoding="sync"
-              src={held}
+              src={held.src}
             />
           </div>
         )}
       </div>
       {/* Laid out from the start, so the picture fits the room it keeps; its
-          readings wait for a picture to read. A file the app cannot preview
+          line waits for a picture to read. A file the app cannot preview
           only reports that once its load has actually failed, and controls
           in the meantime would appear and then vanish as the
           preview-unavailable card replaces the viewer. Remounted per file by
           the host's `key`, so this starts empty again for the next one. */}
       <ImageBar
         {...zoom}
-        file={file}
-        // A rendered preview's pixels are the preview's, not the file's.
-        pixels={previewUrl === undefined ? pixels : null}
+        line={line}
         ready={isLoaded || held !== null}
         viewportRef={viewportRef}
       />
@@ -259,11 +282,10 @@ const SLIDER_STEPS = 1000;
 function ImageBar({
   actualScale,
   actualSize,
-  file: { filename, hostPath, url },
   fit,
   isZoomed,
+  line,
   maxScale,
-  pixels,
   ready,
   scale,
   viewportRef,
@@ -271,29 +293,17 @@ function ImageBar({
   zoomOut,
   zoomTo,
 }: ReturnType<typeof useImagePanzoom> & {
-  file: Partial<Pick<ViewerFile, "hostPath">> &
-    Pick<ViewerFile, "filename" | "url">;
-  pixels: null | { height: number; width: number };
+  /** How large the picture is, or nothing until all of it is known. */
+  line: null | string;
   ready: boolean;
   viewportRef: RefObject<HTMLDivElement | null>;
 }) {
-  const facts = useImageFileFacts(hostPath === undefined ? undefined : url);
   const isFit = !isZoomed;
   // Rounded before it is compared, so a size that reads 100% is checked as it.
   const percent = actualScale ? Math.round((scale / actualScale) * 100) : null;
   const reach = Math.log(maxScale);
   const sliderValue =
     reach > 0 ? Math.round((Math.log(scale) / reach) * SLIDER_STEPS) : 0;
-  const named = formatOfName(filename);
-  const size = [
-    pixels && `${pixels.width} × ${pixels.height}`,
-    facts?.bytes !== undefined && formatByteSize(facts.bytes),
-    // Said only where the bytes and the name disagree; otherwise the name says it.
-    facts?.format !== undefined &&
-      named !== undefined &&
-      facts.format !== named &&
-      `${facts.format} image`,
-  ].filter(Boolean);
   // With the bar holding the keyboard the zoom chords still mean this picture.
   // Its arrows are the slider's, so Quick Look does not take them for walking
   // the folder.
@@ -318,7 +328,7 @@ function ImageBar({
       ref={answerChords}
     >
       <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">
-        {ready ? size.join(" · ") : null}
+        {line}
       </span>
       {ready && (
         <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -523,6 +533,35 @@ function ZoomMenu({
   );
 }
 
+/** The bar's line: the picture's pixels, its file's bytes, and a format its name hides. */
+function sizeLine({
+  facts,
+  filename,
+  pixels,
+}: {
+  facts: ImageFileFacts | null | undefined;
+  filename: string;
+  pixels: null | { height: number; width: number };
+}): string {
+  const named = formatOfName(filename);
+  return [
+    pixels && `${pixels.width} × ${pixels.height}`,
+    facts?.bytes !== undefined && formatByteSize(facts.bytes),
+    // Said only where the bytes and the name disagree; otherwise the name says it.
+    facts?.format !== undefined &&
+      named !== undefined &&
+      facts.format !== named &&
+      `${facts.format} image`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+type ImageFileFacts = {
+  bytes: number | undefined;
+  format: ReturnType<typeof formatOfBytes>;
+};
+
 /**
  * The file's size in bytes and the format its first bytes name, from one
  * read of its opening bytes: the file channel answers a range with the whole
@@ -560,11 +599,12 @@ function useImageFileFacts(url: string | undefined) {
             return {
               bytes,
               format: head === undefined ? undefined : formatOfBytes(head),
-            };
+            } satisfies ImageFileFacts;
           },
     queryKey: ["image-file-facts", url],
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,
   });
-  return query.data ?? undefined;
+  // Settled once answered or failed, and at once when there is nothing to ask.
+  return { data: query.data, settled: url === undefined || !query.isPending };
 }

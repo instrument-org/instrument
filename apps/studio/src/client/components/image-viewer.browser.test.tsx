@@ -12,10 +12,12 @@ const LARGE = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w
 
 function Viewer({
   height = 300,
+  hostPath,
   url = LARGE,
   width = 400,
 }: {
   height?: number;
+  hostPath?: string;
   url?: string;
   width?: number;
 }) {
@@ -23,7 +25,11 @@ function Viewer({
     <div>
       <div data-testid="pane" style={{ height, width }}>
         <ImageViewer
-          file={{ filename: "large.svg", url }}
+          file={{
+            filename: "large.svg",
+            url,
+            ...(hostPath ? { hostPath } : {}),
+          }}
           onError={() => {
             throw new Error("the image should load");
           }}
@@ -78,6 +84,62 @@ describe("ImageViewer", () => {
     }
     // How far in a picture at Fit is, rather than the word.
     await expect.element(trigger).toMatchTextContent(/^\d+%$/);
+  });
+
+  it("shows the size line whole, keeping the last picture's while stepping", async () => {
+    const svg = (width: number) =>
+      `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="10"/>`)}`;
+    const first = svg(20);
+    const second = svg(30);
+    // The file's bytes come a little after its picture, as the file channel's can.
+    const realFetch = globalThis.fetch;
+    const spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input, init) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url !== first && url !== second) {
+          return realFetch(input, init);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        return new Response(new Uint8Array(16), {
+          headers: {
+            "Content-Range": `bytes 0-15/${url === first ? 1000 : 2000}`,
+          },
+          status: 206,
+        });
+      });
+    try {
+      const screen = await renderInBrowser(
+        <Viewer hostPath="/a.svg" key={first} url={first} />,
+      );
+      const line = () =>
+        screen.getByTestId("pane").element().querySelector("span.tabular-nums");
+      await vi.waitFor(() => {
+        expect(line()?.textContent).toMatch(/^20 × 10 · /);
+      });
+      const seen: string[] = [];
+      const observer = new MutationObserver(() => {
+        seen.push(line()?.textContent ?? "");
+      });
+      // The step remounts the pane, so the watch is on what holds it.
+      observer.observe(document.body, {
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+      await screen.rerender(
+        <Viewer hostPath="/b.svg" key={second} url={second} />,
+      );
+      await vi.waitFor(() => {
+        expect(line()?.textContent).toMatch(/^30 × 10 · /);
+      });
+      observer.disconnect();
+      for (const text of seen) {
+        expect(text).toMatch(/^(20|30) × 10 · \S/);
+      }
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("offers Actual Size again when the file comes back larger", async () => {

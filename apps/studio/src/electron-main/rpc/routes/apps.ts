@@ -69,6 +69,7 @@ import {
   askMacosForBundledApp,
   bundledMacApp,
   readConnection,
+  recordSiteSeen,
   type AppSlug,
   type AppTestReport,
   requireAppKeys,
@@ -1286,11 +1287,13 @@ const startWebSignIn = base
   });
 
 /**
- * "Done signing in" on a web app's card or page: the user's word is the whole
- * of the connection, since nothing here can see a session in the browser.
- * Pinned to the manifest as it stands, so a site the agent moves the app to
- * later asks again; the chat is woken the way a finished sign-in wakes it,
- * with the other sites the sign-in left cookies on.
+ * "Done signing in" on an app's site: the user's word is all there is, since
+ * nothing here can see a session in the browser. For a web app it is the
+ * whole of the connection, pinned to the manifest as it stands, so a site the
+ * agent moves the app to later asks again; the chat is woken the way a
+ * finished sign-in wakes it, with the other sites the sign-in left cookies
+ * on. For an app that connects directly it is only its site, seen signed in
+ * by the person on this computer, and its connection stays as it is.
  */
 const markWebSignedIn = base
   .input(AnsweredOnCardSchema)
@@ -1299,14 +1302,18 @@ const markWebSignedIn = base
     if (loaded.isErr()) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
+    const { manifest, manifestHash } = loaded.value;
+    if (manifest.type !== "web") {
+      await recordSiteSeen(input.slug, {
+        by: "person",
+        manifest,
+        manifestHash,
+        state: "signed-in",
+      });
+      return;
+    }
     if (input.chatId !== undefined) {
       await waitInChat(input.slug, input.chatId);
-    }
-    const { manifest } = loaded.value;
-    if (manifest.type !== "web") {
-      throw errors.NOT_FOUND({
-        message: `${input.slug} is not a web app.`,
-      });
     }
     // The directory's addresses too, for an app set up before it named a
     // sign-in page.

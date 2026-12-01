@@ -184,6 +184,64 @@ describe("the bar over a sign-in page", () => {
   });
 });
 
+describe("the bar over the site of an app that connects directly", () => {
+  /** Notes connected through its server, its site seen signed in at `siteAt`, if ever. */
+  function server(siteAt?: number) {
+    return {
+      apps: [
+        {
+          connection: {
+            status: "connected",
+            updatedAt: 1,
+            ...(siteAt === undefined
+              ? {}
+              : { site: { at: siteAt, by: "person", state: "signed-in" } }),
+          },
+          home: "https://notes.example.com",
+          name: "Notes",
+          slug: "notes",
+          status: "connected",
+          type: "mcp",
+        },
+      ],
+    };
+  }
+
+  it("waits on the site while the server is connected, and Done answers with no cookies read", async () => {
+    mocks.apps.mockResolvedValue(server());
+    renderBars();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+    await waitFor(() => {
+      expect(mocks.markWebSignedIn.mock.calls[0]?.[0]).toEqual({
+        chatId: "chat-1",
+        slug: "notes",
+      });
+    });
+    expect(mocks.startWebSignIn).not.toHaveBeenCalled();
+  });
+
+  it("stays for a site seen signed in before it opened", async () => {
+    mocks.apps.mockResolvedValue(server(1));
+    renderBars();
+
+    expect(await screen.findByRole("button", { name: "Done" })).toBeTruthy();
+  });
+
+  it("says it is signed in once the site is seen signed in, then goes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mocks.apps.mockResolvedValue(server(2));
+    const { store } = renderBars();
+
+    expect(await screen.findByText("Signed in to Notes.")).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(marked(store)).toEqual([]);
+    vi.useRealTimers();
+  });
+});
+
 describe("opening a site's sign-in", () => {
   const openPage = vi.fn<WindowContextValue["openPage"]>(() => "tab-new");
   const showTab = vi.fn<NonNullable<WindowContextValue["showTab"]>>(() => true);
@@ -328,5 +386,27 @@ describe("opening a site's sign-in", () => {
         tab: "tab-new",
       });
     });
+  });
+
+  it("opens the home of an app that connects directly, with no cookies read", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          connection: { status: "connected", updatedAt: 1 },
+          home: "https://notes.example.com",
+          name: "Notes",
+          slug: "notes",
+          status: "connected",
+          type: "mcp",
+        },
+      ],
+    });
+    renderWithProviders(<Window url="https://elsewhere.example.org" />);
+
+    await waitFor(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      expect(openPage).toHaveBeenCalledWith("https://notes.example.com");
+    });
+    expect(mocks.startWebSignIn).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,7 @@
 import { Button } from "@/client/components/ui/button";
 import { InstrumentGlyph } from "@/client/components/wordmark";
 import { toast } from "@/client/lib/toast";
-import { rpcClient } from "@/client/rpc/client";
+import { type RPCOutput, rpcClient } from "@/client/rpc/client";
 import {
   type ChatId,
   onSameSite,
@@ -40,6 +40,8 @@ export function useSiteSignIns(): ReadonlyMap<string, SiteSignIn> {
   );
 }
 
+type App = RPCOutput["apps"]["list"]["apps"][number];
+
 function useApp(slug: string | undefined) {
   const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
   return slug === undefined
@@ -47,7 +49,20 @@ function useApp(slug: string | undefined) {
     : apps.data?.apps.find((app) => app.slug === slug);
 }
 
-/** Says a web app's sign-in on its site is done, on behalf of the chat that asked. */
+/**
+ * Whether a sign-in on an app's site, opened when its connection record was
+ * written at `from`, has ended signed in: a web app connected, or any other
+ * app's site seen signed in since, whatever its direct connection.
+ */
+function signedInOnSite(app: App, from: number | undefined): boolean {
+  if (app.type === "web") {
+    return app.status === "connected";
+  }
+  const site = app.connection?.site;
+  return site?.state === "signed-in" && site.at > (from ?? 0);
+}
+
+/** Says an app's sign-in on its site is done, on behalf of the chat that asked. */
 function useMarkSignedIn(name: string) {
   return useMutation(
     rpcClient.apps.markWebSignedIn.mutationOptions({
@@ -59,9 +74,11 @@ function useMarkSignedIn(name: string) {
 }
 
 /**
- * A web app's sign-in on its own site, for whatever offers it: the card in a
- * chat, the app's page, and the bar over the site. One page per app: opening
- * it again shows the tab it is in, or opens it anew once that tab is closed.
+ * An app's sign-in on its own site, for whatever offers it: the card in a
+ * chat, the app's page, and the bar over the site. A web app signs in on its
+ * sign-in page, an app that connects directly on its home. One page per app:
+ * opening it again shows the tab it is in, or opens it anew once that tab is
+ * closed.
  * A tab of the group on screen already on the site, such as one the agent
  * opened to look, is where it opens first.
  */
@@ -80,12 +97,14 @@ export function useSiteSignIn({
   const mark = useMarkSignedIn(name);
   const start = useMutation(rpcClient.apps.startWebSignIn.mutationOptions());
   const started = useSiteSignIns().get(slug);
-  const signInPage = app?.type === "web" ? app.signIn : undefined;
+  const signInPage = app?.type === "web" ? app.signIn : app?.home;
+  const readsCookies = app?.type === "web";
 
   /**
    * Notes the tab the app's site opened in, from which the bar and the
-   * row's Done follow, and has main read the browser's cookies as the
-   * sign-in starts. `loadsSignIn` when the tab is loading the sign-in page.
+   * row's Done follow, and for a web app has main read the browser's
+   * cookies as the sign-in starts. `loadsSignIn` when the tab is loading the
+   * sign-in page.
    */
   const opened = (tab: string | undefined, loadsSignIn = false) => {
     if (tab === undefined) {
@@ -97,7 +116,9 @@ export function useSiteSignIn({
       ...(from === undefined ? {} : { from }),
       slug,
     });
-    start.mutate({ loadsSignIn, slug, tab });
+    if (readsCookies) {
+      start.mutate({ loadsSignIn, slug, tab });
+    }
   };
   return {
     canOpen: Boolean(appWindow?.browser) && signInPage !== undefined,
@@ -114,7 +135,9 @@ export function useSiteSignIn({
       if (started !== undefined && appWindow?.showTab?.(started.tab)) {
         // The tab's mark outlives a relaunch and main's cookies read as the
         // sign-in started do not: main reads them now if it has none.
-        start.mutate({ loadsSignIn: false, slug, tab: started.tab });
+        if (readsCookies) {
+          start.mutate({ loadsSignIn: false, slug, tab: started.tab });
+        }
         return;
       }
       if (signInPage === undefined) {
@@ -158,9 +181,9 @@ function openedAtOf(tab: WindowTab): number {
 }
 
 /**
- * Lets go of each site sign-in as it ends: a moment after its app connects,
- * so the bar over the site can say so, and at once when its app is skipped
- * or removed. The site's tab is an ordinary tab from then on.
+ * Lets go of each site sign-in as it ends: a moment after it ends signed in
+ * (`signedInOnSite`), so the bar over the site can say so, and at once when
+ * its app is skipped or removed. The site's tab is an ordinary tab from then on.
  */
 export function useSiteSignInsEnd() {
   const signIns = useSiteSignIns();
@@ -190,8 +213,12 @@ export function useSiteSignInsEnd() {
         .map(([slug]) => slug)
         .join("\n")
     : "";
-  const connected = [...signIns.keys()]
-    .filter((slug) => appOf(slug)?.status === "connected")
+  const connected = [...signIns]
+    .filter(([slug, { from }]) => {
+      const app = appOf(slug);
+      return app !== undefined && signedInOnSite(app, from);
+    })
+    .map(([slug]) => slug)
     .join("\n");
   useEffect(() => {
     if (over !== "") {
@@ -213,7 +240,7 @@ export function useSiteSignInsEnd() {
 
 /**
  * The bar over a site the window opened for a sign-in: what to do there and
- * Done, then a word that the app connected. Only over the tab the sign-in
+ * Done, then a word that it is signed in. Only over the tab the sign-in
  * opened, and only while it waits, so the same site in any other tab, or
  * after the sign-in was skipped, has none. Done answers here and opens
  * nothing. It grows in and folds away with the bookmarks bar's motion
@@ -228,19 +255,19 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
   const { mutate: start } = useMutation(
     rpcClient.apps.startWebSignIn.mutationOptions(),
   );
-  const isWaiting = app !== undefined && app.status !== "connected";
+  const isSignedIn = app !== undefined && signedInOnSite(app, started?.from);
+  const readsCookies = app?.type === "web" && !isSignedIn;
   const isReduced = useReducedMotion() === true;
   // The tab's mark outlives a relaunch and main's cookies read as the
-  // sign-in started do not, so a sign-in shown here has main read them now
-  // if it has none, and Done finds the cookies set from then on.
+  // sign-in started do not, so a web app's sign-in shown here has main read
+  // them now if it has none, and Done finds the cookies set from then on.
   useEffect(() => {
-    if (slug !== undefined && isWaiting) {
+    if (slug !== undefined && readsCookies) {
       start({ loadsSignIn: false, slug, tab: tabId });
     }
-  }, [isWaiting, slug, start, tabId]);
+  }, [readsCookies, slug, start, tabId]);
   const bar =
-    slug === undefined || app === undefined ? null : app.status ===
-      "connected" ? (
+    slug === undefined || app === undefined ? null : isSignedIn ? (
       <div
         className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-brand-50 px-3 text-sm dark:bg-brand-500/15"
         role="status"
@@ -249,7 +276,11 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
           className="size-4 shrink-0 text-brand-600 dark:text-brand-400"
           weight="bold"
         />
-        <span className="min-w-0 flex-1 truncate">{name} is connected.</span>
+        <span className="min-w-0 flex-1 truncate">
+          {app.type === "web"
+            ? `${name} is connected.`
+            : `Signed in to ${name}.`}
+        </span>
       </div>
     ) : (
       <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-brand-50 px-3 text-sm dark:bg-brand-500/15">

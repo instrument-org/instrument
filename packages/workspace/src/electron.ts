@@ -67,6 +67,7 @@ export {
   nameAppAccount,
   readConnection,
   recordConnection,
+  recordSiteSeen,
   type SignInEnd,
   type SignInOpensIn,
 } from "./lib/apps/connection";

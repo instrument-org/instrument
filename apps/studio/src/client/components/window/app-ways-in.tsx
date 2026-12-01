@@ -1,8 +1,6 @@
-import { Button } from "@/client/components/ui/button";
 import { AppUpdateControls } from "@/client/components/window/app-update";
 import { waitingLine } from "@/client/components/window/apps-home";
 import { ConnectControls } from "@/client/components/window/connect-controls";
-import { useWindow } from "@/client/components/window/context";
 import { SignInWaitingLine } from "@/client/components/window/sign-in-button";
 import { formatRelativeTime } from "@/client/lib/relative-time";
 import { cn, osConventions } from "@/client/lib/utils";
@@ -165,7 +163,6 @@ function Website({
   name: string;
   waitingIn: "app" | "external" | undefined;
 }) {
-  const { openPage } = useWindow();
   const { thisComputer } = osConventions();
   const site = app.connection?.site;
   const when = site ? formatRelativeTime(new Date(site.at), Date.now()) : "";
@@ -210,21 +207,16 @@ function Website({
       />
     );
   }
-  const home = siteSignInHome(app);
   return (
     <WayRow
       end={
-        home === undefined ? undefined : (
-          <Button
-            className="text-foreground"
-            onClick={() => {
-              openPage(home);
-            }}
-            size="sm"
-            variant="outline"
-          >
-            Sign in
-          </Button>
+        siteSignInHome(app) === undefined ? undefined : (
+          <ConnectControls
+            kind="web"
+            name={name}
+            primary={false}
+            slug={app.slug}
+          />
         )
       }
       icon={GlobeIcon}

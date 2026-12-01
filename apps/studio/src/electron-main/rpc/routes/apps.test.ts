@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   pending: new Map<string, string>(),
   updates: new Set<string>(),
   recordConnection: vi.fn(),
+  recordSiteSeen: vi.fn(),
   requireAppKeys: vi.fn(() => Promise.resolve([])),
   runAppTest: vi.fn(),
   startSignInCookies: vi.fn(),
@@ -81,6 +82,7 @@ vi.mock(
     isPendingAppUpdate: (state: string) => mocks.updates.has(state),
     pendingMcpOAuthSlug: (state: string) => mocks.pending.get(state),
     recordConnection: mocks.recordConnection,
+    recordSiteSeen: mocks.recordSiteSeen,
     requireAppKeys: mocks.requireAppKeys,
     runAppTest: mocks.runAppTest,
     withAppMcpClient: mocks.withAppMcpClient,
@@ -496,17 +498,29 @@ describe("markWebSignedIn", () => {
     );
   });
 
-  it("refuses an app that is not a web app", async () => {
-    await writeApp("Keyed", "keyed", {
-      auth: { kind: "bearer" },
-      url: "https://api.example.com/v1",
-      test: { path: "/me" },
-      type: "api",
+  it("records only the site of an app that connects directly, signed in by the person", async () => {
+    await writeApp("Slack", "slack", {
+      auth: { kind: "oauth" },
+      type: "mcp",
+      url: "https://mcp.slack.com/mcp",
     });
 
-    await expect(
-      call(apps.markWebSignedIn, { slug: "keyed" }, options),
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await call(apps.markWebSignedIn, { slug: "slack" }, options);
+
+    expect(mocks.recordSiteSeen).toHaveBeenCalledWith("slack", {
+      by: "person",
+      manifest: expect.objectContaining({ type: "mcp" }),
+      manifestHash: "hash-of-slack",
+      state: "signed-in",
+    });
     expect(mocks.recordConnection).not.toHaveBeenCalled();
+    expect(mocks.finishSignInCookies).not.toHaveBeenCalled();
+  });
+
+  it("refuses an app that is not here", async () => {
+    await expect(
+      call(apps.markWebSignedIn, { slug: "gone" }, options),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(mocks.recordSiteSeen).not.toHaveBeenCalled();
   });
 });

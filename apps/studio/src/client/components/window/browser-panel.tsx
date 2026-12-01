@@ -214,6 +214,9 @@ export function BrowserPanel({
   // The zoom is the agent's: an agent's page zoomed out to lay out at a
   // width its side is too narrow for, until the person zooms it themselves.
   const [agentZoomed, setAgentZoomed] = useState(false);
+  // The page zooms itself (Chromium's PDF viewer, fitting the document), so
+  // its zoom is no page zoom; true until main says, so it never flashes.
+  const [zoomsItself, setZoomsItself] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
   // null = the panel's natural size ("Actual size"). Applied via CDP device
@@ -481,6 +484,11 @@ export function BrowserPanel({
       const agentZoom = agentZoomOf(targetId);
       setZoomFactor(agentZoom ?? guest.zoom());
       setAgentZoomed(agentZoom !== undefined);
+      void safe(rpcClient.browser.zoomsItself.call({ targetId })).then(
+        ({ data }) => {
+          setZoomsItself(data ?? false);
+        },
+      );
     };
     readZoom();
     const stops = [
@@ -741,11 +749,12 @@ export function BrowserPanel({
           </>
         );
         // The zoom, said in the address field only while the page is not at
-        // its own size, the one setting people forget they changed. A press
+        // its own size, the one setting people forget they changed, and not
+        // for a page that zooms itself, as Chrome shows none for a PDF. A press
         // on it is the zoom's stepper, the same one the menu holds.
         // A zoom the agent's side set wears the agent's color and says why on
         // hover, so it reads apart from one the person set and forgot.
-        const isZoomed = Math.abs(zoomFactor - 1) > 0.001;
+        const isZoomed = Math.abs(zoomFactor - 1) > 0.001 && !zoomsItself;
         const agentZoomText =
           zoomFactor < 1
             ? "Instrument zoomed out to work faster on the desktop site."

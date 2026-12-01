@@ -318,6 +318,9 @@ export interface BrowserViewManager {
   // person's own tabs on the same site. One call, so the zoom is never set
   // while the guest still shares its site's.
   zoomGuestAlone: (targetId: BrowserTargetId, factor: number) => void;
+  // Whether a guest's page zooms itself (Chromium's PDF viewer, in `manual`
+  // zoom mode), whose zoom is the viewer's own fit rather than a page zoom.
+  zoomsItself: (targetId: BrowserTargetId) => boolean;
   // Zoom a guest for the person, which zooms every page of its site, as a
   // browser does, and is remembered for the site (`site-zoom.ts`).
   zoomGuest: (targetId: BrowserTargetId, factor: number) => void;
@@ -2317,6 +2320,12 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       zoomPageForPerson(guest, factor);
       tellZoomMoved(targetId);
+    },
+    zoomsItself: (targetId) => {
+      const guest = entries.get(targetId)?.webContents;
+      return (
+        !!guest && !guest.isDestroyed() && guest.getZoomMode() === "manual"
+      );
     },
     zoomGuestAlone: (targetId, factor) => {
       const guest = entries.get(targetId)?.webContents;

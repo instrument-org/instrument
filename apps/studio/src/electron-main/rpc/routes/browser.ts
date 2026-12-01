@@ -398,6 +398,12 @@ const zoomGuestAlone = base
     }
   });
 
+// Whether a guest's page zooms itself, as Chromium's PDF viewer does, so its
+// zoom is no page zoom for the address field to show.
+const zoomsItself = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) => getBrowserViewManager().zoomsItself(input.targetId));
+
 // A guest zoomed by the person, whose zoom is its site's.
 const zoomGuest = base
   .input(
@@ -1097,6 +1103,7 @@ export const browser = {
   syncGuestShown,
   zoomGuest,
   zoomGuestAlone,
+  zoomsItself,
   keepHistory,
   syncGuestSurface,
   returnsKeyboard,

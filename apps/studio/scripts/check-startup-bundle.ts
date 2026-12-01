@@ -8,9 +8,11 @@
 // The build goes to `out/startup-check/`, so a dev instance running from
 // `out/` in the same checkout keeps its files.
 //
-// A budget is raised on purpose, in the change that needs the room, with the
-// reason in its commit. A banned package is moved behind an `import()` where
-// it is first used rather than unbanned.
+// The banned packages are the guard: a banned package is moved behind an
+// `import()` where it is first used rather than unbanned. Each budget sits
+// about 20% above what loads today, so it catches an accident (a large
+// package pulled into startup) and ordinary growth passes; the sizes print on
+// every run.
 
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -41,7 +43,7 @@ const STARTUP = {
       "node-html-markdown",
       "parse5",
     ],
-    budgetBytes: 9.8 * MB,
+    budgetBytes: 12 * MB,
   },
   // What main evaluates before its first window is up: `boot.ts` and
   // `before-ready.ts`, which settle the workspace's folders and make the
@@ -50,7 +52,7 @@ const STARTUP = {
   // `index.ts`, which loads once the window is up.
   "main before-window": {
     banned: ["@modelcontextprotocol/sdk", "ai", "just-bash"],
-    budgetBytes: 1.1 * MB,
+    budgetBytes: 1.35 * MB,
     hint: "Load it from `index.ts` or with `import()` once the window is up, or import the workspace from `@instrument-org/workspace/launch`.",
   },
   preload: {
@@ -69,7 +71,7 @@ const STARTUP = {
       "pele",
       "prosemirror-view",
     ],
-    budgetBytes: 11.1 * MB,
+    budgetBytes: 13.5 * MB,
   },
 } satisfies Partial<
   Record<

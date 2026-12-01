@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-01T18:48:07.598Z",
-  "entriesHash": "d32052424c61e8af",
+  "revision": "2026-12-01T21:47:10.073Z",
+  "entriesHash": "4ba4845f2f8354b9",
   "entries": [
     {
       "slug": "17track",
@@ -5453,7 +5453,8 @@
       "rank": 5,
       "signIn": "https://accounts.google.com/ServiceLogin?continue=https://gemini.google.com/app",
       "addAccount": "https://accounts.google.com/AddSession?continue=https://gemini.google.com/app",
-      "accountHome": "https://gemini.google.com/app?authuser={account}"
+      "accountHome": "https://gemini.google.com/app?authuser={account}",
+      "accountHomeTakes": "email"
     },
     {
       "slug": "github",
@@ -5641,7 +5642,8 @@
       "rank": 2,
       "signIn": "https://accounts.google.com/ServiceLogin?service=mail&continue=https://mail.google.com/mail/",
       "addAccount": "https://accounts.google.com/AddSession?service=mail&continue=https://mail.google.com/mail/",
-      "accountHome": "https://mail.google.com/mail/?authuser={account}"
+      "accountHome": "https://mail.google.com/mail/?authuser={account}",
+      "accountHomeTakes": "email"
     },
     {
       "slug": "gmc",
@@ -5752,7 +5754,8 @@
       "rank": 3,
       "signIn": "https://accounts.google.com/ServiceLogin?service=cl&continue=https://calendar.google.com/calendar/",
       "addAccount": "https://accounts.google.com/AddSession?service=cl&continue=https://calendar.google.com/calendar/",
-      "accountHome": "https://calendar.google.com/calendar/?authuser={account}"
+      "accountHome": "https://calendar.google.com/calendar/?authuser={account}",
+      "accountHomeTakes": "email"
     },
     {
       "slug": "google-docs",
@@ -5803,7 +5806,8 @@
       "rank": 18,
       "signIn": "https://accounts.google.com/ServiceLogin?service=wise&continue=https://docs.google.com/document/",
       "addAccount": "https://accounts.google.com/AddSession?service=wise&continue=https://docs.google.com/document/",
-      "accountHome": "https://docs.google.com/document/?authuser={account}"
+      "accountHome": "https://docs.google.com/document/?authuser={account}",
+      "accountHomeTakes": "email"
     },
     {
       "slug": "google-drive",
@@ -5854,7 +5858,8 @@
       "rank": 1,
       "signIn": "https://accounts.google.com/ServiceLogin?service=wise&continue=https://drive.google.com/drive/",
       "addAccount": "https://accounts.google.com/AddSession?service=wise&continue=https://drive.google.com/drive/",
-      "accountHome": "https://drive.google.com/drive/?authuser={account}"
+      "accountHome": "https://drive.google.com/drive/?authuser={account}",
+      "accountHomeTakes": "email"
     },
     {
       "slug": "google-photos",
@@ -5924,7 +5929,8 @@
       "rank": 1,
       "signIn": "https://accounts.google.com/ServiceLogin?service=wise&continue=https://docs.google.com/spreadsheets/",
       "addAccount": "https://accounts.google.com/AddSession?service=wise&continue=https://docs.google.com/spreadsheets/",
-      "accountHome": "https://docs.google.com/spreadsheets/?authuser={account}"
+      "accountHome": "https://docs.google.com/spreadsheets/?authuser={account}",
+      "accountHomeTakes": "email"
     },
     {
       "slug": "google-slides",
@@ -5974,7 +5980,8 @@
       "rank": 19,
       "signIn": "https://accounts.google.com/ServiceLogin?service=wise&continue=https://docs.google.com/presentation/",
       "addAccount": "https://accounts.google.com/AddSession?service=wise&continue=https://docs.google.com/presentation/",
-      "accountHome": "https://docs.google.com/presentation/?authuser={account}"
+      "accountHome": "https://docs.google.com/presentation/?authuser={account}",
+      "accountHomeTakes": "email"
     },
     {
       "slug": "grafana",

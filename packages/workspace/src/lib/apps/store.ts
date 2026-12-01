@@ -521,10 +521,13 @@ export async function setAppAccount(
   if (account === undefined) {
     return writeManifest(slug, AppManifestSchema.parse(rest));
   }
-  const accountHome =
-    current.type === "web"
-      ? catalogEntryForApp(slug, current)?.accountHome
-      : undefined;
+  const entry =
+    current.type === "web" ? catalogEntryForApp(slug, current) : undefined;
+  const refused = accountNameRefusal(entry, account);
+  if (refused !== undefined) {
+    throw new AccountNameRefused(refused);
+  }
+  const accountHome = entry?.accountHome;
   return writeManifest(
     slug,
     AppManifestSchema.parse({
@@ -535,6 +538,29 @@ export async function setAppAccount(
         : {}),
     }),
   );
+}
+
+/** A name `setAppAccount` turns down, with the words saying why. */
+export class AccountNameRefused extends Error {}
+
+/**
+ * Why a name can't be an account's where the directory's address for one
+ * account takes only a certain kind of name, or nothing where it can.
+ */
+function accountNameRefusal(
+  entry:
+    | { accountHome?: string; accountHomeTakes?: "email"; name: string }
+    | undefined,
+  account: string,
+): string | undefined {
+  if (
+    entry?.accountHome === undefined ||
+    entry.accountHomeTakes !== "email" ||
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account)
+  ) {
+    return undefined;
+  }
+  return `“${account}” isn’t an email address. ${entry.name} opens an account by its full email, such as name@example.com.`;
 }
 
 /**

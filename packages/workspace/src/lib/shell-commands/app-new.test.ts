@@ -1007,6 +1007,23 @@ describe("app account", () => {
     ).toBeUndefined();
   });
 
+  it("refuses naming a Gmail app's account by anything but its full email", async () => {
+    await app(
+      "new",
+      "gmail-work",
+      "--name",
+      "Gmail",
+      "--web",
+      "https://mail.google.com/mail/u/1/",
+    );
+
+    const named = await app("account", "gmail-work", "name");
+
+    expect(named.exitCode).not.toBe(0);
+    expect(named.stderr).toContain("“name” isn’t an email address.");
+    expect((await appOf("gmail-work")).manifest.account).toBeUndefined();
+  });
+
   it("moves a connected Gmail app to the account's address and keeps it connected", async () => {
     await app(
       "new",

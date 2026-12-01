@@ -384,6 +384,19 @@ describe("setAppAccount", () => {
     `);
   });
 
+  it("refuses a short name where the account's address takes an email, and keeps the app as it was", async () => {
+    await gmailApp();
+    await setAppAccount(gmail, "name@example.com");
+
+    await expect(setAppAccount(gmail, "name")).rejects.toThrow(
+      "“name” isn’t an email address. Gmail opens an account by its full email, such as name@example.com.",
+    );
+    expect((await loadApp(gmail))._unsafeUnwrap().manifest).toMatchObject({
+      account: "name@example.com",
+      url: "https://mail.google.com/mail/?authuser=name%40example.com",
+    });
+  });
+
   it("keeps the address of a web app the directory has no account address for", async () => {
     await seedApp("inbox", {
       name: "Inbox",

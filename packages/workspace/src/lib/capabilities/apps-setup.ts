@@ -40,6 +40,7 @@ import {
 import { appKeySlots } from "../apps/keys";
 import { credentialOrigin } from "../apps/origin-bound";
 import {
+  AccountNameRefused,
   guidePlaceholdersLeft,
   guideSkeleton,
   listApps,
@@ -368,7 +369,13 @@ async function runAccount(
         : `${app.slug} names no account yet. Name it with \`${APP_COMMAND.name} account ${app.slug} '<account>'\` once you have seen which one it is.\n`,
     );
   }
-  const manifest = await nameAppAccount(app.slug, named);
+  const manifest = await nameAppAccount(app.slug, named).catch(
+    (error: unknown) => {
+      throw error instanceof AccountNameRefused
+        ? new CapabilityFailure(error.message, "refused")
+        : error;
+    },
+  );
   await appChanged(app.slug);
   const moved =
     manifest.type === "web" &&

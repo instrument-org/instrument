@@ -33,6 +33,7 @@ import {
   appKeySlots,
   credentialOrigin,
   appSiteFor,
+  AccountNameRefused,
   AppSlugSchema,
   appUpdate,
   appUpdateEnded,
@@ -1387,7 +1388,11 @@ const setAccount = base
     await nameAppAccount(
       input.slug,
       input.account === "" ? undefined : input.account,
-    );
+    ).catch((error: unknown) => {
+      throw error instanceof AccountNameRefused
+        ? new ORPCError("BAD_REQUEST", { message: error.message })
+        : error;
+    });
     await appChanged(input.slug);
   });
 

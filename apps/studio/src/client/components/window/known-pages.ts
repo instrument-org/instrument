@@ -7,7 +7,11 @@ import {
 import { useAtomValue } from "jotai";
 import { unique } from "radashi";
 
-import { type OfferedPage } from "./omnibar-match";
+import {
+  byCompletionRank,
+  type CompletablePage,
+  type OfferedPage,
+} from "./omnibar-match";
 
 /**
  * The pages the command menu and a new tab's box offer to open: the
@@ -44,15 +48,15 @@ export function useKnownPages({ enabled }: { enabled: boolean }) {
 }
 
 /**
- * The web pages the address field and a new tab's box know, bookmarks ahead
- * of history: `completable` is what they finish words to, whose history is
- * the pages the person goes back to (Chromium's significant ones), and
- * `offered` what they list, whose history is every page visited, newest
- * first. The app's own places kept as bookmarks are no web pages. Read only
+ * The web pages the address field and a new tab's box know: `completable`
+ * is what they finish words to, the bookmarks and the pages the person goes
+ * back to (Chromium's significant ones), ranked as Chrome's inline
+ * completion is (`byCompletionRank`), and `offered` what they list,
+ * bookmarks ahead of every page visited, newest first. The app's own places kept as bookmarks are no web pages. Read only
  * while `enabled`.
  */
 export function useFieldPages({ enabled }: { enabled: boolean }): {
-  completable: OfferedPage[];
+  completable: (CompletablePage & OfferedPage)[];
   offered: OfferedPage[];
 } {
   const { bookmarkPages, recentPages } = useKnownPages({ enabled });
@@ -62,9 +66,26 @@ export function useFieldPages({ enabled }: { enabled: boolean }): {
   );
   return {
     completable: unique(
-      [...bookmarked, ...significant],
+      [
+        ...significant,
+        // A bookmark not among them counts no visits.
+        ...bookmarked.map((page) => ({
+          ...page,
+          typedCount: 0,
+          visitCount: 0,
+        })),
+      ],
       (page) => page.url,
-    ).map(({ favicon, title, url }) => ({ favicon, title, url })),
+    )
+      .map(({ at, favicon, title, typedCount, url, visitCount }) => ({
+        at,
+        favicon,
+        title,
+        typedCount,
+        url,
+        visitCount,
+      }))
+      .sort(byCompletionRank),
     offered: [...bookmarked, ...recentPages],
   };
 }

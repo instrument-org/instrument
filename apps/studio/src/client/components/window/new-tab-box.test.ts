@@ -112,6 +112,12 @@ describe("the rest of a site's address a new tab's box writes in", () => {
     ["a site typed with www.", "www.exa", "mples.org", "https://examples.org/"],
     ["a site on http", "wik", "i.acme.test", "http://wiki.acme.test/"],
     ["words in another case", "GIT", "hub.com", "https://github.com/"],
+    [
+      "a site typed with its scheme",
+      "https://gi",
+      "thub.com",
+      "https://github.com/",
+    ],
   ])("finishes %s: %j", (_what, words, rest, url) => {
     expect(siteToComplete(words, pages)).toEqual({ rest, url });
   });

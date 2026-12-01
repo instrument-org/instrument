@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addressCompletion,
   bareAddress,
+  byCompletionRank,
   isSearchWords,
   hostPathOf,
   matchEntries,
@@ -39,8 +40,74 @@ describe("addressCompletion", () => {
     ["nothing", ""],
     ["git hub", ""],
     ["", ""],
+    ["https://gi", "thub.com"],
+    ["HTTPS://www.gi", "thub.com"],
+    ["https://", ""],
+    ["http://gi", ""],
   ])("%j finishes with %j", (typed, rest) => {
     expect(addressCompletion(typed, pages)).toBe(rest);
+  });
+
+  // Chrome's inline completion: opened by address most, then visited most,
+  // then newest; a bookmark never opened is a candidate, ranked last.
+  const ranked = (
+    candidates: {
+      at?: number;
+      typedCount: number;
+      url: string;
+      visitCount: number;
+    }[],
+  ) =>
+    candidates.map((page) => ({ ...page, title: "" })).sort(byCompletionRank);
+
+  it.each([
+    [
+      "a page typed often over a bookmark never opened",
+      "gm",
+      [
+        { typedCount: 0, url: "https://gmx.net/", visitCount: 0 },
+        { at: 1, typedCount: 5, url: "https://gmail.com/", visitCount: 5 },
+      ],
+      "ail.com",
+    ],
+    [
+      "a page typed over a newer one visited more",
+      "gm",
+      [
+        { at: 9, typedCount: 0, url: "https://gmx.net/", visitCount: 40 },
+        { at: 1, typedCount: 1, url: "https://gmail.com/", visitCount: 2 },
+      ],
+      "ail.com",
+    ],
+    [
+      "the page visited more when neither was typed",
+      "gm",
+      [
+        { at: 9, typedCount: 0, url: "https://gmail.com/", visitCount: 4 },
+        { at: 1, typedCount: 0, url: "https://gmx.net/", visitCount: 6 },
+      ],
+      "x.net",
+    ],
+    [
+      "the newest when the counts tie",
+      "gm",
+      [
+        { at: 1, typedCount: 2, url: "https://gmail.com/", visitCount: 3 },
+        { at: 9, typedCount: 2, url: "https://gmx.net/", visitCount: 3 },
+      ],
+      "x.net",
+    ],
+    [
+      "a bookmark when nothing visited fits",
+      "gm",
+      [
+        { typedCount: 0, url: "https://gmx.net/", visitCount: 0 },
+        { at: 9, typedCount: 3, url: "https://github.com/", visitCount: 9 },
+      ],
+      "x.net",
+    ],
+  ])("prefers %s", (_what, typed, candidates, rest) => {
+    expect(addressCompletion(typed, ranked(candidates))).toBe(rest);
   });
 });
 

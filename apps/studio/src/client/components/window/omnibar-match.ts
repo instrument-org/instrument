@@ -16,6 +16,28 @@ export interface OfferedPage extends KnownPage {
   favicon: string | undefined;
 }
 
+/** A page the address field may finish typed words to, with what ranks it. */
+export interface CompletablePage extends KnownPage {
+  /** When the person last visited it, epoch ms; absent for a bookmark never opened. */
+  at?: number | undefined;
+  /** How many times the person opened it by its address: typed, from a bookmark, or a server redirect from one. */
+  typedCount: number;
+  visitCount: number;
+}
+
+/**
+ * Chrome's order for inline completion (its HistoryURL provider): the pages
+ * opened most by their address first, then the most visited, then the
+ * newest.
+ */
+export function byCompletionRank(a: CompletablePage, b: CompletablePage) {
+  return (
+    b.typedCount - a.typedCount ||
+    b.visitCount - a.visitCount ||
+    (b.at ?? 0) - (a.at ?? 0)
+  );
+}
+
 /** A folder's entry, as the folder listing gives it. */
 export interface ListedEntry {
   hidden?: boolean | undefined;
@@ -72,17 +94,27 @@ export function folderNameOf(hostPath: string): string | undefined {
  * write in ahead of the caret the way a browser's does. A site whole comes
  * before a page on it, so "git" becomes github.com rather than the last
  * issue read there; an address only once the words reach past its site.
- * Pages are newest first, and the newest that fits wins.
+ * Pages are best first (`byCompletionRank`), and the best that fits wins.
+ * Words that start with `http://` or `https://` finish to the pages at that
+ * scheme.
  */
 export function addressCompletion(typed: string, pages: KnownPage[]): string {
   if (!typed || /\s/.test(typed)) {
     return "";
   }
-  const lower = typed.toLowerCase().replace(/^www\./, "");
+  const scheme = /^https?:\/\//i.exec(typed)?.[0].toLowerCase();
+  const lower = typed
+    .slice(scheme?.length ?? 0)
+    .toLowerCase()
+    .replace(/^www\./, "");
   if (lower === "") {
     return "";
   }
-  const addresses = pages.map((page) => bareAddress(page.url));
+  const addresses = (
+    scheme === undefined
+      ? pages
+      : pages.filter((page) => page.url.toLowerCase().startsWith(scheme))
+  ).map((page) => bareAddress(page.url));
   const sites = addresses.map((address) => address.split("/")[0] ?? address);
   const found =
     sites.find((site) => site.toLowerCase().startsWith(lower)) ??

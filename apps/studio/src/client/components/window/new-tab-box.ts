@@ -92,9 +92,9 @@ export function boxOpens({
  * The rest of a site's address for a new tab's box to write in after the
  * caret, and the address it then opens: the site the words start, among
  * `pages`, while the words could be an address at all. `pages` are what the
- * address field completes to, the bookmarks and then the pages history
- * counts as significant (typed once, visited often or lately), newest
- * first, so the box and the address field finish the same words the same
+ * address field completes to, the bookmarks and the pages history counts
+ * as significant (typed once, visited often or lately), best first
+ * (`byCompletionRank`), so the box and the address field finish the same words the same
  * way.
  */
 export function siteToComplete(
@@ -168,7 +168,8 @@ function siteCompletion(
   if (rest === "") {
     return undefined;
   }
-  const completed = `${words.replace(/^www\./i, "")}${rest}`.toLowerCase();
+  const completed =
+    `${words.replace(/^(?:https?:\/\/)?(?:www\.)?/i, "")}${rest}`.toLowerCase();
   if (/[/?#]/.test(completed)) {
     return undefined;
   }

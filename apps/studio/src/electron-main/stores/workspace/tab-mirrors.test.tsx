@@ -727,12 +727,6 @@ it.each([
  * a change to the closed list, closes or reopening:
  *
  *   CLOSED_LIST_SEQUENCES=5000 pnpm --filter @instrument-org/studio exec vitest run src/electron-main/stores/workspace/tab-mirrors.test.tsx -t "closed list"
- *
- * The three sequences below `KNOWN_CLOSED_LIST_FAILURES` break rules today,
- * and the property leaves those rules unchecked, and opens no new window,
- * until they are fixed. `CLOSED_LIST_SKIP` names the rules to leave
- * unchecked in their place, `newWindow` for no new window, and empty to
- * check every one.
  */
 
 const CLOSED_LIST_RULES = {
@@ -752,16 +746,6 @@ const CLOSED_LIST_RULES = {
     "A close no window lists waits for the next window to open, which shows it",
 } as const;
 type ClosedListRule = keyof typeof CLOSED_LIST_RULES;
-
-/** What the property leaves unchecked: the rules broken today (`KNOWN_CLOSED_LIST_FAILURES`), and a new window, which breaks several. */
-const CLOSED_LIST_SKIPPED: ReadonlySet<string> = new Set(
-  (
-    (process.env as Record<string, string | undefined>).CLOSED_LIST_SKIP ??
-    "noLossSettled,offAfterReopen,newWindow"
-  )
-    .split(",")
-    .filter((each) => each !== ""),
-);
 
 const SLOTS = ["first", "second", "third"] as const;
 type SlotName = (typeof SLOTS)[number];
@@ -1033,20 +1017,14 @@ const closedListStart: WindowTabs = {
 };
 
 /**
- * Plays a sequence, checking every rule but those `skipped` names, and
- * answers what each step did and broke, up to the first step that broke a
+ * Plays a sequence, checking every rule, and answers what each step did and broke, up to the first step that broke a
  * rule.
  */
-async function playClosedList(
-  steps: readonly ClosedListStep[],
-  skipped: ReadonlySet<string> = new Set(),
-) {
+async function playClosedList(steps: readonly ClosedListStep[]) {
   const record: { label: string; violations: string[] }[] = [];
   let violations: string[] = [];
   const fail = (rule: ClosedListRule, detail: string) => {
-    if (!skipped.has(rule)) {
-      violations.push(`BROKE "${CLOSED_LIST_RULES[rule]}": ${detail}`);
-    }
+    violations.push(`BROKE "${CLOSED_LIST_RULES[rule]}": ${detail}`);
   };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "closed-list-"));
   let clock = 10_000;
@@ -1740,9 +1718,6 @@ async function playClosedList(
           return undefined;
         }
         const isNew = !slot.everOpened;
-        if (isNew && skipped.has("newWindow")) {
-          return undefined;
-        }
         await openSlot(slot);
         return isNew
           ? `${step.window}: opens as a new window`
@@ -1865,7 +1840,11 @@ async function playClosedList(
         }
         return `main → ${step.window}: ${
           told.kind === "tabs"
-            ? `tabs changed${told.told.answers === undefined ? "" : `, answering ${told.told.answers}`}`
+            ? `tabs changed${told.told.answers === undefined ? "" : `, answering ${told.told.answers}`}${
+                told.told.closed === undefined
+                  ? ""
+                  : `, closed list +[${told.told.closed.added.map((each) => each.id).join(", ")}] -[${told.told.closed.forgotten.join(", ")}]`
+              }`
             : told.kind === "reopen"
               ? `reopen ${told.entry}`
               : `${told.key}${told.key === APP_TABS_KEY ? ` [${closesIn(told.value)}]` : ""}`
@@ -1932,7 +1911,7 @@ it(
       fc.asyncProperty(
         fc.array(closedListStepArb, { maxLength: 50, size: "max" }),
         async (steps) =>
-          !(await playClosedList(steps, CLOSED_LIST_SKIPPED)).some(
+          !(await playClosedList(steps)).some(
             ({ violations }) => violations.length > 0,
           ),
       ),
@@ -1944,18 +1923,17 @@ it(
     const [shortest] = result.counterexample ?? [];
     if (shortest) {
       expect.fail(
-        `found after ${result.numRuns.toString()} sequences, seed ${String(result.seed)}\n${storyOf(await playClosedList(shortest, CLOSED_LIST_SKIPPED))}`,
+        `found after ${result.numRuns.toString()} sequences, seed ${String(result.seed)}\n${storyOf(await playClosedList(shortest))}`,
       );
     }
   },
 );
 
 /**
- * The shortest sequences the property found that break a rule today, each
- * checked against every rule. Fixing one makes its test fail here: take its
- * `.fails` off, and its rules out of `CLOSED_LIST_SKIPPED`'s default.
+ * Shortest sequences the property found that once broke a rule, kept so
+ * each runs every time. The comments tell what went wrong then.
  */
-const KNOWN_CLOSED_LIST_FAILURES: {
+const CLOSED_LIST_REGRESSIONS: {
   name: string;
   steps: ClosedListStep[];
 }[] = [
@@ -1967,12 +1945,11 @@ const KNOWN_CLOSED_LIST_FAILURES: {
     //   BROKE "Once every message has arrived, every close not reopened is
     //   on its window's list": closed-7 is not on first's stored list
     //
-    // `first` writes its list with closed-7 before it hears main's two
-    // tells. It takes in the first tell whole, which has no closed-7, and
-    // writes it back; main takes that echo as the window's list, keeping
-    // only what it told the window of (`mergedClosed`), so closed-7 goes,
-    // and tells the window the result, which lands after the list that had
-    // closed-7.
+    // `first` wrote its list with closed-7 before it heard main's two
+    // tells. Main told whole tabs then, which the window took in as they
+    // were, with no closed-7, and wrote back, so closed-7 went. Main now
+    // tells only what it adds (`TabsChanged.closed`), which the window
+    // merges into its own list.
     name: "a person's close made while main's tells are on their way",
     steps: [
       { kind: "agentClose", tab: 0 },
@@ -1988,11 +1965,11 @@ const KNOWN_CLOSED_LIST_FAILURES: {
     //   BROKE "A close reopened stays off every list": agent-closed-5 was
     //   reopened and is on second's stored list
     //
-    // `second` echoes main's first tell, which has agent-closed-2 and not
-    // agent-closed-5, then reopens agent-closed-5. Main merges the echo,
-    // puts agent-closed-5 back as one the window has not heard, and tells
-    // the window, which takes it in after the reopen. Reopen Closed Tab
-    // then brings the same tabs back a second time.
+    // `second` echoed main's first whole-tabs tell, which had
+    // agent-closed-2 and not agent-closed-5, then reopened agent-closed-5.
+    // Main merged the echo, put agent-closed-5 back as one the window had
+    // not heard, and told the window, which took it in after the reopen, so
+    // Reopen Closed Tab brought the same tabs back a second time.
     name: "an agent's close reopened while main's tells are on their way",
     steps: [
       { kind: "agentClose", tab: 3 },
@@ -2007,10 +1984,10 @@ const KNOWN_CLOSED_LIST_FAILURES: {
     //   which shows it": agent-closed-2 waited for a window, and third
     //   opened, keeping it and not showing it
     //
-    // A window opened with no tabs kept (New Window) takes the closes
+    // A window opened with no tabs kept (New Window) took the closes
     // waiting in tabs with none (`takeClosesWaiting`), which the window
-    // reads as nothing kept (`tabsAtomOf`), so it shows a fresh strip with
-    // no closes, and its first write of its tabs takes the close off.
+    // read as nothing kept, so it showed no closes and its first write took
+    // the close off.
     name: "an agent's close waiting for a window, and a new window opens",
     steps: [
       { kind: "agentClose", tab: 5 },
@@ -2019,7 +1996,7 @@ const KNOWN_CLOSED_LIST_FAILURES: {
   },
 ];
 
-it.fails.each(KNOWN_CLOSED_LIST_FAILURES)(
+it.each(CLOSED_LIST_REGRESSIONS)(
   "keeps the closed list whole: $name",
   async ({ steps }) => {
     const record = await playClosedList(steps);

@@ -1,9 +1,13 @@
+import { originOf } from "@/client/atoms/window";
+import { titleAtNavigation } from "@/client/components/window/tab-model";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { loadWindowURL } from "@/electron-main/lib/load-window-url";
 import { quitsWithLastWindow } from "@/electron-main/lib/quit";
 import { pageHostURL } from "@/electron-main/lib/urls";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getAppWindows } from "@/electron-main/windows/app-window";
+import { keptGroupedTabs } from "@/electron-main/stores/workspace/kept-state";
+import { askTabsInMain } from "@/electron-main/stores/workspace/serve-tab-asks";
 import { pageHostOptions } from "@/electron-main/windows/app-window-options";
 import { windowsMayOpen } from "@/electron-main/windows/launch";
 import { BrowserWindow } from "electron";
@@ -21,15 +25,71 @@ let idleClose: NodeJS.Timeout | undefined;
  * back lists, open windows or none (`pageHostId`). Its pages are ordinary
  * tabs in their chat's tab group: the first window to show one takes it
  * (`moveTarget`), with its history, and the window closes once it has had no
- * pages for a while.
+ * pages for a while. While a page is there, main keeps its tab's address
+ * and title as a window showing it would (`keepTabCurrent`).
  */
 export function servePageHost() {
   getBrowserViewManager().whenNoHost(openPageHost);
+  getBrowserViewManager().whenHiddenPageChanges(keepTabCurrent);
   void (async () => {
     for await (const _ of publisher.subscribe("browser.targets-changed")) {
       closeWhenIdle();
     }
   })();
+}
+
+/**
+ * A page out of sight that went somewhere or took a title, kept in its tab
+ * as a window drawing it keeps it: gone to a new address, what was ahead of
+ * the tab is dropped (`pageNavigated`), and the title is the guest's unless
+ * a new document has none yet (`titleAtNavigation`); on another site it
+ * lets go of the last one's icon.
+ */
+function keepTabCurrent({
+  isNewDocument,
+  targetId,
+  title,
+  url,
+}: {
+  isNewDocument?: boolean;
+  targetId: string;
+  title: string;
+  url: string;
+}) {
+  const tab = keptGroupedTabs().find(
+    (each) => each.id === targetId && each.href === undefined,
+  );
+  if (tab === undefined || url === "" || url === "about:blank") {
+    return;
+  }
+  if (isNewDocument === undefined) {
+    if (title) {
+      askTabsInMain({ args: [tab.id, { title }], op: "patchPage" });
+    }
+    return;
+  }
+  const was = tab.url;
+  if (url !== was) {
+    askTabsInMain({ args: [tab.id], op: "pageNavigated" });
+  }
+  askTabsInMain({
+    args: [
+      tab.id,
+      {
+        title: titleAtNavigation({
+          guestTitle: title,
+          isNewDocument,
+          url,
+          was,
+        }),
+        url,
+        ...(originOf(was) === originOf(url) && was?.startsWith("http")
+          ? {}
+          : { favicon: undefined }),
+      },
+    ],
+    op: "patchPage",
+  });
 }
 
 function openPageHost() {

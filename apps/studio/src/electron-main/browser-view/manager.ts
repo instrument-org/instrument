@@ -198,6 +198,17 @@ export interface BrowserViewManager {
   // Has `open` called when a page needs a window to mount it and no window
   // is live to take it, so one can be made for it (`page-host.ts`).
   whenNoHost: (open: () => void) => void;
+  // Has `changed` called as a page on a window out of sight goes somewhere
+  // or takes a title, which no window hears to keep its tab current:
+  // `isNewDocument` for a navigation, as the guest says, and none for a title.
+  whenHiddenPageChanges: (
+    changed: (page: {
+      isNewDocument?: boolean;
+      targetId: BrowserTargetId;
+      title: string;
+      url: string;
+    }) => void,
+  ) => void;
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
   browser: BrowserConfig;
@@ -390,6 +401,10 @@ function createBrowserViewManager(): BrowserViewManager {
   const hiddenHosts = new Set<number>();
   // Called when a page has no window to go to (`whenNoHost`).
   let openHost: (() => void) | undefined;
+  // Called as a page on a window out of sight changes (`whenHiddenPageChanges`).
+  let hiddenPageChanged:
+    | Parameters<BrowserViewManager["whenHiddenPageChanges"]>[0]
+    | undefined;
   // The window whose renderer mounts a target, settled on it for good as soon
   // as there is a window to ask.
   const hostIdOf = (entry: BrowserEntry) => {
@@ -773,6 +788,16 @@ function createBrowserViewManager(): BrowserViewManager {
     // back from its first page is the tab's back rather than a step onto
     // an empty page. History compares the list as the commit left it,
     // before the blank start goes, and settles on it after.
+    const tellIfHidden = (isNewDocument: boolean | undefined) => {
+      if (hiddenPageChanged !== undefined && isOnHiddenHost(entry)) {
+        hiddenPageChanged({
+          ...(isNewDocument === undefined ? {} : { isNewDocument }),
+          targetId,
+          title: guest.getTitle(),
+          url: guest.getURL(),
+        });
+      }
+    };
     guest.on("did-navigate", (_event, url, httpResponseCode) => {
       pageHangs.forget(guest.id);
       if (!lastLoads.get(entry)?.errorCode) {
@@ -788,15 +813,18 @@ function createBrowserViewManager(): BrowserViewManager {
         dropBlankStart(guest);
       }
       history.settle(navigationSnapshot(guest));
+      tellIfHidden(true);
     });
     guest.on("did-navigate-in-page", (_event, url, isMainFrame) => {
       if (isMainFrame) {
         history.commitSameDocument({ after: navigationSnapshot(guest), url });
         history.settle(navigationSnapshot(guest));
+        tellIfHidden(false);
       }
     });
     guest.on("page-title-updated", (_event, title, explicitSet) => {
       history.title(title, explicitSet);
+      tellIfHidden(undefined);
     });
     guest.on("page-favicon-updated", (_event, favicons) => {
       const favicon = favicons[0];
@@ -1935,6 +1963,9 @@ function createBrowserViewManager(): BrowserViewManager {
     bindHost,
     whenNoHost: (open) => {
       openHost = open;
+    },
+    whenHiddenPageChanges: (changed) => {
+      hiddenPageChanged = changed;
     },
     browser,
     continueDespiteCertificate,

@@ -132,6 +132,7 @@ import {
   MessageKeys,
   type MessageKeysHandle,
 } from "../transcript/message-keys";
+import { LeftOpenLine } from "../transcript/left-open-line";
 import { NextStepsContext } from "../transcript/next-steps";
 import { StoppedContext } from "../transcript/stopped-line";
 import { Transcript } from "../transcript/transcript";
@@ -1358,55 +1359,60 @@ export function ChatConversation({
                   ) : !isAgentRunning && shownMessages.length === 0 ? (
                     <NoMessages />
                   ) : (
-                    <NextStepsContext value={nextStepsShown}>
-                      <StoppedContext value={stopped}>
-                        <FoldsOpenedByFind value={foldsOpenedByFind}>
-                          <MessageEditingContext value={messageEditing}>
-                            <TranscriptStream
-                              chatId={chatId}
-                              hasOlder={messagesQuery.data?.hasOlder ?? false}
-                              isDeveloperMode={isDeveloperMode}
-                              isLoadingOlder={messagesQuery.isLoadingOlder}
-                              // Through the send too, so the turn does not read as finished
-                              // between its message being stored and its session starting.
-                              isRunning={
-                                !isLookingBack &&
-                                (isAgentRunning ||
-                                  isRunningAgain ||
-                                  isAgentAlive ||
-                                  isFollowingSubmit ||
-                                  shownMessages.length > messages.length)
-                              }
-                              messages={transcriptMessages}
-                              olderTurns={messagesQuery.data?.olderTurns}
-                              onBranch={handleBranch}
-                              // An archived chat has no reply box, so no picker.
-                              onChooseModel={
-                                isArchived ? undefined : chooseModel
-                              }
-                              onLoadOlder={messagesQuery.loadOlder}
-                              slideToSentRef={slideToSentRef}
-                              sessionId={selectedSessionId}
-                              onContinue={
-                                isLookingBack ? undefined : handleContinue
-                              }
-                              onModelChange={(modelURI) => {
-                                setSelectedModelURI(modelURI);
-                                handleRunAgain(modelURI);
-                              }}
-                              onRetry={handleRetry}
-                              onRunAgain={
-                                isLookingBack
-                                  ? undefined
-                                  : (options) => {
-                                      handleRunAgain(undefined, options);
-                                    }
-                              }
-                            />
-                          </MessageEditingContext>
-                        </FoldsOpenedByFind>
-                      </StoppedContext>
-                    </NextStepsContext>
+                    <>
+                      <NextStepsContext value={nextStepsShown}>
+                        <StoppedContext value={stopped}>
+                          <FoldsOpenedByFind value={foldsOpenedByFind}>
+                            <MessageEditingContext value={messageEditing}>
+                              <TranscriptStream
+                                chatId={chatId}
+                                hasOlder={messagesQuery.data?.hasOlder ?? false}
+                                isDeveloperMode={isDeveloperMode}
+                                isLoadingOlder={messagesQuery.isLoadingOlder}
+                                // Through the send too, so the turn does not read as finished
+                                // between its message being stored and its session starting.
+                                isRunning={
+                                  !isLookingBack &&
+                                  (isAgentRunning ||
+                                    isRunningAgain ||
+                                    isAgentAlive ||
+                                    isFollowingSubmit ||
+                                    shownMessages.length > messages.length)
+                                }
+                                messages={transcriptMessages}
+                                olderTurns={messagesQuery.data?.olderTurns}
+                                onBranch={handleBranch}
+                                // An archived chat has no reply box, so no picker.
+                                onChooseModel={
+                                  isArchived ? undefined : chooseModel
+                                }
+                                onLoadOlder={messagesQuery.loadOlder}
+                                slideToSentRef={slideToSentRef}
+                                sessionId={selectedSessionId}
+                                onContinue={
+                                  isLookingBack ? undefined : handleContinue
+                                }
+                                onModelChange={(modelURI) => {
+                                  setSelectedModelURI(modelURI);
+                                  handleRunAgain(modelURI);
+                                }}
+                                onRetry={handleRetry}
+                                onRunAgain={
+                                  isLookingBack
+                                    ? undefined
+                                    : (options) => {
+                                        handleRunAgain(undefined, options);
+                                      }
+                                }
+                              />
+                            </MessageEditingContext>
+                          </FoldsOpenedByFind>
+                        </StoppedContext>
+                      </NextStepsContext>
+                      {!isAgentRunning && !isAgentAlive && !isLookingBack && (
+                        <LeftOpenLine chatId={chatId} />
+                      )}
+                    </>
                   )}
                 </MessageScrollerContent>
                 <MessageScrollerFoot>

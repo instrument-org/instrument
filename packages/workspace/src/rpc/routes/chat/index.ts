@@ -21,7 +21,7 @@ import { agentStatus } from "./agent-status";
 import { chatBackgroundProcesses } from "./background-processes";
 import { chatFiles } from "./files";
 import { chatMarkdown } from "./export";
-import { liveChatFolders, liveChatWrittenFolders } from "./folders";
+import { liveChatFolders, liveChatLeftOpen } from "./folders";
 
 /**
  * Where the user left off in a chat: the tabs its sessions drive, each with
@@ -114,7 +114,7 @@ export const chatRoutes = {
     ...live,
     activity: liveChatActivity,
     folders: liveChatFolders,
-    writtenFolders: liveChatWrittenFolders,
+    leftOpen: liveChatLeftOpen,
     usageSummary: liveUsageSummary,
   },
   state,

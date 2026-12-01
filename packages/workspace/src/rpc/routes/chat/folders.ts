@@ -2,9 +2,10 @@ import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
 import { folderReach } from "../../../lib/chat/folder-reach";
-import { foldersChatWrote } from "../../../lib/chat/written-folders";
+import { leftOpenOf } from "../../../lib/chat/left-open";
 import { recordChanges } from "../../../lib/record-changes";
 import { effectiveFolderAccess } from "../../../lib/workspace-fs-layout";
+import { LayoutTabSchema } from "../../../schemas/group-layout";
 import { MountedFolder } from "../../../schemas/mounted-folder";
 import { type ChatId, ChatIdSchema } from "../../../schemas/chat-id";
 import { base } from "../../base";
@@ -38,13 +39,25 @@ export const liveChatFolders = base
   });
 
 /**
- * The folders holding files the chat wrote that are still there
- * (`foldersChatWrote`): what the chat's head offers to open. Read again when
- * the chat writes a message, which is when a turn saving a file says so.
+ * The pages, files and folders the chat's tab group had open beside it as
+ * its records last saw it (`leftOpenOf`), or null: what the end of a
+ * reopened chat offers to open again. Read again when the chat writes a
+ * message, which is when a send records the group.
  */
-export const liveChatWrittenFolders = base
+export const liveChatLeftOpen = base
   .input(z.object({ id: ChatIdSchema }))
-  .output(eventIterator(z.array(z.string())))
+  .output(
+    eventIterator(
+      z
+        .object({
+          at: z.coerce.date(),
+          tabs: z.array(
+            LayoutTabSchema.pick({ address: true, kind: true, title: true }),
+          ),
+        })
+        .nullable(),
+    ),
+  )
   .handler(async function* ({ input, signal }) {
     yield* distinct(
       liveRead({
@@ -55,7 +68,7 @@ export const liveChatWrittenFolders = base
             live: false,
           }),
         ],
-        read: () => foldersChatWrote(input.id),
+        read: async () => (await leftOpenOf(input.id)) ?? null,
       }),
     );
   });

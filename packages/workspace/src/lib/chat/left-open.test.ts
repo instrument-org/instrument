@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+
+import { type ChatId } from "../../schemas/chat-id";
+import { type LayoutSnapshot } from "../../schemas/group-layout";
+import { StoreId } from "../../schemas/store-id";
+import { ChatWrites } from "../chat-writes";
+import { sessionOfChat } from "../record-folders";
+import { ensureChat } from "./chat-records";
+import { leftOpenOf } from "./left-open";
+
+/** Records `layouts` on the chat's own session, one message each, in order. */
+async function chatWithLayouts(layouts: LayoutSnapshot[]): Promise<ChatId> {
+  const chatId = await ensureChat(StoreId.newSessionId());
+  const sessionId = sessionOfChat(chatId);
+  if (sessionId === undefined) {
+    throw new Error("The chat has no session");
+  }
+  for (const layout of layouts) {
+    const id = StoreId.newMessageId();
+    const createdAt = new Date();
+    const saved = await ChatWrites.saveMessageWithParts(
+      {
+        id,
+        metadata: {
+          createdAt,
+          finishedAt: createdAt,
+          finishReason: "stop",
+          modelId: "test-model",
+          providerId: "test-provider",
+          sessionId,
+        },
+        parts: [
+          {
+            data: layout,
+            metadata: {
+              createdAt,
+              id: StoreId.newPartId(),
+              messageId: id,
+              sessionId,
+            },
+            type: "data-groupLayout",
+          },
+        ],
+        role: "assistant",
+      },
+      chatId,
+    );
+    if (saved.isErr()) {
+      throw saved.error;
+    }
+  }
+  return chatId;
+}
+
+const chatTab = {
+  address: "instrument://chat/x",
+  id: "tab_chat",
+  isThisChat: true,
+  kind: "chat",
+  title: "Plan",
+} as const;
+
+function layoutOf(...tabs: LayoutSnapshot["sides"][number]["tabs"]) {
+  return {
+    focused: 0,
+    group: { id: "group:1" },
+    sides: [{ tabs: [chatTab] }, { tabs }],
+  } satisfies LayoutSnapshot;
+}
+
+describe("leftOpenOf", () => {
+  it("answers the last layout's pages, files and folders, leaving out the chat and app screens", async () => {
+    const chatId = await chatWithLayouts([
+      layoutOf({
+        address: "https://old.example",
+        id: "tab_old",
+        kind: "website",
+        title: "Old",
+      }),
+      layoutOf(
+        {
+          address: "https://example.com/a",
+          id: "tab_a",
+          kind: "website",
+          title: "A",
+        },
+        {
+          address: "/Users/mac-user/Notes/plan.md",
+          id: "tab_b",
+          kind: "file",
+          title: "plan.md",
+        },
+        {
+          address: "/Users/mac-user/Notes",
+          id: "tab_c",
+          kind: "folder",
+          title: "Notes",
+        },
+        {
+          address: "instrument://screen/settings",
+          id: "tab_d",
+          kind: "builtIn",
+          title: "Settings",
+        },
+        {
+          address: "https://example.com/a",
+          id: "tab_e",
+          kind: "website",
+          title: "A again",
+        },
+      ),
+    ]);
+    expect((await leftOpenOf(chatId))?.tabs).toEqual([
+      { address: "https://example.com/a", kind: "website", title: "A" },
+      {
+        address: "/Users/mac-user/Notes/plan.md",
+        kind: "file",
+        title: "plan.md",
+      },
+      { address: "/Users/mac-user/Notes", kind: "folder", title: "Notes" },
+    ]);
+  });
+
+  it("answers nothing for a chat whose last layout is the chat alone", async () => {
+    const chatId = await chatWithLayouts([layoutOf()]);
+    expect(await leftOpenOf(chatId)).toBeUndefined();
+  });
+});

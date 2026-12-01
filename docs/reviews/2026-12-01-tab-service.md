@@ -33,7 +33,7 @@ The refactor that moved every tab into the main process (`docs/plans/tab-service
 
 ### E. A group an agent closes stays in the sidebar of the window that lists it
 
-- Status: fixed
+- Status: fixed `71feb7da5`
 - Where: [tab-groups.ts:1315](/apps/studio/src/client/components/window/tab-groups.ts#L1315)
 - What: main drops the group's tabs on an agent's close of the group or of its last tab, and nothing took it off the window's list: the window's upkeep ran only on a new address. The group stayed as a row with no tabs, the window standing on it when it was up, until the next screen opened landed in it. Seen in the app when an agent's group close crossed ⇧⌘W on another group, which moved the window onto the agent's group before the drop arrived.
 - Note: the closed-list property in `tab-mirrors.test.tsx` now runs each window's upkeep and checks that no window lists a group with no tabs; its shortest counterexample was the agent's close alone, with no crossing.

@@ -50,21 +50,21 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### F. Quitting can hang on a "Leave site?" question no window shows
 
-- Status: fixed
+- Status: fixed `1a4e8bef2`
 - Severity: S2
 - Where: [manager.ts:2012](/apps/studio/src/electron-main/browser-view/manager.ts#L2012), [page-host.ts:122](/apps/studio/src/electron-main/windows/page-host.ts#L122)
 - What: an agent-driven page with a `beforeunload` handler on the hidden page host (no window open, or a group a closed window lists) makes `askBeforeClosingPages("all")` post its question to that host, which draws no dialog; the leave question has no timeout and quit's approval never settles. Later ⌘Q presses join the same approval. From `987f311be`, widened by `4fc156ab0`.
 
 ### G. `window read` waits forever on a page that never answers
 
-- Status: fixed
+- Status: fixed `6363da3f6`
 - Severity: S2
 - Where: [agent-tab-reads.ts:110](/apps/studio/src/electron-main/windows/agent-tab-reads.ts#L110), [window-tab.ts:43](/packages/workspace/src/lib/chat/window-tab.ts#L43)
 - What: reads answered in main run `executeJavaScript` with no time limit, and `answerTabAsk` is awaited with no timer. A page in a script loop or held on an `alert` hangs the agent's command; the window path gave up after 2 s. From `9de40a4a8` and `3f0e7c2fe`.
 
 ### H. An agent's close of a group a window lists leaves that window on an empty group
 
-- Status: fixed
+- Status: fixed `71feb7da5`
 - Severity: S2
 - Where: [agent-tab-closes.ts:48](/apps/studio/src/electron-main/stores/workspace/agent-tab-closes.ts#L48), [tab-groups.ts:1446](/apps/studio/src/client/components/window/tab-groups.ts#L1446)
 - What: main drops the group, but the window's list keeps it and its upkeep runs only when the address or drafts change, so the window shows an empty row and stays on it. Before `ce109e9ed`, the window's own close dropped the group and moved off it. Seen in the app on 12-01 as an "(empty)" sidebar row.
@@ -134,7 +134,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### R. An agent closing a tab main does not keep is told the window does not answer
 
-- Status: fixed
+- Status: fixed `876362217`
 - Severity: S3
 - Where: [agent-tab-closes.ts:74](/apps/studio/src/electron-main/stores/workspace/agent-tab-closes.ts#L74)
 - What: an unknown id or a tab in a `site:` or hosted group goes to the window, which refuses `close` since `3f0e7c2fe`, so the agent hears "the window does not answer that." instead of "no tab X is open.", and cannot close those tabs at all.

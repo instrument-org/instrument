@@ -11,7 +11,7 @@ import {
   wantsNewTab,
   wantsNewWindow,
 } from "@/client/hooks/use-open-target";
-import { GlobeSimpleIcon } from "@phosphor-icons/react/GlobeSimple";
+import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { XCircleIcon } from "@phosphor-icons/react/XCircle";
@@ -120,7 +120,7 @@ export function PageContextMenu({
             onOpen(url);
           }}
         >
-          <GlobeSimpleIcon className="size-4" />
+          <ArrowSquareInIcon className="size-4" />
           <span>Open</span>
         </ContextMenuItem>
         <PlaceItems components={contextMenuComponents} destinations={places} />

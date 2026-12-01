@@ -7,6 +7,7 @@ import { type OpenDestination } from "@/client/hooks/use-open-target";
 import { type LinkMenuRowId } from "@/shared/link-menu";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
+import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { ChatTextIcon } from "@phosphor-icons/react/ChatText";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
@@ -38,7 +39,7 @@ const LINK_ROW_ICONS: Record<
   duplicate: DuplicateIcon,
   favorite: PlusCircleIcon,
   info: InfoIcon,
-  open: FolderOpenIcon,
+  open: ArrowSquareInIcon,
   openBrowser: GlobeIcon,
   openNewGroup: TabGroupIcon,
   openNewTab: NewTabIcon,

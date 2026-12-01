@@ -24,6 +24,9 @@ import {
 import { modelTool } from "../lib/capabilities/tool";
 import { TOOL_NAMES } from "./name";
 import { ownWorkFolder, workDir } from "../lib/work-dir";
+import { ConnectionDropSchema } from "../schemas/connection-drop";
+import { connectionDropLine } from "../model-text/notes/connection-drop-line";
+import { dropsBetween } from "../lib/connection-drops";
 
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 // Converted pages can run to hundreds of thousands of characters (a single
@@ -141,9 +144,15 @@ export const webFetchCapability = defineCapability({
     This is a lightweight, read-only fetch of the page's server-returned HTML, far faster and cheaper than driving a browser, so prefer it whenever you only need to read a page. It does NOT run JavaScript, log in, or interact with the page. Use the browser instead for client-rendered apps, pages behind a login, anything needing clicks/forms/scrolling, visual verification, or sites that block simple fetches. It also does not read binary files: for a PDF or office document, download it into the chat's folder (\`curl -L -o\`) and use the \`${SKILL_NAMES.pdf}\` or \`${SKILL_NAMES.documentToMarkdown}\` skill to read it.
   `,
       async execute({ input, partId, signal, chatId }) {
+        const startedAt = Date.now();
         const result = await fetchPage(input, signal);
         if (!result.ok) {
-          return ok({ errorMessage: result.error, state: "failure" as const });
+          const connectionDrops = dropsBetween(startedAt, Date.now());
+          return ok({
+            ...(connectionDrops.length > 0 ? { connectionDrops } : {}),
+            errorMessage: result.error,
+            state: "failure" as const,
+          });
         }
         let spillFilePath: undefined | z.output<typeof RelativePathSchema>;
         if (result.spillText !== undefined) {
@@ -197,7 +206,12 @@ export const webFetchCapability = defineCapability({
       timeoutMs: () => ms("2 minutes"),
       toModelOutput: ({ output }) => {
         if (output.state === "failure") {
-          return { type: "error-text", value: output.errorMessage };
+          return {
+            type: "error-text",
+            value: output.connectionDrops
+              ? `${output.errorMessage} ${connectionDropLine(output.connectionDrops)}`
+              : output.errorMessage,
+          };
         }
         // A fetch already at the maximum has nothing left to ask for, so it is sent
         // to the spilled copy instead of being told to raise a parameter it cannot.
@@ -246,6 +260,8 @@ export const webFetchCapability = defineCapability({
           url: z.string(),
         }),
         z.object({
+          /** When this computer had no network connection while it ran. */
+          connectionDrops: z.array(ConnectionDropSchema).optional(),
           errorMessage: z.string(),
           state: z.literal("failure"),
         }),

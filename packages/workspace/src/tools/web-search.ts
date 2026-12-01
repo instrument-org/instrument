@@ -21,6 +21,9 @@ import {
   defineCapability,
 } from "../lib/capabilities/define";
 import { modelTool, recordedResult } from "../lib/capabilities/tool";
+import { ConnectionDropSchema } from "../schemas/connection-drop";
+import { connectionDropLine } from "../model-text/notes/connection-drop-line";
+import { dropsBetween } from "../lib/connection-drops";
 
 /** The parts of a result the text budget acts on, in either backend's shape. */
 type BudgetedSearch =
@@ -223,7 +226,9 @@ export const webSearchCapability = defineCapability({
         if (output.state === "failure") {
           return {
             type: "error-text",
-            value: output.errorMessage,
+            value: output.connectionDrops
+              ? `${output.errorMessage} ${connectionDropLine(output.connectionDrops)}`
+              : output.errorMessage,
           };
         }
 
@@ -286,6 +291,8 @@ export const webSearchCapability = defineCapability({
           state: z.literal("success"),
         }),
         z.object({
+          /** When this computer had no network connection while it ran. */
+          connectionDrops: z.array(ConnectionDropSchema).optional(),
           errorMessage: z.string(),
           errorType: z.enum([
             "api-call",
@@ -346,6 +353,7 @@ async function* searchOutputs({
     return;
   }
 
+  const startedAt = Date.now();
   for await (const result of webSearch({
     callingModel: model,
     configs: getWorkspaceConfig().getAIProviderConfigs(),
@@ -362,7 +370,9 @@ async function* searchOutputs({
 
     if (result.isErr()) {
       const { refusal, ...failure } = result.error;
+      const connectionDrops = dropsBetween(startedAt, Date.now());
       yield ok({
+        ...(connectionDrops.length > 0 ? { connectionDrops } : {}),
         ...failure,
         ...(refusal && { platformRefusal: refusal }),
         state: "failure" as const,

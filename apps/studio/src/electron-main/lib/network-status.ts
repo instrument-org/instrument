@@ -11,6 +11,7 @@ import {
   type NetworkStatus,
   NetworkStatusSchema,
 } from "@/shared/network-status";
+import { noteConnection } from "@instrument-org/workspace/electron";
 import { app, net, powerMonitor } from "electron";
 import ms from "ms";
 
@@ -128,6 +129,8 @@ function update() {
   }
   const previous = status;
   status = next;
+  // An Instrument server that does not answer is not the computer offline.
+  noteConnection(next !== "offline");
   logger.info(
     `Network status ${previous} -> ${next} (system ${isOnline ? "online" : "offline"}, platform API ${platformApi})`,
   );

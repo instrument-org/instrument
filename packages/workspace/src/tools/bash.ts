@@ -22,7 +22,9 @@ import {
 } from "../lib/apps/guide-hand-off";
 import { ampersandUse } from "../lib/background-ampersand";
 import { disksAfterFailure } from "../lib/chat-disk-space";
+import { connectionDropLine } from "../model-text/notes/connection-drop-line";
 import { diskSpaceLine } from "../model-text/notes/disk-space-model-text";
+import { ConnectionDropSchema } from "../schemas/connection-drop";
 import { DiskSpaceSchema } from "../schemas/disk-space";
 import {
   type BackgroundProcessInfo,
@@ -114,6 +116,7 @@ import {
   type WaitInterrupt,
 } from "../lib/wait-interrupts";
 import { awakeMs } from "../lib/awake-clock";
+import { dropsBetween } from "../lib/connection-drops";
 
 /**
  * Long enough that a build, an install or a loop over a few dozen things ends
@@ -265,6 +268,11 @@ const bashOutputSchema = z.object({
    * when one was nearly full or its output said a disk was full.
    */
   diskSpace: z.array(DiskSpaceSchema).optional(),
+  /**
+   * When this computer had no network connection while a call that exited
+   * non-zero ran, so the failure reads as the connection's.
+   */
+  connectionDrops: z.array(ConnectionDropSchema).optional(),
   /** Absent when the command was still running when the call returned. */
   exitCode: z.number().optional(),
   /** The cards the call's commands raised for the person to answer, by their ids. */
@@ -764,6 +772,10 @@ const bashCapability = defineCapability({
           outcome.exitCode === 0
             ? []
             : await disksAfterFailure(chatId, outcome.output);
+        const connectionDrops =
+          outcome.exitCode === 0
+            ? []
+            : dropsBetween(startedOnClock, Date.now());
 
         return ok({
           ...(guidesShown.length > 0 ? { appGuides: guidesShown } : {}),
@@ -773,6 +785,7 @@ const bashCapability = defineCapability({
           command: input.command,
           commands,
           ...(diskSpace.length > 0 ? { diskSpace } : {}),
+          ...(connectionDrops.length > 0 ? { connectionDrops } : {}),
           durationMs,
           exitCode: outcome.exitCode,
           ...(handOffs.length > 0 ? { handOffs } : {}),
@@ -954,6 +967,9 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       ...(output.jobsEnded ? ["", ...output.jobsEnded] : []),
       ...(output.pageDownloads ? ["", ...output.pageDownloads] : []),
       ...(output.diskSpace ? ["", ...output.diskSpace.map(diskSpaceLine)] : []),
+      ...(output.connectionDrops
+        ? ["", connectionDropLine(output.connectionDrops)]
+        : []),
     ];
     // Ahead of the page, since whether the user sees it is what a reply
     // about it turns on.

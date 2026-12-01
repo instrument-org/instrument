@@ -22,6 +22,7 @@ import { type SentFromDraft } from "./lib/drafts/send-from-folder";
 import { type DeviceId } from "./lib/records/device-id";
 import { type MemoryLevel } from "./machines/page-lifetime";
 import { type BrowserSite } from "./schemas/browser-site";
+import { type ChatId } from "./schemas/chat-id";
 import { type AbsolutePath, type WorkspaceDir } from "./schemas/paths";
 import { StoreId } from "./schemas/store-id";
 import { type WebSearchClient } from "./schemas/web-search";
@@ -299,6 +300,13 @@ export interface WorkspaceConfig {
    * given or names none.
    */
   windowForChat?: (chatId: string | undefined) => number | undefined;
+  /**
+   * The tab a chat's agent works from, by its id, as the host reads it from
+   * the tabs it keeps, sent with each ask a window answers so the window
+   * places what the chat opens where the host would; none for a chat with
+   * no tab.
+   */
+  chatTabOf?: (chatId: ChatId) => string | undefined;
   /**
    * Answers what an agent asks of the tabs that the host answers itself,
    * from the tabs it keeps, with or without a window; undefined for an ask

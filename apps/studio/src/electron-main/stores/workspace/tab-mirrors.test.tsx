@@ -18,7 +18,11 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
 
+import { workingTabOf } from "@/shared/working-tab";
+
+import { agentGroupChange } from "./agent-group-changes";
 import {
+  agentPageInNamedGroup,
   agentPageOpen,
   chatGroupGiven,
   groupsWorkedIn,
@@ -39,9 +43,12 @@ import { changesOfAsk, tabMembersIn } from "./tab-service";
  * its own (`chatGroupGiven`), and closes tabs and groups as main makes the
  * close (`agentTabClose`), which
  * a window with nothing of its own on the way must hear of while it still
- * shows what closed. Apart from those sequences, an agent whose chat's group
- * only a closed window lists opens its page there (`groupsWorkedIn`), which
- * that window shows as it comes back.
+ * shows what closed. With a window open it also opens pages into a group it
+ * names (`agentPageInNamedGroup`), and joins a group's sides, pins it and
+ * names it (`agentGroupChange`), each as main makes the change. Apart from
+ * those sequences, an agent whose chat's group only a closed window lists
+ * opens its page there (`groupsWorkedIn`), which that window shows as it
+ * comes back, and is listed by its tab there.
  */
 
 const GROUPS = ["group:a", "group:b"] as const;
@@ -103,6 +110,22 @@ const agentAskArb = fc.oneof(
   }),
   fc.record({ kind: fc.constant("close" as const), tab: fc.nat(20) }),
   fc.record({ group: fc.nat(1), kind: fc.constant("closeGroup" as const) }),
+  fc.record({
+    group: fc.nat(1),
+    isOnScreen: fc.boolean(),
+    kind: fc.constant("openInGroup" as const),
+  }),
+  fc.record({ group: fc.nat(1), kind: fc.constant("joinSides" as const) }),
+  fc.record({
+    group: fc.nat(1),
+    kind: fc.constant("pinGroup" as const),
+    pinned: fc.boolean(),
+  }),
+  fc.record({
+    group: fc.nat(1),
+    kind: fc.constant("nameGroup" as const),
+    name: fc.option(fc.constantFrom("Trip", " Work  ")),
+  }),
 );
 
 const stepArb = fc.oneof(
@@ -448,9 +471,50 @@ async function play(steps: readonly Step[]) {
           );
         });
       }
+    } else if (step.kind === "agentAsk" && step.ask.kind === "openInGroup") {
+      const id = freshTabId();
+      const open = agentPageInNamedGroup(
+        joinTabGroups(main.members(undefined)),
+        {
+          group: GROUPS[step.ask.group % GROUPS.length] ?? "group:a",
+          isOnScreen: step.ask.isOnScreen,
+          url: "https://example.com/",
+        },
+        { id, now: 0 },
+      );
+      if (!("error" in open)) {
+        tell(undefined, { command: open.command, id: `agent-${fresh()}` });
+        tell(undefined, {
+          command: { args: [id, CHAT], op: "markOpenedBy" },
+          id: `agent-${fresh()}`,
+        });
+      }
+    } else if (
+      step.kind === "agentAsk" &&
+      (step.ask.kind === "joinSides" ||
+        step.ask.kind === "pinGroup" ||
+        step.ask.kind === "nameGroup")
+    ) {
+      const { ask } = step;
+      const group = GROUPS[ask.group % GROUPS.length] ?? "group:a";
+      const change = agentGroupChange(
+        joinTabGroups(main.members(undefined)),
+        ask.kind === "joinSides"
+          ? { group, kind: "joinSides" }
+          : ask.kind === "pinGroup"
+            ? { group, kind: "pinGroup", pinned: ask.pinned }
+            : {
+                group,
+                kind: "nameGroup",
+                ...(ask.name === null ? {} : { name: ask.name }),
+              },
+      );
+      if (!("error" in change)) {
+        tell(undefined, { command: change.command, id: `agent-${fresh()}` });
+      }
     } else if (step.kind === "agentAsk") {
       const { ask } = step;
-      if (ask.kind === "close" || ask.kind === "closeGroup") {
+      if (ask.kind !== "open" && ask.kind !== "adopt") {
         continue;
       }
       const { chat, isWindowOpen } = ask;
@@ -630,6 +694,19 @@ it.each([
     expect(new Set(shown.tabs.map((tab) => tab.group))).toEqual(
       new Set([...GROUPS, inClosedWindow]),
     );
+
+    // The tab main names with the asks a window answers, which a window's
+    // list reads the chat's group by (`agentChatTab`), is the chat's there.
+    expect(
+      workingTabOf(
+        tabs(),
+        chatInClosedWindow,
+        groupsWorkedIn(tabs(), chatInClosedWindow, {
+          isInClosedWindow: (group) => group === inClosedWindow,
+          isOpen,
+        }),
+      ),
+    ).toMatchObject({ group: inClosedWindow, id: "c1" });
 
     // A chat whose tab the person closed, in no group, still opens nothing.
     expect(openFor(CHAT_WITH_NO_TAB)).toEqual({ error: NO_CHAT_TAB });

@@ -22,9 +22,9 @@ export const BOOKMARKS_NEED_A_TURN =
   "bookmarks change only while you are working on a reply, whose card shows the change with Undo. Nothing changed. Run it again in this turn.";
 
 /**
- * How long a window asked about the bookmarks waits for the app to have read
- * them, which right after a restart can take most of a minute on a synced
- * folder, before it answers `BOOKMARKS_NOT_READ`.
+ * How long an ask about the bookmarks waits for the app to have read them,
+ * which right after a restart can take most of a minute on a synced folder,
+ * before it answers `BOOKMARKS_NOT_READ`.
  */
 export const BOOKMARKS_READ_WAIT_MS: number = 10_000;
 

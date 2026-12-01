@@ -345,6 +345,11 @@ function windowListingGroupOf(
   return windowListingGroup(group, groupListsOf(among));
 }
 
+/** Whether an open window has a tab group up. */
+export function isGroupUpOpen(group: string) {
+  return groupListsOf(getAppWindows()).some((each) => each.up === group);
+}
+
 /** Each window's tab groups as it keeps them, and the group it has up. */
 function groupListsOf(among: readonly BrowserWindow[]) {
   return among.flatMap((window) => {

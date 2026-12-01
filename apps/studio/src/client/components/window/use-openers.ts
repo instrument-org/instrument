@@ -1,12 +1,8 @@
 import { ownerOfHostGroup } from "@/shared/kept-state";
-import { addToAllBookmarks, changeBookmarks } from "@/client/bookmarks/actions";
-import { bookmarkListing, listedBookmark } from "@/client/bookmarks/listing";
-import { bookmarkChangesBetween } from "@/client/bookmarks/agent-changes";
 import {
   askedOfBookmark,
   openAddressBy,
 } from "@/client/bookmarks/open-address";
-import { bookmarksRead, bookmarksStateAtom } from "@/client/bookmarks/store";
 import { openAddBookmark } from "@/client/atoms/add-bookmark-modal";
 import { fileUrlOf } from "@/client/lib/file-url";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
@@ -16,8 +12,6 @@ import { keepListening } from "@/client/lib/keep-listening";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import {
-  BOOKMARKS_NOT_READ,
-  BOOKMARKS_READ_WAIT_MS,
   type ChatId,
   browserTargetOf,
   isFolderPath,
@@ -86,7 +80,6 @@ import {
 } from "./agent-opens";
 import { type WindowTab } from "@/client/atoms/window";
 import { osConventions } from "@/client/lib/utils";
-import { plainGroupName } from "@instrument-org/shared";
 import { draftsAtom } from "@/client/drafts/store";
 import { appTabsAtom } from "./app-tabs";
 import { draftTitle } from "./chats";
@@ -128,8 +121,6 @@ export function useOpeners({
   appTabs,
   browser,
   closedEntryOf,
-  closeGroup,
-  closeTab,
   groupTabs,
   isOpen,
   moveTabs,
@@ -147,14 +138,6 @@ export function useOpeners({
   browser: BrowserTabsHandle | null;
   /** The entry of this window's closed list a closed tab group or tab is on, by the group's or the tab's id. */
   closedEntryOf: (kind: "group" | "tab", id: string) => string | undefined;
-  /**
-   * Closes a tab group this window lists as its sidebar's X does, answering
-   * whether it went on the closed list, which a group of only an agent's own
-   * tabs does not (`agentCloseKeeps`); undefined for one it does not list.
-   */
-  closeGroup: (group: string) => { isListed: boolean } | undefined;
-  /** Closes a tab as the person's close does, onto the closed list unless it is an agent's own (`agentCloseKeeps`). */
-  closeTab: (id: string) => void;
   /** Makes a new tab group of tabs in this window, as Move to New Tab Group moves one, the window staying on its group; answers the group. */
   groupTabs: (ids: readonly string[]) => string;
   /** Moves tabs into a tab group, onto a side of it or beside a tab there (`useTabGroupActions().moveTabs`). */
@@ -263,12 +246,26 @@ export function useOpeners({
         };
   };
   /**
-   * Where what a chat's agent opens goes: beside the chat's tab the person
-   * last sent from (`chatTab`, `agentPlacementOf`), in that tab's group, or why nothing
-   * opens (`agentChatTabOf`). An agent never makes a group.
+   * The chat's tab its agent works from, as main names it with the ask
+   * (`WindowTabRequest.chatTab`), while this window has it in a group.
    */
-  const agentPlaceOf = (chat: ChatId | undefined) =>
-    agentChatTabOf(chat, windowTabs.chatTab);
+  const askedChatTab = ({
+    chatTab,
+  }: Pick<WindowTabRequest, "chatTab">):
+    | undefined
+    | (WindowTab & { group: string }) =>
+    windowTabs.allTabs.find(
+      (tab): tab is WindowTab & { group: string } =>
+        tab.id === chatTab && tab.group !== undefined,
+    );
+  /**
+   * Where what a chat's agent opens goes: beside the chat's tab main names
+   * (`askedChatTab`), in that tab's group, or why nothing opens
+   * (`agentChatTabOf`). An agent never makes a group.
+   */
+  const agentPlaceOf = (
+    request: Pick<WindowTabRequest, "chatId" | "chatTab">,
+  ) => agentChatTabOf(request.chatId, () => askedChatTab(request));
   /**
    * Opens something in a place picked from a menu (`OpenOptions.into`):
    * `put` opens it in a group, at a place there. In a split, that is the
@@ -918,14 +915,17 @@ export function useOpeners({
     showReopened();
   }, [windowTabs.allTabs]);
   /**
-   * Opens what an agent asked for in a tab group it named, not the one its
-   * chat is in: after the tab up on the side with the keyboard, up there
+   * Opens a screen an agent asked for in a tab group it named, not the one
+   * its chat is in: after the tab up on the side with the keyboard, up there
    * unless the group is on screen, where it waits behind. The window stays
-   * on the group it shows.
+   * on the group it shows. A page main opens (`agentPageInNamedGroup`).
    */
   const openInNamedGroup = async (
     group: string,
-    target: Extract<WindowTabRequest["action"], { kind: "open" }>["target"],
+    target: Exclude<
+      Extract<WindowTabRequest["action"], { kind: "open" }>["target"],
+      { kind: "page" }
+    >,
     chat: ChatId | undefined,
   ): Promise<ActAnswer> => {
     if (!windowTabs.allTabs.some((tab) => tab.group === group)) {
@@ -934,24 +934,6 @@ export function useOpeners({
     const layout = windowTabs.layoutOf(group);
     const after = layout.sides[layout.focused]?.up;
     const isOnScreen = group === windowTabs.groupOnScreen;
-    if (target.kind === "page") {
-      if (target.url === undefined) {
-        return { error: "a tab in another group needs an address." };
-      }
-      const id = isOnScreen
-        ? browser?.openBehind(target.url, {
-            ...(after === undefined ? {} : { after }),
-            group,
-          })
-        : browser?.open(target.url, {
-            ...(after === undefined ? {} : { after }),
-            group,
-            show: false,
-          });
-      return id === undefined
-        ? { error: "the window did not open a tab." }
-        : { behind: isOnScreen, made: id, ...agentAnswerOf(id, id) };
-    }
     const href =
       target.kind === "app"
         ? tabHrefOfAppAddress(target.address)
@@ -1310,46 +1292,32 @@ export function useOpeners({
   };
 
   /**
-   * Does what an agent asked of the tabs, and says what came of it: the tab
-   * it made or acted on, or why it did nothing. A tab is any tab of the
-   * window's, by its id. What it opens lands beside the chat's tab the
-   * person last sent from (`agentPlaceOf`), as a click in the chat does,
-   * except that a page for its own work stays behind on the chat's side;
-   * a list is of that tab's group unless another is named.
+   * Does what an agent asked of the tabs that main leaves to the window it
+   * names (`answerAgentTabAsk`), and says what came of it: the tab it made
+   * or acted on, or why it did nothing. A tab is any tab of the window's, by
+   * its id. What it opens lands beside the chat's tab main names
+   * (`agentPlaceOf`), as a click in the chat does; a list is of that tab's
+   * group unless another is named.
    */
-  const act = async ({
-    action,
-    chatId: chat,
-  }: WindowTabRequest): Promise<ActAnswer> => {
+  const act = async (request: WindowTabRequest): Promise<ActAnswer> => {
+    const { action, chatId: chat } = request;
+    if (isAnsweredInMain(action)) {
+      return { error: NOT_THE_WINDOWS };
+    }
     if (action.kind === "open") {
       const { target } = action;
-      if (target.kind === "page" && action.show && target.url === undefined) {
-        return { error: "a tab on screen needs an address." };
+      if (target.kind === "page") {
+        return { error: NOT_THE_WINDOWS };
       }
       if (action.group !== undefined) {
-        const own = chat === undefined ? undefined : windowTabs.chatTab(chat);
-        if (action.group !== own?.group) {
+        if (action.group !== askedChatTab(request)?.group) {
           return openInNamedGroup(action.group, target, chat);
         }
       }
       // Only beside the chat's tab, in its group: never a group of its own.
-      const place = agentPlaceOf(chat);
+      const place = agentPlaceOf(request);
       if ("error" in place) {
         return { error: place.error };
-      }
-      if (target.kind === "page") {
-        const opened = browser?.openBeside(target.url, {
-          chatTab: place.after,
-          isShown: action.show,
-          openedBy: chat,
-        });
-        return opened
-          ? {
-              behind: !opened.front,
-              made: opened.id,
-              ...agentAnswerOf(opened.id, opened.id),
-            }
-          : { error: "the window did not open a tab." };
       }
       const href =
         target.kind === "app"
@@ -1384,7 +1352,7 @@ export function useOpeners({
     if (action.kind === "handOver") {
       // Only beside a chat's tab in this window; a chat open nowhere here
       // gets nothing.
-      const place = agentPlaceOf(chat);
+      const place = agentPlaceOf(request);
       if (chat === undefined || "error" in place) {
         return { error: "the chat has no tab here." };
       }
@@ -1400,37 +1368,8 @@ export function useOpeners({
         ? { behind: !opened.front, ...agentAnswerOf(opened.id, undefined) }
         : { error: "the window did not open a tab." };
     }
-    if (action.kind === "adopt") {
-      const id = StoreId.TabSchema.safeParse(action.tabId);
-      if (chat === undefined || !id.success) {
-        return { error: "only a chat’s page can be given a tab." };
-      }
-      const place = agentPlaceOf(chat);
-      if ("error" in place) {
-        return { error: place.error };
-      }
-      browser?.openBeside(action.url, {
-        chatTab: place.after,
-        id: id.data,
-        isLoaded: true,
-        isShown: false,
-        openedBy: chat,
-      });
-      return { made: id.data, ...agentAnswerOf(id.data, id.data) };
-    }
     if (action.kind === "showGroup") {
       return showWholeGroup(action.group);
-    }
-    if (action.kind === "closeGroup") {
-      if (!windowTabs.allTabs.some((tab) => tab.group === action.group)) {
-        return { error: `no tab group ${action.group} is open.` };
-      }
-      const closed = closeGroup(action.group);
-      return closed
-        ? { isListed: closed.isListed }
-        : {
-            error: `the tab group ${action.group} is open in another window; it closes from there.`,
-          };
     }
     if (action.kind === "groupTabs" || action.kind === "moveTabs") {
       const missing = action.tabIds.filter(
@@ -1464,36 +1403,6 @@ export function useOpeners({
         : newWindow({
             tabs: [...new Set(moving.flatMap((tab) => tab?.id ?? []))],
           });
-    }
-    if (action.kind === "joinSides") {
-      const layout = windowTabs.layoutOf(action.group);
-      if (!windowTabs.allTabs.some((tab) => tab.group === action.group)) {
-        return { error: `no tab group ${action.group} is open.` };
-      }
-      if (layout.sides.length < 2) {
-        return { error: `the tab group ${action.group} is one side already.` };
-      }
-      windowTabs.joinSides(action.group);
-      return {};
-    }
-    if (action.kind === "pinGroup") {
-      if (!windowTabs.allTabs.some((tab) => tab.group === action.group)) {
-        return { error: `no tab group ${action.group} is open.` };
-      }
-      windowTabs.setGroupOwn(action.group, {
-        pinned: action.pinned ? true : undefined,
-      });
-      return {};
-    }
-    if (action.kind === "nameGroup") {
-      if (!windowTabs.allTabs.some((tab) => tab.group === action.group)) {
-        return { error: `no tab group ${action.group} is open.` };
-      }
-      windowTabs.setGroupOwn(action.group, {
-        name:
-          action.name === undefined ? undefined : plainGroupName(action.name),
-      });
-      return {};
     }
     if (action.kind === "placeGroup") {
       const { anchor, group, where } = action;
@@ -1532,37 +1441,6 @@ export function useOpeners({
     if (action.kind === "history") {
       return { history: await historyRows(action) };
     }
-    if (
-      (action.kind === "bookmarks" ||
-        action.kind === "addBookmark" ||
-        action.kind === "changeBookmarks") &&
-      !(await bookmarksRead(store, BOOKMARKS_READ_WAIT_MS))
-    ) {
-      // What the window shows before then is none, which a list would
-      // report and a change would be made from.
-      return { error: BOOKMARKS_NOT_READ };
-    }
-    if (action.kind === "bookmarks") {
-      return { bookmarks: bookmarkListing(store.get(bookmarksStateAtom)) };
-    }
-    if (action.kind === "addBookmark") {
-      // Kept as a menu's Add to Bookmarks keeps it, by this window's store.
-      const before = store.get(bookmarksStateAtom);
-      const { bookmark, isNew } = addToAllBookmarks(store, action);
-      return {
-        bookmarkChanges: bookmarkChangesBetween(
-          before,
-          store.get(bookmarksStateAtom),
-        ),
-        bookmark: {
-          ...listedBookmark(store.get(bookmarksStateAtom), bookmark),
-          isNew,
-        },
-      };
-    }
-    if (action.kind === "changeBookmarks") {
-      return changeBookmarks(store, action.change);
-    }
     if (action.kind === "reopenClosed") {
       const entry = store
         .get(appTabsAtom)
@@ -1581,7 +1459,7 @@ export function useOpeners({
       return isOpenStill ? { group } : {};
     }
     if (action.kind === "list") {
-      const own = chat === undefined ? undefined : windowTabs.chatTab(chat);
+      const own = askedChatTab(request);
       const group = action.group ?? own?.group;
       const windows = await windowsRead(own?.id);
       if (group === undefined) {
@@ -1624,16 +1502,6 @@ export function useOpeners({
       return { error: `no tab ${action.tabId} is open.` };
     }
     switch (action.kind) {
-      case "close": {
-        const elsewhere = tabOfOtherWindow([tab]);
-        if (elsewhere !== undefined) {
-          return {
-            error: `tab ${agentIdOf(elsewhere)} is in the tab group ${elsewhere.group}, which is open in another window; it closes from there.`,
-          };
-        }
-        closeTab(tab.id);
-        return { tabId: agentIdOf(tab) };
-      }
       case "replace": {
         if (isChatTab(tab)) {
           return {
@@ -1983,6 +1851,34 @@ export function useOpeners({
  * adopted, or one that took another's place.
  */
 type ActAnswer = Omit<WindowTabAnswer, "requestId"> & { made?: string };
+
+/**
+ * The asks main answers itself and never names a window for
+ * (`answerAgentTabAsk`), with a page opened: what the window says should one
+ * reach it.
+ */
+const ANSWERED_IN_MAIN = [
+  "addBookmark",
+  "adopt",
+  "bookmarks",
+  "changeBookmarks",
+  "close",
+  "closeGroup",
+  "joinSides",
+  "nameGroup",
+  "pinGroup",
+] as const;
+
+function isAnsweredInMain(
+  action: WindowTabRequest["action"],
+): action is Extract<
+  WindowTabRequest["action"],
+  { kind: (typeof ANSWERED_IN_MAIN)[number] }
+> {
+  return ANSWERED_IN_MAIN.some((kind) => kind === action.kind);
+}
+
+const NOT_THE_WINDOWS = "the window does not answer that.";
 
 /** An answer's page an agent drives, by the page's id, where there is one. */
 function withTarget(page: string | undefined) {

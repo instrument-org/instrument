@@ -1,16 +1,9 @@
-import {
-  type Bookmark,
-  orderBefore,
-  OTHER_ROOT,
-  OTHER_ROOT_TITLE,
-  siblingsIn,
-} from "@/shared/bookmarks";
+import { type Bookmark, OTHER_ROOT_TITLE } from "@/shared/bookmarks";
 import { toast } from "@/client/lib/toast";
-import { type WindowTabAnswer } from "@instrument-org/workspace/client";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 
 import { sameAddress } from "./address";
-import { agentChangeOps, bookmarkChangesBetween } from "./agent-changes";
+import { allBookmarksAdd } from "./agent-changes";
 import { newBookmarkPlace } from "./edit";
 import {
   applyBookmarkOpsAtom,
@@ -81,22 +74,17 @@ export function addToAllBookmarks(
   store: ReturnType<typeof useStore>,
   { title, url }: { title: string; url: string },
 ): { bookmark: Bookmark; isNew: boolean } {
-  const state = store.get(bookmarksStateAtom);
-  const kept = state.bookmarks.find((bookmark) =>
-    sameAddress(bookmark.url, url),
+  const added = allBookmarksAdd(
+    store.get(bookmarksStateAtom),
+    { title, url },
+    crypto.randomUUID(),
   );
-  if (kept) {
-    return { bookmark: kept, isNew: false };
+  if (added.isNew) {
+    void store.set(applyBookmarkOpsAtom, [
+      { bookmark: added.bookmark, type: "add" },
+    ]);
   }
-  const bookmark: Bookmark = {
-    id: crypto.randomUUID(),
-    order: orderBefore(siblingsIn(state, undefined, OTHER_ROOT)),
-    root: OTHER_ROOT,
-    title,
-    url,
-  };
-  void store.set(applyBookmarkOpsAtom, [{ bookmark, type: "add" }]);
-  return { bookmark, isNew: true };
+  return added;
 }
 
 /**
@@ -123,26 +111,5 @@ export function useAddBookmark() {
       return;
     }
     toast(`Added to ${OTHER_ROOT_TITLE}`, { description: title || url });
-  };
-}
-
-/** Makes a change the agent asked for, and answers what it did. */
-export function changeBookmarks(
-  store: ReturnType<typeof useStore>,
-  change: Parameters<typeof agentChangeOps>[1],
-): Pick<WindowTabAnswer, "bookmarkChanges" | "error"> {
-  const before = store.get(bookmarksStateAtom);
-  const made = agentChangeOps(before, change);
-  if ("error" in made) {
-    return { error: made.error };
-  }
-  if (made.ops.length > 0) {
-    void store.set(applyBookmarkOpsAtom, made.ops);
-  }
-  return {
-    bookmarkChanges: bookmarkChangesBetween(
-      before,
-      store.get(bookmarksStateAtom),
-    ),
   };
 }

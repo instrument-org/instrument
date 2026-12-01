@@ -168,7 +168,7 @@ export function makeTabGuest(guest: TabGuestOpen, host: number | undefined) {
     return;
   }
   const { workspaceConfig, workspaceRef } = run;
-  void openTabGuest(
+  const made = openTabGuest(
     {
       ...(host === undefined ? {} : { host: { webContentsId: host } }),
       ...(guest.restoreUrl === undefined || guest.isLoaded
@@ -198,5 +198,36 @@ export function makeTabGuest(guest: TabGuestOpen, host: number | undefined) {
         `Could not open the page of a tab, targetId=${targetId}`,
         error,
       );
+    })
+    .finally(() => {
+      if (guestsOnTheWay.get(targetId) === made) {
+        guestsOnTheWay.delete(targetId);
+      }
     });
+  guestsOnTheWay.set(targetId, made);
+}
+
+/** The guests `makeTabGuest` is making, by target, each until its first page has loaded or failed. */
+const guestsOnTheWay = new Map<BrowserTargetId, Promise<void>>();
+
+/**
+ * Resolves once a guest `makeTabGuest` is making has loaded its first page,
+ * or failed, and at once for any other; after `waitMs` at most.
+ */
+export async function guestArrived(
+  targetId: BrowserTargetId,
+  waitMs: number,
+): Promise<void> {
+  const made = guestsOnTheWay.get(targetId);
+  if (made === undefined) {
+    return;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    made,
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, waitMs);
+    }),
+  ]);
+  clearTimeout(timer);
 }

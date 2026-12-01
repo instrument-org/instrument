@@ -9,7 +9,7 @@ import {
   OTHER_ROOT,
 } from "@/shared/bookmarks";
 import { instrumentLinkOf } from "@instrument-org/shared";
-import { atom, type useStore } from "jotai";
+import { atom } from "jotai";
 
 import { keptPaths } from "./address";
 
@@ -87,39 +87,6 @@ export const applyBookmarkOpsAtom = atom(
     return set(mirror.applyOpsAtom, ops);
   },
 );
-
-/**
- * Answers once main has read the bookmarks (`bookmarksLoadedAtom`), true, or
- * false once `timeoutMs` passes first.
- */
-export function bookmarksRead(
-  store: ReturnType<typeof useStore>,
-  timeoutMs: number,
-): Promise<boolean> {
-  if (store.get(bookmarksLoadedAtom)) {
-    return Promise.resolve(true);
-  }
-  return new Promise((resolve) => {
-    let stop: (() => void) | undefined;
-    const finish = (isRead: boolean) => {
-      clearTimeout(timer);
-      stop?.();
-      resolve(isRead);
-    };
-    const timer = setTimeout(() => {
-      finish(false);
-    }, timeoutMs);
-    stop = store.sub(bookmarksLoadedAtom, () => {
-      if (store.get(bookmarksLoadedAtom)) {
-        finish(true);
-      }
-    });
-    // Subscribing takes in main's newest snapshot, which may be the read.
-    if (store.get(bookmarksLoadedAtom)) {
-      finish(true);
-    }
-  });
-}
 
 /**
  * Where the address bar's star files a new bookmark, by the place's key

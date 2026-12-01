@@ -91,10 +91,6 @@ const { agent, tabDone } = vi.hoisted(() => {
 });
 
 const spies = vi.hoisted(() => ({
-  closeGroup: vi.fn((_group: string): { isListed: boolean } | undefined => ({
-    isListed: true,
-  })),
-  closeTab: vi.fn((_id: string) => {}),
   groupTabs: vi.fn((_ids: readonly string[]) => "group_made"),
   newGroup: vi.fn(
     (
@@ -266,8 +262,6 @@ function windowOnTwoSides({
         appTabs,
         browser,
         closedEntryOf: () => spies.closedEntry.current,
-        closeGroup: spies.closeGroup,
-        closeTab: spies.closeTab,
         groupTabs: spies.groupTabs,
         isOpen: true,
         moveTabs: spies.moveTabs,
@@ -787,32 +781,6 @@ describe("an agent and the window's other tab groups", () => {
     expect(spies.showGroup).not.toHaveBeenCalled();
   });
 
-  it("closes a group the way the sidebar's X does", async () => {
-    windowOnTwoSides();
-    const answer = await answerTo(
-      { group: OTHER_GROUP, kind: "closeGroup" },
-      "c1",
-    );
-    expect(answer).toEqual({ isListed: true, requestId: "c1" });
-    expect(spies.closeGroup).toHaveBeenCalledWith(OTHER_GROUP);
-  });
-
-  it("says when a group it closed stayed off the closed list", async () => {
-    windowOnTwoSides();
-    spies.closeGroup.mockReturnValueOnce({ isListed: false });
-    const answer = await answerTo(
-      { group: OTHER_GROUP, kind: "closeGroup" },
-      "c3",
-    );
-    expect(answer).toEqual({ isListed: false, requestId: "c3" });
-  });
-
-  it("closes a tab the way the person's close does", async () => {
-    windowOnTwoSides();
-    await answerTo({ kind: "close", tabId: OTHER_BEHIND }, "c2");
-    expect(spies.closeTab).toHaveBeenCalledWith(OTHER_BEHIND);
-  });
-
   it.each([false, true])(
     "leaves the tabs of a group another window shows, pinned %s",
     async (pinned) => {
@@ -824,12 +792,6 @@ describe("an agent and the window's other tab groups", () => {
         });
       });
       const elsewhere = `tab ${OTHER_BEHIND} is in the tab group ${OTHER_GROUP}, which is open in another window;`;
-      expect(
-        await answerTo({ kind: "close", tabId: OTHER_BEHIND }, "e1"),
-      ).toEqual({
-        error: `${elsewhere} it closes from there.`,
-        requestId: "e1",
-      });
       for (const action of [
         { group: GROUP, kind: "moveTabs", tabIds: [OTHER_BEHIND] },
         { kind: "groupTabs", tabIds: [LEFT_PAGE, OTHER_BEHIND] },
@@ -841,7 +803,6 @@ describe("an agent and the window's other tab groups", () => {
           requestId: "e2",
         });
       }
-      expect(spies.closeTab).not.toHaveBeenCalled();
       expect(spies.moveTabs).not.toHaveBeenCalled();
       expect(spies.groupTabs).not.toHaveBeenCalled();
     },
@@ -1129,41 +1090,6 @@ describe("an agent tidying tabs and reading History", () => {
     );
     expect(answer).toEqual({ error, requestId: "no" });
     expect(spies.moveTabs).not.toHaveBeenCalled();
-  });
-
-  it("joins a split group's sides, and only a split one's", async () => {
-    const { result } = windowOnTwoSides();
-    await answerTo({ group: GROUP, kind: "joinSides" }, "j1");
-    const layout = result.current.windowTabs.layoutOf(GROUP);
-    expect(
-      layout.sides.map(({ tabs, up }) => [tabs.map((tab) => tab.id), up]),
-    ).toEqual([[[CHAT_TAB, LEFT_PAGE, RIGHT_UP, RIGHT_BEHIND], CHAT_TAB]]);
-    expect(await answerTo({ group: GROUP, kind: "joinSides" }, "j2")).toEqual({
-      error: "the tab group group_a is one side already.",
-      requestId: "j2",
-    });
-  });
-
-  it("pins and unpins a group", async () => {
-    const { result } = windowOnTwoSides();
-    for (const pinned of [true, false]) {
-      await answerTo(
-        { group: OTHER_GROUP, kind: "pinGroup", pinned },
-        `pin-${String(pinned)}`,
-      );
-      expect(result.current.windowTabs.groupOwn[OTHER_GROUP]?.pinned).toBe(
-        pinned ? true : undefined,
-      );
-    }
-    expect(
-      await answerTo(
-        { group: "group_gone", kind: "pinGroup", pinned: true },
-        "pin-gone",
-      ),
-    ).toEqual({
-      error: "no tab group group_gone is open.",
-      requestId: "pin-gone",
-    });
   });
 
   it("places a group beside another in the sidebar, and refuses one listed apart", async () => {

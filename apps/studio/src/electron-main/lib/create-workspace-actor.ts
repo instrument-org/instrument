@@ -6,7 +6,10 @@ import { PACKAGED_RESOURCES } from "@instrument-org/shared";
 import { writeTabGroupsFileNow } from "@/electron-main/windows/tab-groups-file";
 import { agentSettings } from "@/electron-main/lib/agent-settings";
 import { windowCamera } from "@/electron-main/windows/window-camera";
-import { answerAgentTabAsk } from "@/electron-main/windows/agent-tab-asks";
+import {
+  agentChatTab,
+  answerAgentTabAsk,
+} from "@/electron-main/windows/agent-tab-asks";
 import {
   appWindowForChat,
   getAppWindows,
@@ -174,6 +177,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       browser: browserViewManager.browser,
       windowForChat: appWindowForChat,
       answerTabAsk: answerAgentTabAsk,
+      chatTabOf: agentChatTab,
       windowCamera,
       captureException: captureFor("workspace"),
       deviceId,

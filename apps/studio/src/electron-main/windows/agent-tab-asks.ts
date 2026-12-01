@@ -1,13 +1,22 @@
+import {
+  agentChangeOps,
+  allBookmarksAdd,
+  bookmarkChangesBetween,
+} from "@/client/bookmarks/agent-changes";
+import { listedBookmark } from "@/client/bookmarks/listing";
 import { agentIdOf } from "@/client/components/window/tab-history";
 import { joinTabGroups } from "@/client/components/window/tab-members";
 import { type TabOpValue } from "@/client/components/window/tab-ops";
 import { newGroupKey } from "@/client/components/window/window-href";
+import { applyBookmarkOpsFromMain } from "@/electron-main/bookmarks/serve-bookmarks";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import {
+  agentPageInNamedGroup,
   agentPageOpen,
   chatGroupGiven,
   groupsWorkedIn,
 } from "@/electron-main/stores/workspace/agent-page-opens";
+import { agentGroupChange } from "@/electron-main/stores/workspace/agent-group-changes";
 import { agentTabClose } from "@/electron-main/stores/workspace/agent-tab-closes";
 import {
   isGroupInClosedWindow,
@@ -18,17 +27,21 @@ import { askTabsInMain } from "@/electron-main/stores/workspace/serve-tab-asks";
 import { makeTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 import { tabMembersIn } from "@/electron-main/stores/workspace/tab-service";
 import {
+  bookmarksOnceRead,
   NO_WINDOW_OPEN,
-  readWithNoWindow,
+  readInMain,
 } from "@/electron-main/windows/agent-tab-reads";
 import {
   getAppWindows,
   hostWindowForGroup,
+  isGroupUpOpen,
   isListedOpen,
   listChatGroupInNextWindow,
 } from "@/electron-main/windows/app-window";
 import { pageHostId } from "@/electron-main/windows/page-host";
+import { workingTabOf } from "@/shared/working-tab";
 import {
+  BOOKMARKS_NOT_READ,
   type ChatId,
   parseBrowserTargetId,
   StoreId,
@@ -38,21 +51,27 @@ import {
 import { BrowserWindow, webContents } from "electron";
 
 /**
- * The asks of an agent's that main answers from the tabs it keeps, whichever
- * window shows them: a tab or a tab group closed (`agentTabClose`), a page
- * opened beside its chat's tab, a page it made given its tab there (`adopt`,
- * `agentPageOpen`), and a page tab's guest brought back (`restore`). Main
- * makes each page's guest, in the window it picks (`hostWindowForGroup`).
- * Undefined for every other ask, which a window answers (`askWindow`), as it
- * does a page opened into a group the agent named and a file's page, which is
- * that window's own.
+ * What an agent asks of the tabs, answered first here, from the tabs and
+ * the bookmarks main keeps, whichever window shows them: a page tab's text
+ * (`readInMain`); a tab or a tab group closed (`agentTabClose`); a page
+ * opened beside its chat's tab or into a group it named, and a page it made
+ * given its tab there (`adopt`, `agentPageOpen`); a page tab's guest brought
+ * back (`restore`); a group's sides joined, its pin or its name; and the
+ * bookmarks listed, kept or changed. Main makes each page's guest, in the
+ * window it picks (`hostWindowForGroup`).
+ *
+ * Undefined for every other ask, which goes to the window main names for
+ * the chat (`askWindow`), with the chat's tab main reads (`agentChatTab`):
+ * what is drawn on screen or kept by one window (look, showing, placing or
+ * making a group, moving tabs, a new window, a step, the closed list and
+ * History, a screen opened, handed over or put in a tab's place, a file's
+ * page, the window list with what each tab is called).
  *
  * With no window open, main answers every ask: what an agent reads from what
- * it keeps (`readWithNoWindow`), and what needs a window on screen with why
- * it did nothing. A chat with no tab in any group is given a group of its own
- * for its pages, which the next window lists (`chatGroupGiven`), and each
- * page is mounted in a window out of sight until a window shows it
- * (`page-host.ts`).
+ * it keeps (`readInMain`), and what needs a window on screen with why it did
+ * nothing. A chat with no tab in any group is given a group of its own for
+ * its pages, which the next window lists (`chatGroupGiven`), and each page is
+ * mounted in a window out of sight until a window shows it (`page-host.ts`).
  *
  * A chat whose tabs are only in groups a window closed to come back lists,
  * open windows or none, works in that group: its pages open there, mounted
@@ -62,27 +81,45 @@ import { BrowserWindow, webContents } from "electron";
 export async function answerAgentTabAsk(
   request: Omit<WindowTabRequest, "requestId">,
 ): Promise<Omit<WindowTabAnswer, "requestId"> | undefined> {
-  if (getAppWindows().length > 0) {
-    return answerInMain(request, { isWindowOpen: true });
-  }
-  return (
-    (await readWithNoWindow(
-      keptGroups(),
-      groupsWorkedInBy(request.chatId),
-      request,
-    )) ??
-    answerInMain(request, { isWindowOpen: false }) ?? { error: NO_WINDOW_OPEN }
-  );
+  const isWindowOpen = getAppWindows().length > 0;
+  const answer =
+    (await readInMain(keptGroups(), groupsWorkedInBy(request.chatId), request, {
+      isWindowOpen,
+    })) ?? (await answerInMain(request, { isWindowOpen }));
+  return answer ?? (isWindowOpen ? undefined : { error: NO_WINDOW_OPEN });
+}
+
+/**
+ * The tab a chat's agent works from, as main reads it (`groupsWorkedIn`),
+ * which an ask a window answers carries (`WorkspaceConfig.chatTabOf`).
+ */
+export function agentChatTab(chat: ChatId): string | undefined {
+  return workingTabOf(keptGroupsTabs(), chat, groupsWorkedInBy(chat))?.id;
 }
 
 /** The asks main answers whether or not a window is open (`answerAgentTabAsk`). */
-function answerInMain(
+async function answerInMain(
   request: Omit<WindowTabRequest, "requestId">,
   { isWindowOpen }: { isWindowOpen: boolean },
-): Omit<WindowTabAnswer, "requestId"> | undefined {
+): Promise<Omit<WindowTabAnswer, "requestId"> | undefined> {
   const { action, chatId: chat } = request;
   if (action.kind === "close" || action.kind === "closeGroup") {
     return closeForAgent(request);
+  }
+  if (
+    action.kind === "joinSides" ||
+    action.kind === "pinGroup" ||
+    action.kind === "nameGroup"
+  ) {
+    const change = agentGroupChange(keptGroups(), action);
+    if ("error" in change) {
+      return change;
+    }
+    askTabsInMain(change.command);
+    return {};
+  }
+  if (action.kind === "addBookmark" || action.kind === "changeBookmarks") {
+    return changeBookmarksForAgent(action);
   }
   if (action.kind === "restore") {
     const tab = namedTab(action.tabId);
@@ -107,6 +144,17 @@ function answerInMain(
   const placeOpen = () =>
     agentPageOpen(keptGroupsTabs(), groupsWorkedInBy(chat), request, made);
   let open = placeOpen();
+  if (
+    open === undefined &&
+    action.kind === "open" &&
+    action.target.kind === "page" &&
+    action.group !== undefined
+  ) {
+    return openInNamedGroup(
+      { chat, group: action.group, url: action.target.url },
+      made,
+    );
+  }
   if (!isWindowOpen && chat !== undefined && open && "error" in open) {
     const given = chatGroupGiven(keptGroupsTabs(), chat, {
       group: newGroupKey(),
@@ -155,6 +203,84 @@ function answerInMain(
     ...(behind === undefined || action.kind !== "open" ? {} : { behind }),
     tabId: kept === undefined ? tabId : agentIdOf(kept),
     targetId: tabId,
+  };
+}
+
+/**
+ * A page an agent opens into a tab group it named, not its chat's
+ * (`agentPageInNamedGroup`), marked as its chat's.
+ */
+function openInNamedGroup(
+  {
+    chat,
+    group,
+    url,
+  }: { chat: ChatId | undefined; group: string; url: string | undefined },
+  made: { id: StoreId.Tab; now: number },
+): Omit<WindowTabAnswer, "requestId"> {
+  const open = agentPageInNamedGroup(
+    keptGroups(),
+    { group, isOnScreen: isGroupUpOpen(group), url },
+    made,
+  );
+  if ("error" in open) {
+    return open;
+  }
+  askTabsInMain(open.command, { host: guestHostOf(group, chat) });
+  if (chat !== undefined) {
+    askTabsInMain({ args: [made.id, chat], op: "markOpenedBy" });
+  }
+  const kept = keptGroupsTabs().find((tab) => tab.id === made.id);
+  return kept === undefined
+    ? { error: "the window did not open a tab." }
+    : { behind: open.behind, tabId: agentIdOf(kept), targetId: made.id };
+}
+
+/**
+ * A bookmark an agent keeps, as a menu's Add to Bookmarks keeps it
+ * (`allBookmarksAdd`), or a change it asks of the bookmarks
+ * (`agentChangeOps`), made in the bookmarks main keeps and answered with
+ * what became of each.
+ */
+async function changeBookmarksForAgent(
+  action: Extract<
+    WindowTabRequest["action"],
+    { kind: "addBookmark" | "changeBookmarks" }
+  >,
+): Promise<Omit<WindowTabAnswer, "requestId">> {
+  const before = await bookmarksOnceRead();
+  if (before === undefined) {
+    return { error: BOOKMARKS_NOT_READ };
+  }
+  const added =
+    action.kind === "addBookmark"
+      ? allBookmarksAdd(before, action, crypto.randomUUID())
+      : undefined;
+  const made =
+    action.kind === "changeBookmarks"
+      ? agentChangeOps(before, action.change)
+      : {
+          ops: added?.isNew
+            ? [{ bookmark: added.bookmark, type: "add" as const }]
+            : [],
+        };
+  if ("error" in made) {
+    return { error: made.error };
+  }
+  if (made.ops.length > 0) {
+    await applyBookmarkOpsFromMain(made.ops);
+  }
+  const after = (await bookmarksOnceRead()) ?? before;
+  return {
+    bookmarkChanges: bookmarkChangesBetween(before, after),
+    ...(added === undefined
+      ? {}
+      : {
+          bookmark: {
+            ...listedBookmark(after, added.bookmark),
+            isNew: added.isNew,
+          },
+        }),
   };
 }
 

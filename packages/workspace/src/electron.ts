@@ -359,3 +359,7 @@ export {
   type SandboxOff,
   simulateSandboxOff,
 } from "./lib/native-sandbox";
+export {
+  BOOKMARKS_NOT_READ,
+  BOOKMARKS_READ_WAIT_MS,
+} from "./model-text/commands/bookmarks-command";

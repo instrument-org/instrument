@@ -193,6 +193,8 @@ export const WindowTabRequestSchema = z.object({
   requestId: z.string(),
   /** The chat the tab belongs to; absent outside one. */
   chatId: ChatIdSchema.optional(),
+  /** The chat's tab its agent works from, by its id, as the host reads it (`WorkspaceConfig.chatTabOf`); absent for a chat with none. */
+  chatTab: z.string().optional(),
 });
 
 export type WindowTabRequest = z.output<typeof WindowTabRequestSchema>;

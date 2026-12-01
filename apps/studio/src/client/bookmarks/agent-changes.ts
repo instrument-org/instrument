@@ -10,6 +10,7 @@ import {
   folderRootOf,
   isWithin,
   orderAfter,
+  orderBefore,
   ordersAt,
   OTHER_ROOT,
   OTHER_ROOT_TITLE,
@@ -30,7 +31,8 @@ import { sameAddress } from "./address";
 /**
  * The agent's changes to the bookmarks (`instrument bookmarks`): the ops one
  * comes to, what each did to which bookmark, and the ops that take a turn's
- * back. Every op goes through the window's own store, as the person's do.
+ * back. Main applies them to the bookmarks it keeps (`serve-bookmarks.ts`),
+ * which every window then shows, as it does the person's.
  */
 
 type AgentChange = Extract<
@@ -106,6 +108,33 @@ function sameSide(a: BookmarkSide | undefined, b: BookmarkSide | undefined) {
   return a === undefined || b === undefined
     ? a === b
     : isEqual(omit(a, ["place"]), omit(b, ["place"]));
+}
+
+/**
+ * The bookmark an add that picks no place makes, a row's menu's or the
+ * agent's: loose and first in All Bookmarks. An address kept already, however
+ * it is spelled (`sameAddress`), is answered as it is, not new.
+ */
+export function allBookmarksAdd(
+  state: Bookmarks,
+  { title, url }: { title: string; url: string },
+  id: string,
+): { bookmark: Bookmark; isNew: boolean } {
+  const kept = state.bookmarks.find((bookmark) =>
+    sameAddress(bookmark.url, url),
+  );
+  return kept
+    ? { bookmark: kept, isNew: false }
+    : {
+        bookmark: {
+          id,
+          order: orderBefore(siblingsIn(state, undefined, OTHER_ROOT)),
+          root: OTHER_ROOT,
+          title,
+          url,
+        },
+        isNew: true,
+      };
 }
 
 /** What became of each bookmark and folder between two states of them, folders first. */

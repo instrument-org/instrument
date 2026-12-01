@@ -1,5 +1,9 @@
 import { type WindowTab } from "@/client/atoms/window";
 import { agentChatTabOf } from "@/client/components/window/agent-opens";
+import {
+  groupLayoutOf,
+  type WindowTabs,
+} from "@/client/components/window/tab-model";
 import { type TabCommand } from "@/client/components/window/tab-ops";
 import { chatHref } from "@/client/components/window/window-href";
 import { chatOfAddress } from "@/shared/tab-identity";
@@ -155,5 +159,53 @@ export function chatGroupGiven(
       { group: made.group, select: true },
     ],
     op: "openInGroup",
+  };
+}
+
+/**
+ * Where a page an agent opens into a tab group it named, not its chat's,
+ * goes: after the tab up on the side with the keyboard there, up on its side
+ * unless a window shows the group (`isOnScreen`), where it waits behind so
+ * the person's view stays. Answers the change and whether it waits, or why
+ * nothing opens.
+ */
+export function agentPageInNamedGroup(
+  state: WindowTabs,
+  {
+    group,
+    isOnScreen,
+    url,
+  }: { group: string; isOnScreen: boolean; url: string | undefined },
+  made: { id: StoreId.Tab; now: number },
+): { behind: boolean; command: TabCommand } | { error: string } {
+  if (!state.tabs.some((tab) => tab.group === group)) {
+    return { error: `no tab group ${group} is open.` };
+  }
+  if (url === undefined) {
+    return { error: "a tab in another group needs an address." };
+  }
+  const layout = groupLayoutOf(state, group);
+  const after = layout.sides[layout.focused]?.up;
+  return {
+    behind: isOnScreen,
+    command: {
+      args: [
+        {
+          group,
+          id: made.id,
+          kind: "page",
+          openedAt: made.now,
+          openedUrl: url,
+          url,
+        },
+        {
+          ...(after === undefined ? {} : { after }),
+          group,
+          select: !isOnScreen,
+        },
+      ],
+      guest: { id: made.id, url },
+      op: "openInGroup",
+    },
   };
 }

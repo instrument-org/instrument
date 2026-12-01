@@ -47,6 +47,8 @@ export async function askWindow({
   if (answered !== undefined) {
     return { ...answered, requestId };
   }
+  const chatTab =
+    group === undefined ? undefined : getWorkspaceConfig().chatTabOf?.(group);
   const controller = new AbortController();
   const answers = publisher.subscribe("window.tabDone", {
     signal: controller.signal,
@@ -59,6 +61,7 @@ export async function askWindow({
     id: askedBy,
     requestId,
     ...(group ? { chatId: group } : {}),
+    ...(chatTab === undefined ? {} : { chatTab }),
     ...(window === undefined ? {} : { window }),
   });
   try {

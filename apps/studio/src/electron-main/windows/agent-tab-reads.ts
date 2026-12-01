@@ -15,10 +15,13 @@ import {
 import { matchScreen } from "@/client/components/window/window-href";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { readBookmarks } from "@/electron-main/bookmarks/serve-bookmarks";
+import { guestArrived } from "@/electron-main/stores/workspace/tab-guests";
 import { SCREENS } from "@/shared/instrument-screens";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { workingTabOf } from "@/shared/working-tab";
 import {
+  BOOKMARKS_NOT_READ,
+  BOOKMARKS_READ_WAIT_MS,
   parseBrowserTargetId,
   readActionsNewestFirst,
   type WindowTabAnswer,
@@ -32,16 +35,22 @@ export const NO_WINDOW_OPEN =
 /** How many actions a history reads at most, as the window's does. */
 const HISTORY_READ = 50;
 
+/** How long a read waits for a page just opened to load before reading what it has. */
+const READ_WAIT_MS = 10_000;
+
 /**
- * What an agent reads with no window open, answered by main from what it
- * keeps: its chat's tab group (`list`), a page's text (`read`), the places
- * the person visited (`history`, with no closed list, which is a window's),
- * and the bookmarks. Undefined for every other ask.
+ * What an agent reads that main answers from what it keeps: a page tab's
+ * text (`read`) and the bookmarks, with or without a window open, and with
+ * none open its chat's tab group (`list`) and the places the person visited
+ * (`history`, with no closed list, which is a window's). With a window open,
+ * a tab main does not keep (a page a window's surface draws) or a file's
+ * page is read by the window. Undefined for every other ask.
  */
-export async function readWithNoWindow(
+export async function readInMain(
   state: WindowTabs,
   isWorkedIn: (group: string) => boolean,
   { action, chatId: chat }: Omit<WindowTabRequest, "requestId">,
+  { isWindowOpen }: { isWindowOpen: boolean },
 ): Promise<Omit<WindowTabAnswer, "requestId"> | undefined> {
   const reading = {
     titleOf,
@@ -51,7 +60,7 @@ export async function readWithNoWindow(
       layoutOf: (group: string) => groupLayoutOf(state, group),
     },
   };
-  if (action.kind === "list") {
+  if (action.kind === "list" && !isWindowOpen) {
     const own =
       chat === undefined
         ? undefined
@@ -85,20 +94,30 @@ export async function readWithNoWindow(
     const tab =
       state.tabs.find((each) => agentIdOf(each) === action.tabId) ??
       state.tabs.find((each) => each.id === action.tabId);
+    const target = tab?.kind === "page" ? parseBrowserTargetId(tab.id) : null;
+    if (isWindowOpen && target === null) {
+      return undefined;
+    }
     if (tab === undefined) {
       return { error: `no tab ${action.tabId} is open.` };
     }
     const named = agentIdOf(tab);
-    const target = parseBrowserTargetId(tab.id);
-    if (tab.kind !== "page" || target === null) {
+    if (target === null) {
       return { error: notAPageToRead(describedTab(reading, tab)) };
     }
+    // A page opened a moment ago may still be on its way to its window.
+    await guestArrived(target, READ_WAIT_MS);
     const text = await getBrowserViewManager().readPageText(target);
-    return text === undefined
-      ? { error: `tab ${named} has no page loaded to read.` }
-      : { tabId: named, targetId: tab.id, text };
+    if (text !== undefined) {
+      return { tabId: named, targetId: tab.id, text };
+    }
+    return {
+      error: isWindowOpen
+        ? `tab ${named} has no page loaded to read; \`instrument window show ${named}\` loads it.`
+        : `tab ${named} has no page loaded to read.`,
+    };
   }
-  if (action.kind === "history") {
+  if (action.kind === "history" && !isWindowOpen) {
     if (action.closedOnly) {
       return { history: [] };
     }
@@ -119,9 +138,30 @@ export async function readWithNoWindow(
     };
   }
   if (action.kind === "bookmarks") {
-    return { bookmarks: bookmarkListing((await readBookmarks()).bookmarks) };
+    const bookmarks = await bookmarksOnceRead();
+    return bookmarks === undefined
+      ? { error: BOOKMARKS_NOT_READ }
+      : { bookmarks: bookmarkListing(bookmarks) };
   }
   return undefined;
+}
+
+/**
+ * The bookmarks, once main has read them, or undefined when that takes
+ * longer than an ask waits (`BOOKMARKS_READ_WAIT_MS`).
+ */
+export async function bookmarksOnceRead() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const read = await Promise.race([
+    readBookmarks().then(({ bookmarks }) => bookmarks),
+    new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => {
+        resolve(undefined);
+      }, BOOKMARKS_READ_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  return read;
 }
 
 /**

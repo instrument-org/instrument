@@ -48,7 +48,7 @@ const Listed = ListedBookmarkSchema.omit({ url: true }).extend({
 type Listed = z.output<typeof Listed>;
 
 /**
- * Asks the window, which answers once the app has read the bookmarks or
+ * Asks the app, which answers once it has read the bookmarks or
  * `BOOKMARKS_READ_WAIT_MS` has passed, so the wait for its answer covers
  * that.
  */

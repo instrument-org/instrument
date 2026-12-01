@@ -77,13 +77,11 @@ describe("bookmarks main has not read yet", () => {
     expect(view.sent).toEqual([]);
     expect(store.get(view.bookmarksAtom)).toEqual([]);
 
-    // A wait for the read gives up when it runs out.
-    await expect(view.bookmarksRead(store, 20)).resolves.toBe(false);
-
-    const waiting = view.bookmarksRead(store, 10_000);
+    // Followed, as a window drawing the bookmarks follows them.
+    const stop = store.sub(view.bookmarksLoadedAtom, () => undefined);
     view.read({ bookmarks: [KEPT], folders: [] });
-    await expect(waiting).resolves.toBe(true);
     expect(store.get(view.bookmarksLoadedAtom)).toBe(true);
+    stop();
 
     // Once read, the address is known kept, so keeping it again adds no twin.
     expect(
@@ -104,17 +102,6 @@ describe("bookmarks main has not read yet", () => {
       url: "https://newest.example/",
     });
     expect(newest.order).toBeLessThan(other.order);
-  });
-
-  it("are known read by a wait that starts after the read", async () => {
-    const view = await unreadWindow();
-    const store = view.createStore();
-    // Read once while nothing follows it, so the store answers that again.
-    expect(store.get(view.bookmarksLoadedAtom)).toBe(false);
-    view.read({ bookmarks: [KEPT], folders: [] });
-    expect(store.get(view.bookmarksLoadedAtom)).toBe(false);
-
-    await expect(view.bookmarksRead(store, 10_000)).resolves.toBe(true);
   });
 
   it("leave a menu's Add to Bookmarks keeping nothing until they are read", async () => {

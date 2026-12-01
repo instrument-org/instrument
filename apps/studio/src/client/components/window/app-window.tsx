@@ -1003,18 +1003,6 @@ function WindowShell({
           kind === "group" ? each.group === id : isTabNamed(each, id),
         );
       })?.id,
-    // The sidebar's X: onto the closed list whole, unless it was only the
-    // agent's own tabs.
-    closeGroup: (group) => {
-      if (!groupList.open.some((entry) => entry.group === group)) {
-        return undefined;
-      }
-      const entries = closeGroups([group], undefined, { byAgent: true });
-      return { isListed: entries.length > 0 };
-    },
-    closeTab: (id) => {
-      requestClose(id, { byAgent: true });
-    },
     groupTabs: (ids) => {
       const onScreen = groups.groupUp();
       const made = groups.make({

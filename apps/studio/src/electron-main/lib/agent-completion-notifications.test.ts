@@ -4,6 +4,7 @@ import { type Ask } from "@instrument-org/workspace/electron";
 
 import {
   cardNotice,
+  cardToAnswer,
   finalReplyText,
   folderCardToAnswer,
   notificationText,
@@ -233,5 +234,17 @@ describe("finalReplyText", () => {
     ["nothing when the turn only acted", [], undefined],
   ])("reads %s", (_label, texts, expected) => {
     expect(finalReplyText(texts)).toBe(expected);
+  });
+});
+
+describe("cardToAnswer", () => {
+  it("is the first card this computer can answer", () => {
+    const elsewhere = folderAsk({ answerable: false, id: "ask-0" });
+    expect(cardToAnswer([elsewhere, folderAsk()])?.id).toBe("ask-1");
+  });
+
+  it("is none when the chat waits on no card here", () => {
+    expect(cardToAnswer([])).toBeUndefined();
+    expect(cardToAnswer([folderAsk({ answerable: false })])).toBeUndefined();
   });
 });

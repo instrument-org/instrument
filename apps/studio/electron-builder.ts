@@ -9,6 +9,7 @@ import {
   APP_UPDATER_CACHE_DIR_NAME,
   COMPANY_NAME,
   MAC_BRIDGE_FILES,
+  NOTIFICATION_SOUNDS,
   PACKAGED_RESOURCES,
   SUPPORT_EMAIL,
   WINDOWS_PUBLISHER_NAMES,
@@ -339,6 +340,12 @@ const config: Configuration = {
         from: `native/mac-helper/.build/bridge/${MAC_BRIDGE_FILES.seatbelt}`,
         to: `${PACKAGED_RESOURCES.bin}/${MAC_BRIDGE_FILES.seatbelt}`,
       },
+      // The notification sounds, at the top of the resources folder, where
+      // macOS finds one by its file name.
+      ...Object.values(NOTIFICATION_SOUNDS).map((file) => ({
+        from: `build/sounds/${file}`,
+        to: file,
+      })),
     ],
     extendInfo: {
       // A preview claims no document types: installing one must not change

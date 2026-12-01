@@ -176,6 +176,17 @@ export const PACKAGED_RESOURCES = {
   bin: "bin",
 } as const;
 
+/**
+ * The notification sounds a Mac build carries at the top of its resources
+ * folder, where macOS finds a notification's sound by its file name.
+ */
+export const NOTIFICATION_SOUNDS = {
+  /** A chat waits on the person: a question mark drawn in pencil. */
+  ask: "notification-ask.aiff",
+  /** A chat finished: a check mark drawn in pencil. */
+  done: "notification-done.aiff",
+} as const;
+
 /** The files the Mac helper build produces, by the names the app loads them under. */
 export const MAC_BRIDGE_FILES = {
   helper: "instrument-mac",

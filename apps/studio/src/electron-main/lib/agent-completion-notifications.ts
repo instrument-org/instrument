@@ -7,6 +7,7 @@ import {
   type AgentCompletionNotificationMode,
   getWorkspacePreferences,
 } from "@/electron-main/stores/workspace/preferences";
+import { NOTIFICATION_SOUNDS } from "@instrument-org/shared";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import {
   FILES_FENCE,
@@ -95,6 +96,11 @@ export function cardNotice(
   }
 }
 
+/** The first card this computer can answer, which the chat waits on. */
+export function cardToAnswer(asks: readonly Ask[]): Ask | undefined {
+  return asks.find((one) => (one.kind === "pick" ? one.here : one.answerable));
+}
+
 /**
  * The folder card a settled chat's notification offers buttons for: the
  * first card this computer can answer, when it is a folder card none of
@@ -104,9 +110,7 @@ export function folderCardToAnswer(
   asks: readonly Ask[],
   offered: ReadonlySet<string>,
 ): { id: string; line: string } | undefined {
-  const ask = asks.find((one) =>
-    one.kind === "pick" ? one.here : one.answerable,
-  );
+  const ask = cardToAnswer(asks);
   const notice = ask && cardNotice(ask);
   return ask && notice?.buttons && !offered.has(ask.id)
     ? { id: ask.id, line: notice.line }
@@ -149,6 +153,7 @@ export function showAgentCompletionTestNotification() {
   }
   presentNotification({
     body: "You'll see a notification like this when a task finishes.",
+    sound: "done",
     title: "Notifications are on",
   });
   return { supported: true };
@@ -218,7 +223,8 @@ export function startAgentCompletionNotifications({
         .scope("agentCompletionNotifications")
         .warn("Failed to read agent response for notification", error);
     }
-    const card = folderCardToAnswer(await asksOf(id), offered);
+    const asks = await asksOf(id);
+    const card = folderCardToAnswer(asks, offered);
     // A chat's turn that said nothing (a task steered, a note read) is not
     // a reply, and the user was not waiting on it, unless it left a folder
     // card for them to answer.
@@ -249,6 +255,7 @@ export function startAgentCompletionNotifications({
       onClick: () => {
         revealChat(id);
       },
+      sound: cardToAnswer(asks) ? "ask" : "done",
       title: chat?.title ?? "Task complete",
     });
   }
@@ -300,6 +307,7 @@ export function startAgentCompletionNotifications({
       onClick: () => {
         revealChat(id);
       },
+      sound: "ask",
       title: chat?.title ?? "Task complete",
     });
   }
@@ -518,6 +526,7 @@ function presentNotification({
   body,
   chat,
   onClick,
+  sound,
   subtitle,
   title,
 }: {
@@ -527,6 +536,8 @@ function presentNotification({
   /** The chat it is about, and whether the app was in front as it went up. */
   chat?: { id: ChatId; overApp: boolean };
   onClick?: () => void;
+  /** Which sound a Mac plays; other systems play their own. */
+  sound: keyof typeof NOTIFICATION_SOUNDS;
   subtitle?: string;
   title: string;
 }) {
@@ -537,6 +548,7 @@ function presentNotification({
     body,
     // The system stacks a chat's notifications together.
     ...(chat && { groupId: chat.id }),
+    sound: NOTIFICATION_SOUNDS[sound],
     ...(subtitle !== undefined && { subtitle }),
     title,
   });

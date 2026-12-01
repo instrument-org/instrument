@@ -545,6 +545,22 @@ describe("an agent taking a group's last tab", () => {
     );
   });
 
+  it("lists an unpinned group first of the groups below the line", () => {
+    const { actions, store } = windowWithGroup();
+    act(() => {
+      actions().make({ href: "/files?path=/a" });
+      actions().make({ href: "/files?path=/b" });
+    });
+    const last = store.get(windowTabGroupsAtom)?.at(-1) ?? "";
+    act(() => {
+      actions().pin(last, true);
+    });
+    act(() => {
+      actions().pin(last, false);
+    });
+    expect(store.get(windowTabGroupsAtom)?.[0]).toBe(last);
+  });
+
   it("makes a group pinned when it comes back so", () => {
     const { actions, store } = windowWithGroup();
     let made = "";

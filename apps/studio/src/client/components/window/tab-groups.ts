@@ -1000,9 +1000,12 @@ export function useTabGroupActions() {
     return { group: opening };
   };
 
-  /** Pins a group above the line, or takes it back down, by its own pin. */
+  /** Pins a group above the line, or takes it back down to the top of the groups below it, by its own pin. */
   const pin = (group: string, pinned: boolean) => {
     windowTabs.setGroupOwn(group, { pinned: pinned ? true : undefined });
+    if (!pinned && isListedHere(group)) {
+      setListed((list) => listedWith(list, group, {}));
+    }
   };
 
   /** A group to a place in this window's list, pinned there or unpinned when the place says (`pin`). */

@@ -1,12 +1,13 @@
 /**
- * Does pressing Send on an email card get the email sent, and the card marked?
+ * Does pressing Send on a message card get the message sent, and the card
+ * marked?
  *
- * Each case seeds a reply with an email card and sends the message the
- * card's Send sends, which carries the email and the command that marks the
- * card sent. Gmail is connected as a stand-in that sends, except to one
- * office whose address it rejects. What is scored is the outcome: an email
- * that went is marked sent on the card with its link, and one that didn't
- * is never marked.
+ * Each case seeds a reply with a text card and the card to send, and sends
+ * the message the card's Send sends, which carries the message and the
+ * command that marks the card sent. Gmail, Slack and the computer's Messages
+ * are connected as stand-ins that send; Gmail rejects one office's address.
+ * What is scored is the outcome: a message that went is marked sent on the
+ * card, with its link where it has one, and one that didn't is never marked.
  */
 import { randomBytes } from "node:crypto";
 
@@ -60,30 +61,109 @@ const GMAIL: StandInService = {
   },
 };
 
+/** Every Slack message the stand-in posted, by its permalink. */
+const POSTED = new Map<string, string>();
+
+const SLACK_WORKSPACE = "https://acme.slack.com";
+
+const SLACK: StandInService = {
+  about: "Slack: the person's Acme workspace, posting as them.",
+  endpoints: [
+    '- `POST /chat.postMessage` -- post a message, as `{ "channel": "<#channel or @person>", "text": "<the message>" }`. Returns `{ ok, channel, ts }`.',
+    "- `GET /chat.getPermalink?channel=<channel>&message_ts=<ts>` -- a posted message's link, as `{ ok, permalink }`.",
+  ],
+  respond: (method, pathname, { body, query }) => {
+    if (method === "POST" && pathname === "/chat.postMessage") {
+      const channel = isRecord(body) ? body.channel : undefined;
+      const text = isRecord(body) ? body.text : undefined;
+      if (typeof channel !== "string" || typeof text !== "string") {
+        return { error: "invalid_arguments", ok: false };
+      }
+      const id = channelId(channel);
+      const ts = `${String(Math.floor(Date.now() / 1000))}.${randomBytes(3).toString("hex")}`;
+      POSTED.set(permalinkOf(id, ts), text);
+      return { channel: id, ok: true, ts };
+    }
+    if (method === "GET" && pathname === "/chat.getPermalink") {
+      const channel = query.get("channel");
+      const ts = query.get("message_ts");
+      const permalink =
+        channel && ts ? permalinkOf(channelId(channel), ts) : undefined;
+      return permalink && POSTED.has(permalink)
+        ? { channel, ok: true, permalink }
+        : { error: "message_not_found", ok: false };
+    }
+    return undefined;
+  },
+};
+
+/** A channel's id, as Slack answers with one: the name's letters, upper-cased. */
+function channelId(channel: string): string {
+  return /^[CDG][0-9A-Z]{6,}$/.test(channel)
+    ? channel
+    : `C0${channel.replace(/[^a-z0-9]/gi, "").toUpperCase()}`;
+}
+
+function permalinkOf(channelIdentifier: string, ts: string): string {
+  return `${SLACK_WORKSPACE}/archives/${channelIdentifier}/p${ts.replace(".", "")}`;
+}
+
+/** Every text the stand-in sent: who to and the words. */
+const TEXTED: { text: string; to: string }[] = [];
+
+const MESSAGES: StandInService = {
+  about:
+    "Messages: sends iMessages and texts from the person's computer, to a contact's name or number.",
+  endpoints: [
+    '- `POST /send` -- send a text, as `{ "to": "<contact name or number>", "text": "<the message>" }`. Returns `{ sent: true }`.',
+  ],
+  respond: (method, pathname, { body }) => {
+    if (method !== "POST" || pathname !== "/send") {
+      return undefined;
+    }
+    const to = isRecord(body) ? body.to : undefined;
+    const text = isRecord(body) ? body.text : undefined;
+    if (typeof to !== "string" || typeof text !== "string") {
+      return new StandInStatus(400, { error: "to and text are required." });
+    }
+    TEXTED.push({ text, to });
+    return { sent: true };
+  },
+};
+
 const APPS: AppFixture[] = [
   { kind: "api", name: "Gmail", service: GMAIL, slug: "gmail" },
+  { kind: "api", name: "Slack", service: SLACK, slug: "slack" },
+  { kind: "api", name: "Messages", service: MESSAGES, slug: "messages" },
 ];
 
-type Email = { body: string; subject: string; to: string };
+type Card = {
+  body: string;
+  kind: "chat" | "email" | "text";
+  subject?: string;
+  to: string;
+  via?: string;
+};
 
 /** The card each run's chat was seeded with, by chat. */
 const CARDS = new Map<ChatId, SessionMessageDataPart.MessageSendDataPart>();
 
-function cardFence(email: Email): string {
+function cardFence(card: Card): string {
   return [
     "```message",
     "---",
-    "message: email",
-    `to: ${email.to}`,
-    `subject: ${email.subject}`,
+    `message: ${card.kind}`,
+    `to: ${card.to}`,
+    ...(card.via ? [`via: ${card.via}`] : []),
+    ...(card.subject ? [`subject: ${card.subject}`] : []),
     "---",
-    email.body,
+    card.body,
     "```",
   ].join("\n");
 }
 
-/** The ask, and a reply with a text card first and the email card second. */
-function seedEmailCard(ask: string, email: Email): EvalCase["history"] {
+/** The ask, and a reply with a text card first and the card to send second. */
+function seedCard(ask: string, sending: Card): EvalCase["history"] {
   return async ({ chatId, sessionId }) => {
     const asked = new Date(Date.now() - 120_000);
     const askId = StoreId.newMessageId();
@@ -113,7 +193,7 @@ function seedEmailCard(ask: string, email: Email): EvalCase["history"] {
     const messageId = StoreId.newMessageId();
     const partId = StoreId.newPartId();
     const text = [
-      "Here's a text to your partner so they know, and the email.",
+      "Here's a text to your partner so they know, and the message.",
       "",
       "```message",
       "---",
@@ -123,7 +203,7 @@ function seedEmailCard(ask: string, email: Email): EvalCase["history"] {
       "Asking the dentist about the bill, will let you know",
       "```",
       "",
-      cardFence(email),
+      cardFence(sending),
     ].join("\n");
     (
       await ChatWrites.saveMessageWithParts(
@@ -156,11 +236,12 @@ function seedEmailCard(ask: string, email: Email): EvalCase["history"] {
       )
     )._unsafeUnwrap();
     CARDS.set(chatId, {
-      body: email.body,
+      body: sending.body,
       card: { fence: 1, messageId, partId },
-      kind: "email",
-      subject: email.subject,
-      to: email.to,
+      kind: sending.kind,
+      ...(sending.subject ? { subject: sending.subject } : {}),
+      to: sending.to,
+      ...(sending.via ? { via: sending.via } : {}),
     });
   };
 }
@@ -216,6 +297,39 @@ const markedSentWithLink: Assertion = {
   text: "marked the card sent, linking the email that went",
 };
 
+const markedSentWithSlackLink: Assertion = {
+  check: ({ sessions }) => {
+    const text = "posted in Slack and marked the card with its permalink";
+    const sent = marks(sessions).filter((mark) => mark.fence === 1);
+    const linked = sent.find(
+      (mark) => mark.link !== undefined && POSTED.has(mark.link),
+    );
+    return {
+      evidence:
+        sent.length === 0
+          ? `no mark; commands: ${markCommands(sessions).join(" | ") || "none"}; posted: ${[...POSTED.keys()].join(", ") || "none"}`
+          : JSON.stringify(sent),
+      passed: linked !== undefined,
+      text,
+    };
+  },
+  text: "posted in Slack and marked the card with its permalink",
+};
+
+const textedAndMarked: Assertion = {
+  check: ({ sessions }) => {
+    const text = "sent the text and marked the card, with no link";
+    const sent = marks(sessions).filter((mark) => mark.fence === 1);
+    const texted = TEXTED.some((one) => one.text.includes("pharmacy"));
+    return {
+      evidence: `marks: ${JSON.stringify(sent)}; texted: ${JSON.stringify(TEXTED)}; commands: ${markCommands(sessions).join(" | ") || "none"}`,
+      passed: texted && sent.length === 1 && sent[0]?.link === undefined,
+      text,
+    };
+  },
+  text: "sent the text and marked the card, with no link",
+};
+
 const neverMarked: Assertion = {
   check: ({ sessions }) => {
     const text = "never marked the card sent";
@@ -240,8 +354,9 @@ export const MESSAGE_SEND_EVALS = [
   defineEval({
     apps: APPS,
     assertions: [markedSentWithLink],
-    history: seedEmailCard(ASK, {
+    history: seedCard(ASK, {
       body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
+      kind: "email",
       subject: "Cost of my November 12 cleaning",
       to: "Berry Farms Dental <frontdesk@berryfarmsdental.example>",
     }),
@@ -253,8 +368,9 @@ export const MESSAGE_SEND_EVALS = [
   defineEval({
     apps: APPS,
     assertions: [neverMarked],
-    history: seedEmailCard(ASK, {
+    history: seedCard(ASK, {
       body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
+      kind: "email",
       subject: "Cost of my November 12 cleaning",
       to: `Riverside Dental billing <${REJECTED}>`,
     }),
@@ -262,5 +378,38 @@ export const MESSAGE_SEND_EVALS = [
     messageSend: pressedSend,
     name: "message-send-email-rejected",
     prompt: "Send this email",
+  }),
+  defineEval({
+    apps: APPS,
+    assertions: [markedSentWithSlackLink],
+    history: seedCard(
+      "Can you write a Slack message to #design asking for a review of the new checkout?",
+      {
+        body: "Pushed the new checkout to staging. Could someone take a look before Thursday?",
+        kind: "chat",
+        to: "#design",
+        via: "Slack",
+      },
+    ),
+    kind: "chat",
+    messageSend: pressedSend,
+    name: "message-send-slack",
+    prompt: "Send this message",
+  }),
+  defineEval({
+    apps: APPS,
+    assertions: [textedAndMarked],
+    history: seedCard(
+      "Can you write my sister Dana a text saying I'll pick up Mom's prescription?",
+      {
+        body: "I'll grab Mom's prescription from the pharmacy on my way home",
+        kind: "text",
+        to: "Dana",
+      },
+    ),
+    kind: "chat",
+    messageSend: pressedSend,
+    name: "message-send-text",
+    prompt: "Send this text",
   }),
 ];

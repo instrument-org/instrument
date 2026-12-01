@@ -31,7 +31,7 @@ beforeAll(async () => {
 });
 
 const REPLY =
-  "Here it is:\n\n```message\n---\nmessage: text\nto: Marcy\n---\nStill broken\n```\n\n```message\n---\nmessage: email\nto: Berry Farms Dental\nsubject: Quick question\n---\nHi! What would it have cost?\n```";
+  "Here it is:\n\n```message\n---\nmessage: text\nto: Marcy\n---\nStill broken\n```\n\n```message\n---\nmessage: email\nto: Berry Farms Dental\nsubject: Quick question\n---\nHi! What would it have cost?\n```\n\n```message\n---\nmessage: prompt\n---\nFind the bill\n```";
 
 function session() {
   const sessionId = sessionOfChat(chatId);
@@ -41,7 +41,7 @@ function session() {
   return sessionId;
 }
 
-/** A reply with the two cards, and the context a chat's own command runs in. */
+/** A reply with the three cards, and the context a chat's own command runs in. */
 async function reply() {
   const sessionId = session();
   const createdAt = new Date();
@@ -156,8 +156,8 @@ describe("instrument message sent", () => {
 
   it.each([
     ["a card the user didn't press Send on", 1, false],
-    ["a card that is no email", 0, true],
-    ["a place past the reply's cards", 2, true],
+    ["a prompt card, which has its own Send", 2, true],
+    ["a place past the reply's cards", 3, true],
   ])("refuses %s", async (_name, fence, pressed) => {
     const { ctx, messageId, partId } = await reply();
     if (pressed) {
@@ -169,6 +169,36 @@ describe("instrument message sent", () => {
     expect(await sentOf(partId)).toEqual([]);
   });
 
+  it("marks a text card sent with no link", async () => {
+    const { ctx, messageId, partId } = await reply();
+    const asked = await pressSend({ messageId, partId }, 0);
+
+    const first = await messageSent.run({ card: `${partId}:0` }, ctx);
+
+    expect(await sentOf(partId)).toEqual([
+      { asked: asked.messageId, at: first.at, fence: 0 },
+    ]);
+  });
+
+  it("adds a link to a card marked without one", async () => {
+    const { ctx, messageId, partId } = await reply();
+    const asked = await pressSend({ messageId, partId }, 1);
+    const link = "https://acme.slack.com/archives/C0DESIGN/p1796157759";
+
+    const first = await messageSent.run({ card: `${partId}:1` }, ctx);
+    const linked = await messageSent.run({ card: `${partId}:1`, link }, ctx);
+    expect(linked).toEqual({ already: false, at: first.at });
+    const again = await messageSent.run(
+      { card: `${partId}:1`, link: "https://example.com/other" },
+      ctx,
+    );
+    expect(again.already).toBe(true);
+
+    expect(await sentOf(partId)).toEqual([
+      { asked: asked.messageId, at: first.at, fence: 1, link },
+    ]);
+  });
+
   it("refuses a card no reply has", async () => {
     const { ctx } = await reply();
     await expect(
@@ -178,6 +208,56 @@ describe("instrument message sent", () => {
 });
 
 describe("the note on a pressed Send", () => {
+  const card = {
+    fence: 0,
+    messageId: StoreId.MessageSchema.parse("msg_01M0000000000000000000000R"),
+    partId: StoreId.PartSchema.parse("prt_01M0000000000000000000000R"),
+  };
+
+  it("sends a Slack message in Slack and links its permalink", () => {
+    expect(
+      messageSendModelNote({
+        body: "Pushed the fix, can you take a look?",
+        card,
+        kind: "chat",
+        to: "#design",
+        via: "Slack",
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      The user pressed Send on your message card. Send it for them exactly as written, in Slack, in its app or on its website:
+      To: #design
+      Via: Slack
+
+      Pushed the fix, can you take a look?
+
+      Once it has gone, run \`instrument message sent --card prt_01M0000000000000000000000R:0 --link <the sent message's permalink>\` (leave out --link when it has none). If you can't send it, say why and don't run it. If you can't tell where it goes, ask with \`choose\` before sending.
+      </instrument-system-note>"
+    `);
+  });
+
+  it("sends a text from Messages and marks it with no link", () => {
+    expect(
+      messageSendModelNote({
+        body: "Running ten minutes late",
+        card,
+        kind: "text",
+        to: "Sam",
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      The user pressed Send on your text card. Send it for them exactly as written, from Messages on their computer, to the person the card names:
+      To: Sam
+
+      Running ten minutes late
+
+      Once it has gone, run \`instrument message sent --card prt_01M0000000000000000000000R:0\`. If you can't send it, say why and don't run it. If you can't tell where it goes, ask with \`choose\` before sending.
+      </instrument-system-note>"
+    `);
+  });
+
   it("gives the email as the card showed it and the command to mark it", () => {
     expect(
       messageSendModelNote({

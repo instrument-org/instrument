@@ -76,11 +76,12 @@ const GMAIL_HOME = "https://mail.google.com/";
  * filled in, in the mail app or in Gmail, or shares anything else. A message
  * the agent sends itself has Copy alone, since the user only reads it.
  *
- * An email card in a chat's own reply has a split Send instead: Send asks the
- * chat's agent to send it, and the caret has the ways out. The card says it is
- * being sent while that turn runs, and once the agent marks it sent, when,
- * with the sent email a click away; a turn that ends without the mark leaves
- * Send to press again.
+ * An email, text, chat message, post or comment card in a chat's own reply has
+ * a Send that asks the chat's agent to send it, with a caret for the ways out
+ * where there are any. The card says it is being sent while that turn runs,
+ * and once the agent marks it sent, when, with the sent message a click away
+ * where it has an address; a turn that ends without the mark leaves Send to
+ * press again.
  */
 function MessageActions({
   disabled = false,
@@ -117,7 +118,13 @@ function MessageActions({
   if (!userSends) {
     return <CopyWholeButton disabled={disabled} getMessage={getMessage} />;
   }
-  if (kind !== "email") {
+
+  const message = getMessage();
+  const fence =
+    part && sends && isAgentSendable(message)
+      ? messageFenceOf(part.text, message.body)
+      : undefined;
+  if (kind !== "email" && fence === undefined) {
     return (
       <>
         <CopyWholeButton disabled={disabled} getMessage={getMessage} />
@@ -136,38 +143,43 @@ function MessageActions({
     );
   }
 
-  const waysOut = (
-    <DropdownMenuContent align="end" side="bottom">
-      <DropdownMenuItem
-        onSelect={() => {
-          openExternal(mailtoOf(getMessage()), { addReferral: false });
-        }}
-      >
-        <AppIcon fallback={<EnvelopeSimpleIcon />} target={targets?.mail} />
-        Open in {targets?.mail?.name ?? "Mail"}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        onSelect={() => {
-          openExternal(gmailOf(getMessage()), { addReferral: false });
-        }}
-      >
-        <AppIcon fallback={<ArrowSquareOutIcon />} target={browser} />
-        {browser.appName ? `Open Gmail in ${browser.appName}` : "Open in Gmail"}
-      </DropdownMenuItem>
-      {canShare && (
-        <DropdownMenuItem onSelect={shareIt}>
-          <ExportIcon className="size-4" />
-          Share…
-        </DropdownMenuItem>
-      )}
-    </DropdownMenuContent>
+  const shareRow = canShare && (
+    <DropdownMenuItem onSelect={shareIt}>
+      <ExportIcon className="size-4" />
+      Share…
+    </DropdownMenuItem>
   );
+  // An email's ways out are a mail app, Gmail and Share; anything else has
+  // only Share, and off macOS none, when Send stands alone.
+  const waysOut =
+    kind === "email" ? (
+      <DropdownMenuContent align="end" side="bottom">
+        <DropdownMenuItem
+          onSelect={() => {
+            openExternal(mailtoOf(getMessage()), { addReferral: false });
+          }}
+        >
+          <AppIcon fallback={<EnvelopeSimpleIcon />} target={targets?.mail} />
+          Open in {targets?.mail?.name ?? "Mail"}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => {
+            openExternal(gmailOf(getMessage()), { addReferral: false });
+          }}
+        >
+          <AppIcon fallback={<ArrowSquareOutIcon />} target={browser} />
+          {browser.appName
+            ? `Open Gmail in ${browser.appName}`
+            : "Open in Gmail"}
+        </DropdownMenuItem>
+        {shareRow}
+      </DropdownMenuContent>
+    ) : canShare ? (
+      <DropdownMenuContent align="end" side="bottom">
+        {shareRow}
+      </DropdownMenuContent>
+    ) : undefined;
 
-  const message = getMessage();
-  const fence =
-    part && sends && isAgentSendable(message)
-      ? messageFenceOf(part.text, message.body)
-      : undefined;
   if (!part || !sends || fence === undefined) {
     return (
       <>
@@ -210,7 +222,7 @@ function MessageActions({
             variant="default"
           >
             <ArrowSquareOutIcon />
-            {isGmail(link) ? "Open in Gmail" : "Open email"}
+            {openSentLabel(kind, link)}
           </Button>
         )}
       </>
@@ -223,6 +235,19 @@ function MessageActions({
     partId: part.metadata.id,
   };
   const isSending = sends.isSending(card);
+  const sendIt = () => {
+    if (!isAgentSendable(message)) {
+      return;
+    }
+    sends.send({
+      body: message.body,
+      card,
+      kind: message.kind,
+      ...(message.subject ? { subject: message.subject } : {}),
+      ...(message.to ? { to: message.to } : {}),
+      ...(message.via ? { via: message.via } : {}),
+    });
+  };
   return (
     <>
       {isSending && (
@@ -232,48 +257,71 @@ function MessageActions({
         </span>
       )}
       <CopyWholeButton disabled={disabled} getMessage={getMessage} />
-      <ButtonGroup aria-label="Send">
+      {waysOut ? (
+        <ButtonGroup aria-label="Send">
+          <Button
+            className="rounded-r-none"
+            disabled={disabled || isSending}
+            onClick={sendIt}
+            size="xs"
+            variant="brand"
+          >
+            Send
+          </Button>
+          {/* Not modal, for the same reason as the menu above. */}
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                aria-label="More ways to send"
+                className="rounded-l-none pr-1.5 pl-1"
+                disabled={disabled}
+                size="xs"
+                variant="brand"
+              >
+                <CaretDownIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            {waysOut}
+          </DropdownMenu>
+        </ButtonGroup>
+      ) : (
         <Button
-          className="rounded-r-none"
           disabled={disabled || isSending}
-          onClick={() => {
-            sends.send({
-              body: message.body,
-              card,
-              kind: "email",
-              ...(message.subject ? { subject: message.subject } : {}),
-              ...(message.to ? { to: message.to } : {}),
-            });
-          }}
+          onClick={sendIt}
           size="xs"
           variant="brand"
         >
           Send
         </Button>
-        {/* Not modal, for the same reason as the menu above. */}
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              aria-label="More ways to send"
-              className="rounded-l-none pr-1.5 pl-1"
-              disabled={disabled}
-              size="xs"
-              variant="brand"
-            >
-              <CaretDownIcon />
-            </Button>
-          </DropdownMenuTrigger>
-          {waysOut}
-        </DropdownMenu>
-      </ButtonGroup>
+      )}
     </>
   );
 }
 
-/** Whether a sent email's address is Gmail's, which the button then names. */
-function isGmail(link: string): boolean {
-  return URL.parse(link)?.hostname === "mail.google.com";
+/**
+ * What the button opening a sent message says: the app its address is in,
+ * for Gmail and Slack, and otherwise what was sent.
+ */
+function openSentLabel(kind: MessageKind, link: string): string {
+  const host = URL.parse(link)?.hostname ?? "";
+  if (host === "mail.google.com") {
+    return "Open in Gmail";
+  }
+  if (host === "slack.com" || host.endsWith(".slack.com")) {
+    return "Open in Slack";
+  }
+  return OPEN_SENT[kind];
 }
+
+const OPEN_SENT: Record<MessageKind, string> = {
+  chat: "Open message",
+  comment: "Open comment",
+  email: "Open email",
+  other: "Open",
+  post: "Open post",
+  prompt: "Open",
+  text: "Open message",
+};
 
 /**
  * Words to send to someone, drawn as the thing they are rather than as prose: what it is and who it is for, the subject and body in the

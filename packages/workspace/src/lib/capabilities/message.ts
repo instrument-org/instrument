@@ -26,7 +26,8 @@ const CARD = /^(?<part>prt_[0-9A-Z]+):(?<fence>\d+)$/;
  * it for the person after they pressed its Send: the reply's part keeps when,
  * the sent message's address and the message that asked, which every device
  * draws the card from. Only a card the person asked to send is marked, and a
- * card already marked stays as it was.
+ * card already marked stays as it was, except that one marked with no link
+ * takes the link a later run gives.
  */
 export const messageSent = defineCapability({
   input: z.object({
@@ -36,7 +37,9 @@ export const messageSent = defineCapability({
     link: z
       .url({ error: "sent: --link takes the sent message's full address." })
       .optional()
-      .describe("the sent message's address, such as its Gmail link"),
+      .describe(
+        "the sent message's address, such as its Gmail link or Slack permalink",
+      ),
   }),
   name: "message.sent",
   output: z.object({ already: z.boolean(), at: z.string() }),
@@ -63,7 +66,7 @@ export const messageSent = defineCapability({
     const message = messageAtFence(part.text, fence);
     if (message === undefined || !isAgentSendable(message)) {
       throw new Error(
-        `sent: ${card} is no email card in your reply. ${NAME} sent marks only an email the user pressed Send on.`,
+        `sent: ${card} is no card you can send in your reply. ${NAME} sent marks only a message the user pressed Send on.`,
       );
     }
     const asked = history.value.findLast((each) =>
@@ -77,32 +80,43 @@ export const messageSent = defineCapability({
         `sent: the user didn't press Send on ${card}. Only mark a card sent after they asked you to send it.`,
       );
     }
+    // A card marked with no link takes one given later; one with a link, or
+    // marked again with none, stays as it was.
     const marked = messageSentAt(part.metadata, fence);
-    if (marked) {
+    if (marked && (marked.link !== undefined || link === undefined)) {
       return { already: true, at: marked.at };
     }
-    const mark = {
-      asked: asked.id,
-      at: new Date().toISOString(),
-      fence,
-      ...(link === undefined ? {} : { link }),
-    };
+    const mark = marked
+      ? { ...marked, link }
+      : {
+          asked: asked.id,
+          at: new Date().toISOString(),
+          fence,
+          ...(link === undefined ? {} : { link }),
+        };
     const written = await ChatWrites.updatePart(
       { chatId, messageId: reply.id, partId, sessionId },
-      (current) =>
-        current.type === "text" &&
-        messageSentAt(current.metadata, fence) === undefined
-          ? {
-              ...current,
-              metadata: {
-                ...current.metadata,
-                [MESSAGES_SENT_KEY]: [
-                  ...messagesSentOf(current.metadata),
-                  mark,
-                ],
-              },
-            }
-          : current,
+      (current) => {
+        if (current.type !== "text") {
+          return current;
+        }
+        const now = messageSentAt(current.metadata, fence);
+        if (now && (now.link !== undefined || marked === undefined)) {
+          return current;
+        }
+        return {
+          ...current,
+          metadata: {
+            ...current.metadata,
+            [MESSAGES_SENT_KEY]: [
+              ...messagesSentOf(current.metadata).filter(
+                (each) => each.fence !== fence,
+              ),
+              mark,
+            ],
+          },
+        };
+      },
     );
     if (written.isErr()) {
       throw written.error;

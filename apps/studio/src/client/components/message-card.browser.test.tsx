@@ -200,6 +200,80 @@ test("a prompt for another app's agent only copies", async () => {
   `);
 });
 
+describe("a Slack message card in a chat's own reply", () => {
+  const SLACK = [
+    "```message",
+    "---",
+    "message: chat",
+    "to: #design",
+    "via: Slack",
+    "---",
+    "Pushed the fix, can you take a look?",
+    "```",
+  ].join("\n");
+
+  test("Send asks the chat to send it in Slack", async () => {
+    const part = textPart(SLACK);
+    const value = { isSending: vi.fn(() => false), send: vi.fn() };
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={value}>
+          <AssistantMessage part={part} chatId={chatId} />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { exact: true, name: "Send" }),
+    );
+    expect(value.send).toHaveBeenCalledWith({
+      body: "Pushed the fix, can you take a look?",
+      card: {
+        fence: 0,
+        messageId: part.metadata.messageId,
+        partId: part.metadata.id,
+      },
+      kind: "chat",
+      to: "#design",
+      via: "Slack",
+    });
+  });
+
+  test("once marked sent, it opens the message in Slack", async () => {
+    const part = textPart(SLACK);
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext
+          value={{ isSending: vi.fn(() => false), send: vi.fn() }}
+        >
+          <AssistantMessage
+            chatId={chatId}
+            part={{
+              ...part,
+              metadata: {
+                ...part.metadata,
+                messagesSent: [
+                  {
+                    asked: StoreId.newMessageId(),
+                    at: "2024-03-05T11:31:00.000Z",
+                    fence: 0,
+                    link: "https://acme.slack.com/archives/C01/p1709638260",
+                  },
+                ],
+              },
+            }}
+          />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await expect.element(screen.getByText("Sent Mar 5, 2024")).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Open in Slack" }))
+      .toBeVisible();
+  });
+});
+
 describe("an email card in a chat's own reply", () => {
   function sends(isSending = false) {
     return { isSending: vi.fn(() => isSending), send: vi.fn() };

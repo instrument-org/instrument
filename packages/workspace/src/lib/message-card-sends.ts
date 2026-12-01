@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { StoreId } from "../schemas/store-id";
 import {
   MESSAGE_FENCE,
@@ -27,11 +28,24 @@ type MessageSent = z.output<typeof MessageSentSchema>;
 export const MESSAGES_SENT_KEY = "messagesSent";
 
 /**
- * Whether a message is one the agent can send for the person from its card:
- * an email the person sends, which is all Send asks the agent for so far.
+ * The kinds of message the agent can send for the person from a card, as the
+ * message-send part names them: each goes somewhere the agent can reach (a
+ * mail app, Messages, Slack, a site). A prompt has its own Send, and a draft
+ * of no kind says nowhere to send it.
  */
-export function isAgentSendable(message: MessageDraft): boolean {
-  return message.kind === "email" && message.sender !== "agent";
+const AGENT_SENDABLE_KINDS =
+  SessionMessageDataPart.MessageSendDataPartSchema.shape.kind.options;
+
+type AgentSendableKind = (typeof AGENT_SENDABLE_KINDS)[number];
+
+/** Whether a message is one the agent can send for the person from its card. */
+export function isAgentSendable(
+  message: MessageDraft,
+): message is MessageDraft & { kind: AgentSendableKind } {
+  return (
+    message.sender !== "agent" &&
+    AGENT_SENDABLE_KINDS.some((kind) => kind === message.kind)
+  );
 }
 
 /**

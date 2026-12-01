@@ -165,8 +165,17 @@ const SUBMIT_FOLLOW_TIMEOUT_MS = 5000;
 
 const NO_NEXT_STEPS: readonly string[] = [];
 
-/** The person's words when they press Send on an email card for the agent to send it. */
-const SEND_THIS_EMAIL = "Send this email";
+/** The person's words when they press Send on a message card for the agent to send it. */
+const SEND_THIS: Record<
+  SessionMessageDataPart.MessageSendDataPart["kind"],
+  string
+> = {
+  chat: "Send this message",
+  comment: "Post this comment",
+  email: "Send this email",
+  post: "Post this",
+  text: "Send this text",
+};
 
 // Layout px: the composer's whole box, notes inside it and buttons included.
 const CONVERSATION_COMPOSER_MAX_HEIGHT = 280;
@@ -1028,7 +1037,7 @@ export function ChatConversation({
             );
           },
           send: (messageSend: SessionMessageDataPart.MessageSendDataPart) => {
-            const sent = sendNextStep(SEND_THIS_EMAIL, {
+            const sent = sendNextStep(SEND_THIS[messageSend.kind], {
               messageSend,
               onFailed: () => {
                 setPressedCard(undefined);

@@ -909,7 +909,8 @@ export namespace SessionMessageDataPart {
    * The message card in a reply the person pressed Send on, for the agent to
    * send for them: the card by its reply's part and its place among that
    * part's message fences, and its words as the card showed them at the
-   * press, which is what the agent sends.
+   * press, which is what the agent sends. `kind` is the card's, among the
+   * kinds the agent can send; `via` where the card says it goes.
    */
   export const MessageSendDataPartSchema = z.object({
     body: z.string(),
@@ -918,9 +919,10 @@ export namespace SessionMessageDataPart {
       messageId: StoreId.MessageSchema,
       partId: StoreId.PartSchema,
     }),
-    kind: z.literal("email"),
+    kind: z.enum(["email", "text", "chat", "post", "comment"]),
     subject: z.string().optional(),
     to: z.string().optional(),
+    via: z.string().optional(),
   });
 
   export type MessageSendDataPart = z.output<typeof MessageSendDataPartSchema>;

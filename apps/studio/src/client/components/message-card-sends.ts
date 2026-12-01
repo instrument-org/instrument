@@ -2,11 +2,11 @@ import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
 import { createContext } from "react";
 
 /**
- * What a chat's transcript lets an email card in one of its replies do with
+ * What a chat's transcript lets a message card in one of its replies do with
  * the agent: send the person's message asking it to send the card, and say
  * whether a card is being sent, from the chat's records on every device.
  * Absent outside a chat's own conversation (a task, a file, a look back),
- * where Send only opens the email elsewhere.
+ * where Send only opens an email elsewhere or shares.
  */
 export const MessageCardSendsContext = createContext<
   | undefined

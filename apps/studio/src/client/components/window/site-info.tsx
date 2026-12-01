@@ -1,0 +1,648 @@
+import { Button } from "@/client/components/ui/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogTitle,
+} from "@/client/components/ui/dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/client/components/ui/popover";
+import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
+import {
+  pageConnection,
+  type PageConnection,
+} from "@/client/lib/page-connection";
+import { fingerprintHex } from "@/client/lib/certificate-fingerprint";
+import { toast } from "@/client/lib/toast";
+import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { APP_NAME } from "@instrument-org/shared";
+import { SITE_SIGN_IN_WORDS } from "@instrument-org/workspace/client";
+import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { CertificateIcon } from "@phosphor-icons/react/Certificate";
+import { CookieIcon } from "@phosphor-icons/react/Cookie";
+import { InfoIcon } from "@phosphor-icons/react/Info";
+import { LockSimpleIcon } from "@phosphor-icons/react/LockSimple";
+import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
+import { TrashIcon } from "@phosphor-icons/react/Trash";
+import { WarningIcon } from "@phosphor-icons/react/Warning";
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
+import { type ComponentType, type ReactNode, useRef, useState } from "react";
+
+import { AppIcon } from "./app-icon";
+import { appOfPage } from "./app-visits";
+import { waitingLine } from "./apps-home";
+import { SiteAppChip } from "./app-chip";
+import { useConnectOnSite } from "./connect-banner";
+import { SiteSettings, usePageCaptures } from "./page-capture-mark";
+import { useSiteSignIn } from "./site-sign-in";
+import { useAppTest } from "./use-app-test";
+import { useOwnApps } from "./use-own-apps";
+import { useShowAppPage } from "./use-show-app-page";
+
+type Service = NonNullable<RPCOutput["apps"]["serviceAt"]>;
+type OwnApp = ReturnType<typeof useOwnApps>[number];
+type Page = "certificate" | "connection" | "cookies" | "main";
+
+/**
+ * The control at the start of a page's address field and the card it opens
+ * about the site, where a browser keeps its page info: the app the site
+ * belongs to, the connection and its certificate, the site's cookies, and
+ * the camera and microphone once the site has asked for them. An app the
+ * person added wears its chip, gray while it can't be used here; a site the
+ * directory knows wears the same chip gray; plain http and a certificate let
+ * through say Not secure; every other page wears the site controls glyph.
+ */
+export function SiteInfo({
+  onVisit,
+  url,
+}: {
+  /** Goes to an app address in place, a step Back undoes; with none, an app's page comes up as its own tab. */
+  onVisit?: ((href: string) => void) | undefined;
+  url: string;
+}) {
+  const [isOpen, setOpen] = useState(false);
+  const [page, setPage] = useState<Page>("main");
+  const [isDataOpen, setDataOpen] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+  // The pressed row leaves with the page it was on, and focus falling to the
+  // window would read as the keyboard leaving for the web page, closing the
+  // card: the card itself takes focus first.
+  const go = (next: Page) => {
+    contentRef.current?.focus({ preventScroll: true });
+    setPage(next);
+  };
+  const open = (next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      setPage("main");
+    }
+  };
+  useCloseOnWindowBlur(isOpen, () => {
+    open(false);
+  });
+  const { data: exceptions } = useQuery(
+    rpcClient.browser.live.certificateExceptions.experimental_liveOptions(),
+  );
+  const connection = pageConnection(url, exceptions);
+  const parsed = URL.parse(url);
+  const isWeb = parsed?.protocol === "https:" || parsed?.protocol === "http:";
+  const app = appOfPage(url, useOwnApps());
+  const { data: service } = useQuery(
+    rpcClient.apps.serviceAt.queryOptions({
+      input: isWeb ? { url } : skipToken,
+      staleTime: 60_000,
+    }),
+  );
+  if (!parsed || !isWeb) {
+    return null;
+  }
+  const offer = app === undefined ? (service ?? undefined) : undefined;
+  const status = app?.record?.status ?? "connected";
+
+  const trigger =
+    app !== undefined ? (
+      <SiteAppChip
+        faded={status !== "connected"}
+        failed={status === "failed"}
+        icon={app.icon}
+        name={app.name}
+        site={app.site}
+      />
+    ) : offer !== undefined ? (
+      <SiteAppChip
+        faded
+        icon={offer.icon}
+        name={offer.name}
+        site={offer.site}
+      />
+    ) : connection === "insecure" || connection === "certificate" ? (
+      <button
+        className="-ml-1.5 flex h-6 shrink-0 cursor-default items-center gap-1 rounded-full bg-foreground/6 pr-2 pl-1.5 text-[13px] font-medium text-foreground/70 hover:bg-foreground/10 data-[state=open]:bg-foreground/10"
+        type="button"
+      >
+        <WarningIcon className="size-3.5" />
+        Not secure
+      </button>
+    ) : (
+      <button
+        aria-label="View site information"
+        className="-ml-1.5 grid size-6 shrink-0 cursor-default place-items-center rounded-full text-foreground/60 hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8"
+        type="button"
+      >
+        {connection === "local" ? (
+          <InfoIcon className="size-3.5" />
+        ) : (
+          <SlidersHorizontalIcon className="size-3.5" />
+        )}
+      </button>
+    );
+
+  const back = () => {
+    go("main");
+  };
+  return (
+    <>
+      <Popover onOpenChange={open} open={isOpen}>
+        <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+        <PopoverContent
+          align="start"
+          className="w-80 p-0 text-sm"
+          ref={contentRef}
+        >
+          {page === "main" ? (
+            <>
+              <p className="truncate px-4 pt-3 pb-2 font-medium">
+                {parsed.hostname.replace(/^www\./, "")}
+              </p>
+              {app !== undefined && (
+                <AppBox
+                  app={app}
+                  onVisit={onVisit}
+                  benefit={service?.benefit}
+                  onDone={() => {
+                    open(false);
+                  }}
+                />
+              )}
+              {offer !== undefined && <OfferBox offer={offer} />}
+              <ConnectionWarning connection={connection} host={parsed.host} />
+              <div className="px-1.5 pb-1.5">
+                {connection === "secure" && parsed.protocol === "https:" && (
+                  <Row
+                    Icon={LockSimpleIcon}
+                    label="Connection is secure"
+                    onClick={() => {
+                      go("connection");
+                    }}
+                  />
+                )}
+                {connection === "certificate" && (
+                  <Row
+                    Icon={CertificateIcon}
+                    label="Certificate is not valid"
+                    onClick={() => {
+                      go("certificate");
+                    }}
+                  />
+                )}
+                <Row
+                  Icon={CookieIcon}
+                  label="Cookies and site data"
+                  onClick={() => {
+                    go("cookies");
+                  }}
+                />
+              </div>
+              <CaptureRows origin={parsed.origin} />
+            </>
+          ) : page === "connection" ? (
+            <>
+              <SubpageHead onBack={back} title="Connection is secure" />
+              <p className="px-4 pb-3 text-muted-foreground">
+                Your information (for example, passwords or credit card numbers)
+                is private when it is sent to this site.
+              </p>
+              <div className="px-1.5 pb-1.5">
+                <Row
+                  Icon={CertificateIcon}
+                  label="Certificate is valid"
+                  onClick={() => {
+                    go("certificate");
+                  }}
+                />
+              </div>
+            </>
+          ) : page === "certificate" ? (
+            <CertificatePage
+              hostname={parsed.hostname}
+              onBack={() => {
+                go(connection === "certificate" ? "main" : "connection");
+              }}
+            />
+          ) : (
+            <CookiesPage
+              onBack={back}
+              onManage={() => {
+                open(false);
+                setDataOpen(true);
+              }}
+              url={url}
+            />
+          )}
+        </PopoverContent>
+      </Popover>
+      <Dialog onOpenChange={setDataOpen} open={isDataOpen}>
+        {isDataOpen && (
+          <SiteDataDialog
+            onDone={() => {
+              setDataOpen(false);
+            }}
+            url={url}
+          />
+        )}
+      </Dialog>
+    </>
+  );
+}
+
+/** One row of the card that opens a page of its own. */
+function Row({
+  Icon,
+  label,
+  onClick,
+}: {
+  Icon: ComponentType<{ className?: string }>;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className="flex h-9 w-full cursor-default items-center gap-3 rounded-md px-2.5 text-left hover:bg-foreground/6"
+      onClick={onClick}
+      type="button"
+    >
+      <Icon className="size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <CaretRightIcon className="size-3 shrink-0 text-muted-foreground/70" />
+    </button>
+  );
+}
+
+function SubpageHead({ onBack, title }: { onBack: () => void; title: string }) {
+  return (
+    <div className="flex items-center gap-1.5 px-2 pt-2 pb-1">
+      <Button aria-label="Back" onClick={onBack} size="icon-sm" variant="ghost">
+        <CaretLeftIcon />
+      </Button>
+      <span className="font-medium">{title}</span>
+    </div>
+  );
+}
+
+/** The app's own box: what it is, where it stands, and what it needs. */
+function AppBox({
+  app,
+  benefit,
+  onDone,
+  onVisit,
+}: {
+  app: OwnApp;
+  benefit: string | undefined;
+  onDone: () => void;
+  onVisit: ((href: string) => void) | undefined;
+}) {
+  const showAppPage = useShowAppPage();
+  const test = useAppTest(app.name);
+  const signIn = useSiteSignIn({
+    askedIn: undefined,
+    name: app.name,
+    slug: app.slug,
+  });
+  const record = app.record;
+  const status = record?.status ?? "connected";
+  const needsSignInHere = status === "needs-sign-in" && record?.type === "web";
+  const manage = (
+    <Button
+      onClick={() => {
+        onDone();
+        if (onVisit) {
+          onVisit(`/apps/${app.slug}`);
+        } else {
+          showAppPage(app.slug);
+        }
+      }}
+      size="sm"
+      variant="outline"
+    >
+      Manage
+    </Button>
+  );
+  return (
+    <ServiceBox
+      icon={app.icon}
+      line={
+        needsSignInHere
+          ? benefit === undefined
+            ? `Sign in on this page to use ${app.name} in chats.`
+            : `Sign in so ${APP_NAME} can ${benefit}.`
+          : undefined
+      }
+      name={app.name}
+      site={app.site}
+      status={
+        status === "connected" || record === undefined
+          ? "Connected"
+          : needsSignInHere
+            ? "Signed out"
+            : waitingLine(record)
+      }
+    >
+      {manage}
+      {needsSignInHere && signIn.canOpen ? (
+        signIn.isWaiting ? (
+          <Button
+            disabled={signIn.isDonePending}
+            onClick={signIn.done}
+            size="sm"
+            variant="brand"
+          >
+            {SITE_SIGN_IN_WORDS.done}
+          </Button>
+        ) : (
+          <Button
+            onClick={() => {
+              onDone();
+              signIn.open();
+            }}
+            size="sm"
+            variant="brand"
+          >
+            {SITE_SIGN_IN_WORDS.signIn}
+          </Button>
+        )
+      ) : status === "failed" ? (
+        <Button
+          disabled={test.isPending}
+          onClick={() => {
+            test.mutate({ slug: app.slug });
+          }}
+          size="sm"
+          variant="brand"
+        >
+          {test.isPending ? "Trying…" : "Try again"}
+        </Button>
+      ) : null}
+    </ServiceBox>
+  );
+}
+
+/** A service the directory works on this site that the person hasn't added: the banner's offer, with no Not Now. */
+function OfferBox({ offer }: { offer: Service }) {
+  const { busy, connect } = useConnectOnSite(offer);
+  return (
+    <ServiceBox
+      icon={offer.icon}
+      line={
+        offer.benefit === undefined
+          ? `Connect ${offer.name} to use it in your chats.`
+          : `Connect ${offer.name} so ${APP_NAME} can ${offer.benefit}.`
+      }
+      name={offer.name}
+      site={offer.site}
+      status="Not added"
+    >
+      <Button disabled={busy} onClick={connect} size="sm" variant="brand">
+        Connect
+      </Button>
+    </ServiceBox>
+  );
+}
+
+function ServiceBox({
+  children,
+  icon,
+  line,
+  name,
+  site,
+  status,
+}: {
+  children: ReactNode;
+  icon: string | undefined;
+  line: string | undefined;
+  name: string;
+  site: string | undefined;
+  status: string;
+}) {
+  return (
+    <div className="mx-3 mb-2 rounded-lg border border-border p-2.5">
+      <div className="flex items-center gap-2.5">
+        <AppIcon className="size-6.5" icon={icon} name={name} site={site} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">{name}</p>
+          <p className="truncate text-xs text-muted-foreground">{status}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">{children}</div>
+      </div>
+      {line !== undefined && (
+        <p className="pt-2 text-[13px] text-muted-foreground">{line}</p>
+      )}
+    </div>
+  );
+}
+
+/** What the card says first on a page whose connection isn't secure, in Chromium's words. */
+function ConnectionWarning({
+  connection,
+  host,
+}: {
+  connection: PageConnection;
+  host: string;
+}) {
+  const reenable = useMutation(
+    rpcClient.browser.reenableCertificateWarnings.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t re-enable warnings", { cause: error });
+      },
+    }),
+  );
+  if (connection === "secure") {
+    return null;
+  }
+  return (
+    <div className="flex gap-2.5 px-4 pb-3">
+      {connection === "local" ? (
+        <InfoIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      ) : (
+        <WarningIcon className="mt-0.5 size-4 shrink-0 text-warning-700" />
+      )}
+      <div className="min-w-0">
+        <p className="font-medium">
+          Your connection to this site is not secure
+        </p>
+        <p className="mt-1 text-[13px] text-muted-foreground">
+          {connection === "certificate"
+            ? "You chose to continue even though this site’s certificate isn’t valid, so someone could be pretending to be it."
+            : "You should not enter any sensitive information on this site (for example, passwords or credit cards), because it could be stolen by attackers."}
+        </p>
+        {connection === "certificate" && (
+          <Button
+            className="mt-2.5"
+            disabled={reenable.isPending}
+            onClick={() => {
+              reenable.mutate({ host });
+            }}
+            size="sm"
+            variant="outline"
+          >
+            Re-enable warnings
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CertificatePage({
+  hostname,
+  onBack,
+}: {
+  hostname: string;
+  onBack: () => void;
+}) {
+  const { data: certificate } = useQuery(
+    rpcClient.browser.certificateOf.queryOptions({ input: { hostname } }),
+  );
+  const date = (ms: number) =>
+    new Date(ms).toLocaleDateString(undefined, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  return (
+    <>
+      <SubpageHead onBack={onBack} title="Certificate" />
+      {certificate === null ? (
+        <p className="px-4 pb-3 text-muted-foreground">
+          Reload the page to see its certificate.
+        </p>
+      ) : certificate === undefined ? (
+        <div className="h-24" />
+      ) : (
+        <dl className="px-4 pb-3">
+          <Detail label="Issued to">{certificate.issuedTo}</Detail>
+          <Detail label="Issued by">{certificate.issuedBy}</Detail>
+          <Detail label="Valid">
+            {date(certificate.validStart)} to {date(certificate.validExpiry)}
+          </Detail>
+          <Detail label="SHA-256 fingerprint">
+            <span className="font-mono text-xs break-normal">
+              {fingerprintHex(certificate.fingerprint)}
+            </span>
+          </Detail>
+        </dl>
+      )}
+    </>
+  );
+}
+
+function Detail({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <div className="py-1.5">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="break-all">{children}</dd>
+    </div>
+  );
+}
+
+function cookiesLine(count: number) {
+  return count === 1 ? "1 cookie" : `${count} cookies`;
+}
+
+function CookiesPage({
+  onBack,
+  onManage,
+  url,
+}: {
+  onBack: () => void;
+  onManage: () => void;
+  url: string;
+}) {
+  const { data } = useQuery(
+    rpcClient.browsingData.site.queryOptions({ input: { url } }),
+  );
+  return (
+    <>
+      <SubpageHead onBack={onBack} title="Cookies and site data" />
+      {data && (
+        <p className="px-4 pb-3 text-muted-foreground">
+          {data.cookies === 0
+            ? `${data.site} has no cookies.`
+            : `${data.site} has ${cookiesLine(data.cookies)}.`}
+        </p>
+      )}
+      <div className="px-1.5 pb-1.5">
+        <Row
+          Icon={CookieIcon}
+          label="Manage on-device site data"
+          onClick={onManage}
+        />
+      </div>
+    </>
+  );
+}
+
+/**
+ * On-device site data, as Chromium's dialog of the name: the page's site,
+ * what it keeps, and a trash button that deletes it, which also signs out
+ * an app the site signed in.
+ */
+function SiteDataDialog({ onDone, url }: { onDone: () => void; url: string }) {
+  const site = useQuery(
+    rpcClient.browsingData.site.queryOptions({ input: { url } }),
+  );
+  const remove = useMutation(
+    rpcClient.browsingData.deleteSite.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t delete site data", { cause: error });
+      },
+      onSuccess: () => {
+        void site.refetch();
+      },
+    }),
+  );
+  const data = site.data;
+  return (
+    <DialogContent aria-describedby={undefined} maxWidth="26rem">
+      <DialogTitle>On-device site data</DialogTitle>
+      <DialogBody>
+        {data && (
+          <div className="flex items-center gap-3 rounded-md py-1">
+            <div className="min-w-0 flex-1">
+              <p className="truncate">{data.site}</p>
+              <p className="text-xs text-muted-foreground">
+                {data.cookies === 0
+                  ? "No site data"
+                  : cookiesLine(data.cookies)}
+              </p>
+            </div>
+            <Button
+              aria-label={`Delete data for ${data.site}`}
+              disabled={remove.isPending || data.cookies === 0}
+              onClick={() => {
+                remove.mutate({ url });
+              }}
+              size="icon-sm"
+              variant="ghost"
+            >
+              <TrashIcon />
+            </Button>
+          </div>
+        )}
+      </DialogBody>
+      <DialogFooter>
+        <Button onClick={onDone}>Done</Button>
+      </DialogFooter>
+    </DialogContent>
+  );
+}
+
+/**
+ * Camera and microphone, once the page's site has asked for either: what
+ * the site gets of each, the choice its ask saves.
+ */
+function CaptureRows({ origin }: { origin: string }) {
+  const capture = usePageCaptures().find((page) => page.origin === origin);
+  if (capture === undefined) {
+    return null;
+  }
+  return (
+    <div className="border-t border-border px-4 pb-3">
+      <SiteSettings capture={capture} targetId={capture.targetId} />
+    </div>
+  );
+}

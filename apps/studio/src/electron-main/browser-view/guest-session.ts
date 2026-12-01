@@ -31,6 +31,7 @@ import {
   originOf,
 } from "./page-capture";
 import { listenForPageEdits } from "./page-edits";
+import { pageCertificates } from "./page-certificates";
 import { watchPageMedia } from "./page-media";
 import { listenForPictureInPicture } from "./page-picture-in-picture";
 import { refusePasskeys } from "./passkey-policy";
@@ -116,6 +117,14 @@ export function configureGuestSession(profileDir: string): Session {
       }
     },
   );
+
+  // Notes each host's certificate as Chromium verifies it, for the site
+  // card, and hands back Chromium's own verdict (-3), so which certificates
+  // pass is untouched and a refused one still reaches `certificate-error`.
+  guestSession.setCertificateVerifyProc((request, callback) => {
+    pageCertificates.note(request.hostname, request.certificate);
+    callback(-3);
+  });
 
   // Electron auto-approves every permission request (camera, mic,
   // geolocation, notifications, ...) when no handler is set. There's no

@@ -22,7 +22,8 @@ import { NewspaperClippingIcon } from "@phosphor-icons/react/NewspaperClipping";
 import { PuzzlePieceIcon } from "@phosphor-icons/react/PuzzlePiece";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { ShapesIcon } from "@phosphor-icons/react/Shapes";
-import { type ComponentType, type ReactNode } from "react";
+import { WarningIcon } from "@phosphor-icons/react/Warning";
+import { type ComponentProps, type ComponentType, type ReactNode } from "react";
 
 import { AppIcon } from "./app-icon";
 import { FileMark } from "./file-mark";
@@ -184,31 +185,57 @@ export function AppChip({
 }
 
 /**
- * The same chip ahead of the address of a page on an app's site: which of the
- * person's apps the page is, and the way to the app's page in Instrument.
+ * The same chip ahead of the address of a page on an app's site: which app
+ * the page is, and the press that opens its site card. `faded` for an app
+ * that can't be used here yet, its icon gray and its name softer, and
+ * `failed` adds a warning mark in the chip's own ink.
  */
 export function SiteAppChip({
+  className,
+  faded = false,
+  failed = false,
   icon,
   name,
-  onPress,
   site,
-}: {
+  ...button
+}: ComponentProps<"button"> & {
+  faded?: boolean;
+  failed?: boolean;
   icon?: string | undefined;
   name: string;
-  onPress: () => void;
   site: string | undefined;
 }) {
   return (
     <button
       className={cn(
         CHIP,
-        "max-w-32 hover:bg-foreground/10 @max-[28rem]/field:pr-1.5",
+        "max-w-32 hover:bg-foreground/10 data-[state=open]:bg-foreground/10 @max-[28rem]/field:pr-1.5",
+        className,
       )}
-      onClick={onPress}
       type="button"
+      {...button}
     >
-      <AppIcon icon={icon} name={name} site={site} size="sm" />
-      <span className="truncate @max-[28rem]/field:sr-only">{name}</span>
+      <AppIcon
+        className={cn(faded && "opacity-45 grayscale")}
+        icon={icon}
+        name={name}
+        site={site}
+        size="sm"
+      />
+      <span
+        className={cn(
+          "truncate @max-[28rem]/field:sr-only",
+          faded && "text-foreground/55",
+        )}
+      >
+        {name}
+      </span>
+      {failed && (
+        <WarningIcon
+          aria-label="Couldn’t connect"
+          className="size-3.5 shrink-0 text-foreground/60"
+        />
+      )}
     </button>
   );
 }

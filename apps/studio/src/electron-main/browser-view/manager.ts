@@ -315,6 +315,9 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId,
     url: string,
   ) => boolean;
+  // Re-enable warnings on a site whose certificate a person let through, and
+  // load its tabs again so they meet the warning. False when it had none.
+  reenableCertificateWarnings: (host: string) => Promise<boolean>;
   // How a tab's last page load ended, for a panel that started listening to
   // its guest after it did: a guest's first load can fail before the panel
   // showing it has its listeners on.
@@ -1983,6 +1986,35 @@ function createBrowserViewManager(): BrowserViewManager {
     return true;
   }
 
+  /**
+   * Re-enable warnings on a site whose certificate a person let through:
+   * the exception goes, and every tab on that site loads again to meet the
+   * warning. False when the site had none.
+   *
+   * The connections already open go first: one made after the certificate
+   * was let through is reused without being checked again, so a reload over
+   * it would load the page with no warning.
+   */
+  async function reenableCertificateWarnings(host: string) {
+    if (!certificateExceptions.forgetHost(host)) {
+      return false;
+    }
+    const onHost = [...entries.values()]
+      .map((entry) => entry.webContents)
+      .filter(
+        (guest) =>
+          guest !== undefined &&
+          guest !== null &&
+          !guest.isDestroyed() &&
+          URL.parse(guest.getURL())?.host === host,
+      );
+    await onHost[0]?.session.closeAllConnections();
+    for (const guest of onHost) {
+      guest?.reloadIgnoringCache();
+    }
+    return true;
+  }
+
   return {
     keepHistoryFor,
     bindHost,
@@ -1994,6 +2026,7 @@ function createBrowserViewManager(): BrowserViewManager {
     },
     browser,
     continueDespiteCertificate,
+    reenableCertificateWarnings,
     lastLoadOf: (targetId) => {
       const entry = entries.get(targetId);
       return (entry && lastLoads.get(entry)) ?? null;

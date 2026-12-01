@@ -1,7 +1,16 @@
 import {
   browsingDataSummary,
   clearBrowsingData,
+  deleteSiteData,
+  registrableDomainOf,
+  siteDataOf,
 } from "@/electron-main/browser-view/browsing-data";
+import {
+  catalogEntryForApp,
+  listApps,
+  readConnection,
+  recordConnection,
+} from "@instrument-org/workspace/electron";
 import { z } from "zod";
 
 import { base } from "../base";
@@ -23,4 +32,65 @@ const clear = base
     await clearBrowsingData(input);
   });
 
-export const browsingData = { clear, summary };
+/** The site a page is on and how many cookies the browser keeps for it, for the site card. */
+const site = base
+  .input(z.object({ url: z.string() }))
+  .output(z.object({ cookies: z.number(), site: z.string() }).nullable())
+  .handler(async ({ input }) => (await siteDataOf(input.url)) ?? null);
+
+/**
+ * Deletes the data the browser keeps for a page's site, from the site card,
+ * and marks signed out every connected web app the site signs in, since its
+ * sign-in went with the cookies.
+ */
+const deleteSite = base
+  .input(z.object({ url: z.string() }))
+  .handler(async ({ input }) => {
+    const deleted = await deleteSiteData(input.url);
+    if (deleted !== undefined) {
+      await signOutWebAppsOn(deleted);
+    }
+  });
+
+/**
+ * Marks signed out each connected web app whose site, sign-in page or
+ * recorded sign-in cookies are on `site`.
+ */
+async function signOutWebAppsOn(deletedSite: string) {
+  const { apps } = await listApps();
+  for (const { manifest, slug } of apps) {
+    if (manifest.type !== "web") {
+      continue;
+    }
+    const connection = await readConnection(slug);
+    if (connection?.status !== "connected") {
+      continue;
+    }
+    const entry = catalogEntryForApp(slug, manifest);
+    const addresses = [
+      manifest.url,
+      manifest.signIn,
+      entry?.home,
+      entry?.signIn,
+      entry?.domain === undefined ? undefined : `https://${entry.domain}`,
+    ];
+    const sites = new Set([
+      ...addresses.flatMap((address) => {
+        const host =
+          address === undefined ? undefined : URL.parse(address)?.hostname;
+        return host ? [registrableDomainOf(host)] : [];
+      }),
+      ...(connection.signInCookieSites ?? []).map((cookieSite) =>
+        registrableDomainOf(cookieSite.site),
+      ),
+    ]);
+    if (sites.has(deletedSite)) {
+      await recordConnection(slug, {
+        site: { at: Date.now(), by: "person", state: "signed-out" },
+        status: "needs-sign-in",
+      });
+    }
+  }
+}
+
+export const browsingData = { clear, deleteSite, site, summary };

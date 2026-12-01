@@ -28,11 +28,11 @@ export interface SiteApp {
  * most exactly, so a page in Google Drive is Drive's and not Google's, and
  * the first listed where two name it the same.
  */
-export function appOfPage(
+export function appOfPage<App extends SiteApp>(
   url: string,
-  apps: readonly SiteApp[],
-): SiteApp | undefined {
-  let best: { app: SiteApp; length: number } | undefined;
+  apps: readonly App[],
+): App | undefined {
+  let best: { app: App; length: number } | undefined;
   for (const app of apps) {
     for (const site of app.sites) {
       if (isOnSite(url, site)) {

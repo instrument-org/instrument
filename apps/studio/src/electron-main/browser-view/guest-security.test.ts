@@ -105,6 +105,19 @@ describe("certificate exceptions", () => {
     expect(exceptions.allowRefused(7, "https://cdn.example/")).toBe(false);
   });
 
+  it("warns again on a site once its warnings are re-enabled", () => {
+    const onChange = vi.fn();
+    const exceptions = createCertificateExceptions(onChange);
+    const url = "https://expired.badssl.com/";
+    exceptions.decide(7, url, "sha256/A", true);
+    exceptions.allowRefused(7, url);
+    expect(exceptions.forgetHost("other.example")).toBe(false);
+    expect(exceptions.forgetHost("expired.badssl.com")).toBe(true);
+    expect(exceptions.hosts()).toEqual([]);
+    expect(exceptions.decide(7, url, "sha256/A", true)).toBe(false);
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
   it("forgets a guest's refusal when the guest goes", () => {
     const exceptions = createCertificateExceptions(vi.fn());
     exceptions.decide(7, "https://self-signed.badssl.com/", "sha256/A", true);

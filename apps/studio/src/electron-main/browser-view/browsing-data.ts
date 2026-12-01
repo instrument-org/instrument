@@ -71,6 +71,56 @@ export async function browsingDataSummary(): Promise<{
   return { cacheBytes, cookieSites: cookieSitesOf(cookies) };
 }
 
+/** The site a page is on, by its registrable domain, and how many cookies the browser keeps for it. */
+export async function siteDataOf(
+  url: string,
+): Promise<{ cookies: number; site: string } | undefined> {
+  const host = URL.parse(url)?.hostname;
+  if (!host) {
+    return undefined;
+  }
+  const site = registrableDomainOf(host);
+  const cookies = await browserSession().cookies.get({});
+  return {
+    cookies: cookies.filter(
+      (cookie) => registrableDomainOf(cookie.domain ?? "") === site,
+    ).length,
+    site,
+  };
+}
+
+/**
+ * Deletes what the browser keeps for the site a page is on: every cookie set
+ * for any of its hosts, and the storage of the page's own origin, which is
+ * all of a site's storage Electron can name. Answers the site.
+ */
+export async function deleteSiteData(url: string): Promise<string | undefined> {
+  const parsed = URL.parse(url);
+  if (!parsed?.hostname) {
+    return undefined;
+  }
+  const site = registrableDomainOf(parsed.hostname);
+  const ses = browserSession();
+  const cookies = await ses.cookies.get({});
+  await Promise.all(
+    cookies
+      .filter((cookie) => registrableDomainOf(cookie.domain ?? "") === site)
+      .map((cookie) => {
+        const host = (cookie.domain ?? site).replace(/^\./, "");
+        return ses.cookies.remove(
+          `${cookie.secure ? "https" : "http"}://${host}${cookie.path ?? "/"}`,
+          cookie.name,
+        );
+      }),
+  );
+  await ses.clearStorageData({
+    origin: parsed.origin,
+    storages: SITE_STORAGES.filter((storage) => storage !== "cookies"),
+  });
+  await ses.cookies.flushStore();
+  return site;
+}
+
 /**
  * Clears what was asked of the browser's session, from all time: Chromium
  * keeps no record of when a cookie, a site's storage, or a cached file was

@@ -7,11 +7,6 @@ import { fileAddressOf } from "@/client/bookmarks/address";
 import { COMPUTER_ROOT } from "@/shared/computer-href";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/client/components/ui/popover";
-import {
   ContextMenu,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
@@ -36,10 +31,9 @@ import {
   type OpenInAppTarget,
   openInAppTargetOfUrl,
 } from "@/client/hooks/use-open-in-app";
-import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
+import { SiteInfo } from "./site-info";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { fileUrlOf } from "@/client/lib/file-url";
-import { pageConnection } from "@/client/lib/page-connection";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type WindowShortcutId } from "@/shared/window-shortcuts";
@@ -50,10 +44,8 @@ import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckSquareIcon } from "@phosphor-icons/react/CheckSquare";
 import { CodeIcon } from "@phosphor-icons/react/Code";
-import { InfoIcon } from "@phosphor-icons/react/Info";
 import { LinkBreakIcon } from "@phosphor-icons/react/LinkBreak";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
-import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useContext, useState } from "react";
 
@@ -64,11 +56,7 @@ import {
   appIndexHref,
   appName,
   type BuiltInApp,
-  SiteAppChip,
 } from "./app-chip";
-import { appOfPage } from "./app-visits";
-import { useOwnApps } from "./use-own-apps";
-import { useShowAppPage } from "./use-show-app-page";
 import { BookmarkStar } from "./bookmark-star";
 import { ShellContext } from "./shell-context";
 import {
@@ -515,13 +503,10 @@ function Field({
     });
     return (
       <>
-        {isExtensionPage ? null : (
-          <PageAppChip url={location.url} {...(onVisit ? { onVisit } : {})} />
-        )}
         {isExtensionPage ? (
           <ExtensionPageBadge url={location.url} />
         ) : (
-          <ConnectionBadge url={location.url} />
+          <SiteInfo onVisit={onVisit} url={location.url} />
         )}
         <span className="min-w-0 flex-1 truncate select-text">
           <span className="text-muted-foreground">{host}</span>
@@ -636,93 +621,6 @@ function Field({
         separator={separator}
       />
     </>
-  );
-}
-
-/**
- * The chip of the person's own app whose site a page is on, which takes the
- * tab to the app's page in Instrument, a step Back undoes (`onVisit`); a row
- * with no `onVisit` brings the app's page up as its own tab.
- */
-function PageAppChip({
-  onVisit,
-  url,
-}: {
-  onVisit?: (href: string) => void;
-  url: string;
-}) {
-  const app = appOfPage(url, useOwnApps());
-  const showAppPage = useShowAppPage();
-  if (app === undefined) {
-    return null;
-  }
-  return (
-    <SiteAppChip
-      icon={app.icon}
-      name={app.name}
-      onPress={() => {
-        if (onVisit) {
-          onVisit(`/apps/${app.slug}`);
-        } else {
-          showAppPage(app.slug);
-        }
-      }}
-      site={app.site}
-    />
-  );
-}
-
-/**
- * What a page's address says about its connection, where a browser says it:
- * nothing for an encrypted page, since a lock is true of a lookalike site
- * too; Not secure ahead of the address for plain http and for a site whose
- * refused certificate the person let through; and only a mark for plain
- * http to this computer, which never crosses the network but is no more
- * encrypted for it. A press on either is the reason, in Chromium's words.
- */
-function ConnectionBadge({ url }: { url: string }) {
-  const [isOpen, setOpen] = useState(false);
-  useCloseOnWindowBlur(isOpen, () => {
-    setOpen(false);
-  });
-  const { data: certificateExceptions } = useQuery(
-    rpcClient.browser.live.certificateExceptions.experimental_liveOptions(),
-  );
-  const connection = pageConnection(url, certificateExceptions);
-  if (connection === "secure") {
-    return null;
-  }
-  const isLocal = connection === "local";
-  return (
-    <Popover onOpenChange={setOpen} open={isOpen}>
-      <PopoverTrigger
-        aria-label="Connection is not secure"
-        className={cn(
-          "-ml-1.5 flex h-5 shrink-0 cursor-default items-center gap-1 rounded-full text-muted-foreground hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8",
-          isLocal ? "w-5 justify-center" : "pr-2 pl-1.5",
-        )}
-      >
-        {isLocal ? (
-          <InfoIcon className="size-3.5" />
-        ) : (
-          <>
-            <WarningIcon className="size-3.5" />
-            Not secure
-          </>
-        )}
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 p-3 text-sm">
-        <p className="flex items-center gap-2 font-medium">
-          <WarningIcon className="size-4 shrink-0 text-warning-700" />
-          Your connection to this site is not secure
-        </p>
-        <p className="mt-1.5 text-muted-foreground">
-          {connection === "certificate"
-            ? "You chose to continue even though this site’s certificate isn’t valid, so someone could be pretending to be it."
-            : "You should not enter any sensitive information on this site (for example, passwords or credit cards), because it could be stolen by attackers."}
-        </p>
-      </PopoverContent>
-    </Popover>
   );
 }
 

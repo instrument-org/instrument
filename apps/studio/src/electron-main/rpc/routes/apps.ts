@@ -47,6 +47,7 @@ import {
   catalogEntriesFromBrowser,
   catalogEntriesOnThisMac,
   catalogEntryForApp,
+  catalogEntryOfferedAt,
   catalogMacBundleIds,
   catalogKeyHelp,
   getAppCatalog,
@@ -570,6 +571,42 @@ const connectBannerAt = base
     return {
       ...(entry.benefit === undefined ? {} : { benefit: entry.benefit }),
       host: new URL(input.url).hostname,
+      ...(icon === undefined ? {} : { icon }),
+      name: entry.name,
+      ...(signInKind === undefined ? {} : { signInKind }),
+      site: `https://${entry.domain}`,
+      slug: entry.slug,
+    };
+  });
+
+/**
+ * The directory's service whose web app a page is in, for the site card,
+ * whether or not the workspace has an app of it and whatever the banner did:
+ * as it is drawn, what connecting it gets the person, and how it signs in.
+ */
+const serviceAt = base
+  .input(z.object({ url: z.string() }))
+  .output(
+    z
+      .object({
+        benefit: z.string().optional(),
+        icon: z.string().optional(),
+        name: z.string(),
+        signInKind: z.enum(["sign-in", "web"]).optional(),
+        site: z.string(),
+        slug: z.string(),
+      })
+      .nullable(),
+  )
+  .handler(async ({ input }) => {
+    const entry = catalogEntryOfferedAt(input.url);
+    if (entry === undefined) {
+      return null;
+    }
+    const icon = await catalogIconFor(entry);
+    const signInKind = catalogSignInKind(catalogWayIn(entry));
+    return {
+      ...(entry.benefit === undefined ? {} : { benefit: entry.benefit }),
       ...(icon === undefined ? {} : { icon }),
       name: entry.name,
       ...(signInKind === undefined ? {} : { signInKind }),
@@ -1437,6 +1474,7 @@ export const apps = {
   catalogByMeaning,
   connectBannerAt,
   connectBannerShown,
+  serviceAt,
   disconnect,
   dismiss,
   closeReadyToSetUp,

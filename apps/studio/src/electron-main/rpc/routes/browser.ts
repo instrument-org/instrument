@@ -43,6 +43,7 @@ import {
   keepOnlyPageThumbnails,
   readPageThumbnail,
 } from "@/electron-main/browser-view/page-thumbnails";
+import { pageCertificates } from "@/electron-main/browser-view/page-certificates";
 import { pageDialogs } from "@/electron-main/browser-view/page-dialogs";
 import {
   adBlockingChanged,
@@ -683,6 +684,35 @@ const continueDespiteCertificate = base
   }));
 
 /**
+ * Re-enable warnings on the site card of a page whose certificate a person
+ * let through: the site is trusted no more, and its tabs load again.
+ */
+const reenableCertificateWarnings = base
+  .input(z.object({ host: z.string() }))
+  .output(z.object({ reenabled: z.boolean() }))
+  .handler(async ({ input }) => ({
+    reenabled: await getBrowserViewManager().reenableCertificateWarnings(
+      input.host,
+    ),
+  }));
+
+/** The certificate a host last presented, for the site card's Certificate page. */
+const certificateOf = base
+  .input(z.object({ hostname: z.string() }))
+  .output(
+    z
+      .object({
+        fingerprint: z.string(),
+        issuedBy: z.string(),
+        issuedTo: z.string(),
+        validExpiry: z.number(),
+        validStart: z.number(),
+      })
+      .nullable(),
+  )
+  .handler(({ input }) => pageCertificates.of(input.hostname) ?? null);
+
+/**
  * How a tab's last page load ended, read by its panel once it is listening,
  * since a first load can fail before then.
  */
@@ -955,7 +985,9 @@ export const browser = {
   answerSignIn,
   askBeforeClosingPages,
   askSystemForCapture,
+  certificateOf,
   continueDespiteCertificate,
+  reenableCertificateWarnings,
   pausePageCapture,
   reloadHungPage,
   reloadPageForCapture,

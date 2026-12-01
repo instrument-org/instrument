@@ -109,20 +109,20 @@ export function ConnectBanner({
   return <Banner hide={hide} offer={offer} />;
 }
 
-function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
+/**
+ * Connect for a service the directory works on the page the person is on:
+ * sets it up there and connects it by the press, with no chat, the page left
+ * where it is. For the banner over the page and the page's site card.
+ */
+export function useConnectOnSite(
+  offer: Pick<Offer, "icon" | "name" | "signInKind" | "site" | "slug">,
+) {
   const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
   // The app Connect set up, once it is there.
   const [slug, setSlug] = useState<string>();
   const isConnected = apps.data?.apps.some(
     (candidate) =>
       candidate.service === offer.slug && candidate.status === "connected",
-  );
-  const turnOff = useMutation(
-    rpcClient.preferences.setSuggestApps.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t change that setting", { cause: error });
-      },
-    }),
   );
   // The person is on the service's site, so Connect sets it up there, a
   // service with a direct sign-in included, which its page then offers as
@@ -170,10 +170,29 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
     }),
   );
 
-  if (isConnected === true) {
+  const busy = setUp.isPending || markSignedIn.isPending || slug !== undefined;
+  return {
+    busy,
+    connect: () => {
+      setUp.mutate({ onSite, slug: offer.slug });
+    },
+    isConnected: isConnected === true,
+  };
+}
+
+function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
+  const { busy, connect, isConnected } = useConnectOnSite(offer);
+  const turnOff = useMutation(
+    rpcClient.preferences.setSuggestApps.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t change that setting", { cause: error });
+      },
+    }),
+  );
+
+  if (isConnected) {
     return null;
   }
-  const busy = setUp.isPending || markSignedIn.isPending || slug !== undefined;
   return (
     <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-card px-3 text-sm">
       <AppIcon
@@ -209,9 +228,7 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
       <Button
         className="min-w-20"
         disabled={busy}
-        onClick={() => {
-          setUp.mutate({ onSite, slug: offer.slug });
-        }}
+        onClick={connect}
         size="sm"
         variant="brand"
       >

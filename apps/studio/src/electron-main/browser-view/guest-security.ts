@@ -133,6 +133,20 @@ export function createCertificateExceptions(onChange: () => void) {
       onChange();
       return true;
     },
+    /**
+     * Stops trusting every certificate let through for `host`, so its next
+     * load meets the warning again. False when none was.
+     */
+    forgetHost(host: string): boolean {
+      const keys = [...allowed].filter((key) => key.split("\n")[0] === host);
+      for (const key of keys) {
+        allowed.delete(key);
+      }
+      if (keys.length > 0) {
+        onChange();
+      }
+      return keys.length > 0;
+    },
     forgetGuest(guestId: number) {
       refused.delete(guestId);
     },

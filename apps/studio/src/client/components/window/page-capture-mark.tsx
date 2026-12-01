@@ -326,7 +326,7 @@ const SETTING_LABELS: Record<SiteCaptureSetting, string> = {
 };
 
 /** A row for each device: what the site gets of it from now on. */
-function SiteSettings({
+export function SiteSettings({
   capture,
   targetId,
 }: {

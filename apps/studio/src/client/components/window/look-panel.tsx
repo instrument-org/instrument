@@ -166,7 +166,7 @@ export function LookPanel({
       "load",
       (event) => {
         const element = event.target;
-        const shown = latest.current.shown;
+        const looked = latest.current.shown;
         const room =
           element instanceof HTMLImageElement
             ? element.closest("[data-picture-keys]")
@@ -174,7 +174,7 @@ export function LookPanel({
         if (
           !(element instanceof HTMLImageElement) ||
           !(room instanceof HTMLElement) ||
-          shown?.kind !== "picture" ||
+          looked?.kind !== "picture" ||
           element.naturalWidth === 0 ||
           element.naturalHeight === 0
         ) {
@@ -195,7 +195,7 @@ export function LookPanel({
           aspect: element.naturalWidth / element.naturalHeight,
           chrome: node.offsetHeight - inner.height,
           sides: node.offsetWidth - inner.width,
-          source: shown.picture.url,
+          source: looked.picture.url,
           width: element.naturalWidth,
         });
       },

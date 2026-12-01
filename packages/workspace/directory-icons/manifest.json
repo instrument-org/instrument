@@ -582,11 +582,6 @@
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
   },
-  "coach": {
-    "source": "site",
-    "url": "https://assets.coach.com/icons/coach/apple-touch-icon.png",
-    "license": "trademark"
-  },
   "coda": {
     "source": "app-store",
     "id": 1397968110,

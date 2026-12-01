@@ -9,14 +9,17 @@
  * frame, whose document this world cannot reach; "none" when text has no field
  * to go into; "armed" once listening.
  *
- * Called as `(mode, last, grace, limit)`: `mode` is "text" or "key", `last` the
- * key's last DOM event (`lastKeyEvent`), `grace` how long a keydown waits for
- * the keypress it may bring, `limit` how long `handled()` waits at most. Armed,
+ * Called as `(mode, last, grace, limit, command)`: `mode` is "text" or "key",
+ * `last` the key's last DOM event (`lastKeyEvent`), `grace` how long a keydown
+ * waits for the keypress it may bring, `limit` how long `handled()` waits at
+ * most, `command` an editing command (`selectAll`, `undo`, `redo`) the key runs
+ * as its default action, in the document typing goes to, unless the page
+ * prevents its keydown; "" for none. Armed,
  * it leaves `globalThis.__instrumentTyping` with `seen()` (the trusted events
  * fired since, and stops listening), `handled()` (resolves with the event that
  * ended the key, or "timeout") and `stop()`.
  */
-export const ARM_SOURCE = `(mode, last, grace, limit) => {
+export const ARM_SOURCE = `(mode, last, grace, limit, command) => {
   const TEXT_TYPES = ["", "email", "number", "password", "search", "tel", "text", "url"];
   let doc = document;
   let el = doc.activeElement;
@@ -38,16 +41,24 @@ export const ARM_SOURCE = `(mode, last, grace, limit) => {
   let seen = 0;
   let settle;
   let timer;
+  let keydown;
+  let finished = false;
   const handled = new Promise((resolve) => { settle = resolve; });
   const finish = (how) => {
     clearTimeout(timer);
+    if (finished) return;
+    finished = true;
     // Answered after the task the event is in, so its default action has run.
-    setTimeout(() => settle(how), 0);
+    setTimeout(() => {
+      if (command && keydown && !keydown.defaultPrevented) doc.execCommand(command);
+      settle(how);
+    }, 0);
   };
   const on = (event) => {
     if (!event.isTrusted) return;
     seen += 1;
     if (mode !== "key") return;
+    if (event.type === "keydown") keydown = event;
     if (event.type === last) finish(event.type);
     else if (event.type === "keydown" && last === "keypress") {
       clearTimeout(timer);

@@ -56,7 +56,7 @@ export function withMacEditingCommands(
   method: string,
   params: unknown,
 ): unknown {
-  if (method !== "Input.dispatchKeyEvent" || process.platform !== "darwin") {
+  if (method !== "Input.dispatchKeyEvent") {
     return params;
   }
 
@@ -67,17 +67,31 @@ export function withMacEditingCommands(
     return params;
   }
 
+  const command = macEditingCommand(event);
+  return command ? { ...event, commands: [command] } : params;
+}
+
+/**
+ * The Chromium editing command a key's chord stands for on macOS, whatever
+ * half of the press the event is; undefined on other platforms and for a key
+ * that is no editing chord.
+ */
+export function macEditingCommand(
+  event: Protocol.Input.DispatchKeyEventRequest,
+): string | undefined {
+  if (process.platform !== "darwin") {
+    return undefined;
+  }
   const modifiers = event.modifiers ?? 0;
   if (modifiers === CONTROL && event.code === "KeyA") {
-    return { ...event, commands: ["selectAll"] };
+    return "selectAll";
   }
   // Control appears in editing chords of its own on macOS, none of which
   // combine with Command, so its presence means this is not a chord we map.
   if (!(modifiers & META) || modifiers & CONTROL || modifiers & ALT) {
-    return params;
+    return undefined;
   }
 
   const chord = `${modifiers & SHIFT ? "Shift+" : ""}Meta+${event.code ?? ""}`;
-  const command = MAC_COMMAND_CHORDS.get(chord);
-  return command ? { ...event, commands: [command] } : params;
+  return MAC_COMMAND_CHORDS.get(chord);
 }

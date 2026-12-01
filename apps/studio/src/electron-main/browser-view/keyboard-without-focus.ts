@@ -6,6 +6,7 @@ import { CdpCommandTimeoutError } from "@instrument-org/workspace/electron";
 import type { BrowserEntry } from "./entry";
 
 import { log } from "./log";
+import { macEditingCommand } from "./mac-editing-commands";
 import { ARM_SOURCE, FOCUSED_FRAME_OWNER } from "./typing-page-scripts";
 
 // Agent typing that leaves the window's keyboard focus where it is.
@@ -58,24 +59,27 @@ const SHIFT = 8;
  * The keys with a name, as CDP's `key` gives them, mapped to Electron's key
  * code and the character a `char` event carries for them, when they type one.
  * Only these and single printable ASCII characters are carried: anything else
- * (Control, Alt or Meta on its own, a media key, a character beyond US layout)
- * keeps the focus-taking path, which sends the event exactly as it came. Shift
- * on its own is carried, since agent-browser presses and releases it around
- * every Shift chord (`press Shift+Enter`).
+ * (a media key, a character beyond US layout) keeps the focus-taking path,
+ * which sends the event exactly as it came. The modifiers on their own are
+ * carried, since agent-browser presses and releases each around every chord
+ * (`press Shift+Enter`, `press Meta+a`).
  */
 const NAMED_KEYS: Record<string, { char?: string; keyCode: string }> = {
   " ": { char: " ", keyCode: "Space" },
+  Alt: { keyCode: "Alt" },
   ArrowDown: { keyCode: "Down" },
   ArrowLeft: { keyCode: "Left" },
   ArrowRight: { keyCode: "Right" },
   ArrowUp: { keyCode: "Up" },
   Backspace: { keyCode: "Backspace" },
+  Control: { keyCode: "Control" },
   Delete: { keyCode: "Delete" },
   End: { keyCode: "End" },
   Enter: { char: "\r", keyCode: "Enter" },
   Escape: { keyCode: "Escape" },
   Home: { keyCode: "Home" },
   Insert: { keyCode: "Insert" },
+  Meta: { keyCode: "Meta" },
   PageDown: { keyCode: "PageDown" },
   PageUp: { keyCode: "PageUp" },
   Shift: { keyCode: "Shift" },
@@ -90,18 +94,52 @@ const NAMED_KEYS: Record<string, { char?: string; keyCode: string }> = {
 
 const PRINTABLE_ASCII = /^[\x21-\x7e]$/u;
 
+const MODIFIER_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
+
+/**
+ * The editing commands a page's own document runs (`document.execCommand`),
+ * which is what lets a chord that stands for one go without focus: the key goes
+ * to the guest's widget, and the command runs where typing goes unless the page
+ * handles the key itself. Electron's own `webContents.selectAll()` and `undo()`
+ * act on the window's focus, the person's field, rather than the guest.
+ */
+const IN_PAGE_COMMANDS = new Set(["redo", "selectAll", "undo"]);
+
+/**
+ * The editing command a chord runs in the page when it goes without focus, or
+ * undefined for a key that is no such chord.
+ */
+export function inPageEditingCommand(
+  params: Protocol.Input.DispatchKeyEventRequest,
+): string | undefined {
+  if (params.commands?.length || MODIFIER_KEYS.has(params.key ?? "")) {
+    return undefined;
+  }
+  const command = macEditingCommand(params);
+  return command !== undefined && IN_PAGE_COMMANDS.has(command)
+    ? command
+    : undefined;
+}
+
 /**
  * The Electron input events that carry one CDP key event to a guest without
  * its focus, or undefined when there is no faithful translation: a chord with
- * Control, Alt or Meta (editing commands and menus ride on those, and macOS
- * needs the `commands` field only CDP has), an event carrying its own
- * `commands`, a key outside the table, or text the key would not type.
+ * Control, Alt or Meta other than one that runs an editing command in the page
+ * (other editing commands and menus ride on those, and macOS needs the
+ * `commands` field only CDP has), an event carrying its own `commands`, a key
+ * outside the table, or text the key would not type.
  */
 export function electronKeyEvents(
   params: Protocol.Input.DispatchKeyEventRequest,
 ): KeyboardInputEvent[] | undefined {
   const bits = params.modifiers ?? 0;
-  if (bits & (ALT | CONTROL | META) || params.commands?.length) {
+  if (params.commands?.length) {
+    return undefined;
+  }
+  const chord =
+    (bits & (ALT | CONTROL | META)) !== 0 &&
+    !MODIFIER_KEYS.has(params.key ?? "");
+  if (chord && inPageEditingCommand(params) === undefined) {
     return undefined;
   }
   const named = params.key === undefined ? undefined : NAMED_KEYS[params.key];
@@ -115,10 +153,22 @@ export function electronKeyEvents(
   }
   // Electron reads a capital's key code as its lowercase key, so Shift is what
   // makes the page see "A"; a shifted symbol ("!") gets Shift from Electron.
-  const modifiers: KeyboardInputEvent["modifiers"] =
-    bits & SHIFT || /^[A-Z]$/u.test(params.key ?? "") ? ["shift"] : [];
+  const modifiers: KeyboardInputEvent["modifiers"] = [];
+  if (bits & SHIFT || /^[A-Z]$/u.test(params.key ?? "")) {
+    modifiers.push("shift");
+  }
+  if (bits & CONTROL) {
+    modifiers.push("control");
+  }
+  if (bits & ALT) {
+    modifiers.push("alt");
+  }
+  if (bits & META) {
+    modifiers.push("meta");
+  }
   const text = params.text ?? "";
-  if (text !== "" && text !== key.char) {
+  // A chord types nothing; its command runs in the page instead.
+  if (text !== "" && (chord || text !== key.char)) {
     return undefined;
   }
   const event = (
@@ -255,7 +305,11 @@ async function sendKey(
     // commands) to a frame of its own on the frame's session.
     return (await frameRoute(entry, wc, "keys")) ?? "no key translation";
   }
-  const armed = await arm(wc, "key", lastKeyEvent(params));
+  const command =
+    params.type === "keyDown" || params.type === "rawKeyDown"
+      ? inPageEditingCommand(params)
+      : undefined;
+  const armed = await arm(wc, "key", lastKeyEvent(params), command);
   if (armed === "focus in a cross-origin frame") {
     return (await frameRoute(entry, wc, "keys")) ?? armed;
   }
@@ -286,10 +340,11 @@ async function arm(
   wc: WebContents,
   mode: "key" | "text",
   last?: string,
+  command?: string,
 ): Promise<FocusFreeMiss | true> {
   const answer = await inTypingWorld(
     wc,
-    `(${ARM_SOURCE})(${JSON.stringify(mode)}, ${JSON.stringify(last ?? "")}, ${KEYPRESS_GRACE_MS}, ${KEY_HANDLED_TIMEOUT_MS})`,
+    `(${ARM_SOURCE})(${JSON.stringify(mode)}, ${JSON.stringify(last ?? "")}, ${KEYPRESS_GRACE_MS}, ${KEY_HANDLED_TIMEOUT_MS}, ${JSON.stringify(command ?? "")})`,
   );
   switch (answer) {
     case "armed":

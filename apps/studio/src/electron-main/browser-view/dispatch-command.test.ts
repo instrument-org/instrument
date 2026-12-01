@@ -1871,6 +1871,36 @@ describe("typing without focus", () => {
     expect(wcSendCommand).not.toHaveBeenCalled();
   });
 
+  it("selects all on macOS without asking for focus, in the page", async () => {
+    const originalPlatform = process.platform;
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    try {
+      const { entries, requestGuestFocus, sendInputEvent, wcSendCommand } =
+        makeUnfocusedEntry();
+
+      await dispatch({
+        entries,
+        method: "Input.dispatchKeyEvent",
+        params: { code: "KeyA", key: "a", modifiers: 4, type: "keyDown" },
+        requestGuestFocus,
+      });
+
+      expect(sendInputEvent.mock.calls).toEqual([
+        [{ keyCode: "a", modifiers: ["meta"], type: "keyDown" }],
+      ]);
+      const wc = entries.get(TARGET_ID)!
+        .webContents as unknown as FakeWebContents;
+      expect(wc.executeJavaScriptInIsolatedWorld).toHaveBeenCalledWith(
+        expect.any(Number),
+        [{ code: expect.stringMatching(/, "selectAll"\)$/u) }],
+      );
+      expect(requestGuestFocus).not.toHaveBeenCalled();
+      expect(wcSendCommand).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(process, "platform", { value: originalPlatform });
+    }
+  });
+
   it.each<[string, { seen?: number; where?: string }, string, object]>([
     [
       "a cross-origin frame the page does not name",
@@ -1894,7 +1924,7 @@ describe("typing without focus", () => {
       "a Control chord",
       {},
       "Input.dispatchKeyEvent",
-      { code: "KeyA", key: "a", modifiers: 2, type: "keyDown" },
+      { code: "KeyB", key: "b", modifiers: 2, type: "keyDown" },
     ],
     [
       "IME composition",

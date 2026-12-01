@@ -191,3 +191,89 @@ describe("what the page fires", () => {
     await expect(typing().handled()).resolves.toBe("timeout");
   });
 });
+
+describe("an editing command the key runs", () => {
+  // Shift stands in for the chord: what matters is that the page saw a
+  // trusted keydown and what it did with it.
+  const armRunning = (command: string) =>
+    run(
+      `(${ARM_SOURCE})("key", "keydown", 50, 1000, ${JSON.stringify(command)})`,
+    );
+
+  function textarea(root: Document | ShadowRoot = document) {
+    const field = focus("textarea", root) as HTMLTextAreaElement;
+    field.setSelectionRange(3, 3);
+    return field;
+  }
+
+  it("runs it once the page leaves the keydown alone", async () => {
+    document.body.innerHTML = `<textarea>old text</textarea>`;
+    const field = textarea();
+    armRunning("selectAll");
+
+    await userEvent.keyboard("{Shift}");
+
+    await expect(typing().handled()).resolves.toBe("keydown");
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 8]);
+  });
+
+  it("leaves it to a page that handles the keydown itself", async () => {
+    document.body.innerHTML = `<textarea>old text</textarea>`;
+    const field = textarea();
+    field.addEventListener("keydown", (event) => {
+      event.preventDefault();
+    });
+    armRunning("selectAll");
+
+    await userEvent.keyboard("{Shift}");
+
+    await expect(typing().handled()).resolves.toBe("keydown");
+    expect([field.selectionStart, field.selectionEnd]).toEqual([3, 3]);
+  });
+
+  it("runs it for a field inside an open shadow root", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = `<textarea>old text</textarea>`;
+    const field = textarea(shadow);
+    armRunning("selectAll");
+
+    await userEvent.keyboard("{Shift}");
+
+    await expect(typing().handled()).resolves.toBe("keydown");
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 8]);
+  });
+
+  it("runs it in the same-origin frame typing goes to", async () => {
+    const iframe = await frame(`<textarea>old text</textarea>`);
+    const field = textarea(iframe.contentDocument!);
+    armRunning("selectAll");
+
+    await userEvent.keyboard("{Shift}");
+
+    await expect(typing().handled()).resolves.toBe("keydown");
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 8]);
+  });
+
+  it("undoes what was typed", async () => {
+    document.body.innerHTML = `<textarea>old</textarea>`;
+    const field = textarea();
+    await userEvent.keyboard(" new");
+    armRunning("undo");
+
+    await userEvent.keyboard("{Shift}");
+
+    await expect(typing().handled()).resolves.toBe("keydown");
+    expect(field.value).toBe("old");
+  });
+
+  it("runs nothing for a key that never reaches the page", async () => {
+    document.body.innerHTML = `<textarea>old text</textarea>`;
+    const field = textarea();
+    run(`(${ARM_SOURCE})("key", "keydown", 50, 100, "selectAll")`);
+
+    await expect(typing().handled()).resolves.toBe("timeout");
+    expect([field.selectionStart, field.selectionEnd]).toEqual([3, 3]);
+  });
+});

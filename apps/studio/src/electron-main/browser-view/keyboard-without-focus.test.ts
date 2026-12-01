@@ -1,8 +1,22 @@
 import type { Protocol } from "devtools-protocol";
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
-import { electronKeyEvents, lastKeyEvent } from "./keyboard-without-focus";
+import {
+  electronKeyEvents,
+  inPageEditingCommand,
+  lastKeyEvent,
+} from "./keyboard-without-focus";
+
+const originalPlatform = process.platform;
+
+function setPlatform(value: string) {
+  Object.defineProperty(process, "platform", { configurable: true, value });
+}
+
+afterEach(() => {
+  setPlatform(originalPlatform);
+});
 
 // What agent-browser's `press` sends for a key: a keyDown carrying the text
 // the key types (none under Control or Meta), then a keyUp. A chord's
@@ -42,6 +56,14 @@ describe("electronKeyEvents", () => {
       Enter: press("Enter", "Enter", "\r"),
       Escape: press("Escape", "Escape"),
       F5: press("F5", "F5"),
+      Meta: [
+        { code: "MetaLeft", key: "Meta", modifiers: 4, type: "keyDown" },
+        { code: "MetaLeft", key: "Meta", type: "keyUp" },
+      ],
+      "Meta then Control": [
+        { code: "ControlLeft", key: "Control", modifiers: 6, type: "keyDown" },
+        { code: "ControlLeft", key: "Control", modifiers: 4, type: "keyUp" },
+      ],
       Shift: [
         { code: "ShiftLeft", key: "Shift", modifiers: 8, type: "keyDown" },
         { code: "ShiftLeft", key: "Shift", type: "keyUp" },
@@ -69,6 +91,8 @@ describe("electronKeyEvents", () => {
         "Enter": "keyDown:"Enter" char:"\\r" | keyUp:"Enter"",
         "Escape": "keyDown:"Escape" | keyUp:"Escape"",
         "F5": "keyDown:"F5" | keyUp:"F5"",
+        "Meta": "keyDown:"Meta"+meta | keyUp:"Meta"",
+        "Meta then Control": "keyDown:"Control"+control+meta | keyUp:"Control"+meta",
         "Shift": "keyDown:"Shift"+shift | keyUp:"Shift"",
         "Shift+ArrowLeft": "keyDown:"Left"+shift | keyUp:"Left"+shift",
         "Shift+Enter": "keyDown:"Enter"+shift char:"\\r"+shift | keyUp:"Enter"+shift",
@@ -81,18 +105,55 @@ describe("electronKeyEvents", () => {
   });
 
   it.each([
-    ["Control+a", press("a", "KeyA", undefined, 2)[0]],
-    ["Meta+a", press("a", "KeyA", undefined, 4)[0]],
-    ["Alt+ArrowLeft", press("ArrowLeft", "ArrowLeft", undefined, 1)[0]],
+    ["darwin", "Meta+b", press("b", "KeyB", undefined, 4)[0]],
     [
+      "darwin",
+      "Meta+Backspace",
+      press("Backspace", "Backspace", undefined, 4)[0],
+    ],
+    [
+      "darwin",
+      "Alt+ArrowLeft",
+      press("ArrowLeft", "ArrowLeft", undefined, 1)[0],
+    ],
+    ["darwin", "Meta+a typing its letter", press("a", "KeyA", "a", 4)[0]],
+    ["linux", "Control+a", press("a", "KeyA", undefined, 2)[0]],
+    ["win32", "Control+z", press("z", "KeyZ", undefined, 2)[0]],
+    [
+      "darwin",
       "an event with editing commands",
       { ...press("a", "KeyA", "a")[0], commands: ["selectAll"] },
     ],
-    ["a key outside US layout", press("é", "KeyE", "é")[0]],
-    ["Control on its own", press("Control", "ControlLeft", undefined, 2)[0]],
-    ["text the key would not type", press("a", "KeyA", "b")[0]],
-  ])("leaves %s to the focus-taking path", (_, params) => {
+    ["darwin", "a key outside US layout", press("é", "KeyE", "é")[0]],
+    ["darwin", "text the key would not type", press("a", "KeyA", "b")[0]],
+  ])("on %s leaves %s to the focus-taking path", (platform, _, params) => {
+    setPlatform(platform);
     expect(electronKeyEvents(params)).toBeUndefined();
+  });
+
+  it("carries the chords whose editing command the page runs itself, on macOS", () => {
+    setPlatform("darwin");
+    const chords: Record<string, ReturnType<typeof press>> = {
+      "Control+a": press("a", "KeyA", undefined, 2),
+      "Meta+a": press("a", "KeyA", undefined, 4),
+      "Meta+z": press("z", "KeyZ", undefined, 4),
+      "Shift+Meta+z": press("z", "KeyZ", undefined, 12),
+    };
+    expect(
+      Object.fromEntries(
+        Object.entries(chords).map(([name, [down, up]]) => [
+          name,
+          `${inPageEditingCommand(down)}: ${shown(electronKeyEvents(down))} | ${shown(electronKeyEvents(up))}`,
+        ]),
+      ),
+    ).toMatchInlineSnapshot(`
+      {
+        "Control+a": "selectAll: keyDown:"a"+control | keyUp:"a"+control",
+        "Meta+a": "selectAll: keyDown:"a"+meta | keyUp:"a"+meta",
+        "Meta+z": "undo: keyDown:"z"+meta | keyUp:"z"+meta",
+        "Shift+Meta+z": "redo: keyDown:"z"+shift+meta | keyUp:"z"+shift+meta",
+      }
+    `);
   });
 
   it("sends a raw key down without its character", () => {

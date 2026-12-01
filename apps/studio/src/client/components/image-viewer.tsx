@@ -358,7 +358,7 @@ function ImageBar({
             </SliderPrimitive.Track>
             <SliderPrimitive.Thumb
               aria-label="Zoom"
-              className="block size-3.5 rounded-full bg-background shadow-sm ring-1 ring-foreground/20 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="block size-3.5 rounded-full bg-white shadow-sm inset-ring-1 inset-ring-foreground/20 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             />
           </SliderPrimitive.Root>
           <ZoomStepButton

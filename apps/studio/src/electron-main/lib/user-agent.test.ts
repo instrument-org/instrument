@@ -478,14 +478,87 @@ describe("standardUserAgentHeaders", () => {
     });
     expect(Object.keys(result)).toMatchInlineSnapshot(`
       [
-        "User-Agent",
-        "Accept-Language",
         "sec-ch-ua",
         "sec-ch-ua-mobile",
         "sec-ch-ua-platform",
+        "User-Agent",
+        "Accept-Language",
       ]
     `);
     expect(result["Accept-Language"]).toBe("en-US");
+  });
+
+  // Electron sends headers in the order this returns them. The inputs are what
+  // its webRequest hands over for a navigation and for an image, captured from
+  // Electron 45; the outputs are the order Chrome 158 sends for each.
+  it.each([
+    {
+      expected: [
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "Upgrade-Insecure-Requests",
+        "User-Agent",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-User",
+        "Sec-Fetch-Dest",
+        "Accept-Encoding",
+        "Accept-Language",
+      ],
+      given: [
+        "Upgrade-Insecure-Requests",
+        "User-Agent",
+        "Accept-Language",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-User",
+        "Sec-Fetch-Dest",
+        "Accept-Encoding",
+        "Accept-Language",
+      ],
+      request: "navigation",
+    },
+    {
+      expected: [
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language",
+      ],
+      given: [
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language",
+      ],
+      request: "subresource",
+    },
+  ])("sends a $request's headers in Chrome's order", ({ expected, given }) => {
+    const result = standardUserAgentHeaders({
+      acceptLanguage: "en-US,en;q=0.9",
+      platform: "darwin",
+      requestHeaders: Object.fromEntries(given.map((name) => [name, "x"])),
+      url: "https://example.com/",
+      userAgent: ELECTRON_UA,
+    });
+    expect(Object.keys(result)).toEqual(expected);
   });
 
   it("omits sec-ch-ua when the UA has no Chrome version", () => {

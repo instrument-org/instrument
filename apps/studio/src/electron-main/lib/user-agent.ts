@@ -12,11 +12,13 @@ import { app, type Session, type WebContents } from "electron";
 //      the `<major>.0.0.0` form Chromium has sent since the Chrome 110 UA
 //      reduction. This updates both the outbound User-Agent header and the
 //      in-page navigator.userAgent.
-//   2. onBeforeSendHeaders: add the sec-ch-ua* client hints, on the requests
-//      Chromium would attach them to. Electron returns a null
-//      ClientHintsControllerDelegate, so its network stack never emits these
-//      headers on its own -- a Chrome-shaped UA that sends no client hints at
-//      all is the anomaly this step removes.
+//   2. onBeforeSendHeaders: give the sec-ch-ua* client hints the session's
+//      values, on the requests Chromium would attach them to. Electron returns
+//      a null ClientHintsControllerDelegate, so a navigation carries none of
+//      its own (Blink adds them to a page's subresource requests) -- a
+//      Chrome-shaped UA whose page loads send no client hints is the anomaly
+//      this step removes. Electron sends the headers in the order this step
+//      returns them, so each keeps the place Chromium gave it.
 //
 // The UA is derived by editing the real one rather than hand-writing it, so the
 // AppleWebKit/Chrome/Safari tokens and the real Chromium major stay accurate and
@@ -268,32 +270,53 @@ export function standardUserAgentHeaders({
     product: productBranded ? productBrand(cleanUserAgent) : null,
   });
 
-  // Drop any case-variant of the headers we set below so we replace Chromium's
-  // own values rather than emitting duplicates, then write the canonical keys.
-  const overridden = new Set([
-    "accept-language",
-    "sec-ch-ua",
-    "sec-ch-ua-mobile",
-    "sec-ch-ua-platform",
-    "user-agent",
-  ]);
+  // The value each header this sets takes, by canonical name, in the order
+  // Chrome sends the hints ahead of a navigation. Undefined drops the header.
+  const hints: Record<string, string | undefined> = {
+    "sec-ch-ua": hinted ? (secChUa ?? undefined) : undefined,
+    "sec-ch-ua-mobile": hinted ? "?0" : undefined,
+    "sec-ch-ua-platform": hinted ? platformHint(platform) : undefined,
+  };
+  const set: Record<string, string | undefined> = {
+    ...hints,
+    "User-Agent": cleanUserAgent,
+    "Accept-Language": acceptLanguage,
+  };
+  const canonical = new Map(
+    Object.keys(set).map((name) => [name.toLowerCase(), name]),
+  );
+  const present = new Set(
+    Object.keys(requestHeaders).map((key) => key.toLowerCase()),
+  );
+
+  // A header Chromium already wrote keeps its place with the value set here,
+  // once whatever its case. Hints it did not write go first, where Chrome
+  // puts them on a navigation; anything else missing goes last.
+  // Accept-Language always goes last, where Chrome's network stack adds it:
+  // the session's own (from setUserAgent) arrives right after User-Agent.
   const headers: Record<string, string> = {};
-  for (const [key, value] of Object.entries(requestHeaders)) {
-    if (!overridden.has(key.toLowerCase())) {
-      headers[key] = value;
+  const write = (name: string) => {
+    const value = set[name];
+    if (value != null && !(name in headers)) {
+      headers[name] = value;
+    }
+  };
+  for (const name of Object.keys(hints)) {
+    if (!present.has(name)) {
+      write(name);
     }
   }
-
-  headers["User-Agent"] = cleanUserAgent;
-  headers["Accept-Language"] = acceptLanguage;
-  if (!hinted) {
-    return headers;
+  for (const [key, value] of Object.entries(requestHeaders)) {
+    const name = canonical.get(key.toLowerCase());
+    if (name == null) {
+      headers[key] = value;
+    } else if (name !== "Accept-Language") {
+      write(name);
+    }
   }
-  if (secChUa != null) {
-    headers["sec-ch-ua"] = secChUa;
+  for (const name of Object.keys(set)) {
+    write(name);
   }
-  headers["sec-ch-ua-mobile"] = "?0";
-  headers["sec-ch-ua-platform"] = platformHint(platform);
   return headers;
 }
 

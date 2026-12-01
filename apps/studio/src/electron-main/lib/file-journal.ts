@@ -11,6 +11,12 @@ import path from "node:path";
  * window closed. Like the Finder's own Edit > Undo, it ends with the app: an
  * action from an earlier launch is never what ⌘Z reaches.
  *
+ * Only what the person did in Files is on that ⌘Z stack. What the app or
+ * the agent moves to the Trash (a memory forgotten, a chat deleted, an empty
+ * draft) is recorded too, but reachable only by its id, as the toast that
+ * offers its Undo asks for it: ⌘Z in Files never puts back something the
+ * person did not do there.
+ *
  * Each entry carries the identity (device and inode) of the thing it made or
  * moved, as it was at the time. Undo puts back only that same thing, and only
  * into a place nothing has since taken: an item moved, replaced or filled in
@@ -62,7 +68,7 @@ export type NewJournalEntry = JournalEntry extends infer Entry
     : never
   : never;
 
-/** How many of the newest entries are kept. */
+/** How many of the newest entries are kept, on the ⌘Z stack and off it each. */
 export const JOURNAL_LIMIT = 100;
 
 export function createFileJournal({
@@ -70,20 +76,39 @@ export function createFileJournal({
   makeId = () => crypto.randomUUID(),
 }: { makeId?: () => string; now?: () => number } = {}) {
   let entries: JournalEntry[] = [];
+  /** Entries `latest` never reaches, by id, oldest first. */
+  const onlyById = new Map<string, JournalEntry>();
   return {
     /** One entry by its id, or null once it is undone or has aged out. */
-    byId: (id: string) => entries.find((entry) => entry.id === id) ?? null,
-    /** Every entry kept, oldest first. */
+    byId: (id: string) =>
+      entries.find((entry) => entry.id === id) ?? onlyById.get(id) ?? null,
+    /** Every entry on the ⌘Z stack, oldest first. */
     entries: () => entries,
-    /** The newest entry, the one ⌘Z takes back next. */
+    /** The newest entry on the ⌘Z stack, the one ⌘Z takes back next. */
     latest: () => entries.at(-1) ?? null,
-    record: (entry: NewJournalEntry) => {
+    /**
+     * Writes an entry. With `onlyById`, it is kept off the ⌘Z stack and only
+     * `byId` reaches it.
+     */
+    record: (
+      entry: NewJournalEntry,
+      { onlyById: isOnlyById = false }: { onlyById?: boolean } = {},
+    ) => {
       const recorded: JournalEntry = { ...entry, at: now(), id: makeId() };
-      entries = [...entries, recorded].slice(-JOURNAL_LIMIT);
+      if (isOnlyById) {
+        onlyById.set(recorded.id, recorded);
+        const [oldest] = onlyById.keys();
+        if (onlyById.size > JOURNAL_LIMIT && oldest !== undefined) {
+          onlyById.delete(oldest);
+        }
+      } else {
+        entries = [...entries, recorded].slice(-JOURNAL_LIMIT);
+      }
       return recorded;
     },
     remove: (id: string) => {
       entries = entries.filter((entry) => entry.id !== id);
+      onlyById.delete(id);
     },
   };
 }

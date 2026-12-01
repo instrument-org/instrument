@@ -275,7 +275,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         ? path.join(process.resourcesPath, PACKAGED_RESOURCES.systemSkills)
         : UNPACKAGED_SYSTEM_SKILLS_DIR,
       trashItem: (pathToTrash) => shell.trashItem(pathToTrash),
-      trashItemUndoably: trashJournaled,
+      trashItemUndoably: (at) => trashJournaled(at, { onlyById: true }),
       putBackFromTrash: putBackJournaled,
       uvBinPath: getUvBinPath(),
       uutilsDir: getUutilsDir(),

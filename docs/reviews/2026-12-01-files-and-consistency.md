@@ -18,7 +18,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### B. The app's and the agent's trashes land on Files' ⌘Z stack
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [create-workspace-actor.ts:278](/apps/studio/src/electron-main/lib/create-workspace-actor.ts#L278), [files.ts:852](/apps/studio/src/electron-main/rpc/routes/files.ts#L852), [store.ts:101](/packages/workspace/src/lib/memory/store.ts#L101), [trash-chat.ts:239](/packages/workspace/src/lib/trash-chat.ts#L239)
 - What: `trashItemUndoably` records into the process-wide `fileJournal`, whose newest entry Files' ⌘Z undoes. A memory the agent forgets, a deleted chat's folders and an empty draft all land there. ⌘Z in Files then puts back a memory file with no record instead of the person's rename, or, after a chat delete's toast is gone, the chat's work folder alone, which `reapWorkDir` never removes. From `587653b7d` and `e9042a605`.

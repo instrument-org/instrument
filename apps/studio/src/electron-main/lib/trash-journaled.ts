@@ -31,8 +31,15 @@ export async function trashAndLocate(at: string): Promise<InTrash> {
  * Trash. One not found is still journaled, so undoing from the keyboard says
  * once where to look rather than quietly taking back something older. Throws
  * where the Trash refused it.
+ *
+ * With `onlyById`, for what the app or the agent trashes rather than the
+ * person in Files, the entry stays off Files' ⌘Z stack and only the Undo
+ * holding its id puts it back.
  */
-export async function trashJournaled(at: string): Promise<null | string> {
+export async function trashJournaled(
+  at: string,
+  { onlyById = false }: { onlyById?: boolean } = {},
+): Promise<null | string> {
   const identity = await identityOf(at);
   const landed = await trashAndLocate(at);
   if (!identity) {
@@ -41,12 +48,10 @@ export async function trashJournaled(at: string): Promise<null | string> {
   // Where it landed, as the Mac answers it, or else found by its identity
   // now, while it is still the newest thing there.
   const trashed = landed.inTrash ?? (await findInTrash(identity, { from: at }));
-  const entry = fileJournal.record({
-    from: at,
-    identity,
-    kind: "trash",
-    trashed,
-  });
+  const entry = fileJournal.record(
+    { from: at, identity, kind: "trash", trashed },
+    { onlyById },
+  );
   return trashed === null ? null : entry.id;
 }
 

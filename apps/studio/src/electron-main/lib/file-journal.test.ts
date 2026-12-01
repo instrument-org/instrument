@@ -768,4 +768,28 @@ describe("the journal", () => {
       made: `/folder ${JOURNAL_LIMIT + 3}`,
     });
   });
+
+  it("keeps what only an id reaches off the ⌘Z stack", () => {
+    let id = 0;
+    const journal = createFileJournal({ makeId: () => String((id += 1)) });
+    const folder = journal.record({
+      identity: { dev: 1, ino: "1" },
+      kind: "new-folder",
+      made: "/folder",
+    });
+    const memory = journal.record(
+      {
+        from: "/Memory/coffee.md",
+        identity: { dev: 1, ino: "2" },
+        kind: "trash",
+        trashed: "/.Trash/coffee.md",
+      },
+      { onlyById: true },
+    );
+
+    expect(journal.latest()).toBe(folder);
+    expect(journal.byId(memory.id)).toBe(memory);
+    journal.remove(memory.id);
+    expect(journal.byId(memory.id)).toBeNull();
+  });
 });

@@ -13,14 +13,10 @@ import { cn } from "@/client/lib/utils";
 import {
   isAddressableChatFilePath,
   isFolderPath,
-  isMessageDocument,
-  type MessageDraft,
   nameOfPath,
   parseFilesBlock,
-  parseMessage,
 } from "@instrument-org/workspace/client";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
-import { useQueries } from "@tanstack/react-query";
 import { fork } from "radashi";
 import { useContext } from "react";
 
@@ -34,7 +30,6 @@ import { useTranscriptHostPaths } from "./transcript/transcript-data";
 import { useRestoreFileVersion } from "./window/file-versions";
 import { SystemFolderIcon } from "./icons/folder-glyph";
 import { MarkdownChatContext } from "./markdown-chat-context";
-import { MessageCard } from "./message-card";
 import { VersionTag } from "./version-tag";
 
 /**
@@ -154,19 +149,6 @@ export function FilePathsGrid({
     const computer = holding[path];
     return computer === undefined ? FILE_MISSING_LABEL : `On ${computer}`;
   };
-  const messages = useMessageFiles(
-    filePaths.flatMap((path) => {
-      const hostPath = hostPaths[path];
-      return hostPath && /\.md$/i.test(path)
-        ? [
-            {
-              path,
-              url: getComputerFileUrl({ hostPath, version: assetVersion }),
-            },
-          ]
-        : [];
-    }),
-  );
 
   if (
     chatId === undefined ||
@@ -175,22 +157,6 @@ export function FilePathsGrid({
     return null;
   }
 
-  // A message file is words to send, so it is the card, not a tile: drawn
-  // above the rest, and left out of them.
-  const messageCards = messages.map(({ message, path }) => (
-    <MessageCard
-      file={{
-        name: nameOfPath(path),
-        open: () => {
-          showChatFile(path);
-        },
-      }}
-      key={path}
-      message={message}
-    />
-  ));
-  const isMessage = (path: string) =>
-    messages.some((entry) => entry.path === path);
   // Answered, and with no place here: still drawn, as missing or as on the
   // computer that has it. A path not answered yet is absent and waits for
   // its answer.
@@ -230,32 +196,29 @@ export function FilePathsGrid({
           className,
         )}
       >
-        {messageCards}
-        {paths
-          .filter((path) => !isMessage(path))
-          .map((path) =>
-            isFolderPath(path) ? (
-              <FolderLine
-                key={path}
-                onClick={() => {
-                  showChatFile(path);
-                }}
-                path={path}
-              />
-            ) : (
-              <FileLine
-                file={fileOf(path)}
-                isUnreachable={isUnreachable(path)}
-                key={path}
-                missingLabel={missingLabel(path)}
-                number={versions?.get(path)?.number}
-                onClick={() => {
-                  showChatFile(path);
-                }}
-                path={path}
-              />
-            ),
-          )}
+        {paths.map((path) =>
+          isFolderPath(path) ? (
+            <FolderLine
+              key={path}
+              onClick={() => {
+                showChatFile(path);
+              }}
+              path={path}
+            />
+          ) : (
+            <FileLine
+              file={fileOf(path)}
+              isUnreachable={isUnreachable(path)}
+              key={path}
+              missingLabel={missingLabel(path)}
+              number={versions?.get(path)?.number}
+              onClick={() => {
+                showChatFile(path);
+              }}
+              path={path}
+            />
+          ),
+        )}
       </div>
     );
   }
@@ -295,9 +258,7 @@ export function FilePathsGrid({
     chatColumn,
     count: folderPaths.length,
   });
-  const unreachablePaths = filePaths.filter(
-    (path) => !isMessage(path) && isUnreachable(path),
-  );
+  const unreachablePaths = filePaths.filter(isUnreachable);
   const unreachableCards = rowCardLayout({
     chatColumn,
     count: unreachablePaths.length,
@@ -309,7 +270,6 @@ export function FilePathsGrid({
         className,
       )}
     >
-      {messageCards}
       {folderPaths.length > 0 && (
         <div className="@container">
           <div className={folderCards.grid} data-slot="files-grid-cards">
@@ -333,10 +293,7 @@ export function FilePathsGrid({
       )}
       <FilesGrid
         chatColumn={chatColumn}
-        files={filePaths
-          .filter((path) => !isMessage(path))
-          .map(fileOf)
-          .filter((file) => file !== undefined)}
+        files={filePaths.map(fileOf).filter((file) => file !== undefined)}
         pendingFilePath={pendingFilePath}
         preserveOrder
         versions={cardVersions}
@@ -475,30 +432,4 @@ function isDrawablePath(path: string): boolean {
     isAddressableChatFilePath(path) &&
     (path.includes("/") || /\.[a-z0-9]{1,8}$/i.test(path))
   );
-}
-
-/**
- * The Markdown files a fence names that are messages, read to find out. A
- * file is only drawn as one once its text has said so; until then, and when it
- * is a document, it is a tile like any other.
- */
-function useMessageFiles(
-  files: { path: string; url: string }[],
-): { message: MessageDraft; path: string }[] {
-  const texts = useQueries({
-    queries: files.map(({ url }) => ({
-      queryFn: async () => {
-        const response = await fetch(url);
-        return response.ok ? response.text() : "";
-      },
-      queryKey: ["file-text", url],
-      retry: false,
-    })),
-  });
-  return files.flatMap(({ path }, index) => {
-    const text = texts[index]?.data;
-    return text !== undefined && isMessageDocument(text)
-      ? [{ message: parseMessage(text), path }]
-      : [];
-  });
 }

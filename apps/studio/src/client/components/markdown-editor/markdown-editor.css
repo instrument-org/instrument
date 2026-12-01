@@ -54,11 +54,6 @@
   color: var(--prose-body);
   font: var(--md-size) / var(--md-leading) var(--font-sans);
 }
-/* A message is a card in the conversation's type, not a page. */
-.md-editor.md-message-body {
-  --md-size: 14px;
-  --md-leading: 1.625;
-}
 
 /* Images: the file's own pictures, the column's width at most. */
 .md-editor .md-image {
@@ -1882,9 +1877,4 @@ textarea.md-input {
    every margin and padding) would otherwise win over every utility. */
 .md-editor .milkdown .ProseMirror .md-fence * {
   all: revert-layer;
-}
-
-/* A message's body ends at the card's actions, not in a page's worth of room. */
-.md-editor.md-message-body .milkdown .ProseMirror {
-  padding-bottom: 8px;
 }

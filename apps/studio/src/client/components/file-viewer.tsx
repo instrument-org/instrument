@@ -39,10 +39,7 @@ import { destinationsOf, useFileRowRuns } from "@/client/hooks/use-open-target";
 import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { rpcClient } from "@/client/rpc/client";
-import {
-  isMessageDocument,
-  parseMessage,
-} from "@instrument-org/workspace/client";
+import {} from "@instrument-org/workspace/client";
 import { ArrowElbowDownLeftIcon } from "@phosphor-icons/react/ArrowElbowDownLeft";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CodeIcon } from "@phosphor-icons/react/Code";
@@ -76,7 +73,6 @@ import { ImageViewer } from "./image-viewer";
 import { MarkdownDocument } from "./markdown-outline";
 import { DrawingPicture } from "./excalidraw-editor/drawing-picture";
 import { loadExcalidraw } from "./excalidraw-editor/load-excalidraw";
-import { MessageCard } from "./message-card";
 import { OpenInAppMenuItems } from "./open-in-app";
 import { OpenFileButton } from "./open-file-button";
 import { SessionMarkdown } from "./session-markdown";
@@ -227,16 +223,6 @@ function MarkdownPreview({ url }: { url: string }) {
 
   if (error) {
     return <FileTextError error={error} />;
-  }
-
-  // A file whose front matter says `message:` is words to send, drawn as the
-  // card a reply draws for them rather than as a document.
-  if (data !== undefined && isMessageDocument(data)) {
-    return (
-      <div className="mx-auto w-full max-w-2xl p-8">
-        <MessageCard message={parseMessage(data)} />
-      </div>
-    );
   }
 
   // The file's own pictures and nothing else: a `.md` in the chat's folder is a

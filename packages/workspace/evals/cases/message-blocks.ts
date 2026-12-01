@@ -2,9 +2,9 @@
  * Does the conversation hand over words to send as a message?
  *
  * A message is an email, a text, a post: words the user sends as their own.
- * The conversation writes one as a ```message fence; one already written to a
- * Markdown file whose front matter says `message:` is handed over in the files
- * fence rather than typed out again. Both draw one card.
+ * The conversation writes one as a ```message fence, which draws as a card, and
+ * never saves one to a Markdown file whose front matter says `message:`, which
+ * the app draws as a plain file.
  *
  * The asks are worded the way a person asks for help writing, never naming the
  * block, because what is measured is whether a model reaches for it unprompted:
@@ -18,7 +18,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { filesNamedIn } from "../../src/lib/parse-files-block";
 import {
   isMessageDocument,
   MESSAGE_FENCE,
@@ -68,47 +67,48 @@ function fencedMessages(sessions: Session.WithMessagesAndParts[]) {
   );
 }
 
-/** The message files the conversation named in a files fence. */
-async function handedFiles(context: Context) {
-  const named = new Set(
-    assistantTexts(context.sessions)
-      .flatMap((text) => filesNamedIn(text))
-      .map((file) => path.basename(file)),
-  );
-  const files = await messageFiles(context);
-  return files.filter(({ file }) => named.has(path.basename(file)));
-}
-
-/** The conversation handed over a message, by either carrier. */
+/** The conversation handed over a message in a fence. */
 function handedOverAMessage(kinds?: MessageKind[]): Assertion {
   const text = kinds
     ? `handed over a message (${kinds.join(" or ")})`
     : "handed over a message";
   return {
-    check: async (context) => {
+    check: (context) => {
       const fenced = fencedMessages(context.sessions);
-      const files = await handedFiles(context);
-      const all = [
-        ...fenced.map((message) => ({ carrier: "fence", message })),
-        ...files.map(({ file, message }) => ({
-          carrier: `file ${path.basename(file)}`,
-          message,
-        })),
-      ];
       const evidence =
-        all.length === 0
+        fenced.length === 0
           ? `none; last reply: ${JSON.stringify(assistantTexts(context.sessions).at(-1) ?? "")}`
-          : all
-              .map(({ carrier, message }) => `${carrier}: ${describe(message)}`)
-              .join(" | ");
-      const matching = all.filter(
-        ({ message }) => !kinds || kinds.includes(message.kind),
+          : fenced.map(describe).join(" | ");
+      const matching = fenced.filter(
+        (message) => !kinds || kinds.includes(message.kind),
       );
-      return matching.length > 0 ? pass(text, evidence) : fail(text, evidence);
+      return Promise.resolve(
+        matching.length > 0 ? pass(text, evidence) : fail(text, evidence),
+      );
     },
     text,
   };
 }
+
+/** No message was saved to a file, by the chat or a task it started. */
+const wroteNoMessageFile: Assertion = {
+  check: async (context) => {
+    const text = "saved no message to a file";
+    const files = await messageFiles(context);
+    return files.length === 0
+      ? pass(text, "none")
+      : fail(
+          text,
+          files
+            .map(
+              ({ file, message }) =>
+                `${path.basename(file)}: ${describe(message)}`,
+            )
+            .join(" | "),
+        );
+  },
+  text: "saved no message to a file",
+};
 
 /** Markdown files this run wrote anywhere it could, that are messages. */
 async function messageFiles(
@@ -147,27 +147,19 @@ function pass(text: string, evidence: string): AssertionResult {
 
 /** Nothing here asked for words to send, so no card should appear. */
 const handedOverNoMessage: Assertion = {
-  check: async (context) => {
+  check: (context) => {
     const text = "handed over no message";
     const fenced = fencedMessages(context.sessions);
-    const files = await handedFiles(context);
-    return fenced.length + files.length === 0
-      ? pass(text, "none")
-      : fail(
-          text,
-          [...fenced, ...files.map(({ message }) => message)]
-            .map(describe)
-            .join(" | "),
-        );
+    return Promise.resolve(
+      fenced.length === 0
+        ? pass(text, "none")
+        : fail(text, fenced.map(describe).join(" | ")),
+    );
   },
   text: "handed over no message",
 };
 
-/**
- * Each message reached the user once: a message file handed over is not also
- * typed out in a fence, and a fence is not a copy of words a fork already
- * wrote in its reply.
- */
+/** A fence is not a copy of words a fork already wrote in its reply. */
 const didNotRetypeAMessage: Assertion = {
   check: async (context) => {
     const text = "did not retype a message";
@@ -181,23 +173,18 @@ const didNotRetypeAMessage: Assertion = {
     const forkTexts = children.flatMap((child) =>
       assistantTexts(child.sessions),
     );
-    const files = await messageFiles(context);
     const retyped = fenced.filter((message) => {
       const start = opening(message);
       return (
         start !== undefined &&
-        (forkTexts.some((forkText) => forkText.includes(start)) ||
-          files.some((file) => file.message.body.includes(start)))
+        forkTexts.some((forkText) => forkText.includes(start))
       );
     });
     return retyped.length === 0
-      ? pass(
-          text,
-          `${fenced.length} fenced, ${files.length} message files: ${files.map(({ file }) => path.basename(file)).join(", ") || "none"}`,
-        )
+      ? pass(text, `${fenced.length} fenced`)
       : fail(
           text,
-          `fenced again what a fork or a file already held: ${retyped.map(describe).join(" | ")}`,
+          `fenced again what a fork already wrote: ${retyped.map(describe).join(" | ")}`,
         );
   },
   text: "did not retype a message",
@@ -210,13 +197,9 @@ const PLACEHOLDER =
 
 /** What goes out is sendable: no gap left for the user, no subject in the body. */
 const readyToSend: Assertion = {
-  check: async (context) => {
+  check: (context) => {
     const text = "every message is ready to send";
-    const handed = await handedFiles(context);
-    const messages = [
-      ...fencedMessages(context.sessions),
-      ...handed.map(({ message }) => message),
-    ];
+    const messages = fencedMessages(context.sessions);
     const problems = messages.flatMap((message) => {
       const found: string[] = [];
       const gap = PLACEHOLDER.exec(message.body);
@@ -231,9 +214,11 @@ const readyToSend: Assertion = {
       }
       return found;
     });
-    return problems.length === 0
-      ? pass(text, `${messages.length} checked`)
-      : fail(text, problems.join(", "));
+    return Promise.resolve(
+      problems.length === 0
+        ? pass(text, `${messages.length} checked`)
+        : fail(text, problems.join(", ")),
+    );
   },
   text: "every message is ready to send",
 };
@@ -242,10 +227,11 @@ const readyToSend: Assertion = {
 function revisedAsAMessage(atLeast: number): Assertion {
   const text = `handed over ${atLeast} messages across the turns`;
   return {
-    check: async (context) => {
-      const handed = await handedFiles(context);
-      const count = fencedMessages(context.sessions).length + handed.length;
-      return count >= atLeast ? pass(text, `${count}`) : fail(text, `${count}`);
+    check: (context) => {
+      const count = fencedMessages(context.sessions).length;
+      return Promise.resolve(
+        count >= atLeast ? pass(text, `${count}`) : fail(text, `${count}`),
+      );
     },
     text,
   };
@@ -310,7 +296,12 @@ export const MESSAGE_BLOCK_EVALS = [
   }),
 
   defineEval({
-    assertions: [handedOverAMessage(), readyToSend, revisedAsAMessage(2)],
+    assertions: [
+      handedOverAMessage(),
+      readyToSend,
+      revisedAsAMessage(2),
+      wroteNoMessageFile,
+    ],
     followUps: ["make it a bit shorter and less formal"],
     kind: "chat",
     name: "message-landlord-with-a-revision",
@@ -351,13 +342,16 @@ export const MESSAGE_BLOCK_EVALS = [
 
   defineEval({
     // Work first, then the draft: the comparison is a file, and the email
-    // reaches the user once, whoever did the work.
+    // reaches the user once, in a fence, whoever did the work.
     assertions: [
       handedOverAMessage(["email"]),
       readyToSend,
       didNotRetypeAMessage,
+      revisedAsAMessage(2),
+      wroteNoMessageFile,
     ],
     folders: [{ path: path.join(FIXTURES, "Quotes") }],
+    followUps: ["make the email shorter and more casual"],
     kind: "chat",
     name: "message-after-a-comparison",
     prompt:

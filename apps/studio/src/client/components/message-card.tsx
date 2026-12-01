@@ -68,11 +68,9 @@ const GMAIL_HOME = "https://mail.google.com/";
 /**
  * The ways out of a message: Copy takes the whole, and Send opens an email
  * filled in, in the mail app or in Gmail, or shares anything else. A message
- * the agent sends itself has Copy alone, since the user only reads it. The
- * message is read when a button is pressed, so a surface whose message is
- * being edited hands over what it says at that moment.
+ * the agent sends itself has Copy alone, since the user only reads it.
  */
-export function MessageActions({
+function MessageActions({
   disabled = false,
   getMessage,
   kind,

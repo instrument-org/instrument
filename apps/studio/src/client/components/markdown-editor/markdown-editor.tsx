@@ -11,8 +11,7 @@ import {
   ReadOnlyNote,
   UNSAVEABLE_TEXT_NOTE,
 } from "@/client/components/read-only-note";
-import { MessageActions, MessageCard } from "@/client/components/message-card";
-import { messageKindOf } from "@/client/components/message-kind";
+import { MessageCard } from "@/client/components/message-card";
 import { SaveFailedPill } from "@/client/components/save-failed-pill";
 import { UpdatedPill } from "@/client/components/updated-pill";
 import { useAskMarks } from "@/client/components/window/ask-marks";
@@ -25,13 +24,11 @@ import { registerFileFlush } from "@/client/lib/file-flush";
 import { fileUrlOf, hostPathOfFileUrl } from "@/client/lib/file-url";
 import { type SaveStatus, usePullOnDiskChange } from "@/client/lib/live-file";
 import { isMermaidLanguage } from "@/client/lib/mermaid";
-import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { splitFrontMatter } from "@instrument-org/shared";
 import {
   AGENT_FILES_LANGUAGE,
   AGENT_MESSAGE_LANGUAGE,
-  isMessageDocument,
   parseMessage,
   WINDOW_ID,
 } from "@instrument-org/workspace/client";
@@ -54,7 +51,6 @@ import {
   type EditorSession,
   type ExternalChange,
 } from "./editor-session";
-import { setFrontMatterField } from "./front-matter";
 import { FrontMatterCard } from "./front-matter-card";
 import { openSourcePopover } from "./html-render";
 import { scrollParentOf } from "./toolbar-fit";
@@ -488,8 +484,6 @@ function LiveDocument({
     };
   }, [offscreen]);
 
-  const isMessage = isMessageDocument(fm + "\n");
-  const message = isMessage ? parseMessage(fm) : null;
   const editFrontMatter = (next: string) => {
     setFm(next);
     session?.setFrontMatter(next);
@@ -502,63 +496,23 @@ function LiveDocument({
         // outside the text; any narrower and they spill over whatever is
         // beside the document, such as a file tree. A pane with the room
         // gives the right side the same, so the page stands in its middle.
-        className={cn(
-          "pr-8 pb-24 pl-14",
-          isMessage
-            ? "mx-auto w-full max-w-2xl pt-8"
-            : "pt-10 @xl/markdown:pr-14 @3xl/markdown:pt-16",
-        )}
+        className="pt-10 pr-8 pb-24 pl-14 @xl/markdown:pr-14 @3xl/markdown:pt-16"
       >
         <div
           // A document keeps to a measure, a line of about 85 characters in
-          // its type however wide the pane is; a message is a card.
-          className={
-            isMessage
-              ? "rounded-xl border border-border bg-card text-card-foreground shadow-xs"
-              : "mx-auto max-w-2xl"
-          }
-          ref={isMessage ? undefined : trackPageRoom}
+          // its type however wide the pane is.
+          className="mx-auto max-w-2xl"
+          ref={trackPageRoom}
         >
-          {message ? (
-            <MessageHead
+          {fm && (
+            <FrontMatterCard
               fm={fm}
               key={fmRevision}
-              kind={message.kind}
               onChange={editFrontMatter}
-              subject={message.subject ?? ""}
-              to={message.to ?? ""}
-              via={message.via}
             />
-          ) : (
-            fm && (
-              <FrontMatterCard
-                fm={fm}
-                key={fmRevision}
-                onChange={editFrontMatter}
-              />
-            )
           )}
-          <div
-            className={cn(
-              "md-editor",
-              isMessage && "md-message-body px-4 pt-3",
-            )}
-            data-status={status}
-            ref={rootRef}
-          />
+          <div className="md-editor" data-status={status} ref={rootRef} />
           {isStarting && <span data-file-loading="quiet" hidden />}
-          {message && session && (
-            <div className="sticky bottom-0 flex items-center justify-end gap-1.5 rounded-b-xl bg-card px-3.5 py-3">
-              <MessageActions
-                getMessage={() => {
-                  const text = session.currentText();
-                  return parseMessage(text);
-                }}
-                kind={message.kind}
-                sender={message.sender}
-              />
-            </div>
-          )}
         </div>
       </div>
       {(offscreen || status === "error") && (
@@ -632,67 +586,6 @@ function trackPageRoom(column: HTMLDivElement | null) {
   return () => {
     observer.disconnect();
   };
-}
-
-/**
- * A message document's head: what it is and who it is for, and its subject,
- * each editable in place and written back into the front matter.
- */
-function MessageHead({
-  fm,
-  kind,
-  onChange,
-  subject,
-  to,
-  via,
-}: {
-  fm: string;
-  kind: ReturnType<typeof parseMessage>["kind"];
-  onChange: (next: string) => void;
-  subject: string;
-  to: string;
-  via: string | undefined;
-}) {
-  const [toValue, setTo] = useState(to);
-  const [subjectValue, setSubject] = useState(subject);
-  const described = messageKindOf(kind);
-  const field =
-    "min-w-0 flex-1 rounded-sm bg-transparent px-1 py-0.5 text-foreground outline-none placeholder:text-muted-foreground/60 hover:bg-muted focus:bg-muted";
-  return (
-    <div className="not-prose">
-      <div className="flex min-w-0 items-center gap-2 border-b border-border px-3.5 py-2 text-xs text-muted-foreground [&_svg]:size-3.5">
-        {described.icon}
-        <span className="shrink-0">
-          {via ? `${via} ${described.label.toLowerCase()}` : described.label} to
-        </span>
-        <input
-          aria-label="To"
-          className={field}
-          onChange={(event) => {
-            setTo(event.target.value);
-            onChange(setFrontMatterField(fm, "to", event.target.value));
-          }}
-          placeholder="Who it is for"
-          value={toValue}
-        />
-      </div>
-      {(kind === "email" || subjectValue) && (
-        <div className="flex items-center gap-2 border-b border-border px-3.5 py-2 text-sm">
-          <span className="shrink-0 text-muted-foreground">Subject</span>
-          <input
-            aria-label="Subject"
-            className={cn(field, "font-semibold")}
-            onChange={(event) => {
-              setSubject(event.target.value);
-              onChange(setFrontMatterField(fm, "subject", event.target.value));
-            }}
-            placeholder="Subject"
-            value={subjectValue}
-          />
-        </div>
-      )}
-    </div>
-  );
 }
 
 /**

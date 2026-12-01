@@ -8,23 +8,9 @@ import {
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import { AgentFilesBlock } from "./agent-files-block";
 import { AssistantMessage } from "./assistant-message";
-import { MarkdownChatContext } from "./markdown-chat-context";
 import { type EditSource } from "./reply-blocks/message-edits";
 import { MessageEditSourcesContext } from "./transcript/message-edit-sources";
-
-vi.mock("@/client/hooks/use-host-paths", () => ({
-  useHostPaths: (_chatId: unknown, filePaths: readonly string[]) =>
-    Object.fromEntries(
-      filePaths.map((filePath) => [filePath, `/Users/casey/${filePath}`]),
-    ),
-}));
-vi.mock(import("@/client/lib/computer-file-url"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  getComputerFileUrl: ({ hostPath }: { hostPath: string }) =>
-    `http://files.example.test${hostPath}`,
-}));
 
 const chatId = ChatIdSchema.parse("dishwasher");
 
@@ -61,7 +47,6 @@ function textPart(text: string): SessionMessagePart.TextPart {
 }
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -86,38 +71,6 @@ test("a reply's message fence stands in its words as a card", async () => {
     - button "Copy body"
     - button "Copy"
     - button "Send""
-  `);
-});
-
-test("a message file named in a files fence draws as the card", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(() =>
-      Promise.resolve(
-        new Response(
-          "---\nmessage: text\nto: Sam\n---\nRunning 15 late, order for me.\n",
-        ),
-      ),
-    ),
-  );
-  const screen = await renderInBrowser(
-    <div style={{ width: 560 }}>
-      <MarkdownChatContext value={{ isStreaming: false, chatId }}>
-        <AgentFilesBlock content={"work/text-to-sam.md\n"} />
-      </MarkdownChatContext>
-    </div>,
-  );
-
-  await expect
-    .element(screen.getByText("Running 15 late, order for me."))
-    .toBeVisible();
-  await expect(ariaSnapshot(screen.locator)).resolves.toMatchInlineSnapshot(`
-    "- text: Text to Sam
-    - button "text-to-sam.md"
-    - paragraph: Running 15 late, order for me.
-    - button "Copy body"
-    - button "Copy"
-    - button "Share""
   `);
 });
 

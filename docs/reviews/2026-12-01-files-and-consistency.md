@@ -113,7 +113,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### O. Option-drag onto a side panel folder row moves instead of copying
 
-- Status: open
+- Status: fixed
 - Severity: S3
 - Where: [favorites-drops.ts:144](/apps/studio/src/client/components/window/favorites-drops.ts#L144)
 - What: the Files listing copies on an Option-drag; a folder row in the side panel or Files' Favorites moves. From `6da33260a`.

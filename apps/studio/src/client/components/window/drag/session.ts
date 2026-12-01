@@ -38,6 +38,8 @@ import {
 
 /** A drag as the window draws it: what is held, how, where it would land, and where in it the pointer holds it. */
 export interface Drag {
+  /** Option (Alt) held, as the system's drag last said, which asks for a copy where the drag would move. */
+  altKey?: boolean;
   /** Where the press that holds it was, in the window's px, for a drag the pointer holds. */
   from?: Point;
   /** Where in what is held the pointer holds it, in the window's px: a tab's left edge stands `grab.x` left of the pointer. */
@@ -76,7 +78,7 @@ export interface DropTarget {
    */
   landingAt: (
     point: Point,
-    drag: Pick<Drag, "from" | "grab" | "held" | "input">,
+    drag: Pick<Drag, "altKey" | "from" | "grab" | "held" | "input">,
   ) => Landing | "native" | "refused" | undefined;
   /** Where it takes drops of what is held, in the window's px, as laid out now. */
   rect: (drag: Pick<Drag, "held">) => Rect | undefined;
@@ -282,7 +284,7 @@ function targetsAt(point: Point, drag: Pick<Drag, "held">) {
  */
 function measure(
   point: Point,
-  drag: Pick<Drag, "from" | "grab" | "held" | "input">,
+  drag: Pick<Drag, "altKey" | "from" | "grab" | "held" | "input">,
 ): { by?: DropTarget; landing?: Landing; native?: true; refused?: true } {
   for (const target of targetsAt(point, drag)) {
     const found = target.landingAt(point, drag);
@@ -779,6 +781,7 @@ export function followRemote(
 export function followNative(
   held: ContentHeld,
   point: Point,
+  altKey: boolean,
 ): Landing | "refused" | undefined {
   dragPoint.x = point.x;
   dragPoint.y = point.y;
@@ -786,8 +789,8 @@ export function followNative(
     session?.drag.input === "native"
       ? session
       : startSession(held, { x: FILE_GRAB_PX, y: 0 }, "native");
-  if (current.drag.held !== held) {
-    current.drag = { ...current.drag, held };
+  if (current.drag.held !== held || current.drag.altKey !== altKey) {
+    current.drag = { ...current.drag, altKey, held };
   }
   evaluate(current);
   return current.drag.isRefused === true ? "refused" : current.drag.landing;
@@ -800,6 +803,7 @@ export function followNative(
  */
 export function releaseNative(
   point: Point,
+  altKey: boolean,
 ):
   | "refused"
   | undefined
@@ -810,6 +814,9 @@ export function releaseNative(
   }
   dragPoint.x = point.x;
   dragPoint.y = point.y;
+  if (current.drag.altKey !== altKey) {
+    current.drag = { ...current.drag, altKey };
+  }
   evaluate(current);
   const { isRefused, landing } = current.drag;
   const target = current.landedBy;

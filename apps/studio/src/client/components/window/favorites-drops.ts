@@ -77,18 +77,20 @@ function goesNowhere(file: DroppedFile, folder: string) {
  *   rows nearest the pointer, which adds it there or moves its row there.
  * - Folders held from Files or elsewhere stand at that line too, added
  *   there, near a row's top or bottom; anywhere else on a row, files and
- *   folders go into its folder, moved where Files' own rows are held and
- *   copied from elsewhere.
+ *   folders go into its folder, moved where Files' own rows are held
+ *   without Option and copied otherwise.
  * - "refused" where letting go would change nothing (the files are in that
  *   folder already, or the row would stand where it stands), or where what
  *   is held is not known yet; nothing for anything else held, which the
  *   page under Favorites answers for.
  */
 export function favoritesLandingAt({
+  altKey = false,
   held,
   point,
   rows,
 }: {
+  altKey?: boolean;
   held: Held;
   point: Point;
   rows: readonly FavoriteRow[];
@@ -129,19 +131,20 @@ export function favoritesLandingAt({
   if (isFolders && (!row || nearEdge)) {
     return favoriteAt(files.map((file) => file.hostPath));
   }
-  return row ? intoRow(files, row) : "refused";
+  return row ? intoRow(files, row, altKey) : "refused";
 }
 
-/** Files going into the folder of the row they are held over, moved where Files' own rows are held and copied from elsewhere; "refused" where any of them would go nowhere. */
+/** Files going into the folder of the row they are held over, moved where Files' own rows are held without Option (`altKey`), as the Files listing does, and copied otherwise; "refused" where any of them would go nowhere. */
 function intoRow(
   files: readonly DroppedFile[],
   row: FavoriteRow,
+  altKey: boolean,
 ): Landing | "refused" {
   if (files.some((file) => goesNowhere(file, row.path))) {
     return "refused";
   }
   return {
-    copies: !isOwnFileDragOf(files.map((file) => file.hostPath)),
+    copies: altKey || !isOwnFileDragOf(files.map((file) => file.hostPath)),
     folder: row.path,
     kind: "into",
     lit: row.rect,
@@ -193,10 +196,12 @@ const FOLDER_ROW_MARKS = {
  * else held lands there, and nothing between the rows.
  */
 export function folderRowLandingAt({
+  altKey = false,
   held,
   point,
   rows,
 }: {
+  altKey?: boolean;
   held: Held;
   point: Point;
   rows: readonly FavoriteRow[];
@@ -209,7 +214,7 @@ export function folderRowLandingAt({
     return undefined;
   }
   return held.files && held.files.length > 0
-    ? intoRow(held.files, row)
+    ? intoRow(held.files, row, altKey)
     : "refused";
 }
 
@@ -236,8 +241,9 @@ export function useFolderRowsTarget({
         onInto(held.files ?? [], landing.folder, { copies: landing.copies });
       }
     },
-    landingAt: (point, { held }) =>
+    landingAt: (point, { altKey, held }) =>
       folderRowLandingAt({
+        altKey,
         held,
         point,
         rows: rowsMarked(within(), FOLDER_ROW_MARKS),
@@ -303,8 +309,8 @@ export function useFavoritesTarget({
         onInto(held.files ?? [], landing.folder, { copies: landing.copies });
       }
     },
-    landingAt: (point, { held }) =>
-      favoritesLandingAt({ held, point, rows: rowsOf() }),
+    landingAt: (point, { altKey, held }) =>
+      favoritesLandingAt({ altKey, held, point, rows: rowsOf() }),
     rect: () => {
       const element = list();
       if (!element?.checkVisibility()) {

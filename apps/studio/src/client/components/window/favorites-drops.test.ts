@@ -263,6 +263,20 @@ describe("folderRowLandingAt", () => {
     expect(over(held, 142)).toBe("copy into Documents");
   });
 
+  it("copies rows held from Files with Option", () => {
+    own.paths = [`${HOME}/Desktop/a.png`];
+    const found = folderRowLandingAt({
+      altKey: true,
+      held: files([`${HOME}/Desktop/a.png`, false]),
+      point: { x: 100, y: 142 },
+      rows: ROWS,
+    });
+    own.paths = [];
+    expect(found !== "refused" && found?.kind === "into" && found.copies).toBe(
+      true,
+    );
+  });
+
   it("rings the row the files are over", () => {
     const found = folderRowLandingAt({
       held: files([`${HOME}/Desktop/a.png`, false]),

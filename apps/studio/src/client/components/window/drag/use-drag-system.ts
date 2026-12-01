@@ -904,6 +904,7 @@ export function useSystemDrags() {
     // it is, never hears it leave.
     const entered = new Set<Node>();
     let point: Point = { x: 0, y: 0 };
+    let altKey = false;
 
     const end = () => {
       unheard.stop();
@@ -958,7 +959,7 @@ export function useSystemDrags() {
           }
           if (known) {
             held = { ...started, files: known };
-            followNative(held, point);
+            followNative(held, point, altKey);
           }
         })
         .catch(() => undefined);
@@ -970,6 +971,7 @@ export function useSystemDrags() {
         return;
       }
       point = { x: event.clientX, y: event.clientY };
+      altKey = event.altKey;
       if (!held) {
         held = begin(event);
       }
@@ -977,7 +979,7 @@ export function useSystemDrags() {
         sawOwnFileDrag();
       }
       unheard.heard();
-      const landing = followNative(held, point);
+      const landing = followNative(held, point, altKey);
       if (landing === "refused") {
         // Where letting go changes nothing, nothing under it hears of it
         // either, and the drag goes unclaimed, so the system's pointer says
@@ -1027,7 +1029,7 @@ export function useSystemDrags() {
       }
       const was = held;
       const released = held
-        ? releaseNative({ x: event.clientX, y: event.clientY })
+        ? releaseNative({ x: event.clientX, y: event.clientY }, event.altKey)
         : undefined;
       unheard.stop();
       held = undefined;

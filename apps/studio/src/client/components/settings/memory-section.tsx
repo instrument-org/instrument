@@ -701,15 +701,19 @@ function Memories({
     }),
   );
 
+  const shown = groups.flatMap((group) =>
+    group.memories.map((memory) => memory.name),
+  );
+  // What Delete acts on: a pick the search hides stays out of it, as it
+  // stays out of sight.
+  const pickedShown = shown.filter((name) => picked.has(name));
   const boxes = useCheckboxRange({
     checked: picked,
-    order: groups.flatMap((group) =>
-      group.memories.map((memory) => memory.name),
-    ),
+    order: shown,
     setChecked: setPicked,
   });
   const forgetPicked = () => {
-    forgetMutation.mutate({ names: [...picked] });
+    forgetMutation.mutate({ names: pickedShown });
     setPicked(new Set());
   };
 
@@ -725,10 +729,10 @@ function Memories({
             folder.
           </p>
         </div>
-        {picked.size > 0 ? (
+        {pickedShown.length > 0 ? (
           <span className="flex shrink-0 items-center gap-1">
             <span className="mr-2 text-sm font-medium tabular-nums">
-              {picked.size} selected
+              {pickedShown.length} selected
             </span>
             <Button
               onClick={() => {
@@ -784,7 +788,7 @@ function Memories({
               {groups.map((group) => (
                 <MemoryGroupList
                   group={group}
-                  isPicking={picked.size > 0}
+                  isPicking={pickedShown.length > 0}
                   key={group.key}
                   onForget={(name) => {
                     forgetMutation.mutate({ names: [name] });

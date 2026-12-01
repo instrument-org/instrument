@@ -120,7 +120,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### P. Memory Delete also deletes picks the search hides
 
-- Status: open
+- Status: fixed
 - Severity: S3
 - Where: [memory-section.tsx:710](/apps/studio/src/client/components/settings/memory-section.tsx#L710)
 - What: picks are kept by the unfiltered names, so a pick hidden by a later search is deleted with the shown ones. History deletes only the rows shown.

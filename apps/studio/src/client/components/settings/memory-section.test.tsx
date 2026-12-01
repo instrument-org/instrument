@@ -117,6 +117,25 @@ describe("Memories", () => {
     });
   });
 
+  it("deletes only the picks a search leaves shown", async () => {
+    renderWithProviders(<MemorySection />);
+    await screen.findByText("Memory a");
+    const [a, b] = screen.getAllByRole("checkbox", {
+      name: "Select this memory",
+    });
+    fireEvent.click(a!);
+    fireEvent.click(b!);
+    fireEvent.change(screen.getByPlaceholderText("Search memories"), {
+      target: { value: "Memory a" },
+    });
+    expect(screen.getByText("1 selected")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => {
+      expect(toastWithUndo).toHaveBeenCalledWith("Deleted “a”", null);
+    });
+  });
+
   it("names one deleted memory and counts several", () => {
     expect([
       deletedMemoriesLine(["favorite-color"]),

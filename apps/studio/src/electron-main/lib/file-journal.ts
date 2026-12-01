@@ -68,8 +68,15 @@ export type NewJournalEntry = JournalEntry extends infer Entry
     : never
   : never;
 
-/** How many of the newest entries are kept, on the ⌘Z stack and off it each. */
+/** How many of the newest entries on the ⌘Z stack are kept. */
 export const JOURNAL_LIMIT = 100;
+
+/**
+ * How many of the newest entries reachable only by id are kept: enough that
+ * the Undo of a Delete of many memories at once puts back every one, while a
+ * launch that never undoes stays bounded.
+ */
+export const ONLY_BY_ID_LIMIT = 10_000;
 
 export function createFileJournal({
   now = Date.now,
@@ -98,7 +105,7 @@ export function createFileJournal({
       if (isOnlyById) {
         onlyById.set(recorded.id, recorded);
         const [oldest] = onlyById.keys();
-        if (onlyById.size > JOURNAL_LIMIT && oldest !== undefined) {
+        if (onlyById.size > ONLY_BY_ID_LIMIT && oldest !== undefined) {
           onlyById.delete(oldest);
         }
       } else {

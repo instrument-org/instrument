@@ -9,6 +9,7 @@ import {
   identityOf,
   JOURNAL_LIMIT,
   type NewJournalEntry,
+  ONLY_BY_ID_LIMIT,
   undoEntry,
   UndoRefusedError,
 } from "./file-journal";
@@ -791,5 +792,33 @@ describe("the journal", () => {
     expect(journal.byId(memory.id)).toBe(memory);
     journal.remove(memory.id);
     expect(journal.byId(memory.id)).toBeNull();
+  });
+
+  it("keeps every entry of a batch only ids reach, past the ⌘Z stack's limit", () => {
+    let id = 0;
+    const journal = createFileJournal({ makeId: () => String((id += 1)) });
+    const recordMemory = (n: number) =>
+      journal.record(
+        {
+          from: `/Memory/${n}.md`,
+          identity: { dev: 1, ino: String(n) },
+          kind: "trash",
+          trashed: `/.Trash/${n}.md`,
+        },
+        { onlyById: true },
+      );
+
+    // A Delete of 120 memories: its Undo puts back each by its id.
+    const batch = Array.from({ length: JOURNAL_LIMIT + 20 }, (_, n) =>
+      recordMemory(n),
+    );
+    expect(batch.every((entry) => journal.byId(entry.id) === entry)).toBe(true);
+
+    // Still bounded: past its own limit the oldest goes.
+    for (let n = batch.length; n < ONLY_BY_ID_LIMIT + 1; n += 1) {
+      recordMemory(n);
+    }
+    expect(journal.byId(batch[0]?.id ?? "")).toBeNull();
+    expect(journal.byId(batch[1]?.id ?? "")).toBe(batch[1]);
   });
 });

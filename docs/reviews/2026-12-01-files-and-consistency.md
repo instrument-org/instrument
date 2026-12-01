@@ -26,7 +26,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### C. Deleting more than 100 memories leaves the rest in the Trash
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [file-journal.ts:82](/apps/studio/src/electron-main/lib/file-journal.ts#L82), [trash-journaled.ts:61](/apps/studio/src/electron-main/lib/trash-journaled.ts#L61)
 - What: the journal keeps the last 100 entries. Delete on 120 memories (⌘A, `7e78908d2`) records 120 and keeps 100; Undo puts back 100 and says "That was already put back.", and 20 stay in the Trash with their records deleted. The batch also pushes every earlier Files undo out. Confirmed by a probe of `createFileJournal`.

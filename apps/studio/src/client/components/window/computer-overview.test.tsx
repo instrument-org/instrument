@@ -33,7 +33,7 @@ describe("ComputerOverview", () => {
         home="/Users/mac-user"
         menu={() => null}
         onOpen={vi.fn()}
-        onOpenInNewTab={vi.fn()}
+        onOpenIn={vi.fn()}
         refreshInterval={false}
       />,
     );
@@ -53,5 +53,33 @@ describe("ComputerOverview", () => {
       name: "Macintosh HD",
       path: "/",
     });
+  });
+
+  it("opens a place behind on a middle click and in front with Shift", () => {
+    const onOpenIn = vi.fn();
+    renderWithProviders(
+      <ComputerOverview
+        clouds={[]}
+        folders={[{ name: "Desktop", path: "/Users/mac-user/Desktop" }]}
+        home="/Users/mac-user"
+        menu={() => null}
+        onOpen={vi.fn()}
+        onOpenIn={onOpenIn}
+        refreshInterval={false}
+      />,
+    );
+    const desktop = screen.getByRole("button", { name: "Desktop" });
+    fireEvent(
+      desktop,
+      new MouseEvent("auxclick", { bubbles: true, button: 1 }),
+    );
+    fireEvent(
+      desktop,
+      new MouseEvent("auxclick", { bubbles: true, button: 1, shiftKey: true }),
+    );
+    expect(onOpenIn.mock.calls).toEqual([
+      ["/Users/mac-user/Desktop", { gesture: "background" }],
+      ["/Users/mac-user/Desktop", { gesture: "newTab" }],
+    ]);
   });
 });

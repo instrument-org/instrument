@@ -92,7 +92,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### L. Five surfaces still read modifier keys by hand
 
-- Status: open
+- Status: fixed
 - Severity: S3
 - Where: [finder-places.tsx:308](/apps/studio/src/client/components/window/finder-places.tsx#L308), [computer-overview.tsx:68](/apps/studio/src/client/components/window/computer-overview.tsx#L68), [hold-marks.tsx:162](/apps/studio/src/client/components/window/hold-marks.tsx#L162), [context-chip.tsx:351](/apps/studio/src/client/components/window/context-chip.tsx#L351), [page-menu.tsx:39](/apps/studio/src/client/components/window/page-menu.tsx#L39)
 - What: `79e11e79f` put links on `openClickGestures`, but Files' places open a new window on ⇧-click and in front on a middle click, Computer's tiles open in front on a middle click, hold marks and sent chips read ⇧ and ⌘⇧ their own way, and visited-page lists open ⇧-middle behind.

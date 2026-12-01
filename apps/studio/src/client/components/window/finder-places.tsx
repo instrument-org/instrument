@@ -4,7 +4,7 @@ import {
   ContextMenu,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
-import { wantsNewWindow } from "@/client/hooks/use-open-target";
+import { openClickGestures } from "@/client/hooks/use-open-target";
 import { cn, osConventions } from "@/client/lib/utils";
 import { type RPCOutput } from "@/client/rpc/client";
 import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
@@ -27,9 +27,7 @@ type PlaceActions = {
     folder: string,
     how: { copies: boolean },
   ) => void;
-  openInNewTab: (place: string) => void;
-  openInNewWindow: (place: string) => void;
-  /** Its folder on screen here, as a press does, or, given options, in the place a menu row picked. */
+  /** Its folder on screen here, as a press does, or, given options, in the place a menu row or a modified click picked. */
   openPlace: (place: string, options?: OpenAsk) => void;
   /** Folders added, or rows moved, so Favorites' rows stand in `order`. */
   favoriteAt: (paths: readonly string[], order: readonly string[]) => void;
@@ -126,8 +124,7 @@ export const FinderPlaces = memo(function FinderPlaces({
         menu={(place) =>
           place === RECENTS_ROOT ? undefined : placeMenu(place)
         }
-        onOpenInNewTab={actions.openInNewTab}
-        onOpenInNewWindow={actions.openInNewWindow}
+        onOpenIn={actions.openPlace}
         onOpen={actions.rootTo}
         places={[
           {
@@ -154,8 +151,7 @@ export const FinderPlaces = memo(function FinderPlaces({
         label="Favorites"
         listRef={favoritesList}
         menu={(place) => placeMenu(place, { isFavorite: true })}
-        onOpenInNewTab={actions.openInNewTab}
-        onOpenInNewWindow={actions.openInNewWindow}
+        onOpenIn={actions.openPlace}
         onOpen={(folder) => {
           actions.rootTo(folder === homePath ? "~" : folder);
         }}
@@ -174,8 +170,7 @@ export const FinderPlaces = memo(function FinderPlaces({
         menu={(place) =>
           place === COMPUTER_ROOT ? undefined : placeMenu(place)
         }
-        onOpenInNewTab={actions.openInNewTab}
-        onOpenInNewWindow={actions.openInNewWindow}
+        onOpenIn={actions.openPlace}
         onOpen={actions.rootTo}
         places={[
           {
@@ -201,8 +196,7 @@ function PlaceList({
   listRef,
   menu,
   onOpen,
-  onOpenInNewTab,
-  onOpenInNewWindow,
+  onOpenIn,
   places,
   favorites,
 }: {
@@ -213,10 +207,8 @@ function PlaceList({
   /** What a right-click on a place offers; nothing where a place is not a folder. */
   menu?: (path: string) => ReactNode;
   onOpen: (path: string) => void;
-  /** A middle click: the place in a tab of its own, waiting behind. */
-  onOpenInNewTab: (path: string) => void;
-  /** A click with Shift: the place in a window of its own. */
-  onOpenInNewWindow?: (path: string) => void;
+  /** The place in a tab of its own, as a middle or modified click asks (`openClickGestures`). */
+  onOpenIn: (path: string, options: OpenAsk) => void;
   places: {
     icon: ReactNode;
     isActive: boolean;
@@ -239,8 +231,7 @@ function PlaceList({
             key={place.path}
             menu={menu?.(place.path)}
             onOpen={onOpen}
-            onOpenInNewTab={onOpenInNewTab}
-            onOpenInNewWindow={onOpenInNewWindow}
+            onOpenIn={onOpenIn}
             place={place}
             favorites={favorites}
           />
@@ -262,15 +253,13 @@ function PlaceList({
 function PlaceRow({
   menu,
   onOpen,
-  onOpenInNewTab,
-  onOpenInNewWindow,
+  onOpenIn,
   place,
   favorites,
 }: {
   menu: ReactNode;
   onOpen: (path: string) => void;
-  onOpenInNewTab: (path: string) => void;
-  onOpenInNewWindow?: ((path: string) => void) | undefined;
+  onOpenIn: (path: string, options: OpenAsk) => void;
   place: {
     icon: ReactNode;
     isActive: boolean;
@@ -280,6 +269,17 @@ function PlaceRow({
   favorites: readonly string[] | undefined;
 }) {
   const isFolder = place.path !== RECENTS_ROOT && place.path !== COMPUTER_ROOT;
+  const clicks = openClickGestures({
+    open: () => {
+      onOpen(place.path);
+    },
+    openInFront: () => {
+      onOpenIn(place.path, { gesture: "newTab" });
+    },
+    openInNewTab: () => {
+      onOpenIn(place.path, { gesture: "background" });
+    },
+  });
   return (
     <li
       {...(favorites
@@ -305,24 +305,9 @@ function PlaceRow({
                 });
               }
             }}
-            onAuxClick={(event) => {
-              if (event.button === 1) {
-                event.preventDefault();
-                onOpenInNewTab(place.path);
-              }
-            }}
-            onClick={(event) => {
-              if (onOpenInNewWindow && wantsNewWindow(event)) {
-                onOpenInNewWindow(place.path);
-              } else {
-                onOpen(place.path);
-              }
-            }}
-            onMouseDown={(event) => {
-              if (event.button === 1) {
-                event.preventDefault();
-              }
-            }}
+            onAuxClick={clicks.onAuxClick}
+            onClick={clicks.onClick}
+            onMouseDown={clicks.onMouseDown}
             type="button"
           >
             <span className="flex size-4 shrink-0 items-center justify-center">

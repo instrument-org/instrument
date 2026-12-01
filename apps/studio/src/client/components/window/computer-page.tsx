@@ -1879,12 +1879,6 @@ export function ComputerPage({
   // Steady, so the places beside the folder are not drawn again each time
   // the selection moves.
   const placeActions = useSteadyCallbacks({
-    openInNewTab: (place: string) => {
-      openScreen(folderHref(place), { gesture: "newTab" });
-    },
-    openInNewWindow: (place: string) => {
-      openScreen(folderHref(place), { gesture: "window" });
-    },
     openPlace: (place: string, options?: OpenAsk) => {
       if (options) {
         openScreen(folderHref(place), options);
@@ -2368,7 +2362,7 @@ export function ComputerPage({
           onOpen={(place) => {
             rootTo(place === homePath ? "~" : place);
           }}
-          onOpenInNewTab={placeActions.openInNewTab}
+          onOpenIn={placeActions.openPlace}
           refreshInterval={refreshInterval}
         />
       ) : (

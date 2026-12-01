@@ -5,7 +5,7 @@ import {
 } from "@/client/components/ui/tooltip";
 import { COMPOSER_CHIP_CLASSNAME } from "@/client/components/attached-item-preview";
 import { FileOpenContext } from "@/client/components/file-open-context";
-import { wantsNewTab, wantsNewWindow } from "@/client/hooks/use-open-target";
+import { openClickGestures } from "@/client/hooks/use-open-target";
 import { cn } from "@/client/lib/utils";
 import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
 import { XIcon } from "@phosphor-icons/react/X";
@@ -85,16 +85,17 @@ export function SentAsksNote({
               openFile ? (
                 <button
                   className="min-w-0 truncate pr-1 text-left hover:text-foreground"
-                  onClick={(event) => {
-                    openFile(
-                      ask.file.path,
-                      wantsNewWindow(event)
-                        ? { gesture: "newWindow" }
-                        : wantsNewTab(event)
-                          ? { gesture: "background" }
-                          : {},
-                    );
-                  }}
+                  {...openClickGestures({
+                    open: () => {
+                      openFile(ask.file.path, {});
+                    },
+                    openInFront: () => {
+                      openFile(ask.file.path, { gesture: "newTab" });
+                    },
+                    openInNewTab: () => {
+                      openFile(ask.file.path, { gesture: "background" });
+                    },
+                  })}
                   type="button"
                 >
                   {where}

@@ -6,61 +6,33 @@ import {
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
 import { contextMenuComponents } from "@/client/components/ui/menu-components";
-import {
-  useGesturesFor,
-  wantsNewTab,
-  wantsNewWindow,
-} from "@/client/hooks/use-open-target";
+import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { XCircleIcon } from "@phosphor-icons/react/XCircle";
-import { type MouseEvent, type ReactElement, useRef } from "react";
+import { type ReactElement, useRef } from "react";
 
 import { PlaceItems } from "./place-items";
-
-/** The middle button, which asks for a tab of its own. */
-const MIDDLE_BUTTON = 1;
 
 /**
  * What a press on a page kept in a list does: a plain click opens it where
  * the list says, a middle click or a Cmd-click (Ctrl-click off a Mac)
  * opens it in a tab of its own, waiting behind, the way a browser treats its
- * favorites, and a Shift-click in a tab of its own in front.
+ * favorites, and a Shift-click, or either of those with Shift, in a tab of
+ * its own in front (`openClickGestures`). With no tab of the window's own to
+ * open it in, every click opens it where the list says.
  */
 export function usePageClicks() {
   const gesturesFor = useGesturesFor();
   return (url: string, onOpen: (url: string) => void) => {
-    const { destinations, separate } = gesturesFor({ kind: "page", url });
-    const inNewTab = destinations.find(
-      (destination) => destination.id === "openNewTab",
-    );
-    return {
-      onAuxClick: (event: MouseEvent) => {
-        if (event.button !== MIDDLE_BUTTON || !inNewTab) {
-          return;
-        }
-        event.preventDefault();
-        separate?.run();
-      },
-      onClick: (event: MouseEvent) => {
-        if (inNewTab && wantsNewWindow(event)) {
-          inNewTab.run();
-          return;
-        }
-        if (inNewTab && wantsNewTab(event)) {
-          separate?.run();
-          return;
-        }
-        onOpen(url);
-      },
-      // The middle button's own answer is to scroll; here it opens.
-      onMouseDown: (event: MouseEvent) => {
-        if (event.button === MIDDLE_BUTTON) {
-          event.preventDefault();
-        }
-      },
+    const { destinations, opening } = gesturesFor({ kind: "page", url });
+    const open = () => {
+      onOpen(url);
     };
+    return destinations.some((destination) => destination.id === "openNewTab")
+      ? opening(open)
+      : { onClick: open };
   };
 }
 

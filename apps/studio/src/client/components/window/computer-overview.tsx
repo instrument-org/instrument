@@ -6,6 +6,7 @@ import {
 } from "@/client/components/ui/context-menu";
 import { Spinner } from "@/client/components/ui/spinner";
 import { useRefreshWhileShown } from "@/client/hooks/use-active-tab";
+import { openClickGestures } from "@/client/hooks/use-open-target";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { CloudIcon } from "@phosphor-icons/react/Cloud";
@@ -15,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 
 import { pressPlace } from "./drag/press-bookmark";
+import { type OpenAsk } from "./open-ask";
 
 /** How full a disk is before its bar turns red, as File Explorer's does. */
 const NEARLY_FULL = 0.9;
@@ -36,7 +38,7 @@ export function ComputerOverview({
   home,
   menu,
   onOpen,
-  onOpenInNewTab,
+  onOpenIn,
   refreshInterval,
 }: {
   clouds: Place[];
@@ -47,7 +49,8 @@ export function ComputerOverview({
   home: string;
   menu: (path: string) => ReactNode;
   onOpen: (path: string) => void;
-  onOpenInNewTab: (path: string) => void;
+  /** The place in a tab of its own, as a middle click asks (`openClickGestures`). */
+  onOpenIn: (path: string, options: OpenAsk) => void;
   refreshInterval: false | number;
 }) {
   const refresh = useRefreshWhileShown(refreshInterval);
@@ -66,10 +69,17 @@ export function ComputerOverview({
                 "bg-foreground/10 hover:bg-foreground/10",
             )}
             onAuxClick={(event) => {
-              if (event.button === 1) {
-                event.preventDefault();
-                onOpenInNewTab(place.path);
-              }
+              openClickGestures({
+                open: () => {
+                  onOpen(place.path);
+                },
+                openInFront: () => {
+                  onOpenIn(place.path, { gesture: "newTab" });
+                },
+                openInNewTab: () => {
+                  onOpenIn(place.path, { gesture: "background" });
+                },
+              }).onAuxClick(event);
             }}
             onClick={() => {
               setSelected(place.path);

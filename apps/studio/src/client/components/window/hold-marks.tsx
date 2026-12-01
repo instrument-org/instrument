@@ -15,9 +15,9 @@ import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { iconHostOf, useIconlessHosts } from "@/client/lib/favicon-url";
 import { type OpenTarget } from "@/client/lib/open-target";
 import { type ChatId } from "@instrument-org/workspace/client";
-import { cn, commandKeyHeld } from "@/client/lib/utils";
+import { cn } from "@/client/lib/utils";
 import { extensionOf } from "@/shared/rendered-kinds";
-import { type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
+import { type ReactNode, type SyntheticEvent } from "react";
 
 import { AppIcon } from "./app-icon";
 import { type AppsBySlug } from "./apps-by-slug";
@@ -156,14 +156,12 @@ export function HoldMarks({
     items.length - marked.reduce((sum, run) => sum + run.names.length, 0);
   const openOf = (item: Hold) => {
     const gestures = gesturesFor(item.target);
+    const clicks = gestures.opening(() => {
+      gestures.destinations.find((candidate) => candidate.id === "open")?.run();
+    });
     return {
       onAuxClick: gestures.onAuxClick,
-      onClick: (event: MouseEvent) => {
-        const destination = wantsNewTab(event)
-          ? gestures.separate
-          : gestures.destinations.find((candidate) => candidate.id === "open");
-        destination?.run();
-      },
+      onClick: clicks.onClick,
       onContextMenu: gestures.onContextMenu,
     };
   };
@@ -313,9 +311,4 @@ function isSiteOf(host: string, app: ReturnType<AppsBySlug["get"]>) {
 /** Keeps a mark's gesture from reaching the row it sits on, which would open the chat as well. */
 function stopHere(event: SyntheticEvent) {
   event.stopPropagation();
-}
-
-/** Whether a click asks for a tab of its own: the platform's one modifier for it, since Ctrl and a click is the secondary click on macOS. */
-function wantsNewTab(event: { ctrlKey: boolean; metaKey: boolean }) {
-  return commandKeyHeld(event);
 }

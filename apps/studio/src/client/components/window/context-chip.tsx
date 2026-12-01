@@ -13,7 +13,7 @@ import {
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { addressOfTab, fileAddressOf } from "@/client/bookmarks/address";
-import { wantsNewTab, wantsNewWindow } from "@/client/hooks/use-open-target";
+import { openClickGestures } from "@/client/hooks/use-open-target";
 import { displayPath } from "@/client/lib/path-utils";
 import {
   COMPOSER_CHIP_CLASSNAME,
@@ -349,21 +349,17 @@ function ContextChip({
               "cursor-pointer hover:bg-foreground/[0.07]",
             )}
             data-slot={slot}
-            onAuxClick={(event) => {
-              if (event.button === 1) {
-                event.preventDefault();
+            {...openClickGestures({
+              open: () => {
+                onOpen({});
+              },
+              openInFront: () => {
+                onOpen({ gesture: "newTab" });
+              },
+              openInNewTab: () => {
                 onOpen({ gesture: "background" });
-              }
-            }}
-            onClick={(event) => {
-              onOpen(
-                wantsNewWindow(event)
-                  ? { gesture: "newWindow" }
-                  : wantsNewTab(event)
-                    ? { gesture: "background" }
-                    : {},
-              );
-            }}
+              },
+            })}
             type="button"
           >
             {content}

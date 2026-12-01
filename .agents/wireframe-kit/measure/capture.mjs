@@ -84,12 +84,17 @@ const SURFACES = {
   },
   "files-no-sidebar": async (h) => {
     await h.files("Table view", "pricing-comparison.html");
-    await h.app.click({ text: "Hide the sidebar" });
-    h.after(() => h.app.click({ text: "Show the sidebar" }));
+    await h.app.click({ selector: 'button[aria-label="More"]' });
+    await wait(400);
+    await h.app.click({ text: "Hide Sidebar" });
+    h.after(async () => {
+      await h.app.click({ selector: 'button[aria-label="More"]' });
+      await wait(400);
+      await h.app.click({ text: "Show Sidebar" });
+    });
   },
-  "files-beside": async (h) => {
-    const file = `${h.folder}/pricing-comparison.html`;
-    await h.go(`/files?file=${encodeURIComponent(file)}&path=&root=~&tree=${encodeURIComponent(h.folder)}`, 1600);
+  "file-in-tab": async (h) => {
+    await h.go(`/files?file=${encodeURIComponent(`${h.folder}/pricing-comparison.html`)}&path=&root=~`, 1600);
   },
   "browser-home": async (h) => {
     await h.go("/browser");
@@ -155,7 +160,7 @@ const SURFACES = {
     await h.app.goto("/chats/red-and-blue-squares", { newTab: true });
     await h.app.goto(`/files?path=&root=${encodeURIComponent(h.folder)}`, { newTab: true });
     await h.app.goto("/apps", { newTab: true });
-    await h.app.goto(`/files?file=${encodeURIComponent(`${h.folder}/pricing-comparison.html`)}&path=&root=~&tree=${encodeURIComponent(h.folder)}`, { newTab: true });
+    await h.app.goto(`/files?file=${encodeURIComponent(`${h.folder}/pricing-comparison.html`)}&path=&root=~`, { newTab: true });
     await wait(1500);
   },
   "tab-hover": async (h) => {

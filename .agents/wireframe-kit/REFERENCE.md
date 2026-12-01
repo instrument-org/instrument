@@ -82,12 +82,12 @@ Measured 2026-11-29 off tg-page-alone, tg-pages-strip-no-sidebar and tg-files-in
 
 ## Files (`files.js`)
 
-Measured 2026-11-29 off tg-files-in-place and tg-files-beside-chat.
+Measured 2026-12-01 off tg-files-in-place, tg-files-beside-chat, tg-files-beside-chat-opened and file-in-tab.
 
 | Function | Draws |
 | --- | --- |
 | `filesSide({ crumbs, rows, view, pick, side, search, toggle, end, narrow, body, field })` | Files as a side: the toolbar row on `crumbs`, Files' bar, the places beside the folder in `view` (`columns`, `table`, `list`, `icons`), the count at the foot. `narrow` is the version beside a chat; `end` is "panel", "close" or HTML |
-| `fileSide({ file, crumbs, body, toggle, end, field })` | A file alone in its tab |
+| `fileSide({ file, crumbs, body, toggle, end, field })` | A file in its own tab: the toolbar row, then the file. A double-clicked file opens as one, on the group's other side or after Files on the right; draw it with `pageSide` when its side has a strip |
 | `filesBar({ view, side, narrow, search, ph })`, `finderSidebar({ on, places, disks })`, `filesFoot(n, { picked })`, `fileThumb(name, { w })` | The pieces, for a proposal that rearranges them |
 | `finderTable(rows, { pick, cols, fill })`, `finderList(rows, { pick })`, `finderGrid(rows, { pick })`, `finderColumns(cols, { preview })` | The four views |
 | `sortMenu({ sort, group, left, top })`, `kindMenu({ kinds, left, top })` | Sort and group, and the search's Show only |

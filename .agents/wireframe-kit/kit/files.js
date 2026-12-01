@@ -1,10 +1,12 @@
 // ---- Files ------------------------------------------------------------------------
 // Files as a tab in a tab group (files-screen.tsx, extend/file-system.tsx), measured off
-// tg-files-in-place and tg-files-beside-chat (2026-11-29). Its top row is the toolbar
+// tg-files-in-place and tg-files-beside-chat (2026-12-01). Its top row is the toolbar
 // row (omnibar.js) with the Files chip and the folder's path in the address field; under
-// it Files' own 44px bar: the sidebar toggle over the 175px places, then the view menu,
-// sort, more and search framed at the right. A narrow side folds the bar to the toggle,
-// more and search, and drops the places. Columns is the view a new tab opens on.
+// it Files' own 44px bar: a space as wide as the 175px places, then the view menu, sort,
+// more and search framed at the right. More holds Show or Hide Sidebar; Files has no
+// sidebar button of its own. A narrow side folds the bar to more and search, and drops
+// the places. Columns is the view a new tab opens on. A file double-clicked opens as a
+// tab of its own (fileSide) on the group's other side, or after Files on the right.
 
 /** The views as Files names them, in its menu's order: [key, label, icon]. */
 const FILE_VIEWS = [
@@ -19,17 +21,17 @@ const filesBtn = (inner) =>
   `<span class="flex min-w-8 shrink-0 items-center justify-center gap-1 px-1.5 ${TOOL_SURFACE}">${inner}</span>`;
 
 /**
- * Files' own 44px bar under the toolbar row: the sidebar toggle (over the places when
- * `side`), then at the right the view menu (`view`'s icon and a caret), sort, more and
- * Search framed. `narrow` folds it to the toggle, more and search; `search` (the words,
- * or true for an empty field) draws the search pressed.
+ * Files' own 44px bar under the toolbar row: a space over the places when `side`, then at
+ * the right the view menu (`view`'s icon and a caret), sort, more and Search framed.
+ * `narrow` folds it to more and search; `search` (the words, or true for an empty field)
+ * draws the search pressed.
  */
 const filesBar = ({ view = "columns", side = true, narrow = false, search, ph = "Search Instrument" } = {}) => {
   const icon = (FILE_VIEWS.find(([k]) => k === view) ?? FILE_VIEWS[2])[2];
   const field = `<span class="flex h-8 ${narrow ? "w-40" : "w-[170px]"} shrink-0 items-center gap-1.5 px-2.5 text-[13px] ${TOOL_SURFACE} ${search ? "ring-2 ring-foreground/25" : ""}"><i class="ph ph-magnifying-glass text-[14px] text-muted-foreground"></i><span class="min-w-0 flex-1 truncate ${search && search !== true ? "text-foreground" : "text-muted-foreground"}">${search && search !== true ? search : narrow ? "Search" : ph}</span></span>`;
   return `
   <div class="flex h-11 shrink-0 items-center gap-1.5 pr-1.5">
-    <div class="flex h-full shrink-0 items-center ${side ? "w-[175px] border-r border-border" : ""} px-1.5">${bareGlyph("sidebar-simple")}</div>
+    ${side ? `<div class="h-5 w-[175px] shrink-0 border-r border-border"></div>` : ""}
     <span class="flex-1"></span>
     ${narrow ? "" : `${filesBtn(`<i class="ph ph-${icon} text-[16px]"></i><i class="ph ph-caret-down text-[10px] text-muted-foreground"></i>`)}${filesBtn(`<i class="ph ph-arrows-down-up text-[16px]"></i><i class="ph ph-caret-down text-[10px] text-muted-foreground"></i>`)}`}
     ${filesBtn(`<i class="ph ph-dots-three text-[16px]"></i>`)}${field}
@@ -223,10 +225,10 @@ const kindMenu = ({ kinds = ["folder", "html", "md", "csv"], left = 256, top = 8
   menu([{ head: "Show only" }, ...kinds.map((k) => ({ icon: fileMark(k, "text-[14px]"), label: k === "folder" ? "Folder" : KIND_TEXT[k] }))], { left, top, w: 226 });
 
 /**
- * A file alone in its tab (file-screen.tsx), inside its card: the toolbar row with the
- * file's path (`crumbs`, the file last) in the address field, a 44px bar with Files'
- * sidebar toggle and the framed ⋮, then the file itself (`body`, its page from PAGES
- * by default). `file` is a FILES key; `toggle` and `end` as filesSide's.
+ * A file in its own tab (files-screen.tsx), inside its card: the toolbar row with the
+ * file's path (`crumbs`, the file last) in the address field, then the file itself
+ * (`body`, its page from PAGES by default), with no bar between. `file` is a FILES key;
+ * `toggle` and `end` as filesSide's.
  */
 const fileSide = ({ file = "board", crumbs, body, toggle = false, end = "panel", field = {} } = {}) => {
   const path = crumbs ?? ["Instrument", FILES[file].title];
@@ -234,7 +236,6 @@ const fileSide = ({ file = "board", crumbs, body, toggle = false, end = "panel",
   return `
   <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col">
     ${toolbarRow({ file }, { lead: toggle ? bareGlyph("sidebar-simple") : "", trail, field: { crumbs: path, ...field } })}
-    <div class="flex h-11 shrink-0 items-center px-1.5 border-b border-border">${bareGlyph("sidebar-simple")}<span class="flex-1"></span>${toolIcon("dots-three-vertical")}</div>
     <div class="relative min-h-0 flex-1 overflow-hidden bg-white">${body ?? page({ file })}</div>
   </div>`;
 };

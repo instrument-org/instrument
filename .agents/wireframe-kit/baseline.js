@@ -155,14 +155,26 @@ const pageStates = [
   },
   {
     title: "Files beside the chat",
-    note: "Beside a chat, Files folds its bar to the toggle, more and search, drops its places and folds its path to marks.",
+    note: "Beside a chat, Files folds its bar to more and search, drops its places and folds its path to marks.",
     measure: "tg-files-beside-chat",
     body: appWindow({ sides: [[chatSide(), { w: 336 }], [filesSide({ narrow: true, end: "close", view: "columns" }), { w: 336 }]], panel: sidePanel() }),
   },
   {
+    title: "File opened from Files beside the chat",
+    note: "A double-click in Files on the right opens the file as a tab after Files on that side, so the chat stays in view.",
+    measure: "tg-files-beside-chat-opened",
+    body: appWindow({
+      sides: [
+        [chatSide(), { w: 336 }],
+        [pageSide({ tabs: [{ folder: "Instrument", title: "Instrument" }, { file: "comparison", title: "Our plans against three competitors" }], active: 1, end: "close", body: page({ file: "comparison" }), field: { crumbs: ["Instrument", "pricing-comparison.html"], chat: false } }), { w: 560 }],
+      ],
+    }),
+  },
+  {
     title: "File in a tab",
-    note: "A file alone in its tab: its path in the field, Files' sidebar toggle and ⋮ under it, then the file.",
-    body: appWindow({ body: fileSide({ file: "board", toggle: true }) }),
+    note: "A file in its own tab: its path in the field, then the file, with no bar between.",
+    measure: "file-in-tab",
+    body: appWindow({ body: fileSide({ file: "comparison", toggle: true }) }),
   },
   {
     title: "Apps",

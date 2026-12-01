@@ -411,8 +411,8 @@ export const STATES = {
       await wait(700);
     },
   },
-  "files-beside": {
-    about: "pricing-comparison.html open beside its folder.",
+  "file-in-tab": {
+    about: "pricing-comparison.html alone in its tab, from its own address: the toolbar row, then the file.",
     themes: ["light"],
     run: async (h) => h.go(`/files?file=${encodeURIComponent(`${h.folder}/pricing-comparison.html`)}&path=&root=${encodeURIComponent(h.folder)}`, 1800),
   },
@@ -618,6 +618,20 @@ export const STATES = {
       await wait(800);
     },
   },
+  "tg-files-beside-chat-opened": {
+    about: "tg-files-beside-chat after pricing-comparison.html is double-clicked: the file opens as its own tab on the right side, after Files, and the chat stays on the left.",
+    themes: ["light", "dark"],
+    run: async (h) => {
+      await h.bookmarksBar(false);
+      await h.bookmarks();
+      await h.chatAlone(h.chats.pricing);
+      await h.filesFromSidePanel();
+      await wait(800);
+      await h.app.words.files.item("pricing-comparison.html").dblclick();
+      await wait(1800);
+      h.after(() => h.oneGroup());
+    },
+  },
   "tg-files-tab-in-chat": {
     about: "Tab groups: the pricing chat alone in its group, then ⌘T and the Instrument folder in the new tab's side panel, so Files is a second tab beside the chat's in one strip.",
     themes: ["light", "dark"],
@@ -817,37 +831,50 @@ export const STATES = {
       await wait(1500);
     },
   },
-  "tg-files-beside": {
-    about: "Tab groups: pricing-comparison.html opened (double-click) from the Instrument folder in a Files tab on its own, so it shows beside the folder, which narrows to the left of it.",
+  "tg-files-opened": {
+    about: "Tab groups: pricing-comparison.html opened (double-click) from the Instrument folder in a Files tab on its own, so the file opens in its own tab on a new right side and Files stays on the left.",
     themes: ["light", "dark"],
     run: async (h) => {
       h.deepFolders();
       await h.files("Table view");
-      await h.app.click({ text: "pricing-comparison.html" }, "file row", { count: 2 });
+      await h.app.words.files.item("pricing-comparison.html").dblclick();
       await wait(1800);
     },
   },
-  "tg-files-beside-search": {
-    about: "tg-files-beside with the narrowed folder's search opened and \"pricing\" typed.",
-    themes: ["light", "dark"],
+  "tg-files-more-menu": {
+    about: "tg-files-wide with the folder's More menu open: the folder's items, then Hide Sidebar at its foot.",
+    themes: ["light"],
     run: async (h) => {
       h.deepFolders();
       await h.files("Table view");
-      await h.app.click({ text: "pricing-comparison.html" }, "file row", { count: 2 });
-      await wait(1800);
-      await h.app.click({ selector: 'input[aria-label="Search files"], button[aria-label="Search"]' });
-      await wait(300);
-      await h.app.type("pricing");
-      await wait(1500);
+      await h.app.click({ selector: 'button[aria-label="More"]' });
+      await wait(500);
+    },
+  },
+  "tg-files-no-sidebar": {
+    about: "tg-files-wide after Hide Sidebar from the More menu: the folder runs the side's full width, no places.",
+    themes: ["light"],
+    run: async (h) => {
+      h.deepFolders();
+      await h.files("Table view");
+      await h.app.click({ selector: 'button[aria-label="More"]' });
+      await wait(400);
+      await h.app.words.menu("Hide Sidebar");
+      await wait(600);
+      h.after(async () => {
+        await h.app.click({ selector: 'button[aria-label="More"]' });
+        await wait(400);
+        await h.app.words.menu("Show Sidebar");
+      });
     },
   },
   "tg-files-narrow": {
-    about: "Tab groups: Files on the left of a split with a new tab on the right, so its toolbar folds to icons (sidebar, view, sort, more, search).",
+    about: "Tab groups: Files on the left of a split with a new tab on the right, so its toolbar folds to More and Search.",
     themes: ["light", "dark"],
     run: async (h) => {
       h.deepFolders();
       await h.files("Table view");
-      await h.app.words.click("New Tab in Split");
+      await h.app.words.press("Alt+Meta+n");
       await wait(800);
     },
   },
@@ -857,7 +884,7 @@ export const STATES = {
     run: async (h) => {
       h.deepFolders();
       await h.files("Table view");
-      await h.app.words.click("New Tab in Split");
+      await h.app.words.press("Alt+Meta+n");
       await wait(800);
       await h.app.click({ selector: 'input[aria-label="Search files"], button[aria-label="Search"]' });
       await wait(300);
@@ -871,7 +898,7 @@ export const STATES = {
     run: async (h) => {
       h.deepFolders();
       await h.files("Table view");
-      await h.app.words.click("New Tab in Split");
+      await h.app.words.press("Alt+Meta+n");
       await wait(800);
       await h.app.click({ selector: 'input[aria-label="Search files"], button[aria-label="Search"]' });
       await wait(300);
@@ -1374,11 +1401,11 @@ export default async (app, args) => {
       await app.goto(href);
       await wait(ms);
     },
+    // The view goes in the address: a narrow toolbar folds the view buttons into one menu.
     files: async (view, select) => {
-      await app.goto(`/files?path=&root=${encodeURIComponent(h.folder)}${select ? `&select=${encodeURIComponent(select)}` : ""}`);
-      await wait(1000);
-      await app.click({ text: view });
-      await wait(400);
+      const key = { "Grid view": "icons", "Table view": "table", "Columns view": "columns", "List view": "list" }[view];
+      await app.goto(`/files?path=&root=${encodeURIComponent(h.folder)}${select ? `&select=${encodeURIComponent(select)}` : ""}&view=${key}`);
+      await wait(1400);
     },
     // The group up's side panel shown, where it is closed (a new tab opens with it, but a
     // window that once lacked room for it can leave it closed), and closed again after.

@@ -3309,7 +3309,7 @@ span[data-unbroken] > * {
 .reply-pick-tag {
   display: inline;
   margin-inline-start: 0.5em;
-  padding: 0 0.4em;
+  padding: 0.15em 0.4em;
   border-radius: 0.3em;
   background-color: color-mix(in oklab, var(--brand-500) 12%, transparent);
   color: var(--brand-text);

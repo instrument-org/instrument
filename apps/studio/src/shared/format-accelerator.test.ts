@@ -100,6 +100,7 @@ describe("formatAcceleratorFor", () => {
       [
         "pasteAsText: ⇧ ⌘ V  /  Ctrl Shift V  /  Ctrl Shift V",
         "stopChat: Esc  /  Esc  /  Esc",
+        "newTabSearch: ⌘ ↩  /  Ctrl Enter  /  Ctrl Enter",
         "previousMessage: ↑  /  ↑  /  ↑",
         "nextMessage: ↓  /  ↓  /  ↓",
         "pictureZoomIn: ⌘ +  /  Ctrl =  /  Ctrl =",

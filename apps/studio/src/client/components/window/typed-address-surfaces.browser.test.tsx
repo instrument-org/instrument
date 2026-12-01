@@ -232,11 +232,10 @@ async function boxFor(words: string) {
       lit={-1}
       onGo={() => undefined}
       onOpen={() => undefined}
-      onSearch={() => undefined}
       opens={opens}
       pages={HISTORY}
       rows={[]}
-      searchWords={undefined}
+      search={undefined}
     />,
   );
   const lit = page.getByRole("option", { selected: true });

@@ -298,12 +298,16 @@ describe("what a new tab's box searches the web for", () => {
     ["words with a slash in them", "and/or rules", "and/or rules"],
     ["nothing", " ", undefined],
     ["two lines", "zendesk\npricing", undefined],
-    ["an address", "example.com", undefined],
-    ["a path", "/Users/mac-user/notes.md", undefined],
+    ["an address", "zendesk.com/pricing", "zendesk.com/pricing"],
+    [
+      "a path",
+      "~/Documents/competitor-prices.csv",
+      "~/Documents/competitor-prices.csv",
+    ],
     ["a slash command", "/proj", undefined],
     ["a slash after words", "draft it with /wri", undefined],
     ["a link among words", "read [this](https://example.com)", undefined],
   ])("%s: %j", (_what, words, search) => {
-    expect(boxSearchWords(words, typedPathOf(words, "darwin"))).toBe(search);
+    expect(boxSearchWords(words)).toBe(search);
   });
 });

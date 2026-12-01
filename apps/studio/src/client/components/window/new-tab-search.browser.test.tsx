@@ -1,0 +1,133 @@
+// First: React reads the counter's hook as it loads.
+import { settled } from "@/tests/render-count";
+import { renderAppWindow } from "@/tests/app-window";
+import { setSearchEngine } from "@/client/lib/resolve-url-or-search";
+import { afterEach, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+import { runWindowCommand } from "./use-window-commands";
+
+/** A new tab up in a group, with its box holding the words typed. */
+async function newTabWith(words: string) {
+  await renderAppWindow();
+  runWindowCommand("newChat");
+  await settled();
+  const box = page.getByRole("textbox");
+  await expect.element(box).toBeInTheDocument();
+  await userEvent.click(box);
+  await userEvent.keyboard(words);
+  await settled();
+}
+
+/** The address of every tab in the group up. */
+function addresses() {
+  return (
+    window.__studioDrive
+      ?.look()
+      .groups.find((group) => group.isUp)
+      ?.sides.flatMap((side) => side.tabs.map((tab) => tab.address)) ?? []
+  );
+}
+
+/** What is drawn under the box, row by row. */
+function underBox() {
+  const list = document.querySelector('[data-slot="new-tab-pages"]');
+  return list === null
+    ? []
+    : [...list.querySelectorAll("button")].map(
+        (each) =>
+          `${each.textContent}${each.dataset.held === undefined ? "" : " (lit)"}`,
+      );
+}
+
+afterEach(() => {
+  setSearchEngine("google");
+});
+
+// Return sends from the box as a chat's does, which the prompt editor's own
+// tests cover; here it searches nothing and opens no page.
+it("shows a sentence once, with the search key under the box, and opens nothing on Return", async () => {
+  await newTabWith("compare zendesk and freshdesk pricing");
+  expect(underBox()).toMatchInlineSnapshot(`
+    [
+      "Search Google⌘↩",
+    ]
+  `);
+  await userEvent.keyboard("{Enter}");
+  await settled();
+  expect(addresses().every((address) => address.startsWith("/chats"))).toBe(
+    true,
+  );
+});
+
+it("searches the words with the engine Settings chose on the command key with Return", async () => {
+  setSearchEngine("duckduckgo");
+  await newTabWith("zendesk pricing");
+  expect(underBox()).toMatchInlineSnapshot(`
+    [
+      "Search DuckDuckGo⌘↩",
+    ]
+  `);
+  await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
+  await settled();
+  expect(addresses()).toMatchInlineSnapshot(`
+    [
+      "https://duckduckgo.com/?q=zendesk%20pricing",
+    ]
+  `);
+});
+
+it("lights the line and turns Send to Search while the command key is down", async () => {
+  await newTabWith("zendesk pricing");
+  await userEvent.keyboard("{Meta>}");
+  await settled();
+  expect(underBox()).toMatchInlineSnapshot(`
+    [
+      "GSearch Google⌘↩ (lit)",
+    ]
+  `);
+  await expect
+    .element(page.getByRole("button", { exact: true, name: "Search" }))
+    .toBeInTheDocument();
+  await userEvent.keyboard("{/Meta}");
+  await settled();
+  expect(underBox()).toMatchInlineSnapshot(`
+    [
+      "Search Google⌘↩",
+    ]
+  `);
+});
+
+it("keeps an address's row first, which Return opens, with the line at the list's foot", async () => {
+  await newTabWith("zendesk.com/pricing");
+  expect(underBox()).toMatchInlineSnapshot(`
+    [
+      "Go to zendesk.com/pricing↵",
+      "Search Google⌘↩",
+    ]
+  `);
+  await userEvent.keyboard("{Enter}");
+  await settled();
+  expect(addresses()).toMatchInlineSnapshot(`
+    [
+      "https://zendesk.com/pricing",
+    ]
+  `);
+});
+
+it("keeps a path's row first, and searches the path on the command key with Return", async () => {
+  await newTabWith("~/Documents/competitor-prices.csv");
+  expect(underBox()).toMatchInlineSnapshot(`
+    [
+      "sam/Documents/competitor-prices.csv↵",
+      "Search Google⌘↩",
+    ]
+  `);
+  await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
+  await settled();
+  expect(addresses()).toMatchInlineSnapshot(`
+    [
+      "https://www.google.com/search?q=~%2FDocuments%2Fcompetitor-prices.csv",
+    ]
+  `);
+});

@@ -115,6 +115,15 @@ export const STOP_CHAT = {
 } as const;
 
 /**
+ * Searches the web for the words in a new tab's box, where Return sends them.
+ * Answered by the new tab (`new-chat-view.tsx`), not a menu or the window.
+ */
+const NEW_TAB_SEARCH = {
+  accelerator: "CmdOrCtrl+Enter",
+  label: "Search the Web from New Tab",
+} as const;
+
+/**
  * The arrow keys through a chat's messages: Up from the empty box goes to
  * the last message, and Down from the last back to the box. Answered by the
  * box and the transcript (`message-keys.tsx`), not a menu or the window.
@@ -174,6 +183,7 @@ const PICTURE_KEYS: ShortcutGuideEntry[] = [
 export const SHORTCUT_GUIDE_ENTRIES: ShortcutGuideEntry[] = [
   { ...PASTE_AS_TEXT, group: "General", id: "pasteAsText" },
   { ...STOP_CHAT, group: "General", id: "stopChat" },
+  { ...NEW_TAB_SEARCH, group: "Tabs", id: "newTabSearch" },
   ...MESSAGE_KEYS,
   ...PICTURE_KEYS,
   ...Object.entries(WINDOW_CHORDS).map(

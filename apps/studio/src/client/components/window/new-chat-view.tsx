@@ -33,7 +33,7 @@ import {
 } from "@/client/drafts/store";
 import { type Draft, holdsSomething, isOnItsWay } from "@/shared/drafts";
 import { omit } from "radashi";
-import { cn, osConventions } from "@/client/lib/utils";
+import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
 import {
   locateTypedPath,
   missedPathNotice,
@@ -326,7 +326,7 @@ export function NewChatView({
   // A box holding one address or one place on the computer and nothing
   // else opens it on Return, in this tab, and what was
   // typed to go there is no draft (`takeBackWords`); anything else in it is a message, which Return sends. The
-  // command key with Return always sends.
+  // command key with Return searches the web for the words.
   const groupTab = useGroupTab();
   // The words the person typed, and after them the rest of a site's address
   // the box wrote in after the caret (`ahead`), which is in the box and is
@@ -392,15 +392,41 @@ export function NewChatView({
           path: typedPath,
           words,
         });
-  // The words as a web search, the list's last row while they fit on one line.
+  // The words the command key with Return searches the web for, while they
+  // fit on one line and no menu up in the box has the keys.
   const searchWords =
-    groupTab === undefined || isListHidden || !isOneLine
+    groupTab === undefined || isBoxMenuOpen || !isOneLine
       ? undefined
-      : boxSearchWords(words, typedPath);
-  const rowCount = pageRows.length + (searchWords === undefined ? 0 : 1);
+      : boxSearchWords(words);
+  // The line that says so, at the list's foot or under the box alone.
+  const isSearchShown = searchWords !== undefined && !isListPutAway;
+  const [isCommandHeld, setCommandHeld] = useState(false);
+  // Lit while the command key is down, so the line shows where Return with
+  // it goes before it is pressed.
+  useEffect(() => {
+    if (!isSearchShown) {
+      return;
+    }
+    const noteKeys = (event: KeyboardEvent) => {
+      setCommandHeld(commandKeyHeld(event));
+    };
+    const letGo = () => {
+      setCommandHeld(false);
+    };
+    window.addEventListener("keydown", noteKeys, true);
+    window.addEventListener("keyup", noteKeys, true);
+    window.addEventListener("blur", letGo);
+    return () => {
+      window.removeEventListener("keydown", noteKeys, true);
+      window.removeEventListener("keyup", noteKeys, true);
+      window.removeEventListener("blur", letGo);
+    };
+  }, [isSearchShown]);
+  const isSearchHeld = isSearchShown && isCommandHeld;
+  const rowCount = pageRows.length;
   // What Return opens, as the list's first row, lit while no other row is.
   const goRow = groupTab === undefined || isListHidden ? undefined : opens;
-  const isListed = rowCount > 0 || goRow !== undefined;
+  const isListed = rowCount > 0 || goRow !== undefined || isSearchShown;
   // The row the arrows moved to for these words. No row is lit until Down
   // goes into the list; -1 is the box, where Return does what Send shows.
   const [litFor, setLitFor] = useState<{ index: number; words: string }>();
@@ -487,8 +513,6 @@ export function NewChatView({
     const row = pageRows[lit];
     if (row) {
       openRow(row);
-    } else {
-      searchWeb();
     }
   };
   const places = {
@@ -591,6 +615,19 @@ export function NewChatView({
             setWords(`${words}${ahead.rest}`);
             setAhead(undefined);
           }
+          if (
+            searchWords !== undefined &&
+            event.key === "Enter" &&
+            commandKeyHeld(event) &&
+            !event.shiftKey &&
+            !event.altKey &&
+            !event.nativeEvent.isComposing
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+            searchWeb();
+            return;
+          }
           const isPlain =
             !event.altKey &&
             !event.metaKey &&
@@ -674,14 +711,17 @@ export function NewChatView({
           besidePlus={projectButton}
           modelChoice={shell.defaultModelChoice}
           modelURI={shell.defaultModelURI}
+          goSearches={isSearchHeld}
           onGo={
-            lit >= 0
-              ? openLit
-              : opens === undefined
-                ? undefined
-                : () => {
-                    go(opens);
-                  }
+            isSearchHeld
+              ? searchWeb
+              : lit >= 0
+                ? openLit
+                : opens === undefined
+                  ? undefined
+                  : () => {
+                      go(opens);
+                    }
           }
           onChatDropped={(chat) => {
             const id = staging.draftId();
@@ -761,11 +801,14 @@ export function NewChatView({
               }
             }}
             onOpen={openRow}
-            onSearch={searchWeb}
             opens={goRow}
             pages={offered}
             rows={pageRows}
-            searchWords={searchWords}
+            search={
+              isSearchShown
+                ? { isHeld: isSearchHeld, onSearch: searchWeb }
+                : undefined
+            }
           />
         )}
       </div>

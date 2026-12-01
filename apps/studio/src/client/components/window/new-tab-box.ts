@@ -130,24 +130,19 @@ export function boxPageRows({
 }
 
 /**
- * The words the last row under a new tab's box searches the web for, while
- * the box holds anything but an address, a place on the computer, or words
- * the box has a menu or a chip for: a slash being typed, and a link or a
- * mention, which are written as Markdown. Whether the words also fit on one
- * line is the box's to say (`PromptEditorRef.isOneLine`).
+ * The words the command key with Return searches the web for from a new
+ * tab's box, an address and a place on the computer included, while the box
+ * holds no words it has a menu or a chip for: a slash being typed, and a
+ * link or a mention, which are written as Markdown. Whether the words also
+ * fit on one line is the box's to say (`PromptEditorRef.isOneLine`).
  */
-export function boxSearchWords(
-  words: string,
-  path: TypedPath | undefined,
-): string | undefined {
+export function boxSearchWords(words: string): string | undefined {
   const search = stripDictatedMarks(words).trim();
   if (
     search === "" ||
     search.includes("\n") ||
-    path !== undefined ||
     /(?:^|\s)\/[\w:-]*$/.test(words) ||
-    search.includes("](") ||
-    boxAddress(search) !== undefined
+    search.includes("](")
   ) {
     return undefined;
   }

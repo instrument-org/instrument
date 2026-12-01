@@ -75,6 +75,11 @@ export function webSearchUrl(words: string): string {
   return SEARCH_ENGINES[searchEngine].results + encodeURIComponent(words);
 }
 
+/** The name of the engine {@link webSearchUrl} searches with, such as Google. */
+export function webSearchEngineName(): string {
+  return SEARCH_ENGINES[searchEngine].name;
+}
+
 /**
  * The words a page searched the web for, when it is a results page of any
  * engine the app offers, so searches made before a switch of engine count.

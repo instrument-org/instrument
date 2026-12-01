@@ -89,6 +89,7 @@ import { safe } from "@orpc/client";
 import { InfoIcon } from "@phosphor-icons/react/Info";
 import { BugIcon } from "@phosphor-icons/react/Bug";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
@@ -262,6 +263,8 @@ interface PromptInputProps {
    * then points right, is named Go, and does this.
    */
   onGo?: (() => void) | undefined;
+  /** Whether {@link onGo} searches the web: Send then shows a magnifier and is named Search. */
+  goSearches?: boolean;
   /** Escape in the words, when no menu of the box's own takes it. */
   onEscape?: () => void;
   /** Up in the box while it has nothing in it, when no menu of its own takes it. */
@@ -344,6 +347,7 @@ export const PromptInput = ({
   modelChoice,
   modelURI,
   note,
+  goSearches = false,
   onGo,
   onStop,
   onDictatingChange,
@@ -1022,6 +1026,7 @@ export const PromptInput = ({
     },
   };
 
+  const goLabel = goSearches ? "Search" : onGo ? "Go" : "Send";
   const canSubmit =
     !isLoading &&
     (value.trim() || attachedItems.length > 0 || hasAttachmentsLead) &&
@@ -1363,7 +1368,7 @@ export const PromptInput = ({
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <Button
-                          aria-label={onGo ? "Go" : "Send"}
+                          aria-label={goLabel}
                           className="size-8 shrink-0 rounded-full p-0 disabled:opacity-100"
                           disabled={!canSubmit && !onGo}
                           onClick={onGo ?? send}
@@ -1371,6 +1376,8 @@ export const PromptInput = ({
                         >
                           {isLoading ? (
                             <Spinner className="size-5" delay={0} />
+                          ) : goSearches ? (
+                            <MagnifyingGlassIcon className="size-5" />
                           ) : onGo ? (
                             <ArrowRightIcon className="size-5" />
                           ) : (
@@ -1379,8 +1386,10 @@ export const PromptInput = ({
                         </Button>
                       </TooltipTrigger>
                       <TooltipContent className="flex items-center gap-2">
-                        {onGo ? "Go" : "Send"}
-                        <ShortcutKeys accelerator="Enter" />
+                        {goLabel}
+                        <ShortcutKeys
+                          accelerator={goSearches ? "CmdOrCtrl+Enter" : "Enter"}
+                        />
                       </TooltipContent>
                     </Tooltip>
                   )}

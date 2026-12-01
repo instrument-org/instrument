@@ -184,6 +184,7 @@ Each is written as on a Mac, then as on Windows and Linux.
 - New Tab: ⌘T / Ctrl+T
 - New Tab in Split: ⌥⌘N / Alt+Shift+N
 - Reopen Closed Tab: ⇧⌘T / Ctrl+Shift+T
+- Search the Web from New Tab: ⌘↩ / Ctrl+Enter
 - Show Next Tab: ⌃Tab / Ctrl+Tab
 - Show Previous Tab: ⌃⇧Tab / Ctrl+Shift+Tab
 - Tab 1 to 8: ⌘1…8 / Ctrl+1…8

@@ -24,7 +24,7 @@ import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { Fragment, type ComponentType, type ReactNode } from "react";
 
 /** What each row of the shared link list (`linkMenuRows`) wears in a menu the app draws. */
-export const LINK_ROW_ICONS: Record<
+const LINK_ROW_ICONS: Record<
   LinkMenuRowId,
   ComponentType<{ className?: string }>
 > = {

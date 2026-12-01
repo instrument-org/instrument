@@ -206,7 +206,7 @@ export const FILE_SURFACES = {
 } as const satisfies Record<string, LinkSurface>;
 
 /** The places of the window's own a link opens in, in the order every menu lists them. */
-export const PLACE_ROWS = [
+const PLACE_ROWS = [
   "openNewTab",
   "openNewWindow",
   "openSplit",

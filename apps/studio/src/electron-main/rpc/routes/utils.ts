@@ -138,12 +138,6 @@ const shareText = base
   });
 
 /**
- * What the default browser is called, for the row of a link's menu that
- * opens a website there ("Open Link in Safari"), read as the menu opens, or
- * null where that browser is this app and the row would open the link back
- * here.
- */
-/**
  * Hands files or folders on this computer to the OS's share menu, drawn where
  * the pointer is, as Files' Share… and a file's ⋮ offer it. macOS only, as
  * `shareText` is.
@@ -160,6 +154,12 @@ const shareFiles = base
     return { shown: true };
   });
 
+/**
+ * What the default browser is called, for the row of a link's menu that
+ * opens a website there ("Open Link in Safari"), read as the menu opens, or
+ * null where that browser is this app and the row would open the link back
+ * here.
+ */
 const defaultBrowser = base
   .output(z.object({ name: z.string().nullable() }))
   .handler(() => ({ name: defaultBrowserName() }));

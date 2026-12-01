@@ -60,19 +60,23 @@ function groupHeader(layout: ListedGroup, { projects }: ListFacts): string {
 /**
  * One tab's line: its id, where it stands (a split group's tab says which
  * side shows it, or that it is hidden; one side's says showing or hidden),
- * what it shows, and the address that names it in a reply.
+ * what it shows, and the address that names it in a reply. A tab in the
+ * chat's own group has no address: its page moves on as the work goes, so
+ * a reply names it by its title and side.
  */
 function tabLine(
   tab: LayoutTab,
   {
     draft,
     facts,
+    isChatsGroup,
     isTwo,
     mark: pageMark,
     side,
   }: {
     draft: string | undefined;
     facts: ListFacts;
+    isChatsGroup: boolean;
     isTwo: boolean;
     mark: PageMark | undefined;
     side: number;
@@ -97,7 +101,12 @@ function tabLine(
           !layoutTabName(tab).endsWith(tab.address)
         ? `${layoutTabName(tab)} · ${tab.address}`
         : layoutTabName(tab);
-  const link = tab.kind === "chat" ? tab.address : tabAddressOf(tab.id);
+  const link =
+    tab.kind === "chat"
+      ? `  ${tab.address}`
+      : isChatsGroup
+        ? ""
+        : `  ${tabAddressOf(tab.id)}`;
   const working = task
     ? task.you
       ? "  you are working in it"
@@ -116,7 +125,7 @@ function tabLine(
       ? []
       : [`unsent: ${JSON.stringify(draft)}, kept in Drafts if closed`]),
   ];
-  return `${tab.id}  ${mark}  ${shows}${tab.isThisChat ? " (you)" : ""}  ${link}${working}${notes.length === 0 ? "" : `  (${notes.join(", ")})`}`;
+  return `${tab.id}  ${mark}  ${shows}${tab.isThisChat ? " (you)" : ""}${link}${working}${notes.length === 0 ? "" : `  (${notes.join(", ")})`}`;
 }
 
 /** What a page's tab is marked with, as the clauses after its line. */
@@ -158,6 +167,9 @@ export function groupLines(
   { facts, indent = "" }: { facts: ListFacts; indent?: string },
 ): string[] {
   const isTwo = layout.sides.length === 2;
+  const isChatsGroup = layout.sides.some(({ tabs }) =>
+    tabs.some((tab) => tab.isThisChat),
+  );
   return [
     `${indent}${groupHeader(layout, facts)}`,
     ...layout.sides.flatMap(({ tabs }, side) => [
@@ -168,7 +180,7 @@ export function groupLines(
         : []),
       ...tabs.map(
         (tab) =>
-          `${indent}${isTwo ? "    " : "  "}${tabLine(tab, { draft: layout.drafts?.[tab.id], facts, isTwo, mark: layout.marks?.[tab.id], side })}`,
+          `${indent}${isTwo ? "    " : "  "}${tabLine(tab, { draft: layout.drafts?.[tab.id], facts, isChatsGroup, isTwo, mark: layout.marks?.[tab.id], side })}`,
       ),
     ]),
   ];

@@ -1056,8 +1056,8 @@ describe("window list", () => {
         left:
           tab_known  left     [chat] Prices (you)  instrument://chat/this
         right (keyboard):
-          <page>  right    Suite plans · https://www.zendesk.com/pricing/  instrument://tab/<page>  task t1 is working in it
-          tab_01M8FKN7EM04DCR24XDM65DP1C  hidden   /work/chats/window-command-chat/report.html  instrument://tab/tab_01M8FKN7EM04DCR24XDM65DP1C
+          <page>  right    Suite plans · https://www.zendesk.com/pricing/  task t1 is working in it
+          tab_01M8FKN7EM04DCR24XDM65DP1C  hidden   /work/chats/window-command-chat/report.html
       Showing: you on the left; zendesk.com/pricing on the right, beside you.
       2 other tab groups in this window: "Launch plan" (pinned), "Meeting notes". 1 other window has 1 tab group. \`instrument window list --all\` lists their tabs.
       "
@@ -1075,8 +1075,8 @@ describe("window list", () => {
         left:
           tab_known  left     [chat] Prices (you)  instrument://chat/this
         right (keyboard):
-          <page>  right    Suite plans · https://www.zendesk.com/pricing/  instrument://tab/<page>  you are working in it
-          tab_01M8FKN7EM04DCR24XDM65DP1C  hidden   /work/chats/window-command-chat/report.html  instrument://tab/tab_01M8FKN7EM04DCR24XDM65DP1C
+          <page>  right    Suite plans · https://www.zendesk.com/pricing/  you are working in it
+          tab_01M8FKN7EM04DCR24XDM65DP1C  hidden   /work/chats/window-command-chat/report.html
       Showing: you on the left; zendesk.com/pricing on the right, beside you.
       2 other tab groups in this window: "Launch plan" (pinned), "Meeting notes". 1 other window has 1 tab group. \`instrument window list --all\` lists their tabs.
       "
@@ -1128,8 +1128,8 @@ describe("window list, of other groups", () => {
           left:
             tab_known  left     [chat] Prices (you)  instrument://chat/this
           right (keyboard):
-            <page>  right    Suite plans · https://www.zendesk.com/pricing/  instrument://tab/<page>
-            tab_01M8FKN7EM04DCR24XDM65DP1C  hidden   /work/chats/window-command-chat/report.html  instrument://tab/tab_01M8FKN7EM04DCR24XDM65DP1C
+            <page>  right    Suite plans · https://www.zendesk.com/pricing/
+            tab_01M8FKN7EM04DCR24XDM65DP1C  hidden   /work/chats/window-command-chat/report.html
         Tab group "report.md" named "Launch plan" instrument://group/group:docs, pinned, in the project "Launch", not on screen, last brought up 2026-11-24T09:12Z:
           tab_docs  showing  /Users/me/Instrument/report.md  instrument://tab/tab_docs
           tab_settings  hidden   [app] Settings · instrument://screen/settings  instrument://tab/tab_settings

@@ -20,7 +20,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 - A website's tab also has: Add to Bookmarks, Reload (⌘R / Ctrl+R), Copy Link
 - Right-click the row's empty space: New Tab (⌘T / Ctrl+T), Reopen Closed Tab (⇧⌘T / Ctrl+Shift+T); New Tab in Split (⌥⌘N / Alt+Shift+N), Join Sides, Close Split (⌥⌘W / Alt+Shift+W); New Window (⇧⌘N / Ctrl+Shift+N), Merge All Windows
 - Right-click the New tab button: <tabs and groups closed lately>; Show All History
-- Right-click a link in the app's own pages: Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, Open in Default Browser, Add to Bookmarks, Copy Link
+- Right-click a link in the app's own pages: Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, Open in Default Browser, Add to Bookmarks, Copy Link, Share… (Mac only)
 
 ## A website's tab
 

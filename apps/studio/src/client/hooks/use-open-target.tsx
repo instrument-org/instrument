@@ -698,6 +698,18 @@ function useDestinationsFor(): (
           openExternalLink(url, { addReferral });
         },
       };
+      // The Mac's share menu, as a page's own ⋮ offers it.
+      if (isMacOS()) {
+        runs.share = {
+          run: () => {
+            rpcClient.browser.page.share
+              .call({ url })
+              .catch((error: unknown) => {
+                toast.error("Couldn’t share that", { cause: error });
+              });
+          },
+        };
+      }
       if (appWindow) {
         Object.assign(
           runs,
@@ -706,7 +718,11 @@ function useDestinationsFor(): (
           }, from),
         );
       }
-      return rowsOf("web", { ...surface, opensHere: runs.open !== undefined });
+      return rowsOf("web", {
+        ...surface,
+        opensHere: runs.open !== undefined,
+        shares: runs.share !== undefined,
+      });
     }
 
     if (target.kind === "path") {

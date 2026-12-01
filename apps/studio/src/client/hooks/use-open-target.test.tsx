@@ -247,6 +247,8 @@ describe("a link's menu in a window with tabs", () => {
       ...(target.kind === "path"
         ? ["Copy Path", "Show in Finder", "Share…"]
         : ["Copy Link"]),
+      // A website, too, goes to the Mac's share menu.
+      ...(target.kind === "page" ? ["Share…"] : []),
     ]);
   });
 
@@ -273,6 +275,7 @@ describe("a link's menu in a window with tabs", () => {
         ...(target.kind === "page" ? ["Open Link in Safari", "---"] : []),
         "Add Link to Bookmarks…",
         "Copy Link",
+        ...(target.kind === "page" ? ["Share…"] : []),
       ]);
       link.onClick({
         altKey: false,
@@ -379,6 +382,7 @@ describe("a link's menu in a window with tabs", () => {
       "---",
       "Add to Bookmarks",
       "Copy Link",
+      "Share…",
     ]);
   });
 
@@ -401,6 +405,7 @@ describe("a link's menu in a window with tabs", () => {
       "---",
       "Add Link to Bookmarks…",
       "Copy Link",
+      "Share…",
     ]);
   });
 

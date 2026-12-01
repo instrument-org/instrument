@@ -1,4 +1,5 @@
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
+import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { targetOfAddress } from "@/client/bookmarks/address";
@@ -811,6 +812,14 @@ function OutlineRowView({
       : isSearch && (row.folder ?? row.root)
         ? `${kindOf(row.bookmark.url)} · in ${row.folder?.title ?? OTHER_ROOT_TITLE}`
         : kindOf(row.bookmark.url);
+  const words = (
+    <span className="flex min-w-0 flex-1 items-center gap-3">
+      <span className="min-w-0 shrink truncate text-sm">{titleOfRow(row)}</span>
+      <span className="min-w-0 truncate text-[13px] text-muted-foreground">
+        {sub}
+      </span>
+    </span>
+  );
   return (
     <ContextMenu
       onOpenChange={(isOpen) => {
@@ -835,7 +844,6 @@ function OutlineRowView({
           onDoubleClick={onOpen}
           onPointerDown={onPointerDown}
           role="option"
-          title={row.kind === "bookmark" ? row.bookmark.url : undefined}
         >
           {line && (
             <span
@@ -878,14 +886,16 @@ function OutlineRowView({
               <AddressMark address={row.bookmark.url} />
             )}
           </span>
-          <span className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="min-w-0 shrink truncate text-sm">
-              {titleOfRow(row)}
-            </span>
-            <span className="min-w-0 truncate text-[13px] text-muted-foreground">
-              {sub}
-            </span>
-          </span>
+          {row.kind === "bookmark" ? (
+            <PageTooltip
+              title={row.bookmark.title || undefined}
+              url={row.bookmark.url}
+            >
+              {words}
+            </PageTooltip>
+          ) : (
+            words
+          )}
           <DropdownMenu
             onOpenChange={(isOpen) => {
               if (isOpen) {

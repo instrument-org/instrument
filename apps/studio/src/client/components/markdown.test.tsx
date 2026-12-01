@@ -161,9 +161,9 @@ describe("Markdown links", () => {
       "Created [`August.md`](file:///Users/sam/Documents-Test%202/August.md) in Test 2.",
     );
 
-    expect(screen.getByRole("button", { name: "August.md" }).title).toBe(
-      "/Users/sam/Documents-Test 2/August.md",
-    );
+    expect(
+      screen.getByRole("button", { name: "August.md" }).dataset.filePath,
+    ).toBe("/Users/sam/Documents-Test 2/August.md");
   });
 
   // A reply taught to link a task as `instrument://task/<id>` links a file the
@@ -173,9 +173,9 @@ describe("Markdown links", () => {
       "Added them to [2026-09-23.md](instrument://file//Users/sam/Journal/2026-09-23.md).",
     );
 
-    expect(screen.getByRole("button", { name: "2026-09-23.md" }).title).toBe(
-      "/Users/sam/Journal/2026-09-23.md",
-    );
+    expect(
+      screen.getByRole("button", { name: "2026-09-23.md" }).dataset.filePath,
+    ).toBe("/Users/sam/Journal/2026-09-23.md");
   });
 
   // The address's own query and fragment are the place in the page, which
@@ -192,7 +192,7 @@ describe("Markdown links", () => {
     );
 
     const chip = screen.getByRole("button", { name: "frame 2" });
-    expect(chip.title).toBe("/Users/sam/wireframes/x.html");
+    expect(chip.dataset.filePath).toBe("/Users/sam/wireframes/x.html");
     fireEvent.click(chip);
     expect(openFile).toHaveBeenCalledWith("/Users/sam/wireframes/x.html", {
       place: "?frame=2#notes",
@@ -208,9 +208,9 @@ describe("Markdown links", () => {
   ])("opens a link to a Windows file by its shell path: %s", (href) => {
     renderMarkdown(`[Open the file](${href})`);
 
-    expect(screen.getByRole("button", { name: "Open the file" }).title).toBe(
-      "/c/Users/sam/show/2024",
-    );
+    expect(
+      screen.getByRole("button", { name: "Open the file" }).dataset.filePath,
+    ).toBe("/c/Users/sam/show/2024");
   });
 
   // A person writes a Windows file by its drive, and a reply may link one
@@ -222,9 +222,9 @@ describe("Markdown links", () => {
   ])("opens a link to a Windows file by its drive: %s", (href) => {
     renderMarkdown(`[notes.txt](${href})`);
 
-    expect(screen.getByRole("button", { name: "notes.txt" }).title).toBe(
-      "/c/Users/sam/Documents/sp ace/notes.txt",
-    );
+    expect(
+      screen.getByRole("button", { name: "notes.txt" }).dataset.filePath,
+    ).toBe("/c/Users/sam/Documents/sp ace/notes.txt");
   });
 
   // A model links a file in a folder with spaces by its bare path, which
@@ -236,9 +236,9 @@ describe("Markdown links", () => {
   ])("opens a link to a file path with spaces: %s", (href) => {
     renderMarkdown(`The notes are updated: [handoff-notes.md](${href}).`);
 
-    expect(screen.getByRole("button", { name: "handoff-notes.md" }).title).toBe(
-      "/c/Users/sam/Documents/My Chats/handoff-notes.md",
-    );
+    expect(
+      screen.getByRole("button", { name: "handoff-notes.md" }).dataset.filePath,
+    ).toBe("/c/Users/sam/Documents/My Chats/handoff-notes.md");
   });
 
   // Markdown reads `\\` in a link as one backslash, so a share reaches the
@@ -246,17 +246,17 @@ describe("Markdown links", () => {
   it("opens a link to a file on a network share by its shell path", () => {
     renderMarkdown(String.raw`[shot.png](<\\\\nas\\photos\\shot.png>)`);
 
-    expect(screen.getByRole("button", { name: "shot.png" }).title).toBe(
-      "//nas/photos/shot.png",
-    );
+    expect(
+      screen.getByRole("button", { name: "shot.png" }).dataset.filePath,
+    ).toBe("//nas/photos/shot.png");
   });
 
   it("opens a task-relative link", () => {
     renderMarkdown("Wrote [`notes.md`](output/notes.md).");
 
-    expect(screen.getByRole("button", { name: "notes.md" }).title).toBe(
-      "output/notes.md",
-    );
+    expect(
+      screen.getByRole("button", { name: "notes.md" }).dataset.filePath,
+    ).toBe("output/notes.md");
   });
 
   // The chip names a file on disk, so it is a handle for dragging that file out
@@ -1371,9 +1371,9 @@ describe("Markdown raw HTML", () => {
       "<p>Note.</p>\n\nWrote [`notes.md`](file:///Users/sam/Shared/notes.md).",
     );
 
-    expect(screen.getByRole("button", { name: "notes.md" }).title).toBe(
-      "/Users/sam/Shared/notes.md",
-    );
+    expect(
+      screen.getByRole("button", { name: "notes.md" }).dataset.filePath,
+    ).toBe("/Users/sam/Shared/notes.md");
   });
 
   // Turning the parser on for prose that merely holds angle brackets would cost
@@ -2007,7 +2007,7 @@ describe("Markdown file chips", () => {
     );
 
     const chip = screen.getByRole("button", { name: "Lease, page 4" });
-    expect(chip.getAttribute("title")).toBe(
+    expect(chip.dataset.filePath).toBe(
       "/Users/sam/Lease/Alder Street lease.pdf",
     );
     fireEvent.click(chip);

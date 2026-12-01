@@ -1,4 +1,5 @@
 import { targetOfAddress } from "@/client/bookmarks/address";
+import { PageTooltip } from "@/client/components/window/page-tooltip";
 import {
   askedOfBookmark,
   useOpenAddress,
@@ -281,28 +282,33 @@ function Bar({ bleeds = false, files, onOpen, onVisit }: BarProps) {
                       }}
                       open={open}
                     >
-                      <button
-                        {...(isOver
-                          ? { "aria-hidden": true, tabIndex: -1 }
-                          : {})}
-                        className={cn(
-                          "flex h-6 max-w-40 shrink-0 cursor-default items-center gap-1.5 rounded-md px-1.5 text-xs text-foreground/80 hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8",
-                          isOver && "invisible",
-                        )}
-                        {...bookmarkClicks(bookmark.url, open)}
-                        data-bookmark-id={bookmark.id}
-                        onPointerDown={(event) => {
-                          pressBookmark(event, bookmark);
-                        }}
-                        title={`${name}\n${bookmark.url}`}
-                        type="button"
+                      <PageTooltip
+                        title={bookmark.title || undefined}
+                        url={bookmark.url}
                       >
-                        <AddressMark address={bookmark.url} />
-                        {/* An unnamed bookmark is its mark alone, as in Chrome. */}
-                        {bookmark.title && (
-                          <span className="min-w-0 truncate">{name}</span>
-                        )}
-                      </button>
+                        <button
+                          {...(isOver
+                            ? { "aria-hidden": true, tabIndex: -1 }
+                            : {})}
+                          aria-label={bookmark.title ? undefined : name}
+                          className={cn(
+                            "flex h-6 max-w-40 shrink-0 cursor-default items-center gap-1.5 rounded-md px-1.5 text-xs text-foreground/80 hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8",
+                            isOver && "invisible",
+                          )}
+                          {...bookmarkClicks(bookmark.url, open)}
+                          data-bookmark-id={bookmark.id}
+                          onPointerDown={(event) => {
+                            pressBookmark(event, bookmark);
+                          }}
+                          type="button"
+                        >
+                          <AddressMark address={bookmark.url} />
+                          {/* An unnamed bookmark is its mark alone, as in Chrome. */}
+                          {bookmark.title && (
+                            <span className="min-w-0 truncate">{name}</span>
+                          )}
+                        </button>
+                      </PageTooltip>
                     </BookmarkContextMenu>
                   );
                 })}

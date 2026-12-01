@@ -1,4 +1,5 @@
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
+import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { targetOfAddress } from "@/client/bookmarks/address";
 import {
   askedOfBookmark,
@@ -1882,25 +1883,29 @@ function BookmarkTree({
               }}
               open={open}
             >
-              <button
-                {...marks}
-                {...bookmarkClicks(bookmark.url, open)}
-                data-bookmark-id={bookmark.id}
-                onPointerDown={(event) => {
-                  pressBookmark(event, bookmark);
-                }}
-                style={indent(row.depth)}
-                title={bookmark.url}
-                type="button"
+              <PageTooltip
+                title={bookmark.title || undefined}
+                url={bookmark.url}
               >
-                <DropLine at={line} />
-                <span className="flex size-4 shrink-0 items-center justify-center">
-                  <AddressMark address={bookmark.url} />
-                </span>
-                <span className="min-w-0 truncate">
-                  {bookmarkName(bookmark)}
-                </span>
-              </button>
+                <button
+                  {...marks}
+                  {...bookmarkClicks(bookmark.url, open)}
+                  data-bookmark-id={bookmark.id}
+                  onPointerDown={(event) => {
+                    pressBookmark(event, bookmark);
+                  }}
+                  style={indent(row.depth)}
+                  type="button"
+                >
+                  <DropLine at={line} />
+                  <span className="flex size-4 shrink-0 items-center justify-center">
+                    <AddressMark address={bookmark.url} />
+                  </span>
+                  <span className="min-w-0 truncate">
+                    {bookmarkName(bookmark)}
+                  </span>
+                </button>
+              </PageTooltip>
             </BookmarkContextMenu>
           );
         })}

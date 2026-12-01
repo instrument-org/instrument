@@ -134,6 +134,7 @@ import {
   ContextMenuTrigger,
 } from "./ui/context-menu";
 import { contextMenuComponents } from "./ui/menu-components";
+import { displayPath } from "@/client/lib/path-utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { type OpenOptions, WindowContext } from "./window/context";
 
@@ -670,8 +671,8 @@ const ChatFileLink = ({
     <ChipButton
       className={className}
       onActivate={clicks.onClick}
+      data-file-path={filePath}
       onAuxClick={clicks.onAuxClick}
-      title={filePath}
       {...dragProps}
     >
       <ChipBody
@@ -687,13 +688,23 @@ const ChatFileLink = ({
     </ChipButton>
   );
 
+  // Where the file is, the home folder shortened to ~ as everywhere else.
+  const withTooltip = (trigger: ReactNode) => (
+    <Tooltip>
+      <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+      <TooltipContent maxWidth="24rem">
+        <span className="break-all">{displayPath(hostPath ?? filePath)}</span>
+      </TooltipContent>
+    </Tooltip>
+  );
+
   // A chip whose file is not known on this computer (no chat around it, as
   // in reasoning or a previewed Markdown file, or before the place is known)
   // still opens on a click and copies the path it names.
   if (!chatId || !hostPath) {
     return (
       <ContextMenu>
-        <ContextMenuTrigger asChild>{chip}</ContextMenuTrigger>
+        {withTooltip(<ContextMenuTrigger asChild>{chip}</ContextMenuTrigger>)}
         <ContextMenuContent>
           <LinkRowItems
             components={contextMenuComponents}
@@ -731,7 +742,7 @@ const ChatFileLink = ({
 
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild>{chip}</ContextMenuTrigger>
+      {withTooltip(<ContextMenuTrigger asChild>{chip}</ContextMenuTrigger>)}
       <ContextMenuContent>
         <FileActionsMenuItems
           file={viewerFile}

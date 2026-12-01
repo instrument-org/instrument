@@ -49,6 +49,16 @@ describe("typedAddress", () => {
       "file:///Users/mac-user/wireframes/new%20tab.html?frame=3",
       "/Users/mac-user/wireframes/new tab.html?frame=3",
     ],
+    [
+      "view-source:https://www.example.com/a",
+      "view-source:https://www.example.com/a",
+      "view-source:example.com/a",
+    ],
+    [
+      "view-source:example.com",
+      "view-source:https://example.com/",
+      "view-source:example.com",
+    ],
   ])("reads %s as an address", (words, url, shown) => {
     expect(typedAddress(words)).toEqual({ kind: "page", shown, url });
   });
@@ -99,6 +109,10 @@ describe("typedAddress", () => {
     ["example.com please"],
     ["someone@example.com"],
     ["mailto:someone@example.com"],
+    ["view-source:"],
+    ["view-source:ftp://example.com"],
+    ["view-source:node.js"],
+    ["view-source:file:///tmp/a.html"],
     ["https://"],
     ["instrument://chat/2026-10-01-roofer and more"],
   ])("reads %j as no address", (words) => {

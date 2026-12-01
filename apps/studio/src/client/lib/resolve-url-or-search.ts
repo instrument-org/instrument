@@ -18,8 +18,10 @@ export function resolveUrlOrSearch(input: string): string | undefined {
   if (!trimmed) {
     return undefined;
   }
-  // Explicit scheme (https://, file://, ...) or an about: page -> load as typed.
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) || /^about:/i.test(trimmed)) {
+  // Explicit scheme (https://, file://, ...), an about: page or a web page's source -> load as typed.
+  if (
+    /^[a-z][a-z0-9+.-]*:\/\/|^about:|^view-source:https?:\/\//i.test(trimmed)
+  ) {
     return trimmed;
   }
   // Only the authority decides URL-vs-search; a path or query after a real host

@@ -47,7 +47,10 @@ export type TypedAddress =
  *   (`defaultSchemeOf`): `http` for a host on this computer or the local
  *   network, `https` for a public one;
  * - a name with a dot in it and an ending no site has, over `http`, in
- *   `doubt`.
+ *   `doubt`;
+ * - `view-source:` before a web address of those, undoubted, which is the
+ *   page's source. Never a file's, which would show the file outside the
+ *   rules a `file:` page is kept to.
  *
  * `url` is the address as a browser loads it (`https://example.com/`).
  *
@@ -59,6 +62,17 @@ export function typedAddress(words: string): TypedAddress | undefined {
   const word = words.trim();
   if (word === "" || /\s/.test(word)) {
     return undefined;
+  }
+  const source = /^view-source:/i.exec(word);
+  if (source) {
+    const page = typedAddress(word.slice(source[0].length));
+    return page?.kind === "page" && !page.doubt && /^https?:/.test(page.url)
+      ? {
+          kind: "page",
+          shown: `view-source:${page.shown}`,
+          url: `view-source:${page.url}`,
+        }
+      : undefined;
   }
   if (isInstrumentAddress(word)) {
     return targetOfAddress(word) ? { address: word, kind: "app" } : undefined;

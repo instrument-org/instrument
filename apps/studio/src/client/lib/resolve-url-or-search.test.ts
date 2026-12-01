@@ -18,6 +18,10 @@ describe("resolveUrlOrSearch", () => {
     { expected: "file:///Users/x/f.txt", input: "file:///Users/x/f.txt" },
     { expected: "ftp://host/x", input: "ftp://host/x" },
     { expected: "about:blank", input: "about:blank" },
+    {
+      expected: "view-source:https://example.com",
+      input: "view-source:https://example.com",
+    },
 
     // Bare hostnames get https:// once the TLD validates against the PSL.
     { expected: "https://openai.com", input: "openai.com" },

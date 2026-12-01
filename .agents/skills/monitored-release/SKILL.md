@@ -130,7 +130,7 @@ Five platform legs, about fifteen minutes. Each leg smoke tests the app it just 
 
 A beta or alpha tag publishes immediately as a prerelease. **A stable tag lands as a draft**: the release page and the app's changelog stay hidden until someone publishes it, but the update feed on releases.tryinstrument.com serves the new version as soon as the workflow passes, so the build is shipped then.
 
-Publishing a stable draft also starts `winget.yml`, which opens the winget-pkgs pull request for the version: `gh run list --workflow=winget.yml --limit 1`, and put the pull request's link (in the run's log) in the report. A failed run is retried with `gh workflow run winget.yml -f tag=v<version>`. The one-time setup, and submitting by hand, are in `docs/architecture/releasing.md#winget`.
+Until `docs/plans/winget-first-submission.md` is done, the package is not in winget yet and `winget.yml` submits nothing: on a stable release, raise the first submission in the report. Publishing a stable draft also starts `winget.yml`, which opens the winget-pkgs pull request for the version: `gh run list --workflow=winget.yml --limit 1`, and put the pull request's link (in the run's log) in the report. A failed run is retried with `gh workflow run winget.yml -f tag=v<version>`. The one-time setup, and submitting by hand, are in `docs/architecture/releasing.md#winget`.
 
 The release body is the tag's notes followed by the **Full Changelog** and **Skills Changelog** compare links. Open it and check it rendered. A correction goes in with `gh release edit v<version> --notes-file <path>`, which reaches the release page and the app's changelog, but not the Slack post already made.
 

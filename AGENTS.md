@@ -50,6 +50,8 @@ An email from a person on the team is the other voice: "Hi Sam", "we", contracti
 
 These rules cover prose a person reads in the app and nothing else. Buttons, labels and placeholders are a word or a few ("Send", not "Stop and send what you said"). Text written for the agent (system prompts, tool descriptions, skill and environment notes) is terse and direct, written the way an agent reads best. When a full sentence and a shorter matter-of-fact one both work, take the shorter.
 
+Menu items are title case (menu bar, right-click, ⋮ and ⋯ menus, command menu rows), as macOS menus are; everything else, buttons and headings included, is sentence case.
+
 A person who misread or missed something is not helped by a longer line, since people skim: change what is shown, where it lives, or a control's label or state, and keep any copy to a small part of that.
 
 What to avoid:

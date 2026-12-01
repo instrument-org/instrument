@@ -213,7 +213,7 @@ function useAppMenu({
     const check = [
       isBrowsable && onInspect ? (
         <Item key="inspect" onSelect={onInspect}>
-          See what Instrument can do
+          See What Instrument Can Do
         </Item>
       ) : null,
       scope === "account" ? null : (
@@ -224,7 +224,7 @@ function useAppMenu({
             test.mutate({ slug });
           }}
         >
-          Check connection
+          Check Connection
         </Item>
       ),
     ];
@@ -236,7 +236,7 @@ function useAppMenu({
             wantsDialog.current = "name";
           }}
         >
-          {app.account ? "Rename account…" : "Name account…"}
+          {app.account ? "Rename Account…" : "Name Account…"}
         </Item>
       ),
       entry && scope === "all" && !isMacApp ? (
@@ -247,7 +247,7 @@ function useAppMenu({
             connect(entry, { another: true });
           }}
         >
-          Connect another account
+          Connect Another Account
         </Item>
       ) : null,
     ];

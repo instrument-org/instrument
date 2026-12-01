@@ -24,6 +24,12 @@ import {
  *
  * Opens faster than the app default; the whole row is on the path to everything
  * else.
+ *
+ * Not hoverable: it has nothing to reach. A hoverable tooltip closes only on a
+ * document pointermove outside the trigger and its content, and while it waits
+ * for one no other trigger opens. The row sits over the browser's page, whose
+ * guest sends the document no moves, so the tooltip would stay up over the
+ * page, and a move to the neighboring control would not switch to its tooltip.
  */
 export function ToolbarTooltip({
   children,
@@ -38,7 +44,7 @@ export function ToolbarTooltip({
   const text = label ?? entry?.label ?? "";
 
   return (
-    <Tooltip delayDuration={300}>
+    <Tooltip delayDuration={300} disableHoverableContent>
       <TooltipTrigger aria-label={text} asChild>
         {children}
       </TooltipTrigger>

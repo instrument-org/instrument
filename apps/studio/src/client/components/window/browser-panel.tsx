@@ -758,7 +758,9 @@ export function BrowserPanel({
             open={zoomOpen}
           >
             {agentZoomed ? (
-              <Tooltip delayDuration={300}>
+              // Not hoverable, so it closes when the pointer goes into the page
+              // below (`ToolbarTooltip`).
+              <Tooltip delayDuration={300} disableHoverableContent>
                 <TooltipTrigger asChild>{zoomTrigger}</TooltipTrigger>
                 <TooltipContent
                   className="flex items-center gap-2"

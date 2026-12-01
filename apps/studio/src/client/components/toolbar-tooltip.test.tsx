@@ -2,7 +2,7 @@ import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { Button } from "@/client/components/ui/button";
 import { TooltipProvider } from "@/client/components/ui/tooltip";
 import { renderWithProviders } from "@/tests/render";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 describe("ToolbarTooltip", () => {
@@ -53,5 +53,28 @@ describe("ToolbarTooltip", () => {
     );
 
     expect(screen.getByRole("link", { name: "New Tab Group" })).toBeTruthy();
+  });
+
+  // The row sits over the browser's page, and a pointer that goes down into
+  // the page's guest sends the document no further moves.
+  it("closes when the pointer leaves with no move after it", async () => {
+    renderWithProviders(
+      <TooltipProvider>
+        <ToolbarTooltip chord="forward">
+          <Button size="icon" variant="ghost-toolbar">
+            <svg />
+          </Button>
+        </ToolbarTooltip>
+      </TooltipProvider>,
+    );
+    const trigger = screen.getByRole("button", { name: "Forward" });
+
+    fireEvent.pointerMove(trigger, { pointerType: "mouse" });
+    await screen.findByRole("tooltip");
+    fireEvent.pointerLeave(trigger, { pointerType: "mouse" });
+
+    await waitFor(() => {
+      expect(screen.queryByRole("tooltip")).toBeNull();
+    });
   });
 });

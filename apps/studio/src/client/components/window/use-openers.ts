@@ -442,9 +442,9 @@ export function useOpeners({
         bringUp(place.group);
       }
       if (place.isBeside) {
-        const opened = browser?.openBeside(url, besideAskOf(place, asked));
-        noteListOpened(place, opened);
-        return opened?.id;
+        const beside = browser?.openBeside(url, besideAskOf(place, asked));
+        noteListOpened(place, beside);
+        return beside?.id;
       }
       const isUp =
         options.behind !== true &&

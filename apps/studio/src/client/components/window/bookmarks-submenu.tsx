@@ -135,12 +135,12 @@ export function BookmarksSubmenu({
           onSelect={afterMenu(requestBookmarkTab)}
         >
           <StarIcon className="size-4" />
-          Bookmark this tab…
+          Bookmark This Tab…
           {shortcut("bookmarkTab")}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={afterMenu(requestBookmarkAllTabs)}>
           <span className="size-4" />
-          Bookmark all tabs…
+          Bookmark All Tabs…
           {shortcut("bookmarkAllTabs")}
         </DropdownMenuItem>
         <DropdownMenuCheckboxItem
@@ -149,7 +149,7 @@ export function BookmarksSubmenu({
             setBarShown.mutate({ enabled });
           }}
         >
-          Show bookmarks bar
+          Show Bookmarks Bar
         </DropdownMenuCheckboxItem>
         <DropdownMenuItem
           onSelect={() => {
@@ -157,7 +157,7 @@ export function BookmarksSubmenu({
           }}
         >
           <BookmarksIcon className="size-4" />
-          Bookmark manager
+          Bookmark Manager
           {shortcut("showBookmarks")}
         </DropdownMenuItem>
         {(items.length > 0 || others.length > 0) && <DropdownMenuSeparator />}

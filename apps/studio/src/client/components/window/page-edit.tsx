@@ -228,7 +228,7 @@ export function PageEditSession({
 }
 
 /**
- * Edit for the page's ⋮ menu, beside Edit source: checked while the page is
+ * Edit for the page's ⋮ menu, beside Edit Source: checked while the page is
  * being changed in place. ⌘E does the same without the menu.
  */
 export function PageEditMenuItem({ tabId }: { tabId: string }) {

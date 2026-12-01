@@ -1,7 +1,7 @@
 import path from "node:path";
 
 /**
- * The formats "Save page as…" offers, in its order, by the extension each
+ * The formats "Save Page As…" offers, in its order, by the extension each
  * saves under. The save dialog says only the name chosen, never the format,
  * so each format has an extension of its own and the name's decides.
  */

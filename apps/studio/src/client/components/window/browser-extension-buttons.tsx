@@ -588,7 +588,7 @@ function ExtensionRow({
 
 /**
  * What a right-click on an extension's button offers, as Chrome's does: its
- * name to its store page, pin or unpin, turn off, Remove, and Manage extensions.
+ * name to its store page, pin or unpin, turn off, Remove, and Manage Extensions.
  */
 function ButtonMenuItems({ extension }: { extension: BrowserExtension }) {
   const actions = useExtensionActions();
@@ -649,7 +649,7 @@ export function ManageItems() {
         }}
       >
         <SlidersHorizontalIcon className="size-4" />
-        Manage extensions
+        Manage Extensions
       </DropdownMenuItem>
       <DropdownMenuItem
         onSelect={() => {

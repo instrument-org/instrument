@@ -176,7 +176,7 @@ interface MarkdownProps {
   isStreaming?: boolean;
   markdown: string;
   // Present only when rendered inside a chat. Enables the file's
-  // right-click menu (Open in {App} / Save as… / Reveal / …); a left click
+  // right-click menu (Open in {App} / Save As… / Reveal / …); a left click
   // opens the file without it.
   chatId?: ChatId;
 }

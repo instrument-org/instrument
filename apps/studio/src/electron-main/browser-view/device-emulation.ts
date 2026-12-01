@@ -12,7 +12,7 @@ export interface DeviceEmulation {
   width: number;
 }
 
-// First-party device-emulation control for the browser panel's "View as"
+// First-party device-emulation control for the browser panel's "View As"
 // menu. Deliberately NOT routed through dispatch-command.ts's
 // sendCommand: that gateway refuses Emulation.setDeviceMetricsOverride
 // outright for the same method name, because an external, untrusted caller

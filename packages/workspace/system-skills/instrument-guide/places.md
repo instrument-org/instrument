@@ -7,9 +7,9 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 ## Sidebar
 
 - Top to bottom: Search (⌘K / Ctrl+K), Projects, New project, <project>, Actions for <project>, New (⌘N / Ctrl+N), Settings, History, Help
-- Right-click a tab group: Open in New Window, Duplicate Tab Group; Pin, Name Tab Group; Close Tab Group, Close Other Tab Groups, Close Tab Groups Above, Close Tab Groups Below
+- Right-click a tab group: Open in New Window, Duplicate Tab Group; Pin Tab Group, Name Tab Group; Close Tab Group, Close Other Tab Groups, Close Tab Groups Above, Close Tab Groups Below
 - Right-click the empty space: New Tab Group (⌘N / Ctrl+N), Reopen Closed Tab (⇧⌘T / Ctrl+Shift+T); New Window (⇧⌘N / Ctrl+Shift+N), Merge All Windows
-- Right-click a project, or its ⋯: View project details
+- Right-click a project, or its ⋯: Project Details…; Show in Files, Copy Path
 - Right-click the Projects heading: New Project…
 - History button: <tab groups closed lately>; Show All History
 
@@ -24,7 +24,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## A website's tab
 
-- More actions, the ⋮ at the toolbar's right end: History › [<recent pages>; Show All History], Bookmarks › [Bookmark this tab… (⌘D / Ctrl+D), Bookmark all tabs… (⇧⌘D / Ctrl+Shift+D), Show bookmarks bar, Bookmark manager (⌥⌘B / Ctrl+Shift+O)], Clear browsing data…; Zoom out, 100% › [50%, 75%, 100%, 125%, 150%, 200%, 300%, 400%], Zoom in; Print… (⌘P / Ctrl+P), Find in page (⌘F / Ctrl+F), Save page as…, Copy URL, Share… (Mac only), Open With <default browser>; Extensions › [Manage extensions, Chrome Web Store]; View as › [Actual size; Mobile (390×844), Tablet (820×1180), Desktop (1440×900)], Hard reload, Developer tools
+- More actions, the ⋮ at the toolbar's right end: History › [<recent pages>; Show All History], Bookmarks › [Bookmark This Tab… (⌘D / Ctrl+D), Bookmark All Tabs… (⇧⌘D / Ctrl+Shift+D), Show Bookmarks Bar, Bookmark Manager (⌥⌘B / Ctrl+Shift+O)], Clear Browsing Data…; Zoom out, 100% › [50%, 75%, 100%, 125%, 150%, 200%, 300%, 400%], Zoom in; Print… (⌘P / Ctrl+P), Find in Page (⌘F / Ctrl+F), Save Page As…, Copy URL, Share… (Mac only), Open With <default browser>; Extensions › [Manage Extensions, Chrome Web Store]; View As › [Actual Size; Mobile (390×844), Tablet (820×1180), Desktop (1440×900)], Hard Reload, Developer Tools
 - Downloads, in the toolbar once something was downloaded: Downloads, Clear, Show in Files, Remove from list
 - Ad blocking, the shield at the toolbar's right: Block ads and trackers (<site>), Settings
 - Ad blocking's row on the Extensions page: Show in the row, Turn off ad blocking
@@ -39,7 +39,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 ## A chat
 
 - Its top: Show chats in <project>, Change project, <chat>, Chat menu
-- Its menu, on the caret after the title or a right-click on its tab: Stop; Mark as Unread, Bookmark; Rename, Project › [No project, <project>, New project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive; Delete Chat
+- Its menu, on the caret after the title or a right-click on its tab: Stop; Mark as Unread, Add to Bookmarks; Rename, Project › [No project, <project>, New Project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive; Delete Chat
 - On a message of yours, pointing at it: Edit message, Copy message
 - Under a reply: Branch from here
 - Reply box: Add to this prompt, Model, Dictate, Send; Stop while it works
@@ -56,8 +56,8 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 - Top of the list: Search chats, View options, Drafts, Archived, All projects
 - View options, at the search's right: Three lines (Title, preview, project and files), Two lines (Title, then project or last reply), One line (Just the titles)
-- On a chat, pointing at it: Project, Archive, Mark as Unread, Bookmark
-- Right-click a chat: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Mark as Unread, Bookmark; Rename, Project › [No project, <project>, New project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive; Delete Chat
+- On a chat, pointing at it: Project, Archive, Mark as Unread, Add to Bookmarks
+- Right-click a chat: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Mark as Unread, Add to Bookmarks; Rename, Project › [No project, <project>, New Project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive; Delete Chat
 
 ## Files
 
@@ -65,7 +65,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 - A folder also has: Add to Favorites
 - Right-click the empty space: New Folder (⇧⌘N / Ctrl+Shift+N); Paste into “<folder>” (⌘V / Ctrl+V), Move into “<folder>” (⌥⌘V, Mac only)
 - Right-click a place in the sidebar or the address: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, Show in File Manager (Linux only), Show in File Explorer (Windows only); Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Copy Path; Remove from Favorites
-- Right-click a file in a chat: Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Save as…; Show in Files
+- Right-click a file in a chat: Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Save As…; Show in Files
 
 ## Apps
 

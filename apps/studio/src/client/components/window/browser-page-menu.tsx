@@ -29,14 +29,14 @@ import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { isMacOS } from "@/client/lib/utils";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
+import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
+import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { BrowsersIcon } from "@phosphor-icons/react/Browsers";
 import { CodeIcon } from "@phosphor-icons/react/Code";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { DotsThreeVerticalIcon } from "@phosphor-icons/react/DotsThreeVertical";
 import { ExportIcon } from "@phosphor-icons/react/Export";
-import { FloppyDiskIcon } from "@phosphor-icons/react/FloppyDisk";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PrinterIcon } from "@phosphor-icons/react/Printer";
 import { PuzzlePieceIcon } from "@phosphor-icons/react/PuzzlePiece";
@@ -56,7 +56,7 @@ export type MenuPage = {
   print: () => void;
   save: () => void;
   share: () => void;
-  /** The page's guest, whose View as the menu sets. */
+  /** The page's guest, whose View As the menu sets. */
   targetId: BrowserTargetId;
 };
 
@@ -79,7 +79,7 @@ export function BrowserPageMenu({
 }: {
   /** The Bookmarks submenu, and whether the tab has an address to keep; absent where nothing keeps bookmarks. */
   bookmark?: { canBookmark: boolean };
-  /** The page's Edit row, drawn beside Edit source. */
+  /** The page's Edit row, drawn beside Edit Source. */
   editPage?: ReactNode;
   editSource?: (() => void) | undefined;
   onOpenChange?: (open: boolean) => void;
@@ -153,7 +153,7 @@ export function BrowserPageMenu({
         )}
         <DropdownMenuItem onSelect={openClearBrowsingData}>
           <BroomIcon className="size-4" />
-          Clear browsing data…
+          Clear Browsing Data…
         </DropdownMenuItem>
         {zoom && (
           <>
@@ -169,12 +169,12 @@ export function BrowserPageMenu({
         </DropdownMenuItem>
         <DropdownMenuItem disabled={!page} onSelect={page?.find}>
           <MagnifyingGlassIcon className="size-4" />
-          Find in page
+          Find in Page
           {shortcut("findInPage")}
         </DropdownMenuItem>
         <DropdownMenuItem disabled={!page} onSelect={page?.save}>
-          <FloppyDiskIcon className="size-4" />
-          Save page as…
+          <ArrowLineDownIcon className="size-4" />
+          Save Page As…
         </DropdownMenuItem>
         <DropdownMenuItem disabled={!page} onSelect={page?.copyUrl}>
           <CopyIcon className="size-4" />
@@ -208,19 +208,19 @@ export function BrowserPageMenu({
         <DropdownMenuSeparator />
         <PageViewAsMenu disabled={!page} targetId={page?.targetId} />
         <DropdownMenuItem disabled={!page} onSelect={page?.hardReload}>
-          <ArrowCounterClockwiseIcon className="size-4" />
-          Hard reload
+          <ArrowClockwiseIcon className="size-4" />
+          Hard Reload
         </DropdownMenuItem>
         {editPage}
         {editSource && (
           <DropdownMenuItem onSelect={editSource}>
             <CodeIcon className="size-4" />
-            Edit source
+            Edit Source
           </DropdownMenuItem>
         )}
         <DropdownMenuItem disabled={!page} onSelect={page?.devTools}>
           <TerminalWindowIcon className="size-4" />
-          Developer tools
+          Developer Tools
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

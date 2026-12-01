@@ -45,7 +45,7 @@ import { type ReactNode, useId, useState } from "react";
  * typed, so it has no field. Save waits for an address that reads as one.
  *
  * A bookmark not kept yet (`isNew`) is added by Save, which is how the
- * Bookmarks page's Add new bookmark works.
+ * Bookmarks page's Add New Bookmark… works.
  */
 export function BookmarkEditor({
   bookmark,

@@ -455,7 +455,7 @@ export const STATES = {
     },
   },
   "browser-find": {
-    about: "The browser with Find in page open on \"domain\", 1 of 2. The page is a picture.",
+    about: "The browser with Find in Page open on \"domain\", 1 of 2. The page is a picture.",
     themes: ["light", "dark"],
     run: async (h) => {
       await h.go("/browser");
@@ -466,7 +466,7 @@ export const STATES = {
       // ⌘F belongs to the menu bar, which CDP cannot reach; the More menu has the same item.
       await h.app.click({ selector: 'button[aria-label="More actions"]' });
       await wait(300);
-      await h.app.click({ text: "Find in page ⌘F" });
+      await h.app.click({ text: "Find in Page ⌘F" });
       await wait(400);
       await h.app.type("domain");
       await wait(800);

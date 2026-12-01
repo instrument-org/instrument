@@ -1,7 +1,7 @@
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { atom } from "jotai";
 
-// Presets for the browser panel's "View as" menu (see browser-panel.tsx).
+// Presets for the browser panel's "View As" menu (see browser-panel.tsx).
 // Sizes are CSS px layout viewports, matching what a real device's browser
 // reports for `window.innerWidth`/`innerHeight`. Named as broad categories
 // (not specific phone models) since the menu is for a general audience

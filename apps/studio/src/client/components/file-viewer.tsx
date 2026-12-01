@@ -975,7 +975,7 @@ export function FileViewer({
    * HTML file alone.
    */
   page?: ReactNode;
-  /** The page's Edit row for the menu, beside Edit source, while `page` is drawn. */
+  /** The page's Edit row for the menu, beside Edit Source, while `page` is drawn. */
   pageEdit?: ReactNode;
   /** The page's own items for the menu, while `page` is drawn: its zoom, Print and the rest a browser offers. */
   pageMenu?: ReactNode;
@@ -1233,7 +1233,7 @@ export function FileViewer({
             {fileActions.showDownload && (
               <DropdownMenuItem onClick={() => void handleDownload()}>
                 <ArrowLineDownIcon className="size-4" />
-                <span>Save as…</span>
+                <span>Save As…</span>
               </DropdownMenuItem>
             )}
             {canCopy && (
@@ -1275,7 +1275,7 @@ export function FileViewer({
                 ) : (
                   <CodeIcon className="size-4" />
                 )}
-                <span>{showsSource ? `Show ${richView}` : "Edit source"}</span>
+                <span>{showsSource ? `Show ${richView}` : "Edit Source"}</span>
               </DropdownMenuItem>
             )}
             {showsFileText && (

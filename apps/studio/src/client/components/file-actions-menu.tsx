@@ -154,7 +154,7 @@ export function FileActionsMenuItems({
         <>
           <Item onClick={onAddToChat}>
             <ChatTextIcon className="size-4" />
-            <span>Add to chat</span>
+            <span>Add to Chat</span>
           </Item>
           {hasFileActions && <Separator />}
         </>
@@ -172,7 +172,7 @@ export function FileActionsMenuItems({
       {fileActions.showDownload && (
         <Item onClick={() => void handleDownload()}>
           <ArrowLineDownIcon className="size-4" />
-          <span>Save as…</span>
+          <span>Save As…</span>
         </Item>
       )}
       {(showCopy || fileActions.showDownload) && fileActions.showReveal && (

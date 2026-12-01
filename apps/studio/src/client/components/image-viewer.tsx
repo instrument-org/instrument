@@ -487,7 +487,7 @@ function ZoomMenu({
                 }
               }}
             >
-              {level === 1 ? "Actual size" : `${level * 100}%`}
+              {level === 1 ? "Actual Size" : `${level * 100}%`}
             </DropdownMenuCheckboxItem>
           );
         })}

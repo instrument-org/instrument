@@ -730,14 +730,14 @@ function PageMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuItem disabled={isSearch} onSelect={onSort}>
-          Sort by name
+          Sort by Name
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={isSearch} onSelect={onAddBookmark}>
-          Add new bookmark…
+          Add New Bookmark…
         </DropdownMenuItem>
         <DropdownMenuItem disabled={isSearch} onSelect={onAddFolder}>
-          Add new folder…
+          Add New Folder…
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

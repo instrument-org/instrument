@@ -80,7 +80,7 @@ describe("ImageViewer", () => {
     await expect.element(trigger).toMatchTextContent(/^\d+%$/);
   });
 
-  it("offers Actual size again when the file comes back larger", async () => {
+  it("offers Actual Size again when the file comes back larger", async () => {
     const small = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="100%" height="100%" fill="red"/></svg>`)}`;
     const screen = await renderInBrowser(<Viewer url={small} />);
     const trigger = screen.getByRole("button", { name: "Zoom: Fit" });
@@ -88,11 +88,11 @@ describe("ImageViewer", () => {
 
     await trigger.click();
     await expect
-      .element(screen.getByRole("menuitemcheckbox", { name: "Actual size" }))
+      .element(screen.getByRole("menuitemcheckbox", { name: "Actual Size" }))
       .toHaveAttribute("aria-disabled", "true");
     await screen.rerender(<Viewer url={LARGE} />);
     await expect
-      .element(screen.getByRole("menuitemcheckbox", { name: "Actual size" }))
+      .element(screen.getByRole("menuitemcheckbox", { name: "Actual Size" }))
       .not.toHaveAttribute("aria-disabled", "true");
   });
 

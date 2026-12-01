@@ -313,7 +313,7 @@ const GESTURES = {
 };
 // Rows that are about the page, the text or the file rather than the link,
 // and rows that leave the app, which are checked as offered and never pressed.
-const NOT_PRESSED = /^(Back|Forward|Reload|Cut|Copy|Paste|Select All|Inspect Element|Look Up.*|Open With.*|Add to chat|Save as…|Show in Files|Edit…|Move To.*|Delete|New Folder…|Manage Bookmarks…|Show Bookmarks Bar|Always Show Bookmarks Bar)$/;
+const NOT_PRESSED = /^(Back|Forward|Reload|Cut|Copy|Paste|Select All|Inspect Element|Look Up.*|Open With.*|Add to Chat|Save As…|Show in Files|Edit…|Move To.*|Delete|New Folder…|Manage Bookmarks…|Show Bookmarks Bar|Always Show Bookmarks Bar)$/;
 const LEAVES_APP = new Set(["reply mail chip", "web page mail link"]);
 
 // --- what each should come to ----------------------------------------
@@ -414,7 +414,7 @@ const EXPECTED = {
   }),
   "reply file chip": {
     ...clicks("split, in front: summary.txt", "split, in front: summary.txt", "new tab, behind: summary.txt"),
-    ...menuOf(["Open", ...places("Open"), "Add to Bookmarks", "Open With", "Add to chat", "Copy", "Save as…", "Show in Files"], {
+    ...menuOf(["Open", ...places("Open"), "Add to Bookmarks", "Open With", "Add to Chat", "Copy", "Save As…", "Show in Files"], {
       Open: "split, in front: summary.txt",
       ...placed("Open", "summary.txt", { newTab: "split, in front: summary.txt" }),
       "Add to Bookmarks": "toast: Added to All Bookmarks summary.txt",

@@ -251,7 +251,7 @@ export interface BrowserViewManager {
     staying: readonly BrowserTargetId[],
   ) => void;
   // Apply (or, with `device: null`, clear) device emulation on a guest via
-  // CDP -- the panel's "View as" menu. See device-emulation.ts for why
+  // CDP -- the panel's "View As" menu. See device-emulation.ts for why
   // this is safe here (the caller always computes scale from live bounds and
   // only offers a few bounded, real device sizes) when the same CDP method is
   // refused outright for agent-browser callers.

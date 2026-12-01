@@ -17,14 +17,14 @@ import { ArrowLineLeftIcon } from "@phosphor-icons/react/ArrowLineLeft";
 import { ArrowLineRightIcon } from "@phosphor-icons/react/ArrowLineRight";
 import { ArrowsLeftRightIcon } from "@phosphor-icons/react/ArrowsLeftRight";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
-import { CodeIcon } from "@phosphor-icons/react/Code";
+import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
-import { DownloadSimpleIcon } from "@phosphor-icons/react/DownloadSimple";
+import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { MagnifyingGlassMinusIcon } from "@phosphor-icons/react/MagnifyingGlassMinus";
 import { MagnifyingGlassPlusIcon } from "@phosphor-icons/react/MagnifyingGlassPlus";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
 import { PushPinSlashIcon } from "@phosphor-icons/react/PushPinSlash";
-import { ShareIcon } from "@phosphor-icons/react/Share";
+import { ExportIcon } from "@phosphor-icons/react/Export";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { useSidePanel } from "./side-panel-state";
 import { SquareSplitHorizontalIcon } from "@phosphor-icons/react/SquareSplitHorizontal";
@@ -479,7 +479,7 @@ export function useMenuCommands({
           action(
             "save-page",
             "Save Page As…",
-            <DownloadSimpleIcon className={ICON} />,
+            <ArrowLineDownIcon className={ICON} />,
             () => {
               const current = guest();
               if (current) {
@@ -487,13 +487,18 @@ export function useMenuCommands({
               }
             },
           ),
-          action("share-page", "Share…", <ShareIcon className={ICON} />, () => {
-            sharePage.mutate({ url: pageUrl });
-          }),
+          action(
+            "share-page",
+            "Share…",
+            <ExportIcon className={ICON} />,
+            () => {
+              sharePage.mutate({ url: pageUrl });
+            },
+          ),
           action(
             "page-developer-tools",
             "Developer Tools",
-            <CodeIcon className={ICON} />,
+            <TerminalWindowIcon className={ICON} />,
             () => {
               guest()?.openDevTools();
             },

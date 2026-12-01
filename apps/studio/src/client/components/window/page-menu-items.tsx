@@ -23,7 +23,7 @@ import { BROWSER_ZOOM_MAX, BROWSER_ZOOM_MIN } from "@/shared/browser";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { steppedZoom } from "@/shared/zoom";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
+import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { DeviceMobileIcon } from "@phosphor-icons/react/DeviceMobile";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PrinterIcon } from "@phosphor-icons/react/Printer";
@@ -84,7 +84,7 @@ export function PageZoomStepper({
 }
 
 /**
- * View as, the device sizes a page can be laid out at, as a submenu, shown
+ * View As, the device sizes a page can be laid out at, as a submenu, shown
  * disabled where the menu has no page under it.
  */
 export function PageViewAsMenu({
@@ -100,7 +100,7 @@ export function PageViewAsMenu({
     <DropdownMenuSub>
       <DropdownMenuSubTrigger disabled={disabled || targetId === undefined}>
         <DeviceMobileIcon className="size-4" />
-        View as
+        View As
         {device && (
           <span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
             {device.label}
@@ -120,7 +120,7 @@ export function PageViewAsMenu({
             value={device?.id ?? "actual-size"}
           >
             <DropdownMenuRadioItem value="actual-size">
-              Actual size
+              Actual Size
             </DropdownMenuRadioItem>
             <DropdownMenuSeparator />
             {EMULATED_DEVICES.map((each) => (
@@ -140,8 +140,8 @@ export function PageViewAsMenu({
 
 /**
  * What a page's own menu offers that a file's has no word for, for the menu
- * of a page's file drawn as its page: its zoom, Print, Find in page, View as,
- * Hard reload and Developer tools. Mounted while the menu is open.
+ * of a page's file drawn as its page: its zoom, Print, Find in Page, View As,
+ * Hard Reload and Developer Tools. Mounted while the menu is open.
  */
 export function PageMenuItems({ targetId }: { targetId: BrowserTargetId }) {
   const guest = getGuest(targetId);
@@ -180,7 +180,7 @@ export function PageMenuItems({ targetId }: { targetId: BrowserTargetId }) {
         }}
       >
         <MagnifyingGlassIcon className="size-4" />
-        Find in page
+        Find in Page
         <DropdownMenuShortcut>
           {formatAcceleratorText(WINDOW_SHORTCUTS.findInPage.accelerator)}
         </DropdownMenuShortcut>
@@ -193,8 +193,8 @@ export function PageMenuItems({ targetId }: { targetId: BrowserTargetId }) {
           getGuest(targetId)?.reload({ ignoreCache: true });
         }}
       >
-        <ArrowCounterClockwiseIcon className="size-4" />
-        Hard reload
+        <ArrowClockwiseIcon className="size-4" />
+        Hard Reload
       </DropdownMenuItem>
       <DropdownMenuItem
         disabled={disabled}
@@ -203,7 +203,7 @@ export function PageMenuItems({ targetId }: { targetId: BrowserTargetId }) {
         }}
       >
         <TerminalWindowIcon className="size-4" />
-        Developer tools
+        Developer Tools
       </DropdownMenuItem>
     </>
   );

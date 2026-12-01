@@ -526,7 +526,7 @@ export function dropTargetAt(
 }
 
 /**
- * Sort by name, as a browser's manager sorts a folder: folders first, then
+ * Sort by Name, as a browser's manager sorts a folder: folders first, then
  * bookmarks, each by name the way the person's language orders words; the
  * bar's items and each folder's in it, then All Bookmarks' and each
  * folder's in it.

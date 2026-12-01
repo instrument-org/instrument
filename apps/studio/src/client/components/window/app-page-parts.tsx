@@ -62,7 +62,8 @@ export function AccountRow({
 }: {
   end?: ReactNode;
   isWarning?: boolean;
-  line: ReactNode;
+  /** Where the account stands; none for one whose ways in stand under it. */
+  line?: ReactNode;
   /** Opens the account's own page, for an account this page is not. */
   onOpen?: () => void;
   title: string;
@@ -81,16 +82,18 @@ export function AccountRow({
         ) : (
           <p className="truncate text-sm font-medium">{title}</p>
         )}
-        <div
-          className={cn(
-            "text-[13px] leading-5",
-            isWarning
-              ? "text-warning-700 dark:text-warning-300"
-              : "text-muted-foreground",
-          )}
-        >
-          {line}
-        </div>
+        {line === undefined ? null : (
+          <div
+            className={cn(
+              "text-[13px] leading-5",
+              isWarning
+                ? "text-warning-700 dark:text-warning-300"
+                : "text-muted-foreground",
+            )}
+          >
+            {line}
+          </div>
+        )}
       </div>
       {end ? (
         <div className="flex shrink-0 items-center gap-1.5">{end}</div>

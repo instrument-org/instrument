@@ -1,0 +1,257 @@
+import { Button } from "@/client/components/ui/button";
+import { AppUpdateControls } from "@/client/components/window/app-update";
+import { waitingLine } from "@/client/components/window/apps-home";
+import { ConnectControls } from "@/client/components/window/connect-controls";
+import { useWindow } from "@/client/components/window/context";
+import { SignInWaitingLine } from "@/client/components/window/sign-in-button";
+import { formatRelativeTime } from "@/client/lib/relative-time";
+import { cn, osConventions } from "@/client/lib/utils";
+import { type RPCOutput } from "@/client/rpc/client";
+import { type ReactNode } from "react";
+
+type App = RPCOutput["apps"]["list"]["apps"][number];
+
+/**
+ * Whether an account has both ways in to show: its service's own sign-in,
+ * set up or offered as an update, and its site, worked in a tab. One of the
+ * Mac's own apps, or a service with no site, has only the one.
+ */
+export function hasWaysIn(app: App): boolean {
+  if (app.type === "web") {
+    return app.update !== undefined;
+  }
+  return app.type !== "mcp-local" && app.home !== undefined;
+}
+
+/**
+ * An account's two ways in, each under it with what is believed of it on
+ * this computer: the direct connection and the site.
+ */
+export function AppWaysIn({
+  app,
+  isSignedOut,
+  name,
+  waitingIn,
+}: {
+  app: App;
+  isSignedOut: boolean;
+  name: string;
+  waitingIn: "app" | "external" | undefined;
+}) {
+  return (
+    <>
+      <DirectConnection
+        app={app}
+        isSignedOut={isSignedOut}
+        name={name}
+        waitingIn={waitingIn}
+      />
+      <Website
+        app={app}
+        isSignedOut={isSignedOut}
+        name={name}
+        waitingIn={waitingIn}
+      />
+    </>
+  );
+}
+
+function DirectConnection({
+  app,
+  isSignedOut,
+  name,
+  waitingIn,
+}: {
+  app: App;
+  isSignedOut: boolean;
+  name: string;
+  waitingIn: "app" | "external" | undefined;
+}) {
+  if (app.type === "web") {
+    const { update } = app;
+    if (update === undefined) {
+      return null;
+    }
+    return (
+      <WayRow
+        end={<AppUpdateControls name={name} slug={app.slug} update={update} />}
+        line={
+          update.opensIn === undefined ? (
+            directOffer(name, update.ended?.ended)
+          ) : (
+            <SignInWaitingLine where={update.opensIn} />
+          )
+        }
+        title="Direct connection"
+      />
+    );
+  }
+  const isConnected = app.status === "connected";
+  const tools = app.connection?.toolCount;
+  return (
+    <WayRow
+      end={
+        isSignedOut ? (
+          <ConnectControls
+            kind="sign-in"
+            label="Sign in again"
+            name={name}
+            primary={false}
+            slug={app.slug}
+          />
+        ) : undefined
+      }
+      isWarning={!isConnected && waitingIn === undefined}
+      line={
+        waitingIn !== undefined && !isConnected ? (
+          <SignInWaitingLine where={waitingIn} />
+        ) : isConnected ? (
+          `Connected${tools === undefined ? "" : ` · ${tools} tools`}`
+        ) : isSignedOut ? (
+          "Signed out"
+        ) : (
+          waitingLine(app)
+        )
+      }
+      title="Direct connection"
+    />
+  );
+}
+
+/** The direct connection a site app can add, or how the last try at it ended. */
+function directOffer(
+  name: string,
+  ended: "declined" | "expired" | "failed" | "refused" | undefined,
+): string {
+  switch (ended) {
+    case "failed": {
+      return "Adding it didn’t finish";
+    }
+    case "refused": {
+      return `${name} didn’t allow it`;
+    }
+    case "declined":
+    case "expired":
+    case undefined: {
+      return `Works in ${name} without opening a tab`;
+    }
+  }
+}
+
+function Website({
+  app,
+  isSignedOut,
+  name,
+  waitingIn,
+}: {
+  app: App;
+  isSignedOut: boolean;
+  name: string;
+  waitingIn: "app" | "external" | undefined;
+}) {
+  const { openPage } = useWindow();
+  const { thisComputer } = osConventions();
+  const site = app.connection?.site;
+  const when = site ? formatRelativeTime(new Date(site.at), Date.now()) : "";
+  const signedIn = `Signed in on ${thisComputer}${
+    site?.state === "signed-in"
+      ? ` · ${site.by === "chat" ? `checked ${when}` : when}`
+      : ""
+  }`;
+  const signedOut =
+    site?.state === "signed-out"
+      ? `Signed out when a chat opened it ${when}`
+      : "Signed out";
+  if (app.type === "web") {
+    const isConnected = app.status === "connected";
+    return (
+      <WayRow
+        end={
+          isSignedOut ? (
+            <ConnectControls
+              kind="web"
+              label="Sign in again"
+              name={name}
+              primary={false}
+              slug={app.slug}
+            />
+          ) : undefined
+        }
+        isWarning={!isConnected && waitingIn === undefined}
+        line={
+          waitingIn !== undefined && !isConnected ? (
+            <SignInWaitingLine where={waitingIn} />
+          ) : isConnected ? (
+            signedIn
+          ) : isSignedOut ? (
+            signedOut
+          ) : (
+            `Not checked on ${thisComputer} yet`
+          )
+        }
+        title="Website"
+      />
+    );
+  }
+  const { home } = app;
+  return (
+    <WayRow
+      end={
+        site?.state === "signed-out" && home !== undefined ? (
+          <Button
+            className="text-foreground"
+            onClick={() => {
+              openPage(home);
+            }}
+            size="sm"
+            variant="outline"
+          >
+            Sign in
+          </Button>
+        ) : undefined
+      }
+      line={
+        site === undefined
+          ? `Not checked on ${thisComputer} yet`
+          : site.state === "signed-in"
+            ? signedIn
+            : signedOut
+      }
+      title="Website"
+    />
+  );
+}
+
+/** One way in to an account, set in under the account's name. */
+function WayRow({
+  end,
+  isWarning = false,
+  line,
+  title,
+}: {
+  end?: ReactNode;
+  isWarning?: boolean;
+  line: ReactNode;
+  title: string;
+}) {
+  return (
+    <div className="flex min-h-14 items-center gap-3 py-2 pr-5 pl-10">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm">{title}</p>
+        <div
+          className={cn(
+            "text-[13px] leading-5",
+            isWarning
+              ? "text-warning-700 dark:text-warning-300"
+              : "text-muted-foreground",
+          )}
+        >
+          {line}
+        </div>
+      </div>
+      {end ? (
+        <div className="flex shrink-0 items-center gap-1.5">{end}</div>
+      ) : null}
+    </div>
+  );
+}

@@ -25,10 +25,7 @@ import {
   AskCard,
   ThingsToDo,
 } from "@/client/components/window/app-page-parts";
-import {
-  AppUpdateControls,
-  AppUpdateLine,
-} from "@/client/components/window/app-update";
+import { AppWaysIn, hasWaysIn } from "@/client/components/window/app-ways-in";
 import { AppMenuButton } from "@/client/components/window/app-menu";
 import { AppKeys } from "@/client/components/window/app-keys";
 import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
@@ -481,7 +478,32 @@ function AppAccountRow({
   const waitingIn = useAtomValue(signInsWaitingAtom).get(app.slug)?.where;
   const isConnected = app.status === "connected";
   const isSignedOut = asksForSignIn(app);
-  const update = app.type === "web" ? app.update : undefined;
+  const title = app.account ?? (app.slug === app.service ? app.name : app.slug);
+  const menu = (
+    <AppMenuButton
+      app={app}
+      isAccount
+      name={app.account ?? name}
+      {...(onRemoved && { onRemoved })}
+    />
+  );
+  if (hasWaysIn(app)) {
+    return (
+      <div>
+        <AccountRow
+          end={menu}
+          {...(isThisPage ? {} : { onOpen })}
+          title={title}
+        />
+        <AppWaysIn
+          app={app}
+          isSignedOut={isSignedOut}
+          name={name}
+          waitingIn={waitingIn}
+        />
+      </div>
+    );
+  }
   return (
     <AccountRow
       end={
@@ -494,23 +516,14 @@ function AppAccountRow({
               primary={false}
               slug={app.slug}
             />
-          ) : update ? (
-            <AppUpdateControls name={name} slug={app.slug} update={update} />
           ) : null}
-          <AppMenuButton
-            app={app}
-            isAccount
-            name={app.account ?? name}
-            {...(onRemoved && { onRemoved })}
-          />
+          {menu}
         </>
       }
       isWarning={!isConnected && waitingIn === undefined}
       line={
         waitingIn !== undefined && !isConnected ? (
           <SignInWaitingLine where={waitingIn} />
-        ) : update ? (
-          <AppUpdateLine name={name} update={update} />
         ) : isConnected ? (
           "Connected"
         ) : isSignedOut ? (
@@ -520,7 +533,7 @@ function AppAccountRow({
         )
       }
       {...(isThisPage ? {} : { onOpen })}
-      title={app.account ?? (app.slug === app.service ? app.name : app.slug)}
+      title={title}
     />
   );
 }

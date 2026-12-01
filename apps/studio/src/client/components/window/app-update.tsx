@@ -12,10 +12,7 @@ import {
   FixWithInstrumentButton,
   useFixConnection,
 } from "@/client/components/window/fix-connection";
-import {
-  SignInButton,
-  SignInWaitingLine,
-} from "@/client/components/window/sign-in-button";
+import { SignInButton } from "@/client/components/window/sign-in-button";
 import {
   type SignInDestination,
   signInsWaitingAtom,
@@ -32,37 +29,11 @@ type App = RPCOutput["apps"]["list"]["apps"][number];
 
 type AppUpdate = NonNullable<Extract<App, { type: "web" }>["update"]>;
 
-/** Where a connected account with an update stands. */
-export function AppUpdateLine({
-  name,
-  update,
-}: {
-  name: string;
-  update: AppUpdate;
-}) {
-  if (update.opensIn !== undefined) {
-    return <SignInWaitingLine where={update.opensIn} />;
-  }
-  switch (update.ended?.ended) {
-    case "failed": {
-      return "Connected · The update didn’t finish";
-    }
-    case "refused": {
-      return `Connected · ${name} didn’t allow the update`;
-    }
-    case "declined":
-    case "expired":
-    case undefined: {
-      return "Connected · Update available";
-    }
-  }
-}
-
 /**
- * Update on an account Instrument works by opening its site in a tab, for a
- * service it can sign in to directly. The account works either way, so its
- * row never asks for a sign-in: the button opens a dialog that says what the
- * update is, and the sign-in is there. A service that refused it would refuse
+ * Add, for the direct connection of an account Instrument works by opening
+ * its site in a tab, for a service it can sign in to directly. The account
+ * works either way, so its row never asks for a sign-in: the button opens a
+ * dialog that says what the direct connection does, and the sign-in is there. A service that refused it would refuse
  * it again, so that leaves only the fix.
  */
 export function AppUpdateControls({
@@ -92,7 +63,7 @@ export function AppUpdateControls({
   const startUpdate = useMutation(
     rpcClient.apps.startUpdate.mutationOptions({
       onError: (error) => {
-        toast.error(`Couldn’t update ${name}`, { cause: error });
+        toast.error("Couldn’t add the direct connection", { cause: error });
       },
       onSettled: () => {
         setIsOpen(false);
@@ -159,12 +130,12 @@ export function AppUpdateControls({
         size="sm"
         variant="outline"
       >
-        {isFailed && !isWaiting ? "Try again" : "Update"}
+        {isFailed && !isWaiting ? "Try again" : "Add"}
       </Button>
       <Dialog onOpenChange={setIsOpen} open={isOpen}>
         <DialogContent maxWidth="28rem" showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>Update {name}</DialogTitle>
+            <DialogTitle>Add a direct connection</DialogTitle>
             <DialogDescription>
               Instrument will work in {name} without opening it in a tab. You’ll
               sign in to {name} once more.

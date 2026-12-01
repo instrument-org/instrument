@@ -12,6 +12,7 @@ import { defineConfig } from "vitest/config";
 // specifier as written rather than guessing. `allowImportingTsExtensions` in
 // `tsconfig.json` is there for this import and nothing else.
 import { ariaSnapshot } from "./src/tests/commands/aria-snapshot.ts";
+import { holdAndDrag } from "./src/tests/commands/hold-and-drag.ts";
 import { FlakyReporter } from "./src/tests/flaky-reporter.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -132,10 +133,10 @@ export default defineConfig({
         extends: true,
         test: {
           browser: {
-            // Playwright can serialize an accessibility tree and Vitest's own
-            // browser API cannot, so the one thing this project would otherwise
-            // have to drive the app to see is reached through a command.
-            commands: { ariaSnapshot },
+            // Playwright can serialize an accessibility tree and hold a press
+            // still before it moves, and Vitest's own browser API can do
+            // neither, so both are reached through a command.
+            commands: { ariaSnapshot, holdAndDrag },
             enabled: true,
             headless: true,
             instances: [{ browser: "chromium" }],

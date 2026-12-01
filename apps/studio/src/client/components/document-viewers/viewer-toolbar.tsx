@@ -56,16 +56,29 @@ export function ViewerFindControl({
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const openFind = () => {
+    setOpen(true);
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  };
   // The popover is portalled out of the viewer, so a press with the caret
   // already in its field is the viewer's too.
   useFindTarget({
     anchor: triggerRef,
-    holdsKeyboard: () => document.activeElement === inputRef.current,
-    openFind: () => {
-      setOpen(true);
-      inputRef.current?.focus();
-      inputRef.current?.select();
+    // The query outlives a popover closed with Escape, so Cmd+G steps through
+    // its matches with or without the popover up, and opens find when there
+    // is nothing to step through.
+    findAgain: (forward) => {
+      if (matchCount === 0) {
+        openFind();
+      } else if (forward) {
+        onNextMatch();
+      } else {
+        onPreviousMatch();
+      }
     },
+    holdsKeyboard: () => document.activeElement === inputRef.current,
+    openFind,
   });
 
   useEffect(() => {

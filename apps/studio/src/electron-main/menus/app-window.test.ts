@@ -274,8 +274,9 @@ describe("the items acting on the tab up", () => {
       "Print…",
       "Save Page As…",
       ...share,
+      "View Page Source",
     ]);
-    // A page: print, save and share too.
+    // A page: print, save, share and its source too.
     noteCommandsAnswered(9, [
       "bookmarkTab",
       "findAgain",
@@ -299,6 +300,7 @@ describe("the items acting on the tab up", () => {
       "Reload Page",
       "Save Page As…",
       ...share,
+      "View Page Source",
     ]);
   });
 });

@@ -427,6 +427,10 @@ export function useWindowCommands(
           commandTarget("savePage")?.sharePage?.();
           break;
         }
+        case "viewSource": {
+          commandTarget("savePage")?.viewSource?.();
+          break;
+        }
         case "reopenTab": {
           latest.current.reopenTab();
           break;

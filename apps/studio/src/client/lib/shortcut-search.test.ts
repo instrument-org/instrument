@@ -86,6 +86,7 @@ describe("SHORTCUT_GUIDE_ENTRIES", () => {
         "Pages: Print…  ⌘P",
         "Pages: Reload Page  ⌘R",
         "Pages: Save Page As…  ⌘S",
+        "Pages: View Page Source  ⌥⌘U",
         "View: Actual Size  ⌘0",
         "View: Toggle Full Screen  ⌃⌘F",
         "View: Toggle Side Panel  ⇧⌘B",

@@ -126,7 +126,7 @@ On a Mac these are the menu bar’s menus, the first named for Instrument; on Wi
 
 - **Instrument**: Check for Updates…, Settings…
 - **File**: New Tab Group, Command Menu, Open Location…, Find, Find Next, Find Previous, Search Chats, Save Page As…, Share…, Print…, Info, New Window, New Tab, Close Tab, Close Tab Group, Reopen Closed Tab, Reopen Closed Window, Close Window
-- **View**: Toggle Sidebar, Toggle Side Panel, Show Bookmarks Bar, Edit Page, Reload Page, Next Tab Group, Previous Tab Group, Actual Size, Zoom In, Zoom Out
+- **View**: Toggle Sidebar, Toggle Side Panel, Show Bookmarks Bar, Edit Page, Reload Page, View Page Source, Next Tab Group, Previous Tab Group, Actual Size, Zoom In, Zoom Out
 - **History**: Back, Forward, Show History, Clear Browsing Data…
 - **Bookmarks**: Bookmark Manager, Bookmark This Tab…, Bookmark All Tabs…
 - **Tab**: Show Next Tab, Show Previous Tab, New Tab in Split, Close Split, Focus Left Side, Focus Right Side, Move Tab to New Window
@@ -198,6 +198,7 @@ Each is written as on a Mac, then as on Windows and Linux.
 - Print…: ⌘P / Ctrl+P
 - Reload Page: ⌘R / Ctrl+R
 - Save Page As…: ⌘S / Ctrl+S
+- View Page Source: ⌥⌘U / Ctrl+U
 
 ### View
 

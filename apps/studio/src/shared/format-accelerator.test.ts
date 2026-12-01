@@ -138,6 +138,7 @@ describe("formatAcceleratorFor", () => {
         "showBookmarks: ⌥ ⌘ B  /  Ctrl Shift O  /  Ctrl Shift O",
         "showActivity: ⌘ Y  /  Ctrl H  /  Ctrl H",
         "toggleSidebar: ⌘ B  /  Ctrl B  /  Ctrl B",
+        "viewSource: ⌥ ⌘ U  /  Ctrl U  /  Ctrl U",
         "toggleSidePanel: ⇧ ⌘ B  /  Ctrl Shift B  /  Ctrl Shift B",
         "actualSize: ⌘ 0  /  Ctrl 0  /  Ctrl 0",
         "closeWindow: ⌃ ⇧ ⌘ W  /  Alt F4  /  Alt F4",

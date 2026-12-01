@@ -181,6 +181,8 @@ export type CommandAnswers = {
   savePage?: () => void;
   /** The system's share menu for the page, which answers wherever Save Page As… does. */
   sharePage?: () => void;
+  /** The page's source in a tab after it, which answers wherever Save Page As… does. */
+  viewSource?: () => void;
   zoom?: (chord: ZoomChord) => void;
 };
 

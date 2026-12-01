@@ -130,6 +130,12 @@ export const WINDOW_SHORTCUTS = {
     label: "Show History",
   },
   toggleSidebar: { accelerator: "CmdOrCtrl+B", label: "Toggle Sidebar" },
+  // Chrome's key for a page's source, in a tab of its own; in the menu
+  // alone, so a text editor's Ctrl+U stays the editor's (`SOURCE_CHORDS`).
+  viewSource: {
+    accelerator: { darwin: "Alt+CmdOrCtrl+U", default: "Ctrl+U" },
+    label: "View Page Source",
+  },
   // The right-hand twin of the sidebar's chord, with Shift: a browser's key
   // for its bookmarks bar, which the side panel's favorites stand in for.
   toggleSidePanel: {

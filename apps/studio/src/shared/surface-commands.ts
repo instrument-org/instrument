@@ -36,4 +36,5 @@ export const MENU_ITEM_NEEDS: Partial<
   printPage: "printPage",
   reloadPage: "reloadPage",
   savePage: "savePage",
+  viewSource: "savePage",
 };

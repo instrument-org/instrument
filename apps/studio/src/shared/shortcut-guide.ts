@@ -84,6 +84,7 @@ const WINDOW_GROUPS: Record<
   toggleFullScreen: "View",
   toggleSidebar: "Tab Groups",
   toggleSidePanel: "View",
+  viewSource: "Pages",
   zoomIn: "View",
   zoomOut: "View",
 };

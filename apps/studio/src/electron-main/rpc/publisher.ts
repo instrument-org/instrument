@@ -271,6 +271,7 @@ export type WindowCommand =
   | "toggleBookmarksBar"
   | "toggleSidebar"
   | "toggleSidePanel"
+  | "viewSource"
   | "zoomIn"
   | "zoomOut"
   | "zoomReset"

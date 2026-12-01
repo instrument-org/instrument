@@ -38,6 +38,7 @@ import {
 import {
   savePageAs,
   sharePage,
+  viewPageSource,
 } from "@/electron-main/browser-view/page-actions";
 import {
   capturePageThumbnail,
@@ -584,6 +585,12 @@ const page = {
     .handler(({ context, input }) => ({
       shown: sharePage({ callerId: context.webContentsId, url: input.url }),
     })),
+  /** Opens a web page's source in a tab after it, by its guest's contents id. */
+  viewSource: base
+    .input(z.object({ webContentsId: z.number() }))
+    .handler(({ input }) => {
+      viewPageSource(input.webContentsId);
+    }),
 };
 
 /**

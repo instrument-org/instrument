@@ -92,6 +92,7 @@ const CHORD_SYMBOLS: Record<WindowShortcutId, string> = {
   showBookmarks: "book.closed",
   toggleSidebar: "sidebar.left",
   toggleSidePanel: "sidebar.right",
+  viewSource: "chevron.left.forwardslash.chevron.right",
 };
 
 /** Sends a command to the window's renderer, which holds the tabs and the tab groups: every chord's id is one. */
@@ -150,6 +151,12 @@ const FILE_CHORDS: WindowChord[] = [
  * so ⌘S in a text editor stays the editor's.
  */
 const SAVE_PAGE_CHORDS: WindowChord[] = [chord("savePage")];
+
+/**
+ * View Page Source in the menu alone, left out of `WINDOW_CHORDS` as Save
+ * Page As… is, so Ctrl+U in a text editor stays the editor's underline.
+ */
+const SOURCE_CHORDS: WindowChord[] = [chord("viewSource")];
 
 /**
  * Info in the menu alone, left out of `WINDOW_CHORDS`: the menu is offered only
@@ -568,6 +575,7 @@ export function createAppWindowMenu(
       },
       ...menuItems(VIEW_CHORDS.slice(2), windows),
       ...menuItems(VIEW_ALIAS_CHORDS, windows),
+      ...menuItems(SOURCE_CHORDS, windows),
       { type: "separator" },
       ...menuItems(CHAT_CHORDS, windows),
       ...menuItems(GROUP_SWITCH_CHORDS, windows),

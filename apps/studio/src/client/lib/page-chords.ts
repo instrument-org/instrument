@@ -146,8 +146,8 @@ async function pageRpc() {
 }
 
 /**
- * Makes a page drawn into `element` answer print, reload, save, share and
- * zoom for its side (`commandTarget`), and Edit Page where `editPage` is
+ * Makes a page drawn into `element` answer print, reload, save, share, view
+ * source and zoom for its side (`commandTarget`), and Edit Page where `editPage` is
  * given, until the returned function is called.
  */
 export function answerForPage(
@@ -183,6 +183,18 @@ export function answerForPage(
             .then((page) => page.share.call({ url }))
             .catch((error: unknown) => {
               toast.error("Couldn’t share that", { cause: error });
+            });
+        }
+      },
+      viewSource: () => {
+        const guest = getGuest(target);
+        if (guest) {
+          pageRpc()
+            .then((page) =>
+              page.viewSource.call({ webContentsId: guest.webContentsId }),
+            )
+            .catch((error: unknown) => {
+              toast.error("Couldn’t open the page source", { cause: error });
             });
         }
       },

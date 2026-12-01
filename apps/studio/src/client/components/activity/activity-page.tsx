@@ -76,7 +76,14 @@ import {
   refreshWhileShown,
   useIsActiveTab,
 } from "@/client/hooks/use-active-tab";
-import { useGesturesFor } from "@/client/hooks/use-open-target";
+import {
+  destinationsOf,
+  useFileRowRuns,
+  useGesturesFor,
+} from "@/client/hooks/use-open-target";
+import { listingKeys } from "@/client/components/extend/file-system-keys";
+import { fileRowWords } from "@/client/lib/show-in-files";
+import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { PAGE_FOLD_PX, useIsNarrower } from "@/client/hooks/use-is-narrower";
 import { displayLocale } from "@/client/lib/display-locale";
 import { type OpenTarget } from "@/client/lib/open-target";
@@ -89,7 +96,12 @@ import {
 import { pressPlace } from "@/client/components/window/drag/press-bookmark";
 import { nameOf } from "@/client/components/window/host-path";
 import { toast } from "@/client/lib/toast";
-import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
+import {
+  cn,
+  commandKeyHeld,
+  currentOs,
+  osConventions,
+} from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
@@ -933,6 +945,29 @@ function ActivityList({
   const modelName = useModelName();
   const gesturesFor = useGesturesFor();
   const words = { trash: osConventions().trash };
+  const fileRowRuns = useFileRowRuns();
+  // A file's or folder's rows from the list every file menu reads, past the
+  // places the row's target opens in: Preview, Info and Copy Path.
+  const fileRowsOf = (path: string) =>
+    destinationsOf(
+      linkMenuRows(
+        "file",
+        {
+          ...FILE_SURFACES.link,
+          bookmarks: false,
+          hasSplits: false,
+          hasTabs: false,
+          opensHere: false,
+          showsInFiles: false,
+        },
+        { noun: "item", words: fileRowWords() },
+      ),
+      fileRowRuns(
+        () => path.replace(/[\\/]$/, ""),
+        /[\\/]$/.test(path) ? "folder" : "file",
+      ),
+    );
+  const keys = listingKeys(currentOs());
 
   // Room for the rows to scroll clear of the details over them.
   const bottomRoom =
@@ -1014,6 +1049,19 @@ function ActivityList({
     } else if (event.key === "Escape" && picked !== null) {
       event.preventDefault();
       onPick(undefined);
+    } else if (event.key === " " && at !== -1) {
+      // Space shows the picked file over the window, as it does in Files.
+      const entry = entries[at];
+      const path =
+        entry?.kind === "action" ? pathOfAction(entry.action) : undefined;
+      const preview =
+        path === undefined
+          ? undefined
+          : fileRowsOf(path).find((row) => row.id === "preview");
+      if (preview) {
+        event.preventDefault();
+        preview.run();
+      }
     }
   };
 
@@ -1035,14 +1083,11 @@ function ActivityList({
       })),
       ...(path === undefined
         ? []
-        : [
-            {
-              label: "Copy Path",
-              run: () => {
-                void navigator.clipboard.writeText(path);
-              },
-            },
-          ]),
+        : fileRowsOf(path).map((row) => ({
+            label: row.label,
+            run: row.run,
+            ...(row.id === "preview" ? { shortcut: keys.preview } : {}),
+          }))),
       ...(more
         ? [
             {
@@ -1359,11 +1404,17 @@ function EntryWords({
 /** One line of a row's menu, or a rule between groups of them. */
 type RowMenuItem =
   | "separator"
-  | { destructive?: boolean; label: string; run: () => void };
+  | {
+      destructive?: boolean;
+      label: string;
+      run: () => void;
+      /** The keys that do the same on the picked row. */
+      shortcut?: string;
+    };
 
 /** A row's menu, written once for its ⋮ and its right click. */
 function RowMenu({
-  components: { Item, Separator },
+  components: { Item, Separator, Shortcut },
   items,
 }: {
   components: MenuComponents;
@@ -1379,6 +1430,7 @@ function RowMenu({
         variant={item.destructive ? "destructive" : "default"}
       >
         {item.label}
+        {item.shortcut ? <Shortcut>{item.shortcut}</Shortcut> : null}
       </Item>
     ),
   );

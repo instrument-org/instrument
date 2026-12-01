@@ -287,7 +287,7 @@ export function GroupRowLines({
             (name === undefined ? (
               <SecondLine lines={lines} />
             ) : (
-              <span className="min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 text-[11px] leading-4 font-semibold text-foreground/70">
+              <span className="min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70">
                 {name}
               </span>
             ))}

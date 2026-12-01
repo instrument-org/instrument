@@ -31,14 +31,14 @@ export function GroupNameChip({ group }: { group: string }) {
         <Input
           aria-label="Tab group name"
           size="xs"
-          className="h-6 w-44 px-1.5 text-[12px] focus-visible:-outline-offset-3"
+          className="h-6 w-44 px-1.5 text-[11px] focus-visible:-outline-offset-3 md:text-[11px]"
           placeholder="Name"
           {...naming.inputProps}
         />
       ) : (
         <button
           aria-label={`Rename tab group “${name ?? ""}”`}
-          className="max-w-44 min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 text-[11px] leading-4 font-semibold text-foreground/70 hover:bg-foreground/12"
+          className="max-w-44 min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70 hover:bg-foreground/12"
           onClick={naming.start}
           title={name}
           type="button"

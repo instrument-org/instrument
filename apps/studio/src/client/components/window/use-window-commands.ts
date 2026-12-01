@@ -144,6 +144,8 @@ export function useWindowCommands(
     /** A tab group's tab another window let go over this one, into a group here by where it landed. */
     receiveGroupTab: (key: string, landing: GroupTabLanding) => void;
     reopenTab: () => void;
+    /** A tab, side or group on this window's closed list, by its entry, reopened. */
+    reopenClosed: (entry: string) => void;
     /** The caret into the window's field, wherever it was. */
     search: () => void;
     /** The inbox's search, over every chat, brought up with the caret in it. */
@@ -653,7 +655,7 @@ export type GroupAsk = Omit<
   "type"
 >;
 
-/** Puts up what something outside the window asked for: a file, a screen by its route, a new tab group of files, files left unopened, a page or a link not opened said, a new chat's words, or a new chat. */
+/** Puts up what something outside the window asked for: a file, a screen by its route, a new tab group of files, files left unopened, a page or a link not opened said, a new chat's words, a new chat, or a close on its closed list reopened. */
 function answer(
   handlers: {
     linkNotOpened: (unknownNoun: boolean) => void;
@@ -664,6 +666,7 @@ function answer(
     openFile: (hostPath: string, place?: string) => void;
     openGroup: (ask: GroupAsk) => void;
     openScreen: (href: string) => void;
+    reopenClosed: (entry: string) => void;
   },
   ask: RPCOutput["window"]["takePending"][number],
 ) {
@@ -699,6 +702,10 @@ function answer(
     case "openGroup": {
       const { type: _type, ...group } = ask;
       handlers.openGroup(group);
+      break;
+    }
+    case "reopenClosed": {
+      handlers.reopenClosed(ask.entry);
       break;
     }
   }

@@ -46,6 +46,7 @@ import {
   TAB_GROUPS_KEY,
   WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
+import { closedTabsOf } from "@/client/components/window/tab-model";
 import { chatOfAddress, tabGroupOfAddress } from "@/shared/tab-identity";
 import { workingTabOf } from "@/shared/working-tab";
 import {
@@ -923,23 +924,88 @@ export function canReopenClosedAppWindow() {
 }
 
 /**
- * The window closed last, as it was. With `after`, only one closed later than
- * that, so a tab closed since comes back first. False when none comes back.
+ * Whatever closed last over every window, the way a browser's restore list
+ * is one per profile: the window closed last, as it was, or another open
+ * window's tab, side or group, which that window reopens and comes forward
+ * with. With `after`, the asking window's (`webContentsId`) own newest close,
+ * only one closed later than that, so the asking window's comes back first.
+ * False when nothing here came back, for the asking window to reopen its own.
  */
-export function reopenClosedAppWindow({ after }: { after?: number } = {}) {
+export function reopenClosedAppWindow({
+  after,
+  webContentsId,
+}: { after?: number; webContentsId?: number } = {}) {
   const id = rememberedWindowIds(FIRST_APP_WINDOW_ID).closed.find(
     (closed) => !openWindows.has(closed),
   );
+  const windowAt = id === undefined ? undefined : windowClosedAt(id);
+  const other = newestClosedInOtherWindow(webContentsId);
+  if (
+    other !== undefined &&
+    (after === undefined || other.closedAt > after) &&
+    (windowAt === undefined || other.closedAt >= windowAt)
+  ) {
+    bringForward(other.window);
+    askWindow(other.window, { entry: other.entry, type: "reopenClosed" });
+    return true;
+  }
   if (
     id === undefined ||
     !windowsMayOpen() ||
     isSetupUp() ||
-    (after !== undefined && windowClosedAt(id) <= after)
+    (after !== undefined && windowAt !== undefined && windowAt <= after)
   ) {
     return false;
   }
   createAppWindow(id);
   return true;
+}
+
+/** The open window listening whose closed list has an entry, with the entry; none where no such window has it. */
+export function windowWithClosed(entry: string) {
+  for (const [id, window] of openWindows) {
+    if (window.isDestroyed() || !listening.has(window.webContents.id)) {
+      continue;
+    }
+    const closed = keptTabsOf(id).recentlyClosed.find(
+      (each) => each.id === entry,
+    );
+    if (closed !== undefined) {
+      return { closed, window };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The newest close holding tabs on the closed list of an open window other
+ * than the one asking, one never timed as old as can be; none where no
+ * other window listening has one.
+ */
+function newestClosedInOtherWindow(webContentsId: number | undefined) {
+  let newest:
+    | { closedAt: number; entry: string; window: BrowserWindow }
+    | undefined;
+  for (const [id, window] of openWindows) {
+    if (
+      window.isDestroyed() ||
+      window.webContents.id === webContentsId ||
+      !listening.has(window.webContents.id)
+    ) {
+      continue;
+    }
+    const entry = keptTabsOf(id).recentlyClosed.find(
+      (each) => closedTabsOf(each).length > 0,
+    );
+    const closedAt = entry?.closedAt ?? Number.NEGATIVE_INFINITY;
+    if (
+      entry !== undefined &&
+      (newest === undefined || closedAt > newest.closedAt)
+    ) {
+      newest = { closedAt, entry: entry.id, window };
+    }
+  }
+  return newest;
 }
 
 /** The closed windows that can come back and were closed at or after `since`, or all of them. */

@@ -81,6 +81,7 @@ const AskSchema = z.discriminatedUnion("type", [
     words: z.string(),
   }),
   z.object({ type: z.literal("openNewChat") }),
+  z.object({ entry: z.string(), type: z.literal("reopenClosed") }),
 ]);
 
 const events = {
@@ -213,13 +214,18 @@ const tabGroupsOnOtherComputers = base.handler(() =>
 );
 
 /**
- * A window closed lately, as it was, where one can come back; with `after`,
- * only one closed later than that. Answers whether one came back.
+ * Whatever closed last over every window (`reopenClosedAppWindow`): a window
+ * closed lately, as it was, or another window's close; with `after`, only one
+ * closed later than that. Answers whether one came back.
  */
-
 const reopenClosed = base
   .input(z.object({ after: z.number().optional() }).optional())
-  .handler(({ input }) => reopenClosedAppWindow({ after: input?.after }));
+  .handler(({ context, input }) =>
+    reopenClosedAppWindow({
+      after: input?.after,
+      webContentsId: context.webContentsId,
+    }),
+  );
 
 /**
  * Brings forward another open window's tab showing what an address shows,

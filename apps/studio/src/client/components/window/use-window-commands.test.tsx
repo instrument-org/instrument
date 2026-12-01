@@ -53,6 +53,7 @@ const handlers = {
   openFile: vi.fn(),
   openGroup: vi.fn(),
   openScreen: vi.fn(),
+  reopenClosed: vi.fn(),
   reopenTab: vi.fn(),
   search: vi.fn(),
   searchChats: vi.fn(),

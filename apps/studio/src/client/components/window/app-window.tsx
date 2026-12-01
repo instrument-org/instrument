@@ -1377,8 +1377,9 @@ function WindowShell({
     });
   };
   /**
-   * What this window closed last back, unless a window closed since, which
-   * comes back instead, the way a browser's one chord brings back either.
+   * What this window closed last back, unless a window or another window's
+   * tab closed since, which comes back instead, the way a browser's one
+   * chord brings back whatever closed last in the profile.
    */
   const reopenTab = () => {
     const [entry] = store
@@ -1969,6 +1970,9 @@ function WindowShell({
       },
       receiveGroupTab: groupTabMoves.receive,
       receiveTab,
+      reopenClosed: (entry) => {
+        reopenClosed(TabIdSchema.parse(entry));
+      },
       reopenTab,
       search: focusField,
       // Every chat, open or not, in the side panel with the caret in its search.

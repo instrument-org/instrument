@@ -6,6 +6,10 @@ import {
 import { listedBookmark } from "@/client/bookmarks/listing";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { agentIdOf } from "@/client/components/window/tab-history";
+import {
+  closedGroupTabOf,
+  closedSideOf,
+} from "@/client/components/window/tab-model";
 import { joinTabGroups } from "@/client/components/window/tab-members";
 import { type TabOpValue } from "@/client/components/window/tab-ops";
 import { newGroupKey } from "@/client/components/window/window-href";
@@ -37,11 +41,13 @@ import {
   readInMain,
 } from "@/electron-main/windows/agent-tab-reads";
 import {
+  askWindow,
   getAppWindows,
   hostWindowForGroup,
   isGroupUpOpen,
   isListedOpen,
   listChatGroupInNextWindow,
+  windowWithClosed,
 } from "@/electron-main/windows/app-window";
 import { pageHostId } from "@/electron-main/windows/page-host";
 import { workingTabOf } from "@/shared/working-tab";
@@ -61,8 +67,9 @@ import { BrowserWindow, webContents } from "electron";
  * (`readInMain`); a tab or a tab group closed (`agentTabClose`); a page
  * opened beside its chat's tab or into a group it named, and a page it made
  * given its tab there (`adopt`, `agentPageOpen`); a page tab's guest brought
- * back (`restore`); a group's sides joined, its pin or its name; and the
- * bookmarks listed, kept or changed. Main makes each page's guest, in the
+ * back (`restore`); a close reopened, by the window whose closed list has
+ * it; a group's sides joined, its pin or its name; and the bookmarks
+ * listed, kept or changed. Main makes each page's guest, in the
  * window it picks (`hostWindowForGroup`).
  *
  * Undefined for every other ask, which goes to the window main names for
@@ -110,6 +117,9 @@ async function answerInMain(
   const { action, chatId: chat } = request;
   if (action.kind === "close" || action.kind === "closeGroup") {
     return closeForAgent(request);
+  }
+  if (action.kind === "reopenClosed" && isWindowOpen) {
+    return reopenForAgent(action.entry);
   }
   if (
     action.kind === "joinSides" ||
@@ -287,6 +297,25 @@ async function changeBookmarksForAgent(
           },
         }),
   };
+}
+
+/**
+ * An agent's reopen of a close on the closed list, by its entry, sent to the
+ * window whose list has it, which may be another than its chat's. Answers
+ * the group a tab or side went back into where that group is still open.
+ * Undefined where no open window's list has it yet, for the chat's window.
+ */
+function reopenForAgent(entry: string) {
+  const found = windowWithClosed(entry);
+  if (found === undefined) {
+    return undefined;
+  }
+  const group =
+    closedSideOf(found.closed)?.group ?? closedGroupTabOf(found.closed)?.group;
+  const isOpenStill =
+    group !== undefined && keptGroups().tabs.some((tab) => tab.group === group);
+  askWindow(found.window, { entry, type: "reopenClosed" });
+  return isOpenStill ? { group } : {};
 }
 
 /**

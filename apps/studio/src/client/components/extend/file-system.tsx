@@ -27,6 +27,7 @@ import {
   useMaterialFileIconSprite,
 } from "@/client/components/extend/material-file-icons";
 import { ResizeHandle } from "@/client/components/resize-handle";
+import { DROP_LOOK } from "@/client/components/window/drag/tone";
 import { Button } from "@/client/components/ui/button";
 import {
   ContextMenu,
@@ -237,6 +238,11 @@ export type FileSystemProps = {
    * acts on.
    */
   contextMenuPath?: null | string;
+  /**
+   * In the columns, the folder whose column a drop is aimed at, by path,
+   * outlined the way the Finder outlines the column it drops into.
+   */
+  dropColumnPath?: null | string;
   /** Folder prefix to open initially, e.g. `"invoices/"`, when the caller does not hold `path`. */
   defaultPath?: string;
   /**
@@ -2121,6 +2127,7 @@ export function FileSystem({
   className,
   columnWidth: columnWidthProp,
   contextMenuPath = null,
+  dropColumnPath = null,
   keyboardHome = false,
   defaultPath = "",
   defaultSearch = "",
@@ -3546,6 +3553,7 @@ export function FileSystem({
     listColumnWidths,
     loadingFolders,
     menuTargetPath: contextMenuPath,
+    dropColumnPath,
     moveFocusWithSelection,
     onColumnWidthChange,
     onExpandFolder: ensureChildren,
@@ -4475,6 +4483,8 @@ type FileSystemViewProps = {
   loadingFolders: Set<string>;
   /** The row a context menu is open on, outlined rather than selected. */
   menuTargetPath: null | string;
+  /** The column a drop is aimed at, in the columns (`dropColumnPath`). */
+  dropColumnPath: null | string;
   moveFocusWithSelection: boolean;
   onColumnWidthChange?: (columnWidth: number) => void;
   /** A folder opened in place in the list, whose contents are needed now. */
@@ -6689,6 +6699,7 @@ function FileSystemColumnsView(props: FileSystemViewProps) {
     columnWidth: columnWidthProp,
     currentPath,
     draggable,
+    dropColumnPath,
     grouping,
     index,
     isBookmarked,
@@ -6732,14 +6743,17 @@ function FileSystemColumnsView(props: FileSystemViewProps) {
   const columnPaths = React.useMemo(() => {
     const paths = [currentPath];
     // The trail goes as far as the selection opens, or with nothing selected
-    // under the first column, to the folder the browser stands in.
-    const targetFolder = !deferredSelectedPath?.startsWith(currentPath)
-      ? standingIn.startsWith(currentPath)
-        ? standingIn
-        : currentPath
-      : deferredSelectedEntry?.kind === "folder" && !deferredIsSeveral
-        ? deferredSelectedEntry.path
-        : (deferredSelectedEntry?.parentPath ?? currentPath);
+    // under the first column, or a selection no longer listed (moved or
+    // deleted), to the folder the browser stands in.
+    const targetFolder =
+      !deferredSelectedPath?.startsWith(currentPath) ||
+      deferredSelectedEntry === null
+        ? standingIn.startsWith(currentPath)
+          ? standingIn
+          : currentPath
+        : deferredSelectedEntry?.kind === "folder" && !deferredIsSeveral
+          ? deferredSelectedEntry.path
+          : (deferredSelectedEntry?.parentPath ?? currentPath);
     const relativePath = targetFolder.slice(currentPath.length);
     let walkedPath = currentPath;
     for (const segment of relativePath.split("/")) {
@@ -6878,6 +6892,7 @@ function FileSystemColumnsView(props: FileSystemViewProps) {
                 draggable={draggable}
                 grouping={grouping}
                 entries={index.children.get(columnPath) ?? []}
+                isDropTarget={dropColumnPath === columnPath}
                 index={index}
                 {...(isBookmarked === undefined ? {} : { isBookmarked })}
                 isLoading={loadingFolders.has(columnPath)}
@@ -7007,6 +7022,7 @@ const FileSystemColumn = React.memo(function FileSystemColumn({
   grouping,
   index,
   isBookmarked,
+  isDropTarget,
   isLoading,
   marquee,
   menuTargetChildPath,
@@ -7031,6 +7047,8 @@ const FileSystemColumn = React.memo(function FileSystemColumn({
   grouping: Grouping | null;
   index: FileSystemIndex;
   isBookmarked?: FileSystemViewProps["isBookmarked"];
+  /** Whether a drop is aimed at the folder this column lists. */
+  isDropTarget: boolean;
   isLoading: boolean;
   marquee: MarqueeControl;
   menuTargetChildPath: null | string;
@@ -7115,6 +7133,14 @@ const FileSystemColumn = React.memo(function FileSystemColumn({
       data-file-system-folder={ownFolder?.path ?? ""}
       style={{ width }}
     >
+      {isDropTarget ? (
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-0 z-10",
+            DROP_LOOK.open,
+          )}
+        />
+      ) : null}
       <InlineScrollArea2
         className="h-full w-full"
         orientation="vertical"

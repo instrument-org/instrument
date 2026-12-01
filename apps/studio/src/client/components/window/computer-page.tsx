@@ -922,12 +922,18 @@ export function ComputerPage({
   };
   // Copies things into a folder of this computer, as a drop from outside or
   // a paste does, or moves the Finder's own rows there, as a drop of them
-  // does (`usePlaceInto`). What lands in the folder on screen is selected
-  // once the re-read lists it.
+  // does (`usePlaceInto`). What lands in the folder on screen, or in the
+  // columns in any column on screen, is selected once the re-read lists it,
+  // as the Finder selects it.
   const placing = usePlaceInto({
     focus: focusBrowser,
     onPlaced: ({ folders, into: { prefix }, placed }) => {
-      if (prefix !== undefined && prefix === onScreen) {
+      if (
+        prefix !== undefined &&
+        (view === "columns"
+          ? prefix.startsWith(current) && onScreen.startsWith(prefix)
+          : prefix === onScreen)
+      ) {
         selectWhenListed(
           placed.map(
             (each) =>
@@ -1177,9 +1183,15 @@ export function ComputerPage({
   // Files dropped on the folder are copied into it: onto a folder's row, into
   // that folder; onto a file's row, into the folder that lists it; anywhere
   // else, into the folder the pointer is over (a column's own, in the
-  // columns). The folder taking it is outlined while the drag is over it,
-  // and the Finder takes the drop before anything around it can.
-  const [dropInto, setDropInto] = useState<null | string>(null);
+  // columns). The folder taking it is outlined while the drag is over it:
+  // its row when the drag is on that, and otherwise, in the columns, its
+  // column. The Finder takes the drop before anything around it can.
+  const [dropInto, setDropInto] = useState<null | {
+    folder: string;
+    isOnItsRow: boolean;
+  }>(null);
+  // A search in the columns lists its results in a table instead.
+  const areColumnsDrawn = view === "columns" && !query;
   const dropIntoOf = (target: EventTarget | null) => {
     if (!(target instanceof Element)) {
       return current;
@@ -1324,7 +1336,16 @@ export function ComputerPage({
         ? "none"
         : dropEffectOf({ altKey: event.altKey, carried, into });
       setDropInto(
-        goesNowhere || performance.now() < flashUntil ? null : prefix,
+        goesNowhere || performance.now() < flashUntil
+          ? null
+          : {
+              folder: prefix,
+              isOnItsRow:
+                event.target instanceof Element &&
+                event.target
+                  .closest("[data-file-system-item]")
+                  ?.getAttribute("data-file-system-item") === prefix,
+            },
       );
       sawOwnFileDrag();
       const resting = dropHandlers.springFolderOf(event.target);
@@ -2403,7 +2424,7 @@ export function ComputerPage({
                 }}
                 ref={browserRef}
               >
-                {dropInto === current ? (
+                {dropInto?.folder === current && !areColumnsDrawn ? (
                   <div
                     className={cn(
                       "pointer-events-none absolute inset-1 z-10 rounded-lg",
@@ -2426,11 +2447,19 @@ export function ComputerPage({
                   keyboardHome
                   columnWidth={columnWidth}
                   contextMenuPath={
-                    dropInto !== null && dropInto !== current
-                      ? dropInto
+                    dropInto !== null &&
+                    (areColumnsDrawn
+                      ? dropInto.isOnItsRow
+                      : dropInto.folder !== current)
+                      ? dropInto.folder
                       : isMenuOpen
                         ? (menuItem?.path ?? null)
                         : null
+                  }
+                  dropColumnPath={
+                    dropInto !== null && areColumnsDrawn && !dropInto.isOnItsRow
+                      ? dropInto.folder
+                      : null
                   }
                   {...(currentListing?.truncated
                     ? {

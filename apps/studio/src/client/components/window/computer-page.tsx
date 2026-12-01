@@ -798,10 +798,11 @@ export function ComputerPage({
   // another app takes it, one to a line. The browser's own path names a place
   // inside the browser and is no use anywhere else.
   // The things themselves, as the file manager's Copy puts them on the
-  // clipboard, so a paste here or in any other app copies them.
+  // clipboard, so a paste here or in any other app copies them. What is
+  // inside a selected folder goes with the folder (`outermostOf`).
   const store = useStore();
-  const copyFiles = async (picked: FileSystemItem[]) => {
-    const hostPaths = picked.map(hostPathOfItem).filter(Boolean);
+  const copyFiles = async (selected: FileSystemItem[]) => {
+    const hostPaths = outermostOf(selected).map(hostPathOfItem).filter(Boolean);
     if (hostPaths.length === 0) {
       return;
     }
@@ -813,8 +814,8 @@ export function ComputerPage({
       fileActionFailed("Couldn’t copy that", error);
     }
   };
-  const cutFiles = async (picked: FileSystemItem[]) => {
-    const hostPaths = picked.map(hostPathOfItem).filter(Boolean);
+  const cutFiles = async (selected: FileSystemItem[]) => {
+    const hostPaths = outermostOf(selected).map(hostPathOfItem).filter(Boolean);
     if (hostPaths.length === 0) {
       return;
     }

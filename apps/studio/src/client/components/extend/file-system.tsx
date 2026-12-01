@@ -148,6 +148,7 @@ import {
   marqueeSelection,
   normalizeSelection,
   NOTHING_SELECTED,
+  outermostOf,
   rowAfterRemoving,
   sameSelection,
   type Selection,
@@ -2733,7 +2734,8 @@ export function FileSystem({
   }, [commitSelection, index, selectionState, visiblePaths]);
   // Dragging a row out of the window, to the desktop or another app. One
   // gesture for every view, on the browser itself; the rows say they drag.
-  // A row of several selected carries the rest of them with it.
+  // A row of several selected carries the rest of them with it, less what is
+  // inside a selected folder, which goes with the folder (`outermostOf`).
   const dragArea = useFileDragArea(
     getHostPath
       ? (event) => {
@@ -2743,11 +2745,22 @@ export function FileSystem({
           if (selection.size < 2 || !selection.has(entry.path)) {
             return { hostPath };
           }
+          const carried = outermostOf(
+            selectedPaths.map((path) => ({ path })),
+          ).map(({ path }) => path);
+          // A row inside a selected folder is carried as that folder.
+          const lead =
+            carried.find(
+              (path) => path === entry.path || entry.path.startsWith(path),
+            ) ?? entry.path;
+          const leadEntry = index.files.get(lead) ?? index.folders.get(lead);
+          const leadHostPath = leadEntry ? getHostPath(leadEntry) : undefined;
+          if (!leadHostPath) return undefined;
           return {
-            hostPath,
-            others: selectedPaths.flatMap((path) => {
+            hostPath: leadHostPath,
+            others: carried.flatMap((path) => {
               const other =
-                path === entry.path
+                path === lead
                   ? undefined
                   : (index.files.get(path) ?? index.folders.get(path));
               const otherHostPath = other ? getHostPath(other) : undefined;

@@ -714,6 +714,53 @@ describe("FileSystem", () => {
       ]);
     });
 
+    it("drags a selected folder without what is selected inside it", () => {
+      const startFileDrag = vi.fn();
+      Object.defineProperty(window, "api", {
+        configurable: true,
+        value: { ...window.api, startFileDrag },
+      });
+      renderWithProviders(
+        <FileSystem
+          defaultView="table"
+          getHostPath={(item) => `/Users/sam/${item.path}`}
+          items={[
+            { kind: "folder", path: "docs/" },
+            { kind: "file", path: "docs/b.txt" },
+            { kind: "file", path: "a.txt" },
+          ]}
+        />,
+      );
+      const row = (name: string) =>
+        screen.getByRole("option", { name: new RegExp(`^${name}`) });
+      const chevron = row("docs").querySelector("span[aria-hidden]");
+      if (!chevron) {
+        throw new Error("no chevron on the folder's row");
+      }
+      fireEvent.click(chevron);
+
+      fireEvent.click(row("docs"));
+      fireEvent.click(row("b.txt"), { metaKey: true });
+      fireEvent.click(row("a.txt"), { metaKey: true });
+      fireEvent.pointerDown(
+        row("b.txt").querySelector("[data-file-system-name-text]") ??
+          row("b.txt"),
+        {
+          button: 0,
+          clientX: 0,
+          clientY: 0,
+          pointerType: "mouse",
+        },
+      );
+      fireEvent.dragStart(row("b.txt"));
+      fireEvent.pointerMove(window, { clientX: 40, clientY: 0 });
+
+      expect(startFileDrag).toHaveBeenCalledWith([
+        "/Users/sam/docs/",
+        "/Users/sam/a.txt",
+      ]);
+    });
+
     it("drags a file out from the columns' preview of it", async () => {
       const startFileDrag = vi.fn();
       Object.defineProperty(window, "api", {

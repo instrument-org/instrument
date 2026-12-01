@@ -71,7 +71,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### I. Copy, cut and drag still carry items inside a selected folder
 
-- Status: open
+- Status: fixed
 - Severity: S3
 - Where: [computer-page.tsx:800](/apps/studio/src/client/components/window/computer-page.tsx#L800), [computer-page.tsx:813](/apps/studio/src/client/components/window/computer-page.tsx#L813)
 - What: `d6c317d5b` applied `outermostOf` to trash and duplicate only. With a folder disclosed and everything selected, ⌘C then ⌘V gives `docs copy/` and a loose `b.txt`; a move moves `docs` and then reports `b.txt` as changed.

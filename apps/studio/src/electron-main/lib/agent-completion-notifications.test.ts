@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { type Ask } from "@instrument-org/workspace/electron";
 
 import {
-  askButtons,
+  cardNotice,
   finalReplyText,
+  folderCardToAnswer,
   notificationText,
   shouldShowAgentCompletionNotification,
 } from "./agent-completion-notifications";
@@ -31,48 +32,11 @@ function folderAsk(change: Partial<PermissionAsk> = {}): PermissionAsk {
   } as PermissionAsk; // the device id is branded
 }
 
-function questionAsk(
-  choices: string[],
-  change: Partial<Extract<Ask, { kind: "question" }>> = {},
-) {
-  return {
-    ...base,
-    answerable: true,
-    card: [
-      {
-        choices: choices.map((label) => ({ label })),
-        header: "Format",
-        question: "Which format?",
-      },
-    ],
-    here: true,
-    kind: "question",
-    messageId: "message-1",
-    partId: "part-1",
-    ...change,
-  } as unknown as Ask; // the device, message and part ids are branded
-}
-
-describe("askButtons", () => {
+describe("cardNotice", () => {
   it("offers Allow and Don’t allow on a folder card", () => {
-    expect(askButtons([folderAsk()])).toMatchInlineSnapshot(`
+    expect(cardNotice(folderAsk())).toMatchInlineSnapshot(`
       {
-        "answers": [
-          {
-            "askId": "ask-1",
-            "decision": "allowed",
-            "kind": "permission",
-          },
-          {
-            "askId": "ask-1",
-            "decision": "declined",
-            "kind": "permission",
-          },
-        ],
-        "labels": [
-          "Allow",
-          "Don’t allow",
-        ],
+        "buttons": true,
         "line": "Can Instrument use “Documents”?",
       }
     `);
@@ -80,121 +44,65 @@ describe("askButtons", () => {
 
   it("asks about a file by its name", () => {
     expect(
-      askButtons([
-        folderAsk({ file: true, target: "/Users/mac-user/notes.txt" }),
-      ])?.line,
+      cardNotice(folderAsk({ file: true, target: "/Users/mac-user/notes.txt" }))
+        ?.line,
     ).toMatchInlineSnapshot(`"Can Instrument change “notes.txt”?"`);
   });
 
-  it("offers a question's choices", () => {
-    expect(askButtons([questionAsk(["PDF", "Word"])])).toMatchInlineSnapshot(`
-      {
-        "answers": [
-          {
-            "answer": {
-              "replies": [
-                {
-                  "picked": [
-                    "PDF",
-                  ],
-                },
-              ],
-            },
-            "askId": "ask-1",
-            "kind": "question",
-          },
-          {
-            "answer": {
-              "replies": [
-                {
-                  "picked": [
-                    "Word",
-                  ],
-                },
-              ],
-            },
-            "askId": "ask-1",
-            "kind": "question",
-          },
-        ],
-        "labels": [
-          "PDF",
-          "Word",
-        ],
-        "line": "Which format?",
-      }
-    `);
+  it.each([
+    ["an app", folderAsk({ kind: "app", target: "Slack" })],
+    ["an administrator command", folderAsk({ kind: "admin" })],
+    [
+      "a page",
+      folderAsk({
+        kind: "page",
+        page: { title: "", url: "https://www.example.com/a" },
+      }),
+    ],
+  ])("tells of %s card without buttons", (_name, ask) => {
+    expect(cardNotice(ask)).toMatchObject({ buttons: false });
   });
 
   it.each([
-    ["no cards", []],
-    ["a card waiting on the system", [folderAsk({ status: "macos-asking" })]],
+    ["waiting on the system", folderAsk({ status: "macos-asking" })],
     [
-      "a card answered already",
-      [
-        folderAsk({
-          answered: { by: "iPhone", decision: "allowed", taken: false },
-        }),
-      ],
+      "answered already",
+      folderAsk({
+        answered: { by: "iPhone", decision: "allowed", taken: false },
+      }),
     ],
-    ["an administrator card", [folderAsk({ kind: "admin" })]],
-    ["a page card", [folderAsk({ kind: "page" })]],
-    ["four choices", [questionAsk(["A", "B", "C", "D"])]],
-    [
-      "several picks",
-      [
-        questionAsk([], {
-          card: [
-            {
-              choices: [{ label: "A" }, { label: "B" }],
-              header: "Days",
-              multiSelect: true,
-              question: "Which days?",
-            },
-          ],
-        }),
-      ],
-    ],
-    ["a question held in its turn", [questionAsk(["A", "B"], { held: true })]],
-    [
-      "a sign-in first",
-      [
-        {
-          ...base,
-          answerable: true,
-          apps: [],
-          kind: "sign-in",
-          messageId: "message-1",
-          partId: "part-1",
-        } as unknown as Ask, // its rows are beside the point
-        folderAsk(),
-      ],
-    ],
-  ])("offers nothing for %s", (_name, asks: Ask[]) => {
-    expect(askButtons(asks)).toBeUndefined();
+    ["another computer must answer", folderAsk({ answerable: false })],
+  ])("tells of nothing for a card %s", (_name, ask) => {
+    expect(cardNotice(ask)).toBeUndefined();
   });
+});
 
-  it("answers the choice at the button's index", () => {
-    const buttons = askButtons([questionAsk(["PDF", "Word", "Pages"])]);
-    expect(buttons?.answers[2]).toEqual({
-      answer: { replies: [{ picked: ["Pages"] }] },
-      askId: "ask-1",
-      kind: "question",
-    });
-    expect(askButtons([folderAsk()])?.answers[1]).toEqual({
-      askId: "ask-1",
-      decision: "declined",
-      kind: "permission",
-    });
-  });
-
-  it("skips a card another computer must answer", () => {
+describe("folderCardToAnswer", () => {
+  it("offers the first card this computer can answer", () => {
     expect(
-      askButtons([
-        folderAsk({ answerable: false, here: false }),
-        folderAsk({ id: "ask-2" }),
-      ])?.answers[0],
-    ).toMatchObject({ askId: "ask-2" });
+      folderCardToAnswer(
+        [folderAsk({ answerable: false }), folderAsk({ id: "ask-2" })],
+        new Set(),
+      ),
+    ).toMatchObject({ id: "ask-2" });
+  });
+
+  it("offers nothing when the first card is not a folder", () => {
+    expect(
+      folderCardToAnswer(
+        [
+          folderAsk({ kind: "app", target: "Slack" }),
+          folderAsk({ id: "ask-2" }),
+        ],
+        new Set(),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("never offers a card twice", () => {
+    expect(
+      folderCardToAnswer([folderAsk()], new Set(["ask-1"])),
+    ).toBeUndefined();
   });
 });
 

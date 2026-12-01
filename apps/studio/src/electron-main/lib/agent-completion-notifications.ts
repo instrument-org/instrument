@@ -13,7 +13,6 @@ import {
   MESSAGE_FENCE,
   parseMessage,
   type Ask,
-  type SessionMessageDataPart,
   type StoreId,
   type ChatId,
   type WorkspaceActorRef,
@@ -22,6 +21,7 @@ import {
   chatReads,
   chatSettles,
   openAsks,
+  siteOf,
   settleIsNews,
   workspaceRouter,
 } from "@instrument-org/workspace/electron";
@@ -47,74 +47,69 @@ type Chat = NonNullable<
 >;
 type Messages = InferRouterOutputs<typeof workspaceRouter>["message"]["list"];
 
-/** What a notification's button answers on a chat's card. */
-export type AskAnswer =
-  | { askId: string; decision: "allowed" | "declined"; kind: "permission" }
-  | {
-      answer: SessionMessageDataPart.QuestionCardAnswer;
-      askId: string;
-      kind: "question";
-    };
-
-/** The most choices a question offers as buttons; past it the card is for the app. */
-const MAX_QUESTION_BUTTONS = 3;
+/** A folder card's buttons, in order, with the answer each gives. */
+const FOLDER_BUTTONS = [
+  { decision: "allowed", label: "Allow" },
+  { decision: "declined", label: "Don’t allow" },
+] as const;
 
 /**
- * The buttons a chat's notification offers for the first card it waits on
- * that this computer can answer, each with the answer it gives, and the line
- * saying what they answer. None for a card a button can't answer: a sign-in
- * or a pick, which happen on screen, a command to run as an administrator,
- * a page, a card waiting on the system, or a question with more than one
- * part, several picks or more choices than fit.
+ * The card a notification says a chat waits on, as the person reads it, and
+ * whether it gets Allow and Don’t allow: only a folder card open for this
+ * computer to answer, the one answer a notification is the place for. None
+ * for a card this computer can't answer or one waiting on the system.
  */
-export function askButtons(
-  asks: readonly Ask[],
-): { answers: AskAnswer[]; labels: string[]; line: string } | undefined {
-  const ask = asks.find((one) =>
-    one.kind === "pick" ? one.here : one.answerable,
-  );
-  switch (ask?.kind) {
-    case "folder":
-    case "app": {
-      if (ask.status !== "open" || ask.answered) {
-        return undefined;
-      }
+export function cardNotice(
+  ask: Ask,
+): { buttons: boolean; line: string } | undefined {
+  if (
+    ask.kind === "question" ||
+    ask.kind === "sign-in" ||
+    ask.kind === "pick" ||
+    !ask.answerable ||
+    ask.status !== "open" ||
+    ask.answered
+  ) {
+    return undefined;
+  }
+  switch (ask.kind) {
+    case "folder": {
       const name = askTargetName(ask.kind, ask.target);
       return {
-        answers: [
-          { askId: ask.id, decision: "allowed", kind: "permission" },
-          { askId: ask.id, decision: "declined", kind: "permission" },
-        ],
-        labels: ["Allow", "Don’t allow"],
+        buttons: true,
         line: ask.file
           ? `Can Instrument change ${name}?`
           : `Can Instrument use ${name}?`,
       };
     }
-    case "question": {
-      const [question, ...more] = ask.card ?? [];
-      if (
-        !question ||
-        more.length > 0 ||
-        ask.held ||
-        question.multiSelect ||
-        question.choices.length > MAX_QUESTION_BUTTONS
-      ) {
-        return undefined;
-      }
+    case "app":
+      return { buttons: false, line: `Can Instrument use ${ask.target}?` };
+    case "admin":
+      return { buttons: false, line: "Run as administrator?" };
+    case "page":
       return {
-        answers: question.choices.map(({ label }) => ({
-          answer: { replies: [{ picked: [label] }] },
-          askId: ask.id,
-          kind: "question",
-        })),
-        labels: question.choices.map(({ label }) => label),
-        line: question.question,
+        buttons: false,
+        line: `Waiting for you on ${siteOf(ask.page?.url) ?? "this page"}`,
       };
-    }
-    default:
-      return undefined;
   }
+}
+
+/**
+ * The folder card a settled chat's notification offers buttons for: the
+ * first card this computer can answer, when it is a folder card none of
+ * the chat's notifications offered them for already.
+ */
+export function folderCardToAnswer(
+  asks: readonly Ask[],
+  offered: ReadonlySet<string>,
+): { id: string; line: string } | undefined {
+  const ask = asks.find((one) =>
+    one.kind === "pick" ? one.here : one.answerable,
+  );
+  const notice = ask && cardNotice(ask);
+  return ask && notice?.buttons && !offered.has(ask.id)
+    ? { id: ask.id, line: notice.line }
+    : undefined;
 }
 
 export function shouldShowAgentCompletionNotification({
@@ -176,11 +171,18 @@ export function startAgentCompletionNotifications({
   workspaceRef: WorkspaceActorRef;
 }) {
   /**
+   * The cards a notification offered or told of, so no card is put to the
+   * person twice: once a task's card has its own notification, the chat's
+   * settling tells of its reply alone.
+   */
+  const offered = new Set<string>();
+
+  /**
    * Tells the person a chat came to rest with what its last turn said. A
    * reply while anything of the chat's still moved never gets here (the line
    * said before a hand-off, a task sent back), and nor does a task's own end:
    * the chat settling is when the reply is news, even with a card waiting on
-   * the user beside it. A card a button can answer gets its buttons.
+   * the user beside it. A folder card it waits on gets Allow and Don’t allow.
    */
   async function showNotification(settle: {
     by?: Parameters<typeof settleIsNews>[0]["by"];
@@ -215,11 +217,11 @@ export function startAgentCompletionNotifications({
         .scope("agentCompletionNotifications")
         .warn("Failed to read agent response for notification", error);
     }
-    const buttons = askButtons(await asksOf(id));
+    const card = folderCardToAnswer(await asksOf(id), offered);
     // A chat's turn that said nothing (a task steered, a note read) is not
-    // a reply, and the user was not waiting on it, unless it left a card
-    // for them to answer.
-    if (body === undefined && buttons === undefined) {
+    // a reply, and the user was not waiting on it, unless it left a folder
+    // card for them to answer.
+    if (body === undefined && card === undefined) {
       return;
     }
     const chat = await chatOf({ context, id });
@@ -231,24 +233,17 @@ export function startAgentCompletionNotifications({
       return;
     }
 
+    if (card) {
+      offered.add(card.id);
+    }
     presentNotification({
       // macOS puts the card's line over the reply; elsewhere it is the body.
-      ...(buttons === undefined
+      ...(card === undefined
         ? { body }
         : process.platform === "darwin" && body !== undefined
-          ? { body, subtitle: buttons.line }
-          : { body: buttons.line }),
-      ...(buttons && {
-        actions: {
-          labels: buttons.labels,
-          onAction: (index) => {
-            const answer = buttons.answers[index];
-            if (answer) {
-              void answerAsk({ answer, context, id });
-            }
-          },
-        },
-      }),
+          ? { body, subtitle: card.line }
+          : { body: card.line }),
+      ...(card && { actions: folderActions({ askId: card.id, context, id }) }),
       chat: { id, overApp: inFront },
       onClick: () => {
         revealChat(id);
@@ -270,38 +265,39 @@ export function startAgentCompletionNotifications({
   }
 
   /**
-   * Answers a card from a notification's button, through the route the
+   * A folder card's buttons, each answering it through the route the
    * card's own button takes, so the chat goes on as if it were clicked.
    */
-  async function answerAsk({
-    answer,
+  function folderActions({
+    askId,
     context,
     id,
   }: {
-    answer: AskAnswer;
+    askId: string;
     context: {
       workspaceConfig: WorkspaceConfig;
       workspaceRef: WorkspaceActorRef;
     };
     id: ChatId;
   }) {
-    try {
-      await (answer.kind === "permission"
-        ? call(
-            workspaceRouter.permissions.answer,
-            { askId: answer.askId, decision: answer.decision, id },
-            { context },
-          )
-        : call(
-            workspaceRouter.chats.answerQuestion,
-            { answer: answer.answer, askId: answer.askId, id },
-            { context },
-          ));
-    } catch (error) {
-      logger
-        .scope("agentCompletionNotifications")
-        .warn("Failed to answer a card from its notification", error);
-    }
+    return {
+      labels: FOLDER_BUTTONS.map(({ label }) => label),
+      onAction: (index: number) => {
+        const button = FOLDER_BUTTONS[index];
+        if (!button) {
+          return;
+        }
+        call(
+          workspaceRouter.permissions.answer,
+          { askId, decision: button.decision, id },
+          { context },
+        ).catch((error: unknown) => {
+          logger
+            .scope("agentCompletionNotifications")
+            .warn("Failed to answer a card from its notification", error);
+        });
+      },
+    };
   }
 
   /** The chat as the inbox lists it, for the title its reply is filed under. */

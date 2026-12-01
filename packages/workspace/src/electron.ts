@@ -307,7 +307,7 @@ export {
 export { type MemoryLevel } from "./machines/page-lifetime";
 export { router as workspaceRouter } from "./rpc";
 export { openAsks } from "./lib/chat/open-asks";
-export { askTargetName } from "./lib/permissions/ask-target";
+export { askTargetName, siteOf } from "./lib/permissions/ask-target";
 export { type Ask } from "./schemas/chat-state";
 export type { WorkspaceRPCContext } from "./rpc/base";
 export { distinct, liveRead, where } from "./rpc/live-read";

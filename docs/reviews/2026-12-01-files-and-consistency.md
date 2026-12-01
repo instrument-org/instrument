@@ -64,7 +64,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### H. An agent's close of a group a window lists leaves that window on an empty group
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [agent-tab-closes.ts:48](/apps/studio/src/electron-main/stores/workspace/agent-tab-closes.ts#L48), [tab-groups.ts:1446](/apps/studio/src/client/components/window/tab-groups.ts#L1446)
 - What: main drops the group, but the window's list keeps it and its upkeep runs only when the address or drafts change, so the window shows an empty row and stays on it. Before `ce109e9ed`, the window's own close dropped the group and moved off it. Seen in the app on 12-01 as an "(empty)" sidebar row.

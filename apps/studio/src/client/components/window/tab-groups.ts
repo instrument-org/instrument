@@ -1283,13 +1283,24 @@ export function asksForDraft(href: string): boolean {
   return screen.kind === "inbox" && screen.draft !== undefined;
 }
 
+/** The groups this window lists with no tabs, as one key, which changes only as one is left with none or leaves the list. */
+const listedWithNoTabsAtom = atom((get) => {
+  const state = get(windowTabsAtom);
+  return (get(windowTabGroupsAtom) ?? [])
+    .filter((group) => tabsIn(state, group).length === 0)
+    .join("\n");
+});
+
 /**
  * Keeps what the window's one app tab stands on a tab group of this
  * window's list. A group the tab came to some other way than through the
  * list (a step back) joins it at the top. A chat's or a draft's address
  * opens it as a group of its own, once per ask. A listed group with no tabs
- * leaves the list, unless it is pinned, which gets a new tab. Everything
- * else sits inside a group too: a screen, a page or an address no screen
+ * leaves the list, unless it is pinned, which gets a new tab: on a new
+ * address, and as soon as a change from anywhere (an agent's close, another
+ * window's move) leaves it with none, the window moving off it when it
+ * stands on it. Everything else sits inside a group too: a screen, a page
+ * or an address no screen
  * answers that the app tab came to on its own (a launch, a script) becomes a
  * tab of the group last up, or of a new group, a link address opens where it
  * lives, and the inbox shows the group last up, or the first, or a new one.
@@ -1312,12 +1323,8 @@ export function useTabGroupUpkeep(href: string, open: readonly TabGroup[]) {
   const lastUp = useRef<string>(undefined);
   const asked = useRef<string>(undefined);
 
-  const keep = useEffectEvent(() => {
-    const screen = matchScreen(href);
-    const isDraftAsked = asksForDraft(href);
-    if (isDraftAsked && !draftsLoaded) {
-      return;
-    }
+  /** The list as upkeep keeps it (`upkeptList`), written when it changes. */
+  const keepList = () => {
     const listed = store.get(windowTabGroupsAtom) ?? [];
     const state = store.get(windowTabsAtom);
     const { kept, opening } = upkeptList(listed, state);
@@ -1327,6 +1334,16 @@ export function useTabGroupUpkeep(href: string, open: readonly TabGroup[]) {
     if (kept.length !== listed.length) {
       store.set(windowTabGroupsAtom, kept);
     }
+    return { kept, state };
+  };
+
+  const keep = useEffectEvent(() => {
+    const screen = matchScreen(href);
+    const isDraftAsked = asksForDraft(href);
+    if (isDraftAsked && !draftsLoaded) {
+      return;
+    }
+    const { kept, state } = keepList();
     // A chat or a draft asked for by its address, once per ask: a chat open
     // in a tab comes up there.
     if (screen.kind === "chat" || isDraftAsked) {
@@ -1401,6 +1418,26 @@ export function useTabGroupUpkeep(href: string, open: readonly TabGroup[]) {
   useEffect(() => {
     keep();
   }, [href, drafts, draftsLoaded]);
+
+  // A listed group left with no tabs by a change that came from anywhere,
+  // main's word of an agent's close above all, which moves no address.
+  const emptied = useAtomValue(listedWithNoTabsAtom);
+  const leaveEmptied = useEffectEvent(() => {
+    const { kept, state } = keepList();
+    const group = groupOfHref(href);
+    if (
+      group !== undefined &&
+      !kept.includes(group) &&
+      tabsIn(state, group).length === 0
+    ) {
+      groups.moveOff(group, open);
+    }
+  });
+  useEffect(() => {
+    if (emptied !== "") {
+      leaveEmptied();
+    }
+  }, [emptied]);
 
   const isDeduped = useRef(false);
   useEffect(() => {

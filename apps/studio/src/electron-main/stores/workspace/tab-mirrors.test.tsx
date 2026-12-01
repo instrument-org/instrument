@@ -1,4 +1,6 @@
+import { NEW_TAB_HREF } from "@/client/atoms/window";
 import { NO_CHAT_TAB } from "@/client/components/window/agent-opens";
+import { groupOfHref } from "@/client/components/window/app-tabs";
 import {
   closedTabsOf,
   MAX_RECENTLY_CLOSED,
@@ -10,6 +12,7 @@ import {
   withSideClosed,
   withTabClosed,
 } from "@/client/components/window/closed-tabs";
+import { listedWith, upkeptList } from "@/client/components/window/tab-groups";
 import {
   joinTabGroups,
   splitTabGroups,
@@ -36,7 +39,7 @@ import {
   WINDOW_KEPT_FILE,
   WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
-import { type TabId, type TabsModel } from "@/shared/tabs";
+import { neighborAt, type TabId, type TabsModel } from "@/shared/tabs";
 import fc from "fast-check";
 import { createStore } from "jotai";
 import fs from "node:fs";
@@ -721,7 +724,11 @@ it.each([
  * Closed Tab across windows is `reopenTab` in `app-window.tsx` over
  * `reopenClosedAppWindow` in `windows/app-window.ts`, followed here, since
  * that module needs the whole app. One queue each way per window, as
- * Electron keeps one page's messages in order.
+ * Electron keeps one page's messages in order. Each window's upkeep of its
+ * list (`useTabGroupUpkeep`) runs where its effects would, on a new address
+ * and on a listed group left with no tabs, over the real `upkeptList`; a
+ * person's group close moves the window off it (`moveOff`), and a person
+ * can show here a group no other window lists (`showHere`).
  *
  * `CLOSED_LIST_SEQUENCES` gives the number of sequences in place of the
  * default, and `CLOSED_LIST_SEQUENCES_SEED` picks other ones. Run long after
@@ -733,12 +740,17 @@ it.each([
 const CLOSED_LIST_RULES = {
   converges:
     "Every open window ends showing the tabs and closed list main keeps",
+  listedAsMain:
+    "Once every message has arrived, each window lists the groups main keeps for it, each with tabs in main",
+  listedHasTabs:
+    "No window lists a group with no tabs once it has heard the change that emptied it",
   newest: "Reopen Closed Tab brings back the newest close over every window",
   noLoss:
     "A close main put on a list stays on the stored list until it is reopened or falls off the end",
   noLossSettled:
     "Once every message has arrived, every close not reopened is on its window's list",
   offAfterReopen: "A close reopened stays off every list",
+  onListed: "A window on a group lists it",
   oneList: "No close is on two lists, or twice on one",
   reopenOnce: "Reopening brings back the tabs the close held, once",
   throws: "Nothing throws",
@@ -786,6 +798,14 @@ const closedListStepArb = fc.oneof(
     arbitrary: fc.record({
       group: fc.nat(3),
       kind: fc.constant("navigate" as const),
+      window: slotArb,
+    }),
+    weight: 1,
+  },
+  {
+    arbitrary: fc.record({
+      group: fc.nat(5),
+      kind: fc.constant("showGroup" as const),
       window: slotArb,
     }),
     weight: 1,
@@ -938,6 +958,11 @@ async function loadPage(slot: Slot, snapshot: unknown) {
     },
     command: (command: TabCommand) => {
       asPage(() => store.set(tabsChangeAtom, command));
+    },
+    /** The address of the window's tab up. */
+    href: () => {
+      const model = store.get(appTabsAtom);
+      return model.tabs.find((tab) => tab.id === model.selectedId)?.pathname;
     },
     listed: () => store.get(windowTabGroupsAtom) ?? [],
     setAppTabs: (change: (current: TabsModel) => TabsModel) => {
@@ -1163,6 +1188,101 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
   /** Windows closed to come back, newest first. */
   const closedOrder: SlotName[] = [];
 
+  /** The window's tab up to an address, as the window's router goes there. */
+  const goTo = (page: Page, pathname: string) => {
+    page.setAppTabs((current) => {
+      const id = current.selectedId ?? current.tabs[0]?.id;
+      return id === undefined
+        ? current
+        : setTabPathname(current, { id, pathname });
+    });
+  };
+  /** A group of the window's own made and come up (`groups.make`). */
+  const makeGroup = (page: Page) => {
+    const group = fresh("group:made-");
+    page.setListed((list) => listedWith(list, group));
+    page.ask(
+      "openInGroup",
+      { group, href: NEW_TAB_HREF, id: fresh("new-"), kind: "screen" },
+      { group, select: true },
+    );
+    goTo(page, groupHref(group));
+  };
+  /**
+   * The window off a group that is going, when it is on it (`moveOff`): to
+   * its neighbor in `order`, the list as it was, among those still listed,
+   * or to a new group.
+   */
+  const moveOff = (page: Page, group: string, order: readonly string[]) => {
+    if (groupOfHref(page.href() ?? "") !== group) {
+      return;
+    }
+    const listed = page.listed();
+    const left = order.filter(
+      (each) => each === group || listed.includes(each),
+    );
+    const at = left.indexOf(group);
+    const next = at === -1 ? left[0] : neighborAt(left, at);
+    if (next === undefined) {
+      makeGroup(page);
+    } else {
+      goTo(page, groupHref(next));
+    }
+  };
+  /** The groups a window lists with no tabs, as one key. */
+  const emptyListed = (page: Page) =>
+    page
+      .listed()
+      .filter((group) => tabsIn(page.shown(), group).length === 0)
+      .join("\n");
+  /** What each window's upkeep last ran on: its address and the groups it listed with no tabs. */
+  const upkeptOn = new Map<SlotName, { empty: string; href?: string }>();
+  /**
+   * A window's upkeep (`useTabGroupUpkeep`), run as its effects run: on a
+   * new address (`keep`), and on a listed group left with no tabs
+   * (`leaveEmptied`). It keeps the list (`upkeptList`), moves the window
+   * off a group it is on that left it, and lists a group it came to.
+   */
+  const upkeep = (slot: Slot) => {
+    const page = slot.open ? slot.page : undefined;
+    for (let runs = 0; page !== undefined && runs < 5; runs += 1) {
+      const href = page.href();
+      const empty = emptyListed(page);
+      const last = upkeptOn.get(slot.name);
+      upkeptOn.set(slot.name, { empty, href });
+      const isArrived = last === undefined || last.href !== href;
+      const isEmptied = empty !== "" && empty !== last?.empty;
+      if (!isArrived && !isEmptied) {
+        return;
+      }
+      const listed = page.listed();
+      const { kept: upkept, opening } = upkeptList(listed, page.shown());
+      for (const { group, href: tabHref } of opening) {
+        page.ask(
+          "openInGroup",
+          { group, href: tabHref, id: fresh("new-"), kind: "screen" },
+          { group, select: true },
+        );
+      }
+      if (upkept.length !== listed.length) {
+        page.setListed(() => upkept);
+      }
+      const group = href === undefined ? undefined : groupOfHref(href);
+      if (group !== undefined && !upkept.includes(group)) {
+        if (tabsIn(page.shown(), group).length === 0) {
+          moveOff(page, group, listed);
+        } else if (isArrived) {
+          page.setListed((list) => listedWith(list, group));
+        }
+      }
+    }
+  };
+  const upkeepAll = () => {
+    for (const slot of slots.values()) {
+      upkeep(slot);
+    }
+  };
+
   // `applyTabAsk` in serve-tab-asks.ts, less the guests.
   const applyAsk = (ask: TabsAsk, asker?: Slot) => {
     const windowId =
@@ -1234,6 +1354,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
       }
       for (const slot of slots.values()) {
         while (toWindow(slot)) {
+          upkeep(slot);
           isMoving = true;
         }
       }
@@ -1247,6 +1368,9 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
     handler(KEPT_STATE_CHANNEL.load)(event);
     slot.inbox = [];
     slot.page = await loadPage(slot, event.returnValue);
+    // Its upkeep runs as it mounts.
+    upkeptOn.delete(slot.name);
+    upkeep(slot);
     const stored = new Set(storedList(slot.name).map((entry) => entry.id));
     const shown = new Set(
       slot.page.appTabs().recentlyClosed.map((entry) => entry.id),
@@ -1392,6 +1516,23 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
         fail("uniqueTabs", `${tabs.join(", ")} twice in ${slot.name}`);
       }
     }
+    for (const slot of openSlots()) {
+      const page = slot.page;
+      if (!page) {
+        continue;
+      }
+      const empty = emptyListed(page);
+      if (empty !== "") {
+        fail(
+          "listedHasTabs",
+          `${slot.name} lists ${empty.replaceAll("\n", ", ")} with no tabs`,
+        );
+      }
+      const up = groupOfHref(page.href() ?? "");
+      if (up !== undefined && !page.listed().includes(up)) {
+        fail("onListed", `${slot.name} is on ${up}, which it does not list`);
+      }
+    }
     const mainTwice = twiceIn(mainGroups().tabs.map((tab) => tab.id));
     if (mainTwice.length > 0) {
       fail("uniqueTabs", `${mainTwice.join(", ")} twice in main's groups`);
@@ -1454,6 +1595,21 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
       );
       if (keptOf(page.shown()) !== mainTabs) {
         fail("converges", `${slot.name} shows other tabs than main keeps`);
+      }
+      const listed = page.listed();
+      const listedInMain = listedBy(slot.name);
+      const inMain = mainGroups();
+      const emptyInMain = listedInMain.filter(
+        (group) => tabsIn(inMain, group).length === 0,
+      );
+      if (
+        JSON.stringify(listed) !== JSON.stringify(listedInMain) ||
+        emptyInMain.length > 0
+      ) {
+        fail(
+          "listedAsMain",
+          `${slot.name} lists [${listed.join(", ")}] and main keeps [${listedInMain.join(", ")}]${emptyInMain.length > 0 ? `, ${emptyInMain.join(", ")} with no tabs in main` : ""}`,
+        );
       }
     }
   };
@@ -1599,8 +1755,10 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
       );
       noteMade(slot, page, id);
     }
+    const order = page.listed();
     page.setListed((list) => list.filter((entry) => entry !== group));
     page.ask("dropGroup", group);
+    moveOff(page, group, order);
     return `${slot.name}: close group ${group} (${id})`;
   };
 
@@ -1683,13 +1841,37 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
           listed.length === 0
             ? "/chats"
             : groupHref(listed[step.group % listed.length] ?? "");
-        page.setAppTabs((current) => {
-          const id = current.selectedId ?? current.tabs[0]?.id;
-          return id === undefined
-            ? current
-            : setTabPathname(current, { id, pathname });
-        });
+        goTo(page, pathname);
         return `${step.window}: goes to ${pathname}, writing its tabs`;
+      }
+      case "showGroup": {
+        // The sidebar's `show` of a group no other window lists, open or
+        // closed to come back (`showHere`).
+        const slot = slotOf(step.window);
+        const page = slot.open ? slot.page : undefined;
+        if (!page) {
+          return undefined;
+        }
+        const listedElsewhere = SLOTS.filter(
+          (name) => name !== step.window,
+        ).flatMap(listedBy);
+        const free = [
+          ...new Set(
+            mainGroups().tabs.flatMap((tab) =>
+              tab.group === undefined ? [] : [tab.group],
+            ),
+          ),
+        ].filter(
+          (group) =>
+            !listedElsewhere.includes(group) && !page.listed().includes(group),
+        );
+        const group = free[step.group % Math.max(free.length, 1)];
+        if (group === undefined) {
+          return undefined;
+        }
+        page.setListed((list) => listedWith(list, group));
+        goTo(page, groupHref(group));
+        return `${step.window}: shows ${group} here`;
       }
       case "reload": {
         const slot = slotOf(step.window);
@@ -1874,6 +2056,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
         );
         label = `${step.kind} threw`;
       }
+      upkeepAll();
       if (label === undefined) {
         continue;
       }
@@ -1997,6 +2180,36 @@ const CLOSED_LIST_REGRESSIONS: {
     steps: [
       { kind: "agentClose", tab: 5 },
       { kind: "openWindow", window: "third" },
+    ],
+  },
+  {
+    // agent: close group group:a (agent-closed-2)
+    // everything on its way arrives
+    //   BROKE "No window lists a group with no tabs once it has heard the
+    //   change that emptied it": first lists group:a with no tabs
+    //
+    // Main dropped the group's tabs, and the window that listed it kept it
+    // as a row with nothing in it, standing on it: its upkeep ran only on a
+    // new address. It now runs too when a listed group is left with no tabs.
+    name: "an agent's close of the group a window is on",
+    steps: [{ group: 0, kind: "agentCloseGroup" }],
+  },
+  {
+    // first: shows group:c here
+    // agent: close group group:a (agent-closed-2)
+    // first: close group group:c (closed-4)
+    // everything on its way arrives
+    //   BROKE "No window lists a group with no tabs once it has heard the
+    //   change that emptied it": first lists group:a with no tabs
+    //
+    // The person's close moved the window onto group:a, which still had
+    // its tabs there, and the agent's drop of it arrived after: the window
+    // stood on an empty group until the next screen it opened landed in it.
+    name: "an agent's group close crossing a person's close of another group",
+    steps: [
+      { group: 0, kind: "showGroup", window: "first" },
+      { group: 0, kind: "agentCloseGroup" },
+      { kind: "close", tab: 3, what: "group", window: "first" },
     ],
   },
 ];

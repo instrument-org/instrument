@@ -229,6 +229,56 @@ describe("a group brought up in an empty one's place", () => {
   });
 });
 
+describe("a group main drops, as an agent's close does", () => {
+  /** The window on GROUP, listing a second group above it. */
+  function windowWithTwoGroups() {
+    const window = windowWithGroup();
+    const { actions, history } = window;
+    act(() => {
+      history.replace(groupHref(GROUP));
+    });
+    let other = "";
+    act(() => {
+      other = actions().make({ href: "/files?path=/a" });
+    });
+    act(() => {
+      actions().show(GROUP);
+    });
+    return { ...window, other };
+  }
+
+  /** Main's word that a group's tabs are gone, which moves no address. */
+  const dropInMain = (
+    { seed, store }: ReturnType<typeof windowWithGroup>,
+    group: string,
+  ) => {
+    const state = store.get(windowTabsAtom);
+    act(() => {
+      seed({
+        ...state,
+        tabs: state.tabs.filter((tab) => tab.group !== group),
+      });
+    });
+  };
+
+  it("leaves the list when the window is on another", () => {
+    const window = windowWithTwoGroups();
+    const { history, other, store } = window;
+    expect(store.get(windowTabGroupsAtom)).toEqual([other, GROUP]);
+    dropInMain(window, other);
+    expect(store.get(windowTabGroupsAtom)).toEqual([GROUP]);
+    expect(history.location.href).toBe(groupHref(GROUP));
+  });
+
+  it("leaves the list and the window moves to the next when it was on it", () => {
+    const window = windowWithTwoGroups();
+    const { history, other, store } = window;
+    dropInMain(window, GROUP);
+    expect(store.get(windowTabGroupsAtom)).toEqual([other]);
+    expect(history.location.href).toBe(groupHref(other));
+  });
+});
+
 describe("the group that comes up as one closes", () => {
   // The window's own list, where a pinned group keeps the place it had.
   const LISTED = ["group:a", "group:pin1", "group:b", "group:pin2", "group:c"];

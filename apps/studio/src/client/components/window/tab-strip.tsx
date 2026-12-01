@@ -1070,12 +1070,13 @@ function Tab({
         <FadeTitle
           className={cn(
             "min-w-0 flex-1",
-            isClosable &&
-              density !== "icon" &&
-              tab.chord === undefined &&
-              (isSelected
-                ? "title-fade-under-close"
-                : "group-hover/pane-tab:title-fade-under-close"),
+            tab.chord !== undefined
+              ? "title-fade-under-close"
+              : isClosable &&
+                  density !== "icon" &&
+                  (isSelected
+                    ? "title-fade-under-close"
+                    : "group-hover/pane-tab:title-fade-under-close"),
             tab.isWorking && "brand-shiny-text",
           )}
         >
@@ -1084,26 +1085,32 @@ function Tab({
         </FadeTitle>
       )}
       {tab.badge && (
-        // Clear of the X where it shows, which stands over the tab's end.
+        // Clear of the X or the keys where they show, which stand over the
+        // tab's end.
         <span
           className={cn(
             "flex shrink-0",
-            isClosable &&
-              !tab.field &&
-              density !== "icon" &&
-              tab.chord === undefined &&
-              (isSelected ? "mr-4.5" : "group-hover/pane-tab:mr-4.5"),
+            density === "full" && tab.chord !== undefined
+              ? "mr-4.5"
+              : isClosable &&
+                  !tab.field &&
+                  density !== "icon" &&
+                  tab.chord === undefined &&
+                  (isSelected ? "mr-4.5" : "group-hover/pane-tab:mr-4.5"),
           )}
         >
           {tab.badge}
         </span>
       )}
       {tab.chord !== undefined && (
-        // At the tab's end, in the close control's place.
+        // Over the tab's end in the close control's place, the title fading
+        // out under it; after the icon where the tab shows only its icon.
         <ChordHint
           className={cn(
-            "shrink-0 bg-transparent px-0",
-            density === "full" ? "-mr-1" : "ml-1",
+            "shrink-0",
+            density === "full"
+              ? "absolute top-1/2 right-1.5 -translate-y-1/2"
+              : "ml-1",
           )}
         >
           {tab.chord}

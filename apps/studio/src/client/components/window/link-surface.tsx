@@ -13,6 +13,7 @@ import { linkMenuRows } from "@/shared/link-menu";
 import { type ReactNode, useContext } from "react";
 import { toast } from "@/client/lib/toast";
 
+import { clickOpensOfTarget, clickPlaceOf } from "./beside-chat";
 import { WindowContext } from "./context";
 import { type OpenAsk } from "./open-ask";
 import { segmentsOf } from "./host-path";
@@ -143,6 +144,27 @@ export function LinkSurface({
     ).destinations;
   };
 
+  /**
+   * The rows of a link in text being edited, Open Link placed as a plain
+   * click in the editor is (`CLICK_PLACES.editor`): in a new tab right after
+   * the editor's, in front, so the editor keeps its tab.
+   */
+  const editingRowsOf = (target: LinkTarget, rows: OpenDestination[]) => {
+    if (target.kind === "none" || target.kind === "stay") {
+      return rows;
+    }
+    const newTab = rows.find((row) => row.id === "openNewTab");
+    const opens = clickOpensOfTarget(
+      target.kind === "file" ? { kind: "path", path: target.path } : target,
+    );
+    if (newTab === undefined || clickPlaceOf("editor", opens) !== "newTab") {
+      return rows;
+    }
+    return rows.map((row) =>
+      row.id === "open" ? { ...row, run: newTab.run } : row,
+    );
+  };
+
   const follow = (target: LinkTarget, gesture: Gesture) => {
     if (target.kind === "none" || target.kind === "stay") {
       return;
@@ -199,7 +221,7 @@ export function LinkSurface({
       if (isEditing) {
         // The editor's menu is the native one, which offers the link's rows
         // and hands the pick back here.
-        setMenuLink(rows);
+        setMenuLink(editingRowsOf(target, rows));
       } else {
         event.preventDefault();
         showOpenMenu(event, rows);

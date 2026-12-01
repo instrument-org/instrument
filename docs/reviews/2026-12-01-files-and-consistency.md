@@ -85,7 +85,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### K. Open Link in the Markdown editor's menu replaces the editor's tab
 
-- Status: open
+- Status: fixed
 - Severity: S3
 - Where: [link-surface.tsx:131](/apps/studio/src/client/components/window/link-surface.tsx#L131)
 - What: the editor's link menu runs the plain open from the file tab, which the click table places "here", so a website or file takes the editor's tab; a plain click on the same link's tooltip opens a new tab, as `ba6480331` intends.

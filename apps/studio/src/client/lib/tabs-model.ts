@@ -1,4 +1,5 @@
 import { type WindowTab } from "@/client/atoms/window";
+import { MAX_RECENTLY_CLOSED } from "@/client/components/window/closed-entry";
 import {
   neighborAt,
   type Tab,
@@ -15,9 +16,6 @@ import {
  * so it is trivially unit-testable and safe to drive a Jotai atom.
  */
 export type { TabsModel };
-
-/** How many closes the closed list keeps: enough that closing tabs one at a time does not push a closed tab group off it. */
-export const MAX_RECENTLY_CLOSED = 100;
 
 export function addTab(
   model: TabsModel,

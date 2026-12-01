@@ -46,7 +46,7 @@ import {
   TAB_GROUPS_KEY,
   WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
-import { closedTabsOf } from "@/client/components/window/tab-model";
+import { closedTabsOf } from "@/client/components/window/closed-entry";
 import { chatOfAddress, tabGroupOfAddress } from "@/shared/tab-identity";
 import { workingTabOf } from "@/shared/working-tab";
 import {

@@ -151,7 +151,6 @@ import { chatListOptions, chromeOfChats } from "./chat-list-query";
 import { type WindowContextValue as Screens } from "./context";
 import {
   chatOfTab,
-  closedTabsOf,
   agentCloseKeeps,
   draftOfTab,
   isBlankNewTab,
@@ -167,6 +166,7 @@ import {
   tabShowing,
   tabsIn,
 } from "./tab-model";
+import { closedTabsOf } from "./closed-entry";
 import { PINNED_GROUP_CLOSE_MS, pinnedGroupCloses } from "./pinned-group-close";
 import {
   bringForwardShowing,

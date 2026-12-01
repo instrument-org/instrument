@@ -3,10 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  closedTabsOf,
-  type WindowTabs,
-} from "@/client/components/window/tab-model";
+import { type WindowTabs } from "@/client/components/window/tab-model";
+import { closedTabsOf } from "@/client/components/window/closed-entry";
 import { groupHref } from "@/client/components/window/window-href";
 import { reopenClosed } from "@/client/lib/tabs-model";
 import { folderHref } from "@/shared/computer-href";

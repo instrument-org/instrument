@@ -9,7 +9,7 @@ import { agentIdOf } from "@/client/components/window/tab-history";
 import {
   closedGroupTabOf,
   closedSideOf,
-} from "@/client/components/window/tab-model";
+} from "@/client/components/window/closed-entry";
 import { joinTabGroups } from "@/client/components/window/tab-members";
 import { type TabOpValue } from "@/client/components/window/tab-ops";
 import { newGroupKey } from "@/client/components/window/window-href";

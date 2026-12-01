@@ -7,15 +7,17 @@ import { type WindowTab } from "@/client/atoms/window";
 import { type TabId, type TabsModel } from "@/shared/tabs";
 
 import {
-  closedGroupTabOf,
-  closedSideOf,
-  closedTabGroupOf,
   type GroupLayout,
   isBlankNewTab,
   restoreGroup,
   sideIndexOf,
   upsAmong,
 } from "./tab-model";
+import {
+  closedGroupTabOf,
+  closedSideOf,
+  closedTabGroupOf,
+} from "./closed-entry";
 import { type TabOpArgs } from "./tab-ops";
 
 /**

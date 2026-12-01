@@ -14,7 +14,6 @@ import {
   addScreen,
   agentCloseKeeps,
   besideOf,
-  closedGroupTabOf,
   closedSidesOf,
   closeSide,
   fileTabWalked,
@@ -61,6 +60,7 @@ import {
   type WindowTabs,
   markSignIn,
 } from "./tab-model";
+import { closedGroupTabOf } from "./closed-entry";
 import { stepOf, stepStackOf } from "./tab-steps";
 
 const CHAT = StoreId.SessionSchema.parse("ses_01JAAAAAAAAAAAAAAAAAAAAAAA");

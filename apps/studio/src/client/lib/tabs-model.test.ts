@@ -1,4 +1,5 @@
 import { type Tab, type TabId, TabIdSchema } from "@/shared/tabs";
+import { MAX_RECENTLY_CLOSED } from "@/client/components/window/closed-entry";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,7 +10,6 @@ import {
   duplicateTab,
   emptyTabsModel,
   insertTab,
-  MAX_RECENTLY_CLOSED,
   removeTab,
   reopenClosed,
   reorderTabs,

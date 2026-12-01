@@ -100,13 +100,13 @@ import { appTabsAtom } from "./app-tabs";
 import { draftTitle } from "./chats";
 import { type ScreenNames } from "./screen-presentation";
 import { closedText } from "./closed-groups";
+import { draftOfTab } from "./tab-model";
 import {
   closedGroupTabOf,
   closedSideOf,
   closedTabGroupOf,
   closedTabsOf,
-  draftOfTab,
-} from "./tab-model";
+} from "./closed-entry";
 import { describedTab, groupLayoutFor, groupReadOf } from "./group-awareness";
 import { groupTitleOf, leadTabOf, rowSidesOf } from "./group-leads";
 import { readFileTabTitles } from "./file-tab-titles";

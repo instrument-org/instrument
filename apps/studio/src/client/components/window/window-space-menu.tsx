@@ -20,7 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 
 import { appTabsAtom } from "./app-tabs";
-import { closedTabsOf } from "./tab-model";
+import { closedTabsOf } from "./closed-entry";
 
 /** One thing on the window's closed list: a tab, or a whole tab group by its first tab. */
 interface ClosedEntry {

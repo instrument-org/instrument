@@ -11,7 +11,8 @@ import { appTabsAtom } from "./app-tabs";
 import { chatListOptions } from "./chat-list-query";
 import { byLastUserMessage, type Chat, type Project } from "./chats";
 import { windowTabGroupsAtom } from "./open-groups";
-import { chatOfTab, closedTabsOf } from "./tab-model";
+import { chatOfTab } from "./tab-model";
+import { closedTabsOf } from "./closed-entry";
 import { chatHref, matchScreen, newGroupKey } from "./window-href";
 import { newScreenId, useWindowTabs, windowTabsAtom } from "./window-tabs";
 

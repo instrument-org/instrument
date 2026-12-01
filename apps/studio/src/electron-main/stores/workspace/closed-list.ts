@@ -1,5 +1,5 @@
-import { MAX_RECENTLY_CLOSED } from "@/client/lib/tabs-model";
-import { type TabsModel, TabsModelSchema } from "@/shared/tabs";
+import { MAX_RECENTLY_CLOSED } from "@/client/components/window/closed-entry";
+import type { TabsModel } from "@/shared/tabs";
 
 /**
  * The closed list, kept by main: each window's entries in its own tabs
@@ -14,6 +14,34 @@ import { type TabsModel, TabsModelSchema } from "@/shared/tabs";
  */
 
 export type ClosedEntry = TabsModel["recentlyClosed"][number];
+
+/**
+ * The closed list in a window's kept tabs, or in a list of entries alone,
+ * read by shape with no schema, so main reads it before its first window:
+ * each entry an object with its id and address, kept whole with whatever
+ * else it has. Undefined for a value that is neither.
+ */
+export function closedListOf(value: unknown): ClosedEntry[] | undefined {
+  const list =
+    typeof value === "object" && value !== null && "recentlyClosed" in value
+      ? value.recentlyClosed
+      : value;
+  return Array.isArray(list) ? list.filter(isClosedEntry) : undefined;
+}
+
+function isClosedEntry(value: unknown): value is ClosedEntry {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    "pathname" in value &&
+    typeof value.pathname === "string" &&
+    (!("closedAt" in value) ||
+      value.closedAt === undefined ||
+      typeof value.closedAt === "number")
+  );
+}
 
 /** Entries main put on an open window's closed list that no write of the window's has had yet, by window. */
 const unheard = new Map<string, Set<string>>();
@@ -49,16 +77,19 @@ export function mergedClosed(
   written: unknown,
 ): { isWindowBehind: boolean; value: unknown } {
   const waiting = unheard.get(windowId);
-  const writtenModel = TabsModelSchema.safeParse(written).data;
-  const kept = TabsModelSchema.safeParse(stored).data?.recentlyClosed;
+  const writtenList =
+    typeof written === "object" && written !== null && !Array.isArray(written)
+      ? closedListOf(written)
+      : undefined;
+  const kept = closedListOf(stored);
   if (
     waiting === undefined ||
-    writtenModel === undefined ||
+    writtenList === undefined ||
     kept === undefined
   ) {
     return { isWindowBehind: false, value: written };
   }
-  for (const entry of writtenModel.recentlyClosed) {
+  for (const entry of writtenList) {
     waiting.delete(entry.id);
   }
   if (waiting.size === 0) {
@@ -68,10 +99,7 @@ export function mergedClosed(
   if (missing.length === 0) {
     return { isWindowBehind: false, value: written };
   }
-  const recentlyClosed = newestFirst([
-    ...missing,
-    ...writtenModel.recentlyClosed,
-  ]);
+  const recentlyClosed = newestFirst([...missing, ...writtenList]);
   // The window's own object, which keeps what a later build added to it.
   const base = typeof written === "object" && written !== null ? written : {};
   return { isWindowBehind: true, value: { ...base, recentlyClosed } };

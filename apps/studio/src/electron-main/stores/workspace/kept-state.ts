@@ -6,7 +6,7 @@ import {
 } from "@/electron-main/windows/app-window-ids";
 import { movedFilesAddress } from "@/shared/computer-href";
 import { chatOfAddress } from "@/shared/tab-identity";
-import { type TabsModel, TabsModelSchema } from "@/shared/tabs";
+import type { TabsModel } from "@/shared/tabs";
 import {
   APP_TABS_KEY,
   isKeptFile,
@@ -29,6 +29,7 @@ import { z } from "zod";
 import { logger } from "../../lib/electron-logger";
 import {
   type ClosedEntry,
+  closedListOf,
   forgetClosedTold,
   mergedClosed,
   newestFirst,
@@ -490,11 +491,16 @@ export function putOnClosedList(
     return;
   }
   const value = getWindowKeptState(windowId, APP_TABS_KEY);
-  const model = TabsModelSchema.safeParse(value).data;
-  if (model === undefined) {
+  const listed = closedListOf(value);
+  if (listed === undefined) {
     return;
   }
-  const { recentlyClosed } = add(model);
+  // Only the closed list is read back; the tabs stay as the window has them.
+  const { recentlyClosed } = add({
+    recentlyClosed: listed,
+    selectedId: null,
+    tabs: [],
+  });
   // The window's own object, which keeps what a later build added to it.
   const base = typeof value === "object" && value !== null ? value : {};
   const contents = openContentsOf(windowId);
@@ -502,7 +508,7 @@ export function putOnClosedList(
     setWindowKeptState(windowId, APP_TABS_KEY, { ...base, recentlyClosed });
     return;
   }
-  const had = new Set(model.recentlyClosed.map((entry) => entry.id));
+  const had = new Set(listed.map((entry) => entry.id));
   noteClosedTold(
     windowId,
     recentlyClosed.flatMap((entry) => (had.has(entry.id) ? [] : [entry.id])),
@@ -515,11 +521,7 @@ export function putOnClosedList(
 
 /** The closes kept for the next window to open (`putOnClosedList`). */
 function closesWaiting(): ClosedEntry[] {
-  return (
-    TabsModelSchema.shape.recentlyClosed.safeParse(
-      getStore().get("layout", CLOSES_WAITING_KEY),
-    ).data ?? []
-  );
+  return closedListOf(getStore().get("layout", CLOSES_WAITING_KEY)) ?? [];
 }
 
 /** Takes the closes no window listed onto the closed list of a window as it opens. */
@@ -529,15 +531,14 @@ function takeClosesWaiting(windowId: string) {
     return;
   }
   const value = getWindowKeptState(windowId, APP_TABS_KEY);
-  const model = TabsModelSchema.safeParse(value).data ?? {
-    recentlyClosed: [],
-    selectedId: null,
-    tabs: [],
-  };
-  const base = typeof value === "object" && value !== null ? value : model;
+  const own = closedListOf(value) ?? [];
+  const base =
+    typeof value === "object" && value !== null
+      ? value
+      : { selectedId: null, tabs: [] };
   setWindowKeptState(windowId, APP_TABS_KEY, {
     ...base,
-    recentlyClosed: newestFirst([...waiting, ...model.recentlyClosed]),
+    recentlyClosed: newestFirst([...waiting, ...own]),
   });
   setKeptState("layout", CLOSES_WAITING_KEY, undefined);
 }

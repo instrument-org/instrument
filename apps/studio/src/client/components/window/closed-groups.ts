@@ -2,14 +2,8 @@ import { type WindowTab } from "@/client/atoms/window";
 import { type TabId, type TabsModel } from "@/shared/tabs";
 import { type ChatId } from "@instrument-org/workspace/client";
 
-import {
-  chatOfTab,
-  closedSideOf,
-  closedSidesOf,
-  closedTabGroupOf,
-  isFreshTab,
-  isHomeTab,
-} from "./tab-model";
+import { chatOfTab, closedSidesOf, isFreshTab, isHomeTab } from "./tab-model";
+import { closedSideOf, closedTabGroupOf } from "./closed-entry";
 import { matchScreen, type Screen } from "./window-href";
 
 /** The screens a group of nothing else is not listed for, as each is one press away. */

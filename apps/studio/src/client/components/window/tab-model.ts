@@ -8,6 +8,11 @@ import { type ChatId } from "@instrument-org/workspace/client";
 import { omit } from "radashi";
 import { ownerOfHostGroup } from "@/shared/kept-state";
 
+import {
+  closedGroupTabOf,
+  closedSideOf,
+  closedTabGroupOf,
+} from "./closed-entry";
 import { computerTabOf } from "./file-tabs";
 import { agentIdOf, historyOf, stepTabVisit, visitInTab } from "./tab-history";
 import {
@@ -869,31 +874,6 @@ export function agentCloseKeeps(
   );
 }
 
-/**
- * The tab group's tab a closed entry of the window holds (`closeGroupTab`),
- * in a group; none for a closed tab of the window's own.
- */
-export function closedGroupTabOf({
-  groupTab,
-}: {
-  groupTab?: unknown;
-}): (WindowTab & { group: string }) | undefined {
-  return isGroupTabRecord(groupTab) ? groupTab : undefined;
-}
-
-/** The tabs of a whole group a closed entry holds (`closeTabGroup`); none for any other entry. */
-export function closedTabGroupOf({
-  groupTabs,
-}: {
-  groupTabs?: unknown;
-}): (WindowTab & { group: string })[] | undefined {
-  return Array.isArray(groupTabs) &&
-    groupTabs.length > 0 &&
-    groupTabs.every(isGroupTabRecord)
-    ? groupTabs
-    : undefined;
-}
-
 /** Whether a tab is the one an id names: its own, the one agents name it by, or one it had before it was reopened. */
 export function isTabNamed(tab: WindowTab, id: string): boolean {
   return (
@@ -914,47 +894,6 @@ export function reopenedTab<T extends WindowTab>(tab: T, id: string): T {
     id,
     reopenedFrom: [...(tab.reopenedFrom ?? []), tab.id],
   };
-}
-
-/** Every tab a closed entry brings back: a group's, a side's, or the lone tab; none for an entry holding no group's tabs. */
-export function closedTabsOf(entry: {
-  groupTab?: unknown;
-  groupTabs?: unknown;
-}): (WindowTab & { group: string })[] {
-  const tab = closedGroupTabOf(entry);
-  return closedTabGroupOf(entry) ?? (tab ? [tab] : []);
-}
-
-/**
- * One side of a group a closed entry holds (`closeGroupSide`): its group,
- * which side it was, its tabs, the place among them of the one it had up,
- * and whether it had the keyboard; none for any other entry.
- */
-export function closedSideOf(entry: {
-  focused?: boolean;
-  groupTabs?: unknown;
-  index?: number;
-  side?: 0 | 1;
-}):
-  | undefined
-  | {
-      focused: boolean;
-      group: string;
-      side: 0 | 1;
-      tabs: WindowTab[];
-      up: number;
-    } {
-  const tabs = closedTabGroupOf(entry);
-  const [first] = tabs ?? [];
-  return entry.side === undefined || !tabs || !first
-    ? undefined
-    : {
-        focused: entry.focused ?? true,
-        group: first.group,
-        side: entry.side,
-        tabs,
-        up: entry.index ?? 0,
-      };
 }
 
 /**
@@ -1011,22 +950,6 @@ export function upsAmong(
     : beside === undefined
       ? { active }
       : { active, beside };
-}
-
-/** Whether a kept value is a tab of a group, as `closeGroupTab` alone writes one. */
-function isGroupTabRecord(
-  value: unknown,
-): value is WindowTab & { group: string } {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "id" in value &&
-    typeof value.id === "string" &&
-    "group" in value &&
-    typeof value.group === "string" &&
-    "kind" in value &&
-    (value.kind === "page" || value.kind === "screen")
-  );
 }
 
 /**

@@ -241,28 +241,19 @@ export const MarkdownTable = ({
   };
 
   /**
-   * Where the toolbar goes: beside the table where the transcript has room for
-   * it, and above the header where it does not.
-   *
-   * Beside is the better of the two and the reason the room is checked at all:
-   * a control that belongs to the whole table reads best on the table's own top
-   * corner. Above the header is for the table that has taken the whole pane,
-   * where the only alternative is standing on a column name.
+   * Where the toolbar goes: inside the table's top right, ending where the
+   * visible part of the table ends and standing just above the header, as a
+   * code block's and a diagram's controls stand inside their top right.
    */
-  const measureToolbar = (toolbar: HTMLElement, frame: HTMLElement) => {
-    const { edge, room } = trailing(frame);
-    return {
-      left: `${edge}px`,
-      outside: room >= toolbar.offsetWidth + CONTROL_GAP,
-      top: `${offsetTop(element()) ?? 0}px`,
-    };
-  };
+  const measureToolbar = (frame: HTMLElement) => ({
+    left: `${trailing(frame).edge}px`,
+    top: `${offsetTop(element()) ?? 0}px`,
+  });
 
   const placeToolbar = (
     toolbar: HTMLElement,
-    { left, outside, top }: ReturnType<typeof measureToolbar>,
+    { left, top }: ReturnType<typeof measureToolbar>,
   ) => {
-    setFlag(toolbar, "data-outside", outside);
     setStyle(toolbar, "top", top);
     setStyle(toolbar, "left", left);
   };
@@ -273,8 +264,7 @@ export const MarkdownTable = ({
    *
    * The button inside is what is measured, not the chip: the chip carries the
    * gap as padding when it stands outside, so measuring it would widen the
-   * check by the very gap being checked for. The toolbar's own gap is a margin
-   * instead, which is why it can be measured as it is.
+   * check by the very gap being checked for.
    */
   const placeRowCopy = (chip: HTMLElement, frame: HTMLElement) => {
     const { edge, room } = trailing(frame);
@@ -300,10 +290,9 @@ export const MarkdownTable = ({
     const scrolledFromStart = frame.scrollLeft > 1;
     const moreToCome = behind > 1;
 
-    // Both placements hang off the table's top edge at the trailing end of what
-    // is visible, and which one it takes is CSS's from there.
+    // Hung off the table's top edge at the trailing end of what is visible.
     const toolbar = toolbarRef.current;
-    const placement = toolbar ? measureToolbar(toolbar, frame) : undefined;
+    const placement = toolbar ? measureToolbar(frame) : undefined;
 
     return () => {
       setFlag(frame, "data-scroll-start", scrolledFromStart);
@@ -476,6 +465,27 @@ export const MarkdownTable = ({
         data-menu-open={menuOpen}
         ref={toolbarRef}
       >
+        {expandable && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                aria-label="Open table"
+                className="markdown-table-control"
+                onClick={() => {
+                  setLookAt({
+                    content: { id: lookId, title: "Table" },
+                    kind: "content",
+                  });
+                }}
+                type="button"
+              >
+                <ArrowsOutSimpleIcon size={12} />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>Open table</TooltipContent>
+          </Tooltip>
+        )}
+
         <DropdownMenu onOpenChange={setMenuOpen} open={menuOpen}>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -508,27 +518,6 @@ export const MarkdownTable = ({
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-
-        {expandable && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                aria-label="Open table"
-                className="markdown-table-control"
-                onClick={() => {
-                  setLookAt({
-                    content: { id: lookId, title: "Table" },
-                    kind: "content",
-                  });
-                }}
-                type="button"
-              >
-                <ArrowsOutSimpleIcon size={12} />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>Open table</TooltipContent>
-          </Tooltip>
-        )}
       </div>
 
       {/* The same three formats the whole table offers, since a row is worth

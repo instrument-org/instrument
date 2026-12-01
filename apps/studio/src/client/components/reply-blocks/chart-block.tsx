@@ -1,6 +1,7 @@
-import { useTimedFlag } from "@/client/hooks/use-timed-flag";
 import { cn } from "@/client/lib/utils";
 
+import { blockToolbarButtonClassName } from "../code-block";
+import { CopyButton } from "../copy-button";
 import { useStreamBlockFade } from "../markdown-chat-context";
 import { readBlockHeader } from "./parse-body";
 import {
@@ -48,7 +49,7 @@ export function ChartBlock({
     <>
       {table.before && markdown.block(table.before)}
       <figure
-        className="not-prose @container my-[1.5em] first:mt-0 last:mb-0"
+        className="group/block-toolbar not-prose @container relative my-[1.5em] first:mt-0 last:mb-0"
         data-slot="chart"
         data-stream-block={streamBlockFade}
       >
@@ -577,23 +578,27 @@ function Lines({ at, chart }: { at: (value: number) => number; chart: Chart }) {
   );
 }
 
+/**
+ * The chart's table as tab-separated rows, from a control at the top right
+ * like a code block's and a diagram's. Revealed on focus as well as hover, so
+ * tabbing through never lands on an invisible control.
+ */
 function CopyData({ rows }: { rows: string[][] }) {
-  const { active: copied, trigger } = useTimedFlag();
   return (
-    <div className="mt-2.5 text-xs text-muted-foreground">
-      <button
-        className="rounded-sm hover:text-foreground disabled:pointer-events-none"
+    <div className="absolute top-0 right-0 z-10 flex items-center gap-1 opacity-0 group-hover/block-toolbar:opacity-100 focus-within:opacity-100">
+      <CopyButton
+        className={blockToolbarButtonClassName}
         disabled={rows.length === 0}
-        onClick={() => {
+        iconSize={12}
+        onCopy={async () => {
           const tsv = rows
             .map((row) => row.map((cell) => plainTextOf(cell)).join("\t"))
             .join("\n");
-          void navigator.clipboard.writeText(tsv).then(trigger);
+          await navigator.clipboard.writeText(tsv);
         }}
+        tooltip="Copy data"
         type="button"
-      >
-        {copied ? "Copied" : "Copy data"}
-      </button>
+      />
     </div>
   );
 }

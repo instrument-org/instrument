@@ -2192,15 +2192,15 @@ code:has(> [data-stream-word]) {
   opacity: 1;
 }
 
-/* Copy and expand, hung off the table's top corner at the trailing end. Where
-   the transcript has room beside the table they stand in it, level with the top
-   of the header row; where it has none they lift above the header instead,
-   into the block's own top margin, rather than stand on the one row whose text
-   a reader needs to keep the columns straight. Outside the scroller, because
-   the frame clips vertically to keep a stray scrollbar off it.
+/* Open and Copy, at the table's top right inside the block, as a code block's
+   and a diagram's controls stand: ending at the trailing edge of what the frame
+   shows, and lifted above the header into the block's own top margin rather
+   than standing on the one row whose text a reader needs to keep the columns
+   straight. Outside the scroller, because the frame clips vertically to keep a
+   stray scrollbar off it.
 
-   Lifted by their own height, so only the width has to be measured. The air
-   under them is padding, which keeps it inside the toolbar's box and off the
+   Drawn back by their own width and lifted by their own height, so nothing
+   about them is measured. The air under them is padding, which keeps it inside the toolbar's box and off the
    header below. */
 .markdown-table-toolbar {
   position: absolute;
@@ -2211,16 +2211,6 @@ code:has(> [data-stream-word]) {
   transform: translate(-100%, -100%);
   opacity: 0;
   transition: opacity 100ms;
-}
-
-/* Beside the table: past its trailing edge by `CONTROL_GAP`, which is margin
-   here rather than padding so it is not counted by the room check that put it
-   there. Two pixels up, which is where a control reads as sitting on the
-   table's corner rather than inside it. */
-.markdown-table-toolbar[data-outside] {
-  margin-inline-start: 8px;
-  padding-bottom: 0;
-  transform: translateY(-2px);
 }
 
 /* Focus as well as hover, so tabbing through never lands on an invisible

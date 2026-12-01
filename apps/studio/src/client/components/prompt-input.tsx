@@ -1341,21 +1341,29 @@ export const PromptInput = ({
                     </Tooltip>
                   )}
                   {!dictating && (!onStop || canSubmit || isLoading) && (
-                    <Button
-                      aria-label={onGo ? "Go" : "Send"}
-                      className="size-8 shrink-0 rounded-full p-0 disabled:opacity-100"
-                      disabled={!canSubmit && !onGo}
-                      onClick={onGo ?? send}
-                      variant="brand"
-                    >
-                      {isLoading ? (
-                        <Spinner className="size-5" delay={0} />
-                      ) : onGo ? (
-                        <ArrowRightIcon className="size-5" />
-                      ) : (
-                        <ArrowUpIcon className="size-5" />
-                      )}
-                    </Button>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          aria-label={onGo ? "Go" : "Send"}
+                          className="size-8 shrink-0 rounded-full p-0 disabled:opacity-100"
+                          disabled={!canSubmit && !onGo}
+                          onClick={onGo ?? send}
+                          variant="brand"
+                        >
+                          {isLoading ? (
+                            <Spinner className="size-5" delay={0} />
+                          ) : onGo ? (
+                            <ArrowRightIcon className="size-5" />
+                          ) : (
+                            <ArrowUpIcon className="size-5" />
+                          )}
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent className="flex items-center gap-2">
+                        {onGo ? "Go" : "Send"}
+                        <ShortcutKeys accelerator="Enter" />
+                      </TooltipContent>
+                    </Tooltip>
                   )}
                 </div>
               </div>

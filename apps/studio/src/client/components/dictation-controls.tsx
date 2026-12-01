@@ -80,25 +80,32 @@ function DictationButton({
   }
 
   return (
-    <Button
-      aria-label={
-        phase.kind === "starting" ? "Starting the microphone" : "Dictate"
-      }
-      className={cn(
-        box,
-        "shrink-0 rounded-full p-0 text-muted-foreground",
-        className,
-      )}
-      disabled={disabled || phase.kind === "starting"}
-      onClick={dictation.start}
-      variant="ghost"
-    >
-      {phase.kind === "starting" ? (
-        <Spinner className={icon} delay={0} />
-      ) : (
-        <MicrophoneIcon className={icon} />
-      )}
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          aria-label={
+            phase.kind === "starting" ? "Starting the microphone" : "Dictate"
+          }
+          className={cn(
+            box,
+            "shrink-0 rounded-full p-0 text-muted-foreground",
+            className,
+          )}
+          disabled={disabled || phase.kind === "starting"}
+          onClick={dictation.start}
+          variant="ghost"
+        >
+          {phase.kind === "starting" ? (
+            <Spinner className={icon} delay={0} />
+          ) : (
+            <MicrophoneIcon className={icon} />
+          )}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        <p>Dictate</p>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 

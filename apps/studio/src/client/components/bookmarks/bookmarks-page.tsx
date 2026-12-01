@@ -50,6 +50,7 @@ import {
   FolderEditor,
 } from "@/client/components/window/bookmark-editor";
 import { RenameFolderDialog } from "@/client/components/window/bookmark-folders";
+import { MoveToItems } from "@/client/components/window/bookmark-menu";
 import {
   pressBookmark,
   pressRows,
@@ -291,13 +292,36 @@ export function BookmarksPage({
     const targets = actingOn(row);
     const isOne = targets.length === 1;
     const pages = targets.filter((each) => each.kind === "bookmark");
-    const opens =
-      isOne && row.kind === "bookmark"
-        ? placesOf((options) => {
-            openAddress(row.bookmark.url, options);
-          }).filter((place) => place.id !== "openNewGroup")
-        : [];
+    // One bookmark has the bar's menu (`BookmarkContextMenu`): opening it,
+    // then Edit…, Copy Link and Move To, with the page's clipboard after.
+    const one = isOne && row.kind === "bookmark" ? row.bookmark : undefined;
     return [
+      ...(one
+        ? [
+            {
+              label: "Open",
+              run: () => {
+                openAddress(one.url);
+              },
+            },
+            ...placesOf((options) => {
+              openAddress(one.url, options);
+            }).map((place) => ({ label: place.label, run: place.run })),
+          ]
+        : isOne && row.kind === "folder"
+          ? openAllItems(row.folder.id)
+          : [
+              {
+                label:
+                  pages.length === targets.length && targets.length > 1
+                    ? `Open All (${targets.length.toString()}) in New Tabs`
+                    : "Open All in New Tabs",
+                run: () => {
+                  openInNewTabs(targets);
+                },
+              },
+            ]),
+      "separator",
       ...(isOne
         ? [
             {
@@ -306,6 +330,17 @@ export function BookmarksPage({
                 edit(row);
               },
             },
+          ]
+        : []),
+      ...(one
+        ? [
+            {
+              label: "Copy Link",
+              run: () => {
+                void navigator.clipboard.writeText(one.url);
+              },
+            },
+            { moveTo: one },
           ]
         : []),
       ...(isOne &&
@@ -321,14 +356,7 @@ export function BookmarksPage({
             },
           ]
         : []),
-      {
-        destructive: true,
-        label: "Delete",
-        run: () => {
-          remove(targets);
-        },
-      },
-      "separator",
+      ...(isOne ? ["separator" as const] : []),
       {
         label: "Cut",
         run: () => {
@@ -353,21 +381,13 @@ export function BookmarksPage({
           ]
         : []),
       "separator",
-      ...(opens.length > 0
-        ? opens.map((place) => ({ label: place.label, run: place.run }))
-        : isOne && row.kind === "folder"
-          ? openAllItems(row.folder.id)
-          : [
-              {
-                label:
-                  pages.length === targets.length && targets.length > 1
-                    ? `Open All (${targets.length.toString()}) in New Tabs`
-                    : "Open All in New Tabs",
-                run: () => {
-                  openInNewTabs(targets);
-                },
-              },
-            ]),
+      {
+        destructive: true,
+        label: "Delete",
+        run: () => {
+          remove(targets);
+        },
+      },
     ];
   };
 
@@ -907,9 +927,10 @@ function OutlineRowView({
   );
 }
 
-/** One line of a row's menu, or a rule between groups of them. */
+/** One line of a row's menu, a bookmark's Move To, or a rule between groups of them. */
 type RowMenuItem =
   | "separator"
+  | { moveTo: Bookmark }
   | {
       destructive?: boolean;
       disabled?: boolean;
@@ -919,15 +940,22 @@ type RowMenuItem =
 
 /** A row's menu, written once for its ⋮ and its right click. */
 function RowMenu({
-  components: { Item, Separator },
+  components,
   items,
 }: {
   components: MenuComponents;
   items: RowMenuItem[];
 }) {
+  const { Item, Separator } = components;
   return items.map((item, index) =>
     item === "separator" ? (
       <Separator key={`rule-${index.toString()}`} />
+    ) : "moveTo" in item ? (
+      <MoveToItems
+        bookmark={item.moveTo}
+        components={components}
+        key="moveTo"
+      />
     ) : (
       <Item
         disabled={item.disabled}

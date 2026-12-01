@@ -4,12 +4,12 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
-import { contextMenuComponents } from "@/client/components/ui/menu-components";
+import {
+  contextMenuComponents,
+  type MenuComponents,
+} from "@/client/components/ui/menu-components";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { type OpenOptions } from "@/client/components/window/context";
 import { SCREENS } from "@/shared/instrument-screens";
@@ -170,7 +170,7 @@ export function BookmarkContextMenu({
             <CopyIcon className="size-4" />
             <span>Copy Link</span>
           </ContextMenuItem>
-          <MoveToItems bookmark={bookmark} />
+          <MoveToItems bookmark={bookmark} components={contextMenuComponents} />
           <ContextMenuSeparator />
           <ContextMenuItem
             onClick={() => {
@@ -218,20 +218,26 @@ export function ManageBookmarksItem() {
  * from its menu: the way to do it without dragging. Every place but the
  * one it is in (`bookmarkPlaces`).
  */
-function MoveToItems({ bookmark }: { bookmark: Bookmark }) {
+export function MoveToItems({
+  bookmark,
+  components: { Item, Sub, SubContent, SubTrigger },
+}: {
+  bookmark: Bookmark;
+  components: MenuComponents;
+}) {
   const state = useAtomValue(bookmarksStateAtom);
   const folders = useBookmarkFolders();
   const filedIn = keyOfPlace(placeOf(state, bookmark));
   const others = bookmarkPlaces(state).filter((place) => place.key !== filedIn);
   return (
-    <ContextMenuSub>
-      <ContextMenuSubTrigger>
+    <Sub>
+      <SubTrigger>
         <FolderSimpleIcon className="size-4" />
         <span>Move To</span>
-      </ContextMenuSubTrigger>
-      <ContextMenuSubContent className="max-w-72 min-w-44">
+      </SubTrigger>
+      <SubContent className="max-w-72 min-w-44">
         {others.map((place) => (
-          <ContextMenuItem
+          <Item
             key={place.key ?? "bar"}
             onClick={() => {
               folders.moveTo(bookmark, place.key);
@@ -244,10 +250,10 @@ function MoveToItems({ bookmark }: { bookmark: Bookmark }) {
               <FolderSimpleIcon className="size-4" />
             )}
             <span className="min-w-0 truncate">{place.title}</span>
-          </ContextMenuItem>
+          </Item>
         ))}
-      </ContextMenuSubContent>
-    </ContextMenuSub>
+      </SubContent>
+    </Sub>
   );
 }
 

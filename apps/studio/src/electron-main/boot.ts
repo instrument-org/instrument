@@ -67,12 +67,19 @@ if (gotTheLock) {
  *
  * Not in development, where the bundle changes with every edit and userData
  * is not yet the dev folder. Not under an AppImage either, which mounts the
- * app at a new path every launch while Node keys its entries by path. Set in
- * code rather than through `NODE_COMPILE_CACHE`, which every command the
- * agent runs with this binary as `node` would inherit.
+ * app at a new path every launch while Node keys its entries by path. Not on
+ * Windows, where Node writes one file per module on the main thread and the
+ * first flush after an update took from 0.9 s to over two minutes, with the
+ * window unresponsive throughout. Set in code rather than through
+ * `NODE_COMPILE_CACHE`, which every command the agent runs with this binary
+ * as `node` would inherit.
  */
 function enableCompileCache() {
-  if (import.meta.env.DEV || process.env.APPIMAGE) {
+  if (
+    import.meta.env.DEV ||
+    process.env.APPIMAGE ||
+    process.platform === "win32"
+  ) {
     return;
   }
   try {

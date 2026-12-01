@@ -105,6 +105,7 @@ import { warnIfRunningX64BuildUnderARM64Translation } from "./lib/arm64-translat
 import { logBootMark, timeBootStep, timeBootStepSync } from "./lib/boot-timing";
 import {
   compileCacheFolder,
+  removeCompileCache,
   removeOtherBuildsCompileCache,
 } from "./lib/compile-cache";
 import { mainEnteredAt, readyAt } from "./lib/launch-clock";
@@ -514,7 +515,7 @@ async function bootstrapPrimaryInstance() {
   // Not sooner: the first write after an update takes a couple hundred
   // milliseconds of this thread, which the window's own files are served from.
   // Another build's entries are never read again, so they go once this
-  // build's are down.
+  // build's are down. Windows keeps no cache, so whatever is there goes.
   setTimeout(() => {
     void timeBootStep("flushCompileCache", () => module.flushCompileCache());
     if (module.getCompileCacheDir()) {
@@ -523,6 +524,12 @@ async function bootstrapPrimaryInstance() {
       ).catch((error: unknown) => {
         console.error("Could not remove other builds' compile cache", error);
       });
+    } else if (process.platform === "win32") {
+      void removeCompileCache(app.getPath("userData")).catch(
+        (error: unknown) => {
+          console.error("Could not remove the compile cache", error);
+        },
+      );
     }
   }, 5000);
 

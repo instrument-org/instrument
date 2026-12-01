@@ -12,6 +12,14 @@ export function compileCacheFolder(userData: string, version: string) {
   return path.join(userData, "Compile Cache", version);
 }
 
+/** Removes every build's compiled code, for a launch that keeps none. */
+export async function removeCompileCache(userData: string) {
+  await rm(path.join(userData, "Compile Cache"), {
+    force: true,
+    recursive: true,
+  });
+}
+
 /** Removes every other build's compiled code from beside `folder`. */
 export async function removeOtherBuildsCompileCache(folder: string) {
   const root = path.dirname(folder);

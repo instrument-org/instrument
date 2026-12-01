@@ -1291,10 +1291,11 @@ const markWebSignedIn = base
  * sign-in, key, or go-ahead, or connected outright when it wants none.
  * `signsIn` when it waits on a sign-in, which the press that set it up
  * starts. Answers `agent` when the directory cannot finish it alone, for the
- * caller to ask the agent instead.
+ * caller to ask the agent instead. `onSite`, from a press on the service's
+ * own page, sets a service that signs in directly up on its site.
  */
 const setUp = base
-  .input(z.object({ slug: z.string() }))
+  .input(z.object({ onSite: z.boolean().optional(), slug: z.string() }))
   .output(
     z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("agent") }),
@@ -1306,7 +1307,11 @@ const setUp = base
     ]),
   )
   .handler(async ({ input, signal }) => {
-    const result = await setUpFromDirectory({ signal, slug: input.slug });
+    const result = await setUpFromDirectory({
+      onSite: input.onSite,
+      signal,
+      slug: input.slug,
+    });
     if (result.kind === "agent") {
       return result;
     }

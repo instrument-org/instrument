@@ -14,7 +14,7 @@ import {
 } from "./store";
 import { runAppTest } from "./test-app";
 import { bundledMacAppHere } from "./mac-app";
-import { catalogWayIn, parseAuth } from "./way-in";
+import { catalogSignInKind, catalogWayIn, parseAuth } from "./way-in";
 
 const OPEN_TEST_TIMEOUT_MS = 30_000;
 
@@ -34,11 +34,17 @@ const OPEN_TEST_TIMEOUT_MS = 30_000;
  * that can't run it, as for a way in the directory cannot finish alone (an
  * API whose guide still has to be written), the answer is `agent`, which the
  * caller hands to the agent.
+ *
+ * With `onSite`, a service that signs in directly is set up on its site
+ * instead, as one whose only way in is its site: the person is on it, and
+ * the app's page offers the direct sign-in afterwards as an update.
  */
 export async function setUpFromDirectory({
+  onSite = false,
   signal,
   slug: entrySlug,
 }: {
+  onSite?: boolean;
   signal?: AbortSignal;
   slug: string;
 }): Promise<{ kind: "agent" } | { kind: "set-up"; slug: AppSlug }> {
@@ -48,7 +54,14 @@ export async function setUpFromDirectory({
   if (entry === undefined) {
     return { kind: "agent" };
   }
-  const way = catalogWayIn(entry);
+  const directWay = catalogWayIn(entry);
+  const way =
+    onSite && catalogSignInKind(directWay) === "sign-in"
+      ? {
+          kind: "web" as const,
+          url: entry.home ?? `https://${entry.domain}`,
+        }
+      : directWay;
   const macApp =
     way.kind === "mac-app" && entry.family === "apple"
       ? bundledMacAppHere(way.bundleId)

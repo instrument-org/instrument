@@ -70,11 +70,8 @@ const COSTCO = {
   slug: "costco",
 };
 
-function banner(url: string, onOpen = vi.fn<(url: string) => void>()) {
-  renderWithProviders(
-    <ConnectBanner onOpen={onOpen} tabId="tab-1" url={url} />,
-  );
-  return onOpen;
+function banner(url: string) {
+  renderWithProviders(<ConnectBanner tabId="tab-1" url={url} />);
 }
 
 describe("ConnectBanner", () => {
@@ -130,7 +127,7 @@ describe("ConnectBanner", () => {
         },
       ],
     });
-    const onOpen = banner("https://www.costco.com/");
+    banner("https://www.costco.com/");
     fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
     await waitFor(() => {
       expect(mocks.markWebSignedIn).toHaveBeenCalledWith(
@@ -139,10 +136,60 @@ describe("ConnectBanner", () => {
       );
     });
     expect(mocks.setUp).toHaveBeenCalledWith(
-      { slug: "costco" },
+      { onSite: true, slug: "costco" },
       expect.anything(),
     );
     expect(mocks.startOAuth).not.toHaveBeenCalled();
-    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("connects a service with its own sign-in on its site too", async () => {
+    mocks.connectBannerAt.mockResolvedValue({
+      host: "app.intercom.com",
+      name: "Intercom",
+      signInKind: "sign-in",
+      site: "https://intercom.com",
+      slug: "intercom",
+    });
+    mocks.setUp.mockResolvedValue({
+      kind: "set-up",
+      signsIn: true,
+      slug: "intercom",
+    });
+    banner("https://app.intercom.com/a/inbox");
+    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    await waitFor(() => {
+      expect(mocks.markWebSignedIn).toHaveBeenCalledWith(
+        { slug: "intercom" },
+        expect.anything(),
+      );
+    });
+    expect(mocks.setUp).toHaveBeenCalledWith(
+      { onSite: true, slug: "intercom" },
+      expect.anything(),
+    );
+    expect(mocks.startOAuth).not.toHaveBeenCalled();
+  });
+
+  it("sets up a server open to all as it is, with nothing to sign in to", async () => {
+    mocks.connectBannerAt.mockResolvedValue({
+      host: "www.weather.example",
+      name: "Weather",
+      site: "https://weather.example",
+      slug: "weather",
+    });
+    mocks.setUp.mockResolvedValue({
+      kind: "set-up",
+      signsIn: false,
+      slug: "weather",
+    });
+    banner("https://www.weather.example/");
+    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    await waitFor(() => {
+      expect(mocks.setUp).toHaveBeenCalledWith(
+        { onSite: false, slug: "weather" },
+        expect.anything(),
+      );
+    });
+    expect(mocks.markWebSignedIn).not.toHaveBeenCalled();
   });
 });

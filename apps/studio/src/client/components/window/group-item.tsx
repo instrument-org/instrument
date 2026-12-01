@@ -500,7 +500,7 @@ export function GroupItem({
             {sidePanel}
             <SiteSignInBar tabId={up.id} />
             <PlanSignInBar tabId={up.id} />
-            <ConnectBanner onOpen={openHere} tabId={up.id} url={up.url} />
+            <ConnectBanner tabId={up.id} url={up.url} />
             {!before && <PageWaitBanner askingChat={chatId} tab={up} />}
           </>
         }

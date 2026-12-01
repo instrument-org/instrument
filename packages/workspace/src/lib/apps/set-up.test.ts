@@ -17,6 +17,8 @@ import { setUpFromDirectory } from "./set-up";
 import { recordConnection } from "./connection";
 import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
+import { appUpdate } from "./update-connection";
+import { AppSlugSchema } from "./manifest";
 
 // An open server is tested on the spot; here the test stands in for it.
 vi.mock("./test-app", () => ({
@@ -55,6 +57,25 @@ describe("setUpFromDirectory", () => {
     expect(
       (await getWorkspaceConfig().apps.connections.get("linear"))?.status,
     ).toBe("needs-sign-in");
+  });
+
+  it("sets a service that signs in directly up on its site, with the sign-in left as an update", async () => {
+    expect(await setUpFromDirectory({ onSite: true, slug: "linear" })).toEqual({
+      kind: "set-up",
+      slug: "linear",
+    });
+    const manifest = await manifestOf("linear");
+    expect(manifest).toEqual({
+      service: "linear",
+      type: "web",
+      url: "https://linear.app",
+    });
+    expect(
+      appUpdate({ manifest, slug: AppSlugSchema.parse("linear") })?.manifest,
+    ).toMatchObject({
+      type: "mcp",
+      url: "https://mcp.linear.app/mcp",
+    });
   });
 
   it("passes by an id whose setup cannot be read", async () => {

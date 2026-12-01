@@ -11,11 +11,10 @@ import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
-import { atom, useAtom, useSetAtom } from "jotai";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { atom, useAtom } from "jotai";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { AppIcon } from "./app-icon";
-import { signInsWaitingAtom } from "./use-sign-in-landing";
 
 type Offer = NonNullable<RPCOutput["apps"]["connectBannerAt"]>;
 
@@ -40,21 +39,17 @@ function webHostOf(url: string | undefined): string | undefined {
 /**
  * The banner over a page in the web app of a service the directory connects
  * by a sign-in or works on its own site, while the workspace has no app of
- * it: Connect sets it up as the Apps page does, with no chat. A service
- * signed in to through its own sign-in page opens that in this tab; one
- * worked on its site is connected by the press, the page left where it is,
- * and the line says what connecting it gets the person. The banner
+ * it: Connect sets it up on its site and connects it by the press, with no
+ * chat, the page left where it is, and the line says what connecting it gets
+ * the person. The banner
  * shows on a host once and never again there, whatever the person does, and
  * goes as soon as the app connects, as Not Now hides it and Don't Suggest
  * Apps turns it off everywhere.
  */
 export function ConnectBanner({
-  onOpen,
   tabId,
   url,
 }: {
-  /** Opens an address in this tab: the service's sign-in page. */
-  onOpen: (url: string) => void;
   tabId: string;
   url: string | undefined;
 }) {
@@ -111,24 +106,13 @@ export function ConnectBanner({
   if (!isOn || offer === null) {
     return null;
   }
-  return <Banner hide={hide} offer={offer} onOpen={onOpen} />;
+  return <Banner hide={hide} offer={offer} />;
 }
 
-function Banner({
-  hide,
-  offer,
-  onOpen,
-}: {
-  hide: () => void;
-  offer: Offer;
-  onOpen: (url: string) => void;
-}) {
+function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
   const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
-  const setSignInsWaiting = useSetAtom(signInsWaitingAtom);
-  // The app Connect set up, once it is there, which its sign-in starts on.
+  // The app Connect set up, once it is there.
   const [slug, setSlug] = useState<string>();
-  const signInStarted = useRef(false);
-  const app = apps.data?.apps.find((candidate) => candidate.slug === slug);
   const isConnected = apps.data?.apps.some(
     (candidate) =>
       candidate.service === offer.slug && candidate.status === "connected",
@@ -140,15 +124,18 @@ function Banner({
       },
     }),
   );
-  // A website has no sign-in the app can see end, so pressing Connect on its
-  // page is the person's word for it, as Done is on its sign-in bar.
-  const isWebsite = offer.signInKind === "web";
+  // The person is on the service's site, so Connect sets it up there, a
+  // service with a direct sign-in included, which its page then offers as
+  // an update. The site has no sign-in the app can see end, so the press is
+  // the person's word for it, as Done is on its sign-in bar. A server open
+  // to all has nothing to sign in to and connects as it is set up.
+  const onSite = offer.signInKind !== undefined;
   const markSignedIn = useMutation(
     rpcClient.apps.markWebSignedIn.mutationOptions({
       onError: (error) => {
         // The app set up is taken up again by the next press.
         setSlug(undefined);
-        toast.error(`Couldn't connect ${offer.name}`, { cause: error });
+        toast.error(`Couldn’t connect ${offer.name}`, { cause: error });
       },
       onSuccess: () => {
         toast.success(`Connected ${offer.name}`, {
@@ -173,7 +160,7 @@ function Banner({
       onSuccess: (result) => {
         if (result.kind === "set-up") {
           setSlug(result.slug);
-          if (isWebsite) {
+          if (onSite) {
             markSignedIn.mutate({ slug: result.slug });
           }
         } else {
@@ -182,66 +169,11 @@ function Banner({
       },
     }),
   );
-  const startOAuth = useMutation(
-    rpcClient.apps.startOAuth.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t start signing in", { cause: error });
-      },
-    }),
-  );
-  const signIn = () => {
-    if (app === undefined) {
-      return;
-    }
-    const from = app.connection?.updatedAt;
-    startOAuth.mutate(
-      { opensIn: "app", origin: app.credentialOrigin, slug: app.slug },
-      {
-        onSuccess: (result) => {
-          if (result.status === "refused") {
-            toast.error(`Couldn’t connect ${offer.name}`);
-          } else if (result.status === "started") {
-            // The window lands it: a word once it connects, and the app's
-            // page, as for a sign-in started on the Apps page.
-            setSignInsWaiting((current) =>
-              new Map(current).set(app.slug, {
-                from,
-                inChat: false,
-                where: "app",
-              }),
-            );
-            onOpen(result.url);
-          }
-        },
-      },
-    );
-  };
-  // The sign-in starts by itself once, as soon as the app Connect set up is
-  // there waiting on it.
-  const signInOnce = useEffectEvent(() => {
-    if (!signInStarted.current) {
-      signInStarted.current = true;
-      signIn();
-    }
-  });
-  const needsSignIn = !isWebsite && app?.status === "needs-sign-in";
-  useEffect(() => {
-    if (needsSignIn) {
-      signInOnce();
-    }
-  }, [needsSignIn]);
 
   if (isConnected === true) {
     return null;
   }
-  // Once the app is set up, another press signs in to it again rather than
-  // setting up a second; one with no sign-in has nothing more to press for.
-  const canSignInAgain = app?.type !== "web" && app?.authKind === "oauth";
-  const busy =
-    setUp.isPending ||
-    startOAuth.isPending ||
-    markSignedIn.isPending ||
-    (slug !== undefined && !canSignInAgain);
+  const busy = setUp.isPending || markSignedIn.isPending || slug !== undefined;
   return (
     <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-card px-3 text-sm">
       <AppIcon
@@ -278,11 +210,7 @@ function Banner({
         className="min-w-20"
         disabled={busy}
         onClick={() => {
-          if (slug === undefined) {
-            setUp.mutate({ slug: offer.slug });
-          } else {
-            signIn();
-          }
+          setUp.mutate({ onSite, slug: offer.slug });
         }}
         size="sm"
         variant="brand"

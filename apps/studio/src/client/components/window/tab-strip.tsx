@@ -635,7 +635,7 @@ function NewTabButton(props: ComponentProps<"button">) {
   return (
     <button
       aria-label="New tab"
-      className="flex size-8 shrink-0 items-center justify-center rounded-pane-row text-muted-foreground/70 hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground"
+      className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground/70 hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground"
       type="button"
       {...props}
     >
@@ -902,7 +902,7 @@ function Tab({
   );
 
   const className = cn(
-    "group/pane-tab relative flex h-8 cursor-default items-center rounded-pane-row text-sm font-medium",
+    "group/pane-tab relative flex h-8 cursor-default items-center rounded-lg text-sm font-medium",
     "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
     sizing,
     isSelected

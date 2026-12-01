@@ -327,9 +327,7 @@ export function BrowserExtensionButtons({
                   aria-label="Extensions"
                   className={cn(
                     "grid shrink-0 place-items-center text-foreground/60 hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground",
-                    isGrouped
-                      ? "size-7 rounded-pane-row-sm"
-                      : "size-8 rounded-pane-row",
+                    isGrouped ? "size-7 rounded-md" : "size-8 rounded-lg",
                   )}
                   type="button"
                 >
@@ -375,7 +373,7 @@ export function BrowserExtensionButtons({
             <ToolbarTooltip label="Close Side Panel">
               <button
                 aria-label="Close Side Panel"
-                className="grid size-7 shrink-0 place-items-center rounded-pane-row-sm text-foreground/60 hover:bg-foreground/8 hover:text-foreground"
+                className="grid size-7 shrink-0 place-items-center rounded-md text-foreground/60 hover:bg-foreground/8 hover:text-foreground"
                 onClick={() => {
                   closeExtensionSidePanel(targetId);
                 }}

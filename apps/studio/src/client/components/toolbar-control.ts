@@ -3,11 +3,10 @@ import { cn } from "@/client/lib/utils";
 // The surface every framed control around a tab's location row stands on: 32px
 // tall, a card fill with a hairline ring as its edge and a faint drop under it,
 // so the Files toolbar's sort, search and overflow menu, the browser's reload
-// and menu, and whatever a host adds after them are one family. In the 40px
-// row it sits 4px from the pane's top, and as far from its side at either
-// end, so its corners are concentric with the card's (`--radius-pane-row`).
+// and menu, and whatever a host adds after them are one family. Its corners
+// are the app's control radius, as the sidebar's Search field's are.
 const TOOLBAR_SURFACE_CLASSNAME =
-  "h-8 rounded-pane-row border-0 bg-card text-foreground/70 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-border dark:bg-input/30";
+  "h-8 rounded-lg border-0 bg-card text-foreground/70 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-border dark:bg-input/30";
 
 // A control on that surface. The hover is restated with `not-disabled:` so it
 // replaces the one each primitive (button, select trigger) brings.

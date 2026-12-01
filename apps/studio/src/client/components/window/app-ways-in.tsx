@@ -7,7 +7,9 @@ import { SignInWaitingLine } from "@/client/components/window/sign-in-button";
 import { formatRelativeTime } from "@/client/lib/relative-time";
 import { cn, osConventions } from "@/client/lib/utils";
 import { type RPCOutput } from "@/client/rpc/client";
-import { type ReactNode } from "react";
+import { GlobeIcon } from "@phosphor-icons/react/Globe";
+import { PlugIcon } from "@phosphor-icons/react/Plug";
+import { type ComponentType, type ReactNode } from "react";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
 
@@ -21,6 +23,18 @@ export function hasWaysIn(app: App): boolean {
     return app.update !== undefined;
   }
   return app.type !== "mcp-local" && app.home !== undefined;
+}
+
+/**
+ * The site a server app's Website row offers to sign in on: its home, unless
+ * the site is known to be signed in on this computer. A web app's site is its
+ * connection, which its row signs in to through its own controls.
+ */
+export function siteSignInHome(app: App): string | undefined {
+  if (app.type === "web" || app.connection?.site?.state === "signed-in") {
+    return undefined;
+  }
+  return app.home;
 }
 
 /**
@@ -39,7 +53,7 @@ export function AppWaysIn({
   waitingIn: "app" | "external" | undefined;
 }) {
   return (
-    <>
+    <div className="pb-2">
       <DirectConnection
         app={app}
         isSignedOut={isSignedOut}
@@ -52,7 +66,7 @@ export function AppWaysIn({
         name={name}
         waitingIn={waitingIn}
       />
-    </>
+    </div>
   );
 }
 
@@ -82,6 +96,7 @@ function DirectConnection({
             <SignInWaitingLine where={update.opensIn} />
           )
         }
+        icon={PlugIcon}
         title="Direct connection"
       />
     );
@@ -113,6 +128,7 @@ function DirectConnection({
           waitingLine(app)
         )
       }
+      icon={PlugIcon}
       title="Direct connection"
     />
   );
@@ -189,15 +205,16 @@ function Website({
             `Not checked on ${thisComputer} yet`
           )
         }
+        icon={GlobeIcon}
         title="Website"
       />
     );
   }
-  const { home } = app;
+  const home = siteSignInHome(app);
   return (
     <WayRow
       end={
-        site?.state === "signed-out" && home !== undefined ? (
+        home === undefined ? undefined : (
           <Button
             className="text-foreground"
             onClick={() => {
@@ -208,11 +225,12 @@ function Website({
           >
             Sign in
           </Button>
-        ) : undefined
+        )
       }
+      icon={GlobeIcon}
       line={
         site === undefined
-          ? `Not checked on ${thisComputer} yet`
+          ? "Sign in so chats can use the site"
           : site.state === "signed-in"
             ? signedIn
             : signedOut
@@ -222,20 +240,23 @@ function Website({
   );
 }
 
-/** One way in to an account, set in under the account's name. */
+/** One way in to an account, under the account's name, its icon in line with the name. */
 function WayRow({
   end,
+  icon: Icon,
   isWarning = false,
   line,
   title,
 }: {
   end?: ReactNode;
+  icon: ComponentType<{ className?: string }>;
   isWarning?: boolean;
   line: ReactNode;
   title: string;
 }) {
   return (
-    <div className="flex min-h-14 items-center gap-3 py-2 pr-5 pl-10">
+    <div className="flex items-center gap-3 px-5 py-2">
+      <Icon className="size-4 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm">{title}</p>
         <div

@@ -69,7 +69,12 @@ export function AccountRow({
   title: string;
 }) {
   return (
-    <div className="flex min-h-16 items-center gap-3 px-5 py-2.5">
+    <div
+      className={cn(
+        "flex items-center gap-3 px-5",
+        line === undefined ? "pt-3 pb-1" : "min-h-16 py-2.5",
+      )}
+    >
       <div className="min-w-0 flex-1">
         {onOpen ? (
           <button

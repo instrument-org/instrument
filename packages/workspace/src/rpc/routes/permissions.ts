@@ -287,6 +287,8 @@ const answer = base
       /** A yes to the whole home folder, on a card asking for one file in it. */
       home: z.boolean().optional(),
       id: ChatIdSchema,
+      /** A no for every chat on this computer, from the card's remember box. */
+      never: z.boolean().optional(),
     }),
   )
   .output(z.void())
@@ -297,6 +299,7 @@ const answer = base
       input.decision,
       context.workspaceRef,
       input.home,
+      input.never,
     );
   });
 

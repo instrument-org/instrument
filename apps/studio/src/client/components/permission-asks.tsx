@@ -36,6 +36,7 @@ import { BashCommandPreview } from "./message-part/bash-command-section";
 import { ComposerDock } from "./composer-dock";
 import { CopyButton } from "./copy-button";
 import { Button } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
 import { Delayed } from "./ui/delayed";
 import { Spinner } from "./ui/spinner";
 
@@ -255,21 +256,56 @@ function PermissionAskCard({
     },
     pending: pending?.decision === decision && pending.home !== true,
   });
-  // A card for one file directly in the home folder also offers the whole
-  // home folder, for a person tired of being asked file by file.
-  const wholeHome = {
+  // The box beside the answers: on a folder or app card it keeps either
+  // answer for every chat, and on a card for one file directly in the home
+  // folder it widens a yes to the whole home folder, for a person tired of
+  // being asked file by file. Left off a folder of sign-ins, so nobody keeps
+  // one open with a stray click.
+  const [boxChecked, setBoxChecked] = useState(false);
+  const box = holds
+    ? undefined
+    : ask.file
+      ? "Allow the whole home folder"
+      : "Remember for every chat";
+  const keep = box !== undefined && boxChecked;
+  const allow = {
     disabled: false,
     held: busy,
     onClick: () => {
       answer.mutate({
         askId: ask.id,
-        decision: "allowed",
-        home: true,
+        decision: keep && !ask.file ? "always" : "allowed",
+        ...(keep && ask.file && { home: true }),
         id: chatId,
       });
     },
-    pending: pending?.home === true,
+    pending: pending?.decision === "allowed" || pending?.decision === "always",
   };
+  const decline = {
+    disabled: false,
+    held: busy,
+    onClick: () => {
+      answer.mutate({
+        askId: ask.id,
+        decision: "declined",
+        id: chatId,
+        ...(keep && !ask.file && { never: true }),
+      });
+    },
+    pending: pending?.decision === "declined",
+  };
+  // Copies of a few files from the folder, which stays closed, sent to the
+  // chat's own conversation, so only for its card.
+  const offersFiles =
+    isFolder &&
+    !ask.file &&
+    !ask.byTask &&
+    ask.here &&
+    chooseFiles.isAvailable &&
+    !refused &&
+    !blocked &&
+    !asking &&
+    !isPrivate;
   // What a card waiting on another computer offers in place of the answers,
   // since that computer may never come back to take one.
   const letGo = {
@@ -368,6 +404,23 @@ function PermissionAskCard({
           <span className="min-w-0 flex-1 truncate text-sm">{ask.target}</span>
         </div>
       )}
+      {offersFiles && !elsewhere ? (
+        <button
+          className="mt-2 text-[13px] text-muted-foreground underline decoration-foreground/25 underline-offset-2 hover:text-foreground disabled:opacity-50"
+          disabled={busy}
+          onClick={() => {
+            chooseFiles.choose({
+              of: "files",
+              picked: { ask: ask.id, card: "folder", of: "files" },
+              startingAt: ask.target,
+              title: `Choose files from ${name}`,
+            });
+          }}
+          type="button"
+        >
+          {`Choose files from ${name} instead…`}
+        </button>
+      ) : null}
       {holds ? (
         <p className="mt-2 flex items-start gap-1.5 text-[13px] text-warning-700 dark:text-warning-300">
           <ShieldWarningIcon className="mt-0.5 size-3.5 shrink-0" />
@@ -410,56 +463,37 @@ function PermissionAskCard({
           ) : blocked ? (
             <WindowsFixes ask={ask} busy={busy} chatId={chatId} />
           ) : asking || isPrivate ? null : (
-            <>
-              <AnswerButton {...choice("allowed")}>
-                Allow in this chat
-              </AnswerButton>
-              {ask.file ? (
-                <AnswerButton
-                  {...wholeHome}
-                  className="text-muted-foreground"
-                  variant="ghost"
-                >
-                  Allow whole home folder
-                </AnswerButton>
-              ) : (
-                <AnswerButton {...choice("always")} variant="outline">
-                  Always allow
-                </AnswerButton>
-              )}
-              {/* Copies of a few files from the folder, which stays closed,
-                  sent to the chat's own conversation, so only for its card. */}
-              {isFolder &&
-              !ask.file &&
-              !ask.byTask &&
-              ask.here &&
-              chooseFiles.isAvailable ? (
-                <AnswerButton
-                  disabled={false}
-                  held={busy}
-                  onClick={() => {
-                    chooseFiles.choose({
-                      of: "files",
-                      picked: { ask: ask.id, card: "folder", of: "files" },
-                      startingAt: ask.target,
-                      title: `Choose files from ${name}`,
-                    });
-                  }}
-                  pending={chooseFiles.isPending}
-                  variant="outline"
-                >
-                  Choose files…
-                </AnswerButton>
-              ) : null}
-            </>
+            <AnswerButton {...allow}>Allow</AnswerButton>
           )}
           <AnswerButton
-            {...choice("declined")}
-            className="ml-auto text-muted-foreground"
+            {...decline}
+            className={cn(
+              "text-muted-foreground",
+              (refused || blocked || asking || isPrivate) && "ml-auto",
+            )}
             variant="ghost"
           >
             {isPrivate ? "OK" : "Don’t allow"}
           </AnswerButton>
+          {box && !(refused || blocked || asking || isPrivate) ? (
+            <span className="ml-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[13px]">
+              {ask.otherChatsAllowed ? (
+                <span className="whitespace-nowrap text-muted-foreground">
+                  {`Allowed in ${ask.otherChatsAllowed} other ${ask.otherChatsAllowed === 1 ? "chat" : "chats"}`}
+                </span>
+              ) : null}
+              <label className="flex items-center gap-2 whitespace-nowrap">
+                <Checkbox
+                  checked={boxChecked}
+                  disabled={busy}
+                  onCheckedChange={(checked) => {
+                    setBoxChecked(checked === true);
+                  }}
+                />
+                {box}
+              </label>
+            </span>
+          ) : null}
         </ButtonRow>
       )}
     </div>

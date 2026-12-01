@@ -117,6 +117,11 @@ const PermissionAskSchema = z.object({
   id: z.string(),
   kind: SessionMessageDataPart.PermissionOnSchema,
   page: z.object({ title: z.string(), url: z.string() }).optional(),
+  /**
+   * How many of this computer's other chats the person allowed the same
+   * folder or app in, for the card to point at the remember box.
+   */
+  otherChatsAllowed: z.number().optional(),
   /** The programs Windows' ransomware protection blocked, on `windows-blocked`. */
   programs: z.array(z.string()).optional(),
   /** What it waits on: the person's answer (`open`), or the system's. */

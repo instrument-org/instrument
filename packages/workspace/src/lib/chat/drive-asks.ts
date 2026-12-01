@@ -357,6 +357,11 @@ async function carryOut(
       await setDenied(chatId, ask.on, ask.target, true).catch(
         getWorkspaceConfig().captureException,
       );
+      if ("never" in answer && answer.never === true) {
+        await setEveryChatLevel(ask, "never").catch(
+          getWorkspaceConfig().captureException,
+        );
+      }
     }
     await close(
       chatId,
@@ -1079,6 +1084,8 @@ export async function answerAsk(
   workspaceRef: WorkspaceActorRef,
   /** A yes to the whole home folder, on a card asking for one file in it. */
   home = false,
+  /** A no for every chat on this computer, from the card's remember box. */
+  never = false,
 ): Promise<void> {
   const state = (await chatAskStates(chatId)).find(
     ({ ask, live }) => live && ask.id === askId,
@@ -1111,6 +1118,17 @@ export async function answerAsk(
       message: "Only a card for a file in the home folder can allow it whole.",
     });
   }
+  if (
+    never &&
+    !(
+      decision === "declined" &&
+      (ask.on === "app" || (ask.on === "folder" && !ask.file))
+    )
+  ) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: "Only a no to a folder or app can be kept for every chat.",
+    });
+  }
   if (ask.on !== "admin" && isAdminOnlyDecision(decision)) {
     throw new ORPCError("BAD_REQUEST", {
       message: "That answer is only for a command to run as administrator.",
@@ -1138,6 +1156,7 @@ export async function answerAsk(
       decision,
       ...(home && { home: true }),
       kind: "permission",
+      ...(never && { never: true }),
     });
     return;
   }
@@ -1156,6 +1175,7 @@ export async function answerAsk(
         decision,
         ...(home && { home: true }),
         kind: "permission",
+        ...(never && { never: true }),
       });
   await driveAsks(chatId, workspaceRef);
   // A yes joining one already under way waits for its look, and its wake.
@@ -1408,32 +1428,40 @@ async function grant(
   }
   if (on === "folder") {
     await grantFolder({ chatId, path: target, source: "card" });
-    if (decision === "always") {
-      const folder = AbsolutePathSchema.parse(target);
-      await updatePermissionSettings((settings) =>
-        withFolderLevel(settings, folder, "allow"),
-      );
-    }
+  } else {
+    await grantApp(chatId, target);
+  }
+  if (decision === "always") {
+    await setEveryChatLevel(ask, "allow");
+  }
+}
+
+/** Sets the rule every chat on this computer meets for the ask's folder or app. */
+async function setEveryChatLevel(
+  ask: PermissionAskRecord,
+  level: "allow" | "never",
+): Promise<void> {
+  const { on, target } = ask;
+  if (on === "folder") {
+    const folder = AbsolutePathSchema.parse(target);
+    await updatePermissionSettings((settings) =>
+      withFolderLevel(settings, folder, level),
+    );
     return;
   }
-  await grantApp(chatId, target);
-  if (decision === "always") {
-    const bundleId = await appBundleId(target);
-    await updatePermissionSettings((settings) => ({
-      ...settings,
-      apps: [
-        ...settings.apps.filter(
-          (app) => app.name.toLowerCase() !== target.toLowerCase(),
-        ),
-        {
-          addedAt: getCurrentDate(),
-          bundleId,
-          level: "allow",
-          name: target,
-        },
-      ],
-    }));
+  if (on !== "app") {
+    return;
   }
+  const bundleId = await appBundleId(target);
+  await updatePermissionSettings((settings) => ({
+    ...settings,
+    apps: [
+      ...settings.apps.filter(
+        (app) => app.name.toLowerCase() !== target.toLowerCase(),
+      ),
+      { addedAt: getCurrentDate(), bundleId, level, name: target },
+    ],
+  }));
 }
 
 /**

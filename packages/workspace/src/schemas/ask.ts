@@ -97,6 +97,11 @@ const GivenSchema = z.discriminatedUnion("kind", [
      */
     home: z.literal(true).optional(),
     kind: z.literal("permission"),
+    /**
+     * A no for every chat on this computer, given with the card's remember
+     * box: the folder or app is set to never, which Settings undoes.
+     */
+    never: z.literal(true).optional(),
   }),
   z.object({
     answer: SessionMessageDataPart.QuestionCardAnswerSchema,

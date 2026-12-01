@@ -121,7 +121,7 @@ const replyEnds = `<span class="grid size-7 shrink-0 place-items-center text-for
 /**
  * A permission card over the reply box (permission-asks.tsx): "Can Instrument use this
  * folder?" (`kind` folder | app | tab) over what it asks for in a muted well (`name`,
- * `path`), then Allow in this chat, Always allow and Don't allow. `more` draws the
+ * `path`), then Allow, Don't allow and the Remember for every chat box. `more` draws the
  * cards waiting behind it and "1 of n".
  */
 const permissionCard = ({ kind = "folder", name = "Documents", path = "mac-user › Documents", more = 0 } = {}) => `
@@ -130,7 +130,7 @@ const permissionCard = ({ kind = "folder", name = "Documents", path = "mac-user 
     <div class="relative rounded-2xl border border-border bg-card p-3 shadow-xs">
       <div class="flex items-start justify-between gap-3"><p class="text-sm font-medium">Can Instrument use this ${kind}?</p>${more ? `<span class="text-xs text-muted-foreground">1 of ${more + 1}</span>` : ""}</div>
       <div class="mt-2.5 flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2"><span class="grid size-8 shrink-0 place-items-center">${kind === "folder" ? fileMark("folder", "text-[22px]") : kind === "tab" ? `<i class="ph ph-globe text-[20px] text-muted-foreground"></i>` : brand("gmail", "size-5")}</span><span class="flex min-w-0 flex-1 flex-col"><span class="truncate text-sm">${name}</span>${path ? `<span class="truncate text-xs text-muted-foreground">${path}</span>` : ""}</span></div>
-      <div class="mt-3 flex items-center gap-2">${kind === "tab" ? button("Move tab here", { tone: "brand", size: "sm" }) : button("Allow in this chat", { tone: "brand", size: "sm" }) + button("Always allow", { tone: "outline", size: "sm" })}<span class="ml-auto">${button(kind === "tab" ? "Skip" : "Don’t allow", { tone: "ghost", size: "sm", cls: "text-muted-foreground" })}</span></div>
+      <div class="mt-3 flex items-center gap-2">${kind === "tab" ? button("Move tab here", { tone: "brand", size: "sm" }) + button("Skip", { tone: "ghost", size: "sm", cls: "ml-auto text-muted-foreground" }) : button("Allow", { tone: "brand", size: "sm" }) + button("Don’t allow", { tone: "ghost", size: "sm", cls: "text-muted-foreground" }) + `<span class="ml-auto flex items-center gap-2 text-[13px]"><span class="size-4 rounded-[4px] border border-input"></span>Remember for every chat</span>`}</div>
     </div>
   </div>`;
 

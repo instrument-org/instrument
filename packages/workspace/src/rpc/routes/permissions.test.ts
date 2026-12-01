@@ -470,6 +470,67 @@ describe("permissions.answer", () => {
         "Only a card for a file in the home folder can allow it whole.",
       );
     });
+
+    it("refuses a no for every chat on a file's card", async () => {
+      const { card, chatId } = await fileCard();
+
+      await expect(
+        call(
+          permissions.answer,
+          {
+            askId: card?.id ?? "",
+            decision: "declined",
+            id: chatId,
+            never: true,
+          },
+          { context: context() },
+        ),
+      ).rejects.toThrow(
+        "Only a no to a folder or app can be kept for every chat.",
+      );
+    });
+  });
+
+  it("sets a folder to never for every chat on a no with the remember box", async () => {
+    const { chatId, own } = await chatWithTask();
+    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    const [card] = await openAsks(chatId);
+
+    await call(
+      permissions.answer,
+      { askId: card?.id ?? "", decision: "declined", id: chatId, never: true },
+      { context: context() },
+    );
+
+    expect(await openAsks(chatId)).toEqual([]);
+    expect((await readPermissionSettings()).folders).toEqual([
+      expect.objectContaining({ level: "never", path: "/Users/me/Pantry" }),
+    ]);
+  });
+
+  it("counts the other chats a folder was allowed in on its card", async () => {
+    const first = await chatWithTask();
+    await recordAsk(
+      { chatId: first.chatId, sessionId: first.own },
+      "folder",
+      "/Users/me/Pantry",
+    );
+    const [allowed] = await openAsks(first.chatId);
+    await call(
+      permissions.answer,
+      { askId: allowed?.id ?? "", decision: "allowed", id: first.chatId },
+      { context: context() },
+    );
+    const second = await chatWithTask();
+    await recordAsk(
+      { chatId: second.chatId, sessionId: second.own },
+      "folder",
+      "/Users/me/Pantry",
+    );
+
+    expect(await openAsks(second.chatId)).toEqual([
+      expect.objectContaining({ otherChatsAllowed: 1 }),
+    ]);
   });
 
   it("wakes the askers of a declined card when the refusal cannot be kept", async () => {

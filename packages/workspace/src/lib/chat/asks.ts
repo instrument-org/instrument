@@ -24,6 +24,7 @@ import { createWriteQueue } from "../create-write-queue";
 import { getCurrentDate } from "../get-current-date";
 import { askLine, type ChooseQuestion } from "../choose-call";
 import { askTargetName, siteOf } from "../permissions/ask-target";
+import { readPermissionSettings } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
 import { readDeviceName } from "../records/device-file";
 import { writingChatRecords } from "../records/installed-records";
@@ -545,6 +546,7 @@ export function answerableElsewhere(state: AskState): boolean {
 /** A live permission ask as this device's readers draw it. */
 async function permissionAskOf(
   state: AskState & { ask: PermissionAskRecord },
+  chatId: ChatId,
   chatSession: StoreId.Session | undefined,
 ): Promise<PermissionAsk> {
   const { ask, askers, away, pending } = state;
@@ -557,6 +559,10 @@ async function permissionAskOf(
   const answer = taken ?? pending;
   const waitingOn =
     stage.is === "waiting" && stage.answer ? stage.answer : undefined;
+  const otherChatsAllowed =
+    here && !ask.file && stage.is === "open"
+      ? await otherChatsAllowing(chatId, ask)
+      : 0;
   return {
     ...(stage.is === "waiting" && { allowed: stage.allowed }),
     ...(answer?.kind === "permission" && {
@@ -593,11 +599,34 @@ async function permissionAskOf(
     here,
     id: ask.id,
     kind: ask.on,
+    ...(otherChatsAllowed > 0 && { otherChatsAllowed }),
     ...(ask.page && { page: ask.page }),
     ...(ask.programs && { programs: ask.programs }),
     status: stage.is === "waiting" ? stage.on : "open",
     target: ask.target,
   };
+}
+
+/** How many of this computer's other chats were allowed the ask's folder or app. */
+async function otherChatsAllowing(
+  chatId: ChatId,
+  { on, target }: PermissionAskRecord,
+): Promise<number> {
+  if (on !== "folder" && on !== "app") {
+    return 0;
+  }
+  const { chats } = await readPermissionSettings();
+  return Object.entries(chats).filter(
+    ([id, held]) =>
+      id !== chatId &&
+      (on === "folder"
+        ? held.grants.some(
+            (grant) => grant.kind !== "file" && grant.path === target,
+          )
+        : held.appGrants.some(
+            (grant) => grant.app.toLowerCase() === target.toLowerCase(),
+          )),
+  ).length;
 }
 
 /** A live question as this device's readers draw it. */
@@ -720,7 +749,9 @@ export function asksOf(
       }
       switch (state.ask.kind) {
         case "permission":
-          return [permissionAskOf({ ...state, ask: state.ask }, chatSession)];
+          return [
+            permissionAskOf({ ...state, ask: state.ask }, chatId, chatSession),
+          ];
         case "question":
           return [questionAskOf({ ...state, ask: state.ask })];
         case "sign-in":

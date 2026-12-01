@@ -288,7 +288,7 @@ describe("PermissionAsksFoot", () => {
         "Error applying your answer on Studio Mac. Please try again.",
       ),
     ).toBeDefined();
-    expect(buttons()).toContain("Allow in this chat");
+    expect(buttons()).toContain("Allow");
   });
 
   it("asks again for an answer given while this computer was away", async () => {
@@ -321,7 +321,7 @@ describe("PermissionAsksFoot", () => {
         "This computer wasn’t available when you answered on Sam’s iPhone. Please answer again.",
       ),
     ).toBeDefined();
-    expect(buttons()).toContain("Allow in this chat");
+    expect(buttons()).toContain("Allow");
   });
 
   describe("raised on another computer", () => {
@@ -337,8 +337,7 @@ describe("PermissionAsksFoot", () => {
       ).toBeDefined();
       expect(buttons()).toEqual([
         "Show in Finder: Pantry",
-        "Allow in this chat",
-        "Always allow",
+        "Allow",
         "Don’t allow",
       ]);
     });

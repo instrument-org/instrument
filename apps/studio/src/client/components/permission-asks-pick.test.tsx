@@ -259,7 +259,9 @@ describe("a folder's card", () => {
     const { sendPicked } = show([folderAsk()]);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Choose files…" }),
+      await screen.findByRole("button", {
+        name: "Choose files from “Documents” instead…",
+      }),
     );
 
     await vi.waitFor(() => {
@@ -279,10 +281,8 @@ describe("a folder's card", () => {
     calls.asks.push(folderAsk());
     renderWithProviders(<PermissionAsksFoot chatId={chatId} />);
 
-    expect(
-      await screen.findByRole("button", { name: "Allow in this chat" }),
-    ).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Choose files…" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Allow" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: /^Choose files/ })).toBeNull();
   });
 
   // Files chosen go to the chat's own conversation, which would leave the
@@ -290,10 +290,8 @@ describe("a folder's card", () => {
   it("offers no files to choose on a card a task waits on", async () => {
     show([{ ...folderAsk(), byTask: true }]);
 
-    expect(
-      await screen.findByRole("button", { name: "Allow in this chat" }),
-    ).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Choose files…" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Allow" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: /^Choose files/ })).toBeNull();
   });
 });
 
@@ -305,7 +303,7 @@ describe("a card asking for one file in the home folder", () => {
     target: "/Users/someone/notes.txt",
   };
 
-  it("asks to change the file, with the whole home folder as the smaller choice", async () => {
+  it("asks to change the file, with the whole home folder in the box", async () => {
     show([fileAsk]);
 
     expect(
@@ -313,11 +311,12 @@ describe("a card asking for one file in the home folder", () => {
     ).toBeDefined();
     expect(
       screen.getAllByRole("button").map((button) => button.textContent),
-    ).toEqual(["Allow in this chat", "Allow whole home folder", "Don’t allow"]);
+    ).toEqual(["Allow", "Don’t allow"]);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Allow whole home folder" }),
+      screen.getByRole("checkbox", { name: "Allow the whole home folder" }),
     );
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
 
     await vi.waitFor(() => {
       expect(calls.answer).toHaveBeenCalledWith({
@@ -327,5 +326,45 @@ describe("a card asking for one file in the home folder", () => {
         id: chatId,
       });
     });
+  });
+});
+
+describe("a folder's remember box", () => {
+  it.each([
+    ["Allow", false, { decision: "allowed" }],
+    ["Allow", true, { decision: "always" }],
+    ["Don’t allow", false, { decision: "declined" }],
+    ["Don’t allow", true, { decision: "declined", never: true }],
+  ])("answers %s with the box checked: %s", async (button, checked, sent) => {
+    show([folderAsk()]);
+
+    const box = await screen.findByRole("checkbox", {
+      name: "Remember for every chat",
+    });
+    if (checked) {
+      fireEvent.click(box);
+    }
+    fireEvent.click(screen.getByRole("button", { name: button }));
+
+    await vi.waitFor(() => {
+      expect(calls.answer).toHaveBeenCalledWith({
+        askId: "folder-0",
+        id: chatId,
+        ...sent,
+      });
+    });
+  });
+
+  it("says how many other chats allowed the folder", async () => {
+    show([{ ...folderAsk(), otherChatsAllowed: 3 }]);
+
+    expect(await screen.findByText("Allowed in 3 other chats")).toBeDefined();
+  });
+
+  it("is left off a folder of sign-ins", async () => {
+    show([{ ...folderAsk(), target: "/Users/sam/.ssh" }]);
+
+    expect(await screen.findByRole("button", { name: "Allow" })).toBeDefined();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });

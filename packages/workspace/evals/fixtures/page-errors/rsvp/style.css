@@ -1,0 +1,9 @@
+body {
+  font-family: sans-serif;
+  max-width: 420px;
+  margin: 32px auto;
+}
+label {
+  display: block;
+  margin: 12px 0;
+}

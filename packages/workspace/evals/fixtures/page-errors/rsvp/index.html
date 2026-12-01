@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Garden party RSVP</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <h1>Garden party, June 14</h1>
+    <form id="rsvp">
+      <label>Your name <input id="name" name="name" required /></label>
+      <label
+        >How many guests, you included
+        <input
+          id="guest-count"
+          name="guest-count"
+          type="number"
+          min="1"
+          value="1"
+      /></label>
+      <label
+        >Dietary needs <textarea id="diet" name="diet" rows="2"></textarea>
+      </label>
+      <button type="submit">Send RSVP</button>
+    </form>
+    <p id="thanks" hidden>Thanks! See you there.</p>
+    <script src="rsvp.js"></script>
+  </body>
+</html>

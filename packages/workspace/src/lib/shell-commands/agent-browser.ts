@@ -31,7 +31,11 @@ import {
 import { WINDOW_COMMAND } from "../../model-text/commands/window-command";
 import { withTcpListenerClosed } from "../native-sandbox";
 import { recordVisitedHosts } from "../browser-state";
-import { agentSpellingOfFileUrls } from "../local-page-address";
+import {
+  agentPathOfFileUrl,
+  agentSpellingOfFileUrls,
+} from "../local-page-address";
+import { pageErrorsNote, pageErrorsSince } from "../page-errors";
 import {
   getAgentBrowserHomeDir,
   getDownloadsDir,
@@ -1698,6 +1702,15 @@ export function createAgentBrowserCommand({
                     sessionId,
                   }),
                 ]),
+            ...(exitCode === 0 && changesPage(resolvedArgs)
+              ? commandPageErrorNotes({
+                  args: resolvedArgs,
+                  browser: workspaceConfig.browser,
+                  layout,
+                  sessionId,
+                  since: startedAtEpoch,
+                })
+              : []),
           ]
         : []),
     ].filter((note) => note !== undefined);
@@ -1882,6 +1895,58 @@ async function recordDrivenTabHosts({
   } catch (error) {
     getWorkspaceConfig().captureException(error);
   }
+}
+
+/**
+ * Commands besides `pageEffect`'s page changes whose result says what the
+ * page logged: typing runs the page's input handlers, and a drag or an
+ * upload its drop and change handlers.
+ */
+const INPUTS = new Set(["drag", "fill", "keyboard", "type", "upload"]);
+
+/** Whether a command acts on the page or loads one, so errors it logs meanwhile are its answer. */
+function changesPage(args: string[]): boolean {
+  const { subcommand } = parseAgentBrowserArgs(args);
+  return (
+    pageEffect(args) === "changes" ||
+    (subcommand !== undefined && INPUTS.has(subcommand))
+  );
+}
+
+/**
+ * For each page this session's command acted in, the errors it logged since
+ * the command began (`pageErrorsNote`): quoted for a local file the agent
+ * can read, which is most often a page it made, counted for any other.
+ */
+function commandPageErrorNotes({
+  args,
+  browser,
+  layout,
+  sessionId,
+  since,
+}: {
+  args: string[];
+  browser: BrowserConfig;
+  layout: WorkspaceFsLayout;
+  sessionId: StoreId.Session;
+  since: number;
+}): string[] {
+  const after = parseAgentBrowserArgs(args).subcommand ?? "";
+  return tabsActedInBy(sessionId)
+    .filter((tabId) => (lastActOf(tabId, sessionId) ?? 0) >= since)
+    .flatMap((tabId) => {
+      const targetId = pageOfTab(tabId);
+      if (targetId === undefined) {
+        return [];
+      }
+      const url = browser.getLoadedDocumentUrl(targetId);
+      const note = pageErrorsNote({
+        after,
+        errors: pageErrorsSince(targetId, since),
+        own: url !== undefined && agentPathOfFileUrl(layout, url) !== null,
+      });
+      return note === undefined ? [] : [note];
+    });
 }
 
 async function runAgentBrowser(options: SpawnAgentBrowserOptions) {

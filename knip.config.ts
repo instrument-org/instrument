@@ -107,7 +107,7 @@ const config: KnipConfig = {
         // Started by path as the Mac apps' stand-in server, by the tests and the evals.
         "src/test/helpers/mac-apps-stand-in.ts",
       ],
-      ignore: ["fixtures/**/*"],
+      ignore: ["fixtures/**/*", "evals/fixtures/**/*"],
       ignoreBinaries: [
         "xcode-select",
         "reg.exe", // Windows' registry tool, for the build the MXC canary's verdict is kept per (src/lib/mxc-canary.ts)

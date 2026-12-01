@@ -77,6 +77,7 @@ import { TIME_ZONE_EVALS } from "./time-zone";
 import { SOURCE_LINKS_EVALS } from "./source-links";
 import { TASK_APP_SETUP_EVALS } from "./task-app-setup";
 import { TASK_AND_QUESTION_EVALS } from "./task-and-question";
+import { OFFLINE_NETWORK_EVALS } from "./offline-network";
 import { TASK_RELAYED_APPROVAL_EVALS } from "./task-relayed-approval";
 import { TASK_SESSION_EVALS } from "./task-sessions";
 import { TASK_TABS_EVALS } from "./task-tabs";
@@ -179,6 +180,7 @@ export const EVALS = [
   ...SOURCE_LINKS_EVALS,
   ...TASK_APP_SETUP_EVALS,
   ...TASK_AND_QUESTION_EVALS,
+  ...OFFLINE_NETWORK_EVALS,
   ...TASK_RELAYED_APPROVAL_EVALS,
   ...TASK_SESSION_EVALS,
   ...TASK_TABS_EVALS,

@@ -268,14 +268,18 @@ describe("the items acting on the tab up", () => {
     ]);
     // Share… is the Mac's share menu, and drawn only there.
     const share = process.platform === "darwin" ? ["Share…"] : [];
-    expect(grayed().toSorted()).toEqual([
-      "Edit Page",
-      "Info",
-      "Print…",
-      "Save Page As…",
-      ...share,
-      "View Page Source",
-    ]);
+    // Info is Properties on Windows and Linux.
+    const info = process.platform === "darwin" ? "Info" : "Properties";
+    expect(grayed().toSorted()).toEqual(
+      [
+        "Edit Page",
+        info,
+        "Print…",
+        "Save Page As…",
+        ...share,
+        "View Page Source",
+      ].toSorted(),
+    );
     // A page: print, save, share and its source too.
     noteCommandsAnswered(9, [
       "bookmarkTab",
@@ -286,22 +290,24 @@ describe("the items acting on the tab up", () => {
       "savePage",
       "zoom",
     ]);
-    expect(grayed().toSorted()).toEqual(["Edit Page", "Info"]);
+    expect(grayed().toSorted()).toEqual(["Edit Page", info].toSorted());
     // A new tab: nothing but the app's zoom.
     noteCommandsAnswered(9, ["zoom"]);
-    expect(grayed().toSorted()).toEqual([
-      "Bookmark This Tab…",
-      "Edit Page",
-      "Find",
-      "Find Next",
-      "Find Previous",
-      "Info",
-      "Print…",
-      "Reload Page",
-      "Save Page As…",
-      ...share,
-      "View Page Source",
-    ]);
+    expect(grayed().toSorted()).toEqual(
+      [
+        "Bookmark This Tab…",
+        "Edit Page",
+        "Find",
+        "Find Next",
+        "Find Previous",
+        info,
+        "Print…",
+        "Reload Page",
+        "Save Page As…",
+        ...share,
+        "View Page Source",
+      ].toSorted(),
+    );
   });
 });
 

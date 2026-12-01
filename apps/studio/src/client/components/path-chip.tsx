@@ -9,10 +9,8 @@ import {
   INLINE_CHIP_ICON_CLASS_NAME,
   INLINE_CHIP_ICON_SLOT_CLASS_NAME,
 } from "@/client/components/inline-link";
-import {
-  type OpenOptions,
-  WindowContext,
-} from "@/client/components/window/context";
+import { WindowContext } from "@/client/components/window/context";
+import { type OpenAsk } from "@/client/components/window/open-ask";
 import {
   type OpenDestination,
   openClickGestures,
@@ -120,7 +118,7 @@ export function PathChip({ path }: { path: TypedPath }) {
       </span>,
     );
   }
-  const open = (options?: OpenOptions) => {
+  const open = (options?: OpenAsk) => {
     void locateTypedPath(path).then((located) => {
       if (located.kind === "failed") {
         toast(missedPathNotice(located, path.shown));
@@ -175,10 +173,10 @@ export function PathChip({ path }: { path: TypedPath }) {
       open();
     },
     openInFront: () => {
-      open({ newTab: true });
+      open({ gesture: "newTab" });
     },
     openInNewTab: () => {
-      open({ behind: true, newTab: true });
+      open({ gesture: "background" });
     },
   });
   return withWholePath(

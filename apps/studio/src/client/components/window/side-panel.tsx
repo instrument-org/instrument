@@ -2,7 +2,6 @@ import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { targetOfAddress } from "@/client/bookmarks/address";
 import {
-  askedOfBookmark,
   bookmarksToOpen,
   hrefOfTarget,
   useOpenAddress,
@@ -35,6 +34,7 @@ import {
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
 import { useWindow } from "@/client/components/window/context";
+import { askedOfBookmark } from "@/client/components/window/open-ask";
 import { APPS_HREF, rowWidthAtom } from "@/client/atoms/window";
 import {
   SIDE_PANEL_WIDTH_DEFAULT,
@@ -450,7 +450,9 @@ export function SidePanel({
   // says (`panelPickBeside`); undefined for one in its own place.
   const besideOf = (href: string | undefined) => {
     const beside = panelPickBeside(windowTabs.layoutOf(group), href);
-    return beside === undefined ? undefined : { beside };
+    return beside === undefined
+      ? undefined
+      : { from: { kind: "besideTab" as const, tab: beside } };
   };
   const openAddress = useOpenAddress({
     loadHere: (url) => {
@@ -492,8 +494,8 @@ export function SidePanel({
   const openAppsPage: OpenAddress = (href, asked) => {
     if (asked === undefined) {
       appWindow.openScreen(href, {
-        into: "group",
-        ...(from === undefined ? {} : { from }),
+        gesture: "newGroup",
+        ...(from === undefined ? {} : { from: { kind: "tab", tab: from } }),
       });
     } else {
       openScreen(href, asked);

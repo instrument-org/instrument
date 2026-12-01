@@ -13,7 +13,8 @@ import { linkMenuRows } from "@/shared/link-menu";
 import { type ReactNode, useContext } from "react";
 import { toast } from "@/client/lib/toast";
 
-import { type OpenOptions, WindowContext } from "./context";
+import { WindowContext } from "./context";
+import { type OpenAsk } from "./open-ask";
 import { segmentsOf } from "./host-path";
 import { type LinkTarget, linkTargetOf } from "./link-address";
 import { setMenuLink } from "./menu-link";
@@ -46,7 +47,7 @@ export function LinkSurface({
 }: {
   base?: string;
   children: ReactNode;
-  openFile?: (hostPath: string, options?: OpenOptions) => void;
+  openFile?: (hostPath: string, options?: OpenAsk) => void;
 }) {
   const gesturesFor = useGesturesFor();
   const showOpenMenu = useShowOpenMenu();
@@ -55,7 +56,7 @@ export function LinkSurface({
   // Absent while the window is still coming up, where a link has nowhere in
   // the window to open and the page's own answer stands.
   const appWindow = useContext(WindowContext);
-  const showFile = (file: LinkedFile, options?: OpenOptions) => {
+  const showFile = (file: LinkedFile, options?: OpenAsk) => {
     if (openFile) {
       // A folder as `FileOpenContext` names one, by the slash after it.
       openFile(file.isFolder ? `${file.path}/` : file.path, options);
@@ -150,9 +151,9 @@ export function LinkSurface({
       showFile(
         target,
         gesture === "inFront"
-          ? { newTab: true }
+          ? { gesture: "newTab" }
           : gesture === "newTab"
-            ? { behind: true, newTab: true }
+            ? { gesture: "background" }
             : undefined,
       );
       return;

@@ -605,7 +605,7 @@ export function ChatConversation({
       ...(isLookingBack && { version: shownVersion.version }),
     });
     await chatListed(queryClient, listed);
-    latestWindow.current?.openScreen(chatHref(branch), { newTab: true });
+    latestWindow.current?.openScreen(chatHref(branch), { gesture: "newTab" });
   };
 
   const handleRetry = (prompt: string) => {
@@ -877,15 +877,15 @@ export function ChatConversation({
     ? {
         computerName: osConventions().computer,
         onOpenApps: () => {
-          appWindow.openScreen(APPS_HREF, { ownTab: true });
+          appWindow.openScreen(APPS_HREF, { from: { kind: "conversation" } });
         },
         onOpenComputer: () => {
-          appWindow.openScreen(filesHref, {
-            ownTab: true,
-          });
+          appWindow.openScreen(filesHref, { from: { kind: "conversation" } });
         },
         onOpenWeb: () => {
-          appWindow.openScreen(BROWSER_HREF, { ownTab: true });
+          appWindow.openScreen(BROWSER_HREF, {
+            from: { kind: "conversation" },
+          });
         },
       }
     : undefined;

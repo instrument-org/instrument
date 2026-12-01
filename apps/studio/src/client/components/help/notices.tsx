@@ -50,7 +50,7 @@ export function useNoticeAction() {
     if (notice.action && "href" in notice.action) {
       const chat = chatOfHref(notice.action.href);
       if (chat === undefined) {
-        openScreen(notice.action.href, { newTab: true });
+        openScreen(notice.action.href, { gesture: "newTab" });
       } else {
         groups.revealChat(chat);
       }

@@ -22,8 +22,10 @@ export function useShowAppPage() {
     });
     if (page === undefined || !appWindow?.showTab?.(page.id)) {
       appWindow?.openScreen(`/apps/${slug}`, {
-        newTab: true,
-        ...(from.tab === undefined ? {} : { from: from.tab }),
+        gesture: "newTab",
+        ...(from.tab === undefined
+          ? {}
+          : { from: { kind: "tab", tab: from.tab } }),
       });
     }
   };

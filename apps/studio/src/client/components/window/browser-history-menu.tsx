@@ -79,7 +79,7 @@ function HistoryRows({ onOpen }: { onOpen: (url: string) => void }) {
       <DropdownMenuItem
         onSelect={() => {
           openScreen(`${SCREEN_ROUTES.activity}?show=pages`, {
-            newTab: "reuseBlank",
+            gesture: "browserPage",
           });
         }}
       >

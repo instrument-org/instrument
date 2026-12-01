@@ -52,7 +52,9 @@ export function InternalLink(
     } as Parameters<typeof router.buildLocation>[0]).href;
   const openInNewTab = (select: boolean) => {
     if (appWindow) {
-      appWindow.openScreen(hrefOfLink(), { behind: !select, newTab: true });
+      appWindow.openScreen(hrefOfLink(), {
+        gesture: select ? "newTab" : "background",
+      });
     } else {
       appTabs.open(hrefOfLink(), { newTab: true, select });
     }

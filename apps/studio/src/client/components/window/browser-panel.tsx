@@ -563,7 +563,9 @@ export function BrowserPanel({
   const openTypedPath = async (typedPath: TypedPath) => {
     const located = await locateTypedPath(typedPath);
     if (located.kind === "file" && windowContext) {
-      windowContext.openScreen(fileHref(located.path), { here: true });
+      windowContext.openScreen(fileHref(located.path), {
+        from: { kind: "app" },
+      });
     } else if (located.kind !== "failed" && located.kind !== "missing") {
       await showInFolder(located.path, {
         kind: located.kind === "file" ? "file" : "folder",
@@ -621,7 +623,7 @@ export function BrowserPanel({
   const openInBrowserTab =
     windowContext && group !== undefined && !isSiteGroup(group)
       ? (url: string) => {
-          windowContext.openPage(url, { newTab: true });
+          windowContext.openPage(url, { gesture: "newTab" });
         }
       : undefined;
 

@@ -84,7 +84,7 @@ export function BuiltInPageOpener() {
     } else {
       appWindow.openScreen(
         href === "/settings" ? SCREENS.settings.href : href,
-        { newTab: "reuseBlank" },
+        { gesture: "browserPage" },
       );
     }
   });

@@ -1,5 +1,5 @@
 import { bookmarkClicks } from "@/client/components/window/bookmark-menu";
-import { type OpenOptions } from "@/client/components/window/context";
+import { type OpenAsk } from "@/client/components/window/open-ask";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
 import { type Bookmarks, OTHER_ROOT } from "@/shared/bookmarks";
 import { fileHref, folderHref } from "@/shared/computer-href";
@@ -44,12 +44,12 @@ const BOOKMARKS = [
   },
 ] as const;
 
-type Call = [sink: string, at: string, options?: OpenOptions];
+type Call = [sink: string, at: string, options?: OpenAsk];
 
 /** Every call an open makes, by the sink it reached. */
 function opener() {
   const calls: Call[] = [];
-  const open = (address: string, asked?: OpenOptions) => {
+  const open = (address: string, asked?: OpenAsk) => {
     openAddressBy(address, asked, {
       loadHere: (url) => calls.push(["load here", url]),
       openPage: (url, options) => calls.push(["open page", url, options]),
@@ -75,22 +75,22 @@ const click = (keys: Partial<MouseEvent> = {}) =>
 const GESTURES: [
   string,
   (handlers: ReturnType<typeof bookmarkClicks>) => void,
-  OpenOptions,
+  OpenAsk,
 ][] = [
   [
     "Cmd-click",
     (on) => on.onClick(click({ metaKey: true })),
-    { behind: true, newTab: true },
+    { gesture: "background" },
   ],
   [
     "middle click",
     (on) => on.onAuxClick(click({ button: 1 })),
-    { behind: true, newTab: true },
+    { gesture: "background" },
   ],
   [
     "Shift-click",
     (on) => on.onClick(click({ shiftKey: true })),
-    { newTab: true },
+    { gesture: "newTab" },
   ],
 ];
 
@@ -130,10 +130,10 @@ describe.each(BOOKMARKS)(
       ]);
       const sink = isPage ? "open page" : "open screen";
       expect(calls).toEqual([
-        [sink, lands, { newTab: true }],
-        [sink, lands, { into: "window" }],
-        [sink, lands, { into: "split" }],
-        [sink, lands, { into: "group" }],
+        [sink, lands, { gesture: "newTab" }],
+        [sink, lands, { gesture: "window" }],
+        [sink, lands, { gesture: "split" }],
+        [sink, lands, { gesture: "newGroup" }],
       ]);
     });
   },

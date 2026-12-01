@@ -291,10 +291,13 @@ describe("a link's menu in a window with tabs", () => {
   );
 
   it.each([
-    ["Open in Split", { from: "tab-left", into: "split" }],
-    ["Open in New Tab", { newTab: true }],
-    ["Open in New Tab Group", { into: "group" }],
-    ["Open in New Window", { into: "window" }],
+    [
+      "Open in Split",
+      { from: { kind: "tab", tab: "tab-left" }, gesture: "split" },
+    ],
+    ["Open in New Tab", { gesture: "newTab" }],
+    ["Open in New Tab Group", { gesture: "newGroup" }],
+    ["Open in New Window", { gesture: "window" }],
   ])("opens a page from %s in the place it names", (label, options) => {
     menuOf({ kind: "page", url: "https://example.com/" })
       .destinations.find((row) => row.label === label)
@@ -311,7 +314,7 @@ describe("a link's menu in a window with tabs", () => {
       shiftKey: true,
     } as unknown as React.MouseEvent);
     expect(openPage).toHaveBeenCalledWith("https://example.com/", {
-      newTab: true,
+      gesture: "newTab",
     });
   });
 

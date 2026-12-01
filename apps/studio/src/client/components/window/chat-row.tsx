@@ -51,12 +51,8 @@ import {
   type Project,
   wordRanges,
 } from "./chats";
-import {
-  type OpenOptions,
-  ownPlaceOf,
-  useWindow,
-  WindowContext,
-} from "./context";
+import { useWindow, WindowContext } from "./context";
+import { askedFromChat, type OpenAsk } from "./open-ask";
 import { HoldMarks } from "./hold-marks";
 import { ROW_CONTROL, RowActionBar } from "./row-action-bar";
 import { type RowAction, rowClassName, stopHere } from "./row-shell";
@@ -168,7 +164,9 @@ export function ChatRow({
   // own behind the one up, and a Shift-click in one in front, where a plain
   // click opens it beside the list.
   const openInNewTab = (behind: boolean) => {
-    appWindow.openScreen(chatHref(chat.id), { behind, newTab: true });
+    appWindow.openScreen(chatHref(chat.id), {
+      gesture: behind ? "background" : "newTab",
+    });
   };
   const clicks = openClickGestures({
     open: onOpen,
@@ -607,9 +605,9 @@ function HoldsInChat({
   children: ReactNode;
 }) {
   const appWindow = useWindow();
-  const inChat = { chat: chatId, ownTab: true, show: true };
   // A new-tab or new-window gesture asks for a place of the window's own instead.
-  const options = (asked?: OpenOptions) => ownPlaceOf(asked) ?? inChat;
+  const options = (asked?: OpenAsk) =>
+    askedFromChat(asked, { chat: chatId }, { newTabs: "own" });
   return (
     <WindowContext
       value={{

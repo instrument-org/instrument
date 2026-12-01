@@ -18,7 +18,7 @@ import { closeTabGroup } from "@/client/lib/tabs-model";
 import { appTabsAtom, useAppTabs } from "./app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { windowTabGroupsAtom } from "./open-groups";
-import { type OpenOptions } from "./context";
+import { type OpenAsk } from "./open-ask";
 import { openLinkAddress } from "./open-link-address";
 import { useOpeners } from "./use-openers";
 import { taskHref } from "./tab-location";
@@ -512,7 +512,9 @@ describe("an app asked for in a tab of its own", () => {
   ])("opens %s", (_case, behind) => {
     const { result, store } = windowOnTwoSides();
     act(() => {
-      result.current.openers.openScreen(APP, { behind, newTab: true });
+      result.current.openers.openScreen(APP, {
+        gesture: behind ? "background" : "newTab",
+      });
     });
     const opened = appTabs(store.get(windowTabsAtom));
     expect(opened).toHaveLength(1);
@@ -531,7 +533,7 @@ describe("an app asked for in a tab of its own", () => {
       result.current.windowTabs.select(CHAT_TAB);
     });
     act(() => {
-      result.current.openers.openScreen(APP, { behind: true, newTab: true });
+      result.current.openers.openScreen(APP, { gesture: "background" });
     });
     const opened = appTabs(store.get(windowTabsAtom));
     expect(opened).toHaveLength(2);
@@ -848,7 +850,11 @@ describe("an agent and the window's other tab groups", () => {
 describe("an address no screen answers", () => {
   it.each([
     ["a page a later build removed", "/removed-page?from=older-build", {}],
-    ["one asked for in a tab of its own", "/removed-page", { newTab: true }],
+    [
+      "one asked for in a tab of its own",
+      "/removed-page",
+      { gesture: "newTab" as const },
+    ],
     [
       "a task’s address that names no session",
       "/tasks/not-a-session?chat=2026-10-01-roofer",
@@ -1164,9 +1170,8 @@ describe("a bookmark opened in a new tab", () => {
     const { result, store } = windowOnTwoSides();
     act(() => {
       result.current.openers.openScreen("/apps/github", {
-        atEnd: true,
-        behind,
-        newTab: true,
+        from: { kind: "bookmark" },
+        gesture: behind ? "background" : "newTab",
       });
     });
     const { activeByGroup, openers, tabs } = store.get(windowTabsAtom);
@@ -1185,10 +1190,8 @@ describe("a bookmark opened in a new tab", () => {
     const { result } = windowOnTwoSides({ browser });
     act(() => {
       result.current.openers.openPage("https://a.example/", {
-        atEnd: true,
-        behind: true,
-        from: LEFT_PAGE,
-        newTab: true,
+        from: { kind: "bookmark" },
+        gesture: "background",
       });
     });
     expect(open).toHaveBeenCalledWith("https://a.example/", {
@@ -1206,27 +1209,40 @@ describe("Open in New Tab Group", () => {
     return { ...windowOnTwoSides({ newGroup }), newGroup };
   };
   it.each([
-    ["under the group it was asked from", { from: LEFT_PAGE }, false, true],
-    ["at the top from a pinned group", { from: LEFT_PAGE }, true, false],
+    [
+      "under the group it was asked from",
+      { from: { kind: "tab", tab: LEFT_PAGE } },
+      false,
+      true,
+    ],
+    [
+      "at the top from a pinned group",
+      { from: { kind: "tab", tab: LEFT_PAGE } },
+      true,
+      false,
+    ],
     ["at the top from no tab", {}, false, false],
-  ])("is %s", (_case, asked, pinned, isUnder) => {
-    const { newGroup, result } = windowMaking();
-    act(() => {
-      result.current.windowTabs.setGroupOwn(GROUP, {
-        pinned: pinned ? true : undefined,
+  ] satisfies [string, OpenAsk, boolean, boolean][])(
+    "is %s",
+    (_case, asked, pinned, isUnder) => {
+      const { newGroup, result } = windowMaking();
+      act(() => {
+        result.current.windowTabs.setGroupOwn(GROUP, {
+          pinned: pinned ? true : undefined,
+        });
       });
-    });
-    act(() => {
-      result.current.openers.openPage("https://a.example/", {
-        ...asked,
-        into: "group",
+      act(() => {
+        result.current.openers.openPage("https://a.example/", {
+          ...asked,
+          gesture: "newGroup",
+        });
       });
-    });
-    expect(newGroup.mock.calls[0]?.[1]).toEqual({
-      returns: "untilUnrelated",
-      ...(isUnder ? { place: { after: GROUP } } : {}),
-    });
-  });
+      expect(newGroup.mock.calls[0]?.[1]).toEqual({
+        returns: "untilUnrelated",
+        ...(isUnder ? { place: { after: GROUP } } : {}),
+      });
+    },
+  );
 });
 
 describe("opening a bookmark folder's bookmarks together", () => {
@@ -1341,18 +1357,21 @@ describe("opening a bookmark folder's bookmarks together", () => {
 describe("where each gesture opens each kind of thing", () => {
   const CHAT = ChatIdSchema.parse("2026-11-14-renewals");
   const NEW_GROUP = "group_new";
-  const GESTURES: [string, OpenOptions][] = [
+  const GESTURES: [string, OpenAsk][] = [
     ["click", {}],
-    ["Cmd-click", { behind: true, newTab: true }],
-    ["Open in New Tab", { newTab: true }],
-    ["built-in page", { newTab: "reuseBlank" }],
-    ["Shift-click", { newWindow: true }],
-    ["tab of its own", { ownTab: true }],
-    ["other group", { group: OTHER_GROUP }],
-    ["other group, new tab", { group: OTHER_GROUP, newTab: true }],
-    ["Open in Split", { into: "split" }],
-    ["New Tab Group", { into: "group" }],
-    ["New Window", { into: "window" }],
+    ["Cmd-click", { gesture: "background" }],
+    ["Open in New Tab", { gesture: "newTab" }],
+    ["built-in page", { gesture: "browserPage" }],
+    ["Shift-click", { gesture: "newWindow" }],
+    ["tab of its own", { from: { kind: "conversation" } }],
+    ["other group", { from: { group: OTHER_GROUP, kind: "group" } }],
+    [
+      "other group, new tab",
+      { from: { group: OTHER_GROUP, kind: "group" }, gesture: "newTab" },
+    ],
+    ["Open in Split", { gesture: "split" }],
+    ["New Tab Group", { gesture: "newGroup" }],
+    ["New Window", { gesture: "window" }],
   ];
   const STANDING: [string, Parameters<typeof windowOnTwoSides>[0]][] = [
     ["New Tab", { isSplit: false }],
@@ -1369,7 +1388,7 @@ describe("where each gesture opens each kind of thing", () => {
   function landed(
     href: string,
     standing: (typeof STANDING)[number][1],
-    asked: OpenOptions,
+    asked: OpenAsk,
   ) {
     spies.newGroup.mockImplementation((fill) => {
       fill(NEW_GROUP);
@@ -1635,7 +1654,7 @@ describe("a setting clicked in a chat", () => {
   const CHAT = ChatIdSchema.parse("2026-11-24-grok");
   const LINK = "/settings/grok-account";
   const ROW = "/settings/providers?setting=grok-account";
-  const asked = { chat: CHAT, from: CHAT_TAB, ownTab: true, show: true };
+  const asked: OpenAsk = { from: { chat: CHAT, kind: "chat", tab: CHAT_TAB } };
   const inChat = {
     up: { href: `/chats/${CHAT}`, id: CHAT_TAB, kind: "screen" as const },
   };
@@ -1707,9 +1726,7 @@ describe("a setting clicked in a chat", () => {
     act(() => {
       result.current.openers.openScreen(LINK, {
         ...asked,
-        behind: true,
-        newTab: true,
-        show: false,
+        gesture: "background",
       });
     });
     expect(screens(store.get(windowTabsAtom).tabs)).toEqual([[ROW, 1]]);
@@ -1735,7 +1752,7 @@ describe("an open asked beside a group's tab", () => {
     });
     act(() => {
       result.current.openers.openPage("https://keys.example/", {
-        beside: APPS_TAB,
+        from: { kind: "besideTab", tab: APPS_TAB },
       });
     });
     expect(openBeside).toHaveBeenCalledWith("https://keys.example/", {
@@ -1748,7 +1765,7 @@ describe("an open asked beside a group's tab", () => {
     const { result } = windowOnTwoSides({ isSplit: false, up });
     act(() => {
       result.current.openers.openScreen("/settings/general", {
-        beside: APPS_TAB,
+        from: { kind: "besideTab", tab: APPS_TAB },
       });
     });
     expect(
@@ -1773,7 +1790,7 @@ describe("an agent naming a tab on an HTML file", () => {
     const window: { current?: ReturnType<typeof windowOnTwoSides> } = {};
     const readPageText = vi.fn(async (id: string) => `text of ${id}`);
     const browser = {
-      openOrFocus: (url: string, options?: OpenOptions) => {
+      openOrFocus: (url: string, options?: { group?: string }) => {
         const id = StoreId.newTabId();
         opened.push(id);
         window.current?.result.current.change("openPageTab", {
@@ -1902,25 +1919,41 @@ describe("an agent naming a tab on an HTML file", () => {
 
 // The one rule for plain clicks (`clickPlaceOf`), read through the window's
 // openers the way each surface asks them: a chat names itself, every other
-// screen names the tab it was clicked in (`from`). The surface is up on the
+// screen names the tab it was clicked in (`tab`). The surface is up on the
 // left of a split, a page up on the right with another behind it.
 describe("where a plain click on each surface opens", () => {
   const CHAT = ChatIdSchema.parse("2026-11-14-renewals");
   const OTHER_CHAT = ChatIdSchema.parse("2026-11-20-budget");
-  const SURFACES: [string, string, OpenOptions][] = [
+  const SURFACES: [string, string, OpenAsk][] = [
     [
       "chat",
       chatHref(CHAT),
-      { chat: CHAT, from: CHAT_TAB, ownTab: true, show: true },
+      { from: { chat: CHAT, kind: "chat", tab: CHAT_TAB } },
     ],
-    ["file", fileHref("/Users/mac-user/notes.md"), { from: CHAT_TAB }],
-    ["New Tab", newChatHref(), { from: CHAT_TAB }],
-    ["Help", "/help", { from: CHAT_TAB }],
-    ["History", "/activity", { from: CHAT_TAB }],
-    ["Bookmarks", "/bookmarks", { from: CHAT_TAB }],
-    ["Settings › Memory", "/settings/memory", { from: CHAT_TAB }],
-    ["Settings › Skills", "/settings/skills", { from: CHAT_TAB }],
-    ["Settings › Apps", "/settings/apps", { from: CHAT_TAB }],
+    [
+      "file",
+      fileHref("/Users/mac-user/notes.md"),
+      { from: { kind: "tab", tab: CHAT_TAB } },
+    ],
+    ["New Tab", newChatHref(), { from: { kind: "tab", tab: CHAT_TAB } }],
+    ["Help", "/help", { from: { kind: "tab", tab: CHAT_TAB } }],
+    ["History", "/activity", { from: { kind: "tab", tab: CHAT_TAB } }],
+    ["Bookmarks", "/bookmarks", { from: { kind: "tab", tab: CHAT_TAB } }],
+    [
+      "Settings › Memory",
+      "/settings/memory",
+      { from: { kind: "tab", tab: CHAT_TAB } },
+    ],
+    [
+      "Settings › Skills",
+      "/settings/skills",
+      { from: { kind: "tab", tab: CHAT_TAB } },
+    ],
+    [
+      "Settings › Apps",
+      "/settings/apps",
+      { from: { kind: "tab", tab: CHAT_TAB } },
+    ],
   ];
   const SCREEN_TARGETS: [string, string][] = [
     ["chat", chatHref(OTHER_CHAT)],
@@ -1928,7 +1961,7 @@ describe("where a plain click on each surface opens", () => {
     ["file", fileHref("/Users/mac-user/plan.md")],
   ];
 
-  function screenLanded(surface: string, href: string, asked: OpenOptions) {
+  function screenLanded(surface: string, href: string, asked: OpenAsk) {
     const { result, store } = windowOnTwoSides({
       up: { href: surface, id: CHAT_TAB, kind: "screen" },
     });
@@ -1953,7 +1986,7 @@ describe("where a plain click on each surface opens", () => {
     ].join(", ");
   }
 
-  function pageAsked(surface: string, asked: OpenOptions) {
+  function pageAsked(surface: string, asked: OpenAsk) {
     const asks: string[] = [];
     const say = (name: string) => (_url?: string, options?: object) => {
       asks.push(
@@ -2046,11 +2079,15 @@ describe("a list's plain clicks", () => {
   it("opens the first across, and the next in its place, the list staying put", () => {
     const { result } = windowOnTwoSides({ up: HISTORY });
     act(() => {
-      result.current.openers.openScreen(FIRST, { from: CHAT_TAB });
+      result.current.openers.openScreen(FIRST, {
+        from: { kind: "tab", tab: CHAT_TAB },
+      });
     });
     expect(sideTabs(result, 1)).toEqual([RIGHT_UP, FIRST, RIGHT_BEHIND]);
     act(() => {
-      result.current.openers.openScreen(SECOND, { from: CHAT_TAB });
+      result.current.openers.openScreen(SECOND, {
+        from: { kind: "tab", tab: CHAT_TAB },
+      });
     });
     expect(sideTabs(result, 1)).toEqual([RIGHT_UP, SECOND, RIGHT_BEHIND]);
     expect(sideTabs(result, 0)).toEqual(["/activity", LEFT_PAGE]);
@@ -2059,7 +2096,9 @@ describe("a list's plain clicks", () => {
   it("keeps what it opened once another tab is up across, and opens beside that", () => {
     const { result } = windowOnTwoSides({ up: HISTORY });
     act(() => {
-      result.current.openers.openScreen(FIRST, { from: CHAT_TAB });
+      result.current.openers.openScreen(FIRST, {
+        from: { kind: "tab", tab: CHAT_TAB },
+      });
     });
     act(() => {
       result.current.windowTabs.select(RIGHT_UP);
@@ -2068,7 +2107,9 @@ describe("a list's plain clicks", () => {
       result.current.windowTabs.select(CHAT_TAB);
     });
     act(() => {
-      result.current.openers.openScreen(SECOND, { from: CHAT_TAB });
+      result.current.openers.openScreen(SECOND, {
+        from: { kind: "tab", tab: CHAT_TAB },
+      });
     });
     expect(sideTabs(result, 1)).toEqual([
       RIGHT_UP,
@@ -2082,9 +2123,8 @@ describe("a list's plain clicks", () => {
     const { result } = windowOnTwoSides({ up: HISTORY });
     act(() => {
       result.current.openers.openScreen(FIRST, {
-        behind: true,
-        from: CHAT_TAB,
-        newTab: true,
+        from: { kind: "tab", tab: CHAT_TAB },
+        gesture: "background",
       });
     });
     expect(sideTabs(result, 0)).toEqual(["/activity", FIRST, LEFT_PAGE]);

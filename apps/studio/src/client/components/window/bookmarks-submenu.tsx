@@ -109,8 +109,7 @@ export function BookmarksSubmenu({
                 onSelect={() => {
                   bookmarksDirectlyIn(item.items).forEach((bookmark, index) => {
                     open(bookmark.url, {
-                      behind: index > 0,
-                      newTab: true,
+                      gesture: index > 0 ? "background" : "newTab",
                     });
                   });
                 }}

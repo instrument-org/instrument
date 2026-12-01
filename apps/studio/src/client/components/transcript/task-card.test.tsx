@@ -265,7 +265,7 @@ describe("TaskCardRow as a link to its task", () => {
     });
     expect(openScreen).toHaveBeenCalledWith(
       `/tasks/${sessionId}?chat=pricing-chat`,
-      { behind: true, newTab: true },
+      { gesture: "background" },
     );
   });
 

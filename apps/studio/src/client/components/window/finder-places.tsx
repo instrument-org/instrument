@@ -15,7 +15,7 @@ import { memo, type ReactNode, useRef } from "react";
 
 import { pressPlace } from "./drag/press-bookmark";
 import { useFavoritesTarget } from "./favorites-drops";
-import { type OpenOptions } from "./context";
+import { type OpenAsk } from "./open-ask";
 import { PlaceMenu } from "./place-menu";
 import { FolderMark } from "./folder-mark";
 
@@ -30,7 +30,7 @@ type PlaceActions = {
   openInNewTab: (place: string) => void;
   openInNewWindow: (place: string) => void;
   /** Its folder on screen here, as a press does, or, given options, in the place a menu row picked. */
-  openPlace: (place: string, options?: OpenOptions) => void;
+  openPlace: (place: string, options?: OpenAsk) => void;
   /** Folders added, or rows moved, so Favorites' rows stand in `order`. */
   favoriteAt: (paths: readonly string[], order: readonly string[]) => void;
   rootTo: (folder: string) => void;

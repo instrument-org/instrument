@@ -274,7 +274,7 @@ function usePlanSignIn(
       ) {
         return;
       }
-      const opened = attempt.openPage(url, { newTab: true });
+      const opened = attempt.openPage(url, { gesture: "newTab" });
       if (opened === undefined) {
         flow.cancel();
         return;

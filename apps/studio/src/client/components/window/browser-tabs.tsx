@@ -113,7 +113,7 @@ export interface BrowserTabsHandle {
    * in that group, behind whatever is up when the group is not the one on
    * screen.
    */
-  open: (url?: string, options?: OpenOptions) => StoreId.Tab;
+  open: (url?: string, options?: PageTabPlace) => StoreId.Tab;
   /**
    * Opens a page tab in a group without showing it: the tab joins the
    * group's list and nothing on screen changes, the pane included. What an
@@ -142,7 +142,7 @@ export interface BrowserTabsHandle {
    * page opened takes that tab's place in the strip rather than arriving
    * beside it. Returns the tab the page is in.
    */
-  openOrFocus: (url: string, options?: OpenOptions) => string;
+  openOrFocus: (url: string, options?: PageTabPlace) => string;
   /**
    * Puts a page in a tab's place, whatever the tab showed, keeping where it
    * sits in the strip and whether it was up. Returns the page's tab, which
@@ -239,7 +239,7 @@ const READ_PAGE_WORDS = `(() => {
 })()`;
 
 /** Where a page opens: in a tab's place, in a named group, or beside the tab up. */
-interface OpenOptions {
+interface PageTabPlace {
   /** The tab it opens right after, on that tab's side: a link opened from it in a new tab. */
   after?: string;
   /** With `newTab`, the page waits behind the tab up. */
@@ -279,7 +279,7 @@ function openTab(
     returnAs,
     show = false,
     side,
-  }: OpenOptions = {},
+  }: PageTabPlace = {},
 ) {
   const id = returnAs ?? given ?? StoreId.newTabId();
   const page = {

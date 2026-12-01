@@ -156,7 +156,9 @@ export function FilesScreen({
   const openFile = (tab: FileTab) => {
     openScreen(
       fileHref(tab.hostPath),
-      groupTab ? { beside: groupTab.id } : { newTab: true },
+      groupTab
+        ? { from: { kind: "besideTab", tab: groupTab.id } }
+        : { gesture: "newTab" },
     );
   };
   const quickLook = useQuickLook({ openFile });

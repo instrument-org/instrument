@@ -325,7 +325,12 @@ export function ConnectControls({
             onClick={() => {
               if (appWindow?.browser) {
                 // Beside the card, so the key can be pasted here as it is made there.
-                appWindow.openPage(keyHelp.page, { beside: groupTabId });
+                appWindow.openPage(
+                  keyHelp.page,
+                  groupTabId === undefined
+                    ? {}
+                    : { from: { kind: "besideTab", tab: groupTabId } },
+                );
               } else {
                 openExternalLink(keyHelp.page, { addReferral: false });
               }

@@ -732,8 +732,7 @@ describe("ChatRow", () => {
       titleOf(row).dispatchEvent(event());
       expect(onOpen).not.toHaveBeenCalled();
       expect(openScreen).toHaveBeenCalledWith(`/chats/${CHAT_ID}`, {
-        behind: true,
-        newTab: true,
+        gesture: "background",
       });
     },
   );
@@ -745,8 +744,7 @@ describe("ChatRow", () => {
     );
     expect(onOpen).not.toHaveBeenCalled();
     expect(openScreen).toHaveBeenCalledWith(`/chats/${CHAT_ID}`, {
-      behind: false,
-      newTab: true,
+      gesture: "newTab",
     });
   });
 
@@ -1060,11 +1058,7 @@ describe("ChatRow", () => {
     expect(onOpen).not.toHaveBeenCalled();
     expect(window.openPath).toHaveBeenCalledWith(
       "/Users/sam/chat/out/report.md",
-      {
-        chat: CHAT_ID,
-        ownTab: true,
-        show: true,
-      },
+      { from: { chat: CHAT_ID, kind: "chat" } },
     );
     file?.dispatchEvent(
       new MouseEvent("auxclick", { bubbles: true, button: 1 }),
@@ -1254,7 +1248,7 @@ describe("the row's actions", () => {
     );
     expect(openScreen).toHaveBeenLastCalledWith(
       expect.stringContaining("chat"),
-      expect.objectContaining({ into: "split" }),
+      expect.objectContaining({ gesture: "split" }),
     );
 
     await userEvent.click(titleOf(row), { button: "right" });

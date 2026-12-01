@@ -174,7 +174,7 @@ export function BookmarksPage({
             .map((bookmark) => bookmark.url),
     );
     urls.forEach((url, index) => {
-      openAddress(url, { behind: index > 0, newTab: true });
+      openAddress(url, { gesture: index > 0 ? "background" : "newTab" });
     });
   };
 

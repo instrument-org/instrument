@@ -1,5 +1,5 @@
 import { FileOpenContext } from "@/client/components/file-open-context";
-import { type OpenOptions } from "@/client/components/window/context";
+import { type FileAt, type OpenAsk } from "@/client/components/window/open-ask";
 import { useContext } from "react";
 
 /**
@@ -16,7 +16,7 @@ import { useContext } from "react";
 export function useShowChatFile() {
   const openFile = useContext(FileOpenContext);
 
-  return (filePath: string, options?: OpenOptions) => {
+  return (filePath: string, options?: OpenAsk & FileAt) => {
     openFile?.(filePath, options);
   };
 }

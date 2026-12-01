@@ -89,9 +89,9 @@ export function SentAsksNote({
                     openFile(
                       ask.file.path,
                       wantsNewWindow(event)
-                        ? { newWindow: true }
+                        ? { gesture: "newWindow" }
                         : wantsNewTab(event)
-                          ? { behind: true, newTab: true }
+                          ? { gesture: "background" }
                           : {},
                     );
                   }}

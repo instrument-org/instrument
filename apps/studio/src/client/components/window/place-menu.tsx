@@ -18,7 +18,8 @@ import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { MinusCircleIcon } from "@phosphor-icons/react/MinusCircle";
 import { useQuery } from "@tanstack/react-query";
 
-import { type OpenOptions, useWindow } from "./context";
+import { useWindow } from "./context";
+import { type OpenAsk } from "./open-ask";
 import { segmentsOf } from "./host-path";
 import { LinkRowItems } from "./place-items";
 
@@ -40,7 +41,7 @@ export function PlaceMenu({
   hostPath: string;
   kind?: "file" | "folder";
   /** Opens it where a press does, or, given options, in the place a row picked. */
-  onOpen: (options?: OpenOptions) => void;
+  onOpen: (options?: OpenAsk) => void;
 }) {
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
@@ -154,7 +155,7 @@ export function usePlaceMenuProps() {
     return {
       hostPath,
       kind,
-      onOpen: (options?: OpenOptions) => {
+      onOpen: (options?: OpenAsk) => {
         openScreen(
           kind === "folder" ? folderHref(hostPath) : fileHref(hostPath),
           options,

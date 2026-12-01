@@ -34,7 +34,8 @@ import { type ReactNode, useContext } from "react";
 
 import { useAppsBySlug } from "./apps-by-slug";
 import { TabIcon } from "./browser-tabs";
-import { type OpenOptions, WindowContext } from "./context";
+import { WindowContext } from "./context";
+import { type OpenAsk } from "./open-ask";
 import { contentOfAddress, useContentDrag } from "./drag/content-drag";
 import { pageTabTitle } from "./file-tabs";
 import { useVersionNamed } from "./file-versions";
@@ -102,7 +103,7 @@ export function SentChips({
   const openerOf = (chip: SentChip) => {
     if (chip.kind === "paths") {
       return openFile
-        ? (options: OpenOptions) => {
+        ? (options: OpenAsk) => {
             for (const item of chip.items) {
               openFile(
                 item.kind === "folder" && !isFolderPath(item.path)
@@ -118,15 +119,15 @@ export function SentChips({
       return undefined;
     }
     if (chip.kind === "chat") {
-      return (options: OpenOptions) => {
+      return (options: OpenAsk) => {
         appWindow.openScreen(chatHref(ChatIdSchema.parse(chip.id)), options);
       };
     }
     return chip.kind === "page"
-      ? (options: OpenOptions) => {
+      ? (options: OpenAsk) => {
           appWindow.openPage(chip.url, options);
         }
-      : (options: OpenOptions) => {
+      : (options: OpenAsk) => {
           appWindow.openScreen(chip.url, options);
         };
   };
@@ -271,7 +272,7 @@ function ContextChip({
   name: string;
   onLeaveOut?: () => void;
   /** Opens the thing the chip names; a chip that can be left out has none, since the x sits inside it. */
-  onOpen?: (options: OpenOptions) => void;
+  onOpen?: (options: OpenAsk) => void;
   /**
    * The one file or folder the chip names, with the chat it goes to: a
    * version the chat kept of a file is named as the file, with its number.
@@ -351,15 +352,15 @@ function ContextChip({
             onAuxClick={(event) => {
               if (event.button === 1) {
                 event.preventDefault();
-                onOpen({ behind: true, newTab: true });
+                onOpen({ gesture: "background" });
               }
             }}
             onClick={(event) => {
               onOpen(
                 wantsNewWindow(event)
-                  ? { newWindow: true }
+                  ? { gesture: "newWindow" }
                   : wantsNewTab(event)
-                    ? { behind: true, newTab: true }
+                    ? { gesture: "background" }
                     : {},
               );
             }}

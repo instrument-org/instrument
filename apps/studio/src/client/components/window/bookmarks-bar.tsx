@@ -1,9 +1,6 @@
 import { targetOfAddress } from "@/client/bookmarks/address";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
-import {
-  askedOfBookmark,
-  useOpenAddress,
-} from "@/client/bookmarks/open-address";
+import { useOpenAddress } from "@/client/bookmarks/open-address";
 import { FolderEditor } from "./bookmark-editor";
 import { bookmarksStateAtom } from "@/client/bookmarks/store";
 import {
@@ -19,10 +16,11 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { useWindow } from "@/client/components/window/context";
 import {
-  type OpenOptions,
-  useWindow,
-} from "@/client/components/window/context";
+  askedOfBookmark,
+  type OpenAsk,
+} from "@/client/components/window/open-ask";
 import { noteTypedPage } from "@/client/hooks/use-browser-history";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
 import { BAR_MOTION } from "@/client/lib/motion";
@@ -189,7 +187,7 @@ function Bar({ bleeds = false, files, onOpen, onVisit }: BarProps) {
   };
   const appWindow = useWindow();
   /** Files at a place, Chats, or Apps: in this tab with no options, else where they place it. */
-  const openFilesAt = (href: string, asked?: OpenOptions) => {
+  const openFilesAt = (href: string, asked?: OpenAsk) => {
     if (asked === undefined && onVisit) {
       onVisit(href);
     } else {

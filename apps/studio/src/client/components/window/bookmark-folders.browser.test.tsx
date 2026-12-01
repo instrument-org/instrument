@@ -80,8 +80,7 @@ describe("a folder on the bookmarks bar", () => {
       modifiers: ["Meta"],
     });
     expect(open).toHaveBeenLastCalledWith("https://example.com/plan", {
-      behind: true,
-      newTab: true,
+      gesture: "background",
     });
     await userEvent.click(page.getByRole("button", { name: "Work" }));
     await userEvent.click(page.getByRole("menuitem", { name: /Page notes/ }));

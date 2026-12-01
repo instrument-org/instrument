@@ -120,7 +120,7 @@ export function LiveTranscriptSurface({
       latest.current.appWindow?.openScreen(taskHref(id, latest.current.chat));
     },
     onOpenUrl: (url) => {
-      latest.current.appWindow?.openPage(url, { show: true });
+      latest.current.appWindow?.openPage(url);
     },
     onShowPage: (tabId) => {
       // In front in its group, as the agent's own `show` does.

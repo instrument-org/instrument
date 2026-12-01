@@ -3,10 +3,8 @@ import { openAddBookmark } from "@/client/atoms/add-bookmark-modal";
 import { fileAddressOf } from "@/client/bookmarks/address";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
-import {
-  type OpenOptions,
-  WindowContext,
-} from "@/client/components/window/context";
+import { WindowContext } from "@/client/components/window/context";
+import { type OpenAsk } from "@/client/components/window/open-ask";
 import { GroupTabContext } from "@/client/components/window/group-tab";
 import { useShowRightClickMenu } from "@/client/components/window/right-click-menu";
 import { segmentsOf } from "@/client/components/window/host-path";
@@ -400,7 +398,7 @@ const PLACES_ONLY: LinkSurface = {
 export function useWindowPlaces() {
   const from = useContext(GroupTabContext)?.id;
   return (
-    open: (options: OpenOptions) => void,
+    open: (options: OpenAsk) => void,
     { isLink = false }: { isLink?: boolean } = {},
   ): OpenDestination[] =>
     destinationsOf(
@@ -411,31 +409,34 @@ export function useWindowPlaces() {
 
 /** What each of the window's places does for `open`, from the tab `from` names. */
 function placeRuns(
-  open: (options: OpenOptions) => void,
+  open: (options: OpenAsk) => void,
   from: string | undefined,
 ): RowRuns {
   return {
     openNewGroup: {
       run: () => {
-        open({ into: "group" });
+        open({ gesture: "newGroup" });
       },
     },
     openNewTab: {
       run: () => {
-        open({ newTab: true });
+        open({ gesture: "newTab" });
       },
       runBehind: () => {
-        open({ behind: true, newTab: true });
+        open({ gesture: "background" });
       },
     },
     openNewWindow: {
       run: () => {
-        open({ into: "window" });
+        open({ gesture: "window" });
       },
     },
     openSplit: {
       run: () => {
-        open({ into: "split", ...(from === undefined ? {} : { from }) });
+        open({
+          gesture: "split",
+          ...(from === undefined ? {} : { from: { kind: "tab", tab: from } }),
+        });
       },
     },
   };

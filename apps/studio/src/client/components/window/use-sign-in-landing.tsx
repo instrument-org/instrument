@@ -1,6 +1,6 @@
 import { AppIcon } from "@/client/components/window/app-icon";
 import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
-import { type OpenOptions } from "@/client/components/window/context";
+import { type OpenAsk } from "@/client/components/window/open-ask";
 import { rpcClient } from "@/client/rpc/client";
 import { useQuery } from "@tanstack/react-query";
 import { atom, useAtom } from "jotai";
@@ -39,7 +39,7 @@ export const signInsWaitingAtom = atom<
  * the provider declined, that failed or that lapsed is let go without either.
  */
 export function useSignInLanding(
-  openScreen: (href: string, options?: OpenOptions) => void,
+  openScreen: (href: string, options?: OpenAsk) => void,
 ) {
   const [waiting, setWaiting] = useAtom(signInsWaitingAtom);
   const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
@@ -86,7 +86,7 @@ export function useSignInLanding(
         if (!inChat) {
           // Nobody pressed anything, so the tab up goes there rather than
           // another window coming forward.
-          openScreen(`/apps/${slug}`, { here: true });
+          openScreen(`/apps/${slug}`, { from: { kind: "app" } });
         }
       } else if (
         // Written since the sign-in started: a second failure in a row is

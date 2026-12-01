@@ -100,7 +100,7 @@ export function useExtensionActions() {
   // task's) sends them to the default browser instead.
   const openStore = (url: string = CHROME_WEB_STORE_URL) => {
     if (appWindow) {
-      appWindow.openPage(url, { newTab: true });
+      appWindow.openPage(url, { gesture: "newTab" });
     } else {
       openExternalLink(url, { addReferral: false });
     }

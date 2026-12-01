@@ -106,8 +106,7 @@ describe("ExternalLink", () => {
     renderWithProviders(element);
     fireEvent.click(screen.getByText("A page"), { [each.modifier]: true });
     expect(openPage).toHaveBeenCalledWith("https://example.com/page", {
-      behind: true,
-      newTab: true,
+      gesture: "background",
     });
     expect(openPageHere).not.toHaveBeenCalled();
   });
@@ -139,8 +138,7 @@ describe("ExternalLink", () => {
       }),
     );
     expect(openPage).toHaveBeenCalledWith("https://example.com/page", {
-      behind: true,
-      newTab: true,
+      gesture: "background",
     });
   });
 

@@ -1,10 +1,13 @@
 import {
   type OpenAllTab,
-  type OpenOptions,
   useWindow,
   WindowContext,
 } from "@/client/components/window/context";
 import { isGroupScreenHref } from "@/client/components/window/group-screen";
+import {
+  askedOfBookmark,
+  type OpenAsk,
+} from "@/client/components/window/open-ask";
 import { matchScreen } from "@/client/components/window/window-href";
 import {
   type Bookmark,
@@ -52,8 +55,8 @@ function canStandHere(href: string): boolean {
 export interface AddressSinks {
   /** This tab goes to a site. */
   loadHere?: (url: string) => void;
-  openPage: (url: string, options?: OpenOptions) => void;
-  openScreen: (href: string, options?: OpenOptions) => void;
+  openPage: (url: string, ask?: OpenAsk) => void;
+  openScreen: (href: string, ask?: OpenAsk) => void;
   /** This tab goes to a screen of the app's own, a chat's included. */
   visitHere?: (href: string) => void;
 }
@@ -69,7 +72,7 @@ export interface AddressSinks {
  */
 export function openAddressBy(
   address: string,
-  asked: OpenOptions | undefined,
+  asked: OpenAsk | undefined,
   sinks: AddressSinks,
 ): void {
   const target = targetOfAddress(address);
@@ -92,17 +95,12 @@ export function openAddressBy(
   }
 }
 
-/** An open asked of a bookmark, whose new tab goes at the end as a browser's does (`OpenOptions.atEnd`). */
-export function askedOfBookmark(asked: OpenOptions): OpenOptions {
-  return asked.newTab === undefined ? asked : { ...asked, atEnd: true };
-}
-
 /** `openAddressBy` against this window, `here` being the tab the address is chosen from. */
 export function useOpenAddress(
   here: Pick<AddressSinks, "loadHere" | "visitHere"> = {},
 ) {
   const appWindow = useWindow();
-  return (address: string, asked?: OpenOptions) => {
+  return (address: string, asked?: OpenAsk) => {
     openAddressBy(address, asked && askedOfBookmark(asked), {
       ...here,
       openPage: (url, options) => {

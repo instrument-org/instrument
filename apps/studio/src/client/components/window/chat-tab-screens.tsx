@@ -106,9 +106,11 @@ function ChatTabHead({ chatId }: { chatId: ChatId }) {
           }}
           onOpen={(folder) => {
             appWindow.openScreen(folderHref(folder), {
-              chat: chatId,
-              ...(tabId === undefined ? {} : { from: tabId }),
-              show: true,
+              from: {
+                chat: chatId,
+                kind: "chat",
+                ...(tabId === undefined ? {} : { tab: tabId }),
+              },
             });
           }}
           shown={shownFolder}

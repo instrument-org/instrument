@@ -114,7 +114,8 @@ import { toast } from "@/client/lib/toast";
 import { pictureHoldingKeyboard } from "@/client/lib/picture-keys";
 
 import { openInNewWindow } from "./app-tabs";
-import { type OpenOptions, useWindow } from "./context";
+import { useWindow } from "./context";
+import { type OpenAsk } from "./open-ask";
 import { DROP_LOOK } from "./drag/tone";
 import { carriesFiles, whenUnheard } from "./drag/native-drag";
 import { filesOfDrop } from "./drag/held-tabs";
@@ -1875,12 +1876,12 @@ export function ComputerPage({
   // the selection moves.
   const placeActions = useSteadyCallbacks({
     openInNewTab: (place: string) => {
-      openScreen(folderHref(place), { newTab: true });
+      openScreen(folderHref(place), { gesture: "newTab" });
     },
     openInNewWindow: (place: string) => {
-      openScreen(folderHref(place), { into: "window" });
+      openScreen(folderHref(place), { gesture: "window" });
     },
-    openPlace: (place: string, options?: OpenOptions) => {
+    openPlace: (place: string, options?: OpenAsk) => {
       if (options) {
         openScreen(folderHref(place), options);
       } else {
@@ -2028,7 +2029,7 @@ export function ComputerPage({
       }
       openScreen(
         item.kind === "folder" ? folderHref(itemPath) : fileHref(itemPath),
-        { behind: behind || !isFirst, newTab: true },
+        { gesture: behind || !isFirst ? "background" : "newTab" },
       );
       isFirst = false;
     }

@@ -41,10 +41,10 @@ export function SentFolderChips({
               openFile(path, {});
             },
             openInFront: () => {
-              openFile(path, { newTab: true });
+              openFile(path, { gesture: "newTab" });
             },
             openInNewTab: () => {
-              openFile(path, { behind: true, newTab: true });
+              openFile(path, { gesture: "background" });
             },
           }).onClick(event);
           return;

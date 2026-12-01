@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-import { type OpenOptions } from "./window/context";
+import { type FileAt, type OpenAsk } from "./window/open-ask";
 
 /**
  * Where a surface sends a file the transcript offers. A surface drawn without
@@ -11,11 +11,11 @@ import { type OpenOptions } from "./window/context";
  * a transcript offers is a path, and a window that has a view of a folder has
  * it in the same tab it shows a file in.
  *
- * `newTab` is the gesture asking for a place of its own rather than for this
+ * A gesture (`OpenAsk`) can ask for a place of its own rather than for this
  * one to be given up: a middle click, a modified click, the row a menu offers
  * beside "open". A window with no second place to put a file ignores it, which
  * is the honest answer there rather than an error.
  */
 export const FileOpenContext = createContext<
-  ((filePath: string, options?: OpenOptions) => void) | null
+  ((filePath: string, options?: OpenAsk & FileAt) => void) | null
 >(null);

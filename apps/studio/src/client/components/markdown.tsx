@@ -136,7 +136,8 @@ import {
 import { contextMenuComponents } from "./ui/menu-components";
 import { displayPath } from "@/client/lib/path-utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
-import { type OpenOptions, WindowContext } from "./window/context";
+import { WindowContext } from "./window/context";
+import { type OpenAsk } from "./window/open-ask";
 
 interface MarkdownProps {
   // Which bytes this text's file references are about; see
@@ -658,13 +659,13 @@ const ChatFileLink = ({
     return <span className={className}>{children}</span>;
   }
 
-  const show = (options: OpenOptions) => () => {
+  const show = (options: OpenAsk) => () => {
     showChatFile(filePath, { ...atPage, ...(hasTabs ? options : {}) });
   };
   const clicks = openClickGestures({
     open: show({}),
-    openInFront: show({ newTab: true }),
-    openInNewTab: show({ behind: true, newTab: true }),
+    openInFront: show({ gesture: "newTab" }),
+    openInNewTab: show({ gesture: "background" }),
   });
 
   const chip = (
@@ -911,10 +912,10 @@ const MarkdownLink = ({
           openFile(hostPath, {});
         },
         openInFront: () => {
-          openFile(hostPath, { newTab: true });
+          openFile(hostPath, { gesture: "newTab" });
         },
         openInNewTab: () => {
-          openFile(hostPath, { behind: true, newTab: true });
+          openFile(hostPath, { gesture: "background" });
         },
       });
       return (

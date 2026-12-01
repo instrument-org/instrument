@@ -1,5 +1,5 @@
 import { type ChatGesture } from "./beside-chat";
-import { type OpenOptions } from "./context";
+import { gestureAsksOf, type OpenAsk } from "./open-ask";
 import { isGroupScreenHref } from "./group-screen";
 import { matchScreen } from "./window-href";
 
@@ -28,12 +28,12 @@ export interface PlacementContext {
 export type PagePlacement =
   /** A tab of the window's own, the site its page. */
   | { behind: boolean; kind: "window-tab" }
-  /** Into a group not on screen, waiting there; brought on screen when shown. */
-  | { activate: boolean; group: string; kind: "group-behind"; show: boolean }
+  /** Into a group not on screen, the window staying where it is; up in that group when asked for a new tab in front. */
+  | { activate: boolean; group: string; kind: "group-behind" }
   /** A tab of its own right after the one up in the group on screen, waiting behind it when asked. */
   | { behind: boolean; kind: "group-new-tab" }
-  /** No group on screen: the window's tab up goes to the site, a step on, or in place of a screen handing its file over. */
-  | { kind: "window-site"; replace: boolean }
+  /** No group on screen: the window's tab up goes to the site. */
+  | { kind: "window-site" }
   /** The page up in the group on screen goes to the address. */
   | { kind: "navigate-up" }
   /** A tab of its own in the group on screen, or the file's tab already there. */
@@ -51,30 +51,25 @@ export type PagePlacement =
  * the place of the tab up.
  */
 export function pagePlacementOf(
-  {
-    activate = false,
-    behind = false,
-    group: into,
-    newTab = false,
-    ownTab = false,
-    replace = false,
-    show = false,
-  }: OpenOptions,
+  ask: OpenAsk,
   { groupOnScreen, up }: PlacementContext,
 ): PagePlacement {
+  const { behind = false, newTab = false } = gestureAsksOf(ask);
+  const into = ask.from?.kind === "group" ? ask.from.group : undefined;
+  const ownTab = asksOwnTab(ask);
   if (newTab) {
     if (groupOnScreen === undefined) {
       return { behind, kind: "window-tab" };
     }
     return into === undefined || into === groupOnScreen
       ? { behind, kind: "group-new-tab" }
-      : { activate: !behind, group: into, kind: "group-behind", show: false };
+      : { activate: !behind, group: into, kind: "group-behind" };
   }
   if (into !== undefined && into !== groupOnScreen) {
-    return { activate, group: into, kind: "group-behind", show };
+    return { activate: false, group: into, kind: "group-behind" };
   }
   if (groupOnScreen === undefined) {
-    return { kind: "window-site", replace };
+    return { kind: "window-site" };
   }
   if (!ownTab && up?.kind === "page") {
     return { kind: "navigate-up" };
@@ -89,13 +84,23 @@ export function pagePlacementOf(
   };
 }
 
+/** Whether an open asks for a tab of its own in the group rather than the tab up: a chat's or a conversation's. */
+export function asksOwnTab({ from }: OpenAsk): boolean {
+  return from?.kind === "chat" || from?.kind === "conversation";
+}
+
+/** Whether an open from a chat comes up where it lands: every gesture's but one waiting behind. */
+export function isShownFromChat(ask: OpenAsk): boolean {
+  return ask.from?.kind === "chat" && ask.gesture !== "background";
+}
+
 export type ScreenPlacement =
   /** A tab of the window's own at the address. */
   | { behind: boolean; kind: "window-tab" }
   /** The window's tab up goes to the address, a step on. */
   | { kind: "window-navigate" }
-  /** Into a group not on screen, waiting there; brought on screen when shown. */
-  | { group: string; kind: "group-behind"; select: boolean; show: boolean }
+  /** Into a group not on screen, the window staying where it is; up in that group when asked for a new tab in front. */
+  | { group: string; kind: "group-behind"; select: boolean }
   /** A tab of its own right after the one up in the group on screen, waiting behind it when asked. */
   | { behind: boolean; kind: "group-new-tab" }
   /** A tab of the group on screen, opened beside none: it has nothing up to stand in place of. */
@@ -117,16 +122,12 @@ export type ScreenPlacement =
  */
 export function screenPlacementOf(
   href: string,
-  {
-    activate = false,
-    behind = false,
-    group: into,
-    newTab = false,
-    ownTab = false,
-    show = false,
-  }: OpenOptions,
+  ask: OpenAsk,
   { groupOnScreen, isChatOnScreen, up }: PlacementContext,
 ): ScreenPlacement {
+  const { behind = false, newTab = false } = gestureAsksOf(ask);
+  const into = ask.from?.kind === "group" ? ask.from.group : undefined;
+  const ownTab = asksOwnTab(ask);
   // An app comes up where it already is, unless asked for in a tab of its
   // own, and takes the place of a blank New Tab up.
   if (
@@ -149,15 +150,10 @@ export function screenPlacementOf(
     }
     return into === undefined || into === groupOnScreen
       ? { behind, kind: "group-new-tab" }
-      : { group: into, kind: "group-behind", select: !behind, show: false };
+      : { group: into, kind: "group-behind", select: !behind };
   }
   if (into !== undefined && into !== groupOnScreen) {
-    return {
-      group: into,
-      kind: "group-behind",
-      select: activate || show,
-      show,
-    };
+    return { group: into, kind: "group-behind", select: false };
   }
   if (!isChatOnScreen) {
     return { kind: "window-navigate" };
@@ -172,62 +168,53 @@ export function screenPlacementOf(
 
 /**
  * An open asking for a new tab the way a browser opens its own pages
- * (`newTab: "reuseBlank"`), as it lands: in place of a blank New Tab up,
- * which has nothing worth keeping beside it, and a new tab otherwise. A
- * window or a place the person asked for stays as asked.
+ * (`browserPage`), as it lands: in place of a blank New Tab up, which has
+ * nothing worth keeping beside it, and a new tab in front otherwise.
  */
 export function reuseBlankOf(
-  options: OpenOptions,
+  ask: OpenAsk,
   { up }: Pick<PlacementContext, "up">,
-): OpenOptions {
-  const { newTab, ...rest } = options;
-  if (newTab !== "reuseBlank") {
-    return options;
+): OpenAsk {
+  if (ask.gesture !== "browserPage") {
+    return ask;
   }
-  if (rest.newWindow === true || rest.into !== undefined) {
-    return rest;
-  }
-  return up?.givesPlace === true ? rest : { ...rest, newTab: true };
+  return { ...ask, gesture: up?.givesPlace === true ? "click" : "newTab" };
 }
 
 /**
  * An open as it lands inside the window, where only a menu's Open in New Tab
- * Group or Open in New Window (`into`) makes a group: a Shift-click's window
- * of its own is a new tab in front.
+ * Group or Open in New Window makes a group: a Shift-click's window of its
+ * own is a new tab in front.
  */
-export function inGroup(options: OpenOptions): OpenOptions {
-  const { newWindow, ...rest } = options;
-  return newWindow === true ? { ...rest, behind: false, newTab: true } : rest;
+export function inGroup(ask: OpenAsk): OpenAsk {
+  return ask.gesture === "newWindow" ? { ...ask, gesture: "newTab" } : ask;
 }
 
 /**
- * What the person did, read from an open's options: a tab asked to wait
- * behind (a Cmd-click, a middle click), a new tab asked for in front (Open
- * in New Tab, a Shift-click), or a plain click.
+ * What the person did, as an open beside a chat reads it: a tab asked to
+ * wait behind (a Cmd-click, a middle click), a new tab asked for in front
+ * (Open in New Tab, a Shift-click), or a plain click.
  */
-export function gestureOf(options: OpenOptions): ChatGesture {
-  if (options.behind === true) {
+export function gestureOf({ gesture = "click" }: OpenAsk): ChatGesture {
+  if (gesture === "background") {
     return "background";
   }
-  return options.newTab === true || options.newWindow === true
-    ? "newTab"
-    : "click";
+  return gesture === "newTab" || gesture === "newWindow" ? "newTab" : "click";
 }
 
 /**
  * Whether an open is a plain click on something a tab shows: one asking for
  * no place of its own (a tab, a window, a menu's place, a group, the tab up
- * whatever it is), which the rule for plain clicks places (`clickPlaceOf`).
+ * whatever it is, a tab of its own), which the rule for plain clicks places
+ * (`clickPlaceOf`).
  */
-export function isPlainClick(options: OpenOptions): boolean {
+export function isPlainClick({ from, gesture = "click" }: OpenAsk): boolean {
   return (
-    !options.newTab &&
-    !options.newWindow &&
-    options.into === undefined &&
-    options.behind !== true &&
-    options.group === undefined &&
-    options.here !== true &&
-    options.ownTab !== true
+    gesture === "click" &&
+    from?.kind !== "app" &&
+    from?.kind !== "chat" &&
+    from?.kind !== "conversation" &&
+    from?.kind !== "group"
   );
 }
 
@@ -249,19 +236,19 @@ export type ChatPlacement =
 /**
  * Where a chat opened from inside the window goes: a tab, never a group of
  * its own unless a menu asked for one or the window has no group up. From
- * the chat it was clicked in (`place`, from `OpenOptions.chat`) by the
+ * the chat it was clicked in (`place`, from a chat's `OpenFrom`) by the
  * person's gesture, else in place of a blank New Tab up for a plain click,
  * else right after the tab up, in front unless asked to wait behind.
  */
 export function chatPlacementOf(
-  asked: OpenOptions,
+  asked: OpenAsk,
   place: undefined | { after: string; group: string; isBeside: boolean },
   { groupOnScreen, up }: Pick<PlacementContext, "groupOnScreen" | "up">,
 ): ChatPlacement {
-  if (asked.into) {
-    return { into: asked.into, kind: "menu" };
+  const { behind = false, into } = gestureAsksOf(asked);
+  if (into) {
+    return { into, kind: "menu" };
   }
-  const behind = asked.behind === true;
   if (place?.isBeside === true) {
     return { chatTab: place.after, gesture: gestureOf(asked), kind: "beside" };
   }

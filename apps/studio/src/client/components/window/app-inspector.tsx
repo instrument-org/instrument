@@ -867,7 +867,7 @@ function LinkValue({ url }: { url: string }) {
       className="max-w-full truncate text-left text-primary hover:underline"
       onClick={() => {
         if (/^https?:\/\//i.test(url)) {
-          openPage(url, { newTab: true });
+          openPage(url, { gesture: "newTab" });
           return;
         }
         void safe(rpcClient.utils.openExternalLink.call({ url })).then(

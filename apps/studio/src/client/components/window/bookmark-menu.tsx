@@ -11,7 +11,7 @@ import {
   type MenuComponents,
 } from "@/client/components/ui/menu-components";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
-import { type OpenOptions } from "@/client/components/window/context";
+import { type OpenAsk } from "@/client/components/window/open-ask";
 import { SCREENS } from "@/shared/instrument-screens";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import {
@@ -77,7 +77,7 @@ export function ShowBookmarksBarItem() {
 }
 
 /** Opens an address: in this tab with no options, else where the options place it. */
-export type OpenAddress = (address: string, asked?: OpenOptions) => void;
+export type OpenAddress = (address: string, asked?: OpenAsk) => void;
 
 /**
  * What a press on a bookmark, or any mark on the bookmarks bar, does, as on
@@ -92,10 +92,10 @@ export function bookmarkClicks(address: string, open: OpenAddress) {
       open(address);
     },
     openInFront: () => {
-      open(address, { newTab: true });
+      open(address, { gesture: "newTab" });
     },
     openInNewTab: () => {
-      open(address, { behind: true, newTab: true });
+      open(address, { gesture: "background" });
     },
   });
 }

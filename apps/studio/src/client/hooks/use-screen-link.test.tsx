@@ -68,21 +68,21 @@ describe("a page's link drawn as a button", () => {
 
   it.each([
     {
-      expected: { behind: true, newTab: true },
+      expected: { gesture: "background" },
       name: "a Command-click, in a tab behind",
       press: (link: ReturnType<typeof useScreenLink>) => {
         link.onClick(mouse({ metaKey: true }));
       },
     },
     {
-      expected: { newTab: true },
+      expected: { gesture: "newTab" },
       name: "a Shift-click, in a tab in front",
       press: (link: ReturnType<typeof useScreenLink>) => {
         link.onClick(mouse({ shiftKey: true }));
       },
     },
     {
-      expected: { behind: true, newTab: true },
+      expected: { gesture: "background" },
       name: "a middle click, in a tab behind",
       press: (link: ReturnType<typeof useScreenLink>) => {
         link.onAuxClick(mouse({ button: 1 }));

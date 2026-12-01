@@ -21,12 +21,8 @@ import { type ReactNode, useContext } from "react";
 import { AskPills } from "./ask-pills";
 import { useGroupTab } from "./group-tab";
 import { chatListOptions } from "./chat-list-query";
-import {
-  type OpenOptions,
-  ownPlaceOf,
-  useWindow,
-  WindowContext,
-} from "./context";
+import { useWindow, WindowContext } from "./context";
+import { askedFromChat, type OpenAsk } from "./open-ask";
 import { asksPart } from "./asks-part";
 import { useComposerAsks, useStagedAskActions } from "./staged-asks";
 import { useReadOnView } from "./use-read-on-view";
@@ -198,23 +194,12 @@ function ChatScreenOfRecord({
   // New Tab, a Shift-click) or one waiting behind (a Cmd-click, a middle
   // click); a menu's split, new tab group or new window asks for a place of
   // the window's own.
-  const into = {
-    chat: chatId,
-    ...(groupTab ? { from: groupTab.id } : {}),
-    ownTab: true,
-    show: true,
-  };
-  const intoOr = (options?: OpenOptions): OpenOptions => {
-    if (options?.into) {
-      return ownPlaceOf(options) ?? into;
-    }
-    if (options?.behind === true) {
-      return { ...into, behind: true, newTab: true, show: false };
-    }
-    return options?.newTab === true || options?.newWindow === true
-      ? { ...into, newTab: true }
-      : into;
-  };
+  const intoOr = (ask?: OpenAsk): OpenAsk =>
+    askedFromChat(
+      ask,
+      { chat: chatId, ...(groupTab ? { tab: groupTab.id } : {}) },
+      { newTabs: "beside" },
+    );
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* The chat stands over its tabs, so what a reply hands over opens

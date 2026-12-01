@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { FileOpenContext } from "./file-open-context";
 import { SentFolderChips } from "./sent-folder-chips";
-import { type OpenOptions } from "./window/context";
+import { type OpenAsk } from "./window/open-ask";
 
 function folder(path: string): SessionMessageDataPart.SentFolderDataPart {
   return { path };
@@ -21,7 +21,7 @@ describe("SentFolderChips", () => {
   });
 
   it("opens the folder where the surface opens files", () => {
-    const openFile = vi.fn<(path: string, options?: OpenOptions) => void>();
+    const openFile = vi.fn<(path: string, options?: OpenAsk) => void>();
     renderWithProviders(
       <FileOpenContext value={openFile}>
         <SentFolderChips folders={[folder("/Users/sam/Downloads")]} />

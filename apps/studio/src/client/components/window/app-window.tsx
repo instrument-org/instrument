@@ -1068,7 +1068,9 @@ function WindowShell({
       const from = windowTabs.active;
       openScreen(
         href,
-        from?.group === undefined ? { newTab: true } : { beside: from.id },
+        from?.group === undefined
+          ? { gesture: "newTab" }
+          : { from: { kind: "besideTab", tab: from.id } },
       );
     });
   });
@@ -1653,7 +1655,7 @@ function WindowShell({
       isBlankNewTab(up) &&
       !isSplit(windowTabs.layoutOf(up.group))
     ) {
-      openScreen(opensAt, { newTab: "reuseBlank" });
+      openScreen(opensAt, { gesture: "browserPage" });
       return;
     }
     const tab = groups.bringUp(href, { alone: true });
@@ -2349,11 +2351,11 @@ function WindowShell({
               <CommandMenu
                 closeGroups={askToCloseGroups}
                 openPage={(url) => {
-                  openPage(url, { newTab: "reuseBlank" });
+                  openPage(url, { gesture: "browserPage" });
                 }}
                 openScreen={(href) => {
                   if (!bringForwardShowing(windowTabs, href)) {
-                    openScreen(href, { newTab: "reuseBlank" });
+                    openScreen(href, { gesture: "browserPage" });
                   }
                 }}
                 showTab={(tab) => {

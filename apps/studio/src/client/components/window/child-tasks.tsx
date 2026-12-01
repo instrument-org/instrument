@@ -22,7 +22,8 @@ import {
 import { safe } from "@orpc/client";
 import { toast } from "@/client/lib/toast";
 
-import { type OpenOptions, useWindow } from "./context";
+import { useWindow } from "./context";
+import { type FileAt, type OpenAsk } from "./open-ask";
 
 const noop = () => {
   // A transcript with nothing to type into has nothing to retry.
@@ -123,7 +124,7 @@ export function ChildTranscript({
  */
 function useOpenFileNamedByTask(chatId: ChatId) {
   const { openScreen } = useWindow();
-  return (filePath: string, options?: OpenOptions) => {
+  return (filePath: string, options?: OpenAsk & FileAt) => {
     const isFolder = isFolderPath(filePath);
     const bare = isFolder ? filePath.slice(0, -1) : filePath;
     void (async () => {

@@ -1,8 +1,5 @@
 import { ownerOfHostGroup } from "@/shared/kept-state";
-import {
-  askedOfBookmark,
-  openAddressBy,
-} from "@/client/bookmarks/open-address";
+import { openAddressBy } from "@/client/bookmarks/open-address";
 import { openAddBookmark } from "@/client/atoms/add-bookmark-modal";
 import { fileUrlOf } from "@/client/lib/file-url";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
@@ -33,7 +30,17 @@ import { toast } from "@/client/lib/toast";
 import { isSiteGroup, type useAppTabs } from "./app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { chatListOptions } from "./chat-list-query";
-import { asksOwnPlace, type OpenAllTab, type OpenOptions } from "./context";
+import { type OpenAllTab } from "./context";
+import {
+  askedOfBookmark,
+  asksOwnPlace,
+  type FileAt,
+  fromChatOf,
+  fromTabOf,
+  gestureAsksOf,
+  gestureOfMenuPlace,
+  type OpenAsk,
+} from "./open-ask";
 import { settingsHrefOf } from "@/client/components/settings/settings-href";
 import {
   type ClickOpens,
@@ -46,11 +53,13 @@ import { isInVersionsFolder, versionHref } from "./file-versions";
 import { isGroupScreenHref } from "./group-screen";
 import { openMenuLink } from "./menu-link";
 import {
+  asksOwnTab,
   reuseBlankOf,
   chatPlacementOf,
   gestureOf,
   inGroup,
   isPlainClick,
+  isShownFromChat,
   pagePlacementOf,
   type PlacementContext,
   screenPlacementOf,
@@ -222,7 +231,7 @@ export function useOpeners({
   /** The ask `openBesideChat` places an open beside the tab `place` names by. */
   const besideAskOf = (
     place: { after: string; replaces?: string },
-    asked: OpenOptions,
+    asked: OpenAsk,
   ) => ({
     chatTab: place.after,
     gesture: gestureOf(asked),
@@ -233,18 +242,18 @@ export function useOpeners({
    * (`clickPlaceOf`) over what that tab shows and what is opened: beside the
    * tab (`isBeside`, `openBesideChat`), or a new tab right after it.
    *
-   * One a chat asked for (`OpenOptions.chat`) is placed against the chat's
-   * tab it was asked from (`from`), else the chat's tab the person last sent
+   * One a chat asked for (`OpenFrom` `chat`) is placed against the chat's
+   * tab it was asked from (`tab`), else the chat's tab the person last sent
    * from (`chatTab`), whatever the gesture, which `openBesideChat` reads.
-   * One asked from a group's tab (`beside`) opens beside that tab. A plain
-   * click in any other tab (`from`, `isPlainClick`) is placed by what that
+   * One asked beside a group's tab (`besideTab`) opens beside that tab. A
+   * plain click in any other tab (`tab`, `isPlainClick`) is placed by what that
    * tab shows; a list's (`replaceAcross`) takes the place of what its last
    * one opened across while that is up there (`replaces`, `listOpened`).
    * Undefined for an open the rule leaves in place, and for a chat with no
    * tab, which open where anything else would.
    */
   const placeOf = (
-    options: OpenOptions,
+    options: OpenAsk,
     opens: ClickOpens,
   ):
     | undefined
@@ -255,11 +264,15 @@ export function useOpeners({
         isFromList?: true;
         replaces?: string;
       } => {
-    const asking = windowTabs.allTabs.find((tab) => tab.id === options.from);
-    if (options.chat === undefined) {
-      const beside = windowTabs.allTabs.find(
-        (tab) => tab.id === options.beside,
-      );
+    const fromTab = fromTabOf(options);
+    const asking = windowTabs.allTabs.find((tab) => tab.id === fromTab);
+    const chat = fromChatOf(options);
+    if (chat === undefined) {
+      const { from } = options;
+      const beside =
+        from?.kind === "besideTab"
+          ? windowTabs.allTabs.find((tab) => tab.id === from.tab)
+          : undefined;
       if (beside?.group !== undefined) {
         return { after: beside.id, group: beside.group, isBeside: true };
       }
@@ -283,8 +296,7 @@ export function useOpeners({
           : {}),
       };
     }
-    const tab =
-      asking?.group === undefined ? windowTabs.chatTab(options.chat) : asking;
+    const tab = asking?.group === undefined ? windowTabs.chatTab(chat) : asking;
     return tab?.group === undefined
       ? undefined
       : {
@@ -315,16 +327,13 @@ export function useOpeners({
     request: Pick<WindowTabRequest, "chatId" | "chatTab">,
   ) => agentChatTabOf(request.chatId, () => askedChatTab(request));
   /**
-   * Opens something in a place picked from a menu (`OpenOptions.into`):
+   * Opens something in a place picked from a menu (`GESTURE_ASKS` `into`):
    * `put` opens it in a group, at a place there. In a split, that is the
    * other side from the tab it was asked from, right after the tab up
    * there, the side made where the group has one.
    */
   const openInto = (
-    {
-      from,
-      into,
-    }: Pick<OpenOptions, "from"> & { into: "group" | "split" | "window" },
+    { from, into }: { from?: string; into: "group" | "split" | "window" },
     put: (place: { after?: string; group: string; side?: 0 | 1 }) => void,
   ) => {
     if (into === "group") {
@@ -406,10 +415,11 @@ export function useOpeners({
   };
   /**
    * The tab up is about to go somewhere asked of the window: one walked by
-   * something in it (`from`), or by nobody (`here`), goes on as it was.
+   * something in a tab (`fromTabOf`), or by the app on its own, goes on as
+   * it was.
    */
-  const startOver = ({ from, here }: OpenOptions) => {
-    if (from === undefined && !here && active) {
+  const startOver = (ask: OpenAsk) => {
+    if (fromTabOf(ask) === undefined && ask.from?.kind !== "app" && active) {
       windowTabs.startedOver(active.id);
     }
   };
@@ -425,21 +435,23 @@ export function useOpeners({
    * the open belongs to a group other than the one up, where it waits
    * behind. One a chat asked for opens beside the chat (`placeOf`).
    */
-  const openPage = (url: string, opened: OpenOptions = {}) => {
+  const openPage = (url: string, opened: OpenAsk = {}) => {
     const asked = reuseBlankOf(opened, placing);
-    if (asked.into) {
+    const { into } = gestureAsksOf(asked);
+    if (into) {
       let id: string | undefined;
-      openInto({ ...asked, into: asked.into }, (picked) => {
+      openInto({ from: fromTabOf(asked), into }, (picked) => {
         id = browser?.open(url, { ...picked, show: true });
       });
       return id;
     }
     const place = placeOf(asked, "web");
-    const options = inGroup(place ? { ...asked, group: place.group } : asked);
+    const options = inGroup(asked);
     // What a chat opened lands where the person's gesture there says
     // (`openBesideChat`).
     if (place !== undefined) {
-      if (options.show) {
+      const isShown = isShownFromChat(asked);
+      if (isShown) {
         bringUp(place.group);
       }
       if (place.isBeside) {
@@ -448,10 +460,8 @@ export function useOpeners({
         return beside?.id;
       }
       const isUp =
-        options.behind !== true &&
-        (options.show === true ||
-          options.activate === true ||
-          place.group === windowTabs.groupOnScreen);
+        gestureAsksOf(options).behind !== true &&
+        (isShown || place.group === windowTabs.groupOnScreen);
       return browser?.openOrFocus(url, {
         after: place.after,
         behind: !isUp,
@@ -463,29 +473,27 @@ export function useOpeners({
     const placement = pagePlacementOf(options, placing);
     switch (placement.kind) {
       case "group-behind": {
-        const { activate, group, show } = placement;
-        if (show) {
-          bringUp(group);
-        }
-        const id = browser?.openOrFocus(url, { group, show });
+        const { activate, group } = placement;
+        const id = browser?.openOrFocus(url, { group, show: false });
         if (activate && id !== undefined) {
           windowTabs.select(id);
         }
         return id;
       }
       case "group-new-tab": {
-        if (asked.atEnd) {
+        if (asked.from?.kind === "bookmark") {
           return browser?.open(url, {
             behind: placement.behind,
             group: windowTabs.groupOnScreen,
           });
         }
+        const fromTab = fromTabOf(asked);
         return browser?.open(url, {
           behind: placement.behind,
           newTab: true,
-          ...(asked.from === undefined
+          ...(fromTab === undefined
             ? {}
-            : { from: { reason: "link", tab: asked.from } }),
+            : { from: { reason: "link", tab: fromTab } }),
         });
       }
       case "navigate-up": {
@@ -500,7 +508,7 @@ export function useOpeners({
         const id = browser?.open(url, replacing);
         // A page taking the place of what the person was in takes the
         // keyboard with it; one an agent asked for a tab of its own does not.
-        if (replacing && !options.ownTab && id !== undefined) {
+        if (replacing && !asksOwnTab(options) && id !== undefined) {
           takeKeyboardOnArrival(browserTargetOf(id));
         }
         return id;
@@ -515,7 +523,7 @@ export function useOpeners({
         newGroup((group) => {
           id = browser?.open(url, { group });
         });
-        if (!options.ownTab && id !== undefined) {
+        if (!asksOwnTab(options) && id !== undefined) {
           takeKeyboardOnArrival(browserTargetOf(id));
         }
         return id;
@@ -523,13 +531,13 @@ export function useOpeners({
     }
   };
   /** Opens a chat as a tab where `chatPlacementOf` says. */
-  const openChatTab = (chat: ChatId, asked: OpenOptions) => {
+  const openChatTab = (chat: ChatId, asked: OpenAsk) => {
     const href = chatHref(chat);
     const place = placeOf(asked, "chat");
     const placement = chatPlacementOf(asked, place, placing);
     switch (placement.kind) {
       case "menu": {
-        openInto({ ...asked, into: placement.into }, (picked) => {
+        openInto({ from: fromTabOf(asked), into: placement.into }, (picked) => {
           windowTabs.openScreen(href, { ...picked, select: true });
         });
         return;
@@ -559,8 +567,7 @@ export function useOpeners({
       case "group-new-tab": {
         windowTabs.openBeside(href, {
           behind: placement.behind,
-          ...(asked.atEnd ? { atEnd: true } : {}),
-          ...(asked.from === undefined ? {} : { from: asked.from }),
+          ...openedBesideFrom(asked),
         });
         return;
       }
@@ -575,7 +582,7 @@ export function useOpeners({
       }
     }
   };
-  const openScreen = (href: string, asked: OpenOptions = {}): void => {
+  const openScreen = (href: string, asked: OpenAsk = {}): void => {
     // A chat named by its session, as an older reply's link names it,
     // opens at the chat that session is.
     const session = chatSessionOfHref(href);
@@ -666,46 +673,58 @@ export function useOpeners({
       return;
     }
     const place = placeOf(asked, "inApp");
-    const options = inGroup(place ? { ...asked, group: place.group } : asked);
+    const options = inGroup(asked);
+    const { into } = gestureAsksOf(options);
     // A task is a tab beside the chat it was filed from, in the group with
     // the chat's tab. A task's tab already up there walks there in place;
     // anything else brings up the tab at that address, or opens one beside
     // the chat as a click in the chat does (`besidePlacementOf`).
     const tasks = tasksOfHref(href);
-    if (options.into && !tasks && isGroupScreenHref(href)) {
-      openInto({ ...options, into: options.into }, (picked) => {
+    if (into && !tasks && isGroupScreenHref(href)) {
+      openInto({ from: fromTabOf(options), into }, (picked) => {
         windowTabs.openScreen(href, { ...picked, select: true });
       });
       return;
     }
     const owner = tasks
       ? (tasks.chat ??
-        asked.chat ??
+        fromChatOf(asked) ??
         (windowTabs.groupOnScreen === undefined
           ? undefined
           : windowTabs.chatUpIn(windowTabs.groupOnScreen)))
       : undefined;
     if (tasks && owner) {
       const at = taskHref(tasks.task, owner);
-      const into = placeOf({ ...asked, chat: owner }, "inApp");
+      const fromTab = fromTabOf(asked);
+      const beside = placeOf(
+        {
+          ...asked,
+          from: {
+            chat: owner,
+            kind: "chat",
+            ...(fromTab === undefined ? {} : { tab: fromTab }),
+          },
+        },
+        "inApp",
+      );
       // A task whose chat has no tab opens as a tab of its own after the
       // tab up, as anything else would.
-      if (into === undefined) {
+      if (beside === undefined) {
         if (
           windowTabs.openBeside(at, {
-            behind: options.behind === true,
-            ...(asked.from === undefined ? {} : { from: asked.from }),
+            behind: gestureAsksOf(options).behind === true,
+            ...(fromTab === undefined ? {} : { from: fromTab }),
           }) === undefined
         ) {
           openChat(owner);
         }
         return;
       }
-      const up = windowTabs.selectedTabIn(into.group);
+      const up = windowTabs.selectedTabIn(beside.group);
       const walksInPlace =
-        !options.newTab &&
-        !options.ownTab &&
-        into.group === windowTabs.groupOnScreen &&
+        !gestureAsksOf(options).newTab &&
+        !asksOwnTab(options) &&
+        beside.group === windowTabs.groupOnScreen &&
         up?.kind === "screen" &&
         tasksOfHref(up.href) !== undefined;
       if (walksInPlace) {
@@ -715,21 +734,22 @@ export function useOpeners({
         return;
       }
       const isShowing =
-        into.group === windowTabs.groupOnScreen && windowTabs.selectShowing(at);
-      if (!isShowing && into.isBeside) {
+        beside.group === windowTabs.groupOnScreen &&
+        windowTabs.selectShowing(at);
+      if (!isShowing && beside.isBeside) {
         windowTabs.openScreenBeside(at, {
-          chatTab: into.after,
+          chatTab: beside.after,
           gesture: gestureOf(asked),
         });
       } else if (!isShowing) {
         windowTabs.openOrFocusScreen(at, {
-          after: into.after,
-          from: { reason: "link", tab: into.after },
-          group: into.group,
+          after: beside.after,
+          from: { reason: "link", tab: beside.after },
+          group: beside.group,
           select: true,
         });
       }
-      showGroup(into.group);
+      showGroup(beside.group);
       return;
     }
     // A task stands only beside its chat, so one whose chat is not named and
@@ -742,7 +762,8 @@ export function useOpeners({
     // there says (`openBesideChat`), and a plain click elsewhere where the
     // tab it was clicked in says (`placeOf`).
     if (place !== undefined && isGroupScreenHref(href)) {
-      if (options.show) {
+      const isShown = isShownFromChat(asked);
+      if (isShown) {
         bringUp(place.group);
       }
       if (place.isBeside) {
@@ -753,10 +774,8 @@ export function useOpeners({
         return;
       }
       const isUp =
-        options.behind !== true &&
-        (options.show === true ||
-          options.activate === true ||
-          place.group === windowTabs.groupOnScreen);
+        gestureAsksOf(options).behind !== true &&
+        (isShown || place.group === windowTabs.groupOnScreen);
       windowTabs.openOrFocusScreen(href, {
         after: place.after,
         from: { reason: "link", tab: place.after },
@@ -768,18 +787,14 @@ export function useOpeners({
     const placement = screenPlacementOf(href, options, placing);
     switch (placement.kind) {
       case "group-behind": {
-        const { group, select, show } = placement;
-        if (show) {
-          bringUp(group);
-        }
+        const { group, select } = placement;
         windowTabs.openOrFocusScreen(href, { group, select });
         return;
       }
       case "group-new-tab": {
         windowTabs.openBeside(href, {
           behind: placement.behind,
-          ...(asked.atEnd ? { atEnd: true } : {}),
-          ...(asked.from === undefined ? {} : { from: asked.from }),
+          ...openedBesideFrom(asked),
         });
         return;
       }
@@ -788,7 +803,10 @@ export function useOpeners({
         // the way a folder does, and back returns to the folder, unless
         // another tab of the group already shows it. A built-in page already
         // open comes forward at the part asked for.
-        if (options.here || !bringForwardShowing(windowTabs, href)) {
+        if (
+          options.from?.kind === "app" ||
+          !bringForwardShowing(windowTabs, href)
+        ) {
           startOver(asked);
           windowTabs.navigateScreen(href);
         }
@@ -833,7 +851,7 @@ export function useOpeners({
   const hrefOfNamedPath = async (
     path: string,
     chat: ChatId | undefined,
-    { page, place }: Pick<OpenOptions, "page" | "place"> = {},
+    { page, place }: FileAt = {},
   ): Promise<string | undefined> => {
     if (!isOpen) {
       return;
@@ -891,8 +909,9 @@ export function useOpeners({
    * the conversation has is one this window cannot stand in, and saying so
    * beats a tab rooted nowhere.
    */
-  const openNamedPath = (path: string, options?: OpenOptions) => {
-    void hrefOfNamedPath(path, options?.chat, options).then((href) => {
+  const openNamedPath = (path: string, options?: OpenAsk & FileAt) => {
+    const chat = options === undefined ? undefined : fromChatOf(options);
+    void hrefOfNamedPath(path, chat, options).then((href) => {
       if (href !== undefined) {
         openScreen(href, options);
       }
@@ -1729,10 +1748,17 @@ export function useOpeners({
       openAddressBy(
         url,
         here
-          ? { here: true }
+          ? { from: { kind: "app" } }
           : into
-            ? { ...(asking === undefined ? {} : { from: asking.id }), into }
-            : askedOfBookmark({ behind: background, newTab: true }),
+            ? {
+                gesture: gestureOfMenuPlace(into),
+                ...(asking === undefined
+                  ? {}
+                  : { from: { kind: "tab", tab: asking.id } }),
+              }
+            : askedOfBookmark({
+                gesture: background ? "background" : "newTab",
+              }),
         { openPage, openScreen },
       );
       return;
@@ -1740,8 +1766,10 @@ export function useOpeners({
     // A place the page's menu picked, the split across from the page's tab.
     if (into) {
       openPage(url, {
-        ...(asking === undefined ? {} : { from: asking.id }),
-        into,
+        gesture: gestureOfMenuPlace(into),
+        ...(asking === undefined
+          ? {}
+          : { from: { kind: "tab", tab: asking.id } }),
       });
       return;
     }
@@ -1757,7 +1785,7 @@ export function useOpeners({
     const place = pageOpenPlaceOf(asking, { isAgent });
     if (place.kind === "free") {
       if (tabId === undefined) {
-        openPage(url, { behind: background, newTab: true });
+        openPage(url, { gesture: background ? "background" : "newTab" });
       } else {
         browser?.open(url, { behind: background, newTab: true, ...popup });
       }
@@ -1909,7 +1937,7 @@ export function useOpeners({
     openAll,
     openNamedPath,
     openPage,
-    openScreen: (href: string, options?: OpenOptions) => {
+    openScreen: (href: string, options?: OpenAsk) => {
       openScreen(href, reuseBlankOf(options ?? {}, placing));
     },
   });
@@ -1953,6 +1981,19 @@ const NOT_THE_WINDOWS = "the window does not answer that.";
 /** An answer's page an agent drives, by the page's id, where there is one. */
 function withTarget(page: string | undefined) {
   return page === undefined ? {} : { targetId: page };
+}
+
+/**
+ * What a new tab right after the tab up is told of where it was asked
+ * from: the end of its side for a bookmark's, else the tab it was asked
+ * from, which it is linked to.
+ */
+function openedBesideFrom(ask: OpenAsk): { atEnd?: true; from?: string } {
+  if (ask.from?.kind === "bookmark") {
+    return { atEnd: true };
+  }
+  const tab = fromTabOf(ask);
+  return tab === undefined ? {} : { from: tab };
 }
 
 /** Says a chat's address named none of the chats here. */

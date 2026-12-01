@@ -1,5 +1,5 @@
 import { APP_NAME } from "@instrument-org/shared";
-import { BrowserWindow, nativeTheme, screen } from "electron";
+import { BrowserWindow, nativeImage, nativeTheme, screen } from "electron";
 
 import { isHeldOffScreen } from "./on-screen";
 
@@ -8,7 +8,8 @@ import { isHeldOffScreen } from "./on-screen";
  * person takes outside Instrument (approving it in another app, turning on a
  * permission in the system's settings), so the steps stay in sight while
  * that app is in front. It never takes the focus from that app, and stands
- * at the top right of the screen the app window is on.
+ * at the bottom right of the screen the app window is on, clear of the
+ * system's notifications, under the app's icon and name.
  *
  * A page of its own with no script, as the workspace refusal window is: each
  * button a link read here rather than followed, each view drawn anew.
@@ -41,6 +42,20 @@ export interface StepsWindow {
 
 const open = new Map<string, StepsWindow>();
 const windows = new Set<BrowserWindow>();
+
+/** The app's icon as a data URL for the card's head, read once; empty when it can't be read. */
+let appIcon: Promise<string> | undefined;
+function readAppIcon(): Promise<string> {
+  appIcon ??= import("../../../resources/icon.png?asset")
+    .then((icon) => {
+      const image = nativeImage.createFromPath(icon.default);
+      return image.isEmpty()
+        ? ""
+        : image.resize({ height: 32, width: 32 }).toDataURL();
+    })
+    .catch(() => "");
+  return appIcon;
+}
 
 /** Whether a window is a steps card, which is never the window a person is left with. */
 export function isStepsWindow(window: BrowserWindow): boolean {
@@ -149,9 +164,10 @@ export function openStepsWindow(
       if (window.isDestroyed()) {
         return;
       }
+      const icon = await readAppIcon();
       await window
         .loadURL(
-          `data:text/html;charset=utf-8,${encodeURIComponent(page(next))}`,
+          `data:text/html;charset=utf-8,${encodeURIComponent(page(next, icon))}`,
         )
         .catch(() => undefined);
       if (window.isDestroyed()) {
@@ -174,11 +190,19 @@ export function openStepsWindow(
           height: contentHeight,
           width: WIDTH,
           x: workArea.x + workArea.width - WIDTH - MARGIN,
-          y: workArea.y + MARGIN,
+          y: workArea.y + workArea.height - contentHeight - MARGIN,
         });
         window.showInactive();
       } else {
-        window.setContentSize(WIDTH, contentHeight);
+        // Grown or shrunk from its foot, so it stays clear of the screen's
+        // bottom edge.
+        const { x, y, height: shownHeight } = window.getBounds();
+        window.setBounds({
+          height: contentHeight,
+          width: WIDTH,
+          x,
+          y: y + shownHeight - contentHeight,
+        });
       }
     });
   };
@@ -202,7 +226,7 @@ function escapeHtml(text: string) {
 }
 
 /** One view of the card, as a page with no script and nothing loaded from outside. */
-function page(view: StepsView) {
+function page(view: StepsView, icon: string) {
   const body =
     "steps" in view
       ? `<ol>${view.steps.map((step, index) => `<li><span class="number">${index + 1}</span><span>${escapeHtml(step)}</span></li>`).join("")}</ol>
@@ -211,15 +235,18 @@ ${view.foot ? `<p class="foot">${escapeHtml(view.foot)}</p>` : ""}`
 <a class="button" href="${ACTION_SCHEME}${encodeURIComponent(view.button.action)}">${escapeHtml(view.button.label)}</a></div>`;
   return `<!doctype html>
 <html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
 <title>${escapeHtml(view.title)}</title>
 <style>
 :root { color-scheme: light dark; --bg: #fbfaf8; --fg: #1d1d1f; --muted: #6e6e73; --rule: rgb(0 0 0 / .08); --chip: rgb(0 0 0 / .07); --primary: #1d1d1f; --primary-fg: #fff; }
 @media (prefers-color-scheme: dark) { :root { --bg: #1c1c1e; --fg: #f5f5f7; --muted: #a1a1a6; --rule: rgb(255 255 255 / .1); --chip: rgb(255 255 255 / .1); --primary: #f5f5f7; --primary-fg: #1c1c1e; } }
 html, body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; -webkit-user-select: none; user-select: none; cursor: default; }
 main { display: flex; flex-direction: column; }
-header { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--rule); font-weight: 600; -webkit-app-region: drag; }
-header span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header { display: flex; align-items: flex-start; gap: 8px; padding: 10px 8px 10px 14px; border-bottom: 1px solid var(--rule); -webkit-app-region: drag; }
+header div { flex: 1; min-width: 0; }
+.app { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 500; }
+.app img { width: 16px; height: 16px; }
+.title { margin: 4px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 header a { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 16px; line-height: 1; -webkit-app-region: no-drag; cursor: default; }
 header a:hover { background: var(--chip); color: var(--fg); }
 ol { list-style: none; margin: 0; padding: 14px 14px 0; display: flex; flex-direction: column; gap: 8px; }
@@ -233,7 +260,7 @@ li { display: flex; gap: 10px; }
 a.button { margin-top: 4px; padding: 4px 12px; border-radius: 6px; background: var(--primary); color: var(--primary-fg); font-size: 12px; font-weight: 500; text-decoration: none; cursor: default; -webkit-app-region: no-drag; }
 </style></head>
 <body><main>
-<header><span>${escapeHtml(view.title)}</span><a href="${ACTION_SCHEME}close" aria-label="Close">×</a></header>
+<header><div><p class="app">${icon ? `<img src="${icon}" alt="">` : ""}${escapeHtml(APP_NAME)}</p><p class="title">${escapeHtml(view.title)}</p></div><a href="${ACTION_SCHEME}close" aria-label="Close">×</a></header>
 <div class="body">${body}</div>
 </main></body></html>`;
 }

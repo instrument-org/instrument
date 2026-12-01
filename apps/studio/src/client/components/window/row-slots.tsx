@@ -72,7 +72,8 @@ export function ScreenToolsRow({
   return (
     <div className="@container/tabrow hidden h-11 shrink-0 items-center gap-1.5 border-b border-border bg-background px-1.5 has-[>:not(:empty)]:flex">
       {lead}
-      <div className="flex-1" />
+      {/* Away while the lead takes the row, so the folder's controls reach its right edge. */}
+      <div className="flex-1 peer-has-[>[data-fills-row]]:hidden" />
       {end}
     </div>
   );

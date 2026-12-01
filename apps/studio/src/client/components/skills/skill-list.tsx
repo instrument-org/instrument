@@ -31,17 +31,19 @@ type Skill = RPCOutput["workspace"]["skill"]["list"][number];
  * Every skill a task can load, searchable: the person's own first, under the
  * workspace's Skills folder, then each other agent's, then a line saying how
  * many the app ships, which are listed only when a search finds them. A row
- * of a skill the app doesn't ship opens its folder through `onOpen`, and
- * `menu` sits at its end. `empty` stands in for the person's own rows while
+ * of a skill the app doesn't ship opens its folder through `onOpen`, `menu`
+ * sits at its end, and `onContextMenu` answers a right click on it. `empty` stands in for the person's own rows while
  * they have none, counting no other agent's and no built-in.
  */
 export function SkillList({
   empty,
   menu,
+  onContextMenu,
   onOpen,
 }: {
   empty: ReactNode;
   menu: (skill: Skill) => ReactNode;
+  onContextMenu?: (skill: Skill, event: React.MouseEvent) => void;
   onOpen: (skill: Skill) => void;
 }) {
   const { data: skills = [], isLoading } = useQuery(
@@ -79,6 +81,7 @@ export function SkillList({
         <li className="min-w-0" key={skill.id}>
           <SkillRow
             menu={menu(skill)}
+            onContextMenu={onContextMenu}
             onOpen={onOpen}
             ranges={matchBySkill.get(skill)}
             skill={skill}
@@ -257,11 +260,13 @@ function parentDir(path: string) {
  */
 function SkillRow({
   menu,
+  onContextMenu,
   onOpen,
   ranges,
   skill,
 }: {
   menu: ReactNode;
+  onContextMenu: ((skill: Skill, event: React.MouseEvent) => void) | undefined;
   onOpen: (skill: Skill) => void;
   ranges: SkillMatch<Skill> | undefined;
   skill: Skill;
@@ -332,6 +337,12 @@ function SkillRow({
         "group/skill-row flex items-center",
         opens && "hover:bg-accent/40",
       )}
+      onContextMenu={
+        onContextMenu &&
+        ((event) => {
+          onContextMenu(skill, event);
+        })
+      }
     >
       {opens ? (
         <button

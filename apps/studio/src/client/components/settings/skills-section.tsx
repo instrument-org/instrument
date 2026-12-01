@@ -5,13 +5,24 @@ import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { dropdownMenuComponents } from "@/client/components/ui/menu-components";
+import { LinkRowItems } from "@/client/components/window/place-items";
+import {
+  type OpenDestination,
+  useGesturesFor,
+  useShowOpenMenu,
+} from "@/client/hooks/use-open-target";
+import { isProvidedSource } from "@/client/lib/skill-source";
+import { fileHref } from "@/shared/computer-href";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
-import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
+import {
+  fileRowWords,
+  showInFolder,
+  showInFolderLabel,
+} from "@/client/lib/show-in-files";
 import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
 import { joinHostPath } from "@/client/components/window/host-path";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
@@ -19,7 +30,6 @@ import { SKILLS_FOLDER_NAME } from "@instrument-org/workspace/client";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
-import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext } from "react";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
@@ -43,6 +53,8 @@ type Skill = RPCOutput["workspace"]["skill"]["list"][number];
  */
 export function SkillsSection() {
   const ask = useAsk();
+  const rowsOf = useSkillRows();
+  const showOpenMenu = useShowOpenMenu();
   const workspaceFolder = useWorkspaceFolder();
   const newSkill = ask
     ? () => {
@@ -86,7 +98,18 @@ export function SkillsSection() {
             }
           />
         }
-        menu={(skill) => (skill.editable ? <SkillMenu skill={skill} /> : null)}
+        menu={(skill) =>
+          isProvidedSource(skill.source) ? null : (
+            <SkillMenu rows={rowsOf(skill)} skill={skill} />
+          )
+        }
+        onContextMenu={(skill, event) => {
+          if (isProvidedSource(skill.source)) {
+            return;
+          }
+          event.preventDefault();
+          showOpenMenu(event, rowsOf(skill));
+        }}
         onOpen={(skill) => {
           void showInFolder(skill.path, { kind: "folder" });
         }}
@@ -268,12 +291,46 @@ function fixSkillAsk(skill: BrokenSkill) {
 }
 
 /**
- * The "⋯" on a row of the workspace's own skills, the ones it can move to the
- * Trash: it opens the skill's folder, or moves the skill to the Trash as
- * Files moves a folder there, so the toast's Undo, or ⌘Z in Files, puts it
- * back.
+ * What a skill's ⋯ and its right click have, a folder's rows: opening it in
+ * Files here or in a place of the window's own, Copy Link, Show in Files and,
+ * for the workspace's own skills, Move to Trash (`useTrashSkill`).
  */
-function SkillMenu({ skill }: { skill: Skill }) {
+function useSkillRows() {
+  const gesturesFor = useGesturesFor();
+  const trashSkill = useTrashSkill();
+  return (skill: Skill): OpenDestination[] => {
+    const words = fileRowWords();
+    return [
+      ...gesturesFor({ href: fileHref(skill.path), kind: "screen" })
+        .destinations,
+      {
+        id: "showInFiles",
+        label: words.showInFiles,
+        run: () => {
+          void showInFolder(skill.path, { kind: "folder" });
+        },
+      },
+      ...(skill.editable
+        ? [
+            {
+              id: "trash" as const,
+              label: words.trash,
+              run: () => {
+                void trashSkill(skill);
+              },
+              startsGroup: true as const,
+            },
+          ]
+        : []),
+    ];
+  };
+}
+
+/**
+ * Moves one of the workspace's own skills to the Trash as Files moves a
+ * folder there, so the toast's Undo, or ⌘Z in Files, puts it back.
+ */
+function useTrashSkill() {
   const queryClient = useQueryClient();
   const trash = useMutation(rpcClient.files.trash.mutationOptions());
   const trashName = osConventions().trash;
@@ -288,7 +345,7 @@ function SkillMenu({ skill }: { skill: Skill }) {
     await refreshSkills(queryClient);
   };
 
-  const moveToTrash = async () => {
+  return async (skill: Skill) => {
     let journalId: string | null;
     try {
       ({ journalId } = await trash.mutateAsync({ path: skill.path }));
@@ -311,7 +368,10 @@ function SkillMenu({ skill }: { skill: Skill }) {
           },
     );
   };
+}
 
+/** The ⋯ on a skill's row, with the rows its right click has. */
+function SkillMenu({ rows, skill }: { rows: OpenDestination[]; skill: Skill }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -321,24 +381,7 @@ function SkillMenu({ skill }: { skill: Skill }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem
-          onSelect={() => {
-            void showInFolder(skill.path, { kind: "folder" });
-          }}
-        >
-          <ShowInFolderIcon className="size-4" kind="folder" />
-          <span>{showInFolderLabel()}</span>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onSelect={() => {
-            void moveToTrash();
-          }}
-          variant="destructive"
-        >
-          <TrashIcon className="size-4" />
-          <span>{`Move to ${trashName}`}</span>
-        </DropdownMenuItem>
+        <LinkRowItems components={dropdownMenuComponents} destinations={rows} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -22,10 +22,26 @@ import { chatListOptions } from "@/client/components/window/chat-list-query";
 import { chatHref } from "@/client/components/window/window-href";
 import { useCheckboxRange } from "@/client/hooks/use-checkbox-range";
 import { useModalBack } from "@/client/hooks/use-modal-back";
-import { useOpenGestures } from "@/client/hooks/use-open-target";
+import {
+  type OpenDestination,
+  useOpenGestures,
+  useShowOpenMenu,
+} from "@/client/hooks/use-open-target";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/client/components/ui/dropdown-menu";
+import { dropdownMenuComponents } from "@/client/components/ui/menu-components";
+import { LinkRowItems } from "@/client/components/window/place-items";
+import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { displayPath } from "@/client/lib/path-utils";
 import { takeSendKey } from "@/client/lib/send-key";
-import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
+import {
+  fileRowWords,
+  showInFolder,
+  showInFolderLabel,
+} from "@/client/lib/show-in-files";
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCInput } from "@/client/rpc/client";
 import { fileHref } from "@/shared/computer-href";
@@ -767,6 +783,9 @@ function Memories({
                   group={group}
                   isPicking={picked.size > 0}
                   key={group.key}
+                  onForget={(name) => {
+                    forgetMutation.mutate({ names: [name] });
+                  }}
                   onPickGroup={(groupNames) => {
                     setPicked((current) => toggleGroup(current, groupNames));
                   }}
@@ -815,12 +834,14 @@ function EmptyMemories({ onImport }: { onImport: () => void }) {
 function MemoryGroupList({
   group,
   isPicking,
+  onForget,
   onPickGroup,
   onPickOne,
   picked,
 }: {
   group: MemoryGroup;
   isPicking: boolean;
+  onForget: (name: string) => void;
   onPickGroup: (names: string[]) => void;
   onPickOne: (name: string, how: { shiftKey: boolean }) => void;
   picked: ReadonlySet<string>;
@@ -866,6 +887,9 @@ function MemoryGroupList({
             isPicking={isPicking}
             key={memory.path}
             memory={memory}
+            onForget={() => {
+              onForget(memory.name);
+            }}
             onPick={(how) => {
               onPickOne(memory.name, how);
             }}
@@ -880,18 +904,22 @@ function MemoryGroupList({
  * One memory by its name, with its text on one line under it, and a link to
  * the file it is: pressing it opens the file, where it reads in full and can
  * be changed. The name leads because it is the file's, which is how the
- * Memory folder lists it.
+ * Memory folder lists it. Its ⋯ and its right click have a file's rows:
+ * opening it, Copy Link, Show in Files and Move to Trash.
  */
 function MemoryRow({
   isPicked,
   isPicking,
   memory,
+  onForget,
   onPick,
 }: {
   isPicked: boolean;
   /** Whether anything at all is picked, which is what keeps the rest of the boxes in view. */
   isPicking: boolean;
   memory: Memory;
+  /** Moves it to the Trash, with the toast's Undo. */
+  onForget: () => void;
   /** Shift extends it over the rows from the box clicked last. */
   onPick: (how: { shiftKey: boolean }) => void;
 }) {
@@ -903,6 +931,19 @@ function MemoryRow({
   const clicks = gestures.opening(() => {
     open?.run();
   });
+  const showOpenMenu = useShowOpenMenu();
+  const words = fileRowWords();
+  const rows: OpenDestination[] = [
+    ...gestures.destinations,
+    {
+      id: "showInFiles",
+      label: words.showInFiles,
+      run: () => {
+        void showInFolder(memory.path, { kind: "file" });
+      },
+    },
+    { id: "trash", label: words.trash, run: onForget, startsGroup: true },
+  ];
 
   return (
     <li
@@ -937,7 +978,10 @@ function MemoryRow({
         disabled={open === undefined}
         onAuxClick={clicks.onAuxClick}
         onClick={clicks.onClick}
-        onContextMenu={gestures.onContextMenu}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          showOpenMenu(event, rows);
+        }}
         onMouseDown={clicks.onMouseDown}
         title={`${memory.name}.md`}
         type="button"
@@ -949,6 +993,24 @@ function MemoryRow({
           {memory.text}
         </span>
       </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            className="shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+            size="icon-sm"
+            variant="ghost"
+          >
+            <DotsThreeIcon className="size-4" weight="bold" />
+            <span className="sr-only">{`More for ${memoryLabel(memory.name)}`}</span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <LinkRowItems
+            components={dropdownMenuComponents}
+            destinations={rows}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
     </li>
   );
 }

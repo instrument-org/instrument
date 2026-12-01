@@ -1,8 +1,10 @@
 import { type WindowTabs } from "@/client/components/window/tab-model";
+import { groupHref } from "@/client/components/window/window-href";
+import { type TabId } from "@/shared/tabs";
 import { type ChatId } from "@instrument-org/workspace/electron";
 import { describe, expect, it } from "vitest";
 
-import { agentTabClose } from "./agent-tab-closes";
+import { agentCloseOnList, agentTabClose } from "./agent-tab-closes";
 
 const CHAT = "chat-a" as ChatId;
 const state: WindowTabs = {
@@ -28,7 +30,6 @@ const state: WindowTabs = {
   ],
 };
 const made = {
-  isListedOpen: () => true,
   newTabId: "new-tab",
   personUsed: () => false,
 };
@@ -94,9 +95,6 @@ describe("an agent's close as main makes it", () => {
       answer: { isListed: true },
     });
     expect(
-      agentTabClose(state, close, { ...made, isListedOpen: () => false }),
-    ).toMatchObject({ answer: { isListed: false } });
-    expect(
       agentTabClose(
         state,
         { action: { group: "group:gone", kind: "closeGroup" } },
@@ -108,6 +106,37 @@ describe("an agent's close as main makes it", () => {
   it("leaves a tab it keeps in no shared group to the window", () => {
     expect(
       agentTabClose(state, { action: { kind: "close", tabId: "other" } }, made),
+    ).toBeUndefined();
+  });
+});
+
+describe("what an agent's close puts on the closed list", () => {
+  const empty = { recentlyClosed: [], selectedId: null, tabs: [] };
+  const id = "entry" as TabId;
+
+  it("puts a tab on the list at its group's address", () => {
+    const add = agentCloseOnList(
+      state,
+      { group: "group:b", keeps: true, tab: "b1" },
+      id,
+    );
+    expect(add?.(empty).recentlyClosed).toMatchObject([
+      { id, pathname: groupHref("group:b") },
+    ]);
+  });
+
+  it("puts a whole group on the list with its pin", () => {
+    const add = agentCloseOnList(
+      state,
+      { group: "group:pinned", keeps: true },
+      id,
+    );
+    expect(add?.(empty).recentlyClosed).toMatchObject([{ id, pinned: true }]);
+  });
+
+  it("puts nothing on the list for a close that keeps nothing", () => {
+    expect(
+      agentCloseOnList(state, { group: "group:a", keeps: false }, id),
     ).toBeUndefined();
   });
 });

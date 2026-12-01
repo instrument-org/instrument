@@ -1,5 +1,4 @@
 import {
-  type AgentClosed,
   type KeptFile,
   type TabsAsk,
   type TabsChanged,
@@ -48,33 +47,12 @@ function kept(): Map<string, unknown> {
 /** Who hears which of this window's asks of the tabs the main process has answered. */
 const answerListeners = new Set<(id: string) => void>();
 
-/** Who hears of an agent's close main made, before the change that makes it. */
-const agentCloseListeners = new Set<(closed: AgentClosed) => void>();
-
-/**
- * Calls `listener` with each tab or tab group an agent closes, while this
- * window still has it, just before the change that takes it out.
- */
-export function onAgentClosed(listener: (closed: AgentClosed) => void) {
-  kept();
-  agentCloseListeners.add(listener);
-  return () => {
-    agentCloseListeners.delete(listener);
-  };
-}
-
 /**
  * What a change to the tabs changed, as the main process tells it: every
  * member is taken in before anyone hears of one, so no reader sees half of a
- * tab's move, and the ask it answers is let go only after. What an agent's
- * close took out is heard first, while the window still has it.
+ * tab's move, and the ask it answers is let go only after.
  */
-function hearTabsChanged({ answers, changes, closed }: TabsChanged) {
-  if (closed !== undefined) {
-    for (const listener of agentCloseListeners) {
-      listener(closed);
-    }
-  }
+function hearTabsChanged({ answers, changes }: TabsChanged) {
   for (const [file, key, value] of changes) {
     remember(file, key, value);
   }

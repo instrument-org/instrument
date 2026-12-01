@@ -6,7 +6,9 @@ import {
 } from "@/electron-main/windows/app-window-ids";
 import { movedFilesAddress } from "@/shared/computer-href";
 import { chatOfAddress } from "@/shared/tab-identity";
+import { type TabsModel, TabsModelSchema } from "@/shared/tabs";
 import {
+  APP_TABS_KEY,
   isKeptFile,
   KEPT_STATE_CHANNEL,
   type KeptFile,
@@ -25,6 +27,16 @@ import path from "node:path";
 import { z } from "zod";
 
 import { logger } from "../../lib/electron-logger";
+import {
+  type ClosedEntry,
+  forgetClosedHeard,
+  mergedClosed,
+  newestFirst,
+  noteClosedHeard,
+} from "./closed-list";
+
+/** The key the closes no window lists are kept under, in `layout`, until the next window to open takes them onto its closed list. */
+const CLOSES_WAITING_KEY = "closes-waiting.v1";
 
 /** The key the chats waiting for a window's sidebar are kept under, in `layout` (`createPhoneChatGroups`). */
 export const PHONE_CHATS_KEY = "phone-chats.v1";
@@ -435,6 +447,9 @@ export function setWindowKeptState(
   value: unknown,
 ) {
   windowStoreOf(windowId).set(WINDOW_KEPT_FILE, key, value);
+  if (key === APP_TABS_KEY) {
+    noteClosedHeard(windowId, value);
+  }
 }
 
 /** A value a window keeps, written from outside it and told to its page as it runs. */
@@ -447,6 +462,85 @@ export function tellWindowKeptState(
   setWindowKeptState(windowId, key, value);
   if (!contents.isDestroyed()) {
     contents.send(KEPT_STATE_CHANNEL.changed, WINDOW_KEPT_FILE, key, value);
+  }
+}
+
+/**
+ * A close put on the closed list by main, as an agent's is: on the list of
+ * the open window listing its group, else of the window closed to come back
+ * that lists it, else kept for the next window to open (`takeClosesWaiting`).
+ */
+export function putOnClosedList(
+  group: string,
+  add: (model: TabsModel) => TabsModel,
+) {
+  const listers = everyWindowId().filter(
+    (id) =>
+      keptTabGroupsOf(getWindowKeptState(id, TAB_GROUPS_KEY))?.includes(
+        group,
+      ) === true,
+  );
+  const open = openAppWindowIds();
+  const windowId = listers.find((id) => open.has(id)) ?? listers[0];
+  if (windowId === undefined) {
+    const waiting = closesWaiting();
+    setKeptState(
+      "layout",
+      CLOSES_WAITING_KEY,
+      add({ recentlyClosed: waiting, selectedId: null, tabs: [] })
+        .recentlyClosed,
+    );
+    return;
+  }
+  const value = getWindowKeptState(windowId, APP_TABS_KEY);
+  const model = TabsModelSchema.safeParse(value).data;
+  if (model === undefined) {
+    return;
+  }
+  const { recentlyClosed } = add(model);
+  // The window's own object, which keeps what a later build added to it.
+  const base = typeof value === "object" && value !== null ? value : {};
+  tellWindowById(windowId, APP_TABS_KEY, { ...base, recentlyClosed });
+}
+
+/** The closes kept for the next window to open (`putOnClosedList`). */
+function closesWaiting(): ClosedEntry[] {
+  return (
+    TabsModelSchema.shape.recentlyClosed.safeParse(
+      getStore().get("layout", CLOSES_WAITING_KEY),
+    ).data ?? []
+  );
+}
+
+/** Takes the closes no window listed onto the closed list of a window as it opens. */
+function takeClosesWaiting(windowId: string) {
+  const waiting = closesWaiting();
+  if (waiting.length === 0) {
+    return;
+  }
+  const value = getWindowKeptState(windowId, APP_TABS_KEY);
+  const model = TabsModelSchema.safeParse(value).data ?? {
+    recentlyClosed: [],
+    selectedId: null,
+    tabs: [],
+  };
+  const base = typeof value === "object" && value !== null ? value : model;
+  setWindowKeptState(windowId, APP_TABS_KEY, {
+    ...base,
+    recentlyClosed: newestFirst([...waiting, ...model.recentlyClosed]),
+  });
+  setKeptState("layout", CLOSES_WAITING_KEY, undefined);
+}
+
+/** A value a window keeps, told to it where it is open, else only kept. */
+function tellWindowById(windowId: string, key: string, value: unknown) {
+  const contents = BrowserWindow.getAllWindows()
+    .map((window) => window.webContents)
+    .find((each) => !each.isDestroyed() && appWindowIdOf(each.id) === windowId);
+  if (contents === undefined) {
+    setWindowKeptState(windowId, key, value);
+  } else {
+    tellWindowKeptState(windowId, contents, key, value);
   }
 }
 
@@ -545,6 +639,7 @@ function sweepTabGroups() {
  * groups only it listed.
  */
 export function forgetWindowKeptState(windowId: string) {
+  forgetClosedHeard(windowId);
   windowStores.get(windowId)?.discard();
   windowStores.delete(windowId);
   const file = path.join(
@@ -826,6 +921,10 @@ export function keepTabChanges(
 export function serveKeptState() {
   ipcMain.on(KEPT_STATE_CHANNEL.load, (event) => {
     const windowId = appWindowIdOf(event.sender.id);
+    if (windowId !== undefined) {
+      takeClosesWaiting(windowId);
+      noteClosedHeard(windowId, getWindowKeptState(windowId, APP_TABS_KEY));
+    }
     event.returnValue = {
       ...getStore().snapshot(),
       ...(windowId === undefined ? {} : windowStoreOf(windowId).snapshot()),
@@ -845,7 +944,20 @@ export function serveKeptState() {
       }
       if (file === WINDOW_KEPT_FILE) {
         const windowId = appWindowIdOf(event.sender.id);
-        if (windowId !== undefined) {
+        if (windowId !== undefined && key === APP_TABS_KEY) {
+          // Main keeps the closed list: what it put there that the window
+          // had not heard of stays, and the window is told so.
+          const merged = mergedClosed(
+            windowId,
+            getWindowKeptState(windowId, key),
+            value,
+          );
+          if (merged.isWindowBehind) {
+            tellWindowKeptState(windowId, event.sender, key, merged.value);
+          } else {
+            setWindowKeptState(windowId, key, value);
+          }
+        } else if (windowId !== undefined) {
           windowStoreOf(windowId).set(file, key, value);
         }
         // Every window lists what the others have open.

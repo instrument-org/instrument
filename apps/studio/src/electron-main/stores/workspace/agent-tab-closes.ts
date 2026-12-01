@@ -1,11 +1,19 @@
 import { NEW_TAB_HREF } from "@/client/atoms/window";
+import {
+  keptOf,
+  withGroupClosed,
+  withTabClosed,
+} from "@/client/components/window/closed-tabs";
 import { agentIdOf } from "@/client/components/window/tab-history";
 import {
   agentCloseKeeps,
+  groupLayoutOf,
   isBlankNewTab,
   tabsIn,
   type WindowTabs,
 } from "@/client/components/window/tab-model";
+import { groupHref } from "@/client/components/window/window-href";
+import { type TabId, type TabsModel } from "@/shared/tabs";
 import { type TabCommand } from "@/client/components/window/tab-ops";
 import { type AgentClosed, SITE_GROUP_PREFIX } from "@/shared/kept-state";
 import { type WindowTabRequest } from "@instrument-org/workspace/electron";
@@ -13,8 +21,8 @@ import { type WindowTabRequest } from "@instrument-org/workspace/electron";
 /**
  * An agent's close of a tab or a whole tab group, read from the tabs main
  * keeps, as the sidebar's X and a tab's close do for the person: the changes
- * that make it, in order, what the windows are told of it (`AgentClosed`),
- * and what the agent is answered. A group's last tab closes the group, unless
+ * that make it, in order, what it took out (`AgentClosed`), and what the
+ * agent is answered. A group's last tab closes the group, unless
  * the group is pinned, which gets a new tab first. What goes on the closed
  * list is what the person had: anything but an agent's own tab the person
  * never used (`agentCloseKeeps`), and a pinned group whole. Undefined for an
@@ -26,12 +34,9 @@ export function agentTabClose(
   state: WindowTabs,
   { action }: Pick<WindowTabRequest, "action">,
   {
-    isListedOpen,
     newTabId,
     personUsed,
   }: {
-    /** Whether an open window lists a group, which puts what closed on its closed list. */
-    isListedOpen: (group: string) => boolean;
     /** The id a pinned group's new tab takes. */
     newTabId: string;
     /** Whether the person has used a tab's page. */
@@ -56,10 +61,7 @@ export function agentTabClose(
       agentCloseKeeps(tabs, personUsed);
     return {
       answer: {
-        isListed:
-          keeps &&
-          isListedOpen(group) &&
-          tabs.some((tab) => !isBlankNewTab(tab)),
+        isListed: keeps && tabs.some((tab) => !isBlankNewTab(tab)),
       },
       closed: { group, keeps },
       commands: [{ args: [group], op: "dropGroup" }],
@@ -107,4 +109,40 @@ export function agentTabClose(
       { args: [tab.id], op: "closeTab" },
     ],
   };
+}
+
+/**
+ * What an agent's close puts on the closed list (`AgentClosed`), read from
+ * the tabs as they were before it, as the person's close of the same would:
+ * a tab with its place among its side's, a group's last side as the side, a
+ * group whole with its pin and project. Nothing where the close keeps
+ * nothing, or only blank new tabs closed.
+ */
+export function agentCloseOnList(
+  state: WindowTabs,
+  { group, keeps, tab: tabId }: AgentClosed,
+  id: TabId,
+): ((closed: TabsModel) => TabsModel) | undefined {
+  if (!keeps) {
+    return undefined;
+  }
+  const layout = groupLayoutOf(state, group);
+  const place = { id, pathname: groupHref(group) };
+  if (tabId !== undefined) {
+    const [tab] = keptOf(state.tabs.filter((each) => each.id === tabId));
+    return tab === undefined
+      ? undefined
+      : (closed) => withTabClosed(closed, layout, tab, place);
+  }
+  const kept = keptOf(tabsIn(state, group));
+  if (kept.length === 0) {
+    return undefined;
+  }
+  const own = state.groups?.[group];
+  return (closed) =>
+    withGroupClosed(closed, layout, kept, {
+      ...place,
+      ...(own?.pinned === true ? { pinned: true } : {}),
+      project: own?.project,
+    });
 }

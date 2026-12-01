@@ -4,6 +4,7 @@ import {
   bookmarkChangesBetween,
 } from "@/client/bookmarks/agent-changes";
 import { listedBookmark } from "@/client/bookmarks/listing";
+import { freshTabId } from "@/client/lib/tab-actions";
 import { agentIdOf } from "@/client/components/window/tab-history";
 import { joinTabGroups } from "@/client/components/window/tab-members";
 import { type TabOpValue } from "@/client/components/window/tab-ops";
@@ -17,11 +18,15 @@ import {
   groupsWorkedIn,
 } from "@/electron-main/stores/workspace/agent-page-opens";
 import { agentGroupChange } from "@/electron-main/stores/workspace/agent-group-changes";
-import { agentTabClose } from "@/electron-main/stores/workspace/agent-tab-closes";
+import {
+  agentCloseOnList,
+  agentTabClose,
+} from "@/electron-main/stores/workspace/agent-tab-closes";
 import {
   isGroupInClosedWindow,
   isGroupWaitingForWindow,
   keptTabsOf,
+  putOnClosedList,
 } from "@/electron-main/stores/workspace/kept-state";
 import { askTabsInMain } from "@/electron-main/stores/workspace/serve-tab-asks";
 import { makeTabGuest } from "@/electron-main/stores/workspace/tab-guests";
@@ -285,13 +290,14 @@ async function changeBookmarksForAgent(
 }
 
 /**
- * An agent's close, made by main (`agentTabClose`), each change told to the
- * windows, the last with what it took out, so the window listing its group
- * puts it on its closed list. A close no open window lists gets no Undo.
+ * An agent's close, made by main (`agentTabClose`), what it took out put on
+ * the closed list first (`agentCloseOnList`): the list of the window that
+ * lists its group, else the next window to open's, so every close an agent
+ * makes has an Undo.
  */
 function closeForAgent(request: Omit<WindowTabRequest, "requestId">) {
-  const close = agentTabClose(keptGroups(), request, {
-    isListedOpen,
+  const state = keptGroups();
+  const close = agentTabClose(state, request, {
     newTabId: StoreId.newTabId(),
     personUsed: (tabId) => {
       const target = parseBrowserTargetId(tabId);
@@ -305,12 +311,16 @@ function closeForAgent(request: Omit<WindowTabRequest, "requestId">) {
     return close;
   }
   const { answer, closed, commands } = close;
-  commands.forEach((command, at) => {
-    askTabsInMain(
-      command,
-      at === commands.length - 1 && closed !== undefined ? { closed } : {},
-    );
-  });
+  const onList =
+    closed === undefined
+      ? undefined
+      : agentCloseOnList(state, closed, freshTabId());
+  if (closed !== undefined && onList !== undefined) {
+    putOnClosedList(closed.group, onList);
+  }
+  for (const command of commands) {
+    askTabsInMain(command);
+  }
   return answer;
 }
 

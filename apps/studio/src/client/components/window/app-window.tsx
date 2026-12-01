@@ -3,8 +3,8 @@ import { Button } from "@/client/components/ui/button";
 import { showScreenFieldWithKeyboard } from "@/client/lib/screen-fields";
 import { type FileGroup } from "@/shared/tab-groups-file";
 import { useKeptScreensInMain } from "@/client/components/window/kept-screens-in-main";
-import { onAgentClosed, writeKept } from "@/client/lib/kept-state";
-import { type AgentClosed, CARD_INSETS_KEY } from "@/shared/kept-state";
+import { writeKept } from "@/client/lib/kept-state";
+import { CARD_INSETS_KEY } from "@/shared/kept-state";
 import { describeTabs } from "@/client/lib/studio-drive";
 import { keyboardSide } from "@/client/lib/keyboard-place";
 import {
@@ -1186,31 +1186,6 @@ function WindowShell({
     windowTabs.close(id, up === undefined ? {} : { up });
   };
   /**
-   * An agent's close main made, onto this window's closed list as a close
-   * here would put it, for a group this window lists where main says the
-   * close keeps it (`AgentClosed`). Heard while the tabs are still here,
-   * just before the change that takes them out.
-   */
-  const listAgentClose = ({ group, keeps, tab: id }: AgentClosed) => {
-    if (!keeps || !groupList.open.some((entry) => entry.group === group)) {
-      return;
-    }
-    if (id === undefined) {
-      listClosedGroup(group, () => true);
-      return;
-    }
-    const state = store.get(windowTabsAtom);
-    const closedAs = closingAsWritten(state.tabs.find((tab) => tab.id === id));
-    if (closedAs) {
-      store.set(appTabsAtom, (current) =>
-        withTabClosed(current, groupLayoutOf(state, group), closedAs, {
-          id: freshTabId(),
-          pathname: groupHref(group),
-        }),
-      );
-    }
-  };
-  /**
    * The whole side a tab stands on closed, onto the window's closed list as
    * one entry that brings the side back; a group of one side closes whole.
    */
@@ -1242,10 +1217,8 @@ function WindowShell({
   const closers = useSteadyCallbacks({
     closeGroups,
     closeSideOf,
-    listAgentClose,
     requestClose,
   });
-  useEffect(() => onAgentClosed(closers.listAgentClose), [closers]);
   const tabsOfGroups = (closing: readonly string[]) =>
     windowTabs.allTabs.filter(
       (tab) => tab.group !== undefined && closing.includes(tab.group),

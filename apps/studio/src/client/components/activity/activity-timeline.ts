@@ -647,6 +647,21 @@ export function pathOfAction(action: ListedAction): string | undefined {
   }
 }
 
+/** Whether the path `pathOfAction` names is a file or a folder, by what the row did. */
+export function pathKindOfAction(action: ListedAction): "file" | "folder" {
+  switch (action.kind) {
+    case "folder":
+    case "new-folder":
+    case "move":
+    case "copy": {
+      return "folder";
+    }
+    default: {
+      return "file";
+    }
+  }
+}
+
 type Purpose = ActivityRequest["purpose"];
 
 /** What a turn did, by the purpose its requests were for. */

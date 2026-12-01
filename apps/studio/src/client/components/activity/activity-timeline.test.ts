@@ -9,8 +9,10 @@ import {
   dayLabel,
   entriesShown,
   entryText,
+  type ListedAction,
   makerOfModel,
   moreFromOf,
+  pathKindOfAction,
   type PersonAction,
   placeOf,
   timelineOf,
@@ -720,5 +722,27 @@ describe("turnText", () => {
         "Searched Settings | 1 request",
       ]
     `);
+  });
+});
+
+describe("pathKindOfAction", () => {
+  const time = new Date(at(14, 0)).toISOString();
+  it.each<[ListedAction, "file" | "folder"]>([
+    [{ at: time, kind: "folder", path: "/Users/sam/Docs" }, "folder"],
+    [{ at: time, kind: "new-folder", path: "/Users/sam/Receipts" }, "folder"],
+    [
+      {
+        at: time,
+        from: "/Users/sam/Downloads",
+        kind: "move",
+        names: ["a.pdf"],
+        to: "/Users/sam/Archive",
+      },
+      "folder",
+    ],
+    [{ at: time, kind: "file", path: "/Users/sam/a.pdf" }, "file"],
+    [{ at: time, kind: "edit", path: "/Users/sam/notes.md" }, "file"],
+  ])("reads %j as a %s", (listed, kind) => {
+    expect(pathKindOfAction(listed)).toBe(kind);
   });
 });

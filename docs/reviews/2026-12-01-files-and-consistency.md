@@ -106,7 +106,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### N. History's Preview shows a folder as a file
 
-- Status: open
+- Status: fixed
 - Severity: S3
 - Where: [activity-page.tsx:961](/apps/studio/src/client/components/activity/activity-page.tsx#L961)
 - What: `fileRowsOf` reads a trailing slash for a folder, and `pathOfAction` gives folder paths without one, so Preview and Space mount the file viewer on a folder. From `280e7f3f7`.

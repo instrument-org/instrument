@@ -23,8 +23,10 @@ import {
   placeOf,
   timelineOf,
   type TimelineEntry,
+  type ListedAction,
   type TimelineItem,
   turnPlaceOf,
+  pathKindOfAction,
   pathOfAction,
   turnParts,
   untilAfterLive,
@@ -958,8 +960,12 @@ function ActivityList({
   const fileRowRuns = useFileRowRuns();
   // A file's or folder's rows from the list every file menu reads, past the
   // places the row's target opens in: Preview, Info and Copy Path.
-  const fileRowsOf = (path: string) =>
-    destinationsOf(
+  const fileRowsOf = (action: ListedAction) => {
+    const path = pathOfAction(action);
+    if (path === undefined) {
+      return [];
+    }
+    return destinationsOf(
       linkMenuRows(
         "file",
         {
@@ -972,11 +978,9 @@ function ActivityList({
         },
         { noun: "item", words: fileRowWords() },
       ),
-      fileRowRuns(
-        () => path.replace(/[\\/]$/, ""),
-        /[\\/]$/.test(path) ? "folder" : "file",
-      ),
+      fileRowRuns(() => path, pathKindOfAction(action)),
     );
+  };
   const keys = listingKeys(currentOs());
 
   // Room for the rows to scroll clear of the details over them.
@@ -1062,12 +1066,10 @@ function ActivityList({
     } else if (event.key === " " && at !== -1) {
       // Space shows the picked file over the window, as it does in Files.
       const entry = entries[at];
-      const path =
-        entry?.kind === "action" ? pathOfAction(entry.action) : undefined;
       const preview =
-        path === undefined
-          ? undefined
-          : fileRowsOf(path).find((row) => row.id === "preview");
+        entry?.kind === "action"
+          ? fileRowsOf(entry.action).find((row) => row.id === "preview")
+          : undefined;
       if (preview) {
         event.preventDefault();
         preview.run();
@@ -1091,13 +1093,13 @@ function ActivityList({
         label: destination.label,
         run: destination.run,
       })),
-      ...(path === undefined
-        ? []
-        : fileRowsOf(path).map((row) => ({
+      ...(entry.kind === "action"
+        ? fileRowsOf(entry.action).map((row) => ({
             label: row.label,
             run: row.run,
             ...(row.id === "preview" ? { shortcut: keys.preview } : {}),
-          }))),
+          }))
+        : []),
       ...(more
         ? [
             {

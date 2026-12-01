@@ -75,6 +75,7 @@ import {
   chatSessionOfHref,
   matchScreen,
 } from "./window-href";
+import { flashTabOnceDrawn } from "./tab-strip";
 import { newScreenId, type useWindowTabs, windowTabsAtom } from "./window-tabs";
 import {
   agentChatTabOf,
@@ -915,7 +916,9 @@ export function useOpeners({
    * Brings a tab up on its side, and its group with it when the window
    * shows another: the keyboard stays on the side the group had it.
    */
-  const showTabWhereItIs = (tabId: string): { error?: string } => {
+  const showTabWhereItIs = (
+    tabId: string,
+  ): { error?: string; shown?: WindowTab } => {
     // A file tab's page names the file tab.
     const named =
       agentNamedTab(windowTabs.allTabs, tabId) ??
@@ -930,9 +933,9 @@ export function useOpeners({
     }
     windowTabs.raise(tab.id);
     if (tab.group !== windowTabs.groupOnScreen) {
-      return showWholeGroup(tab.group);
+      return { ...showWholeGroup(tab.group), shown: tab };
     }
-    return {};
+    return { shown: tab };
   };
   /** The tab a link named in what it reopened, brought up once it is back. */
   const linkedTab = useRef<string>(undefined);
@@ -942,8 +945,15 @@ export function useOpeners({
    */
   const showLinked = (kind: "group" | "tab", id: string) => {
     linkedTab.current = undefined;
-    const shown = kind === "group" ? showWholeGroup(id) : showTabWhereItIs(id);
-    if (shown.error === undefined) {
+    if (kind === "tab") {
+      const shown = showTabWhereItIs(id);
+      if (shown.error === undefined) {
+        if (shown.shown) {
+          flashTabOnceDrawn(shown.shown);
+        }
+        return;
+      }
+    } else if (showWholeGroup(id).error === undefined) {
       return;
     }
     const entry = closedEntryOf(kind, id);
@@ -960,8 +970,15 @@ export function useOpeners({
   };
   const showReopened = useEffectEvent(() => {
     const id = linkedTab.current;
-    if (id !== undefined && showTabWhereItIs(id).error === undefined) {
+    if (id === undefined) {
+      return;
+    }
+    const shown = showTabWhereItIs(id);
+    if (shown.error === undefined) {
       linkedTab.current = undefined;
+      if (shown.shown) {
+        flashTabOnceDrawn(shown.shown);
+      }
     }
   });
   useEffect(() => {

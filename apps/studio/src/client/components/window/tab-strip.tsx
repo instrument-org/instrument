@@ -699,6 +699,42 @@ export function flashStripTabOnceDrawn(key: string) {
 }
 
 /**
+ * Lights a tab a link brought up, once it is drawn: its tab in the strip
+ * (`flashStripTab`), or, on a side with one tab and so no strip, the side it
+ * fills, so a link to the tab already up still visibly does something.
+ */
+export function flashTabOnceDrawn(tab: { id: string; stripKey?: string }) {
+  const key = tab.stripKey ?? tab.id;
+  let frames = 0;
+  const attempt = () => {
+    if (document.querySelector(`[data-tab-key="${CSS.escape(key)}"]`)) {
+      flashStripTab(key);
+      return;
+    }
+    const side = [
+      ...document.querySelectorAll<HTMLElement>(
+        `[data-tab-up="${CSS.escape(tab.id)}"]`,
+      ),
+    ].find((each) => each.getClientRects().length > 0);
+    if (side) {
+      side.removeAttribute("data-side-flash");
+      side.getBoundingClientRect();
+      side.setAttribute("data-side-flash", "");
+      const done = (event: AnimationEvent) => {
+        if (event.animationName === "side-flash") {
+          side.removeAttribute("data-side-flash");
+          side.removeEventListener("animationend", done);
+        }
+      };
+      side.addEventListener("animationend", done);
+    } else if (++frames < FLASH_WAIT_FRAMES) {
+      requestAnimationFrame(attempt);
+    }
+  };
+  requestAnimationFrame(attempt);
+}
+
+/**
  * Scrolls a tab clear of its row's ends and of their fades, which are there only
  * where the row goes on: at its very end the scroll stops short, with the
  * padding's room left. Offsets are layout px, which is what scrollLeft is in

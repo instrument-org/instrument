@@ -1680,6 +1680,23 @@ code:has(> [data-stream-word]) {
   }
 }
 
+/* A side a link brought its one tab up in, which has no strip to light; see
+ * `flashTabOnceDrawn`. The tab flash's tint and timing as a ring around the
+ * card, since a web page fills the card and would hide anything inside it. */
+[data-side-flash] {
+  animation: side-flash 1.2s ease-out both;
+}
+
+@keyframes side-flash {
+  0%,
+  33% {
+    outline: 3px solid --alpha(var(--primary) / 35%);
+  }
+  100% {
+    outline: 3px solid transparent;
+  }
+}
+
 /* A send the composer's model notice refused: the row lights in its own yellow
  * and settles back, so the eye goes to the reason already on screen. Drawn
  * inside the row, so a parent that clips cannot cut it off, and a color rather

@@ -92,7 +92,13 @@ export function screenIdentity(
       const name = app?.title ?? app?.name ?? screen.slug;
       return {
         icon: app ? (
-          <AppIcon name={app.name} icon={app.icon} site={app.site} size="sm" />
+          <AppIcon
+            className="size-3.5"
+            icon={app.icon}
+            name={app.name}
+            site={app.site}
+            size="sm"
+          />
         ) : (
           <AppWindowIcon className="size-3.5" />
         ),

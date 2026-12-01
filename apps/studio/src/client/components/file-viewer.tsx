@@ -1239,7 +1239,7 @@ export function FileViewer({
             {canCopy && (
               <DropdownMenuItem onClick={() => void handleCopy()}>
                 <CopyIcon className="size-4" />
-                <span>Copy file</span>
+                <span>Copy</span>
               </DropdownMenuItem>
             )}
             {fileActions.showReveal && (

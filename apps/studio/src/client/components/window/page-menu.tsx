@@ -12,7 +12,7 @@ import {
   wantsNewWindow,
 } from "@/client/hooks/use-open-target";
 import { GlobeSimpleIcon } from "@phosphor-icons/react/GlobeSimple";
-import { LinkSimpleIcon } from "@phosphor-icons/react/LinkSimple";
+import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { XCircleIcon } from "@phosphor-icons/react/XCircle";
 import { type MouseEvent, type ReactElement, useRef } from "react";
@@ -137,7 +137,7 @@ export function PageContextMenu({
         )}
         {copy && (
           <ContextMenuItem onClick={copy.run}>
-            <LinkSimpleIcon className="size-4" />
+            <CopyIcon className="size-4" />
             <span>Copy Link</span>
           </ContextMenuItem>
         )}

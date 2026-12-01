@@ -17,14 +17,14 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 - A side's row of tabs: Close <page>, New tab
 - Right-click any tab: Open in Split, Move to Other Side, New Tab in Split (⌥⌘N / Alt+Shift+N), Join Sides, Move to New Tab Group, Move to Another Window › [New Window; <window>], Move to New Window; Duplicate; Close (⌘W / Ctrl+W), Close Other Tabs, Close Tabs to the Left, Close Tabs to the Right, Close Split (⌥⌘W / Alt+Shift+W)
-- A website's tab also has: Add to Bookmarks, Reload (⌘R / Ctrl+R), Copy URL
+- A website's tab also has: Add to Bookmarks, Reload (⌘R / Ctrl+R), Copy Link
 - Right-click the row's empty space: New Tab (⌘T / Ctrl+T), Reopen Closed Tab (⇧⌘T / Ctrl+Shift+T); New Tab in Split (⌥⌘N / Alt+Shift+N), Join Sides, Close Split (⌥⌘W / Alt+Shift+W); New Window (⇧⌘N / Ctrl+Shift+N), Merge All Windows
 - Right-click the New tab button: <tabs and groups closed lately>; Show All History
 - Right-click a link in the app's own pages: Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, Open in Default Browser, Add to Bookmarks, Copy Link
 
 ## A website's tab
 
-- More actions, the ⋮ at the toolbar's right end: History › [<recent pages>; Show All History], Bookmarks › [Bookmark This Tab… (⌘D / Ctrl+D), Bookmark All Tabs… (⇧⌘D / Ctrl+Shift+D), Show Bookmarks Bar, Bookmark Manager (⌥⌘B / Ctrl+Shift+O)], Clear Browsing Data…; Zoom out, 100% › [50%, 75%, 100%, 125%, 150%, 200%, 300%, 400%], Zoom in; Print… (⌘P / Ctrl+P), Find in Page (⌘F / Ctrl+F), Save Page As…, Copy URL, Share… (Mac only), Open With <default browser>; Extensions › [Manage Extensions, Chrome Web Store]; View As › [Actual Size; Mobile (390×844), Tablet (820×1180), Desktop (1440×900)], Hard Reload, Developer Tools
+- More actions, the ⋮ at the toolbar's right end: History › [<recent pages>; Show All History], Bookmarks › [Bookmark This Tab… (⌘D / Ctrl+D), Bookmark All Tabs… (⇧⌘D / Ctrl+Shift+D), Show Bookmarks Bar, Bookmark Manager (⌥⌘B / Ctrl+Shift+O)], Clear Browsing Data…; Zoom out, 100% › [50%, 75%, 100%, 125%, 150%, 200%, 300%, 400%], Zoom in; Print… (⌘P / Ctrl+P), Find in Page (⌘F / Ctrl+F), Save Page As…, Copy Link, Share… (Mac only), Open With <default browser>; Extensions › [Manage Extensions, Chrome Web Store]; View As › [Actual Size; Mobile (390×844), Tablet (820×1180), Desktop (1440×900)], Hard Reload, Developer Tools
 - Downloads, in the toolbar once something was downloaded: Downloads, Clear, Show in Files, Remove from list
 - Ad blocking, the shield at the toolbar's right: Block ads and trackers (<site>), Settings
 - Ad blocking's row on the Extensions page: Show in the row, Turn off ad blocking

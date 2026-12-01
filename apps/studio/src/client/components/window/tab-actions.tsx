@@ -94,7 +94,7 @@ export function useTabActionsFor(): (
             {
               icon: <CopyIcon className="size-4" />,
               id: "copy-url",
-              label: "Copy URL",
+              label: "Copy Link",
               run: () => {
                 void navigator.clipboard.writeText(pageUrl);
               },

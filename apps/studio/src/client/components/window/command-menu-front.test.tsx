@@ -294,7 +294,7 @@ describe("the command menu's actions for the tab in front", () => {
         "All chats",
         "# This page",
         "Add to Bookmarks",
-        "Copy URL",
+        "Copy Link",
         "Open With Default Browser",
         "Reload",
         "Find in Page",

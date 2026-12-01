@@ -178,7 +178,7 @@ export function BrowserPageMenu({
         </DropdownMenuItem>
         <DropdownMenuItem disabled={!page} onSelect={page?.copyUrl}>
           <CopyIcon className="size-4" />
-          Copy URL
+          Copy Link
         </DropdownMenuItem>
         {isMacOS() && (
           <DropdownMenuItem disabled={!page} onSelect={page?.share}>

@@ -37,7 +37,7 @@ import { fileUrlOf } from "@/client/lib/file-url";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type WindowShortcutId } from "@/shared/window-shortcuts";
-import { expandHomePath } from "@instrument-org/shared";
+import { withoutWww, expandHomePath } from "@instrument-org/shared";
 import { TOOLBAR_GROUP_CLASSNAME } from "@/client/components/toolbar-control";
 import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
@@ -946,7 +946,9 @@ function splitUrl(url: string, { withScheme = false } = {}) {
   try {
     const parsed = new URL(url);
     return {
-      host: withScheme ? `${parsed.protocol}//${parsed.host}` : parsed.host,
+      host: withScheme
+        ? `${parsed.protocol}//${parsed.host}`
+        : withoutWww(parsed.host),
       // The bare root is left off, the way a browser leaves it off, unless a
       // query follows it and would otherwise hang off the host.
       rest:

@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { z } from "zod";
 
-import { siteOf } from "@/shared/site-of";
 import { isPublicPage } from "@/electron-main/browser-view/page-title-fetch";
+import { withoutWww } from "@instrument-org/shared";
 
 /**
  * Site icons, fetched once and kept on disk.
@@ -116,7 +116,7 @@ export async function rememberPageIcon(
   if (icons.length === 0) {
     return false;
   }
-  const site = siteOf(host);
+  const site = withoutWww(host);
   const slot: Slot = `page-${theme}`;
   const kept = await readStored(site, slot, deps.dir);
   if (kept && deps.now() - kept.at < Math.min(kept.ttl, PAGE_ICON_REFRESH_MS)) {
@@ -201,7 +201,7 @@ export async function siteIconFor(
   }
   const other: Theme = theme === "dark" ? "light" : "dark";
   for (const slot of [`page-${theme}`, `page-${other}`] as const) {
-    const kept = await readIcon(siteOf(host), slot, deps.dir);
+    const kept = await readIcon(withoutWww(host), slot, deps.dir);
     if (kept) {
       return kept;
     }

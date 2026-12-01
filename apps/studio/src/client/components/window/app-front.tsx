@@ -68,7 +68,7 @@ import { privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { toast } from "@/client/lib/toast";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { APP_NAME_SLUG } from "@instrument-org/shared";
+import { withoutWww, APP_NAME_SLUG } from "@instrument-org/shared";
 import { useAtom, useAtomValue } from "jotai";
 import { useEffect, useRef, useState } from "react";
 import { useAppTest } from "@/client/components/window/use-app-test";
@@ -634,7 +634,7 @@ function AppSetUp({
   const signsInOn =
     signInKind === "web"
       ? (entry?.domain ??
-        URL.parse(app?.home ?? "")?.hostname.replace(/^www\./, ""))
+        withoutWww(URL.parse(app?.home ?? "")?.hostname ?? ""))
       : undefined;
   const gets = isAi
     ? `Instrument can then look through your chats and use ${name} for you.`

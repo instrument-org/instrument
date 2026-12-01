@@ -39,6 +39,7 @@ import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Delayed } from "./ui/delayed";
 import { Spinner } from "./ui/spinner";
+import { withoutWww } from "@instrument-org/shared";
 
 type Decision =
   | "allowed"
@@ -1069,7 +1070,7 @@ function hostOf(url: string | undefined): string {
     return "";
   }
   try {
-    return new URL(url).host || url;
+    return withoutWww(new URL(url).host) || url;
   } catch {
     return url;
   }

@@ -15,6 +15,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { getDomain } from "tldts";
+import { withoutWww } from "@instrument-org/shared";
 
 /** How long the pointer rests on a link before its address shows, so a pointer passing over links shows nothing. */
 const APPEAR_DELAY_MS = 80;
@@ -250,7 +251,7 @@ export function shownAddressOf(
   }
   const rest = `${url.pathname}${url.search}${url.hash}`;
   return {
-    host: url.host,
+    host: withoutWww(url.host),
     offSite: siteOf(url) !== siteOf(URL.parse(pageUrl ?? "")),
     path: rest === "/" ? "" : readable(rest),
   };

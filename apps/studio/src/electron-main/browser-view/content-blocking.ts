@@ -20,6 +20,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { noop } from "radashi";
 import { parse } from "tldts";
+import { withoutWww } from "@instrument-org/shared";
 
 /**
  * Ad and tracker blocking for the in-app browser, the way Brave does it out of
@@ -374,7 +375,7 @@ function followPages(contents: WebContents) {
 
 function noteBlocked(webContentsId: number, hostname: string) {
   const page = pages.get(webContentsId);
-  const host = hostname.replace(/^www\./, "");
+  const host = withoutWww(hostname);
   if (page && host && !page.blocked.has(host)) {
     page.blocked.add(host);
     changed();

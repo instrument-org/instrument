@@ -5,6 +5,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { ChatWrites } from "../chat-writes";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type FileTouch } from "./file-changes";
+import { withoutWww } from "@instrument-org/shared";
 
 type StepFacts = SessionMessageDataPart.StepFactsDataPart;
 type AppRow = StepFacts["apps"][number];
@@ -137,7 +138,7 @@ function hostOf(url: string): string | undefined {
   try {
     const { hostname, protocol } = new URL(url);
     return protocol === "http:" || protocol === "https:"
-      ? hostname.replace(/^www\./, "")
+      ? withoutWww(hostname)
       : undefined;
   } catch {
     return undefined;

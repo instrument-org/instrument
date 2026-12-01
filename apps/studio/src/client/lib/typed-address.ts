@@ -1,5 +1,5 @@
 import { targetOfAddress } from "@/client/bookmarks/address";
-import { isInstrumentAddress } from "@instrument-org/shared";
+import { withoutWww, isInstrumentAddress } from "@instrument-org/shared";
 
 import {
   defaultSchemeOf,
@@ -108,11 +108,10 @@ export function typedAddress(words: string): TypedAddress | undefined {
     return { doubt, kind: "page", shown: word, url: parsed.href };
   }
   const path = parsed.pathname === "/" ? "" : parsed.pathname;
-  const shown =
-    `${parsed.host.replace(/^www\./, "")}${path}${parsed.search}`.replace(
-      /\/$/,
-      "",
-    );
+  const shown = `${withoutWww(parsed.host)}${path}${parsed.search}`.replace(
+    /\/$/,
+    "",
+  );
   return {
     ...(doubt ? { doubt } : {}),
     ...(httpsByDefault ? { httpsByDefault: true } : {}),

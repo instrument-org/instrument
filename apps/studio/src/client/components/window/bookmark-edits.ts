@@ -3,6 +3,7 @@ import { applyBookmarkOpsAtom } from "@/client/bookmarks/store";
 import { type Bookmark, type BookmarkFolder } from "@/shared/bookmarks";
 import { toast } from "@/client/lib/toast";
 import { useSetAtom } from "jotai";
+import { withoutWww } from "@instrument-org/shared";
 
 /** What a bookmark is called where it is shown: its own title, or its site's. */
 export function bookmarkName(bookmark: Bookmark): string {
@@ -69,5 +70,5 @@ export function hostOf(url: string): string {
   if (!URL.canParse(url)) {
     return url;
   }
-  return new URL(url).hostname.replace(/^www\./, "") || url;
+  return withoutWww(new URL(url).hostname) || url;
 }

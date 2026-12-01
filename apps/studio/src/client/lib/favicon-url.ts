@@ -1,5 +1,4 @@
-import { siteOf } from "@/shared/site-of";
-import { APP_PROTOCOL } from "@instrument-org/shared";
+import { withoutWww, APP_PROTOCOL } from "@instrument-org/shared";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -43,7 +42,7 @@ export function useFaviconUrl(url: string): string {
 
 /** The address a site's icon is drawn from right now, as `useFaviconUrl` reads it. */
 export function faviconUrlNow(url: string): string {
-  return getFaviconUrl(url, retries.get(siteOf(hostOf(url))) ?? 0);
+  return getFaviconUrl(url, retries.get(withoutWww(hostOf(url))) ?? 0);
 }
 
 /** Calls the listener whenever an address `faviconUrlNow` gives may have changed: the theme, or a site given another icon. */
@@ -65,17 +64,17 @@ export function subscribeToFaviconUrls(listener: () => void) {
  */
 let iconlessThisSession: ReadonlySet<string> = new Set<string>();
 
-/** How many times each site (`siteOf`) has been given another icon, so the address asked for next is one the page has not already drawn or seen fail. */
+/** How many times each site (`withoutWww` of its host) has been given another icon, so the address asked for next is one the page has not already drawn or seen fail. */
 const retries = new Map<string, number>();
 
 const listeners = new Set<() => void>();
 
 /** A site given another icon, or one after failing, so every row drawing it asks again. */
 export function siteIconChanged(url: string) {
-  const site = siteOf(hostOf(url));
+  const site = withoutWww(hostOf(url));
   retries.set(site, (retries.get(site) ?? 0) + 1);
   iconlessThisSession = new Set(
-    [...iconlessThisSession].filter((entry) => siteOf(entry) !== site),
+    [...iconlessThisSession].filter((entry) => withoutWww(entry) !== site),
   );
   notify();
 }

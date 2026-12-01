@@ -19,6 +19,7 @@ import {
 } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import { withoutWww } from "@instrument-org/shared";
 
 /** The theme an SVG icon draws itself for, where it carries one of each. */
 export const FAVICON_SCHEME_CLASS_NAME = "scheme-light dark:scheme-dark";
@@ -116,9 +117,8 @@ export function FaviconFallback({
   /** The site's host or address, which the letter is read from. */
   label: string;
 }) {
-  const host = (URL.canParse(label) ? new URL(label).hostname : label).replace(
-    /^www\./,
-    "",
+  const host = withoutWww(
+    URL.canParse(label) ? new URL(label).hostname : label,
   );
   const first = host.trim().codePointAt(0);
   const isNameless = isNamelessHost(host);

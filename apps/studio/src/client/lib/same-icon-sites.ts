@@ -1,10 +1,10 @@
-import { siteOf } from "@/shared/site-of";
 import { useSyncExternalStore } from "react";
 
 import {
   faviconUrlNow,
   subscribeToFaviconUrls,
 } from "@/client/lib/favicon-url";
+import { withoutWww } from "@instrument-org/shared";
 
 /**
  * Sites drawn in one row of icons, with those whose icons are the same image
@@ -86,7 +86,7 @@ function identityOf(address: string): string | undefined {
  * from its copy on disk, so the second read costs a file read, not a request.
  */
 async function readIdentity(address: string): Promise<string> {
-  const ownSite = `site:${siteOf(hostOf(new URL(address).pathname.slice(1)))}`;
+  const ownSite = `site:${withoutWww(hostOf(new URL(address).pathname.slice(1)))}`;
   try {
     const response = await fetch(address);
     if (!response.ok) {

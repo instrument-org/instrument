@@ -1,5 +1,5 @@
 import { isInterruptedByClosing } from "../../constants";
-import { MARKDOWN_EXTENSIONS } from "@instrument-org/shared";
+import { withoutWww, MARKDOWN_EXTENSIONS } from "@instrument-org/shared";
 import { z } from "zod";
 
 import { type SessionMessage } from "../../schemas/session/message";
@@ -655,7 +655,7 @@ function siteOf(url: string): string | undefined {
   try {
     const { hostname, protocol } = new URL(url);
     return protocol === "http:" || protocol === "https:"
-      ? hostname.replace(/^www\./, "")
+      ? withoutWww(hostname)
       : undefined;
   } catch {
     return undefined;

@@ -44,7 +44,7 @@ describe("reachablePath", () => {
 describe("pageTabTitle", () => {
   it.each([
     [{ title: "Shop", url: "https://shop.example/cart" }, "Shop"],
-    [{ url: "https://www.shop.example/cart/" }, "www.shop.example/cart"],
+    [{ url: "https://www.shop.example/cart/" }, "shop.example/cart"],
     [{ openedUrl: "https://shop.example/" }, "shop.example"],
     [{ url: "file:///Users/mac-user/Notes/plan.html" }, "plan.html"],
     [{ url: "about:blank" }, "New Tab"],

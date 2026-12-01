@@ -7,6 +7,7 @@ import { type WindowTab } from "@/client/atoms/window";
 
 import { type Chat, draftTitle } from "./chats";
 import { matchScreen } from "./window-href";
+import { withoutWww } from "@instrument-org/shared";
 
 /**
  * The ink of a row's second line: `quiet` for where a tab is, `work` for a
@@ -179,7 +180,7 @@ export function siteOf(url: string | undefined): string {
     return "";
   }
   try {
-    return new URL(url).host.replace(/^www\./, "");
+    return withoutWww(new URL(url).host);
   } catch {
     return "";
   }

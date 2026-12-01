@@ -10,6 +10,7 @@ import { contentOfAddress, useContentDrag } from "./drag/content-drag";
 import { PageContextMenu, usePageClicks } from "./page-menu";
 import { PageTooltip } from "./page-tooltip";
 import { shownAddress } from "./omnibar-match";
+import { withoutWww } from "@instrument-org/shared";
 
 /**
  * Pages visited lately, as rows: each the page's mark, drawn the way its
@@ -77,9 +78,8 @@ export function VisitedPageRows({
                           {hasHost && (
                             <>
                               <span className="truncate">
-                                {URL.parse(page.url)?.hostname.replace(
-                                  /^www\./,
-                                  "",
+                                {withoutWww(
+                                  URL.parse(page.url)?.hostname ?? "",
                                 ) || page.url}
                               </span>
                               <span aria-hidden>·</span>

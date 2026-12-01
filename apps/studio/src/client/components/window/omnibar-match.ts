@@ -2,6 +2,7 @@ import { segmentsOf } from "@/client/components/window/host-path";
 import { isPathLike } from "@/client/lib/typed-path";
 import { boundedFuzzy } from "@/client/lib/bounded-fuzzy";
 import { searchedWordsOf } from "@/client/lib/resolve-url-or-search";
+import { withoutWww } from "@instrument-org/shared";
 
 /** A page the field can offer again: one the browser showed, or a bookmark. */
 export interface KnownPage {
@@ -65,7 +66,7 @@ export function shownAddress(url: string): string {
   }
   const parsed = new URL(url);
   const path = parsed.pathname === "/" ? "" : parsed.pathname;
-  return `${parsed.host}${path}${parsed.search}`.replace(/\/$/, "");
+  return `${withoutWww(parsed.host)}${path}${parsed.search}`.replace(/\/$/, "");
 }
 
 /**

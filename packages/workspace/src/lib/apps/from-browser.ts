@@ -4,6 +4,7 @@ import {
   getAppCatalog,
 } from "./catalog";
 import { catalogWayIn } from "./way-in";
+import { withoutWww } from "@instrument-org/shared";
 
 /** A page the person visited in the in-app browser, or an origin keeping site data there, and when it was last used where that is known. */
 export interface UsedAddress {
@@ -145,7 +146,7 @@ export function catalogEntryOfferedAt(
   let best: { entries: Set<AppCatalogEntry>; length: number } | undefined;
   for (const entry of offered) {
     for (const host of ownHosts(entry)) {
-      const site = host.replace(/^www\./, "");
+      const site = withoutWww(host);
       if (url.hostname !== site && !url.hostname.endsWith(`.${site}`)) {
         continue;
       }

@@ -4,6 +4,7 @@ import {
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
 import type { ComponentProps, ReactElement } from "react";
+import { withoutWww } from "@instrument-org/shared";
 
 /**
  * A web page's row or tile with the page on hover: its whole title, which
@@ -58,7 +59,7 @@ export function readableAddress(url: string): string {
   }
   const parsed = new URL(url);
   const path = parsed.pathname === "/" ? "" : parsed.pathname;
-  const address = `${parsed.host}${path}`.replace(/\/$/, "");
+  const address = `${withoutWww(parsed.host)}${path}`.replace(/\/$/, "");
   try {
     return decodeURI(address);
   } catch {

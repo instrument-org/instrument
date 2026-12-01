@@ -134,9 +134,9 @@ describe("shownAddressOf", () => {
       shown("file:///notes/other.html", "file:///notes/page.html"),
     ]).toMatchInlineSnapshot(`
       [
-        "www.example.com | /recipes/pears.html",
+        "example.com | /recipes/pears.html",
         "shop.example.com | /pears?sort=price",
-        "www.other.org | /reports/2027.pdf (off site)",
+        "other.org | /reports/2027.pdf (off site)",
         "example.com | ",
         "example.com | /café",
         "example.com | /page (off site)",

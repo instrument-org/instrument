@@ -27,6 +27,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { rowFold } from "./tab-row-folds";
+import { withoutWww } from "@instrument-org/shared";
 
 type Download =
   RPCOutput["browser"]["live"]["downloads"] extends AsyncIterable<(infer D)[]>
@@ -435,7 +436,7 @@ function statusLine(download: Download): string {
 function siteOf(url: string): null | string {
   try {
     const { hostname } = new URL(url);
-    return hostname.replace(/^www\./, "") || null;
+    return withoutWww(hostname) || null;
   } catch {
     return null;
   }

@@ -20,7 +20,7 @@ import { fingerprintHex } from "@/client/lib/certificate-fingerprint";
 import { toast } from "@/client/lib/toast";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { APP_NAME } from "@instrument-org/shared";
+import { withoutWww, APP_NAME } from "@instrument-org/shared";
 import { SITE_SIGN_IN_WORDS } from "@instrument-org/workspace/client";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
@@ -174,7 +174,7 @@ export function SiteInfo({
           {page === "main" ? (
             <>
               <p className="truncate px-4 pt-3 pb-2 font-medium">
-                {parsed.hostname.replace(/^www\./, "")}
+                {withoutWww(parsed.hostname)}
               </p>
               {apps.map((each) => (
                 <AppBox

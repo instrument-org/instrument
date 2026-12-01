@@ -1,6 +1,6 @@
 import { folderLabel } from "@/client/lib/path-utils";
 import { COMPUTER_ROOT } from "@/shared/computer-href";
-import { expandHomePath } from "@instrument-org/shared";
+import { withoutWww, expandHomePath } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 
@@ -56,9 +56,7 @@ export function tabTooltip(
 
 /** A page's site, or its whole address where it has none. */
 function hostOf(url: string): string {
-  return (
-    (URL.canParse(url) && new URL(url).hostname.replace(/^www\./, "")) || url
-  );
+  return (URL.canParse(url) && withoutWww(new URL(url).hostname)) || url;
 }
 
 /** A chat's latest line, as its row in the inbox says it. */

@@ -12,11 +12,12 @@ import { useMutation } from "@tanstack/react-query";
 import { use } from "react";
 
 import { TranscriptActionsContext } from "./transcript-actions";
+import { withoutWww } from "@instrument-org/shared";
 
 /** A page's site as the line names it. */
 function siteOf(url: string): string {
   try {
-    return new URL(url).hostname.replace(/^www\./u, "") || url;
+    return withoutWww(new URL(url).hostname) || url;
   } catch {
     return url;
   }

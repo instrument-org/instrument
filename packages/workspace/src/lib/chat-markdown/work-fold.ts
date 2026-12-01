@@ -3,6 +3,7 @@ import { z } from "zod";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { TOOL_NAMES } from "../../tools/name";
 import { clipLine, partCreatedAt, partEndedAt } from "../chat/call-label";
+import { withoutWww } from "@instrument-org/shared";
 
 /**
  * How one call reads inside an exported chat's work fold, as Markdown, and
@@ -550,7 +551,7 @@ function homeless(text: string): string {
 
 function hostOf(url: string): string {
   try {
-    return new URL(url).hostname.replace(/^www\./u, "");
+    return withoutWww(new URL(url).hostname);
   } catch {
     return "";
   }

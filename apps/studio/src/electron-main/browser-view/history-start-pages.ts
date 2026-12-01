@@ -1,6 +1,7 @@
 import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 
 import type { HistoryPage } from "./history-store";
+import { withoutWww } from "@instrument-org/shared";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RECENT_LIMIT = 12;
@@ -138,6 +139,6 @@ function pageOf(row: Record<string, SQLOutputValue>): HistoryPage {
 export function hostnameOf(url: string) {
   const parsed = URL.parse(url);
   return parsed?.protocol === "http:" || parsed?.protocol === "https:"
-    ? parsed.hostname.replace(/^www\./, "")
+    ? withoutWww(parsed.hostname)
     : undefined;
 }

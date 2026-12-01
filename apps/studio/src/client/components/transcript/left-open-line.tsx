@@ -28,6 +28,7 @@ import { HoldMarks } from "../window/hold-marks";
 import { nameOf } from "../window/host-path";
 import { type OpenAsk } from "../window/open-ask";
 import { useWindowTabs } from "../window/window-tabs";
+import { withoutWww } from "@instrument-org/shared";
 
 /** A tab as the chat's records last saw it beside the chat. */
 type LeftOpenTab = {
@@ -243,7 +244,7 @@ function titleOf(tab: LeftOpenTab): string {
 /** Where a tab is, after its title: a page's site, a file's or folder's folder. */
 function whereOf(tab: LeftOpenTab): string {
   if (tab.kind === "website") {
-    return hostOf(tab.address).replace(/^www\./, "");
+    return withoutWww(hostOf(tab.address));
   }
   const trimmed = tab.address.replace(/\/+$/, "");
   return nameOf(trimmed.slice(0, Math.max(0, trimmed.lastIndexOf("/"))));

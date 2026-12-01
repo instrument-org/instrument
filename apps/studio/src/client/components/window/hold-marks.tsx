@@ -22,6 +22,7 @@ import { type ReactNode, type SyntheticEvent } from "react";
 import { AppIcon } from "./app-icon";
 import { type AppsBySlug } from "./apps-by-slug";
 import { nameOf } from "./host-path";
+import { withoutWww } from "@instrument-org/shared";
 
 /** One thing a chat made or used, with the mark it is drawn as and where it opens. */
 interface Hold {
@@ -133,7 +134,7 @@ export function HoldMarks({
         icon: <Favicon className="size-4" url={addressOf(site)} />,
         key: `site:${site}`,
         markKey: `site:${site}`,
-        name: hostOf(site),
+        name: withoutWww(hostOf(site)),
         target: { kind: "page" as const, url: addressOf(site) },
       })),
   ];

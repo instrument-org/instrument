@@ -1,3 +1,4 @@
+import { withoutWww } from "@instrument-org/shared";
 /**
  * Where a site's name is joined to the page's in a title, in the order a
  * title's own words would be read.
@@ -72,7 +73,7 @@ function siteOf(url: string | undefined): string | undefined {
   }
   try {
     const { host, protocol } = new URL(url);
-    return /^https?:$/.test(protocol) ? host.replace(/^www\./, "") : undefined;
+    return /^https?:$/.test(protocol) ? withoutWww(host) : undefined;
   } catch {
     return;
   }

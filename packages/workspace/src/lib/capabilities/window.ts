@@ -1,4 +1,5 @@
 import {
+  withoutWww,
   chatAddressOf,
   filePathOfInstrumentLink,
   GROUP_NAME_MAX,
@@ -1606,7 +1607,7 @@ function siteRows(site: string, limit: number): HistoryRow[] {
   return personPagesOn(site, limit).map((page) => ({
     address: page.url,
     at: Date.parse(page.at),
-    context: URL.parse(page.url)?.hostname.replace(/^www\./, "") ?? page.url,
+    context: withoutWww(URL.parse(page.url)?.hostname ?? page.url),
     id: page.at,
     kind: "visit",
     title: page.title || page.url.replace(/^https?:\/\//, ""),

@@ -83,6 +83,7 @@ import {
   REAL_FIRST,
   type RowSpec,
 } from "./fixtures";
+import { withoutWww } from "@instrument-org/shared";
 
 /**
  * A window drawn from fixture tabs with the window's own parts: the
@@ -804,7 +805,7 @@ const SITE = {
 function SiteStandIn({ tab }: { tab: WindowTab }) {
   const host =
     tab.kind === "page" && tab.url && URL.canParse(tab.url)
-      ? new URL(tab.url).hostname.replace(/^www\./, "")
+      ? withoutWww(new URL(tab.url).hostname)
       : "";
   const line = (width: string) => (
     <div

@@ -2,6 +2,7 @@ import { cn } from "@/client/lib/utils";
 
 import { ExternalLink } from "./external-link";
 import { Favicon } from "./favicon";
+import { withoutWww } from "@instrument-org/shared";
 
 export function SourceLink({
   className,
@@ -63,7 +64,7 @@ function parseUrlParts(url: string): {
     return { hostname: url, pathLabel: undefined };
   }
   const parsed = new URL(url);
-  const hostname = parsed.hostname.replace(/^www\./, "");
+  const hostname = withoutWww(parsed.hostname);
   const path = `${parsed.pathname}${parsed.search}`.replace(/\/+$/, "");
   const pathLabel = path && path !== "/" ? path : undefined;
   return { hostname, pathLabel };

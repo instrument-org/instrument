@@ -11,7 +11,7 @@ import { isWebPage, type OpenTarget } from "@/client/lib/open-target";
 import type { RPCOutput } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import { isListedAction, type Show, showOfAction } from "@/shared/history-show";
-import { APP_NAME } from "@instrument-org/shared";
+import { withoutWww, APP_NAME } from "@instrument-org/shared";
 import { ChatIdSchema, gatherTurns } from "@instrument-org/workspace/client";
 
 /**
@@ -246,7 +246,7 @@ const namesOf = (paths: readonly string[]) => {
 
 /** A page's site as a person reads it: `irs.gov`. */
 function siteOf(url: string) {
-  return URL.parse(url)?.hostname.replace(/^www\./, "") ?? url;
+  return withoutWww(URL.parse(url)?.hostname ?? url);
 }
 
 /** A page's address without its scheme: `irs.gov/refunds`. */
@@ -256,7 +256,7 @@ function shortAddress(url: string) {
     return url;
   }
   const path = parsed.pathname === "/" ? "" : parsed.pathname;
-  return `${parsed.hostname.replace(/^www\./, "")}${path}`;
+  return `${withoutWww(parsed.hostname)}${path}`;
 }
 
 /** What a row of the person's own names, and what they did with it. */

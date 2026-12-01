@@ -1,3 +1,4 @@
+import { withoutWww } from "@instrument-org/shared";
 /**
  * Whether a page is on an app's site: on the site's own host, or on one
  * under it, since a service's signed-in app lives at `app.asana.com` while
@@ -39,7 +40,7 @@ export function appsOfPage<App extends SiteApp>(
       -1,
       ...app.sites
         .filter((site) => isOnSite(url, site))
-        .map((site) => new URL(site).hostname.replace(/^www\./, "").length),
+        .map((site) => withoutWww(new URL(site).hostname).length),
     );
     if (length < 0 || (best !== undefined && length < best.length)) {
       continue;
@@ -57,5 +58,5 @@ function hostOf(url: string): string | undefined {
   if (!URL.canParse(url)) {
     return undefined;
   }
-  return new URL(url).hostname.replace(/^www\./, "") || undefined;
+  return withoutWww(new URL(url).hostname) || undefined;
 }

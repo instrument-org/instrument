@@ -1,4 +1,4 @@
-import { folderNameFromPath } from "@instrument-org/shared";
+import { withoutWww, folderNameFromPath } from "@instrument-org/shared";
 
 import { type PermissionAsk } from "../../schemas/chat-state";
 
@@ -20,7 +20,7 @@ export function siteOf(url: string | undefined): string | undefined {
     return undefined;
   }
   try {
-    return new URL(url).hostname.replace(/^www\./u, "") || undefined;
+    return withoutWww(new URL(url).hostname) || undefined;
   } catch {
     return undefined;
   }

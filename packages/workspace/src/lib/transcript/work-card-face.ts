@@ -5,6 +5,7 @@ import {
 } from "./transcript-message";
 import { type TurnStep } from "./turns-of";
 import { type WorkCard } from "./work-card";
+import { withoutWww } from "@instrument-org/shared";
 
 /** The most pictures the strip under a card's newest shows, the newest among them. */
 const STRIP_SHOWN = 6;
@@ -291,7 +292,7 @@ function hostOf(url: string | undefined): string | undefined {
     // A file's address has no host, so it goes by its file's name.
     return hostname === ""
       ? baseName(decodeURIComponent(pathname)) || undefined
-      : hostname.replace(/^www\./, "");
+      : withoutWww(hostname);
   } catch {
     return url;
   }

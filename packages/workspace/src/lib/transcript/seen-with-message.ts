@@ -1,4 +1,5 @@
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { withoutWww } from "@instrument-org/shared";
 
 type SentChip = SessionMessageDataPart.SentChip;
 type ViewContext = SessionMessageDataPart.ViewContextDataPart;
@@ -24,7 +25,11 @@ export function seenChipOf(view: ViewContext): SentChip | undefined {
       if (url === undefined || !/^https?:/i.test(url)) {
         return undefined;
       }
-      return { kind: "page", title: view.page?.title || hostOf(url), url };
+      return {
+        kind: "page",
+        title: view.page?.title || withoutWww(hostOf(url)),
+        url,
+      };
     }
     case "computer": {
       const { display, selected = [] } = view.folder ?? {};

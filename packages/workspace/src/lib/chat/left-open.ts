@@ -23,10 +23,10 @@ const REOPENABLE = new Set<LayoutTab["kind"]>(["file", "folder", "website"]);
 
 /**
  * The pages, files and folders open in a chat's tab group beside it, from
- * the last group layout its own session recorded (`data-groupLayout`, written
- * with a message when the group changed since the one before). Undefined
- * for a chat with no layout or nothing reopenable in it. A tab the agent
- * opened after that message is not in it.
+ * the last group layout its own session recorded: with a send
+ * (`data-groupLayout`) or as a turn ended (`data-turnEndLayout`), each
+ * written when the group changed since the one before. Undefined for a chat
+ * with no layout or nothing reopenable in it.
  */
 export async function leftOpenOf(
   chatId: ChatId,
@@ -49,15 +49,21 @@ export async function leftOpenOf(
     return undefined;
   }
   const layouts = (session?.messages ?? []).flatMap((message) =>
-    message.parts.filter((each) => each.type === "data-groupLayout"),
+    message.parts.filter(
+      (each) =>
+        each.type === "data-groupLayout" || each.type === "data-turnEndLayout",
+    ),
   );
   const part = layouts.at(-1);
-  if (part?.type !== "data-groupLayout") {
+  if (
+    part?.type !== "data-groupLayout" &&
+    part?.type !== "data-turnEndLayout"
+  ) {
     return undefined;
   }
   const everUp = new Set(
     layouts.flatMap((each) =>
-      each.type === "data-groupLayout"
+      each.type === "data-groupLayout" || each.type === "data-turnEndLayout"
         ? each.data.sides.flatMap((side) =>
             side.tabs
               .filter((tab) => tab.isUp === true)

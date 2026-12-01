@@ -94,6 +94,7 @@ const NEVER_NOTES = new Set<SessionMessagePart.DataPart["type"]>([
   "data-fileVersions",
   "data-linkedTabs",
   "data-ratingCard",
+  "data-turnEndLayout",
   "data-stepFacts",
   "data-summarizing",
   "data-workSummary",
@@ -162,6 +163,7 @@ const MARK_OF_PART: Record<
   "data-workSummary": "note",
   "data-fileVersions": "note",
   "data-linkedTabs": "note",
+  "data-turnEndLayout": "tabs",
   "data-workspaceInstructions": "instructions",
 };
 
@@ -383,6 +385,7 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     case "data-fileVersions":
     case "data-linkedTabs":
     case "data-ratingCard":
+    case "data-turnEndLayout":
     case "data-stepFacts":
     case "data-summarizing":
     case "data-workSummary": {

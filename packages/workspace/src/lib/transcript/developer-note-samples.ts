@@ -208,6 +208,35 @@ export const DATA_PART_SAMPLES = {
       },
     ],
   },
+  turnEndLayout: {
+    focused: 1,
+    group: { id: "group_1" },
+    sides: [
+      {
+        tabs: [
+          {
+            address: "https://www.zendesk.com/pricing",
+            id: "tab_01M0000000000000000000000T",
+            isUp: true,
+            kind: "website",
+            title: "Zendesk pricing",
+          },
+        ],
+      },
+      {
+        tabs: [
+          {
+            address: "instrument://chat/chat-1",
+            id: "chat-1",
+            isThisChat: true,
+            isUp: true,
+            kind: "chat",
+            title: "Help desk prices",
+          },
+        ],
+      },
+    ],
+  },
   workSummary: { words: "Read two pages" },
   linkedTabs: {
     tabs: [

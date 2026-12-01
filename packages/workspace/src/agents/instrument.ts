@@ -15,6 +15,7 @@ import {
   keepTurnFileVersions,
   recordTurnOriginals,
 } from "../lib/chat/turn-file-versions";
+import { keepTurnEndLayout } from "../lib/chat/turn-end-layout";
 import {
   beginTurnFileVersions,
   takeOriginals,
@@ -290,8 +291,8 @@ export const instrumentAgent = setupAgent({
     beginTurnFileVersions(sessionId, keptReader(chatId));
   },
   // A reply whose links open nothing gets one step more to correct them. A
-  // turn that ends keeps a version of each file its reply handed over and the page of each tab
-  // it linked, before the session can start the next.
+  // turn that ends keeps a version of each file its reply handed over, the page of each tab
+  // it linked and the chat's tab group, before the session can start the next.
   shouldContinue: async (options) => {
     const goesOn =
       (await shouldContinueAfterHandingOff(options)) ||
@@ -304,6 +305,11 @@ export const instrumentAgent = setupAgent({
       });
       await keepTurnLinkedTabs(options).catch((error: unknown) => {
         getWorkspaceConfig().captureException(error, { area: "linked-tabs" });
+      });
+      await keepTurnEndLayout(options).catch((error: unknown) => {
+        getWorkspaceConfig().captureException(error, {
+          area: "turn-end-layout",
+        });
       });
     }
     return goesOn;

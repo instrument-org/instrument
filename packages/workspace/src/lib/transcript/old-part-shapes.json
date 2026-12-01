@@ -711,5 +711,42 @@
     "note": "as written on 2026-11-25",
     "reads": "data-bookmarkChanges",
     "type": "data-bookmarkChanges"
+  },
+  {
+    "type": "data-turnEndLayout",
+    "data": {
+      "focused": 1,
+      "group": {
+        "id": "2026-11-13-prices-4f2a",
+        "title": "Help desk prices"
+      },
+      "sides": [
+        {
+          "tabs": [
+            {
+              "address": "https://www.zendesk.com/pricing",
+              "id": "tab_01K9M3V7Q2ZB8N4T6W0XRYHDCE",
+              "isUp": true,
+              "kind": "website",
+              "title": "Zendesk pricing"
+            }
+          ]
+        },
+        {
+          "tabs": [
+            {
+              "address": "instrument://chat/2026-11-13-prices-4f2a",
+              "id": "2026-11-13-prices-4f2a",
+              "isThisChat": true,
+              "isUp": true,
+              "kind": "chat",
+              "title": "Help desk prices"
+            }
+          ]
+        }
+      ]
+    },
+    "note": "as written on 2026-12-01",
+    "reads": "data-turnEndLayout"
   }
 ]

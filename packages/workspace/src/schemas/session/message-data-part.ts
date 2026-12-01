@@ -51,6 +51,7 @@ export namespace SessionMessageDataPart {
     "groupLayout",
     "intent",
     "linkedTabs",
+    "turnEndLayout",
     "jobEvent",
     "layoutChanges",
     "settingChanges",
@@ -208,6 +209,9 @@ export namespace SessionMessageDataPart {
     layoutChanges: { author: "any", cadence: "event", shown: "dev" },
     // The pages of the tabs a reply linked, which its links are drawn from.
     linkedTabs: { author: "any", cadence: "event", shown: "hidden" },
+    // The chat's tab group as its turn ended, for the line that offers its
+    // tabs again when the chat comes back without them.
+    turnEndLayout: { author: "any", cadence: "event", shown: "hidden" },
     maxSteps: { author: "any", cadence: "event", shown: "dev" },
     // What the agent is told it remembers about the user. Context for the
     // model; the user's copy is the Memory section of Settings.
@@ -1870,6 +1874,21 @@ export namespace SessionMessageDataPart {
   export type GroupLayoutDataPart = z.output<typeof GroupLayoutDataPartSchema>;
 
   /**
+   * The tab group the chat works in as the chat's own turn ended, on its
+   * reply, where it changed since the last layout its log has
+   * (`turn-end-layout.ts`): what the chat had open beside it when the person
+   * left, tabs Instrument opened during the turn included. Never sent to the
+   * model, and no baseline for what the agent is told changed
+   * (`data-groupLayout` is), so changes the person makes while a turn runs
+   * still reach the agent with the next send.
+   */
+  export const TurnEndLayoutDataPartSchema = LayoutSnapshotSchema;
+
+  export type TurnEndLayoutDataPart = z.output<
+    typeof TurnEndLayoutDataPartSchema
+  >;
+
+  /**
    * What changed in the tab group the chat works in since the layout before,
    * by tab. Written beside a layout that has one before it, when something
    * changed.
@@ -2238,6 +2257,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.groupLayout]: GroupLayoutDataPartSchema,
     [NameSchema.enum.intent]: IntentDataPartSchema,
     [NameSchema.enum.linkedTabs]: LinkedTabsDataPartSchema,
+    [NameSchema.enum.turnEndLayout]: TurnEndLayoutDataPartSchema,
     [NameSchema.enum.jobEvent]: JobEventDataPartSchema,
     [NameSchema.enum.layoutChanges]: LayoutChangesDataPartSchema,
     [NameSchema.enum.maxSteps]: MaxStepsDataPartSchema,

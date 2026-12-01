@@ -90,7 +90,10 @@ function lastLayout(
  * same address and showing or not. A title changing alone, or the keyboard
  * moving between sides, writes nothing.
  */
-function sameLayout(one: LayoutSnapshot, other: LayoutSnapshot): boolean {
+export function sameLayout(
+  one: LayoutSnapshot,
+  other: LayoutSnapshot,
+): boolean {
   return isEqual(shapeOf(one), shapeOf(other));
 }
 

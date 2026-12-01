@@ -292,6 +292,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-unknown": {
       return `<data-unknown originalType="${part.data.originalType}" />`;
     }
+    case "data-turnEndLayout": {
+      return `<data-turnEndLayout sides="${part.data.sides.map((side) => side.tabs.map((tab) => (tab.isThisChat ? "@" : tab.id)).join(" ")).join(" | ")}" />`;
+    }
     case "data-groupLayout": {
       return `<data-groupLayout sides="${part.data.sides.map((side) => side.tabs.map((tab) => (tab.isThisChat ? "@" : tab.id)).join(" ")).join(" | ")}" />`;
     }

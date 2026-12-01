@@ -115,3 +115,20 @@ export async function requestWindowTab({
   const tabId = StoreId.TabSchema.safeParse(answer?.tabId);
   return tabId.success ? tabId.data : undefined;
 }
+
+/**
+ * The tab group a chat works in, as its window reads it now; nothing when
+ * the app has no window to ask, or none answers within `timeoutMs`.
+ */
+export async function layoutNow(chatId: ChatId, timeoutMs: number) {
+  if (getWorkspaceConfig().windowForChat?.(chatId) === undefined) {
+    return undefined;
+  }
+  const answer = await askWindow({
+    action: { kind: "list" },
+    askedBy: chatId,
+    group: chatId,
+    timeoutMs,
+  }).catch(() => undefined);
+  return answer?.read;
+}

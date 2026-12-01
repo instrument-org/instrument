@@ -3113,6 +3113,15 @@ exports[`the notes a stored data part renders > toolResultsCleared 1`] = `
 ]
 `;
 
+exports[`the notes a stored data part renders > turnEndLayout 1`] = `
+[
+  [
+    "First",
+    "data-turnEndLayout",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > unknown 1`] = `
 [
   [

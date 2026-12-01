@@ -8,14 +8,20 @@ import { sessionOfChat } from "../record-folders";
 import { ensureChat } from "./chat-records";
 import { leftOpenOf } from "./left-open";
 
-/** Records `layouts` on the chat's own session, one message each, in order. */
-async function chatWithLayouts(layouts: LayoutSnapshot[]): Promise<ChatId> {
+/**
+ * Records `layouts` on the chat's own session, one message each, in order:
+ * each as a send's layout, or as a turn's end where `type` says so.
+ */
+async function chatWithLayouts(
+  layouts: (LayoutSnapshot | { layout: LayoutSnapshot; type: "turnEnd" })[],
+): Promise<ChatId> {
   const chatId = await ensureChat(StoreId.newSessionId());
   const sessionId = sessionOfChat(chatId);
   if (sessionId === undefined) {
     throw new Error("The chat has no session");
   }
-  for (const layout of layouts) {
+  for (const each of layouts) {
+    const layout = "type" in each ? each.layout : each;
     const id = StoreId.newMessageId();
     const createdAt = new Date();
     const saved = await ChatWrites.saveMessageWithParts(
@@ -38,7 +44,7 @@ async function chatWithLayouts(layouts: LayoutSnapshot[]): Promise<ChatId> {
               messageId: id,
               sessionId,
             },
-            type: "data-groupLayout",
+            type: "type" in each ? "data-turnEndLayout" : "data-groupLayout",
           },
         ],
         role: "assistant",
@@ -162,6 +168,18 @@ describe("leftOpenOf", () => {
         kind: "website",
         title: "Cart",
       },
+    ]);
+  });
+
+  it("takes a turn's end over the send before it", async () => {
+    const page = (address: string) =>
+      layoutOf({ address, id: "tab_a", kind: "website", title: address });
+    const chatId = await chatWithLayouts([
+      page("https://example.com/sent"),
+      { layout: page("https://example.com/opened-in-turn"), type: "turnEnd" },
+    ]);
+    expect((await leftOpenOf(chatId))?.tabs.map((tab) => tab.address)).toEqual([
+      "https://example.com/opened-in-turn",
     ]);
   });
 

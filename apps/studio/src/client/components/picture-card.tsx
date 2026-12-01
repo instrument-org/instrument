@@ -516,7 +516,10 @@ function PictureLine({
   );
 }
 
-/** A control on a picture's line: its label once the line has room, its icon always. */
+/**
+ * A control on a picture's line: its label once the line has room, its icon
+ * always, and the label as a tooltip while only the icon shows.
+ */
 function LineButton({
   icon,
   label,
@@ -526,18 +529,34 @@ function LineButton({
   label: string;
   onClick: () => void;
 }) {
+  const [isTooltipOpen, setTooltipOpen] = useState(false);
+  const labelRef = useRef<HTMLSpanElement>(null);
+
   return (
-    <Button
-      aria-label={label}
-      className="h-6 rounded-md px-1.5 text-foreground has-[>svg]:px-1.5"
-      onClick={onClick}
-      size="xs"
-      type="button"
-      variant="ghost"
+    <Tooltip
+      onOpenChange={(open) => {
+        // The label is hidden by a container query, which only layout knows.
+        setTooltipOpen(open && labelRef.current?.getClientRects().length === 0);
+      }}
+      open={isTooltipOpen}
     >
-      {icon}
-      <span className="hidden @md/picture-line:inline">{label}</span>
-    </Button>
+      <TooltipTrigger asChild>
+        <Button
+          aria-label={label}
+          className="h-6 rounded-md px-1.5 text-foreground has-[>svg]:px-1.5"
+          onClick={onClick}
+          size="xs"
+          type="button"
+          variant="ghost"
+        >
+          {icon}
+          <span className="hidden @md/picture-line:inline" ref={labelRef}>
+            {label}
+          </span>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
 

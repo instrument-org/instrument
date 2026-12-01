@@ -1,5 +1,6 @@
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { type WindowTab } from "@/client/atoms/window";
+import { opensWhenDropped } from "@/client/bookmarks/address";
 import { type ChatId } from "@instrument-org/workspace/client";
 import {
   applyBookmarkOpsAtom,
@@ -1088,7 +1089,7 @@ function linkOfDrop(
     .split(/\r?\n/)
     .map((line) => line.trim())
     .find((line) => line !== "" && !line.startsWith("#"));
-  if (!url || !URL.canParse(url)) {
+  if (!url || !opensWhenDropped(url)) {
     return undefined;
   }
   const html = transfer.getData("text/html");

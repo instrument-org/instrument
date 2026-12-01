@@ -5,6 +5,7 @@ import {
   addressOfTab,
   fileAddressOf,
   keptPaths,
+  opensWhenDropped,
   sameAddress,
   targetOfAddress,
 } from "./address";
@@ -45,6 +46,27 @@ it("reads a page's address off its tab, and none for a blank one", () => {
     "https://example.com/a",
   );
   expect(addressOfTab({ kind: "page", url: "about:blank" })).toBeUndefined();
+});
+
+describe("opensWhenDropped", () => {
+  it.each([
+    ["https://example.com/a", true],
+    ["file:///Users/mac-user/Notes/plan.md", true],
+    ["instrument://app/tella", true],
+    ["instrument://chat/01JZ8Q0V3W6Y8A2B4C6D8E0F2G", true],
+    ["instrument://file/Users/mac-user/Notes/plan.md", true],
+    ["instrument://files?path=~/Notes/", true],
+    ["instrument://site-icon/tella.com?theme=light", false],
+    ["instrument://computer-file-abc123/Users/mac-user/a.png", false],
+    ["crx://extension-icon/abcdef/32/1", false],
+    ["data:image/png;base64,AAAA", false],
+    ["blob:instrument://app/1234", false],
+    ["javascript:alert(1)", false],
+    ["mailto:sam@example.com", false],
+    ["not an address", false],
+  ])("%s → %s", (address, expected) => {
+    expect(opensWhenDropped(address)).toBe(expected);
+  });
 });
 
 describe("targetOfAddress", () => {

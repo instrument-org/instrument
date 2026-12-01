@@ -26,9 +26,11 @@ const PAGE = { height: 300, left: 200, top: 100, width: 400 };
 
 function Window({
   answer,
+  link = LINK,
   onLand,
 }: {
   answer: Landing | "native";
+  link?: { kind: "link"; title: string; url: string };
   onLand: (url: string, landing: Landing) => void;
 }) {
   useSystemDrags();
@@ -39,14 +41,14 @@ function Window({
     landingAt: () => answer,
     rect: () => PAGE,
   } satisfies DropTarget);
-  const dragProps = useContentDrag(LINK);
+  const dragProps = useContentDrag(link);
   return (
     <>
       <div
         {...dragProps}
         style={{ height: 30, left: 10, position: "fixed", top: 10, width: 120 }}
       >
-        Example
+        {link.title}
       </div>
       <iframe
         style={{
@@ -142,4 +144,44 @@ it("lands this app's own link where a window target claims it, known by its addr
 
   expect(onLand).toHaveBeenCalledWith(LINK.url, side);
   expect(dropped).toEqual([]);
+});
+
+it("lands nothing for an address that names nothing a tab shows, as a picture of the app's own does", async () => {
+  const onLand = vi.fn();
+  const side: Landing = {
+    group: "group",
+    kind: "side",
+    lit: PAGE,
+    side: 0,
+    split: false,
+  };
+  const screen = await renderInBrowser(
+    <Window
+      answer={side}
+      link={{
+        kind: "link",
+        title: "Icon",
+        url: "instrument://site-icon/example.com?theme=light",
+      }}
+      onLand={onLand}
+    />,
+  );
+  const ground = document.createElement("div");
+  ground.textContent = "ground";
+  Object.assign(ground.style, {
+    height: `${String(PAGE.height)}px`,
+    left: `${String(PAGE.left)}px`,
+    position: "fixed",
+    top: `${String(PAGE.top)}px`,
+    width: `${String(PAGE.width)}px`,
+  });
+  document.body.append(ground);
+
+  await userEvent.dragAndDrop(
+    screen.getByText("Icon"),
+    screen.getByText("ground"),
+  );
+
+  expect(onLand).not.toHaveBeenCalled();
+  expect(currentDrag()).toBeUndefined();
 });

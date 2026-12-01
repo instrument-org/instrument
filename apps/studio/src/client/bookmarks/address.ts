@@ -15,6 +15,7 @@ import {
   filePathOfInstrumentLink,
   instrumentLinkOf,
   isInstrumentAddress,
+  isWebAddress,
   onlyPathOfFilesLink,
 } from "@instrument-org/shared";
 
@@ -99,18 +100,40 @@ export function targetOfAddress(address: string): AddressTarget | undefined {
   if (!isInstrumentAddress(address)) {
     return { kind: "page", url: address };
   }
+  return (
+    namedTargetOf(address) ?? {
+      href: missingHref(address),
+      kind: "screen",
+    }
+  );
+}
+
+/**
+ * Whether an address let go of on the window opens anything: a web page, a
+ * file or folder, or what an `instrument://` address names. Anything else a
+ * drag carries is refused, above all a picture's own address: the app's
+ * icons and files come over its own protocol, which names nothing a tab
+ * shows, and a `data:`, `blob:` or extension address is no page to open.
+ */
+export function opensWhenDropped(address: string): boolean {
+  if (!URL.canParse(address)) {
+    return false;
+  }
+  if (isWebAddress(address) || /^file:/i.test(address)) {
+    return true;
+  }
+  return isInstrumentAddress(address) && namedTargetOf(address) !== undefined;
+}
+
+/** What an `instrument://` address names: a screen, or a file or folder by its path. */
+function namedTargetOf(address: string): AddressTarget | undefined {
   const link = instrumentLinkOf(address);
   if (link) {
     return { href: link.href, kind: "screen" };
   }
-  return (
-    pathTarget(
-      filePathOfInstrumentLink(address) ??
-        onlyPathOfFilesLink(address, homeDir()),
-    ) ?? {
-      href: missingHref(address),
-      kind: "screen",
-    }
+  return pathTarget(
+    filePathOfInstrumentLink(address) ??
+      onlyPathOfFilesLink(address, homeDir()),
   );
 }
 

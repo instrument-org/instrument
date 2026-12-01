@@ -41,10 +41,13 @@ const GLYPH = "size-4 text-foreground/60";
 export function EntryIcon({
   className,
   entry,
+  favicon,
   isMixed = false,
 }: {
   className?: string;
   entry: TimelineEntry;
+  /** The icon a page's row announced on its last visit, when one is known. */
+  favicon?: string | undefined;
   isMixed?: boolean;
 }) {
   if (entry.kind === "turn") {
@@ -55,15 +58,20 @@ export function EntryIcon({
       <MakerMark className={cn("size-4", className)} maker={maker} />
     );
   }
-  return <ActionIcon action={entry.action} className={className} />;
+  return (
+    <ActionIcon action={entry.action} className={className} favicon={favicon} />
+  );
 }
 
 export function ActionIcon({
   action,
   className,
+  favicon,
 }: {
   action: ShownAction;
   className?: string;
+  /** The icon a page announced on its last visit, when one is known. */
+  favicon?: string | undefined;
 }) {
   const file = (path: string) => (
     <FileTypeIcon className={cn("size-4", className)} fileName={nameOf(path)} />
@@ -74,6 +82,7 @@ export function ActionIcon({
       return (
         <PageFavicon
           className={className}
+          favicon={favicon}
           hasTooltip={false}
           url={action.url}
         />

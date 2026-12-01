@@ -1,3 +1,4 @@
+import { useRecentPages } from "@/client/hooks/use-browser-history";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { openSettings } from "@/client/atoms/settings-modal";
@@ -947,6 +948,12 @@ function ActivityList({
     : listed;
   const modelName = useModelName();
   const gesturesFor = useGesturesFor();
+  // The icon each page announced on its last visit, which the log of what the
+  // person did does not keep.
+  const visitedPages = useRecentPages();
+  const announcedIcons = new Map(
+    visitedPages.map((page) => [page.url, page.favicon]),
+  );
   const words = { trash: osConventions().trash };
   const fileRowRuns = useFileRowRuns();
   // A file's or folder's rows from the list every file menu reads, past the
@@ -1187,7 +1194,17 @@ function ActivityList({
                   checked={checked.has(item.id)}
                   context={context}
                   held={heldOf(target, text.title)}
-                  icon={<EntryIcon entry={item} isMixed={isMixed} />}
+                  icon={
+                    <EntryIcon
+                      entry={item}
+                      favicon={
+                        item.kind === "action" && item.action.kind === "page"
+                          ? announcedIcons.get(item.action.url)
+                          : undefined
+                      }
+                      isMixed={isMixed}
+                    />
+                  }
                   isPicked={picked === item.id}
                   onCheck={(on, how) => {
                     onCheck(item, on, how);

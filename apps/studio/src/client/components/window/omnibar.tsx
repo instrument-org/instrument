@@ -650,9 +650,13 @@ function useOmnibarRows({
   const visitedHosts = new Set(
     [...completable, ...offered].map((page) => iconHostOf(page.url)),
   );
+  // The icon a page announced on its last visit, as its own row wears it.
+  const announcedIcons = new Map(
+    [...completable, ...offered].map((page) => [page.url, page.favicon]),
+  );
   const siteIcon = (url: string) =>
     visitedHosts.has(iconHostOf(url)) ? (
-      <PageFavicon url={url} />
+      <PageFavicon favicon={announcedIcons.get(url)} url={url} />
     ) : (
       <GlobeIcon className="size-4" />
     );

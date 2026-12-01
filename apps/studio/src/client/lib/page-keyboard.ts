@@ -162,7 +162,23 @@ export function passKeyboardTo(targetId: BrowserTargetId) {
     return;
   }
   notePersonInPage(guest);
+  // Main hears of the person taking a page from its element's focus event
+  // (`browser-pool.ts`), which a guest focused here does not always fire:
+  // the element becomes the active one and the window loses focus to the
+  // guest with no event. Main is told directly then.
+  let isFocusHeard = false;
+  const hear = () => {
+    isFocusHeard = true;
+  };
+  guest.addEventListener("focus", hear, { once: true });
   guest.focus({ preventScroll: true });
+  guest.removeEventListener("focus", hear);
+  if (!isFocusHeard && document.activeElement === guest) {
+    rpcClient.browser.syncFocus.call({ focused: true, targetId }).catch(() => {
+      // Bookkeeping the person did not ask for: a lost report costs at
+      // most a false alarm in main's log.
+    });
+  }
 }
 
 export function recordHostFocus(event: FocusEvent) {
@@ -174,8 +190,10 @@ export function recordHostFocus(event: FocusEvent) {
   // still on its way.
   keyboardHeirs.clear();
   // With no guests mounted nothing can steal focus, so skip the per-focusin
-  // RPC. The main process re-seeds its claim from window focus whenever a
-  // guarded command starts (see the manager's sendCommand).
+  // RPC. Main seeds its claim from window focus when a guarded command
+  // starts before the window has reported any (see the manager's
+  // sendCommand), and a page it last heard the person take is elsewhere to
+  // any page mounted after it.
   if (pool.count() > 0) {
     void rpcClient.browser.syncHostFocus.call();
   }

@@ -63,6 +63,8 @@ const asks = vi.hoisted(() => {
   return {
     focus: feed<{ targetId: string }>(),
     hostFocus: { synced: 0 },
+    // Each page focus the window reported to main.
+    pageFocus: { synced: [] as unknown[] },
     pressed: feed<{ targetId: string }>(),
     restore: feed<{ taken: boolean }>(),
     // Whether main says a page holding the keyboard gives it back.
@@ -136,7 +138,12 @@ vi.mock("@/client/rpc/client", () => {
               ),
           },
         },
-        syncFocus: done,
+        syncFocus: {
+          call: (input: unknown) => {
+            asks.pageFocus.synced.push(input);
+            return Promise.resolve();
+          },
+        },
         syncGuestShown: done,
         syncGuestSurface: done,
         returnsKeyboard: { call: () => Promise.resolve(asks.returns.value) },
@@ -674,6 +681,37 @@ describe("the keyboard between the window and a page", () => {
     await Promise.resolve();
     expect(document.activeElement).toBe(document.body);
     expect(pageHoldingKeyboard()).toBeNull();
+  });
+
+  it("tells main the person took a page it focused on arrival when the window fires no focus for it", async () => {
+    // Chromium sometimes makes the guest the active element with no event.
+    const silence = (event: Event) => {
+      event.stopPropagation();
+    };
+    window.addEventListener("focus", silence, true);
+    asks.pageFocus.synced.length = 0;
+    try {
+      takeKeyboardOnArrival(target);
+      showOverSlot(target, inlineBounds, slot);
+      await Promise.resolve();
+    } finally {
+      window.removeEventListener("focus", silence, true);
+    }
+    expect(document.activeElement).toBe(guest());
+    expect(asks.pageFocus.synced).toEqual([
+      { focused: true, targetId: target },
+    ]);
+  });
+
+  it("tells main once of a page it focused on arrival when the window fires focus for it", async () => {
+    asks.pageFocus.synced.length = 0;
+    takeKeyboardOnArrival(target);
+    showOverSlot(target, inlineBounds, slot);
+    await Promise.resolve();
+    expect(document.activeElement).toBe(guest());
+    expect(asks.pageFocus.synced).toEqual([
+      { focused: true, targetId: target },
+    ]);
   });
 
   it("stays out of a page opened in place of the view once the person focuses somewhere", async () => {

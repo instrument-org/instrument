@@ -263,6 +263,16 @@ describe("createFocusGuard", () => {
     expect(restoreHostFocus).not.toHaveBeenCalled();
   });
 
+  it("keeps the person in their page through an agent's command on another while the window reads focused", () => {
+    const guard = makeGuard();
+    const personsPage = browserTargetOf(StoreId.newTabId());
+    guard.personTookGuest(personsPage);
+    // The host's WebContents reads as focused while a page in it has the keyboard.
+    guard.armCommand(TARGET_ID, true, true)();
+    expect(restoreHostFocus).toHaveBeenCalledWith(TARGET_ID);
+    expect(guard.personHoldsElsewhere(personsPage)).toBe(false);
+  });
+
   it("says where the person holds the keyboard relative to a guest", () => {
     const guard = makeGuard();
     expect(guard.personHoldsElsewhere(TARGET_ID)).toBe(false);

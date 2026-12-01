@@ -85,14 +85,17 @@ export function createFocusGuard({
     // it acknowledges. Every guarded command restores host focus once the
     // target has been quiet for the tail, so the caret returns after a burst
     // of agent input without interrupting the burst itself. `hostFocused`
-    // seeds the claim synchronously; the renderer's focusin RPC (claimHost)
-    // also updates it if the user moves into Studio after the command starts.
+    // seeds the claim while the window has reported none: the host's
+    // WebContents reads as focused while a page in it has the keyboard too,
+    // so it cannot tell the host from a page the person is typing in. After
+    // that the renderer's reports keep it: its focusin RPC (claimHost) and a
+    // page's focus (personTookGuest).
     armCommand(
       targetId: BrowserTargetId,
       hostFocused: boolean,
       bounces: boolean,
     ) {
-      if (hostFocused) {
+      if (hostFocused && personHolds === undefined) {
         personHolds = "host";
       }
       const generation = (commandGuards.get(targetId) ?? 0) + 1;

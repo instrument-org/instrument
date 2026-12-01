@@ -427,7 +427,7 @@ export interface WindowMenuActions {
   openNewWithChat: () => void;
   /** ⇧⌘T with no window focused: whatever closed last over every window. */
   reopenClosed: () => void;
-  /** Window › Reopen Closed Window: the window closed last. */
+  /** File › Reopen Closed Window: the window closed last. */
   reopenClosedWindow: () => void;
 }
 

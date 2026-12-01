@@ -12,6 +12,7 @@ import {
   useWindowPlaces,
   openClickGestures,
 } from "@/client/hooks/use-open-target";
+import { useBookmarkActions } from "@/client/bookmarks/actions";
 import { fileAddressOf } from "@/client/bookmarks/address";
 import { LinkRowItems } from "@/client/components/window/place-items";
 import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
@@ -640,6 +641,7 @@ const ChatFileLink = ({
   const showChatFile = useShowChatFile();
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
+  const { bookmarkOf } = useBookmarkActions();
   // A window with tabs gives the file a tab of its own on a middle or
   // modified click, and offers one in the menu.
   const hasTabs = useContext(WindowContext) !== null;
@@ -768,10 +770,13 @@ const ChatFileLink = ({
                   ...placesOf((options) => {
                     showChatFile(filePath, { ...options, ...atPage });
                   }),
-                  bookmarkRow(async () => ({
-                    title: filename,
-                    url: fileAddressOf(hostPath),
-                  })),
+                  bookmarkRow(
+                    async () => ({
+                      title: filename,
+                      url: fileAddressOf(hostPath),
+                    }),
+                    { kept: bookmarkOf(fileAddressOf(hostPath)) },
+                  ),
                 ]
               : undefined
           }

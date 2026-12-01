@@ -7,6 +7,7 @@ import {
   useFileRowRuns,
   useWindowPlaces,
 } from "@/client/hooks/use-open-target";
+import { useBookmarkActions } from "@/client/bookmarks/actions";
 import { fileAddressOf } from "@/client/bookmarks/address";
 import { fileRowWords, revealInFileManager } from "@/client/lib/show-in-files";
 import { toast } from "@/client/lib/toast";
@@ -45,12 +46,15 @@ export function PlaceMenu({
 }) {
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
+  const address = fileAddressOf(hostPath, { isFolder: kind === "folder" });
+  const kept = useBookmarkActions().bookmarkOf(address);
   const fileRows = useFileRowRuns()(() => hostPath, kind);
   const rows = destinationsOf(
     linkMenuRows(
       "file",
       {
         ...FILE_SURFACES.place,
+        bookmarks: kept ? "remove" : true,
         ...(favorite
           ? { favorites: favorite.isFavorite ? "remove" : "add" }
           : {}),
@@ -66,10 +70,13 @@ export function PlaceMenu({
         placesOf(onOpen).map((place) => [place.id, { run: place.run }]),
       ),
       bookmark: {
-        run: bookmarkRow(async () => ({
-          title: segmentsOf(hostPath).at(-1) ?? hostPath,
-          url: fileAddressOf(hostPath, { isFolder: kind === "folder" }),
-        })).run,
+        run: bookmarkRow(
+          async () => ({
+            title: segmentsOf(hostPath).at(-1) ?? hostPath,
+            url: address,
+          }),
+          { kept },
+        ).run,
       },
       copy: {
         run: () =>

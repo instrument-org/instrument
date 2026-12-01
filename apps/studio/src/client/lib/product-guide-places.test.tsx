@@ -164,7 +164,7 @@ const FOLDER: FileSystemItem = {
 };
 const FILE_ACTIONS = {
   menuComponents: contextMenuComponents,
-  onAddToBookmarks: none,
+  bookmark: { isKept: false, onToggle: none },
   onCopy: none,
   onCopyPath: none,
   onCut: none,

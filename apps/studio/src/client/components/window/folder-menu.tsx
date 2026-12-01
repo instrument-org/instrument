@@ -88,8 +88,8 @@ export type FolderMenuActions = {
   onCopyPath: () => void;
   onCut: () => void;
   onDuplicate: () => void;
-  /** Keeps it as a bookmark; left out for several. */
-  onAddToBookmarks?: (() => void) | undefined;
+  /** Adding it to Bookmarks, or removing it; left out for several. */
+  bookmark?: { isKept: boolean; onToggle: () => void } | undefined;
   /** Left out where nothing shows a file's info, or the menu is on the folder's empty space. */
   onInfo: (() => void) | undefined;
   /** Left out where there is no folder to make one in. */
@@ -277,7 +277,7 @@ export function FolderMenuItems({
   kept,
   menuComponents,
   newFolderFirst = false,
-  onAddToBookmarks,
+  bookmark,
   onCopy,
   onCopyPath,
   onCut,
@@ -344,7 +344,8 @@ export function FolderMenuItems({
   const one = !several;
   const surface: LinkSurface = {
     ...FILE_SURFACES.listing,
-    bookmarks: one && onAddToBookmarks !== undefined,
+    bookmarks:
+      one && bookmark !== undefined && (bookmark.isKept ? "remove" : true),
     ...(one && favorite
       ? { favorites: favorite.isFavorite ? "remove" : "add" }
       : {}),
@@ -370,7 +371,7 @@ export function FolderMenuItems({
       ...(keys.cut ? { cut: { run: onCut } } : {}),
       duplicate: { run: onDuplicate },
       ...(favorite ? { favorite: { run: favorite.onToggle } } : {}),
-      ...(onAddToBookmarks ? { bookmark: { run: onAddToBookmarks } } : {}),
+      ...(bookmark ? { bookmark: { run: bookmark.onToggle } } : {}),
       ...(onInfo ? { info: { run: onInfo } } : {}),
       open: { run: onOpen },
       ...(onOpenInNewGroup ? { openNewGroup: { run: onOpenInNewGroup } } : {}),

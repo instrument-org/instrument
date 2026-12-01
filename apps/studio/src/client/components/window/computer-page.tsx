@@ -53,6 +53,7 @@ import {
   useBookmarkRow,
   useWindowPlaces,
 } from "@/client/hooks/use-open-target";
+import { useBookmarkActions } from "@/client/bookmarks/actions";
 import { fileAddressOf } from "@/client/bookmarks/address";
 import { keptPathsAtom } from "@/client/bookmarks/store";
 import { getFileType, opensInSystemApp } from "@/client/lib/get-file-type";
@@ -307,6 +308,7 @@ export function ComputerPage({
   const { openScreen, rowLead, rowTail } = useWindow();
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
+  const { bookmarkOf } = useBookmarkActions();
   const keptPaths = useAtomValue(keptPathsAtom);
   const [rowTools, setRowTools] = useState<HTMLElement | null>(null);
   const placesWidth = useAtomValue(finderPlacesWidthAtom);
@@ -2002,7 +2004,7 @@ export function ComputerPage({
             onOpenInNewWindow: () => {
               openInWindow(group);
             },
-            onAddToBookmarks: undefined,
+            bookmark: undefined,
             onOpenInNewGroup: undefined,
             onOpenInSplit: undefined,
             onQuickLook: undefined,
@@ -2075,11 +2077,19 @@ export function ComputerPage({
     });
     const placed = (id: "openNewGroup" | "openSplit") =>
       opens.find((open) => open.id === id)?.run;
+    const address = fileAddressOf(itemPath, { isFolder });
+    const kept = bookmarkOf(address);
     return {
-      onAddToBookmarks: bookmarkRow(async () => ({
-        title: segmentsOf(itemPath).at(-1) ?? itemPath,
-        url: fileAddressOf(itemPath, { isFolder }),
-      })).run,
+      bookmark: {
+        isKept: kept !== undefined,
+        onToggle: bookmarkRow(
+          async () => ({
+            title: segmentsOf(itemPath).at(-1) ?? itemPath,
+            url: address,
+          }),
+          { kept },
+        ).run,
+      },
       onOpenInNewGroup: placed("openNewGroup"),
       onOpenInSplit: placed("openSplit"),
     };

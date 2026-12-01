@@ -223,6 +223,20 @@ describe("linkMenuRows over a file or folder", () => {
     },
   );
 
+  it.each<[boolean | "remove", string | undefined]>([
+    [true, "Add to Bookmarks"],
+    ["remove", "Remove from Bookmarks"],
+    [false, undefined],
+  ])("offers a bookmark row by what is kept (%s)", (bookmarks, row) => {
+    expect(
+      linkMenuRows(
+        "file",
+        { ...FILE_SURFACES.listing, bookmarks },
+        { noun: "item" },
+      ).find((each) => each.id === "bookmark")?.label,
+    ).toBe(row);
+  });
+
   it("shares a website's link where the surface shares", () => {
     expect(menuOf("web", { ...REPLY, shares: true })).toMatchInlineSnapshot(
       `"Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group, | Open Link in Default Browser, | Add Link to Bookmarks…, Copy Link, Share…"`,

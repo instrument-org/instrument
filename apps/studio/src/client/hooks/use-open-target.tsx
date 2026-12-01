@@ -1,4 +1,6 @@
 import { useAddBookmark } from "@/client/bookmarks/actions";
+import { useBookmarkEdits } from "@/client/components/window/bookmark-edits";
+import { type Bookmark } from "@/shared/bookmarks";
 import { openAddBookmark } from "@/client/atoms/add-bookmark-modal";
 import { fileAddressOf } from "@/client/bookmarks/address";
 import { FileOpenContext } from "@/client/components/file-open-context";
@@ -495,29 +497,40 @@ export function useFileRowRuns() {
 /**
  * The Add to Bookmarks row of a menu over a file, kept at once, or Add Link
  * to Bookmarks… over a link, which opens the bookmark editor on it: each with
- * the address and title `keep` works out when it is picked.
+ * the address and title `keep` works out when it is picked. Given the
+ * bookmark that keeps it already (`kept`), the row is Remove from Bookmarks.
  */
 export function useBookmarkRow() {
   const addBookmark = useAddBookmark();
+  const bookmarkEdits = useBookmarkEdits();
   return (
     keep: () => Promise<{ title: string; url: string }>,
-    { isLink = false }: { isLink?: boolean } = {},
-  ): OpenDestination => ({
-    id: "bookmark",
-    label:
-      linkMenuRows(
-        "web",
-        { ...PLACES_ONLY, bookmarks: true },
-        { noun: isLink ? "link" : "item" },
-      ).find((row) => row.id === "bookmark")?.label ?? "Add to Bookmarks",
-    run: () => {
-      void keep()
-        .then(isLink ? openAddBookmark : addBookmark)
-        .catch((error: unknown) => {
-          toast.error("Couldn’t add to Bookmarks", { cause: error });
-        });
-    },
-  });
+    { isLink = false, kept }: { isLink?: boolean; kept?: Bookmark } = {},
+  ): OpenDestination => {
+    const surface: LinkSurface = {
+      ...PLACES_ONLY,
+      bookmarks: kept ? "remove" : true,
+    };
+    const rows = linkMenuRows("web", surface, {
+      noun: isLink ? "link" : "item",
+    });
+    return {
+      id: "bookmark",
+      label:
+        rows.find((row) => row.id === "bookmark")?.label ?? "Add to Bookmarks",
+      run: () => {
+        if (kept) {
+          bookmarkEdits.remove(kept);
+        } else {
+          void keep()
+            .then(isLink ? openAddBookmark : addBookmark)
+            .catch((error: unknown) => {
+              toast.error("Couldn’t add to Bookmarks", { cause: error });
+            });
+        }
+      },
+    };
+  };
 }
 
 /**

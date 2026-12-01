@@ -67,8 +67,8 @@ export type LinkMenuRowId =
 
 /** What the surface a link is drawn on can do with it. A row is offered only where its part is true. */
 export interface LinkSurface {
-  /** Keeps it as a bookmark. */
-  bookmarks: boolean;
+  /** Keeps it as a bookmark, or with `"remove"`, the bookmark that keeps it already goes. */
+  bookmarks: boolean | "remove";
   /** Copies a file's link as its path on this computer rather than its address. */
   copiesPath?: boolean;
   /** Downloads a website's file through the page it is on. */
@@ -319,9 +319,11 @@ export function linkMenuRows(
                 {
                   id: "bookmark" as const,
                   label:
-                    noun === "link"
-                      ? "Add Link to Bookmarks…"
-                      : "Add to Bookmarks",
+                    surface.bookmarks === "remove"
+                      ? "Remove from Bookmarks"
+                      : noun === "link"
+                        ? "Add Link to Bookmarks…"
+                        : "Add to Bookmarks",
                 },
               ]
             : []),

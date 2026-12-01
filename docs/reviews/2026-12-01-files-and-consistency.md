@@ -10,7 +10,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### A. ⌘D in a Files listing bookmarks the folder instead of duplicating the selection
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [app-window.ts:266](/apps/studio/src/electron-main/menus/app-window.ts#L266), [app-window.ts:363](/apps/studio/src/electron-main/menus/app-window.ts#L363), [file-system-keys.ts:214](/apps/studio/src/client/components/extend/file-system-keys.ts#L214)
 - What: `bindAppWindowChords` matches ⌘D (`bookmarkTab`, part of `WINDOW_CHORDS`) in `before-input-event` and prevents it before the renderer sees it; only a focused code editor is exempt. Files' menu shows "Duplicate ⌘D", but the key presses the Files tab's bookmark star. The collision dates from `764f939e9` over `e723ecda0`; `05dc1b16d` and `1e17e9303` kept it.

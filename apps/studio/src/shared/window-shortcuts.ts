@@ -152,8 +152,7 @@ export type WindowShortcutId = keyof typeof WINDOW_SHORTCUTS;
  * over a syntax node elsewhere, and Next and Previous Chat add a cursor above
  * or below on a Mac and copy the line elsewhere, Focus Left and Right Side
  * select over a syntax node off the Mac, Find Next and Previous
- * step its own search, Bookmark This Tab selects the next match, and
- * Keyboard Shortcuts toggles a comment. While a
+ * step its own search, and Keyboard Shortcuts toggles a comment. While a
  * code editor holds
  * the keyboard these reach it first, and the menu answers only a press it
  * leaves alone. Find is its too, and the window already hands that to the
@@ -161,7 +160,6 @@ export type WindowShortcutId = keyof typeof WINDOW_SHORTCUTS;
  */
 export const CODE_EDITOR_SHORTCUTS: ReadonlySet<WindowShortcutId> = new Set([
   "back",
-  "bookmarkTab",
   "findNext",
   "findPrevious",
   "focusLeftSide",

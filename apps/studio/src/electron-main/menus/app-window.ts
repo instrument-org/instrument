@@ -270,8 +270,13 @@ const BOOKMARK_MANAGER_CHORDS: WindowChord[] = [
     commandWindow(window, "showBookmarks");
   }),
 ];
+/**
+ * Bookmark This Tab in the menu alone, left out of `WINDOW_CHORDS` as Info
+ * is: the menu is offered only the keys web content left unhandled, so ⌘D in
+ * a Files listing stays Duplicate and in a code editor selects the next match.
+ */
+const BOOKMARK_TAB_CHORDS: WindowChord[] = [chord("bookmarkTab")];
 const BOOKMARK_CHORDS: WindowChord[] = [
-  chord("bookmarkTab"),
   chord("bookmarkAllTabs", (window) => {
     window.webContents.focus();
     commandWindow(window, "bookmarkAllTabs");
@@ -541,6 +546,7 @@ export function createAppWindowMenu(
     submenu: [
       ...menuItems(BOOKMARK_MANAGER_CHORDS, windows),
       { type: "separator" },
+      ...menuItems(BOOKMARK_TAB_CHORDS, windows),
       ...menuItems(BOOKMARK_CHORDS, windows),
     ],
   };

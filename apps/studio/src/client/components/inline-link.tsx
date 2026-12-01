@@ -1,10 +1,9 @@
+import { type WindowTab } from "@/client/atoms/window";
 import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
-import {
-  useGesturesFor,
-  useOpenGestures,
-} from "@/client/hooks/use-open-target";
+import { type OpenTarget } from "@/client/lib/open-target";
+import { useGesturesFor } from "@/client/hooks/use-open-target";
 import {
   markIconlessThisSession,
   useFaviconUrl,
@@ -347,17 +346,25 @@ function AppLink({
   children,
   className,
   link,
+  shows,
 }: {
   /** The address the link was written as, which a drag of the chip holds. */
   address: string;
   children: ReactNode;
   className?: string;
   link: InstrumentLink;
+  /**
+   * What a linked tab shows, which every gesture but a plain click opens
+   * where it asks, since a place of its own is one only a copy can have.
+   */
+  shows?: OpenTarget;
 }) {
-  const gestures = useOpenGestures(
+  const gesturesFor = useGesturesFor();
+  const gestures = gesturesFor(
     { href: link.href, kind: "screen" },
     { isLink: true },
   );
+  const placed = shows ? gesturesFor(shows, { isLink: true }) : gestures;
   const dragProps = useContentDrag(
     contentOfAddress(address, textOf(children) ?? ""),
   );
@@ -379,9 +386,9 @@ function AppLink({
     <ChipButton
       {...dragProps}
       className={className}
-      onActivate={gestures.opening(open.run).onClick}
-      onAuxClick={gestures.onAuxClick}
-      onContextMenu={gestures.onContextMenu}
+      onActivate={placed.opening(open.run).onClick}
+      onAuxClick={placed.onAuxClick}
+      onContextMenu={placed.onContextMenu}
     >
       {body}
     </ChipButton>
@@ -484,7 +491,8 @@ function TabLink(props: {
   const url = page && webUrl(page.url);
   const open = gestures.destinations.find((entry) => entry.id === "open");
   if (!page || !url || !open) {
-    return <AppLink {...props} />;
+    const shows = here && shownBy(here);
+    return <AppLink {...props} {...(shows ? { shows } : {})} />;
   }
   // A plain click brings up the tab where it is. Every other gesture asks
   // for a place of its own, which only the page it shows can have, so those
@@ -543,6 +551,14 @@ function TabLink(props: {
       </TooltipContent>
     </Tooltip>
   );
+}
+
+/** What a tab shows, as a link to it would open it anywhere else. */
+function shownBy(tab: WindowTab): OpenTarget | undefined {
+  if (tab.kind === "screen") {
+    return { href: tab.href, kind: "screen" };
+  }
+  return tab.url === undefined ? undefined : { kind: "page", url: tab.url };
 }
 
 /** The tab an id names, open in any window or on this one's closed list. */

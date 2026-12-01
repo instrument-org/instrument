@@ -363,7 +363,7 @@ async function carryOut(
       ask.id,
       permissionOutcome({
         ...data,
-        ...(ask.on === "page" && { page: await pageNow(chatId, ask) }),
+        ...(ask.on === "page" && (await pageNow(chatId, ask))),
         answer: "declined",
       }),
       answer,
@@ -378,7 +378,7 @@ async function carryOut(
       ask.id,
       permissionOutcome({
         ...data,
-        page: await pageNow(chatId, ask),
+        ...(await pageNow(chatId, ask)),
         answer: "allowed",
       }),
       answer,
@@ -1312,18 +1312,29 @@ export async function driveOwedAsks(
 /**
  * Where a waited-on page stands as the person answers: the chat's tab as the
  * window has it now, or as the card showed it when the window does not say.
+ * A tab the window no longer lists is `closed`, as when a sign-in finished
+ * in a tab of its own.
  */
 async function pageNow(
   chatId: ChatId,
   ask: PermissionAskRecord,
-): Promise<{ title: string; url: string } | undefined> {
+): Promise<{
+  closed?: true;
+  page?: { title: string; url: string };
+}> {
   const listed = await askWindow({
     action: { kind: "list" },
     askedBy: chatId,
     group: chatId,
   }).catch(() => undefined);
-  const tab = listed?.pages?.find((each) => each.id === ask.target);
-  return tab ? { title: tab.title, url: tab.url } : ask.page;
+  if (listed?.pages === undefined) {
+    return ask.page ? { page: ask.page } : {};
+  }
+  const tab = listed.pages.find((each) => each.id === ask.target);
+  if (tab) {
+    return { page: { title: tab.title, url: tab.url } };
+  }
+  return { closed: true, ...(ask.page && { page: ask.page }) };
 }
 
 /**

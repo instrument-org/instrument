@@ -73,6 +73,24 @@ describe("permissionAnswerModelNote", () => {
   });
 });
 
+describe("permissionAnswerModelNote for a waited-on page", () => {
+  const page = { title: "Sign In", url: "https://login.example.com/" };
+  it.each([
+    [
+      { answer: "allowed", kind: "page", page, target: "tab_1" },
+      `The user pressed Done on tab tab_1. It is now at https://login.example.com/ ("Sign In"). Look at the page before going on, since Done says only that they finished.`,
+    ],
+    // A sign-in that finished in a tab of its own closes the one the card
+    // was on, so its address is only where it stood when asked.
+    [
+      { answer: "allowed", closed: true, kind: "page", page, target: "tab_1" },
+      `The user pressed Done on tab tab_1. That tab is closed; it was at https://login.example.com/ ("Sign In") when you asked. Look at the chat's open tabs before going on, since Done says only that they finished.`,
+    ],
+  ] as const)("says where the page is: %o", (data, said) => {
+    expect(permissionAnswerModelNote(data)).toContain(said);
+  });
+});
+
 describe("permissionAnswerModelNote for a command run as administrator", () => {
   const command = "systemsetup -settimezone America/New_York";
   it.each([

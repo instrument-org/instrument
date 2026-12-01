@@ -41,13 +41,22 @@ export function permissionAnswerModelNote(
 /** What the person did on a page of the chat's the agent waited on them in. */
 function pageAnswer({
   answer,
+  closed,
   page,
   target,
 }: SessionMessageDataPart.PermissionAnswerDataPart): string {
-  const now = page
-    ? ` It is now at ${page.url}${page.title ? ` ("${page.title}")` : ""}.`
-    : "";
+  const shown = page
+    ? `${page.url}${page.title ? ` ("${page.title}")` : ""}`
+    : undefined;
+  const now = closed
+    ? ` That tab is closed${shown ? `; it was at ${shown} when you asked` : ""}.`
+    : shown
+      ? ` It is now at ${shown}.`
+      : "";
+  const look = closed
+    ? "Look at the chat's open tabs before going on"
+    : "Look at the page before going on";
   return answer === "declined"
     ? `The user skipped what you waited on them for in tab ${target}.${now} Carry on without it, and say in a line what that left out.`
-    : `The user pressed ${WAIT_CARD_WORDS.done} on tab ${target}.${now} Look at the page before going on, since ${WAIT_CARD_WORDS.done} says only that they finished.`;
+    : `The user pressed ${WAIT_CARD_WORDS.done} on tab ${target}.${now} ${look}, since ${WAIT_CARD_WORDS.done} says only that they finished.`;
 }

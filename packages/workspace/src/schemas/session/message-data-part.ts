@@ -1489,6 +1489,11 @@ export namespace SessionMessageDataPart {
     /** The yes was to the whole home folder, the file asked for included. */
     home: z.literal(true).optional(),
     kind: PermissionOnSchema,
+    /**
+     * The waited-on tab was gone when answered, so `page` is where it stood
+     * when the ask went up.
+     */
+    closed: z.literal(true).optional(),
     /** A waited-on page as it stood when answered. */
     page: z.object({ title: z.string(), url: z.string() }).optional(),
     /** How a command allowed to run as an administrator went. */

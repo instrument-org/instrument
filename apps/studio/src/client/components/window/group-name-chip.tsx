@@ -30,6 +30,7 @@ export function GroupNameChip({ group }: { group: string }) {
       {naming.isEditing ? (
         <Input
           aria-label="Tab group name"
+          size="xs"
           className="h-6 w-44 px-1.5 text-[12px] focus-visible:-outline-offset-3"
           placeholder="Name"
           {...naming.inputProps}

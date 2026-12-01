@@ -102,7 +102,7 @@ export function BookmarkEditor({
         </label>
         <Input
           autoFocus
-          className="h-8"
+          size="sm"
           id={`${ids}-name`}
           onChange={(event) => {
             setTitle(event.currentTarget.value);
@@ -119,7 +119,7 @@ export function BookmarkEditor({
             </label>
             <Input
               aria-invalid={url === undefined}
-              className="h-8"
+              size="sm"
               id={`${ids}-url`}
               onChange={(event) => {
                 setTypedUrl(event.currentTarget.value);
@@ -203,7 +203,7 @@ export function FolderEditor({
         </label>
         <Input
           autoFocus
-          className="h-8"
+          size="sm"
           id={`${ids}-name`}
           onChange={(event) => {
             setTitle(event.currentTarget.value);
@@ -341,7 +341,7 @@ function PlaceTree({ tree }: { tree: PlaceTreeState }) {
               <Input
                 aria-label="Folder name"
                 autoFocus
-                className="h-7"
+                size="xs"
                 onBlur={tree.stopNaming}
                 onChange={(event) => {
                   if (each.key !== undefined) {

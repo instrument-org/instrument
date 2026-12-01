@@ -193,7 +193,8 @@ export function SettingsPage({
             : undefined
         }
         aria-label="Search settings"
-        className="h-8 w-full bg-background pr-8 pl-8 shadow-none focus-visible:-outline-offset-3 [&::-webkit-search-cancel-button]:hidden"
+        size="sm"
+        className="w-full bg-background pr-8 pl-8 shadow-none focus-visible:-outline-offset-3 [&::-webkit-search-cancel-button]:hidden"
         onChange={(event) => {
           onSearch(event.target.value);
         }}

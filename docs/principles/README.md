@@ -34,6 +34,7 @@ Principles are edited in place, like architecture: when one is refined, fix the 
 | [One tooltip at a time, and only when it adds something](one-tooltip-at-a-time.md) | Icon controls get the app's tooltip, rows a native `title` only for an unseen fact, marks none |
 | [Tabs behave like a browser's](tabs-behave-like-a-browser.md) | Take Chromium's rule for tabs, groups and the address field before inventing one |
 | [A scroller fades out at an edge with more past it](scroll-edges-fade.md) | `scroll-fade-y`/`-x` on every scroller, or `scroll-fade-none` for a hard edge |
+| [A field's corner follows its height](fields-round-by-height.md) | Form fields 12px at 36px, 8px at 32px, 6px at 28px and under, through `Input`'s `size` |
 | [Dialogs answer to keys, and show them](dialogs-answer-to-keys.md) | Return presses the default and Esc cancels from anywhere, each button showing its key |
 | [Undo what can come back, ask before what can't](undo-what-can-come-back.md) | Removing what the app can put back happens at once with Undo; what it can't asks first |
 | [Text animates when it changes out from under the person](text-animates-when-changed-out-from-under.md) | Agent or outside changes may animate; text the person's own act changed just updates |

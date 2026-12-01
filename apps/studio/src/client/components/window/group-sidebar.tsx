@@ -933,6 +933,7 @@ export function GroupRow({
           >
             <Input
               aria-label="Tab group name"
+              size="xs"
               className="h-6 px-1.5 text-[12px] focus-visible:-outline-offset-3"
               placeholder="Name"
               {...naming.inputProps}

@@ -191,7 +191,8 @@ export function ViewerPageControl({
       </Tooltip>
       <Input
         aria-label={`Current ${label}`}
-        className="h-7 w-11 px-1 text-center text-xs tabular-nums"
+        size="xs"
+        className="w-11 px-1 text-center text-xs tabular-nums"
         inputMode="numeric"
         onBlur={(event) => {
           commit(event.target.value);

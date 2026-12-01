@@ -739,7 +739,8 @@ export function DataGrid({
         <div className="group/field relative min-w-20 shrink">
           <Input
             aria-label="Filter rows"
-            className="h-7 w-40 max-w-full text-xs"
+            className="w-40 max-w-full text-xs"
+            size="xs"
             onChange={(event) => {
               setGlobalFilter(event.target.value);
             }}

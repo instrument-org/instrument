@@ -312,7 +312,7 @@ function BookmarkCard({
             Name
           </label>
           <Input
-            className="h-8"
+            size="sm"
             id={`${ids}-name`}
             onChange={(event) => {
               setTyped(event.currentTarget.value);

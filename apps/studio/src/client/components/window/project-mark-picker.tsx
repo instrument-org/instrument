@@ -158,7 +158,7 @@ function IconGrid({
       <div className="p-2 pb-1">
         <Input
           autoFocus
-          className="h-8"
+          size="sm"
           onChange={(event) => {
             setQuery(event.target.value);
           }}

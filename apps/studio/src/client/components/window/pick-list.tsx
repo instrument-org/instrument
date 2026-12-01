@@ -48,7 +48,8 @@ export function PickList({
         <MagnifyingGlassIcon className="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
           autoFocus
-          className="h-7 pl-7 text-xs"
+          className="pl-7 text-xs"
+          size="xs"
           onChange={(event) => {
             setFind(event.target.value);
           }}

@@ -113,7 +113,7 @@ function InputGroupButton({
 function InputGroupInput({
   className,
   ...props
-}: React.ComponentProps<"input">) {
+}: React.ComponentProps<typeof Input>) {
   return (
     <Input
       className={cn(

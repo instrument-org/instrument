@@ -76,7 +76,8 @@ export function KeyForm({
       <Input
         aria-label={key.label ?? `${name} key`}
         autoFocus={index === 0}
-        className="h-8 flex-1 font-mono text-xs"
+        className="flex-1 font-mono text-xs"
+        size="sm"
         onChange={(event) => {
           const { value } = event.target;
           setValues((current) => ({ ...current, [id]: value }));

@@ -118,7 +118,8 @@ function SavedKey({
         <Input
           aria-label={label}
           autoFocus
-          className="h-8 flex-1 font-mono text-xs"
+          className="flex-1 font-mono text-xs"
+          size="sm"
           onChange={(event) => {
             setValue(event.target.value);
           }}

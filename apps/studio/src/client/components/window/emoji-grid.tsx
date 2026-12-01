@@ -123,7 +123,7 @@ export function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
       <div className="p-2 pb-1">
         <Input
           autoFocus
-          className="h-8"
+          size="sm"
           onChange={(event) => {
             setQuery(event.target.value);
           }}

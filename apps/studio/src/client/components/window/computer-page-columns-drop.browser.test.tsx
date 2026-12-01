@@ -67,11 +67,19 @@ function listing(path: string, names: string[]): ComputerFolder {
   };
 }
 
-const folders: Record<string, ComputerFolder> = {
+const beforeMove: Record<string, ComputerFolder> = {
   [ROOT]: listing(ROOT, ["Test/"]),
   [`${ROOT}/Test`]: listing(`${ROOT}/Test`, ["Test Inside/"]),
   [INSIDE]: listing(INSIDE, ["a.png", "b.png"]),
 };
+const afterMove: Record<string, ComputerFolder> = {
+  ...beforeMove,
+  [`${ROOT}/Test`]: listing(`${ROOT}/Test`, ["Test Inside/", "a.png"]),
+  [INSIDE]: listing(INSIDE, ["b.png"]),
+};
+// What the disk lists; set again at the start of each attempt, so a retry
+// does not start from the listings an earlier attempt's move left.
+let folders = beforeMove;
 
 /** Every listing asked for answered from `folders`; `again` answers those already answered too, as a re-read after a change does. */
 function answer({ again = false } = {}) {
@@ -138,6 +146,8 @@ const outlined = (node: Element) =>
   node.querySelector(":scope > .ring-ring\\/75") !== null;
 
 it("outlines the column a drag of rows is over and leaves what moved selected there", async () => {
+  folders = beforeMove;
+  moved.mockClear();
   await renderAppWindow();
   Object.defineProperty(window, "api", {
     configurable: true,
@@ -192,12 +202,13 @@ it("outlines the column a drag of rows is over and leaves what moved selected th
       resolutions: {},
     });
   });
-  folders[`${ROOT}/Test`] = listing(`${ROOT}/Test`, ["Test Inside/", "a.png"]);
-  folders[INSIDE] = listing(INSIDE, ["b.png"]);
+  folders = afterMove;
   answer({ again: true });
+  // The columns follow the selection a render behind it (a deferred value),
+  // so they are waited for with it.
   await vi.waitFor(() => {
     expect(selected()).toEqual(["Test/a.png"]);
+    expect(columns()).toEqual(["", "Test/"]);
   });
-  expect(columns()).toEqual(["", "Test/"]);
   expect(outlined(testColumn)).toBe(false);
 });

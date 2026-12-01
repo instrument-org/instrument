@@ -1,3 +1,4 @@
+import { noteKeptScreens as noteKeptScreensOf } from "@/electron-main/windows/kept-screens";
 import { noteDrawn as noteLoadDrawn } from "@/electron-main/lib/load-note";
 import { asksOfOutsideLink } from "@/electron-main/lib/outside-links";
 import { base } from "@/electron-main/rpc/base";
@@ -98,6 +99,17 @@ const events = {
   openMenuLink: base.handler(async function* ({ context, signal }) {
     for await (const { id, webContentsId } of publisher.subscribe(
       "window.open-menu-link",
+      { signal },
+    )) {
+      if (webContentsId === context.webContentsId) {
+        yield { id };
+      }
+    }
+  }),
+  /** A screen this window keeps out of sight that critical memory put away, by its tab id. */
+  putAwayScreen: base.handler(async function* ({ context, signal }) {
+    for await (const { id, webContentsId } of publisher.subscribe(
+      "window.put-away-screen",
       { signal },
     )) {
       if (webContentsId === context.webContentsId) {
@@ -238,6 +250,17 @@ const noteDrawn = base
   )
   .handler(({ context, input }) => {
     noteLoadDrawn(context.webContentsId, input);
+  });
+
+/** The screens the calling window keeps out of sight, by tab id, and whether each plays. */
+const noteKeptScreens = base
+  .input(
+    z.object({
+      screens: z.array(z.object({ id: z.string(), playing: z.boolean() })),
+    }),
+  )
+  .handler(({ context, input }) => {
+    noteKeptScreensOf(context.webContentsId, input.screens);
   });
 
 /** This window's answer to a `listChat` command: the chat is in a tab group. */
@@ -394,6 +417,7 @@ export const window = {
   moveTab,
   noteCommandsAnswered,
   noteDrawn,
+  noteKeptScreens,
   noteTabCarry,
   openLink,
   placeGroupTabCarry,

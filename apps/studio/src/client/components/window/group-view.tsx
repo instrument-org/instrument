@@ -49,6 +49,7 @@ import { type PageChromeSlots } from "./browser-tabs";
 import { useWindow } from "./context";
 import { GroupItem } from "./group-item";
 import { isKeptScreen, keptScreensAtom, withoutClosed } from "./kept-screens";
+import { KEPT_SCREEN } from "./kept-screens-in-main";
 import { GroupNameChip } from "./group-name-chip";
 import { SidebarToggle } from "./inbox-toggle";
 import { usePageHost } from "./page-hosts";
@@ -1168,6 +1169,9 @@ function SideCard({
               )}
               inert={!isTabUp}
               key={tab.id}
+              // Which screens are kept out of sight, for critical memory
+              // to put away (`useKeptScreensInMain`).
+              {...{ [KEPT_SCREEN]: tab.id }}
               // The screen whose hosted page a side's chords mean (`pageOfSide`).
               {...(isTabUp ? { [SCREEN_UP]: "" } : {})}
             >

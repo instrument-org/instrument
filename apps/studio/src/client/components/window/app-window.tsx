@@ -2,6 +2,7 @@ import { DeveloperCause } from "@/client/components/developer-cause";
 import { Button } from "@/client/components/ui/button";
 import { showScreenFieldWithKeyboard } from "@/client/lib/screen-fields";
 import { type FileGroup } from "@/shared/tab-groups-file";
+import { useKeptScreensInMain } from "@/client/components/window/kept-screens-in-main";
 import { onAgentClosed, writeKept } from "@/client/lib/kept-state";
 import { type AgentClosed, CARD_INSETS_KEY } from "@/shared/kept-state";
 import { describeTabs } from "@/client/lib/studio-drive";
@@ -994,6 +995,7 @@ function WindowShell({
   useEffect(() => {
     document.title = windowTitle;
   }, [windowTitle]);
+  useKeptScreensInMain();
   const { openAll, openNamedPath, openPage, openScreen } = useOpeners({
     appTabs,
     browser,

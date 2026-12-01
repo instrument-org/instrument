@@ -207,6 +207,9 @@ interface PublisherEvents {
   // edited, by its id: the page that drew the link offered the rows, and
   // does what the picked one says.
   "window.open-menu-link": { id: LinkMenuRowId; webContentsId: number };
+  // A screen the window keeps out of sight, by its tab id, which critical
+  // memory put away: the window lets go of it.
+  "window.put-away-screen": { id: string; webContentsId: number };
   "window.state-changed": null;
 }
 

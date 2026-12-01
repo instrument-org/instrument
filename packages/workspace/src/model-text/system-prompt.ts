@@ -225,7 +225,7 @@ export function systemPrompt(): string {
 
       > [!WARNING]
       > The deposit is lost if you cancel after March 1.
-    - Words quoted from a file or a page are a quote whose last line is the link to where they came from, with the page for a PDF:
+    - Words quoted from a file or a page are a quote whose last line is the link to where they came from, with the page for a PDF, and the passage for a web page (\`#:~:text=\` and its words exactly as the page shows them, percent-encoded with \`-\` as \`%2D\`; for a long one, its first few words, a comma, its last few), which opens the page scrolled to it, highlighted. A link to a page for one passage of it names that passage the same way:
 
       > Batteries are covered for 18 months from the date of purchase.
       > [Warranty, page 3](</Users/sam/Bike/Warranty.pdf#page=3>)

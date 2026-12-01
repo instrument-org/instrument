@@ -3,8 +3,14 @@ import { type LayoutTab } from "../../schemas/group-layout";
 import { writingChatRecords } from "../records/chat-records";
 import { resolveChat, sessionOfChat } from "../record-folders";
 
-/** A tab the chat's group had open beside the chat, as the chat's records last saw it. */
-type LeftOpenTab = Pick<LayoutTab, "address" | "kind" | "title">;
+/**
+ * A tab the chat's group had open beside the chat, as the chat's records
+ * last saw it. `wasUp` when it was the tab up on its side in this layout or
+ * any one before it, which is when the person had it in front.
+ */
+type LeftOpenTab = Pick<LayoutTab, "address" | "byAgent" | "kind" | "title"> & {
+  wasUp?: boolean;
+};
 
 /** What a chat had open beside it, and when its records last saw the group. */
 export interface LeftOpen {
@@ -42,27 +48,43 @@ export async function leftOpenOf(
   } catch {
     return undefined;
   }
-  for (const message of (session?.messages ?? []).toReversed()) {
-    const part = message.parts.findLast(
-      (each) => each.type === "data-groupLayout",
-    );
-    if (part?.type !== "data-groupLayout") {
+  const layouts = (session?.messages ?? []).flatMap((message) =>
+    message.parts.filter((each) => each.type === "data-groupLayout"),
+  );
+  const part = layouts.at(-1);
+  if (part?.type !== "data-groupLayout") {
+    return undefined;
+  }
+  const everUp = new Set(
+    layouts.flatMap((each) =>
+      each.type === "data-groupLayout"
+        ? each.data.sides.flatMap((side) =>
+            side.tabs
+              .filter((tab) => tab.isUp === true)
+              .map((tab) => tab.address),
+          )
+        : [],
+    ),
+  );
+  // Tabs on one address are one, Instrument's only if every one of them was.
+  const byAddress = new Map<string, LeftOpenTab>();
+  for (const tab of part.data.sides.flatMap((side) => side.tabs)) {
+    if (tab.isThisChat === true || !REOPENABLE.has(tab.kind)) {
       continue;
     }
-    const seen = new Set<string>();
-    const tabs = part.data.sides
-      .flatMap((side) => side.tabs)
-      .filter(
-        (tab) =>
-          tab.isThisChat !== true &&
-          REOPENABLE.has(tab.kind) &&
-          !seen.has(tab.address) &&
-          seen.add(tab.address),
-      )
-      .map(({ address, kind, title }) => ({ address, kind, title }));
-    return tabs.length === 0
-      ? undefined
-      : { at: new Date(part.metadata.createdAt), tabs };
+    const kept = byAddress.get(tab.address);
+    const byAgent =
+      tab.byAgent === true && (kept === undefined || kept.byAgent === true);
+    byAddress.set(tab.address, {
+      address: tab.address,
+      ...(byAgent ? { byAgent } : {}),
+      ...(everUp.has(tab.address) ? { wasUp: true } : {}),
+      kind: tab.kind,
+      title: kept?.title ?? tab.title,
+    });
   }
-  return undefined;
+  const tabs = [...byAddress.values()];
+  return tabs.length === 0
+    ? undefined
+    : { at: new Date(part.metadata.createdAt), tabs };
 }

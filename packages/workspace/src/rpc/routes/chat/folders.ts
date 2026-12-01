@@ -52,7 +52,12 @@ export const liveChatLeftOpen = base
         .object({
           at: z.coerce.date(),
           tabs: z.array(
-            LayoutTabSchema.pick({ address: true, kind: true, title: true }),
+            LayoutTabSchema.pick({
+              address: true,
+              byAgent: true,
+              kind: true,
+              title: true,
+            }).extend({ wasUp: z.boolean().optional() }),
           ),
         })
         .nullable(),

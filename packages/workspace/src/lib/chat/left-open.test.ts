@@ -121,6 +121,50 @@ describe("leftOpenOf", () => {
     ]);
   });
 
+  it("counts a tab on an address two tabs share as up when either was", async () => {
+    const chatId = await chatWithLayouts([
+      layoutOf(
+        {
+          address: "https://example.com/orders",
+          byAgent: true,
+          id: "tab_a",
+          kind: "website",
+          title: "Orders",
+        },
+        {
+          address: "https://example.com/cart",
+          byAgent: true,
+          id: "tab_b",
+          kind: "website",
+          title: "Cart",
+        },
+        {
+          address: "https://example.com/orders",
+          byAgent: true,
+          id: "tab_c",
+          isUp: true,
+          kind: "website",
+          title: "Orders",
+        },
+      ),
+    ]);
+    expect((await leftOpenOf(chatId))?.tabs).toEqual([
+      {
+        address: "https://example.com/orders",
+        byAgent: true,
+        kind: "website",
+        title: "Orders",
+        wasUp: true,
+      },
+      {
+        address: "https://example.com/cart",
+        byAgent: true,
+        kind: "website",
+        title: "Cart",
+      },
+    ]);
+  });
+
   it("answers nothing for a chat whose last layout is the chat alone", async () => {
     const chatId = await chatWithLayouts([layoutOf()]);
     expect(await leftOpenOf(chatId)).toBeUndefined();

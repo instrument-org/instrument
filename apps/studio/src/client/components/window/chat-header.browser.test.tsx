@@ -112,7 +112,14 @@ it("carries nothing out of its title from a press that moves at once", async () 
   const { title } = await renderHeader();
   const { dropped, zone } = dropZone();
 
-  await userEvent.dragAndDrop(title, zone);
+  // The hold is a timer (`LINK_HOLD_MS`); with it stopped, the press moves
+  // before it however slow the machine running the test.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await userEvent.dragAndDrop(title, zone);
+  } finally {
+    vi.useRealTimers();
+  }
 
   expect(dropped).toEqual([]);
 });

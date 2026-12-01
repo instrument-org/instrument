@@ -98,7 +98,14 @@ it("carries nothing out of the field from a press that moves at once", async () 
   const field = await renderSiteField();
   const { dropped, zone } = dropZone();
 
-  await userEvent.dragAndDrop(field, zone);
+  // The hold is a timer (`LINK_HOLD_MS`); with it stopped, the press moves
+  // before it however slow the machine running the test.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await userEvent.dragAndDrop(field, zone);
+  } finally {
+    vi.useRealTimers();
+  }
 
   expect(dropped).toEqual([]);
 });

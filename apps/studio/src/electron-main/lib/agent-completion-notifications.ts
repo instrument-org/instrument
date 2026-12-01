@@ -12,12 +12,16 @@ import {
   FILES_FENCE,
   MESSAGE_FENCE,
   parseMessage,
+  type Ask,
+  type SessionMessageDataPart,
   type StoreId,
   type ChatId,
   type WorkspaceActorRef,
   type WorkspaceConfig,
+  askTargetName,
   chatReads,
   chatSettles,
+  openAsks,
   settleIsNews,
   workspaceRouter,
 } from "@instrument-org/workspace/electron";
@@ -42,6 +46,76 @@ type Chat = NonNullable<
   InferRouterOutputs<typeof workspaceRouter>["chats"]["byId"]
 >;
 type Messages = InferRouterOutputs<typeof workspaceRouter>["message"]["list"];
+
+/** What a notification's button answers on a chat's card. */
+export type AskAnswer =
+  | { askId: string; decision: "allowed" | "declined"; kind: "permission" }
+  | {
+      answer: SessionMessageDataPart.QuestionCardAnswer;
+      askId: string;
+      kind: "question";
+    };
+
+/** The most choices a question offers as buttons; past it the card is for the app. */
+const MAX_QUESTION_BUTTONS = 3;
+
+/**
+ * The buttons a chat's notification offers for the first card it waits on
+ * that this computer can answer, each with the answer it gives, and the line
+ * saying what they answer. None for a card a button can't answer: a sign-in
+ * or a pick, which happen on screen, a command to run as an administrator,
+ * a page, a card waiting on the system, or a question with more than one
+ * part, several picks or more choices than fit.
+ */
+export function askButtons(
+  asks: readonly Ask[],
+): { answers: AskAnswer[]; labels: string[]; line: string } | undefined {
+  const ask = asks.find((one) =>
+    one.kind === "pick" ? one.here : one.answerable,
+  );
+  switch (ask?.kind) {
+    case "folder":
+    case "app": {
+      if (ask.status !== "open" || ask.answered) {
+        return undefined;
+      }
+      const name = askTargetName(ask.kind, ask.target);
+      return {
+        answers: [
+          { askId: ask.id, decision: "allowed", kind: "permission" },
+          { askId: ask.id, decision: "declined", kind: "permission" },
+        ],
+        labels: ["Allow", "Don’t allow"],
+        line: ask.file
+          ? `Can Instrument change ${name}?`
+          : `Can Instrument use ${name}?`,
+      };
+    }
+    case "question": {
+      const [question, ...more] = ask.card ?? [];
+      if (
+        !question ||
+        more.length > 0 ||
+        ask.held ||
+        question.multiSelect ||
+        question.choices.length > MAX_QUESTION_BUTTONS
+      ) {
+        return undefined;
+      }
+      return {
+        answers: question.choices.map(({ label }) => ({
+          answer: { replies: [{ picked: [label] }] },
+          askId: ask.id,
+          kind: "question",
+        })),
+        labels: question.choices.map(({ label }) => label),
+        line: question.question,
+      };
+    }
+    default:
+      return undefined;
+  }
+}
 
 export function shouldShowAgentCompletionNotification({
   canRevealChat,
@@ -106,7 +180,7 @@ export function startAgentCompletionNotifications({
    * reply while anything of the chat's still moved never gets here (the line
    * said before a hand-off, a task sent back), and nor does a task's own end:
    * the chat settling is when the reply is news, even with a card waiting on
-   * the user beside it.
+   * the user beside it. A card a button can answer gets its buttons.
    */
   async function showNotification(settle: {
     by?: Parameters<typeof settleIsNews>[0]["by"];
@@ -141,9 +215,11 @@ export function startAgentCompletionNotifications({
         .scope("agentCompletionNotifications")
         .warn("Failed to read agent response for notification", error);
     }
+    const buttons = askButtons(await asksOf(id));
     // A chat's turn that said nothing (a task steered, a note read) is not
-    // a reply, and the user was not waiting on it.
-    if (body === undefined) {
+    // a reply, and the user was not waiting on it, unless it left a card
+    // for them to answer.
+    if (body === undefined && buttons === undefined) {
       return;
     }
     const chat = await chatOf({ context, id });
@@ -156,13 +232,76 @@ export function startAgentCompletionNotifications({
     }
 
     presentNotification({
-      body,
+      // macOS puts the card's line over the reply; elsewhere it is the body.
+      ...(buttons === undefined
+        ? { body }
+        : process.platform === "darwin" && body !== undefined
+          ? { body, subtitle: buttons.line }
+          : { body: buttons.line }),
+      ...(buttons && {
+        actions: {
+          labels: buttons.labels,
+          onAction: (index) => {
+            const answer = buttons.answers[index];
+            if (answer) {
+              void answerAsk({ answer, context, id });
+            }
+          },
+        },
+      }),
       chat: { id, overApp: inFront },
       onClick: () => {
         revealChat(id);
       },
       title: chat?.title ?? "Task complete",
     });
+  }
+
+  /** The cards the chat waits on the person for, oldest first. */
+  async function asksOf(id: ChatId): Promise<Ask[]> {
+    try {
+      return await openAsks(id);
+    } catch (error) {
+      logger
+        .scope("agentCompletionNotifications")
+        .warn("Failed to read the chat's cards for notification", error);
+      return [];
+    }
+  }
+
+  /**
+   * Answers a card from a notification's button, through the route the
+   * card's own button takes, so the chat goes on as if it were clicked.
+   */
+  async function answerAsk({
+    answer,
+    context,
+    id,
+  }: {
+    answer: AskAnswer;
+    context: {
+      workspaceConfig: WorkspaceConfig;
+      workspaceRef: WorkspaceActorRef;
+    };
+    id: ChatId;
+  }) {
+    try {
+      await (answer.kind === "permission"
+        ? call(
+            workspaceRouter.permissions.answer,
+            { askId: answer.askId, decision: answer.decision, id },
+            { context },
+          )
+        : call(
+            workspaceRouter.chats.answerQuestion,
+            { answer: answer.answer, askId: answer.askId, id },
+            { context },
+          ));
+    } catch (error) {
+      logger
+        .scope("agentCompletionNotifications")
+        .warn("Failed to answer a card from its notification", error);
+    }
   }
 
   /** The chat as the inbox lists it, for the title its reply is filed under. */
@@ -310,18 +449,32 @@ function latestTurnText(messages: Messages): string | undefined {
 }
 
 function presentNotification({
+  actions,
   body,
   chat,
   onClick,
+  subtitle,
   title,
 }: {
+  /** Buttons, and what pressing the one at an index does. */
+  actions?: { labels: string[]; onAction: (index: number) => void };
   body: string | undefined;
   /** The chat it is about, and whether the app was in front as it went up. */
   chat?: { id: ChatId; overApp: boolean };
   onClick?: () => void;
+  subtitle?: string;
   title: string;
 }) {
-  const notification = new Notification({ body, title });
+  const notification = new Notification({
+    ...(actions && {
+      actions: actions.labels.map((text) => ({ text, type: "button" })),
+    }),
+    body,
+    // The system stacks a chat's notifications together.
+    ...(chat && { groupId: chat.id }),
+    ...(subtitle !== undefined && { subtitle }),
+    title,
+  });
   liveNotifications.add(notification);
   const forget = chat
     ? chatNotifications.add(chat.id, {
@@ -336,6 +489,13 @@ function presentNotification({
     forget?.();
     onClick?.();
   });
+  if (actions) {
+    notification.once("action", ({ actionIndex }) => {
+      liveNotifications.delete(notification);
+      forget?.();
+      actions.onAction(actionIndex);
+    });
+  }
   notification.on("close", ({ reason }) => {
     // Windows moves one that timed out into its notification center, where
     // it can still be clicked and still be taken away.

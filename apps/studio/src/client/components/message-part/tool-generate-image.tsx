@@ -384,7 +384,7 @@ function ImageActions({ filePath, id }: { filePath: string; id: ChatId }) {
         className="size-5 shrink-0 p-0.5 text-foreground/50 hover:text-foreground/80"
         icon={CopyIcon}
         onClick={handleCopy}
-        successTooltip="Copied!"
+        successTooltip="Copied"
         tooltip="Copy image"
         variant="ghost"
       />

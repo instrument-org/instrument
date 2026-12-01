@@ -143,7 +143,7 @@ function CopyButton({ text }: { text: string }) {
       className="size-5 shrink-0 p-0 text-muted-foreground/60 opacity-0 transition-opacity duration-200 group-hover/card:opacity-100 hover:text-foreground"
       icon={CopyIcon}
       onClick={handleCopy}
-      successTooltip="Copied!"
+      successTooltip="Copied"
       tooltip="Copy"
       variant="ghost"
     />

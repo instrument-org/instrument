@@ -1077,7 +1077,7 @@ function GroupRowPicture({
         <TooltipContent
           align="start"
           aria-label={label}
-          className="pointer-events-none w-80 overflow-hidden rounded-xl border p-0 shadow-float-lg"
+          className="pointer-events-none w-80 overflow-hidden rounded-lg border border-foreground/8 p-0 shadow-float-lg"
           collisionPadding={8}
           side="right"
         >

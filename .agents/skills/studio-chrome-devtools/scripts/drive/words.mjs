@@ -1322,15 +1322,15 @@ export function createWords(app, config = {}) {
     // and holds it until the app quits. So no press goes to one.
     const refuseSystemDrag = async () => {
       if (systemDrag) return;
-      const held = await evaluate(`(() => {
+      const draggableAncestor = await evaluate(`(() => {
         for (let at = document.elementFromPoint(${at.x}, ${at.y}); at; at = at.parentElement) {
           if (at.draggable) return at.outerHTML.slice(0, 120);
         }
         return null;
       })()`);
-      if (held) {
+      if (draggableAncestor) {
         throw await missing(
-          `${from.label ?? "point"} is dragged by the system, which would take over the real mouse until the app quits (${held}). Drop files with dropFiles(), or drag it on the macOS test host (test-studio-on-mac) with { systemDrag: true }.`,
+          `${from.label ?? "point"} is dragged by the system, which would take over the real mouse until the app quits (${draggableAncestor}). Drop files with dropFiles(), or drag it on the macOS test host (test-studio-on-mac) with { systemDrag: true }.`,
         );
       }
     };

@@ -50,7 +50,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### F. Quitting can hang on a "Leave site?" question no window shows
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [manager.ts:2012](/apps/studio/src/electron-main/browser-view/manager.ts#L2012), [page-host.ts:122](/apps/studio/src/electron-main/windows/page-host.ts#L122)
 - What: an agent-driven page with a `beforeunload` handler on the hidden page host (no window open, or a group a closed window lists) makes `askBeforeClosingPages("all")` post its question to that host, which draws no dialog; the leave question has no timeout and quit's approval never settles. Later ⌘Q presses join the same approval. From `987f311be`, widened by `4fc156ab0`.

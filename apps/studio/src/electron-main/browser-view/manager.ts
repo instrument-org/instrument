@@ -236,8 +236,9 @@ export interface BrowserViewManager {
   isHostOf: (webContentsId: number, targetId: BrowserTargetId) => boolean;
   // A close the person asked for, of these tabs' pages or of every page one
   // window (`hostId`) or the app shows: each page that may ask is brought up
-  // in its window and asked, one at a time, as Chromium does. True to close;
-  // false once one page's leave question was answered Stay on Page.
+  // in its window and asked, one at a time, as Chromium does. A page in the
+  // window out of sight is not asked. True to close; false once one page's
+  // leave question was answered Stay on Page.
   askBeforeClosingPages: (
     closing:
       | { hostId: number }
@@ -2157,9 +2158,12 @@ function createBrowserViewManager(): BrowserViewManager {
       );
       for (const entry of asked) {
         const guest = entry.webContents;
+        // A page in the window out of sight has no one to ask, so it closes
+        // as one that does not ask would.
         if (
           !guest ||
           guest.isDestroyed() ||
+          isOnHiddenHost(entry) ||
           !(await pageMayAskToLeave(guest))
         ) {
           continue;

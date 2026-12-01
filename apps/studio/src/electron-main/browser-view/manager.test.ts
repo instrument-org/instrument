@@ -10,18 +10,19 @@ import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getBrowserViewManager } from "./manager";
+import { askBeforeClosingPage, pageMayAskToLeave } from "./page-dialogs";
 
 vi.mock("electron", () => ({
   BrowserWindow: { fromWebContents: () => null },
 }));
 vi.mock("./page-dialogs", () => ({
   answerAgentDialog: () => ({}),
-  askBeforeClosingPage: () => Promise.resolve(true),
+  askBeforeClosingPage: vi.fn(() => Promise.resolve(true)),
   guardPageLeaving: vi.fn(),
   isDebuggerDialogEvent: () => false,
   noteAgentLeaving: vi.fn(),
   pageDialogs: {},
-  pageMayAskToLeave: () => Promise.resolve(false),
+  pageMayAskToLeave: vi.fn(() => Promise.resolve(false)),
   servePageDialogs: vi.fn(),
   takePageDialogs: vi.fn(),
 }));
@@ -412,6 +413,39 @@ describe("getBrowserViewManager", () => {
         .catch(() => undefined);
       expect(idsIn(1202)).not.toContain(another);
       hidden.emit("destroyed");
+    });
+
+    it("asks to leave only in a page a window shows, not one out of sight", async () => {
+      const shown = hostWith(1301);
+      const manager = getBrowserViewManager();
+      const hidden = Object.assign(new EventEmitter(), { id: 1302 });
+      manager.bindHost(hidden as unknown as WebContents, { isHidden: true });
+      const onScreen = browserTargetOf(StoreId.newTabId());
+      const outOfSight = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(onScreen, partition, { webContentsId: 1301 })
+        .catch(() => undefined);
+      attachGuest(shown, onScreen, 13001);
+      void manager.browser
+        .createTarget(outOfSight, partition, { webContentsId: 1302 })
+        .catch(() => undefined);
+      attachGuest(hidden, outOfSight, 13002);
+      vi.mocked(pageMayAskToLeave).mockResolvedValue(true);
+      vi.mocked(askBeforeClosingPage).mockClear();
+
+      try {
+        await expect(
+          manager.askBeforeClosingPages({ targetIds: [onScreen, outOfSight] }),
+        ).resolves.toBe(true);
+        expect(
+          vi
+            .mocked(askBeforeClosingPage)
+            .mock.calls.map(([, entry]) => entry.targetId),
+        ).toEqual([onScreen]);
+      } finally {
+        vi.mocked(pageMayAskToLeave).mockResolvedValue(false);
+        hidden.emit("destroyed");
+      }
     });
 
     it("leaves a guest an agent has used where it is, until a window asks for it", async () => {

@@ -11,6 +11,8 @@ import { browserTargetOf } from "@instrument-org/workspace/client";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { ArrowArcLeftIcon } from "@phosphor-icons/react/ArrowArcLeft";
 import { ArrowArcRightIcon } from "@phosphor-icons/react/ArrowArcRight";
+import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
+import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
 import { ArrowLineLeftIcon } from "@phosphor-icons/react/ArrowLineLeft";
@@ -453,7 +455,7 @@ export function useMenuCommands({
           action(
             "back",
             "Back",
-            <ArrowArcLeftIcon className={ICON} />,
+            <ArrowLeftIcon className={ICON} />,
             () => {
               runWindowCommand("back");
             },
@@ -462,7 +464,7 @@ export function useMenuCommands({
           action(
             "forward",
             "Forward",
-            <ArrowArcRightIcon className={ICON} />,
+            <ArrowRightIcon className={ICON} />,
             () => {
               runWindowCommand("forward");
             },

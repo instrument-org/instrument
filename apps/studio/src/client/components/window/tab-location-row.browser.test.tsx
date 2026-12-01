@@ -1,3 +1,4 @@
+import { holdAndDrag } from "@/tests/hold-and-drag";
 import { renderInBrowser } from "@/tests/render-browser";
 import { createPortal } from "react-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -61,7 +62,7 @@ function dropZone() {
   return { dropped, zone };
 }
 
-it("carries a site's address out of the field by the system's drag, never the pointer's", async () => {
+async function renderSiteField() {
   const screen = await renderInBrowser(
     <TabLocationRow
       address="https://example.com/a"
@@ -69,16 +70,20 @@ it("carries a site's address out of the field by the system's drag, never the po
       title="Example"
     />,
   );
-  const { dropped, zone } = dropZone();
   const field = screen.container.querySelector(
     "[data-tab-location] .group\\/field",
   );
   if (!(field instanceof HTMLElement)) {
     throw new Error("no field");
   }
-  expect(field.getAttribute("draggable")).toBe("true");
+  return field;
+}
 
-  await userEvent.dragAndDrop(field, zone);
+it("carries a site's address out of the field by the system's drag once the press is held, never the pointer's", async () => {
+  const field = await renderSiteField();
+  const { dropped, zone } = dropZone();
+
+  await holdAndDrag(page.elementLocator(field), page.elementLocator(zone));
 
   expect(dropped).toEqual([
     {
@@ -87,6 +92,15 @@ it("carries a site's address out of the field by the system's drag, never the po
     },
   ]);
   expect(currentDrag()).toBeUndefined();
+});
+
+it("carries nothing out of the field from a press that moves at once", async () => {
+  const field = await renderSiteField();
+  const { dropped, zone } = dropZone();
+
+  await userEvent.dragAndDrop(field, zone);
+
+  expect(dropped).toEqual([]);
 });
 
 it("leaves a press on a menu opened from the field to the menu", async () => {

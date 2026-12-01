@@ -1,5 +1,5 @@
 import { renderWithProviders } from "@/tests/render";
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
@@ -50,8 +50,14 @@ function transfer() {
   };
 }
 
-function Handle({ content }: { content: Content }) {
-  const dragProps = useContentDrag(content);
+function Handle({
+  afterHold = false,
+  content,
+}: {
+  afterHold?: boolean;
+  content: Content;
+}) {
+  const dragProps = useContentDrag(content, { afterHold });
   return <div {...dragProps}>Handle</div>;
 }
 
@@ -142,5 +148,52 @@ describe("a content drag's start", () => {
 
     expect(startFileDrag).toHaveBeenCalledWith(["/Users/mac-user/Book.xlsx"]);
     expect(currentDrag()).toBeUndefined();
+  });
+});
+
+describe("a link that drags after a hold", () => {
+  const link = {
+    kind: "link",
+    title: "Example",
+    url: "https://example.com/",
+  } satisfies Content;
+
+  it("drags only once the press has sat still, and stops at the release", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    renderWithProviders(<Handle afterHold content={link} />);
+    const handle = screen.getByText("Handle");
+    expect(handle.getAttribute("draggable")).toBe("false");
+
+    fireEvent.pointerDown(handle, { button: 0 });
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(handle.getAttribute("draggable")).toBe("false");
+
+    act(() => {
+      vi.advanceTimersByTime(50);
+    });
+    expect(handle.getAttribute("draggable")).toBe("true");
+
+    fireEvent.pointerUp(window);
+    expect(handle.getAttribute("draggable")).toBe("false");
+  });
+
+  it("is not held by a press with another button", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    renderWithProviders(<Handle afterHold content={link} />);
+    const handle = screen.getByText("Handle");
+
+    fireEvent.pointerDown(handle, { button: 2 });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(handle.getAttribute("draggable")).toBe("false");
   });
 });

@@ -162,12 +162,15 @@ export function TabLocationRow({
   // leaves them: a place that changes under words half typed, as a page its
   // own redirect or an agent's press moves on does, leaves them as they are.
   const [typedIn, setTypedIn] = useState<string | null>(null);
-  const fieldDrag = useContentDrag(
-    address
-      ? contentOfAddress(address, title || bookmarkTitleOf(location))
-      : undefined,
-    { isOff: isEditing },
-  );
+  const fieldContent = address
+    ? contentOfAddress(address, title || bookmarkTitleOf(location))
+    : undefined;
+  // A press on the field is a click that edits it, so a link drags out of
+  // it only once held.
+  const fieldDrag = useContentDrag(fieldContent, {
+    afterHold: true,
+    isOff: isEditing,
+  });
   return (
     <div
       // A container, so what a screen or a page draws into the row can give
@@ -276,8 +279,8 @@ export function TabLocationRow({
             // Anywhere else in the field, the chip and the place's parts
             // included, a press that moves carries what the address names
             // out by the system's drag (`fieldDrag`), the file itself for a
-            // file or folder and the link for anything else, as a browser's
-            // address bar does; one that goes nowhere is a click, which
+            // file or folder and the link, once the press is held, for
+            // anything else; one that goes nowhere is a click, which
             // edits the field or does what the part pressed does.
             fieldDrag.onPointerDown?.(event);
             if (
@@ -289,8 +292,10 @@ export function TabLocationRow({
               return;
             }
             // A canceled press never becomes the system's drag, so only a
-            // field with nothing to carry keeps the press to itself.
-            if (!fieldDrag.draggable) {
+            // field with nothing to carry keeps the press to itself. A link
+            // turns draggable only as the press is held, so it counts as
+            // carried from the start.
+            if (fieldContent?.kind !== "link" && !fieldDrag.draggable) {
               event.preventDefault();
             }
             editOnClick(input, event);

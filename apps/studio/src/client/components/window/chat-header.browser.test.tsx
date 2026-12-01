@@ -1,3 +1,4 @@
+import { holdAndDrag } from "@/tests/hold-and-drag";
 import { renderInBrowser } from "@/tests/render-browser";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { afterEach, expect, it, vi } from "vitest";
@@ -91,12 +92,11 @@ function dropZone() {
   return { dropped, zone };
 }
 
-it("carries the chat's address out of its title by the system's drag", async () => {
+it("carries the chat's address out of its title by the system's drag, once the press is held", async () => {
   const { title } = await renderHeader();
   const { dropped, zone } = dropZone();
-  expect(title.getAttribute("draggable")).toBe("true");
 
-  await userEvent.dragAndDrop(title, zone);
+  await holdAndDrag(page.elementLocator(title), page.elementLocator(zone));
 
   expect(dropped).toEqual([
     {
@@ -106,6 +106,15 @@ it("carries the chat's address out of its title by the system's drag", async () 
   ]);
   expect(currentDrag()).toBeUndefined();
   expect(document.querySelector("input")).toBeNull();
+});
+
+it("carries nothing out of its title from a press that moves at once", async () => {
+  const { title } = await renderHeader();
+  const { dropped, zone } = dropZone();
+
+  await userEvent.dragAndDrop(title, zone);
+
+  expect(dropped).toEqual([]);
 });
 
 it("renames the chat on a click of its title, which drags nothing while renaming", async () => {

@@ -1,6 +1,12 @@
 import { type FileDragProps, useFileDrag } from "@/client/hooks/use-file-drag";
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
-import { type DragEvent } from "react";
+import {
+  type DragEvent,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 /**
  * Content a press can carry out of where it is: a file or folder on the
@@ -46,21 +52,39 @@ function linkTransfer({ title, url }: { title: string; url: string }) {
 }
 
 /**
+ * How long a press on a link that waits for a hold (`afterHold`) stays put
+ * before it can drag: Blink's own delay on a Mac before a press on selected
+ * words drags them rather than selecting (`kTextDragDelay`).
+ */
+const LINK_HOLD_MS = 150;
+
+/**
  * Props that make an element a handle for its content, held by the system's
  * drag: a file goes as the file, as a row of Files drags (`useFileDrag`),
  * and a link as a link, as one in a browser's page drags. Nothing makes an
  * element drag where it carries nothing, or while it is being edited
  * (`isOff`), where a press selects words.
+ *
+ * A link's drag is Blink's, which starts 3px from the press and can't wait
+ * any longer, well inside the drift of a click. Where a click does something
+ * of its own (edits a field, renames), `afterHold` makes the link drag only
+ * from a press held still for a moment first, as words a Mac selects do; a
+ * press that moves sooner stays a click. A file's drag waits for a longer
+ * stretch on its own (`useFileDrag`), so it takes no hold.
  */
 export function useContentDrag(
   content: Content | undefined,
-  { isOff = false }: { isOff?: boolean } = {},
+  {
+    afterHold = false,
+    isOff = false,
+  }: { afterHold?: boolean; isOff?: boolean } = {},
 ): Partial<FileDragProps> & { onDragEnd?: () => void } {
   const file =
     !isOff && content?.kind === "file"
       ? { hostPath: content.hostPath }
       : undefined;
   const fileDrag = useFileDrag(file);
+  const hold = useLinkHold();
   if (isOff || !content) {
     return {};
   }
@@ -68,7 +92,8 @@ export function useContentDrag(
     return fileDrag;
   }
   return {
-    draggable: true,
+    draggable: afterHold ? hold.isHeld : true,
+    ...(afterHold ? { onPointerDown: hold.onPointerDown } : {}),
     onDragEnd: () => {
       linkInAir = undefined;
     },
@@ -125,4 +150,38 @@ function linkPicture({ title, url }: { title: string; url: string }) {
   } satisfies Partial<CSSStyleDeclaration>);
   document.body.append(chip);
   return chip;
+}
+
+/**
+ * Whether the press under way has been held long enough to drag. Blink asks
+ * whether the pressed element drags at every move until the drag starts, and
+ * a press that moved while it did not never drags, so the element turns
+ * draggable only once the press has sat still for `LINK_HOLD_MS`.
+ */
+function useLinkHold() {
+  const [isHeld, setHeld] = useState(false);
+  const endRef = useRef<() => void>(undefined);
+  useEffect(() => () => endRef.current?.(), []);
+  return {
+    isHeld,
+    onPointerDown: (event: ReactPointerEvent) => {
+      endRef.current?.();
+      if (event.button !== 0) {
+        return;
+      }
+      const timer = setTimeout(() => {
+        setHeld(true);
+      }, LINK_HOLD_MS);
+      const end = () => {
+        clearTimeout(timer);
+        window.removeEventListener("pointerup", end);
+        window.removeEventListener("pointercancel", end);
+        endRef.current = undefined;
+        setHeld(false);
+      };
+      window.addEventListener("pointerup", end);
+      window.addEventListener("pointercancel", end);
+      endRef.current = end;
+    },
+  };
 }

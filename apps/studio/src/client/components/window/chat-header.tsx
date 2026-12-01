@@ -180,11 +180,11 @@ function ChatHeading({
   const chatRename = useChatRename(chat);
   const titleArrival = useTitleArrival(chat);
   // Dragged, the title is the chat's address, held like any link, as a row
-  // of the Chats list is; a press that goes nowhere is still the click that
-  // renames it.
+  // of the Chats list is, once the press has been held; a press that moves
+  // sooner, or goes nowhere, is still the click that renames it.
   const titleDrag = useContentDrag(
     { kind: "link", title: chat.title, url: chatAddressOf(chat.id) },
-    { isOff: chatRename.isEditing },
+    { afterHold: true, isOff: chatRename.isEditing },
   );
   // The title's width as renaming begins, which the field opens at, read
   // in layout px (offsetWidth, not a rect) since the app scales with CSS zoom.

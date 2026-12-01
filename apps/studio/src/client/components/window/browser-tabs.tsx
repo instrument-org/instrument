@@ -59,6 +59,7 @@ import {
   pageFileOfTab,
   undrawnHostedStep,
 } from "./hosted-page";
+import { sameAddress } from "./tab-address";
 import { visitInTab } from "./tab-history";
 import { type Opening } from "./tab-openers";
 import {
@@ -1196,13 +1197,4 @@ function isEditablePage(tab: BrowserTab) {
   return (
     filePath !== undefined && getFileType({ filename: filePath }) === "html"
   );
-}
-
-/** Two addresses are the same tab when they differ only by a trailing slash or a fragment. */
-function sameAddress(a: string | undefined, b: string) {
-  return a !== undefined && trimAddress(a) === trimAddress(b);
-}
-
-function trimAddress(url: string) {
-  return url.replace(/#.*$/, "").replace(/\/+$/, "");
 }

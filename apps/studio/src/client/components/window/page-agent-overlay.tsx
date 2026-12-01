@@ -171,7 +171,7 @@ function UsingOverlay({
   return (
     <div className={cn(OVER_PAGE, "pointer-events-auto")} ref={over}>
       <div className="page-glow" ref={glow} />
-      <BorderSweep />
+      <BorderSweep className="p-0.5 [--border-sweep-color:var(--brand-300)]" />
       <div className="absolute inset-x-0 bottom-4 flex justify-center">
         <div
           className="flex h-8 items-center gap-1 rounded-full border border-border bg-background/95 pr-1 pl-3 text-[12.5px] shadow-md"

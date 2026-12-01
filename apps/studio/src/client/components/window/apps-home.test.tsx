@@ -415,14 +415,14 @@ describe("AppsHome ready to set up", () => {
     expect(screen.queryByRole("button", { name: /^All \d/ })).toBeNull();
   });
 
-  it("puts what the person set aside in setup first, once, and stops at three with the count as the way to the rest", async () => {
-    served.toSetUp = ["notion", "slack"];
+  it("stops at three with the count as the way to the rest", async () => {
+    served.onThisMac = [{ slug: "slack" }, { slug: "notion" }];
     const { onOpenPart } = page();
     await waitFor(async () => {
       expect(await rows()).toEqual([
-        "Notion: From setup",
-        "Slack: From setup",
+        `Slack: ${onThisComputer}`,
         "Figma: In this browser",
+        "Costco: In this browser",
       ]);
     });
     fireEvent.click(screen.getByRole("button", { name: "All 4" }));
@@ -490,32 +490,23 @@ describe("AppsHome ready to set up", () => {
     expect(served.closeReady.mock.calls[0]?.[0]).toEqual({ service: "slack" });
   });
 
-  it("leaves out what was closed on this computer, unless the person set it aside since", async () => {
+  it("leaves out what was closed on this computer", async () => {
     served.closed = ["slack", "figma"];
-    served.toSetUp = ["figma"];
     page();
     await waitFor(async () => {
-      expect(await rows()).toEqual([
-        "Figma: From setup",
-        "Costco: In this browser",
-      ]);
+      expect(await rows()).toEqual(["Costco: In this browser"]);
     });
   });
 
   it("lists every one on a page of its own, under where it was found", async () => {
-    served.toSetUp = ["notion"];
+    served.onThisMac = [{ slug: "slack" }, { slug: "notion" }];
     page("ready");
     await screen.findByText("In this browser");
     expect(
       [...document.querySelectorAll("h1, h2")].map(
         (heading) => heading.textContent,
       ),
-    ).toEqual([
-      "Ready to set up",
-      "From setup",
-      onThisComputer,
-      "In this browser",
-    ]);
+    ).toEqual(["Ready to set up", onThisComputer, "In this browser"]);
     // Each says what it is there, where its heading already says where.
     expect(screen.getByText("Channels and messages.")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Set up" })).toHaveLength(4);

@@ -1,5 +1,5 @@
 /** Where a service ready to set up was found. */
-export type ReadyFrom = "browser" | "computer" | "setup";
+export type ReadyFrom = "browser" | "computer";
 
 /** A service ready to set up, with where it was found. */
 export interface ReadyService<T> {
@@ -11,21 +11,17 @@ export interface ReadyService<T> {
 
 /**
  * The services ready to set up, each once, under the first place it was
- * found: put aside in setup, then installed on this computer, then used in
- * this browser. One whose row the person closed is left out of what was
- * found here; one they put aside since is listed all the same, since
- * putting it aside asked for it.
+ * found: installed on this computer, then used in this browser. One whose
+ * row the person closed is left out.
  */
 export function readyToSetUp<T extends { slug: string }>({
   closed,
   fromBrowser,
   onThisComputer,
-  putAside,
 }: {
   closed: readonly string[];
   fromBrowser: readonly T[];
   onThisComputer: readonly { entry: T; icon?: string | undefined }[];
-  putAside: readonly T[];
 }): ReadyService<T>[] {
   const listed = new Set<string>();
   const ready: ReadyService<T>[] = [];
@@ -35,9 +31,6 @@ export function readyToSetUp<T extends { slug: string }>({
       ready.push(service);
     }
   };
-  for (const entry of putAside) {
-    add({ entry, from: "setup" });
-  }
   const isOpen = ({ slug }: T) => !closed.includes(slug);
   for (const { entry, icon } of onThisComputer) {
     if (isOpen(entry)) {
@@ -51,9 +44,8 @@ export function readyToSetUp<T extends { slug: string }>({
 }
 
 /**
- * The few the first page shows: what the person put aside, then one from
- * this computer ahead of the sites, so each kind found is seen before a
- * second of any.
+ * The few the first page shows: one from this computer ahead of the sites,
+ * so each kind found is seen before a second of any.
  */
 export function readyShownFirst<T>(
   ready: readonly ReadyService<T>[],
@@ -63,7 +55,6 @@ export function readyShownFirst<T>(
     ready.filter((service) => service.from === where);
   const [first, ...others] = from("computer");
   return [
-    ...from("setup"),
     ...(first === undefined ? [] : [first]),
     ...from("browser"),
     ...others,

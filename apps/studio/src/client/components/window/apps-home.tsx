@@ -99,7 +99,7 @@ const SKELETONS_SHOWN = 12;
 const RELATED_SKELETONS = 2;
 
 /** Where services ready to set up were found, in the order their lists come. */
-const READY_FROM: ReadyFrom[] = ["setup", "computer", "browser"];
+const READY_FROM: ReadyFrom[] = ["computer", "browser"];
 
 /** Where a service ready to set up was found, as its row and its list's heading say it. */
 function readyFromLabel(from: ReadyFrom): string {
@@ -109,9 +109,6 @@ function readyFromLabel(from: ReadyFrom): string {
     }
     case "computer": {
       return `On this ${osConventions().computerKind}`;
-    }
-    case "setup": {
-      return "From setup";
     }
   }
 }
@@ -148,7 +145,6 @@ export function AppsHome({
     mineOf,
     more,
     own,
-    toSetUp,
   } = useDirectory();
   const [query, setQuery] = useState("");
 
@@ -196,7 +192,6 @@ export function AppsHome({
     isListRead: listData !== undefined,
     listed,
     mineOf,
-    putAside: toSetUp,
   });
   // The AIs whose plan chats here can run on, for the band shown while none
   // is connected.
@@ -593,12 +588,6 @@ function useDirectory() {
     ),
   );
   const inCategory = (id: AppCategory) => byCategory.get(id) ?? NO_ENTRIES;
-  // Put aside to set up here, in the order the person put them there, while
-  // nothing of the service is connected.
-  const toSetUp = (list?.toSetUp ?? []).flatMap((slug) => {
-    const entry = listed.find((candidate) => candidate.slug === slug);
-    return entry !== undefined && mineOf(entry).length === 0 ? [entry] : [];
-  });
   const categories = APP_CATEGORIES.map(({ id }) => id).filter(
     (id) => inCategory(id).length > 0,
   );
@@ -611,7 +600,6 @@ function useDirectory() {
     mineOf,
     more,
     own,
-    toSetUp,
   };
 }
 
@@ -663,8 +651,8 @@ function useOnThisMac(
 }
 
 /**
- * The services ready to set up (`readyToSetUp`): put aside in setup,
- * installed on this computer, or used in this browser, less the ones whose
+ * The services ready to set up (`readyToSetUp`): installed on this
+ * computer or used in this browser, less the ones whose
  * row the person closed here. Closing one takes it
  * off at once and tells main, which keeps it away for good on this computer.
  */
@@ -672,12 +660,10 @@ function useReadyToSetUp({
   isListRead,
   listed,
   mineOf,
-  putAside,
 }: {
   isListRead: boolean;
   listed: CatalogEntry[];
   mineOf: (entry: CatalogEntry) => App[];
-  putAside: CatalogEntry[];
 }) {
   const fromBrowser = useFromBrowser(listed, mineOf, isListRead);
   const onThisComputer = useOnThisMac(listed, mineOf, isListRead);
@@ -701,7 +687,6 @@ function useReadyToSetUp({
       closed: closed ?? [],
       fromBrowser: closed === undefined ? [] : fromBrowser,
       onThisComputer: closed === undefined ? [] : onThisComputer,
-      putAside,
     }),
   };
 }

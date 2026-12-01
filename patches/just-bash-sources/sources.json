@@ -131,6 +131,10 @@
       "name": "shell options",
       "diff": "shell-options-3.6.1.diff",
       "ports": [715]
+    },
+    {
+      "name": "file ids",
+      "diff": "file-ids-3.6.1.diff"
     }
   ]
 }

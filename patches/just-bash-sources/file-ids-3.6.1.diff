@@ -1,0 +1,155 @@
+diff --git a/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts b/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts
+--- a/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts
++++ b/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts
+@@ -45,7 +45,7 @@
+   isPathWithinRoot,
+   isSameOrDescendantPath,
+   normalizePath,
+-  ownerNames,
++  realStat,
+   resolveCanonicalPath,
+   resolveCanonicalPathNoSymlinks,
+   sanitizeFsError,
+@@ -691,7 +691,9 @@
+       // Use lstat to avoid following OS-level symlinks directly.
+       // If it's a symlink, resolve through the virtual layer to prevent
+       // leaking metadata about files outside the sandbox.
+-      const lstatResult = await fs.promises.lstat(canonical);
++      const lstatResult = await fs.promises.lstat(canonical, {
++        bigint: true,
++      });
+       if (lstatResult.isSymbolicLink()) {
+         if (!this.allowSymlinks) {
+           throw new Error(`ENOENT: no such file or directory, stat '${path}'`);
+@@ -701,17 +703,7 @@
+         const resolvedTarget = this.resolveSymlink(normalized, virtualTarget);
+         return this.stat(resolvedTarget, seen);
+       }
+-      return {
+-        isFile: lstatResult.isFile(),
+-        isDirectory: lstatResult.isDirectory(),
+-        isSymbolicLink: false,
+-        mode: lstatResult.mode,
+-        size: lstatResult.size,
+-        mtime: lstatResult.mtime,
+-        dev: lstatResult.dev,
+-        ino: lstatResult.ino,
+-        ...ownerNames(lstatResult),
+-      };
++      return { ...realStat(lstatResult), isSymbolicLink: false };
+     } catch (e) {
+       if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+         throw new Error(`ENOENT: no such file or directory, stat '${path}'`);
+@@ -773,18 +765,8 @@
+     }
+ 
+     try {
+-      const stat = await fs.promises.lstat(canonical);
+-      return {
+-        isFile: stat.isFile(),
+-        isDirectory: stat.isDirectory(),
+-        isSymbolicLink: stat.isSymbolicLink(),
+-        mode: stat.mode,
+-        size: stat.size,
+-        mtime: stat.mtime,
+-        dev: stat.dev,
+-        ino: stat.ino,
+-        ...ownerNames(stat),
+-      };
++      const stat = await fs.promises.lstat(canonical, { bigint: true });
++      return realStat(stat);
+     } catch (e) {
+       if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+         throw new Error(`ENOENT: no such file or directory, lstat '${path}'`);
+diff --git a/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts b/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts
+--- a/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts
++++ b/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts
+@@ -36,7 +36,7 @@
+ import {
+   isPathWithinRoot,
+   normalizePath,
+-  ownerNames,
++  realStat,
+   resolveCanonicalPath,
+   resolveCanonicalPathNoSymlinks,
+   sanitizeFsError,
+@@ -591,21 +591,13 @@
+       // `canonical` is replaced with a symlink between resolveAndValidate()
+       // and this call, lstat detects it (returns isSymbolicLink() = true)
+       // instead of following it.
+-      const stat = await fs.promises.lstat(canonical);
++      const stat = await fs.promises.lstat(canonical, { bigint: true });
+       if (!this.allowSymlinks && stat.isSymbolicLink()) {
+         throw new Error(`EACCES: permission denied, '${path}' is a symlink`);
+       }
+       return {
+-        isFile: stat.isFile(),
+-        isDirectory: stat.isDirectory(),
+-        isSymbolicLink: stat.isSymbolicLink(),
+-        mode: stat.mode,
+-        size: stat.size,
+-        mtime: stat.mtime,
+-        dev: stat.dev,
+-        ino: stat.ino,
++        ...realStat(stat),
+         identity: `real:${stat.dev}:${stat.ino}`,
+-        ...ownerNames(stat),
+       };
+     } catch (e) {
+       const err = e as NodeJS.ErrnoException;
+@@ -625,18 +617,10 @@
+         : this.validateParent(realPath, path);
+ 
+     try {
+-      const stat = await fs.promises.lstat(canonical);
++      const stat = await fs.promises.lstat(canonical, { bigint: true });
+       return {
+-        isFile: stat.isFile(),
+-        isDirectory: stat.isDirectory(),
+-        isSymbolicLink: stat.isSymbolicLink(),
+-        mode: stat.mode,
+-        size: stat.size,
+-        mtime: stat.mtime,
+-        dev: stat.dev,
+-        ino: stat.ino,
++        ...realStat(stat),
+         identity: `real:${stat.dev}:${stat.ino}`,
+-        ...ownerNames(stat),
+       };
+     } catch (e) {
+       const err = e as NodeJS.ErrnoException;
+diff --git a/packages/just-bash/src/fs/real-fs-utils.ts b/packages/just-bash/src/fs/real-fs-utils.ts
+--- a/packages/just-bash/src/fs/real-fs-utils.ts
++++ b/packages/just-bash/src/fs/real-fs-utils.ts
+@@ -13,6 +13,7 @@
+ import * as fs from "node:fs";
+ import * as os from "node:os";
+ import * as nodePath from "node:path";
++import type { FsStat } from "./interface.js";
+ 
+ // Re-export path utilities used by callers that import from real-fs-utils.
+ export {
+@@ -317,3 +318,23 @@
+   const group = namesIn("/etc/group").get(stat.gid) ?? String(stat.gid);
+   return { group, owner };
+ }
++
++/**
++ * What an `FsStat` takes from a file on disk, from a stat taken with
++ * `bigint: true`. Windows file ids run past 2^53, where a plain stat's number
++ * rounds neighboring files to one inode, and a walk keyed on inodes then
++ * meets a directory as its own ancestor.
++ */
++export function realStat(stat: fs.BigIntStats): FsStat {
++  return {
++    isFile: stat.isFile(),
++    isDirectory: stat.isDirectory(),
++    isSymbolicLink: stat.isSymbolicLink(),
++    mode: Number(stat.mode),
++    size: Number(stat.size),
++    mtime: stat.mtime,
++    dev: stat.dev,
++    ino: stat.ino,
++    ...ownerNames({ uid: Number(stat.uid), gid: Number(stat.gid) }),
++  };
++}

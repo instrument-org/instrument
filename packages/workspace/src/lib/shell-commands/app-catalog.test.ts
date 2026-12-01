@@ -240,7 +240,7 @@ describe("app catalog", () => {
     ).toEqual([]);
   });
 
-  it("reaches Gmail through Mail on this Mac until its sign-in client is verified", async () => {
+  it("reaches Gmail on the web until its sign-in client is verified, even on a Mac", async () => {
     const config = getWorkspaceConfig();
     setWorkspaceConfig({
       ...config,
@@ -248,7 +248,7 @@ describe("app catalog", () => {
     });
     try {
       expect(await catalogOnMac("gmail")).toContain(
-        "set up: through Mail on this Mac when its account is added there, which is `instrument app catalog apple-mail`",
+        "set up: instrument app new gmail --name 'Gmail' --web https://mail.google.com",
       );
     } finally {
       setWorkspaceConfig(config);

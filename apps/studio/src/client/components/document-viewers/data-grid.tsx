@@ -1,5 +1,4 @@
 import { FieldKeys } from "@/client/components/field-keys";
-import { displayLocale } from "@/client/lib/display-locale";
 import { useFindTarget } from "@/client/hooks/use-find-target";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { guestBottomCorners } from "@/client/lib/guest-bottom-radius";
@@ -64,7 +63,11 @@ import { tableClipboardItem, type TableCopyFormat } from "./table-clipboard";
 import { TABLE_COPY_ALTERNATES } from "./table-copy-formats";
 import { TableCopyMenu } from "./table-copy-menu";
 import { useCopyShortcut } from "./use-copy-shortcut";
-import { ViewerToolbar, ViewerToolbarSpacer } from "./viewer-toolbar";
+import {
+  ViewerRowCount,
+  ViewerToolbar,
+  ViewerToolbarSpacer,
+} from "./viewer-toolbar";
 import "./data-grid.css";
 
 const ROW_HEIGHT = 28;
@@ -726,15 +729,12 @@ export function DataGrid({
   return (
     <>
       <ViewerToolbar>
-        <span className="min-w-0 truncate px-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-          {title && <span className="text-foreground">{title}</span>}
-          {title && " · "}
-          {filtered
-            ? `${visibleRows.length.toLocaleString(displayLocale)} of ${rows.length.toLocaleString(displayLocale)}`
-            : rows.length.toLocaleString(displayLocale)}{" "}
-          {rows.length === 1 ? "row" : "rows"}
-          {note ? ` (${note})` : ""}
-        </span>
+        <ViewerRowCount
+          note={note}
+          shown={filtered ? visibleRows.length : undefined}
+          title={title}
+          total={rows.length}
+        />
         <ViewerToolbarSpacer />
         <div className="group/field relative min-w-20 shrink">
           <Input

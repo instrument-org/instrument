@@ -16,6 +16,7 @@ import { tableClipboardItem, type TableCopyFormat } from "./table-clipboard";
 import { TableCopyMenu } from "./table-copy-menu";
 import { useCopyShortcut } from "./use-copy-shortcut";
 import {
+  ViewerRowCount,
   ViewerToolbar,
   ViewerToolbarSpacer,
   ViewerZoomControl,
@@ -60,6 +61,12 @@ export function XlsxViewer({
  * Spreadsheets get no page rail and no find control: a workbook has sheets
  * rather than pages, and the library exposes no workbook search, so finding
  * would mean walking cells over a live wasm session. Tracked in the plan.
+ *
+ * The toolbar follows the other tables' (`data-grid.tsx`): the row count, then
+ * Copy table, with zoom last since a sheet's widths and formatting make it
+ * worth having. It has no Filter rows or Columns: the library reads a sheet's
+ * hidden rows and columns from the file but has no call to hide one, and a
+ * row or column resized to nothing stops at its minimum size.
  *
  * `showDefaultToolbar` covers the library's whole header, sheet tabs included,
  * so turning it off means supplying the tabs here. They sit at the bottom,
@@ -203,6 +210,17 @@ function XlsxWorkbook({
   return (
     <XlsxViewerProvider controller={controller} isDark={false}>
       <ViewerToolbar>
+        {/* The sheet's used rows as the sheet numbers them: a workbook names
+            no header row, so the first row counts. */}
+        <ViewerRowCount
+          total={(controller.activeSheet?.maxUsedRow ?? -1) + 1}
+        />
+        <ViewerToolbarSpacer />
+        <TableCopyMenu
+          onCopy={(format) => {
+            copyRange(usedRange(controller), format);
+          }}
+        />
         {/* The library counts zoom in Excel's units, where 100 is 100%, and
             clamps to its own range; handing it a 1 lands at the 10% floor. The
             readout comes back off the controller so a trackpad pinch on the
@@ -214,12 +232,6 @@ function XlsxWorkbook({
             controller.setZoomScale(level * 100);
           }}
           zoom={controller.zoomScale / 100}
-        />
-        <ViewerToolbarSpacer />
-        <TableCopyMenu
-          onCopy={(format) => {
-            copyRange(usedRange(controller), format);
-          }}
         />
       </ViewerToolbar>
 

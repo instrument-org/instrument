@@ -1,5 +1,6 @@
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { useFindTarget } from "@/client/hooks/use-find-target";
+import { displayLocale } from "@/client/lib/display-locale";
 import {
   type PictureChord,
   setViewerZoomKeys,
@@ -285,6 +286,34 @@ export function ViewerToolbar({ children }: { children: ReactNode }) {
 
 export function ViewerToolbarSpacer() {
   return <div className="flex-1" />;
+}
+
+/**
+ * How many rows a table has, leading its toolbar: "3 rows", or "2 of 3 rows"
+ * while a filter hides some (`shown`), after the table's name where it has one.
+ */
+export function ViewerRowCount({
+  note,
+  shown,
+  title,
+  total,
+}: {
+  note?: string;
+  shown?: number;
+  title?: string;
+  total: number;
+}) {
+  return (
+    <span className="min-w-0 truncate px-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+      {title && <span className="text-foreground">{title}</span>}
+      {title && " · "}
+      {shown === undefined
+        ? total.toLocaleString(displayLocale)
+        : `${shown.toLocaleString(displayLocale)} of ${total.toLocaleString(displayLocale)}`}{" "}
+      {total === 1 ? "row" : "rows"}
+      {note ? ` (${note})` : ""}
+    </span>
+  );
 }
 
 /**

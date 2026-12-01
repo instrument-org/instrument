@@ -16,6 +16,9 @@ vi.mock("@/electron-main/platform-api/client", () => ({
   platformApiRpcClient: {},
 }));
 vi.mock("@/electron-main/lib/open-external", () => ({ openExternal: vi.fn() }));
+vi.mock("@/electron-main/windows/foreground", () => ({
+  focusAppWindow: vi.fn(),
+}));
 vi.mock("@/electron-main/lib/set-default-model", () => ({
   setDefaultModel: vi.fn(),
 }));

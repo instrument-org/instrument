@@ -10,6 +10,7 @@ import {
 } from "@/electron-main/lib/workspace-management";
 import { getResolvedWorkspace } from "@/electron-main/lib/workspace-run";
 import { getAnonymousPlatformApiHeaders } from "@/electron-main/platform-api/headers";
+import { focusAppWindow } from "@/electron-main/windows/foreground";
 import {
   platformApiBaseUrl,
   platformApiOrigin,
@@ -232,6 +233,7 @@ function startWebWait() {
       .then((status) => {
         if (status.subscription || status.trial.state === "active") {
           wait.finish("signed-in");
+          focusAppWindow();
         }
       })
       .catch(() => {});

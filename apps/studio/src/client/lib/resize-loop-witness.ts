@@ -11,9 +11,9 @@
  *
  * Watched closely, every observed box is also measured after each callback,
  * so the report names the callback that resized a box the step could no
- * longer deliver: the cause, rather than who was there. Tests watch closely
- * always; the app does for a while after a loop, since a loop tends to come
- * again in the frames that follow.
+ * longer deliver: the cause, rather than who was there. Tests watch closely;
+ * the app does not, since measuring every observed box after each callback
+ * forces a layout per callback, which stalls a window being resized.
  */
 
 /** The message Chromium raises the loop with, matched as its start. */
@@ -26,9 +26,6 @@ const LOOP_MESSAGE = "ResizeObserver loop";
 const LISTED_CALLBACKS = 24;
 const TARGETS_PER_CALLBACK = 3;
 const STACK_FRAMES = 4;
-
-/** How long the app watches closely after a loop. */
-const CLOSE_AFTER_LOOP_MS = 10_000;
 
 type Watched = {
   created: string;
@@ -53,8 +50,7 @@ type Ran = {
 /** The observer step of the frame in progress, from its first callback. */
 let step: Ran[] | undefined;
 let made = 0;
-let isAlwaysClose = false;
-let closeUntil = 0;
+let isClose = false;
 /**
  * Every observer, held weakly: one nothing else holds is gone, along with the
  * boxes it observed.
@@ -65,7 +61,7 @@ const sizes = new WeakMap<Element, string>();
 
 /**
  * Wraps the window's `ResizeObserver` so every callback is noted as it runs.
- * `closely` measures every observed box after each callback from the start,
+ * `closely` measures every observed box after each callback,
  * which costs a layout read per box per callback.
  */
 export function watchResizeObservers(watching?: { closely?: boolean }) {
@@ -73,7 +69,7 @@ export function watchResizeObservers(watching?: { closely?: boolean }) {
   if (!Native) {
     return;
   }
-  isAlwaysClose = watching?.closely ?? false;
+  isClose = watching?.closely ?? false;
   window.ResizeObserver = class extends Native {
     #watched: Watched;
 
@@ -86,7 +82,7 @@ export function watchResizeObservers(watching?: { closely?: boolean }) {
       super((entries, observer) => {
         const ran = noteRun(watched, entries);
         callback(entries, observer);
-        if (isClose()) {
+        if (isClose) {
           // After the callback's microtasks, so a commit React flushes there
           // counts as the callback's.
           queueMicrotask(() => {
@@ -116,10 +112,6 @@ export function watchResizeObservers(watching?: { closely?: boolean }) {
   };
 }
 
-function isClose() {
-  return isAlwaysClose || performance.now() < closeUntil;
-}
-
 function noteRun(observer: Watched, entries: ResizeObserverEntry[]): Ran {
   if (!step) {
     step = [];
@@ -128,7 +120,7 @@ function noteRun(observer: Watched, entries: ResizeObserverEntry[]): Ran {
     requestAnimationFrame(() => {
       step = undefined;
     });
-    if (isClose()) {
+    if (isClose) {
       remeasure();
     }
   }
@@ -197,13 +189,12 @@ function hasSize(element: Element) {
  * step it ended: the pass that delivered it, what it observed and where the
  * observer was made. Before them, a line for each box the step could not
  * deliver that a callback began observing, or, watched closely, resized.
- * Undefined for any other error. Watches closely for a while after.
+ * Undefined for any other error.
  */
 export function resizeLoopWitnesses(message: unknown): string[] | undefined {
   if (typeof message !== "string" || !message.startsWith(LOOP_MESSAGE)) {
     return undefined;
   }
-  closeUntil = performance.now() + CLOSE_AFTER_LOOP_MS;
   const runs = step ?? [];
   const shallowest = new Map<number, number>();
   for (const ran of runs) {

@@ -56,6 +56,8 @@ import { GroupRowLines } from "@/client/components/window/group-row-lines";
 import { HoldMarks } from "@/client/components/window/hold-marks";
 import { type OpenGroupRow } from "@/client/components/window/open-group-rows";
 import { chatOfTab } from "@/client/components/window/tab-model";
+import { showsSame } from "@/client/components/window/window-href";
+import { settingsHrefOf } from "@/client/components/settings/settings-href";
 import { useMinuteClock } from "@/client/components/window/use-minute-clock";
 import { useWindowTabs } from "@/client/components/window/window-tabs";
 import {
@@ -620,6 +622,33 @@ export function useCommandMenuRows({
     },
   ];
 
+  // A tab of the group on screen at one of these pages is left to the
+  // page's own row, which brings that tab up, and so is the group's row when
+  // the group goes by it; in another group the tab's row goes there and the
+  // page's opens it here, so both are listed.
+  const ownPageHrefs = [
+    SCREENS.files.href,
+    SCREENS.browser.href,
+    settingsHrefOf({}),
+    SCREENS.activity.href,
+    SCREENS.bookmarks.href,
+    SCREENS.apps.href,
+    SCREENS.help.href,
+    SCREENS["release-notes"].href,
+    SCREENS.extensions.href,
+  ];
+  const isOwnPageHere = (tab: WindowTab) =>
+    tab.kind === "screen" &&
+    frontTab !== undefined &&
+    tab.group === frontTab.group &&
+    ownPageHrefs.some((href) => showsSame(tab.href, href));
+  const openGroups = sources.named.groups.filter(
+    ({ value: { row } }) => !isOwnPageHere(row.lead),
+  );
+  const openTabs = sources.named.tabs.filter(
+    ({ value: { tab } }) => !isOwnPageHere(tab),
+  );
+
   // The switches answer to their word alone, from three letters on, and
   // nothing else is listed beside them.
   const isBang = words.startsWith("!");
@@ -661,13 +690,17 @@ export function useCommandMenuRows({
   // Each part of Settings by name, found among the pages by typing it and
   // never listed before, so the empty menu stays short: the tabs the
   // Settings sidebar lists, but General, which is the Settings row itself.
-  // The part for apps says so, since Apps alone is the Apps page.
+  // A part named as one of the app's own pages says it is Settings', since
+  // Apps alone is the Apps page and History the History page.
   const settingsTabs = useSettingsTabs().filter((tab) => tab !== "General");
+  const pageNames = new Set(ownPages.map((page) => page.label));
   const settingsRows = settingsTabs.map((tab) => ({
     detail: "Settings",
     icon: <ScreenMark name="settings" />,
     id: `settings-${tab}`,
-    label: tab === "Apps" ? "Apps settings" : settingsTabTitle(tab),
+    label: pageNames.has(settingsTabTitle(tab))
+      ? `${settingsTabTitle(tab)} Settings`
+      : settingsTabTitle(tab),
     run: () => {
       openSettings({ tab });
     },
@@ -850,7 +883,7 @@ export function useCommandMenuRows({
     words?: ReturnType<typeof foldWords>;
   }[] = [
     {
-      entries: thingsOf([...sources.named.groups, ...sources.named.tabs]),
+      entries: thingsOf([...openGroups, ...openTabs]),
       label: "Open tabs",
     },
     // The sidebar's folders and the files opened lately.

@@ -456,6 +456,53 @@ describe("the command menu's open tabs", () => {
   });
 });
 
+describe("the command menu's open tab at one of the app's own pages", () => {
+  const settingsIn = (group: string): WindowTab => ({
+    group,
+    href: "/settings/providers",
+    id: `settings-${group}`,
+    kind: "screen",
+  });
+
+  it("is left to the page's row in the group on screen", async () => {
+    front.tab = PAGE_TAB;
+    front.all = [CHAT_TAB, PAGE_TAB, settingsIn("pricing")];
+    renderWithProviders(<MenuRows words="settings" />);
+
+    await screen.findByRole("button", { name: "Settings" });
+    expect(listed()).toMatchInlineSnapshot(`
+      [
+        "# Top result",
+        "Settings",
+        "# Pages",
+        "Apps Settings · Settings",
+        "History Settings · Settings",
+        "About · Settings",
+        "Search the web for “settings”",
+      ]
+    `);
+  });
+
+  it("is listed beside the page's row in another group", async () => {
+    front.tab = PAGE_TAB;
+    front.all = [CHAT_TAB, PAGE_TAB, settingsIn("roofer")];
+    renderWithProviders(<MenuRows words="settings" />);
+
+    await screen.findByRole("button", { name: "Settings" });
+    expect(listed()).toMatchInlineSnapshot(`
+      [
+        "# Top result",
+        "Settings · Chat",
+        "# Pages",
+        "Settings",
+        "Apps Settings · Settings",
+        "History Settings · Settings",
+        "Search the web for “settings”",
+      ]
+    `);
+  });
+});
+
 describe("the command menu's tab groups", () => {
   it("come first with nothing typed, but the one up, and the chats they have open are not listed again", async () => {
     front.tab = CHAT_TAB;

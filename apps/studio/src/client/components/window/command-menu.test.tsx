@@ -104,7 +104,7 @@ function SettingsTabRow({ words }: { words: string }) {
   return rows.map((row) =>
     row.type === "item" &&
     row.detail === "Settings" &&
-    (row.label === words || row.label === `${words} settings`) ? (
+    (row.label === words || row.label === `${words} Settings`) ? (
       <li key={row.id}>{row.label}</li>
     ) : null,
   );
@@ -141,8 +141,8 @@ describe("Settings tabs in the command menu in developer mode", () => {
     expect(listed()).toEqual(
       [
         "Account",
-        "Apps settings",
-        "History",
+        "Apps Settings",
+        "History Settings",
         "Developer",
         "Permissions",
         "Providers",

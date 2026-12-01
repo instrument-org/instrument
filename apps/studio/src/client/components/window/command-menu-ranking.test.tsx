@@ -291,18 +291,34 @@ describe("a part of Settings", () => {
     `);
   });
 
-  it("goes by Apps settings beside the Apps page", async () => {
+  it("goes by Apps Settings beside the Apps page", async () => {
     shell.chats = [];
     renderWithProviders(<MenuRows words="apps" />);
 
-    await screen.findByRole("button", { name: "Apps settings" });
+    await screen.findByRole("button", { name: "Apps Settings" });
     expect(listed()).toMatchInlineSnapshot(`
       [
         "# Top result",
         "Apps",
         "# Pages",
-        "Apps settings",
+        "Apps Settings",
         "Search the web for “apps”",
+      ]
+    `);
+  });
+
+  it("goes by History Settings beside the History page", async () => {
+    shell.chats = [];
+    renderWithProviders(<MenuRows words="history" />);
+
+    await screen.findByRole("button", { name: "History Settings" });
+    expect(listed()).toMatchInlineSnapshot(`
+      [
+        "# Top result",
+        "History",
+        "# Pages",
+        "History Settings",
+        "Search the web for “history”",
       ]
     `);
   });

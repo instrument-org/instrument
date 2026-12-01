@@ -9,6 +9,7 @@ import {
   isConnected,
   readConnection,
   recordConnection,
+  recordSiteSeen,
 } from "../lib/apps/connection";
 import { lookupAppKeys } from "../lib/apps/credential-origin";
 import { type LocalMcpAppManifest } from "../lib/apps/manifest";
@@ -209,11 +210,11 @@ async function askFor(
       };
     }
     if (seenSignedIn) {
-      await recordConnection(slug, {
-        connectedAt: Date.now(),
+      await recordSiteSeen(slug, {
+        by: "chat",
+        manifest,
         manifestHash,
-        seenSignedIn: true,
-        status: "connected",
+        state: "signed-in",
       });
       return { name, seen: true, slug, state: "connected" };
     }
@@ -254,6 +255,11 @@ async function askFor(
     // What the user does on the card or the app's page comes back as an
     // app event, which settles the call's sign-in ask (`lib/apps/events.ts`).
     await recordConnection(slug, {
+      // The chat opened the site before asking (refused above otherwise), so
+      // asking for a web app's sign-in is its word that it loaded signed out.
+      ...(kind === "web"
+        ? { site: { at: Date.now(), by: "chat", state: "signed-out" } }
+        : {}),
       status:
         kind === "key"
           ? "needs-key"

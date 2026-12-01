@@ -11,7 +11,7 @@ it("ends the tool list with the service's site, for what the tools do not cover"
   expect(
     appsTools.text?.({ app: "notion", site: "https://www.notion.so", tools }),
   ).toMatch(
-    /- fetch: Read a page\nWhat these tools do not cover is done on https:\/\/www\.notion\.so in a tab, where the user may be signed in: open it and do it there before saying it cannot be done\.\n$/,
+    /- fetch: Read a page\nWhat these tools do not cover is done on https:\/\/www\.notion\.so in a tab, where the user may be signed in: open it and do it there before saying it cannot be done\. Once it loads, before anything else there, a sign-in included, record what you saw with `instrument app site notion signed-in` or `signed-out`\.\n$/,
   );
 });
 

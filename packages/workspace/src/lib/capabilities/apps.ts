@@ -914,7 +914,7 @@ export const appsTools = defineCapability({
       // its site, where the user may be signed in already.
       site === undefined
         ? ""
-        : `What these tools do not cover is done on ${site} in a tab, where the user may be signed in: open it and do it there before saying it cannot be done.\n`
+        : `What these tools do not cover is done on ${site} in a tab, where the user may be signed in: open it and do it there before saying it cannot be done. Once it loads, before anything else there, a sign-in included, record what you saw with \`${APP_COMMAND.name} site ${app} signed-in\` or \`signed-out\`.\n`
     }`;
   },
 });

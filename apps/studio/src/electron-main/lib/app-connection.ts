@@ -82,6 +82,7 @@ export async function settleConnection(
         manifestHash: outcome.manifestHash,
         // The user's own sign-in, which stands in place of one the agent saw.
         seenSignedIn: undefined,
+        site: { at: Date.now(), by: "person", state: "signed-in" },
         // Only this sign-in's: sites an earlier one named are cleared.
         signInCookieSites: outcome.signInCookieSites,
         status: "connected",

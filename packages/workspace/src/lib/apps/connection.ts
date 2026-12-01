@@ -55,6 +55,20 @@ const SignInOpensInSchema = z.enum(["app", "external"]);
 
 export type SignInOpensIn = z.output<typeof SignInOpensInSchema>;
 
+/**
+ * What was last seen of the app's site in this computer's browser: signed in
+ * or signed out, when, and whether the person said so (Connect on its page,
+ * Done on its sign-in bar) or a chat opened the site and saw it. Nothing in
+ * the app sees a session, so this is the last word anyone gave, not a check.
+ */
+const SiteSeenSchema = z.object({
+  at: z.number(),
+  by: z.enum(["chat", "person"]),
+  state: z.enum(["signed-in", "signed-out"]),
+});
+
+export type SiteSeen = z.output<typeof SiteSeenSchema>;
+
 export const AppConnectionSchema = z.object({
   /** Whom the service says the connection belongs to, when it tells us. */
   account: z.string().optional(),
@@ -93,6 +107,7 @@ export const AppConnectionSchema = z.object({
    * computer and recorded it, where the user never pressed Done on a card.
    */
   seenSignedIn: z.literal(true).optional(),
+  site: SiteSeenSchema.optional(),
   status: AppConnectionStatusSchema,
   toolCount: z.number().optional(),
   updatedAt: z.number(),
@@ -284,6 +299,61 @@ export async function recordConnection(
   await publishStanding(slug, next);
   await appChanged(slug);
   return next;
+}
+
+/**
+ * Records what was seen of an app's site, leaving how the app connects as it
+ * is. For a web app the site is the connection: seen signed in connects it,
+ * as Done on its sign-in bar does, and seen signed out sets it back to
+ * waiting on a sign-in, so a card can ask for one. An app with no record on
+ * this computer gets the one a new app of its kind starts with.
+ */
+export async function recordSiteSeen(
+  slug: string,
+  {
+    by,
+    manifest,
+    manifestHash,
+    state,
+  }: {
+    by: SiteSeen["by"];
+    manifest: AppManifest;
+    manifestHash: string;
+    state: SiteSeen["state"];
+  },
+): Promise<AppConnection> {
+  const site = { at: Date.now(), by, state };
+  if (manifest.type === "web") {
+    return state === "signed-in"
+      ? recordConnection(slug, {
+          connectedAt: Date.now(),
+          manifestHash,
+          ...(by === "chat" ? { seenSignedIn: true } : {}),
+          site,
+          status: "connected",
+        })
+      : recordConnection(slug, { site, status: "needs-sign-in" });
+  }
+  const current = await readConnection(slug);
+  const next: AppConnection = {
+    ...(current ?? { status: startingStatus(manifest) }),
+    site,
+    updatedAt: Date.now(),
+  };
+  await getWorkspaceConfig().apps.connections.set(slug, next);
+  await appChanged(slug);
+  return next;
+}
+
+/** Where an app of this kind stands before anything connects it. */
+function startingStatus(manifest: AppManifest): AppConnectionStatus {
+  if (manifest.type === "mcp-local") {
+    return "needs-approval";
+  }
+  if (manifest.type === "web" || manifest.auth.kind === "oauth") {
+    return "needs-sign-in";
+  }
+  return "needs-key";
 }
 
 /**

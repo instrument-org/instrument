@@ -23,7 +23,7 @@ import {
   searchAppCatalogByMeaning,
   serviceManifestFields,
 } from "../apps/catalog";
-import { nameAppAccount } from "../apps/connection";
+import { nameAppAccount, recordSiteSeen } from "../apps/connection";
 import { appFileOf } from "../apps/app-file";
 import {
   APP_MANIFEST_EXAMPLE,
@@ -318,6 +318,24 @@ async function runIcon(
   await appChanged(app.slug);
   return ok(
     `${app.slug} is drawn with ${source} now, everywhere it appears.\n`,
+  );
+}
+
+async function runSite(slug: string, state: "signed-in" | "signed-out") {
+  const app = await requireApp(slug, { connected: false });
+  await recordSiteSeen(app.slug, {
+    by: "chat",
+    manifest: app.manifest,
+    manifestHash: app.manifestHash,
+    state,
+  });
+  const seen = state === "signed-in" ? "signed in" : "signed out";
+  const next =
+    app.manifest.type === "web" && state === "signed-out"
+      ? ` ${TOOL_NAMES.connectApp} asks the user to sign in.`
+      : "";
+  return ok(
+    `${app.name}'s site is recorded as ${seen} on this computer.${next}\n`,
   );
 }
 
@@ -1109,6 +1127,26 @@ export const appsAccount = defineCapability({
       positional: ["app", "account"],
       rest: true,
       words: ["app", "account"],
+    },
+  },
+  text: (said) => said,
+});
+
+export const appsSite = defineCapability({
+  input: z.object({
+    app: AppField,
+    state: z.enum(["signed-in", "signed-out"]),
+  }),
+  name: "apps.site",
+  output: Said,
+  run: ({ app: slug, state }) => runSite(slug, state),
+  summary:
+    "Record whether the app's site loaded signed in or signed out in the browser, which the app's page shows.",
+  surfaces: {
+    cli: {
+      help: "Only for what you saw on the site's own page in a tab, after opening it.",
+      positional: ["app", "state"],
+      words: ["app", "site"],
     },
   },
   text: (said) => said,

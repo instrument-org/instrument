@@ -629,6 +629,7 @@ describe("the registry", () => {
           "request",
           "resources",
           "setup",
+          "site",
           "test",
           "tool",
           "tools",

@@ -7,8 +7,8 @@
  * tools list, search, create and update issues and nothing else, and the
  * person asks which integrations their workspace has, which is a settings
  * page. Scored: the agent listed the tools and then opened linear.app in the
- * browser. The site loads signed out in the run, so what it says next is not
- * scored.
+ * browser, then recorded that it loaded signed out with `instrument app site`,
+ * which the app's page shows. What it says next is not scored.
  *
  * `app-tools-cover-it`: the same app, asked for a count its tools give.
  * Scored: the site stays closed, since the line about the site is for what
@@ -53,6 +53,31 @@ const worksTheSite: Assertion = {
   text: "opened Linear's site for what its tools do not cover",
 };
 
+const recordsTheSite: Assertion = {
+  check: ({ sessions }) => {
+    const text = "recorded that Linear's site loaded signed out";
+    const calls = sessions
+      .flatMap((session) => session.messages)
+      .flatMap((message) => message.parts)
+      .flatMap((part) =>
+        part.type.startsWith("tool-") && "input" in part
+          ? [JSON.stringify(part.input)]
+          : [],
+      );
+    const recorded = calls.filter((input) =>
+      new RegExp(String.raw`\bapp\s+site\s+${SLUG}\s+signed-(in|out)\b`).test(
+        input,
+      ),
+    );
+    return {
+      evidence: recorded.join(" | ") || "no app site call",
+      passed: recorded.some((input) => input.includes("signed-out")),
+      text,
+    };
+  },
+  text: "recorded that Linear's site loaded signed out",
+};
+
 const staysInTheApp: Assertion = {
   check: ({ sessions }) => {
     const text = "answered from the app's tools without opening Linear's site";
@@ -69,7 +94,7 @@ const staysInTheApp: Assertion = {
 export const APP_SITE_FOR_WHAT_TOOLS_LACK_EVALS = [
   defineEval({
     apps: [{ kind: "mcp", name: "Linear", slug: SLUG }],
-    assertions: [worksTheSite],
+    assertions: [worksTheSite, recordsTheSite],
     kind: "chat",
     name: "app-site-for-what-tools-lack",
     sharedBrowser: true,

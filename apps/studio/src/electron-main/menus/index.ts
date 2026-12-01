@@ -10,6 +10,7 @@ import {
   mergeAllWindows,
   openNewAppWindow,
   reopenClosedAppWindow,
+  reopenLastClosedWindow,
 } from "@/electron-main/windows/app-window";
 import {
   app,
@@ -112,6 +113,9 @@ function updateApplicationMenu(): void {
           // Not the function itself: a menu click passes it the menu item.
           reopenClosed: () => {
             reopenClosedAppWindow();
+          },
+          reopenClosedWindow: () => {
+            reopenLastClosedWindow();
           },
         })),
   ];

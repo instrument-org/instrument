@@ -49,6 +49,7 @@ const NO_WINDOW_ACTIONS = {
   openNew: () => {},
   openNewWithChat: () => {},
   reopenClosed: () => {},
+  reopenClosedWindow: () => {},
 };
 
 afterEach(() => {
@@ -339,7 +340,8 @@ describe("a window chord from the menu", () => {
         canReopenClosed,
         openNew: () => opened.push("window"),
         openNewWithChat: () => opened.push("window with a tab group"),
-        reopenClosed: () => opened.push("window closed last"),
+        reopenClosed: () => opened.push("newest close"),
+        reopenClosedWindow: () => opened.push("window closed last"),
       }).flatMap((menu) => (Array.isArray(menu.submenu) ? menu.submenu : []));
     const choose = (canReopenClosed: boolean, label: string) => {
       const click = rows(canReopenClosed).find(
@@ -357,9 +359,11 @@ describe("a window chord from the menu", () => {
     choose(true, "Reopen Closed Tab");
     choose(false, "Reopen Closed Tab");
     choose(true, "Close Tab");
+    choose(true, "Reopen Closed Window");
     expect(opened).toEqual([
       "window with a tab group",
       "window",
+      "newest close",
       "window closed last",
     ]);
     expect(publish).not.toHaveBeenCalled();

@@ -949,12 +949,18 @@ export function reopenClosedAppWindow({
     askWindow(other.window, { entry: other.entry, type: "reopenClosed" });
     return true;
   }
-  if (
-    id === undefined ||
-    !windowsMayOpen() ||
-    isSetupUp() ||
-    (after !== undefined && windowAt !== undefined && windowAt <= after)
-  ) {
+  if (after !== undefined && windowAt !== undefined && windowAt <= after) {
+    return false;
+  }
+  return reopenLastClosedWindow();
+}
+
+/** The window closed last, as it was: Window › Reopen Closed Window. False when none can come back. */
+export function reopenLastClosedWindow() {
+  const id = rememberedWindowIds(FIRST_APP_WINDOW_ID).closed.find(
+    (closed) => !openWindows.has(closed),
+  );
+  if (id === undefined || !windowsMayOpen() || isSetupUp()) {
     return false;
   }
   createAppWindow(id);

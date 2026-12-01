@@ -55,6 +55,7 @@ async function macMenuBar() {
       openNew: () => {},
       openNewWithChat: () => {},
       reopenClosed: () => {},
+      reopenClosedWindow: () => {},
     });
   } finally {
     Object.defineProperty(process, "platform", { value: platform });

@@ -413,7 +413,10 @@ export interface WindowMenuActions {
   openNew: () => void;
   /** A new window, with a new tab group up in it. */
   openNewWithChat: () => void;
+  /** ⇧⌘T with no window focused: whatever closed last over every window. */
   reopenClosed: () => void;
+  /** Window › Reopen Closed Window: the window closed last. */
+  reopenClosedWindow: () => void;
 }
 
 /**
@@ -463,7 +466,7 @@ export function createAppWindowMenu(
       ...menuItems(TAB_ALIAS_CHORDS, windows),
       {
         click: () => {
-          windows.reopenClosed();
+          windows.reopenClosedWindow();
         },
         enabled: windows.canReopenClosed,
         label: "Reopen Closed Window",

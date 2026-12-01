@@ -708,7 +708,7 @@ function MoreRow({
   );
 }
 
-/** The person's own apps as a row of icons; a pick goes to its site where it is signed in, else its page in Instrument. */
+/** The person's own apps as a row of icons; a pick goes to its site where it has one, else its page in Instrument. */
 function AppsSection({
   onAll,
   open,
@@ -775,7 +775,7 @@ function AppsSection({
 
 type OwnApp = ReturnType<typeof useOwnApps>[number];
 
-/** What a press on an app does: its site where it is signed in, else its page in Instrument, and a drag takes it as a shortcut. */
+/** What a press on an app does: its site where it has one, else its page in Instrument, and a drag takes it as a shortcut. */
 function appClicks(app: OwnApp, open: OpenAddress, openScreen: OpenAddress) {
   const page = `/apps/${app.slug}`;
   return {

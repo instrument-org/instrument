@@ -52,6 +52,11 @@ vi.mock("@/client/hooks/use-developer-mode", () => ({
   useTabDeveloperMode: () => developerMode.enabled,
 }));
 
+// No app of the person's has a website here, so an app's mark opens its page.
+vi.mock("@/client/components/window/use-own-apps", () => ({
+  useOwnApps: () => [],
+}));
+
 // A site's icon comes over the app protocol, which only the main process
 // answers, so here every site has a one-pixel icon except a `.invalid` one,
 // which is left to the real address and fails the way a site with none does.

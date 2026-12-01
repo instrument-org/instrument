@@ -27,7 +27,7 @@ type OwnApp = ReturnType<typeof useOwnApps>[number];
  * Apps at the bookmarks bar's start: a press opens the Apps page, as a
  * bookmark opens (`bookmarkClicks`), and the caret beside it lists the
  * person's own apps by name, in one list. Only what they set up or started to is
- * there. A pick goes to the app's site where it is signed in, and to its page
+ * there. A pick goes to the app's site where it has one, and to its page
  * in Instrument otherwise. Apps and each row drag as a bookmark to where
  * they go (`pressShortcut`).
  */

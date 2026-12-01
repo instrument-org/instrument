@@ -1973,7 +1973,9 @@ describe("an agent naming a tab on an HTML file", () => {
 // The one rule for plain clicks (`clickPlaceOf`), read through the window's
 // openers the way each surface asks them: a chat names itself, every other
 // screen names the tab it was clicked in (`tab`). The surface is up on the
-// left of a split, a page up on the right with another behind it.
+// left of a split, a page up on the right with another behind it. An app
+// with a website opens it as a web page, so the app's row is one with none
+// (`websiteOfApp`); the Apps page opens that one's page in its own tab.
 describe("where a plain click on each surface opens", () => {
   const CHAT = ChatIdSchema.parse("2026-11-14-renewals");
   const OTHER_CHAT = ChatIdSchema.parse("2026-11-20-budget");
@@ -1989,6 +1991,7 @@ describe("where a plain click on each surface opens", () => {
       { from: { kind: "tab", tab: CHAT_TAB } },
     ],
     ["New Tab", newChatHref(), { from: { kind: "tab", tab: CHAT_TAB } }],
+    ["Apps", "/apps", { from: { kind: "tab", tab: CHAT_TAB } }],
     ["Help", "/help", { from: { kind: "tab", tab: CHAT_TAB } }],
     ["History", "/activity", { from: { kind: "tab", tab: CHAT_TAB } }],
     ["Bookmarks", "/bookmarks", { from: { kind: "tab", tab: CHAT_TAB } }],
@@ -2086,6 +2089,10 @@ describe("where a plain click on each surface opens", () => {
       New Tab | app | left, new tab, up
       New Tab | file | left, in place, up
       New Tab | web page | open {"replacing":"the tab up"}
+      Apps | chat | left, new tab, up
+      Apps | app | left, new tab, up
+      Apps | file | left, in place, up
+      Apps | web page | openOrFocus {"after":"tab_chat","behind":false,"from":{"reason":"link","tab":"tab_chat"},"group":"group_a","show":true}
       Help | chat | left, new tab, up
       Help | app | left, new tab, up
       Help | file | left, in place, up

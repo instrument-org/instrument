@@ -27,10 +27,17 @@ import { useConnectFromDirectory } from "@/client/components/window/use-connect-
 import { AppContextMenu } from "@/client/components/window/app-menu";
 import { pressShortcut } from "@/client/components/window/drag/press-bookmark";
 import { PageSection } from "@/client/components/window/page-section";
+import {
+  websiteOfApp,
+  websiteOfService,
+} from "@/client/components/window/app-website";
 import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
 import { useDebouncedValue } from "@/client/hooks/use-debounced-value";
 import { useFindTarget } from "@/client/hooks/use-find-target";
-import { useOpenGestures } from "@/client/hooks/use-open-target";
+import {
+  useOpenGestures,
+  useShowOpenMenu,
+} from "@/client/hooks/use-open-target";
 import { hasNoPlan, planOfApp } from "@/client/lib/ai-apps";
 import { SubscriptionMark } from "@/client/components/setup/steps/choose-ai";
 import { CONNECT_PLANS } from "@/client/lib/connect-copy";
@@ -120,7 +127,9 @@ function readyFromLabel(from: ReadyFrom): string {
  * while none is connected. A category, everything ready to set up and the
  * person's own apps are each a page of their own (`part`). A search on any
  * of them is of every app and takes the page's place. A tile opens the
- * app's page, which is where connecting happens.
+ * app's website where it has one (`websiteOfApp`, `websiteOfService`), with
+ * the app's page, which is where connecting happens, as Manage in its menu;
+ * one with no website opens its page.
  *
  * Opening an app or a part is the host's to do: the tab moves there.
  */
@@ -824,8 +833,8 @@ function OwnLine({
 
 /**
  * One of the person's apps on their line: its icon over its name, dimmed
- * while it waits on something. Pressing it opens the app, and a right click
- * raises the app's own menu.
+ * while it waits on something. Pressing it opens the app (`useAppPress`),
+ * and a right click raises the app's own menu.
  */
 function OwnCell({
   app,
@@ -836,20 +845,29 @@ function OwnCell({
   className: string;
   onOpen: () => void;
 }) {
-  const href = `/apps/${app.slug}`;
-  const { destinations, opening } = useOpenGestures({ href, kind: "screen" });
+  const press = useAppPress({
+    name: app.name,
+    onOpen,
+    slug: app.slug,
+    website: websiteOfApp(app, useConnectedPlans()),
+  });
   const isConnected = app.status === "connected";
   return (
-    <AppContextMenu app={app} name={app.name} opens={destinations}>
+    <AppContextMenu
+      app={app}
+      name={app.name}
+      onManage={press.manage}
+      opens={press.destinations}
+    >
       <button
         aria-label={isConnected ? app.name : `${app.name}, ${waitingLine(app)}`}
         className={cn(
           "w-16.5 shrink-0 flex-col items-center gap-1.5 rounded-xl py-1.5 hover:bg-foreground/5",
           className,
         )}
-        {...opening(onOpen)}
+        {...press.clicks}
         onPointerDown={(event) => {
-          pressShortcut(event, { href, title: app.name });
+          pressShortcut(event, press.shortcut);
         }}
         type="button"
       >
@@ -896,8 +914,8 @@ function ReadyList({ children }: { children: ReactNode }) {
 /**
  * A service ready to set up: its icon, its name and a quiet line, a quiet
  * Set up, and a close that takes the row away for good. Its name opens the
- * service's page, as a directory tile does; Set up sets the app up from the
- * directory and opens its page, where the sign-in starts.
+ * service as a directory tile does (`useAppPress`); Set up sets the app up
+ * from the directory and opens its page, where the sign-in starts.
  */
 function ReadyRow({
   line,
@@ -912,16 +930,20 @@ function ReadyRow({
   onSetUp: () => void;
   service: ReadyService<CatalogEntry>;
 }) {
-  const href = `/apps/${entry.slug}`;
-  const { onContextMenu, opening } = useOpenGestures({ href, kind: "screen" });
+  const press = useAppPress({
+    name: entry.name,
+    onOpen,
+    slug: entry.slug,
+    website: websiteOfService(entry, useConnectedPlans()),
+  });
   return (
     <div className="flex h-12 items-center gap-2 pr-2.5 pl-4 first:rounded-t-xl last:rounded-b-xl hover:bg-muted/50">
       <button
         className="flex min-w-0 flex-1 items-center gap-3 self-stretch text-left"
-        {...opening(onOpen)}
-        onContextMenu={onContextMenu}
+        {...press.clicks}
+        onContextMenu={press.onContextMenu}
         onPointerDown={(event) => {
-          pressShortcut(event, { href, title: entry.name });
+          pressShortcut(event, press.shortcut);
         }}
         type="button"
       >
@@ -1021,7 +1043,8 @@ function ownTiles(own: App[]) {
 
 /**
  * One of the workspace's apps: its icon, its name and where it stands.
- * Pressing it opens the app, and a right click raises the app's own menu.
+ * Pressing it opens the app (`useAppPress`), and a right click raises the
+ * app's own menu.
  */
 function OwnTile({
   app,
@@ -1033,12 +1056,19 @@ function OwnTile({
   count: number;
   onOpen: () => void;
 }) {
-  const { destinations } = useOpenGestures({
-    href: `/apps/${app.slug}`,
-    kind: "screen",
-  });
+  const website = websiteOfApp(app, useConnectedPlans());
+  const { destinations } = useOpenGestures(
+    website === undefined
+      ? { href: `/apps/${app.slug}`, kind: "screen" }
+      : { kind: "page", url: website },
+  );
   return (
-    <AppContextMenu app={app} name={app.name} opens={destinations}>
+    <AppContextMenu
+      app={app}
+      name={app.name}
+      onManage={website === undefined ? undefined : onOpen}
+      opens={destinations}
+    >
       <Tile
         icon={app.icon}
         line={
@@ -1052,6 +1082,7 @@ function OwnTile({
         onOpen={onOpen}
         site={app.site}
         target={app.slug}
+        website={website}
       />
     </AppContextMenu>
   );
@@ -1065,8 +1096,8 @@ function signedInLine(app: Pick<App, "type"> & { authKind?: string }) {
 
 /**
  * A service the directory knows: its icon, its name and tagline. It opens
- * the service's page, which is where it is connected; one already here says
- * where it stands instead.
+ * the service as `Tile` does, its page being where it is connected; one
+ * already here says where it stands instead.
  */
 export function CatalogTile({
   entry,
@@ -1075,13 +1106,17 @@ export function CatalogTile({
 }: {
   entry: CatalogEntry;
   /** The workspace's own apps that are this service, connected first, when it has any. */
-  mine: (Pick<App, "hasCredential" | "slug" | "status" | "type"> & {
+  mine: (Pick<
+    App,
+    "hasCredential" | "home" | "service" | "slug" | "status" | "type"
+  > & {
     authKind?: string;
   })[];
   onOpen: (slug: string) => void;
 }) {
   const app = mine[0];
   const target = app?.slug ?? entry.slug;
+  const plans = useConnectedPlans();
   return (
     <Tile
       icon={entry.icon}
@@ -1100,6 +1135,11 @@ export function CatalogTile({
       }}
       site={`https://${entry.domain}`}
       target={target}
+      website={
+        app === undefined
+          ? websiteOfService(entry, plans)
+          : websiteOfApp(app, plans)
+      }
     />
   );
 }
@@ -1120,6 +1160,7 @@ function AccountTiles({
   onConnectAnother: () => void;
   onOpen: (slug: string) => void;
 }) {
+  const plans = useConnectedPlans();
   return (
     <>
       {apps.map((app) => (
@@ -1137,6 +1178,7 @@ function AccountTiles({
           }}
           site={app.site ?? `https://${entry.domain}`}
           target={app.slug}
+          website={websiteOfApp(app, plans)}
         />
       ))}
       <Tile
@@ -1152,10 +1194,63 @@ function AccountTiles({
 }
 
 /**
+ * What a press on an app does here: opens its website where it has one
+ * (`website`), as a plain click opens a page from this tab, a Cmd-click or a
+ * middle click in a tab of its own, with its page in Instrument (`onOpen`)
+ * as Manage in its menu; opens its page otherwise. Dragged, it is a link to
+ * the same place.
+ */
+function useAppPress({
+  name,
+  onOpen,
+  slug,
+  website,
+}: {
+  name: string;
+  /** Opens the app's page in Instrument. */
+  onOpen: () => void;
+  slug: string;
+  website: string | undefined;
+}) {
+  const href = `/apps/${slug}`;
+  const opens = useOpenGestures(
+    website === undefined
+      ? { href, kind: "screen" }
+      : { kind: "page", url: website },
+  );
+  const showOpenMenu = useShowOpenMenu();
+  if (website === undefined) {
+    return {
+      clicks: opens.opening(onOpen),
+      destinations: opens.destinations,
+      manage: undefined,
+      onContextMenu: opens.onContextMenu,
+      shortcut: { href, title: name },
+    };
+  }
+  return {
+    clicks: opens.opening(() => {
+      opens.primary?.run();
+    }),
+    destinations: opens.destinations,
+    manage: onOpen,
+    onContextMenu: (event: React.MouseEvent) => {
+      event.preventDefault();
+      // Info is the row that says what a thing is; for an app, its page.
+      showOpenMenu(event, [
+        ...opens.destinations,
+        { id: "info", label: "Manage", run: onOpen, startsGroup: true },
+      ]);
+    },
+    shortcut: { title: name, url: website },
+  };
+}
+
+/**
  * The card every directory tile is: the service's icon, a name and a line
- * under it. Pressing it opens `target`'s page, or does `onOpen` where there
- * is no page to open. Dragged, it is a link to that page, as an app's row
- * in the Apps menu is (`pressShortcut`).
+ * under it. Pressing it opens `target` (`useAppPress`), or does `onOpen`
+ * where there is nothing to open. Dragged, it is a link to where a press
+ * goes, as an app's row in the Apps menu is (`pressShortcut`).
  */
 function Tile({
   icon,
@@ -1165,6 +1260,7 @@ function Tile({
   onOpen,
   site,
   target,
+  website,
   ...rest
 }: {
   icon: string | undefined;
@@ -1172,25 +1268,25 @@ function Tile({
   name: string;
   onOpen: () => void;
   site: string | undefined;
-  /** The app whose page the tile opens, when it opens one. */
+  /** The app the tile opens, when it opens one. */
   target?: string;
+  /** The app's website, which a press opens in place of its page. */
+  website?: string | undefined;
 } & Omit<ComponentProps<"button">, "name">) {
-  const { onContextMenu: openMenu, opening } = useOpenGestures({
-    href: `/apps/${target ?? ""}`,
-    kind: "screen",
-  });
+  const press = useAppPress({ name, onOpen, slug: target ?? "", website });
   return (
     // A card, the shadow's hairline as its edge, lifting under the pointer.
     <button
       className="flex h-18 w-full min-w-0 items-center gap-3 rounded-2xl bg-card px-4 text-left shadow-xs transition-shadow duration-200 hover:shadow-md"
       {...rest}
-      {...(target === undefined ? { onClick: onOpen } : opening(onOpen))}
+      {...(target === undefined ? { onClick: onOpen } : press.clicks)}
       onContextMenu={
-        onContextMenu ?? (target === undefined ? undefined : openMenu)
+        onContextMenu ??
+        (target === undefined ? undefined : press.onContextMenu)
       }
       onPointerDown={(event) => {
         if (target !== undefined) {
-          pressShortcut(event, { href: `/apps/${target}`, title: name });
+          pressShortcut(event, press.shortcut);
         }
       }}
       type="button"

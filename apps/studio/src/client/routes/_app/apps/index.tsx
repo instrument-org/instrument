@@ -9,8 +9,8 @@ import { z } from "zod";
  * The Apps place's new tab: the apps this workspace reaches, what is ready
  * to set up, and the directory as a card per category. A category, the list
  * of everything ready to set up and the person's own apps are each a page of
- * their own under it, named in the address. Pressing an app shows its own
- * front. Nothing here is written by the agent, so the place is already yours
+ * their own under it, named in the address. Pressing an app opens its
+ * website, or its own front where it has none. Nothing here is written by the agent, so the place is already yours
  * the first time you open it.
  */
 export const Route = createFileRoute("/_app/apps/")({

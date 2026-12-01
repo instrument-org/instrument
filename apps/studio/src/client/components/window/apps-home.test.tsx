@@ -17,6 +17,8 @@ const served = vi.hoisted(() => ({
   connect: vi.fn(),
   fromBrowser: [] as { host: string; slug: string }[],
   onThisMac: [] as { icon?: string; slug: string }[],
+  /** What the tiles' gestures opened, page or site. */
+  opened: [] as unknown[],
   plans: undefined as Record<string, boolean> | undefined,
   toSetUp: [] as string[],
 }));
@@ -89,11 +91,17 @@ vi.mock("@/client/components/window/app-menu", () => ({
   AppContextMenu: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/client/hooks/use-open-target", () => ({
-  useOpenGestures: () => ({
+  useOpenGestures: (target: unknown) => ({
     destinations: [],
     onContextMenu: () => undefined,
     opening: (onClick: () => void) => ({ onClick }),
+    primary: {
+      run: () => {
+        served.opened.push(target);
+      },
+    },
   }),
+  useShowOpenMenu: () => () => undefined,
 }));
 
 const figma: Parameters<typeof CatalogTile>[0]["entry"] = {
@@ -124,8 +132,7 @@ describe("CatalogTile", () => {
       ["untested"],
       "Needs a sign-in",
     ],
-  ] as const)("says %s, and opens its page", (_, statuses, line) => {
-    const onOpen = vi.fn();
+  ] as const)("says %s", (_, statuses, line) => {
     renderWithProviders(
       <CatalogTile
         entry={figma}
@@ -136,14 +143,90 @@ describe("CatalogTile", () => {
           status,
           type: "mcp",
         }))}
-        onOpen={onOpen}
+        onOpen={vi.fn()}
       />,
     );
     expect(screen.getByText(line)).toBeTruthy();
-    const tile = screen.getAllByRole("button");
-    expect(tile).toHaveLength(1);
-    fireEvent.click(tile[0]!);
-    expect(onOpen).toHaveBeenCalledWith("figma");
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
+  // A press opens the app itself where it has a website, and its page in
+  // Instrument where it has none or where the page is how it is set up.
+  it.each<
+    [string, typeof figma, Parameters<typeof CatalogTile>[0]["mine"], string]
+  >([
+    ["a service not set up opens its site", figma, [], "https://figma.com"],
+    [
+      "one with a web app of its own opens that",
+      { ...figma, home: "https://www.figma.com/files" },
+      [],
+      "https://www.figma.com/files",
+    ],
+    [
+      "an app of the service here opens the site it says",
+      figma,
+      [
+        {
+          hasCredential: true,
+          home: "https://www.figma.com/files",
+          service: "figma",
+          slug: "figma",
+          status: "connected",
+          type: "mcp",
+        },
+      ],
+      "https://www.figma.com/files",
+    ],
+    [
+      "one of the Mac's own apps opens its page",
+      {
+        ...figma,
+        domain: "apple.com",
+        family: "apple",
+        interfaces: [
+          { bundleId: "com.apple.Notes", format: "mac-app", name: "Notes" },
+        ],
+        name: "Notes",
+        slug: "apple-notes",
+      },
+      [],
+      "/apps/apple-notes",
+    ],
+    [
+      "an AI whose plan is not connected opens its page",
+      {
+        ...figma,
+        category: "ai",
+        domain: "claude.ai",
+        name: "Claude",
+        slug: "claude",
+      },
+      [],
+      "/apps/claude",
+    ],
+    [
+      "an AI whose plan is connected opens its site",
+      {
+        ...figma,
+        category: "ai",
+        domain: "chatgpt.com",
+        name: "ChatGPT",
+        slug: "chatgpt",
+      },
+      [],
+      "https://chatgpt.com",
+    ],
+  ])("%s", (_, entry, mine, opens) => {
+    served.opened = [];
+    const onOpen = vi.fn();
+    renderWithProviders(
+      <CatalogTile entry={entry} mine={mine} onOpen={onOpen} />,
+    );
+    fireEvent.click(screen.getByRole("button"));
+    const where = opens.startsWith("/")
+      ? onOpen.mock.calls.map(([slug]) => `/apps/${String(slug)}`)
+      : served.opened.map((target) => (target as { url: string }).url);
+    expect(where).toEqual([opens]);
   });
 });
 
@@ -216,6 +299,7 @@ beforeEach(() => {
   served.connect.mockClear();
   served.fromBrowser = [];
   served.onThisMac = [];
+  served.opened = [];
   served.plans = { chatgpt: true, claude: false, grok: false };
   served.toSetUp = [];
 });
@@ -338,7 +422,10 @@ describe("AppsHome cards", () => {
     ).toBeTruthy();
     expect(screen.queryByText("All apps")).toBeNull();
     fireEvent.click(await screen.findByText("Orders and receipts."));
-    expect(onOpenApp).toHaveBeenCalledWith("costco");
+    expect(onOpenApp).not.toHaveBeenCalled();
+    expect(served.opened).toEqual([
+      { kind: "page", url: "https://costco.com" },
+    ]);
   });
 });
 
@@ -457,12 +544,13 @@ describe("AppsHome ready to set up", () => {
     expect(screen.queryByText("Ready to set up")).toBeNull();
   });
 
-  it("opens the service's page from its name, and sets it up from Set up", async () => {
+  it("opens the service's site from its name, and sets it up from Set up", async () => {
     served.fromBrowser = [{ host: "www.figma.com", slug: "figma" }];
     served.onThisMac = [];
     const { onOpenApp } = page();
     fireEvent.click(await screen.findByText("In this browser"));
-    expect(onOpenApp).toHaveBeenCalledWith("figma");
+    expect(onOpenApp).not.toHaveBeenCalled();
+    expect(served.opened).toEqual([{ kind: "page", url: "https://figma.com" }]);
     expect(served.connect).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Set up" }));
     expect(served.connect).toHaveBeenCalledWith(

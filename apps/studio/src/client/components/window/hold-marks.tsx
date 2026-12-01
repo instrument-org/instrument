@@ -22,6 +22,7 @@ import { type ReactNode, type SyntheticEvent } from "react";
 import { AppIcon } from "./app-icon";
 import { type AppsBySlug } from "./apps-by-slug";
 import { nameOf } from "./host-path";
+import { useOwnApps } from "./use-own-apps";
 import { withoutWww } from "@instrument-org/shared";
 
 /** One thing a chat made or used, with the mark it is drawn as and where it opens. */
@@ -84,6 +85,7 @@ export function HoldMarks({
   // that is given an icon a moment later, as when the chat opens it in a
   // browser tab, comes back into the row.
   const iconless = useIconlessHosts();
+  const ownApps = useOwnApps();
   const items: Hold[] = [
     // The newest first, so what the chat made last is what shows before
     // the count folds the rest away.
@@ -101,8 +103,10 @@ export function HoldMarks({
       named: namedFiles,
       target: { chatId, kind: "path" as const, path },
     })),
-    ...holds.apps.map((slug) => {
+    ...holds.apps.map((slug): Hold => {
       const app = appsBySlug.get(slug);
+      // Its website where it has one, its page in Instrument otherwise.
+      const website = ownApps.find((own) => own.slug === slug)?.opensAt;
       return {
         icon: (
           <AppIcon
@@ -115,7 +119,10 @@ export function HoldMarks({
         key: `app:${slug}`,
         markKey: `app:${slug}`,
         name: app?.name ?? slug,
-        target: { href: `/apps/${slug}`, kind: "screen" as const },
+        target:
+          website === undefined
+            ? { href: `/apps/${slug}`, kind: "screen" }
+            : { kind: "page", url: website },
       };
     }),
     // A site with no icon anywhere is left out rather than drawn as a globe:

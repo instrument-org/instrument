@@ -4,6 +4,7 @@ import { planOfApp } from "@/client/lib/ai-apps";
 import { useQuery } from "@tanstack/react-query";
 
 import { type SiteApp } from "./app-visits";
+import { websiteOfApp, websiteOfService } from "./app-website";
 import { useAppsBySlug } from "./apps-by-slug";
 
 /**
@@ -44,17 +45,14 @@ export function useOwnApps() {
   return [
     ...listed.map((app) => ({
       ...own(app.slug, app.type === "mcp-local"),
-      /** Where picking it goes when it is worked on its own site and signed in there. */
-      opensAt:
-        app.type === "web" && app.status === "connected"
-          ? (app.home ?? bySlug.get(app.slug)?.home)
-          : undefined,
+      /** Where picking it goes when it has a website (`websiteOfApp`); its page in Instrument otherwise. */
+      opensAt: websiteOfApp(app, plans),
       /** The app's own record, which its menu checks, names and removes. */
       record: app,
     })),
     ...plansOnly.map((entry) => ({
       ...own(entry.slug, false),
-      opensAt: undefined,
+      opensAt: websiteOfService(entry, plans),
       record: undefined,
     })),
   ];

@@ -33,7 +33,10 @@ import {
   firstConnectNeed,
   waitingLine,
 } from "@/client/components/window/apps-home";
-import { useConnectFromDirectory } from "@/client/components/window/use-connect-from-directory";
+import {
+  signInsDueAtom,
+  useConnectFromDirectory,
+} from "@/client/components/window/use-connect-from-directory";
 import { useSetUpThenSignIn } from "@/client/components/window/use-set-up-then-sign-in";
 import {
   AppInspector,
@@ -66,8 +69,8 @@ import { toast } from "@/client/lib/toast";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { APP_NAME_SLUG } from "@instrument-org/shared";
-import { useAtomValue } from "jotai";
-import { useRef, useState } from "react";
+import { useAtom, useAtomValue } from "jotai";
+import { useEffect, useRef, useState } from "react";
 import { useAppTest } from "@/client/components/window/use-app-test";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
@@ -476,6 +479,22 @@ function AppAccountRow({
   onRemoved: (() => void) | undefined;
 }) {
   const waitingIn = useAtomValue(signInsWaitingAtom).get(app.slug)?.where;
+  // The page's own account drawn as a row starts no sign-in a Connect press
+  // left due for it (`signInsDueAtom`), so the press's due goes: left, it
+  // would start the moment the page draws the set-up card instead, as when
+  // Remove disconnects the account before it goes.
+  const [signInsDue, setSignInsDue] = useAtom(signInsDueAtom);
+  const isDue = isThisPage && signInsDue.has(app.slug);
+  useEffect(() => {
+    if (!isDue) {
+      return;
+    }
+    setSignInsDue((current) => {
+      const next = new Map(current);
+      next.delete(app.slug);
+      return next;
+    });
+  }, [app.slug, isDue, setSignInsDue]);
   const isConnected = app.status === "connected";
   const isSignedOut = asksForSignIn(app);
   const title = app.account ?? (app.slug === app.service ? app.name : app.slug);

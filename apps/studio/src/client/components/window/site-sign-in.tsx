@@ -60,8 +60,8 @@ function useMarkSignedIn(name: string) {
  * A web app's sign-in on its own site, for whatever offers it: the card in a
  * chat, the app's page, and the bar over the site. One page per app: opening
  * it again shows the tab it is in, or opens it anew once that tab is closed.
- * A tab already on the site, such as one the agent opened to look, is where
- * it opens first.
+ * A tab of the group on screen already on the site, such as one the agent
+ * opened to look, is where it opens first.
  */
 export function useSiteSignIn({
   askedIn,
@@ -119,12 +119,14 @@ export function useSiteSignIn({
         return;
       }
       // The agent opens the site before it asks, so the sign-in goes in that
-      // tab rather than a second one beside it.
+      // tab rather than a second one beside it. Only a tab of the group on
+      // screen: one in another group would take the window to that group.
       const site = [signInPage, ...(app?.endpoint ? [app.endpoint] : [])];
       const onSite = windowTabs.allTabs
         .filter(
           (tab) =>
             tab.kind === "page" &&
+            tab.group === windowTabs.groupOnScreen &&
             site.some((url) => onSameSite(hostOf(tab.url), url)),
         )
         .toSorted((a, b) => openedAtOf(b) - openedAtOf(a))[0];

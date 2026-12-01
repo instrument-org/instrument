@@ -5,13 +5,19 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { TabIdSchema } from "@/shared/tabs";
+
+import { appTabsAtom } from "./app-tabs";
 import { WindowContext, type WindowContextValue } from "./context";
 import {
   SiteSignInBar,
   useSiteSignIn,
   useSiteSignInsEnd,
 } from "./site-sign-in";
+import { groupHref } from "./window-href";
 import { seedWindowTabsAtom, windowTabsAtom } from "./window-tabs";
+
+const WINDOW_TAB = TabIdSchema.parse("window");
 
 const { mocks } = vi.hoisted(() => ({
   mocks: {
@@ -193,18 +199,36 @@ describe("opening a site's sign-in", () => {
     );
   }
 
-  function Window({ url }: { url: string }) {
+  /** The window on group `g`, with a tab at `url` there, and one at `elsewhere` in another group, opened since. */
+  function Window({ elsewhere, url }: { elsewhere?: string; url: string }) {
     const seed = useSetAtom(seedWindowTabsAtom);
+    const setAppTabs = useSetAtom(appTabsAtom);
     useEffect(() => {
+      setAppTabs({
+        recentlyClosed: [],
+        selectedId: WINDOW_TAB,
+        tabs: [{ id: WINDOW_TAB, pathname: groupHref("g") }],
+      });
       seed({
-        activeByGroup: { g: "tab-1" },
+        activeByGroup: { g: "tab-1", other: "tab-3" },
         groups: {},
         tabs: [
           { group: "g", id: "tab-1", kind: "page", openedAt: 1 },
           { group: "g", id: "tab-2", kind: "page", openedAt: 2, url },
+          ...(elsewhere === undefined
+            ? []
+            : [
+                {
+                  group: "other",
+                  id: "tab-3",
+                  kind: "page" as const,
+                  openedAt: 3,
+                  url: elsewhere,
+                },
+              ]),
         ],
       });
-    }, [seed, url]);
+    }, [elsewhere, seed, setAppTabs, url]);
     return (
       <WindowContext.Provider value={appWindow}>
         <Open />
@@ -266,6 +290,24 @@ describe("opening a site's sign-in", () => {
         { loadsSignIn: false, slug: "notes", tab: "tab-2" },
       ]);
     });
+  });
+
+  // A second Gmail account added from its app page went to the newest Gmail
+  // tab of any group, taking the window to the group that tab was in.
+  it("leaves a tab on the site in another group, opening the page in the group on screen", async () => {
+    const { store } = renderWithProviders(
+      <Window
+        elsewhere="https://notes.example.com/inbox"
+        url="https://elsewhere.example.org"
+      />,
+    );
+
+    await waitFor(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      expect(openPage).toHaveBeenCalledWith("https://notes.example.com/login");
+    });
+    expect(showTab).not.toHaveBeenCalled();
+    expect(marked(store)).toEqual([]);
   });
 
   it("opens the sign-in page when no tab is on the site", async () => {

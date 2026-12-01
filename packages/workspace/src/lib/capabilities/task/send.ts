@@ -1,6 +1,10 @@
 import { z } from "zod";
 
+import { chatAskStates } from "../../chat/asks";
 import { openAsksOf } from "../../chat/open-asks";
+import { sessionOfChat } from "../../record-folders";
+import { type ChatId } from "../../../schemas/chat-id";
+import { type SessionMessageDataPart } from "../../../schemas/session/message-data-part";
 import { cardNamed } from "../../chat/wake";
 import { recordHandOff } from "../../shell-commands/task-hand-off";
 import { defineCapability } from "../define";
@@ -12,6 +16,10 @@ export const taskSend = defineCapability({
   input: z.object({
     task: z.string({
       error: "a task id (t1) is required. See `instrument task list`.",
+    }),
+    answer: z.boolean().default(false).meta({
+      description:
+        "Add the user's answer on your card they answered last, as they gave it: what the card asked, its choices, and what they picked or wrote.",
     }),
     message: z.string().default(""),
     now: z.boolean().default(false).meta({
@@ -28,7 +36,7 @@ export const taskSend = defineCapability({
     running: z.boolean(),
     now: z.boolean(),
   }),
-  async run({ message, now, task: named }, ctx) {
+  async run({ answer: withAnswer, message, now, task: named }, ctx) {
     const task = await requireChild(named, ctx);
     const prompt = message.trim();
     if (!prompt) {
@@ -36,7 +44,14 @@ export const taskSend = defineCapability({
         "send: a message is required, on stdin through a quoted heredoc.",
       );
     }
+    const answer = withAnswer ? await lastAnsweredCard(ctx.chatId) : undefined;
+    if (withAnswer && answer === undefined) {
+      throw new Error(
+        "send --answer: none of your cards has an answer yet. When the user answered by writing to you, quote their words in the message instead.",
+      );
+    }
     const { message: sent, running } = await deliver({
+      answer,
       command: "send",
       context: ctx,
       interrupt: now,
@@ -68,3 +83,38 @@ export const taskSend = defineCapability({
       : `Sent to ${id}. It is running now; you will be told when it finishes.${cards.length > 0 ? ` Its card${cards.length === 1 ? " is" : "s are"} still up for the person (${cards.join("; ")}), and their answer wakes it again.` : ""}`,
   where: TASKS_ARE_THE_CHATS,
 });
+
+/**
+ * The chat's own card the person answered last, with the choices it showed
+ * and their answer, read from the card's ask.
+ */
+async function lastAnsweredCard(
+  chatId: ChatId,
+): Promise<SessionMessageDataPart.FromChatDataPart["answer"]> {
+  const chatSession = sessionOfChat(chatId);
+  const answered = (await chatAskStates(chatId)).flatMap(({ ask }) =>
+    ask.kind === "question" &&
+    ask.card !== undefined &&
+    ask.askers.some((asker) => asker.sessionId === chatSession) &&
+    ask.stage.is === "closed" &&
+    ask.stage.outcome.kind === "question"
+      ? [
+          {
+            answer: ask.stage.outcome.answer,
+            at: ask.stage.closedAt ?? ask.askedAt,
+            card: ask.card.map(({ choices, question }) => ({
+              choices: choices.map(({ description, label }) => ({
+                ...(description !== undefined && { description }),
+                label,
+              })),
+              question,
+            })),
+          },
+        ]
+      : [],
+  );
+  const last = answered
+    .toSorted((a, b) => a.at.getTime() - b.at.getTime())
+    .at(-1);
+  return last && { answer: last.answer, card: last.card };
+}

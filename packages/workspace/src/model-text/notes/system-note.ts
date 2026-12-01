@@ -53,6 +53,6 @@ export function systemNoteBody(text: string) {
   return text.replaceAll(NOTE_TAG_PATTERN, "").trim();
 }
 
-function neutralizeNoteTags(value: string) {
+export function neutralizeNoteTags(value: string) {
   return value.replaceAll(NOTE_TAG_PATTERN, "&lt;$1$2&gt;");
 }

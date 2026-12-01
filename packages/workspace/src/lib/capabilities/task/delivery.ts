@@ -4,6 +4,7 @@ import { type ChatTask, touchTask } from "../../chat/children";
 import { newMessage } from "../../new-message";
 import { getWorkspaceActorRef } from "../../workspace-actor-ref";
 import { type ChatId } from "../../../schemas/chat-id";
+import { type SessionMessageDataPart } from "../../../schemas/session/message-data-part";
 import { chatModel } from "./model-choice";
 
 /**
@@ -14,12 +15,14 @@ import { chatModel } from "./model-choice";
  * in flight stopped, with `interrupt`). Says whether the task was working.
  */
 export async function deliver({
+  answer,
   command,
   context,
   interrupt = false,
   prompt,
   task,
 }: {
+  answer?: SessionMessageDataPart.FromChatDataPart["answer"];
   command: string;
   context: { chatId: ChatId };
   interrupt?: boolean;
@@ -29,7 +32,7 @@ export async function deliver({
   const { model, modelURI } = await chatModel(command, context);
   const sessionId = task.id;
   const message = await newMessage({
-    fromChat: { kind: "message", text: prompt },
+    fromChat: { ...(answer && { answer }), kind: "message", text: prompt },
     modelURI,
     prompt: "",
     sessionId,

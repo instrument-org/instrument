@@ -1266,6 +1266,28 @@ export namespace SessionMessageDataPart {
       .object({ handle: z.string(), partId: StoreId.PartSchema })
       .optional(),
     kind: z.enum(["assignment", "message"]),
+    /**
+     * On a message sent with `--answer`, the chat's card the person last
+     * answered and their answer, copied by the app from the card's ask
+     * rather than written by the chat, so the task reads the person's own
+     * words.
+     */
+    answer: z
+      .object({
+        answer: z.lazy(() => QuestionCardAnswerSchema),
+        card: z.array(
+          z.object({
+            choices: z.array(
+              z.object({
+                description: z.string().optional(),
+                label: z.string(),
+              }),
+            ),
+            question: z.string(),
+          }),
+        ),
+      })
+      .optional(),
     text: z.string().trim().min(1),
   });
 

@@ -17,7 +17,8 @@ import { noteTabCommand } from "../tab-activity";
 import { browserTargetOf } from "../../types";
 import { setChatModel } from "../chat-settings";
 import { listChildTasks } from "../chat/children";
-import { recordAsk } from "../chat/asks";
+import { changeAsk, recordAsk, recordQuestion } from "../chat/asks";
+import { sessionOfChat } from "../record-folders";
 import { openAsks } from "../chat/open-asks";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { type CapabilityScope } from "../capabilities/context";
@@ -254,6 +255,91 @@ describe("task send", () => {
       "Sent to <id>. It is running now; you will be told when it finishes.
       "
     `);
+  });
+
+  // A task refused the chat's retelling of the user's yes, so the chat can
+  // pass the answer on as the app recorded it on the card.
+  it("adds the answer to the chat's card the person gave last with --answer", async () => {
+    const chatSession = sessionOfChat(CHAT_ID);
+    if (chatSession === undefined) {
+      throw new Error("no chat session");
+    }
+    const card = [
+      {
+        choices: [
+          {
+            description: "Uses the longer cut. Recommended.",
+            label: "All 10 tracks",
+          },
+          { label: "9 tracks" },
+        ],
+        header: "Playlist",
+        question: "Create the playlist?",
+      },
+    ];
+    const partId = StoreId.newPartId();
+    await recordQuestion(
+      {
+        chatId: CHAT_ID,
+        messageId: StoreId.newMessageId(),
+        partId,
+        sessionId: chatSession,
+      },
+      card,
+    );
+    const answer = {
+      replies: [{ picked: ["Go with your pick, but unlisted"] }],
+    };
+    await changeAsk(CHAT_ID, partId, ({ ask }) => ({
+      ...ask,
+      stage: {
+        closedAt: new Date(),
+        is: "closed",
+        outcome: { answer, kind: "question" },
+        woken: true,
+      },
+    }));
+    await send(["--answer"]);
+    const message = sent.events.flatMap((event) =>
+      typeof event === "object" &&
+      event !== null &&
+      "type" in event &&
+      event.type === "addMessage" &&
+      "value" in event &&
+      typeof event.value === "object" &&
+      event.value !== null &&
+      "message" in event.value
+        ? [event.value.message as SessionMessage.WithParts]
+        : [],
+    )[0];
+    expect(
+      message?.parts.find((part) => part.type === "data-fromChat"),
+    ).toMatchObject({
+      data: {
+        answer: {
+          answer,
+          card: [
+            {
+              choices: [
+                {
+                  description: "Uses the longer cut. Recommended.",
+                  label: "All 10 tracks",
+                },
+                { label: "9 tracks" },
+              ],
+              question: "Create the playlist?",
+            },
+          ],
+        },
+        kind: "message",
+      },
+    });
+  });
+
+  it("refuses --answer when no card of the chat's has an answer", async () => {
+    await expect(send(["--answer"])).rejects.toThrow(
+      /none of your cards has an answer yet/,
+    );
   });
 
   // A send leaves the card up, so the person's answer wakes the task again.

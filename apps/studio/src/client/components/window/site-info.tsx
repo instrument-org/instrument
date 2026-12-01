@@ -168,7 +168,7 @@ export function SiteInfo({
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-80 p-0 text-sm"
+          className="w-88 p-0 text-sm"
           ref={contentRef}
         >
           {page === "main" ? (
@@ -317,13 +317,16 @@ function AppBox({
   onVisit: ((href: string) => void) | undefined;
 }) {
   const showAppPage = useShowAppPage();
-  const test = useAppTest(app.name);
+  const record = app.record;
+  // The service's name over the account's on a line of its own, since the
+  // tab's "Gmail · name@example.com" leaves no room beside the buttons.
+  const name = record?.name ?? app.name;
+  const test = useAppTest(name);
   const signIn = useSiteSignIn({
     askedIn: undefined,
-    name: app.name,
+    name,
     slug: app.slug,
   });
-  const record = app.record;
   const status = record?.status ?? "connected";
   const needsSignInHere = status === "needs-sign-in" && record?.type === "web";
   const manage = (
@@ -348,19 +351,22 @@ function AppBox({
       line={
         needsSignInHere
           ? benefit === undefined
-            ? `Sign in on this page to use ${app.name} in chats.`
+            ? `Sign in on this page to use ${name} in chats.`
             : `Sign in so ${APP_NAME} can ${benefit}.`
           : undefined
       }
-      name={app.name}
+      name={name}
       site={app.site}
-      status={
+      status={[
+        record?.account,
         status === "connected" || record === undefined
           ? "Connected"
           : needsSignInHere
             ? "Signed out"
-            : waitingLine(record)
-      }
+            : waitingLine(record),
+      ]
+        .filter((part) => part !== undefined)
+        .join(" · ")}
     >
       {manage}
       {needsSignInHere && signIn.canOpen ? (

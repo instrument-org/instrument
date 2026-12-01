@@ -1,3 +1,4 @@
+import { fileUrlOf, hostPathOfFileUrl } from "@/client/lib/file-url";
 import { instrumentAddressOf } from "@/shared/instrument-screens";
 import { copiedLinkOf } from "@/shared/link-menu";
 import {
@@ -114,15 +115,11 @@ function hostPathOfHref(href: string, folder?: string): string | undefined {
   if (scheme !== "file" && !(relative && folder !== undefined)) {
     return undefined;
   }
+  if (scheme === "file") {
+    return hostPathOfFileUrl(href);
+  }
   try {
-    const url =
-      scheme === "file"
-        ? new URL(href)
-        : new URL(
-            href,
-            `file://${encodeURI((folder ?? "").replaceAll("\\", "/"))}`,
-          );
-    return decodeURIComponent(url.pathname);
+    return hostPathOfFileUrl(new URL(href, `${fileUrlOf(folder ?? "")}/`).href);
   } catch {
     return undefined;
   }

@@ -42,7 +42,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 ### E. Relative links in the Markdown editor resolve wrong on Windows and under folders named with # or ?
 
-- Status: open
+- Status: fixed
 - Severity: S2
 - Where: [open-target.ts:107](/apps/studio/src/client/lib/open-target.ts#L107)
 - What: `hostPathOfHref` builds its base as `file://` plus `encodeURI` of the folder and reads `url.pathname`. On Windows, `C:\Users\sam\Docs\` gives `/C:/Users/sam/Docs/notes.md`, so every relative link is marked broken and ⌘-click opens nothing. On a Mac, `encodeURI` leaves `#` and `?`, so under `/Users/sam/C# notes/` the link `notes.md` resolves to `/Users/sam/notes.md`. From `e73cfcce6`; `f6c66dcb6` and `d4c7a1cf2` fixed the other readers. Confirmed by running the function under node.

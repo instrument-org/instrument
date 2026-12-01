@@ -46,3 +46,38 @@ it.each([
 it("leaves a relative link a page when there is no folder to read it against", () => {
   expect(openTargetOfHref("plan.md")).toEqual({ kind: "page", url: "plan.md" });
 });
+
+it.each([
+  [
+    "a Windows folder",
+    "notes.md",
+    "C:\\Users\\sam\\Docs\\",
+    "C:\\Users\\sam\\Docs\\notes.md",
+  ],
+  [
+    "a folder with #",
+    "notes.md",
+    "/Users/sam/C# notes/",
+    "/Users/sam/C# notes/notes.md",
+  ],
+  [
+    "a folder with ?",
+    "notes.md",
+    "/Users/sam/why?/",
+    "/Users/sam/why?/notes.md",
+  ],
+  [
+    "a file: href",
+    "file:///C:/Users/sam/a%23b.md",
+    "/notes/",
+    "C:\\Users\\sam\\a#b.md",
+  ],
+  [
+    "a share's file: href",
+    "file://server/share/a.md",
+    "/notes/",
+    "\\\\server\\share\\a.md",
+  ],
+])("reads %s", (_case, href, folder, path) => {
+  expect(openTargetOfHref(href, folder)).toEqual({ kind: "path", path });
+});

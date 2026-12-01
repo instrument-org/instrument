@@ -5,6 +5,7 @@ import {
   wholeHistory,
 } from "@/electron-main/browser-view/guest-history";
 import { createKeptHistories } from "@/electron-main/browser-view/kept-histories";
+import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
 import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
@@ -29,6 +30,7 @@ import {
 import {
   BrowserWindow,
   type BrowserWindowConstructorOptions,
+  type NavigationEntry,
   type WebContents,
   WebContentsView,
   type WindowOpenHandlerResponse,
@@ -105,6 +107,12 @@ import {
 } from "./history-recorder";
 import { getHistoryStore } from "./history-store";
 import { humanCheckOf } from "./human-check";
+import {
+  createSavedHistories,
+  historyToSave,
+  SAVED_HISTORIES_FILE,
+  type SavedHistory,
+} from "./saved-histories";
 import { noteFrameSession } from "./keyboard-without-focus";
 import { mayPageNavigateTo } from "./local-file-policy";
 import { alarms } from "@instrument-org/shared/alarms";
@@ -344,6 +352,9 @@ export interface BrowserViewManager {
   // agent's command, which hands it back. False for one a person took, or
   // that took it itself.
   returnsKeyboard: (targetId: BrowserTargetId) => boolean;
+  // Write every tab's history for the next launch at once, while the guests
+  // are still up, and nothing after: a quit's first step.
+  saveHistoriesForQuit: () => void;
   teardown: () => void;
 }
 
@@ -450,6 +461,52 @@ function createBrowserViewManager(): BrowserViewManager {
   const keptHistories = createKeptHistories<
     NonNullable<BrowserEntry["returnTo"]> & { url: string }
   >();
+  // The histories kept on this computer for the next launch: every live
+  // guest's and every one kept above, read back into those as the first tab
+  // comes back.
+  const savedHistories = createSavedHistories(() =>
+    path.join(workspaceBrowserDir(), SAVED_HISTORIES_FILE),
+  );
+  let isSavedRead = false;
+  const readSavedHistories = () => {
+    if (!isSavedRead) {
+      isSavedRead = true;
+      keptHistories.keepEarlier(savedHistories.read());
+    }
+  };
+  const historiesToSave = (): [BrowserTargetId, SavedHistory][] => {
+    readSavedHistories();
+    // A person who keeps no history keeps no tab's pages behind it either.
+    if (!keepsHistory()) {
+      return [];
+    }
+    const saved = new Map<BrowserTargetId, SavedHistory>();
+    const save = (
+      targetId: BrowserTargetId,
+      history: null | { entries: NavigationEntry[]; index: number },
+    ) => {
+      const kept = history && historyToSave(history.entries, history.index);
+      if (kept) {
+        saved.delete(targetId);
+        saved.set(targetId, kept);
+      }
+    };
+    for (const [targetId, history] of keptHistories.all()) {
+      save(targetId, history);
+    }
+    for (const entry of entries.values()) {
+      save(entry.targetId, historyOfGuest(entry.targetId) ?? entry.returnTo);
+    }
+    return [...saved];
+  };
+  // Set once a quit has saved them, so the guests closing after it save
+  // nothing over what they had.
+  let isQuitting = false;
+  const saveHistoriesLater = () => {
+    if (!isQuitting) {
+      savedHistories.writeLater(historiesToSave);
+    }
+  };
   const closeIfPlaying = createPutAwaySound({
     close: (targetId) => {
       void browser.discardTarget(targetId);
@@ -894,12 +951,14 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       history.settle(navigationSnapshot(guest));
       tellIfHidden(true);
+      saveHistoriesLater();
     });
     guest.on("did-navigate-in-page", (_event, url, isMainFrame) => {
       if (isMainFrame) {
         history.commitSameDocument({ after: navigationSnapshot(guest), url });
         history.settle(navigationSnapshot(guest));
         tellIfHidden(false);
+        saveHistoriesLater();
       }
     });
     guest.on("page-title-updated", (_event, title, explicitSet) => {
@@ -1609,6 +1668,7 @@ function createBrowserViewManager(): BrowserViewManager {
       url,
     );
     keptHistories.keep(as, history && { ...history, url });
+    saveHistoriesLater();
     if (leaving) {
       guest.navigationHistory.clear();
     }
@@ -1725,6 +1785,7 @@ function createBrowserViewManager(): BrowserViewManager {
       return waitForAttach(existing);
     }
 
+    readSavedHistories();
     const returnTo = keptHistories.take(targetId, restoreUrl);
     const returnUrl = returnTo?.entries[returnTo.index]?.url;
     if (returnUrl !== undefined) {
@@ -1871,6 +1932,7 @@ function createBrowserViewManager(): BrowserViewManager {
     closeTarget: (targetId) =>
       new Promise<void>((resolve) => {
         keptHistories.forget(targetId);
+        saveHistoriesLater();
         // Resolve only after the destruction listener fires (which happens as
         // part of the disposer chain). If the entry is already gone,
         // onTargetDestroyed fires the listener synchronously.
@@ -1893,6 +1955,7 @@ function createBrowserViewManager(): BrowserViewManager {
       const history = historyOfGuest(targetId);
       const closed = browser.closeTarget(targetId);
       keptHistories.keep(targetId, history);
+      saveHistoriesLater();
       await closed;
     },
     getTargetMeta: (targetId) => {
@@ -2316,6 +2379,17 @@ function createBrowserViewManager(): BrowserViewManager {
       }
     },
     returnsKeyboard,
+    saveHistoriesForQuit: () => {
+      if (!isSavedRead || isQuitting) {
+        return;
+      }
+      try {
+        savedHistories.writeNow(historiesToSave());
+      } catch (error) {
+        log.warn(`quit: could not save the tabs' histories: ${String(error)}`);
+      }
+      isQuitting = true;
+    },
     setHostFocus,
     teardown: () => {
       // A copy: a tab destroyed and made again under its id while the loop

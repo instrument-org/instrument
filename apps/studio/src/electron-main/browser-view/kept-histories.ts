@@ -5,16 +5,30 @@ const HISTORIES_KEPT = 200;
 
 /**
  * The histories of guests that have gone, or gone on, each for the guest that
- * comes back at `url` under its target. In memory alone, as the guests are.
+ * comes back at `url` under its target. Those of the last launch join them
+ * (`keepEarlier`) as the first tab comes back (`saved-histories.ts`).
  */
 export function createKeptHistories<History extends { url: string }>() {
   const kept = new Map<BrowserTargetId, History>();
   return {
+    /** Every history kept, the one kept longest ago first. */
+    all: (): [BrowserTargetId, History][] => [...kept],
     clear: () => {
       kept.clear();
     },
     forget: (targetId: BrowserTargetId) => {
       kept.delete(targetId);
+    },
+    /** Histories kept before any this launch kept, each under a target nothing is kept for yet. */
+    keepEarlier: (histories: readonly [BrowserTargetId, History][]) => {
+      const earlier = histories.filter(([targetId]) => !kept.has(targetId));
+      const later = [...kept];
+      kept.clear();
+      for (const [targetId, history] of [...earlier, ...later].slice(
+        -HISTORIES_KEPT,
+      )) {
+        kept.set(targetId, history);
+      }
     },
     keep: (targetId: BrowserTargetId, history: History | null) => {
       kept.delete(targetId);

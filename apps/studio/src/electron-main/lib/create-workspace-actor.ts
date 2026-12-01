@@ -470,11 +470,12 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
             );
         }),
         closeBrowserSessions: fromPromise(() => closeAllAgentBrowserSessions()),
-        finishWindows: fromPromise(() =>
-          finishBeforeLeaving(
+        finishWindows: fromPromise(() => {
+          browserViewManager.saveHistoriesForQuit();
+          return finishBeforeLeaving(
             getAppWindows().map((window) => window.webContents),
-          ),
-        ),
+          );
+        }),
         stopServices: fromPromise(async () => {
           // Agent-started servers and watchers outlive the turn that started
           // them, so quitting is what ends them. The tasks at work are

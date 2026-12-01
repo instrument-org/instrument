@@ -40,6 +40,23 @@ vi.mock("../page-editor/sessions", () => ({
   pageEditorPreloadPath: () => "/preload.js",
 }));
 vi.mock("../windows/on-screen", () => ({ isDrivenInstance: () => false }));
+// The tabs' histories kept for the next launch, in a folder of the run's own.
+vi.mock("@/electron-main/lib/get-workspace-folder", async () => {
+  const [fs, os, path] = await Promise.all([
+    import("node:fs"),
+    import("node:os"),
+    import("node:path"),
+  ]);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "manager-browser-"));
+  return { workspaceBrowserDir: () => dir };
+});
+vi.mock(
+  import("@/electron-main/stores/workspace/preferences"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    keepsHistory: () => true,
+  }),
+);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -594,6 +611,43 @@ describe("getBrowserViewManager", () => {
       // have it shown there instead.
       expect(manager.isHostOf(501, targetId)).toBe(false);
       expect(manager.isHostOf(502, targetId)).toBe(true);
+    });
+
+    it("brings a tab back on the next launch with the pages behind and ahead, and their state", async () => {
+      const launch = async (hostId: number) => {
+        vi.resetModules();
+        const { getBrowserViewManager: managerOf } = await import("./manager");
+        const host = Object.assign(new EventEmitter(), { id: hostId });
+        managerOf().bindHost(host as unknown as WebContents);
+        return { host, manager: managerOf() };
+      };
+      const before = await launch(701);
+      const targetId = browserTargetOf(StoreId.newTabId());
+      const withState = {
+        entries: [
+          { title: "blank", url: "about:blank" },
+          ...visited.entries.map((entry) => ({
+            ...entry,
+            pageState: "c3RhdGU=",
+          })),
+        ],
+        index: 2,
+      };
+      void before.manager.browser
+        .createTarget(targetId, partition, { webContentsId: 701 })
+        .catch(() => undefined);
+      attachGuest(before.host, targetId, 7010, withState);
+      before.manager.saveHistoriesForQuit();
+
+      const after = await launch(702);
+      void after.manager.browser
+        .createTarget(targetId, partition, { webContentsId: 702 }, A_AND_B[1])
+        .catch(() => undefined);
+      const { params, restore } = attachGuest(after.host, targetId, 7020);
+      expect(restore.mock.calls).toEqual([
+        [{ entries: withState.entries.slice(1), index: 1 }],
+      ]);
+      expect(params).not.toHaveProperty("src");
     });
   });
 });

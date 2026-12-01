@@ -109,7 +109,7 @@ The restart records no `installRequested`, so the next launch treats a landed up
 
 Right before the quit, the attempt also records how the app window was left (in front, minimized, or hidden, meaning no window or every window hidden) and whether it was the backstop. A launch within 5 minutes of that marker is the restart, and the window comes back the same way without taking focus (`comeBackAsLeft` in `windows/on-screen.ts`): shown inactive, minimized, or held unshown until the Dock icon is clicked. On macOS a window brought back in view comes up one level under normal windows until it is first focused, since `showInactive` alone orders it over the app the person is using. Outside macOS a hidden window comes back minimized, so it can still be found. A failed or withdrawn install forgets the marker.
 
-The tabs (each with its back and forward history), the layout and the drafts are kept state, written on quit, and come back as they are on any launch. A restart loses what lives only in the window: scroll positions, an open menu, dialog or preview, and the live state of pages in the in-app browser, such as what was typed into them. Nothing that needs a quit prompt is running when it happens.
+The tabs (each with its back and forward history), the layout and the drafts are kept state, written on quit, and come back as they are on any launch. A restart loses what lives only in the window: scroll positions, an open menu, dialog or preview, and the live state of pages in the in-app browser beyond what Chromium keeps of each page in a tab's history (where it was scrolled, what its fields had), which comes back with that history. Nothing that needs a quit prompt is running when it happens.
 
 ### Exercising it
 

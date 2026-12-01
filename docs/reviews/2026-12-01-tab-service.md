@@ -20,13 +20,14 @@ The refactor that moved every tab into the main process (`docs/plans/tab-service
 
 ### C. Main's rewrite of a window's tabs can cross the window's own write
 
-- Status: fixed (this commit)
+- Status: fixed `74fde6e15`
 - Where: [app-window.ts:1054](/apps/studio/src/electron-main/windows/app-window.ts#L1054)
 - What: `putOnClosedList` tells a window its closed list over main's last stored copy of its tabs, so a strip change on its way shows the older tabs for one round trip before `mergedClosed` corrects it. `forgetClosedSince` and `mergeAllWindows` tell a window its whole tabs with no merge, so a write crossing them is lost; both start from a menu or settings.
+- Note: the closed-list property in `tab-mirrors.test.tsx` (`320632dea`) then found the same root cause dropping a person's close, and bringing a reopened close back, when an agent's close crossed the window's write; main now tells a window only the entries it adds or takes off.
 
 ### D. The plan describes revision numbers the code does not have
 
-- Status: fixed (this commit)
+- Status: fixed `803767fc2`
 - Where: [tab-service.md](/docs/plans/tab-service.md)
 - What: "How a change travels" said each change has a revision and a window that misses one asks for the whole state. Changes carry the ask they answer over ordered IPC, every ask is answered, and nothing re-syncs, which is enough.
 

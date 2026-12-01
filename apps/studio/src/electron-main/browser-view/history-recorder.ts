@@ -26,8 +26,12 @@ import {
  * - Anything else is a new entry.
  *
  * A server's 3xx hops never commit: Chromium follows them inside one
- * navigation (`did-redirect-navigation`) and commits only where they end, so
- * they never reach history.
+ * navigation (`did-redirect-navigation`) and commits only where they end.
+ * Each hop is kept as a visit hidden as `server-redirect`, at the time of the
+ * page it led to, so the address the person typed (`gmail.com`, which
+ * answers with a redirect to `mail.google.com`) is one the address field
+ * completes to, as Chromium's redirect chains are. The first hop carries the
+ * visit's transition, `typed` among them.
  */
 
 /** What a tab's navigation list looked like at a moment. */
@@ -103,9 +107,16 @@ interface Start {
   isSignIn: boolean;
 }
 
+interface Hop {
+  url: string;
+  visitId: number;
+}
+
 interface Current {
-  /** The visits a client redirect chain has gone through, ending at this one, which share its title. */
+  /** The visits a redirect chain has gone through, server and client, ending at this one, which share its title. */
   chain: number[];
+  /** The server redirect hops that led to this visit. */
+  hops: Hop[];
   url: string;
   visitId: number;
 }
@@ -170,9 +181,30 @@ export function createTabRecorder(deps: RecorderDeps) {
     }
     const transition: HistoryTransition =
       kind === "history-step" ? "back_forward" : typed ? "typed" : "link";
+    const at = deps.now();
+    const hopUrls = [
+      ...new Set(
+        (start?.chain.slice(0, -1) ?? []).filter(
+          (hop) => hop !== url && isRecordable(hop),
+        ),
+      ),
+    ];
+    const hops = hopUrls.map(
+      (hop, index): Hop => ({
+        url: hop,
+        visitId: deps.sink.addVisit({
+          actor,
+          at,
+          ...(current ? { fromVisit: current.visitId } : {}),
+          hiddenBy: hiddenBy ?? "server-redirect",
+          transition: index === 0 ? transition : "link",
+          url: hop,
+        }),
+      }),
+    );
     const visitId = deps.sink.addVisit({
       actor,
-      at: deps.now(),
+      at,
       ...(current ? { fromVisit: current.visitId } : {}),
       ...(hiddenBy ? { hiddenBy } : {}),
       ...(replaced ? { isClientRedirect: true } : {}),
@@ -181,7 +213,12 @@ export function createTabRecorder(deps: RecorderDeps) {
       url,
     });
     current = {
-      chain: [...(replaced?.chain ?? []), visitId],
+      chain: [
+        ...(replaced?.chain ?? []),
+        ...hops.map((hop) => hop.visitId),
+        visitId,
+      ],
+      hops,
       url,
       visitId,
     };
@@ -261,12 +298,18 @@ export function createTabRecorder(deps: RecorderDeps) {
     failed(url: string) {
       if (current?.url === url) {
         deps.sink.hideVisit(current.visitId, "error");
+        for (const hop of current.hops) {
+          deps.sink.hideVisit(hop.visitId, "error");
+        }
       }
     },
 
     favicon(favicon: string) {
       if (current) {
         deps.sink.setFavicon(current.url, favicon);
+        for (const hop of current.hops) {
+          deps.sink.setFavicon(hop.url, favicon);
+        }
       }
     },
 

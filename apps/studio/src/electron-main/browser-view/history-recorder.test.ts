@@ -96,6 +96,9 @@ function tab({
     as(next: HistoryActor) {
       who = next;
     },
+    failed(url: string) {
+      recorder.failed(url);
+    },
     keep(next: boolean) {
       keeping = next;
     },
@@ -365,8 +368,61 @@ describe("history recorder", () => {
     browser.typed("http://example.test/", {
       redirects: ["https://example.test/"],
     });
-    expect(browser.store.significant(10, Date.now())).toMatchObject([
+    expect(
+      browser.store
+        .significant(10, Date.now())
+        .map(({ typedCount, url }) => ({ typedCount, url }))
+        .toSorted((a, b) => a.url.localeCompare(b.url)),
+    ).toEqual([
+      { typedCount: 1, url: "http://example.test/" },
       { typedCount: 1, url: "https://example.test/" },
     ]);
+  });
+
+  it("completes a typed address the server redirected from, titled as the page it led to, and lists only that page", () => {
+    const browser = tab();
+    browser.typed("https://gmail.com/", {
+      redirects: ["https://mail.google.com/mail/u/0/"],
+    });
+    browser.title("Inbox - Gmail");
+    browser.loaded();
+    expect(browser.recent()).toEqual([
+      {
+        title: "Inbox - Gmail",
+        url: "https://mail.google.com/mail/u/0/",
+        visits: 1,
+      },
+    ]);
+    expect(
+      browser.store
+        .significant(10, Date.now())
+        .map(({ title, typedCount, url }) => ({ title, typedCount, url }))
+        .toSorted((a, b) => a.url.localeCompare(b.url)),
+    ).toEqual([
+      { title: "Inbox - Gmail", typedCount: 1, url: "https://gmail.com/" },
+      {
+        title: "Inbox - Gmail",
+        typedCount: 1,
+        url: "https://mail.google.com/mail/u/0/",
+      },
+    ]);
+  });
+
+  it("forgets the server redirects that led to a page taken off history", () => {
+    const browser = tab();
+    browser.typed("https://gmail.com/", {
+      redirects: ["https://mail.google.com/mail/u/0/"],
+    });
+    browser.store.remove("https://mail.google.com/mail/u/0/");
+    expect(browser.store.significant(10, Date.now())).toEqual([]);
+  });
+
+  it("completes to no server redirect that led to a failed load", () => {
+    const browser = tab();
+    browser.typed("https://gmal.test/", {
+      redirects: ["https://www.gmal.test/"],
+    });
+    browser.failed("https://www.gmal.test/");
+    expect(browser.store.significant(10, Date.now())).toEqual([]);
   });
 });

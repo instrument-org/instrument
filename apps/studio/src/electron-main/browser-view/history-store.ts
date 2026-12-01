@@ -22,7 +22,8 @@ import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
  * out to be a client redirect) or removed (clearing) leaves the row saying
  * what its remaining visits say. Only the person's own visible visits count:
  * an agent's visits keep the row's title and icon fresh, which chats and the
- * inbox draw, and never put it on a history surface.
+ * inbox draw, and never put it on a history surface. The person's server
+ * redirect hops count toward the address field alone.
  */
 
 /** Who moved the tab. */
@@ -38,10 +39,14 @@ export type HistoryTransition = "back_forward" | "link" | "typed";
 /**
  * Why a visit is kept out of history, or null when it is not: `redirect` a
  * page another replaced in its tab before the person moved on (a client
- * redirect), `error` a page the server answered with an error status or that
- * failed to load, `sign-in` a page the app's own sign-in flow went through.
+ * redirect), `server-redirect` an address the server sent the tab on from
+ * before anything committed, `error` a page the server answered with an
+ * error status or that failed to load, `sign-in` a page the app's own sign-in
+ * flow went through. A `server-redirect` visit still counts toward what the
+ * address field completes to (`COMPLETES`), and goes with the visit it led
+ * to, which has the same time.
  */
-export type HiddenBy = "error" | "redirect" | "sign-in";
+export type HiddenBy = "error" | "redirect" | "server-redirect" | "sign-in";
 
 /**
  * How a file was opened: `tab` shown in one of the app's own tabs, by any way
@@ -195,13 +200,18 @@ CREATE TABLE IF NOT EXISTS frequent_hidden (
 
 /** A visit that counts toward history: the person's own, and not hidden. */
 const VISIBLE = "actor = 'user' AND hidden_by IS NULL";
+/** A visit that counts toward the address field: a visible one, or a server redirect the person's navigation went through. */
+const COMPLETES =
+  "actor = 'user' AND (hidden_by IS NULL OR hidden_by = 'server-redirect')";
+/** The person's server redirect hops that went with a visit at a time `SELECT at` names. */
+const HOPS_AT = "actor = 'user' AND hidden_by = 'server-redirect' AND at IN";
 
 /** Sets a row's counts and `hidden` from its visits; `?` is the row's id, or every row when it matches all. */
 const REFRESH = `
 UPDATE urls SET
   visit_count = (SELECT count(*) FROM visits WHERE url_id = urls.id AND ${VISIBLE}),
-  typed_count = (SELECT count(*) FROM visits WHERE url_id = urls.id AND ${VISIBLE} AND transition = 'typed'),
-  last_visit = (SELECT max(at) FROM visits WHERE url_id = urls.id AND ${VISIBLE}),
+  typed_count = (SELECT count(*) FROM visits WHERE url_id = urls.id AND ${COMPLETES} AND transition = 'typed'),
+  last_visit = (SELECT max(at) FROM visits WHERE url_id = urls.id AND ${COMPLETES}),
   hidden = NOT EXISTS (SELECT 1 FROM visits WHERE url_id = urls.id AND ${VISIBLE})
 `;
 
@@ -361,7 +371,7 @@ export function createHistoryStore(file: string) {
   const pagesWhere = (where: string, parameters: number[], limit: number) =>
     database
       .prepare(
-        `SELECT url, title, favicon, last_visit, visit_count, typed_count FROM urls WHERE hidden = 0 AND ${where} ORDER BY last_visit DESC LIMIT ?`,
+        `SELECT url, title, favicon, last_visit, visit_count, typed_count FROM urls WHERE ${where} ORDER BY last_visit DESC LIMIT ?`,
       )
       .all(...parameters, limit)
       .map(
@@ -509,6 +519,9 @@ export function createHistoryStore(file: string) {
       const visit = database.prepare(
         `DELETE FROM visits WHERE ${VISIBLE} AND at BETWEEN ? AND ? AND url_id = (SELECT id FROM urls WHERE url = ?)`,
       );
+      const hops = database.prepare(
+        `DELETE FROM visits WHERE ${HOPS_AT} (SELECT at FROM visits WHERE ${VISIBLE} AND at BETWEEN ? AND ? AND url_id = (SELECT id FROM urls WHERE url = ?))`,
+      );
       const open = database.prepare(
         "DELETE FROM file_opens WHERE at BETWEEN ? AND ? AND (via = 'external') = ? AND (? = 0 OR coalesce(app, '') = ?) AND file_id = (SELECT id FROM files WHERE path = ?)",
       );
@@ -525,6 +538,7 @@ export function createHistoryStore(file: string) {
       for (const opening of openings) {
         if (opening.kind === "page") {
           pages = true;
+          hops.run(opening.since, opening.at, opening.url);
           removed += Number(
             visit.run(opening.since, opening.at, opening.url).changes,
           );
@@ -567,8 +581,9 @@ export function createHistoryStore(file: string) {
 
     /**
      * Hides a visit after the fact: a page its tab replaced before the person
-     * moved on, or one whose load failed. A visit hidden already keeps its
-     * first reason.
+     * moved on, or one whose load failed, with the server redirects that led
+     * there. A visit hidden already keeps its first reason, unless that was
+     * being a server redirect.
      */
     hideVisit(visitId: number, hiddenBy: HiddenBy) {
       const page = urlOfVisit(visitId);
@@ -577,7 +592,7 @@ export function createHistoryStore(file: string) {
       }
       database
         .prepare(
-          "UPDATE visits SET hidden_by = ? WHERE id = ? AND hidden_by IS NULL",
+          "UPDATE visits SET hidden_by = ? WHERE id = ? AND (hidden_by IS NULL OR hidden_by = 'server-redirect')",
         )
         .run(hiddenBy, visitId);
       refresh(page.id);
@@ -781,7 +796,7 @@ export function createHistoryStore(file: string) {
 
     /** The person's visible pages, newest first. */
     recent(limit: number): HistoryPage[] {
-      return pagesWhere("1", [], limit);
+      return pagesWhere("hidden = 0", [], limit);
     },
 
     /** Takes a page off the person's history: their visits to it, and the row once nothing else visited it. */
@@ -793,6 +808,13 @@ export function createHistoryStore(file: string) {
       }
       const urlId = Number(row.id);
       const had = [...visibleAmong([url])];
+      const hops = Number(
+        database
+          .prepare(
+            `DELETE FROM visits WHERE ${HOPS_AT} (SELECT at FROM visits WHERE url_id = ? AND ${VISIBLE})`,
+          )
+          .run(urlId).changes,
+      );
       database
         .prepare("DELETE FROM visits WHERE url_id = ? AND actor = 'user'")
         .run(urlId);
@@ -802,7 +824,13 @@ export function createHistoryStore(file: string) {
         )
         .run(urlId, urlId);
       refresh(urlId);
-      pagesChanged([url]);
+      if (hops > 0) {
+        database.exec(
+          "DELETE FROM urls WHERE id NOT IN (SELECT DISTINCT url_id FROM visits)",
+        );
+        database.exec(REFRESH);
+      }
+      pagesChanged(hops > 0 ? undefined : [url]);
       tellRemoved(had);
     },
 
@@ -872,11 +900,12 @@ export function createHistoryStore(file: string) {
 
     /**
      * The pages the address field completes to, Chromium's "significant"
-     * rule: visible, and typed at least once, visited often, or visited lately.
+     * rule: typed at least once, counting an address the server redirected
+     * from, or visible and visited often or lately.
      */
     significant(limit: number, now: number): HistoryPage[] {
       return pagesWhere(
-        "(typed_count >= 1 OR visit_count >= ? OR last_visit >= ?)",
+        "(typed_count >= 1 OR (hidden = 0 AND (visit_count >= ? OR last_visit >= ?)))",
         [SIGNIFICANT_VISITS, now - SIGNIFICANT_RECENCY_MS],
         limit,
       );

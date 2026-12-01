@@ -14,6 +14,7 @@ export const SURFACE_COMMANDS = [
   "findInPage",
   "printPage",
   "reloadPage",
+  "savePage",
   "zoom",
 ] as const;
 
@@ -34,4 +35,5 @@ export const MENU_ITEM_NEEDS: Partial<
   findPrevious: "findAgain",
   printPage: "printPage",
   reloadPage: "reloadPage",
+  savePage: "savePage",
 };

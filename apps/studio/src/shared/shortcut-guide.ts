@@ -75,6 +75,7 @@ const WINDOW_GROUPS: Record<
   quit: "General",
   reloadPage: "Pages",
   reopenTab: "Tabs",
+  savePage: "Pages",
   search: "General",
   searchChats: "General",
   showActivity: "General",

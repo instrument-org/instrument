@@ -85,6 +85,7 @@ const CHORD_SYMBOLS: Record<WindowShortcutId, string> = {
   printPage: "printer",
   reloadPage: "arrow.clockwise",
   reopenTab: "arrow.uturn.backward",
+  savePage: "square.and.arrow.down",
   search: "magnifyingglass",
   searchChats: "text.magnifyingglass",
   showActivity: "clock.arrow.circlepath",
@@ -143,6 +144,12 @@ const FILE_CHORDS: WindowChord[] = [
   // The page the person is looking at; nothing when none is.
   chord("printPage"),
 ];
+
+/**
+ * Save Page As… in the menu alone, left out of `WINDOW_CHORDS` as Info is,
+ * so ⌘S in a text editor stays the editor's.
+ */
+const SAVE_PAGE_CHORDS: WindowChord[] = [chord("savePage")];
 
 /**
  * Info in the menu alone, left out of `WINDOW_CHORDS`: the menu is offered only
@@ -421,7 +428,27 @@ export function createAppWindowMenu(
     submenu: [
       ...menuItems(FILE_CHORDS.slice(0, 1), windows),
       { type: "separator" },
-      ...menuItems(FILE_CHORDS.slice(1), windows),
+      // Save Page As… and Share between Search Chats and Print…, where
+      // Chrome and Safari have them.
+      ...menuItems(FILE_CHORDS.slice(1, -1), windows),
+      ...menuItems(SAVE_PAGE_CHORDS, windows),
+      // The system's share menu, which only a Mac has.
+      ...(IS_MAC
+        ? [
+            {
+              click: () => {
+                const window = BrowserWindow.getFocusedWindow();
+                if (window) {
+                  commandWindow(window, "sharePage");
+                }
+              },
+              label: "Share…",
+              ...(windows.isAnswered("savePage") ? {} : { enabled: false }),
+              ...menuSymbol("square.and.arrow.up"),
+            },
+          ]
+        : []),
+      ...menuItems(FILE_CHORDS.slice(-1), windows),
       ...menuItems(FILE_ALIAS_CHORDS, windows),
       ...menuItems(FILE_INFO_CHORDS, windows),
       { type: "separator" },

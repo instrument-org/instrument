@@ -417,6 +417,14 @@ export function useWindowCommands(
           }
           break;
         }
+        case "savePage": {
+          commandTarget("savePage")?.savePage?.();
+          break;
+        }
+        case "sharePage": {
+          commandTarget("savePage")?.sharePage?.();
+          break;
+        }
         case "reopenTab": {
           latest.current.reopenTab();
           break;

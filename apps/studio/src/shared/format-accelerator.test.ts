@@ -130,6 +130,7 @@ describe("formatAcceleratorFor", () => {
         "previousTab: ⌃ ⇧ Tab  /  Ctrl Shift Tab  /  Ctrl Shift Tab",
         "openShortcutGuide: ⌘ /  /  Ctrl /  /  Ctrl /",
         "printPage: ⌘ P  /  Ctrl P  /  Ctrl P",
+        "savePage: ⌘ S  /  Ctrl S  /  Ctrl S",
         "reloadPage: ⌘ R  /  Ctrl R  /  Ctrl R",
         "reopenTab: ⇧ ⌘ T  /  Ctrl Shift T  /  Ctrl Shift T",
         "search: ⌘ L  /  Ctrl L  /  Ctrl L",

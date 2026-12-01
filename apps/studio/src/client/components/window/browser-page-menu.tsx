@@ -102,7 +102,7 @@ export function BrowserPageMenu({
       />
     ),
   });
-  const shortcut = (name: "findInPage" | "printPage") => (
+  const shortcut = (name: "findInPage" | "printPage" | "savePage") => (
     <DropdownMenuShortcut>
       {formatAcceleratorText(WINDOW_SHORTCUTS[name].accelerator)}
     </DropdownMenuShortcut>
@@ -175,6 +175,7 @@ export function BrowserPageMenu({
         <DropdownMenuItem disabled={!page} onSelect={page?.save}>
           <ArrowLineDownIcon className="size-4" />
           Save Page As…
+          {shortcut("savePage")}
         </DropdownMenuItem>
         <DropdownMenuItem disabled={!page} onSelect={page?.copyUrl}>
           <CopyIcon className="size-4" />

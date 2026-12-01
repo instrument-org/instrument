@@ -9,6 +9,8 @@ import {
 } from "@/client/lib/keyboard-place";
 import { BROWSER_ZOOM_MAX, BROWSER_ZOOM_MIN } from "@/shared/browser";
 import { steppedZoom } from "@/shared/zoom";
+import { rpcClient } from "@/client/rpc/client";
+import { toast } from "@/client/lib/toast";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 
 /**
@@ -112,9 +114,9 @@ function runPageChordOn(target: BrowserTargetId, chord: PageChord): boolean {
 }
 
 /**
- * Makes a page drawn into `element` answer print, reload and zoom for its
- * side (`commandTarget`), and Edit Page where `editPage` is given, until the
- * returned function is called.
+ * Makes a page drawn into `element` answer print, reload, save, share and
+ * zoom for its side (`commandTarget`), and Edit Page where `editPage` is
+ * given, until the returned function is called.
  */
 export function answerForPage(
   element: () => Element | null,
@@ -129,6 +131,24 @@ export function answerForPage(
       },
       reloadPage: () => {
         runPageChordOn(target, "reloadPage");
+      },
+      savePage: () => {
+        const guest = getGuest(target);
+        if (guest) {
+          rpcClient.browser.page.saveAs
+            .call({ webContentsId: guest.webContentsId })
+            .catch((error: unknown) => {
+              toast.error("Couldn’t save the page", { cause: error });
+            });
+        }
+      },
+      sharePage: () => {
+        const url = getGuest(target)?.url();
+        if (url) {
+          rpcClient.browser.page.share.call({ url }).catch((error: unknown) => {
+            toast.error("Couldn’t share that", { cause: error });
+          });
+        }
       },
       zoom: (chord) => {
         runPageChordOn(target, chord);

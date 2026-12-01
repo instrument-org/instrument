@@ -105,6 +105,9 @@ export const WINDOW_SHORTCUTS = {
     label: "Keyboard Shortcuts",
   },
   printPage: { accelerator: "CmdOrCtrl+P", label: "Print…" },
+  // A browser's own key for it, in the menu alone, so a text editor's ⌘S
+  // is the editor's (`SAVE_PAGE_CHORDS`).
+  savePage: { accelerator: "CmdOrCtrl+S", label: "Save Page As…" },
   reloadPage: { accelerator: "CmdOrCtrl+R", label: "Reload Page" },
   reopenTab: { accelerator: "Shift+CmdOrCtrl+T", label: "Reopen Closed Tab" },
   search: { accelerator: "CmdOrCtrl+L", label: "Open Location…" },

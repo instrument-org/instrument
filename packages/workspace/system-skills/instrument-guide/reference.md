@@ -125,7 +125,7 @@ Link one as `[Label](instrument://screen/<name>)`. A row listed under one is lin
 On a Mac these are the menu bar’s menus, the first named for Instrument; on Windows and Linux the same menus open from the Menu button in the window’s bar, with Settings and Quit at the end of File and updates and About at the end of Help.
 
 - **Instrument**: Check for Updates…, Settings…
-- **File**: New Tab Group, Command Menu, Open Location…, Find, Find Next, Find Previous, Search Chats, Print…, Info, New Window, New Tab, Close Tab, Close Tab Group, Reopen Closed Tab, Reopen Closed Window, Close Window
+- **File**: New Tab Group, Command Menu, Open Location…, Find, Find Next, Find Previous, Search Chats, Save Page As…, Share…, Print…, Info, New Window, New Tab, Close Tab, Close Tab Group, Reopen Closed Tab, Reopen Closed Window, Close Window
 - **View**: Toggle Sidebar, Toggle Side Panel, Show Bookmarks Bar, Edit Page, Reload Page, Next Tab Group, Previous Tab Group, Actual Size, Zoom In, Zoom Out
 - **History**: Back, Forward, Show History, Clear Browsing Data…
 - **Bookmarks**: Bookmark Manager, Bookmark This Tab…, Bookmark All Tabs…
@@ -197,6 +197,7 @@ Each is written as on a Mac, then as on Windows and Linux.
 - Forward: ⌘] / Alt+→
 - Print…: ⌘P / Ctrl+P
 - Reload Page: ⌘R / Ctrl+R
+- Save Page As…: ⌘S / Ctrl+S
 
 ### View
 

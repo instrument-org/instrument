@@ -239,6 +239,8 @@ export type WindowCommand =
   | "printPage"
   | "reloadPage"
   | "reopenTab"
+  | "savePage"
+  | "sharePage"
   | "takeCapture"
   | "toggleDeveloperStrip"
   | "search"

@@ -18,7 +18,7 @@ export function RowText({
     <span className="flex min-w-0 flex-1 items-center gap-2">
       <span className="min-w-0 truncate">{name}</span>
       {where ? (
-        <span className="max-w-[40%] shrink-0 truncate text-xs text-muted-foreground">
+        <span className="max-w-[40%] shrink-0 truncate text-muted-foreground">
           {where}
         </span>
       ) : null}

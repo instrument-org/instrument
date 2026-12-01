@@ -29,6 +29,8 @@ import {
 } from "./viewer-toolbar";
 
 const THUMBNAIL_WIDTH = 104;
+// The library clamps its zoom to 10–200%, so the toolbar stops where it does.
+const MAX_DOCX_ZOOM = 2;
 // How long `revealPage` waits for the viewer to mount the page it jumped to.
 const REVEAL_CORRECTION_FRAMES = 10;
 
@@ -191,6 +193,7 @@ export function DocxViewer({
             />
             <ViewerZoomControl
               isFit={isFit}
+              max={MAX_DOCX_ZOOM}
               onFit={fit}
               onZoomChange={selectZoom}
               zoom={zoom}
@@ -247,7 +250,9 @@ export function DocxViewer({
               // this element sets on itself. Naming them keeps the virtual page
               // offsets in step with the toolbar instead of a frame behind.
               pageVirtualization={{ scrollElement, zoomScale: zoom }}
-              style={{ zoom }}
+              // The library sets CSS `zoom` on its root from this prop, in
+              // percent, over any `zoom` passed in `style`.
+              zoom={zoom * 100}
             />
             {/* Portalled onto the mounted pages. The library styles each one as
                 an outlined box tinted by appending a hex alpha to `color`, so

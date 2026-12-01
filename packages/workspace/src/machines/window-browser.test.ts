@@ -550,6 +550,61 @@ describe("memory pressure", () => {
     actor.stop();
   });
 
+  it("puts pages and screens away from one list, the one seen longest ago first", async () => {
+    vi.spyOn(console, "info").mockImplementation(noop);
+    let level: MemoryLevel = "normal";
+    const { browser, closed } = makeBrowser();
+    browser.memoryLevel = () => Promise.resolve(level);
+    // Screens the windows keep out of sight, each since a time on the clock.
+    const screens = new Map<string, { playing: boolean; since: number }>();
+    const putAway: string[] = [];
+    const actor = createActor(windowBrowserLogic, {
+      input: {
+        browser,
+        isDrivenByWorkingAgent: () => Promise.resolve(false),
+        now: () => clock,
+        screens: {
+          outOfSight: () =>
+            [...screens].map(([id, { playing, since }]) => ({
+              facts: { hiddenForMs: clock - since, playing },
+              id,
+            })),
+          putAway: (id) => {
+            putAway.push(id);
+            screens.delete(id);
+          },
+        },
+      },
+    }).start();
+    const hidden = (page: BrowserTargetId) => {
+      actor.send({ type: "acquireVisible", value: { targetId: page } });
+      actor.send({ type: "registerTarget", value: { targetId: page } });
+      actor.send({ type: "releaseVisible", value: { targetId: page } });
+    };
+
+    screens.set("playing screen", { playing: true, since: clock });
+    screens.set("old screen", { playing: false, since: clock });
+    await pass(ms("5 minutes"));
+    const page = tab();
+    hidden(page);
+    await pass(ms("5 minutes"));
+    screens.set("new screen", { playing: false, since: clock });
+    await pass(ms("10 minutes"));
+
+    // The next reading, within the minute, is the first critical one.
+    level = "critical";
+    await pass(DISCARD_CHECK_MS);
+    expect([putAway, closed]).toEqual([["old screen"], []]);
+    await pass(MEMORY_RECHECK_MS);
+    expect([putAway, closed]).toEqual([["old screen"], [page]]);
+    await pass(MEMORY_RECHECK_MS);
+    expect([putAway, closed]).toEqual([["old screen", "new screen"], [page]]);
+    // A screen playing stays, however long ago it was seen.
+    await pass(MEMORY_RECHECK_MS * 3);
+    expect(putAway).toEqual(["old screen", "new screen"]);
+    actor.stop();
+  });
+
   it("keeps the last level through a reading that fails", async () => {
     vi.spyOn(console, "info").mockImplementation(noop);
     vi.spyOn(console, "warn").mockImplementation(noop);

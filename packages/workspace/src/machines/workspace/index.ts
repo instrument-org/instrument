@@ -334,6 +334,9 @@ export const workspaceMachine = setup({
         input: {
           browser: workspaceConfig.browser,
           isDrivenByWorkingAgent,
+          ...(workspaceConfig.keptScreens === undefined
+            ? {}
+            : { screens: workspaceConfig.keptScreens }),
         },
       }),
       chatsBeingTrashed: [],

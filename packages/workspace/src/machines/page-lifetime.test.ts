@@ -7,10 +7,12 @@ import {
   type MemoryLevel,
   nextLookInMs,
   nextPageState,
+  type OutOfSight,
   type PageEvent,
   type PageFacts,
   type PageState,
-  pagesToClose,
+  type ScreenFacts,
+  toPutAwayForMemory,
   SEEN_TAB_DISCARD_MS,
   MEMORY_PROTECTION_MS,
   SLEEP_AFTER_MS,
@@ -102,13 +104,22 @@ describe("nextPageState", () => {
   });
 });
 
-describe("pagesToClose", () => {
-  const page = (name: string, state: PageState, facts: Partial<PageFacts>) => ({
+describe("toPutAwayForMemory", () => {
+  const page = (
+    name: string,
+    state: PageState,
+    facts: Partial<PageFacts>,
+  ): OutOfSight & { name: string } => ({
     facts: { ...quiet, ...facts },
+    kind: "page",
     name,
     state,
   });
-  const pages = [
+  const screen = (
+    name: string,
+    facts: ScreenFacts,
+  ): OutOfSight & { name: string } => ({ facts, kind: "screen", name });
+  const items = [
     page("asleep 2 min", "asleep", { hiddenForMs: ms("2 minutes") }),
     page("awake 20 min", "hidden", { hiddenForMs: ms("20 minutes") }),
     page("asleep 10 min", "asleep", { hiddenForMs: ms("10 minutes") }),
@@ -117,18 +128,35 @@ describe("pagesToClose", () => {
       hiddenForMs: ms("30 minutes"),
     }),
     page("drawn", "drawn", {}),
+    screen("screen 15 min", { hiddenForMs: ms("15 minutes"), playing: false }),
+    screen("screen 40 min", { hiddenForMs: ms("40 minutes"), playing: false }),
+    screen("screen 50 min, playing", {
+      hiddenForMs: ms("50 minutes"),
+      playing: true,
+    }),
+    screen("screen 9 min", {
+      hiddenForMs: MEMORY_PROTECTION_MS - 1,
+      playing: false,
+    }),
   ];
 
   it.each<{ level: MemoryLevel; order: string[]; rule: string }>([
-    { level: "normal", order: [], rule: "normal memory closes nothing" },
-    { level: "low", order: [], rule: "low memory closes nothing" },
+    { level: "normal", order: [], rule: "normal memory puts nothing away" },
+    { level: "low", order: [], rule: "low memory puts nothing away" },
     {
       level: "critical",
-      order: ["awake 20 min", "asleep 10 min"],
-      rule: "critical memory closes pages out of sight 10 min or more, awake or asleep, the one hidden longest first",
+      order: [
+        "screen 40 min",
+        "awake 20 min",
+        "screen 15 min",
+        "asleep 10 min",
+      ],
+      rule: "critical memory puts away pages and screens out of sight 10 min or more, one list, the one seen longest ago first, sparing the protected and the playing",
     },
   ])("$rule", ({ level, order }) => {
-    expect(pagesToClose(pages, level).map(({ name }) => name)).toEqual(order);
+    expect(toPutAwayForMemory(items, level).map(({ name }) => name)).toEqual(
+      order,
+    );
   });
 });
 

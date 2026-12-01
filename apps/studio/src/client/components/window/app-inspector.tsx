@@ -405,7 +405,7 @@ function PaneHeader({
           onClick={onBack}
           type="button"
         >
-          <CaretLeftIcon className="size-3.5" weight="bold" />
+          <CaretLeftIcon className="size-3.5" />
         </button>
       ) : null}
       <div className="min-w-0 flex-1">

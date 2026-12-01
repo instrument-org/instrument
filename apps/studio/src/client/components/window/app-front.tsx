@@ -418,14 +418,16 @@ export function AppFront({
               ) : (
                 <>
                   <button
-                    className="inline-flex items-center gap-1 self-start text-[13px] text-muted-foreground hover:text-foreground"
+                    className="inline-flex items-center gap-2.5 self-start text-[13px] text-muted-foreground hover:text-foreground"
                     onClick={() => {
                       setInspectingAction(undefined);
                       setReading(undefined);
                     }}
                     type="button"
                   >
-                    <CaretLeftIcon className="size-3" />
+                    <span className="grid size-4 place-items-center">
+                      <CaretLeftIcon className="size-3.5" />
+                    </span>
                     Back
                   </button>
                   <AppInspector

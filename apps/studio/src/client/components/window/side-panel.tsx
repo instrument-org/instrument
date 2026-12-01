@@ -608,7 +608,7 @@ function PanelHead({
         {onBack && (
           <TabRowControl
             disabled={false}
-            icon={<CaretLeftIcon className="size-4" />}
+            icon={<CaretLeftIcon className="size-3.5" />}
             label="Back"
             onClick={onBack}
           />

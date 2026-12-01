@@ -163,13 +163,15 @@ export function MemorySection() {
     return (
       <div className="space-y-6">
         <button
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-2.5 text-sm text-muted-foreground hover:text-foreground"
           onClick={() => {
             setIsImporting(false);
           }}
           type="button"
         >
-          <CaretLeftIcon className="size-4" />
+          <span className="grid size-4 place-items-center">
+            <CaretLeftIcon className="size-3.5" />
+          </span>
           Memory
         </button>
         <ImportPage />

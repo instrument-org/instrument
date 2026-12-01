@@ -137,11 +137,13 @@ export function SetupFooter({
       <div className="flex min-w-50">
         {back && onBack && (
           <Button
-            className="h-9 px-5 text-muted-foreground"
+            className="h-9 gap-2.5 px-5 text-muted-foreground"
             onClick={onBack}
             variant="ghost"
           >
-            <CaretLeftIcon />
+            <span className="grid size-4 place-items-center">
+              <CaretLeftIcon className="size-3.5" />
+            </span>
             Back
           </Button>
         )}

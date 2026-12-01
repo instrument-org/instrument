@@ -152,13 +152,16 @@ export function ActivityDetails({
           </>
         ) : (
           <Button
+            className="gap-2.5 px-2.5"
             onClick={() => {
               setRequest(null);
             }}
             size="sm"
             variant="ghost"
           >
-            <CaretLeftIcon />
+            <span className="grid size-4 place-items-center">
+              <CaretLeftIcon className="size-3.5" />
+            </span>
             Back
           </Button>
         )}

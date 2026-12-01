@@ -8,7 +8,9 @@ import {
   SITE_SIGN_IN_WORDS,
 } from "@instrument-org/workspace/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
+import { BAR_MOTION } from "@/client/lib/motion";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type WindowTab } from "@/client/atoms/window";
 import { useContext, useEffect, useEffectEvent } from "react";
 
@@ -214,7 +216,8 @@ export function useSiteSignInsEnd() {
  * Done, then a word that the app connected. Only over the tab the sign-in
  * opened, and only while it waits, so the same site in any other tab, or
  * after the sign-in was skipped, has none. Done answers here and opens
- * nothing.
+ * nothing. It grows in and folds away with the bookmarks bar's motion
+ * (`BAR_MOTION`), the page under it moving with it.
  */
 export function SiteSignInBar({ tabId }: { tabId: string }) {
   const [slug, started] =
@@ -226,6 +229,7 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
     rpcClient.apps.startWebSignIn.mutationOptions(),
   );
   const isWaiting = app !== undefined && app.status !== "connected";
+  const isReduced = useReducedMotion() === true;
   // The tab's mark outlives a relaunch and main's cookies read as the
   // sign-in started do not, so a sign-in shown here has main read them now
   // if it has none, and Done finds the cookies set from then on.
@@ -234,11 +238,9 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
       start({ loadsSignIn: false, slug, tab: tabId });
     }
   }, [isWaiting, slug, start, tabId]);
-  if (slug === undefined || app === undefined) {
-    return null;
-  }
-  if (app.status === "connected") {
-    return (
+  const bar =
+    slug === undefined || app === undefined ? null : app.status ===
+      "connected" ? (
       <div
         className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-brand-50 px-3 text-sm dark:bg-brand-500/15"
         role="status"
@@ -249,33 +251,48 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
         />
         <span className="min-w-0 flex-1 truncate">{name} is connected.</span>
       </div>
+    ) : (
+      <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-brand-50 px-3 text-sm dark:bg-brand-500/15">
+        <InstrumentGlyph
+          className="shrink-0 text-brand-600 dark:text-brand-400"
+          size={18}
+        />
+        <span className="min-w-0 flex-1 truncate">
+          When you’re signed in to {name}, press {SITE_SIGN_IN_WORDS.done}.
+        </span>
+        <Button
+          className="min-w-18"
+          disabled={mark.isPending}
+          onClick={() => {
+            mark.mutate({
+              ...(started?.chatId === undefined
+                ? {}
+                : { chatId: started.chatId }),
+              slug,
+            });
+          }}
+          size="sm"
+          variant="brand"
+        >
+          {SITE_SIGN_IN_WORDS.done}
+        </Button>
+      </div>
     );
-  }
+  // The bar as last drawn stays through the fold, since the sign-in has
+  // already let go of the tab by the time it goes.
   return (
-    <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-brand-50 px-3 text-sm dark:bg-brand-500/15">
-      <InstrumentGlyph
-        className="shrink-0 text-brand-600 dark:text-brand-400"
-        size={18}
-      />
-      <span className="min-w-0 flex-1 truncate">
-        When you’re signed in to {name}, press {SITE_SIGN_IN_WORDS.done}.
-      </span>
-      <Button
-        className="min-w-18"
-        disabled={mark.isPending}
-        onClick={() => {
-          mark.mutate({
-            ...(started?.chatId === undefined
-              ? {}
-              : { chatId: started.chatId }),
-            slug,
-          });
-        }}
-        size="sm"
-        variant="brand"
-      >
-        {SITE_SIGN_IN_WORDS.done}
-      </Button>
-    </div>
+    <AnimatePresence initial={false}>
+      {bar !== null && (
+        <motion.div
+          animate={{ height: "auto", opacity: 1 }}
+          className="shrink-0 overflow-hidden"
+          exit={{ height: 0, opacity: 0 }}
+          initial={{ height: 0, opacity: 0 }}
+          transition={isReduced ? { duration: 0 } : BAR_MOTION}
+        >
+          {bar}
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

@@ -158,7 +158,10 @@ describe("the bar over a sign-in page", () => {
       vi.advanceTimersByTime(4000);
     });
     expect(marked(store)).toEqual([]);
-    expect(screen.getByTestId("opened").textContent).toBe("");
+    // Gone once it has folded away.
+    await waitFor(() => {
+      expect(screen.getByTestId("opened").textContent).toBe("");
+    });
     // The tab stays, an ordinary one.
     expect(store.get(windowTabsAtom).tabs).toHaveLength(2);
     vi.useRealTimers();

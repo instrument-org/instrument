@@ -45,6 +45,7 @@ import {
 import { ConnectControls } from "@/client/components/window/connect-controls";
 import { useWindow } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
+import { isChatTab, isNewChatTab } from "@/client/components/window/tab-model";
 import {
   useTabsAtom,
   useWindowTabs,
@@ -99,11 +100,15 @@ export function AppFront({
   // A line asked here opens its draft beside the app's page in its group.
   const groupTab = useGroupTab();
   const groupTabId = groupTab?.id;
-  // The box stands on a page alone in its tab: beside a chat, that chat's
-  // own box is the place to ask, and a line goes to a draft beside it.
+  // Beside a chat or a new chat, that chat's own box is the place to ask,
+  // and a line goes to a draft beside it; beside anything else the page has
+  // its own box.
   const windowTabs = useWindowTabs();
+  const beside =
+    groupTabId === undefined ? undefined : windowTabs.besideOf(groupTabId);
   const boxTabId =
-    groupTabId !== undefined && windowTabs.besideOf(groupTabId) === undefined
+    groupTabId !== undefined &&
+    (beside === undefined || !(isChatTab(beside) || isNewChatTab(beside)))
       ? groupTabId
       : undefined;
   const groupProject =

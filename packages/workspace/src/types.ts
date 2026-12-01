@@ -20,7 +20,7 @@ import { type StoredAppKey } from "./lib/apps/origin-bound";
 import { type FinderEntry } from "./lib/chat/finder-entries";
 import { type SentFromDraft } from "./lib/drafts/send-from-folder";
 import { type DeviceId } from "./lib/records/device-id";
-import { type MemoryLevel, type ScreenFacts } from "./machines/page-lifetime";
+import { type MemoryLevel } from "./machines/page-lifetime";
 import { type BrowserSite } from "./schemas/browser-site";
 import { type ChatId } from "./schemas/chat-id";
 import { type AbsolutePath, type WorkspaceDir } from "./schemas/paths";
@@ -283,14 +283,6 @@ export interface WindowCamera {
   >;
 }
 
-/** The screens a host's windows keep drawn out of sight, one entry per tab. */
-export interface KeptScreensConfig {
-  /** Every screen kept out of sight in any window, and what is true of it now. */
-  outOfSight: () => readonly { facts: ScreenFacts; id: string }[];
-  /** Lets go of the screen in every window keeping it; shown again, it is drawn afresh from its address. */
-  putAway: (id: string) => void;
-}
-
 export interface WorkspaceConfig {
   apps: WorkspaceAppsConfig;
   appVersion: string;
@@ -303,12 +295,6 @@ export interface WorkspaceConfig {
    * what the machine's state holds and the hardware it runs on.
    */
   deviceId: DeviceId;
-  /**
-   * The screens the host's windows keep drawn out of sight, which critical
-   * memory puts away in one list with the pages (`toPutAwayForMemory`).
-   * Unset where there are no windows, and only pages go then.
-   */
-  keptScreens?: KeptScreensConfig;
   /**
    * The window that answers what a chat asks of its tabs, and mounts the pages
    * it makes, where a host has several: exactly one must, or a tab an agent

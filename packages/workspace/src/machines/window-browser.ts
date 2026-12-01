@@ -6,11 +6,7 @@ import {
   lastBrowserAgentActivity,
   onBrowserAgentActivity,
 } from "../lib/browser-agent-activity";
-import {
-  type BrowserConfig,
-  type BrowserTargetId,
-  type KeptScreensConfig,
-} from "../types";
+import { type BrowserConfig, type BrowserTargetId } from "../types";
 import {
   AGENT_PROTECTION_MS,
   type MemoryLevel,
@@ -19,7 +15,7 @@ import {
   type PageEvent,
   type PageFacts,
   type PageState,
-  toPutAwayForMemory,
+  pagesToClose,
   SEEN_TAB_DISCARD_MS,
   SLEEP_AFTER_MS,
   UNSEEN_TAB_DISCARD_MS,
@@ -79,8 +75,6 @@ export interface WindowBrowserInput {
   isDrivenByWorkingAgent: (targetId: BrowserTargetId) => Promise<boolean>;
   /** A clock that stops while the computer sleeps, so a night asleep is not hours out of sight. */
   now?: () => number;
-  /** The screens the windows keep out of sight, which critical memory weighs with the pages. */
-  screens?: KeptScreensConfig;
 }
 
 interface Guest {
@@ -109,8 +103,7 @@ interface Guest {
  * every few seconds while something no event announces keeps it as it is.
  * Where main can read the system's memory level (`BrowserConfig.memoryLevel`),
  * it is read each minute, and every few seconds while it is not normal, and
- * each critical reading puts away the first page or screen
- * `toPutAwayForMemory` names, from one list of both by last seen.
+ * each critical reading closes the first page `pagesToClose` names.
  *
  * Opening and closing tabs is not this actor's: a guest is made when a tab
  * is opened or shown and destroyed when its tab closes, and this only follows
@@ -303,38 +296,18 @@ export const windowBrowserLogic = fromCallback<
   let memoryTimer: ReturnType<typeof setTimeout> | undefined;
   let readFailed = false;
 
-  /** Puts away the first page or screen the memory level names, if any. */
+  /** Closes the first page the memory level names, if any. */
   const closeForMemory = async (level: MemoryLevel) => {
     const pages = await Promise.all(
       [...guests].map(([targetId, guest]) => pageOf(targetId, guest)),
     );
-    const screens = (input.screens?.outOfSight() ?? []).map(
-      ({ facts, id }) => ({ facts, id, kind: "screen" as const }),
-    );
-    const [first] = toPutAwayForMemory(
-      [
-        ...sift(pages).map((page) => ({ ...page, kind: "page" as const })),
-        ...screens,
-      ],
-      level,
-    );
-    if (!first || stopped) {
-      return;
-    }
-    const hiddenFor = `${Math.round(first.facts.hiddenForMs / 1000)}s`;
-    if (first.kind === "screen") {
-      console.info(
-        `screen put away for memory tab=${first.id} level=${level} hiddenFor=${hiddenFor}`,
-      );
-      input.screens?.putAway(first.id);
-      return;
-    }
+    const [first] = pagesToClose(sift(pages), level);
     // Drawn again, or gone, while the other pages were looked at.
-    if (!isCurrent(first.targetId, first.guest, first.hiddenSince)) {
+    if (!first || !isCurrent(first.targetId, first.guest, first.hiddenSince)) {
       return;
     }
     console.info(
-      `page closed for memory targetId=${first.targetId} level=${level} state=${first.state} hiddenFor=${hiddenFor}`,
+      `page closed for memory targetId=${first.targetId} level=${level} state=${first.state} hiddenFor=${Math.round(first.facts.hiddenForMs / 1000)}s`,
     );
     enter(first.targetId, first.guest, first.state, "closed");
   };

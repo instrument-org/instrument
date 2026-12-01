@@ -339,7 +339,6 @@ export {
 } from "./schemas/web-search";
 export {
   type BrowserConfig,
-  type KeptScreensConfig,
   type HumanCheckReason,
   type WindowCamera,
   type WindowMask,

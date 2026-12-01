@@ -10,10 +10,7 @@ import { matchScreen } from "./window-href";
  * edited where it was, a film still at its place and still playing.
  *
  * A screen is kept on the side of the group it was up on, so its group's
- * sides stay drawn with it, invisible. A kept screen never sleeps; past the
- * count here it goes, and critical memory puts it away in one list with the
- * pages, by when each was last seen (`useKeptScreensInMain`). A page needs
- * none of this: its guest
+ * sides stay drawn with it, invisible. A page needs none of this: its guest
  * is the browser pool's, which keeps it by its own clocks.
  */
 

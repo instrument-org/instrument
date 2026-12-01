@@ -150,52 +150,16 @@ export function nextPageState(state: PageState, event: PageEvent): PageState {
 }
 
 /**
- * What is true of a screen a window keeps drawn out of sight. A screen never
- * sleeps: it stays loaded until the window's count of kept screens lets it
- * go or critical memory puts it away.
+ * The pages a memory level closes, in the order they go: the one off screen
+ * longest first.
  */
-export interface ScreenFacts {
-  /** How long it has been out of sight. */
-  hiddenForMs: number;
-  /** A film or sound of its plays, not muted. */
-  playing: boolean;
-}
-
-/** A page or a screen out of sight, as critical memory weighs it. */
-export type OutOfSight =
-  | { facts: PageFacts; kind: "page"; state: PageState }
-  | { facts: ScreenFacts; kind: "screen" };
-
-/**
- * Whether critical memory may put a screen away: as a page, only once out of
- * sight `MEMORY_PROTECTION_MS`, and never while it plays.
- */
-function mayScreenGo(facts: ScreenFacts, level: MemoryLevel): boolean {
-  return (
-    level === "critical" &&
-    !facts.playing &&
-    facts.hiddenForMs >= MEMORY_PROTECTION_MS
-  );
-}
-
-/**
- * The pages and screens a memory level puts away, in the order they go: one
- * list by last seen, the one out of sight longest first, as Chromium's
- * urgent discarding orders its candidates.
- */
-export function toPutAwayForMemory<Item extends OutOfSight>(
-  items: readonly Item[],
-  level: MemoryLevel,
-): Item[] {
-  return items
-    .filter((item) =>
-      item.kind === "page"
-        ? nextPageState(item.state, {
-            facts: item.facts,
-            level,
-            type: "memory",
-          }) === "closed"
-        : mayScreenGo(item.facts, level),
+export function pagesToClose<
+  Page extends { facts: PageFacts; state: PageState },
+>(pages: readonly Page[], level: MemoryLevel): Page[] {
+  return pages
+    .filter(
+      ({ facts, state }) =>
+        nextPageState(state, { facts, level, type: "memory" }) === "closed",
     )
     .toSorted((a, b) => b.facts.hiddenForMs - a.facts.hiddenForMs);
 }

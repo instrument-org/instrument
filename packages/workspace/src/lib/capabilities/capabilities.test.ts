@@ -17,6 +17,11 @@ import {
 } from "../apps/guide-hand-off";
 import { runtimeLayout } from "../runtime-dir";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
+import {
+  recordWindowPicture,
+  type WindowPictures,
+  withWindowPictures,
+} from "../shell-commands/window-pictures";
 import { cliSubcommands, generatedCommand } from "./cli";
 import { type CapabilityScope, capabilityContexts } from "./context";
 import { type Capability, CapabilityFailure, defineCapability } from "./define";
@@ -139,12 +144,33 @@ const failing = defineCapability({
   text: () => "failed",
 });
 
+/** A PNG header for a 4x2 picture, enough for its size to be read. */
+const PICTURE = Buffer.concat([
+  Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"),
+  Buffer.from([0, 0, 0, 4, 0, 0, 0, 2]),
+]);
+
+/** Takes a picture of the window, as `window look` does. */
+const picture = defineCapability({
+  input: z.object({}),
+  name: "test.picture",
+  output: z.object({}),
+  run: () => {
+    recordWindowPicture(PICTURE);
+    return Promise.resolve({});
+  },
+  summary: "Takes a picture.",
+  surfaces: { cli: { help: "", words: ["test", "picture"] } },
+  text: () => "The picture is with this result.",
+});
+
 const REGISTRY: readonly Capability[] = [
   echo,
   camel,
   chatOnly,
   cliOnly,
   failing,
+  picture,
 ];
 
 async function cli(args: string[], stdin = "") {
@@ -234,6 +260,22 @@ describe("the generated command line", () => {
     expect(await json.fs.readFile("/work/out.json")).toBe("{}\n");
   });
 
+  it("writes a picture the call took with --out, still showing it to the model", async () => {
+    const pictures: WindowPictures = {};
+    const written = await withWindowPictures(pictures, () =>
+      cli(["picture", "--out", "look.png"]),
+    );
+    expect(written.stdout).toMatchInlineSnapshot(`
+      "Wrote look.png: a PNG of the window, 4x2 px, 24 bytes.
+      The picture is with this result.
+      "
+    `);
+    expect(
+      Buffer.from(await written.fs.readFileBuffer("/work/look.png")),
+    ).toEqual(PICTURE);
+    expect(pictures.last).toEqual(PICTURE);
+  });
+
   it.each([[["--json"]], [["--out", "out.txt"]], [[]]])(
     "keeps a rendered failure's exit code with %j",
     async (flags) => {
@@ -316,7 +358,9 @@ describe("the generated command line", () => {
         instrument test cli-only
             Never in a script.
         instrument test failing
-            Always fails."
+            Always fails.
+        instrument test picture
+            Takes a picture."
     `);
   });
 });

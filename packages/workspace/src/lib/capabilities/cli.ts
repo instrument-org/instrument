@@ -4,6 +4,11 @@ import { z } from "zod";
 
 import { INSTRUMENT_COMMAND } from "../../model-text/commands/instrument-command";
 import { subprocessStdin } from "../shell-commands/utils";
+import {
+  recordWindowPicture,
+  type WindowPictures,
+  withWindowPictures,
+} from "../shell-commands/window-pictures";
 import { refusedForRole, unavailableReason } from "./admit";
 import { noteRoleRefusal } from "./role-refusals";
 import {
@@ -373,6 +378,15 @@ function describeWritten(body: string): string {
   return `JSON, an object with keys ${shown.join(", ")}${more}`;
 }
 
+/** A PNG's size in pixels, from its header, and in bytes. */
+function describePicture(png: Buffer): string {
+  const size =
+    png.length >= 24
+      ? `${png.readUInt32BE(16)}x${png.readUInt32BE(20)} px, `
+      : "";
+  return `a PNG of the window, ${size}${png.length} bytes`;
+}
+
 function withNewline(text: string): string {
   return text.endsWith("\n") || text === "" ? text : `${text}\n`;
 }
@@ -427,12 +441,21 @@ function cliSubcommand(
       const ctx = capabilityContexts(scope, "cli", (named) =>
         shell.fs.readFileBuffer(shell.fs.resolvePath(shell.cwd, named)),
       )(shell.signal, shell);
-      const answer = await dispatch(
-        capability.name,
-        rawInput(capability, input, shell.stdin),
-        ctx,
-        registry,
+      // A picture of the window the call takes is collected here as well as
+      // for the bash call, so `--out` writes the picture rather than the
+      // words that point the model at it.
+      const pictures: WindowPictures = {};
+      const answer = await withWindowPictures(pictures, () =>
+        dispatch(
+          capability.name,
+          rawInput(capability, input, shell.stdin),
+          ctx,
+          registry,
+        ),
       );
+      if (pictures.last !== undefined) {
+        recordWindowPicture(pictures.last);
+      }
       if ("error" in answer) {
         const { kind, message } = answer.error;
         if (kind === "read-first" || kind === "card") {
@@ -450,6 +473,23 @@ function cliSubcommand(
       const rendered = used.render?.(answer.output, answer.input);
       const exitCode = rendered?.exitCode ?? 0;
       const out = input.value("out");
+      if (out !== undefined && pictures.last !== undefined) {
+        try {
+          await shell.fs.writeFile(
+            shell.fs.resolvePath(shell.cwd, out),
+            pictures.last,
+          );
+        } catch (error) {
+          throw new Error(
+            `cannot write ${out}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+        return {
+          exitCode,
+          stderr: "",
+          stdout: `Wrote ${out}: ${describePicture(pictures.last)}.\n${used.text(answer.output)}\n`,
+        };
+      }
       if (out !== undefined) {
         const body = withNewline(
           input.has("json")

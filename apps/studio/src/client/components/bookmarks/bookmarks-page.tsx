@@ -1,4 +1,5 @@
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
+import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { targetOfAddress } from "@/client/bookmarks/address";
 import {
@@ -743,11 +744,13 @@ function PageMenu({
 }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button aria-label="More" size="icon-sm" variant="ghost">
-          <DotsThreeIcon className="size-4.5" weight="bold" />
-        </Button>
-      </DropdownMenuTrigger>
+      <ToolbarTooltip label="More">
+        <DropdownMenuTrigger asChild>
+          <Button aria-label="More" size="icon-sm" variant="ghost">
+            <DotsThreeIcon className="size-4.5" weight="bold" />
+          </Button>
+        </DropdownMenuTrigger>
+      </ToolbarTooltip>
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuItem disabled={isSearch} onSelect={onSort}>
           Sort by Name
@@ -890,30 +893,32 @@ function OutlineRowView({
               }
             }}
           >
-            <DropdownMenuTrigger asChild>
-              <Button
-                aria-label="More"
-                className={cn(
-                  "shrink-0 text-foreground/60 data-[state=open]:opacity-100",
-                  isPicked
-                    ? ""
-                    : "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100",
-                )}
-                onClick={(event) => {
-                  event.stopPropagation();
-                }}
-                onDoubleClick={(event) => {
-                  event.stopPropagation();
-                }}
-                onPointerDown={(event) => {
-                  event.stopPropagation();
-                }}
-                size="icon-sm"
-                variant="ghost"
-              >
-                <DotsThreeVerticalIcon className="size-4" weight="bold" />
-              </Button>
-            </DropdownMenuTrigger>
+            <ToolbarTooltip label="More">
+              <DropdownMenuTrigger asChild>
+                <Button
+                  aria-label={`More for ${titleOfRow(row)}`}
+                  className={cn(
+                    "shrink-0 text-foreground/60 data-[state=open]:opacity-100",
+                    isPicked
+                      ? ""
+                      : "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100",
+                  )}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                  }}
+                  onDoubleClick={(event) => {
+                    event.stopPropagation();
+                  }}
+                  onPointerDown={(event) => {
+                    event.stopPropagation();
+                  }}
+                  size="icon-sm"
+                  variant="ghost"
+                >
+                  <DotsThreeVerticalIcon className="size-4" weight="bold" />
+                </Button>
+              </DropdownMenuTrigger>
+            </ToolbarTooltip>
             <DropdownMenuContent align="end" className="w-56">
               <RowMenu components={dropdownMenuComponents} items={menu} />
             </DropdownMenuContent>

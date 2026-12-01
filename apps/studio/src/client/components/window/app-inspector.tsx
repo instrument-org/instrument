@@ -1,4 +1,5 @@
 import { displayLocale } from "@/client/lib/display-locale";
+import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { MarkdownCodeBlock } from "@/client/components/code-block";
 import { CopyButton } from "@/client/components/copy-button";
 import { Markdown } from "@/client/components/markdown";
@@ -426,18 +427,19 @@ function PaneHeader({
           tooltip="Copy"
         />
       ) : null}
-      <button
-        aria-label={`Read ${title} again`}
-        className="-mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-        disabled={isFetching}
-        onClick={onRefresh}
-        title="Refresh"
-        type="button"
-      >
-        <ArrowClockwiseIcon
-          className={cn("size-3.5", isFetching && "animate-spin")}
-        />
-      </button>
+      <ToolbarTooltip label="Refresh">
+        <button
+          aria-label="Refresh"
+          className="-mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+          disabled={isFetching}
+          onClick={onRefresh}
+          type="button"
+        >
+          <ArrowClockwiseIcon
+            className={cn("size-3.5", isFetching && "animate-spin")}
+          />
+        </button>
+      </ToolbarTooltip>
     </div>
   );
 }

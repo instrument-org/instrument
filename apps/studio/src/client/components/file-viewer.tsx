@@ -1230,24 +1230,29 @@ export function FileViewer({
       )}
       {showOverflowMenu && (
         <DropdownMenu onOpenChange={folded.onOpenChange}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              {...(isInRow ? folded.triggerProps : {})}
-              aria-label="More actions"
-              className={
-                isInRow
-                  ? cn(
-                      TOOLBAR_ICON_BUTTON_CLASSNAME,
-                      "data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
-                    )
-                  : fileViewerHeaderMenuTriggerClassName
-              }
-              size="icon-sm"
-              variant="ghost"
-            >
-              <DotsThreeOutlineVerticalIcon className="size-4" weight="fill" />
-            </Button>
-          </DropdownMenuTrigger>
+          <ToolbarTooltip label="More">
+            <DropdownMenuTrigger asChild>
+              <Button
+                {...(isInRow ? folded.triggerProps : {})}
+                aria-label="More actions"
+                className={
+                  isInRow
+                    ? cn(
+                        TOOLBAR_ICON_BUTTON_CLASSNAME,
+                        "data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
+                      )
+                    : fileViewerHeaderMenuTriggerClassName
+                }
+                size="icon-sm"
+                variant="ghost"
+              >
+                <DotsThreeOutlineVerticalIcon
+                  className="size-4"
+                  weight="fill"
+                />
+              </Button>
+            </DropdownMenuTrigger>
+          </ToolbarTooltip>
           <DropdownMenuContent
             align="end"
             onCloseAutoFocus={folded.onCloseAutoFocus}

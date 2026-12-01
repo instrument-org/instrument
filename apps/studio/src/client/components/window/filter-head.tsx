@@ -3,6 +3,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/client/components/ui/popover";
+import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { Switch } from "@/client/components/ui/switch";
 import { cn } from "@/client/lib/utils";
 import { CheckIcon } from "@phosphor-icons/react/Check";
@@ -87,16 +88,17 @@ export function ViewButton({
     DENSITIES.find((entry) => entry.id === density)?.icon ?? ThreeLinesIcon;
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <button
-          aria-label="View options"
-          className={cn(HEAD_ICON_BUTTON, className)}
-          title="View options"
-          type="button"
-        >
-          <Current className="size-4" />
-        </button>
-      </PopoverTrigger>
+      <ToolbarTooltip label="View options">
+        <PopoverTrigger asChild>
+          <button
+            aria-label="View options"
+            className={cn(HEAD_ICON_BUTTON, className)}
+            type="button"
+          >
+            <Current className="size-4" />
+          </button>
+        </PopoverTrigger>
+      </ToolbarTooltip>
       <PopoverContent align="end" className="w-64 p-1.5" sideOffset={6}>
         <div
           aria-label="Rows"

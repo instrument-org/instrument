@@ -1,4 +1,5 @@
 import { cn } from "@/client/lib/utils";
+import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -110,15 +111,16 @@ export function ProjectsSection({
             weight="bold"
           />
         </button>
-        <button
-          aria-label="New project"
-          className="grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 group-hover/heading:opacity-100 hover:bg-foreground/5 hover:text-foreground focus-visible:opacity-100"
-          onClick={onNew}
-          title="New project"
-          type="button"
-        >
-          <PlusIcon className="size-3.5" weight="bold" />
-        </button>
+        <ToolbarTooltip label="New project">
+          <button
+            aria-label="New project"
+            className="grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 group-hover/heading:opacity-100 hover:bg-foreground/5 hover:text-foreground focus-visible:opacity-100"
+            onClick={onNew}
+            type="button"
+          >
+            <PlusIcon className="size-3.5" weight="bold" />
+          </button>
+        </ToolbarTooltip>
       </div>
       <Unfold isOpen={isOpen}>
         <div className="flex flex-col gap-1">

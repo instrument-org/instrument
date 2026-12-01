@@ -35,12 +35,6 @@ import {
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-} from "@/client/components/ui/dialog";
-import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -106,7 +100,6 @@ import {
   ChevronUp,
   Columns3,
   Grid2x2,
-  LoaderCircle,
   Rows3,
   List,
   Search,
@@ -143,11 +136,6 @@ import {
   type Point,
   runHits,
 } from "./file-system-marquee";
-import {
-  admitPreview,
-  attachedPreviews,
-  EMPTY_PREVIEW_POOL,
-} from "./file-system-preview-pool";
 import {
   RENAME_IDLE,
   type RenameEvent,
@@ -347,11 +335,7 @@ export type FileSystemProps = {
    * key is nobody's here.
    */
   onDuplicate?: (items: FileSystemItem[]) => void;
-  /**
-   * Called on file open (double-click), replacing the built-in behavior. By
-   * default PDF, DOCX, PPTX, XLSX, and image files open in a viewer dialog and
-   * other files open their resolved URL in a new tab.
-   */
+  /** Opens a file (a double-click, ⌘O), with its resolved URL where it has one. Left out, nothing opens. */
   onFileOpen?: (file: FileSystemFileItem, url: null | string) => void;
   /**
    * Right-click, for a menu of what can be done to what it landed on. `null`
@@ -551,7 +535,7 @@ export type FileSystemHandle = {
   /** Whether a name is being typed at the rows, so a space now is part of it. */
   isTypingAhead: () => boolean;
 };
-export type FileSystemView = "columns" | "gallery" | "icons" | "list" | "table";
+export type FileSystemView = "columns" | "icons" | "list" | "table";
 type FileEntry = FileSystemFileItem & {
   key: string;
   name: string;
@@ -928,7 +912,6 @@ const KIND_LABELS_BY_MIME_TYPE = new Map(
   ),
 );
 const FALLBACK_MIME_TYPE = "application/octet-stream";
-export type FileSystemViewerKind = "docx" | "image" | "pdf" | "pptx" | "xlsx";
 function mimeTypeForFile(file: { contentType?: string; name: string }) {
   return (
     file.contentType ??
@@ -936,34 +919,6 @@ function mimeTypeForFile(file: { contentType?: string; name: string }) {
     FALLBACK_MIME_TYPE
   );
 }
-function viewerKindForFile(
-  file: FileSystemFileItem,
-): FileSystemViewerKind | null {
-  if (file.contentType?.startsWith("image/")) return "image";
-  if (file.contentType === "application/pdf") return "pdf";
-  if (
-    file.contentType ===
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-  ) {
-    return "pptx";
-  }
-  const name = (file.name ?? file.path).toLowerCase();
-  if (name.endsWith(".pdf")) return "pdf";
-  if (name.endsWith(".docx")) return "docx";
-  if (name.endsWith(".pptx")) return "pptx";
-  if (name.endsWith(".xlsx")) return "xlsx";
-  if (/\.(avif|gif|jpe?g|png|svg|webp)$/.test(name)) return "image";
-  return null;
-}
-// PDF and Word pages want height; presentations and spreadsheets want width;
-// images get a roomy but contained frame.
-const VIEWER_DIALOG_CLASSNAMES: Record<FileSystemViewerKind, string> = {
-  docx: "h-[88vh] w-[min(96vw,68rem)] max-w-none",
-  image: "max-h-[88vh] w-fit max-w-[min(96vw,64rem)]",
-  pdf: "h-[88vh] w-[min(96vw,68rem)] max-w-none",
-  pptx: "h-[88vh] w-[min(96vw,84rem)] max-w-none",
-  xlsx: "h-[85vh] w-[min(96vw,100rem)] max-w-none",
-};
 export type FileSystemSortKey =
   | "createdAt"
   | "kind"
@@ -2932,109 +2887,6 @@ export function FileSystem({
       root.focus({ preventScroll: true });
     }
   }, [walkedTo]);
-  const [openedFile, setOpenedFile] = React.useState<null | {
-    file: FileEntry;
-    kind: FileSystemViewerKind;
-    url: string;
-  }>(null);
-  // The keep-alive preview pool. Recently shown documents stay mounted so
-  // returning to one — in the gallery stage or the viewer dialog — skips
-  // the download and parse work instead of repeating it behind a spinner.
-  // Each pooled path renders through a portal into a stable detached <div>
-  // created once per path and never swapped (React remounts a portal's
-  // children when its container changes); a layout effect reparents that
-  // div into whichever host currently shows the file: the gallery's stage
-  // wrapper or the open dialog. Imperative appendChild keeps the mounted
-  // viewer (and its parsed document) alive across every move. Pooled paths
-  // without a current host stay mounted but DETACHED from the DOM — a
-  // detached subtree costs no layout, paint, or style-recalc work, so idle
-  // pool members never slow down interactions in the visible viewer.
-  const [stagePool, setStagePool] = React.useState(EMPTY_PREVIEW_POOL);
-  const [stageContainers] = React.useState(
-    () => new Map<string, HTMLDivElement>(),
-  );
-  const [stageHosts] = React.useState(() => new Map<string, HTMLElement>());
-  const [, bumpStageHosts] = React.useState(0);
-  const [dialogStageHost, setDialogStageHost] =
-    React.useState<HTMLElement | null>(null);
-  const registerStageHost = (path: string, element: HTMLElement | null) => {
-    if (element) {
-      if (stageHosts.get(path) === element) return;
-      stageHosts.set(path, element);
-    } else {
-      if (!stageHosts.has(path)) return;
-      stageHosts.delete(path);
-    }
-    bumpStageHosts((version) => version + 1);
-  };
-  const dialogStageHostRef = React.useCallback(
-    (element: HTMLDivElement | null) => setDialogStageHost(element),
-    [],
-  );
-  // Admits a file into the pool as the newest shown, evicting the one shown
-  // longest ago beyond the cap.
-  const poolStagePath = React.useCallback(
-    (path: string) => {
-      if (!index.files.has(path)) return;
-      if (!stageContainers.has(path)) {
-        const container = document.createElement("div");
-        // Layout/paint containment keeps work inside one preview from
-        // invalidating the rest of the page (and vice versa).
-        container.className =
-          "flex size-full min-h-0 min-w-0 items-center justify-center contain-layout contain-paint";
-        stageContainers.set(path, container);
-      }
-      setStagePool((pool) => admitPreview(pool, path, GALLERY_STAGE_POOL_SIZE));
-    },
-    [index, stageContainers],
-  );
-  const dialogStagePath =
-    openedFile !== null && openedFile.kind !== "image"
-      ? openedFile.file.path
-      : null;
-  // Only the most recently shown stages stay attached to the DOM, so
-  // rotating among a few files stays instant while older pool members wait
-  // detached at zero rendering cost. Memoized so host ref callbacks
-  // downstream stay referentially stable — recomputing every render would
-  // re-register hosts in a loop.
-  const attachedStagePaths = React.useMemo(
-    () =>
-      attachedPreviews(
-        stagePool,
-        GALLERY_STAGE_ATTACHED_COUNT,
-        dialogStagePath,
-      ),
-    [dialogStagePath, stagePool],
-  );
-  // Reparent each pooled container to its current host. No dependency
-  // array: host registration mutates maps in place, so the cheap loop
-  // (pool ≤ GALLERY_STAGE_POOL_SIZE) runs every commit instead of chasing
-  // every mutation source.
-  React.useLayoutEffect(() => {
-    for (const [path, container] of stageContainers) {
-      if (!stagePool.paths.includes(path)) {
-        // Evicted — React already unmounted the portal's children.
-        container.remove();
-        stageContainers.delete(path);
-        continue;
-      }
-      if (dialogStagePath === path) {
-        // Leave the container in place until the dialog host mounts.
-        if (dialogStageHost && container.parentElement !== dialogStageHost) {
-          dialogStageHost.append(container);
-        }
-        continue;
-      }
-      const target = attachedStagePaths.includes(path)
-        ? (stageHosts.get(path) ?? null)
-        : null;
-      if (!target) {
-        if (container.parentElement) container.remove();
-      } else if (container.parentElement !== target) {
-        target.append(container);
-      }
-    }
-  });
   /** The keyboard back on the listing's row, once the view it switched to has drawn it. */
   const focusListing = () => {
     requestAnimationFrame(() => {
@@ -3089,20 +2941,9 @@ export function FileSystem({
   };
   const openFile = React.useCallback(
     (file: FileEntry) => {
-      const url = file.url ?? null;
-      if (onFileOpen) {
-        onFileOpen(file, url);
-        return;
-      }
-      const kind = viewerKindForFile(file);
-      if (kind && url) {
-        // Pool the file so the dialog reuses an already-mounted preview
-        // (and the gallery inherits the live viewer after it closes).
-        poolStagePath(file.path);
-        setOpenedFile({ file, kind, url });
-      }
+      onFileOpen?.(file, file.url ?? null);
     },
-    [onFileOpen, poolStagePath],
+    [onFileOpen],
   );
   // A double-click or ⌘O on one of several selected opens all of them, the
   // way the Finder does.
@@ -3608,7 +3449,7 @@ export function FileSystem({
         if (!lead) return false;
         // Several selected are renamed one at a time or not at all.
         if (selectedPathsOf(selectionRef.current).length > 1) return true;
-        if (canRename && nav.renames) {
+        if (canRename) {
           startRename(lead.path);
         } else if (command.type === "return") {
           openEntry(lead);
@@ -3680,7 +3521,6 @@ export function FileSystem({
   });
   const viewProps: FileSystemViewProps = {
     ...(searchResults?.places ? { searchPlaces: searchResults.places } : {}),
-    attachedStagePaths,
     columnWidth: columnWidthProp,
     currentPath,
     path: standingIn,
@@ -3707,8 +3547,6 @@ export function FileSystem({
     marquee,
     onListedCount: setListedCount,
     onSortColumnClick: toggleSortColumn,
-    poolStagePath,
-    registerStageHost,
     renamingPath,
     renderFileStage,
     renderNameField,
@@ -3733,22 +3571,7 @@ export function FileSystem({
       searchInputRef.current?.focus();
     },
   });
-  const openedFileName = openedFile
-    ? (openedFile.file.name ?? openedFile.file.path)
-    : "";
   const activeViewOption = VIEW_OPTIONS.find((option) => option.value === view);
-  const viewerCloseToolbarAction = (
-    <DialogClose asChild>
-      <Button
-        aria-label="Close preview"
-        size="icon-sm"
-        type="button"
-        variant="ghost"
-      >
-        <X className="size-4" />
-      </Button>
-    </DialogClose>
-  );
   // The toolbar's controls, drawn in its own header or, for a host that
   // holds them in a row of its own, portalled there.
   const viewSelect = (
@@ -4140,10 +3963,8 @@ export function FileSystem({
         ) : shownView === "list" ? (
           // Keyed by folder: a folder walked into starts at its top.
           <FileSystemListView key={currentPath} {...viewProps} />
-        ) : shownView === "columns" ? (
-          <FileSystemColumnsView {...viewProps} />
         ) : (
-          <FileSystemGalleryView {...viewProps} />
+          <FileSystemColumnsView {...viewProps} />
         )}
       </div>
       {currentUnreadable === null && !isLoadingCurrentFolder ? (
@@ -4164,63 +3985,6 @@ export function FileSystem({
           selected={selectedPaths.length}
         />
       ) : null}
-      <Dialog
-        onOpenChange={(open) => {
-          if (!open) setOpenedFile(null);
-        }}
-        open={openedFile !== null}
-      >
-        {openedFile ? (
-          <DialogContent
-            className={cn(
-              "overflow-hidden p-0",
-              VIEWER_DIALOG_CLASSNAMES[openedFile.kind],
-            )}
-            showCloseButton={openedFile.kind === "image"}
-          >
-            <DialogTitle className="sr-only">{openedFileName}</DialogTitle>
-            {openedFile.kind === "image" ? (
-              <img
-                alt={openedFileName}
-                className="max-h-[88vh] w-auto max-w-full rounded-2xl object-contain"
-                src={openedFile.url}
-              />
-            ) : (
-              // The pooled preview reparents into this host (see the layout
-              // effect above), so a viewer the gallery already loaded
-              // carries over live instead of remounting behind a loading
-              // state.
-              <div
-                className="flex h-full min-h-0 flex-1 flex-col"
-                ref={dialogStageHostRef}
-              />
-            )}
-          </DialogContent>
-        ) : null}
-        {/* The pooled previews. Rendered inside <Dialog> so the dialog
-            variant's close toolbar button keeps its context; each portal's
-            container never changes, the container's parent does. */}
-        {stagePool.paths.map((path) => {
-          const file = index.files.get(path);
-          const container = stageContainers.get(path);
-          if (!file || !container) return null;
-          const isOpenedInDialog =
-            openedFile !== null &&
-            openedFile.kind !== "image" &&
-            openedFile.file.path === path;
-          return createPortal(
-            <FileSystemGalleryStage
-              file={file}
-              toolbarActions={
-                isOpenedInDialog ? viewerCloseToolbarAction : undefined
-              }
-              variant={isOpenedInDialog ? "dialog" : "stage"}
-            />,
-            container,
-            path,
-          );
-        })}
-      </Dialog>
     </div>
   );
 }
@@ -4677,8 +4441,6 @@ type TreeExpansion = {
 type FileSystemViewProps = {
   /** The places a search's Folder column names; see `searchResults.places`. */
   searchPlaces?: readonly SearchPlace[];
-  /** Pooled paths currently attached to the DOM (reveal instantly). */
-  attachedStagePaths: string[];
   columnWidth?: number;
   currentPath: string;
   /** The folder the browser stands in: in the columns, where the trail goes when nothing selected takes it further. */
@@ -4723,10 +4485,6 @@ type FileSystemViewProps = {
   /** How many items the list draws, those in folders opened in place included. */
   onListedCount: (count: number) => void;
   onSortColumnClick: (key: FileSystemSortKey) => void;
-  /** Admits a file into the root-owned keep-alive preview pool. */
-  poolStagePath: (path: string) => void;
-  /** Mounts/unmounts the gallery host element for a pooled path. */
-  registerStageHost: (path: string, element: HTMLElement | null) => void;
   /** The row whose name is being typed over, which draws `renderNameField` in place of its name. */
   renamingPath: null | string;
   renderFileStage?: (file: FileSystemFileItem) => React.ReactNode;
@@ -4763,8 +4521,6 @@ type ListingNav = {
     | { entry: FileSystemEntry; order: null | readonly FileSystemEntry[] };
   /** The words type-ahead matches a row by, where they are not its name. */
   nameOf?: (entry: FileSystemEntry) => string;
-  /** Whether Return renames here; where it does not, it opens. */
-  renames: boolean;
   /** The keyboard onto the row the selection landed on, once it is drawn. */
   reveal: (entry: FileSystemEntry) => void;
   /** The rows the keys walk, in order: ⌘A takes them, letters search them. */
@@ -5020,18 +4776,6 @@ function FileSystemEmptyState({
     </div>
   );
 }
-// Returns `value` once it has stopped changing for `delay` ms. Gallery
-// navigation scrubs past files quickly; heavy previews (document viewers,
-// presigned URL resolution) only kick in for the file the user lands on.
-function useSettledValue<T>(value: T, delay: number): T {
-  const [settled, setSettled] = React.useState(value);
-  React.useEffect(() => {
-    if (Object.is(settled, value)) return;
-    const timeout = window.setTimeout(() => setSettled(value), delay);
-    return () => window.clearTimeout(timeout);
-  }, [delay, settled, value]);
-  return settled;
-}
 // Somewhere a keypress belongs to whoever is typing there.
 function isEditableTarget(target: HTMLElement) {
   return (
@@ -5169,7 +4913,6 @@ function FileSystemIconsView({
       });
       return entry ? { entry, order: entries } : false;
     },
-    renames: true,
     reveal: (entry) => {
       focusTile(entry.path);
     },
@@ -6162,7 +5905,6 @@ function FileSystemTableView({
       const parent = depth > 0 ? index.folders.get(entry.parentPath) : null;
       return parent ? { entry: parent, order: null } : true;
     },
-    renames: true,
     reveal: (entry) => {
       focusRow(entry.path);
     },
@@ -6581,7 +6323,6 @@ function FileSystemListView({
       return next ? { entry: next, order: entries } : true;
     },
     nameOf: titledName,
-    renames: true,
     reveal: (entry) => {
       focusRow(entry.path);
     },
@@ -7033,7 +6774,6 @@ function FileSystemColumnsView(props: FileSystemViewProps) {
             : undefined;
       return next ? { entry: next, order: null } : false;
     },
-    renames: true,
     reveal: (entry) => {
       focusRow(entry.path);
     },
@@ -7713,21 +7453,6 @@ function FileSystemInformationRows({
     </div>
   );
 }
-// Filmstrip geometry (px at the default 16px root font size).
-const GALLERY_STRIP_PADDING = 8; // p-2
-const GALLERY_TILE_SIZE = 56; // size-14
-const GALLERY_TILE_GAP = 6; // gap-1.5
-const GALLERY_TILE_STRIDE = GALLERY_TILE_SIZE + GALLERY_TILE_GAP;
-// How many visited stages stay mounted so stepping back to a recent file
-// restores its already-loaded preview without refetching or re-parsing;
-// also bounds the memory the keep-alive pool can hold onto.
-const GALLERY_STAGE_POOL_SIZE = 4;
-// Of those, how many stay attached to the DOM (the active stage plus the
-// two before it, keeping the usual two-or-three-file rotation instant).
-// The rest wait detached, costing no layout or style-recalc work until
-// they return — their page canvases remount on the way back, so returning
-// to a detached stage briefly rebuilds the page content.
-const GALLERY_STAGE_ATTACHED_COUNT = 3;
 // How long after a picture is picked the pictures beside it start loading:
 // long enough for the picked one's own load to go first, and short of the
 // next press of a repeating arrow.
@@ -7749,323 +7474,6 @@ type InlineScrollAreaProps = React.ComponentProps<
   viewportProps?: React.ComponentProps<typeof ScrollAreaPrimitive.Viewport>;
   viewportRef?: React.Ref<HTMLDivElement>;
 };
-// The preview for one pooled file. Each stage owns its URL resolution and
-// viewer state, so a mounted stage is self-contained: the root keeps
-// recently shown stages alive (reparented between hosts rather than
-// remounted, because the document viewers load in effects and would
-// refetch and re-parse on remount) and revisiting one — in the gallery or
-// the dialog — skips the presign, download, and parse work instead of
-// re-running it behind a spinner. The two variants share one element
-// structure, differing only in props and classes, so flipping a mounted
-// stage between them keeps the viewer instance.
-function FileSystemGalleryStage({
-  file,
-}: {
-  file: FileEntry;
-  /** Rendered in the viewer toolbar in the `"dialog"` variant. */
-  toolbarActions?: React.ReactNode;
-  /** `"stage"` is toolbar-less in a bordered tile; `"dialog"` shows the full viewer chrome. */
-  variant?: "dialog" | "stage";
-}) {
-  const viewerKind = viewerKindForFile(file);
-  // Only viewer-backed stages need a URL; thumbnail stages render from the
-  // manifest's preview images.
-  const url = viewerKind ? (file.url ?? null) : null;
-  if (viewerKind === "image" && url) {
-    return (
-      <img
-        alt={file.name}
-        className="max-h-full max-w-full rounded-lg object-contain"
-        src={url}
-      />
-    );
-  }
-  return (
-    <FileVisual
-      className="w-56 max-w-full"
-      file={file}
-      pageable
-      previewAspectRatio={0.78}
-    />
-  );
-}
-function FileSystemGalleryView(props: FileSystemViewProps) {
-  const {
-    attachedStagePaths,
-    draggable,
-    entries,
-    index,
-    isBookmarked,
-    listingNavRef,
-    moveFocusWithSelection,
-    onItemContextMenu,
-    onOpen,
-    onSelect,
-    poolStagePath,
-    registerStageHost,
-    renderFileStage,
-    rowGestures,
-    selectedEntry,
-    selectedPath,
-    selection,
-  } = props;
-  const stripRefs = React.useRef(new Map<string, HTMLButtonElement>());
-  const stripViewportRef = React.useRef<HTMLDivElement | null>(null);
-  const activeEntry =
-    selectedEntry && entries.some((entry) => entry.path === selectedEntry.path)
-      ? selectedEntry
-      : (entries[0] ?? null);
-  // A tile the keyboard lands on may be outside the strip's virtual window;
-  // the active-tile effect scrolls it in, and the keyboard follows once it
-  // has mounted.
-  const focusTile = useFocusWhenDrawn(stripRefs, {
-    enabled: moveFocusWithSelection,
-    preventScroll: false,
-  });
-  // The strip runs one way: left and right walk it, from the tile on show.
-  // Return opens, since the strip has no name to type over.
-  useListingNav(listingNavRef, {
-    move: (direction) => {
-      if (direction === "up" || direction === "down") return false;
-      const at = activeEntry
-        ? entries.findIndex((entry) => entry.path === activeEntry.path)
-        : -1;
-      const next =
-        entries[at === -1 ? 0 : at + (direction === "left" ? -1 : 1)];
-      return next ? { entry: next, order: at === -1 ? null : entries } : false;
-    },
-    renames: false,
-    reveal: (entry) => {
-      focusTile(entry.path);
-    },
-    rows: entries,
-  });
-  const activeFile = activeEntry?.kind === "file" ? activeEntry : null;
-  // While arrow keys are scrubbing the strip, the center pane shows a
-  // spinner; a file is only admitted to the preview pool (mounting its
-  // viewer and resolving its URL) once the selection settles so each
-  // keystroke stays cheap.
-  const settledPath = useSettledValue(activeEntry?.path ?? null, 200);
-  React.useEffect(() => {
-    if (settledPath) poolStagePath(settledPath);
-  }, [poolStagePath, settledPath]);
-  // Hosts for the root-owned preview pool: one positioned wrapper per
-  // pooled path; the root reparents each live preview into its wrapper.
-  // Stable callbacks per path keep React from re-running the host refs on
-  // unrelated renders.
-  const stageHostRefs = React.useMemo(
-    () =>
-      new Map(
-        attachedStagePaths.map(
-          (path) =>
-            [
-              path,
-              (element: HTMLElement | null) => registerStageHost(path, element),
-            ] as const,
-        ),
-      ),
-    [attachedStagePaths, registerStageHost],
-  );
-  const activeFileSize = activeFile ? formatByteSize(activeFile.size) : null;
-  const fileStage =
-    activeFile && renderFileStage ? renderFileStage(activeFile) : null;
-  const { end: stripEnd, start: stripStart } = useVirtualWindow({
-    count: entries.length,
-    horizontal: true,
-    itemStride: GALLERY_TILE_STRIDE,
-    leadingPx: GALLERY_STRIP_PADDING,
-    overscan: 8,
-    viewportRef: stripViewportRef,
-  });
-  // Keep the active tile mounted and visible while scrubbing or when the
-  // selection arrives from another view.
-  const activePath = activeEntry?.path ?? null;
-  React.useLayoutEffect(() => {
-    if (!activePath) return;
-    scrollIndexIntoView({
-      horizontal: true,
-      index: entries.findIndex((entry) => entry.path === activePath),
-      itemSize: GALLERY_TILE_SIZE,
-      itemStride: GALLERY_TILE_STRIDE,
-      leadingPx: GALLERY_STRIP_PADDING,
-      viewport: stripViewportRef.current,
-    });
-  }, [activePath, entries]);
-  return (
-    <div className="flex size-full flex-col" data-file-system-listing="">
-      {/* The strip comes first in DOM order (rendered below via order-last)
-            so the filmstrip is the view's single tab stop: Shift+Tab exits to
-            the toolbar instead of landing inside the embedded viewers. */}
-      <InlineScrollArea2
-        className="order-last h-auto w-full shrink-0 border-t"
-        orientation="horizontal"
-        viewportClassName="p-2"
-        viewportRef={stripViewportRef}
-      >
-        <div
-          className="relative h-14 min-w-full"
-          style={{
-            width:
-              entries.length > 0
-                ? entries.length * GALLERY_TILE_STRIDE - GALLERY_TILE_GAP
-                : undefined,
-          }}
-        >
-          <div
-            aria-label="Files"
-            className="absolute inset-y-0 flex items-center gap-1.5"
-            role="listbox"
-            style={{ left: stripStart * GALLERY_TILE_STRIDE }}
-          >
-            {entries.slice(stripStart, stripEnd).map((entry) => {
-              const isActive =
-                entry.path === (activeEntry?.path ?? selectedPath);
-              const isSelected = isActive || selection.has(entry.path);
-              return (
-                <button
-                  aria-selected={isSelected}
-                  className={cn(
-                    "flex size-14 shrink-0 items-center justify-center rounded-md border border-transparent p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    isSelected && "border-ring/40 bg-accent",
-                  )}
-                  data-file-system-item={entry.path}
-                  draggable={draggable}
-                  key={entry.path}
-                  onClick={(event) => {
-                    rowGestures.click(entry, event, () => entries);
-                  }}
-                  onContextMenu={(event) => {
-                    if (!selection.has(entry.path)) onSelect(entry);
-                    onItemContextMenu?.(entry, event);
-                  }}
-                  onDoubleClick={() => {
-                    rowGestures.doubleClick();
-                    onOpen(entry);
-                  }}
-                  onPointerDown={(event) => {
-                    rowGestures.press(entry, event, () => entries);
-                  }}
-                  ref={(element) => {
-                    if (element) {
-                      stripRefs.current.set(entry.path, element);
-                    } else {
-                      stripRefs.current.delete(entry.path);
-                    }
-                  }}
-                  role="option"
-                  tabIndex={isActive ? 0 : -1}
-                  title={shownName(entry)}
-                  type="button"
-                >
-                  {entry.kind === "folder" ? (
-                    <FileSystemFolderGlyph
-                      className="h-9 w-auto"
-                      src={entry.glyphSrc}
-                    />
-                  ) : (
-                    <FittedFileVisual
-                      // The tile inside its border and padding.
-                      box={{ height: 2.875, width: 2.875 }}
-                      className="rounded-sm"
-                      file={entry}
-                      pageClassName="w-9"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </InlineScrollArea2>
-      <div className="flex min-h-0 flex-1">
-        <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center p-3">
-          {activeEntry?.kind === "folder" ? (
-            <FileSystemFolderGlyph
-              className="h-40 max-h-full w-auto drop-shadow-md"
-              src={activeEntry.glyphSrc}
-            />
-          ) : activeFile && !attachedStagePaths.includes(activeFile.path) ? (
-            (fileStage ?? (
-              <InlineSpinner className="size-6 text-muted-foreground" />
-            ))
-          ) : null}
-          {/* Inactive hosts hide via `visibility` + `opacity`, never
-            `display`: the document viewers size pages off ResizeObserver
-            measurements, and display:none would collapse them to zero
-            width — every reveal would re-lay-out and re-rasterize behind
-            a blank pane. Stacking absolutely keeps each hidden stage at
-            its real size so revealing one is pure paint. `opacity-0`
-            matters: descendants can override an inherited
-            visibility:hidden with their own visibility:visible (the
-            spreadsheet grid's cell-selection overlay does), but nothing
-            can opt out of an ancestor's zero opacity. `inert` keeps the
-            hidden viewer's focusables out of reach. */}
-          {attachedStagePaths.map((path) => {
-            const isActiveStage = path === activeFile?.path;
-            return (
-              <div
-                className={cn(
-                  "absolute inset-0 flex items-center justify-center p-3",
-                  !isActiveStage && "invisible opacity-0",
-                )}
-                inert={!isActiveStage || undefined}
-                key={path}
-                ref={stageHostRefs.get(path)}
-              />
-            );
-          })}
-        </div>
-        {activeEntry ? (
-          <InlineScrollArea2
-            className="hidden w-64 shrink-0 border-l sm:block"
-            orientation="vertical"
-            viewportClassName="flex flex-col gap-3 p-4"
-          >
-            {/* Drags what it names out, as its tile in the strip does. */}
-            <div
-              className="flex items-center gap-3"
-              data-file-system-item={activeEntry.path}
-              draggable={draggable}
-            >
-              {activeFile ? (
-                <FittedFileVisual
-                  // A page's height beside the name, and a landscape
-                  // picture's width.
-                  box={{ height: 2.875, width: 4 }}
-                  className="shrink-0 rounded-sm"
-                  file={activeFile}
-                  pageClassName="w-9"
-                />
-              ) : (
-                <FileSystemFolderGlyph
-                  className="h-8 w-auto shrink-0"
-                  src={
-                    activeEntry.kind === "folder"
-                      ? activeEntry.glyphSrc
-                      : undefined
-                  }
-                />
-              )}
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold break-words">
-                  {isBookmarked?.(activeEntry) && (
-                    <BookmarkedMark className="mr-1 inline size-3.5 align-[-2px]" />
-                  )}
-                  {shownName(activeEntry)}
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {activeFile ? fileKindLabel(activeFile) : "Folder"}
-                  {activeFileSize ? ` - ${activeFileSize}` : null}
-                </div>
-              </div>
-            </div>
-            <FileSystemInformation entry={activeEntry} index={index} />
-          </InlineScrollArea2>
-        ) : null}
-      </div>
-    </div>
-  );
-}
 function InlineComposeRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
   return (node: null | T) => {
     for (const ref of refs) {
@@ -8165,14 +7573,4 @@ function InlineScrollAreaContent(
   props: React.ComponentProps<typeof ScrollAreaPrimitive.Content>,
 ) {
   return <ScrollAreaPrimitive.Content {...props} />;
-}
-function InlineSpinner({ className, ...props }: InlineRegistryIconProps) {
-  return (
-    <LoaderCircle
-      aria-label="Loading"
-      className={cn("size-4 animate-spin", className)}
-      role="status"
-      {...props}
-    />
-  );
 }

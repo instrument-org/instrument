@@ -178,15 +178,26 @@ export function newTabHrefOf(_group?: string): string {
 /** The route a chat's screen is at, followed by the chat's id. */
 export const CHATS_HREF = "/chats";
 
+type FilesLayout = "columns" | "icons" | "list" | "table";
+
+const FILES_LAYOUTS: readonly unknown[] = ["columns", "icons", "list", "table"];
+
+/** A kept layout this build draws, or the columns for one it does not (an earlier build's "gallery"). */
+const keptLayout = (value: unknown): FilesLayout =>
+  FILES_LAYOUTS.includes(value) ? (value as FilesLayout) : "columns";
+
 /**
  * The layout last chosen anywhere: what a folder with no layout of its own
  * opens in when arrived at directly, a new tab's first folder among them.
  * Walking from folder to folder keeps whatever layout is on screen instead,
  * the way a Finder window does.
  */
-export const computerViewAtom = keptAtom<
-  "columns" | "gallery" | "icons" | "list" | "table"
->("view", "computer-view.v2", "columns");
+export const computerViewAtom = keptAtom<FilesLayout>(
+  "view",
+  "computer-view.v2",
+  "columns",
+  keptLayout,
+);
 
 /** Off by default, the way every file browser starts: a folder of dotfiles is a folder whose own contents are harder to find. */
 export const computerHiddenFilesAtom = keptAtom<boolean>(
@@ -205,7 +216,15 @@ export const computerHiddenFilesAtom = keptAtom<boolean>(
  */
 export const computerFolderViewsAtom = keptAtom<
   Record<string, ComputerFolderView>
->("view", "computer-folder-views.v2", {});
+>("view", "computer-folder-views.v2", {}, (value, initial) =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? Object.fromEntries(
+        Object.entries(value as Record<string, ComputerFolderView>).map(
+          ([place, kept]) => [place, { ...kept, view: keptLayout(kept.view) }],
+        ),
+      )
+    : initial,
+);
 
 /**
  * The folders opened in place in the list, by where each is on the
@@ -223,7 +242,7 @@ export interface ComputerFolderView {
   /** Absent for a folder last set before grouping, which is ungrouped. */
   group?: FileSystemGroupKey | null;
   sort: FileSystemSortState;
-  view: "columns" | "gallery" | "icons" | "list" | "table";
+  view: FilesLayout;
 }
 
 /**

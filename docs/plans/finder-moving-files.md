@@ -81,9 +81,9 @@ What still has to hold for an accident to be recoverable:
 
 `FileSystem` takes `selectedPaths: string[]` plus an anchor and a focus (the item the keyboard is on), replacing `selectedPath`. Behavior, matching the Finder:
 
-- Click selects one. ⌘-click toggles. ⇧-click extends from the anchor to the clicked item in display order (list, icons, gallery; in columns, within one column only). ⌘A selects the folder on screen.
+- Click selects one. ⌘-click toggles. ⇧-click extends from the anchor to the clicked item in display order (list, icons; in columns, within one column only). ⌘A selects the folder on screen.
 - ⇧↑ / ⇧↓ extend from the anchor. A plain arrow collapses to one.
-- Rubber-band selection in icons and gallery, starting on empty space. List view gets it too (the Finder allows it from the left margin); columns does not.
+- Rubber-band selection in icons, starting on empty space. List view gets it too (the Finder allows it from the left margin); columns does not.
 - The columns view shows the next column only when exactly one folder is selected; the preview pane shows "N items" for more than one.
 - Quick Look with several selected walks the selection; first cut can show the focused item only.
 - The context menu acts on the selection when the right-clicked item is in it, and selects only that item when it is not.

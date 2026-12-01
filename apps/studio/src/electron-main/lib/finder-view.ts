@@ -12,8 +12,8 @@ const VIEW_KEY = "computer-view.v2";
 
 /**
  * Files' layout for each of the Finder's (`FXPreferredViewStyle`): its list,
- * with a column per detail, is Files' table. Gallery has no button in Files,
- * so it opens as the grid.
+ * with a column per detail, is Files' table. Files has no gallery, so the
+ * Finder's opens as the grid.
  */
 const FINDER_VIEWS: Record<string, string> = {
   clmv: "columns",

@@ -441,7 +441,7 @@ describe("FileSystem", () => {
         </p>
       ) : null;
 
-    it.each(["columns", "gallery", "icons", "list", "table"] as const)(
+    it.each(["columns", "icons", "list", "table"] as const)(
       "stands in for the whole folder on screen in %s",
       (view) => {
         renderWithProviders(
@@ -1399,18 +1399,6 @@ describe("renaming in place", () => {
     expect(field()).toBeNull();
   });
 
-  it("opens rather than renames on Return in the gallery, which has no name to type over", async () => {
-    const { field, onFileOpen } = renderRenamable({ view: "gallery" });
-    const tile = screen.getByTitle("b.txt");
-
-    fireEvent.click(tile);
-    fireEvent.keyDown(tile, { key: "Enter" });
-
-    expect(field()).toBeNull();
-    await waitFor(() => expect(onFileOpen).toHaveBeenCalledTimes(1));
-    expect(onFileOpen.mock.lastCall?.[0]).toMatchObject({ path: "b.txt" });
-  });
-
   describe.each(["win32", "linux"])("on %s", (platform) => {
     beforeEach(() => {
       Object.defineProperty(window, "electron", {
@@ -1433,17 +1421,6 @@ describe("renaming in place", () => {
 
       fireEvent.keyDown(row("b.txt"), { key: "F2" });
       expect(openField().value).toBe("b.txt");
-    });
-
-    it("opens nothing on F2 in the gallery, which has no name to type over", () => {
-      const { field, onFileOpen } = renderRenamable({ view: "gallery" });
-      const tile = screen.getByTitle("b.txt");
-
-      fireEvent.click(tile);
-      fireEvent.keyDown(tile, { key: "F2" });
-
-      expect(field()).toBeNull();
-      expect(onFileOpen).not.toHaveBeenCalled();
     });
   });
 

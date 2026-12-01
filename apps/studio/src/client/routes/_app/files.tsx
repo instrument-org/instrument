@@ -72,7 +72,7 @@ export const Route = createFileRoute("/_app/files")({
      * the route.
      */
     view: z
-      .enum(["columns", "gallery", "icons", "list", "table"])
+      .enum(["columns", "icons", "list", "table"])
       .optional()
       .catch(undefined),
   }),

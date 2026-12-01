@@ -1048,17 +1048,29 @@ export function useOpeners({
   };
   /**
    * The window's History as its list shows it, newest first: the tabs,
-   * sides and groups this window closed, by the closed list's ids, and,
-   * unless only those are asked for, the places visited, from the log.
+   * sides and groups this window closed, and those of the chat's groups
+   * another open window's list has, by the closed list's ids, which a
+   * reopen reaches in whichever window has them, and, unless only those are
+   * asked for, the places visited, from the log.
    */
   const historyRows = async ({
+    chat,
     closedOnly,
     limit,
   }: {
+    chat: ChatId | undefined;
     closedOnly: boolean;
     limit: number;
   }): Promise<NonNullable<WindowTabAnswer["history"]>> => {
-    const closed = store.get(appTabsAtom).recentlyClosed.flatMap((entry) => {
+    const [, elsewhere] =
+      chat === undefined
+        ? [undefined, []]
+        : await safe(rpcClient.window.closedElsewhere.call());
+    const ofChat = chat === undefined ? () => false : chatsClosedTest(chat);
+    const closed = [
+      ...store.get(appTabsAtom).recentlyClosed,
+      ...(elsewhere ?? []).filter(ofChat),
+    ].flatMap((entry) => {
       const whole = closedTabGroupOf(entry);
       const tabs = closedTabsOf(entry);
       if (entry.closedAt === undefined || tabs.length === 0) {
@@ -1103,6 +1115,24 @@ export function useOpeners({
     return [...closed.filter(({ at }) => at >= readFrom), ...visits]
       .toSorted((a, b) => b.at - a.at)
       .slice(0, limit);
+  };
+  /**
+   * Whether a close on another window's list is the chat's: a tab of it is
+   * the chat's own or one its agent opened, or stood in a group that has
+   * one of those in this window.
+   */
+  const chatsClosedTest = (chat: ChatId) => {
+    const href = chatHref(chat);
+    const isChats = (tab: WindowTab) =>
+      (tab.kind === "screen" && tab.href === href) ||
+      (tab.kind === "page" && tab.openedBy === chat);
+    const groups = new Set(
+      windowTabs.allTabs.flatMap((tab) =>
+        isChats(tab) && tab.group !== undefined ? [tab.group] : [],
+      ),
+    );
+    return (entry: { groupTab?: unknown; groupTabs?: unknown }) =>
+      closedTabsOf(entry).some((tab) => isChats(tab) || groups.has(tab.group));
   };
   /**
    * Every open window's tab groups as a chat reads them, the one in front
@@ -1528,7 +1558,9 @@ export function useOpeners({
         : { error: "the window is not on screen, so there is nothing to see." };
     }
     if (action.kind === "history") {
-      return { history: await historyRows(action) };
+      return {
+        history: await historyRows({ ...action, chat: request.chatId }),
+      };
     }
     if (action.kind === "reopenClosed") {
       const entry = store

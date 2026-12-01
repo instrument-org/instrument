@@ -168,6 +168,7 @@ vi.mock("@/client/rpc/client", () => ({
     },
     window: {
       bringForward: { call: async () => {} },
+      closedElsewhere: { call: async () => CLOSED_ELSEWHERE },
       events: { openMenuLink: { call: async () => silent() } },
       tabGroupsByWindow: {
         call: async () => [
@@ -227,6 +228,34 @@ vi.mock("@/client/hooks/use-files-start-href", () => ({
 
 const GROUP = "group_a";
 const CHAT_TAB = "tab_chat";
+/** A chat whose agent's page another window's closed list has, beside a close of no chat's. */
+const ELSEWHERE_CHAT = ChatIdSchema.parse("2026-11-30-elsewhere");
+const CLOSED_ELSEWHERE = [
+  {
+    closedAt: 5,
+    groupTab: {
+      group: "group_far",
+      id: "tab_far",
+      kind: "page",
+      openedAt: 0,
+      openedBy: ELSEWHERE_CHAT,
+      url: "https://example.com/far",
+    },
+    id: "closed_far",
+    pathname: groupHref("group_far"),
+  },
+  {
+    closedAt: 6,
+    groupTab: {
+      group: "group_other",
+      href: "/settings/",
+      id: "tab_other",
+      kind: "screen",
+    },
+    id: "closed_other",
+    pathname: groupHref("group_other"),
+  },
+];
 const LEFT_PAGE = "tab_left";
 const RIGHT_UP = "tab_right_up";
 const RIGHT_BEHIND = "tab_right_behind";
@@ -1159,6 +1188,30 @@ describe("an agent tidying tabs and reading History", () => {
     expect((refused as { error?: string }).error).toContain(
       "nothing in History is closed_nope",
     );
+  });
+
+  it("lists the chat's closes another window's list has, and no one else's", async () => {
+    windowOnTwoSides();
+    agent.ask({
+      action: { closedOnly: true, kind: "history", limit: 10 },
+      chatId: ELSEWHERE_CHAT,
+      requestId: "elsewhere",
+    });
+    await waitFor(() => {
+      expect(tabDone).toHaveBeenCalledWith(
+        expect.objectContaining({ requestId: "elsewhere" }),
+      );
+    });
+    const answer = tabDone.mock.calls
+      .map(([each]: unknown[]) => each)
+      .find(
+        (each): each is { history?: { id: string }[] } =>
+          typeof each === "object" &&
+          each !== null &&
+          "requestId" in each &&
+          each.requestId === "elsewhere",
+      );
+    expect(answer?.history?.map((row) => row.id)).toEqual(["closed_far"]);
   });
 });
 

@@ -961,6 +961,17 @@ export function reopenClosedAppWindow({
   return true;
 }
 
+/** The closed lists of the open windows listening other than the one asking (`webContentsId`), which an agent's reopen reaches by entry (`windowWithClosed`). */
+export function closedInOtherWindows(webContentsId: number) {
+  return [...openWindows].flatMap(([id, window]) =>
+    window.isDestroyed() ||
+    window.webContents.id === webContentsId ||
+    !listening.has(window.webContents.id)
+      ? []
+      : keptTabsOf(id).recentlyClosed,
+  );
+}
+
 /** The open window listening whose closed list has an entry, with the entry; none where no such window has it. */
 export function windowWithClosed(entry: string) {
   for (const [id, window] of openWindows) {

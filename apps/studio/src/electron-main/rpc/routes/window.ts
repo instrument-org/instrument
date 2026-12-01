@@ -13,6 +13,7 @@ import {
   otherAppWindows,
   canReopenClosedAppWindow,
   reopenClosedAppWindow,
+  closedInOtherWindows,
   showInOtherWindow as showElsewhere,
   tabGroupsByWindow as groupsByWindow,
   tabGroupsInOtherWindows,
@@ -211,6 +212,11 @@ const canReopenClosed = base.handler(() => canReopenClosedAppWindow());
 /** The tab groups the workspace's other computers have open, for History to list. */
 const tabGroupsOnOtherComputers = base.handler(() =>
   readTabGroupsOnOtherComputers(),
+);
+
+/** The closed lists of the other open windows, for an agent's History to list what it can reopen there. */
+const closedElsewhere = base.handler(({ context }) =>
+  closedInOtherWindows(context.webContentsId),
 );
 
 /**
@@ -416,6 +422,7 @@ const takeRecentChats = base.output(z.boolean()).handler(() => {
 export const window = {
   bringForward,
   canReopenClosed,
+  closedElsewhere,
   endTabCarry,
   events,
   live: { others, tabGroupsElsewhere },

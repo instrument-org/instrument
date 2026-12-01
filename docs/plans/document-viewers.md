@@ -89,10 +89,10 @@ Six read-only viewers. All of them have text selection and copy; the paged forma
 | --- | --- | --- | --- | --- | --- |
 | Nav + zoom | plugin-zoom, plugin-scroll | measured page + CSS zoom | `usePptxViewer` | controller zoom, sheet tabs | sort only, no zoom |
 | Selection + copy | `SelectionLayer` + `CopyToClipboard` | DOM text, free | DOM text, free | controller cell selection | ours |
-| Find | plugin-search | **not shipped** | `controller.search` | **not shipped** | ours |
+| Find | plugin-search | `extractDocumentBlocks` words + `DocxWordHighlights` | `controller.search` | **not shipped** | ours |
 | Thumbnail rail | plugin-thumbnail | `useDocxViewerThumbnails` | `controller.renderThumbnail` | n/a, sheet tabs | n/a |
 
-**Find is missing in DOCX and XLSX.** Neither library exposes a search API, and both virtualize, so the browser's own find cannot see off-screen content either. For DOCX the approach would be to walk the parsed `DocModel` text, map matches to a page index, and drive the existing page-scroll path; for XLSX it means walking cells over the live wasm session. Both are their own follow-up rather than part of this change.
+**Find is missing in XLSX.** The library exposes no search API and virtualizes, so the browser's own find cannot see off-screen content either; it means walking cells over the live wasm session. DOCX has the same virtualization, and finds over the library's extracted text instead: `extractDocumentBlocks` gives each paragraph's text with source offsets, `DocxWordHighlights` draws matches on the mounted pages, and `revealDocxSource` mounts and scrolls to one on any page.
 
 PDF selection needed far less than expected: `@embedpdf/plugin-selection` ships `SelectionLayer` and `CopyToClipboard`, so the ~150 lines of scaffolding budgeted for it were not required. That was the item flagged as the known-hard part, and it was not.
 

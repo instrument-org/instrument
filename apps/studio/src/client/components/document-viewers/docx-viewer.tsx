@@ -1,7 +1,11 @@
 import { cn } from "@/client/lib/utils";
 import {
+  type DocumentBlock,
   DocxEditorViewer,
   type DocxPageLayoutInfo,
+  DocxWordHighlights,
+  extractDocumentBlocks,
+  revealDocxSource,
   useDocxEditor,
   useDocxPageLayout,
   useDocxViewerThumbnails,
@@ -10,10 +14,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { FileLoading } from "../file-loading";
+import { findDocxMatches } from "./docx-find";
+import { ACTIVE_MATCH_COLOR, MATCH_COLOR } from "./use-find-highlights";
 import { useFitWidth } from "./use-fit-width";
 import { useVisiblePage } from "./use-visible-page";
 import { ViewerBody } from "./viewer-surface";
 import {
+  ViewerFindControl,
   ViewerPageControl,
   ViewerRailToggle,
   ViewerToolbar,
@@ -30,9 +37,10 @@ const REVEAL_CORRECTION_FRAMES = 10;
  * mode rather than its lightweight `ReactDocxViewer`. Only the editor path
  * paginates and virtualizes, which is what makes a long document usable.
  *
- * There is no find control here: `@extend-ai/react-docx` exposes no search API
- * and the viewer virtualizes pages, so the browser's own find cannot see
- * offscreen content either. Tracked in the plan as its own follow-up.
+ * Find searches the library's extracted text rather than the DOM, since only
+ * the pages near the viewport are rendered (see `findDocxMatches`). The
+ * library draws the highlights onto whichever pages are mounted and scrolls an
+ * unmounted match's page into existence to reveal it.
  */
 export function DocxViewer({
   filename,
@@ -53,6 +61,8 @@ export function DocxViewer({
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
     null,
   );
+  // The highlights take a ref, the rest of the viewer the state above.
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   // The editor controller's own `currentPage` tracks the caret, which in
   // read-only mode never moves off whatever the paginator touched last -- a
   // freshly opened document reports its final page. Reading the scroll position
@@ -93,6 +103,43 @@ export function DocxViewer({
     importRef.current = url;
     void editor.importDocxFile(file);
   }, [editor, file, url]);
+
+  // The document's text, extracted again for each document the editor loads.
+  const [blocks, setBlocks] = useState<DocumentBlock[]>([]);
+  useEffect(() => {
+    let current = true;
+    void extractDocumentBlocks(editor.model, { includeWords: true }).then(
+      (document) => {
+        if (current) {
+          setBlocks(document.blocks);
+        }
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [editor.model]);
+
+  const [query, setQuery] = useState("");
+  const [activeMatch, setActiveMatch] = useState(0);
+  const matches = findDocxMatches(blocks, query);
+  const current = matches[activeMatch];
+  const currentSource = current?.sourceRefs[0];
+  useEffect(() => {
+    if (scrollElement && currentSource) {
+      revealDocxSource(scrollElement, currentSource);
+    }
+  }, [scrollElement, currentSource]);
+
+  const goToMatch = (delta: number) => {
+    if (matches.length === 0) {
+      return;
+    }
+    setActiveMatch((index) => {
+      const next = (index + delta) % matches.length;
+      return next < 0 ? next + matches.length : next;
+    });
+  };
 
   // The document renders in its own colors at every app theme, matching the PDF
   // viewer. The library offers a night-reader mode that inverts content, but
@@ -151,6 +198,21 @@ export function DocxViewer({
           </>
         )}
         <ViewerToolbarSpacer />
+        <ViewerFindControl
+          activeMatch={activeMatch}
+          matchCount={matches.length}
+          onNextMatch={() => {
+            goToMatch(1);
+          }}
+          onPreviousMatch={() => {
+            goToMatch(-1);
+          }}
+          onQueryChange={(next) => {
+            setQuery(next);
+            setActiveMatch(0);
+          }}
+          query={query}
+        />
       </ViewerToolbar>
 
       <ViewerBody
@@ -169,7 +231,11 @@ export function DocxViewer({
         {!isLoading && (
           <div
             className="absolute inset-0 overflow-auto bg-muted/40 scroll-fade-none"
-            ref={setScrollElement}
+            data-docx-find-root
+            ref={(element) => {
+              scrollRef.current = element;
+              setScrollElement(element);
+            }}
           >
             <DocxEditorViewer
               className="mx-auto"
@@ -183,6 +249,19 @@ export function DocxViewer({
               pageVirtualization={{ scrollElement, zoomScale: zoom }}
               style={{ zoom }}
             />
+            {/* Portalled onto the mounted pages. The library styles each one as
+                an outlined box tinted by appending a hex alpha to `color`, so
+                the fill and outline are restyled here to match the other
+                viewers' find. */}
+            <DocxWordHighlights
+              rootRef={scrollRef}
+              word={current}
+              words={matches}
+            />
+            <style>
+              {`[data-docx-find-root] [data-docx-word-highlight] { border: 0 !important; background-color: ${MATCH_COLOR} !important; }\n` +
+                `[data-docx-find-root] [data-docx-highlight-active] { background-color: ${ACTIVE_MATCH_COLOR} !important; }`}
+            </style>
           </div>
         )}
       </ViewerBody>

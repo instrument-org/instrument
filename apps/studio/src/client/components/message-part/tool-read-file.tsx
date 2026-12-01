@@ -1,5 +1,5 @@
 import { type SessionMessagePart } from "@instrument-org/workspace/client";
-import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/ArrowsOutSimple";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 
 import { useShowChatFile } from "../../hooks/use-show-chat-file";
 import { filenameFromFilePath } from "../../lib/path-utils";
@@ -180,7 +180,7 @@ function ReadFileCard({
           <ToolCardActions>
             <IconButton
               className="size-5 shrink-0 p-0.5 text-foreground/50 hover:text-foreground/80"
-              icon={ArrowsOutSimpleIcon}
+              icon={ArrowSquareOutIcon}
               onClick={handleExpand}
               tooltip="Open"
               variant="ghost"

@@ -751,6 +751,7 @@ describe("a page link", () => {
     const logged: string[] = [];
     await openOutsideLink("instrument://page/weekly", {
       ask: (asks) => asked.push(asks),
+      comeForward: () => undefined,
       checks: { fetchPage: handed, keepPage: kept },
       gate: (each) => {
         gated.push(each);
@@ -784,6 +785,7 @@ describe("openOutsideLink", () => {
     const logged: string[] = [];
     await openOutsideLink(url, {
       ask: (ask) => asked.push(ask),
+      comeForward: () => undefined,
       checks,
       gate,
       log: (line) => logged.push(line),
@@ -800,6 +802,7 @@ describe("openOutsideLink", () => {
       "instrument://files?path=%2Fhome%2Flinux-user%2Fa.md&path=%2Fhome%2Flinux-user%2Fb.md";
     await openOutsideLink(url, {
       ask: (asks) => calls.push(asks),
+      comeForward: () => undefined,
       checks: { hostPaths: path.posix, isRefused: allowed, placeOf: aFile },
       gate: (each) => {
         gated.push(each);
@@ -958,6 +961,29 @@ describe("openOutsideLink", () => {
       expect(asked).toEqual([[{ type: "linkNotOpened", unknownNoun: false }]]);
       expect(logged).toEqual([line]);
     });
+
+    it.each(["instrument://", "instrument:///", "instrument:"])(
+      "brings the window forward for %s and asks nothing of it",
+      async (url) => {
+        const asked: unknown[] = [];
+        const logged: string[] = [];
+        let cameForward = 0;
+        await openOutsideLink(url, {
+          ask: (ask) => asked.push(ask),
+          comeForward: () => {
+            cameForward += 1;
+          },
+          gate: () => true,
+          log: (line) => logged.push(line),
+          waiting: () => 0,
+        });
+        expect({ asked, cameForward, logged }).toEqual({
+          asked: [],
+          cameForward: 1,
+          logged: ["A bare link brings the window forward"],
+        });
+      },
+    );
 
     it("counts against the gate like any other link, and is let go silently when the gate says so", async () => {
       const gated: string[] = [];
@@ -1282,6 +1308,7 @@ describe("arrival order", () => {
     const open = (url: string, ms: number) =>
       openOutsideLink(url, {
         ask: (asks) => opened.push(asks.map(tabHrefOfAsk)),
+        comeForward: () => undefined,
         checks: {
           hostPaths: path.posix,
           isRefused: allowed,

@@ -352,6 +352,7 @@ export async function openOutsideLink(
   {
     ask,
     checks,
+    comeForward,
     gate = processGate,
     inOrder = inArrivalOrder,
     log,
@@ -359,6 +360,8 @@ export async function openOutsideLink(
   }: {
     ask: (asks: readonly AppWindowAsk[]) => void;
     checks?: PathChecks;
+    /** Brings the app forward, for a link that names nothing (`isBareLink`). */
+    comeForward: () => void;
     gate?: (url: string) => boolean;
     /** Holds what the link asks for until every earlier hand-over is up (`createArrivalOrder`). */
     inOrder?: ReturnType<typeof createArrivalOrder>;
@@ -376,6 +379,11 @@ export async function openOutsideLink(
   }
   if (!gate(url)) {
     log(`Let a ${noun} link go: the same link again, or too many this minute`);
+    return;
+  }
+  if (isBareLink(url)) {
+    log("A bare link brings the window forward");
+    comeForward();
     return;
   }
   await inOrder(asksOfOutsideLink(url, checks), (asked) => {
@@ -408,6 +416,20 @@ export async function openOutsideLink(
 function leadsWithUnknownNoun(url: string) {
   const host = URL.canParse(url) ? new URL(url).hostname.toLowerCase() : "";
   return host !== "" && !isOutsideLinkHost(host);
+}
+
+/**
+ * The app's scheme and nothing after it (`instrument://`), which a sign-in
+ * page's Open Instrument button sends: it opens the app as it was left.
+ */
+function isBareLink(url: string) {
+  if (!isInstrumentAddress(url)) {
+    return false;
+  }
+  const { host, pathname, search, hash } = new URL(url);
+  return (
+    host === "" && (pathname === "" || pathname === "/") && !search && !hash
+  );
 }
 
 /** The noun a link leads with, which is all of it the log keeps. */

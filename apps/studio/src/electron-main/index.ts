@@ -595,11 +595,13 @@ function focusForegroundWindow() {
  * address pasted somewhere else, a note linking a file. The window comes
  * forward only for one that opens something or says why it cannot
  * (`outside-links.ts`), once however many files it names, and the one with
- * a tab already showing what it names brings that tab up.
+ * a tab already showing what it names brings that tab up. A bare
+ * `instrument://` asks for the app alone and only brings it forward.
  */
 function handleDeepLink(url: string) {
   void openOutsideLink(url, {
     ask: openFromOutside,
+    comeForward: launch.comeForward,
     log: (line) => {
       // Scoped here, not at the top: a launch's own link comes through
       // before the module has finished evaluating.

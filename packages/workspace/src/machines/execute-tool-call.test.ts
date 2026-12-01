@@ -59,9 +59,10 @@ describe("executeToolCallMachine", () => {
     sessionId = StoreId.newSessionId();
     messageId = StoreId.newMessageId();
 
-    // Pin performance.now so the bash tool's `durationMs` is deterministic in
+    // Pin the clocks so the bash tool's `durationMs` is deterministic in
     // snapshots. Returning a constant means `end - start === 0`.
     vi.spyOn(performance, "now").mockReturnValue(0);
+    vi.spyOn(Date, "now").mockReturnValue(0);
 
     const { execaNodeForChat: execaElectronNode } =
       await import("../lib/execa-node-for-chat");

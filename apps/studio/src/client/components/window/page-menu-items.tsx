@@ -26,17 +26,22 @@ import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { DeviceMobileIcon } from "@phosphor-icons/react/DeviceMobile";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
+import { MagnifyingGlassPlusIcon } from "@phosphor-icons/react/MagnifyingGlassPlus";
 import { PrinterIcon } from "@phosphor-icons/react/Printer";
 import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { useAtom } from "jotai";
 import { omit } from "radashi";
 import { type ReactNode, useState } from "react";
 
-/** A menu's Zoom row: its name, then the stepper of what the menu zooms. */
+/**
+ * A menu's Zoom row: its icon and name in line with the rows around it, then
+ * the stepper of what the menu zooms, drawn at `size="menu"`.
+ */
 export function ZoomMenuRow({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between px-2 py-1.5">
-      <span className="text-sm">Zoom</span>
+    <div className="flex items-center gap-2 py-0.5 pr-1 pl-3 text-sm">
+      <MagnifyingGlassPlusIcon className="size-4 shrink-0 text-foreground/60" />
+      <span className="mr-auto">Zoom</span>
       {children}
     </div>
   );
@@ -76,9 +81,11 @@ export function PageZoomStepper({
           min={BROWSER_ZOOM_MIN}
           nested
           onSelect={onZoom}
+          size="menu"
           zoom={zoom}
         />
       }
+      size="menu"
     />
   );
 }

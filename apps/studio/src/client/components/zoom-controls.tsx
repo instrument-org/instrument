@@ -26,12 +26,32 @@ import {
 // the pointer leaves it, so its reset button is reachable while hovered).
 const ZOOM_TOAST_MS = 2200;
 
+type ZoomStepperSize = "default" | "menu" | "sm";
+
 /**
  * Shared hover treatment for every segment of {@link ZoomStepperControl},
- * including the readout {@link ZoomLevelMenu} substitutes in.
+ * including the readout {@link ZoomLevelMenu} substitutes in. In a menu the
+ * segments are flat buttons that highlight as the menu's own rows do.
  */
-const zoomStepperSegmentClassName =
-  "hover:bg-secondary focus-visible:-outline-offset-2 dark:hover:bg-gray-600 disabled:pointer-events-none disabled:opacity-40";
+function zoomStepperSegmentClassName(size: ZoomStepperSize) {
+  return cn(
+    "focus-visible:-outline-offset-2 disabled:pointer-events-none disabled:opacity-40",
+    size === "menu"
+      ? "rounded-md hover:bg-foreground/6 dark:hover:bg-foreground/8"
+      : "hover:bg-secondary dark:hover:bg-gray-600",
+  );
+}
+
+/** The readout's own sizing, beside the segment treatment above. */
+function zoomReadoutClassName(size: ZoomStepperSize) {
+  if (size === "menu") {
+    return "h-7 min-w-12 px-1.5 text-sm";
+  }
+  return cn(
+    "px-2 font-medium",
+    size === "sm" ? "min-w-10 text-xs" : "min-w-12 text-sm",
+  );
+}
 
 /**
  * The stepper's readout, opened up into a menu of fixed levels.
@@ -44,7 +64,6 @@ const zoomStepperSegmentClassName =
  * back to 100% wherever the keyboard is.
  */
 export function ZoomLevelMenu({
-  compact = false,
   isFit = false,
   max,
   min,
@@ -52,9 +71,9 @@ export function ZoomLevelMenu({
   nested = false,
   onFit,
   onSelect,
+  size = "default",
   zoom,
 }: {
-  compact?: boolean;
   isFit?: boolean;
   max: number;
   min: number;
@@ -62,6 +81,8 @@ export function ZoomLevelMenu({
   nested?: boolean;
   onFit?: () => void;
   onSelect: (zoom: number) => void;
+  /** The size of the {@link ZoomStepperControl} the readout sits in. */
+  size?: ZoomStepperSize;
   zoom: number;
 }) {
   const levels = (
@@ -103,10 +124,11 @@ export function ZoomLevelMenu({
     return (
       <NestedZoomLevelMenu
         className={cn(
-          "justify-center gap-1 rounded-none px-2 font-medium tabular-nums [&>svg:last-child]:hidden",
-          zoomStepperSegmentClassName,
-          "data-[state=open]:bg-secondary dark:data-[state=open]:bg-gray-600",
-          compact ? "min-w-10 text-xs" : "min-w-12 text-sm",
+          "justify-center gap-1 rounded-none py-0 tabular-nums [&>svg:last-child]:hidden",
+          zoomStepperSegmentClassName(size),
+          size !== "menu" &&
+            "data-[state=open]:bg-secondary dark:data-[state=open]:bg-gray-600",
+          zoomReadoutClassName(size),
         )}
         levels={levels}
         zoom={zoom}
@@ -118,10 +140,10 @@ export function ZoomLevelMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          "flex items-center justify-center px-2 font-medium tabular-nums",
-          zoomStepperSegmentClassName,
+          "flex items-center justify-center tabular-nums",
+          zoomStepperSegmentClassName(size),
           "data-[state=open]:bg-secondary dark:data-[state=open]:bg-gray-600",
-          compact ? "min-w-10 text-xs" : "min-w-12 text-sm",
+          zoomReadoutClassName(size),
         )}
       >
         {Math.round(zoom * 100)}%
@@ -177,9 +199,13 @@ function NestedZoomLevelMenu({
 
 /**
  * Full stepper for the window UI zoom ({@link zoomAtom}), driving the atom
- * directly. Meant for a settings row.
+ * directly, for a settings row or, at `size="menu"`, a menu's Zoom row.
  */
-export function ZoomStepper() {
+export function ZoomStepper({
+  size = "default",
+}: {
+  size?: "default" | "menu";
+}) {
   const [zoom, setZoom] = useAtom(zoomAtom);
 
   return (
@@ -211,10 +237,13 @@ export function ZoomStepper() {
           max={ZOOM_MAX}
           min={ZOOM_MIN}
           namesResetKey
+          nested={size === "menu"}
           onSelect={setZoom}
+          size={size}
           zoom={zoom}
         />
       }
+      size={size}
     />
   );
 }
@@ -229,7 +258,8 @@ export function ZoomStepper() {
  * `readout` replaces the reset-to-100% button in the middle segment, for
  * callers that hang a menu of zoom levels off it instead. It is rendered as a
  * direct child of the divided row, so it should be a single element carrying
- * {@link zoomStepperSegmentClassName}.
+ * {@link zoomStepperSegmentClassName} (a {@link ZoomLevelMenu} given the
+ * same `size` does). `size="menu"` draws it flat for a menu row.
  */
 export function ZoomStepperControl({
   canZoomIn = true,
@@ -253,17 +283,20 @@ export function ZoomStepperControl({
   percent?: number;
   readout?: ReactNode;
   ref?: Ref<HTMLDivElement>;
-  size?: "default" | "sm";
+  size?: ZoomStepperSize;
   /** Styles the two step buttons, which a narrow row may hide where the readout opens every level. */
   stepClassName?: string;
 }) {
-  const compact = size === "sm";
+  const stepWidth = { default: "w-9", menu: "w-7", sm: "w-7" }[size];
 
   return (
     <div
       className={cn(
-        "flex items-stretch divide-x divide-border overflow-hidden bg-card button-sheen text-card-foreground shadow-sm dark:bg-gray-700 dark:text-foreground dark:shadow-sm",
-        compact ? "h-7 rounded-md" : "h-9 rounded-lg",
+        "flex items-stretch",
+        size === "menu"
+          ? "h-7 gap-0.5"
+          : "divide-x divide-border overflow-hidden bg-card button-sheen text-card-foreground shadow-sm dark:bg-gray-700 dark:text-foreground dark:shadow-sm",
+        { default: "h-9 rounded-lg", menu: "", sm: "h-7 rounded-md" }[size],
         className,
       )}
       ref={ref}
@@ -272,8 +305,8 @@ export function ZoomStepperControl({
         aria-label="Zoom out"
         className={cn(
           "flex items-center justify-center text-muted-foreground hover:text-foreground",
-          zoomStepperSegmentClassName,
-          compact ? "w-7" : "w-9",
+          zoomStepperSegmentClassName(size),
+          stepWidth,
           stepClassName,
         )}
         disabled={!canZoomOut}
@@ -285,9 +318,9 @@ export function ZoomStepperControl({
       {readout ?? (
         <button
           className={cn(
-            "px-2 font-medium tabular-nums",
-            zoomStepperSegmentClassName,
-            compact ? "min-w-10 text-xs" : "min-w-12 text-sm",
+            "tabular-nums",
+            zoomStepperSegmentClassName(size),
+            zoomReadoutClassName(size),
           )}
           onClick={onReset}
           title="Reset to 100%"
@@ -300,8 +333,8 @@ export function ZoomStepperControl({
         aria-label="Zoom in"
         className={cn(
           "flex items-center justify-center text-muted-foreground hover:text-foreground",
-          zoomStepperSegmentClassName,
-          compact ? "w-7" : "w-9",
+          zoomStepperSegmentClassName(size),
+          stepWidth,
           stepClassName,
         )}
         disabled={!canZoomIn}

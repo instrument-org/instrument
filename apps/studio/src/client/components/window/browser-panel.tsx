@@ -791,7 +791,7 @@ export function BrowserPanel({
                 }}
                 readout={
                   <ZoomLevelMenu
-                    compact
+                    size="sm"
                     max={BROWSER_ZOOM_MAX}
                     min={BROWSER_ZOOM_MIN}
                     nested

@@ -357,7 +357,7 @@ export function ViewerZoomControl({
       }
       readout={
         <ZoomLevelMenu
-          compact
+          size="sm"
           isFit={isFit}
           max={max}
           min={min}

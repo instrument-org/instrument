@@ -46,7 +46,7 @@ function BrowserStartTail({
         bookmark={{ canBookmark: false }}
         onOpenHistory={onOpenPage}
         page={undefined}
-        zoom={<ZoomStepper />}
+        zoom={<ZoomStepper size="menu" />}
       />
     </>
   );

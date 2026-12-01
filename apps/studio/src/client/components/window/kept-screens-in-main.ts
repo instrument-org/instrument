@@ -23,66 +23,69 @@ const MEDIA_EVENTS = ["ended", "pause", "play", "volumechange"] as const;
  */
 export function useKeptScreensInMain() {
   const setKept = useSetAtom(keptScreensAtom);
-  useEffect(() => {
-    const controller = new AbortController();
-    let last: string | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const report = () => {
-      timer = undefined;
-      const screens = new Map<string, boolean>();
-      for (const element of outOfSight()) {
-        const id = element.getAttribute(KEPT_SCREEN);
-        if (id !== null) {
-          screens.set(id, screens.get(id) === true || isPlaying(element));
-        }
+  useEffect(() => followKeptScreens(setKept), [setKept]);
+}
+
+/** Reports the screens kept out of sight until the returned stop, and lets go of each main puts away. */
+function followKeptScreens(
+  setKept: (update: (kept: readonly string[]) => readonly string[]) => void,
+): () => void {
+  const controller = new AbortController();
+  let last: string | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const report = () => {
+    timer = undefined;
+    const screens = new Map<string, boolean>();
+    for (const element of outOfSight()) {
+      const id = element.getAttribute(KEPT_SCREEN);
+      if (id !== null) {
+        screens.set(id, screens.get(id) === true || isPlaying(element));
       }
-      const sent = [...screens].map(([id, playing]) => ({ id, playing }));
-      const key = JSON.stringify(sent);
-      if (key === last) {
-        return;
-      }
-      last = key;
-      rpcClient.window.noteKeptScreens.call({ screens: sent }).catch(() => {
-        // Sent again with the next change.
-        last = undefined;
-      });
-    };
-    const schedule = () => {
-      timer ??= setTimeout(report, REPORT_EVERY_MS);
-    };
-    const observer = new MutationObserver(schedule);
-    observer.observe(document.body, {
-      attributeFilter: ["inert", KEPT_SCREEN],
-      attributes: true,
-      childList: true,
-      subtree: true,
-    });
-    for (const type of MEDIA_EVENTS) {
-      document.addEventListener(type, schedule, {
-        capture: true,
-        signal: controller.signal,
-      });
     }
-    schedule();
-    void keepListening({
-      signal: controller.signal,
-      start: (signal) =>
-        rpcClient.window.events.putAwayScreen.call(undefined, { signal }),
-      onEach: ({ id }) => {
-        // Shown again since main chose it: it stays.
-        if (
-          outOfSight().some((each) => each.getAttribute(KEPT_SCREEN) === id)
-        ) {
-          setKept((kept) => kept.filter((each) => each !== id));
-        }
-      },
+    const sent = [...screens].map(([id, playing]) => ({ id, playing }));
+    const key = JSON.stringify(sent);
+    if (key === last) {
+      return;
+    }
+    last = key;
+    rpcClient.window.noteKeptScreens.call({ screens: sent }).catch(() => {
+      // Sent again with the next change.
+      last = undefined;
     });
-    return () => {
-      controller.abort();
-      observer.disconnect();
-      clearTimeout(timer);
-    };
-  }, [setKept]);
+  };
+  const schedule = () => {
+    timer ??= setTimeout(report, REPORT_EVERY_MS);
+  };
+  const observer = new MutationObserver(schedule);
+  observer.observe(document.body, {
+    attributeFilter: ["inert", KEPT_SCREEN],
+    attributes: true,
+    childList: true,
+    subtree: true,
+  });
+  for (const type of MEDIA_EVENTS) {
+    document.addEventListener(type, schedule, {
+      capture: true,
+      signal: controller.signal,
+    });
+  }
+  schedule();
+  void keepListening({
+    signal: controller.signal,
+    start: (signal) =>
+      rpcClient.window.events.putAwayScreen.call(undefined, { signal }),
+    onEach: ({ id }) => {
+      // Shown again since main chose it: it stays.
+      if (outOfSight().some((each) => each.getAttribute(KEPT_SCREEN) === id)) {
+        setKept((kept) => kept.filter((each) => each !== id));
+      }
+    },
+  });
+  return () => {
+    controller.abort();
+    observer.disconnect();
+    clearTimeout(timer);
+  };
 }
 
 /** The screens drawn out of sight. */

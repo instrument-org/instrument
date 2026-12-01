@@ -36,6 +36,20 @@ A stable release is created as a draft anyway, because the GitHub release exists
 
 Prereleases are published immediately for the same reason read the other way: beta users need the notes, and `prerelease: true` keeps them off the "Latest" badge and lets stable clients filter them out.
 
+## Winget
+
+Stable releases go to the Windows Package Manager as `Finalpoint.Instrument` (`winget install Finalpoint.Instrument`); betas and alphas never do. Publishing a stable release's draft starts [`winget.yml`](../../.github/workflows/winget.yml), since the draft's Setup can't be downloaded until then. It runs [Komac](https://github.com/russellbanks/Komac), pinned by version and checksum, which downloads the release's `Instrument-win-<version>-x64-Setup.exe`, carries the previous version's manifests forward, and opens a pull request in [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) from a fork, as the account behind the `WINGET_TOKEN` secret. Microsoft's validation and moderators merge it, and until then `winget` still offers the previous version. Running the workflow by hand with a tag retries one. Without `WINGET_TOKEN` the workflow does nothing.
+
+The manifest describes the Velopack Setup: an `exe` installer, scoped to the user, silent with `--silent` (which also skips launching the app), installing to `%LocalAppData%\Instrument`. Velopack writes the uninstall entry under `HKCU` keyed by the package id `Instrument`, with `Finalpoint, LLC` as its publisher, so that is the manifest's `ProductCode`. An installed app updates itself through Velopack whatever installed it, and `winget upgrade` reads the version that entry shows.
+
+Komac only adds versions to a package winget-pkgs already has, so the package's first version goes in by hand from [`apps/studio/winget/`](../../apps/studio/winget/), templates that differ by release only in version, Setup URL and SHA-256. Once the package is in winget-pkgs, its manifests there are the ones that count: a moderator's fix lands there and Komac keeps it. To submit by hand (the first version, or replacing one):
+
+1. An account that will open the pull requests (a bot account, or a person's) forks microsoft/winget-pkgs, and makes a classic personal access token with the `public_repo` scope.
+2. `node apps/studio/scripts/winget-manifests.ts --tag v<version>` writes the manifests for a published stable release and prints their folder.
+3. Optionally, on a Windows machine, `winget validate --manifest <folder>`, then `winget install --manifest <folder>` after `winget settings --enable LocalManifestFiles` from an administrator shell.
+4. `GITHUB_TOKEN=<token> komac submit <folder>`, or on Windows `wingetcreate submit --token <token> <folder>`. On a first pull request from that account, the Microsoft CLA bot asks for the CLA to be accepted on it.
+5. Once it is merged, the token goes in the repository's `WINGET_TOKEN` secret. The workflow pushes to the token account's own fork; when the fork is somewhere else, the repository variable `WINGET_FORK_OWNER` names its owner.
+
 ## The notes
 
 The notes travel in the tag. `tag-release.ts --notes <file>` makes them the annotated tag's message, written with the `release-notes` skill before tagging: a one-line summary, then bullets grouped by product area, each led by one short sentence. The publish job reads that message back and uses it twice:

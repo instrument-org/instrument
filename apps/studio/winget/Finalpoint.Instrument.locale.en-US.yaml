@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+
+PackageIdentifier: Finalpoint.Instrument
+PackageVersion: $VERSION
+PackageLocale: en-US
+Publisher: Finalpoint, LLC
+PublisherUrl: https://tryinstrument.com
+PublisherSupportUrl: https://github.com/instrument-org/instrument/discussions
+PrivacyUrl: https://tryinstrument.com/privacy
+Author: Finalpoint, LLC
+PackageName: Instrument
+PackageUrl: https://tryinstrument.com
+License: Apache-2.0
+LicenseUrl: https://github.com/instrument-org/instrument/blob/main/LICENSE
+ShortDescription: Private AI workspace on your computer
+Description: Instrument is an AI workspace that runs privately on your computer. It has a built-in browser, works with your local files, and runs its own tools to complete multi-step tasks. Works with Claude, GPT, Gemini, or local models.
+Moniker: instrument
+Tags:
+  - ai
+  - ai-agent
+  - assistant
+  - browser
+  - llm
+ReleaseNotesUrl: https://github.com/instrument-org/instrument/releases/tag/v$VERSION
+ManifestType: defaultLocale
+ManifestVersion: 1.28.0

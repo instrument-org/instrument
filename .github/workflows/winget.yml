@@ -1,0 +1,84 @@
+name: Winget
+
+# Opens a pull request in microsoft/winget-pkgs adding a stable release's
+# Windows Setup to the Finalpoint.Instrument package. A stable release is a
+# draft until someone publishes it, and its Setup is downloadable only then,
+# so this runs on publishing rather than in release.yml. `released` skips
+# prereleases; the tag check below keeps a beta or alpha out however it was
+# published. Run it by hand with a tag to retry one.
+#
+# Komac builds on the package's manifests already in winget-pkgs, so the
+# package's first version goes in by hand (apps/studio/scripts/winget-manifests.ts,
+# docs/architecture/releasing.md). Until WINGET_TOKEN is set this does nothing.
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable release tag, such as v2.1.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winget-${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  update:
+    if: github.repository == 'instrument-org/instrument'
+    runs-on: ubuntu-latest
+    env:
+      KOMAC_VERSION: 2.17.2
+      # SHA-256 of komac-<version>-x86_64-unknown-linux-gnu.tar.gz.
+      KOMAC_SHA256: b03b020eec98acfb0b53e284a6e21815b884be33de6785b97e7a120f0e748966
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check the tag and the token
+        id: check
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::$TAG is not a stable release tag; only stable releases go to winget"
+            exit 1
+          fi
+          if [ -z "$WINGET_TOKEN" ]; then
+            echo "::notice::WINGET_TOKEN is not set, so $TAG is not submitted to winget"
+            echo "submit=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          echo "submit=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install Komac
+        if: steps.check.outputs.submit == 'true'
+        run: |
+          archive="komac-$KOMAC_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/russellbanks/Komac/releases/download/v$KOMAC_VERSION/$archive"
+          echo "$KOMAC_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/komac"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/komac"
+          echo "$RUNNER_TEMP/komac" >> "$GITHUB_PATH"
+
+      # Komac downloads the Setup, reads it as a Velopack installer (switches,
+      # uninstall entry, install folder), keeps the rest of the previous
+      # version's manifests, and pushes a branch to the fork it opens the pull
+      # request from.
+      - name: Open the winget-pkgs pull request
+        if: steps.check.outputs.submit == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          KOMAC_FORK_OWNER: ${{ vars.WINGET_FORK_OWNER }}
+          KOMAC_CREATED_WITH: ${{ github.repository }} release workflow
+          KOMAC_CREATED_WITH_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          if [ -z "$KOMAC_FORK_OWNER" ]; then unset KOMAC_FORK_OWNER; fi
+          komac update Finalpoint.Instrument \
+            --version "$VERSION" \
+            --urls "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/Instrument-win-$VERSION-x64-Setup.exe" \
+            --release-notes-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" \
+            --submit

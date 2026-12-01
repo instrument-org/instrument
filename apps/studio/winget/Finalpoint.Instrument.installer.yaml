@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+# Velopack's per-user Setup.exe. --silent hides every dialog and skips
+# launching the app; there is no mode that shows progress alone. Velopack
+# writes the uninstall entry under HKCU, keyed by the package id (vpk
+# --packId), with --packTitle as its name and --packAuthors as its publisher.
+PackageIdentifier: Finalpoint.Instrument
+PackageVersion: $VERSION
+InstallerType: exe
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+InstallerSwitches:
+  Silent: --silent
+  SilentWithProgress: --silent
+  InstallLocation: --installto "<INSTALLPATH>"
+  Log: --log "<LOGPATH>"
+UpgradeBehavior: install
+ProductCode: Instrument
+AppsAndFeaturesEntries:
+  - DisplayName: Instrument
+    Publisher: Finalpoint, LLC
+    ProductCode: Instrument
+InstallationMetadata:
+  DefaultInstallLocation: '%LocalAppData%\Instrument'
+Installers:
+  - Architecture: x64
+    InstallerUrl: $INSTALLER_URL
+    InstallerSha256: $INSTALLER_SHA256
+ManifestType: installer
+ManifestVersion: 1.28.0

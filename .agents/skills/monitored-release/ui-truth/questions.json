@@ -21,11 +21,11 @@
   {
     "id": 2,
     "question": "How do I pin a tab group so it stays at the top of the sidebar?",
-    "answer": "Right-click the group's row in the sidebar and choose Pin (or drag the row above the line among the pinned ones). It then sits above New.",
+    "answer": "Right-click the group's row in the sidebar and choose Pin Tab Group (or drag the row above the line among the pinned ones). It then sits above New.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/group-row-menu.tsx",
-        "text": "\"Unpin\" : \"Pin\""
+        "text": "\"Unpin Tab Group\" : \"Pin Tab Group\""
       },
       {
         "file": "apps/studio/src/client/components/window/group-sidebar.tsx",
@@ -55,7 +55,7 @@
   {
     "id": 4,
     "question": "Can I pin a single tab inside the tab strip like in Chrome?",
-    "answer": "No. A tab's right-click menu has no Pin. Alternatives: pin the whole tab group in the sidebar (right-click row › Pin), or bookmark the tab.",
+    "answer": "No. A tab's right-click menu has no Pin. Alternatives: pin the whole tab group in the sidebar (right-click row › Pin Tab Group), or bookmark the tab.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/tab-menu-items.tsx",
@@ -63,7 +63,7 @@
       },
       {
         "file": "apps/studio/src/client/components/window/group-row-menu.tsx",
-        "text": "\"Unpin\" : \"Pin\""
+        "text": "\"Unpin Tab Group\" : \"Pin Tab Group\""
       }
     ]
   },
@@ -149,22 +149,22 @@
   {
     "id": 10,
     "question": "Can I save a web page to my computer, and how?",
-    "answer": "Yes: ⋮ (More actions) menu › Save page as….",
+    "answer": "Yes: ⋮ (More actions) menu › Save Page As… (⌘S), or File › Save Page As….",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/browser-page-menu.tsx",
-        "text": "Save page as…"
+        "text": "Save Page As…"
       }
     ]
   },
   {
     "id": 11,
     "question": "How can I see what a website looks like on a phone?",
-    "answer": "⋮ (More actions) menu › View as, and pick a phone/device size.",
+    "answer": "⋮ (More actions) menu › View As, and pick a phone/device size.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/page-menu-items.tsx",
-        "text": "View as"
+        "text": "View As"
       },
       {
         "file": "apps/studio/src/client/components/window/browser-page-menu.tsx",
@@ -250,11 +250,11 @@
   {
     "id": 17,
     "question": "How do I import my bookmarks from Chrome?",
-    "answer": "There is no bookmark import. The Bookmarks page's ⋯ has only Sort by name, Add new bookmark…, Add new folder…. You add pages yourself (star / ⌘D / ⇧⌘D).",
+    "answer": "There is no bookmark import. The Bookmarks page's ⋯ has only Sort by Name, Add New Bookmark…, Add New Folder…. You add pages yourself (star / ⌘D / ⇧⌘D).",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/bookmarks/bookmarks-page.tsx",
-        "text": "Add new folder…"
+        "text": "Add New Folder…"
       }
     ]
   },
@@ -538,6 +538,40 @@
       {
         "file": "apps/studio/src/client/components/window/recently-closed-menu.tsx",
         "text": "useTabGroupsOnOtherComputers(isOpen)"
+      }
+    ]
+  },
+  {
+    "id": 39,
+    "question": "Can I make one website bigger and have it stay that size next time I visit?",
+    "answer": "Yes: zoom the page with the ⋮ (More actions) menu's Zoom out / Zoom in, or ⌘+ / ⌘- with the page in focus (Ctrl and the scroll wheel also work on Windows and Linux). Each site keeps its own zoom, shared by its pages and remembered for later visits. Settings › General › Zoom is the whole app and is wrong.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/electron-main/browser-view/site-zoom.ts",
+        "text": "export function rememberSiteZoom"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/browser-page-menu.tsx",
+        "text": "<ZoomMenuRow>"
+      }
+    ]
+  },
+  {
+    "id": 40,
+    "question": "How do I see the HTML source of a web page?",
+    "answer": "View › View Page Source (⌥⌘U; Ctrl+U on Windows and Linux), or right-click the page › View Page Source; it opens in a new tab. Typing view-source: before the address also works. Developer Tools in the ⋮ menu is only partly.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/shared/window-shortcuts.ts",
+        "text": "label: \"View Page Source\""
+      },
+      {
+        "file": "apps/studio/src/electron-main/browser-view/guest-interactions.ts",
+        "text": "openIn(`view-source:${pageURL}`, \"tab\")"
+      },
+      {
+        "file": "apps/studio/src/client/lib/typed-address.ts",
+        "text": "const source = /^view-source:/i.exec(word);"
       }
     ]
   }

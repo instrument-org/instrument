@@ -89,12 +89,13 @@ export default defineConfig({
     // (every core but one per run) lets a handful of runs exhaust its memory.
     // CI has the machine to itself; `--maxWorkers` on the command line wins.
     maxWorkers: process.env.CI ? undefined : "25%",
-    // Only the browser project retries, so only it has a test to name here.
+    // On CI a test that passed only on a retry fails the run, named with the
+    // errors of its failed attempts. Only the browser project retries.
     reporters: process.env.CI
       ? [
           "default",
           ...(process.env.GITHUB_ACTIONS ? ["github-actions"] : []),
-          new FlakyReporter({ failRun: false }),
+          new FlakyReporter({ failRun: true }),
         ]
       : ["default"],
     // Three environments, chosen by extension so a file declares which it wants
@@ -161,8 +162,11 @@ export default defineConfig({
           exclude: SHARED_EXCLUDE,
           include: ["**/*.browser.test.tsx"],
           name: "browser",
-          // A real browser brings real timing. Locally a flake is worth seeing;
-          // on CI it is worth a second look before failing the run.
+          // A flake fails the run either way: locally at once, and on CI
+          // through FlakyReporter once a retry passes. The retries on CI are
+          // for the log, which then tells a steady failure (three failed
+          // attempts) from a flake (a failure, then a pass), with a trace of
+          // each failed attempt.
           retry: process.env.CI ? 2 : 0,
           setupFiles: ["src/tests/setup-browser.ts"],
           // Every command a test sends the browser (a click, a key, a hover)

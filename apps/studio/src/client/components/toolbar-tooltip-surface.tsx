@@ -1,11 +1,7 @@
 import { zoomAtom } from "@/client/atoms/zoom";
-import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
-import {
-  WINDOW_SHORTCUTS,
-  type WindowShortcutId,
-} from "@/shared/window-shortcuts";
+import { cn } from "@/client/lib/utils";
 import { useAtomValue } from "jotai";
 import {
   createContext,
@@ -18,8 +14,6 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-/** How long the pointer rests on a control before the first tooltip. */
-const OPEN_DELAY_MS = 300;
 /** How long after one goes that the next shows at once, as Radix's `skipDelayDuration`. */
 const WARM_MS = 300;
 /** How long one stays after the pointer leaves, so crossing the gap between two controls keeps it up. */
@@ -32,53 +26,64 @@ const FADE_IN = "opacity 80ms ease-out";
 const SIDE_OFFSET = 6;
 /** On-screen px kept between the tooltip and the window's sides. */
 const EDGE = 8;
-/** The tooltip's side padding, `px-3`, in its own layout px. */
-const PADDING_X = 24;
 
-/** What a toolbar tooltip says: its words and, where the control has one, its chord. */
-export interface ToolbarTip {
-  chord?: WindowShortcutId;
-  text: string;
+/** How a kind of tooltip stands under its control and what its box looks like. */
+export interface SharedTooltipLook {
+  /** Centered under the control, or from its left edge. */
+  align: "center" | "start";
+  /** The box's own classes: its ground, corners, border and shadow. */
+  className: string;
+  /** How long the pointer rests on a control before the first one shows. */
+  delay: number;
+  /** Tooltips of one kind slide into each other; another kind takes over in place. */
+  kind: string;
 }
 
-interface Shown extends ToolbarTip {
+/** What a control's tooltip shows and how. */
+export interface SharedTip {
+  content: ReactNode;
+  label?: string;
+  look: SharedTooltipLook;
+}
+
+interface Shown extends SharedTip {
   /** Whether it moves from where the tooltip before it stood. */
   glides: boolean;
   id: string;
   trigger: HTMLElement;
 }
 
-interface ToolbarTooltips {
+interface SharedTooltips {
   /** The control at `id` is pressed: its tooltip goes and stays gone until the pointer leaves. */
   press: (id: string) => void;
   /** The pointer moves over, or a visible focus lands on, the control at `id`. */
   reach: (
     id: string,
     trigger: HTMLElement,
-    tip: ToolbarTip,
+    tip: SharedTip,
     at: "focus" | "pointer",
   ) => void;
-  /** The pointer or the focus leaves the control at `id`. */
+  /** The pointer or the focus leaves the control at `id`, or it goes away. */
   release: (id: string, how: "gone" | "left") => void;
-  /** What the control at `id` says changed while its tooltip may be up. */
-  retell: (id: string, tip: ToolbarTip) => void;
+  /** What the control at `id` shows, again, for when it changed while its tooltip is up. */
+  retell: (id: string, tip: SharedTip) => void;
 }
 
-const ToolbarTooltipsContext = createContext<ToolbarTooltips | undefined>(
+const SharedTooltipsContext = createContext<SharedTooltips | undefined>(
   undefined,
 );
 
-/** The shared toolbar tooltip under this provider, if there is one (`ToolbarTooltipProvider`). */
-export function useToolbarTooltips() {
-  return useContext(ToolbarTooltipsContext);
+/** The shared tooltip under this provider, if there is one (`ToolbarTooltipProvider`). */
+export function useSharedTooltips() {
+  return useContext(SharedTooltipsContext);
 }
 
 /**
- * One tooltip for every `ToolbarTooltip` under it. Moving from one control to
- * another on the same line slides it there and swaps its words, so the eye has
- * one thing to follow rather than one tooltip going and another coming. The
- * first one fades in after the pointer rests; after it, a control reached
- * shows at once.
+ * One tooltip for the toolbar's controls and the tab strip's tabs under it.
+ * Moving from one control to another of the same kind on the same line slides
+ * it there and swaps what it shows, so the eye has one thing to follow rather
+ * than one tooltip going and another coming. The first one fades in after the
+ * pointer rests; after it, a control reached shows at once.
  *
  * It goes on a timer after the pointer leaves, never on a pointer move
  * elsewhere: the toolbar sits over the browser's page, whose guest sends the
@@ -103,13 +108,14 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
     shownRef.current = next;
     setShown(next);
   };
-  const show = (id: string, trigger: HTMLElement, tip: ToolbarTip) => {
+  const show = (id: string, trigger: HTMLElement, tip: SharedTip) => {
     clearTimers();
     const before = shownRef.current;
     put({
       ...tip,
       glides:
         before !== null &&
+        before.look.kind === tip.look.kind &&
         before.trigger.isConnected &&
         isSameLine(before.trigger, trigger),
       id,
@@ -124,7 +130,7 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const [tooltips] = useState<ToolbarTooltips>(() => ({
+  const [tooltips] = useState<SharedTooltips>(() => ({
     press: (id) => {
       pressedId.current = id;
       if (shownRef.current?.id === id || pendingId.current === id) {
@@ -154,7 +160,7 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
       pendingId.current = id;
       openTimer.current = window.setTimeout(() => {
         show(id, trigger, tip);
-      }, OPEN_DELAY_MS);
+      }, tip.look.delay);
     },
     release: (id, how) => {
       if (pressedId.current === id) {
@@ -176,10 +182,7 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
     },
     retell: (id, tip) => {
       const now = shownRef.current;
-      if (
-        now?.id === id &&
-        (now.text !== tip.text || now.chord !== tip.chord)
-      ) {
+      if (now?.id === id) {
         put({ ...now, ...tip });
       }
     },
@@ -205,10 +208,10 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
   useEffect(() => clearTimers, []);
 
   return (
-    <ToolbarTooltipsContext value={tooltips}>
+    <SharedTooltipsContext value={tooltips}>
       {children}
-      {shown ? <ToolbarTooltipSurface shown={shown} /> : null}
-    </ToolbarTooltipsContext>
+      {shown ? <SharedTooltipSurface shown={shown} /> : null}
+    </SharedTooltipsContext>
   );
 }
 
@@ -222,48 +225,120 @@ function isSameLine(a: HTMLElement, b: HTMLElement) {
 }
 
 /**
+ * Hands a control's tooltip to the shared one while it is up, so what it shows
+ * stays in step with the control: a tab's title changing under the pointer
+ * changes in the tooltip too. `null` while the control has nothing to say,
+ * which takes its tooltip down. Answers the trigger's handlers.
+ */
+export function useSharedTooltipTrigger(
+  tooltips: SharedTooltips | undefined,
+  id: string,
+  tip: SharedTip | null,
+) {
+  const isOff = tip === null;
+  // Every render, since `content` is a new element each time; the provider
+  // takes it only from the control whose tooltip is up.
+  useLayoutEffect(() => {
+    if (tip) {
+      tooltips?.retell(id, tip);
+    }
+  });
+  useEffect(() => {
+    if (isOff) {
+      tooltips?.release(id, "gone");
+    }
+  }, [tooltips, id, isOff]);
+  useEffect(
+    () => () => {
+      tooltips?.release(id, "gone");
+    },
+    [tooltips, id],
+  );
+  if (!tooltips || !tip) {
+    return {};
+  }
+  return {
+    onBlur: () => {
+      tooltips.release(id, "left");
+    },
+    onFocus: (event: React.FocusEvent<HTMLElement>) => {
+      // A focus handed back by a closing menu is not a request to read the
+      // control (`TooltipTrigger`); a visible one is.
+      if (event.currentTarget.matches(":focus-visible")) {
+        tooltips.reach(id, event.currentTarget, tip, "focus");
+      }
+    },
+    onPointerDown: () => {
+      tooltips.press(id);
+    },
+    onPointerLeave: () => {
+      tooltips.release(id, "left");
+    },
+    onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
+      // A held pointer is pressing or carrying something.
+      if (event.pointerType !== "touch" && event.buttons === 0) {
+        tooltips.reach(id, event.currentTarget, tip, "pointer");
+      }
+    },
+  };
+}
+
+/**
  * The tooltip itself, portalled with the window's other floating content. Its
  * position is on-screen px, since the portal target cancels the window's zoom,
  * and the box inside carries the zoom, so its width is its own layout px.
  * Placed by its left edge with an explicit width, so moving the edge and the
- * width over the same time keeps it centered under the control all the way.
+ * width over the same time keeps a centered one centered under the control
+ * all the way. Its height follows what it shows at once.
  */
-function ToolbarTooltipSurface({ shown }: { shown: Shown }) {
+function SharedTooltipSurface({ shown }: { shown: Shown }) {
   const container = usePortalContainer();
   const zoom = useAtomValue(zoomAtom);
   const { top: bandDepth } = useChromeCollisionPadding();
   const boxRef = useRef<HTMLDivElement>(null);
-  const wordsRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{
     width: number;
     x: number;
     y: number;
   } | null>(null);
-  const entry = shown.chord ? WINDOW_SHORTCUTS[shown.chord] : undefined;
 
   useLayoutEffect(() => {
     const box = boxRef.current;
-    const words = wordsRef.current;
-    if (!box || !words) {
+    const content = contentRef.current;
+    if (!box || !content) {
       return;
     }
-    const width = words.offsetWidth + PADDING_X;
+    // The box is border-box, so its width has its border in it.
+    const width = content.offsetWidth + box.offsetWidth - box.clientWidth;
     const onScreenWidth = width * zoom;
-    const onScreenHeight = box.getBoundingClientRect().height;
+    const onScreenHeight =
+      (content.offsetHeight + box.offsetHeight - box.clientHeight) * zoom;
     const control = shown.trigger.getBoundingClientRect();
-    const center = Math.min(
-      Math.max(control.left + control.width / 2, EDGE + onScreenWidth / 2),
-      window.innerWidth - EDGE - onScreenWidth / 2,
+    const wantedLeft =
+      shown.look.align === "center"
+        ? control.left + control.width / 2 - onScreenWidth / 2
+        : control.left;
+    const x = Math.min(
+      Math.max(wantedLeft, EDGE),
+      window.innerWidth - EDGE - onScreenWidth,
     );
     const below = control.bottom + SIDE_OFFSET;
     const y =
       below + onScreenHeight > window.innerHeight - EDGE
         ? Math.max(bandDepth, control.top - SIDE_OFFSET - onScreenHeight)
         : below;
-    setPlace({ width, x: center - onScreenWidth / 2, y });
+    setPlace((before) =>
+      before?.width === width && before.x === x && before.y === y
+        ? before
+        : { width, x, y },
+    );
   }, [shown, zoom, bandDepth]);
 
-  const glides = shown.glides && place !== null;
+  const glides =
+    shown.glides &&
+    place !== null &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   return createPortal(
     <div
       className="pointer-events-none fixed top-0 left-0 z-50"
@@ -275,7 +350,11 @@ function ToolbarTooltipSurface({ shown }: { shown: Shown }) {
       }}
     >
       <div
-        className="flex items-center justify-center overflow-hidden rounded-md bg-popover py-1.5 text-xs whitespace-nowrap text-popover-foreground shadow-float-md transition-opacity starting:opacity-0"
+        aria-label={shown.label}
+        className={cn(
+          "overflow-hidden bg-popover text-xs text-popover-foreground starting:opacity-0",
+          shown.look.className,
+        )}
         data-slot="tooltip-content"
         ref={boxRef}
         role="tooltip"
@@ -285,9 +364,8 @@ function ToolbarTooltipSurface({ shown }: { shown: Shown }) {
           zoom: zoom === 1 ? undefined : zoom,
         }}
       >
-        <div className="flex w-max items-center gap-2" ref={wordsRef}>
-          {shown.text}
-          {entry ? <ShortcutKeys accelerator={entry.accelerator} /> : null}
+        <div className="w-max max-w-80" ref={contentRef}>
+          {shown.content}
         </div>
       </div>
     </div>,

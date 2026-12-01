@@ -1,5 +1,12 @@
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
-import { ToolbarTooltipProvider } from "@/client/components/toolbar-tooltip-surface";
+import {
+  type SharedTooltipLook,
+  ToolbarTooltipProvider,
+  useSharedTooltips,
+  useSharedTooltipTrigger,
+} from "@/client/components/toolbar-tooltip-surface";
+import { Slot } from "@radix-ui/react-slot";
+import { useId } from "react";
 import { renderInBrowser } from "@/tests/render-browser";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -38,6 +45,26 @@ const slideOf = (tooltip: Element) => {
   }
   return box.style.transition;
 };
+
+const CARD: SharedTooltipLook = {
+  align: "start",
+  className: "rounded-xl border",
+  delay: 300,
+  kind: "card",
+};
+
+/** A tab-like control whose card stands from its left edge. */
+function Card({ name }: { name: string }) {
+  const trigger = useSharedTooltipTrigger(useSharedTooltips(), useId(), {
+    content: <div className="w-60 p-2">{name} card</div>,
+    look: CARD,
+  });
+  return (
+    <Slot {...trigger}>
+      <button aria-label={name} className="ml-20 size-7" type="button" />
+    </Slot>
+  );
+}
 
 describe("ToolbarTooltipProvider", () => {
   it("slides one tooltip from a control to its neighbor", async () => {
@@ -89,5 +116,36 @@ describe("ToolbarTooltipProvider", () => {
     await userEvent.hover(back, { position: { x: 2, y: 2 } });
 
     await expect.element(tooltip).not.toBeInTheDocument();
+  });
+
+  it("stands a card from its control's left edge and slides it to the next", async () => {
+    await renderInBrowser(
+      <ToolbarTooltipProvider>
+        <div className="flex">
+          <Card name="One" />
+          <Card name="Two" />
+          <ToolbarTooltip chord="back">
+            <button className="size-7" type="button" />
+          </ToolbarTooltip>
+        </div>
+      </ToolbarTooltipProvider>,
+    );
+    const tooltip = page.getByRole("tooltip");
+    const two = page.getByRole("button", { name: "Two" });
+
+    await userEvent.hover(page.getByRole("button", { name: "One" }));
+    await expect.element(tooltip).toMatchTextContent("One card");
+    await userEvent.hover(two);
+    await expect.element(tooltip).toMatchTextContent("Two card");
+    expect(slideOf(tooltip.element())).toContain("transform");
+    // Read once the slide has settled.
+    await expect
+      .poll(() => tooltip.element().getBoundingClientRect().left)
+      .toBeCloseTo(two.element().getBoundingClientRect().left, 0);
+
+    // Another kind of tooltip on the same line takes over in place.
+    await userEvent.hover(page.getByRole("button", { name: "Back" }));
+    await expect.element(tooltip).toMatchTextContent("Back");
+    expect(slideOf(tooltip.element())).toBe("");
   });
 });

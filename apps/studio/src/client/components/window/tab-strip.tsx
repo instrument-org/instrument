@@ -1,6 +1,12 @@
 import { HoverPicture } from "./hover-picture";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
+  type SharedTooltipLook,
+  useSharedTooltips,
+  useSharedTooltipTrigger,
+} from "@/client/components/toolbar-tooltip-surface";
+import { Slot } from "@radix-ui/react-slot";
+import {
   ContextMenu,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
@@ -29,6 +35,7 @@ import {
   type ReactNode,
   useEffect,
   useEffectEvent,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -846,6 +853,19 @@ function Tab({
   const prefersReducedMotion = useReducedMotion();
   const isHeld = heldGrab !== undefined;
   const zoom = useAtomValue(zoomAtom);
+  // A tab on its way out or being carried has nothing to say.
+  const sharedTooltips = useSharedTooltips();
+  const tooltipTrigger = useSharedTooltipTrigger(
+    sharedTooltips,
+    useId(),
+    tab.tooltip && !isClosing && !isHeld
+      ? {
+          content: <TabTooltipCard tooltip={tab.tooltip} />,
+          label: tab.tooltip.title,
+          look: TAB_TOOLTIP_LOOK,
+        }
+      : null,
+  );
   // What the tab is drawn moved by from its place in the row.
   const dragX = useMotionValue(0);
   // In the hand it stands at the pointer, wherever its place in the row has got to,
@@ -1151,6 +1171,9 @@ function Tab({
   // The wrapper stays while the tab closes or is carried, so the tab stays
   // the same element: a remount drops its collapse transition and the drag
   // gesture in hand. A tab on its way out or being carried has nothing to say.
+  if (sharedTooltips) {
+    return <Slot {...tooltipTrigger}>{element}</Slot>;
+  }
   // It closes the moment the pointer leaves the tab: a hoverable tooltip
   // waits for a pointermove outside it, and a pointer gone into a page's
   // guest below sends none, so it would stay up over the page.
@@ -1172,31 +1195,46 @@ function Tab({
         <TooltipContent
           align="start"
           aria-label={tab.tooltip.title}
-          className={cn(
-            "pointer-events-none overflow-hidden rounded-xl border p-0 shadow-float-lg",
-            tab.tooltip.picture !== undefined && "w-80",
-          )}
+          className="pointer-events-none overflow-hidden rounded-xl border p-0 shadow-float-lg"
           collisionPadding={8}
           side="bottom"
         >
-          <div className="px-3 py-2">
-            <div className="truncate text-[13px] font-medium">
-              {tab.tooltip.title}
-            </div>
-            {tab.tooltip.detail ? (
-              <div className="truncate text-muted-foreground">
-                {tab.tooltip.detail}
-              </div>
-            ) : null}
-          </div>
-          {tab.tooltip.picture !== undefined && (
-            <div className="border-t border-border/60">
-              <HoverPicture url={tab.tooltip.picture} />
-            </div>
-          )}
+          <TabTooltipCard tooltip={tab.tooltip} />
         </TooltipContent>
       )}
     </Tooltip>
+  );
+}
+
+/** A tab's tooltip in the shared one (`ToolbarTooltipProvider`): from the tab's left edge, sliding along the strip. */
+const TAB_TOOLTIP_LOOK: SharedTooltipLook = {
+  align: "start",
+  className: "rounded-xl border shadow-float-lg",
+  // Radix's default, which the strip's own tooltips open after.
+  delay: 700,
+  kind: "tab",
+};
+
+/** What hovering a tab shows: its whole name, a line under it, and a picture of it as it last was. */
+function TabTooltipCard({
+  tooltip,
+}: {
+  tooltip: NonNullable<StripTab["tooltip"]>;
+}) {
+  return (
+    <div className={cn(tooltip.picture !== undefined && "w-80")}>
+      <div className="px-3 py-2">
+        <div className="truncate text-[13px] font-medium">{tooltip.title}</div>
+        {tooltip.detail ? (
+          <div className="truncate text-muted-foreground">{tooltip.detail}</div>
+        ) : null}
+      </div>
+      {tooltip.picture !== undefined && (
+        <div className="border-t border-border/60">
+          <HoverPicture url={tooltip.picture} />
+        </div>
+      )}
+    </div>
   );
 }
 

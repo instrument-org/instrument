@@ -26,6 +26,7 @@ import { getFileType } from "@/client/lib/get-file-type";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref } from "@/shared/computer-href";
 import { hostGroupOf, ownerOfHostGroup } from "@/shared/kept-state";
+import { hasTextDirective } from "@/shared/text-fragment";
 import { isPageEditAddress } from "@instrument-org/shared";
 import { pageTextOf, READ_PAGE_TEXT } from "@instrument-org/shared/page-text";
 import {
@@ -704,6 +705,11 @@ export function BrowserTabs({
           ...(openedBy === undefined ? {} : { openedBy }),
           ...(url ? { url } : {}),
         });
+        // A tab already showing the page comes up instead; a link to a
+        // passage scrolls it there again.
+        if (placed && placed.id !== id && url && hasTextDirective(url)) {
+          void getGuest(browserTargetOf(placed.id))?.load(url).catch(noop);
+        }
         return (
           placed && {
             front: placed.front,
@@ -736,6 +742,11 @@ export function BrowserTabs({
         if (atAddress) {
           if (options?.show || key === latest.current.group) {
             change("selectTab", atAddress.id);
+          }
+          // A link to a passage scrolls to it again, wherever the page was
+          // scrolled since, as following it in a browser would.
+          if (hasTextDirective(url)) {
+            void getGuest(targetOf(atAddress))?.load(url).catch(noop);
           }
           return atAddress.id;
         }

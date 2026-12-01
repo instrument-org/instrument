@@ -1,4 +1,8 @@
-import { type MenuItemConstructorOptions, type WebContents } from "electron";
+import {
+  clipboard,
+  type MenuItemConstructorOptions,
+  type WebContents,
+} from "electron";
 import { describe, expect, it, vi } from "vitest";
 
 import { attachGuestInteractions } from "./guest-interactions";
@@ -278,6 +282,34 @@ describe("the guest context menu", () => {
           "Select All",
         ]
       `);
+  });
+
+  it("copies a link to the text selected on a web page", () => {
+    const { click, lines } = buildMenu("", {
+      frameURL: "https://example.com/post",
+      pageURL: "https://example.com/post",
+      selectionText: "a cat",
+    });
+
+    expect(lines).toContain("Copy Link to Highlight");
+    click("Copy Link to Highlight");
+    expect(clipboard.writeText).toHaveBeenLastCalledWith(
+      "https://example.com/post#:~:text=a%20cat",
+    );
+  });
+
+  it.each([
+    ["in a field", { isEditable: true }],
+    ["in a frame", { frameURL: "https://ads.example/frame" }],
+    ["on a file", { frameURL: "", pageURL: "file:///tmp/a.html" }],
+  ])("offers no link to a highlight %s", (_where, params) => {
+    expect(
+      buildMenu("", {
+        pageURL: "https://example.com/post",
+        selectionText: "a cat",
+        ...params,
+      }).labels,
+    ).not.toContain("Copy Link to Highlight");
   });
 
   it("offers an image's own items over an image", () => {

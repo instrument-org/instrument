@@ -5,6 +5,7 @@ import {
   linkKindOf,
   linkMenuRows,
 } from "@/shared/link-menu";
+import { linkToHighlight } from "@/shared/text-fragment";
 import {
   clipboard,
   type ContextMenuParams,
@@ -102,6 +103,7 @@ function contextMenuTemplate(
     items.push(
       { enabled: editFlags.canCut, label: "Cut", role: "cut" },
       { enabled: editFlags.canCopy, label: "Copy", role: "copy" },
+      ...highlightLinkItems(params),
       { enabled: editFlags.canPaste, label: "Paste", role: "paste" },
       { type: "separator" },
       { label: "Select All", role: "selectAll" },
@@ -121,6 +123,37 @@ function contextMenuTemplate(
   }
 
   return items;
+}
+
+/**
+ * Copy Link to Highlight over text selected on a web page, as Chrome offers
+ * it: the page's address naming the selection (`linkToHighlight`), which
+ * opens scrolled to it with it highlighted. Not over a field, whose text the
+ * page does not show as such, nor in a frame, which the page's address does
+ * not open to.
+ */
+function highlightLinkItems({
+  frameURL,
+  isEditable,
+  pageURL,
+  selectionText,
+}: ContextMenuParams): MenuItemConstructorOptions[] {
+  const documentOf = (url: string) => url.replace(/#.*$/, "");
+  const inMainFrame = !frameURL || documentOf(frameURL) === documentOf(pageURL);
+  const link =
+    !isEditable && inMainFrame && isHttpUrl(pageURL)
+      ? linkToHighlight(pageURL, selectionText)
+      : undefined;
+  return link === undefined
+    ? []
+    : [
+        {
+          click: () => {
+            void clipboard.writeText(link);
+          },
+          label: "Copy Link to Highlight",
+        },
+      ];
 }
 
 const PLACE_OF_ROW: Partial<Record<LinkMenuRowId, GuestLinkPlace>> = {

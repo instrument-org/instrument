@@ -81,6 +81,7 @@ export function DocxViewer({
     container: scrollElement,
     contentWidth: layout.pageWidthPx,
     initialFit: true,
+    max: MAX_DOCX_ZOOM,
   });
 
   const { data: file, error } = useQuery({

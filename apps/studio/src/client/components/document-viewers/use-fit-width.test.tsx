@@ -26,6 +26,19 @@ describe("useFitWidth", () => {
     expect(result.current.zoom).toBe(0.8);
   });
 
+  it("fits no further than the engine's own ceiling", () => {
+    const { result } = renderHook(() =>
+      useFitWidth({
+        container: containerOfWidth(2032),
+        contentWidth: 800,
+        initialFit: true,
+        max: 2,
+      }),
+    );
+
+    expect(result.current.zoom).toBe(2);
+  });
+
   // Both are the same wait: something the fit needs has not arrived. Dividing
   // by either would land on the floor of the zoom range, which the control then
   // shows as the document's level until the real one turns up.

@@ -24,6 +24,9 @@ const GUTTER = 32;
  * page's `pageWidthPx`, a slide's EMU width converted to pixels. Pass 0 while
  * it is still unknown and the fit holds until it arrives.
  *
+ * `max` caps the fitted level for an engine whose own ceiling sits below the
+ * app's zoom range, so the readout never shows a level the content is not at.
+ *
  * The caller owns `container` rather than this handing back a ref, because both
  * callers already hold that element as state for their own scroll and page
  * measurement.
@@ -32,10 +35,12 @@ export function useFitWidth({
   container,
   contentWidth,
   initialFit = false,
+  max = MAX_ZOOM,
 }: {
   container: HTMLElement | null;
   contentWidth: number;
   initialFit?: boolean;
+  max?: number;
 }) {
   const [zoom, setZoom] = useState(1);
   const [isFit, setIsFit] = useState(initialFit);
@@ -59,10 +64,7 @@ export function useFitWidth({
       if (available <= 0) {
         return;
       }
-      const next = Math.min(
-        Math.max(available / contentWidth, MIN_ZOOM),
-        MAX_ZOOM,
-      );
+      const next = Math.min(Math.max(available / contentWidth, MIN_ZOOM), max);
       // Rounded to whole percent, and only applied when that whole percent
       // moves. A splitter drag delivers a resize per frame, and for DOCX every
       // distinct scale is a re-layout of the document, so passing through every
@@ -89,7 +91,7 @@ export function useFitWidth({
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [container, contentWidth, isFit]);
+  }, [container, contentWidth, isFit, max]);
 
   return {
     /** Pin to fit-width, and stay there while the container resizes. */

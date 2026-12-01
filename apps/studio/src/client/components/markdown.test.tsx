@@ -484,7 +484,7 @@ describe("Markdown fences", () => {
       [...container.querySelectorAll("button")].map((button) =>
         button.getAttribute("aria-label"),
       ),
-    ).toEqual(["Wrap lines", "Copy"]);
+    ).toEqual(["Wrap lines", "Copy code"]);
   });
 
   // A fence that has not closed holds part of its code, and a command copied
@@ -508,7 +508,8 @@ describe("Markdown fences", () => {
     renderWithProviders(<Markdown isStreaming markdown={text} />);
 
     expect(
-      screen.getByRole<HTMLButtonElement>("button", { name: "Copy" }).disabled,
+      screen.getByRole<HTMLButtonElement>("button", { name: "Copy code" })
+        .disabled,
     ).toBe(isOff);
   });
 
@@ -542,7 +543,8 @@ describe("Markdown fences", () => {
     renderWithProviders(<Markdown markdown={"```sh\nrm -rf build"} />);
 
     expect(
-      screen.getByRole<HTMLButtonElement>("button", { name: "Copy" }).disabled,
+      screen.getByRole<HTMLButtonElement>("button", { name: "Copy code" })
+        .disabled,
     ).toBe(false);
   });
 
@@ -628,7 +630,7 @@ describe("Markdown fences", () => {
       [...container.querySelectorAll("button")].map((button) =>
         button.getAttribute("aria-label"),
       ),
-    ).toEqual(["Copy"]);
+    ).toEqual(["Copy code"]);
   });
 
   it("holds a block past the collapse threshold back until asked", () => {

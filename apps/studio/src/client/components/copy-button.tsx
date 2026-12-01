@@ -8,7 +8,7 @@ export function CopyButton({
   className,
   disabled,
   iconSize = 16,
-  label = "Copy",
+  label,
   onCopy,
   tooltip,
   ...props
@@ -16,7 +16,7 @@ export function CopyButton({
   className?: string;
   disabled?: boolean;
   iconSize?: number;
-  /** The accessible name, where several copies share one screen. */
+  /** The accessible name; absent, it is the tooltip, or "Copy". */
   label?: string;
   onCopy: () => Promise<void> | void;
   /**
@@ -39,7 +39,7 @@ export function CopyButton({
   const button = (
     <button
       {...props}
-      aria-label={label}
+      aria-label={label ?? tooltip ?? "Copy"}
       className={className}
       disabled={disabled}
       onClick={() => void handleClick()}

@@ -286,6 +286,7 @@ export const MarkdownCodeBlock = ({
             className={cn(blockToolbarButtonClassName, "disabled:opacity-50")}
             disabled={isArriving}
             iconSize={12}
+            label="Copy code"
             onCopy={async () => {
               await navigator.clipboard.writeText(code);
             }}

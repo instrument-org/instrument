@@ -58,7 +58,8 @@ export interface AppFixture {
    * For a `sign-in` app, who its server says the connection is signed in as.
    * With it, signing in reaches the MCP tracker with a `get_viewer` tool
    * answering this, and the sign-in learns no account of its own; without,
-   * the app points nowhere and its sign-in names `you@example.com`.
+   * the app points nowhere and its sign-in names `you@example.com`. For a
+   * `signed-in` app, the same `get_viewer` answer on its tracker.
    */
   viewer?: unknown;
 }
@@ -179,7 +180,10 @@ export async function seedConnectedApps(
           `${fixture.slug}: a ${fixture.kind} app needs a case with signInsAnswerAs, which gives the run a sign-in store`,
         );
       }
-      const tracker = await startMcpTracker({ accepts: SIGNED_IN_TOKEN });
+      const tracker = await startMcpTracker({
+        accepts: SIGNED_IN_TOKEN,
+        ...(fixture.viewer !== undefined && { viewer: fixture.viewer }),
+      });
       closers.push(tracker.close);
       const manifest = AppManifestSchema.parse({
         ...(fixture.account ? { account: fixture.account } : {}),

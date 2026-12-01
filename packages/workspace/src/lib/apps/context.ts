@@ -30,7 +30,7 @@ export async function buildAppsContextText(): Promise<string> {
 
   const rows = apps.map(
     (app) =>
-      `- ${app.slug} (${app.name}${app.manifest.account ? `, signed in as ${app.manifest.account}` : ""}, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}): ${appStanding(app, connections[app.slug], { nextSteps: false })}${standingElsewhere(app, connections, elsewhere)}`,
+      `- ${app.slug} (${app.name}${app.manifest.account ? `, signed in as ${app.manifest.account}` : ""}, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${accountUnnamed(app, connections[app.slug]) ? ", account not named" : ""}): ${appStanding(app, connections[app.slug], { nextSteps: false })}${standingElsewhere(app, connections, elsewhere)}`,
   );
   for (const entry of invalid) {
     rows.push(`- ${entry.slug}: broken manifest, ${entry.message}`);
@@ -66,6 +66,25 @@ export async function buildAppsContextText(): Promise<string> {
   return [lines.join("\n"), ...standing.filter((text) => text !== undefined)]
     .join("\n\n")
     .trimEnd();
+}
+
+/**
+ * A connected hosted app (MCP or API) behind a sign-in or key that nobody
+ * has named, which the first chat to use it names by asking the service. A
+ * web app is left out, since naming one moves it to that account's address,
+ * and so is a local one, which mostly reaches whatever this computer has.
+ */
+export function accountUnnamed(
+  app: AppInfo,
+  connection: AppConnection | undefined,
+): boolean {
+  return (
+    (app.manifest.type === "mcp" || app.manifest.type === "api") &&
+    app.manifest.auth.kind !== "none" &&
+    app.manifest.account === undefined &&
+    connection?.account === undefined &&
+    isConnected(connection, app.manifestHash)
+  );
 }
 
 /**

@@ -226,8 +226,36 @@ describe("the apps a session starts with", () => {
       });
 
       expect((await buildAppsContextText()).split("\n")).toContain(
-        `- tella (Tella, mcp): ${standing}`,
+        `- tella (Tella, mcp, account not named): ${standing}`,
       );
+    },
+  );
+
+  it.each([
+    ["named by its sign-in", { account: "Staff Digital" }, {}],
+    ["behind no sign-in", {}, { auth: { kind: "none" } }],
+  ] as const)(
+    "leaves out the unnamed mark for a connected app %s",
+    async (_case, connection, setup) => {
+      await seedApp("tella", {
+        guide: "",
+        name: "Tella",
+        setup: {
+          auth: { kind: "oauth" },
+          type: "mcp",
+          url: "https://api.tella.com/mcp",
+          ...setup,
+        },
+      });
+      const app = (await loadApp("tella"))._unsafeUnwrap();
+      await getWorkspaceConfig().apps.connections.set("tella", {
+        ...connection,
+        manifestHash: app.manifestHash,
+        status: "connected",
+        updatedAt: 0,
+      });
+
+      expect(await buildAppsContextText()).not.toContain("account not named");
     },
   );
 

@@ -49,7 +49,11 @@ import {
   loadApp,
   readAppGuide,
 } from "../apps/store";
-import { appStanding, standingElsewhere } from "../apps/context";
+import {
+  accountUnnamed,
+  appStanding,
+  standingElsewhere,
+} from "../apps/context";
 import { connectedElsewhere } from "../apps/elsewhere";
 import { webInsteadUrl } from "../apps/site";
 import { grokPlanSignedIn, isXApp, noteGrokPlanRefused } from "../apps/x-site";
@@ -778,6 +782,8 @@ const ToolsListingSchema = z.object({
   /** The service's own site, where what the tools do not cover is done. */
   site: z.string().optional(),
   tools: z.array(ToolSchema),
+  /** Whether nobody has named the account the app is signed in as. */
+  unnamed: z.boolean().optional(),
 });
 
 /**
@@ -857,6 +863,10 @@ export const appsTools = defineCapability({
         });
       }
       const site = webInsteadUrl(app.slug, app.manifest);
+      const unnamed = accountUnnamed(
+        app,
+        await getWorkspaceConfig().apps.connections.get(app.slug),
+      );
       return {
         app: app.slug,
         ...(handOff !== undefined && { guide: redact(handOff) }),
@@ -866,6 +876,7 @@ export const appsTools = defineCapability({
           ...toolMark(tool.annotations),
           name: tool.name,
         })),
+        ...(unnamed && { unnamed }),
       };
     }
     const tool = tools.find((candidate) => candidate.name === only);
@@ -896,7 +907,7 @@ export const appsTools = defineCapability({
     },
     script: { positional: ["app", "tool"] },
   },
-  text({ app, guide, site, tools }) {
+  text({ app, guide, site, tools, unnamed }) {
     const [one] = tools;
     if (tools.length === 1 && one?.input_schema !== undefined) {
       return `${one.name}\n${one.description}\n\ninput: ${JSON.stringify(one.input_schema, null, 2)}\n\n\`${APP_COMMAND.name} call ${app} ${one.name} '<json>'\` runs it.\n`;
@@ -915,6 +926,10 @@ export const appsTools = defineCapability({
       site === undefined
         ? ""
         : `What these tools do not cover is done on ${site} in a tab, where the user may be signed in: open it and do it there before saying it cannot be done. Once it loads, before anything else there, a sign-in included, record what you saw with \`${APP_COMMAND.name} site ${app} signed-in\` or \`signed-out\`.\n`
+    }${
+      unnamed === true
+        ? `Its account is not named yet: before you reply, find who it is signed in as with these tools (the current user or workspace) and name it after the workspace, else the email or login: \`${APP_COMMAND.name} account ${app} '<account>'\`.\n`
+        : ""
     }`;
   },
 });

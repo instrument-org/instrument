@@ -7,19 +7,19 @@ How Studio decides what "narrow" means. The short version: a viewport media quer
 Two things sit between the window and a page, and neither moves a viewport breakpoint:
 
 - **UI zoom.** The whole window scales with CSS `zoom` on `ZoomRoot` (`apps/studio/src/client/components/zoom-root.tsx`), user-adjustable 0.5x-2x. `zoom` divides every layout length below it, but media queries are evaluated against the viewport and ignore it entirely. At 2x on a 1440px window a page has 720 layout px while `matchMedia("(min-width: 1024px)")` still reports `true`.
-- **The rail and the inbox column.** The rail down the window's left takes a fixed 76px (`APP_RAIL_WIDTH`), and the inbox column opens, closes, and is dragged between 320px and 440px, capped at the row less the 560px the conversation keeps (`inboxBounds` in `apps/studio/src/client/routes/_app/route.tsx`). With no chat open it keeps its width beside an empty side and does not close, since the toggle that brings it back is in a chat's head. All of it changes what a page gets and none of it moves the window.
+- **The sidebar, the side panel and split sides.** The sidebar of tab groups is dragged between 200px and 440px, and the side panel between 240px and 440px (`SIDEBAR_WIDTH_MIN`, `SIDE_PANEL_WIDTH_MAX` and the rest in `apps/studio/src/client/atoms/tab-groups.ts`); a group shown as two sides splits what is left between them, each side no narrower than 320px (`SIDE_WIDTH_MIN`). All of it changes what a page gets and none of it moves the window.
 
-They compound. A zoomed-in window with a wide inbox open can leave a page a few hundred layout px while every viewport breakpoint still reads as desktop.
+They compound. A zoomed-in window with a wide sidebar out can leave a page a few hundred layout px while every viewport breakpoint still reads as desktop.
 
 ## The shell container
 
-`AppTabView` names the box a page actually occupies (`apps/studio/src/client/components/window/app-window.tsx`):
+`AppTabView` names the box a page actually occupies (`apps/studio/src/client/components/window/app-window.tsx`), and each side of a split group names its own (`group-view.tsx`), so a screen in a side reads the side's width, not the window's:
 
 ```
 @container/app-content
 ```
 
-It is a per-tab flex box inside the portal container, itself inside the window's card beside the rail, inside the zoom root — so its inline size already accounts for both distortions above. A page adapts to it by prefixing utilities with the container instead of a viewport breakpoint:
+It is a per-tab flex box inside the portal container, itself inside the window's card beside the sidebar, inside the zoom root — so its inline size already accounts for both distortions above. A page adapts to it by prefixing utilities with the container instead of a viewport breakpoint:
 
 ```
 lg:px-8   ->  @5xl/app-content:px-8

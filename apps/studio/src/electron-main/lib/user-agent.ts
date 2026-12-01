@@ -27,9 +27,8 @@ import { app, type Session, type WebContents } from "electron";
 // The identity obeys one rule: it names what this browser is. The app's own
 // product token stays in the UA, which is what makes this a browser that names
 // itself rather than one impersonating Chrome -- and that claim is checkable, so
-// a browser making it has to survive the check. Google's sign-in refuses a UA
-// with no product token for exactly that reason; see
-// docs/findings/a-bare-chrome-identity-is-what-google-refuses.md.
+// a browser making it has to survive the check. Google's consumer sign-in refuses a
+// UA with no product token for exactly that reason.
 //
 // The brand list follows the UA. A session whose pages can also move -- one with
 // an attached debugger, through applyProductBrandedMetadata -- names the app

@@ -1,10 +1,10 @@
 # Which clients get a site's data: the in-app browser against scripted HTTP
 
-**Status:** measured once, 2026-11-28, from one home connection on one Mac in one evening. The hosts answer inconsistently (see [a 429 that is not a rate limit](a-429-that-is-not-a-rate-limit.md)), so read the aggregate, not any one cell. Rerun with `pnpm --filter @instrument-org/workspace eval:site-api`.
+**Status:** measured once, 2026-11-28, from one home connection on one Mac in one evening. The hosts answer inconsistently, so read the aggregate, not any one cell. Rerun with `pnpm --filter @instrument-org/workspace eval:site-api`.
 
 ## Why this is here
 
-The agent's browser guide already tells it to repeat a signed-in app's own requests with `fetch()` from the page instead of scrolling and scraping. The longer idea is to learn a site's requests once and replay them without driving the page at all. Whether that can work depends on which clients a site serves, which nobody here had measured: [the register](what-refuses-the-in-app-browser.md) listed Cloudflare, Akamai and DataDome as unmeasured.
+The agent's browser guide already tells it to repeat a signed-in app's own requests with `fetch()` from the page instead of scrolling and scraping. The longer idea is to learn a site's requests once and replay them without driving the page at all. Whether that can work depends on which clients a site serves, which nobody here had measured: the refusals met so far listed Cloudflare, Akamai and DataDome as unmeasured.
 
 ## Method
 

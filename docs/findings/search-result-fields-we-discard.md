@@ -8,7 +8,7 @@ Every search result carries a lead image and a site icon on the source's own CDN
 
 The backend returns `id`, `title`, `url`, `text`, `publishedDate`, `author`, `image`, `favicon`, and, on request, `extras`. We forwarded the middle five.
 
-In a shopping task the agent wanted product photos, could not fetch the product pages (see [a 429 that is not a rate limit](a-429-that-is-not-a-rate-limit.md)), drew abstract CSS shapes in their place, and did not say it had. The photos were in the first search response the whole time. For one result:
+In a shopping task the agent wanted product photos, could not fetch the product pages, drew abstract CSS shapes in their place, and did not say it had. The photos were in the first search response the whole time. For one result:
 
 ```
 title : Wade Logan® Laguna Square 4 - Person 43" Long Dining Set

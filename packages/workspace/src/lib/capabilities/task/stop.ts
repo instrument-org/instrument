@@ -20,6 +20,7 @@ import { TASK_COMMAND } from "../../../model-text/commands/task-command";
 import { type CapabilityContext, defineCapability } from "../define";
 import { requireChild } from "./children";
 import { TASKS_ARE_THE_CHATS } from "./roles";
+import { awakeMs } from "../../awake-clock";
 
 const TASK_REQUIRED = "a task id (t1) is required. See `instrument task list`.";
 
@@ -152,7 +153,7 @@ async function stopBackground(task: ChatTask, wanted?: string) {
     const described = describeLeftRunning({
       command: process.command,
       id: process.id,
-      runningForMs: now - process.startedAt.getTime(),
+      runningForMs: awakeMs(process.startedAt.getTime(), now),
     });
     if (!killed?.stoppedByThisCall) {
       return `${process.id} had already ended.`;

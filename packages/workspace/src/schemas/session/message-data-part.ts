@@ -1157,6 +1157,13 @@ export namespace SessionMessageDataPart {
             )
             .optional(),
           /**
+           * When this computer slept during the span the event reports, as
+           * epoch ms, so the note can say why its time is short of the clock.
+           */
+          slept: z
+            .array(z.object({ end: z.number(), start: z.number() }))
+            .optional(),
+          /**
            * Done and error end a turn, error being a model error rather than
            * a stop; overdue is a task still at work past the point the
            * chat should look, and says so once.
@@ -1231,6 +1238,13 @@ export namespace SessionMessageDataPart {
           id: z.string(),
           /** Chat-folder-relative, holding everything it wrote. */
           logFilePath: z.string(),
+          /**
+           * When this computer slept during the span the event reports, as
+           * epoch ms, so the note can say why its time is short of the clock.
+           */
+          slept: z
+            .array(z.object({ end: z.number(), start: z.number() }))
+            .optional(),
           status: z.enum([
             "exited",
             "expired",

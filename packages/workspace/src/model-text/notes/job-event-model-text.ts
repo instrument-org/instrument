@@ -5,6 +5,7 @@ import {
   FG_COMMAND,
   MAX_RUNNING_AGE_MS,
 } from "../../lib/shell-commands/background-job-commands";
+import { sleptLine } from "./slept-line";
 import { systemNote } from "./system-note";
 
 type JobEvent = SessionMessageDataPart.JobEventDataPart["events"][number];
@@ -39,6 +40,10 @@ export function jobEndedLine(event: JobEvent): string {
 }
 
 function howItEnded(event: JobEvent): string {
+  return `${ending(event)}${sleptLine(event.slept)}`;
+}
+
+function ending(event: JobEvent): string {
   const after = ms(Math.max(1000, event.durationMs), { long: true });
   switch (event.status) {
     case "exited":

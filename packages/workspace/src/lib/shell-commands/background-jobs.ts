@@ -32,6 +32,7 @@ export {
   JOBS_COMMAND,
   KILL_COMMAND,
 } from "./background-job-commands";
+import { sleptLine } from "../../model-text/notes/slept-line";
 
 /**
  * Held back from the enclosing call's yield window so `fg` returns inside it.
@@ -541,7 +542,7 @@ function formatRead(read: {
   output: string;
 }) {
   const elapsed = ms(Math.max(1000, read.info.durationMs), { long: true });
-  const header =
+  const outcome =
     read.info.status === "running"
       ? `${read.info.id} is still running (${elapsed} so far).`
       : read.info.status === "termination-uncertain"
@@ -556,6 +557,7 @@ function formatRead(read: {
             : read.info.exitCode === undefined
               ? `${read.info.id} is no longer running (${read.info.status}) after ${elapsed}.`
               : `${read.info.id} finished with exit code ${read.info.exitCode} after ${elapsed}.`;
+  const header = `${outcome}${sleptLine(read.info.slept)}`;
 
   const notices: string[] = [];
   if (read.omittedBytes > 0) {

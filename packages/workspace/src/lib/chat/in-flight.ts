@@ -4,6 +4,7 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { isToolPart } from "../is-tool-part";
 import { ownMessages, type SessionRef } from "./activity";
+import { awakeMs } from "../awake-clock";
 
 /**
  * Characters per token for the estimate of what a step has written. Rough on
@@ -56,7 +57,7 @@ export function stepInFlightIn(
     .flatMap((message) => message.parts.filter(isToolPart))
     .map((part) => part.metadata.createdAt.getTime());
   const lastCallAt = callTimes.length > 0 ? Math.max(...callTimes) : undefined;
-  const working = `working ${formatSpan(now.getTime() - startedAt.getTime())}`;
+  const working = `working ${formatSpan(awakeMs(startedAt.getTime(), now.getTime()))}`;
   const current = steps.at(-1);
   if (!current) {
     return `${working} · waiting on the model`;
@@ -80,13 +81,13 @@ export function stepInFlightIn(
       running.length === 1 && only
         ? toolName(only)
         : `${running.length} calls (${[...new Set(running.map(toolName))].join(", ")})`;
-    return `${working} · running ${what} for ${formatSpan(now.getTime() - since)} (still running)`;
+    return `${working} · running ${what} for ${formatSpan(awakeMs(since, now.getTime()))} (still running)`;
   }
 
   const lastCall =
     lastCallAt === undefined
       ? "no tool call this turn"
-      : `last tool call ${formatSpan(now.getTime() - lastCallAt)} ago`;
+      : `last tool call ${formatSpan(awakeMs(lastCallAt, now.getTime()))} ago`;
   if (current.metadata.finishedAt) {
     return `${working} · ${lastCall} · between steps`;
   }
@@ -99,14 +100,14 @@ export function stepInFlightIn(
     .filter(isToolPart)
     .findLast((part) => part.state === "input-streaming");
   if (streamingCall) {
-    return `${working} · ${lastCall} · writing a ${toolName(streamingCall)} call for ${formatSpan(now.getTime() - streamingCall.metadata.createdAt.getTime())}`;
+    return `${working} · ${lastCall} · writing a ${toolName(streamingCall)} call for ${formatSpan(awakeMs(streamingCall.metadata.createdAt.getTime(), now.getTime()))}`;
   }
   const written = afterCall.filter(
     (part) => part.type === "text" || part.type === "reasoning",
   );
   const chars = sum(written, (part) => part.text.length);
   const since = written[0]?.metadata.createdAt ?? current.metadata.createdAt;
-  const span = formatSpan(now.getTime() - since.getTime());
+  const span = formatSpan(awakeMs(since.getTime(), now.getTime()));
   if (chars === 0) {
     return `${working} · ${lastCall} · waiting on the model for ${span}`;
   }

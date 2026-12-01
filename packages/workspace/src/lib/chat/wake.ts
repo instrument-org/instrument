@@ -54,6 +54,7 @@ import { replacesPendingEvent } from "./wake-event";
 import { enqueueWake, holdWake, saveNote, type WakePart } from "./wake-queue";
 import { WAKE_SUMMARY_MAX_LENGTH } from "./wake-summary";
 import { type ChatId } from "../../schemas/chat-id";
+import { awakeMs, sleepsBetween } from "../awake-clock";
 
 type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
 
@@ -429,7 +430,7 @@ async function checkOverdue(workspaceRef: WorkspaceActorRef) {
     const reportedAt = overdueReportedAt.get(task.id);
     const turnStart = await turnStartedAt(ref);
     const startedAt = reportedAt ?? turnStart?.getTime();
-    if (startedAt === undefined || now - startedAt < OVERDUE_AFTER_MS) {
+    if (startedAt === undefined || awakeMs(startedAt, now) < OVERDUE_AFTER_MS) {
       continue;
     }
     overdueReportedAt.set(task.id, now);
@@ -444,7 +445,13 @@ async function checkOverdue(workspaceRef: WorkspaceActorRef) {
     if (!isWorking(chatId, task.id)) {
       continue;
     }
-    schedule(chatId, event, workspaceRef);
+    // Since the last note about it, so a sleep is named once.
+    const slept = sleepsBetween(startedAt, now);
+    schedule(
+      chatId,
+      slept.length > 0 ? { ...event, slept } : event,
+      workspaceRef,
+    );
   }
 }
 

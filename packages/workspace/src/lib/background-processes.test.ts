@@ -1,3 +1,4 @@
+import ms from "ms";
 import { rmSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -9,6 +10,7 @@ import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { absolutePathJoin } from "./absolute-path-join";
+import { noteTick, resetAwakeClock, startAwakeClock } from "./awake-clock";
 import {
   BACKGROUND_PROCESS_TEARDOWN_MS,
   handOverBackgroundProcesses,
@@ -927,6 +929,32 @@ describe("background processes", () => {
         )?.status,
       ).toBe("expired");
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves a sleep out of a process's age", async () => {
+    vi.useFakeTimers();
+    try {
+      const owner = makeOwner("asleep");
+      const { controllable } = promote(owner, "node work/long-build.js");
+      await vi.advanceTimersByTimeAsync(MAX_RUNNING_AGE_MS / 2);
+
+      // An hour asleep, as macOS has it: no tick runs, but timers count the
+      // hour, so the age timer's deadline passes with it.
+      noteTick(Date.now());
+      await vi.advanceTimersByTimeAsync(ms("1 hour"));
+      noteTick(Date.now());
+      startAwakeClock();
+
+      await vi.advanceTimersByTimeAsync(
+        MAX_RUNNING_AGE_MS / 2 - ms("1 minute"),
+      );
+      expect(controllable.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+      expect(controllable.aborted).toBe(true);
+    } finally {
+      resetAwakeClock();
       vi.useRealTimers();
     }
   });

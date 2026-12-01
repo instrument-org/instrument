@@ -6,6 +6,7 @@ import { describeLeftRunning } from "../../lib/chat/left-running";
 import { WINDOW_COMMAND } from "../commands/window-command";
 import { TASK_COMMAND } from "../commands/task-command";
 import { TOOL_NAMES } from "../../tools/name";
+import { sleptLine } from "./slept-line";
 import { systemNote } from "./system-note";
 
 /**
@@ -113,7 +114,7 @@ export function taskEventModelNote(
         : event.stoppedBy === undefined && event.resumable
           ? ` \`${TASK_COMMAND.name} send ${id}\` picks it up again.`
           : "";
-    return `- ${id} ("${event.title}") ${outcome}${cost}.${leave}${steps}${summary}${inFlight}${refused}${needs}${tabs}${running}`;
+    return `- ${id} ("${event.title}") ${outcome}${cost}.${sleptLine(event.slept)}${leave}${steps}${summary}${inFlight}${refused}${needs}${tabs}${running}`;
   });
   // The chat's own cards as the newest event's turn ended, said once for
   // the note; none on that event means none were open.

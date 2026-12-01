@@ -10,6 +10,7 @@ import { type RelativePath, RelativePathSchema } from "../schemas/paths";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { absolutePathJoin } from "./absolute-path-join";
+import { awakeMs, type Sleep, sleepsBetween } from "./awake-clock";
 import { BackgroundOutputBuffer } from "./background-output-buffer";
 import { BoundedLogWriter } from "./bounded-log-writer";
 import { BoundedText } from "./bounded-text";
@@ -66,6 +67,9 @@ export const BACKGROUND_PROCESS_TEARDOWN_MS = TERMINATION_GRACE_MS;
 const READ_HEAD_BYTES = 512 * 1024;
 const READ_TAIL_BYTES = 512 * 1024;
 
+/** How early an age timer may fire and still stop its process. */
+const AGE_TIMER_SLACK_MS = 1000;
+
 export interface BackgroundProcessInfo {
   command: string;
   durationMs: number;
@@ -91,6 +95,8 @@ export interface BackgroundProcessInfo {
    * Empty once it ends, and while only the shell's own commands are running.
    */
   pids: number[];
+  /** When this computer slept while it ran, which `durationMs` leaves out. */
+  slept?: Sleep[];
   startedAt: Date;
   status: BackgroundProcessStatus;
   /** Who asked for the stop, for a process that was stopped rather than ended. */
@@ -686,15 +692,14 @@ export function promoteBackgroundProcess({
     waiters: new Set(),
   };
   records.set(id, record);
-  const ageRemaining = Math.max(
-    0,
-    MAX_RUNNING_AGE_MS -
-      (getCurrentDate().getTime() - handle.startedAt.getTime()),
+  startAgeTimer(
+    record,
+    Math.max(
+      0,
+      MAX_RUNNING_AGE_MS -
+        awakeMs(handle.startedAt.getTime(), getCurrentDate().getTime()),
+    ),
   );
-  record.ageTimer = setTimeout(() => {
-    void stopRecord(record, { reason: "expired" });
-  }, ageRemaining);
-  record.ageTimer.unref();
 
   // The tool call that started the run is about to return; its signal aborts on
   // the way out and would take the process with it.
@@ -1231,12 +1236,33 @@ async function stopRecord(
   return toInfo(record).status !== "termination-uncertain";
 }
 
+/**
+ * Stops the process once it has run for the age cap while this computer was
+ * awake. Whether a timer counts a sleep differs by platform (macOS's do,
+ * Linux's do not), so a timer that fires checks the awake time it covered and
+ * waits out what is left.
+ */
+function startAgeTimer(record: BackgroundProcessRecord, waitMs: number) {
+  const from = Date.now();
+  record.ageTimer = setTimeout(() => {
+    const left = waitMs - awakeMs(from, Date.now());
+    if (left > AGE_TIMER_SLACK_MS) {
+      startAgeTimer(record, left);
+      return;
+    }
+    void stopRecord(record, { reason: "expired" });
+  }, waitMs);
+  record.ageTimer.unref();
+}
+
 function toInfo(record: BackgroundProcessRecord): BackgroundProcessInfo {
+  const start = record.startedAt.getTime();
+  const end = (record.endedAt ?? getCurrentDate()).getTime();
+  const slept = sleepsBetween(start, end);
   return {
     command: record.command,
-    durationMs:
-      (record.endedAt ?? getCurrentDate()).getTime() -
-      record.startedAt.getTime(),
+    durationMs: awakeMs(start, end),
+    ...(slept.length > 0 ? { slept } : {}),
     ...(record.exitCode === undefined ? {} : { exitCode: record.exitCode }),
     ...(record.explanation === undefined
       ? {}

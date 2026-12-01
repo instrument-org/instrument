@@ -5,6 +5,7 @@ import { jobHandedTo, listBackgroundProcesses } from "./background-processes";
 import { getCurrentDate } from "./get-current-date";
 import { partsAfter } from "./last-told";
 import { getWorkspaceConfig } from "./workspace-config";
+import { awakeMs } from "./awake-clock";
 
 /**
  * The processes the session was last told are there: each of its own
@@ -71,7 +72,7 @@ export async function createBackgroundProcessesPart({
       .map((process) => ({
         command: process.command,
         id: process.id,
-        runningForMs: Math.max(0, now - process.startedAt.getTime()),
+        runningForMs: awakeMs(process.startedAt.getTime(), now),
       }));
 
     // A stop that timed out leaves a process that may or may not still be there,

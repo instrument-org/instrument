@@ -210,6 +210,35 @@ describe("taskEventModelNote", () => {
     `);
   });
 
+  // Times are local, so the sentence reads the same in any time zone.
+  it("names a sleep since the task was last reported", () => {
+    const note = taskEventModelNote({
+      events: [
+        {
+          activeMs: 240_000,
+          slept: [
+            {
+              end: new Date(2026, 11, 1, 18, 28).getTime(),
+              start: new Date(2026, 11, 1, 18, 11).getTime(),
+            },
+          ],
+          status: "overdue",
+          summary: "Drafting the email",
+          sessionId: TASK_ID,
+          title: "Email the landlord",
+        },
+      ],
+    });
+    expect(note).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      A task you created is taking a while:
+      - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Email the landlord") is still working (4 minutes of work). This computer was asleep from 6:11 PM to 6:28 PM; that time is not counted. Its latest step: "Drafting the email"
+      Nothing has gone wrong that anyone has said; this is the clock. Nobody typed anything; this note is why you are awake. One that is lost, or whose step has run for minutes with no tool call, gets \`instrument task send <id> --now\` to steer it or \`instrument task stop <id>\`, since minutes there are the user's money. One on track needs no word: end this turn without writing anything, since the user already sees it working.
+      </instrument-system-note>"
+    `);
+  });
+
   it("falls back to the latest step for an overdue turn that set no activity", () => {
     const note = taskEventModelNote({
       events: [

@@ -13,6 +13,7 @@ import { listChildTasks } from "./children";
 import { latestStepIn } from "./step-label";
 import { type LeftRunning } from "./left-running";
 import { type ChatId } from "../../schemas/chat-id";
+import { awakeMs } from "../awake-clock";
 
 const RunningTaskSchema = z.object({
   /** What the task is doing this moment, in its agent's own label, when it gave one. */
@@ -110,7 +111,7 @@ export function leftRunning(
     .map((process) => ({
       command: process.command,
       id: process.id,
-      runningForMs: Math.max(0, now - process.startedAt.getTime()),
+      runningForMs: awakeMs(process.startedAt.getTime(), now),
     }));
 }
 

@@ -13,6 +13,7 @@ import { startSignInWake } from "./sign-in-wake";
 import { startChatWake } from "./wake";
 import { startWorkDirReap } from "./work-dir-reap";
 import { startWorkSummaries } from "./work-summary";
+import { startAwakeClock } from "../awake-clock";
 
 /**
  * Everything a chat needs from the process that owns the workspace
@@ -36,6 +37,7 @@ import { startWorkSummaries } from "./work-summary";
  */
 export function attachChats(workspaceRef: WorkspaceActorRef): void {
   setWorkspaceActorRef(workspaceRef);
+  startAwakeClock();
   startChatWake(workspaceRef);
   startJobWake(workspaceRef);
   startAppEvents(workspaceRef);

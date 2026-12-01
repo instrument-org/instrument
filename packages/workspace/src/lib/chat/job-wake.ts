@@ -107,6 +107,7 @@ export function jobEventOf(process: BackgroundProcessInfo): JobEvent {
     ...(process.exitCode === undefined ? {} : { exitCode: process.exitCode }),
     id: process.id,
     logFilePath: process.logFilePath,
+    ...(process.slept ? { slept: process.slept } : {}),
     status:
       process.status === "running" ? "termination-uncertain" : process.status,
   };

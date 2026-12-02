@@ -228,13 +228,29 @@ const KEPT_DRAFTS_KEY = "drafts.v2";
  * The beta's staging folder is the drafts folder itself, so of it only the
  * item folders the kept list names go, and a draft's folder only once that
  * leaves it empty: a draft kept there since is never touched.
+ *
+ * `drafts.json` goes only once it is read as an object or is not there. One
+ * that cannot be read just now (another program holding it, a folder that
+ * refuses) stops the migration, which the next launch runs again; one that
+ * is not JSON is left where it is.
  */
 function moveKeptDraftsToFolders(workspacePath: string, done: string[]) {
   const settingsDir = workspaceSettingsDirOf(workspacePath);
   const keptFile = path.join(settingsDir, "drafts.json");
   const root = workspaceLayout(workspacePath).draftsDir;
   const stagedItems = new Set<string>();
-  const kept = readObject(keptFile)?.[KEPT_DRAFTS_KEY];
+  let text: string | undefined;
+  try {
+    text = fs.readFileSync(keptFile, "utf8");
+  } catch (error) {
+    if (
+      !(error instanceof Error && "code" in error && error.code === "ENOENT")
+    ) {
+      throw error;
+    }
+  }
+  const stored = text === undefined ? undefined : parseObject(text);
+  const kept = stored?.[KEPT_DRAFTS_KEY];
   if (Array.isArray(kept) && kept.length > 0) {
     for (const draft of kept) {
       for (const file of stagedFilesOf(root, draft)) {
@@ -290,7 +306,9 @@ function moveKeptDraftsToFolders(workspacePath: string, done: string[]) {
     fs.rmSync(itemDir, { force: true, recursive: true });
     removeIfEmpty(path.dirname(itemDir));
   }
-  fs.rmSync(keptFile, { force: true });
+  if (text === undefined || stored !== undefined) {
+    fs.rmSync(keptFile, { force: true });
+  }
   fs.rmSync(path.join(settingsDir, "history.json"), { force: true });
 }
 
@@ -444,7 +462,15 @@ function pick(
 
 function readObject(filePath: string): Record<string, unknown> | undefined {
   try {
-    const parsed: unknown = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    return parseObject(fs.readFileSync(filePath, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
+function parseObject(text: string): Record<string, unknown> | undefined {
+  try {
+    const parsed: unknown = JSON.parse(text);
     return typeof parsed === "object" &&
       parsed !== null &&
       !Array.isArray(parsed)

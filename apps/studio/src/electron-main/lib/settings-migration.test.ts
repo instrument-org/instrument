@@ -360,6 +360,38 @@ describe("drafts into folders", () => {
     expect(readWorkspaceIdentity(workspace()).name).toBe("Mine");
   });
 
+  it("keeps a drafts.json that is not JSON", () => {
+    seedBetaDrafts();
+    const keptFile = path.join(settings(), "drafts.json");
+    fs.writeFileSync(keptFile, `{"drafts.v2": [{"id": "d1", "words": "Lo`);
+
+    migrateBoth();
+
+    expect(fs.readFileSync(keptFile, "utf8")).toContain("Lo");
+    expect(readWorkspaceIdentity(workspace()).settingsVersion).toBe(2);
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "leaves a drafts.json it cannot read for the next launch",
+    () => {
+      seedBetaDrafts();
+      const keptFile = path.join(settings(), "drafts.json");
+      fs.chmodSync(keptFile, 0o000);
+
+      try {
+        expect(migrateBoth().at(-1)).toMatch(
+          /^workspace settings migration stopped: .*EACCES/,
+        );
+        expect(fs.existsSync(keptFile)).toBe(true);
+        expect(readWorkspaceIdentity(workspace()).settingsVersion).toBe(1);
+      } finally {
+        fs.chmodSync(keptFile, 0o644);
+      }
+
+      expect(migrateBoth()).toContain("moved 2 drafts into their folders");
+    },
+  );
+
   it("leaves a draft whose folder is already there as it is", () => {
     seedBetaDrafts();
     const words = path.join(workspace(), ".instrument/drafts/d1/draft.md");

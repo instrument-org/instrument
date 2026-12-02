@@ -282,6 +282,7 @@ body {
   --color-vignette-edge: var(--vignette-edge);
   --color-vignette-banner-top: var(--vignette-banner-top);
   --color-vignette-banner-bottom: var(--vignette-banner-bottom);
+  --color-vignette-accent: var(--vignette-accent);
   --color-setup-tile: var(--setup-tile);
   --color-setup-picked: var(--setup-picked);
   --color-setup-perk-search: var(--setup-perk-search);
@@ -445,6 +446,7 @@ body {
   --vignette-edge: rgb(10 13 18 / 0.06);
   --vignette-banner-top: #cddff2;
   --vignette-banner-bottom: #eaf0f7;
+  --vignette-accent: #a3c9c0;
   /* Setup's tiles over its ground (the free account's perks, the themes to
      pick), and the tinted wells of the perks' icons with their icons' ink. */
   --setup-tile: var(--card);
@@ -626,6 +628,7 @@ body {
   --vignette-edge: rgb(255 255 255 / 0.08);
   --vignette-banner-top: color-mix(in oklab, #cddff2 30%, var(--gray-800));
   --vignette-banner-bottom: color-mix(in oklab, #eaf0f7 12%, var(--gray-800));
+  --vignette-accent: #3b7067;
   --setup-tile: rgb(255 255 255 / 0.04);
   --setup-picked: color-mix(in oklab, var(--brand-400) 24%, transparent);
   --setup-perk-search: color-mix(in oklab, #3fd8a0 18%, transparent);
@@ -701,6 +704,21 @@ body {
   --elevation-float-lg:
     0 0 0 1px color-mix(in srgb, #fff 17%, var(--background)),
     var(--elevation-lg-soft);
+}
+
+/* The upgrade introduction's dialog and coach marks keep the setup pages'
+   pictures in light, and in dark a ground of their own: a more saturated
+   teal fade, a picture frame a step darker than its cards, and teals light
+   enough to read as teal on them. */
+.dark [data-upgrade-intro] {
+  --setup-ground-top: #0f1f1c;
+  --setup-glow: rgb(9 58 52 / 0.35);
+  --vignette-band: #1a1817;
+  --vignette-paper: #2a2725;
+  --vignette-head: #21403a;
+  --vignette-ink: #3d3a37;
+  --vignette-ink-faint: #3d3a37;
+  --vignette-edge: rgb(255 255 255 / 0.07);
 }
 
 /* Typography gives `.prose` a `max-width: 65ch` measure of its own, and every

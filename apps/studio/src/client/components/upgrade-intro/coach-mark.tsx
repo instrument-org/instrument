@@ -120,6 +120,7 @@ export function CoachMark({
           aria-label={title}
           className="w-82 overflow-visible rounded-2xl bg-linear-to-b from-setup-ground-top to-popover to-[13rem] p-0 shadow-float-md"
           collisionPadding={16}
+          data-upgrade-intro=""
           onEscapeKeyDown={(event) => {
             event.preventDefault();
           }}
@@ -131,9 +132,22 @@ export function CoachMark({
           updatePositionStrategy="always"
         >
           <PopoverPrimitive.Arrow asChild height={7} width={14}>
-            <span className="block">
-              <span className="block size-3 -translate-y-1.5 rotate-45 bg-[color-mix(in_oklab,var(--color-popover)_65%,var(--color-setup-ground-top))] ring-1 ring-foreground/8" />
-            </span>
+            {/* Outlined on its two outer edges only, and a pixel into the
+                card so its fill covers the card's own edge where they meet. */}
+            <svg
+              className="block -translate-y-px overflow-visible"
+              viewBox="0 0 14 7"
+            >
+              <path
+                className="fill-[color-mix(in_oklab,var(--color-popover)_65%,var(--color-setup-ground-top))]"
+                d="M0 0L7 7L14 0Z"
+              />
+              <path
+                className="fill-none stroke-foreground/8"
+                d="M0 0L7 7L14 0"
+                strokeWidth={1}
+              />
+            </svg>
           </PopoverPrimitive.Arrow>
           <div className="pointer-events-none absolute inset-x-0 top-0 h-44 rounded-t-2xl bg-[radial-gradient(ellipse_70%_70%_at_50%_0%,var(--color-setup-glow)_0%,transparent_74%)]" />
           <div className="relative flex justify-center pt-7 pb-6">

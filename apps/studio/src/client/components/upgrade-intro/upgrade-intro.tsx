@@ -108,6 +108,7 @@ function TabGroupsIntro({
       <Dialog open={step === "dialog"}>
         <DialogContent
           className="gap-0 overflow-hidden bg-popover p-0"
+          data-upgrade-intro=""
           maxWidth="36rem"
           onEscapeKeyDown={(event) => {
             event.preventDefault();

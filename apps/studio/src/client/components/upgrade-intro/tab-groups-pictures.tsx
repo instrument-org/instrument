@@ -102,7 +102,7 @@ export function TabGroupWindowPicture() {
             <Ink width={80} />
           </div>
           <span className="mt-auto flex h-6 items-center justify-end rounded-md border-[1.5px] border-vignette-ink pr-0.75">
-            <span className="block size-3.5 rounded-full bg-brand-500/50" />
+            <span className="block size-3.5 rounded-full bg-vignette-accent" />
           </span>
         </motion.div>
         <motion.div

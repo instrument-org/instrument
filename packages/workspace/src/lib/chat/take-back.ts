@@ -1,10 +1,12 @@
+import { err, type Result } from "neverthrow";
 import { sleep } from "radashi";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
-import { type StoreId } from "../../schemas/store-id";
+import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
+import { type TypedError } from "../errors";
 import { isToolPart } from "../is-tool-part";
 import { isTypedByUser } from "../typed-by-user";
 import { isWorking } from "./activity";
@@ -102,6 +104,77 @@ export async function takeBackUnanswered({
   if (found === undefined || draftId === undefined) {
     return undefined;
   }
-  const retracted = await ChatWrites.retract(chatId, sessionId, found.takesOut);
+  const retracted = await retractKeepingRollover({
+    chatId,
+    history: history.value,
+    messageIds: found.takesOut,
+    sessionId,
+  });
   return retracted.isOk() ? { draftId } : undefined;
+}
+
+/**
+ * Takes the messages out of the session, first moving its rollover to the
+ * newest message that stays when the boundary is one of them: a boundary
+ * naming a message the session no longer has is one it cannot place, so the
+ * next request would send the whole history and ask for its summary again.
+ * The mark, summary and all, is copied onto the new boundary.
+ */
+export async function retractKeepingRollover({
+  chatId,
+  history,
+  messageIds,
+  sessionId,
+}: {
+  chatId: ChatId;
+  history: readonly SessionMessage.WithParts[];
+  messageIds: StoreId.Message[];
+  sessionId: StoreId.Session;
+}): Promise<Result<void, TypedError.Storage>> {
+  const session = await ChatReads.session({ chatId, sessionId });
+  const boundary = session.isOk()
+    ? session.value.rolledOverAfterMessageId
+    : undefined;
+  const taken = new Set<string>(messageIds);
+  const kept =
+    boundary !== undefined && taken.has(boundary)
+      ? history.findLast(
+          (message) => message.id < boundary && !taken.has(message.id),
+        )
+      : undefined;
+  const mark = history
+    .find((message) => message.id === boundary)
+    ?.parts.find(
+      (part) =>
+        part.type === "data-contextRollover" &&
+        part.metadata.sessionId === sessionId,
+    );
+  if (session.isOk() && kept !== undefined) {
+    const moved = await ChatWrites.rollover({
+      after: kept.id,
+      chatId,
+      sessionId,
+      usableTokens: session.value.rolledOverUnderUsableTokens,
+      windows: session.value.rolloverWindows,
+    });
+    if (moved.isErr()) {
+      return err(moved.error);
+    }
+    if (mark?.type === "data-contextRollover") {
+      await ChatWrites.savePart(
+        {
+          data: mark.data,
+          metadata: {
+            createdAt: new Date(),
+            id: StoreId.newPartId(),
+            messageId: kept.id,
+            sessionId,
+          },
+          type: "data-contextRollover",
+        },
+        chatId,
+      );
+    }
+  }
+  return ChatWrites.retract(chatId, sessionId, messageIds);
 }

@@ -18,7 +18,7 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { MID_TURN_NOTE } from "./chat/mid-turn";
 import { latestStepIn } from "./chat/step-label";
-import { unansweredMessage } from "./chat/take-back";
+import { retractKeepingRollover, unansweredMessage } from "./chat/take-back";
 import { liveMessages } from "./chat/activity";
 import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
@@ -1834,13 +1834,10 @@ describe("prepareModelMessages", () => {
         ).toBe(true);
       });
 
-      // Finding: docs/findings/context-rollover-open-leads.md, "Taking back
-      // the boundary message sends the whole history once". A Stop that
-      // takes back the message the summary's rollover was drawn at takes its
-      // mark with it and leaves the boundary naming a message the session no
-      // longer has, so the next request is built from the whole history and
-      // asks for the summary again.
-      it.fails("keeps the summary's rollover when the message it was drawn at is taken back", async () => {
+      // A Stop that takes back the message the summary's rollover was drawn
+      // at moves the boundary and its mark to the message before it
+      // (`retractKeepingRollover`), so the next request keeps the summary.
+      it("keeps the summary's rollover when the message it was drawn at is taken back", async () => {
         await save(userMessage("First question"));
         for (let index = 0; index < 4; index++) {
           await save(assistantMessageWithUsage(`turn ${index}`, 900));
@@ -1859,16 +1856,25 @@ describe("prepareModelMessages", () => {
         )._unsafeUnwrap();
         const found = unansweredMessage(history, sessionId);
         (
-          await ChatWrites.retract(chatId, sessionId, found?.takesOut ?? [])
+          await retractKeepingRollover({
+            chatId,
+            history,
+            messageIds: found?.takesOut ?? [],
+            sessionId,
+          })
         )._unsafeUnwrap();
         await save(userMessage("Next question, asked again"));
         const summarize = vi.fn(() =>
           Promise.resolve({ summary: "Answered it again.", usage: {} }),
         );
 
-        await prepareWith(summarize);
+        const texts = modelTexts(await prepareWith(summarize));
 
         expect(summarize).not.toHaveBeenCalled();
+        expect(
+          texts.some((text) => text.includes("Answered a first question.")),
+        ).toBe(true);
+        expect(texts.some((text) => text.includes("turn 0"))).toBe(false);
       });
 
       // Finding: docs/findings/context-rollover-open-leads.md, "A blob read

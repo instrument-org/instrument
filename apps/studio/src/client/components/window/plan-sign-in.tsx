@@ -29,6 +29,7 @@ import {
 } from "react";
 
 import { WindowContext, type WindowContextValue } from "./context";
+import { PAGE_STRIP } from "./page-strip";
 import { type SignInDestination } from "./use-sign-in-landing";
 import { useShowAppPage } from "./use-show-app-page";
 import { useWindowTabs } from "./window-tabs";
@@ -302,8 +303,7 @@ export function PlanSignInBar({ tabId }: { tabId: string }) {
   }
   const signIn = signIns[provider];
   const name = CONNECT_NAMES[provider];
-  const bar =
-    "flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-brand-50 px-3 text-sm dark:bg-brand-500/15";
+  const bar = PAGE_STRIP;
   if (signIn.phase === "checking") {
     return (
       <div className={bar} role="status">
@@ -325,9 +325,9 @@ export function PlanSignInBar({ tabId }: { tabId: string }) {
           Your {name} plan is connected.
         </span>
         <Button
-          className="min-w-18"
+          className="min-w-14"
           onClick={signIn.finish}
-          size="sm"
+          size="xs"
           variant="brand"
         >
           Done
@@ -357,7 +357,7 @@ function GrokCodeBar({ className }: { className: string }) {
     <div className={className}>
       <InstrumentGlyph
         className="shrink-0 text-brand-600 dark:text-brand-400"
-        size={18}
+        size={16}
       />
       <span className="min-w-0 flex-1 truncate">
         Enter{" "}

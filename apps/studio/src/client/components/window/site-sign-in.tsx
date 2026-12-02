@@ -15,6 +15,7 @@ import { type WindowTab } from "@/client/atoms/window";
 import { useContext, useEffect, useEffectEvent } from "react";
 
 import { WindowContext } from "./context";
+import { PAGE_STRIP } from "./page-strip";
 import { useWindowTabs } from "./window-tabs";
 
 /** How long the bar over a sign-in page says the app connected before it goes. */
@@ -284,10 +285,7 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
   }, [readsCookies, slug, start, tabId]);
   const bar =
     slug === undefined || app === undefined ? null : isSignedIn ? (
-      <div
-        className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-brand-50 px-3 text-sm dark:bg-brand-500/15"
-        role="status"
-      >
+      <div className={PAGE_STRIP} role="status">
         <CheckIcon
           className="size-4 shrink-0 text-brand-600 dark:text-brand-400"
           weight="bold"
@@ -299,16 +297,16 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
         </span>
       </div>
     ) : (
-      <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-brand-50 px-3 text-sm dark:bg-brand-500/15">
+      <div className={PAGE_STRIP}>
         <InstrumentGlyph
           className="shrink-0 text-brand-600 dark:text-brand-400"
-          size={18}
+          size={16}
         />
         <span className="min-w-0 flex-1 truncate">
           When you’re signed in to {name}, press {SITE_SIGN_IN_WORDS.done}.
         </span>
         <Button
-          className="min-w-18"
+          className="min-w-14"
           disabled={mark.isPending}
           onClick={() => {
             mark.mutate({
@@ -318,7 +316,7 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
               slug,
             });
           }}
-          size="sm"
+          size="xs"
           variant="brand"
         >
           {SITE_SIGN_IN_WORDS.done}

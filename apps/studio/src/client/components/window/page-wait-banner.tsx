@@ -7,6 +7,7 @@ import { type ChatId, WAIT_CARD_WORDS } from "@instrument-org/workspace/client";
 import { useMutation } from "@tanstack/react-query";
 
 import { usePageWait } from "./page-wait";
+import { PAGE_STRIP } from "./page-strip";
 import { agentIdOf } from "./tab-history";
 
 /**
@@ -41,10 +42,7 @@ export function PageWaitBanner({
     answer.mutate({ askId: ask.id, decision, id: askingChat });
   };
   return (
-    <div
-      className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-card px-3 text-sm"
-      data-page-wait-banner={ask.target}
-    >
+    <div className={PAGE_STRIP} data-page-wait-banner={ask.target}>
       <ChatAskIcon className="size-4 shrink-0 text-warning-500" />
       <span className="min-w-0 flex-1 truncate">{title}</span>
       <Button
@@ -52,18 +50,19 @@ export function PageWaitBanner({
         onClick={() => {
           reply("declined");
         }}
-        size="sm"
+        className="text-muted-foreground"
+        size="xs"
         variant="ghost"
       >
         {WAIT_CARD_WORDS.skip}
       </Button>
       <Button
-        className="min-w-18"
+        className="min-w-14"
         disabled={answer.isPending}
         onClick={() => {
           reply("allowed");
         }}
-        size="sm"
+        size="xs"
         variant="brand"
       >
         {WAIT_CARD_WORDS.done}

@@ -12,7 +12,8 @@ import { getCurrentDate } from "./get-current-date";
  * its context was written on.
  *
  * One clock read at send time, compared against the session's own record: the
- * session-context message it started from, or the latest correction since. No
+ * session-context message it started from, or the latest correction since it
+was written. No
  * timer, and nothing is rewritten -- the correction is a new part on the message
  * being sent, which is what keeps the request prefix in front of it byte-stable.
  *
@@ -39,8 +40,11 @@ export function detectDateChange({
     return undefined;
   }
 
+  // A correction from before the baseline was written told what the
+  // baseline already says: a rollover writes it again with the date then.
   const corrections = alphabetical(
     history
+      .filter((message) => message.id > baseline.id)
       .flatMap((message) => message.parts)
       .filter(
         (

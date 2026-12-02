@@ -42,21 +42,21 @@ describe("detectDateChange", () => {
       chatId,
     );
 
-    if (baselineAt) {
+    const writeBaseline = async (at: Date) => {
       const messageId = StoreId.newMessageId();
       await ChatWrites.saveMessageWithParts(
         {
           id: messageId,
           metadata: {
             agentName: "main",
-            createdAt: baselineAt,
+            createdAt: at,
             realRole: "system",
             sessionId,
           },
           parts: [
             {
               metadata: {
-                createdAt: baselineAt,
+                createdAt: at,
                 id: StoreId.newPartId(),
                 messageId,
                 sessionId,
@@ -70,7 +70,9 @@ describe("detectDateChange", () => {
         } satisfies SessionMessage.ContextWithParts,
         chatId,
       );
-    }
+      return messageId;
+    };
+    let baselineId = baselineAt && (await writeBaseline(baselineAt));
 
     return {
       detect: async () =>
@@ -81,6 +83,15 @@ describe("detectDateChange", () => {
           messageId: StoreId.newMessageId(),
           sessionId,
         }),
+      /** What a rollover does: the baseline written again, at `at`. */
+      rollOver: async (at: Date) => {
+        if (baselineId !== undefined) {
+          (
+            await ChatWrites.retract(chatId, sessionId, [baselineId])
+          )._unsafeUnwrap();
+        }
+        baselineId = await writeBaseline(at);
+      },
       record: async (part: SessionMessagePart.Type) => {
         const messageId = part.metadata.messageId;
         await ChatWrites.saveMessageWithParts(
@@ -141,5 +152,23 @@ describe("detectDateChange", () => {
     const secondResult = await detect();
 
     expect(secondResult).toBeUndefined();
+  });
+
+  it("reports nothing on the day a rollover wrote the baseline again", async () => {
+    const { detect, record, rollOver } = await setup({
+      baselineAt: localDate(2013, 8, 31, 23),
+    });
+    useClock(localDate(2013, 9, 1, 1));
+    const corrected = await detect();
+    if (!corrected) {
+      throw new Error("Expected a correction on the first message of the day");
+    }
+    await record(corrected);
+    useClock(localDate(2013, 9, 2, 9));
+    await rollOver(localDate(2013, 9, 2, 9));
+
+    const result = await detect();
+
+    expect(result).toBeUndefined();
   });
 });

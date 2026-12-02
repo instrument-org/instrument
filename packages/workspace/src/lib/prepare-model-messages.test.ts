@@ -1717,6 +1717,50 @@ describe("prepareModelMessages", () => {
         },
       );
 
+      // A chat records its next clearing on its newest message, which can be
+      // the step that started a task; the running task keeps its results.
+      it("keeps a task's request as it was when its chat then clears", async () => {
+        const chatSessionId = sessionId;
+        await save(userMessage("Read them all"));
+        for (let index = 0; index < 4; index++) {
+          await save(readStep(3000, 100));
+        }
+        const forkedAt = readStep(3000, 100);
+        await save(forkedAt);
+        sessionId = StoreId.newSessionId();
+        await ChatWrites.saveSession(
+          {
+            createdAt: new Date(),
+            forkedAtMessageId: forkedAt.id,
+            id: sessionId,
+            parentId: chatSessionId,
+            title: "Task",
+          },
+          chatId,
+        );
+        await save(userMessage("Sort the files."));
+        const first = await prepareWith(() => Promise.resolve(undefined));
+        (
+          await ChatWrites.savePart(
+            {
+              data: { results: 5, through: forkedAt.id },
+              metadata: {
+                createdAt: new Date(Date.now() + 1000),
+                id: StoreId.newPartId(),
+                messageId: forkedAt.id,
+                sessionId: chatSessionId,
+              },
+              type: "data-toolResultsCleared",
+            },
+            chatId,
+          )
+        )._unsafeUnwrap();
+
+        const second = await prepareWith(() => Promise.resolve(undefined));
+
+        expect(second).toEqual(first);
+      });
+
       // The work folder is this computer's: on another, or once it was
       // removed, a placeholder would name a file that is not there.
       it("writes a cleared result's file again when the work folder lost it", async () => {

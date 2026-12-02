@@ -574,9 +574,14 @@ export function historyOf(
       return found.messages;
     }
     const parentHistory = history(parent, visited);
-    const inherited = parentHistory.filter(
-      (message) => message.id <= forkedAt && message.role !== "session-context",
-    );
+    const beganAt = found.messages.find((message) => message.id === began)
+      ?.metadata.createdAt;
+    const inherited = parentHistory
+      .filter(
+        (message) =>
+          message.id <= forkedAt && message.role !== "session-context",
+      )
+      .map((message) => clearingsAsBegun(message, beganAt));
     return [
       ...baselineAsBegun(
         [
@@ -591,6 +596,26 @@ export function historyOf(
     ].toSorted((a, b) => compare([a.id], [b.id]));
   };
   return history(session, new Set());
+}
+
+/**
+ * A parent's message as a task inherits it, without the clearings the
+ * parent recorded on it once the task had begun: a chat records its next
+ * clearing on its newest message, which can be the step that started the
+ * task, and the task's results would turn to placeholders mid-run. The
+ * clearings from before stay, since they are the prefix the two share.
+ */
+function clearingsAsBegun(
+  message: SessionMessage.WithParts,
+  beganAt: Date | undefined,
+): SessionMessage.WithParts {
+  const later = (part: SessionMessage.WithParts["parts"][number]) =>
+    part.type === "data-toolResultsCleared" &&
+    beganAt !== undefined &&
+    part.metadata.createdAt > beganAt;
+  return message.parts.some(later)
+    ? { ...message, parts: message.parts.filter((part) => !later(part)) }
+    : message;
 }
 
 /**

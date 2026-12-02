@@ -112,6 +112,7 @@ export function keyFileSerializer({
   return (value) => {
     const encoded = encodeKeyFile(JSON.stringify(value));
     if (encoded !== undefined) {
+      setAsideUndecodable(path.join(dir(), keyFileName(name)), log);
       return encoded;
     }
     log.error("Encryption is not available");
@@ -122,6 +123,43 @@ export function keyFileSerializer({
       return "";
     }
   };
+}
+
+/**
+ * Copies `file` to `<file>.unreadable-<ms>` when it holds something this
+ * launch can't decode, before a write replaces it. A file encrypted under a
+ * keyring this launch doesn't reach (a Linux session that came up on another
+ * secret store) decodes again on a later launch, and the copy is then the
+ * only place its other keys and sign-ins are.
+ */
+function setAsideUndecodable(
+  file: string,
+  log: { error: (...data: unknown[]) => void },
+): void {
+  let text: string;
+  try {
+    // oxlint-disable-next-line studio/no-sync-content-read -- a store's serialize is synchronous, and the keys folder is in this computer's machine folder, never a synced one
+    text = fs.readFileSync(file, "utf8");
+  } catch {
+    return;
+  }
+  if (text === "") {
+    return;
+  }
+  try {
+    JSON.parse(decodeKeyFile(text));
+    return;
+  } catch {
+    // Undecodable: kept below.
+  }
+  const aside = `${file}.unreadable-${Date.now().toString()}`;
+  try {
+    // oxlint-disable-next-line studio/no-sync-write, studio/no-sync-content-read -- a store's serialize is synchronous, the keys folder is in this computer's machine folder, never a synced one, and this runs only on a save over a key file that can't be decoded
+    fs.copyFileSync(file, aside);
+    log.error(`Kept a key file that can't be decoded as ${aside}`);
+  } catch (error) {
+    log.error(`Could not keep the undecodable key file ${file}`, error);
+  }
 }
 
 /**

@@ -85,7 +85,7 @@ describe("an unreadable key file", () => {
     expect(decryptions.count).toBe(1);
   });
 
-  it("is left in place until a save writes over it, which reads back", () => {
+  it("is kept beside the file a save writes over it with, which reads back", () => {
     const theirs = Buffer.from('theirs:{"token":"t0"}').toString("base64");
     fs.writeFileSync(file(), theirs);
     const store = open();
@@ -93,9 +93,23 @@ describe("an unreadable key file", () => {
     expect(fs.readFileSync(file(), "utf8")).toBe(theirs);
 
     store.set("token", "t1");
+    store.set("token", "t2");
 
-    expect(store.get("token")).toBe("t1");
-    expect(log.error).toHaveBeenCalledTimes(1);
+    expect(store.get("token")).toBe("t2");
+    const asides = fs
+      .readdirSync(dir)
+      .filter((name) => /^keys\.json\.enc\.unreadable-\d+$/.test(name));
+    expect(asides).toHaveLength(1);
+    expect(fs.readFileSync(path.join(dir, asides[0] ?? ""), "utf8")).toBe(
+      theirs,
+    );
+  });
+
+  it("keeps no copy of a file that decodes", () => {
+    open().set("token", "t1");
+    open().set("token", "t2");
+
+    expect(fs.readdirSync(dir)).toEqual(["keys.json.enc"]);
   });
 
   it("is read again once the file changes", () => {

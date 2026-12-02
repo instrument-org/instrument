@@ -1730,6 +1730,13 @@
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
   },
+  "midjourney": {
+    "source": "svgl",
+    "path": "midjourney.svg",
+    "dark": "midjourney-dark.svg",
+    "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+    "license": "MIT"
+  },
   "minecraft": {
     "source": "app-store",
     "id": 1196524622,
@@ -2085,6 +2092,11 @@
   "pinterest": {
     "source": "app-store",
     "id": 429047995,
+    "license": "trademark"
+  },
+  "pirate-ship": {
+    "source": "site",
+    "url": "https://cdn.prod.website-files.com/6373a03c7d7cb73ba2df4f8e/63cebd814ad20b37f1293666_ARRrrrmoji%20Template%20168.png",
     "license": "trademark"
   },
   "pizza-hut": {
@@ -2540,6 +2552,11 @@
     "id": 344542975,
     "license": "trademark"
   },
+  "spectrum": {
+    "source": "app-store",
+    "id": 942608209,
+    "license": "trademark"
+  },
   "sporcle": {
     "source": "app-store",
     "id": 1572007006,
@@ -2597,6 +2614,11 @@
   "state-employees-credit-union": {
     "source": "app-store",
     "id": 1435916976,
+    "license": "trademark"
+  },
+  "steam": {
+    "source": "app-store",
+    "id": 495369748,
     "license": "trademark"
   },
   "stockx": {
@@ -2764,6 +2786,11 @@
     "id": 364387007,
     "license": "trademark"
   },
+  "threads": {
+    "source": "app-store",
+    "id": 6446901002,
+    "license": "trademark"
+  },
   "thredup": {
     "source": "app-store",
     "id": 499725337,
@@ -2799,6 +2826,12 @@
     "source": "site",
     "url": "https://tiller.com/wp-content/uploads/2022/11/cropped-tiller-icon-180x180.png",
     "license": "trademark"
+  },
+  "tinkercad": {
+    "source": "thesvg",
+    "path": "icons/tinkercad/default.svg",
+    "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+    "license": "CC0-1.0"
   },
   "tldv": {
     "source": "app-store",
@@ -2847,6 +2880,11 @@
     "path": "icons/trivago/default.svg",
     "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
     "license": "CC0-1.0"
+  },
+  "truist": {
+    "source": "app-store",
+    "id": 1555389200,
+    "license": "trademark"
   },
   "trulia": {
     "source": "app-store",

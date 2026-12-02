@@ -181,9 +181,9 @@ export const PACKAGED_RESOURCES = {
  * folder, where macOS finds a notification's sound by its file name.
  */
 export const NOTIFICATION_SOUNDS = {
-  /** A chat waits on the person: a question mark drawn in pencil. */
+  /** A chat waits on the person: two woodblock knocks, a pause, and two again. */
   ask: "notification-ask.aiff",
-  /** A chat finished: a check mark drawn in pencil. */
+  /** A chat finished: three quick woodblock knocks, climbing. */
   done: "notification-done.aiff",
 } as const;
 

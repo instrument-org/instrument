@@ -94,7 +94,9 @@ A browser extension's own pages (\`chrome-extension://\`) are the user's and are
 
 ## Downloads
 
-A file a page offers lands in \`${CHAT_FOLDER_NAMES.downloads}/\` under your work folder, under its own name when a \`click\` starts it (a later result of any command says where, and when it finished), or under a name you pick with \`agent-browser download @ref <name>\`.`,
+A file a page offers lands in \`${CHAT_FOLDER_NAMES.downloads}/\` under your work folder, under its own name when a \`click\` starts it (a later result of any command says where, and when it finished), or under a name you pick with \`agent-browser download @ref <name>\`.
+
+A PDF open in a tab saves with its viewer's Download button. Never press the viewer's Print button: it opens a print dialog on the user's screen. \`agent-browser pdf <path>\` saves any page as a PDF.`,
 };
 
 /** Every reference `--ref` and `--full` print: this app's own, then the release's. */

@@ -2059,7 +2059,7 @@ code:has(> [data-stream-word]) {
 
 .markdown-table-frame {
   --table-edge: 1rem;
-  --table-fade: 1.5rem;
+  --table-fade: 1rem;
   /* The slack between the text measure and one edge of the centered
      transcript, and 0 with no transcript to measure. */
   --table-bleed: max(
@@ -2103,6 +2103,65 @@ code:has(> [data-stream-word]) {
   margin: 0;
 }
 
+/* Drawn as a grid, the same as a table in a Markdown file
+   (markdown-editor.css): a rounded frame, a rule between every row and
+   column, and a tinted head. Separate borders, since collapsed ones cannot
+   follow a radius: the table draws the frame, and each cell the rule after it
+   and the one below it. An options table keeps its rules between rows alone,
+   which give way around its pick's rounded tint. */
+.markdown-table-frame > table:not([data-stack="options"]) {
+  --table-radius: calc(var(--radius) - 2px);
+  --table-head-tint: color-mix(in srgb, var(--foreground) 4%, transparent);
+
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--table-radius);
+
+  & :is(th, td) {
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-inline-end: 1px solid var(--border);
+  }
+
+  /* Typography sets the outer cells flush with the text, which a frame
+     would then touch. */
+  & :is(th, td):first-child {
+    padding-inline-start: 0.5714286em;
+  }
+
+  & :is(th, td):last-child {
+    padding-inline-end: 0.5714286em;
+    border-inline-end: 0;
+  }
+
+  & th {
+    background-color: var(--table-head-tint);
+  }
+
+  & > :last-child > tr:last-child > :is(th, td) {
+    border-bottom: 0;
+  }
+
+  /* The corner cells follow the frame, inside its 1px, so the head's tint
+     stops at the curve. */
+  & > :first-child > tr:first-child > :first-child {
+    border-start-start-radius: calc(var(--table-radius) - 1px);
+  }
+
+  & > :first-child > tr:first-child > :last-child {
+    border-start-end-radius: calc(var(--table-radius) - 1px);
+  }
+
+  & > :last-child > tr:last-child > :first-child {
+    border-end-start-radius: calc(var(--table-radius) - 1px);
+  }
+
+  & > :last-child > tr:last-child > :last-child {
+    border-end-end-radius: calc(var(--table-radius) - 1px);
+  }
+}
+
 /* A short cell (a number, an amount, a date, a name of a few words) stays
    on one line (`tableShape`): "Jul 8, / 2026" is no easier to read than
    the line it wrapped. A column name wraps, unless it is a file chip. */
@@ -2125,17 +2184,14 @@ code:has(> [data-stream-word]) {
   width: calc(100% - 2 * var(--table-bleed));
 }
 
-/* Where the table continues past the frame, on whichever side it does. Sticky
+/* A short shadow where the table continues past the frame, on whichever side
+   it does, which a fade to the surface would draw over the grid's frame and
+   rules as if they were broken off. Sticky
    flex items rather than overlays: the frame is the scroll container, so
    anything drawn inside it scrolls away with the table, and anything outside it
    cannot know how wide the frame ended up. Each one's negative margin on its
    far side keeps it out of the frame's own max-content width, so their presence
-   never widens the block.
-
-   A fade has to end in the ground it is drawn on, or it reads as a well the
-   table scrolls into rather than as the table continuing. Most markdown sits on
-   `--background`, so that is the fallback; a surface that is something else --
-   the document viewer's card -- says so with `--markdown-surface`. */
+   never widens the block. */
 .markdown-table-fade {
   position: sticky;
   flex: 0 0 auto;
@@ -2148,21 +2204,13 @@ code:has(> [data-stream-word]) {
 .markdown-table-fade[data-edge="start"] {
   inset-inline-start: 0;
   margin-inline-end: calc(-1 * var(--table-fade));
-  background: linear-gradient(
-    to right,
-    var(--markdown-surface, var(--background)),
-    transparent
-  );
+  background: linear-gradient(to right, var(--table-shade), transparent);
 }
 
 .markdown-table-fade[data-edge="end"] {
   inset-inline-end: 0;
   margin-inline-start: calc(-1 * var(--table-fade));
-  background: linear-gradient(
-    to right,
-    transparent,
-    var(--markdown-surface, var(--background))
-  );
+  background: linear-gradient(to left, var(--table-shade), transparent);
 }
 
 .markdown-table-frame[data-scroll-start]
@@ -3105,6 +3153,14 @@ span[data-unbroken] > * {
     width: calc(100% - 2 * var(--table-bleed));
     min-width: 0;
     max-width: none;
+    /* Records are set apart by the rules between rows alone, without the
+       grid's frame and column rules. */
+    border: 0;
+    border-radius: 0;
+
+    & :is(th, td) {
+      border: 0;
+    }
 
     & thead {
       display: none;
@@ -3194,7 +3250,7 @@ span[data-unbroken] > * {
   /* A longer table scrolls instead, laid out at its fit so a column of words
      keeps the width it reads well at, with its first column held so each
      row keeps its name in view. The edge with more past it says so with a
-     shadow, in CSS alone, in place of the measured fades: the held column's
+     shadow, in CSS alone, in place of the measured ones: the held column's
      here, the trailing one below. */
   .markdown-table-frame:has(> table[data-narrow="scroll"])
     > .markdown-table-fade {
@@ -3220,15 +3276,21 @@ span[data-unbroken] > * {
         white-space: normal;
       }
     }
+
+    /* The head's tint over the surface the held cell covers the rest with. */
+    & th:first-child {
+      background-image: linear-gradient(
+        var(--table-head-tint),
+        var(--table-head-tint)
+      );
+    }
   }
 
   @container scroll-state(scrollable: inline-start) {
     .markdown-table-frame
       > table[data-narrow="scroll"]
       :is(th, td):first-child {
-      box-shadow:
-        inset -1px 0 var(--border),
-        0.75rem 0 0.75rem -0.75rem var(--table-shade);
+      box-shadow: 0.75rem 0 0.75rem -0.75rem var(--table-shade);
     }
   }
 }

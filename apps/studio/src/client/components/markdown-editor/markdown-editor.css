@@ -828,7 +828,8 @@ textarea.md-input {
 }
 
 /* Tables, drawn as a grid: a rounded frame, a rule between every row and
-   column, and a tinted head. */
+   column, and a tinted head, the same as a table in a chat
+   (`.markdown-table-frame`, globals.css). */
 /* A table is as wide as its text, up to the text column. Past that its cells
    wrap, down to each column's floor below, and what still does not fit
    scrolls inside the block. */

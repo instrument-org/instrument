@@ -34,7 +34,7 @@ const pickFilesCapability = defineCapability({
     }),
     why: z.string().trim().min(1).max(160).meta({
       description:
-        "One sentence the card shows under it: why you can't get them yourself and what you will do with them. 'Messages history is closed to Instrument on this Mac, so the playlist is built from these.'",
+        "One sentence the card shows under it: why you can't get them yourself and what you will do with them. 'Your Downloads folder is closed to Instrument, so the report is built from these.'",
     }),
   }),
   name: "asks.pick",

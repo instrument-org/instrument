@@ -57,7 +57,7 @@ const offerFeedbackCapability = defineCapability({
   input: z.object({
     title: z.string().trim().min(1).max(120).meta({
       description:
-        "The card's heading: what went wrong and how often, in one plain line: 'Zendesk's page crashed the browser tab three times in a row'.",
+        "The card's heading: what went wrong and how often, in one plain line: 'The checkout page crashed the browser tab three times in a row'.",
     }),
     reason: z.string().trim().min(1).max(200).meta({
       description:

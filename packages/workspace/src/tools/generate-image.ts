@@ -128,7 +128,7 @@ export const generateImageCapability = defineCapability({
 
     Draw with code when the result is exact, not pictured: a chart or plot from data, a diagram, a wireframe, a layout to given sizes, text set on an image, a resize, crop or format change, an SVG or HTML asset. A picture passed in comes back redrawn, never copied: its pixels, lines and lettering shift. When the result has to keep a picture exact (pixel art on its grid, a sprite's frames, a logo), change it with code.
 
-    Pasting cut-outs onto a photo with code gives a flat collage. When the user wants things in a photo's scene (in, on, behind or spilling out of something there), use this tool. When they call a picture you drew with code flat, fake or pasted on, make the next one with this tool; do not refine the script.
+    Pasting cut-outs onto a photo with code gives a flat collage. When the user wants things in a photo's scene (in, on or behind something there), use this tool. When they call a picture you drew with code flat, fake or pasted on, make the next one with this tool; do not refine the script.
 
     Pass every image the user gave for the picture in ${INPUT_PARAMS.sourceImages}: the photo to change, the logos or icons that go in it, a style to follow. Say in the ${INPUT_PARAMS.prompt} what each one is for, and do not describe an image you could pass.
 

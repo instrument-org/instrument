@@ -110,7 +110,8 @@ export async function readHandoffNotes(
  * Starts one session's notes, on this device, as another's stand: a task
  * from its chat's, so a task started after the chat rolled over keeps what
  * the chat wrote down, and a branch's from the chat it came from. Nothing
- * when the other session has none, and nothing over notes already there.
+ * when the other session has none, over notes already there, or when they
+ * cannot be written.
  */
 export async function copyHandoffNotes(
   from: { chatId: ChatId; sessionId: StoreId.Session },
@@ -125,12 +126,9 @@ export async function copyHandoffNotes(
     await fs.writeFile(ownNotesPath(to.chatId, to.sessionId), contents, {
       flag: "wx",
     });
-  } catch (error) {
-    const code =
-      error instanceof Error && "code" in error ? error.code : undefined;
-    if (code !== "EEXIST") {
-      throw error;
-    }
+  } catch {
+    // Notes already there, or none could be written: the session starts
+    // either way, with the notes it has.
   }
 }
 

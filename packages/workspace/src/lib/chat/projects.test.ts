@@ -18,6 +18,7 @@ import {
 } from "./project-records";
 import {
   createProject,
+  filedAs,
   folderProjectId,
   isProject,
   listProjects,
@@ -52,6 +53,28 @@ afterEach(async () => {
       .splice(0)
       .map((root) => fs.rm(root, { force: true, recursive: true })),
   );
+});
+
+describe("filedAs", () => {
+  const base = { created: new Date(0), name: "Kitchen remodel" };
+  const known = [
+    { ...base, id: "prj_live" },
+    { ...base, id: "prj_gone", retired: true },
+    { ...base, aliasOf: "prj_live", id: "prj_alias", retired: true },
+  ];
+
+  it.each([
+    ["a live project", "prj_live", "prj_live"],
+    ["a deleted project, read as unfiled", "prj_gone", undefined],
+    [
+      "an alias, read as the project it was folded into",
+      "prj_alias",
+      "prj_alias",
+    ],
+    ["no project", null, undefined],
+  ])("files a chat under %s", (_, id, expected) => {
+    expect(filedAs(known, id)?.id).toBe(expected);
+  });
 });
 
 describe("projectName", () => {

@@ -13,6 +13,7 @@ import { readPermissionSettings } from "../permissions/rules";
 import { outputFolderPath } from "./output-folder";
 import {
   type ListedProject,
+  filedAs,
   listProjects,
   type ProjectFolder,
   projectPrimaryFolders,
@@ -133,7 +134,7 @@ export async function filedProject(
   if (filed === undefined) {
     return undefined;
   }
-  return (await listProjects()).find((entry) => entry.id === filed);
+  return filedAs(await listProjects(), filed);
 }
 
 /**

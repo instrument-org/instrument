@@ -27,7 +27,8 @@ vi.mock(import("../chat-reads"), () => ({
     session: () => okAsync({ project: world.tagged } as never),
   } as never,
 }));
-vi.mock(import("./projects"), () => ({
+vi.mock(import("./projects"), async (importOriginal) => ({
+  filedAs: (await importOriginal()).filedAs,
   listProjects: () => Promise.resolve(world.projects),
 }));
 vi.mock(import("../permissions/rules"), async (importOriginal) => ({

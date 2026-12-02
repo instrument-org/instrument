@@ -30,7 +30,7 @@ import { detectMessageGap } from "./message-gap";
 import { createActionsPart } from "./actions/actions-part";
 import { pathExists } from "./path-exists";
 import { folderReach, reachedProjectFolders } from "./chat/folder-reach";
-import { type ListedProject, listProjects } from "./chat/projects";
+import { filedAs, type ListedProject, listProjects } from "./chat/projects";
 import { projectMentionIds } from "./project-mentions";
 import { tabHolders } from "./chat/chat-tabs";
 import { openAdminCommands } from "./chat/asks";
@@ -656,7 +656,7 @@ async function createProjectPart({
     return undefined;
   }
   const known = await listProjects();
-  const filed = known.find((entry) => entry.id === session.value.project);
+  const filed = filedAs(known, session.value.project);
   const folders = filed
     ? reachedProjectFolders(await folderReach(chatId), filed.folders ?? [])
     : [];

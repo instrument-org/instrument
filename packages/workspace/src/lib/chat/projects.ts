@@ -61,6 +61,11 @@ export type ProjectFolder = z.output<typeof ProjectFolderSchema>;
  */
 export const ListedProjectSchema = ProjectSchema.extend({
   /**
+   * The project this id was folded into, for a second id a build before 3.0
+   * gave the same folder: listed retired, and read everywhere as that one.
+   */
+  aliasOf: z.string().optional(),
+  /**
    * Where its primary folder is on this computer, there on disk or not;
    * absent for a project with no folder here.
    */
@@ -169,10 +174,27 @@ export async function listProjects(): Promise<ListedProject[]> {
   const aliases = [...projectAliases(projectRecords(store))].flatMap(
     ([id, winner]) => {
       const project = projects.find((each) => each.id === winner);
-      return project ? [{ ...project, id, retired: true as const }] : [];
+      return project
+        ? [{ ...project, aliasOf: winner, id, retired: true as const }]
+        : [];
     },
   );
   return [...projects, ...aliases];
+}
+
+/**
+ * The project a chat filed under `id` is in: the listed project, or the one
+ * an alias was folded into, and none for a deleted project (retired, and no
+ * other's alias), whose chats read as unfiled.
+ */
+export function filedAs(
+  known: readonly ListedProject[],
+  id: string | null | undefined,
+): ListedProject | undefined {
+  const entry = known.find((each) => each.id === id);
+  return entry?.retired === true && entry.aliasOf === undefined
+    ? undefined
+    : entry;
 }
 
 /**

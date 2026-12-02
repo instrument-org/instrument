@@ -43,8 +43,9 @@ import {
   sidePanelWidthAtom,
 } from "@/client/atoms/tab-groups";
 import { noteTypedPage } from "@/client/hooks/use-browser-history";
+import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
-import { cn, isMacOS, osConventions } from "@/client/lib/utils";
+import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { applyDraftOpsAtom } from "@/client/drafts/store";
 import {
@@ -63,25 +64,20 @@ import {
   rootItems,
   siblingsIn,
 } from "@/shared/bookmarks";
-import {
-  COMPUTER_ROOT,
-  folderHref,
-  RECENTS_ROOT,
-} from "@/shared/computer-href";
+import { COMPUTER_ROOT, fileHref, folderHref } from "@/shared/computer-href";
 import { WINDOW_CARD_GAP, windowCardTop } from "@/shared/constants";
 import {
   type BrowserTargetId,
   type ChatId,
 } from "@instrument-org/workspace/client";
+import { folderNameFromPath } from "@instrument-org/shared";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
-import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
-import { DesktopIcon } from "@phosphor-icons/react/Desktop";
 import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
@@ -159,7 +155,10 @@ import {
   useOutlineDrop,
   useOutlineTarget,
 } from "./drag/use-bookmarks-drag";
-import { type Place, useFilesPlaces } from "./files-places";
+import { FileMark } from "./file-mark";
+import { type Place } from "./files-places";
+import { FolderMark } from "./folder-mark";
+import { joinHostPath } from "./host-path";
 import { useFolderRowsTarget } from "./favorites-drops";
 import { usePlaceInto } from "./place-into";
 import { PlaceItems } from "./place-items";
@@ -189,7 +188,7 @@ import { chatHref, newChatHref } from "./window-href";
 
 /** How many chats the panel lists before All chats, newest first. */
 const RECENT_CHATS_SHOWN = 4;
-/** How many places the panel lists before All files. */
+/** How many files and folders the panel lists under Browse files. */
 const FILES_SHOWN = 4;
 /** How many loose bookmarks the panel lists before All bookmarks. */
 const BOOKMARKS_SHOWN = 5;
@@ -556,12 +555,7 @@ export function SidePanel({
                 setView("chats");
               }}
             />
-            <FilesSection
-              onAll={() => {
-                setView("files");
-              }}
-              open={openScreen}
-            />
+            <FilesSection open={openScreen} />
             <BookmarksSection
               onAll={() => {
                 setView("bookmarks");
@@ -578,7 +572,6 @@ export function SidePanel({
           />
         )}
         {view === "chats" && <AllChats group={group} open={openScreen} />}
-        {view === "files" && <AllFiles open={openScreen} />}
         {view === "bookmarks" && (
           <PanelScroll>
             <BookmarkTree isBarOpenAtFirst open={open} />
@@ -1086,7 +1079,6 @@ const VIEW_TITLES = {
   apps: "Apps",
   bookmarks: "Bookmarks",
   chats: "Chats",
-  files: "Files",
 } satisfies Record<Exclude<SidePanelView, "home">, string>;
 
 /**
@@ -1423,75 +1415,92 @@ function ProjectFilter({
   );
 }
 
-/** The first places of the Files sidebar, with All files after them while it keeps more. */
-function FilesSection({
-  onAll,
-  open,
-}: {
-  onAll: () => void;
-  open: OpenAddress;
-}) {
-  const { places } = useFilesPlaces();
-  if (places.length === 0) {
-    return null;
-  }
+/** The folders that fill the Files section's rows while fewer files have been opened: home, then Downloads, Documents and Desktop. */
+const FOLDERS_FIRST = ["", "Downloads", "Documents", "Desktop"];
+
+/**
+ * Browse files, which opens the computer's overview, then the files the
+ * person opened, newest first, with the folders people reach for filling
+ * the rows the files leave, so the section always has `FILES_SHOWN` rows.
+ * Only the folders' names are listed, which macOS asks nothing for.
+ */
+function FilesSection({ open }: { open: OpenAddress }) {
+  const { files } = useRecentFiles();
+  const now = useMinuteClock();
+  const home = window.api.homeDir;
+  const browse = bookmarkClicks(folderHref(COMPUTER_ROOT), open);
+  const shown = files.slice(0, FILES_SHOWN);
+  const folders = FOLDERS_FIRST.slice(0, FILES_SHOWN - shown.length).map(
+    (name): Place => {
+      const path = name === "" ? home : joinHostPath(home, name);
+      return {
+        icon: <FolderMark path={path} size="large" />,
+        name: name === "" ? folderNameFromPath(home) : name,
+        path,
+      };
+    },
+  );
   return (
     <>
-      <Heading opens={{ onClick: onAll }}>Files</Heading>
-      {places.slice(0, FILES_SHOWN).map((place) => (
+      <Heading opens={browse}>Files</Heading>
+      <button className={cn(ROW, "font-medium")} {...browse} type="button">
+        <span className="flex size-4 shrink-0 items-center justify-center">
+          <FolderOpenIcon className="size-4 text-muted-foreground" />
+        </span>
+        <span className="min-w-0 flex-1 truncate">Browse files</span>
+        <CaretRightIcon className="size-3 shrink-0 text-muted-foreground" />
+      </button>
+      {shown.map((file) => (
+        <RecentFileRow
+          day={shortActivityLabel(new Date(file.openedAt), now)}
+          file={file}
+          key={file.path}
+          open={open}
+        />
+      ))}
+      {folders.map((place) => (
         <PlaceRow key={place.path} open={open} place={place} takesFiles />
       ))}
-      {places.length > FILES_SHOWN && (
-        <MoreRow label="All files" onClick={onAll} />
-      )}
     </>
   );
 }
 
-/**
- * The Files sidebar as Files has it: Recents and the Instrument folder,
- * Favorites, then Locations with the computer and its volumes.
- */
-function AllFiles({ open }: { open: OpenAddress }) {
-  const { favorites, instrument, volumes } = useFilesPlaces();
-  const screenRow = (name: string, icon: ReactNode, root: string) => (
-    <button
-      className={ROW}
-      {...bookmarkClicks(folderHref(root), open)}
-      type="button"
-    >
-      <span className="flex size-4 shrink-0 items-center justify-center">
-        {icon}
-      </span>
-      <span className="min-w-0 truncate">{name}</span>
-    </button>
-  );
-  const rows = (places: Place[]) =>
-    places.map((place) => (
-      <PlaceRow key={place.path} open={open} place={place} />
-    ));
+/** A file the person opened: it opens as a bookmark of it does, and its menu is the one every place has (`PlaceMenu`). */
+function RecentFileRow({
+  day,
+  file,
+  open,
+}: {
+  day: string;
+  file: { name: string; path: string };
+  open: OpenAddress;
+}) {
+  const href = fileHref(file.path);
   return (
-    <PanelScroll>
-      {screenRow(
-        "Recents",
-        <ClockCounterClockwiseIcon className="size-4 text-muted-foreground" />,
-        RECENTS_ROOT,
-      )}
-      {instrument && rows([instrument])}
-      {favorites.length > 0 && (
-        <>
-          <Heading>Favorites</Heading>
-          {rows(favorites)}
-        </>
-      )}
-      <Heading>Locations</Heading>
-      {screenRow(
-        osConventions().computer,
-        <DesktopIcon className="size-4 text-muted-foreground" />,
-        COMPUTER_ROOT,
-      )}
-      {rows(volumes)}
-    </PanelScroll>
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <button className={ROW} {...bookmarkClicks(href, open)} type="button">
+          <span className="flex size-4 shrink-0 items-center justify-center">
+            <FileMark
+              className="size-4"
+              hostPath={file.path}
+              name={file.name}
+            />
+          </span>
+          <span className="min-w-0 flex-1 truncate">{file.name}</span>
+          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+            {day}
+          </span>
+        </button>
+      </ContextMenuTrigger>
+      <PlaceMenu
+        hostPath={file.path}
+        kind="file"
+        onOpen={(options) => {
+          open(href, options);
+        }}
+      />
+    </ContextMenu>
   );
 }
 

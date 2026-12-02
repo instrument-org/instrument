@@ -12,7 +12,7 @@ import nodePath from "node:path";
 
 import {
   CHAT_FOLDER_NAMES,
-  HANDOFF_NOTES_FILE_NAME,
+  HANDOFF_NOTES_FOLDER_NAME,
   MEMORY_FOLDER_NAME,
 } from "../constants";
 import { type MountedFolder } from "../schemas/mounted-folder";
@@ -100,7 +100,7 @@ export interface WorkspaceFsLayout {
   /**
    * The chat's record folder, for the two things in it the agent reaches:
    * what the person sent, in `attachments/`, which it reads, and its handoff
-   * notes, which it writes. The rest of it is the workspace's and is
+   * notes, in `notes/`, which it writes. The rest of it is the workspace's and is
    * refused. Absent for the window, which keeps no such records.
    */
   record?: WorkspaceFsMount & { hostRoot: ChatDir; readOnly: false };
@@ -944,7 +944,7 @@ function layoutRules(
           ),
           system(
             "allow",
-            nodePath.join(layout.record.hostRoot, HANDOFF_NOTES_FILE_NAME),
+            nodePath.join(layout.record.hostRoot, HANDOFF_NOTES_FOLDER_NAME),
           ),
         ]
       : []),

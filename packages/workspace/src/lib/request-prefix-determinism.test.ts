@@ -11,7 +11,6 @@ import { type AnyAgent } from "../agents/types";
 import { instrumentAgent } from "../agents/instrument";
 import { createContextMessage } from "../agents/shared";
 import { getSystemInfoText } from "../model-text/context/context-message";
-import { HANDOFF_NOTES_FILE_NAME } from "../constants";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { type SessionMessage } from "../schemas/session/message";
@@ -21,6 +20,7 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { type ToolName } from "../tools/types";
 import { type WorkspaceConfig } from "../types";
 import { ChatReads } from "./chat-reads";
+import { handoffNotesPath } from "./chat-dir-utils";
 import { ChatWrites } from "./chat-writes";
 import { usableContextTokens } from "./context-budget";
 import { currentEnvironment } from "./environment";
@@ -302,7 +302,14 @@ function imageRead(id: StoreId.Message, toolCallId: string, png: Buffer) {
 async function writeLiveFiles(root: string, version: string) {
   const layout = workspaceLayout(root);
   const files: [file: string, text: string][] = [
-    [path.join(chatDir(chatId), HANDOFF_NOTES_FILE_NAME), "# Notes"],
+    [
+      handoffNotesPath(
+        chatDir(chatId),
+        sessionId,
+        getWorkspaceConfig().deviceId,
+      ),
+      "# Notes",
+    ],
     [path.join(layout.topicsDir, "Work", "TOPIC.md"), "---\nid: work\n---\n"],
     [path.join(root, "Skills", "demo", "SKILL.md"), "---\nname: demo\n---\n"],
     [path.join(layout.memoryDir, "note.md"), "Likes tea."],

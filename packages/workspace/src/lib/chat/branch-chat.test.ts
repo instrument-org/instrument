@@ -11,7 +11,7 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { sessionToShorthand } from "../../test/helpers/session-to-shorthand";
 import { branchedFromModelNote } from "../../model-text/notes/branched-from-model-text";
-import { chatAttachmentsDir } from "../chat-dir-utils";
+import { chatAttachmentsDir, handoffNotesPath } from "../chat-dir-utils";
 import { ChatReads } from "../chat-reads";
 import { chatModelURI, setChatModel } from "../chat-settings";
 import { ChatWrites } from "../chat-writes";
@@ -195,6 +195,38 @@ describe("branchChat", () => {
         "utf8",
       ),
     ).resolves.toBe("tier,price\n");
+  });
+
+  // A branch past the chat's rollover reads what the agent wrote down in
+  // place of the messages before it, so it starts with the chat's notes.
+  it("keeps the chat's notes when it carries the chat's rollover", async () => {
+    const { chatId, reply, sessionId } = await pricingChat("Seat pricing");
+    (
+      await ChatWrites.rollover({
+        after: reply.id,
+        chatId,
+        sessionId,
+        usableTokens: 800,
+        windows: {},
+      })
+    )._unsafeUnwrap();
+    const device = getWorkspaceConfig().deviceId;
+    const notes = handoffNotesPath(chatDir(chatId), sessionId, device);
+    await fs.mkdir(path.dirname(notes), { recursive: true });
+    await fs.writeFile(notes, "Compare at 10 and 25 agents.");
+
+    const branch = await branchChat({ chatId, upTo: reply.id });
+    const branchSession = sessionOfChat(branch);
+    if (branchSession === undefined) {
+      throw new Error(`${branch} has no session`);
+    }
+
+    await expect(
+      fs.readFile(
+        handoffNotesPath(chatDir(branch), branchSession, device),
+        "utf8",
+      ),
+    ).resolves.toBe("Compare at 10 and 25 agents.");
   });
 
   it("leaves no chat behind when a message cannot be written", async () => {

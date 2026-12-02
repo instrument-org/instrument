@@ -4,12 +4,14 @@ import {
   BROWSER_FOLDER_NAMES,
   CHAT_FOLDER_NAMES,
   HANDOFF_NOTES_FILE_NAME,
+  HANDOFF_NOTES_FOLDER_NAME,
 } from "../constants";
 import {
   type AbsolutePath,
   type ChatDir,
   type WorkDir,
 } from "../schemas/paths";
+import { type StoreId } from "../schemas/store-id";
 import { absolutePathJoin } from "./absolute-path-join";
 import { type DeviceId } from "./records/device-id";
 import { workspaceMachineDir } from "./workspace-machine-dir";
@@ -66,10 +68,30 @@ export function chatStatePath(dir: ChatDir, device: DeviceId): AbsolutePath {
 }
 
 /**
- * The notes the agent keeps for whoever carries the chat on after its
+ * The notes the agent keeps for whoever carries a session on after its
  * context runs out: a record of the conversation, so it travels with it, and
- * the one file in the record folder the agent writes.
+ * the one folder in the record folder the agent writes. Each session's are
+ * apart (`handoffNotesPath`), so a task's never reach the chat or another
+ * task.
  */
-export function handoffNotesPath(dir: ChatDir): AbsolutePath {
+export function handoffNotesDir(dir: ChatDir): AbsolutePath {
+  return absolutePathJoin(dir, HANDOFF_NOTES_FOLDER_NAME);
+}
+
+/** One session's handoff notes as one device wrote them; only that device writes it. */
+export function handoffNotesPath(
+  dir: ChatDir,
+  session: StoreId.Session,
+  device: DeviceId,
+): AbsolutePath {
+  return absolutePathJoin(handoffNotesDir(dir), `${session}.${device}.md`);
+}
+
+/**
+ * Where a chat's handoff notes were before each session kept its own: one
+ * file for the whole chat. Read for the chat's own session while it has
+ * none in `handoffNotesDir`, and written by nothing.
+ */
+export function legacyHandoffNotesPath(dir: ChatDir): AbsolutePath {
   return absolutePathJoin(dir, HANDOFF_NOTES_FILE_NAME);
 }

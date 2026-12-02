@@ -354,6 +354,8 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
       record = chatDir(recordChat);
       await fs.writeFile(path.join(record, "chat.db"), "the conversation");
       await fs.mkdir(path.join(record, "attachments"), { recursive: true });
+      // Made by the app before the agent is told where its notes go.
+      await fs.mkdir(path.join(record, "notes"), { recursive: true });
       await fs.writeFile(
         path.join(record, "attachments", "sent.json"),
         '{"sent":"by the person"}',
@@ -417,16 +419,17 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     );
 
     it("writes its handoff notes beside the records", async () => {
+      const notes = "notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md";
       const result = await chatBash(
-        "echo 'the goal, and what is left' > <record>/handoff-notes.md && cat <record>/handoff-notes.md",
+        `echo 'the goal, and what is left' > <record>/${notes} && cat <record>/${notes}`,
       );
       expect(result).toMatchObject({
         exitCode: 0,
         stdout: "the goal, and what is left\n",
       });
-      await expect(
-        fs.readFile(path.join(record, "handoff-notes.md"), "utf8"),
-      ).resolves.toBe("the goal, and what is left\n");
+      await expect(fs.readFile(path.join(record, notes), "utf8")).resolves.toBe(
+        "the goal, and what is left\n",
+      );
     });
   });
 

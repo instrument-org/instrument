@@ -5,7 +5,7 @@ import { CHAT_FOLDER_NAMES } from "../../constants";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
-import { chatAttachmentsDir, handoffNotesPath } from "../chat-dir-utils";
+import { chatAttachmentsDir } from "../chat-dir-utils";
 import { chatGone } from "../chat-gone";
 import { ChatReads } from "../chat-reads";
 import {
@@ -16,6 +16,7 @@ import {
 } from "../chat-settings";
 import { ChatWrites } from "../chat-writes";
 import { TypedError } from "../errors";
+import { copyHandoffNotes } from "../handoff-notes";
 import {
   forgetChatPermissions,
   readChatPermissions,
@@ -110,9 +111,9 @@ export async function branchChat({
       await carryRollover(branch, branchSession, session.value);
       // What the agent wrote down for after a reset is what it reads in place
       // of the messages before it.
-      await copyIfThere(
-        handoffNotesPath(chatDir(chatId)),
-        handoffNotesPath(chatDir(branch)),
+      await copyHandoffNotes(
+        { chatId, sessionId },
+        { chatId: branch, sessionId: branchSession },
       );
     }
 

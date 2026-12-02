@@ -136,8 +136,8 @@ describe.runIf(seatbeltAvailable())("a chat's command on this Mac", () => {
 
 // The chat's record folder sits in the workspace, which the app's own rules
 // keep from the agent but for every chat's records, which it reads; the
-// handoff notes are the one thing in it the rules the profile is built from
-// open to writing.
+// handoff notes' folder is the one thing in it the rules the profile is built
+// from open to writing.
 describe.runIf(seatbeltAvailable())(
   "a chat's record folder on this Mac",
   () => {
@@ -149,6 +149,8 @@ describe.runIf(seatbeltAvailable())(
     mkdirSync(work, { recursive: true });
     writeFileSync(path.join(record, "attachments", "sent.txt"), "sent");
     writeFileSync(path.join(record, "settings.json"), "{}");
+    // Made by the app before the agent is told where its notes go.
+    mkdirSync(path.join(record, "notes"), { recursive: true });
     const layout = buildWorkspaceFsLayout({
       chatHostRoot: WorkDirSchema.parse(work),
       recordHostRoot: ChatDirSchema.parse(record),
@@ -168,7 +170,16 @@ describe.runIf(seatbeltAvailable())(
         `echo x > "${record}/attachments/planted"`,
         1,
       ],
-      ["writes the handoff notes", `echo x > "${record}/handoff-notes.md"`, 0],
+      [
+        "writes the handoff notes",
+        `echo x > "${record}/notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md"`,
+        0,
+      ],
+      [
+        "refuses the notes an earlier build kept",
+        `echo x > "${record}/handoff-notes.md"`,
+        1,
+      ],
       [
         "refuses a file planted in the record folder",
         `echo x > "${record}/planted"`,

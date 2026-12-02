@@ -83,6 +83,8 @@ const settings = {
 // Seatbelt and bubblewrap hold native commands on macOS and Linux only, and
 // the refusals read out of a command's output are theirs.
 const nativeSandboxed = process.platform !== "win32";
+/** A session's handoff notes on one device, in its chat's `notes/`. */
+const NOTES = "ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md";
 const previous = getWorkspaceConfig();
 const sessionId = StoreId.newSessionId();
 const homes: string[] = [];
@@ -139,6 +141,7 @@ function homeShaped(appFiles: string, workspaceIn?: string) {
     `${paths.record}/attachments/a.pdf`,
     `${paths.record}/chat.db`,
     `${paths.record}/settings.json`,
+    `${paths.record}/notes/${NOTES}`,
     `${paths.otherRecord}/chat.db`,
     `${paths.otherRecord}/attachments/a.pdf`,
     `${paths.otherWork}/notes.md`,
@@ -306,7 +309,14 @@ function reachTable(p: Paths) {
     ["its own work folder", "write", `${p.work}/notes.md`, "allow"],
     ["what it was sent", "read", `${p.record}/attachments/a.pdf`, "allow"],
     ["what it was sent", "write", `${p.record}/attachments/a.pdf`, "never"],
-    ["its handoff notes", "write", `${p.record}/handoff-notes.md`, "allow"],
+    ["its handoff notes", "read", `${p.record}/notes/${NOTES}`, "allow"],
+    ["its handoff notes", "write", `${p.record}/notes/${NOTES}`, "allow"],
+    [
+      "the chat's earlier notes",
+      "write",
+      `${p.record}/handoff-notes.md`,
+      "never",
+    ],
     // Every chat's records are open to reading, so one chat can find what
     // was said and done in another, and closed to changes.
     ["its own chat.db", "read", `${p.record}/chat.db`, "allow"],
@@ -624,8 +634,10 @@ describe.each(SHAPES)("the app's data $name", (shape) => {
         `${chat}/attachments (read)`,
         `${chat}/attachments/a.pdf (read)`,
         `${chat}/chat.db (read)`,
-        `${chat}/handoff-notes.md (read)`,
-        `${chat}/handoff-notes.md (write)`,
+        `${chat}/notes (read)`,
+        `${chat}/notes (write)`,
+        `${chat}/notes/${NOTES} (read)`,
+        `${chat}/notes/${NOTES} (write)`,
         `${chat}/settings.json (read)`,
         `${other} (read)`,
         `${other}/attachments (read)`,
@@ -683,12 +695,8 @@ describe.each(SHAPES)("the app's data $name", (shape) => {
           " (readOnly)",
         // Written by the agent itself, at the end of a context it has run
         // out of, with nobody there to answer a card.
-        path.join(
-          ".instrument",
-          "chats",
-          "2026-10-13-chat",
-          "handoff-notes.md",
-        ) + " (allow)",
+        path.join(".instrument", "chats", "2026-10-13-chat", "notes") +
+          " (allow)",
         // The person's drafts, read when they ask about the message in
         // their box, and never written, since a draft can ask a computer to
         // send it.
@@ -854,6 +862,16 @@ describe.each(SHAPES)("the app's data $name", (shape) => {
         0,
       ],
       ["refuses the keys", `cat '${paths.workspaceMachine}/keys/x'`, 1],
+      [
+        "writes its handoff notes",
+        `echo x > '${paths.record}/notes/${NOTES}'`,
+        0,
+      ],
+      [
+        "refuses a file beside its handoff notes",
+        `echo x > '${paths.record}/planted.md'`,
+        1,
+      ],
       [
         "reads another chat's work folder",
         `cat '${paths.otherWork}/notes.md'`,

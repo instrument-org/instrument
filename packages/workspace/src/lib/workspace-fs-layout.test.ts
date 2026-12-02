@@ -217,6 +217,8 @@ describe("buildBashFs", () => {
       work = path.join(workspaceMachineDir, "work", name);
       otherWork = path.join(workspaceMachineDir, "work", `${name}-other`);
       await fs.mkdir(path.join(record, "attachments"), { recursive: true });
+      // Made by the app before the agent is told where its notes go.
+      await fs.mkdir(path.join(record, "notes"));
       await fs.mkdir(work, { recursive: true });
       await fs.mkdir(otherWork, { recursive: true });
       await fs.writeFile(path.join(record, "attachments", "sent.txt"), "sent");
@@ -335,12 +337,13 @@ describe("buildBashFs", () => {
 
     it("writes and reads its handoff notes", async () => {
       const bash = await makeChatBash();
-      const notes = `${shellPath(record)}/handoff-notes.md`;
+      const name = "notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md";
+      const notes = `${shellPath(record)}/${name}`;
       const result = await bash.exec(`echo notes > '${notes}'; cat '${notes}'`);
       expect(result.stdout).toBe("notes\n");
-      await expect(
-        fs.readFile(path.join(record, "handoff-notes.md"), "utf8"),
-      ).resolves.toBe("notes\n");
+      await expect(fs.readFile(path.join(record, name), "utf8")).resolves.toBe(
+        "notes\n",
+      );
     });
 
     // Every chat's records are open to reading, so one chat can find what
@@ -381,6 +384,9 @@ describe("buildBashFs", () => {
       const bash = await makeChatBash();
       await stdoutOf(bash, `echo planted > '${shellPath(record)}/planted.txt'`);
       expect(existsSync(path.join(record, "planted.txt"))).toBe(false);
+      // Nor the one file every session's notes went in before each had its own.
+      await stdoutOf(bash, `echo x > '${shellPath(record)}/handoff-notes.md'`);
+      expect(existsSync(path.join(record, "handoff-notes.md"))).toBe(false);
     });
   });
 

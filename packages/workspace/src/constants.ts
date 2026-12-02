@@ -52,8 +52,13 @@ export const FOLDER_VARIABLES = {
 export const TASKS_DIR_NAME = "tasks";
 // A chat's SQLite store, every session in it, in its record folder.
 export const CHAT_DB_FILE_NAME = "chat.db";
-// The notes the agent keeps for whoever carries a chat on after its context
-// runs out, in the chat's record folder (handoffNotesPath).
+// The notes the agent keeps for whoever carries a session on after its
+// context runs out: a folder in the chat's record folder, one file per
+// session per device (handoffNotesPath).
+export const HANDOFF_NOTES_FOLDER_NAME = "notes";
+// Where a chat's notes were, one file for every session in it, before each
+// session kept its own: read by the migrations and for the chat's own
+// session until it writes its own (legacyHandoffNotesPath).
 export const HANDOFF_NOTES_FILE_NAME = "handoff-notes.md";
 // What the store was named in a 1.x task and in a chat before the layout
 // sweep renamed it: read by the migrations alone.

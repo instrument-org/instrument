@@ -21,6 +21,7 @@ import { latestStepIn } from "./chat/step-label";
 import { retractKeepingRollover, unansweredMessage } from "./chat/take-back";
 import { liveMessages } from "./chat/activity";
 import { ChatReads } from "./chat-reads";
+import { handoffNotesDir, handoffNotesPath } from "./chat-dir-utils";
 import { ChatWrites } from "./chat-writes";
 import { TypedError } from "./errors";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
@@ -28,6 +29,7 @@ import { prepareModelMessages } from "./prepare-model-messages";
 import { SESSION_CONTEXT_VERSION } from "./session-baseline";
 import { chatDir, forgetChat, placeChat } from "./record-folders";
 import { SUMMARIZING_LINE } from "./summarizing";
+import { getWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 
 // Half of an emoji: the code unit left behind when text is cut mid-character.
@@ -880,10 +882,20 @@ describe("prepareModelMessages", () => {
 
     /** The boundary the session records, or undefined if it has never reset. */
     beforeEach(async () => {
-      await fs.rm(path.join(chatDir(chatId), "handoff-notes.md"), {
+      await fs.rm(handoffNotesDir(chatDir(chatId)), {
         force: true,
+        recursive: true,
       });
     });
+
+    /** This session's notes on this device, where the agent is told to write them. */
+    function ownNotes() {
+      return handoffNotesPath(
+        chatDir(chatId),
+        sessionId,
+        getWorkspaceConfig().deviceId,
+      );
+    }
 
     async function storedBoundary() {
       const result = await ChatReads.session({ chatId, sessionId });
@@ -1130,9 +1142,9 @@ describe("prepareModelMessages", () => {
       });
 
       it("hands back the notes the agent left, in the request itself", async () => {
-        await fs.mkdir(chatDir(chatId), { recursive: true });
+        await fs.mkdir(path.dirname(ownNotes()), { recursive: true });
         await fs.writeFile(
-          path.join(chatDir(chatId), "handoff-notes.md"),
+          ownNotes(),
           "Format: the number, then the English word.",
           "utf8",
         );
@@ -1157,8 +1169,11 @@ describe("prepareModelMessages", () => {
         );
 
         expect(notice).toContain("No handoff notes were found");
-        expect(notice).toContain(
-          shellPath(path.join(chatDir(chatId), "handoff-notes.md")),
+        expect(notice).toContain(shellPath(ownNotes()));
+        // The agent cannot make the folder, so it is there before the agent
+        // is told to write in it.
+        expect((await fs.stat(path.dirname(ownNotes()))).isDirectory()).toBe(
+          true,
         );
       });
 

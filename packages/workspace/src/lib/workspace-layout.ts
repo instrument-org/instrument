@@ -27,7 +27,8 @@ export const WORKSPACE_DATA_ENTRIES = {
    * One record folder per chat, its tasks included: each device's log per
    * session (`<session>.<device>.jsonl`), settings file
    * (`settings.<device>.jsonl`) and state file (`state.<device>.json`),
-   * `blobs/`, `attachments/` and `handoff-notes.md`.
+   * `blobs/`, `attachments/` and `notes/`, each session's handoff notes per
+   * device (`<session>.<device>.md`).
    */
   chats: "chats",
   /**

@@ -384,7 +384,8 @@ describe.skipIf(WINDOWS)("the context message", () => {
 
 describe.skipIf(WINDOWS)("the rollover notice", () => {
   it("pins each shape it takes", () => {
-    const notesPath = "/Users/mac-user/.instrument/chats/c/handoff-notes.md";
+    const notesPath =
+      "/Users/mac-user/.instrument/chats/c/notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md";
     expect({
       noNotes: contextRolloverNotice(undefined, notesPath),
       summarized: contextRolloverNotice("Notes.", notesPath, {

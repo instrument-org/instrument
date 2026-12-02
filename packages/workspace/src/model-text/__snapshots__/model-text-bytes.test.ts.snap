@@ -3211,14 +3211,14 @@ exports[`the rollover notice > pins each shape it takes 1`] = `
   "noNotes": "<context-rollover>
 This conversation ran out of context and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to ask the user about rather than something that never existed. Your own earlier turns have not been carried across at all: the work you did, what you read, and anything you worked out before the cut are no longer in front of you.
 
-No handoff notes were found at \`/Users/mac-user/.instrument/chats/c/handoff-notes.md\`. Treat what is in this window as the remainder of the task rather than the whole of it, and write your notes there before the room runs out again.
+No handoff notes were found at \`/Users/mac-user/.instrument/chats/c/notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md\`. Treat what is in this window as the remainder of the task rather than the whole of it, and write your notes there before the room runs out again.
 
 Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost is fine.
 </context-rollover>",
   "noNotesStepCarried": "<context-rollover>
 This conversation ran out of context and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to ask the user about rather than something that never existed. Your own earlier turns have not been carried across, except your last step: the work you did, what you read, and anything you worked out before that step are no longer in front of you. Your last step before the cut, its calls and their results, is carried across as it was: continue from those results rather than calling again.
 
-No handoff notes were found at \`/Users/mac-user/.instrument/chats/c/handoff-notes.md\`. Treat what is in this window as the remainder of the task rather than the whole of it, and write your notes there before the room runs out again.
+No handoff notes were found at \`/Users/mac-user/.instrument/chats/c/notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md\`. Treat what is in this window as the remainder of the task rather than the whole of it, and write your notes there before the room runs out again.
 
 Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost is fine.
 </context-rollover>",
@@ -3229,7 +3229,7 @@ This conversation was summarized to keep it small, and continued in a fresh wind
 A summary.
 </summary>
 
-These are the handoff notes you left at \`/Users/mac-user/.instrument/chats/c/handoff-notes.md\`. They are your own account of the work above, so treat what they say about the task as established rather than something to rediscover:
+These are the handoff notes you left at \`/Users/mac-user/.instrument/chats/c/notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md\`. They are your own account of the work above, so treat what they say about the task as established rather than something to rediscover:
 
 Notes.
 
@@ -3256,11 +3256,11 @@ Rollovers, summaries and handoff notes are your own bookkeeping, not part of the
   "withNotes": "<context-rollover>
 This conversation ran out of context and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to ask the user about rather than something that never existed. Your own earlier turns have not been carried across at all: the work you did, what you read, and anything you worked out before the cut are no longer in front of you.
 
-These are the handoff notes you left at \`/Users/mac-user/.instrument/chats/c/handoff-notes.md\`. They are your own account of the work above, and the only one still in front of you, so treat what they say about the task as established rather than something to rediscover:
+These are the handoff notes you left at \`/Users/mac-user/.instrument/chats/c/notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md\`. They are your own account of the work above, and the only one still in front of you, so treat what they say about the task as established rather than something to rediscover:
 
 Notes.
 
-Keep them current at \`/Users/mac-user/.instrument/chats/c/handoff-notes.md\` as the task moves.
+Keep them current at \`/Users/mac-user/.instrument/chats/c/notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md\` as the task moves.
 
 Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost is fine.
 </context-rollover>",

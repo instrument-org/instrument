@@ -38,7 +38,11 @@ import {
 } from "./drop-trailing-failed-messages";
 import { effectiveContextLength } from "./effective-context-length";
 import { filterUnsupportedMedia } from "./filter-unsupported-media";
-import { agentHandoffNotesPath, readHandoffNotes } from "./handoff-notes";
+import {
+  agentHandoffNotesPath,
+  makeHandoffNotesFolder,
+  readHandoffNotes,
+} from "./handoff-notes";
 import { contextRolloverNotice } from "../model-text/request/context-rollover-notice";
 import {
   modelAnsweredSinceTold,
@@ -769,12 +773,13 @@ export async function prepareModelMessages({
   // missing stays missing, and the turn that needs to recover from it is rarely
   // the first one after.
   if (nonContextMessages.length < allNonContextMessages.length) {
+    await makeHandoffNotesFolder(chatId);
     preparedMessages.push(
       transientNote(
         "rollover",
         contextRolloverNotice(
-          await readHandoffNotes(chatId),
-          agentHandoffNotesPath(chatId),
+          await readHandoffNotes(chatId, sessionId),
+          agentHandoffNotesPath(chatId, sessionId),
           rolloverSummary(allNonContextMessages, rolledOverAfterMessageId),
           carried !== undefined,
         ),
@@ -832,9 +837,13 @@ export async function prepareModelMessages({
   // hands back the notes, and this one says how much room what remains has
   // left. Read the other way around, the instruction to write notes arrives
   // before the agent has been given the ones it already wrote.
-  const notice = contextBudgetNotice(budget, agentHandoffNotesPath(chatId));
+  const notice = contextBudgetNotice(
+    budget,
+    agentHandoffNotesPath(chatId, sessionId),
+  );
 
   if (notice !== undefined) {
+    await makeHandoffNotesFolder(chatId);
     preparedMessages.push(transientNote("budget", notice, budget.status));
   }
 

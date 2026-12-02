@@ -21,6 +21,8 @@ import { SESSION_CONTEXT_VERSION } from "../session-baseline";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { chatDir } from "../record-folders";
+import { handoffNotesPath } from "../chat-dir-utils";
+import { readHandoffNotes } from "../handoff-notes";
 import { setChatModel } from "../chat-settings";
 import { chatGrants } from "../chat/grants";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -409,6 +411,34 @@ describe("task new", () => {
       rolledOverUnderUsableTokens: 800,
       rolloverWindows: windows,
     });
+  });
+
+  // A task started after the chat rolled over reads the chat's notes in
+  // place of the turns the rollover dropped, from a file of its own, so what
+  // it writes there leaves the chat's as they were.
+  it("starts the task's notes from the chat's", async () => {
+    const own = (session: StoreId.Session) =>
+      handoffNotesPath(
+        chatDir(context.chatId),
+        session,
+        getWorkspaceConfig().deviceId,
+      );
+    await fs.mkdir(path.dirname(own(chatSessionId)), { recursive: true });
+    await fs.writeFile(
+      own(chatSessionId),
+      "Format: the number, then the word.",
+    );
+
+    const { handOffs } = await fork();
+    const task = forkId(handOffs);
+
+    await expect(fs.readFile(own(task), "utf8")).resolves.toBe(
+      "Format: the number, then the word.",
+    );
+    await fs.writeFile(own(task), "Renamed 40 of 120 photos.");
+    expect(await readHandoffNotes(context.chatId, chatSessionId)).toBe(
+      "Format: the number, then the word.",
+    );
   });
 
   // On a chat's first turn its baseline is written as the step's request is

@@ -6,6 +6,7 @@ import { StoreId } from "../../../schemas/store-id";
 import { ChatReads } from "../../chat-reads";
 import { addChildTask, type ChatTask } from "../../chat/children";
 import { defaultTaskName } from "../../default-task-name";
+import { copyHandoffNotes } from "../../handoff-notes";
 import {
   handOverBackgroundProcesses,
   listBackgroundProcesses,
@@ -212,6 +213,12 @@ async function startFork({
     updatedAt: now,
   });
   const sessionId = task.id;
+  // The chat's notes as they stand, which the task reads in place of the
+  // turns a rollover dropped, and keeps up apart from the chat's from here.
+  await copyHandoffNotes(
+    { chatId, sessionId: chatSessionId },
+    { chatId, sessionId },
+  );
   const message = await newMessage({
     fromChat: {
       ...(callPartId && { call: { handle: task.handle, partId: callPartId } }),

@@ -6,12 +6,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { contextRolloverNotice } from "../model-text/request/context-rollover-notice";
-import { agentHandoffNotesPath, readHandoffNotes } from "./handoff-notes";
-import { chatDir } from "./record-folders";
+import { ChatDirSchema } from "../schemas/paths";
+import { StoreId } from "../schemas/store-id";
+import { handoffNotesPath } from "./chat-dir-utils";
+import {
+  agentHandoffNotesPath,
+  copyHandoffNotes,
+  makeHandoffNotesFolder,
+  readHandoffNotes,
+} from "./handoff-notes";
+import { chatDir, sessionOfChat } from "./record-folders";
+import { type DeviceId, DeviceIdSchema } from "./records/device-id";
+import { getWorkspaceConfig } from "./workspace-config";
 import { sanitizeSurrogates } from "./sanitize-model-text";
 import { shellPath } from "./workspace-fs-layout";
 
-const NOTES_PATH = "/workspace/chats/c/handoff-notes.md";
+const NOTES_PATH = "/workspace/chats/c/notes/ses_1.dev_AAAAAAAA.md";
 
 describe("contextRolloverNotice", () => {
   it("puts the notes in the request rather than pointing at them", () => {
@@ -68,31 +78,164 @@ describe("readHandoffNotes", () => {
     await fs.rm(tasksParentDir, { force: true, recursive: true });
   });
 
-  // The write instruction and the read both derive from this, so a path that
-  // drifted would break the handoff silently rather than loudly. The agent
-  // names it by its shell's spelling, which differs on Windows.
-  it("names the notes in the chat's record folder", async () => {
+  /** A chat in `<tmp>/task-1`, its record folder and work folder both. */
+  async function aChat() {
     const dir = path.join(tasksParentDir, "task-1");
     await fs.mkdir(dir, { recursive: true });
     const chatId = createMockChatConfigForDir(dir);
+    const session = sessionOfChat(chatId);
+    if (session === undefined) {
+      throw new Error("the chat has no session");
+    }
+    return { chatId, dir, session };
+  }
 
-    expect(agentHandoffNotesPath(chatId)).toBe(
-      shellPath(path.join(chatDir(chatId), "handoff-notes.md")),
+  /** Where a session's notes are on a device, this one by default. */
+  function notesOf(
+    dir: string,
+    session: StoreId.Session,
+    device: DeviceId = getWorkspaceConfig().deviceId,
+  ) {
+    return handoffNotesPath(ChatDirSchema.parse(dir), session, device);
+  }
+
+  async function writeNotes(file: string, text: string, at?: Date) {
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, text);
+    if (at !== undefined) {
+      await fs.utimes(file, at, at);
+    }
+  }
+
+  // The write instruction and the read both derive from this, so a path that
+  // drifted would break the handoff silently rather than loudly. The agent
+  // names it by its shell's spelling, which differs on Windows.
+  it("names the session's own notes on this device, in the chat's record folder", async () => {
+    const { chatId, session } = await aChat();
+    const task = StoreId.newSessionId();
+
+    expect(agentHandoffNotesPath(chatId, session)).toBe(
+      shellPath(
+        path.join(
+          chatDir(chatId),
+          "notes",
+          `${session}.${getWorkspaceConfig().deviceId}.md`,
+        ),
+      ),
+    );
+    expect(agentHandoffNotesPath(chatId, task)).not.toBe(
+      agentHandoffNotesPath(chatId, session),
+    );
+  });
+
+  it("makes the notes folder the agent writes in", async () => {
+    const { chatId, dir } = await aChat();
+
+    await makeHandoffNotesFolder(chatId);
+    await makeHandoffNotesFolder(chatId);
+
+    expect((await fs.stat(path.join(dir, "notes"))).isDirectory()).toBe(true);
+  });
+
+  // A task is a session in the chat's records. When every session wrote the
+  // one file, a task's notes replaced the chat's.
+  it("reads the chat's own notes when a task wrote its own since", async () => {
+    const { chatId, dir, session } = await aChat();
+    const task = StoreId.newSessionId();
+    await writeNotes(
+      notesOf(dir, session),
+      "The chat: compare plans.",
+      new Date(Date.UTC(2026, 11, 1)),
+    );
+    await writeNotes(
+      notesOf(dir, task),
+      "The task: rename photos.",
+      new Date(Date.UTC(2026, 11, 2)),
+    );
+
+    expect(await readHandoffNotes(chatId, session)).toBe(
+      "The chat: compare plans.",
+    );
+    expect(await readHandoffNotes(chatId, task)).toBe(
+      "The task: rename photos.",
+    );
+  });
+
+  it.each([
+    ["the one this device wrote", true],
+    ["the one another device wrote", false],
+  ])(
+    "reads the newer of a session's notes from two devices: %s",
+    async (_case, oursIsNewer) => {
+      const { chatId, dir, session } = await aChat();
+      const older = new Date(Date.UTC(2026, 11, 1));
+      const newer = new Date(Date.UTC(2026, 11, 2));
+      await writeNotes(
+        notesOf(dir, session),
+        "Written here.",
+        oursIsNewer ? newer : older,
+      );
+      await writeNotes(
+        notesOf(dir, session, DeviceIdSchema.parse("dev_ZZZZZZZZ")),
+        "Written on the other computer.",
+        oursIsNewer ? older : newer,
+      );
+
+      expect(await readHandoffNotes(chatId, session)).toBe(
+        oursIsNewer ? "Written here." : "Written on the other computer.",
+      );
+    },
+  );
+
+  // Notes an earlier build kept for the whole chat are the chat's: its own
+  // session reads them until it writes its own, and a task never does.
+  it("reads the notes an earlier build kept for the chat's own session alone", async () => {
+    const { chatId, dir, session } = await aChat();
+    await fs.writeFile(path.join(dir, "handoff-notes.md"), "From before.");
+
+    expect(await readHandoffNotes(chatId, session)).toBe("From before.");
+    expect(
+      await readHandoffNotes(chatId, StoreId.newSessionId()),
+    ).toBeUndefined();
+
+    await writeNotes(notesOf(dir, session), "Its own.");
+    expect(await readHandoffNotes(chatId, session)).toBe("Its own.");
+  });
+
+  it("starts a session's notes from another's, over none already there", async () => {
+    const { chatId, dir, session } = await aChat();
+    const task = StoreId.newSessionId();
+    const later = StoreId.newSessionId();
+    await fs.writeFile(path.join(dir, "handoff-notes.md"), "From before.");
+
+    await copyHandoffNotes(
+      { chatId, sessionId: session },
+      { chatId, sessionId: task },
+    );
+    await writeNotes(notesOf(dir, later), "Its own.");
+    await copyHandoffNotes(
+      { chatId, sessionId: session },
+      { chatId, sessionId: later },
+    );
+
+    await expect(fs.readFile(notesOf(dir, task), "utf8")).resolves.toBe(
+      "From before.",
+    );
+    await expect(fs.readFile(notesOf(dir, later), "utf8")).resolves.toBe(
+      "Its own.",
     );
   });
 
   it("truncates without leaving half a character behind", async () => {
-    const dir = path.join(tasksParentDir, "task-1");
-    await fs.mkdir(dir, { recursive: true });
+    const { chatId, dir, session } = await aChat();
     // 7,999 plain characters land the truncation index between the two halves
     // of the emoji, which is where a fixed-index slice makes a lone surrogate.
-    await fs.writeFile(
-      path.join(dir, "handoff-notes.md"),
+    await writeNotes(
+      notesOf(dir, session),
       `${"x".repeat(7999)}🙈${"y".repeat(100)}`,
     );
-    const chatId = createMockChatConfigForDir(dir);
 
-    const notes = await readHandoffNotes(chatId);
+    const notes = await readHandoffNotes(chatId, session);
 
     expect(notes).toBeDefined();
     expect(notes).toContain("[Notes truncated");
@@ -103,11 +246,12 @@ describe("readHandoffNotes", () => {
   // link it made there must not hand the settings to the model, and nothing
   // it put there may hold the request up.
   async function notesRead(put: (notes: string) => Promise<void>) {
-    const dir = path.join(tasksParentDir, "task-1");
-    await fs.mkdir(dir, { recursive: true });
+    const { chatId, dir, session } = await aChat();
     await fs.writeFile(path.join(dir, "settings.json"), '{"grants":[]}');
-    await put(path.join(dir, "handoff-notes.md"));
-    return await readHandoffNotes(createMockChatConfigForDir(dir));
+    const notes = notesOf(dir, session);
+    await fs.mkdir(path.dirname(notes), { recursive: true });
+    await put(notes);
+    return await readHandoffNotes(chatId, session);
   }
 
   it.each([
@@ -146,7 +290,7 @@ describe("readHandoffNotes", () => {
       "a link to the settings",
       async (notes: string) => {
         await fs.symlink(
-          path.join(path.dirname(notes), "settings.json"),
+          path.join(path.dirname(notes), "..", "settings.json"),
           notes,
         );
       },
@@ -156,7 +300,7 @@ describe("readHandoffNotes", () => {
       async (notes: string) => {
         const between = path.join(path.dirname(notes), "between");
         await fs.symlink(
-          path.join(path.dirname(notes), "settings.json"),
+          path.join(path.dirname(notes), "..", "settings.json"),
           between,
         );
         await fs.symlink(between, notes);
@@ -169,12 +313,10 @@ describe("readHandoffNotes", () => {
   // A file that is swapped for a link once it was looked at is read as the
   // file it was, never through the link.
   it("reads nothing through a link put there after a look", async () => {
-    const dir = path.join(tasksParentDir, "task-1");
-    await fs.mkdir(dir, { recursive: true });
+    const { chatId, dir, session } = await aChat();
     await fs.writeFile(path.join(dir, "settings.json"), '{"grants":[]}');
-    const notes = path.join(dir, "handoff-notes.md");
-    await fs.writeFile(notes, "Left off at step 3.");
-    const chatId = createMockChatConfigForDir(dir);
+    const notes = notesOf(dir, session);
+    await writeNotes(notes, "Left off at step 3.");
     const look = fs.lstat.bind(fs);
     const lstat = vi
       .spyOn(fs, "lstat")
@@ -186,7 +328,9 @@ describe("readHandoffNotes", () => {
       });
 
     try {
-      expect(await readHandoffNotes(chatId)).toBe("Left off at step 3.");
+      expect(await readHandoffNotes(chatId, session)).toBe(
+        "Left off at step 3.",
+      );
     } finally {
       lstat.mockRestore();
     }

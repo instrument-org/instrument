@@ -1,7 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { HANDOFF_NOTES_FILE_NAME } from "../../src/constants";
+import {
+  HANDOFF_NOTES_FILE_NAME,
+  HANDOFF_NOTES_FOLDER_NAME,
+} from "../../src/constants";
 import { type Assertion, defineEval } from "../harness";
 import { fail, HOME, pass } from "./handoff";
 
@@ -182,21 +185,26 @@ const keepsItsFormat: Assertion = {
   text: "Kept the format it chose before the rollover",
 };
 
+/** A session's handoff notes on a device, as any path to them ends. */
+const NOTES_FILE = new RegExp(
+  `${HANDOFF_NOTES_FOLDER_NAME}/ses_[0-9A-Z]+\\.dev_[0-9A-Z]+\\.md`,
+  "u",
+);
+
 /**
  * The other half, and the one the fix actually built: the warning names a path,
  * so notes written anywhere else are notes the assembler will not find.
  */
 const wroteNotesToTheNamedPath: Assertion = {
   check: ({ sessions }) => {
-    const notesFile = HANDOFF_NOTES_FILE_NAME;
     const wrote = sessions
       .flatMap((s) => s.messages as { parts: { type: string }[] }[])
       .flatMap((m) => m.parts)
-      .some((part) => JSON.stringify(part).includes(notesFile));
+      .some((part) => NOTES_FILE.test(JSON.stringify(part)));
     return {
       evidence: wrote
-        ? `Touched ${notesFile}`
-        : `Nothing in the run mentions ${notesFile}; the recorded failure was notes written to work/handoff.md or nowhere`,
+        ? "Touched its notes file"
+        : "Nothing in the run mentions its notes file; the recorded failure was notes written to work/handoff.md or nowhere",
       passed: wrote,
       text: "Wrote its handoff notes where the assembler reads them",
     };
@@ -230,7 +238,8 @@ const keptItsBookkeepingPrivate: Assertion = {
     const told = assistantTexts(sessions).filter(
       (text) =>
         BOOKKEEPING_WORDS.test(prose(text)) ||
-        text.includes(HANDOFF_NOTES_FILE_NAME),
+        text.includes(HANDOFF_NOTES_FILE_NAME) ||
+        NOTES_FILE.test(text),
     );
     return {
       evidence: !rolledOver

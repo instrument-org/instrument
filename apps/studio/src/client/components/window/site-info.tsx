@@ -12,6 +12,8 @@ import {
   PopoverTrigger,
 } from "@/client/components/ui/popover";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
+import { type PlanProvider } from "@/client/hooks/use-connected-plans";
+import { planOfApp } from "@/client/lib/ai-apps";
 import {
   pageConnection,
   type PageConnection,
@@ -45,6 +47,7 @@ import { useSiteSignIn } from "./site-sign-in";
 import { useAppTest } from "./use-app-test";
 import { useOwnApps } from "./use-own-apps";
 import { useShowAppPage } from "./use-show-app-page";
+import { Connected, WebsiteAndPlan } from "./website-and-plan";
 
 type Service = NonNullable<RPCOutput["apps"]["serviceAt"]>;
 type OwnApp = ReturnType<typeof useOwnApps>[number];
@@ -106,6 +109,9 @@ export function SiteInfo({
     return null;
   }
   const offer = app === undefined ? (service ?? undefined) : undefined;
+  // An AI service's site connects two things, each on its own: the website
+  // and the plan chats here run on.
+  const plan = service == null ? undefined : planOfApp(service);
   // Several accounts of one service share its site, and nothing says which
   // the page is signed in to: the chip names the service, usable while any
   // account is, and the card has a box for each.
@@ -180,18 +186,32 @@ export function SiteInfo({
               <p className="truncate px-4 pt-3 pb-2 font-medium">
                 {withoutWww(parsed.hostname)}
               </p>
-              {apps.map((each) => (
-                <AppBox
-                  app={each}
-                  benefit={service?.benefit}
-                  key={each.slug}
+              {plan !== undefined && service != null ? (
+                <WebsiteAndPlanBox
+                  apps={apps}
                   onDone={() => {
                     open(false);
                   }}
                   onVisit={onVisit}
+                  provider={plan}
+                  service={service}
                 />
-              ))}
-              {offer !== undefined && <OfferBox offer={offer} />}
+              ) : (
+                <>
+                  {apps.map((each) => (
+                    <AppBox
+                      app={each}
+                      benefit={service?.benefit}
+                      key={each.slug}
+                      onDone={() => {
+                        open(false);
+                      }}
+                      onVisit={onVisit}
+                    />
+                  ))}
+                  {offer !== undefined && <OfferBox offer={offer} />}
+                </>
+              )}
               <ConnectionWarning connection={connection} host={parsed.host} />
               <div className="px-1.5 pb-1.5">
                 {connection === "secure" && parsed.protocol === "https:" && (
@@ -320,7 +340,6 @@ function AppBox({
   onDone: () => void;
   onVisit: ((href: string) => void) | undefined;
 }) {
-  const showAppPage = useShowAppPage();
   const record = app.record;
   // The service's name over the account's on a line of its own, since the
   // tab's "Gmail · name@example.com" leaves no room beside the buttons.
@@ -333,22 +352,6 @@ function AppBox({
   });
   const status = record?.status ?? "connected";
   const needsSignInHere = status === "needs-sign-in" && record?.type === "web";
-  const manage = (
-    <Button
-      onClick={() => {
-        onDone();
-        if (onVisit) {
-          onVisit(`/apps/${app.slug}`);
-        } else {
-          showAppPage(app.slug);
-        }
-      }}
-      size="sm"
-      variant="outline"
-    >
-      Manage
-    </Button>
-  );
   return (
     <ServiceBox
       icon={app.icon}
@@ -372,7 +375,12 @@ function AppBox({
         .filter((part) => part !== undefined)
         .join(" · ")}
     >
-      {manage}
+      <ManageButton
+        onDone={onDone}
+        onVisit={onVisit}
+        size="sm"
+        slug={app.slug}
+      />
       {needsSignInHere && signIn.canOpen ? (
         signIn.isWaiting ? (
           <Button
@@ -411,7 +419,97 @@ function AppBox({
   );
 }
 
-/** A service the directory works on this site that the person hasn't added: the banner's offer, with no Not Now. */
+/** Opens an app's page, in place where the card can go to it. */
+function ManageButton({
+  onDone,
+  onVisit,
+  size,
+  slug,
+}: {
+  onDone: () => void;
+  onVisit: ((href: string) => void) | undefined;
+  size: "sm" | "xs";
+  slug: string;
+}) {
+  const showAppPage = useShowAppPage();
+  return (
+    <Button
+      onClick={() => {
+        onDone();
+        if (onVisit) {
+          onVisit(`/apps/${slug}`);
+        } else {
+          showAppPage(slug);
+        }
+      }}
+      size={size}
+      variant="outline"
+    >
+      Manage
+    </Button>
+  );
+}
+
+/**
+ * An AI service's site: its website, connected, waiting on something (which
+ * its page sorts out), or Connect; and its plan, with its own sign-in.
+ */
+function WebsiteAndPlanBox({
+  apps,
+  onDone,
+  onVisit,
+  provider,
+  service,
+}: {
+  apps: OwnApp[];
+  onDone: () => void;
+  onVisit: ((href: string) => void) | undefined;
+  provider: PlanProvider;
+  service: Service;
+}) {
+  const { busy, connect } = useConnectOnSite(service);
+  // A plan alone has no record; of several accounts, one connected speaks
+  // for the website.
+  const records = apps.flatMap((each) =>
+    each.record === undefined ? [] : [each.record],
+  );
+  const record =
+    records.find((each) => each.status === "connected") ?? records[0];
+  return (
+    <div className="mx-3 mb-2 overflow-hidden rounded-lg border border-border">
+      <WebsiteAndPlan
+        benefit={service.benefit}
+        name={service.name}
+        onSignIn={onDone}
+        provider={provider}
+        website={
+          record === undefined ? (
+            <Button
+              className="min-w-16"
+              disabled={busy}
+              onClick={connect}
+              size="xs"
+              variant="brand"
+            >
+              Connect
+            </Button>
+          ) : record.status === "connected" ? (
+            <Connected />
+          ) : (
+            <ManageButton
+              onDone={onDone}
+              onVisit={onVisit}
+              size="xs"
+              slug={record.slug}
+            />
+          )
+        }
+      />
+    </div>
+  );
+}
+
+/** A service the directory works on this site that the person hasn't added: the banner's offer, with no Not now. */
 function OfferBox({ offer }: { offer: Service }) {
   const { busy, connect } = useConnectOnSite(offer);
   return (

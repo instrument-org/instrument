@@ -27,3 +27,26 @@ export function useConnectedPlans(): Record<PlanProvider, boolean> | undefined {
     grok: grok.accounts.some((account) => account.state === "signed-in"),
   };
 }
+
+/**
+ * Where one plan stands: connected; signed in only to accounts with no paid
+ * plan, which only xAI says; or neither. Undefined until the statuses answer.
+ */
+export function usePlanStanding(
+  provider: PlanProvider,
+): "connected" | "neither" | "no-plan" | undefined {
+  const plans = useConnectedPlans();
+  const { data: grok } = useQuery(
+    rpcClient.grokAccount.live.status.experimental_liveOptions(),
+  );
+  if (plans === undefined) {
+    return undefined;
+  }
+  if (plans[provider]) {
+    return "connected";
+  }
+  return provider === "grok" &&
+    grok?.accounts.some((account) => account.state === "no-subscription")
+    ? "no-plan"
+    : "neither";
+}

@@ -5,6 +5,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/client/components/ui/popover";
+import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
+import { planOfApp } from "@/client/lib/ai-apps";
 import { toast } from "@/client/lib/toast";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
@@ -14,6 +21,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
 
 import { AppIcon } from "./app-icon";
 import { PAGE_STRIP } from "./page-strip";
+import { WebsiteAndPlan } from "./website-and-plan";
 
 type Offer = NonNullable<RPCOutput["apps"]["connectBannerAt"]>;
 
@@ -200,6 +208,11 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
       },
     }),
   );
+  // On an AI service's site Connect could also mean its plan, so while the
+  // plan isn't connected Connect opens a card with the website and the plan.
+  const plan = planOfApp(offer);
+  const plans = useConnectedPlans();
+  const [isAsking, setAsking] = useState(false);
 
   if (isConnected) {
     return null;
@@ -250,15 +263,49 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
         >
           Not now
         </Button>
-        <Button
-          className="min-w-16"
-          disabled={busy}
-          onClick={connect}
-          size="xs"
-          variant="brand"
-        >
-          Connect
-        </Button>
+        {plan !== undefined && plans?.[plan] !== true ? (
+          <Popover onOpenChange={setAsking} open={isAsking}>
+            <PopoverTrigger asChild>
+              <Button className="min-w-16" size="xs" variant="brand">
+                Connect
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-90 p-0">
+              <WebsiteAndPlan
+                benefit={offer.benefit}
+                name={offer.name}
+                onSignIn={() => {
+                  setAsking(false);
+                }}
+                provider={plan}
+                website={
+                  <Button
+                    className="min-w-16"
+                    disabled={busy}
+                    onClick={() => {
+                      setAsking(false);
+                      connect();
+                    }}
+                    size="xs"
+                    variant="brand"
+                  >
+                    Connect
+                  </Button>
+                }
+              />
+            </PopoverContent>
+          </Popover>
+        ) : (
+          <Button
+            className="min-w-16"
+            disabled={busy}
+            onClick={connect}
+            size="xs"
+            variant="brand"
+          >
+            Connect
+          </Button>
+        )}
       </div>
     </div>
   );

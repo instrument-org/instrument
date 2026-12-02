@@ -1,5 +1,5 @@
 import { renderWithProviders } from "@/tests/render";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConnectBanner } from "./connect-banner";
@@ -11,9 +11,11 @@ const { mocks } = vi.hoisted(() => ({
     connectBannerFailed: vi.fn<(input: object) => Promise<unknown>>(),
     connectBannerShown: vi.fn<(input: object) => Promise<unknown>>(),
     markWebSignedIn: vi.fn<(input: object) => Promise<unknown>>(),
+    plans: vi.fn<() => Record<string, boolean> | undefined>(),
     setSuggestApps: vi.fn<(input: object) => Promise<unknown>>(),
     setUp: vi.fn<(input: object) => Promise<unknown>>(),
     startOAuth: vi.fn<(input: object) => Promise<unknown>>(),
+    startPlan: vi.fn(),
   },
 }));
 
@@ -64,6 +66,24 @@ vi.mock("@/client/rpc/client", () => {
   };
 });
 
+vi.mock("@/client/hooks/use-connected-plans", () => ({
+  useConnectedPlans: mocks.plans,
+  usePlanStanding: (provider: string) =>
+    mocks.plans()?.[provider] === true ? "connected" : "neither",
+}));
+vi.mock("./use-plan-connect", () => ({
+  usePlanConnect: () => ({ phase: () => "idle", start: mocks.startPlan }),
+}));
+
+const CHATGPT = {
+  benefit: "search your past chats and saved memories",
+  host: "chatgpt.com",
+  name: "ChatGPT",
+  signInKind: "web",
+  site: "https://chatgpt.com",
+  slug: "chatgpt",
+};
+
 const COSTCO = {
   benefit: "check your orders and find receipts",
   host: "www.costco.com",
@@ -87,6 +107,83 @@ describe("ConnectBanner", () => {
     mocks.connectBannerShown.mockResolvedValue(undefined);
     mocks.markWebSignedIn.mockResolvedValue(undefined);
     mocks.setSuggestApps.mockResolvedValue(undefined);
+    mocks.plans.mockReturnValue({ chatgpt: false, claude: false, grok: false });
+  });
+
+  it("asks on an AI service's site whether to connect the website or the plan", async () => {
+    mocks.connectBannerAt.mockResolvedValue(CHATGPT);
+    banner("https://chatgpt.com/");
+    expect(
+      await screen.findByText(
+        "Connect ChatGPT to search your past chats and saved memories",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    const card = await screen.findByRole("dialog");
+    expect(within(card).getByText("ChatGPT website")).toBeTruthy();
+    expect(
+      within(card).getByText(
+        "Use your Plus or Pro plan for chats in Instrument.",
+      ),
+    ).toBeTruthy();
+    expect(mocks.setUp).not.toHaveBeenCalled();
+
+    fireEvent.click(within(card).getByRole("button", { name: "Sign in" }));
+    expect(mocks.startPlan).toHaveBeenCalledWith("chatgpt", { where: "app" });
+    expect(mocks.setUp).not.toHaveBeenCalled();
+  });
+
+  it("connects an AI service's website from its card", async () => {
+    mocks.connectBannerAt.mockResolvedValue(CHATGPT);
+    mocks.setUp.mockReturnValue(new Promise(() => undefined));
+    banner("https://chatgpt.com/");
+    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    const card = await screen.findByRole("dialog");
+    fireEvent.click(within(card).getByRole("button", { name: "Connect" }));
+    await waitFor(() => {
+      expect(mocks.setUp).toHaveBeenCalledWith(
+        { onSite: true, slug: "chatgpt" },
+        expect.anything(),
+      );
+    });
+  });
+
+  it("adds an AI service's website in one press once its plan is connected", async () => {
+    mocks.plans.mockReturnValue({ chatgpt: true, claude: false, grok: false });
+    mocks.connectBannerAt.mockResolvedValue(CHATGPT);
+    mocks.setUp.mockReturnValue(new Promise(() => undefined));
+    banner("https://chatgpt.com/");
+    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    await waitFor(() => {
+      expect(mocks.setUp).toHaveBeenCalledWith(
+        { onSite: true, slug: "chatgpt" },
+        expect.anything(),
+      );
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers nothing once an AI service's website is connected", async () => {
+    mocks.connectBannerAt.mockResolvedValue(CHATGPT);
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          name: "ChatGPT",
+          service: "chatgpt",
+          slug: "chatgpt",
+          status: "connected",
+          type: "web",
+        },
+      ],
+    });
+    banner("https://chatgpt.com/");
+    await waitFor(() => {
+      expect(mocks.connectBannerShown).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+    });
+    expect(screen.queryByText(/Connect ChatGPT/)).toBeNull();
   });
 
   it("closes on Not now's own press, with no menu", async () => {

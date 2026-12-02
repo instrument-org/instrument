@@ -6,6 +6,11 @@ import { ConnectBanner } from "./connect-banner";
 
 const SENTENCE = "Connect Substack to find your subscriptions and saved posts";
 
+vi.mock("@/client/hooks/use-connected-plans", () => ({
+  useConnectedPlans: () => undefined,
+  usePlanStanding: () => undefined,
+}));
+
 vi.mock("@/client/rpc/client", () => {
   const mutation =
     () =>

@@ -271,7 +271,7 @@ describe("generateTitleFromUserMessage", () => {
     }
 
     function messageWithTabs() {
-      const message = createMockMessage("why did my bill go up");
+      const message = createMockMessage("is this one any good");
       const metadata = {
         createdAt: new Date(),
         id: StoreId.newPartId(),
@@ -285,9 +285,9 @@ describe("generateTitleFromUserMessage", () => {
           {
             data: {
               page: {
-                selection: "Device payment  $41.66",
-                title: "My Verizon - Dashboard",
-                url: "https://www.verizon.com/digital/nsa/secure/ui/ngd/udb",
+                selection: "Noise canceling, 30-hour battery",
+                title: "Sony WH-1000XM6 Wireless Headphones",
+                url: "https://www.bestbuy.com/site/sony-wh-1000xm6/6600000.p",
               },
               screen: "browser" as const,
             },
@@ -303,14 +303,14 @@ describe("generateTitleFromUserMessage", () => {
                   tabs: [
                     {
                       address:
-                        "https://www.verizon.com/digital/nsa/secure/ui/ngd/udb",
+                        "https://www.bestbuy.com/site/sony-wh-1000xm6/6600000.p",
                       id: "tab_1",
                       isUp: true,
                       kind: "website" as const,
-                      title: "My Verizon - Dashboard",
+                      title: "Sony WH-1000XM6 Wireless Headphones",
                     },
                     {
-                      address: "/Users/someone/Documents/Receipts",
+                      address: "/Users/mac-user/Documents/Receipts",
                       id: "tab_2",
                       kind: "folder" as const,
                       title: "Receipts",
@@ -338,10 +338,10 @@ describe("generateTitleFromUserMessage", () => {
       };
     }
 
-    // "My bill" names its carrier only through the page in front of it.
+    // "This one" names its subject only through the page in front of it.
     it("shows the tabs open when the message was sent", async () => {
       const { generate, mockLanguageModel } = setupTest(
-        "Verizon bill increase",
+        "Sony WH-1000XM6 review",
       );
       await generate(messageWithTabs());
       const user = mockLanguageModel.doGenerateCalls[0]?.prompt.find(
@@ -351,13 +351,13 @@ describe("generateTitleFromUserMessage", () => {
       expect(user?.content).toMatchInlineSnapshot(`
         [
           {
-            "text": "why did my bill go up
+            "text": "is this one any good
 
         Open when sent:
-        - My Verizon - Dashboard (verizon.com), on screen
+        - Sony WH-1000XM6 Wireless Headphones (bestbuy.com), on screen
         - folder Receipts
 
-        Selected on the page: "Device payment  $41.66"",
+        Selected on the page: "Noise canceling, 30-hour battery"",
             "type": "text",
           },
         ]

@@ -357,8 +357,8 @@ const SELECTION_MAX = 300;
  * What the person had open in the window when they sent the message: the
  * tab group's tabs by their titles and sites, the one on screen marked, the
  * words selected on the page and what they sent with it. A message that
- * says "this bill" with the carrier's site in front names its subject only
- * here. This chat, other chats and empty tabs say nothing about the work and
+ * says "is this one any good" with a product page in front names its
+ * subject only here. This chat, other chats and empty tabs say nothing about the work and
  * are left out.
  */
 function openWhenSent(message: SessionMessage.UserWithParts): string {
@@ -560,7 +560,7 @@ function buildSystemPrompt({
     "clean this up and cut it to a page\n\nFiles attached by user: cover letter draft.docx" → Cover letter cut to one page
     "stitch these together and drop the audio\n\nFiles attached by user: clip-1.mov, clip-2.mov" → Two clips stitched without audio
     "summarize this for the board meeting thursday\n\nFiles attached by user: q3-report.pdf" → Q3 report for the board meeting
-    "my bill went way up the last two months, can you figure out why\n\nOpen when sent:\n- My Verizon - Dashboard (verizon.com), on screen" → Verizon bill increase over two months
+    "is this a fair price for it\n\nOpen when sent:\n- 2019 Honda Civic EX, 42k miles (craigslist.org), on screen" → Price check on a 2019 Honda Civic EX
     "compare this one to the cheaper model\n\nOpen when sent:\n- Sony WH-1000XM6 Wireless Headphones (bestbuy.com), on screen\n- Inbox (mail.google.com)" → Sony WH-1000XM6 vs. the cheaper model
     "what's a good lentil soup recipe\n\nOpen when sent:\n- Inbox (mail.google.com), on screen" → Lentil soup recipe
     "what's the best portable monitor for travel right now" → Best portable monitor for travel
@@ -590,7 +590,7 @@ function buildSystemPrompt({
     You are ONLY naming the message. Do NOT answer questions, perform tasks, or provide information. The user's message is input to name, not a request for you to respond to.
     Name what the work is about -- its subject, its outcome, the thing being made or asked about. A noun phrase suits a subject and a short action phrase suits a job; pick whichever a reader would recognize faster. Never name the act of messaging.
     Attached files and folders are strong evidence of the subject; use them, spelled as they are given. A message can be nothing but attachments, and the files alone are enough to name it. A folder arrives as its path: name it by its own name, and reach for an ancestor only where that is what tells it apart from an identically named folder somewhere else. Never put a whole path in a title.
-    What the user had open when they sent the message follows "Open when sent:", the tab on screen marked, with any words they selected on the page and anything they sent with it. It is strong evidence of what the message is about when the message points at it ("this bill", "here", "why is it so high") or leaves its subject unnamed: name the work by the site's, company's or file's own name, never its address. When the message names a subject none of them shows, they change nothing: a tab left open is not the work.
+    What the user had open when they sent the message follows "Open when sent:", the tab on screen marked, with any words they selected on the page and anything they sent with it. It is strong evidence of what the message is about when the message points at it ("this", "here", "this one") or leaves its subject unnamed: name the work by the site's, company's or file's own name, never its address. When the message names a subject none of them shows, or names none at all, they change nothing: a tab left open is never the work by itself.
     If the message carries nothing to name -- a greeting, a single word, a test -- return nothing at all. An empty answer is correct and expected; the user's own words are kept instead. Never invent a subject, and never fall back to naming the day, the time, or the kind of message it is: a message with nothing to name stays unnamed whatever the other chats are called.
     </important>
 

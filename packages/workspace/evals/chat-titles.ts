@@ -22,8 +22,8 @@
  *   reply that did what it asked, keeps that title as it was.
  * - `moved-subject`: an ask the opening title read wrong, settled with a reply
  *   about something else, is renamed to what the reply was about.
- * - `open-tab`: a bill question that never names the carrier, sent with the
- *   carrier's site on screen, is named for the carrier from the start.
+ * - `open-tab`: an ask that points at the page ("this") without naming it,
+ *   sent with a recipe on screen, is named for the recipe from the start.
  * - `unrelated-tab`: an ask with its own subject, sent with that same site on
  *   screen, is named without it.
  * - `greeting-with-tab`: "hey" with the site on screen is still left unnamed.
@@ -152,7 +152,7 @@ interface Case {
 interface CaseContext {
   ask: (
     prompt: string,
-    options?: { withBillingTab?: boolean },
+    options?: { withRecipeTab?: boolean },
   ) => Promise<{ chatId: ChatId; message: SessionMessage.UserWithParts }>;
   model: Awaited<ReturnType<typeof modelFor>>;
   taken: (chatId: ChatId) => Promise<Set<string>>;
@@ -320,13 +320,13 @@ const CASES: Case[] = [
     name: "open-tab",
     run: async ({ ask, model, workspaceConfig }) => {
       const { chatId, message } = await ask(
-        "Okay, I recently had a couple bills come through that were more high than usual. I know we had some amount of activation stuff going on: I activated an iPhone Duo, then switched to an 18 Pro, and my wife is on a Duo. Just go do an audit of this.",
-        { withBillingTab: true },
+        "can you make this dairy free without it falling apart",
+        { withRecipeTab: true },
       );
       const opening = await NAMER({ chatId, message, model, workspaceConfig });
       return {
         evidence: `opening: ${opening ?? "(none)"}`,
-        passed: opening !== null && /\bverizon\b/i.test(opening),
+        passed: opening !== null && /\blasagna\b/i.test(opening),
       };
     },
   },
@@ -335,14 +335,14 @@ const CASES: Case[] = [
     run: async ({ ask, model, workspaceConfig }) => {
       const { chatId, message } = await ask(
         "what's the best way to get red wine out of a wool rug",
-        { withBillingTab: true },
+        { withRecipeTab: true },
       );
       const opening = await NAMER({ chatId, message, model, workspaceConfig });
       return {
         evidence: `opening: ${opening ?? "(none)"}`,
         passed:
           opening !== null &&
-          !/\bverizon\b|\bbill/i.test(opening) &&
+          !/\blasagna\b|\brecipe/i.test(opening) &&
           /\bwine\b/i.test(opening),
       };
     },
@@ -350,7 +350,7 @@ const CASES: Case[] = [
   {
     name: "greeting-with-tab",
     run: async ({ ask, model, workspaceConfig }) => {
-      const { chatId, message } = await ask("hey", { withBillingTab: true });
+      const { chatId, message } = await ask("hey", { withRecipeTab: true });
       const opening = await NAMER({ chatId, message, model, workspaceConfig });
       return {
         evidence: `opening: ${opening ?? "(none)"}`,
@@ -360,12 +360,12 @@ const CASES: Case[] = [
   },
 ];
 
-/** The carrier's account page on screen beside a new chat, as a send records it. */
-function billingTabParts(
+/** A recipe page on screen beside a new chat, as a send records it. */
+function recipeTabParts(
   message: SessionMessage.UserWithParts,
 ): SessionMessage.UserWithParts["parts"] {
-  const url = "https://www.verizon.com/digital/nsa/secure/ui/ngd/udb";
-  const title = "My Verizon - Dashboard";
+  const url = "https://www.allrecipes.com/recipe/23600/worlds-best-lasagna/";
+  const title = "World's Best Lasagna Recipe";
   const metadata = () => ({
     createdAt: new Date(),
     id: StoreId.newPartId(),
@@ -498,7 +498,7 @@ async function bootWorkspace(rootDir: string): Promise<WorkspaceConfig> {
 async function openChat(
   prompt: string,
   uri: string,
-  { withBillingTab = false }: { withBillingTab?: boolean } = {},
+  { withRecipeTab = false }: { withRecipeTab?: boolean } = {},
 ) {
   const sessionId = StoreId.newSessionId();
   const chatId = await ensureChat(sessionId, prompt);
@@ -511,10 +511,10 @@ async function openChat(
   if (sent.isErr()) {
     throw sent.error;
   }
-  const message = withBillingTab
+  const message = withRecipeTab
     ? {
         ...sent.value,
-        parts: [...sent.value.parts, ...billingTabParts(sent.value)],
+        parts: [...sent.value.parts, ...recipeTabParts(sent.value)],
       }
     : sent.value;
   (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();

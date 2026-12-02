@@ -1,7 +1,8 @@
 import { APP_NAME_SLUG } from "@instrument-org/shared";
 import { dedent } from "radashi";
 
-const NOTE_TAG = `${APP_NAME_SLUG}-system-note`;
+/** The tag around every note the app adds to what the model reads. */
+export const NOTE_TAG = `${APP_NAME_SLUG}-system-note`;
 
 /** The note's own tag, opening or closing, wherever it appears in a value. */
 const NOTE_TAG_PATTERN = new RegExp(`<(/?)(${NOTE_TAG})>`, "g");
@@ -55,4 +56,15 @@ export function systemNoteBody(text: string) {
 
 export function neutralizeNoteTags(value: string) {
   return value.replaceAll(NOTE_TAG_PATTERN, "&lt;$1$2&gt;");
+}
+
+/**
+ * `value` with the note's tag and each of `tags`, opening or closing, shown as
+ * `&lt;...&gt;`: for text we fence in a tag of our own (a user's words, an
+ * instructions file, a summary), so it can neither end its block early nor
+ * open a note.
+ */
+export function neutralizeTags(value: string, tags: readonly string[]) {
+  const pattern = new RegExp(`<(/?)(${[NOTE_TAG, ...tags].join("|")})>`, "g");
+  return value.replaceAll(pattern, "&lt;$1$2&gt;");
 }

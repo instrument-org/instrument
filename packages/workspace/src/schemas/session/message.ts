@@ -56,6 +56,7 @@ import { memoryModelNote } from "../../model-text/notes/memory-model-text";
 import { setupNewsModelNote } from "../../model-text/notes/setup-news-model-text";
 import { adminAskOpenModelNote } from "../../model-text/notes/admin-command-model-text";
 import { messageGapModelNote } from "../../model-text/notes/message-gap-model-text";
+import { neutralizeTags } from "../../model-text/notes/system-note";
 import {
   modelAnsweredModelNote,
   modelChangeModelNote,
@@ -660,6 +661,8 @@ export namespace SessionMessage {
         // The footnote below tells it what a `/name` reference means.
         // Dictated words are stored as `[words](dictated:)`; the model reads
         // them in `<dictated>` tags, with a note below saying what that means.
+        // A note's tag or `<user_message>` typed or pasted is shown as
+        // `&lt;...&gt;`, so it reads as quoted rather than as the app's.
         const hasDictation = parts.some(
           (part) =>
             part.type === "text" &&
@@ -670,7 +673,9 @@ export namespace SessionMessage {
             ? {
                 ...part,
                 text: renderDictatedForModel(
-                  renderSkillMentionsAsText(part.text),
+                  renderSkillMentionsAsText(
+                    neutralizeTags(part.text, ["user_message"]),
+                  ),
                 ),
               }
             : part,
@@ -884,7 +889,7 @@ const USER_TURN_NOTES = [
     const attachmentDescriptions = data.files
       .map(
         (file) =>
-          `- \`${file.agentPath ?? attachmentPathForModel(file.filePath, options)}\` (${formatBytes(file.size)})`,
+          `- \`${neutralizeTags(file.agentPath ?? attachmentPathForModel(file.filePath, options), ["uploaded_files"])}\` (${formatBytes(file.size)})`,
       )
       .join("\n");
     const intro = data.picked

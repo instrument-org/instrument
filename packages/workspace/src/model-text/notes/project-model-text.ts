@@ -6,7 +6,7 @@ import {
 } from "../../constants";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { instructionsInContext } from "../../lib/instructions-in-context";
-import { systemNote } from "./system-note";
+import { neutralizeTags, systemNote } from "./system-note";
 
 /**
  * Tells the agent which project this chat is filed under: its name, its mark,
@@ -32,7 +32,7 @@ export function projectModelNote({
   const standing = [
     ...(instructions
       ? [
-          `What every chat under "${project.name}" is told, from its ${PROJECT_FILE_NAME}:\n<project_instructions>\n${instructions}\n</project_instructions>`,
+          `What every chat under "${project.name}" is told, from its ${PROJECT_FILE_NAME}:\n<project_instructions>\n${neutralizeTags(instructions, ["project_instructions"])}\n</project_instructions>`,
         ]
       : []),
     ...(project.folders?.length
@@ -63,7 +63,7 @@ export function projectMentionsModelNote({
       instructions: project.instructions,
     });
     return instructions
-      ? `The user named the project ${mark}"${project.name}" (\`${folder}\`) in the message above. Follow its instructions for this message, from its ${PROJECT_FILE_NAME}:\n<project_instructions>\n${instructions}\n</project_instructions>`
+      ? `The user named the project ${mark}"${project.name}" (\`${folder}\`) in the message above. Follow its instructions for this message, from its ${PROJECT_FILE_NAME}:\n<project_instructions>\n${neutralizeTags(instructions, ["project_instructions"])}\n</project_instructions>`
       : `The user named the project ${mark}"${project.name}" (\`${folder}\`) in the message above. It has no instructions; its folder has its finished work.`;
   });
   return systemNote`

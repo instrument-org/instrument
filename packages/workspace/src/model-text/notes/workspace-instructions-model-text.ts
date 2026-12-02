@@ -1,5 +1,5 @@
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
-import { systemNote } from "./system-note";
+import { neutralizeTags, systemNote } from "./system-note";
 
 export function workspaceInstructionsModelNote({
   file,
@@ -10,6 +10,6 @@ export function workspaceInstructionsModelNote({
   }
   return systemNote`The user's standing instructions for every chat and task in this workspace, from \`${file}\`. This snapshot replaces the previous workspace instructions. Follow them for this work; project instructions are more specific, and the user's direct requests take precedence.
 <workspace_instructions>
-${instructions}
+${neutralizeTags(instructions, ["workspace_instructions"])}
 </workspace_instructions>`;
 }

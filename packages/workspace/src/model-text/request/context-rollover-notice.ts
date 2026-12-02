@@ -1,3 +1,5 @@
+import { neutralizeTags } from "../notes/system-note";
+
 /**
  * What the agent is handed once its own earlier turns have stopped being sent.
  *
@@ -38,7 +40,7 @@ export function contextRolloverNotice(
   const summary =
     summarized === undefined
       ? []
-      : ["", "<summary>", summarized.summary, "</summary>"];
+      : ["", "<summary>", fenced(summarized.summary), "</summary>"];
 
   const handedBack =
     notes === undefined
@@ -52,7 +54,7 @@ export function contextRolloverNotice(
           "",
           `These are the handoff notes you left at \`${notesPath}\`. They are your own account of the work above${summarized === undefined ? ", and the only one still in front of you" : ""}, so treat what they say about the task as established rather than something to rediscover:`,
           "",
-          notes,
+          fenced(notes),
           ...(summarized === undefined
             ? ["", `Keep them current at \`${notesPath}\` as the task moves.`]
             : []),
@@ -76,3 +78,8 @@ export function contextRolloverNotice(
  */
 export const CONTEXT_PRIVATE =
   "Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost is fine.";
+
+/** Model-written text set inside this notice, kept from closing it. */
+function fenced(text: string) {
+  return neutralizeTags(text, ["context-rollover", "summary"]);
+}

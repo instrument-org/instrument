@@ -757,7 +757,11 @@ export async function prepareModelMessages({
     if (rolled) {
       return prepareModelMessages({ agent, chatId, model, sessionId, signal });
     }
-    failedSummaryAt.set(sessionId, turns);
+    // A Stop while it was written is no failed summary, so the next turn
+    // asks again.
+    if (!signal.aborted) {
+      failedSummaryAt.set(sessionId, turns);
+    }
   }
 
   // After the rollover notice: that one says what the window is missing and

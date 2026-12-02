@@ -2006,6 +2006,33 @@ describe("prepareModelMessages", () => {
         expect(summarize).toHaveBeenCalledTimes(2);
       });
 
+      // A Stop while the summary is written aborts it; that is no failed
+      // summary, so the next turn asks for one again.
+      it("asks again on the next turn after a Stop during the summary", async () => {
+        await save(userMessage("First question"));
+        for (let index = 0; index < 4; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, 900));
+        }
+        const stop = new AbortController();
+        const summarize = vi.fn(() => {
+          stop.abort();
+          return Promise.resolve(undefined);
+        });
+
+        await prepareModelMessages({
+          agent,
+          chatId,
+          model: steppedModel,
+          sessionId,
+          signal: stop.signal,
+          summarize,
+        });
+        await save(assistantMessageWithUsage("turn 4", 900));
+        await prepareWith(summarize);
+
+        expect(summarize).toHaveBeenCalledTimes(2);
+      });
+
       // The wait counts turns in the window the summary failed in; a window
       // the session rolled over into since starts its count again.
       it("asks again in a new window once it has four model turns, after a rollover with no summary", async () => {

@@ -144,9 +144,12 @@ export async function summarizeBeforePriceStep({
       },
     };
   } catch (error) {
-    getWorkspaceConfig().captureException(error, {
-      area: "price-step-summary",
-    });
+    // A Stop aborts the summary with the turn, which is no failure.
+    if (!signal.aborted) {
+      getWorkspaceConfig().captureException(error, {
+        area: "price-step-summary",
+      });
+    }
     return undefined;
   }
 }

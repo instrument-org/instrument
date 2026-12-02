@@ -302,7 +302,7 @@ describe("a message whose only other part is a request's note", () => {
   /** Every reading of the session a request, the chat view or the app makes. */
   async function everyReading(sent: AnyAgent) {
     const ref = { chatId, sessionId };
-    const modelHistory = (await ChatReads.modelHistory(ref))._unsafeUnwrap();
+    const modelHistory = (await ChatReads.history(ref))._unsafeUnwrap();
     const transcript = (await ChatReads.transcript(ref))._unsafeUnwrap();
     const light = transcript.flatMap((one) => transcriptMessage(one) ?? []);
     const folded = await writingChatRecords()?.read(chatId);

@@ -25,8 +25,8 @@ import {
   mergeViews,
   messageIdsView,
   historyView,
-  modelHistoryView,
   stepsView,
+  withBytesView,
 } from "./records/views";
 
 /**
@@ -40,44 +40,41 @@ import {
  */
 export namespace ChatReads {
   /**
-   * The session's history as the model is sent it: every message, with the
-   * bytes its calls returned read back from the blobs that hold them in the
-   * messages inside the window `model` is sent. `inherited: false`
-   * reads the session's own messages alone, without those a task carries on
-   * from its chat.
+   * The session's history as it is stored, with no blob read back: where a
+   * reader finds what the session was last told (`last-told.ts`), and what a
+   * model request narrows to its window. `inherited: false` reads the
+   * session's own messages alone, without those a task carries on from its
+   * chat.
    */
-  export function modelHistory({
+  export function history({
     chatId,
     inherited,
-    model,
     sessionId,
   }: {
     chatId: ChatId;
     inherited?: boolean;
-    /** The canonical id of the model the request is for, whose recorded verdict may lift the boundary. */
-    model?: string;
     sessionId: StoreId.Session;
   }): ResultAsync<SessionMessage.WithParts[], Failure> {
-    return read(chatId).andThen((chat) =>
-      ResultAsync.fromPromise(
-        modelHistoryView(chat, sessionId, { inherited, model }),
-        storageError,
-      ),
+    return read(chatId).map((chat) =>
+      historyView(chat, sessionId, { inherited }),
     );
   }
 
   /**
-   * The session's history as it is stored, with no blob read back: where a
-   * reader finds what the session was last told (`last-told.ts`).
+   * The messages with the bytes their calls returned read back from the
+   * chat's blobs, for a reader that sends or shows them: a model request
+   * reads them for exactly the messages it sends.
    */
-  export function history({
+  export function withBytes({
     chatId,
-    sessionId,
+    messages,
   }: {
     chatId: ChatId;
-    sessionId: StoreId.Session;
+    messages: readonly SessionMessage.WithParts[];
   }): ResultAsync<SessionMessage.WithParts[], Failure> {
-    return read(chatId).map((chat) => historyView(chat, sessionId));
+    return read(chatId).andThen((chat) =>
+      ResultAsync.fromPromise(withBytesView(chat, messages), storageError),
+    );
   }
 
   /**

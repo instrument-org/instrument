@@ -384,7 +384,7 @@ export const agentMachine = setup({
         chatId: ChatId;
       }
     >(async ({ input }) => {
-      const messageResults = await ChatReads.modelHistory({
+      const messageResults = await ChatReads.history({
         chatId: input.chatId,
         sessionId: input.sessionId,
       });

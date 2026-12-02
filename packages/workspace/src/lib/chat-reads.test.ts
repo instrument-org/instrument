@@ -226,7 +226,9 @@ describe("the reads that build a model request", () => {
     (await ChatWrites.saveMessageWithParts(reported, chatId))._unsafeUnwrap();
 
     const history = (
-      await ChatReads.modelHistory({ chatId, sessionId })
+      await ChatReads.history({ chatId, sessionId }).andThen((messages) =>
+        ChatReads.withBytes({ chatId, messages }),
+      )
     )._unsafeUnwrap();
     expect(history).toEqual([asked, answered]);
     // The bytes came back from the blob that holds them, not from the log.
@@ -237,13 +239,11 @@ describe("the reads that build a model request", () => {
 
     // A task reads its chat's messages up to the fork, then its own.
     expect(
-      (
-        await ChatReads.modelHistory({ chatId, sessionId: task.id })
-      )._unsafeUnwrap(),
+      (await ChatReads.history({ chatId, sessionId: task.id }))._unsafeUnwrap(),
     ).toEqual([asked, reported]);
     expect(
       (
-        await ChatReads.modelHistory({
+        await ChatReads.history({
           chatId,
           inherited: false,
           sessionId: task.id,
@@ -277,7 +277,9 @@ describe("the reads that build a model request", () => {
     }
 
     const history = (
-      await ChatReads.modelHistory({ chatId, sessionId })
+      await ChatReads.history({ chatId, sessionId }).andThen((messages) =>
+        ChatReads.withBytes({ chatId, messages }),
+      )
     )._unsafeUnwrap();
     expect(
       history

@@ -167,7 +167,7 @@ export const instrumentAgent = setupAgent({
       // This run's messages: the one it answered and the session's own after
       // it. A run whose message the session does not have is one whose steps
       // cannot be placed, and reads as none.
-      const own = yield* ChatReads.modelHistory({
+      const own = yield* ChatReads.history({
         chatId,
         inherited: false,
         sessionId,

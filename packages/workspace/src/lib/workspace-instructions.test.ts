@@ -129,7 +129,7 @@ describe("workspace AGENTS.md", () => {
       );
       (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();
       const stored = (
-        await ChatReads.modelHistory({ chatId, sessionId })
+        await ChatReads.history({ chatId, sessionId })
       )._unsafeUnwrap();
       expect(texts(stored).join()).toContain("Cut off here");
     },
@@ -169,7 +169,7 @@ describe("workspace AGENTS.md", () => {
       forkedAtMessageId: first.id,
     });
     const inherited = (
-      await ChatReads.modelHistory({ chatId, sessionId: taskId })
+      await ChatReads.history({ chatId, sessionId: taskId })
     )._unsafeUnwrap();
     expect(texts(inherited).join()).toContain("Use metric units.");
     await fs.writeFile(file, "Use imperial units.");

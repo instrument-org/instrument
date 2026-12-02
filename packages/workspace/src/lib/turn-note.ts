@@ -147,7 +147,7 @@ export async function turnNoteFor({
       text: string;
     }
 > {
-  const messages = await ChatReads.modelHistory({ chatId, sessionId });
+  const messages = await ChatReads.history({ chatId, sessionId });
   if (messages.isErr()) {
     return undefined;
   }

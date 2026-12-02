@@ -129,8 +129,11 @@ describe("offer_feedback", () => {
       },
     ] as unknown as SessionMessage.WithParts[];
     const read = vi
-      .spyOn(ChatReads, "modelHistory")
+      .spyOn(ChatReads, "history")
       .mockReturnValue(okAsync(messages));
+    const withBytes = vi
+      .spyOn(ChatReads, "withBytes")
+      .mockImplementation(({ messages: sent }) => okAsync([...sent]));
     expect(await offer({ windowPicture: true })).toEqual({
       offered: true,
       picture: picture("newest"),
@@ -141,6 +144,7 @@ describe("offer_feedback", () => {
     read.mockReturnValue(okAsync(messages.slice(0, 2)));
     expect(await offer({ windowPicture: true })).toEqual({ offered: true });
     read.mockRestore();
+    withBytes.mockRestore();
   });
 
   it("never lets what the person did change what the model reads", () => {

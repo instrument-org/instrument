@@ -31,6 +31,10 @@ import { shellPath } from "./workspace-fs-layout";
 // A provider handed one rejects the whole request, so nothing may carry it out.
 const LONE_SURROGATE = "\u{D83D}";
 
+/** A one-pixel PNG, as `read_file` returns an image. */
+const PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
 const anthropicModel = createMockAIGatewayModel({ author: "anthropic" });
 
 /** Every text a request carries, whichever role and shape holds it. */
@@ -1334,6 +1338,67 @@ describe("prepareModelMessages", () => {
         expect(
           texts.find((text) => text.includes("<context-rollover>")),
         ).toContain("Your last step before the cut");
+      });
+
+      // A carried result is stored with its bytes in a blob like any other,
+      // so the request reads them back for the carried step too.
+      it("carries an image the cut came after with its bytes, on every later request", async () => {
+        await save(userMessage("First question"));
+        for (let index = 0; index < 4; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, 900));
+        }
+        const step = assistantMessageWithUsage("", 900);
+        await save({
+          ...step,
+          parts: [
+            SessionMessagePart.coerce({
+              input: { filePath: "./chart.png" },
+              metadata: { ...partMetadata(step.id), endedAt: new Date() },
+              output: {
+                base64Data: PNG,
+                filePath: "./chart.png",
+                mimeType: "image/png",
+                modifiedAt: 1_234_567_890,
+                state: "image",
+              },
+              state: "output-available",
+              toolCallId: StoreId.ToolCallSchema.parse("call_chart"),
+              type: "tool-read_file",
+            }),
+          ],
+        });
+        // Where the provider takes media in a tool result, or beside it.
+        const sentImages = (messages: ModelMessage[]) =>
+          messages.flatMap((message) =>
+            typeof message.content === "string"
+              ? []
+              : message.content.flatMap((part) => {
+                  if (part.type === "file") {
+                    return [part.mediaType];
+                  }
+                  return part.type === "tool-result" &&
+                    part.output.type === "content"
+                    ? part.output.value.flatMap((item) =>
+                        item.type === "file" ? [item.mediaType] : [],
+                      )
+                    : [];
+                }),
+          );
+        const seeing = {
+          ...steppedModel,
+          features: [...steppedModel.features, "inputImage" as const],
+        };
+
+        const messages = await prepareWith(
+          () => Promise.resolve({ summary: "Looked at the chart.", usage: {} }),
+          seeing,
+        );
+        await save(userMessage("and again"));
+        const later = await prepareWith(undefined, seeing);
+
+        expect(await storedBoundary()).toBeDefined();
+        expect(sentImages(messages)).toEqual(["image/png"]);
+        expect(sentImages(later)).toEqual(["image/png"]);
       });
 
       it("draws no boundary when the summary cannot be written", async () => {

@@ -25,8 +25,9 @@ import {
   listView,
   liveView,
   mergeViews,
-  modelHistoryView,
+  historyView,
   stepsView,
+  withBytesView,
 } from "./views";
 
 const records = withTestRecords();
@@ -263,15 +264,6 @@ async function throughRecords(service: ChatRecords) {
   return service.read(CHAT);
 }
 
-function withoutStreaming(messages: SessionMessage.WithParts[]) {
-  return messages.map((message) => ({
-    ...message,
-    parts: message.parts.filter(
-      (each) => each.metadata.id !== STREAMING.metadata.id,
-    ),
-  }));
-}
-
 function partTypes(messages: SessionMessage.WithParts[]) {
   return messages.map((message) => [
     message.id,
@@ -333,12 +325,12 @@ describe("views", () => {
       ),
     ).toEqual([...CHAT_MESSAGES.slice(0, 3), ...TASK_MESSAGES]);
 
-    // A model with room for what the rollover dropped is sent all of it, and
-    // never the part still arriving.
-    expect(
-      await modelHistoryView(read, chatSession, { model: "roomy" }),
-    ).toEqual(CHAT_MESSAGES);
-    expect(await modelHistoryView(read, taskSession)).toEqual([
+    // The history a request is built from, never with the part still
+    // arriving, whatever rollover the session recorded.
+    expect(await withBytesView(read, historyView(read, chatSession))).toEqual(
+      CHAT_MESSAGES,
+    );
+    expect(await withBytesView(read, historyView(read, taskSession))).toEqual([
       ...CHAT_MESSAGES.slice(0, 3),
       ...TASK_MESSAGES,
     ]);
@@ -417,7 +409,7 @@ describe("views", () => {
     ).toMatchObject({ text: "Look" });
   });
 
-  it("send the model the bytes a call returned only past the rollover that holds", async () => {
+  it("read back the bytes a call returned for the messages a request sends", async () => {
     const read = await throughRecords(records.service);
     const readFile = (messages: SessionMessage.WithParts[]) => {
       const found = messages
@@ -425,24 +417,21 @@ describe("views", () => {
         ?.parts.find((each) => each.type === "tool-read_file");
       return found && isToolPart(found) ? found : undefined;
     };
+    const stored = historyView(read, chatSession);
 
-    const narrowed = await modelHistoryView(read, chatSession, {
-      model: "small",
-    });
-    expect(readFile(narrowed)?.output).toMatchObject({
+    expect(readFile(stored)?.output).toMatchObject({
       blob: expect.stringMatching(/^sha256-[0-9a-f]{64}\.png$/),
       mediaType: "image/png",
     });
-    expect(narrowed.slice(5)).toEqual(withoutStreaming(CHAT_MESSAGES.slice(5)));
+    expect(
+      readFile(await withBytesView(read, stored.slice(2, 3)))?.output,
+    ).toMatchObject({ base64Data: PNG });
 
     const blobs = path.join(records.dirOf(CHAT), "blobs");
     for (const name of await fs.readdir(blobs)) {
       await fs.rm(path.join(blobs, name));
     }
-    const lifted = readFile(
-      await modelHistoryView(read, chatSession, { model: "roomy" }),
-    );
-    expect(lifted).toMatchObject({
+    expect(readFile(await withBytesView(read, stored))).toMatchObject({
       errorText:
         "The file this call returned is no longer in the chat's records.",
       state: "output-error",

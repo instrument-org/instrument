@@ -136,18 +136,22 @@ async function lookTakenNow({
   chatId: ChatId;
   sessionId: StoreId.Session;
 }): Promise<BrowserScreenshot | undefined> {
-  const history = await ChatReads.modelHistory({
+  const turn = await ChatReads.history({
     chatId,
     inherited: false,
     sessionId,
-  });
-  if (history.isErr()) {
+  }).andThen((messages) =>
+    ChatReads.withBytes({
+      chatId,
+      messages: messages.slice(
+        messages.findLastIndex((message) => message.role === "user") + 1,
+      ),
+    }),
+  );
+  if (turn.isErr()) {
     return undefined;
   }
-  const messages = history.value;
-  const asked = messages.findLastIndex((message) => message.role === "user");
-  return messages
-    .slice(asked + 1)
+  return turn.value
     .flatMap((message) => message.parts)
     .flatMap((part) =>
       part.type === "tool-bash" &&

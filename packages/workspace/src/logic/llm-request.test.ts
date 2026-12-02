@@ -1895,7 +1895,7 @@ describe("llmRequestLogic", () => {
         chatId,
       );
       arrange?.();
-      vi.spyOn(ChatReads, "modelHistory").mockReturnValueOnce(
+      vi.spyOn(ChatReads, "withBytes").mockReturnValueOnce(
         errAsync(new TypedError.Storage("The history could not be read")),
       );
       const actor = createActor(llmRequestLogic, {

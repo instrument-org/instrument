@@ -4,7 +4,6 @@ import { SessionMessageDataPart } from "../../schemas/session/message-data-part"
 import { SessionMessagePart } from "../../schemas/session/message-part";
 import { type StoreId } from "../../schemas/store-id";
 import { TOOL_NAMES } from "../../tools/name";
-import { contextRolloverBoundaryInForce } from "../apply-context-rollover";
 import { isDeveloperNotePart } from "../data-part-visibility";
 import { isToolPart } from "../is-tool-part";
 import { type ChatRead } from "./chat-records";
@@ -21,8 +20,8 @@ import { sessionOf } from "./session-of";
  *   page's tool rows. Merged with the conversation by part id
  *   (`mergeViews`), the two are the whole transcript.
  * - live: what the running turn holds in memory and never writes.
- * - model history: the transcript the model is sent, with the bytes its
- *   calls returned read back from their blobs.
+ * - history: the transcript as stored, which a model request narrows to
+ *   its window and reads the bytes back for (`withBytesView`).
  * - search: who said what, in words.
  *
  * A task's history starts with its parent's messages up to where it forked,
@@ -206,53 +205,35 @@ export function mergeViews(
 }
 
 /**
- * The session's whole history, for the model request to be built from:
- * every message, with the bytes its calls returned read back from their
- * blobs in the messages the model is sent, those after the rollover that
- * holds for `model` as the session recorded it. The messages before it keep their
- * blob references, since past a rollover only the person's words are sent.
- * A blob that is gone leaves its call an error saying so.
- *
- * `inherited: false` reads the session's own messages alone, for a reader
- * that is looking at one run rather than at the whole request.
+ * The messages with the bytes their calls returned read back from their
+ * blobs: what a model request is built from, once it has chosen what it
+ * sends. A blob that is gone leaves its call an error saying so.
  */
-export async function modelHistoryView(
+export function withBytesView(
   read: ChatRead,
-  sessionId: StoreId.Session,
-  { inherited, model }: HistoryOptions & { model?: string } = {},
+  messages: readonly SessionMessage.WithParts[],
 ): Promise<SessionMessage.WithParts[]> {
-  const session = read.chat.sessions.find(({ id }) => id === sessionId);
-  const messages = messagesOf(read, sessionId, { inherited });
-  const boundary = contextRolloverBoundaryInForce({
-    model,
-    rolledOverAfterMessageId: session?.rollover?.after,
-    rolloverWindows: session?.rollover?.windows,
-  });
-  // A boundary the history does not hold sends everything, as the request's own reading of it does.
-  const sentFrom = messages.findIndex((message) => message.id === boundary) + 1;
   return Promise.all(
-    messages.map(async (message, index) => ({
+    messages.map(async (message) => ({
       ...message,
-      parts:
-        index < sentFrom
-          ? message.parts
-          : await Promise.all(
-              message.parts.map((part) => inflated(part, read.load)),
-            ),
+      parts: await Promise.all(
+        message.parts.map((part) => inflated(part, read.load)),
+      ),
     })),
   );
 }
 
 /**
  * The session's history as it is stored, oldest first: a task's carries its
- * chat's messages up to where it forked. No blob is read back and no
- * rollover applies, for a reader looking for what the session was told.
+ * chat's messages up to where it forked, unless `inherited: false` asks for
+ * the session's own alone. No blob is read back and no rollover applies.
  */
 export function historyView(
   read: ChatRead,
   sessionId: StoreId.Session,
+  { inherited }: Pick<HistoryOptions, "inherited"> = {},
 ): SessionMessage.WithParts[] {
-  return messagesOf(read, sessionId, {});
+  return messagesOf(read, sessionId, { inherited });
 }
 
 /**

@@ -32,7 +32,7 @@ export async function lastLoadedSkillDir({
   if (loaded.has(sessionId)) {
     return loaded.get(sessionId);
   }
-  const messages = await ChatReads.modelHistory({ chatId, sessionId });
+  const messages = await ChatReads.history({ chatId, sessionId });
   if (messages.isErr()) {
     return undefined;
   }

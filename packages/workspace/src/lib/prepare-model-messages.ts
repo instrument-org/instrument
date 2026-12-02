@@ -387,11 +387,7 @@ export async function prepareModelMessages({
     usable,
   });
 
-  const messageResults = await ChatReads.modelHistory({
-    chatId,
-    model: model.canonicalId,
-    sessionId,
-  });
+  const messageResults = await ChatReads.history({ chatId, sessionId });
 
   // Every failure is re-wrapped rather than returned as it came. A neverthrow
   // `Err` carries the success type of the result it came from, so passing the
@@ -556,6 +552,18 @@ export async function prepareModelMessages({
       });
     }
   }
+
+  // The bytes the calls returned, read back once the window is final and for
+  // exactly what it sends: a carried step (`carriedStep`) sends results from
+  // the boundary message itself.
+  const withBytes = await ChatReads.withBytes({
+    chatId,
+    messages: nonContextMessages,
+  });
+  if (withBytes.isErr()) {
+    return err(withBytes.error);
+  }
+  nonContextMessages = withBytes.value;
 
   // The front of every request, written once and read back verbatim; see
   // `session-baseline.ts` for the few times it is written again.

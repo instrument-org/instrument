@@ -148,6 +148,7 @@ export async function buildBashFs(
     listings = { count: 0 },
     maxFileReadSize,
     onRefusal,
+    projectFolders = new Map(),
   }: {
     /**
      * Counts listings under a folder that holds the workspace (the home
@@ -168,6 +169,12 @@ export async function buildBashFs(
     maxFileReadSize: number;
     /** Hears each time the rules refuse the agent a path. */
     onRefusal?: (refusal: string) => void;
+    /**
+     * Each project's own folder on this computer, by its id, whose
+     * instructions written say what a turn did to the project
+     * (`projectPrimaryFolders`).
+     */
+    projectFolders?: ReadonlyMap<string, string>;
   },
 ): Promise<IFileSystem> {
   const { rules } = layout;
@@ -257,19 +264,24 @@ export async function buildBashFs(
       : new ReadWriteFs({ maxFileReadSize, root });
     // The setup folders this mount reaches, whose writes say what a turn
     // did to the person's skills, projects and memories.
-    const setupFolders = (["memory", "skill", "project"] as const).flatMap(
-      (kind) => {
-        const within = hostPathWithin(
-          mount.hostRoot,
-          SETUP_KINDS[kind].folder(),
-        );
-        return within === null
-          ? []
-          : [{ kind, root: within === "/" ? "" : within.replace(/\/+$/, "") }];
-      },
-    );
-    if (setupFolders.length > 0) {
-      mounted = setupTrackingFs(mounted, setupFolders);
+    const rootWithin = (folder: string) => {
+      const within = hostPathWithin(mount.hostRoot, folder);
+      return within === null
+        ? undefined
+        : within === "/"
+          ? ""
+          : within.replace(/\/+$/, "");
+    };
+    const setupFolders = (["memory", "skill"] as const).flatMap((kind) => {
+      const within = rootWithin(SETUP_KINDS[kind].folder());
+      return within === undefined ? [] : [{ kind, root: within }];
+    });
+    const projectSetupFolders = [...projectFolders].flatMap(([id, folder]) => {
+      const within = rootWithin(folder);
+      return within === undefined ? [] : [{ id, root: within }];
+    });
+    if (setupFolders.length > 0 || projectSetupFolders.length > 0) {
+      mounted = setupTrackingFs(mounted, setupFolders, projectSetupFolders);
     }
     // Under the rules, so a refused write keeps nothing. The chat's own
     // work folder and the temp folders are scratch, which no turn's Undo

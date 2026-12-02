@@ -45,9 +45,12 @@ import { type Capability } from "./define";
 import { memoryForget, memoryList, memorySave, memoryShow } from "./memory";
 import { messageSent } from "./message";
 import {
+  projectsAddFolder,
   projectsCreate,
   projectsIcons,
+  projectsInstructions,
   projectsList,
+  projectsRemoveFolder,
   projectsRetire,
   projectsSet,
   projectsUnretire,
@@ -130,6 +133,9 @@ export const CAPABILITIES: readonly Capability[] = [
   projectsList,
   projectsCreate,
   projectsSet,
+  projectsAddFolder,
+  projectsRemoveFolder,
+  projectsInstructions,
   projectsIcons,
   projectsRetire,
   projectsUnretire,

@@ -1,14 +1,22 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import { SETUP_KINDS, type SetupKind, type SetupTouch } from "./setup-changes";
+import { projectPrimaryFolders } from "./chat/projects";
+import {
+  PROJECT_INSTRUCTION_FILES,
+  SETUP_KINDS,
+  type SetupKind,
+  type SetupTouch,
+} from "./setup-changes";
 import { filesUnder, fingerprintOf } from "./folder-fingerprint";
 
 /**
  * What each item of the person's setup is right now: whether it is there (its
- * `SKILL.md` or memory file exists, or a project's folder does) and a
- * fingerprint of the files it holds. Keyed `kind:name`. An app is no file a
- * program can change, so `instrument app` says what it changed itself.
+ * `SKILL.md` or memory file exists, or a project's record does) and a
+ * fingerprint of the files it holds, a project's being its instructions
+ * files in its own folder on this computer. Keyed `kind:name`, a project by
+ * its id. An app is no file a program can change, so `instrument app` says
+ * what it changed itself.
  *
  * Read from the disk rather than from anyone's account of a write, so it sees
  * what any program changed. It is cheap because these folders are small once
@@ -26,38 +34,59 @@ interface SetupItem {
   present: boolean;
 }
 
-export async function snapshotSetup(): Promise<SetupSnapshot> {
+export async function snapshotSetup(
+  /**
+   * Each project's primary folder on this computer, by its id, where it was
+   * read already (`projectPrimaryFolders`): the bash worker has no projects
+   * store to read.
+   */
+  projectFolders?: ReadonlyMap<string, string>,
+): Promise<SetupSnapshot> {
   const snapshot: SetupSnapshot = new Map();
   const add = (item: SetupItem) => {
     snapshot.set(`${item.kind}:${item.name}`, item);
   };
   await Promise.all([
-    ...(["skill", "project"] as const).map(async (kind) => {
-      const dir = SETUP_KINDS[kind].folder();
-      // The marker's place inside an item's folder.
-      const marker = SETUP_KINDS[kind].marker("").slice(1);
+    (async () => {
+      const dir = SETUP_KINDS.skill.folder();
+      // The marker's place inside a skill's folder.
+      const marker = SETUP_KINDS.skill.marker("").slice(1);
       for (const entry of await entriesOf(dir)) {
         if (!entry.isDirectory() && !entry.isSymbolicLink()) {
           continue;
         }
-        // A project's folder holds its lasting files, which are no change to
-        // the project: only its instructions file is.
-        const all = await filesUnder(
-          path.join(dir, entry.name),
-          kind === "project" ? { depth: 0 } : {},
-        );
-        const files =
-          kind === "project" ? all.filter((file) => file.path === marker) : all;
+        const files = await filesUnder(path.join(dir, entry.name));
         add({
           fingerprint: fingerprintOf(files),
-          kind,
+          kind: "skill",
           name: entry.name,
-          // Every folder in `Projects/` is a project, with its file or without.
-          present:
-            kind === "project" || files.some((file) => file.path === marker),
+          present: files.some((file) => file.path === marker),
         });
       }
-    }),
+    })(),
+    (async () => {
+      for (const [id, folder] of projectFolders ??
+        (await projectPrimaryFolders())) {
+        // A project's folder holds its lasting files, which are no change to
+        // the project: only its instructions files are, read alone.
+        const files = (
+          await Promise.all(
+            PROJECT_INSTRUCTION_FILES.map(async (name) => {
+              const content = await fs
+                .readFile(path.join(folder, name), "utf8")
+                .catch(() => undefined);
+              return content === undefined ? [] : [{ content, path: name }];
+            }),
+          )
+        ).flat();
+        add({
+          fingerprint: fingerprintOf(files),
+          kind: "project",
+          name: id,
+          present: true,
+        });
+      }
+    })(),
     (async () => {
       for (const file of await filesUnder(SETUP_KINDS.memory.folder(), {
         depth: 0,

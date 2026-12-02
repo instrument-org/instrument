@@ -151,7 +151,7 @@ import { FFMPEG_PATH, FFPROBE_PATH } from "./ffmpeg";
 import { gitBinaryPath } from "./git";
 import { RG_DISK_PATH } from "./ripgrep";
 import { filesFolderPath } from "./chat/output-folder";
-import { filedProjectFolder } from "./chat/folder-reach";
+import { type ShellProjects, shellProjects } from "./chat/folder-reach";
 import { foundManagedPython } from "./run-uv";
 import { getUvBinPath, nearestVenv, venvPython } from "./uv";
 import { workDir } from "./work-dir";
@@ -933,6 +933,7 @@ export async function createLocalBashEnv({
   chatId,
   model,
   answerScript,
+  projects: given,
 }: BashEnvOptions & {
   /**
    * Answers what a script's `instrument` asks; the bash worker sets one
@@ -941,8 +942,10 @@ export async function createLocalBashEnv({
   answerScript?: ChannelAnswer;
   /** Replaces each of `MAIN_THREAD_COMMANDS`; set by the bash worker. */
   standIn?: (name: string) => Command;
+  /** The projects as main read them; set by the bash worker, which has no projects store. */
+  projects?: ShellProjects;
 }) {
-  const projectFolder = await filedProjectFolder(chatId);
+  const projects = given ?? (await shellProjects(chatId));
   // Read as they stand when the shell is made, which is once per bash call.
   const rules = await chatRules({
     chatId,
@@ -959,6 +962,7 @@ export async function createLocalBashEnv({
     // shell's own thread, `keepOriginal` hands them to the main one.
     keep: (before: Parameters<KeepOriginal>[0]) =>
       keepOriginal({ ...before, chatId, sessionId }),
+    projectFolders: projects.folders,
   });
 
   const allowedCommands = [
@@ -992,6 +996,7 @@ export async function createLocalBashEnv({
           folders,
           loadedSkillDir,
           model,
+          projects,
           remainingYieldMs,
           role,
           sessionId,
@@ -1115,7 +1120,7 @@ export async function createLocalBashEnv({
       // The home the rules hold, so `~` in the shell is the folder its
       // native commands call home, rather than just-bash's default of `/`.
       HOME: shellPath(rules.home),
-      ...folderVariables(layout, loadedSkillDir, projectFolder),
+      ...folderVariables(layout, loadedSkillDir, projects.filedFolder),
       NO_COLOR: "1",
       PATH: SHELL_PATH,
       // The system's temp folder, which every program it runs gets too.
@@ -1177,7 +1182,7 @@ export async function createLocalBashEnv({
     // call, so what a program it runs changes there is seen: a program writes
     // to the disk directly, where the shell's own commands are recorded as
     // they write (`setup-changes.ts`).
-    const setupBefore = await snapshotSetup();
+    const setupBefore = await snapshotSetup(projects.folders);
     const startedAt = new Date();
     let result: Awaited<ReturnType<typeof exec>>;
     try {
@@ -1190,7 +1195,7 @@ export async function createLocalBashEnv({
       }
       throw error;
     } finally {
-      await recordProgramSetupChanges(setupBefore);
+      await recordProgramSetupChanges(setupBefore, projects.folders);
     }
     // A write Windows' ransomware protection blocked fails as a missing
     // file, whatever wrote it: a call that failed while it blocks is asked
@@ -1226,7 +1231,10 @@ export async function createLocalBashEnv({
  * while the program ran is the program's as far as anyone can tell, so one
  * another chat made in the same moment is told to both chats.
  */
-async function recordProgramSetupChanges(before: SetupSnapshot) {
+async function recordProgramSetupChanges(
+  before: SetupSnapshot,
+  projectFolders: ReadonlyMap<string, string>,
+) {
   const runs = currentCommandRuns()?.rows();
   const ranProgram =
     runs === undefined ||
@@ -1234,7 +1242,10 @@ async function recordProgramSetupChanges(before: SetupSnapshot) {
   if (!ranProgram) {
     return;
   }
-  for (const touch of setupTouchesBetween(before, await snapshotSetup())) {
+  for (const touch of setupTouchesBetween(
+    before,
+    await snapshotSetup(projectFolders),
+  )) {
     recordSetupTouch(touch);
   }
 }

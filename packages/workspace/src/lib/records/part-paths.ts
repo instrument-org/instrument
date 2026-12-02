@@ -137,19 +137,39 @@ function mapPaths(
           ),
         },
       };
-    case "data-project":
-      return part.data.project?.folders === undefined
+    case "data-project": {
+      const { project } = part.data;
+      return project === null ||
+        (project.folder === undefined && project.folders === undefined)
         ? part
         : {
             ...part,
             data: {
               ...part.data,
               project: {
-                ...part.data.project,
-                folders: part.data.project.folders.map(map),
+                ...project,
+                ...(project.folder === undefined
+                  ? {}
+                  : { folder: map(project.folder) }),
+                ...(project.folders === undefined
+                  ? {}
+                  : { folders: project.folders.map(map) }),
               },
             },
           };
+    }
+    case "data-projectMentions":
+      return {
+        ...part,
+        data: {
+          ...part.data,
+          projects: part.data.projects.map((project) =>
+            project.folder === undefined
+              ? project
+              : { ...project, folder: map(project.folder) },
+          ),
+        },
+      };
     case "data-viewContext": {
       const { attached, chosen, file, folder } = part.data;
       return {

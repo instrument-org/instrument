@@ -8,12 +8,20 @@ import { type SessionMessageDataPart } from "../../schemas/session/message-data-
 import { instructionsInContext } from "../../lib/instructions-in-context";
 import { neutralizeTags, systemNote } from "./system-note";
 
+/** Where a project's primary folder is, as a part names it. */
+type ProjectPlace = {
+  folder?: string;
+  instructionsFile?: string;
+  missing?: true;
+  name: string;
+};
+
 /**
  * Tells the agent which project this chat is filed under: its name, its mark,
  * and the line saying what belongs there, then its instructions and
  * folders. Rendered only when it differs from the last note, so a chat
  * filed once is told once, and told again when the user changes the
- * project's instructions or folders.
+ * project's instructions or folders, or its folder leaves this computer.
  */
 export function projectModelNote({
   project,
@@ -25,14 +33,15 @@ export function projectModelNote({
   }
   const mark = project.emoji ? `${project.emoji} ` : "";
   const about = project.about ? ` (${project.about})` : "";
+  const file = instructionsFileName(project);
   const instructions = instructionsInContext({
-    file: `${PROJECTS_FOLDER_NAME}/${project.name}/${PROJECT_FILE_NAME}`,
+    file: instructionsPath(project),
     instructions: project.instructions,
   });
   const standing = [
     ...(instructions
       ? [
-          `What every chat under "${project.name}" is told, from its ${PROJECT_FILE_NAME}:\n<project_instructions>\n${neutralizeTags(instructions, ["project_instructions"])}\n</project_instructions>`,
+          `What every chat under "${project.name}" is told, from its ${file}:\n<project_instructions>\n${neutralizeTags(instructions, ["project_instructions"])}\n</project_instructions>`,
         ]
       : []),
     ...(project.folders?.length
@@ -41,10 +50,48 @@ export function projectModelNote({
         ]
       : []),
   ];
-  const filed = `This chat is filed under the project ${mark}"${project.name}"${about}; read the chat through it. Its folder, \`${PROJECTS_FOLDER_NAME}/${project.name}/\` in the user's ${APP_NAME} folder (\`$${FOLDER_VARIABLES.project}\`), has the project's finished work, and its ${PROJECT_FILE_NAME} is what every chat under it should know.`;
+  const filed = `This chat is filed under the project ${mark}"${project.name}"${about}; read the chat through it. ${filedFolderText(project)}`;
   return systemNote`
     ${[filed, ...standing].join("\n\n")}
   `;
+}
+
+/** What the filed note says of the project's folder. */
+function filedFolderText(project: ProjectPlace): string {
+  if (project.missing) {
+    return project.folder === undefined
+      ? "Its folder is not on this computer."
+      : `Its folder, \`${project.folder}/\`, is not on this computer.`;
+  }
+  if (project.folder === undefined) {
+    // A part from before builds named the folder: it was in `Projects/`.
+    return `Its folder, \`${PROJECTS_FOLDER_NAME}/${project.name}/\` in the user's ${APP_NAME} folder (\`$${FOLDER_VARIABLES.project}\`), has the project's finished work, and its ${PROJECT_FILE_NAME} is what every chat under it should know.`;
+  }
+  return `Its folder is \`${project.folder}/\` (\`$${FOLDER_VARIABLES.project}\`), and its ${instructionsFileName(project)} there is what every chat under it should know.`;
+}
+
+/** The name of the file a project's instructions are in. */
+function instructionsFileName(project: ProjectPlace): string {
+  return project.instructionsFile ?? PROJECT_FILE_NAME;
+}
+
+/** Where the whole of a project's instructions is, for a note that cuts them. */
+function instructionsPath(project: ProjectPlace): string {
+  return project.folder === undefined
+    ? `${PROJECTS_FOLDER_NAME}/${project.name}/${PROJECT_FILE_NAME}`
+    : `${project.folder}/${instructionsFileName(project)}`;
+}
+
+/** How a mention names a project's folder, in its parentheses. */
+function mentionedFolder(project: ProjectPlace): string {
+  if (project.missing) {
+    return project.folder === undefined
+      ? "its folder is not on this computer"
+      : `\`${project.folder}/\`, not on this computer`;
+  }
+  return project.folder === undefined
+    ? `\`${PROJECTS_FOLDER_NAME}/${project.name}/\``
+    : `\`${project.folder}/\``;
 }
 
 /**
@@ -57,14 +104,17 @@ export function projectMentionsModelNote({
 }: SessionMessageDataPart.ProjectMentionsDataPart) {
   const named = projects.map((project) => {
     const mark = project.emoji ? `${project.emoji} ` : "";
-    const folder = `${PROJECTS_FOLDER_NAME}/${project.name}/`;
     const instructions = instructionsInContext({
-      file: `${folder}${PROJECT_FILE_NAME}`,
+      file: instructionsPath(project),
       instructions: project.instructions,
     });
-    return instructions
-      ? `The user named the project ${mark}"${project.name}" (\`${folder}\`) in the message above. Follow its instructions for this message, from its ${PROJECT_FILE_NAME}:\n<project_instructions>\n${neutralizeTags(instructions, ["project_instructions"])}\n</project_instructions>`
-      : `The user named the project ${mark}"${project.name}" (\`${folder}\`) in the message above. It has no instructions; its folder has its finished work.`;
+    const said = `The user named the project ${mark}"${project.name}" (${mentionedFolder(project)}) in the message above.`;
+    if (instructions) {
+      return `${said} Follow its instructions for this message, from its ${instructionsFileName(project)}:\n<project_instructions>\n${neutralizeTags(instructions, ["project_instructions"])}\n</project_instructions>`;
+    }
+    return project.missing
+      ? said
+      : `${said} It has no instructions; its folder has its finished work.`;
   });
   return systemNote`
     ${[...named, "Naming a project does not move this chat into it."].join("\n\n")}

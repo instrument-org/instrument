@@ -10,6 +10,8 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId } from "../../schemas/chat-id";
 import { type ChannelAnswer } from "../capabilities/channel";
+import { setChatProject } from "../chat/chats";
+import { createProject } from "../chat/projects";
 import { beginTurnFileVersions, takeOriginals } from "../chat/turn-originals";
 import { keptReader } from "../chat/version-records";
 import { writingChatRecords } from "../records/chat-records";
@@ -171,6 +173,22 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
       stdout: `hi\n${shellPath(workDir(chatId))}/work\n`,
     });
     expect(result.metadata?.commands).toEqual(["cd", "echo", "cat", "pwd"]);
+  });
+
+  // The worker has no projects store: main reads the projects for it.
+  it("names the folder of the project the chat is filed under", async () => {
+    const made = await chatFor();
+    await fs.mkdir(workDir(made), { recursive: true });
+    const site = await fs.mkdtemp(path.join(root, "site-"));
+    const project = await createProject({ folder: site, name: "Site" });
+    expect(await setChatProject(made, project.id)).toBe(true);
+
+    expect(
+      await remoteBash({
+        chatId: made,
+        sessionId: StoreId.newSessionId(),
+      }).exec('echo "$INSTRUMENT_PROJECT"'),
+    ).toMatchObject({ exitCode: 0, stdout: `${shellPath(site)}\n` });
   });
 
   it("runs a main-thread command the same as on the main thread", async () => {

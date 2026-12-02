@@ -14,6 +14,7 @@ import {
 } from "../capabilities/channel";
 import { type ScriptShell } from "../capabilities/context";
 import { type BashEnvOptions } from "../create-bash-env";
+import { type ShellProjects } from "../chat/folder-reach";
 import { type Asker } from "../chat/asks";
 import { type SetupTouch } from "../setup-changes";
 import { type CommandRun } from "../shell-commands/command-runs";
@@ -150,6 +151,8 @@ export type ToWorker =
       chat: { dir: ChatDir; id: ChatId } | undefined;
       /** Main's PATH as the command starts, which the login shell's read may have changed since the worker started. */
       path: string | undefined;
+      /** The projects as main read them, for the worker has no projects store. */
+      projects: ShellProjects;
       /** Whether main has a background run's sink to stream native output into. */
       stream: boolean;
       type: "exec";

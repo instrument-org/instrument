@@ -928,6 +928,23 @@ export namespace SessionMessageDataPart {
   export type MessageSendDataPart = z.output<typeof MessageSendDataPartSchema>;
 
   /**
+   * Where a project's primary folder is, as a message names it: absent on
+   * a part stored before builds named it, which read it as `Projects/<name>`
+   * in the workspace.
+   */
+  const ProjectFolderFields = {
+    /**
+     * Its primary folder, as the shell spelled it on the computer that sent
+     * the message; absent where that computer has none recorded.
+     */
+    folder: z.string().optional(),
+    /** The file its instructions were read from where that is not `AGENTS.md`. */
+    instructionsFile: z.string().optional(),
+    /** Set where its primary folder was not on the computer that sent the message. */
+    missing: z.literal(true).optional(),
+  };
+
+  /**
    * Projects the user named in their message other than the one the chat is
    * filed under, with their instructions as they stood when it was sent, so
    * the agent works this message by them without the chat moving.
@@ -937,6 +954,7 @@ export namespace SessionMessageDataPart {
       .array(
         z.object({
           emoji: z.string().optional(),
+          ...ProjectFolderFields,
           id: z.string(),
           instructions: z.string().optional(),
           name: z.string(),
@@ -2121,7 +2139,8 @@ export namespace SessionMessageDataPart {
       .object({
         about: z.string().optional(),
         emoji: z.string().optional(),
-        /** The paths of the project's folders in the chat. */
+        ...ProjectFolderFields,
+        /** The paths of the project's other folders in the chat. */
         folders: z.array(z.string()).optional(),
         /** The project's id, which a rename of its folder keeps; absent on a part stored before it was recorded. */
         id: z.string().optional(),

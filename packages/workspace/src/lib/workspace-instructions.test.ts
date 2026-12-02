@@ -80,6 +80,22 @@ describe("workspace AGENTS.md", () => {
     });
   });
 
+  it("reads CLAUDE.md where there is no AGENTS.md, and AGENTS.md alone where there are both", async () => {
+    const claude = path.join(root, "CLAUDE.md");
+    await fs.writeFile(claude, "Use metric units.");
+    expect(await readWorkspaceInstructions()).toEqual({
+      file: shellPath(claude),
+      instructions: "Use metric units.",
+    });
+
+    await fs.writeFile(file, "Use short paragraphs.");
+    expect(await readWorkspaceInstructions()).toEqual({
+      file: shellPath(file),
+      instructions: "Use short paragraphs.",
+    });
+    expect(texts([await send()]).join()).not.toContain("Use metric units.");
+  });
+
   it("snapshots changes and removal in existing chats and renders unchanged instructions once", async () => {
     const before = await send();
     await fs.writeFile(file, "Use short paragraphs.");

@@ -1,32 +1,34 @@
-import fs from "node:fs/promises";
 import path from "node:path";
 
+import { PROJECT_FILE_NAME } from "../constants";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
+import { readInstructionsFile } from "./instructions-file";
 import { instructionsInContext } from "./instructions-in-context";
 import { getWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 
 /**
- * Only the workspace root's AGENTS.md applies to every chat and task. Its
- * bounded contents travel on each new message so edits, removal, forks, and
- * rollover are interpreted from the snapshot rather than live disk reads.
+ * Only the workspace root's instructions apply to every chat and task: its
+ * AGENTS.md, or its CLAUDE.md where it has none. Their bounded contents
+ * travel on each new message so edits, removal, forks, and rollover are
+ * interpreted from the snapshot rather than live disk reads.
  */
 export async function readWorkspaceInstructions(): Promise<
   SessionMessageDataPart.WorkspaceInstructionsDataPart | undefined
 > {
   const config = getWorkspaceConfig();
-  const hostFile = path.join(config.rootDir, "AGENTS.md");
-  const file = shellPath(hostFile);
   try {
+    const found = await readInstructionsFile(config.rootDir);
+    if (found === undefined) {
+      return { file: shellPath(path.join(config.rootDir, PROJECT_FILE_NAME)) };
+    }
+    const file = shellPath(found.file);
     const instructions = instructionsInContext({
       file,
-      instructions: await fs.readFile(hostFile, "utf8"),
+      instructions: found.text,
     });
     return { file, ...(instructions ? { instructions } : {}) };
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return { file };
-    }
     // Failure to read is not evidence that earlier instructions were removed.
     config.captureException(error);
     return undefined;

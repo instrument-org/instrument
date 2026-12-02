@@ -123,9 +123,28 @@ describe("part paths", () => {
     [
       "the folders of the chat's project",
       {
-        data: { project: { folders: [inside("filed")], name: "Plan" } },
+        data: {
+          project: {
+            folder: inside("Projects/Plan"),
+            folders: [inside("filed")],
+            name: "Plan",
+          },
+        },
         metadata,
         type: "data-project",
+      },
+    ],
+    [
+      "the folder of a project the user named",
+      {
+        data: {
+          projects: [
+            { folder: inside("Projects/Plan"), id: "prj_PLAN", name: "Plan" },
+            { id: "prj_TRIPS", missing: true, name: "Trips" },
+          ],
+        },
+        metadata,
+        type: "data-projectMentions",
       },
     ],
     [

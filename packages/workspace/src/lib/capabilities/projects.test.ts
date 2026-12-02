@@ -10,7 +10,9 @@ import { chatFor } from "../../test/helpers/chat-record";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
+import { chatAskStates } from "../chat/asks";
 import { markCardUndone } from "../chat/card-undone";
+import { grantFolder } from "../chat/grants";
 import { projectRecords, projectsStore } from "../chat/project-records";
 import { createProject, listProjects, updateProject } from "../chat/projects";
 import { undoProjectChanges } from "../chat/undo-project-changes";
@@ -162,7 +164,7 @@ describe("instrument projects set", () => {
         "<workspace>",
       ),
     ).toMatchInlineSnapshot(`
-      "Changed Habits: renamed from Old Habit, icon none → bank. Its folder moved to <workspace>/Projects/Habits/; writing to <workspace>/Projects/Old Habit/ would make a new project.
+      "Changed Habits: renamed from Old Habit, icon none → bank. Its folder moved to <workspace>/Projects/Habits/ with it.
       "
     `);
     expect(changes).toEqual([
@@ -219,7 +221,9 @@ describe("instrument projects create", () => {
       'instrument projects create Kitchen --icon cooking-pot --color deep-violet --about "Recipes and meal plans"',
     );
     const kitchen = await project("Kitchen");
-    expect(results[0]?.stdout).toBe(`Created Kitchen, id ${kitchen?.id}.\n`);
+    expect(results[0]?.stdout).toBe(
+      `Created Kitchen, id ${kitchen?.id}. Its folder is ${shellPath(path.join(getWorkspaceConfig().rootDir, "Projects", "Kitchen"))}/.\n`,
+    );
     // A project with no instructions is an empty folder.
     expect(
       fs.readdirSync(
@@ -277,6 +281,172 @@ describe("instrument projects create", () => {
   });
 });
 
+describe("a project on a folder of the user's", () => {
+  let outside: string;
+
+  beforeEach(() => {
+    // A folder of the user's outside the workspace, which nothing but a
+    // grant opens to a change.
+    outside = fs.mkdtempSync(path.join(os.tmpdir(), "projects-outside-"));
+    roots.push(outside);
+    // The workspace is the folder the user picked, so it is the Instrument
+    // folder every chat reaches.
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      outputDir: AbsolutePathSchema.parse(getWorkspaceConfig().rootDir),
+    });
+  });
+
+  /** The permission cards up in the chat, as the card names each. */
+  async function cards() {
+    return (await chatAskStates(own.chatId)).map(({ ask, askers }) => ({
+      reason: askers[0]?.reason,
+      target: ask.kind === "permission" ? ask.target : undefined,
+    }));
+  }
+
+  it("makes one at once on a folder in the Instrument folder, writing nothing into it", async () => {
+    const folder = path.join(getWorkspaceConfig().rootDir, "Clients", "Acme");
+    fs.mkdirSync(folder, { recursive: true });
+
+    const { results } = await turn(
+      `instrument projects create Acme --folder ${shellPath(folder)}`,
+    );
+
+    expect(results[0]?.exitCode).toBe(0);
+    const acme = await project("Acme");
+    expect(acme?.folder).toBe(folder);
+    expect(fs.readdirSync(folder)).toEqual([]);
+    const { created: _created, ...record } =
+      projectRecords(await projectsStore()).get(acme?.id ?? "") ?? {};
+    expect(record).toEqual({ home: "Clients/Acme", name: "Acme" });
+    expect(await cards()).toEqual([]);
+  });
+
+  it("puts up the permission card for a folder the chat does not reach, and makes it once allowed", async () => {
+    const create = `instrument projects create Site --folder ${shellPath(outside)} <<'EOF'
+Run the tests before every commit.
+EOF`;
+    const asked = await turn(create);
+
+    expect(asked.results[0]?.exitCode).not.toBe(0);
+    expect(asked.results[0]?.stderr.replaceAll(shellPath(outside), "<outside>"))
+      .toMatchInlineSnapshot(`
+      ""<outside>" is not a folder this chat reaches, so nothing was changed. The user now sees a card above the reply box asking for "<outside>"; your turn ends here, and once they allow it, run this command again.
+      "
+    `);
+    expect(await project("Site")).toBeUndefined();
+    expect(asked.changes).toEqual([]);
+    expect(await cards()).toEqual([
+      { reason: "To make this folder the project “Site”.", target: outside },
+    ]);
+
+    // The user's Allow on the card grants the folder in the chat.
+    await grantFolder({ chatId: own.chatId, path: outside, source: "card" });
+    const made = await turn(create);
+
+    expect(made.results[0]?.exitCode).toBe(0);
+    const site = await project("Site");
+    expect(site).toMatchObject({
+      folder: outside,
+      instructions: "Run the tests before every commit.",
+    });
+    expect(fs.readdirSync(outside)).toEqual(["AGENTS.md"]);
+    const { created: _created, ...record } =
+      projectRecords(await projectsStore()).get(site?.id ?? "") ?? {};
+    expect(record).toEqual({
+      hints: { folderName: path.basename(outside) },
+      name: "Site",
+    });
+  });
+
+  it("refuses a folder that is not there, raising no card", async () => {
+    const missing = path.join(outside, "nothing-here");
+    const { results } = await turn(
+      `instrument projects create Site --folder ${shellPath(missing)}`,
+    );
+    expect(results[0]?.exitCode).not.toBe(0);
+    expect(results[0]?.stderr).toContain("there is no folder at");
+    expect(await project("Site")).toBeUndefined();
+    expect(await cards()).toEqual([]);
+  });
+
+  it("adds another folder once the user allows it, and takes one out leaving the folder be", async () => {
+    await createProject({ name: "Kitchen" });
+    const add = `instrument projects add-folder Kitchen ${shellPath(outside)}`;
+
+    expect((await turn(add)).results[0]?.exitCode).not.toBe(0);
+    expect(await cards()).toEqual([
+      {
+        reason: "To add this folder to the project “Kitchen”.",
+        target: outside,
+      },
+    ]);
+    expect((await project("Kitchen"))?.folders).toBeUndefined();
+
+    await grantFolder({ chatId: own.chatId, path: outside, source: "card" });
+    expect((await turn(add)).results[0]?.exitCode).toBe(0);
+    expect((await project("Kitchen"))?.folders).toEqual([{ path: outside }]);
+
+    const removed = await turn(
+      `instrument projects remove-folder Kitchen ${shellPath(outside)}`,
+    );
+    expect(removed.results[0]?.exitCode).toBe(0);
+    expect((await project("Kitchen"))?.folders).toBeUndefined();
+    expect(fs.existsSync(outside)).toBe(true);
+  });
+
+  it("will not take a project's own folder out of it", async () => {
+    const kitchen = await createProject({ name: "Kitchen" });
+    const { results } = await turn(
+      `instrument projects remove-folder Kitchen ${shellPath(kitchen.folder ?? "")}`,
+    );
+    expect(results[0]?.exitCode).not.toBe(0);
+    expect(results[0]?.stderr).toContain("own folder");
+  });
+});
+
+describe("instrument projects instructions", () => {
+  it("writes the instructions to the AGENTS.md in the project's folder, recorded as a change", async () => {
+    const kitchen = await createProject({ name: "Kitchen" });
+    const folder = kitchen.folder ?? "";
+    fs.writeFileSync(path.join(folder, "CLAUDE.md"), "Metric units.\n");
+    expect((await project("Kitchen"))?.instructions).toBe("Metric units.");
+
+    const { changes, results } =
+      await turn(`instrument projects instructions Kitchen <<'EOF'
+Vegetarian only.
+EOF`);
+
+    expect(results[0]?.stdout.replaceAll(shellPath(folder), "<kitchen>"))
+      .toMatchInlineSnapshot(`
+      "Wrote Kitchen's instructions to <kitchen>/AGENTS.md. Its CLAUDE.md is left as it was, and is no longer read for it.
+      "
+    `);
+    expect(fs.readFileSync(path.join(folder, "AGENTS.md"), "utf8")).toBe(
+      "Vegetarian only.\n",
+    );
+    expect(fs.readFileSync(path.join(folder, "CLAUDE.md"), "utf8")).toBe(
+      "Metric units.\n",
+    );
+    expect((await project("Kitchen"))?.instructions).toBe("Vegetarian only.");
+    expect(changes).toEqual([
+      { change: "changed", kind: "project", name: "Kitchen" },
+    ]);
+  });
+
+  it("writes nothing for a project whose folder is not on this computer", async () => {
+    const kitchen = await createProject({ name: "Kitchen" });
+    fs.rmSync(kitchen.folder ?? "", { recursive: true });
+    const { results } = await turn(
+      "instrument projects instructions Kitchen Vegetarian only.",
+    );
+    expect(results[0]?.exitCode).not.toBe(0);
+    expect(results[0]?.stderr).toContain("is not on this computer");
+    expect(fs.existsSync(kitchen.folder ?? "")).toBe(false);
+  });
+});
+
 describe("instrument projects retire and unretire", () => {
   it("takes a project out of the list and puts it back", async () => {
     await createProject({ name: "Day Planning" });
@@ -310,9 +480,36 @@ describe("instrument projects list", () => {
     await createProject({ emoji: "📚", name: "Reading" });
     vi.useRealTimers();
     const listed = (await turn("instrument projects list")).results[0]?.stdout;
-    expect(listed?.replaceAll(/prj_\w+/g, "<id>")).toMatchInlineSnapshot(`
-      "  Reading  <id>  emoji 📚
-        X Growth  <id>  icon bird  color pale-blue
+    expect(
+      listed
+        ?.replaceAll(/prj_\w+/g, "<id>")
+        .replaceAll(shellPath(getWorkspaceConfig().rootDir), "<workspace>"),
+    ).toMatchInlineSnapshot(`
+      "  Reading  <id>  emoji 📚  folder <workspace>/Projects/Reading/
+        X Growth  <id>  icon bird  color pale-blue  folder <workspace>/Projects/X Growth/
+      "
+    `);
+  });
+
+  it("says where each project's folder is, and which are not on this computer", async () => {
+    const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "projects-gone-"));
+    roots.push(elsewhere);
+    const site = await createProject({ name: "Site" });
+    await updateProject(site.id, { folders: [{ path: elsewhere }] });
+    const gone = await createProject({ name: "Gone" });
+    fs.rmSync(path.join(getWorkspaceConfig().rootDir, "Projects", "Gone"), {
+      recursive: true,
+    });
+    const listed = (await turn("instrument projects list")).results[0]?.stdout;
+    expect(
+      listed
+        ?.replaceAll(site.id, "<site>")
+        .replaceAll(gone.id, "<gone>")
+        .replaceAll(shellPath(elsewhere), "<elsewhere>")
+        .replaceAll(shellPath(getWorkspaceConfig().rootDir), "<workspace>"),
+    ).toMatchInlineSnapshot(`
+      "  Gone  <gone>  folder <workspace>/Projects/Gone/ (not on this computer)
+        Site  <site>  folder <workspace>/Projects/Site/  also <elsewhere>
       "
     `);
   });

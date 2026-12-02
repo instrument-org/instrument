@@ -34,7 +34,14 @@ const HOME_MAX_TRAVERSAL = 20_000;
  */
 export async function shellFs(
   layout: WorkspaceFsLayout,
-  { keep }: { keep?: KeepOriginal } = {},
+  {
+    keep,
+    projectFolders,
+  }: {
+    keep?: KeepOriginal;
+    /** Each project's own folder on this computer, by its id (`buildBashFs`). */
+    projectFolders?: ReadonlyMap<string, string>;
+  } = {},
 ): Promise<{
   fs: IFileSystem;
   /** The home folder's own walk budget, which the shell resets per command. */
@@ -62,6 +69,7 @@ export async function shellFs(
     listings,
     maxFileReadSize: SANDBOX_MAX_BYTES,
     onRefusal: (refusal) => refusals.add(refusal),
+    ...(projectFolders && { projectFolders }),
   });
   return { fs, homeWalkBudget, listings, refusals };
 }

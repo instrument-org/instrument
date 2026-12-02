@@ -1,14 +1,16 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
 import { type AbsolutePath, AbsolutePathSchema } from "../../schemas/paths";
+import { readInstructionsFile } from "../instructions-file";
+import { pathIsWithin } from "../path-is-within";
 import { validateFolderName } from "../project-folder-name";
 import { type SyncedStore } from "../synced-store/synced-store";
 import { utcStamp } from "../utc-stamp";
 import { getWorkspaceConfig } from "../workspace-config";
-import { readText } from "../workspace-files";
 import {
   parseProjectFile,
   PROJECT_FILE_NAME,
@@ -39,8 +41,9 @@ export { PROJECT_FILE_NAME, PROJECTS_FOLDER_NAME } from "./project-file";
 /**
  * A project: a record in the projects store (`project-records.ts`), named
  * by the person, that chats are filed under, over a primary folder. The
- * `AGENTS.md` in that folder holds the instructions every chat filed under
- * it is read with; a folder without one is a project with none.
+ * `AGENTS.md` in that folder, or its `CLAUDE.md` where it has none, holds the
+ * instructions every chat filed under it is read with; a folder with neither
+ * is a project with none.
  */
 export const ProjectSchema = ProjectFileSchema.extend({ name: z.string() });
 
@@ -52,12 +55,22 @@ export const ProjectFolderSchema = z.object({ path: z.string() });
 export type ProjectFolder = z.output<typeof ProjectFolderSchema>;
 
 /**
- * A project as the app lists it: its record, its instructions, and its
- * other folders on this computer, after the primary one, which are kept in
- * this computer's machine folder (`project-folders-file.ts`).
+ * A project as the app lists it: its record, its instructions, its primary
+ * folder on this computer, and its other folders here after that one, which
+ * are kept in this computer's machine folder (`project-folders-file.ts`).
  */
 export const ListedProjectSchema = ProjectSchema.extend({
+  /**
+   * Where its primary folder is on this computer, there on disk or not;
+   * absent for a project with no folder here.
+   */
+  folder: z.string().optional(),
   folders: z.array(ProjectFolderSchema).optional(),
+  /**
+   * The file its instructions were read from where that is not `AGENTS.md`:
+   * `CLAUDE.md`, in a folder with no `AGENTS.md`.
+   */
+  instructionsFile: z.string().optional(),
 });
 
 export type ListedProject = z.output<typeof ListedProjectSchema>;
@@ -83,9 +96,10 @@ export interface ProjectChange {
 export class ProjectNameError extends Error {}
 
 /**
- * Makes a project and returns it, with its instructions and its other
- * folders on this computer. Its folder is `Projects/<name>` in the
- * workspace, made where it is not there yet and taken as it is where it is.
+ * Makes a project and returns it, with its folder, its instructions and its
+ * other folders on this computer. Its folder is `folder` where one is given, and
+ * otherwise `Projects/<name>` in the workspace, made where it is not there
+ * yet and taken as it is where it is.
  * A name in use returns that project as it is instead, and is refused with a
  * `ProjectNameError` when instructions or folders were given, which would
  * otherwise be dropped without a word; one retired under that name comes
@@ -100,15 +114,22 @@ export async function createProject({
   about?: string;
   color?: string;
   emoji?: string;
+  /**
+   * A folder already on this computer to be its primary folder, by its
+   * absolute path, in place of `Projects/<name>`.
+   */
+  folder?: string;
   folders?: ProjectFolder[];
   icon?: string;
   instructions?: string;
   name: string;
-}): Promise<Project> {
+}): Promise<ListedProject> {
   const made = await alone((store) => createProjectNow(store, project));
   if (
     made.was === "in use" &&
-    (folders.length > 0 || Boolean(project.instructions?.trim()))
+    (folders.length > 0 ||
+      project.folder !== undefined ||
+      Boolean(project.instructions?.trim()))
   ) {
     throw new ProjectNameError(
       `There is already a project called “${made.project.name}”`,
@@ -247,6 +268,31 @@ async function namedProjects(store: SyncedStore): Promise<ListedProject[]> {
 }
 
 /**
+ * Each project's primary folder on this computer, by its id, retired ones
+ * included, there on disk or not: what a watch of the projects' instructions
+ * follows, read without opening any project's files.
+ */
+export async function projectPrimaryFolders(): Promise<Map<string, string>> {
+  const { rootDir } = getWorkspaceConfig();
+  const [store, folders] = await Promise.all([
+    projectsStore(),
+    readProjectFolders(),
+  ]);
+  const primaries = new Map<string, string>();
+  for (const [id, record] of projectRecords(store)) {
+    const { name } = record;
+    const primary =
+      name === undefined
+        ? undefined
+        : primaryFolder({ ...record, name }, folders.get(id) ?? [], rootDir);
+    if (primary !== undefined) {
+      primaries.set(id, primary);
+    }
+  }
+  return primaries;
+}
+
+/**
  * Where a project's primary folder is on this computer: its `home` in the
  * workspace, which every computer finds without asking, or else the first
  * of its folders here. Nothing for a project with neither.
@@ -273,12 +319,16 @@ async function listedProject(
     ...(record.color ? { color: record.color } : {}),
     created: toTheSecond(new Date(record.created)),
     ...(record.emoji ? { emoji: record.emoji } : {}),
+    ...(primary === undefined ? {} : { folder: primary }),
     ...(others.length > 0
       ? { folders: others.map((each) => ({ path: each })) }
       : {}),
     ...(record.icon ? { icon: record.icon } : {}),
     id,
     ...(file?.instructions ? { instructions: file.instructions } : {}),
+    ...(file?.instructions && file.file !== PROJECT_FILE_NAME
+      ? { instructionsFile: file.file }
+      : {}),
     ...(record.legacyId ? { legacyId: record.legacyId } : {}),
     name: record.name,
     ...(file?.others ? { others: file.others } : {}),
@@ -287,20 +337,24 @@ async function listedProject(
 }
 
 /**
- * What a folder's `AGENTS.md` says, front matter of anyone else's included;
- * nothing where it has none or it cannot be read just now.
+ * What a folder's instructions file says (`readInstructionsFile`), front
+ * matter of anyone else's included, and that file's name; nothing where it
+ * has none, the folder is not there, or the file cannot be read just now.
  */
-async function readWords(
-  folder: string,
-): Promise<{ instructions?: string; others?: Record<string, unknown> }> {
-  const file = path.join(folder, PROJECT_FILE_NAME);
+async function readWords(folder: string): Promise<{
+  file?: string;
+  instructions?: string;
+  others?: Record<string, unknown>;
+}> {
   try {
-    const [text, stat] = await Promise.all([
-      readText(file),
-      fs.promises.stat(file),
-    ]);
-    const read = parseProjectFile(text, { at: stat.mtime });
+    const found = await readInstructionsFile(folder);
+    if (found === undefined) {
+      return {};
+    }
+    const stat = await fs.promises.stat(found.file);
+    const read = parseProjectFile(found.text, { at: stat.mtime });
     return {
+      file: path.basename(found.file),
       ...(read.instructions ? { instructions: read.instructions } : {}),
       ...(read.others ? { others: read.others } : {}),
     };
@@ -406,12 +460,12 @@ function checkedProjectName(raw: string): string {
 type MadeProject =
   | {
       folder: string;
-      project: Project;
-      retired: { project: Project; record: ProjectRecord };
+      project: ListedProject;
+      retired: { project: ListedProject; record: ProjectRecord };
       was: "retired";
     }
-  | { madeFolder: boolean; folder: string; project: Project; was: "new" }
-  | { project: Project; was: "in use" };
+  | { madeFolder: boolean; folder: string; project: ListedProject; was: "new" }
+  | { project: ListedProject; was: "in use" };
 
 async function createProjectNow(
   store: SyncedStore,
@@ -419,13 +473,15 @@ async function createProjectNow(
     about,
     color,
     emoji,
+    folder: given,
     icon,
-    instructions: given,
+    instructions: asked,
     name,
   }: {
     about?: string;
     color?: string;
     emoji?: string;
+    folder?: string;
     icon?: string;
     instructions?: string;
     name: string;
@@ -433,7 +489,7 @@ async function createProjectNow(
 ): Promise<MadeProject> {
   const { rootDir } = getWorkspaceConfig();
   const wanted = checkedProjectName(name);
-  const instructions = given?.trim();
+  const instructions = asked?.trim();
   await store.caughtUp();
   const records = projectRecords(store);
   const projects = await namedProjects(store);
@@ -443,7 +499,12 @@ async function createProjectNow(
   if (existing && !existing.retired) {
     return { project: existing, was: "in use" };
   }
-  if (existing) {
+  // One retired under the name comes back, unless it was over another
+  // folder than the one asked for, which makes a project of its own.
+  if (
+    existing &&
+    (given === undefined || existing.folder === path.resolve(given))
+  ) {
     const record = records.get(existing.id);
     if (record?.name === undefined) {
       throw new Error(`${existing.name} has no record`);
@@ -487,22 +548,32 @@ async function createProjectNow(
       was: "retired",
     };
   }
-  const folder = path.join(rootDir, PROJECTS_FOLDER_NAME, wanted);
+  const folder =
+    given === undefined
+      ? path.join(rootDir, PROJECTS_FOLDER_NAME, wanted)
+      : path.resolve(given);
+  if (given !== undefined && !(await isFolder(folder))) {
+    throw new Error(`There is no folder at ${folder}`);
+  }
   const madeFolder =
+    given === undefined &&
     (await fs.promises.mkdir(folder, { recursive: true })) !== undefined;
-  if (instructions && !madeFolder && (await readWords(folder)).instructions) {
+  const before = madeFolder ? {} : await readWords(folder);
+  if (instructions && before.instructions) {
     throw new ProjectNameError(
-      `${PROJECTS_FOLDER_NAME}/${wanted} already has instructions in its ${PROJECT_FILE_NAME}`,
+      `${given === undefined ? `${PROJECTS_FOLDER_NAME}/${wanted}` : folder} already has instructions in its ${before.file ?? PROJECT_FILE_NAME}`,
     );
   }
-  const project: Project = {
+  const home = homeOf(folder, rootDir);
+  const project: ListedProject = {
     ...(about ? { about } : {}),
     ...(color ? { color } : {}),
     created: toTheSecond(new Date()),
     ...markAfter({}, { emoji, icon }),
+    folder,
     // An id with a record belonged to a project of its own, retired or
     // deleted, so a new one of the same name does not take its chats.
-    id: unusedFolderId(wanted, new Set(records.keys())),
+    id: unusedFolderId(path.basename(folder), new Set(records.keys())),
     ...(instructions ? { instructions } : {}),
     name: wanted,
   };
@@ -514,7 +585,7 @@ async function createProjectNow(
         ...(color ? { color } : {}),
         created: utcStamp(project.created),
         ...markAfter({}, { emoji, icon }),
-        home: defaultHome(wanted),
+        ...(home === undefined ? { hints: hintsOf(folder) } : { home }),
         name: wanted,
       },
     },
@@ -523,6 +594,38 @@ async function createProjectNow(
     await writeInstructionsFile(folder, instructions);
   }
   return { folder, madeFolder, project, was: "new" };
+}
+
+/** Whether there is a folder at `folder`, following a link to one. */
+async function isFolder(folder: string): Promise<boolean> {
+  return fs.promises.stat(folder).then(
+    (stats) => stats.isDirectory(),
+    () => false,
+  );
+}
+
+/**
+ * A folder's path from the workspace's top level, as a record's `home`
+ * keeps it, for a folder inside the workspace; nothing for any other.
+ */
+function homeOf(folder: string, rootDir: string): string | undefined {
+  return folder !== rootDir && pathIsWithin(folder, rootDir)
+    ? path.relative(rootDir, folder).split(path.sep).join("/")
+    : undefined;
+}
+
+/**
+ * What another computer is shown of where a folder outside the workspace
+ * was: its name, and its path from the home folder where it is in it.
+ */
+function hintsOf(folder: string): NonNullable<ProjectRecord["hints"]> {
+  const home = os.homedir();
+  return {
+    folderName: path.basename(folder),
+    ...(pathIsWithin(folder, home) && folder !== home
+      ? { shownPath: path.relative(home, folder).split(path.sep).join("/") }
+      : {}),
+  };
 }
 
 /** A record with its mark after a change, as {@link markAfter} has it. */

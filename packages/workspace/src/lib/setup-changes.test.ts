@@ -22,6 +22,7 @@ import {
   createMockChatConfigForDir,
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
+import { createProject, projectPrimaryFolders } from "./chat/projects";
 import { memoryDir, saveMemory } from "./memory/store";
 import {
   beginSetupChangeTracking,
@@ -77,6 +78,7 @@ async function agentFs({ folders }: { folders?: string[] } = {}) {
         ),
       }),
     }),
+    { projectFolders: await projectPrimaryFolders() },
   );
   const at = (...segments: string[]) =>
     shellPath(path.join(skillsDir, ...segments));
@@ -260,20 +262,18 @@ describe("consumeSetupChanges", () => {
 
 describe("the workspace's top level as a folder of the chat's", () => {
   // As it is when the output folder is the workspace itself.
-  it("reads projects and memories the agent's shell wrote there", async () => {
+  it("reads a project's instructions and memories the agent's shell wrote there", async () => {
     try {
+      await createProject({ name: "Travel" });
       const agent = await agentFs({ folders: [rootDir] });
       const at = (...segments: string[]) =>
         shellPath(path.join(rootDir, ...segments));
       beginSetupChangeTracking(turn);
 
       await withTurnContext(turn, async () => {
-        await agent.fs.mkdir(at(PROJECTS_FOLDER_NAME, "Travel"), {
-          recursive: true,
-        });
         await agent.fs.writeFile(
           at(PROJECTS_FOLDER_NAME, "Travel", PROJECT_FILE_NAME),
-          "---\nid: travel\n---\n",
+          "Aisle seats.\n",
         );
         await agent.fs.mkdir(at(MEMORY_FOLDER_NAME), { recursive: true });
         await agent.fs.writeFile(
@@ -284,7 +284,7 @@ describe("the workspace's top level as a folder of the chat's", () => {
 
       await expect(consumeSetupChanges(turn)).resolves.toEqual([
         { change: "added", kind: "memory", name: "mornings" },
-        { change: "added", kind: "project", name: "Travel" },
+        { change: "changed", kind: "project", name: "Travel" },
       ]);
     } finally {
       await fs.rm(path.join(rootDir, PROJECTS_FOLDER_NAME), {
@@ -295,17 +295,12 @@ describe("the workspace's top level as a folder of the chat's", () => {
   });
 
   // A project's folder is where its lasting files go, so a file saved there
-  // changes nothing about the project, with its AGENTS.md or without.
-  it("says nothing of files saved into a project's folder", async () => {
+  // changes nothing about the project, with its AGENTS.md or without; and a
+  // folder made in Projects/ is no project.
+  it("says nothing of files saved into a project's folder, or a folder made in Projects/", async () => {
     try {
-      await fs.mkdir(path.join(rootDir, PROJECTS_FOLDER_NAME, "Trip"), {
-        recursive: true,
-      });
-      await fs.mkdir(path.join(rootDir, PROJECTS_FOLDER_NAME, "Travel"));
-      await fs.writeFile(
-        path.join(rootDir, PROJECTS_FOLDER_NAME, "Travel", PROJECT_FILE_NAME),
-        "Aisle seats.\n",
-      );
+      await createProject({ name: "Trip" });
+      await createProject({ instructions: "Aisle seats.", name: "Tour" });
       const agent = await agentFs({ folders: [rootDir] });
       const at = (...segments: string[]) =>
         shellPath(path.join(rootDir, ...segments));
@@ -316,11 +311,12 @@ describe("the workspace's top level as a folder of the chat's", () => {
           at(PROJECTS_FOLDER_NAME, "Trip", "itinerary.pdf"),
           "pdf",
         );
-        await agent.fs.mkdir(at(PROJECTS_FOLDER_NAME, "Travel", "receipts"));
+        await agent.fs.mkdir(at(PROJECTS_FOLDER_NAME, "Tour", "receipts"));
         await agent.fs.writeFile(
-          at(PROJECTS_FOLDER_NAME, "Travel", "receipts", "hotel.pdf"),
+          at(PROJECTS_FOLDER_NAME, "Tour", "receipts", "hotel.pdf"),
           "pdf",
         );
+        await agent.fs.mkdir(at(PROJECTS_FOLDER_NAME, "Garden"));
       });
 
       await expect(consumeSetupChanges(turn)).resolves.toEqual([]);
@@ -332,37 +328,61 @@ describe("the workspace's top level as a folder of the chat's", () => {
     }
   });
 
-  // The folder is the project, and its AGENTS.md only what it says.
-  it("reads a project made as a bare folder as added, and its instructions taken away as a change", async () => {
+  it("reads a project's instructions taken away, or its folder removed, as a change", async () => {
     try {
-      await fs.mkdir(path.join(rootDir, PROJECTS_FOLDER_NAME, "Travel"), {
-        recursive: true,
-      });
-      await fs.writeFile(
-        path.join(rootDir, PROJECTS_FOLDER_NAME, "Travel", PROJECT_FILE_NAME),
-        "Aisle seats.\n",
-      );
+      await createProject({ instructions: "Early starts.", name: "Hiking" });
+      await createProject({ name: "Climbing" });
       const agent = await agentFs({ folders: [rootDir] });
       const at = (...segments: string[]) =>
         shellPath(path.join(rootDir, ...segments));
       beginSetupChangeTracking(turn);
 
       await withTurnContext(turn, async () => {
-        await agent.fs.mkdir(at(PROJECTS_FOLDER_NAME, "Garden"));
         await agent.fs.rm(
-          at(PROJECTS_FOLDER_NAME, "Travel", PROJECT_FILE_NAME),
+          at(PROJECTS_FOLDER_NAME, "Hiking", PROJECT_FILE_NAME),
         );
+        await agent.fs.rm(at(PROJECTS_FOLDER_NAME, "Climbing"), {
+          recursive: true,
+        });
       });
 
       await expect(consumeSetupChanges(turn)).resolves.toEqual([
-        { change: "added", kind: "project", name: "Garden" },
-        { change: "changed", kind: "project", name: "Travel" },
+        { change: "changed", kind: "project", name: "Climbing" },
+        { change: "changed", kind: "project", name: "Hiking" },
       ]);
     } finally {
       await fs.rm(path.join(rootDir, PROJECTS_FOLDER_NAME), {
         force: true,
         recursive: true,
       });
+    }
+  });
+});
+
+describe("a project's folder outside the workspace", () => {
+  it("reads a CLAUDE.md written there as a change to the project", async () => {
+    const elsewhere = mkdtempSync(path.join(os.tmpdir(), "setup-project-"));
+    try {
+      await createProject({ folder: elsewhere, name: "Site" });
+      const agent = await agentFs({ folders: [elsewhere] });
+      beginSetupChangeTracking(turn);
+
+      await withTurnContext(turn, async () => {
+        await agent.fs.writeFile(
+          shellPath(path.join(elsewhere, "CLAUDE.md")),
+          "Run the tests.\n",
+        );
+        await agent.fs.writeFile(
+          shellPath(path.join(elsewhere, "README.md")),
+          "A site.\n",
+        );
+      });
+
+      await expect(consumeSetupChanges(turn)).resolves.toEqual([
+        { change: "changed", kind: "project", name: "Site" },
+      ]);
+    } finally {
+      await fs.rm(elsewhere, { force: true, recursive: true });
     }
   });
 });

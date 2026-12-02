@@ -1,5 +1,6 @@
 import { type LiveEvent, publisher } from "../rpc/publisher";
-import { projectsDir } from "./chat/projects";
+import { onProjectFoldersSet } from "./chat/project-folders-file";
+import { projectPrimaryFolders } from "./chat/projects";
 import { watchFolder } from "./folder-watch";
 import { memoryDir } from "./memory/store";
 import { SYNCED_DOMAINS, type SyncedDomain } from "./synced-store/domains";
@@ -15,9 +16,7 @@ const FOLDERS: Record<LiveEvent, (say: () => void) => (() => void)[]> = {
   "memory.changed": (say) => [
     watchFolder(memoryDir(), { depth: 0, onChange: say }),
   ],
-  "project.changed": (say) => [
-    watchFolder(projectsDir(), { depth: 1, onChange: say }),
-  ],
+  "project.changed": (say) => [followProjectFolders(say)],
   // Each skill's folder is watched, so a `SKILL.md` saved is heard at once;
   // deeper files are found by the folder's regular read.
   "skill.changed": (say) => [
@@ -41,6 +40,60 @@ function follow(event: LiveEvent): (() => void)[] {
       : [],
   );
   return [...FOLDERS[event](say), ...stores];
+}
+
+/**
+ * Watches each project's own folder on this computer, there or waited for,
+ * so its instructions saved, or the folder gone or back, is heard at once.
+ * Which folders are watched is read again whenever the projects store
+ * changes or this process sets a project's folders, which the store does
+ * not say. Returns the stop.
+ */
+function followProjectFolders(say: () => void): () => void {
+  const watching = new Map<string, () => void>();
+  let isStopped = false;
+  let reading = Promise.resolve();
+  const refresh = () => {
+    reading = reading.then(async () => {
+      const folders = new Set(
+        (
+          await projectPrimaryFolders().catch(() => new Map<string, string>())
+        ).values(),
+      );
+      if (isStopped) {
+        return;
+      }
+      for (const [folder, stop] of watching) {
+        if (!folders.has(folder)) {
+          stop();
+          watching.delete(folder);
+        }
+      }
+      for (const folder of folders) {
+        if (!watching.has(folder)) {
+          watching.set(
+            folder,
+            watchFolder(folder, { depth: 0, onChange: say }),
+          );
+        }
+      }
+    });
+  };
+  refresh();
+  const stops = [
+    untilStopped(subscribeStore("projects", refresh)),
+    onProjectFoldersSet(() => {
+      refresh();
+      say();
+    }),
+  ];
+  return () => {
+    isStopped = true;
+    for (const stop of [...stops, ...watching.values()]) {
+      stop();
+    }
+    watching.clear();
+  };
 }
 
 async function subscribeStore(

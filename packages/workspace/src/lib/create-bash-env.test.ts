@@ -153,7 +153,7 @@ describe("instrument", () => {
         chats      Organizing the user's chats: which need them, and rename, archive, file, mark read or stop them.
         memory     What you keep about the user for every chat.
         message    Mark a message card sent once you sent it for the user.
-        projects   The user's projects: list, create, rename, mark and delete them.
+        projects   The user's projects: list, create, rename, mark, give folders and instructions to, and delete them.
         settings   Instrument's own settings: read them, and change them.
         task       Start, message, stop and read your tasks.
         window     What the user sees: list, show, read and close the tabs and tab groups in their windows, or ask for one of theirs.
@@ -223,7 +223,7 @@ describe("instrument", () => {
         app        Connect services and call their tools.
         bookmarks  The user's bookmarks: list, add, move, rename and remove them.
         memory     What you keep about the user for every chat.
-        projects   The user's projects: list, create, rename, mark and delete them.
+        projects   The user's projects: list, create, rename, mark, give folders and instructions to, and delete them.
         settings   Instrument's own settings: read them, and change them.
         window     What the user sees: list, show, read and close the tabs and tab groups in their windows, or ask for one of theirs.
 

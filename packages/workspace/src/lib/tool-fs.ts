@@ -3,6 +3,7 @@ import { type Err, ok, type Result } from "neverthrow";
 import path from "node:path";
 
 import { type ChatId } from "../schemas/chat-id";
+import { projectPrimaryFolders } from "./chat/projects";
 import { keepOriginal } from "./chat/turn-originals";
 import { type KeepOriginal } from "./original-keeping-fs";
 import { type StoreId } from "../schemas/store-id";
@@ -88,15 +89,24 @@ export async function sessionToolFs(options: {
     ...(sessionId && {
       keep: (before) => keepOriginal({ ...before, chatId, sessionId }),
     }),
+    projectFolders: await projectPrimaryFolders(),
   });
 }
 
 export async function toolFs(
   layout: WorkspaceFsLayout,
-  { keep }: { keep?: KeepOriginal } = {},
+  {
+    keep,
+    projectFolders,
+  }: {
+    keep?: KeepOriginal;
+    /** Each project's own folder on this computer, by its id (`buildBashFs`). */
+    projectFolders?: ReadonlyMap<string, string>;
+  } = {},
 ): Promise<ToolFs> {
   const { fs, listings, refusals } = await shellFs(layout, {
     ...(keep && { keep }),
+    ...(projectFolders && { projectFolders }),
   });
   const cwd = layout.chat.shellRoot;
   const home = shellPath(layout.rules.home);

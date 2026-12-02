@@ -1,4 +1,3 @@
-import path from "node:path";
 import { sleep } from "radashi";
 import { z } from "zod";
 
@@ -24,8 +23,16 @@ import {
 } from "../chat/chats";
 import { ChatStateSchema, chatStateOf, day } from "../chat/chat-state";
 import { type ArchivedChat, archiveChatAndTabs } from "../chat/organize";
-import { folderReach, reachedProjectFolders } from "../chat/folder-reach";
-import { listProjects, type Project, projectsDir } from "../chat/projects";
+import {
+  filedProjectFolder,
+  folderReach,
+  reachedProjectFolders,
+} from "../chat/folder-reach";
+import {
+  type ListedProject,
+  listProjects,
+  type Project,
+} from "../chat/projects";
 import {
   chatLatestWords,
   chatStandingWords,
@@ -98,7 +105,10 @@ function namedProjects(projects: readonly Project[]): string {
 }
 
 /** The project a word names, by its name whatever its case, or by its id. */
-function projectNamed(projects: readonly Project[], word: string) {
+function projectNamed<T extends Project>(
+  projects: readonly T[],
+  word: string,
+): T | undefined {
   const lowered = word.toLowerCase();
   return projects.find(
     (project) => project.id === word || project.name.toLowerCase() === lowered,
@@ -111,20 +121,28 @@ const INSTRUCTIONS_LINES_SHOWN = 5;
 /**
  * What the chat running the command is told when it files itself under a
  * project, since the project's note reaches it only with the next message:
- * the project's folder, how its instructions begin, and the folders granted
- * under it.
+ * the project's folder, or that it is not on this computer, how its
+ * instructions begin, and the folders granted under it.
  */
-function filedHere(project: Project, granted: string[]): string {
-  const folder = shellPath(path.join(projectsDir(), project.name));
-  const lines = project.instructions?.trim().split("\n") ?? [];
-  const instructions =
-    lines.length === 0 || lines[0] === ""
-      ? `It has no ${PROJECT_FILE_NAME}.`
-      : `Its ${PROJECT_FILE_NAME}, which every chat under it follows, begins:\n${lines.slice(0, INSTRUCTIONS_LINES_SHOWN).join("\n")}${lines.length > INSTRUCTIONS_LINES_SHOWN ? `\n[The rest is in ${folder}/${PROJECT_FILE_NAME}.]` : ""}`;
+function filedHere(
+  project: ListedProject,
+  granted: string[],
+  primary: string | undefined,
+): string {
   const folders =
     granted.length > 0
       ? `\nFolders granted under it, open to you from your next command: ${granted.join(", ")}.`
       : "";
+  if (primary === undefined) {
+    return `This chat's project folder is not on this computer, so $${FOLDER_VARIABLES.project} is not set.${folders}`;
+  }
+  const folder = shellPath(primary);
+  const file = project.instructionsFile ?? PROJECT_FILE_NAME;
+  const lines = project.instructions?.trim().split("\n") ?? [];
+  const instructions =
+    lines.length === 0 || lines[0] === ""
+      ? `It has no ${PROJECT_FILE_NAME}.`
+      : `Its ${file}, which every chat under it follows, begins:\n${lines.slice(0, INSTRUCTIONS_LINES_SHOWN).join("\n")}${lines.length > INSTRUCTIONS_LINES_SHOWN ? `\n[The rest is in ${folder}/${file}.]` : ""}`;
   return `This chat's project folder is ${folder}/, $${FOLDER_VARIABLES.project} from your next command. ${instructions}${folders}`;
 }
 
@@ -537,6 +555,7 @@ export const chatsProject = defineCapability({
               (await listProjects()).find((entry) => entry.id === found.id)
                 ?.folders ?? [],
             ),
+            await filedProjectFolder(chat.id),
           )}`
         : filed;
     });

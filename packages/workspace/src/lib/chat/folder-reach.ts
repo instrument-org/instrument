@@ -1,5 +1,4 @@
 import os from "node:os";
-import path from "node:path";
 
 import { type ChatGrant } from "../permissions/rules";
 import { MountedFolder } from "../../schemas/mounted-folder";
@@ -12,14 +11,20 @@ import { chatGrants } from "./grants";
 import { type PlaceId, placePaths } from "../permissions/places";
 import { readPermissionSettings } from "../permissions/rules";
 import { outputFolderPath } from "./output-folder";
-import { listProjects, type ProjectFolder, projectsDir } from "./projects";
+import {
+  type ListedProject,
+  listProjects,
+  type ProjectFolder,
+  projectPrimaryFolders,
+} from "./projects";
 import { shellPath } from "../shell-path";
 import { type ChatId } from "../../schemas/chat-id";
 
 /**
  * The folders a chat reaches: the home
  * folder and the workspace folder always, the folders granted in the chat,
- * the folders of the project it is filed under while it is, and the folders
+ * the folders of the project it is filed under while it is (its primary
+ * folder first, wherever it is), and the folders
  * Settings › Permissions allows everywhere. Only the
  * grants are written to the chat. Worked out on every read, so a project's
  * folder comes and goes with the project and a folder granted in one chat
@@ -57,7 +62,7 @@ export async function folderReach(
         path: grant.path,
       });
     }
-    for (const folderPath of await projectFolderPaths(chatId)) {
+    for (const folderPath of (await projectFolderPaths(chatId)).paths) {
       add(standingFolder(folderPath));
     }
     // Folders allowed in Settings › Permissions, for every chat, after the
@@ -115,49 +120,85 @@ function standingFolder(folderPath: string): MountedFolder.Type {
   };
 }
 
+/** The project the chat is filed under, as listed, or nothing for one filed under none. */
+export async function filedProject(
+  chatId: ChatId,
+): Promise<ListedProject | undefined> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return undefined;
+  }
+  const session = await ChatReads.session({ chatId, sessionId });
+  const filed = session.isOk() ? session.value.project : undefined;
+  if (filed === undefined) {
+    return undefined;
+  }
+  return (await listProjects()).find((entry) => entry.id === filed);
+}
+
 /**
- * The folder of the project the chat is filed under, under `Projects/`, or
- * nothing for a chat filed under none.
+ * The primary folder of the project the chat is filed under, which the
+ * shell calls `$INSTRUMENT_PROJECT`; nothing for a chat filed under none, or
+ * one whose project's folder is not on this computer.
  */
 export async function filedProjectFolder(
   chatId: ChatId,
 ): Promise<string | undefined> {
-  const sessionId = sessionOfChat(chatId);
-  if (!sessionId) {
-    return undefined;
-  }
-  const session = await ChatReads.session({ chatId, sessionId });
-  const filed = session.isOk() ? session.value.project : undefined;
-  if (filed === undefined) {
-    return undefined;
-  }
-  const project = (await listProjects()).find((entry) => entry.id === filed);
-  return project ? path.join(projectsDir(), project.name) : undefined;
+  return (await projectFolderPaths(chatId)).primary;
 }
 
 /**
- * The folders of the project the chat is filed under, leaving out any no
- * longer on disk so the agent is not pointed at nothing.
+ * The projects a chat's shell knows, read where the projects store is, on
+ * main, and handed to the bash worker with each command.
  */
-async function projectFolderPaths(chatId: ChatId): Promise<string[]> {
-  const sessionId = sessionOfChat(chatId);
-  if (!sessionId) {
-    return [];
+export interface ShellProjects {
+  /** The primary folder of the project the chat is filed under (`filedProjectFolder`). */
+  filedFolder: string | undefined;
+  /** Each project's primary folder on this computer, by its id (`projectPrimaryFolders`). */
+  folders: ReadonlyMap<string, string>;
+}
+
+export async function shellProjects(chatId: ChatId): Promise<ShellProjects> {
+  const [filedFolder, folders] = await Promise.all([
+    filedProjectFolder(chatId),
+    projectPrimaryFolders(),
+  ]);
+  return { filedFolder, folders };
+}
+
+/**
+ * The folders of the project the chat is filed under on this computer, from
+ * its folder list (`project-folders-file.ts`): its primary folder, which the
+ * chat reaches for being the project's own wherever it is, then its other
+ * folders. A folder not on disk is left out, so the agent is not pointed at
+ * nothing and a folder deleted mid-run drops out of the next call's reach.
+ */
+export async function projectFolderPaths(
+  chatId: ChatId,
+): Promise<{ paths: string[]; primary: string | undefined }> {
+  const project = await filedProject(chatId);
+  if (project === undefined) {
+    return { paths: [], primary: undefined };
   }
-  const session = await ChatReads.session({ chatId, sessionId });
-  const filed = session.isOk() ? session.value.project : undefined;
-  if (filed === undefined) {
-    return [];
-  }
-  const project = (await listProjects()).find((entry) => entry.id === filed);
   const paths: string[] = [];
-  for (const folder of project?.folders ?? []) {
-    const onDisk = AbsolutePathSchema.safeParse(folder.path);
-    if (onDisk.success && (await pathExists(onDisk.data))) {
+  for (const folder of [
+    ...(project.folder === undefined ? [] : [project.folder]),
+    ...(project.folders ?? []).map((each) => each.path),
+  ]) {
+    const onDisk = AbsolutePathSchema.safeParse(folder);
+    if (
+      onDisk.success &&
+      !paths.includes(onDisk.data) &&
+      (await pathExists(onDisk.data))
+    ) {
       paths.push(onDisk.data);
     }
   }
-  return paths;
+  const primary =
+    project.folder !== undefined && paths[0] === project.folder
+      ? project.folder
+      : undefined;
+  return { paths, primary };
 }
 
 /**

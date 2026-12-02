@@ -8,6 +8,7 @@ import { WorkspaceDirSchema } from "../schemas/paths";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import * as folderWatch from "./folder-watch";
 import { setWorkspaceInFront } from "./in-front";
+import { createProject } from "./chat/projects";
 import { changesTo } from "./live-changes";
 import { memoryDir } from "./memory/store";
 import { DEVICE_B } from "./records/test-records";
@@ -111,8 +112,8 @@ it("watches once however many listen, until the last stops", () => {
   const watch = vi.spyOn(folderWatch, "watchFolder").mockReturnValue(stop);
   const first = new AbortController();
   const second = new AbortController();
-  changesTo("project.changed", first.signal);
-  changesTo("project.changed", second.signal);
+  changesTo("skill.changed", first.signal);
+  changesTo("skill.changed", second.signal);
   expect(watch).toHaveBeenCalledTimes(1);
   first.abort();
   expect(stop).not.toHaveBeenCalled();
@@ -130,4 +131,21 @@ it("waits for a missing memory folder without making it, then says so", async ()
     interval: 100,
     timeout: 10_000,
   });
+}, 15_000);
+
+it("hears an instructions file saved in a project's folder outside the workspace", async () => {
+  const site = await fs.mkdtemp(path.join(os.tmpdir(), "live-changes-site-"));
+  try {
+    await createProject({ folder: site, name: "Site" });
+    const watch = vi.spyOn(folderWatch, "watchFolder");
+    const heard = heardOf("project.changed");
+    await vi.waitFor(() =>
+      expect(watch).toHaveBeenCalledWith(site, expect.anything()),
+    );
+    await untilHeard(heard, () =>
+      fs.writeFile(path.join(site, "CLAUDE.md"), `${crypto.randomUUID()}\n`),
+    );
+  } finally {
+    await fs.rm(site, { force: true, recursive: true });
+  }
 }, 15_000);

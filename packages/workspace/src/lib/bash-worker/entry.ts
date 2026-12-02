@@ -221,6 +221,7 @@ async function runExec({
   id,
   chat,
   path: searchPath,
+  projects,
   stream,
 }: Extract<ToWorker, { type: "exec" }>) {
   const controller = new AbortController();
@@ -246,6 +247,7 @@ async function runExec({
   try {
     const bash = await createLocalBashEnv({
       ...bashEnv,
+      projects,
       answerScript: (request, signal, from) =>
         answerOnMain({ from, id, request, signal }),
       standIn: (name) => standIn(id, name),

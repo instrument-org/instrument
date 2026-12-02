@@ -147,8 +147,12 @@ describe("adoptProjectFolders", () => {
     expect(markers()).toEqual({});
     expect(projectFoldersAdopted(machine)).toBe(true);
     expect(await listProjects()).toEqual([
-      { ...kitchen, instructions: "Metric only." },
-      garden,
+      {
+        ...kitchen,
+        folder: path.join(projectsDir(), "Kitchen"),
+        instructions: "Metric only.",
+      },
+      { ...garden, folder: path.join(projectsDir(), "Garden") },
     ]);
   });
 

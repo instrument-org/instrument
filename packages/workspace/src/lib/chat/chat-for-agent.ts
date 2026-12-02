@@ -5,25 +5,26 @@ import { APP_NAME } from "@instrument-org/shared";
 import {
   MEMORY_FOLDER_NAME,
   PROJECT_FILE_NAME,
-  PROJECTS_FOLDER_NAME,
   SKILLS_FOLDER_NAME,
 } from "../../constants";
 import { type ChatId } from "../../schemas/chat-id";
 import { chatTitle } from "../chat-info";
-import { ChatReads } from "../chat-reads";
 import { pathIsWithin } from "../path-is-within";
-import { chatDir, sessionOfChat } from "../record-folders";
+import { chatDir } from "../record-folders";
 import { workDir } from "../work-dir";
 import { getWorkspaceConfig } from "../workspace-config";
+import { filedProject, filedProjectFolder } from "./folder-reach";
 import { outputFolderPath } from "./output-folder";
-import { listProjects } from "./projects";
 
 /** Where one chat's things are on this computer, for telling another agent or a developer about it. */
 export interface ChatPlaces {
   id: ChatId;
   /** The person's Instrument folder, when the workspace is one they picked. */
   instrumentFolder?: string;
-  /** The project the chat is filed under, and its folder when the person opens it. */
+  /**
+   * The project the chat is filed under, and its folder where that is on
+   * this computer.
+   */
   project?: { folder?: string; name: string };
   recordsFolder: string;
   title: string;
@@ -39,37 +40,19 @@ export async function chatPlaces(id: ChatId): Promise<ChatPlaces> {
   const instrumentFolder = pathIsWithin(rootDir, outputFolderPath())
     ? rootDir
     : undefined;
-  const name = await projectName(id);
+  const project = await filedProject(id);
+  const folder = project ? await filedProjectFolder(id) : undefined;
   return {
     id,
     instrumentFolder,
     project:
-      name === undefined
+      project === undefined
         ? undefined
-        : {
-            folder:
-              instrumentFolder &&
-              path.join(instrumentFolder, PROJECTS_FOLDER_NAME, name),
-            name,
-          },
+        : { ...(folder === undefined ? {} : { folder }), name: project.name },
     recordsFolder: records,
     title: (await chatTitle(id)) ?? "Untitled",
     workFolder: workDir(id),
   };
-}
-
-/** The name of the project a chat is filed under, if it is. */
-async function projectName(id: ChatId): Promise<string | undefined> {
-  const sessionId = sessionOfChat(id);
-  if (!sessionId) {
-    return undefined;
-  }
-  const session = await ChatReads.session({ chatId: id, sessionId });
-  const filed = session.isOk() ? session.value.project : undefined;
-  if (filed === undefined) {
-    return undefined;
-  }
-  return (await listProjects()).find((entry) => entry.id === filed)?.name;
 }
 
 const folder = (place: string) => `${place}${path.sep}`;

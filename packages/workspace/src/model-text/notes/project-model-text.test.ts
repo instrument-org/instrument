@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { projectModelNote } from "./project-model-text";
+import {
+  projectMentionsModelNote,
+  projectModelNote,
+} from "./project-model-text";
 
 describe("projectModelNote", () => {
   it("names the project, then gives its instructions and folders", () => {
@@ -31,6 +34,46 @@ describe("projectModelNote", () => {
     `);
   });
 
+  it("names a folder of the user's anywhere, and the CLAUDE.md its instructions are from", () => {
+    expect(
+      projectModelNote({
+        project: {
+          folder: "/Users/sam/code/site",
+          instructions: "Run the tests first.",
+          instructionsFile: "CLAUDE.md",
+          name: "Site",
+        },
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      This chat is filed under the project "Site"; read the chat through it. Its folder is \`/Users/sam/code/site/\` (\`$INSTRUMENT_PROJECT\`), and its CLAUDE.md there is what every chat under it should know.
+
+      What every chat under "Site" is told, from its CLAUDE.md:
+      <project_instructions>
+      Run the tests first.
+      </project_instructions>
+      </instrument-system-note>"
+    `);
+  });
+
+  it("says the project's folder is not on this computer", () => {
+    expect(
+      projectModelNote({
+        project: {
+          folder: "/Users/sam/code/site",
+          missing: true,
+          name: "Site",
+        },
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      This chat is filed under the project "Site"; read the chat through it. Its folder, \`/Users/sam/code/site/\`, is not on this computer.
+      </instrument-system-note>"
+    `);
+  });
+
   it("says the chat has no project once it is taken off", () => {
     expect(projectModelNote({ project: null })).toMatchInlineSnapshot(`
       "
@@ -51,5 +94,27 @@ describe("projectModelNote", () => {
     expect(note).toContain(
       "[Cut off here: the rest is in Projects/Long/AGENTS.md.]",
     );
+  });
+});
+
+describe("projectMentionsModelNote", () => {
+  it("names each project's folder, or that it is not on this computer", () => {
+    expect(
+      projectMentionsModelNote({
+        projects: [
+          { folder: "/Users/sam/code/site", id: "prj_SITE", name: "Site" },
+          { id: "prj_TRIPS", missing: true, name: "Trips" },
+        ],
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      The user named the project "Site" (\`/Users/sam/code/site/\`) in the message above. It has no instructions; its folder has its finished work.
+
+      The user named the project "Trips" (its folder is not on this computer) in the message above.
+
+      Naming a project does not move this chat into it.
+      </instrument-system-note>"
+    `);
   });
 });

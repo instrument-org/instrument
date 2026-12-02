@@ -79,11 +79,12 @@ export const TASK_STATE_FILE_NAME = "state.json";
 export const DRAFT_FILE_NAME = "DRAFT.md";
 
 /**
- * Where the person's projects are, at the workspace's top level: every folder
- * in it is a project named for it. One of the five folders a person opens.
- * Here rather than beside the file's own reader (`lib/chat/project-file.ts`,
- * which re-exports it) because the note naming the file to the model is drawn
- * in the app too, and depends on nothing else.
+ * Where a new project's folder is suggested, at the workspace's top level,
+ * named for the project. A folder made here is no project on its own: a
+ * project is its record (`lib/chat/project-records.ts`). Here rather than
+ * beside the file's own reader (`lib/chat/project-file.ts`, which re-exports
+ * it) because the note naming the file to the model is drawn in the app too,
+ * and depends on nothing else.
  */
 export const PROJECTS_FOLDER_NAME = "Projects";
 /**
@@ -94,6 +95,13 @@ export const PROJECTS_FOLDER_NAME = "Projects";
  * project with no instructions yet.
  */
 export const PROJECT_FILE_NAME = "AGENTS.md";
+
+/**
+ * The instructions file Claude Code reads, read in place of
+ * {@link PROJECT_FILE_NAME} in a folder that has no `AGENTS.md`, and never
+ * written by the app.
+ */
+export const CLAUDE_FILE_NAME = "CLAUDE.md";
 
 /**
  * The hidden file in a project's folder that names the project's id, one

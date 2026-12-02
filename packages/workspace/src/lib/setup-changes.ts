@@ -3,9 +3,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import {
+  CLAUDE_FILE_NAME,
   MEMORY_FOLDER_NAME,
   PROJECT_FILE_NAME,
-  PROJECTS_FOLDER_NAME,
 } from "../constants";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import {
@@ -22,20 +22,29 @@ import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
 /**
  * The parts of a person's setup a turn can change that outlast the chat: a
  * skill (a folder in `Skills/`), an app (a record in the apps store, which
- * only `instrument app` writes), a project (a folder in `Projects/`), a
- * memory (a file in `Memory/`). Each is named the way its folder or file is,
- * and an app by its name.
+ * only `instrument app` writes), a project (a record in the projects store,
+ * over a folder whose instructions file is what it says), a memory (a file
+ * in `Memory/`). A skill and a memory are named the way their folder or
+ * file is, an app by its name, and a project by its id.
  */
 export type SetupKind = "app" | "memory" | "skill" | "project";
 
-/** The kinds that are a folder or a file of the person's. */
-export type FolderSetupKind = Exclude<SetupKind, "app">;
+/** The kinds that are items in one folder of the person's. */
+export type FolderSetupKind = Exclude<SetupKind, "app" | "project">;
+
+/**
+ * The files in a project's own folder that are a change to the project when
+ * written: its instructions, read from the first of them there.
+ */
+export const PROJECT_INSTRUCTION_FILES = [
+  PROJECT_FILE_NAME,
+  CLAUDE_FILE_NAME,
+] as const;
 
 /**
  * Where each kind in a folder lives, how a name in its folder is an item, the
  * file that says what it is, and what makes the item there: a skill folder
- * without its `SKILL.md` is not a skill, while every folder in `Projects/` is
- * a project, its `AGENTS.md` only what it says.
+ * without its `SKILL.md` is not a skill.
  */
 export const SETUP_KINDS: Record<
   FolderSetupKind,
@@ -62,12 +71,6 @@ export const SETUP_KINDS: Record<
     itemOf: (entry) => entry,
     marker: (name) => `${name}/SKILL.md`,
     presence: (name) => `${name}/SKILL.md`,
-  },
-  project: {
-    folder: () => path.join(getWorkspaceConfig().rootDir, PROJECTS_FOLDER_NAME),
-    itemOf: (entry) => entry,
-    marker: (name) => `${name}/${PROJECT_FILE_NAME}`,
-    presence: (name) => name,
   },
 };
 
@@ -102,12 +105,10 @@ interface MemoryTexts {
 interface TurnTracker {
   /** What `instrument memory` saved or forgot, by the memory's name. */
   memoryTexts: Map<string, MemoryTexts>;
-  /** What `instrument projects` set, by the project's name now and then by field. */
+  /** What `instrument projects` set, by the project's id and then by field. */
   fields: Map<string, Map<ProjectFieldChange["field"], ProjectFieldChange>>;
-  /** How each project a command changed or made looked before the turn and now, by its name now. */
+  /** How each project a command changed or made looked before the turn and now, by its id. */
   looks: Map<string, ProjectLooks>;
-  /** Projects a command renamed, by their old names, which are not projects gone. */
-  renamedFrom: Set<string>;
   /** By `kind:name`; the first touch says whether the item was there before. */
   touched: Map<string, SetupTouch>;
   turnId: TurnId;
@@ -135,7 +136,6 @@ export function beginSetupChangeTracking(turn: TurnKey): void {
     fields: new Map(),
     memoryTexts: new Map(),
     looks: new Map(),
-    renamedFrom: new Set(),
     touched: new Map(),
     turnId: beginTurn(turn),
   });
@@ -166,7 +166,7 @@ export function recordSetupTouch(touch: SetupTouch): void {
  * it changed and how it looked on either side. A second change to a field
  * keeps the value from before the first, and a second change to a project
  * its look from before the first, so the note says what the turn did as a
- * whole. A rename moves what was recorded under the old name to the new one.
+ * whole.
  */
 export function recordProjectChange(
   project: ProjectLooks,
@@ -176,22 +176,11 @@ export function recordProjectChange(
   if (!tracker) {
     return;
   }
-  const name = {
-    after: project.after.name,
-    before: project.before?.name ?? project.after.name,
-  };
   const fields =
-    tracker.fields.get(name.before) ??
+    tracker.fields.get(project.id) ??
     new Map<ProjectFieldChange["field"], ProjectFieldChange>();
-  tracker.fields.delete(name.before);
-  const looks = tracker.looks.get(name.before);
-  tracker.looks.delete(name.before);
+  const looks = tracker.looks.get(project.id);
   const before = looks ? looks.before : project.before;
-  const touched = tracker.touched.get(`project:${name.before}`);
-  if (name.before !== name.after) {
-    tracker.touched.delete(`project:${name.before}`);
-    tracker.renamedFrom.add(name.before);
-  }
   for (const change of changes) {
     const first = fields.get(change.field);
     fields.set(
@@ -203,18 +192,18 @@ export function recordProjectChange(
           ({ ...change, before: first.before } as ProjectFieldChange),
     );
   }
-  tracker.fields.set(name.after, fields);
-  tracker.looks.set(name.after, {
+  tracker.fields.set(project.id, fields);
+  tracker.looks.set(project.id, {
     after: project.after,
     ...(before ? { before } : {}),
     id: project.id,
   });
-  const key = `project:${name.after}`;
+  const key = `project:${project.id}`;
   if (!tracker.touched.has(key)) {
     tracker.touched.set(key, {
-      existedBefore: touched?.existedBefore ?? project.before !== undefined,
+      existedBefore: project.before !== undefined,
       kind: "project",
-      name: name.after,
+      name: project.id,
     });
   }
 }
@@ -259,55 +248,64 @@ export async function consumeSetupChanges(
   if (!tracker) {
     return [];
   }
+  const touches = [...tracker.touched.values()];
+  // A project is named by its id until here, where it takes the name the
+  // turn left it with.
+  const projectNames = touches.some((touch) => touch.kind === "project")
+    ? await currentProjectNames()
+    : new Map<string, string>();
   const changes = await Promise.all(
-    [...tracker.touched.values()]
-      // A folder a rename moved is seen gone by whatever watched the write.
-      .filter(
-        (touch) =>
-          touch.kind !== "project" || !tracker.renamedFrom.has(touch.name),
-      )
-      .map(async (touch) => {
-        const exists = await setupItemExists(touch.kind, touch.name);
-        const change: SetupChange["change"] | undefined = touch.existedBefore
-          ? exists
-            ? "changed"
-            : "removed"
-          : exists
-            ? "added"
-            : undefined;
-        if (!change) {
-          return [];
-        }
-        const fields =
-          change === "changed" && touch.kind === "project"
-            ? [...(tracker.fields.get(touch.name)?.values() ?? [])].filter(
-                (field) => field.before !== field.after,
-              )
-            : [];
-        const looks =
-          touch.kind === "project" && change !== "removed"
-            ? tracker.looks.get(touch.name)
-            : undefined;
-        // A project the turn made had no look before it.
-        const project =
-          looks && change === "added"
-            ? { after: looks.after, id: looks.id }
-            : looks;
-        const memory =
-          touch.kind === "memory"
-            ? tracker.memoryTexts.get(touch.name)
-            : undefined;
-        return [
-          {
-            change,
-            ...(fields.length > 0 ? { fields } : {}),
-            kind: touch.kind,
-            ...(memory ? { memory } : {}),
-            name: touch.name,
-            ...(project ? { project } : {}),
-          },
-        ];
-      }),
+    touches.map(async (touch) => {
+      const exists =
+        touch.kind === "project"
+          ? projectNames.has(touch.name)
+          : await setupItemExists(touch.kind, touch.name);
+      const change: SetupChange["change"] | undefined = touch.existedBefore
+        ? exists
+          ? "changed"
+          : "removed"
+        : exists
+          ? "added"
+          : undefined;
+      if (!change) {
+        return [];
+      }
+      const fields =
+        change === "changed" && touch.kind === "project"
+          ? [...(tracker.fields.get(touch.name)?.values() ?? [])].filter(
+              (field) => field.before !== field.after,
+            )
+          : [];
+      const looks =
+        touch.kind === "project" && change !== "removed"
+          ? tracker.looks.get(touch.name)
+          : undefined;
+      // A project the turn made had no look before it.
+      const project =
+        looks && change === "added"
+          ? { after: looks.after, id: looks.id }
+          : looks;
+      const memory =
+        touch.kind === "memory"
+          ? tracker.memoryTexts.get(touch.name)
+          : undefined;
+      return [
+        {
+          change,
+          ...(fields.length > 0 ? { fields } : {}),
+          kind: touch.kind,
+          ...(memory ? { memory } : {}),
+          name:
+            touch.kind === "project"
+              ? (projectNames.get(touch.name) ??
+                looks?.after.name ??
+                tracker.looks.get(touch.name)?.before?.name ??
+                touch.name)
+              : touch.name,
+          ...(project ? { project } : {}),
+        },
+      ];
+    }),
   );
   return changes
     .flat()
@@ -316,8 +314,21 @@ export async function consumeSetupChanges(
     );
 }
 
+/** Each project's name now, by its id, retired ones included. */
+async function currentProjectNames(): Promise<Map<string, string>> {
+  // Imported when asked: the projects' module reaches this one through the
+  // synced stores and the session schemas.
+  const { listProjects } = await import("./chat/projects");
+  return new Map(
+    (await listProjects()).map((project) => [project.id, project.name]),
+  );
+}
+
 /** Whether an item of that kind and name is there now. */
-async function setupItemExists(kind: SetupKind, name: string) {
+async function setupItemExists(
+  kind: Exclude<SetupKind, "project">,
+  name: string,
+) {
   if (kind === "app") {
     // Only `instrument app` touches an app, writing it, and no turn removes
     // one, so an app touched is an app there.
@@ -325,7 +336,7 @@ async function setupItemExists(kind: SetupKind, name: string) {
   }
   const { folder, presence } = SETUP_KINDS[kind];
   return fs.stat(path.join(folder(), presence(name))).then(
-    (stats) => (kind === "project" ? stats.isDirectory() : stats.isFile()),
+    (stats) => stats.isFile(),
     () => false,
   );
 }
@@ -354,6 +365,18 @@ export interface SetupFolder {
   root: string;
 }
 
+/** A project's own folder as a mounted filesystem names it, by the project's id. */
+export interface ProjectSetupFolder {
+  id: string;
+  /** As {@link SetupFolder}'s `root`. */
+  root: string;
+}
+
+/** A path as the delegate is handed it, without a trailing slash, `""` for its top. */
+function normalized(given: string): string {
+  return path.posix.normalize(`/${given}`).replace(/\/+$/, "");
+}
+
 /**
  * Records every write a mounted filesystem makes into a setup folder,
  * without changing how it reads or writes. Before each write it checks
@@ -364,37 +387,60 @@ export interface SetupFolder {
  * A write aimed at the folder itself names no item: removing the folder
  * touches each item in it, and copying or moving something into it touches
  * the item named after what was copied.
+ *
+ * A project's own folder is where its lasting files go, so only a write to
+ * its instructions file, or the folder removed or moved away whole (or a
+ * folder holding it), is a change to the project.
  */
 export function setupTrackingFs(
   delegate: IFileSystem,
   folders: readonly SetupFolder[],
+  projects: readonly ProjectSetupFolder[] = [],
 ): IFileSystem {
   const presenceOf = (folder: SetupFolder, name: string) =>
     `${folder.root}/${SETUP_KINDS[folder.kind].presence(name)}`;
 
   /** The folder a path is in, and the item it names there ("" for the folder itself). */
   const locate = (given: string) => {
-    const target = path.posix.normalize(`/${given}`).replace(/\/+$/, "");
+    const target = normalized(given);
     for (const folder of folders) {
       if (target === folder.root) {
         return { folder, name: "" };
       }
       if (target.startsWith(`${folder.root}/`)) {
-        const rest = target.slice(folder.root.length + 1);
-        const entry = rest.split("/")[0] ?? "";
-        // A project's folder is where its lasting files go, so only its
-        // instructions file, or the folder whole, is a change to the project.
-        if (
-          folder.kind === "project" &&
-          rest !== entry &&
-          rest !== SETUP_KINDS.project.marker(entry)
-        ) {
-          return undefined;
-        }
+        const entry = target.slice(folder.root.length + 1).split("/")[0] ?? "";
         return { folder, name: SETUP_KINDS[folder.kind].itemOf(entry) };
       }
     }
     return undefined;
+  };
+
+  /** The projects a write to `given` changes, as touches. */
+  const projectTouches = (
+    given: string,
+    { into, removing }: { into?: string; removing?: boolean },
+  ): SetupTouch[] => {
+    const target = normalized(given);
+    const instructions = (name: string) =>
+      PROJECT_INSTRUCTION_FILES.some((file) => file === name);
+    return projects
+      .filter(
+        (project) =>
+          (path.posix.dirname(target) === (project.root || "/") &&
+            instructions(path.posix.basename(target))) ||
+          (into !== undefined &&
+            target === project.root &&
+            instructions(path.posix.basename(into))) ||
+          (removing === true &&
+            (target === project.root || project.root.startsWith(`${target}/`))),
+      )
+      .map(
+        (project): SetupTouch => ({
+          existedBefore: true,
+          kind: "project",
+          name: project.id,
+        }),
+      );
   };
 
   const touchOf = async (
@@ -412,15 +458,19 @@ export function setupTrackingFs(
   /** What a write to `target` touches, read before the write runs. */
   const touchesOf = async (
     target: string,
-    { into }: { into?: string } = {},
+    { into, removing }: { into?: string; removing?: boolean } = {},
   ): Promise<SetupTouch[]> => {
+    const touches = projectTouches(target, {
+      ...(into === undefined ? {} : { into }),
+      ...(removing === undefined ? {} : { removing }),
+    });
     const found = locate(target);
     if (!found) {
-      return [];
+      return touches;
     }
     if (found.name !== "") {
       const touch = await touchOf(found.folder, found.name);
-      return touch ? [touch] : [];
+      return touch ? [...touches, touch] : touches;
     }
     // Into the folder itself: the item is named after what arrives.
     if (into !== undefined) {
@@ -428,13 +478,13 @@ export function setupTrackingFs(
         found.folder,
         SETUP_KINDS[found.folder.kind].itemOf(path.posix.basename(into)),
       );
-      return touch ? [touch] : [];
+      return touch ? [...touches, touch] : touches;
     }
-    return [];
+    return touches;
   };
 
   const tracked = async <T>(
-    targets: { into?: string; path: string }[],
+    targets: { into?: string; path: string; removing?: boolean }[],
     run: () => Promise<T>,
   ): Promise<T> => {
     const touches = (
@@ -465,8 +515,12 @@ export function setupTrackingFs(
     mkdir: (...args) =>
       tracked([{ path: args[0] }], () => delegate.mkdir(...args)),
     mv: (...args) =>
-      tracked([{ path: args[0] }, { into: args[0], path: args[1] }], () =>
-        delegate.mv(...args),
+      tracked(
+        [
+          { path: args[0], removing: true },
+          { into: args[0], path: args[1] },
+        ],
+        () => delegate.mv(...args),
       ),
     readdir: (...args) => delegate.readdir(...args),
     readFile: (...args) => delegate.readFile(...args),
@@ -493,7 +547,7 @@ export function setupTrackingFs(
             )
           ).filter((touch) => touch !== undefined)
         : [];
-      const result = await tracked([{ path: args[0] }], () =>
+      const result = await tracked([{ path: args[0], removing: true }], () =>
         delegate.rm(...args),
       );
       for (const touch of whole) {

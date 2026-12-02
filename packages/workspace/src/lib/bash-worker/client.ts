@@ -7,6 +7,7 @@ import { omit, pick } from "radashi";
 import { browserThrough } from "../capabilities/browser";
 import { answerChannel, type ChannelAnswer } from "../capabilities/channel";
 import { type BashEnvOptions, type BashRunner } from "../create-bash-env";
+import { shellProjects } from "../chat/folder-reach";
 import { chatRules } from "../permissions/chat-rules";
 import { roleLayout } from "../session-layout";
 import { ensureVenv } from "../venv";
@@ -157,8 +158,10 @@ export function createRemoteBash(
   answerScript?: ChannelAnswer,
 ): BashRunner {
   return {
-    exec: (command, { signal, ...execOptions }: ExecOptions = {}) =>
-      new Promise((resolve, reject) => {
+    exec: async (command, { signal, ...execOptions }: ExecOptions = {}) => {
+      // Read here, where the projects store is: the worker has none.
+      const projects = await shellProjects(options.chatId);
+      return new Promise((resolve, reject) => {
         const instance = getInstance();
         const id = nextId++;
         const sink = currentShellOutputSink();
@@ -210,6 +213,7 @@ export function createRemoteBash(
             id,
             chat: chatId ? { dir: chatDir(chatId), id: chatId } : undefined,
             path: process.env.PATH,
+            projects,
             stream: sink !== undefined,
             type: "exec",
           });
@@ -225,7 +229,8 @@ export function createRemoteBash(
         if (signal?.aborted) {
           onAbort();
         }
-      }),
+      });
+    },
   };
 }
 

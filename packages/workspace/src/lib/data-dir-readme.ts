@@ -37,7 +37,7 @@ export function dataDirReadme(): string {
     `The folders beside \`${data}/\` are the person's, free to read and edit:`,
     "",
     `- \`${FILES_FOLDER_NAME}/\`: kept work, a folder per piece of work.`,
-    `- \`${PROJECTS_FOLDER_NAME}/<Name>/${PROJECT_FILE_NAME}\`: a project, its \`${PROJECT_FILE_NAME}\` the instructions every chat filed under it reads.`,
+    `- \`${PROJECTS_FOLDER_NAME}/<Name>/\`: where a new project's folder is suggested. A project is a record in the \`projects\` store over a folder anywhere, whose \`${PROJECT_FILE_NAME}\` is the instructions every chat filed under it reads.`,
     `- \`${MEMORY_FOLDER_NAME}/<name>.md\`: one memory per Markdown note.`,
     `- \`${SKILLS_FOLDER_NAME}/<name>/SKILL.md\`: a skill per folder.`,
     `- \`${PROJECT_FILE_NAME}\`: instructions every chat reads.`,

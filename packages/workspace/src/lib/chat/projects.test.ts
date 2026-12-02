@@ -182,6 +182,7 @@ describe("listProjects", () => {
       {
         created: new Date("2026-01-01T00:00:00Z"),
         emoji: "🧳",
+        folder: path.join(projectsDir(), "Trips"),
         id,
         instructions: "Aisle seats.",
         name: "Trips",
@@ -202,6 +203,7 @@ describe("listProjects", () => {
     expect(await listProjects()).toEqual([
       {
         created: new Date("2026-01-01T00:00:00Z"),
+        folder: site,
         folders: [{ path: "/Users/someone/Assets" }],
         id,
         instructions: "Run the tests.",
@@ -252,7 +254,12 @@ describe("updateProject", () => {
     await updateProject(made.id, { color: "#ff0000", name: "Ducks" });
 
     expect(await listProjects()).toEqual([
-      { ...made, color: "#ff0000", name: "Ducks" },
+      {
+        ...made,
+        color: "#ff0000",
+        folder: path.join(projectsDir(), "Ducks"),
+        name: "Ducks",
+      },
     ]);
   });
 
@@ -323,7 +330,12 @@ describe("updateProject", () => {
       path.join(projectsDir(), "Travel"),
     ]);
     expect(await listProjects()).toEqual([
-      { ...made, instructions: "Aisle seats.", name: "Travel" },
+      {
+        ...made,
+        folder: path.join(projectsDir(), "Travel"),
+        instructions: "Aisle seats.",
+        name: "Travel",
+      },
     ]);
   });
 
@@ -572,6 +584,54 @@ describe("project folders", () => {
     expect(await listProjects()).toEqual([without]);
     await fs.rename(aside, folder);
     expect(await listProjects()).toEqual([made]);
+  });
+
+  it("reads a project's CLAUDE.md where its folder has no AGENTS.md, and AGENTS.md alone where it has both", async () => {
+    const made = await createProject({ name: "Site" });
+    const folder = path.join(projectsDir(), "Site");
+    await fs.writeFile(path.join(folder, "CLAUDE.md"), "Run the tests.\n");
+
+    expect(await listProjects()).toEqual([
+      {
+        ...made,
+        instructions: "Run the tests.",
+        instructionsFile: "CLAUDE.md",
+      },
+    ]);
+    await fs.writeFile(path.join(folder, PROJECT_FILE_NAME), "Ship daily.\n");
+    expect(await listProjects()).toEqual([
+      { ...made, instructions: "Ship daily." },
+    ]);
+  });
+
+  it("makes a project of a folder of the user's anywhere, writing nothing into it", async () => {
+    const elsewhere = await fs.mkdtemp(
+      path.join(os.tmpdir(), "projects-site-"),
+    );
+    roots.push(elsewhere);
+    await fs.writeFile(path.join(elsewhere, "CLAUDE.md"), "Run the tests.\n");
+
+    const made = await createProject({ folder: elsewhere, name: "Site" });
+
+    expect(made.folder).toBe(elsewhere);
+    expect(await storeOf(made.id)).toEqual({
+      created: utcStamp(made.created),
+      hints: { folderName: path.basename(elsewhere) },
+      name: "Site",
+    });
+    expect((await readProjectFolders()).get(made.id)).toEqual([elsewhere]);
+    expect(fsSync.readdirSync(elsewhere)).toEqual(["CLAUDE.md"]);
+    expect(fsSync.existsSync(projectsDir())).toBe(false);
+    expect(await listProjects()).toEqual([
+      {
+        ...made,
+        instructions: "Run the tests.",
+        instructionsFile: "CLAUDE.md",
+      },
+    ]);
+    await expect(
+      createProject({ folder: path.join(elsewhere, "none"), name: "Gone" }),
+    ).rejects.toThrow("There is no folder at");
   });
 
   it("keeps working when another agent rewrites AGENTS.md whole", async () => {

@@ -7,26 +7,32 @@ import {
   projectColorName,
   suggestProjectIcons,
 } from "@instrument-org/shared/project-marks";
+import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
+import { CLAUDE_FILE_NAME, PROJECT_FILE_NAME } from "../../constants";
 import {
   PROJECTS_ARE_THE_CHATS,
   PROJECTS_COMMAND,
 } from "../../model-text/commands/projects-command";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { recordAsk } from "../chat/asks";
 import {
   createProject,
+  type ListedProject,
   listProjects,
-  type Project,
   type ProjectChange,
   projectName,
-  projectsDir,
   updateProject,
 } from "../chat/projects";
-import { recordProjectChange } from "../setup-changes";
-import { shellPath } from "../shell-path";
-import { defineCapability } from "./define";
+import { withoutDataVolume } from "../host-path";
+import { chatReach } from "../permissions/chat-rules";
+import { folderAsk } from "../permissions/rules-fs";
+import { ABOVE_REPLY_BOX } from "../screen-words";
+import { recordProjectChange, recordSetupTouch } from "../setup-changes";
+import { hostPathOf, shellPath } from "../workspace-fs-layout";
+import { type CapabilityContext, defineCapability, type Gate } from "./define";
 
 const NAME = PROJECTS_COMMAND.name;
 
@@ -36,19 +42,25 @@ const PROJECTS = {
   roles: ["chat"],
 } as const;
 
-const ListedProject = z.object({
+const ListedProjectOutput = z.object({
   about: z.string().optional(),
   /** By its palette name, or as written where it is not one of the palette. */
   color: z.string().optional(),
   emoji: z.string().optional(),
+  /** Its own folder on this computer, as the shell spells it. */
+  folder: z.string().optional(),
+  /** Its other folders on this computer, as the shell spells them. */
+  folders: z.array(z.string()).optional(),
   icon: z.string().optional(),
   id: z.string(),
+  /** Its folder is not on this computer: none here, or none on disk where it was. */
+  missing: z.boolean().optional(),
   name: z.string(),
   retired: z.boolean().optional(),
 });
 
 /** The projects in use, which a chat can be filed under. */
-export async function projectsInUse(): Promise<Project[]> {
+export async function projectsInUse(): Promise<ListedProject[]> {
   return (await listProjects()).filter((project) => project.retired !== true);
 }
 
@@ -65,25 +77,36 @@ export const projectsList = defineCapability({
       .describe("the retired projects too, marked (retired)"),
   }),
   name: "projects.list",
-  output: z.array(ListedProject),
+  output: z.array(ListedProjectOutput),
   async run({ retired }) {
-    return (await listProjects())
-      .filter((project) => retired || project.retired !== true)
-      .map((project) => {
+    const listed = (await listProjects()).filter(
+      (project) => retired || project.retired !== true,
+    );
+    return Promise.all(
+      listed.map(async (project) => {
         const color = colorWord(project.color);
+        const others = (project.folders ?? []).map((each) =>
+          shellPath(each.path),
+        );
         return {
           ...(project.about ? { about: project.about } : {}),
           ...(color ? { color } : {}),
           ...(project.emoji ? { emoji: project.emoji } : {}),
+          ...(project.folder === undefined
+            ? {}
+            : { folder: shellPath(project.folder) }),
+          ...(others.length > 0 ? { folders: others } : {}),
           ...(project.icon ? { icon: project.icon } : {}),
           id: project.id,
+          ...((await folderHere(project)) ? {} : { missing: true }),
           name: project.name,
           ...(project.retired ? { retired: true } : {}),
         };
-      });
+      }),
+    );
   },
   summary:
-    "The projects in use, each by its name and id, with its icon or emoji and its color.",
+    "The projects in use, each by its name and id, with its folder, its icon or emoji and its color.",
   surfaces: {
     cli: { help: "", words: ["projects", "list"] },
     script: {},
@@ -98,6 +121,12 @@ export const projectsList = defineCapability({
               project.icon && `icon ${project.icon}`,
               project.emoji && `emoji ${project.emoji}`,
               project.color && `color ${project.color}`,
+              project.missing
+                ? project.folder === undefined
+                  ? "folder not on this computer"
+                  : `folder ${project.folder}/ (not on this computer)`
+                : project.folder && `folder ${project.folder}/`,
+              project.folders?.length && `also ${project.folders.join(", ")}`,
               project.retired && "(retired)",
             ]
               .filter(Boolean)
@@ -106,8 +135,22 @@ export const projectsList = defineCapability({
           .join("\n"),
 });
 
+/** Whether a project's own folder is on this computer, there on disk. */
+async function folderHere(project: ListedProject): Promise<boolean> {
+  return (
+    project.folder !== undefined &&
+    (await fs.promises.stat(project.folder).then(
+      (stats) => stats.isDirectory(),
+      () => false,
+    ))
+  );
+}
+
 /** The project a word names, by its name whatever its case, or by its id. */
-function projectNamed(projects: readonly Project[], word: string) {
+function projectNamed<T extends { id: string; name: string }>(
+  projects: readonly T[],
+  word: string,
+): T | undefined {
   const lowered = word.toLowerCase();
   return projects.find(
     (project) => project.id === word || project.name.toLowerCase() === lowered,
@@ -119,7 +162,7 @@ const projectArg = z.string({
 });
 
 /** The project named, or an error that names the ones there are. */
-async function findProject(word: string): Promise<Project> {
+async function findProject(word: string): Promise<ListedProject> {
   const projects = await listProjects();
   const found = projectNamed(projects, word);
   if (!found) {
@@ -138,7 +181,7 @@ type ProjectFieldChange = SessionMessageDataPart.ProjectFieldChange;
  * left alone.
  */
 async function changeProject(
-  project: Project,
+  project: ListedProject,
   change: ProjectChange,
 ): Promise<string> {
   await updateProject(project.id, change);
@@ -150,7 +193,7 @@ async function changeProject(
 }
 
 /** Records what changed between a project before and after, field by field, and says it. */
-function recordedChange(project: Project, after: Project): string {
+function recordedChange(project: ListedProject, after: ListedProject): string {
   const fields: ProjectFieldChange[] = [];
   if (after.name !== project.name) {
     fields.push({ after: after.name, before: project.name, field: "name" });
@@ -177,18 +220,20 @@ function recordedChange(project: Project, after: Project): string {
     fields,
   );
   const said = `Changed ${after.name}: ${fields.map(saidChange).join(", ")}.`;
-  return after.name === project.name
-    ? said
-    : `${said} Its folder moved to ${projectFolder(after)}; writing to ${projectFolder(project)} would make a new project.`;
-}
-
-/** A project's folder as the shell names it. */
-function projectFolder(project: Project): string {
-  return `${shellPath(path.join(projectsDir(), project.name))}/`;
+  return after.folder !== undefined &&
+    project.folder !== undefined &&
+    after.folder !== project.folder
+    ? `${said} Its folder moved to ${shellPath(after.folder)}/ with it.`
+    : said;
 }
 
 /** What a project's mark is drawn from, as the changes card draws it. */
-function lookOf(project: Project): SessionMessageDataPart.ProjectLook {
+function lookOf(project: {
+  color?: string;
+  emoji?: string;
+  icon?: string;
+  name: string;
+}): SessionMessageDataPart.ProjectLook {
   return {
     ...(project.color ? { color: project.color } : {}),
     ...(project.emoji ? { emoji: project.emoji } : {}),
@@ -236,21 +281,128 @@ const oneMark = {
   error: "an icon or an emoji, not both: a project shows one.",
 };
 
+/**
+ * A folder a command names, as its absolute path on this computer: from
+ * the shell's folder on the command line, by its full path in a script.
+ */
+async function namedFolderPath(
+  named: string,
+  ctx: CapabilityContext,
+): Promise<string> {
+  if (ctx.shellPath) {
+    return withoutDataVolume(
+      path.resolve(hostPathOf((await ctx.shellPath(named)).path)),
+    );
+  }
+  if (!path.isAbsolute(named)) {
+    throw new Error(`${named}: a script names a folder by its full path.`);
+  }
+  return withoutDataVolume(path.resolve(named));
+}
+
+/**
+ * Whether a folder is there to be a project's: nothing where it is, and
+ * otherwise what to say. One the system will not let the app look at yet
+ * (a folder macOS asks about) counts as there, so its card can go up.
+ */
+async function folderMissing(hostPath: string): Promise<string | undefined> {
+  try {
+    const stats = await fs.promises.stat(hostPath);
+    return stats.isDirectory()
+      ? undefined
+      : `${shellPath(hostPath)} is a file, not a folder.`;
+  } catch (error) {
+    return error instanceof Error &&
+      "code" in error &&
+      (error.code === "ENOENT" || error.code === "ENOTDIR")
+      ? `there is no folder at ${shellPath(hostPath)}. Make it first with mkdir -p, or name one that is there.`
+      : undefined;
+  }
+}
+
+/**
+ * The gate on giving a project a folder: allowed where the chat already
+ * reaches it to change (a folder granted in it or allowed in Settings, or
+ * the Instrument folder), and otherwise the card `ask_permission` raises
+ * for it, so a project never opens a folder the person has not said yes
+ * to. The command runs again once they allow it.
+ */
+async function folderGate(
+  named: string,
+  ctx: CapabilityContext,
+  reason: string,
+): Promise<Gate> {
+  const hostPath = await namedFolderPath(named, ctx);
+  const missing = await folderMissing(hostPath);
+  if (missing !== undefined) {
+    return { kind: "refused", message: missing };
+  }
+  const { rules } = await chatReach(ctx.chatId);
+  const shown = (each: string) => JSON.stringify(shellPath(each));
+  const decided = folderAsk({ hostPath, rules, shown });
+  if ("refusal" in decided) {
+    return { kind: "refused", message: decided.refusal };
+  }
+  if (decided.allowed) {
+    return { kind: "allowed" };
+  }
+  const askId = await recordAsk(
+    { ...ctx.asker, reason },
+    "folder",
+    decided.folder,
+    decided.file && { file: true },
+  );
+  return {
+    askId,
+    kind: "card",
+    message: `${shown(hostPath)} is not a folder this chat reaches, so nothing was changed. The user now sees a card ${ABOVE_REPLY_BOX} asking for ${shown(decided.folder)}; your turn ends here, and once they allow it, run this command again.`,
+  };
+}
+
+/** A project as listed now, after a change to it. */
+async function listedNow(projectId: string): Promise<ListedProject> {
+  const found = (await listProjects()).find((each) => each.id === projectId);
+  if (!found) {
+    throw new Error(`${projectId} is not a project.`);
+  }
+  return found;
+}
+
 export const projectsCreate = defineCapability({
   input: z
     .object({
       about: z.string().optional().describe("a line on what goes in it"),
       color: colorInput,
       emoji: emojiInput.describe("one emoji to mark it with"),
+      folder: z
+        .string()
+        .optional()
+        .describe(
+          "a folder already on this computer to be its own, in place of a new one in Projects/",
+        ),
       icon: iconInput.describe(
         `an icon from the app's set: ${NAME} icons finds one`,
       ),
+      instructions: z
+        .string()
+        .optional()
+        .describe(
+          `what every chat under it is told, written to its ${PROJECT_FILE_NAME}, on stdin through a quoted heredoc`,
+        ),
       name: z.string({ error: "what is the project called?" }),
     })
     .refine(oneMark.check, { error: oneMark.error }),
+  gate: (input, ctx) =>
+    input.folder === undefined
+      ? Promise.resolve({ kind: "allowed" })
+      : folderGate(
+          input.folder,
+          ctx,
+          `To make this folder the project “${projectName(input.name)}”.`,
+        ),
   name: "projects.create",
   output: z.string(),
-  async run({ about, color, emoji, icon, name }) {
+  async run({ about, color, emoji, folder, icon, instructions, name }, ctx) {
     const existing = projectNamed(await listProjects(), projectName(name));
     if (existing && !existing.retired) {
       throw new Error(
@@ -261,19 +413,32 @@ export const projectsCreate = defineCapability({
       ...(about?.trim() ? { about: about.trim() } : {}),
       ...(color ? { color: PROJECT_COLOR_HEXES[color] } : {}),
       ...(emoji ? { emoji } : {}),
+      ...(folder === undefined
+        ? {}
+        : { folder: await namedFolderPath(folder, ctx) }),
       ...(icon ? { icon } : {}),
+      ...(instructions?.trim() ? { instructions } : {}),
       name,
     });
-    if (existing) {
-      return recordedChange(existing, made);
-    }
-    recordProjectChange({ after: lookOf(made), id: made.id }, []);
-    return `Created ${made.name}, id ${made.id}.`;
+    const listed = await listedNow(made.id);
+    const said = existing
+      ? recordedChange(existing, listed)
+      : (recordProjectChange({ after: lookOf(listed), id: listed.id }, []),
+        `Created ${listed.name}, id ${listed.id}.`);
+    return listed.folder === undefined
+      ? said
+      : `${said} Its folder is ${shellPath(listed.folder)}/${instructions?.trim() ? `, with the instructions in its ${PROJECT_FILE_NAME}` : ""}.`;
   },
   summary:
-    "Make a project, with its icon or emoji, its color and its line on what goes in it. A retired one by that name comes back.",
+    "Make a project, on a folder already there or a new one in Projects/, with its icon or emoji, its color, its line on what goes in it and its instructions. A retired one by that name comes back.",
   surfaces: {
-    cli: { help: "", positional: ["name"], words: ["projects", "create"] },
+    cli: {
+      help: `A folder outside the ones this chat reaches puts up a card for the user
+first; run the command again once they allow it.`,
+      positional: ["name"],
+      stdin: "instructions",
+      words: ["projects", "create"],
+    },
   },
   text: (said) => said,
   where: PROJECTS,
@@ -296,7 +461,9 @@ export const projectsSet = defineCapability({
       name: z
         .string()
         .optional()
-        .describe("a new name, which renames its folder"),
+        .describe(
+          "a new name; its folder is renamed too only where the app made it in Projects/",
+        ),
       project: projectArg,
     })
     .refine(oneMark.check, { error: oneMark.error }),
@@ -321,12 +488,141 @@ export const projectsSet = defineCapability({
   where: PROJECTS,
 });
 
+export const projectsAddFolder = defineCapability({
+  input: z.object({
+    folder: z.string({ error: "which folder?" }),
+    project: projectArg,
+  }),
+  async gate({ folder, project }, ctx) {
+    const found = await findProject(project);
+    return folderGate(
+      folder,
+      ctx,
+      `To add this folder to the project “${found.name}”.`,
+    );
+  },
+  name: "projects.add_folder",
+  output: z.string(),
+  async run({ folder, project }, ctx) {
+    const found = await findProject(project);
+    const added = await namedFolderPath(folder, ctx);
+    const others = (found.folders ?? []).map((each) => each.path);
+    if (added === found.folder || others.includes(added)) {
+      return `${shellPath(added)} already is one of ${found.name}'s folders; nothing changed.`;
+    }
+    await updateProject(found.id, {
+      folders: [...others, added].map((each) => ({ path: each })),
+    });
+    return `Added ${shellPath(added)}/ to ${found.name}'s folders. Every chat under it reaches it from its next command.`;
+  },
+  summary:
+    "Give a project another folder its chats reach, besides its own. One outside the folders this chat reaches puts up a card for the user first.",
+  surfaces: {
+    cli: {
+      help: "",
+      positional: ["project", "folder"],
+      words: ["projects", "add-folder"],
+    },
+  },
+  text: (said) => said,
+  where: PROJECTS,
+});
+
+export const projectsRemoveFolder = defineCapability({
+  input: z.object({
+    folder: z.string({ error: "which folder?" }),
+    project: projectArg,
+  }),
+  name: "projects.remove_folder",
+  output: z.string(),
+  async run({ folder, project }, ctx) {
+    const found = await findProject(project);
+    const removed = await namedFolderPath(folder, ctx);
+    if (removed === found.folder) {
+      throw new Error(
+        `${shellPath(removed)} is ${found.name}'s own folder, which only the user changes, in the app.`,
+      );
+    }
+    const others = (found.folders ?? []).map((each) => each.path);
+    if (!others.includes(removed)) {
+      throw new Error(
+        `${shellPath(removed)} is not one of ${found.name}'s folders. ${NAME} list names them.`,
+      );
+    }
+    await updateProject(found.id, {
+      folders: others
+        .filter((each) => each !== removed)
+        .map((each) => ({ path: each })),
+    });
+    return `Took ${shellPath(removed)}/ out of ${found.name}'s folders; the folder itself is left as it is.`;
+  },
+  summary:
+    "Take one of a project's other folders out of it, leaving the folder itself alone.",
+  surfaces: {
+    cli: {
+      help: "",
+      positional: ["project", "folder"],
+      words: ["projects", "remove-folder"],
+    },
+  },
+  text: (said) => said,
+  where: PROJECTS,
+});
+
+export const projectsInstructions = defineCapability({
+  input: z.object({
+    project: projectArg,
+    text: z.string().default(""),
+  }),
+  name: "projects.instructions",
+  output: z.string(),
+  async run({ project, text }) {
+    const found = await findProject(project);
+    if (!(await folderHere(found))) {
+      throw new Error(
+        found.folder === undefined
+          ? `${found.name}'s folder is not on this computer, so it has no ${PROJECT_FILE_NAME} to write here.`
+          : `${found.name}'s folder, ${shellPath(found.folder)}/, is not on this computer, so nothing was written.`,
+      );
+    }
+    const folder = found.folder ?? "";
+    const hadOwn = fs.existsSync(path.join(folder, PROJECT_FILE_NAME));
+    await updateProject(found.id, { instructions: text });
+    recordSetupTouch({ existedBefore: true, kind: "project", name: found.id });
+    const file = shellPath(path.join(folder, PROJECT_FILE_NAME));
+    if (!text.trim()) {
+      return hadOwn
+        ? `Removed ${found.name}'s instructions from ${file}.`
+        : `${found.name} had no ${PROJECT_FILE_NAME}; nothing changed.`;
+    }
+    const claude = path.join(folder, CLAUDE_FILE_NAME);
+    return !hadOwn && fs.existsSync(claude)
+      ? `Wrote ${found.name}'s instructions to ${file}. Its ${CLAUDE_FILE_NAME} is left as it was, and is no longer read for it.`
+      : `Wrote ${found.name}'s instructions to ${file}.`;
+  },
+  summary: `Write a project's instructions, what every chat under it is told, to the ${PROJECT_FILE_NAME} in its folder, replacing what is there.`,
+  surfaces: {
+    cli: {
+      help: `The instructions go on stdin through a quoted heredoc so the shell leaves
+them alone, or as one quoted argument. Empty takes them away.`,
+      positional: ["project", "text"],
+      rest: true,
+      stdin: "text",
+      words: ["projects", "instructions"],
+    },
+  },
+  text: (said) => said,
+  where: PROJECTS,
+});
+
 /** A command that takes projects out of the menus or puts them back. */
 function retiredCapability({
+  aliases,
   summary,
   to,
   word,
 }: {
+  aliases?: readonly string[];
   summary: string;
   to: boolean;
   word: string;
@@ -340,7 +636,12 @@ function retiredCapability({
     },
     summary,
     surfaces: {
-      cli: { help: "", positional: ["project"], words: ["projects", word] },
+      cli: {
+        ...(aliases ? { aliases } : {}),
+        help: "",
+        positional: ["project"],
+        words: ["projects", word],
+      },
     },
     text: (said) => said,
     where: PROJECTS,
@@ -348,6 +649,7 @@ function retiredCapability({
 }
 
 export const projectsRetire = retiredCapability({
+  aliases: ["delete"],
   summary:
     "Delete a project as the app does, which the user can undo: out of the menus, its folder and the chats filed under it left as they are.",
   to: true,

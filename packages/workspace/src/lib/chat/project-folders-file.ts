@@ -77,6 +77,24 @@ export async function setProjectFolders(
   await updateJsonRecord(projectFoldersFileIn(machineDir), (record) =>
     changedLists(record, (lists) => withFolders(lists, projectId, paths, at)),
   );
+  for (const listener of WRITE_LISTENERS) {
+    listener();
+  }
+}
+
+/** What hears {@link setProjectFolders} write, in this process. */
+const WRITE_LISTENERS = new Set<() => void>();
+
+/**
+ * Calls `listener` each time this process sets a project's folders, which
+ * no synced store says, since the file is this computer's alone. Returns
+ * the stop.
+ */
+export function onProjectFoldersSet(listener: () => void): () => void {
+  WRITE_LISTENERS.add(listener);
+  return () => {
+    WRITE_LISTENERS.delete(listener);
+  };
 }
 
 /**

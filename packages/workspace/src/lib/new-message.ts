@@ -30,7 +30,7 @@ import { detectMessageGap } from "./message-gap";
 import { createActionsPart } from "./actions/actions-part";
 import { pathExists } from "./path-exists";
 import { folderReach, reachedProjectFolders } from "./chat/folder-reach";
-import { listProjects } from "./chat/projects";
+import { type ListedProject, listProjects } from "./chat/projects";
 import { projectMentionIds } from "./project-mentions";
 import { tabHolders } from "./chat/chat-tabs";
 import { openAdminCommands } from "./chat/asks";
@@ -612,21 +612,24 @@ async function createProjectMentionsPart({
   const session = await ChatReads.session({ chatId, sessionId });
   const filedId = session.isOk() ? session.value.project : undefined;
   const known = await listProjects();
-  const projects = ids.flatMap((id) => {
-    const project = known.find((entry) => entry.id === id);
-    return project && project.id !== filedId
-      ? [
-          {
-            ...(project.emoji ? { emoji: project.emoji } : {}),
-            id: project.id,
-            ...(project.instructions
-              ? { instructions: project.instructions }
-              : {}),
-            name: project.name,
-          },
-        ]
-      : [];
-  });
+  const projects = await Promise.all(
+    ids.flatMap((id) => {
+      const project = known.find((entry) => entry.id === id);
+      return project && project.id !== filedId
+        ? [
+            primaryFolderFields(project).then((place) => ({
+              ...(project.emoji ? { emoji: project.emoji } : {}),
+              ...place,
+              id: project.id,
+              ...(project.instructions
+                ? { instructions: project.instructions }
+                : {}),
+              name: project.name,
+            })),
+          ]
+        : [];
+    }),
+  );
   return projects.length > 0
     ? {
         data: { projects },
@@ -657,12 +660,14 @@ async function createProjectPart({
   const folders = filed
     ? reachedProjectFolders(await folderReach(chatId), filed.folders ?? [])
     : [];
+  const place = filed ? await primaryFolderFields(filed) : {};
   return {
     data: {
       project: filed
         ? {
             ...(filed.about ? { about: filed.about } : {}),
             ...(filed.emoji ? { emoji: filed.emoji } : {}),
+            ...place,
             ...(folders.length > 0 ? { folders } : {}),
             id: filed.id,
             ...(filed.instructions ? { instructions: filed.instructions } : {}),
@@ -672,6 +677,30 @@ async function createProjectPart({
     },
     metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
     type: "data-project",
+  };
+}
+
+/**
+ * Where a project's primary folder is, as a message names it: as the
+ * shell spells it, and `missing` where it is not on this computer, by
+ * having no folder recorded here or none on disk where it was; the file
+ * its instructions came from where that is not `AGENTS.md`.
+ */
+async function primaryFolderFields(project: ListedProject): Promise<{
+  folder?: string;
+  instructionsFile?: string;
+  missing?: true;
+}> {
+  const folder = AbsolutePathSchema.safeParse(project.folder);
+  const onDisk = folder.success && (await pathExists(folder.data));
+  return {
+    ...(project.folder === undefined
+      ? {}
+      : { folder: shellPath(project.folder) }),
+    ...(project.instructionsFile === undefined
+      ? {}
+      : { instructionsFile: project.instructionsFile }),
+    ...(onDisk ? {} : { missing: true as const }),
   };
 }
 

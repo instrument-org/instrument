@@ -1,3 +1,4 @@
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { errAsync } from "neverthrow";
 import fs from "node:fs";
 import os from "node:os";
@@ -19,6 +20,8 @@ import { openAsks } from "../chat/open-asks";
 import { undoChatChanges } from "../chat/organize";
 import { createProject } from "../chat/projects";
 import { createLocalBashEnv } from "../create-bash-env";
+import { newMessage } from "../new-message";
+import { chatReach } from "../permissions/chat-rules";
 import { TypedError } from "../errors";
 import { sessionOfChat } from "../record-folders";
 import {
@@ -370,7 +373,7 @@ describe("instrument projects", () => {
   it("names each project in use", async () => {
     const travel = await createProject({ name: "Travel" });
     expect((await one("instrument projects")).stdout).toBe(
-      `  Travel  ${travel.id}\n`,
+      `  Travel  ${travel.id}  folder ${shellPath(travel.folder ?? "")}/\n`,
     );
   });
 
@@ -874,6 +877,81 @@ describe("undoChatChanges", () => {
     );
     expect((await chatById(ChatIdSchema.parse("lisbon")))?.archived).toBe(
       false,
+    );
+  });
+});
+
+describe("a chat filed under a project on a folder of the user's", () => {
+  /** The project part the chat's next message carries. */
+  async function projectPart() {
+    const message = (
+      await newMessage({
+        ...own,
+        modelURI: AIGatewayModelURI.Schema.parse(
+          "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
+        ),
+        prompt: "Hello",
+      })
+    )._unsafeUnwrap();
+    if (!message || !("role" in message)) throw new Error("expected a message");
+    const part = message.parts.find((each) => each.type === "data-project");
+    return part?.type === "data-project" ? part.data.project : undefined;
+  }
+
+  async function reached(folder: string) {
+    return Object.keys((await chatReach(own.chatId)).folders).includes(folder);
+  }
+
+  it("reaches the folder outside the workspace, and keeps working once it is gone, mid-run included", async () => {
+    const site = fs.mkdtempSync(path.join(os.tmpdir(), "chats-site-"));
+    roots.push(site);
+    fs.writeFileSync(path.join(site, "CLAUDE.md"), "Run the tests.\n");
+    const project = await createProject({ folder: site, name: "Site" });
+    await one("instrument chats project site organizer");
+
+    const bash = await createLocalBashEnv({ ...own, role: "chat" });
+    const work = (await bash.exec("pwd")).stdout;
+    const there = await bash.exec('cat "$INSTRUMENT_PROJECT/CLAUDE.md"');
+    expect(there).toMatchObject({ exitCode: 0, stdout: "Run the tests.\n" });
+    expect(await reached(site)).toBe(true);
+    expect(await projectPart()).toEqual({
+      folder: shellPath(site),
+      id: project.id,
+      instructions: "Run the tests.",
+      instructionsFile: "CLAUDE.md",
+      name: "Site",
+    });
+
+    // Gone between two commands of one shell, as another program might.
+    fs.rmSync(site, { force: true, recursive: true });
+    const after = await bash.exec('pwd; ls "$INSTRUMENT_PROJECT"');
+    expect(after.stdout).toBe(work);
+    expect(after.exitCode).not.toBe(0);
+
+    // And from the next call on: the shell starts where it did, with no
+    // project folder, and the chat reaches nothing there.
+    const next = await (
+      await createLocalBashEnv({ ...own, role: "chat" })
+    ).exec('pwd; echo "[$INSTRUMENT_PROJECT]"');
+    expect(next).toMatchObject({ exitCode: 0, stdout: `${work}[]\n` });
+    expect(await reached(site)).toBe(false);
+    expect(await projectPart()).toEqual({
+      folder: shellPath(site),
+      id: project.id,
+      missing: true,
+      name: "Site",
+    });
+    const listed = await one("instrument projects");
+    expect(listed.exitCode).toBe(0);
+    expect(listed.stdout).toContain("(not on this computer)");
+    const {
+      results: [, refiled],
+    } = await turn(
+      "instrument chats project none organizer",
+      "instrument chats project site organizer",
+    );
+    expect(refiled?.stdout).toContain(
+      "This chat's project folder is not on this computer, so $INSTRUMENT_PROJECT is not set.",
     );
   });
 });

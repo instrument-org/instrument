@@ -1484,14 +1484,22 @@ async function openWindowAsked(
   return window;
 }
 
-/** Closes a tab for an extension, through its window's own close. */
+/**
+ * Closes a tab for an extension: a window's tab through the window's own
+ * close, and a page's popup or an extension's window, which no window tab
+ * shows, by closing its page, as Chrome's `contents->Close()` does.
+ */
 function closeTabAsked(tab: WebContents): void {
-  const targetId = tabTargets.get(tab);
-  if (!targetId || tab.isDestroyed()) {
+  if (tab.isDestroyed()) {
     return;
   }
   log.info(`closing a tab for an extension guest=${tab.id}`);
-  publisher.publish("browser.close-page", { targetId });
+  const targetId = tabTargets.get(tab);
+  if (targetId) {
+    publisher.publish("browser.close-page", { targetId });
+  } else {
+    tab.close();
+  }
 }
 
 /**
@@ -1505,7 +1513,7 @@ function closeTabsOf(guestSession: Session, extensionId: string): void {
     if (
       !contents.isDestroyed() &&
       contents.session === guestSession &&
-      tabTargets.has(contents) &&
+      extensions?.getTabDetails(contents) !== undefined &&
       contents.getURL().startsWith(origin)
     ) {
       closeTabAsked(contents);
@@ -1516,7 +1524,7 @@ function closeTabsOf(guestSession: Session, extensionId: string): void {
 /**
  * Closes a window an extension asked to close (`chrome.windows.remove`):
  * one it opened takes its tabs with it, each closing as a popup that closed
- * itself does. An app window is the person's, so it stays open.
+ * itself does, and an app window closes as the person closing it does.
  */
 function closeWindowAsked(window: BaseWindow): void {
   if (window.isDestroyed()) {

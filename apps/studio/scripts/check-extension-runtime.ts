@@ -203,12 +203,14 @@ async function main() {
     [otherTabId],
   );
 
-  // windows.remove: WindowsRemoveFunction in the same file.
+  // windows.remove: WindowsRemoveFunction in the same file. A page's
+  // current window is the one it is a tab of, not the last focused
+  // (ChromeExtensionFunctionDetails::GetCurrentWindowController).
   const third = new BrowserWindow({
     show: false,
     webPreferences: { session: guestSession },
   });
-  await third.loadURL("data:text/html,third");
+  await third.loadURL(`chrome-extension://${extension.id}/page.html`);
   extensions.addTab(third.webContents, third);
   const thirdId = third.id;
   check(
@@ -218,16 +220,28 @@ async function main() {
     ),
     "No window with id: 424242.",
   );
-  await run(`chrome.windows.remove(${thirdId})`);
+  check(
+    "windows.getCurrent answers the window the page is in",
+    await third.webContents.executeJavaScript(
+      `chrome.windows.getCurrent().then((current) => current.id)`,
+    ),
+    thirdId,
+  );
+  await third.webContents
+    .executeJavaScript(
+      `chrome.windows.remove(chrome.windows.WINDOW_ID_CURRENT)`,
+    )
+    .catch(() => undefined);
   await sleep(400);
   check(
-    "windows.remove closes through the app; windows.onRemoved goes out once",
+    "windows.remove of the current window closes the page's own, through the app; windows.onRemoved goes out once",
     {
       asked: calls.removeWindow,
       closed: third.isDestroyed(),
+      first: window.isDestroyed(),
       removed: await run(`windowsRemoved.filter((id) => id === ${thirdId})`),
     },
-    { asked: 1, closed: true, removed: [thirdId] },
+    { asked: 1, closed: true, first: false, removed: [thirdId] },
   );
 
   // permissions.request: PermissionsRequestFunction in extensions/browser/api/permissions.

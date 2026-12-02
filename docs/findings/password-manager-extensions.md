@@ -46,6 +46,13 @@ The library is a reimplementation; Chromium is what an extension was written aga
 | Keeper | Popup stuck on a spinner reading "missing ksjsui string" | Unknown. `chrome.browsingData` is also missing. |
 | Enpass | Works, but shows "Connection Error" after a minute idle | Enpass talks to its app over a WebSocket on 127.0.0.1, not native messaging, and Electron stops the extension's worker about 45 seconds after its last event even while the socket is open; Chrome keeps it alive. Pressing the button reconnects with no new passcode. |
 
+Where the library still differs from Chromium, found reading it against Chromium 156:
+
+- Closing an extension's window sends `windows.onRemoved` before its tabs' `tabs.onRemoved`, and those carry `isWindowClosing: false`; Chrome sends each tab first with `true` (`tabs_event_router.cc`).
+- Ports (`runtime.connect`, `connectNative`) use a simpler event class than `chrome.events`: a listener can be added twice, one that throws stops the rest, and removing one during dispatch skips the next. A port fires its own `onDisconnect` when the extension calls `disconnect()`, which Chrome's does not (`gin_port.cc`), and a port the host side closed sets no `runtime.lastError`.
+- Event filters are ignored: a `webNavigation.onCompleted` listener with a `url` filter hears every page, where Chrome filters (`event_emitter.cc`, `api_event_listeners.cc`).
+- On purpose: a worker's `permissions.request` goes through without a user gesture, and an extension may have at most 8 native helpers open.
+
 Smaller gaps: `contextMenus.update` is not implemented by the library (1Password and KeePassXC log it on every update), `gcm` and `bookmarks` are missing for RoboForm, and `declarativeContent` for iCloud Passwords, which guards its use. LastPass throws `document is not defined` on its install path after a platform check that lists Electron; its popup and field icon work regardless. KeePassXC's worker registers its message listener only after five awaits at startup, so the page message that wakes a stopped worker gets "Receiving end does not exist", as it would in Chrome; the next one is answered.
 
 Every one of them asks for `webRequest`, so each is affected by [extension-request-rules-never-run.md](extension-request-rules-never-run.md): HTTP sign-in prompts are not filled by the extension, and an extension that notices a submitted form from its requests (Bitwarden, Dashlane, KeePassXC) offers to save a new login only when its page script catches the submit.

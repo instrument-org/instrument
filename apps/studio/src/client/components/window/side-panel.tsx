@@ -1541,7 +1541,7 @@ function PlaceRow({
  * The bookmarks bar as a folder, then the bookmarks kept off the bar, the
  * first few, with All bookmarks after them while more are kept. What is held
  * over All bookmarks, or over the heading while there is no such row, is
- * filed at the end of All Bookmarks.
+ * filed at the end of All Bookmarks. With no bookmarks there is no section.
  */
 function BookmarksSection({
   onAll,
@@ -1552,12 +1552,12 @@ function BookmarksSection({
 }) {
   const state = useAtomValue(bookmarksStateAtom);
   const others = rootItems(state, OTHER_ROOT).length;
-  const isEmpty = barItems(state).length === 0 && others === 0;
+  if (barItems(state).length === 0 && others === 0) return null;
   const hasMore = others > BOOKMARKS_SHOWN;
   const heading = <Heading opens={{ onClick: onAll }}>Bookmarks</Heading>;
   return (
     <>
-      {isEmpty || hasMore ? (
+      {hasMore ? (
         heading
       ) : (
         <AllBookmarksDrop className="not-first:mt-2">
@@ -1566,30 +1566,17 @@ function BookmarksSection({
           )}
         </AllBookmarksDrop>
       )}
-      {isEmpty ? (
+      <BookmarkTree open={open} othersShown={BOOKMARKS_SHOWN} />
+      {hasMore && (
         <AllBookmarksDrop>
           {(className) => (
-            <p className={cn(EMPTY_SLOT, "items-start", className)}>
-              <BookmarksIcon className="mt-0.5 size-4 shrink-0" />
-              Bookmarks you keep show up here.
-            </p>
+            <MoreRow
+              className={className}
+              label="All bookmarks"
+              onClick={onAll}
+            />
           )}
         </AllBookmarksDrop>
-      ) : (
-        <>
-          <BookmarkTree open={open} othersShown={BOOKMARKS_SHOWN} />
-          {hasMore && (
-            <AllBookmarksDrop>
-              {(className) => (
-                <MoreRow
-                  className={className}
-                  label="All bookmarks"
-                  onClick={onAll}
-                />
-              )}
-            </AllBookmarksDrop>
-          )}
-        </>
       )}
     </>
   );
@@ -1600,7 +1587,7 @@ const ALL_BOOKMARKS_ROW = ":all";
 
 /**
  * What files what is held at the end of All Bookmarks (`useAllBookmarksTarget`):
- * the All bookmarks row, the section's heading, or the empty list's line.
+ * the All bookmarks row or the section's heading.
  * `children` draws it, given the ring while a drop would land there.
  */
 function AllBookmarksDrop({

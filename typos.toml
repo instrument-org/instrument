@@ -105,6 +105,9 @@ extend-exclude = [
   # Messages as people typed them, typos included: the decision eval asks
   # about them as they are.
   "packages/workspace/evals/decision/corpus/",
+  # The app directory: brand names (Bilt, ThredUp, AMC Theatres) and the slugs
+  # stored apps are keyed by, which a "correction" renames.
+  "packages/workspace/src/lib/apps/catalog-seed.json",
   # Generated or vendored, and not ours to spell.
   "pnpm-lock.yaml",
   "apps/studio/licenses/",

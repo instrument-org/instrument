@@ -36,12 +36,9 @@ const pathTable = [
 
 const shortTable = ["| A | B |", "| - | - |", "| 1 | 2 |"].join("\n");
 
-/** The editor as a document page draws it, with this much room past its
-    column on the right (the harness column is 640px). */
-async function openTable(markdown: string, roomEnd: number) {
+/** The editor on a document, whose text column the harness makes 640px. */
+async function openTable(markdown: string) {
   const view = await openMarkdownEditor(`Intro paragraph.\n\n${markdown}\n`);
-  const frame = view.dom.closest<HTMLElement>(".md-editor")!;
-  frame.style.setProperty("--page-room-end", `${roomEnd}px`);
   const block = view.dom.querySelector<HTMLElement>(".milkdown-table-block")!;
   await vi.waitFor(() => {
     expect(block.querySelector("table.children td")).not.toBeNull();
@@ -61,34 +58,35 @@ async function openTable(markdown: string, roomEnd: number) {
   };
 }
 
-it("keeps a table's left edge on the text and grows it into the room", async () => {
-  const { block, table, text } = await openTable(proseTable, 300);
-  // Paint containment would clip the table to the text column.
+it("keeps a table of sentences to the text column", async () => {
+  const { block, table, text } = await openTable(pathTable);
+  // Paint containment would clip the handles on the table's edges.
   expect(getComputedStyle(block).contentVisibility).not.toBe("auto");
   expect(table.left).toBe(text.left);
-  expect(table.width).toBeGreaterThan(text.width);
-  expect(table.right).toBeLessThanOrEqual(text.right + 300);
+  expect(table.width).toBe(text.width);
 });
 
 it("never wraps a column of sentences narrower than its floor", async () => {
-  const { columns } = await openTable(proseTable, 0);
+  const { columns } = await openTable(proseTable);
   // 12em at the table's 14px, plus the cell's 24px of padding.
   for (const width of columns.slice(1, 4)) {
     expect(width).toBeGreaterThanOrEqual(12 * 14 + 24);
   }
 });
 
-it("scrolls rather than squeezing when the floors do not fit", async () => {
-  const { wrapper } = await openTable(proseTable, 0);
+it("scrolls inside the text column when the floors do not fit", async () => {
+  const { text, wrapper } = await openTable(proseTable);
   expect(wrapper.scrollWidth).toBeGreaterThan(wrapper.clientWidth);
+  expect(wrapper.getBoundingClientRect().width).toBe(text.width);
 });
 
 it("breaks a long path instead of scrolling the table", async () => {
-  const { wrapper } = await openTable(pathTable, 200);
+  const { wrapper } = await openTable(pathTable);
   expect(wrapper.scrollWidth).toBe(wrapper.clientWidth);
 });
 
-it("spans the text column with a table of two short columns", async () => {
-  const { table, text } = await openTable(shortTable, 300);
-  expect(table.width).toBe(text.width);
+it("keeps a table of two short columns as narrow as its text", async () => {
+  const { table, text } = await openTable(shortTable);
+  expect(table.left).toBe(text.left);
+  expect(table.width).toBeLessThan(text.width / 2);
 });

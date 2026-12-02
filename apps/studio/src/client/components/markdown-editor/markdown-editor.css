@@ -827,50 +827,68 @@ textarea.md-input {
   margin-top: 0;
 }
 
-/* Tables, bordered the way Studio's are: a rule under the head and between rows. */
-/* A table keeps its left edge on the text and grows to the right, into the
-   page's room past the column (`--page-room-end`, set by markdown-editor.tsx;
-   0 in a message card or a list item). Up to that edge it is laid out at its
-   own width; past it the cells wrap, down to each column's floor below, and
-   what still does not fit scrolls inside the block. The same rule as a table
-   in a chat (`.markdown-table-frame`, globals.css). */
+/* Tables, drawn as a grid: a rounded frame, a rule between every row and
+   column, and a tinted head. */
+/* A table is as wide as its text, up to the text column. Past that its cells
+   wrap, down to each column's floor below, and what still does not fit
+   scrolls inside the block. */
 .md-editor .milkdown .milkdown-table-block .table-wrapper {
   overflow-x: auto;
   overscroll-behavior-x: contain;
 }
-.md-editor .milkdown .ProseMirror > .milkdown-table-block .table-wrapper {
-  width: calc(100% + var(--page-room-end, 0px));
-}
 .md-editor .milkdown .milkdown-table-block table {
   font-size: 0.875em;
   line-height: 1.55;
-  border-collapse: collapse;
+  /* Separate, since collapsed borders cannot follow a radius: the table draws
+     the frame, and each cell the rule after it and the one below it. */
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--md-table-radius);
   table-layout: auto;
   margin: 0;
 }
-.md-editor .milkdown .milkdown-table-block table.children {
-  width: max-content;
-  /* Never short of the text column, so two narrow columns still span it. */
-  min-width: 100%;
-  max-width: 100%;
+.md-editor .milkdown .milkdown-table-block {
+  --md-table-radius: calc(var(--radius) - 2px);
+  /* What Crepe's handles, lines and drag preview are placed against, so the
+     row line below can be held to the block's width. */
+  position: relative;
 }
-.md-editor .milkdown .ProseMirror > .milkdown-table-block table.children {
-  min-width: calc(100% - var(--page-room-end, 0px));
+.md-editor .milkdown .milkdown-table-block table.children {
+  /* Over ProseMirror's `width: 100%`: a small table stays small. */
+  width: auto;
 }
 .md-editor .milkdown .milkdown-table-block :is(th, td) {
   border: 0;
   border-bottom: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
   padding: 8px 12px;
   text-align: inherit;
 }
 .md-editor .milkdown .milkdown-table-block th {
   color: var(--prose-headings);
   font-weight: 600;
-  border-bottom-color: color-mix(in srgb, var(--foreground) 18%, transparent);
-  background: none;
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
 }
-.md-editor .milkdown .milkdown-table-block tr:last-child td {
+.md-editor .milkdown .milkdown-table-block :is(th, td):last-child {
+  border-inline-end: 0;
+}
+.md-editor .milkdown .milkdown-table-block tr:last-child > :is(th, td) {
   border-bottom: 0;
+}
+/* The corner cells follow the frame, inside its 1px, so the head's tint and a
+   selected cell's wash stop at the curve. */
+.md-editor .milkdown .milkdown-table-block tr:first-child > :first-child {
+  border-start-start-radius: calc(var(--md-table-radius) - 1px);
+}
+.md-editor .milkdown .milkdown-table-block tr:first-child > :last-child {
+  border-start-end-radius: calc(var(--md-table-radius) - 1px);
+}
+.md-editor .milkdown .milkdown-table-block tr:last-child > :first-child {
+  border-end-start-radius: calc(var(--md-table-radius) - 1px);
+}
+.md-editor .milkdown .milkdown-table-block tr:last-child > :last-child {
+  border-end-end-radius: calc(var(--md-table-radius) - 1px);
 }
 .md-editor .milkdown .milkdown-table-block :is(th, td) p {
   margin: 0;
@@ -886,50 +904,54 @@ textarea.md-input {
 .md-editor .milkdown .milkdown-table-block :is(th, td) > p {
   min-width: calc-size(max-content, min(size, 12em));
 }
-/* A table that scrolls fades out on the side it continues on; the same
-   scroll-driven mask as `scroll-fade-y` (globals.css), across. */
+/* A table that scrolls is cut at the text column and casts a short shadow on
+   the side it continues on. The shadows are the scroller's own background,
+   which stays put under the cells as they scroll, and each comes in over its
+   first stretch of scrolling. */
 .md-editor .milkdown .milkdown-table-block .table-wrapper {
-  --table-fade-size: 1.5rem;
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    black var(--table-fade-start),
-    black calc(100% - var(--table-fade-end)),
-    transparent
-  );
-  animation-name: md-table-fade-start, md-table-fade-end;
+  --table-shade-size: 1rem;
+  --table-shade: rgb(0 0 0 / 6%);
+  background:
+    linear-gradient(to right, var(--table-shade-start), transparent) left /
+      var(--table-shade-size) 100% no-repeat,
+    linear-gradient(to left, var(--table-shade-end), transparent) right /
+      var(--table-shade-size) 100% no-repeat;
+  animation-name: md-table-shade-start, md-table-shade-end;
   animation-duration: auto;
   animation-timing-function: linear;
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
   animation-range:
-    0 var(--table-fade-size),
-    calc(100% - var(--table-fade-size)) 100%;
+    0 var(--table-shade-size),
+    calc(100% - var(--table-shade-size)) 100%;
 }
-@property --table-fade-start {
-  syntax: "<length>";
+.dark .md-editor .milkdown .milkdown-table-block .table-wrapper {
+  --table-shade: rgb(0 0 0 / 22%);
+}
+@property --table-shade-start {
+  syntax: "<color>";
   inherits: false;
-  initial-value: 0px;
+  initial-value: transparent;
 }
-@property --table-fade-end {
-  syntax: "<length>";
+@property --table-shade-end {
+  syntax: "<color>";
   inherits: false;
-  initial-value: 0px;
+  initial-value: transparent;
 }
-@keyframes md-table-fade-start {
+@keyframes md-table-shade-start {
   from {
-    --table-fade-start: 0px;
+    --table-shade-start: transparent;
   }
   to {
-    --table-fade-start: var(--table-fade-size);
+    --table-shade-start: var(--table-shade);
   }
 }
-@keyframes md-table-fade-end {
+@keyframes md-table-shade-end {
   from {
-    --table-fade-end: var(--table-fade-size);
+    --table-shade-end: var(--table-shade);
   }
   to {
-    --table-fade-end: 0px;
+    --table-shade-end: transparent;
   }
 }
 /* A cell holding the selected node: a faint outline, as Notion marks one. */
@@ -988,6 +1010,14 @@ textarea.md-input {
 }
 .md-editor .milkdown .milkdown-table-block .line-handle {
   background: var(--brand-500);
+}
+/* The line between two rows is given the table's whole width, which in a
+   table that scrolls runs on past the block. */
+.md-editor
+  .milkdown
+  .milkdown-table-block
+  .line-handle[data-role="x-line-drag-handle"] {
+  max-width: 100%;
 }
 .md-editor .milkdown .milkdown-table-block .line-handle .add-button {
   display: grid;
@@ -1841,8 +1871,8 @@ textarea.md-input {
    several hundred KB otherwise costs a whole-document layout on every forced
    measure (the caret, a merged agent edit, the outline), which is hundreds of
    milliseconds. `auto` remembers each block's size once it has been drawn.
-   Not a table, which paints past its block into the page's room and would be
-   clipped to the text column. */
+   Not a table, whose row and column handles stand on its edges, past the
+   block, where paint containment would clip them. */
 .md-editor .ProseMirror > :not(.milkdown-code-block, .milkdown-table-block) {
   content-visibility: auto;
   contain-intrinsic-size: auto calc(var(--md-leading) * 1em);

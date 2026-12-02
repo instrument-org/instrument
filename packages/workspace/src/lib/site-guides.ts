@@ -12,8 +12,8 @@ import { pageOfTab, tabsActedInBy } from "./tab-activity";
 import { getWorkspaceConfig } from "./workspace-config";
 
 /**
- * Browser commands a session runs after being told of a host's guide before
- * it is told again. Old command results are cleared from the history and a
+ * Browser commands and fetches a session runs after being told of a host's
+ * guide before it is told again. Old command results are cleared from the history and a
  * rollover drops them, the line with them, and a long job on one site
  * outlasts both.
  */
@@ -116,15 +116,32 @@ export async function siteGuideNote({
   browser: Pick<BrowserConfig, "getTargetAddress">;
   sessionId: StoreId.Session;
 }): Promise<string | undefined> {
+  const [tab] = tabsActedInBy(sessionId);
+  const targetId = tab === undefined ? undefined : pageOfTab(tab);
+  return siteGuideNoteFor({
+    address:
+      targetId === undefined ? undefined : browser.getTargetAddress(targetId),
+    sessionId,
+  });
+}
+
+/**
+ * The line pointing a session at the guide for the site at `address`, a
+ * page it drove or fetched: once per session and site, and again after
+ * `RETELL_AFTER` more such commands.
+ */
+export async function siteGuideNoteFor({
+  address,
+  sessionId,
+}: {
+  address: string | undefined;
+  sessionId: StoreId.Session;
+}): Promise<string | undefined> {
   for (const [key, count] of told) {
     if (key.startsWith(`${sessionId} `)) {
       told.set(key, count + 1);
     }
   }
-  const [tab] = tabsActedInBy(sessionId);
-  const targetId = tab === undefined ? undefined : pageOfTab(tab);
-  const address =
-    targetId === undefined ? undefined : browser.getTargetAddress(targetId);
   const page = address === undefined ? null : URL.parse(address);
   if (page === null || !/^https?:$/.test(page.protocol)) {
     return undefined;

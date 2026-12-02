@@ -27,6 +27,7 @@ import { ownWorkFolder, workDir } from "../lib/work-dir";
 import { ConnectionDropSchema } from "../schemas/connection-drop";
 import { connectionDropLine } from "../model-text/notes/connection-drop-line";
 import { dropsBetween } from "../lib/connection-drops";
+import { siteGuideNoteFor } from "../lib/site-guides";
 
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 // Converted pages can run to hundreds of thousands of characters (a single
@@ -143,7 +144,7 @@ export const webFetchCapability = defineCapability({
 
     This is a lightweight, read-only fetch of the page's server-returned HTML, far faster and cheaper than driving a browser, so prefer it whenever you only need to read a page. It does NOT run JavaScript, log in, or interact with the page. Use the browser instead for client-rendered apps, pages behind a login, anything needing clicks/forms/scrolling, visual verification, or sites that block simple fetches. It also does not read binary files: for a PDF or office document, download it into the chat's folder (\`curl -L -o\`) and use the \`${SKILL_NAMES.pdf}\` or \`${SKILL_NAMES.documentToMarkdown}\` skill to read it.
   `,
-      async execute({ input, partId, signal, chatId }) {
+      async execute({ input, partId, signal, chatId, sessionId }) {
         const startedAt = Date.now();
         const result = await fetchPage(input, signal);
         if (!result.ok) {
@@ -190,10 +191,15 @@ export const webFetchCapability = defineCapability({
             });
           }
         }
+        const siteGuide = await siteGuideNoteFor({
+          address: result.finalUrl,
+          sessionId,
+        });
         return ok({
           cachedAgeMs: result.cachedAgeMs,
           contentType: result.contentType,
           format: result.appliedFormat,
+          siteGuide,
           spillFilePath,
           state: "success" as const,
           text: result.text,
@@ -239,7 +245,7 @@ export const webFetchCapability = defineCapability({
           type: "text",
           // Our notes come first, so the page ends the output and nothing of ours
           // follows text it wrote.
-          value: `${truncationNote}${cacheNote}${renderWebContent({ content: output.text, url: output.url })}`,
+          value: `${output.siteGuide === undefined ? "" : `${output.siteGuide}\n`}${truncationNote}${cacheNote}${renderWebContent({ content: output.text, url: output.url })}`,
         };
       },
       name: "web_fetch",
@@ -250,6 +256,9 @@ export const webFetchCapability = defineCapability({
           cachedAgeMs: z.number().optional(),
           contentType: z.string(),
           format: z.enum(FETCH_FORMATS),
+          // The line pointing at the app's guide to the page's site, when the
+          // session had not been told of it lately (`site-guides.ts`).
+          siteGuide: z.string().optional(),
           spillFilePath: RelativePathSchema.optional(),
           state: z.literal("success"),
           text: z.string(),

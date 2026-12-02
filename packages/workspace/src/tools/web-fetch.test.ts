@@ -23,10 +23,12 @@ const chatId = createMockChatConfig(ChatIdSchema.parse("web-fetch-test"), {
 });
 
 function render({
+  siteGuide,
   spillFilePath,
   text,
   truncated = false,
 }: {
+  siteGuide?: string;
   spillFilePath?: string;
   text: string;
   truncated?: boolean;
@@ -36,6 +38,7 @@ function render({
     output: {
       contentType: "text/plain",
       format: "html",
+      siteGuide,
       spillFilePath:
         spillFilePath === undefined
           ? undefined
@@ -54,6 +57,12 @@ function render({
 }
 
 describe("WebFetch model output", () => {
+  it("puts the line pointing at a site's guide before the page", () => {
+    expect(
+      render({ siteGuide: "There is a guide to example.com.\n", text: "Body" }),
+    ).toMatch(/^There is a guide to example\.com\.\n\n.*Body/s);
+  });
+
   afterEach(() => {
     clearCachedPages();
     mockFs.restore();

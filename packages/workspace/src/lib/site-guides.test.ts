@@ -11,6 +11,7 @@ import {
   resetSiteGuidesForTest,
   siteGuideHosts,
   siteGuideNote,
+  siteGuideNoteFor,
 } from "./site-guides";
 import { noteTabCommand } from "./tab-activity";
 import { getWorkspaceConfig } from "./workspace-config";
@@ -145,6 +146,26 @@ describe("siteGuideNote", () => {
 
     page.address = undefined;
     expect(await note()).toBeUndefined();
+  });
+
+  it("counts a fetch of a site as the browser's commands do", async () => {
+    const { note, page } = driven();
+    page.address = "https://www.amazon.com/";
+    const sessionId = StoreId.newSessionId();
+    expect(
+      await siteGuideNoteFor({
+        address: "https://amazon.com/s?k=a",
+        sessionId,
+      }),
+    ).toContain("amazon.com");
+    expect(
+      await siteGuideNoteFor({
+        address: "https://amazon.com/dp/B0",
+        sessionId,
+      }),
+    ).toBeUndefined();
+    // Another session has its own count.
+    expect(await note()).toContain("amazon.com");
   });
 
   it("reads the guides again while there were none", async () => {

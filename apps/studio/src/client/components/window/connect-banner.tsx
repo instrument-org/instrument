@@ -8,7 +8,6 @@ import {
 } from "@/client/components/ui/dropdown-menu";
 import { toast } from "@/client/lib/toast";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { APP_NAME } from "@instrument-org/shared";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { atom, useAtom } from "jotai";
@@ -204,7 +203,7 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
       <span className="line-clamp-2 min-w-0 flex-1 leading-tight text-balance">
         {offer.benefit === undefined
           ? `Connect ${offer.name} to use it in your chats`
-          : `Connect ${offer.name} so ${APP_NAME} can ${offer.benefit}`}
+          : `Connect ${offer.name} to ${offer.benefit}`}
       </span>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>

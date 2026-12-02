@@ -43,7 +43,7 @@ const AppCatalogEntrySchema = z.object({
   aliases: z.array(z.string()).optional(),
   /**
    * What connecting the service lets the app do for the person, as the words
-   * that finish "Connect <name> so Instrument can": "track your orders, start
+   * that finish "Connect <name> to": "track your orders, start
    * returns and find past purchases". The banner over the service's site
    * says it.
    */

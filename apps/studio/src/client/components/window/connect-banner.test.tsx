@@ -89,7 +89,7 @@ describe("ConnectBanner", () => {
     banner("https://www.costco.com/");
     expect(
       await screen.findByText(
-        "Connect Costco so Instrument can check your orders and find receipts",
+        "Connect Costco to check your orders and find receipts",
       ),
     ).toBeTruthy();
   });

@@ -20,7 +20,7 @@ import { fingerprintHex } from "@/client/lib/certificate-fingerprint";
 import { toast } from "@/client/lib/toast";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { withoutWww, APP_NAME } from "@instrument-org/shared";
+import { withoutWww } from "@instrument-org/shared";
 import { SITE_SIGN_IN_WORDS } from "@instrument-org/workspace/client";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
@@ -352,7 +352,7 @@ function AppBox({
         needsSignInHere
           ? benefit === undefined
             ? `Sign in on this page to use ${name} in chats.`
-            : `Sign in so ${APP_NAME} can ${benefit}.`
+            : `Sign in to ${benefit}.`
           : undefined
       }
       name={name}
@@ -416,7 +416,7 @@ function OfferBox({ offer }: { offer: Service }) {
       line={
         offer.benefit === undefined
           ? `Connect ${offer.name} to use it in your chats.`
-          : `Connect ${offer.name} so ${APP_NAME} can ${offer.benefit}.`
+          : `Connect ${offer.name} to ${offer.benefit}.`
       }
       name={offer.name}
       site={offer.site}

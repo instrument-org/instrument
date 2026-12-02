@@ -1,4 +1,7 @@
-import { reportDialogAtom } from "@/client/atoms/report-dialog";
+import {
+  feedbackDraftAtom,
+  reportDialogAtom,
+} from "@/client/atoms/report-dialog";
 import { renderWithDefaultStore } from "@/tests/render";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
@@ -8,6 +11,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToolOfferFeedback } from "./tool-offer-feedback";
 
 const mocks = vi.hoisted(() => ({
+  feedbackPicture:
+    vi.fn<
+      (
+        input: object,
+      ) => Promise<{ base64Data: string; mimeType: string } | null>
+    >(),
   setOfferFeedback: vi.fn<(input: { enabled: boolean }) => Promise<void>>(),
   settle: vi.fn<(input: { outcome: string }) => Promise<void>>(),
 }));
@@ -24,6 +33,7 @@ vi.mock("@/client/rpc/client", () => ({
     },
     workspace: {
       chats: {
+        feedbackPicture: { call: mocks.feedbackPicture },
         settleFeedbackOffer: {
           mutationOptions: (options: object) => ({
             ...options,
@@ -59,7 +69,9 @@ const part = (output: unknown) =>
 beforeEach(() => {
   mocks.setOfferFeedback.mockReset().mockResolvedValue();
   mocks.settle.mockReset().mockResolvedValue();
+  mocks.feedbackPicture.mockReset().mockResolvedValue(null);
   getDefaultStore().set(reportDialogAtom, null);
+  getDefaultStore().set(feedbackDraftAtom, null);
 });
 
 describe("ToolOfferFeedback", () => {
@@ -73,11 +85,18 @@ describe("ToolOfferFeedback", () => {
     expect(container.innerHTML).toBe("");
   });
 
-  it("opens the feedback dialog with the agent's write-up", () => {
+  it("opens the feedback dialog with the agent's write-up", async () => {
     renderWithDefaultStore(
       <ToolOfferFeedback chatId={chatId} part={part({ offered: true })} />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Review and send" }));
+    await waitFor(
+      () => {
+        expect(getDefaultStore().get(reportDialogAtom)).not.toBeNull();
+      },
+      { interval: 1 },
+    );
+    expect(mocks.feedbackPicture).not.toHaveBeenCalled();
     expect(getDefaultStore().get(reportDialogAtom)).toMatchObject({
       chatId,
       kind: "feedback",
@@ -85,6 +104,47 @@ describe("ToolOfferFeedback", () => {
       tag: "bug",
       writeup: { text: input.writeup, title: input.title },
     });
+  });
+
+  // A stored offer's picture is a blob's name: the conversation reads no
+  // bytes, so the card reads them when the person opens the report.
+  it("attaches the window picture it reads back from the chat's records", async () => {
+    mocks.feedbackPicture.mockResolvedValue({
+      base64Data: "iVBORw0KGgo=",
+      mimeType: "image/png",
+    });
+    const stored = part({
+      offered: true,
+      picture: {
+        blob: "sha256-abc.png",
+        bytes: 8,
+        height: 1,
+        mediaType: "image/png",
+        mimeType: "image/png",
+        viewHeight: 1,
+        viewWidth: 1,
+        width: 1,
+      },
+    });
+    renderWithDefaultStore(<ToolOfferFeedback chatId={chatId} part={stored} />);
+    fireEvent.click(screen.getByRole("button", { name: "Review and send" }));
+    await waitFor(
+      () => {
+        expect(getDefaultStore().get(reportDialogAtom)).not.toBeNull();
+      },
+      { interval: 1 },
+    );
+    expect(mocks.feedbackPicture.mock.calls[0]?.[0]).toEqual({
+      id: chatId,
+      messageId: stored.metadata.messageId,
+      partId: stored.metadata.id,
+      sessionId: stored.metadata.sessionId,
+    });
+    expect(
+      getDefaultStore()
+        .get(feedbackDraftAtom)
+        ?.pendingPictures.map((file) => [file.name, file.type, file.size]),
+    ).toEqual([["window.png", "image/png", 8]]);
   });
 
   it("puts the offer away, and stops the offers when asked", async () => {

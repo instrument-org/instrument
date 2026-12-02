@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { renameChat } from "../../lib/chat/chats";
 import { grantFolder } from "../../lib/chat/grants";
 import { recordAsk } from "../../lib/chat/asks";
+import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
 import { sessionOfChat } from "../../lib/record-folders";
 import { setWorkspaceActorRef } from "../../lib/workspace-actor-ref";
@@ -323,5 +324,103 @@ describe("chats.sendPrompt", () => {
     await expect(
       call(chats.sendPrompt, { ...card, body }, { context }),
     ).rejects.toThrow("The reply has no such prompt");
+  });
+});
+
+describe("chats.feedbackPicture", () => {
+  const context: WorkspaceRPCContext = {
+    workspaceConfig: getWorkspaceConfig(),
+    // Reading a picture never reaches the actor ref.
+    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+  };
+  const PNG =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
+  // The log keeps the picture's bytes in a blob, and the conversation the
+  // card is drawn from reads none back, so the card asks for them.
+  it("reads back the window picture an offer attaches, which the conversation leaves out", async () => {
+    const sessionId = StoreId.newSessionId();
+    const offerChat = await chatFor(sessionId);
+    const messageId = StoreId.newMessageId();
+    const partId = StoreId.newPartId();
+    const createdAt = new Date();
+    (
+      await ChatWrites.saveMessageWithParts(
+        {
+          id: messageId,
+          metadata: {
+            createdAt,
+            finishReason: "stop",
+            modelId: "m",
+            providerId: "p",
+            sessionId,
+          },
+          parts: [
+            {
+              input: {
+                activity: "Offering to send feedback",
+                explanation: "",
+                reason: "Other sites loaded fine.",
+                title: "The tab crashed",
+                windowPicture: true,
+                writeup: "It crashed three times.",
+              },
+              metadata: {
+                createdAt,
+                endedAt: createdAt,
+                id: partId,
+                messageId,
+                sessionId,
+                startedAt: createdAt,
+              },
+              output: {
+                offered: true,
+                picture: {
+                  base64Data: PNG,
+                  height: 1,
+                  mimeType: "image/png",
+                  viewHeight: 1,
+                  viewWidth: 1,
+                  width: 1,
+                },
+              },
+              state: "output-available",
+              toolCallId: "call-1",
+              type: "tool-offer_feedback",
+            },
+          ],
+          role: "assistant",
+        },
+        offerChat,
+      )
+    ).match(
+      () => undefined,
+      (error) => {
+        console.log("SAVE ERR", error.message, error.cause);
+      },
+    );
+
+    const shown = (
+      await ChatReads.transcript({ chatId: offerChat, sessionId })
+    )._unsafeUnwrap();
+    expect(shown[0]?.parts[0]).toMatchObject({
+      output: { picture: { mediaType: "image/png" } },
+    });
+    expect(shown[0]?.parts[0]).not.toMatchObject({
+      output: { picture: { base64Data: expect.any(String) } },
+    });
+
+    const ids = { id: offerChat, messageId, partId, sessionId };
+    expect(await call(chats.feedbackPicture, ids, { context })).toEqual({
+      base64Data: PNG,
+      mimeType: "image/png",
+    });
+    expect(
+      await call(
+        chats.feedbackPicture,
+        { ...ids, partId: StoreId.newPartId() },
+        { context },
+      ),
+    ).toBeNull();
   });
 });

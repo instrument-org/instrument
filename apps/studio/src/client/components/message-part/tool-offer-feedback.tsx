@@ -1,5 +1,6 @@
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { Button } from "@/client/components/ui/button";
+import { captureException } from "@/client/lib/capture-exception";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
@@ -60,14 +61,23 @@ export function ToolOfferFeedback({
   }
   const { reason, title, writeup } = part.input;
   const { outcome, picture } = part.output;
+  const ids = {
+    id: chatId,
+    messageId: part.metadata.messageId,
+    partId: part.metadata.id,
+    sessionId: part.metadata.sessionId,
+  };
+  // The conversation reads no stored bytes, so the picture is read when the
+  // person opens the report; without it the report still opens.
+  const readPicture = () =>
+    rpcClient.workspace.chats.feedbackPicture
+      .call(ids)
+      .catch((error: unknown) => {
+        captureException(error);
+        return null;
+      });
   const settleAs = (next: "dismissed" | "sent") => {
-    settle.mutate({
-      id: chatId,
-      messageId: part.metadata.messageId,
-      outcome: next,
-      partId: part.metadata.id,
-      sessionId: part.metadata.sessionId,
-    });
+    settle.mutate({ ...ids, outcome: next });
   };
 
   return (
@@ -98,19 +108,21 @@ export function ToolOfferFeedback({
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 <Button
                   onClick={() => {
-                    openReportDialog(
-                      feedbackReport({
-                        chatId,
-                        onSent: () => {
-                          settleAs("sent");
-                        },
-                        ...(picture
-                          ? { pictures: [pictureFile(picture)] }
-                          : {}),
-                        surface: "agent-offer",
-                        tag: "bug",
-                        writeup: { text: writeup, title },
-                      }),
+                    void (picture ? readPicture() : Promise.resolve(null)).then(
+                      (read) => {
+                        openReportDialog(
+                          feedbackReport({
+                            chatId,
+                            onSent: () => {
+                              settleAs("sent");
+                            },
+                            ...(read ? { pictures: [pictureFile(read)] } : {}),
+                            surface: "agent-offer",
+                            tag: "bug",
+                            writeup: { text: writeup, title },
+                          }),
+                        );
+                      },
                     );
                   }}
                   size="sm"

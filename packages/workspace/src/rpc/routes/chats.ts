@@ -888,6 +888,59 @@ const settleFeedbackOfferRoute = base
   });
 
 /**
+ * The window picture the agent's offer to send the team a problem attaches,
+ * read back from its blob: the conversation the card is drawn from reads no
+ * bytes. Nothing for an offer without a picture or one whose file is gone.
+ */
+const feedbackPictureRoute = base
+  .input(
+    z.object({
+      id: ChatIdSchema,
+      messageId: StoreId.MessageSchema,
+      partId: StoreId.PartSchema,
+      sessionId: StoreId.SessionSchema,
+    }),
+  )
+  .output(z.object({ base64Data: z.string(), mimeType: z.string() }).nullable())
+  .handler(async ({ errors, input }) => {
+    const read = await ChatReads.history({
+      chatId: input.id,
+      inherited: false,
+      sessionId: input.sessionId,
+    }).andThen((messages) =>
+      ChatReads.withBytes({
+        chatId: input.id,
+        messages: messages.flatMap((offer) =>
+          offer.id === input.messageId
+            ? [
+                {
+                  ...offer,
+                  parts: offer.parts.filter(
+                    (part) => part.metadata.id === input.partId,
+                  ),
+                },
+              ]
+            : [],
+        ),
+      }),
+    );
+    if (read.isErr()) {
+      throw toORPCError(read.error, errors);
+    }
+    const part = read.value[0]?.parts[0];
+    if (
+      part?.type !== "tool-offer_feedback" ||
+      part.state !== "output-available" ||
+      !part.output.offered ||
+      part.output.picture === undefined
+    ) {
+      return null;
+    }
+    const { base64Data, mimeType } = part.output.picture;
+    return { base64Data, mimeType };
+  });
+
+/**
  * What the person did with the card asking how the chat went: sent feedback
  * or closed it. Written onto the card for it to draw, and never wakes the
  * chat, so the agent never hears how it went.
@@ -925,6 +978,7 @@ export const chats = {
   ...chatRoutes,
   answerQuestion: answerQuestionRoute,
   declineSignIn: declineSignInRoute,
+  feedbackPicture: feedbackPictureRoute,
   settleFeedbackOffer: settleFeedbackOfferRoute,
   settleRatingCard: settleRatingCardRoute,
   archive: archiveChatRoute,

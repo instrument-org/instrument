@@ -3,11 +3,8 @@ import path from "node:path";
 
 import { runningPlace, type WorkspacePlace } from "../synced-store/held-stores";
 import { readText } from "../workspace-files";
-import {
-  PROJECT_FILE_NAME,
-  PROJECTS_FOLDER_NAME,
-  readProjects,
-} from "../chat/projects";
+import { readProjects } from "../chat/legacy-projects";
+import { PROJECT_FILE_NAME, PROJECTS_FOLDER_NAME } from "../chat/projects";
 import {
   listedFolderPaths,
   withoutFrontMatterKeys,

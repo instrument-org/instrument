@@ -79,6 +79,8 @@ Each stage lands on its own, with tests, checked with `pnpm check-and-test:ci` i
    - `instrument projects` reaches parity with the UI. `create --folder` and adding folders are gated on reach or a permission card.
    - A missing or deleted folder (including mid-run) leaves the chat working, with the note saying so.
    - Setup-change cards and live changes key by id.
+   - New projects' default folder moves from the workspace root's `Projects/` to `outputFolderPath()/Projects/`, once nothing joins `projectsDir()` with a project's name. The two differ only for a workspace kept in app data.
+   - `instrument projects set` still says a rename moved the folder and that writing to the old one makes a new project; it says what `updateProject` did instead.
 3. **Any folder in the project sheet.**
    - The New Project sheet suggests the default folder and can pick an existing one.
    - Edit Project gets Other folders and Locate….
@@ -92,6 +94,7 @@ Each stage lands on its own, with tests, checked with `pnpm check-and-test:ci` i
    - New chats file only from the prompt box's project.
 5. **Wells.**
    - Add `project-wells.v1` and its main ops.
+   - `listProjects` lists a folded-in second id (`projectAliases`) as a retired copy of its project; seeding resolves a chat's or a group's project through it, so a well is never seeded for the copy.
    - Wells in the list, folding, ⌃1 to ⌃9 over visible rows.
    - Drops on a well and between wells; dragging a well.
    - Delete the project view, tiles and banner.

@@ -23,7 +23,7 @@ import {
   projectsStore,
   writeProjectRecords,
 } from "./chat/project-records";
-import { readProjects, writeProject } from "./chat/projects";
+import { readProjects, writeProject } from "./chat/legacy-projects";
 import { type FolderMoved, moveOutOfDataDir } from "./move-out-of-data-dir";
 import { readOldFile } from "./read-old-file";
 import { rewriteFileSync } from "./rewrite-file";

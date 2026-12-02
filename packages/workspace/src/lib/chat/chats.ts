@@ -34,7 +34,7 @@ import { joinedMidTurn } from "./mid-turn";
 import { latestStepIn } from "./step-label";
 import { shownTitleFrom } from "./shown-title";
 import { excerptOf } from "./reply-excerpt";
-import { saveProjectId } from "./projects";
+import { isProject } from "./projects";
 import { hasWakeOnItsWay } from "./wake-queue";
 import { isStopNote } from "./wake-event";
 import { ChatStatusSchema, chatStatusOf, chatWorks } from "./chat-status";
@@ -491,14 +491,13 @@ export async function setChatStarred(
 /**
  * Files a chat under a project, by id, or under none with `null`. An id the
  * workspace has no project for files it under none, so the record never
- * names a project that was never made, and a project's id is written into
- * its file first, so a rename of its folder keeps the chat in it.
+ * names a project that was never made.
  */
 export async function setChatProject(
   chatId: ChatId,
   projectId: null | string,
 ): Promise<boolean> {
-  const known = projectId !== null && (await saveProjectId(projectId));
+  const known = projectId !== null && (await isProject(projectId));
   return saveMark(chatId, (session) => {
     const { project: _was, ...rest } = session;
     return { ...rest, ...(known && projectId ? { project: projectId } : {}) };

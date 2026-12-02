@@ -4,28 +4,20 @@ import path from "node:path";
 import { z } from "zod";
 
 import { type AbsolutePath, AbsolutePathSchema } from "../../schemas/paths";
-import {
-  everyProjectsFolderPaths,
-  setProjectFolders,
-} from "../permissions/project-folders";
 import { validateFolderName } from "../project-folder-name";
-import { rewriteFileSync } from "../rewrite-file";
-import { runningPlace, type WorkspacePlace } from "../synced-store/held-stores";
 import { type SyncedStore } from "../synced-store/synced-store";
-import { isSystemClutter } from "../system-clutter";
 import { utcStamp } from "../utc-stamp";
 import { getWorkspaceConfig } from "../workspace-config";
 import { readText } from "../workspace-files";
 import {
-  type ProjectFileRead,
   parseProjectFile,
   PROJECT_FILE_NAME,
-  PROJECT_ID_FILE_NAME,
   ProjectFileSchema,
   PROJECTS_FOLDER_NAME,
-  renderInstructionsFile,
   toTheSecond,
+  writeInstructionsFile,
 } from "./project-file";
+import { readProjectFolders, setProjectFolders } from "./project-folders-file";
 import {
   type ProjectRecord,
   projectRecords,
@@ -42,18 +34,13 @@ const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 /** How long a project's name may be. Short names keep the marks readable. */
 export const PROJECT_NAME_MAX = 24;
 
-export {
-  PROJECT_FILE_NAME,
-  PROJECT_ID_FILE_NAME,
-  PROJECTS_FOLDER_NAME,
-} from "./project-file";
+export { PROJECT_FILE_NAME, PROJECTS_FOLDER_NAME } from "./project-file";
 
 /**
- * A project: a folder in the workspace's `Projects/`, named for it, that chats
- * are filed under. The `AGENTS.md` in it holds the instructions every chat
- * filed under it is read with; a folder without one is a project with none.
- * What else the app knows about it is its record in the projects store
- * (`project-records.ts`).
+ * A project: a record in the projects store (`project-records.ts`), named
+ * by the person, that chats are filed under, over a primary folder. The
+ * `AGENTS.md` in that folder holds the instructions every chat filed under
+ * it is read with; a folder without one is a project with none.
  */
 export const ProjectSchema = ProjectFileSchema.extend({ name: z.string() });
 
@@ -65,9 +52,9 @@ export const ProjectFolderSchema = z.object({ path: z.string() });
 export type ProjectFolder = z.output<typeof ProjectFolderSchema>;
 
 /**
- * A project as the app lists it: its file, and the folders granted under it on
- * this computer, which are kept in its permission settings rather than in the
- * file.
+ * A project as the app lists it: its record, its instructions, and its
+ * other folders on this computer, after the primary one, which are kept in
+ * this computer's machine folder (`project-folders-file.ts`).
  */
 export const ListedProjectSchema = ProjectSchema.extend({
   folders: z.array(ProjectFolderSchema).optional(),
@@ -92,18 +79,19 @@ export interface ProjectChange {
   retired?: boolean;
 }
 
-/** A name a project's folder cannot take, said to the person who typed it. */
+/** A name a project cannot take, said to the person who typed it. */
 export class ProjectNameError extends Error {}
 
 /**
- * Makes a project and returns it, with its instructions and the folders granted
- * under it on this computer. A name already in use returns that project as it
- * is instead, since its folder is its name, and is refused with a
+ * Makes a project and returns it, with its instructions and its other
+ * folders on this computer. Its folder is `Projects/<name>` in the
+ * workspace, made where it is not there yet and taken as it is where it is.
+ * A name in use returns that project as it is instead, and is refused with a
  * `ProjectNameError` when instructions or folders were given, which would
  * otherwise be dropped without a word; one retired under that name comes
  * back, with the instructions and folders it had unless new ones are given.
- * A grant that fails takes back the project it was for, so no project is left
- * made without the folders it was made with.
+ * A folder list that cannot be written takes back the project it was for, so
+ * no project is left made without the folders it was made with.
  */
 export async function createProject({
   folders = [],
@@ -126,14 +114,17 @@ export async function createProject({
       `There is already a project called “${made.project.name}”`,
     );
   }
-  if (made.was === "in use" || folders.length === 0) {
+  if (
+    made.was === "in use" ||
+    (made.was === "retired" && folders.length === 0)
+  ) {
     return made.project;
   }
   try {
-    await setProjectFolders(
-      made.project.id,
-      folders.map((folder) => folder.path),
-    );
+    await setProjectFolders(made.project.id, [
+      made.folder,
+      ...folders.map((folder) => folder.path),
+    ]);
   } catch (error) {
     await alone((store) => takeBackProject(store, made));
     throw error;
@@ -144,25 +135,41 @@ export async function createProject({
 /**
  * Every project: the ones in use first, in the order they were made, then the
  * retired ones after, so a menu can stop at the first retired entry and a row
- * can still name a project the chat was tagged with before it was retired. Each
- * with the folders granted under it on this computer.
+ * can still name a project the chat was tagged with before it was retired.
+ * Each with its other folders on this computer.
+ *
+ * A record folded into another (`projectAliases`) is listed as that project
+ * under its own id, retired, so a chat filed under it reads as that project
+ * and no menu offers it twice.
  */
 export async function listProjects(): Promise<ListedProject[]> {
-  const projects = await readProjects();
-  const granted = await everyProjectsFolderPaths();
-  return projects.map((project) => {
-    const paths = granted.get(project.id) ?? [];
-    return paths.length > 0
-      ? { ...project, folders: paths.map((each) => ({ path: each })) }
-      : project;
-  });
+  const store = await projectsStore();
+  const projects = await namedProjects(store);
+  const aliases = [...projectAliases(projectRecords(store))].flatMap(
+    ([id, winner]) => {
+      const project = projects.find((each) => each.id === winner);
+      return project ? [{ ...project, id, retired: true as const }] : [];
+    },
+  );
+  return [...projects, ...aliases];
 }
 
 /**
- * The id a new project takes, and a folder with no `.instrument-project`
- * yet: drawn from its folder's name, so a computer that sees the folder
- * before the file in it agrees on it. Builds before this one gave a folder
- * whose file named no id the same one.
+ * Whether the workspace has a project by this id, which a chat or a draft
+ * can be filed under.
+ */
+export async function isProject(projectId: string): Promise<boolean> {
+  const records = projectRecords(await projectsStore());
+  return (
+    records.get(projectId)?.name !== undefined ||
+    projectAliases(records).has(projectId)
+  );
+}
+
+/**
+ * The id a new project takes: drawn from its folder's name, so a build
+ * before 3.0, which gave a folder in `Projects/` with no `.instrument-project`
+ * the same one, agrees on it.
  */
 export function folderProjectId(name: string): string {
   const digest = createHash("sha256").update(name.toLowerCase()).digest();
@@ -173,214 +180,11 @@ export function folderProjectId(name: string): string {
   return `${PROJECT_ID_PREFIX}${id}`;
 }
 
-/**
- * Runs a change to the projects after every one asked for before it, so a
- * read, the checks on it and the write built on it see no other's half.
- */
-async function alone<T>(
-  run: (store: SyncedStore) => Promise<T>,
-  place?: WorkspacePlace,
-): Promise<T> {
-  const store = await projectsStore(place);
-  return store.exclusive(() => run(store));
-}
-
-/**
- * Writes a project's record down if it has none yet, before anything keeps
- * its id, so the project keeps it when its folder is renamed. Answers whether
- * the workspace has a project by that id. `rootDir` is the workspace's, for a
- * caller that holds it rather than the workspace config.
- */
-export async function saveProjectId(
-  projectId: string,
-  rootDir?: string,
-): Promise<boolean> {
-  const projects = await readProjectsKeeping(
-    rootDir === undefined
-      ? runningPlace()
-      : { device: getWorkspaceConfig().deviceId, rootDir },
-    projectId,
-  );
-  return projects.some((entry) => entry.id === projectId);
-}
-
-/** What a read of one project folder found. */
-interface FolderRead {
-  /** What its `AGENTS.md` says; nothing where it has none. */
-  file?: ProjectFileRead;
-  /** The id its `.instrument-project` names, where it has one. */
-  idFile?: string;
-  /** When the folder was made, or failing that last changed. */
-  made: Date;
-  name: string;
-  /** Its `AGENTS.md` or its `.instrument-project` is there but cannot be read just now. */
-  unreadable?: true;
-}
-
-/**
- * Every project of a workspace, in list order: the running one's, or that of
- * `place`, for a launch step before the workspace is up. A read writes down
- * what it settles: a record for a folder that has none, and the
- * `.instrument-project` of a folder that names no id, or one an older folder
- * already has (a copy made in a file manager). A read with something to
- * write down reads again alone, since a change under way can look like that.
- */
-export function readProjects(
-  place: WorkspacePlace = runningPlace(),
-): Promise<Project[]> {
-  return readProjectsKeeping(place);
-}
-
-/**
- * {@link readProjects}, writing down the id of the project `keeping` names
- * even in a folder too new for {@link settled} to, since something here now
- * ties to it.
- */
-async function readProjectsKeeping(
-  place: WorkspacePlace,
-  keeping?: string,
-): Promise<Project[]> {
-  const store = await projectsStore(place);
-  const read = settled(store, await readFolders(place.rootDir), keeping);
-  return read.idFiles.length === 0 && read.records.length === 0
-    ? read.projects
-    : store.exclusive(() => readProjectsAlone(store, place.rootDir, keeping));
-}
-
-/** `readProjects` inside a change, which is alone already. */
-async function readProjectsAlone(
-  store: SyncedStore,
-  rootDir: string,
-  keeping?: string,
-): Promise<Project[]> {
-  const { idFiles, projects, records } = settled(
-    store,
-    await readFolders(rootDir),
-    keeping,
-  );
-  await writeProjectRecords(store, records);
-  for (const { folder, id } of idFiles) {
-    try {
-      await writeIdFile(path.join(projectsDirOf(rootDir), folder), id);
-    } catch {
-      // A folder that cannot be written to just now takes its id file at a
-      // later read, and the other projects list meanwhile.
-    }
-  }
-  return projects;
-}
-
-async function readFolders(
-  rootDir: string,
-): Promise<(FolderRead | undefined)[]> {
-  const dir = projectsDirOf(rootDir);
-  let entries: fs.Dirent[];
-  try {
-    entries = await fs.promises.readdir(dir, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  return Promise.all(
-    projectFolderNames(entries).map((name) =>
-      readProjectFolder(path.join(dir, name)),
-    ),
-  );
-}
-
-/**
- * The projects the folders make, each with its record, and what there is to
- * write down for them.
- *
- * A folder is the project its `.instrument-project` names, or, where it has
- * none yet, the one its `AGENTS.md` front matter named in an earlier build,
- * or else the one its name gives. Where two folders name one id, the older
- * folder keeps it and the other, a copy, becomes a project of its own. A
- * folder whose `AGENTS.md` cannot be read keeps its id from the others and
- * is left out of the list until it can, and one whose `.instrument-project`
- * cannot be read claims and writes nothing until it can, since the id it
- * names is the only tie to its chats. A folder that names no id and is
- * newer than {@link ID_FILE_WAIT_MS} takes the one its name gives without
- * writing it down: it may be another computer's project synced in ahead of
- * its `.instrument-project`, whose id the name does not give once renamed.
- * The project `keeping` names is written down however new its folder.
- */
-function settled(
-  store: SyncedStore,
-  folders: readonly (FolderRead | undefined)[],
-  keeping?: string,
-): {
-  idFiles: { folder: string; id: string }[];
-  projects: Project[];
-  records: { at: number; id: string; record: ProjectRecord }[];
-} {
-  const records = projectRecords(store);
-  const claimed = new Set<string>();
-  const idFiles: { folder: string; id: string }[] = [];
-  const toWrite: { at: number; id: string; record: ProjectRecord }[] = [];
-  const projects: Project[] = [];
-  const oldestFirst = folders
-    .flatMap((folder) => (folder ? [folder] : []))
-    .toSorted(
-      (a, b) =>
-        a.made.getTime() - b.made.getTime() || a.name.localeCompare(b.name),
-    );
-  for (const folder of oldestFirst) {
-    const named = folder.idFile ?? folder.file?.id;
-    if (folder.unreadable && named === undefined) {
-      continue;
-    }
-    const id =
-      named !== undefined && !claimed.has(named)
-        ? named
-        : unusedFolderId(folder.name, claimed);
-    claimed.add(id);
-    if (folder.unreadable) {
-      continue;
-    }
-    const mayBeSyncing =
-      named === undefined &&
-      id !== keeping &&
-      Date.now() - folder.made.getTime() < ID_FILE_WAIT_MS;
-    if (folder.idFile !== id && !mayBeSyncing) {
-      idFiles.push({ folder: folder.name, id });
-    }
-    const record = records.get(id);
-    const fromFile = {
-      ...(folder.file?.instructions
-        ? { instructions: folder.file.instructions }
-        : {}),
-      ...(folder.file?.others ? { others: folder.file.others } : {}),
-    };
-    if (record) {
-      projects.push({
-        ...projectOfRecord(id, record, folder.name),
-        ...fromFile,
-      });
-      continue;
-    }
-    // No record yet: what an earlier build's front matter said, or the
-    // folder alone.
-    const { id: _fileId, ...file } = folder.file ?? {
-      created: toTheSecond(folder.made),
-    };
-    const project: Project = { ...file, id, name: folder.name };
-    // Stamped at the start of time, so the record the computer that made
-    // the project wrote outranks this one whenever it syncs in after the
-    // folder.
-    toWrite.push({ at: 0, id, record: recordOf(project) });
-    projects.push(project);
-  }
-  return { idFiles, projects: inListOrder(projects), records: toWrite };
-}
-
-/**
- * How long a project folder that names no id goes without one written: time
- * for a sync engine to bring the `.instrument-project` it was made with.
- */
-const ID_FILE_WAIT_MS = 10 * 60 * 1000;
-
 /** The id drawn from a folder's name, or the next one past an id in use. */
-function unusedFolderId(name: string, taken: ReadonlySet<string>): string {
+export function unusedFolderId(
+  name: string,
+  taken: ReadonlySet<string>,
+): string {
   let id = folderProjectId(name);
   for (let n = 2; taken.has(id); n += 1) {
     id = folderProjectId(`${name}\n${n}`);
@@ -388,56 +192,125 @@ function unusedFolderId(name: string, taken: ReadonlySet<string>): string {
   return id;
 }
 
-/** A project as its record has it, before its instructions are read. */
-function projectOfRecord(
+/**
+ * Each record read as another project, by its id, with the id of the one it
+ * is read as: a retired record with no name whose `legacyId` names a project
+ * that has one. The launch writes one where a build before 3.0 gave a
+ * project's folder a second id (`adoptProjectFolders`), so what that build
+ * filed under it reads as the project.
+ */
+function projectAliases(
+  records: ReadonlyMap<string, ProjectRecord>,
+): Map<string, string> {
+  const aliases = new Map<string, string>();
+  for (const [id, record] of records) {
+    if (
+      record.name === undefined &&
+      record.retired &&
+      record.legacyId !== undefined &&
+      records.get(record.legacyId)?.name !== undefined
+    ) {
+      aliases.set(id, record.legacyId);
+    }
+  }
+  return aliases;
+}
+
+/**
+ * Runs a change to the projects after every one asked for before it, so a
+ * read, the checks on it and the write built on it see no other's half.
+ */
+async function alone<T>(run: (store: SyncedStore) => Promise<T>): Promise<T> {
+  const store = await projectsStore();
+  return store.exclusive(() => run(store));
+}
+
+/** A record that names its project, as every project's does. */
+type NamedRecord = ProjectRecord & { name: string };
+
+/** Every project with a name, in list order, each with its instructions and other folders. */
+async function namedProjects(store: SyncedStore): Promise<ListedProject[]> {
+  const { rootDir } = getWorkspaceConfig();
+  const folders = await readProjectFolders();
+  const projects = await Promise.all(
+    [...projectRecords(store)].flatMap(([id, record]) => {
+      const { name } = record;
+      if (name === undefined) {
+        return [];
+      }
+      const paths = folders.get(id) ?? [];
+      const primary = primaryFolder({ ...record, name }, paths, rootDir);
+      return [listedProject(id, { ...record, name }, primary, paths.slice(1))];
+    }),
+  );
+  return inListOrder(projects);
+}
+
+/**
+ * Where a project's primary folder is on this computer: its `home` in the
+ * workspace, which every computer finds without asking, or else the first
+ * of its folders here. Nothing for a project with neither.
+ */
+function primaryFolder(
+  record: NamedRecord,
+  paths: readonly string[],
+  rootDir: string,
+): string | undefined {
+  return record.home === undefined
+    ? paths[0]
+    : path.join(rootDir, ...record.home.split("/"));
+}
+
+async function listedProject(
   id: string,
-  record: ProjectRecord,
-  name: string,
-): Project {
+  record: NamedRecord,
+  primary: string | undefined,
+  others: readonly string[],
+): Promise<ListedProject> {
+  const file = primary === undefined ? undefined : await readWords(primary);
   return {
     ...(record.about ? { about: record.about } : {}),
     ...(record.color ? { color: record.color } : {}),
     created: toTheSecond(new Date(record.created)),
     ...(record.emoji ? { emoji: record.emoji } : {}),
+    ...(others.length > 0
+      ? { folders: others.map((each) => ({ path: each })) }
+      : {}),
     ...(record.icon ? { icon: record.icon } : {}),
     id,
+    ...(file?.instructions ? { instructions: file.instructions } : {}),
     ...(record.legacyId ? { legacyId: record.legacyId } : {}),
-    name,
+    name: record.name,
+    ...(file?.others ? { others: file.others } : {}),
     ...(record.retired ? { retired: true } : {}),
   };
 }
 
-/** The record a project is written down as: everything but its name and words. */
-function recordOf(project: Project): ProjectRecord {
-  return {
-    ...(project.about ? { about: project.about } : {}),
-    ...(project.color ? { color: project.color } : {}),
-    created: utcStamp(project.created),
-    ...(project.emoji ? { emoji: project.emoji } : {}),
-    ...(project.icon ? { icon: project.icon } : {}),
-    ...(project.legacyId ? { legacyId: project.legacyId } : {}),
-    ...(project.retired ? { retired: true } : {}),
-  };
-}
-
-/** Writes a project folder's `.instrument-project`, where it names another id or none. */
-async function writeIdFile(folder: string, id: string): Promise<void> {
-  const file = path.join(folder, PROJECT_ID_FILE_NAME);
-  if ((await readTextIfThere(file))?.trim() === id) {
-    return;
+/**
+ * What a folder's `AGENTS.md` says, front matter of anyone else's included;
+ * nothing where it has none or it cannot be read just now.
+ */
+async function readWords(
+  folder: string,
+): Promise<{ instructions?: string; others?: Record<string, unknown> }> {
+  const file = path.join(folder, PROJECT_FILE_NAME);
+  try {
+    const [text, stat] = await Promise.all([
+      readText(file),
+      fs.promises.stat(file),
+    ]);
+    const read = parseProjectFile(text, { at: stat.mtime });
+    return {
+      ...(read.instructions ? { instructions: read.instructions } : {}),
+      ...(read.others ? { others: read.others } : {}),
+    };
+  } catch {
+    return {};
   }
-  await fs.promises.writeFile(file, `${id}\n`);
-}
-
-/** Every folder in `Projects/` but what the system leaves there. */
-function projectFolderNames(entries: fs.Dirent[]): string[] {
-  return entries
-    .filter((entry) => entry.isDirectory() && !isSystemClutter(entry.name))
-    .map((entry) => entry.name);
 }
 
 /** The ones in use in the order they were made, then the retired ones. */
-function inListOrder(projects: Project[]): Project[] {
+function inListOrder<T extends Project>(projects: T[]): T[] {
   const sorted = projects.toSorted(
     (a, b) =>
       a.created.getTime() - b.created.getTime() ||
@@ -475,44 +348,27 @@ export function projectName(raw: string): string {
 }
 
 /**
- * Where every project's folder is: `Projects/` at the top level of the folder
- * the person picked, so they can read a project, change one, or rename one in
- * a file manager.
- *
- * Builds before this kept it in the workspace's hidden `.instrument/`;
- * `moveProjectsToFolder` brings it out once, at launch.
+ * Where a new project's folder goes when no other is given: `Projects/` at
+ * the top level of the folder the person picked, named for the project.
  */
 export function projectsDir(): AbsolutePath {
-  return AbsolutePathSchema.parse(projectsDirOf(getWorkspaceConfig().rootDir));
+  return AbsolutePathSchema.parse(
+    path.join(getWorkspaceConfig().rootDir, PROJECTS_FOLDER_NAME),
+  );
+}
+
+/** The `home` of the folder a project named `name` gets in `Projects/`. */
+function defaultHome(name: string): string {
+  return `${PROJECTS_FOLDER_NAME}/${name}`;
 }
 
 /**
- * The name a new project from elsewhere can take: its own, made safe for a
- * folder, or with a number after it when another project has that name.
- */
-export function unusedProjectName(
-  raw: string,
-  taken: readonly string[],
-): string {
-  const base = projectFolderName(raw);
-  const keys = new Set(taken.map(nameKey));
-  if (!keys.has(nameKey(base))) {
-    return base;
-  }
-  for (let n = 2; ; n += 1) {
-    const suffix = ` ${n}`;
-    const name = `${base.slice(0, PROJECT_NAME_MAX - suffix.length).trimEnd()}${suffix}`;
-    if (!keys.has(nameKey(name))) {
-      return name;
-    }
-  }
-}
-
-/**
- * Changes what the user chose about a project. A new name moves the project's
- * folder, and one another project has, or one no folder can take, is refused
- * with a `ProjectNameError`; anything left out is left alone. Its folders are
- * granted on this computer, in its permission settings.
+ * Changes what the user chose about a project. A new name one project in
+ * use already has, or one no folder can take, is refused with a
+ * `ProjectNameError`. A new name moves the project's folder too when it is
+ * the one the app made for it in `Projects/`, and is refused where
+ * `Projects/` already has a folder of that name. Anything left out is left
+ * alone. Its other folders are this computer's, in its machine folder.
  */
 export async function updateProject(
   projectId: string,
@@ -522,92 +378,11 @@ export async function updateProject(
     updateProjectNow(store, projectId, change),
   );
   if (found && change.folders !== undefined) {
-    await setProjectFolders(
-      projectId,
-      change.folders.map((folder) => folder.path),
-    );
+    await setProjectFolders(found.id, [
+      ...(found.head === undefined ? [] : [found.head]),
+      ...change.folders.map((folder) => folder.path),
+    ]);
   }
-}
-
-/**
- * Writes a project: its record, and its folder, made the first time. Its
- * `AGENTS.md` is left as it is with `keepWords`, so a change to anything else
- * never touches the file or an edit to it made since it was read; otherwise
- * it is written only where the instructions differ from what it says, and
- * instructions left empty take the file away, with nothing of anyone else's
- * in it. The name is the caller's to have made unique and safe, and nothing
- * else may be changing the projects, as in a launch step.
- */
-export async function writeProject(
-  project: Project,
-  {
-    keepWords = false,
-    place = runningPlace(),
-  }: { keepWords?: boolean; place?: WorkspacePlace } = {},
-): Promise<Project> {
-  const folder = path.join(projectsDirOf(place.rootDir), project.name);
-  await fs.promises.mkdir(folder, { recursive: true });
-  await writeIdFile(folder, project.id);
-  await writeProjectRecords(await projectsStore(place), [
-    { id: project.id, record: recordOf(project) },
-  ]);
-  if (!keepWords) {
-    await writeInstructions(folder, project.instructions);
-  }
-  return project;
-}
-
-/**
- * Puts the instructions in a project folder's `AGENTS.md`, keeping front
- * matter of anyone else's as it is on disk at the moment of writing. Leaves
- * the file alone where it already says them.
- */
-async function writeInstructions(
-  folder: string,
-  instructions: string | undefined,
-): Promise<void> {
-  const file = path.join(folder, PROJECT_FILE_NAME);
-  const wanted = instructions?.trim() ?? "";
-  // Read off the main thread, which downloads a file a cloud service keeps by
-  // name only, so the write below does not wait on it.
-  const held = await readTextIfThere(file);
-  const onDisk =
-    held === undefined ? undefined : parseProjectFile(held, { at: new Date() });
-  if ((onDisk?.instructions ?? "") === wanted) {
-    return;
-  }
-  const next = renderInstructionsFile({
-    instructions: wanted,
-    others: onDisk?.others,
-  });
-  if (next === "") {
-    await fs.promises.rm(file, { force: true });
-    return;
-  }
-  rewriteFileSync(file, (current) =>
-    renderInstructionsFile({
-      instructions: wanted,
-      others:
-        current === undefined
-          ? undefined
-          : parseProjectFile(current, { at: new Date() }).others,
-    }),
-  );
-}
-
-/** What reading a folder's `.instrument-project` found. */
-type IdFileRead = { text: string } | "none" | "unreadable";
-
-async function readIdFile(file: string): Promise<IdFileRead> {
-  try {
-    return { text: await readText(file) };
-  } catch (error) {
-    return isMissing(error) ? "none" : "unreadable";
-  }
-}
-
-function readTextIfThere(file: string): Promise<string | undefined> {
-  return readText(file).catch(() => undefined);
 }
 
 /** A name the person typed, or a `ProjectNameError` saying why a folder cannot take it. */
@@ -625,11 +400,18 @@ function checkedProjectName(raw: string): string {
 
 /**
  * What `createProjectNow` did: found a project in use under the name, brought a
- * retired one back (kept as it was, to put back), or made a new one.
+ * retired one back (kept as it was, to put back), or made a new one, with its
+ * primary folder, and whether this made that folder.
  */
 type MadeProject =
-  | { retired: Project; project: Project; was: "retired" }
-  | { project: Project; was: "in use" | "new" };
+  | {
+      folder: string;
+      project: Project;
+      retired: { project: Project; record: ProjectRecord };
+      was: "retired";
+    }
+  | { madeFolder: boolean; folder: string; project: Project; was: "new" }
+  | { project: Project; was: "in use" };
 
 async function createProjectNow(
   store: SyncedStore,
@@ -649,54 +431,107 @@ async function createProjectNow(
     name: string;
   },
 ): Promise<MadeProject> {
-  const rootDir = getWorkspaceConfig().rootDir;
+  const { rootDir } = getWorkspaceConfig();
   const wanted = checkedProjectName(name);
   const instructions = given?.trim();
-  const projects = await readProjectsAlone(store, rootDir);
+  await store.caughtUp();
+  const records = projectRecords(store);
+  const projects = await namedProjects(store);
   const existing = projects.find(
     (project) => nameKey(project.name) === nameKey(wanted),
   );
+  if (existing && !existing.retired) {
+    return { project: existing, was: "in use" };
+  }
   if (existing) {
-    if (!existing.retired) {
-      return { project: existing, was: "in use" };
+    const record = records.get(existing.id);
+    if (record?.name === undefined) {
+      throw new Error(`${existing.name} has no record`);
     }
-    await store.caughtUp();
-    const {
-      emoji: _emoji,
-      icon: _icon,
-      retired: _retired,
-      ...revived
-    } = existing;
-    const project = await writeProject(
+    const folders = (await readProjectFolders()).get(existing.id) ?? [];
+    const folder = primaryFolder(
+      { ...record, name: record.name },
+      folders,
+      rootDir,
+    );
+    if (folder === undefined) {
+      throw new ProjectNameError(
+        `“${existing.name}” has no folder on this computer`,
+      );
+    }
+    const { retired: _retired, ...revived } = record;
+    await writeProjectRecords(store, [
       {
-        ...revived,
+        id: existing.id,
+        record: {
+          ...withMark(revived, { emoji, icon }),
+          ...(about ? { about } : {}),
+          ...(color ? { color } : {}),
+        },
+      },
+    ]);
+    if (instructions) {
+      await writeInstructionsFile(folder, instructions);
+    }
+    const { retired: _was, ...project } = existing;
+    return {
+      folder,
+      project: {
+        ...project,
         ...(about ? { about } : {}),
         ...(color ? { color } : {}),
         ...markAfter(existing, { emoji, icon }),
         ...(instructions ? { instructions } : {}),
       },
-      { keepWords: !instructions },
+      retired: { project: existing, record },
+      was: "retired",
+    };
+  }
+  const folder = path.join(rootDir, PROJECTS_FOLDER_NAME, wanted);
+  const madeFolder =
+    (await fs.promises.mkdir(folder, { recursive: true })) !== undefined;
+  if (instructions && !madeFolder && (await readWords(folder)).instructions) {
+    throw new ProjectNameError(
+      `${PROJECTS_FOLDER_NAME}/${wanted} already has instructions in its ${PROJECT_FILE_NAME}`,
     );
-    return { retired: existing, project, was: "retired" };
   }
   const project: Project = {
     ...(about ? { about } : {}),
     ...(color ? { color } : {}),
     created: toTheSecond(new Date()),
     ...markAfter({}, { emoji, icon }),
-    // An id with a record but no folder belonged to a project whose folder
-    // was deleted, so a new one of the same name does not take its chats.
-    id: unusedFolderId(
-      wanted,
-      new Set([
-        ...projectRecords(store).keys(),
-        ...projects.map((each) => each.id),
-      ]),
-    ),
+    // An id with a record belonged to a project of its own, retired or
+    // deleted, so a new one of the same name does not take its chats.
+    id: unusedFolderId(wanted, new Set(records.keys())),
     ...(instructions ? { instructions } : {}),
     name: wanted,
   };
-  return { project: await writeProject(project), was: "new" };
+  await writeProjectRecords(store, [
+    {
+      id: project.id,
+      record: {
+        ...(about ? { about } : {}),
+        ...(color ? { color } : {}),
+        created: utcStamp(project.created),
+        ...markAfter({}, { emoji, icon }),
+        home: defaultHome(wanted),
+        name: wanted,
+      },
+    },
+  ]);
+  if (instructions) {
+    await writeInstructionsFile(folder, instructions);
+  }
+  return { folder, madeFolder, project, was: "new" };
+}
+
+/** A record with its mark after a change, as {@link markAfter} has it. */
+function withMark(
+  record: ProjectRecord,
+  change: { emoji?: string; icon?: string },
+): ProjectRecord {
+  const { emoji: _emoji, icon: _icon, ...rest } = record;
+  return { ...rest, ...markAfter(record, change) };
 }
 
 /**
@@ -720,30 +555,39 @@ function markAfter(
 }
 
 /**
- * Puts back what `createProjectNow` changed: a retired project retired again as
- * it was, or a new one's record and file gone, with its folder when nothing
- * else is in it, since a folder of the person's can stand where the project
- * was made.
+ * Puts back what `createProjectNow` changed: a retired project as it was,
+ * its instructions included, or a new one's record gone, with the `AGENTS.md` it wrote and its
+ * folder where this made that folder and nothing else is in it. A folder
+ * that was there before is never touched.
  */
 async function takeBackProject(
   store: SyncedStore,
   made: MadeProject,
 ): Promise<void> {
   if (made.was === "retired") {
-    await writeProject(made.retired);
+    await writeProjectRecords(store, [
+      { id: made.project.id, record: made.retired.record },
+    ]);
+    if (made.project.instructions !== made.retired.project.instructions) {
+      await writeInstructionsFile(
+        made.folder,
+        made.retired.project.instructions,
+      );
+    }
     return;
   }
   if (made.was === "new") {
     await store.apply([{ key: made.project.id, t: "del" }]);
-    const folder = path.join(projectsDir(), made.project.name);
-    await fs.promises.rm(path.join(folder, PROJECT_FILE_NAME), { force: true });
-    await fs.promises.rm(path.join(folder, PROJECT_ID_FILE_NAME), {
+    if (!made.madeFolder) {
+      return;
+    }
+    await fs.promises.rm(path.join(made.folder, PROJECT_FILE_NAME), {
       force: true,
     });
     try {
-      await fs.promises.rmdir(folder);
+      await fs.promises.rmdir(made.folder);
     } catch {
-      // Something of the person's is in it, so the folder stays.
+      // Something of the person's is in it already, so the folder stays.
     }
   }
 }
@@ -753,152 +597,126 @@ function nameKey(name: string): string {
 }
 
 /**
- * One project folder: what its `AGENTS.md` says, front matter an earlier
- * build wrote included, and the id its `.instrument-project` names. Nothing
- * where the folder is gone.
+ * Writes the change to the project, a record read as another project
+ * changing that one; nothing for a project not there, and otherwise its id
+ * and the folder its folder list on this computer opens with.
  */
-async function readProjectFolder(
-  folderPath: string,
-): Promise<FolderRead | undefined> {
-  const file = path.join(folderPath, PROJECT_FILE_NAME);
-  const [made, idFile, read] = await Promise.all([
-    fs.promises.stat(folderPath).then(folderMade, () => undefined),
-    readIdFile(path.join(folderPath, PROJECT_ID_FILE_NAME)),
-    // When the file was last written stands in for a `created` it does not
-    // hold, which is what a project the person made by hand has.
-    Promise.all([readText(file), fs.promises.stat(file)]).then(
-      ([text, stat]) => ({ at: stat.mtime, text }),
-      (error: unknown): "none" | "unreadable" =>
-        isMissing(error) ? "none" : "unreadable",
-    ),
-  ]);
-  return made === undefined
-    ? undefined
-    : folderRead({ idFile, made, name: path.basename(folderPath), read });
-}
-
-function folderRead({
-  idFile,
-  made,
-  name,
-  read,
-}: {
-  idFile: IdFileRead;
-  made: Date;
-  name: string;
-  read: { at: Date; text: string } | "none" | "unreadable";
-}): FolderRead {
-  const id = typeof idFile === "object" ? idFile.text.trim() : undefined;
-  return {
-    ...(id ? { idFile: id } : {}),
-    made,
-    name,
-    ...(read === "unreadable" || idFile === "unreadable"
-      ? { unreadable: true }
-      : {}),
-    ...(typeof read === "object"
-      ? { file: parseProjectFile(read.text, { at: read.at }) }
-      : {}),
-  };
-}
-
-/** When a folder was made, where the disk says, or else when it last changed. */
-function folderMade(stat: fs.Stats): Date {
-  return stat.birthtimeMs > 0 ? stat.birthtime : stat.mtime;
-}
-
-function isMissing(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "ENOENT"
-  );
-}
-
-/** Where every project's folder is, under a workspace root. */
-function projectsDirOf(rootDir: string): string {
-  return path.join(rootDir, PROJECTS_FOLDER_NAME);
-}
-
-/**
- * A name as a folder can hold it, for names that come from somewhere other
- * than the person typing one (an older project, a 1.x project): the characters
- * a folder name cannot have become a dash, and a name left with nothing
- * becomes "Project".
- */
-function projectFolderName(raw: string): string {
-  const name = projectName(
-    raw
-      // eslint-disable-next-line no-control-regex
-      .replaceAll(/[<>:"/\\|?*\u0000-\u001F]/g, "-")
-      .replace(/^\.+/, "")
-      .replace(/[. ]+$/, ""),
-  ).replace(/[. ]+$/, "");
-  return validateFolderName(name, "Project").isOk() ? name : "Project";
-}
-
-/** Writes the change to the project; false for a project not there. */
 async function updateProjectNow(
   store: SyncedStore,
-  projectId: string,
+  asked: string,
   change: ProjectChange,
-): Promise<boolean> {
+): Promise<{ head: string | undefined; id: string } | undefined> {
   await store.caughtUp();
-  const rootDir = getWorkspaceConfig().rootDir;
-  const projects = await readProjectsAlone(store, rootDir);
-  const project = projects.find((entry) => entry.id === projectId);
-  if (!project) {
-    return false;
+  const { rootDir } = getWorkspaceConfig();
+  const records = projectRecords(store);
+  const projectId = projectAliases(records).get(asked) ?? asked;
+  const record = records.get(projectId);
+  if (record?.name === undefined) {
+    return undefined;
   }
-  let name = project.name;
+  const folders = (await readProjectFolders()).get(projectId) ?? [];
+  let primary = primaryFolder(
+    { ...record, name: record.name },
+    folders,
+    rootDir,
+  );
+  // What the folder list here opens with, which a change to the other
+  // folders keeps first.
+  let head = folders[0] ?? primary;
+  let { home, name } = record;
   if (change.name !== undefined) {
     name = checkedProjectName(change.name);
+    const projects = await namedProjects(store);
     const clash = projects.find(
       (entry) =>
-        entry.id !== projectId && nameKey(entry.name) === nameKey(name),
+        entry.id !== projectId &&
+        !entry.retired &&
+        nameKey(entry.name) === nameKey(name),
     );
     if (clash) {
       throw new ProjectNameError(
         `There is already a project called “${clash.name}”`,
       );
     }
-    if (name !== project.name) {
-      const dir = projectsDirOf(rootDir);
-      await fs.promises.rename(
-        path.join(dir, project.name),
-        path.join(dir, name),
-      );
+    if (name !== record.name && home === defaultHome(record.name)) {
+      const moved = await moveDefaultFolder(rootDir, record.name, name);
+      if (moved) {
+        home = defaultHome(name);
+        primary = moved.to;
+        if (head === moved.from) {
+          head = moved.to;
+          if (folders.length > 0) {
+            await setProjectFolders(projectId, [moved.to, ...folders.slice(1)]);
+          }
+        }
+      }
     }
   }
+  const nextRetired = change.retired ?? record.retired;
   const {
     about,
     color,
     emoji: _emoji,
     icon: _icon,
-    instructions,
-    retired,
+    retired: _retired,
     ...rest
-  } = project;
+  } = record;
   // Empty takes the line away, as it does for instructions.
   const nextAbout = change.about ?? about;
   const nextColor = change.color ?? color;
-  const nextRetired = change.retired ?? retired;
-  const nextInstructions =
-    change.instructions === undefined
-      ? instructions
-      : change.instructions.trim();
-  await writeProject(
+  await writeProjectRecords(store, [
     {
-      ...rest,
-      ...(nextAbout ? { about: nextAbout } : {}),
-      ...(nextColor ? { color: nextColor } : {}),
-      ...markAfter(project, change),
-      ...(nextInstructions ? { instructions: nextInstructions } : {}),
-      name,
-      ...(nextRetired ? { retired: true } : {}),
+      id: projectId,
+      record: {
+        ...rest,
+        ...(nextAbout ? { about: nextAbout } : {}),
+        ...(nextColor ? { color: nextColor } : {}),
+        ...markAfter(record, change),
+        ...(home === undefined ? {} : { home }),
+        name,
+        ...(nextRetired ? { retired: true } : {}),
+      },
     },
-    { keepWords: change.instructions === undefined },
-  );
-  return true;
+  ]);
+  if (change.instructions !== undefined) {
+    if (primary === undefined) {
+      throw new ProjectNameError(`“${name}” has no folder on this computer`);
+    }
+    if (home !== undefined) {
+      await fs.promises.mkdir(primary, { recursive: true });
+    }
+    await writeInstructionsFile(primary, change.instructions.trim());
+  }
+  return { head, id: projectId };
+}
+
+/**
+ * Renames the folder the app made for a project in `Projects/` along with
+ * the project. Nothing where that folder is not on this computer, and a
+ * `ProjectNameError` where `Projects/` has another folder by the new name.
+ */
+async function moveDefaultFolder(
+  rootDir: string,
+  from: string,
+  to: string,
+): Promise<{ from: string; to: string } | undefined> {
+  const dir = path.join(rootDir, PROJECTS_FOLDER_NAME);
+  const source = path.join(dir, from);
+  const target = path.join(dir, to);
+  const [was, taken] = await Promise.all([
+    fs.promises.stat(source).catch(() => undefined),
+    fs.promises.stat(target).catch(() => undefined),
+  ]);
+  if (was === undefined) {
+    return undefined;
+  }
+  // A name that differs only in case is the same folder on a disk that does
+  // not tell the two apart.
+  if (taken !== undefined && taken.ino !== was.ino) {
+    throw new ProjectNameError(
+      `${PROJECTS_FOLDER_NAME} already has a folder called “${to}”`,
+    );
+  }
+  await fs.promises.rename(source, target);
+  return { from: source, to: target };
 }

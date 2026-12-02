@@ -1,20 +1,10 @@
 import { type Draft, type DraftOp, type DraftsSnapshot } from "@/shared/drafts";
-import {
-  type ChatId,
-  folderProjectId,
-} from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/electron";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// The workspace's own config module, the one `saveProjectId` reads the
-// running device from, which the package does not export.
-import {
-  getWorkspaceConfig,
-  hasWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../../../../packages/workspace/src/lib/workspace-config";
 import { createDraftStore, PHONE_DRAFTS_RECHECK_MS } from "./draft-store";
 
 vi.mock("../lib/electron-logger", () => ({
@@ -36,12 +26,6 @@ let trashDir: string;
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "draft-store-"));
   trashDir = fs.mkdtempSync(path.join(os.tmpdir(), "draft-store-trash-"));
-  // Only the device a project record is written as is read here, so the rest
-  // of the config is left unset.
-  setWorkspaceConfig({
-    ...(hasWorkspaceConfig() ? getWorkspaceConfig() : {}),
-    deviceId: "dev_TESTDEV1",
-  } as never);
 });
 
 afterEach(() => {
@@ -130,36 +114,6 @@ describe("a window's ops", () => {
       acks: { window: 2 },
       drafts: store.snapshot().drafts,
     });
-  });
-
-  // A folder the person made in Projects/ goes by an id drawn from its name
-  // until something keeps that id, so a draft filed under it writes it down,
-  // and renaming the folder before the draft is sent keeps the draft in it.
-  it("write down the id of a project a draft is filed under", async () => {
-    fs.mkdirSync(path.join(root, "Projects", "Travel"), { recursive: true });
-    const id = folderProjectId("Travel");
-    const { apply } = await open();
-
-    apply({
-      draft: draft("a", {
-        projectId: id,
-        projectSource: "chosen",
-        words: "Plan the trip",
-      }),
-      type: "create",
-    });
-    await vi.waitFor(() => {
-      expect(projectRecordLines()).toContain(id);
-    });
-    fs.renameSync(
-      path.join(root, "Projects", "Travel"),
-      path.join(root, "Projects", "Trips"),
-    );
-
-    expect(read()).toContain(`project: "${id}"`);
-    expect(
-      fs.existsSync(path.join(root, "Projects", "Trips", "AGENTS.md")),
-    ).toBe(false);
   });
 
   it("take a thrown-away draft away, with what was pasted into it moved to the Trash", async () => {
@@ -1022,20 +976,6 @@ describe("a draft's folder as what goes with it", () => {
     expect(fs.existsSync(shared)).toBe(true);
   });
 });
-
-/** Every device's lines in the projects synced store, as one string. */
-function projectRecordLines(): string {
-  const devices = path.join(root, ".instrument", "devices");
-  if (!fs.existsSync(devices)) {
-    return "";
-  }
-  return fs
-    .readdirSync(devices)
-    .map((device) => path.join(devices, device, "projects.jsonl"))
-    .filter((file) => fs.existsSync(file))
-    .map((file) => fs.readFileSync(file, "utf8"))
-    .join("");
-}
 
 describe("discarding", () => {
   it("moves a draft's whole folder to the Trash, and its words with it", async () => {

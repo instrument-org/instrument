@@ -9,6 +9,8 @@ import { utcStamp } from "../utc-stamp";
 import { SyncedStoreBehindError } from "../synced-store/synced-store";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { DeviceIdSchema } from "../../schemas/device-id";
+import { PROJECT_ID_FILE_NAME } from "./project-file";
+import { readProjectFolders, setProjectFolders } from "./project-folders-file";
 import {
   projectRecords,
   projectsStore,
@@ -17,21 +19,20 @@ import {
 import {
   createProject,
   folderProjectId,
+  isProject,
   listProjects,
   restoreProject,
   retireProject,
   PROJECT_FILE_NAME,
-  PROJECT_ID_FILE_NAME,
   projectName,
   ProjectNameError,
   projectsDir,
-  readProjects,
-  saveProjectId,
   updateProject,
 } from "./projects";
 
-// Projects are files at the workspace root, so each test gets a root of its
-// own, removed after it rather than left in the machine's temporary folder.
+// Projects' folders are at the workspace root, so each test gets a root of
+// its own, removed after it rather than left in the machine's temporary
+// folder.
 const roots: string[] = [];
 
 beforeEach(async () => {
@@ -76,6 +77,171 @@ describe("createProject", () => {
     expect(reddit.emoji).toBe("🦆");
     const listed = await listProjects();
     expect(listed.map((project) => project.id)).toEqual([reddit.id, home.id]);
+  });
+
+  it("writes its record and this computer's folder list, and nothing into its folder", async () => {
+    const made = await createProject({ emoji: "🛒", name: "Shopping" });
+
+    // The id a build before 3.0 gives the same folder, so the two agree.
+    expect(made.id).toBe(folderProjectId("Shopping"));
+    expect(await storeOf(made.id)).toEqual({
+      created: utcStamp(made.created),
+      emoji: "🛒",
+      home: "Projects/Shopping",
+      name: "Shopping",
+    });
+    expect((await readProjectFolders()).get(made.id)).toEqual([
+      path.join(projectsDir(), "Shopping"),
+    ]);
+    expect(fsSync.readdirSync(path.join(projectsDir(), "Shopping"))).toEqual(
+      [],
+    );
+  });
+
+  it("takes a folder already in Projects/ as it is", async () => {
+    const garden = path.join(projectsDir(), "Garden");
+    await fs.mkdir(garden, { recursive: true });
+    await fs.writeFile(path.join(garden, "seeds.txt"), "tomatoes");
+    await fs.writeFile(path.join(garden, PROJECT_FILE_NAME), "Water often.\n");
+
+    const made = await createProject({ name: "Garden" });
+
+    expect(await listProjects()).toEqual([
+      { ...made, instructions: "Water often." },
+    ]);
+    expect(tree(projectsDir())).toEqual([
+      "Garden/AGENTS.md",
+      "Garden/seeds.txt",
+    ]);
+  });
+
+  it("refuses instructions for a folder in Projects/ that has its own, writing nothing", async () => {
+    const garden = path.join(projectsDir(), "Garden");
+    await fs.mkdir(garden, { recursive: true });
+    await fs.writeFile(path.join(garden, PROJECT_FILE_NAME), "Water often.\n");
+
+    await expect(
+      createProject({ instructions: "Never water.", name: "Garden" }),
+    ).rejects.toThrow(ProjectNameError);
+
+    expect(await listProjects()).toEqual([]);
+    expect(
+      await fs.readFile(path.join(garden, PROJECT_FILE_NAME), "utf8"),
+    ).toBe("Water often.\n");
+  });
+
+  it("gives a new project an id of its own where a record already has the one its name gives", async () => {
+    // A project a build before 3.0 made and lost the folder of.
+    await writeProjectRecords(await projectsStore(), [
+      {
+        id: folderProjectId("Taxes"),
+        record: { created: "2026-01-01T00:00:00Z" },
+      },
+    ]);
+
+    const made = await createProject({ name: "Taxes" });
+
+    expect(made.id).not.toBe(folderProjectId("Taxes"));
+  });
+});
+
+describe("listProjects", () => {
+  it("makes no project of a folder in Projects/ on its own", async () => {
+    await fs.mkdir(path.join(projectsDir(), "Garden"), { recursive: true });
+    await fs.writeFile(
+      path.join(projectsDir(), "Garden", PROJECT_FILE_NAME),
+      "# Garden\n",
+    );
+
+    expect(await listProjects()).toEqual([]);
+    expect(tree(projectsDir())).toEqual(["Garden/AGENTS.md"]);
+    expect(projectRecords(await projectsStore()).size).toBe(0);
+  });
+
+  it("finds a project another computer made by its home, with the instructions there", async () => {
+    const id = folderProjectId("Trips");
+    await fs.mkdir(path.join(projectsDir(), "Trips"), { recursive: true });
+    await fs.writeFile(
+      path.join(projectsDir(), "Trips", PROJECT_FILE_NAME),
+      "Aisle seats.\n",
+    );
+    await writeProjectRecords(await otherDevice(), [
+      {
+        id,
+        record: {
+          created: "2026-01-01T00:00:00Z",
+          emoji: "🧳",
+          home: "Projects/Trips",
+          name: "Trips",
+        },
+      },
+    ]);
+    await (await projectsStore()).look();
+
+    expect(await listProjects()).toEqual([
+      {
+        created: new Date("2026-01-01T00:00:00Z"),
+        emoji: "🧳",
+        id,
+        instructions: "Aisle seats.",
+        name: "Trips",
+      },
+    ]);
+  });
+
+  it("reads a record with no home from the first of its folders here, and lists the rest", async () => {
+    const id = "prj_SITE";
+    const site = await fs.mkdtemp(path.join(os.tmpdir(), "projects-site-"));
+    roots.push(site);
+    await fs.writeFile(path.join(site, PROJECT_FILE_NAME), "Run the tests.\n");
+    await writeProjectRecords(await projectsStore(), [
+      { id, record: { created: "2026-01-01T00:00:00Z", name: "Site" } },
+    ]);
+    await setProjectFolders(id, [site, "/Users/someone/Assets"]);
+
+    expect(await listProjects()).toEqual([
+      {
+        created: new Date("2026-01-01T00:00:00Z"),
+        folders: [{ path: "/Users/someone/Assets" }],
+        id,
+        instructions: "Run the tests.",
+        name: "Site",
+      },
+    ]);
+  });
+
+  it("reads a record folded into another as that project, retired, and changes that one for it", async () => {
+    const kitchen = await createProject({ emoji: "🍳", name: "Kitchen" });
+    const second = folderProjectId("Cooking");
+    await writeProjectRecords(await projectsStore(), [
+      {
+        id: second,
+        record: {
+          created: "2026-01-01T00:00:00Z",
+          legacyId: kitchen.id,
+          retired: true,
+        },
+      },
+    ]);
+
+    expect(
+      (await listProjects()).map(({ emoji, id, name, retired }) => ({
+        emoji,
+        id,
+        name,
+        retired,
+      })),
+    ).toEqual([
+      { emoji: "🍳", id: kitchen.id, name: "Kitchen", retired: undefined },
+      { emoji: "🍳", id: second, name: "Kitchen", retired: true },
+    ]);
+    expect(await isProject(second)).toBe(true);
+    expect(await isProject("prj_nothing")).toBe(false);
+
+    await updateProject(second, { color: "amber" });
+
+    expect(await storeOf(kitchen.id)).toMatchObject({ color: "amber" });
+    expect(await storeOf(second)).not.toHaveProperty("color");
   });
 });
 
@@ -127,6 +293,7 @@ describe("updateProject", () => {
     expect(store.get(made.id)).toMatchObject({
       color: "#ff0000",
       emoji: "🦆",
+      name: "Reddit",
       pinned: true,
     });
   });
@@ -138,11 +305,103 @@ describe("updateProject", () => {
 
     expect((await listProjects())[0]?.emoji).toBe("🦆");
   });
+
+  it("renames the folder it made in Projects/ along with the project", async () => {
+    const made = await createProject({
+      instructions: "Aisle seats.",
+      name: "Trips",
+    });
+
+    await updateProject(made.id, { name: "Travel" });
+
+    expect(tree(projectsDir())).toEqual(["Travel/AGENTS.md"]);
+    expect(await storeOf(made.id)).toMatchObject({
+      home: "Projects/Travel",
+      name: "Travel",
+    });
+    expect((await readProjectFolders()).get(made.id)).toEqual([
+      path.join(projectsDir(), "Travel"),
+    ]);
+    expect(await listProjects()).toEqual([
+      { ...made, instructions: "Aisle seats.", name: "Travel" },
+    ]);
+  });
+
+  it("renames a folder whose name only changes case", async () => {
+    const made = await createProject({ name: "Trips" });
+
+    await updateProject(made.id, { name: "trips" });
+
+    expect(fsSync.readdirSync(projectsDir())).toEqual(["trips"]);
+    expect(await storeOf(made.id)).toMatchObject({
+      home: "Projects/trips",
+      name: "trips",
+    });
+  });
+
+  it("refuses a name another folder in Projects/ has, changing nothing", async () => {
+    const made = await createProject({ name: "Trips" });
+    await fs.mkdir(path.join(projectsDir(), "Travel"));
+
+    await expect(updateProject(made.id, { name: "Travel" })).rejects.toThrow(
+      new ProjectNameError("Projects already has a folder called “Travel”"),
+    );
+
+    expect(fsSync.readdirSync(projectsDir()).toSorted()).toEqual([
+      "Travel",
+      "Trips",
+    ]);
+    expect(await storeOf(made.id)).toMatchObject({
+      home: "Projects/Trips",
+      name: "Trips",
+    });
+  });
+
+  it("renames only the project when its folder is not one it made in Projects/", async () => {
+    const id = "prj_SITE";
+    const site = await fs.mkdtemp(path.join(os.tmpdir(), "projects-site-"));
+    roots.push(site);
+    await writeProjectRecords(await projectsStore(), [
+      { id, record: { created: "2026-01-01T00:00:00Z", name: "Site" } },
+    ]);
+    await setProjectFolders(id, [site]);
+
+    await updateProject(id, { name: "Website" });
+
+    expect(await storeOf(id)).toMatchObject({ name: "Website" });
+    expect(await storeOf(id)).not.toHaveProperty("home");
+    expect(fsSync.existsSync(site)).toBe(true);
+    expect(fsSync.existsSync(projectsDir())).toBe(false);
+  });
+
+  it.each([
+    [
+      "a name another project has",
+      "home",
+      "There is already a project called “Home”",
+    ],
+    [
+      "a character no folder can hold",
+      "Deals: big",
+      "Project name can't contain any of: < > : \" / \\ | ? *",
+    ],
+    ["a leading period", ".hidden", "Project name can't start with a period"],
+  ])("refuses %s", async (_case, name, message) => {
+    await createProject({ name: "Home" });
+    const made = await createProject({ name: "Trips" });
+
+    await expect(updateProject(made.id, { name })).rejects.toThrow(
+      new ProjectNameError(message),
+    );
+  });
 });
 
 describe("retireProject", () => {
-  it("moves a project behind the ones in use", async () => {
-    const reddit = await createProject({ name: "Reddit" });
+  it("moves a project behind the ones in use, touching no folder", async () => {
+    const reddit = await createProject({
+      instructions: "Old posts first.",
+      name: "Reddit",
+    });
     const home = await createProject({ name: "Home" });
 
     await retireProject(reddit.id);
@@ -151,6 +410,25 @@ describe("retireProject", () => {
     expect(listed.map((project) => [project.id, project.retired])).toEqual([
       [home.id, undefined],
       [reddit.id, true],
+    ]);
+    expect(tree(projectsDir())).toEqual(["Reddit/AGENTS.md"]);
+    expect(await storeOf(reddit.id)).toMatchObject({
+      name: "Reddit",
+      retired: true,
+    });
+  });
+
+  it("lets a project in use take a retired one's name", async () => {
+    const old = await createProject({ name: "Trips" });
+    await retireProject(old.id);
+    const made = await createProject({ name: "Away" });
+    await fs.rm(path.join(projectsDir(), "Trips"), { recursive: true });
+
+    await updateProject(made.id, { name: "Trips" });
+
+    expect((await listProjects()).map(({ id, name }) => [id, name])).toEqual([
+      [made.id, "Trips"],
+      [old.id, "Trips"],
     ]);
   });
 });
@@ -197,7 +475,13 @@ describe("project folders", () => {
       color: "amber",
       created: utcStamp(made.created),
       emoji: "🛒",
+      home: "Projects/Shopping",
+      name: "Shopping",
     });
+    expect((await readProjectFolders()).get(made.id)).toEqual([
+      path.join(projectsDir(), "Shopping"),
+      "/Users/someone/Deals",
+    ]);
     expect(await listProjects()).toEqual([
       {
         ...made,
@@ -275,135 +559,19 @@ describe("project folders", () => {
     });
   });
 
-  it("renames the folder with the project, and a folder renamed by hand renames the project", async () => {
-    const made = await createProject({ name: "Trips" });
-    await updateProject(made.id, { instructions: "Aisle seats." });
+  it("keeps a project whose folder is gone, and its AGENTS.md when the folder comes back", async () => {
+    const made = await createProject({
+      instructions: "Aisle seats.",
+      name: "Trips",
+    });
+    const folder = path.join(projectsDir(), "Trips");
+    const aside = path.join(getWorkspaceConfig().rootDir, "Trips aside");
+    await fs.rename(folder, aside);
 
-    await updateProject(made.id, { name: "Travel" });
-    expect(tree(projectsDir())).toMatchInlineSnapshot(`
-      [
-        "Travel/AGENTS.md",
-      ]
-    `);
-    expect(idFileOf("Travel")).toBe(made.id);
-
-    await fs.rename(
-      path.join(projectsDir(), "Travel"),
-      path.join(projectsDir(), "Away"),
-    );
-    expect(await listProjects()).toEqual([
-      { ...made, instructions: "Aisle seats.", name: "Away" },
-    ]);
-    expect(idFileOf("Away")).toBe(made.id);
-    await fs.mkdir(path.join(projectsDir(), "Garden"));
-    expect((await listProjects()).map(({ id, name }) => [name, id])).toEqual([
-      ["Away", made.id],
-      ["Garden", folderProjectId("Garden")],
-    ]);
-  });
-
-  it("keeps a project's id for its folder while its AGENTS.md cannot be read", async () => {
-    const made = await createProject({ name: "Trips" });
-    // A file that is there but cannot be read, on every system.
-    await fs.mkdir(path.join(projectsDir(), "Trips", PROJECT_FILE_NAME));
-    await fs.mkdir(path.join(projectsDir(), "Garden"));
-
-    expect((await listProjects()).map(({ id, name }) => [name, id])).toEqual([
-      ["Garden", folderProjectId("Garden")],
-    ]);
-    expect(idFileOf("Trips")).toBe(made.id);
-    expect(await storeOf(made.id)).toBeDefined();
-  });
-
-  it("makes a folder made where a deleted one was a project of its own", async () => {
-    const old = await createProject({ emoji: "🧳", name: "Old" });
-    await retireProject(old.id);
-    await fs.rm(path.join(projectsDir(), "Old"), { recursive: true });
-    await fs.mkdir(path.join(projectsDir(), "Recipes"));
-
-    expect(await listProjects()).toMatchObject([
-      { id: folderProjectId("Recipes"), name: "Recipes" },
-    ]);
-    expect((await listProjects())[0]).not.toHaveProperty("retired");
-    expect((await listProjects())[0]).not.toHaveProperty("emoji");
-  });
-
-  it("makes a copy of a project's folder a project of its own", async () => {
-    const made = await createProject({ emoji: "🧳", name: "Trips" });
-    await fs.cp(
-      path.join(projectsDir(), "Trips"),
-      path.join(projectsDir(), "Trips copy"),
-      { recursive: true },
-    );
-
-    const listed = await listProjects();
-
-    expect(listed.map(({ id, name }) => [name, id])).toEqual([
-      ["Trips", made.id],
-      ["Trips copy", folderProjectId("Trips copy")],
-    ]);
-    expect(idFileOf("Trips copy")).toBe(folderProjectId("Trips copy"));
-  });
-
-  it("follows the folder that arrives with its id before its record", async () => {
-    const made = await createProject({ emoji: "🧳", name: "Trips" });
-    // Renamed on another computer: the folder and its id file arrive here
-    // under the new name, and nothing in the store names a folder.
-    await fs.rename(
-      path.join(projectsDir(), "Trips"),
-      path.join(projectsDir(), "Away"),
-    );
-
-    expect(await listProjects()).toMatchObject([
-      { emoji: "🧳", id: made.id, name: "Away" },
-    ]);
-  });
-
-  it("takes the record of the computer that made a project when it syncs in after the folder", async () => {
-    const id = folderProjectId("Trips");
-    // The folder and its id file arrive from the other computer first.
-    await fs.mkdir(path.join(projectsDir(), "Trips"), { recursive: true });
-    await fs.writeFile(
-      path.join(projectsDir(), "Trips", PROJECT_ID_FILE_NAME),
-      `${id}\n`,
-    );
-    expect(await listProjects()).toMatchObject([{ id, name: "Trips" }]);
-
-    // Then its record, written there before this computer read the folder.
-    await writeProjectRecords(await otherDevice(), [
-      {
-        at: Date.UTC(2026, 0, 1),
-        id,
-        record: { color: "blue", created: "2026-01-01T00:00:00Z", emoji: "🧳" },
-      },
-    ]);
-    await (await projectsStore()).look();
-
-    expect(await listProjects()).toMatchObject([
-      { color: "blue", emoji: "🧳", id, name: "Trips" },
-    ]);
-  });
-
-  it("leaves a folder whose id file cannot be read, and lists the others", async () => {
-    const home = await createProject({ name: "Home" });
-    const trips = path.join(projectsDir(), "Trips");
-    // A folder in the id file's place reads as an error that is not "missing".
-    await fs.mkdir(path.join(trips, PROJECT_ID_FILE_NAME), { recursive: true });
-
-    expect(await readProjects()).toMatchObject([{ id: home.id }]);
-    expect(await listProjects()).toMatchObject([{ id: home.id }]);
-    expect(
-      fsSync.statSync(path.join(trips, PROJECT_ID_FILE_NAME)).isDirectory(),
-    ).toBe(true);
-  });
-
-  it("gives a new project named like a deleted one an id of its own", async () => {
-    const first = await createProject({ name: "Taxes" });
-    await fs.rm(path.join(projectsDir(), "Taxes"), { recursive: true });
-
-    const second = await createProject({ name: "Taxes" });
-
-    expect(second.id).not.toBe(first.id);
+    const { instructions: _gone, ...without } = made;
+    expect(await listProjects()).toEqual([without]);
+    await fs.rename(aside, folder);
+    expect(await listProjects()).toEqual([made]);
   });
 
   it("keeps working when another agent rewrites AGENTS.md whole", async () => {
@@ -423,98 +591,6 @@ describe("project folders", () => {
         instructions: "# Garden\n\nWater on Sundays and Wednesdays.",
       },
     ]);
-  });
-
-  it("lists every folder as a project, the person's own included, and none of the system's", async () => {
-    await fs.mkdir(path.join(projectsDir(), "Garden"), { recursive: true });
-    await fs.mkdir(path.join(projectsDir(), "Repo"));
-    await fs.writeFile(
-      path.join(projectsDir(), "Repo", PROJECT_FILE_NAME),
-      "# Repo\n\nRun the tests first.\n",
-    );
-    await fs.mkdir(path.join(projectsDir(), ".git"));
-    await fs.writeFile(path.join(projectsDir(), "notes.txt"), "not a folder");
-
-    const listed = await listProjects();
-
-    expect(
-      listed.map(({ instructions, name }) => ({ instructions, name })),
-    ).toEqual([
-      { instructions: undefined, name: "Garden" },
-      {
-        instructions: "# Repo\n\nRun the tests first.",
-        name: "Repo",
-      },
-    ]);
-    // Each goes by an id drawn from its folder's name, the same on every
-    // read and every computer.
-    expect(listed.map((project) => project.id)).toEqual([
-      folderProjectId("Garden"),
-      folderProjectId("Repo"),
-    ]);
-    expect(await storeOf(folderProjectId("Garden"))).toBeDefined();
-    expect((await listProjects()).map((project) => project.id)).toEqual(
-      listed.map((project) => project.id),
-    );
-    expect(tree(projectsDir())).toEqual(["Repo/AGENTS.md", "notes.txt"]);
-  });
-
-  it("writes a new folder's id down only once its own could no longer be syncing in", async () => {
-    await fs.mkdir(path.join(projectsDir(), "Garden"), { recursive: true });
-
-    await listProjects();
-    const whileNew = idFileOf("Garden");
-    vi.useFakeTimers({ now: Date.now() + 10 * 60 * 1000, toFake: ["Date"] });
-    try {
-      await listProjects();
-    } finally {
-      vi.useRealTimers();
-    }
-
-    expect(whileNew).toBeUndefined();
-    expect(idFileOf("Garden")).toBe(folderProjectId("Garden"));
-  });
-
-  it("keeps a folder's id through a rename once something names it", async () => {
-    await fs.mkdir(path.join(projectsDir(), "Repo"), { recursive: true });
-    await fs.writeFile(
-      path.join(projectsDir(), "Repo", PROJECT_FILE_NAME),
-      "# Repo\n\nRun the tests first.\n",
-    );
-    const id = folderProjectId("Repo");
-    expect(await storeOf(id)).toBeUndefined();
-
-    expect(await saveProjectId(id)).toBe(true);
-    expect(await saveProjectId("prj_nothing")).toBe(false);
-
-    expect(await projectFile("Repo")).toBe("# Repo\n\nRun the tests first.\n");
-    await fs.rename(
-      path.join(projectsDir(), "Repo"),
-      path.join(projectsDir(), "Code"),
-    );
-    const [code] = await listProjects();
-    expect(code).toMatchObject({ id, name: "Code" });
-  });
-
-  it.each([
-    [
-      "a name another project has",
-      "home",
-      "There is already a project called “Home”",
-    ],
-    [
-      "a character no folder can hold",
-      "Deals: big",
-      "Project name can't contain any of: < > : \" / \\ | ? *",
-    ],
-    ["a leading period", ".hidden", "Project name can't start with a period"],
-  ])("refuses %s", async (_case, name, message) => {
-    await createProject({ name: "Home" });
-    const made = await createProject({ name: "Trips" });
-
-    await expect(updateProject(made.id, { name })).rejects.toThrow(
-      new ProjectNameError(message),
-    );
   });
 
   it("returns the project already called that, and brings back a retired one", async () => {
@@ -553,37 +629,9 @@ describe("project folders", () => {
   );
 });
 
-/**
- * A project's file as it reads, with the two values no snapshot can hold still
- * stood in for: its id and the moment it was made.
- */
-async function projectFile(
-  name: string,
-  { stamps = true }: { stamps?: boolean } = {},
-): Promise<string> {
-  const text = await fs.readFile(
-    path.join(projectsDir(), name, PROJECT_FILE_NAME),
-    "utf8",
-  );
-  return stamps
-    ? text
-        .replace(/^id: .+$/m, "id: <id>")
-        .replace(/^created: .+$/m, "created: <created>")
-    : text;
-}
-
-/** The id a project folder's `.instrument-project` names. */
-function idFileOf(folder: string): string | undefined {
-  try {
-    return fsSync
-      .readFileSync(
-        path.join(projectsDir(), folder, PROJECT_ID_FILE_NAME),
-        "utf8",
-      )
-      .trim();
-  } catch {
-    return undefined;
-  }
+/** A project's file as it reads. */
+async function projectFile(name: string): Promise<string> {
+  return fs.readFile(path.join(projectsDir(), name, PROJECT_FILE_NAME), "utf8");
 }
 
 /** A project's record as the projects store has it. */
@@ -591,19 +639,17 @@ async function storeOf(id: string) {
   return projectRecords(await projectsStore()).get(id);
 }
 
+/** Every file under a folder, an `.instrument-project` included, so a test sees one written. */
 function tree(dir: string): string[] {
-  return (
-    fsSync
-      .readdirSync(dir, { recursive: true, withFileTypes: true })
-      // The id file is in every project folder; these trees are what else is.
-      .filter((entry) => entry.isFile() && entry.name !== PROJECT_ID_FILE_NAME)
-      .map((entry) =>
-        path
-          .relative(dir, path.join(entry.parentPath, entry.name))
-          .replaceAll(path.sep, "/"),
-      )
-      .sort()
-  );
+  return fsSync
+    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path
+        .relative(dir, path.join(entry.parentPath, entry.name))
+        .replaceAll(path.sep, "/"),
+    )
+    .sort();
 }
 
 /** The projects store as another computer sharing the workspace has it. */
@@ -624,7 +670,12 @@ describe("a change made while another device's cannot be read", () => {
       await writeProjectRecords(other, [
         {
           id: made.id,
-          record: { created: "2026-01-01T00:00:00Z", retired: true },
+          record: {
+            created: "2026-01-01T00:00:00Z",
+            home: "Projects/Trips",
+            name: "Trips",
+            retired: true,
+          },
         },
       ]);
       const file = path.join(
@@ -664,7 +715,11 @@ describe("changes asked for at once", () => {
     expect(await listProjects()).toMatchObject([
       { about: "Where to go.", color: "#ff0000", id: a.id, name: "Travel" },
     ]);
-    expect(idFileOf("Travel")).toBe(a.id);
     expect(fsSync.readdirSync(projectsDir())).toEqual(["Travel"]);
+    expect(
+      fsSync.existsSync(
+        path.join(projectsDir(), "Travel", PROJECT_ID_FILE_NAME),
+      ),
+    ).toBe(false);
   });
 });

@@ -2,14 +2,20 @@ import {
   loadWorkspaceFixture,
   seedWorkspace,
 } from "@instrument-org/workspace/fixture-workspaces";
-import { newDeviceId } from "@instrument-org/workspace/electron";
+import {
+  newDeviceId,
+  projectFoldersAdopted,
+} from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
-import { workspaceInAppData } from "./get-workspace-folder";
+import {
+  workspaceInAppData,
+  workspaceMachineDir,
+} from "./get-workspace-folder";
 import { resolveLaunchWorkspace, settleMachineFolders } from "./open-workspace";
 import { upgradeWorkspace } from "./upgrade-workspace";
 import { beginWorkspaceRun } from "./workspace-run";
@@ -82,6 +88,12 @@ beforeAll(async () => {
     workspaceLayout(rootDir).chatsDir,
     "red-and-blue-squares",
   );
+  // A project as a build before 3.0 left it.
+  fs.mkdirSync(path.join(rootDir, "Projects", "Kitchen"), { recursive: true });
+  fs.writeFileSync(
+    path.join(rootDir, "Projects", "Kitchen", ".instrument-project"),
+    "prj_KITCHEN\n",
+  );
 });
 
 const upgrade = () =>
@@ -90,6 +102,35 @@ const upgrade = () =>
     inAppData: workspaceInAppData(),
     rootDir,
   });
+
+/** The projects store's lines as this device wrote them. */
+const projectLines = () => {
+  const file = path.join(
+    workspaceLayout(rootDir).devicesDir,
+    DEVICE,
+    "projects.jsonl",
+  );
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+};
+
+it("adopts the projects an earlier build kept in Projects/, taking their id files away", async () => {
+  await upgrade();
+
+  expect(projectFoldersAdopted(workspaceMachineDir())).toBe(true);
+  expect(fs.readdirSync(path.join(rootDir, "Projects", "Kitchen"))).toEqual([]);
+  expect(projectLines()).toContain('"home":"Projects/Kitchen"');
+});
+
+it("makes no project of a folder put in Projects/ after", async () => {
+  const scratch = path.join(rootDir, "Projects", "Scratch");
+  fs.mkdirSync(scratch);
+  const before = projectLines();
+
+  await upgrade();
+
+  expect(fs.readdirSync(scratch)).toEqual([]);
+  expect(projectLines()).toBe(before);
+});
 
 it("marks the workspace once every chat is on its records and has no settings.json", async () => {
   await upgrade();

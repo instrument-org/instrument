@@ -177,7 +177,8 @@ export {
   markedWhereNoSettings,
   moveProjectFolders,
 } from "./lib/permissions/move-project-folders";
-export { folderProjectId, saveProjectId } from "./lib/chat/projects";
+export { adoptProjectFolders } from "./lib/chat/adopt-project-folders";
+export { projectFoldersAdopted } from "./lib/chat/project-folders-file";
 export { attachChats } from "./lib/chat/attach";
 export { interruptTasksForQuit } from "./lib/chat/wake";
 export { prepareBundledSkills } from "./lib/prepare-bundled-skills";

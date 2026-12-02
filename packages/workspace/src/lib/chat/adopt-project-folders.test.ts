@@ -1,0 +1,274 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { DeviceIdSchema } from "../../schemas/device-id";
+import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import { runningPlace } from "../synced-store/held-stores";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { adoptProjectFolders } from "./adopt-project-folders";
+import { readProjects, writeProject } from "./legacy-projects";
+import { PROJECT_ID_FILE_NAME, toTheSecond } from "./project-file";
+import {
+  projectFoldersAdopted,
+  readProjectFoldersSync,
+} from "./project-folders-file";
+import { projectRecords, projectsStore } from "./project-records";
+import { folderProjectId, listProjects, projectsDir } from "./projects";
+
+let root: string;
+/** This computer's machine folder, and another computer's. */
+let machine: string;
+let otherMachine: string;
+
+beforeEach(() => {
+  root = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "adopt-projects-")),
+  );
+  machine = path.join(root, ".machine");
+  otherMachine = path.join(root, ".other-machine");
+  setWorkspaceConfig({
+    ...getWorkspaceConfig(),
+    chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
+    rootDir: WorkspaceDirSchema.parse(root),
+    workspaceMachineDir: AbsolutePathSchema.parse(machine),
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  fs.rmSync(root, { force: true, recursive: true });
+});
+
+/** This computer, as the launch names it before the workspace is up. */
+const here = () => ({ machineDir: machine, place: runningPlace() });
+
+/** Another computer sharing the workspace. */
+const there = () => ({
+  machineDir: otherMachine,
+  place: { device: DeviceIdSchema.parse("dev_Z9Y8X7W6"), rootDir: root },
+});
+
+/** A project as a build before 3.0 left it: its folder, its id file and its record. */
+function made2x(
+  name: string,
+  extra: { instructions?: string; retired?: true } = {},
+) {
+  return writeProject(
+    {
+      created: toTheSecond(new Date("2026-06-01T00:00:00Z")),
+      id: folderProjectId(name),
+      name,
+      ...extra,
+    },
+    { place: runningPlace() },
+  );
+}
+
+/** Every `.instrument-project` left under `Projects/`, by its folder. */
+function markers(): Record<string, string> {
+  return Object.fromEntries(
+    fs.readdirSync(projectsDir()).flatMap((name) => {
+      const file = path.join(projectsDir(), name, PROJECT_ID_FILE_NAME);
+      return fs.existsSync(file)
+        ? [[name, fs.readFileSync(file, "utf8").trim()]]
+        : [];
+    }),
+  );
+}
+
+async function records() {
+  const store = await projectsStore();
+  await store.caughtUp();
+  return projectRecords(store);
+}
+
+/** Settings › Permissions on a computer, granting folders under projects as a build before 3.0 did. */
+function grant(machineDir: string, projects: Record<string, string[]>) {
+  fs.mkdirSync(machineDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(machineDir, "permissions.json"),
+    JSON.stringify({
+      projects: Object.fromEntries(
+        Object.entries(projects).map(([id, paths]) => [
+          id,
+          {
+            folders: paths.map((each) => ({
+              addedAt: "2026-06-01T00:00:00.000Z",
+              path: each,
+            })),
+          },
+        ]),
+      ),
+    }),
+  );
+}
+
+describe("adoptProjectFolders", () => {
+  it("gives each project of a 2.0.11 workspace its name and folder, and takes its id file away", async () => {
+    const kitchen = await made2x("Kitchen", { instructions: "Metric only." });
+    const garden = await made2x("Garden", { retired: true });
+    expect(Object.keys(markers()).toSorted()).toEqual(["Garden", "Kitchen"]);
+
+    const adopted = await adoptProjectFolders(here());
+
+    expect(adopted).toEqual({
+      done: ["gave 2 projects a name and a folder"],
+      left: [],
+    });
+    expect(await records()).toEqual(
+      new Map([
+        [
+          kitchen.id,
+          {
+            created: "2026-06-01T00:00:00Z",
+            home: "Projects/Kitchen",
+            name: "Kitchen",
+          },
+        ],
+        [
+          garden.id,
+          {
+            created: "2026-06-01T00:00:00Z",
+            home: "Projects/Garden",
+            name: "Garden",
+            retired: true,
+          },
+        ],
+      ]),
+    );
+    expect(readProjectFoldersSync(machine)).toEqual(
+      new Map([
+        [kitchen.id, [path.join(projectsDir(), "Kitchen")]],
+        [garden.id, [path.join(projectsDir(), "Garden")]],
+      ]),
+    );
+    expect(markers()).toEqual({});
+    expect(projectFoldersAdopted(machine)).toBe(true);
+    expect(await listProjects()).toEqual([
+      { ...kitchen, instructions: "Metric only." },
+      garden,
+    ]);
+  });
+
+  it("lists a project's granted folders after its own, and leaves permissions.json as it was", async () => {
+    const kitchen = await made2x("Kitchen");
+    grant(machine, { [kitchen.id]: ["/Users/someone/Recipes"] });
+    const permissions = fs.readFileSync(
+      path.join(machine, "permissions.json"),
+      "utf8",
+    );
+
+    await adoptProjectFolders(here());
+
+    expect(readProjectFoldersSync(machine).get(kitchen.id)).toEqual([
+      path.join(projectsDir(), "Kitchen"),
+      "/Users/someone/Recipes",
+    ]);
+    expect(await listProjects()).toMatchObject([
+      { folders: [{ path: "/Users/someone/Recipes" }], id: kitchen.id },
+    ]);
+    expect(
+      fs.readFileSync(path.join(machine, "permissions.json"), "utf8"),
+    ).toBe(permissions);
+  });
+
+  it("does nothing on a second run, and makes no project of a folder made in Projects/ since", async () => {
+    await made2x("Kitchen");
+    await adoptProjectFolders(here());
+    const folders = fs.readFileSync(
+      path.join(machine, "project-folders.json"),
+      "utf8",
+    );
+    const before = await records();
+    fs.mkdirSync(path.join(projectsDir(), "Scratch"));
+
+    expect(await adoptProjectFolders(here())).toEqual({ done: [], left: [] });
+
+    expect(await records()).toEqual(before);
+    expect(
+      fs.readFileSync(path.join(machine, "project-folders.json"), "utf8"),
+    ).toBe(folders);
+    expect((await listProjects()).map((project) => project.name)).toEqual([
+      "Kitchen",
+    ]);
+  });
+
+  it("keeps the name and home a project already has from another computer", async () => {
+    const kitchen = await made2x("Kitchen");
+    await adoptProjectFolders(there());
+    const named = (await records()).get(kitchen.id);
+
+    await adoptProjectFolders(here());
+
+    expect((await records()).get(kitchen.id)).toEqual(named);
+    expect(readProjectFoldersSync(machine).get(kitchen.id)).toEqual([
+      path.join(projectsDir(), "Kitchen"),
+    ]);
+  });
+
+  // A project renamed under a build before 3.0 keeps the id its first name
+  // gave it. Once one computer has taken the marker away, a computer still
+  // on that build gives the folder the id its new name gives, writes it a
+  // marker and a record, and may file chats under it, until it updates.
+  it("folds the second id a build before 3.0 gives a project's folder into the project", async () => {
+    const cooking = await made2x("Cooking");
+    fs.renameSync(
+      path.join(projectsDir(), "Cooking"),
+      path.join(projectsDir(), "Kitchen"),
+    );
+    // This computer updates first.
+    await adoptProjectFolders(here());
+    expect(markers()).toEqual({});
+
+    // The other computer, still on the earlier build, reads the folder once
+    // it is too old to be syncing in, and grants a folder under the id it
+    // gave it.
+    vi.useFakeTimers({ now: Date.now() + 11 * 60 * 1000, toFake: ["Date"] });
+    const second = folderProjectId("Kitchen");
+    expect(
+      (await readProjects(there().place)).map(({ id, name }) => [name, id]),
+    ).toEqual([["Kitchen", second]]);
+    expect(markers()).toEqual({ Kitchen: second });
+    grant(otherMachine, { [second]: ["/Users/someone/Recipes"] });
+
+    // Then it updates.
+    const adopted = await adoptProjectFolders(there());
+
+    expect(adopted.done).toEqual([
+      `read ${second} as ${cooking.id}, whose folder it was given`,
+    ]);
+    const after = await records();
+    expect(after.get(cooking.id)).toMatchObject({
+      home: "Projects/Kitchen",
+      name: "Kitchen",
+    });
+    expect(after.get(second)).toEqual({
+      created: expect.any(String),
+      legacyId: cooking.id,
+      retired: true,
+    });
+    expect(markers()).toEqual({});
+    expect(readProjectFoldersSync(otherMachine)).toEqual(
+      new Map([
+        [
+          cooking.id,
+          [path.join(projectsDir(), "Kitchen"), "/Users/someone/Recipes"],
+        ],
+      ]),
+    );
+    // What it filed under the second id reads as the project, and no menu
+    // offers it twice.
+    expect(
+      (await listProjects()).map(({ id, name, retired }) => [
+        id,
+        name,
+        retired,
+      ]),
+    ).toEqual([
+      [cooking.id, "Kitchen", undefined],
+      [second, "Kitchen", true],
+    ]);
+  });
+});

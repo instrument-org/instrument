@@ -10,14 +10,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { WorkspaceDirSchema } from "../schemas/paths";
 import { projectRecords, projectsStore } from "./chat/project-records";
+import { readProjects, writeProject } from "./chat/legacy-projects";
 import {
-  folderProjectId,
-  readProjects,
   PROJECT_FILE_NAME,
   PROJECT_ID_FILE_NAME,
   PROJECTS_FOLDER_NAME,
-  writeProject,
-} from "./chat/projects";
+} from "./chat/project-file";
+import { folderProjectId } from "./chat/projects";
 import {
   convertProjectsToProjectFiles,
   moveProjectsToFolder,

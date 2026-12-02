@@ -1,50 +1,18 @@
 import { AbsolutePathSchema } from "../../schemas/paths";
-import { getCurrentDate } from "../get-current-date";
 import { updateJsonRecordSync } from "../json-record-file";
 import {
   type PermissionSettings,
   permissionSettingsOf,
   permissionsFileIn,
-  readPermissionSettings,
-  updatePermissionSettings,
 } from "./rules";
 
 /**
- * Every project's granted folders on this computer, by project id, each in the
- * order it was added. Kept in this computer's permission settings rather
- * than in the project's `AGENTS.md`; see `projects` there.
+ * The folders builds before 3.0 granted under each project on this computer,
+ * kept in its permission settings under `projects`. This build reads them
+ * once, when it adopts the projects (`adoptProjectFolders`), and leaves them
+ * there for those builds; the launch's migrations from earlier shapes still
+ * add to them, before that.
  */
-export async function everyProjectsFolderPaths(): Promise<
-  Map<string, string[]>
-> {
-  const settings = await readPermissionSettings();
-  return new Map(
-    Object.keys(settings.projects).map((projectId) => [
-      projectId,
-      pathsIn(settings.projects, projectId),
-    ]),
-  );
-}
-
-/**
- * Sets the folders granted under a project to `paths`, in that order. A folder
- * already granted keeps when it was added, and a project left with none is
- * taken out of the file.
- */
-export async function setProjectFolders(
-  projectId: string,
-  paths: readonly string[],
-): Promise<void> {
-  await updatePermissionSettings((settings) => ({
-    ...settings,
-    projects: projectsWithFolders(
-      settings.projects,
-      projectId,
-      paths,
-      getCurrentDate(),
-    ),
-  }));
-}
 
 /**
  * Adds folders to the ones granted under a project, for a launch step that

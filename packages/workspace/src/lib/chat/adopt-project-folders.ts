@@ -1,0 +1,183 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+
+import { readJsonRecordSync } from "../json-record-file";
+import { permissionSettingsOf, permissionsFileIn } from "../permissions/rules";
+import { type WorkspacePlace } from "../synced-store/held-stores";
+import { readProjects } from "./legacy-projects";
+import { PROJECT_ID_FILE_NAME, PROJECTS_FOLDER_NAME } from "./project-file";
+import {
+  markProjectFoldersAdopted,
+  projectFoldersAdopted,
+  updateProjectFoldersSync,
+} from "./project-folders-file";
+import {
+  type ProjectRecord,
+  projectRecords,
+  projectsStore,
+  writeProjectRecords,
+} from "./project-records";
+
+/** What adopting the projects came to, for the launch's log. */
+export interface ProjectFoldersAdopted {
+  /** A line per thing done. */
+  done: string[];
+  /** Each marker left in its folder, with why. */
+  left: { reason: string; where: string }[];
+}
+
+/**
+ * Turns the projects a build before 3.0 kept as folders in `Projects/` into
+ * records over their folders, once per computer, after the launch's other
+ * project steps have brought the workspace into that shape:
+ *
+ * 1. Reads every project folder as those builds did (`legacy-projects.ts`).
+ * 2. Writes each record's `name` (its folder's) and `home`
+ *    (`Projects/<name>`).
+ * 3. Writes this computer's folder list for each: that folder first, then
+ *    the folders `permissions.json` granted under it, which stays as it is
+ *    for those builds.
+ * 4. Deletes each folder's `.instrument-project` once all that is written.
+ *
+ * A record that already has a name was adopted by another computer, and
+ * keeps its name and `home`. Where a folder reads as a project whose record
+ * has no name but another record with a name already claims that folder,
+ * the named one wins: the other is a second id a build before 3.0 gave the
+ * folder after another computer took its marker away, so it is retired with
+ * `legacyId` naming the winner, which it is read as from then on
+ * (`projectAliases`), and its granted folders go to the winner.
+ *
+ * Marked done in `project-folders.json` last, so a launch that fails
+ * partway tries again; a marker that cannot be deleted is said in `left`
+ * and stays.
+ */
+export async function adoptProjectFolders({
+  machineDir,
+  place,
+}: {
+  machineDir: string;
+  place: WorkspacePlace;
+}): Promise<ProjectFoldersAdopted> {
+  const adopted: ProjectFoldersAdopted = { done: [], left: [] };
+  if (projectFoldersAdopted(machineDir)) {
+    return adopted;
+  }
+  const { rootDir } = place;
+  const projects = await readProjects(place);
+  const store = await projectsStore(place);
+  await store.caughtUp();
+  const records = projectRecords(store);
+  const granted = grantedFolders(machineDir);
+
+  const claims = new Map<string, string>();
+  for (const [id, record] of records) {
+    if (record.name !== undefined && record.home !== undefined) {
+      const key = homeKey(record.home);
+      if (!claims.has(key)) {
+        claims.set(key, id);
+      }
+    }
+  }
+  const writes: { id: string; record: ProjectRecord }[] = [];
+  /** Each project read here, by its id, and the ids folded into it. */
+  const listed = new Map<string, string[]>();
+  for (const project of projects) {
+    const record = records.get(project.id);
+    if (record === undefined) {
+      continue;
+    }
+    if (record.name !== undefined) {
+      listed.set(project.id, listed.get(project.id) ?? []);
+      continue;
+    }
+    const home = `${PROJECTS_FOLDER_NAME}/${project.name}`;
+    const winner = claims.get(homeKey(home));
+    if (winner !== undefined && winner !== project.id) {
+      writes.push({
+        id: project.id,
+        record: { ...record, legacyId: winner, retired: true },
+      });
+      listed.set(winner, [...(listed.get(winner) ?? []), project.id]);
+      adopted.done.push(
+        `read ${project.id} as ${winner}, whose folder it was given`,
+      );
+      continue;
+    }
+    writes.push({
+      id: project.id,
+      record: { ...record, home, name: project.name },
+    });
+    claims.set(homeKey(home), project.id);
+    listed.set(project.id, listed.get(project.id) ?? []);
+  }
+  await writeProjectRecords(store, writes);
+  const adoptedCount = writes.filter(({ record }) => record.name).length;
+  if (adoptedCount > 0) {
+    adopted.done.push(
+      `gave ${adoptedCount.toString()} project${adoptedCount === 1 ? "" : "s"} a name and a folder`,
+    );
+  }
+
+  const after = projectRecords(store);
+  updateProjectFoldersSync(machineDir, (held) => {
+    const lists = new Map<string, string[]>();
+    const ids = new Set([
+      ...listed.keys(),
+      ...[...granted.keys()].filter((id) => after.get(id)?.name !== undefined),
+    ]);
+    for (const id of ids) {
+      const home = after.get(id)?.home;
+      const primary =
+        home === undefined ? undefined : path.join(rootDir, ...home.split("/"));
+      const paths = [
+        ...(primary === undefined ? [] : [primary]),
+        ...(held.get(id) ?? []),
+        ...[id, ...(listed.get(id) ?? [])].flatMap(
+          (each) => granted.get(each) ?? [],
+        ),
+      ];
+      if (paths.length > 0) {
+        lists.set(id, [...new Set(paths)]);
+      }
+    }
+    return lists;
+  });
+
+  for (const project of projects) {
+    const marker = path.join(
+      rootDir,
+      PROJECTS_FOLDER_NAME,
+      project.name,
+      PROJECT_ID_FILE_NAME,
+    );
+    try {
+      await fs.rm(marker, { force: true });
+    } catch (error) {
+      adopted.left.push({ reason: String(error), where: marker });
+    }
+  }
+  markProjectFoldersAdopted(machineDir);
+  return adopted;
+}
+
+/**
+ * The folders `permissions.json` grants under each project on this
+ * computer, by project id; none where the file is missing or unreadable.
+ */
+function grantedFolders(machineDir: string): Map<string, string[]> {
+  const read = readJsonRecordSync(permissionsFileIn(machineDir));
+  const { projects } = permissionSettingsOf(
+    read.kind === "read" ? read.record : {},
+  );
+  return new Map(
+    Object.entries(projects).map(([id, { folders }]) => [
+      id,
+      folders.map((folder) => folder.path),
+    ]),
+  );
+}
+
+/** A `home` as two spellings of one folder compare. */
+function homeKey(home: string): string {
+  return home.toLowerCase();
+}

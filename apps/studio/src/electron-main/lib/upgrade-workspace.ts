@@ -3,6 +3,7 @@ import {
   noteStartedOver,
 } from "@/electron-main/lib/notices";
 import {
+  adoptProjectFolders,
   type ChatRecordsSplit,
   convertChatSettingsFiles,
   convertProjectsToProjectFiles,
@@ -16,6 +17,7 @@ import {
   moveProjectFolders,
   moveProjectsToFolder,
   moveTopicsToProjects,
+  projectFoldersAdopted,
   renameChatDatabases,
   moveChatFoldersToFiles,
   settleDrafts,
@@ -167,22 +169,32 @@ export async function upgradeWorkspace({
   );
   await moveFolderOut("Skills", () => moveSkillsToFolder(rootDir));
   await moveFolderOut("Projects", () => moveProjectsToFolder(rootDir));
-  // And once the projects are out, each one's files become what this build
-  // reads, which is its own step: the folder moves whatever is inside it, and
-  // one already converted is left alone.
-  await timeBootStep("upgrade.convertProjectFiles", () =>
-    convertProjectFiles(deviceId, rootDir),
-  );
-  // Then every project has its record, and its `AGENTS.md` is its
-  // instructions alone: what an earlier build, here or on another computer,
-  // wrote over them goes into the projects store.
-  await timeBootStep("upgrade.moveProjectFrontMatterToStore", () =>
-    moveProjectFrontMatter(deviceId, rootDir),
-  );
-  // The folders an earlier build granted in a project's file come onto this
-  // computer's permission settings, before the moves below rewrite the paths
-  // those settings hold.
-  await moveProjectFolderGrants(deviceId, rootDir);
+  // The steps below read every folder in `Projects/` as a project, as builds
+  // before 3.0 did, and write its `.instrument-project`, so they run only
+  // until this computer has adopted those folders as records.
+  if (!adoptedProjectFolders()) {
+    // And once the projects are out, each one's files become what this
+    // build reads, which is its own step: the folder moves whatever is
+    // inside it, and one already converted is left alone.
+    await timeBootStep("upgrade.convertProjectFiles", () =>
+      convertProjectFiles(deviceId, rootDir),
+    );
+    // Then every project has its record, and its `AGENTS.md` is its
+    // instructions alone: what an earlier build, here or on another
+    // computer, wrote over them goes into the projects store.
+    await timeBootStep("upgrade.moveProjectFrontMatterToStore", () =>
+      moveProjectFrontMatter(deviceId, rootDir),
+    );
+    // The folders an earlier build granted in a project's file come onto
+    // this computer's permission settings, before the moves below rewrite
+    // the paths those settings hold.
+    await moveProjectFolderGrants(deviceId, rootDir);
+    // Last, each project becomes a record naming its folder, with this
+    // computer's list of its folders, and its `.instrument-project` goes.
+    await timeBootStep("upgrade.adoptProjectFolders", () =>
+      adoptProjects(deviceId, rootDir),
+    );
+  }
   await timeBootStep("upgrade.moveAppFoldersToStore", () =>
     moveAppsToStore(deviceId, rootDir),
   );
@@ -308,6 +320,40 @@ function logDone(area: string, done: readonly string[]) {
 function markProjectFoldersSeen() {
   try {
     markedWhereNoSettings(workspaceMachineDir());
+  } catch (error) {
+    captureServerException(error);
+  }
+}
+
+/**
+ * Whether this computer has turned the projects in `Projects/` into records
+ * over their folders. One that cannot tell reads as not yet, so the steps
+ * run, each of which is idempotent.
+ */
+function adoptedProjectFolders(): boolean {
+  try {
+    return projectFoldersAdopted(workspaceMachineDir());
+  } catch (error) {
+    captureServerException(error);
+    return false;
+  }
+}
+
+/**
+ * Give every project a name and its folder in its record, list its folders
+ * on this computer, and take each `.instrument-project` away, once per
+ * computer. A failure must not block boot, and the next launch tries again.
+ */
+async function adoptProjects(deviceId: DeviceId, rootDir: string) {
+  try {
+    const adopted = await adoptProjectFolders({
+      machineDir: workspaceMachineDir(),
+      place: { device: deviceId, rootDir },
+    });
+    logDone("Projects", adopted.done);
+    for (const each of adopted.left) {
+      logger.warn(`Projects: left ${each.where} as it was: ${each.reason}`);
+    }
   } catch (error) {
     captureServerException(error);
   }

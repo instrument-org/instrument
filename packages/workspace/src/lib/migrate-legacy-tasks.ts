@@ -24,13 +24,11 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { chatFolderName } from "./chat-folder-name";
 import { toTheSecond } from "./chat/project-file";
 import {
-  type Project,
-  type ProjectFolder,
-  projectName,
   readProjects,
   unusedProjectName,
   writeProject,
-} from "./chat/projects";
+} from "./chat/legacy-projects";
+import { type Project, type ProjectFolder, projectName } from "./chat/projects";
 import { addProjectFoldersSync } from "./permissions/project-folders";
 import { readStoreCopy } from "./read-store-copy";
 import { forgetChatFolders } from "./record-folders";

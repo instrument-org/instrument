@@ -13,14 +13,19 @@ import {
  * appending to its own `.instrument/devices/<device>/projects.jsonl`, a key
  * per project by its id, newest winning per key.
  *
- * A project's folder in `Projects/` is the project, and its `AGENTS.md`, when
- * it has one, is only the person's instructions, which other agents opened in
- * the folder read as their own. Everything else about it (its id, its mark,
- * when it was made, whether it is retired) is here, so editing or rewriting
- * the file, by hand or by another agent, never changes what the app knows
- * about the project. A folder finds its record by the id its hidden
- * `.instrument-project` names (`PROJECT_ID_FILE_NAME`), which goes with the
- * folder when it is renamed or synced, so a record never names its folder.
+ * The record is the project: its name, its mark, when it was made, whether
+ * it is retired, and `home`, where its folder is when that folder is in the
+ * workspace. Which folders it has on a computer are that computer's, in its
+ * machine folder (`project-folders-file.ts`), since a path names something
+ * on one computer only. The `AGENTS.md` in its primary folder, when it has
+ * one, is only the person's instructions, so editing or rewriting the file,
+ * by hand or by another agent, never changes what the app knows about the
+ * project.
+ *
+ * Builds before 3.0 read none of `name`, `home` and `hints`, and keep them
+ * on every write (`withUnknownFieldsOf`); they named a project by its folder
+ * in `Projects/` and found its record by the id in the folder's
+ * `.instrument-project` (`legacy-projects.ts`).
  */
 
 const ProjectRecordSchema = z.object({
@@ -32,10 +37,41 @@ const ProjectRecordSchema = z.object({
   created: z.iso.datetime({ offset: true }),
   /** What stands for it: one emoji. */
   emoji: z.string().optional(),
+  /**
+   * Where its folder was, for showing and for offering a match on another
+   * computer or after a move. Never opens or grants anything. A field a
+   * newer build adds here is kept, and a shape this build cannot read costs
+   * the hints, never the project.
+   */
+  hints: z
+    .looseObject({
+      /** The primary folder's name. */
+      folderName: z.string().optional(),
+      /** The git remote of the primary folder, where it is a repository. */
+      remote: z.string().optional(),
+      /** The first commit of that repository. */
+      rootCommit: z.string().optional(),
+      /** The primary folder's path from the home folder, for showing only. */
+      shownPath: z.string().optional(),
+    })
+    .optional()
+    .catch(undefined),
+  /**
+   * Its primary folder's path from the workspace's top level
+   * (`Projects/Kitchen remodel`), set only for a folder inside the
+   * workspace, so every computer finds it without asking.
+   */
+  home: z.string().optional(),
   /** A Phosphor icon's name, in place of an emoji. A project has one or the other. */
   icon: z.string().optional(),
-  /** The 1.x project it was joined to, when it was made from or joined to one. */
+  /**
+   * The 1.x project it was joined to, when it was made from or joined to
+   * one; or, on a retired record with no name, the project it is read as
+   * (`projectAliases`).
+   */
   legacyId: z.string().optional(),
+  /** What the person calls it, unique among the projects in use. */
+  name: z.string().optional(),
   /** Out of the menus, with the chats that carry it left alone. */
   retired: z.literal(true).optional(),
 });

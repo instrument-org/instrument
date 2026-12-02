@@ -278,6 +278,12 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    */
   preferences: "preferences.json",
   /**
+   * Each project's folders on this computer, by its id, the primary one
+   * first. Paths on this computer, so never synced, and apart from
+   * `permissions.json`, which Reset Permissions replaces whole.
+   */
+  projectFolders: "project-folders.json",
+  /**
    * The skills folders in places macOS guards (a `~/.claude/skills` linked
    * into Documents) the person loaded on this computer, which later passes
    * read without asking again.

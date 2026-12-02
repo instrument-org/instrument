@@ -199,6 +199,71 @@ describe("a project's granted folders", () => {
   });
 });
 
+describe("each project's folders on this computer", () => {
+  const foldersFile = () => path.join(machine.path, "project-folders.json");
+
+  it("writes them where they went, keeping what else the file holds", () => {
+    const now = path.join(machine.path, "work", "c", "notes");
+    fs.mkdirSync(now, { recursive: true });
+    write(
+      foldersFile(),
+      JSON.stringify({
+        adopted: "2026-12-01T00:00:00.000Z",
+        projects: {
+          prj_1: {
+            folders: [
+              {
+                addedAt: "2026-10-01T00:00:00.000Z",
+                ino: 7,
+                path: at("chats", "c", "notes"),
+              },
+              {
+                addedAt: "2026-10-01T00:00:00.000Z",
+                path: "/Users/someone/Deals",
+              },
+            ],
+            pinned: true,
+          },
+        },
+      }),
+    );
+
+    const done = rewrite();
+
+    expect(JSON.parse(fs.readFileSync(foldersFile(), "utf8"))).toEqual({
+      adopted: "2026-12-01T00:00:00.000Z",
+      projects: {
+        prj_1: {
+          folders: [
+            { addedAt: "2026-10-01T00:00:00.000Z", ino: 7, path: now },
+            {
+              addedAt: "2026-10-01T00:00:00.000Z",
+              path: "/Users/someone/Deals",
+            },
+          ],
+          pinned: true,
+        },
+      },
+    });
+    expect(done).toEqual([
+      `wrote 1 path(s) where they went in ${foldersFile()}`,
+    ]);
+    expect(rewrite()).toEqual([]);
+  });
+
+  it("leaves a file it cannot read as it is, and says so", () => {
+    fs.mkdirSync(path.join(machine.path, "work", "c", "notes"), {
+      recursive: true,
+    });
+    write(foldersFile(), "{ not json");
+
+    expect(rewrite()).toEqual([
+      expect.stringContaining(`left ${foldersFile()} as it is`),
+    ]);
+    expect(fs.readFileSync(foldersFile(), "utf8")).toBe("{ not json");
+  });
+});
+
 describe("a draft's context", () => {
   const draftFile = () => at(".instrument", "drafts", "2026-10-16", "DRAFT.md");
 

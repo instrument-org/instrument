@@ -13,6 +13,11 @@ import {
   markedWhereNoSettings,
   moveProjectFolders,
 } from "../permissions/move-project-folders";
+import { addProjectFoldersSync } from "../permissions/project-folders";
+import { runningPlace } from "../synced-store/held-stores";
+import { adoptProjectFolders } from "./adopt-project-folders";
+import { writeProject } from "./legacy-projects";
+import { toTheSecond } from "./project-file";
 import {
   permissionsFileIn,
   readPermissionSettings,
@@ -179,7 +184,11 @@ describe("a project's folders", () => {
 
 describe("moveProjectFolders", () => {
   it("takes what a project's file listed onto this computer once, and out of the file", async () => {
-    const project = await createProject({ name: "Taxes" });
+    const project = await writeProject({
+      created: toTheSecond(new Date()),
+      id: "prj_TAXES",
+      name: "Taxes",
+    });
     filed.project = project.id;
     listInProjectFile("Taxes", outside);
     ranHereBefore();
@@ -197,6 +206,8 @@ describe("moveProjectFolders", () => {
     expect(
       fs.existsSync(path.join(projectsDir(), "Taxes", PROJECT_FILE_NAME)),
     ).toBe(false);
+    // Reached once the launch after it adopts the project.
+    await adoptProjectFolders({ machineDir, place: runningPlace() });
     expect(await reachOfChat(outside)).toEqual({
       reached: true,
       write: "allow",
@@ -204,17 +215,22 @@ describe("moveProjectFolders", () => {
   });
 
   it("keeps what this computer already granted, with the file's after it", async () => {
-    const project = await createProject({ name: "Taxes" });
+    const project = await writeProject({
+      created: toTheSecond(new Date()),
+      id: "prj_TAXES",
+      name: "Taxes",
+    });
     const held = fs.mkdtempSync(path.join(outside, "held-"));
-    await updateProject(project.id, { folders: [{ path: held }] });
+    addProjectFoldersSync({ machineDir, paths: [held], projectId: project.id });
     listInProjectFile("Taxes", outside);
 
     await moveProjectFolders({ machineDir });
 
-    expect((await listProjects())[0]?.folders).toEqual([
-      { path: held },
-      { path: outside },
-    ]);
+    expect(
+      (await readPermissionSettings()).projects[project.id]?.folders.map(
+        (folder) => folder.path,
+      ),
+    ).toEqual([held, outside]);
   });
 
   it("takes in nothing on a computer opening the workspace for the first time", async () => {

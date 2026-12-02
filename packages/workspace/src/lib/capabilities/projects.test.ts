@@ -12,12 +12,7 @@ import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { markCardUndone } from "../chat/card-undone";
 import { projectRecords, projectsStore } from "../chat/project-records";
-import {
-  createProject,
-  listProjects,
-  PROJECT_ID_FILE_NAME,
-  updateProject,
-} from "../chat/projects";
+import { createProject, listProjects, updateProject } from "../chat/projects";
 import { undoProjectChanges } from "../chat/undo-project-changes";
 import { createLocalBashEnv } from "../create-bash-env";
 import {
@@ -225,19 +220,21 @@ describe("instrument projects create", () => {
     );
     const kitchen = await project("Kitchen");
     expect(results[0]?.stdout).toBe(`Created Kitchen, id ${kitchen?.id}.\n`);
-    // A project with no instructions is its folder and its id file alone.
+    // A project with no instructions is an empty folder.
     expect(
       fs.readdirSync(
         path.join(getWorkspaceConfig().rootDir, "Projects/Kitchen"),
       ),
-    ).toEqual([PROJECT_ID_FILE_NAME]);
+    ).toEqual([]);
     const { created: _created, ...record } =
       projectRecords(await projectsStore()).get(kitchen?.id ?? "") ?? {};
     expect(record).toMatchInlineSnapshot(`
       {
         "about": "Recipes and meal plans",
         "color": "#765fca",
+        "home": "Projects/Kitchen",
         "icon": "cooking-pot",
+        "name": "Kitchen",
       }
     `);
     expect(changes).toEqual([

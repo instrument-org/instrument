@@ -57,6 +57,7 @@
         "src/lib/pnpm-outside.ts",
         // Launch only: one-time sweeps and migrations that run before the
         // window is useful, most of them never for a folder the person picked.
+        "src/lib/chat/adopt-project-folders.ts",
         "src/lib/fold-task-state-file.ts",
         "src/lib/fold-task-work-dir.ts",
         "src/lib/migrate-legacy-tasks.ts",
@@ -65,6 +66,7 @@
         "src/lib/rewrite-stored-paths.ts",
         // Local disk: the machine folder, the runtime folder, userData, the
         // app's own files and the system's.
+        "src/lib/chat/project-folders-file.ts",
         "src/lib/login-shell-path.ts",
         "src/lib/native-sandbox/bwrap.ts",
         "src/lib/native-sandbox/mxc-canary.ts",

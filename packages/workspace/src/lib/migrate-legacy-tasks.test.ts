@@ -10,7 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrateLegacyTasks } from "./migrate-legacy-tasks";
 import { runningPlace } from "./synced-store/held-stores";
 import { legacyProjectsDir } from "./workspace-layout";
-import { readProjects, writeProject as saveProject } from "./chat/projects";
+import {
+  readProjects,
+  writeProject as saveProject,
+} from "./chat/legacy-projects";
 import { permissionSettingsOf } from "./permissions/rules";
 import { addProjectFoldersSync } from "./permissions/project-folders";
 

@@ -1,9 +1,14 @@
+import fs from "node:fs";
+import path from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { z } from "zod";
 
 import { splitFrontMatter } from "@instrument-org/shared";
 
+import { PROJECT_FILE_NAME } from "../../constants";
 import { isRecord } from "../is-record";
+import { rewriteFileSync } from "../rewrite-file";
+import { readText } from "../workspace-files";
 
 /**
  * A project's `AGENTS.md`: the standing instructions every chat under the
@@ -19,10 +24,8 @@ import { isRecord } from "../is-record";
  * the next launch takes it out again. A key in the front matter this build
  * does not know is the person's, or another program's, and stays in the file.
  *
- * A project's name is its folder's, so renaming the folder renames the
- * project. The folders granted under it name paths on one computer and are
- * kept in that computer's permission settings (`projects` there), so an edit
- * to this file never opens a folder.
+ * The folders a project has name paths on one computer and are kept in that
+ * computer's machine folder, so an edit to this file never opens a folder.
  */
 
 /** Where the person's projects are, and the one file that says a folder is one. */
@@ -252,4 +255,43 @@ export function listedFolderPaths(value: unknown): string[] {
 /** A front-matter value as the text it names, or nothing where it names none. */
 function words(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+/**
+ * Puts the instructions in a folder's `AGENTS.md`, keeping front matter of
+ * anyone else's as it is on disk at the moment of writing. Leaves the file
+ * alone where it already says them, and takes it away when the instructions
+ * are empty and nothing of anyone else's is in it.
+ */
+export async function writeInstructionsFile(
+  folder: string,
+  instructions: string | undefined,
+): Promise<void> {
+  const file = path.join(folder, PROJECT_FILE_NAME);
+  const wanted = instructions?.trim() ?? "";
+  // Read off the main thread, which downloads a file a cloud service keeps by
+  // name only, so the write below does not wait on it.
+  const held = await readText(file).catch(() => undefined);
+  const onDisk =
+    held === undefined ? undefined : parseProjectFile(held, { at: new Date() });
+  if ((onDisk?.instructions ?? "") === wanted) {
+    return;
+  }
+  const next = renderInstructionsFile({
+    instructions: wanted,
+    others: onDisk?.others,
+  });
+  if (next === "") {
+    await fs.promises.rm(file, { force: true });
+    return;
+  }
+  rewriteFileSync(file, (current) =>
+    renderInstructionsFile({
+      instructions: wanted,
+      others:
+        current === undefined
+          ? undefined
+          : parseProjectFile(current, { at: new Date() }).others,
+    }),
+  );
 }

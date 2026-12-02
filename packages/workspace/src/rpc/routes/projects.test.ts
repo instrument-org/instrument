@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { readPermissionSettings } from "../../lib/permissions/rules";
+import { readProjectFolders } from "../../lib/chat/project-folders-file";
 import { PROJECT_FILE_NAME, projectsDir } from "../../lib/chat/projects";
 import {
   getWorkspaceConfig,
@@ -14,10 +14,10 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type WorkspaceRPCContext } from "../base";
 import { projects } from "./projects";
 
-// Whether granting a project's folders fails, which a test sets.
+// Whether writing a project's folders fails, which a test sets.
 const grant = vi.hoisted(() => ({ fails: false }));
 vi.mock(
-  import("../../lib/permissions/project-folders"),
+  import("../../lib/chat/project-folders-file"),
   async (importOriginal) => {
     const original = await importOriginal();
     return {
@@ -26,7 +26,7 @@ vi.mock(
         ...args: Parameters<typeof original.setProjectFolders>
       ) =>
         grant.fails
-          ? Promise.reject(new Error("permissions.json is not writable"))
+          ? Promise.reject(new Error("project-folders.json is not writable"))
           : original.setProjectFolders(...args),
     };
   },
@@ -98,13 +98,13 @@ it("makes a project with its instructions and folders in one call", async () => 
       "utf8",
     ),
   ).toContain("Answer in metric.");
-  const settings = await readPermissionSettings();
-  expect(
-    settings.projects[created.id]?.folders.map((each) => each.path),
-  ).toEqual([folder]);
+  expect((await readProjectFolders()).get(created.id)).toEqual([
+    path.join(projectsDir(), "Garden"),
+    folder,
+  ]);
 });
 
-it("leaves no project behind when its folders cannot be granted", async () => {
+it("leaves no project behind when its folders cannot be written", async () => {
   grant.fails = true;
   await expect(
     call(
@@ -132,12 +132,11 @@ it("keeps a folder of the person's that stood where a failed project was made", 
     ),
   ).rejects.toThrow();
 
-  // What the person put there stays. A folder this new has no id file
-  // written yet, since it could be another computer's syncing in.
+  // What the person put there stays, and nothing of the app's is left in it.
   expect(fs.readdirSync(theirs)).toEqual(["seeds.txt"]);
 });
 
-it("puts a retired project back as it was when its folders cannot be granted", async () => {
+it("puts a retired project back as it was when its folders cannot be written", async () => {
   const first = await call(
     projects.create,
     { instructions: "Old words", name: "Garden" },

@@ -7,6 +7,10 @@ import {
   readDraftsSync,
   writeDraftFile,
 } from "./drafts/draft-folder";
+import {
+  projectFoldersFileIn,
+  rewriteProjectFolderPathsSync,
+} from "./chat/project-folders-file";
 import { hostPathWithin } from "./host-path";
 import { readJsonRecordSync, updateJsonRecordSync } from "./json-record-file";
 
@@ -76,7 +80,8 @@ const MAX_MOVES_FOLLOWED = 4;
  *
  * - Settings › Permissions: the folder rules the person added, the folders
  *   and files opened to one chat, the folders they said not now to, and the
- *   folders granted under each project.
+ *   folders granted under each project by builds before 3.0.
+ * - Each project's folders on this computer, in `project-folders.json`.
  * - A file or folder attached to a draft, in its `DRAFT.md`.
  * - Every store registered with `registerStoredPaths`, which the app keeps
  *   and this does not open: the Files tabs a window is left on, and the
@@ -103,6 +108,7 @@ export function rewriteStoredPaths({
   }
   const where = (hostPath: string) => movedTo(hostPath, moves);
   rewritePermissions({ done, machineDir, where });
+  rewriteProjectFolders({ done, machineDir, where });
   for (const entry of readDraftsSync(rootDir)) {
     rewriteDraftContext({ done, entry, where });
   }
@@ -222,6 +228,31 @@ function rewritePermissions({
       };
       return rewritten > 0 ? next : undefined;
     });
+  } catch (error) {
+    done.push(`left ${file} as it is (${String(error)})`);
+    return;
+  }
+  if (rewritten > 0) {
+    done.push(
+      `wrote ${rewritten.toString()} path(s) where they went in ${file}`,
+    );
+  }
+}
+
+/** Each project's folders on this computer, where those are now. */
+function rewriteProjectFolders({
+  done,
+  machineDir,
+  where,
+}: {
+  done: string[];
+  machineDir: string;
+  where: (hostPath: string) => string;
+}) {
+  const file = projectFoldersFileIn(machineDir);
+  let rewritten: number;
+  try {
+    rewritten = rewriteProjectFolderPathsSync(machineDir, where);
   } catch (error) {
     done.push(`left ${file} as it is (${String(error)})`);
     return;

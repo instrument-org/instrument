@@ -41,9 +41,9 @@ function webHostOf(url: string | undefined): string | undefined {
  * it: Connect sets it up on its site and connects it by the press, with no
  * chat, the page left where it is, and the line says what connecting it gets
  * the person. The banner
- * shows on a host once and never again there, whatever the person does, and
- * goes as soon as the app connects, as Not Now hides it and Don't Suggest
- * Apps turns it off everywhere.
+ * shows on a host once, and again there only after a Connect that connected
+ * nothing or once the app is removed, and goes as soon as the app connects,
+ * as Not Now hides it and Don't Suggest Apps turns it off everywhere.
  */
 export function ConnectBanner({
   tabId,
@@ -112,9 +112,11 @@ export function ConnectBanner({
  * Connect for a service the directory works on the page the person is on:
  * sets it up there and connects it by the press, with no chat, the page left
  * where it is. For the banner over the page and the page's site card.
+ * `onFailed` runs when the press connects nothing.
  */
 export function useConnectOnSite(
   offer: Pick<Offer, "icon" | "name" | "signInKind" | "site" | "slug">,
+  { onFailed }: { onFailed?: () => void } = {},
 ) {
   const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
   // The app Connect set up, once it is there.
@@ -134,6 +136,7 @@ export function useConnectOnSite(
       onError: (error) => {
         // The app set up is taken up again by the next press.
         setSlug(undefined);
+        onFailed?.();
         toast.error(`Couldn’t connect ${offer.name}`, { cause: error });
       },
       onSuccess: () => {
@@ -154,6 +157,7 @@ export function useConnectOnSite(
   const setUp = useMutation(
     rpcClient.apps.setUp.mutationOptions({
       onError: (error) => {
+        onFailed?.();
         toast.error(`Couldn’t set up ${offer.name}`, { cause: error });
       },
       onSuccess: (result) => {
@@ -163,6 +167,7 @@ export function useConnectOnSite(
             markSignedIn.mutate({ slug: result.slug });
           }
         } else {
+          onFailed?.();
           toast.error(`Couldn’t set up ${offer.name}`);
         }
       },
@@ -180,7 +185,14 @@ export function useConnectOnSite(
 }
 
 function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
-  const { busy, connect, isConnected } = useConnectOnSite(offer);
+  const { mutate: noteFailed } = useMutation(
+    rpcClient.apps.connectBannerFailed.mutationOptions(),
+  );
+  const { busy, connect, isConnected } = useConnectOnSite(offer, {
+    onFailed: () => {
+      noteFailed({ host: offer.host });
+    },
+  });
   const turnOff = useMutation(
     rpcClient.preferences.setSuggestApps.mutationOptions({
       onError: (error) => {

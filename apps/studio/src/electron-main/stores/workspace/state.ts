@@ -111,6 +111,17 @@ export function noteConnectBannerHost(host: string): void {
   }
 }
 
+/** Forgets that the banner offering to connect an app showed on these hosts, so it can show there again. */
+export function forgetConnectBannerHosts(forgotten: readonly string[]): void {
+  const hosts = readConnectBannerHosts();
+  if (hosts.some((host) => forgotten.includes(host))) {
+    getWorkspaceState().set(
+      "connectBannerHosts",
+      hosts.filter((host) => !forgotten.includes(host)),
+    );
+  }
+}
+
 /** The services whose row under Ready to set up the person closed. */
 export function readReadyToSetUpClosed(): string[] {
   return getWorkspaceState().get("readyToSetUpClosed");

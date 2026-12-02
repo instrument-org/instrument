@@ -21,12 +21,16 @@ import {
 import { appOAuthStore } from "@/electron-main/stores/workspace/app-oauth";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
 import {
+  forgetConnectBannerHosts,
   noteConnectBannerHost,
   noteReadyToSetUpClosed,
   readConnectBannerHosts,
   readReadyToSetUpClosed,
 } from "@/electron-main/stores/workspace/state";
-import { connectBannerEntry } from "@/electron-main/lib/connect-banner";
+import {
+  connectBannerEntry,
+  connectBannerHostsOffering,
+} from "@/electron-main/lib/connect-banner";
 import {
   AppConnectionSchema,
   appHomeFor,
@@ -620,11 +624,18 @@ const serviceAt = base
     };
   });
 
-/** The banner offering to connect an app showed on a host, so it never shows there again. */
+/** The banner offering to connect an app showed on a host, so it doesn't show there again unless the host is forgotten. */
 const connectBannerShown = base
   .input(z.object({ host: z.string().min(1) }))
   .handler(({ input }) => {
     noteConnectBannerHost(input.host);
+  });
+
+/** The banner's Connect didn't connect its service, so the banner can show on the host again. */
+const connectBannerFailed = base
+  .input(z.object({ host: z.string().min(1) }))
+  .handler(({ input }) => {
+    forgetConnectBannerHosts([input.host]);
   });
 
 /** A directory entry with the icon it is drawn with. */
@@ -1433,14 +1444,27 @@ const disconnect = base
     recordPersonAction({ did: "disconnected", kind: "app", name });
   });
 
-/** The app out of the apps store, with everything the other stores hold about it. */
+/**
+ * The app out of the apps store, with everything the other stores hold about
+ * it, and the hosts the connect banner offered its service on forgotten, so
+ * the banner can offer it there again.
+ */
 const remove = base
   .input(z.object({ slug: AppSlugSchema }))
   .handler(async ({ input }) => {
+    const loaded = await loadApp(input.slug);
+    const entry = loaded.isOk()
+      ? catalogEntryForApp(input.slug, loaded.value.manifest)
+      : undefined;
     await disconnectApp(input.slug, { event: "removed" });
     await removeApp(input.slug);
     await removeLocalServer(input.slug);
     await appChanged(input.slug);
+    if (entry !== undefined) {
+      forgetConnectBannerHosts(
+        connectBannerHostsOffering({ entry, hosts: readConnectBannerHosts() }),
+      );
+    }
   });
 
 /** Puts services aside to set up on this computer later, as setup's app step does. */
@@ -1488,6 +1512,7 @@ export const apps = {
   cancelOAuth,
   catalogByMeaning,
   connectBannerAt,
+  connectBannerFailed,
   connectBannerShown,
   serviceAt,
   disconnect,

@@ -33,3 +33,26 @@ export function connectBannerEntry({
     ? undefined
     : entry;
 }
+
+/**
+ * The hosts among `hosts` where the banner offers `entry`, on some page of
+ * the host. Every page of a host finds (`catalogEntryOfferedAt`) what the
+ * host's root page does or the service of a web app it is within, so the
+ * root and the entry's own web app are the only pages that can find it.
+ */
+export function connectBannerHostsOffering({
+  catalog,
+  entry,
+  hosts,
+}: {
+  catalog?: readonly AppCatalogEntry[];
+  entry: AppCatalogEntry;
+  hosts: readonly string[];
+}): string[] {
+  const home = URL.parse(entry.home ?? "");
+  return hosts.filter((host) =>
+    [`https://${host}/`, ...(home?.hostname === host ? [home.href] : [])].some(
+      (address) => catalogEntryOfferedAt(address, catalog)?.slug === entry.slug,
+    ),
+  );
+}

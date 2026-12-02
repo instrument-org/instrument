@@ -1,6 +1,10 @@
+import { getAppCatalog } from "@instrument-org/workspace/electron";
 import { describe, expect, it } from "vitest";
 
-import { connectBannerEntry } from "./connect-banner";
+import {
+  connectBannerEntry,
+  connectBannerHostsOffering,
+} from "./connect-banner";
 
 const INTERCOM = "https://app.intercom.com/a/inbox";
 
@@ -60,5 +64,44 @@ describe("connectBannerEntry", () => {
 
   it("offers the service on the vendor's marketing site too", () => {
     expect(offered({ address: "https://www.intercom.com/" })).toBe("intercom");
+  });
+});
+
+describe("connectBannerHostsOffering", () => {
+  const HOSTS = [
+    "app.intercom.com",
+    "www.intercom.com",
+    "linear.app",
+    "docs.google.com",
+    "www.netflix.com",
+  ];
+
+  /** The recorded hosts where the banner offers the directory's service. */
+  function hostsOffering(slug: string): string[] {
+    const entry = getAppCatalog().find((candidate) => candidate.slug === slug);
+    if (entry === undefined) {
+      throw new Error(`No ${slug} in the directory`);
+    }
+    return connectBannerHostsOffering({ entry, hosts: HOSTS });
+  }
+
+  it("finds every host the service is offered on, its web app and its site", () => {
+    expect(hostsOffering("intercom")).toEqual([
+      "app.intercom.com",
+      "www.intercom.com",
+    ]);
+  });
+
+  it("finds a host the service is offered on only within its web app", () => {
+    expect(hostsOffering("google-sheets")).toEqual(["docs.google.com"]);
+    expect(hostsOffering("google-docs")).toEqual(["docs.google.com"]);
+  });
+
+  it("finds a website's host from its root", () => {
+    expect(hostsOffering("netflix")).toEqual(["www.netflix.com"]);
+  });
+
+  it("finds no host of another service", () => {
+    expect(hostsOffering("slack")).toEqual([]);
   });
 });

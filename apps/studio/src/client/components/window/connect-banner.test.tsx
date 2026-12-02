@@ -8,6 +8,7 @@ const { mocks } = vi.hoisted(() => ({
   mocks: {
     apps: vi.fn<() => Promise<unknown>>(),
     connectBannerAt: vi.fn<() => Promise<unknown>>(),
+    connectBannerFailed: vi.fn<(input: object) => Promise<unknown>>(),
     connectBannerShown: vi.fn<(input: object) => Promise<unknown>>(),
     markWebSignedIn: vi.fn<(input: object) => Promise<unknown>>(),
     setUp: vi.fn<(input: object) => Promise<unknown>>(),
@@ -28,6 +29,9 @@ vi.mock("@/client/rpc/client", () => {
             queryFn: mocks.connectBannerAt,
             queryKey: ["connectBannerAt", options.input],
           }),
+        },
+        connectBannerFailed: {
+          mutationOptions: mutation(mocks.connectBannerFailed),
         },
         connectBannerShown: {
           mutationOptions: mutation(mocks.connectBannerShown),
@@ -80,6 +84,7 @@ describe("ConnectBanner", () => {
       mock.mockReset();
     }
     mocks.apps.mockResolvedValue({ apps: [] });
+    mocks.connectBannerFailed.mockResolvedValue(undefined);
     mocks.connectBannerShown.mockResolvedValue(undefined);
     mocks.markWebSignedIn.mockResolvedValue(undefined);
   });
@@ -140,6 +145,44 @@ describe("ConnectBanner", () => {
       expect.anything(),
     );
     expect(mocks.startOAuth).not.toHaveBeenCalled();
+    expect(mocks.connectBannerFailed).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "setting it up fails",
+      () => {
+        mocks.setUp.mockRejectedValue(new Error("offline"));
+      },
+    ],
+    [
+      "setting it up is left to a chat",
+      () => {
+        mocks.setUp.mockResolvedValue({ kind: "agent" });
+      },
+    ],
+    [
+      "connecting it fails",
+      () => {
+        mocks.setUp.mockResolvedValue({
+          kind: "set-up",
+          signsIn: true,
+          slug: "costco",
+        });
+        mocks.markWebSignedIn.mockRejectedValue(new Error("offline"));
+      },
+    ],
+  ])("lets the banner show on the host again when %s", async (_, arrange) => {
+    mocks.connectBannerAt.mockResolvedValue(COSTCO);
+    arrange();
+    banner("https://www.costco.com/");
+    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    await waitFor(() => {
+      expect(mocks.connectBannerFailed).toHaveBeenCalledWith(
+        { host: "www.costco.com" },
+        expect.anything(),
+      );
+    });
   });
 
   it("connects a service with its own sign-in on its site too", async () => {

@@ -12,6 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { WebSocket } from "ws";
 
+import { pageErrorOfEvent } from "../../src/lib/page-errors";
 import { AbsolutePathSchema } from "../../src/schemas/paths";
 import { type BrowserConfig, type BrowserTargetId } from "../../src/types";
 
@@ -587,6 +588,30 @@ export async function launchSharedChrome(
         return send(method, params, frameSession ?? page.session);
         // The overloads of sendCommand are one function at runtime.
       }) as BrowserConfig["sendCommand"],
+      // Headless Chrome has no out-of-page console to read, so the harness
+      // hears a page's errors over CDP: Runtime, which agent-browser enables,
+      // and Log, for failed loads, enabled here.
+      subscribePageErrors: (targetId, onError) => {
+        const page = pages.get(targetId);
+        if (!page) {
+          return () => undefined;
+        }
+        const listener = {
+          onDetach: () => undefined,
+          onEvent: (method: string, params: unknown, frameSession?: string) => {
+            const error =
+              frameSession === undefined
+                ? pageErrorOfEvent(method, params)
+                : undefined;
+            if (error) {
+              onError(error);
+            }
+          },
+        };
+        page.listeners.add(listener);
+        void send("Log.enable", {}, page.session).catch(() => undefined);
+        return () => page.listeners.delete(listener);
+      },
       subscribeEvents: (targetId, onDetach, onEvent) => {
         const page = pages.get(targetId);
         if (!page) {

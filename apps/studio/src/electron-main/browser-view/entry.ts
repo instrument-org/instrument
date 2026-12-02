@@ -3,6 +3,7 @@ import type { NavigationEntry, WebContents, WebContentsView } from "electron";
 import {
   type AbsolutePath,
   type BrowserTargetId,
+  type PageError,
 } from "@instrument-org/workspace/electron";
 import { noop } from "radashi";
 
@@ -117,6 +118,8 @@ export interface BrowserEntry {
   eventListeners: Set<
     (method: string, params: unknown, frameSession?: string) => void
   >;
+  /** Every error the guest's page logs (`page-errors.ts`), for the agents driving it. */
+  pageErrorListeners: Set<(error: PageError) => void>;
   /** The session the guest's debugger attached each frame in a process of its own under, by the frame's id. */
   frameSessions: Map<string, string>;
   // Monotonic per-entry id, bumped on every createEntry. The renderer pool keys
@@ -223,6 +226,7 @@ export function createEntry({
     disposers: new Set(),
     downloadsRunning: 0,
     eventListeners: new Set(),
+    pageErrorListeners: new Set(),
     focusEmulated: false,
     frameSessions: new Map(),
     generation: ++generationCounter,
@@ -273,6 +277,7 @@ export function tellDetached(entry: BrowserEntry) {
   }
   entry.detachListeners.clear();
   entry.eventListeners.clear();
+  entry.pageErrorListeners.clear();
 }
 
 export function handleDetach(

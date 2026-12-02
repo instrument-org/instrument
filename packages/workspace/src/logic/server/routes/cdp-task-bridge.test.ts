@@ -209,6 +209,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
       sendCommand,
       setAgentFileRoots: vi.fn(),
       stopScreencast: vi.fn(),
+      subscribePageErrors: () => () => undefined,
       subscribeEvents: (
         targetId: BrowserTargetId,
         onDetach: () => void,

@@ -4,7 +4,7 @@ import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 import { z } from "zod";
 
 import { noteBrowserAgentActivity } from "../../../lib/browser-agent-activity";
-import { notePageError, pageErrorOfEvent } from "../../../lib/page-errors";
+import { notePageError } from "../../../lib/page-errors";
 import {
   agentPathOfFileUrl,
   isLocalAddress,
@@ -766,13 +766,6 @@ export function openTargetSession({
       params: params as CdpEventParams<CdpEventName>,
       sessionId,
     });
-    // Kept for the result of the agent's command to count. A frame's own
-    // session is left out: on a site those are mostly ads and embeds.
-    const pageError = pageErrorOfEvent(method, params);
-    if (pageError) {
-      notePageError(targetId, pageError);
-    }
-
     // Synthesize Page.loadEventFired from Page.frameStoppedLoading.
     // Electron's debugger does not emit Page.loadEventFired natively; agent-
     // browser's poll_network_idle uses it as the idle-timer trigger when the
@@ -801,12 +794,16 @@ export function openTargetSession({
     },
     onEvent,
   );
-  // Failed loads reach only the Log domain, which agent-browser never
-  // enables. Its entries carry their own time, so the ones it replays on
-  // enabling count as when they happened.
-  if (hasTarget) {
-    void toGuest("Log.enable", {}, undefined).catch(noop);
-  }
+  // Kept for the result of the agent's command to count, but never while the
+  // tab is on a file the agent may not read, as its console events are not.
+  const unsubscribePageErrors = workspaceConfig.browser.subscribePageErrors(
+    targetId,
+    (error) => {
+      if (!fileGate.isClosed()) {
+        notePageError(targetId, error);
+      }
+    },
+  );
 
   const handleCommand = async (message: CdpRequest) => {
     const { id, method } = message;
@@ -976,6 +973,7 @@ export function openTargetSession({
   const end = () => {
     unsubscribe?.();
     unsubscribe = null;
+    unsubscribePageErrors();
     // Stop any in-progress screencast so the capturePage interval doesn't
     // keep firing into the void (or bleed into the next connection for the
     // same target before it sends its own Page.startScreencast).
@@ -1026,11 +1024,8 @@ export function openTargetSession({
     } else {
       connectionsByTarget.delete(targetId);
       workspaceConfig.browser.setAgentFileRoots(targetId, null);
-      // With no agent left, nothing is watching the page's frames or its log.
+      // With no agent left, nothing is watching the page's frames.
       if (!isGone) {
-        void workspaceConfig.browser
-          .sendCommand(targetId, "Log.disable", {})
-          .catch(noop);
         void workspaceConfig.browser
           .sendCommand(targetId, "Target.setAutoAttach", frameAutoAttach(false))
           .catch(noop);

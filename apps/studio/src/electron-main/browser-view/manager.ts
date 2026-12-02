@@ -2069,6 +2069,16 @@ function createBrowserViewManager(): BrowserViewManager {
         stopScreencast(entry);
       }
     },
+    subscribePageErrors: (targetId, onError) => {
+      const entry = entries.get(targetId);
+      if (!entry) {
+        return noop;
+      }
+      entry.pageErrorListeners.add(onError);
+      return () => {
+        entry.pageErrorListeners.delete(onError);
+      };
+    },
     subscribeEvents: (targetId, onDetach, onEvent) =>
       subscribeEvents({
         ensureDebuggerAttached,

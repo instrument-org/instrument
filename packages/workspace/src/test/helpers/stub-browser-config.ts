@@ -36,5 +36,6 @@ export function createStubBrowserConfig(): BrowserConfig {
     sleepGuest: noop,
     stopScreencast: noop,
     subscribeEvents: () => noop,
+    subscribePageErrors: () => noop,
   };
 }

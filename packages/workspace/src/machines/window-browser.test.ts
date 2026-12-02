@@ -66,6 +66,7 @@ function makeBrowser() {
     },
     stopScreencast: noop,
     subscribeEvents: () => noop,
+    subscribePageErrors: () => noop,
   };
   return {
     asleep,

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { BrowserTargetIdSchema } from "../types";
+import { BrowserTargetIdSchema, type PageError } from "../types";
 import {
   notePageError,
-  type PageError,
   pageErrorOfEvent,
   pageErrorsNote,
   pageErrorsSince,

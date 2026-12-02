@@ -86,6 +86,7 @@ setWorkspaceConfig({
     sleepGuest: noop,
     stopScreencast: noop,
     subscribeEvents: noopCleanup,
+    subscribePageErrors: noopCleanup,
   },
   captureException: noop,
   deviceId: newDeviceId(),

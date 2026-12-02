@@ -1,19 +1,6 @@
 import type { Protocol } from "devtools-protocol";
 
-import { type BrowserTargetId } from "../types";
-
-/**
- * An error a page logged while an agent drove it: an uncaught exception, a
- * `console.error` (or failed `console.assert`), or a load the browser
- * reported failing. `at` is the page's own time for it, in ms since the
- * epoch, so entries the browser replays when a domain is enabled keep the
- * time they happened.
- */
-export interface PageError {
-  at: number;
-  kind: "console" | "exception" | "load";
-  text: string;
-}
+import { type BrowserTargetId, type PageError } from "../types";
 
 /** How many pages' errors are kept; the least recently noted go first past it. */
 const KEPT_PAGES = 256;

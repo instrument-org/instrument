@@ -13,6 +13,8 @@ import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { closeAsksOf, recordAsk } from "./chat/asks";
 import { chatGrants } from "./chat/grants";
+import { ChatWrites } from "./chat-writes";
+import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
 import { newMessage } from "./new-message";
 import { isTypedByUser } from "./typed-by-user";
 
@@ -133,4 +135,63 @@ it("sends files chosen on a card as copies, grants nothing, and says which card"
   ).toContain(
     "The user chose these on the card you put up with pick_files. Copies of them are at the paths listed below.",
   );
+});
+
+// Finding: docs/findings/context-rollover-open-leads.md, "Memory and disk
+// notes across a rollover, and in tasks". Its memory half does not reach a
+// task: only a chat's message is told memory, so what `rolledOverAfter`
+// reads for a task never decides a memory note.
+it("tells memory on a chat's message and never on a task's", async () => {
+  createMockChatConfig(ChatIdSchema.parse("new-message-memory"));
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  await saveMemory(memoryDir(), {
+    name: "units",
+    text: "Prefers metric units.",
+  });
+  try {
+    const asked = (
+      await newMessage({ chatId, modelURI, prompt: "Hello", sessionId })
+    )._unsafeUnwrap();
+    if (!asked || !("role" in asked)) throw new Error("expected a message");
+    (await ChatWrites.saveMessageWithParts(asked, chatId))._unsafeUnwrap();
+    const taskSessionId = StoreId.newSessionId();
+    (
+      await ChatWrites.saveSession(
+        {
+          createdAt: new Date(),
+          forkedAtMessageId: asked.id,
+          id: taskSessionId,
+          parentId: sessionId,
+          title: "Task",
+        },
+        chatId,
+      )
+    )._unsafeUnwrap();
+    // A change since the chat was told, which a chat's next message tells.
+    await saveMemory(memoryDir(), {
+      name: "units",
+      text: "Prefers imperial units.",
+    });
+
+    const assigned = (
+      await newMessage({
+        chatId,
+        fromChat: { kind: "assignment", text: "Convert the recipe." },
+        modelURI,
+        prompt: "",
+        sessionId: taskSessionId,
+      })
+    )._unsafeUnwrap();
+    if (!assigned || !("role" in assigned)) {
+      throw new Error("expected a message");
+    }
+
+    expect(asked.parts.map((part) => part.type)).toContain("data-memory");
+    expect(assigned.parts.map((part) => part.type)).not.toContain(
+      "data-memory",
+    );
+  } finally {
+    await forgetMemory(memoryDir(), "units");
+  }
 });

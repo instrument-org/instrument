@@ -16,7 +16,9 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { noteReportedContextLength } from "@instrument-org/ai-gateway/context-windows";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
+import { MID_TURN_NOTE } from "./chat/mid-turn";
 import { latestStepIn } from "./chat/step-label";
+import { unansweredMessage } from "./chat/take-back";
 import { liveMessages } from "./chat/activity";
 import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
@@ -1209,6 +1211,310 @@ describe("prepareModelMessages", () => {
         expect(notice).toContain("have not been carried across at all");
         expect(notice).not.toContain("Your last step before the cut");
       });
+
+      /** A step that read `line` and reported `inputTokens`, as a turn records one. */
+      function readStepWithUsage(line: string, inputTokens: number) {
+        const step = toolCallMessage(line);
+        return {
+          ...step,
+          metadata: {
+            ...step.metadata,
+            usage: assistantMessageWithUsage("", inputTokens).metadata.usage,
+          },
+        };
+      }
+
+      // Finding: docs/findings/context-rollover-open-leads.md, "A steering
+      // message at the cut drops the last step's results". A message sent
+      // mid-turn is saved between steps, so it is the newest when the next
+      // step's request rolls over, and the boundary lands on it rather than
+      // on the step whose results the model has not read yet.
+      it.fails("carries the last step's results when a message sent mid-turn is the newest", async () => {
+        await save(userMessage("First question"));
+        for (let index = 0; index < 3; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, 900));
+        }
+        await save(readStepWithUsage("The line the step just read.", 900));
+        const steering = userMessage("Use the second column too.");
+        await save({
+          ...steering,
+          parts: [
+            ...steering.parts,
+            {
+              data: { text: MID_TURN_NOTE },
+              metadata: partMetadata(steering.id),
+              type: "data-intent",
+            },
+          ],
+        });
+
+        const texts = modelTexts(await prepare(smallWindowModel));
+
+        expect(
+          texts.some((text) => text.includes("The line the step just read.")),
+        ).toBe(true);
+      });
+
+      /** A memory note as a chat's user message carries one. */
+      function memoryNote(
+        messageId: StoreId.Message,
+        tells: "changes" | "whole",
+        memories: { name: string; text: string }[],
+        told: Record<string, string>,
+      ): SessionMessagePart.Type {
+        return {
+          data: {
+            forgotten: [],
+            memories: memories.map((memory) => ({ ...memory, at: 0 })),
+            more: 0,
+            sentAt: 0,
+            tells,
+            told,
+          },
+          metadata: partMetadata(messageId),
+          type: "data-memory",
+        };
+      }
+
+      // Finding: docs/findings/context-rollover-open-leads.md, "Memory and
+      // disk notes across a rollover, and in tasks". The newest message's
+      // note was written as a change against a whole note the cut then
+      // strips (`typedOnly`), so the turn that rolls over hears only the
+      // change; the next user message tells the whole again.
+      it.fails("tells the whole of memory on the turn that rolls over", async () => {
+        const first = userMessage("First question");
+        await save({
+          ...first,
+          parts: [
+            ...first.parts,
+            memoryNote(
+              first.id,
+              "whole",
+              [{ name: "units", text: "Prefers metric units." }],
+              { units: "d1" },
+            ),
+          ],
+        });
+        for (let index = 0; index < 4; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, 900));
+        }
+        const next = userMessage("Next question");
+        await save({
+          ...next,
+          parts: [
+            ...next.parts,
+            memoryNote(
+              next.id,
+              "changes",
+              [{ name: "city", text: "Lives in Lisbon." }],
+              { city: "d2", units: "d1" },
+            ),
+          ],
+        });
+
+        const texts = modelTexts(await prepare(smallWindowModel));
+
+        expect(
+          texts.some((text) => text.includes("Prefers metric units.")),
+        ).toBe(true);
+      });
+
+      /** A refused request, then the person's next message, `times` over. */
+      async function refusedAgain(times: number) {
+        for (let index = 0; index < times; index++) {
+          await save(refusedForSize());
+          await save(userMessage(`Try again ${index}`));
+        }
+      }
+
+      // The rule `contextOverflowNeedsRollover` documents: a refusal that
+      // follows a rollover with no turn counted between them is not answered
+      // with another, here at a boundary on the person's message.
+      it("answers no refusal that follows a rollover at the person's message", async () => {
+        await fillPast(4);
+        await save(userMessage("Next question"));
+        await prepare(smallWindowModel);
+        const boundary = await storedBoundary();
+        await refusedAgain(4);
+
+        await prepare(smallWindowModel);
+
+        expect(await storedBoundary()).toBe(boundary);
+      });
+
+      // Finding: docs/findings/context-rollover-open-leads.md, "A refused
+      // request's rollover check cannot see an assistant boundary's mark".
+      // The carried step leaves its mark (and its usage) behind, so the
+      // check reads past the boundary as if no reset had been tried, and
+      // once the window holds four model turns, three refusals and the
+      // carried step, it rolls over a second time.
+      it.fails("answers no refusal that follows a rollover at a carried step", async () => {
+        await save(userMessage("First question"));
+        for (let index = 0; index < 3; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, 900));
+        }
+        await save(readStepWithUsage("The line the step just read.", 900));
+        await prepare(smallWindowModel);
+        const boundary = await storedBoundary();
+        await refusedAgain(3);
+
+        await prepare(smallWindowModel);
+
+        expect(await storedBoundary()).toBe(boundary);
+      });
+    });
+
+    describe("a task whose chat rolls over while it runs", () => {
+      /** A step that read `line`, under a call id of its own. */
+      function step(line: string, inputTokens: number) {
+        const message = assistantMessageWithUsage("", inputTokens);
+        return {
+          ...message,
+          parts: [
+            SessionMessagePart.coerce({
+              input: { filePath: "./notes.txt" },
+              metadata: { ...partMetadata(message.id), endedAt: new Date() },
+              output: {
+                content: line,
+                displayedLines: 1,
+                filePath: RelativePathSchema.parse("./notes.txt"),
+                hasMoreLines: false,
+                modifiedAt: 1_234_567_890,
+                offset: 1,
+                state: "exists",
+                totalLines: 1,
+                truncatedByBytes: false,
+              },
+              state: "output-available",
+              toolCallId: StoreId.ToolCallSchema.parse(
+                `call_${message.id.slice(-8)}`,
+              ),
+              type: "tool-read_file",
+            }),
+          ],
+        };
+      }
+
+      /** Each call id sent without its result, and each result without its call. */
+      function unpaired(messages: ModelMessage[]) {
+        const calls = new Set<string>();
+        const results = new Set<string>();
+        for (const message of messages) {
+          if (typeof message.content === "string") {
+            continue;
+          }
+          for (const part of message.content) {
+            if (part.type === "tool-call") {
+              calls.add(part.toolCallId);
+            }
+            if (part.type === "tool-result") {
+              results.add(part.toolCallId);
+            }
+          }
+        }
+        return [
+          ...[...calls].filter((id) => !results.has(id)),
+          ...[...results].filter((id) => !calls.has(id)),
+        ];
+      }
+
+      /**
+       * A chat that forks a task at its newest step, the task's first
+       * request and a step of its own, then the chat's next request rolling
+       * over at that step, the one the task was forked at: answers the
+       * task's first request.
+       */
+      async function forkThenRollTheChatOver() {
+        const chatSessionId = sessionId;
+        await save(userMessage("First question"));
+        await prepare(smallWindowModel);
+        for (let index = 0; index < 3; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, 900));
+        }
+        const forkedAt = step("Started the task.", 900);
+        await save(forkedAt);
+
+        const taskSessionId = StoreId.newSessionId();
+        sessionId = taskSessionId;
+        await ChatWrites.saveSession(
+          {
+            createdAt: new Date(),
+            forkedAtMessageId: forkedAt.id,
+            id: taskSessionId,
+            parentId: chatSessionId,
+            title: "Task",
+          },
+          chatId,
+        );
+        await save(userMessage("Rename the photos."));
+        await save(step("Task read: 12 photos.", 100));
+        const first = await prepare(smallWindowModel);
+
+        sessionId = chatSessionId;
+        contextMessages = [
+          contextMessage(new Date(), "The prompt the chat's rollover wrote."),
+        ];
+        await prepare(smallWindowModel);
+        expect(await storedBoundary()).toBe(forkedAt.id);
+
+        sessionId = taskSessionId;
+        contextMessages = [
+          contextMessage(new Date(), "The prompt the task wrote for itself."),
+        ];
+        await save(step("Task renamed 12 photos.", 120));
+        return first;
+      }
+
+      it("pairs every call with its result and sends the task's own last step", async () => {
+        await forkThenRollTheChatOver();
+
+        const request = await prepare(smallWindowModel);
+        const texts = modelTexts(request);
+
+        expect(unpaired(request)).toEqual([]);
+        expect(texts.some((text) => text.includes("Started the task."))).toBe(
+          true,
+        );
+        expect(
+          texts.some((text) => text.includes("Task renamed 12 photos.")),
+        ).toBe(true);
+        expect(await storedBoundary()).toBeUndefined();
+      });
+
+      it("carries the task's own last step when the task then rolls over", async () => {
+        await forkThenRollTheChatOver();
+        for (let index = 0; index < 3; index++) {
+          await save(step(`Task moved photo ${index}.`, 900));
+        }
+
+        const request = await prepare(smallWindowModel);
+        const texts = modelTexts(request);
+
+        expect(unpaired(request)).toEqual([]);
+        expect(texts.some((text) => text.includes("Task moved photo 2."))).toBe(
+          true,
+        );
+        expect(
+          texts.some((text) => text.includes("Task renamed 12 photos.")),
+        ).toBe(false);
+        expect(
+          texts.find((text) => text.includes("<context-rollover>")),
+        ).toContain("Your last step before the cut");
+      });
+
+      // Finding: docs/findings/context-rollover-open-leads.md, "A chat's
+      // rollover takes a running task's inherited baseline away". The chat
+      // retracts the baseline the task was sending and its new one sorts
+      // after the task began, so the task writes a baseline of its own
+      // mid-run: a new front for every later request, with a new snapshot
+      // of the computer in it.
+      it.fails("keeps sending the baseline the task began with", async () => {
+        const first = await forkThenRollTheChatOver();
+
+        const request = await prepare(smallWindowModel);
+
+        expect(request[0]).toEqual(first[0]);
+      });
     });
 
     describe("a model priced higher past a prompt size", () => {
@@ -1250,6 +1556,63 @@ describe("prepareModelMessages", () => {
               toolCallId: StoreId.ToolCallSchema.parse(
                 `call_${message.id.slice(-8)}`,
               ),
+              type: "tool-read_file",
+            }),
+          ],
+        };
+      }
+
+      /** A `bash` call that printed a line and took a screenshot. */
+      function screenshotStep(): SessionMessage.AssistantWithParts {
+        const step = assistantMessageWithUsage("", 100);
+        return {
+          ...step,
+          parts: [
+            SessionMessagePart.coerce({
+              input: { command: "agent-browser screenshot", yieldMs: 1000 },
+              metadata: { ...partMetadata(step.id), endedAt: new Date() },
+              output: {
+                command: "agent-browser screenshot",
+                commands: ["agent-browser"],
+                durationMs: 1,
+                exitCode: 0,
+                omittedBytes: 0,
+                output: "Page title: Quarterly numbers",
+                screenshot: {
+                  base64Data: PNG,
+                  height: 1,
+                  mimeType: "image/png",
+                  viewHeight: 1,
+                  viewWidth: 1,
+                  width: 1,
+                },
+              },
+              state: "output-available",
+              toolCallId: StoreId.ToolCallSchema.parse("call_shot"),
+              type: "tool-bash",
+            }),
+          ],
+        };
+      }
+
+      /** A `read_file` call that returned an image. */
+      function imageStep(): SessionMessage.AssistantWithParts {
+        const step = assistantMessageWithUsage("", 100);
+        return {
+          ...step,
+          parts: [
+            SessionMessagePart.coerce({
+              input: { filePath: "./chart.png" },
+              metadata: { ...partMetadata(step.id), endedAt: new Date() },
+              output: {
+                base64Data: PNG,
+                filePath: "./chart.png",
+                mimeType: "image/png",
+                modifiedAt: 1_234_567_890,
+                state: "image",
+              },
+              state: "output-available",
+              toolCallId: StoreId.ToolCallSchema.parse("call_chart"),
               type: "tool-read_file",
             }),
           ],
@@ -1456,6 +1819,104 @@ describe("prepareModelMessages", () => {
         expect(
           modelTexts(messages).some((text) => text.includes("turn 0")),
         ).toBe(true);
+      });
+
+      // Finding: docs/findings/context-rollover-open-leads.md, "Taking back
+      // the boundary message sends the whole history once". A Stop that
+      // takes back the message the summary's rollover was drawn at takes its
+      // mark with it and leaves the boundary naming a message the session no
+      // longer has, so the next request is built from the whole history and
+      // asks for the summary again.
+      it.fails("keeps the summary's rollover when the message it was drawn at is taken back", async () => {
+        await save(userMessage("First question"));
+        for (let index = 0; index < 4; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, 900));
+        }
+        const asked = userMessage("Next question");
+        await save({
+          ...asked,
+          metadata: { ...asked.metadata, fromDraft: "draft-1" },
+        });
+        await prepareWith(() =>
+          Promise.resolve({ summary: "Answered a first question.", usage: {} }),
+        );
+        // What `takeBackUnanswered` does once the stopped turn wound down.
+        const history = (
+          await ChatReads.history({ chatId, sessionId })
+        )._unsafeUnwrap();
+        const found = unansweredMessage(history, sessionId);
+        (
+          await ChatWrites.retract(chatId, sessionId, found?.takesOut ?? [])
+        )._unsafeUnwrap();
+        await save(userMessage("Next question, asked again"));
+        const summarize = vi.fn(() =>
+          Promise.resolve({ summary: "Answered it again.", usage: {} }),
+        );
+
+        await prepareWith(summarize);
+
+        expect(summarize).not.toHaveBeenCalled();
+      });
+
+      // Finding: docs/findings/context-rollover-open-leads.md, "A blob read
+      // that fails for anything but a missing file fails the request". A
+      // blob that is there but cannot be read (here a folder in its place,
+      // as an unreadable or not yet downloaded file would be) rethrows from
+      // `inflated`, and every request fails the same way until it reads.
+      it.fails("builds the request when a call's blob cannot be read", async () => {
+        await save(userMessage("Look at the chart"));
+        await save(imageStep());
+        const blobs = path.join(chatDir(chatId), "blobs");
+        const names = await fs.readdir(blobs);
+        for (const name of names) {
+          await fs.rm(path.join(blobs, name));
+          await fs.mkdir(path.join(blobs, name));
+        }
+
+        try {
+          const result = await prepareModelMessages({
+            agent,
+            chatId,
+            model: steppedModel,
+            sessionId,
+            signal: AbortSignal.timeout(30_000),
+          });
+
+          expect(result.isOk()).toBe(true);
+        } finally {
+          // The chat's records outlive the test, and a blob already there is
+          // never written again.
+          for (const name of names) {
+            await fs.rm(path.join(blobs, name), { recursive: true });
+          }
+        }
+      });
+
+      // Finding: docs/findings/context-rollover-open-leads.md, "A missing
+      // blob loses its call's text as well". The whole call becomes an
+      // error, so what a `bash` command printed goes with its screenshot.
+      it.fails("keeps what a command printed when its screenshot's blob is missing", async () => {
+        await save(userMessage("Open the page"));
+        await save(screenshotStep());
+        const blobs = path.join(chatDir(chatId), "blobs");
+        for (const name of await fs.readdir(blobs)) {
+          await fs.rm(path.join(blobs, name));
+        }
+
+        // A result with an image in it is content rather than text.
+        const request = JSON.stringify(await prepareWith(undefined));
+
+        expect(request).toContain("Page title: Quarterly numbers");
+      });
+
+      it("sends what a command printed while its screenshot's blob is there", async () => {
+        await save(userMessage("Open the page"));
+        await save(screenshotStep());
+
+        // A result with an image in it is content rather than text.
+        const request = JSON.stringify(await prepareWith(undefined));
+
+        expect(request).toContain("Page title: Quarterly numbers");
       });
 
       describe("the working line while the summary is written", () => {

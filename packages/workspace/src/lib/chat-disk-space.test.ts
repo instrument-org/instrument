@@ -12,8 +12,10 @@ import { chatFor } from "../test/helpers/chat-record";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { writeMessage } from "../test/helpers/told-history";
 import { ChatReads } from "./chat-reads";
+import { ChatWrites } from "./chat-writes";
 import { diskSpaceChanges, disksAfterFailure } from "./chat-disk-space";
 import { diskSpaceOf } from "./disk-space";
+import { readModelWindow } from "./model-window";
 import { shellPath } from "./shell-path";
 
 const GB = 1024 ** 3;
@@ -99,6 +101,97 @@ describe("diskSpaceChanges", () => {
       },
     ]);
     expect(await send(4)).toBe("low");
+  });
+
+  // Finding: docs/findings/context-rollover-open-leads.md, "Memory and disk
+  // notes across a rollover, and in tasks". A task inherits its chat's
+  // boundary, so the chat's note from before it is not in what the task is
+  // sent, but `rolledOverAfter` reads only the task's own marks and counts
+  // the note as told: the task never hears the disk is low.
+  it.fails("tells a task forked past its chat's rollover that a disk is low", async () => {
+    expect(await send(4)).toBe("low");
+    await writeMessage(chatId, sessionId, "assistant", []);
+    await send(4);
+    const boundary = await writeMessage(chatId, sessionId, "assistant", [
+      {
+        data: { droppedMessages: 2, retainedUserMessages: 2 },
+        type: "data-contextRollover",
+      },
+    ]);
+    const rollover = {
+      after: boundary,
+      chatId,
+      usableTokens: undefined,
+      windows: undefined,
+    };
+    (await ChatWrites.rollover({ ...rollover, sessionId }))._unsafeUnwrap();
+    // A task forked there, inheriting the boundary as `task new` does.
+    const taskSessionId = StoreId.newSessionId();
+    (
+      await ChatWrites.saveSession(
+        {
+          createdAt: new Date(),
+          forkedAtMessageId: boundary,
+          id: taskSessionId,
+          parentId: sessionId,
+          title: "Task",
+        },
+        chatId,
+      )
+    )._unsafeUnwrap();
+    (
+      await ChatWrites.rollover({ ...rollover, sessionId: taskSessionId })
+    )._unsafeUnwrap();
+    const history = (
+      await ChatReads.history({ chatId, sessionId: taskSessionId })
+    )._unsafeUnwrap();
+
+    expect(diskSpaceChanges(history, taskSessionId, [disk(4)])).toMatchObject([
+      { low: true },
+    ]);
+  });
+
+  // What the task is sent holds no note of it, which is why it is news.
+  it("sends a task forked past its chat's rollover none of the chat's disk notes", async () => {
+    expect(await send(4)).toBe("low");
+    await writeMessage(chatId, sessionId, "assistant", []);
+    await send(4);
+    const boundary = await writeMessage(chatId, sessionId, "assistant", []);
+    const taskSessionId = StoreId.newSessionId();
+    (
+      await ChatWrites.saveSession(
+        {
+          createdAt: new Date(),
+          forkedAtMessageId: boundary,
+          id: taskSessionId,
+          parentId: sessionId,
+          title: "Task",
+        },
+        chatId,
+      )
+    )._unsafeUnwrap();
+    (
+      await ChatWrites.rollover({
+        after: boundary,
+        chatId,
+        sessionId: taskSessionId,
+        usableTokens: undefined,
+        windows: undefined,
+      })
+    )._unsafeUnwrap();
+
+    const window = await readModelWindow({
+      chatId,
+      model: undefined,
+      sessionId: taskSessionId,
+    });
+
+    expect(window).toBeDefined();
+    expect(
+      window
+        ?.flatMap((message) => message.parts)
+        .filter((part) => part.type === "data-diskSpace"),
+    ).toEqual([]);
   });
 });
 

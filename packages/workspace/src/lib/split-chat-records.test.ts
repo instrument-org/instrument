@@ -479,6 +479,30 @@ describe("splitChatRecords", () => {
     expect(listing(outside.path)).toEqual(before);
   });
 
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "counts a chat folder it could not list as failed, so the next run moves it",
+    () => {
+      writeBetaChat();
+      fs.chmodSync(recordDir(), 0o300);
+
+      let failed;
+      try {
+        failed = split();
+      } finally {
+        fs.chmodSync(recordDir(), 0o755);
+      }
+
+      expect(failed.failed).toBeGreaterThan(0);
+      expect(failed.done).toContainEqual(
+        expect.stringMatching(
+          new RegExp(`^could not list ${escape(recordDir())} \\(.*EACCES`),
+        ),
+      );
+      expect(split().failed).toBe(0);
+      expect(listing(workDir())).toContain("work/report.md");
+    },
+  );
+
   it("leaves what it could not move for the next run, which finishes it", () => {
     writeBetaChat();
     // Something in the way of every work folder.

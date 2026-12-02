@@ -146,7 +146,7 @@ export function splitChatRecords({
     split.done.push(`left ${chatsDir}: it is a link`);
   }
   const folders = [
-    ...(isDirectorySync(chatsDir) ? readDirs(chatsDir) : [])
+    ...(isDirectorySync(chatsDir) ? readDirs(chatsDir, split) : [])
       // A name with a dot is a chat the 1.x migration has not finished.
       .filter((name) => !name.startsWith("."))
       .map((name) => ({
@@ -188,12 +188,33 @@ export function splitChatRecords({
   return split;
 }
 
-function readEntries(dir: string): string[] {
+/**
+ * The names in `dir`, none where it cannot be listed. Given `split`, a
+ * listing that fails for anything but the folder being gone counts as
+ * failed, so the sweep runs again rather than leave what it could not see.
+ */
+function readEntries(dir: string, split?: ChatRecordsSplit): string[] {
   try {
     return fs.readdirSync(dir);
-  } catch {
+  } catch (error) {
+    countUnlisted(split, dir, error);
     return [];
   }
+}
+
+function countUnlisted(
+  split: ChatRecordsSplit | undefined,
+  dir: string,
+  error: unknown,
+) {
+  if (
+    split === undefined ||
+    (error instanceof Error && "code" in error && error.code === "ENOENT")
+  ) {
+    return;
+  }
+  split.failed++;
+  split.done.push(`could not list ${dir} (${String(error)}); left it there`);
 }
 
 /**
@@ -211,14 +232,15 @@ function isFolderBelow(dir: string, ...names: string[]): boolean {
   return true;
 }
 
-/** The folders in `dir`, leaving out links to folders. */
-function readDirs(dir: string): string[] {
+/** The folders in `dir`, leaving out links to folders; `split` as {@link readEntries}. */
+function readDirs(dir: string, split?: ChatRecordsSplit): string[] {
   try {
     return fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name);
-  } catch {
+  } catch (error) {
+    countUnlisted(split, dir, error);
     return [];
   }
 }
@@ -296,7 +318,7 @@ function splitOne({
   const tasksDir = path.join(recordDir, TASKS_DIR_NAME);
   // A link moves with the rest as a link, nothing in it read.
   const hasTasks = isFolderBelow(recordDir, TASKS_DIR_NAME);
-  for (const task of hasTasks ? readDirs(tasksDir) : []) {
+  for (const task of hasTasks ? readDirs(tasksDir, split) : []) {
     const taskDir = path.join(tasksDir, task);
     dropAppSkillCopies({
       dir: taskDir,
@@ -330,7 +352,7 @@ function splitOne({
     removeIfEmptySync(tasksDir);
   }
 
-  for (const entry of readEntries(recordDir)) {
+  for (const entry of readEntries(recordDir, split)) {
     if (isRecordEntry(entry) || entry === PRIVATE_FOLDER_NAME) {
       continue;
     }

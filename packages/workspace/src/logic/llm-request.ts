@@ -1,5 +1,6 @@
 import type { ModelMessage, TextStreamPart, ToolSet } from "ai";
 import { err } from "neverthrow";
+import { omit } from "radashi";
 
 import {
   activityTelemetry,
@@ -593,7 +594,10 @@ export const llmRequestLogic = fromPromise<
             part.totalUsage.outputTokens && msToFinish
               ? (part.totalUsage.outputTokens / msToFinish) * 1000
               : undefined;
-          assistantMessage.metadata.usage = part.totalUsage;
+          // A provider's own `raw` breakdown can run to tens of KB a step on a
+          // long chat (the ChatGPT account counts every input item), and
+          // nothing reads it back.
+          assistantMessage.metadata.usage = omit(part.totalUsage, ["raw"]);
           assistantMessage.metadata.finishedAt = getCurrentDate();
           // `unfinishedReply` already threw for `interrupted`; the stored
           // enum leaves it out because older builds read the metadata too.

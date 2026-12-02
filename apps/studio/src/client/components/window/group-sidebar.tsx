@@ -918,7 +918,11 @@ export function GroupRow({
       close={close}
       end={
         chord !== undefined && (
-          <ChordHint className="shrink-0">{groupChordLabel(chord)}</ChordHint>
+          // Pulled into the row's padding, so its gap to the row's edge
+          // matches its gap to the row's top.
+          <ChordHint className="-mr-1 shrink-0">
+            {groupChordLabel(chord)}
+          </ChordHint>
         )
       }
       held={held}

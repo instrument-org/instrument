@@ -72,6 +72,8 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
     return (
       <ConnectAppCard
         {...(signIn.data && { asked: signIn.data.apps })}
+        isLive={signIn.data?.live === true}
+        isMovedPast={signIn.data ? !signIn.data.live : false}
         reason={part.input.reason}
         rows={rows.length > 0 || asked === undefined ? rows : [asked]}
       />

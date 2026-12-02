@@ -107,6 +107,13 @@ export function useSiteSignIn({
   const started = useSiteSignIns().get(slug);
   const signInPage = app?.type === "web" ? app.signIn : app?.home;
   const readsCookies = app?.type === "web";
+  const onSite =
+    signInPage === undefined
+      ? undefined
+      : tabOnSite(windowTabs, [
+          signInPage,
+          ...(app?.endpoint ? [app.endpoint] : []),
+        ]);
 
   /**
    * Notes the tab the app's site opened in, from which the bar and the
@@ -160,18 +167,6 @@ export function useSiteSignIn({
         );
         return;
       }
-      // The agent opens the site before it asks, so the sign-in goes in that
-      // tab rather than a second one beside it. Only a tab of the group on
-      // screen: one in another group would take the window to that group.
-      const site = [signInPage, ...(app?.endpoint ? [app.endpoint] : [])];
-      const onSite = windowTabs.allTabs
-        .filter(
-          (tab) =>
-            tab.kind === "page" &&
-            tab.group === windowTabs.groupOnScreen &&
-            site.some((url) => onSameSite(hostOf(tab.url), url)),
-        )
-        .toSorted((a, b) => openedAtOf(b) - openedAtOf(a))[0];
       if (onSite !== undefined && appWindow?.showTab?.(onSite.id)) {
         opened(onSite.id);
         return;
@@ -179,7 +174,28 @@ export function useSiteSignIn({
       opened(appWindow?.openPage(signInPage), true);
     },
     opened,
+    /** The tab of the group on screen already on the site, newest first (`tabOnSite`). */
+    tabOnSite: onSite?.id,
   };
+}
+
+/**
+ * The agent opens the site before it asks, so the sign-in goes in that tab
+ * rather than a second one beside it. Only a tab of the group on screen: one
+ * in another group would take the window to that group.
+ */
+function tabOnSite(
+  windowTabs: ReturnType<typeof useWindowTabs>,
+  site: string[],
+): WindowTab | undefined {
+  return windowTabs.allTabs
+    .filter(
+      (tab) =>
+        tab.kind === "page" &&
+        tab.group === windowTabs.groupOnScreen &&
+        site.some((url) => onSameSite(hostOf(tab.url), url)),
+    )
+    .toSorted((a, b) => openedAtOf(b) - openedAtOf(a))[0];
 }
 
 function hostOf(url: string | undefined): string {

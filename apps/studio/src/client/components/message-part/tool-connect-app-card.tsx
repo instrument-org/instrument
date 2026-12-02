@@ -18,7 +18,10 @@ import {
   SignInWaitingLine,
   WaitingLine,
 } from "@/client/components/window/sign-in-button";
-import { useSiteSignIns } from "@/client/components/window/site-sign-in";
+import {
+  useSiteSignIn,
+  useSiteSignIns,
+} from "@/client/components/window/site-sign-in";
 import { signInsWaitingAtom } from "@/client/components/window/use-sign-in-landing";
 import { connectLine } from "@/client/lib/connect-copy";
 import { toast } from "@/client/lib/toast";
@@ -32,7 +35,13 @@ import {
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-import { type ReactNode, useContext, useState } from "react";
+import {
+  type ReactNode,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from "react";
 
 import { ToolCard } from "./tool-card";
 
@@ -59,12 +68,15 @@ const LIST = new Intl.ListFormat("en", { type: "conjunction" });
  * up at a time and only it has anything to press: the first that needs the
  * user, or the one they pressed. Each row's
  * state is its app's connection record, live, so it says what happened wherever
- * it is seen and long after the call returned. Once no row is left to answer
- * the card folds to a line naming what was connected, with a row for each app
- * the user skipped.
+ * it is seen and long after the call returned. Once no row is left to answer,
+ * or the chat was written past it, the card folds to a line naming what was
+ * connected, with a row for each app the user skipped or left, its sign-in
+ * still offered.
  */
 export function ConnectAppCard({
   asked,
+  isLive = false,
+  isMovedPast = false,
   reason,
   rows,
 }: {
@@ -73,6 +85,10 @@ export function ConnectAppCard({
    * keep a Grok plan row's decline: the plan is not the app's connection.
    */
   asked?: SignInAsk["apps"];
+  /** Whether the chat still waits on this card: not once it was answered or written past. */
+  isLive?: boolean;
+  /** Whether the chat stopped waiting on it with apps left, written past or stopped. */
+  isMovedPast?: boolean;
   reason: string;
   rows: Row[];
 }) {
@@ -170,7 +186,15 @@ export function ConnectAppCard({
     });
   };
 
-  if (apps.data !== undefined && left.length === 0) {
+  if (apps.data !== undefined && (left.length === 0 || isMovedPast)) {
+    // What the folded card still offers a sign-in for, in the card's order.
+    const offered = rows.flatMap((row, index) => {
+      const status = statuses[index];
+      return status === "declined" ||
+        (status !== undefined && !answered(status))
+        ? [{ row, status }]
+        : [];
+    });
     const [only] = rows;
     const onlyAlone = rows.length === 1 ? only : undefined;
     const removed = onlyAlone !== undefined && statuses[0] === "removed";
@@ -217,15 +241,15 @@ export function ConnectAppCard({
             ) : null}
           </div>
         </div>
-        {skipped.length > 0 ? (
+        {offered.length > 0 ? (
           <div className="flex flex-col gap-1.5 px-3 pb-3">
-            {skipped.map((row) => (
+            {offered.map(({ row, status }) => (
               <ConnectRow
                 key={row.slug}
                 line={siteSignIns.has(row.slug) ? "Waiting for you" : undefined}
                 row={row}
                 signInAgain
-                status="declined"
+                status={status}
                 up
               />
             ))}
@@ -237,27 +261,28 @@ export function ConnectAppCard({
 
   return (
     <ToolCard>
-      <div className="px-4 pt-3.5 pb-2.5">
-        <div className="flex items-center justify-between gap-3">
-          <p className="min-w-0 text-sm font-medium">
+      <div className="flex items-start gap-3 px-4 pt-3.5 pb-2.5">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">
             {rows.length <= 2
               ? `Connect ${LIST.format(rows.map((row) => row.name))}`
               : `Connect ${rows.length} apps`}
           </p>
-          {/* Sized down into the title's line, its words ending where the
-            rows' buttons do. */}
-          <Button
-            className="-my-1.5 -mr-1.5 shrink-0 text-muted-foreground"
-            // Only once each app's status is read, so nothing connected is skipped.
-            disabled={apps.data === undefined || dismiss.isPending}
-            onClick={skipTheRest}
-            size="sm"
-            variant="ghost"
-          >
-            {left.length === rows.length ? "Not now" : "Skip the rest"}
-          </Button>
+          <p className="text-xs leading-5 text-muted-foreground">{reason}</p>
         </div>
-        <p className="text-xs leading-5 text-muted-foreground">{reason}</p>
+        {/* A column of its own beside the title and the reason, so its
+          hover never meets the reason's words; its words end where the
+          rows' buttons do. */}
+        <Button
+          className="-mt-1 -mr-1.5 shrink-0 text-muted-foreground"
+          // Only once each app's status is read, so nothing connected is skipped.
+          disabled={apps.data === undefined || dismiss.isPending}
+          onClick={skipTheRest}
+          size="sm"
+          variant="ghost"
+        >
+          {left.length === rows.length ? "Not now" : "Skip the rest"}
+        </Button>
       </div>
       <div className="flex flex-col gap-1.5 px-3 pb-3">
         {rows.map((row, index) => {
@@ -289,6 +314,7 @@ export function ConnectAppCard({
                     },
                   }
                 : {})}
+              adoptsTab={isLive && status === "open" && kindOf(row) === "web"}
               primary
               row={row}
               status={status}
@@ -365,6 +391,7 @@ function rowLine(
  * open under it. A row waiting its turn is one button, which brings it up.
  */
 function ConnectRow({
+  adoptsTab = false,
   line,
   onPick,
   primary = false,
@@ -373,6 +400,8 @@ function ConnectRow({
   status,
   up,
 }: {
+  /** Takes a tab already on the app's site as its sign-in page, for a web app the chat waits on. */
+  adoptsTab?: boolean;
   line: ReactNode;
   /** Brings the row up, for one with something to press that is waiting its turn. */
   onPick?: () => void;
@@ -404,6 +433,27 @@ function ConnectRow({
   const looksForAnother = failure !== undefined && isFixing;
   const actionable = up && (live || signInAgain) && !looksForAnother;
   const opens = kind === "key" || kind === "run";
+  // The button at a row's end, for the row that is up or, on hover, for a
+  // row waiting its turn.
+  const trailing = (lit: boolean) =>
+    row.plan !== undefined ? (
+      <GrokPlanSignIn askedIn={askedIn} slug={row.slug} />
+    ) : kind === "sign-in" ||
+      kind === "web" ||
+      (kind === "none" && failure !== undefined) ? (
+      <ConnectControls
+        askedIn={askedIn}
+        failure={failure}
+        fix={fix}
+        kind={kind === "none" ? "sign-in" : kind}
+        name={row.name}
+        primary={lit}
+        slug={row.slug}
+      />
+    ) : null;
+  const adopts = adoptsTab ? (
+    <AdoptTabOnSite askedIn={askedIn} name={row.name} slug={row.slug} />
+  ) : null;
   const isQuiet =
     status === "declined" || status === "removed" || onPick !== undefined;
 
@@ -437,15 +487,26 @@ function ConnectRow({
     </>
   );
   if (onPick !== undefined) {
+    // A row waiting its turn: pressing it brings it up, and its sign-in
+    // shows on hover, where the row is wide enough to have one beside it.
+    const hovered = opens || looksForAnother ? null : trailing(false);
     return (
-      <button
-        aria-label={row.name}
-        className="flex min-h-13 w-full items-center gap-3 rounded-xl bg-foreground/[0.04] px-2.5 py-2 text-left outline-none hover:bg-foreground/[0.07] focus-visible:ring-2 focus-visible:ring-ring/50"
-        onClick={onPick}
-        type="button"
-      >
-        {head}
-      </button>
+      <div className="group/row flex items-center gap-3 rounded-xl bg-foreground/[0.04] px-2.5 hover:bg-foreground/[0.07]">
+        {adopts}
+        <button
+          aria-label={row.name}
+          className="flex min-h-13 min-w-0 flex-1 items-center gap-3 rounded-lg py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          onClick={onPick}
+          type="button"
+        >
+          {head}
+        </button>
+        {hovered ? (
+          <div className="opacity-0 group-hover/row:opacity-100 focus-within:opacity-100 @max-md/transcript:hidden">
+            {hovered}
+          </div>
+        ) : null}
+      </div>
     );
   }
   return (
@@ -457,6 +518,7 @@ function ConnectRow({
           : "bg-foreground/[0.04]",
       )}
     >
+      {adopts}
       <div className="flex min-h-13 items-center gap-3 py-2 @max-md/transcript:flex-wrap">
         {head}
         {status === "connected" || status === "stale" ? (
@@ -464,21 +526,8 @@ function ConnectRow({
             className="size-4 shrink-0 text-brand-600 dark:text-brand-400"
             weight="bold"
           />
-        ) : actionable && row.plan !== undefined ? (
-          <GrokPlanSignIn askedIn={askedIn} slug={row.slug} />
-        ) : actionable &&
-          (kind === "sign-in" ||
-            kind === "web" ||
-            (kind === "none" && failure !== undefined)) ? (
-          <ConnectControls
-            askedIn={askedIn}
-            failure={failure}
-            fix={fix}
-            kind={kind === "none" ? "sign-in" : kind}
-            name={row.name}
-            primary={primary}
-            slug={row.slug}
-          />
+        ) : actionable ? (
+          trailing(primary)
         ) : null}
       </div>
       {actionable && opens ? (
@@ -499,6 +548,37 @@ function ConnectRow({
       ) : null}
     </div>
   );
+}
+
+/**
+ * Takes the tab of the group on screen already on a web app's site, such as
+ * the one the agent opened before it asked, as the app's sign-in page, so
+ * the bar over it has Done and the row has Done signing in even when the
+ * person signs in there without pressing the row's Sign in. Draws nothing.
+ */
+function AdoptTabOnSite({
+  askedIn,
+  name,
+  slug,
+}: {
+  askedIn: ChatId | undefined;
+  name: string;
+  slug: string;
+}) {
+  const { isWaiting, opened, tabOnSite } = useSiteSignIn({
+    askedIn,
+    name,
+    slug,
+  });
+  const adopt = useEffectEvent((tab: string) => {
+    opened(tab);
+  });
+  useEffect(() => {
+    if (!isWaiting && tabOnSite !== undefined) {
+      adopt(tabOnSite);
+    }
+  }, [isWaiting, tabOnSite]);
+  return null;
 }
 
 /**

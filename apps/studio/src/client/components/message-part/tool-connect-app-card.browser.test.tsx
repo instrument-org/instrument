@@ -149,10 +149,12 @@ const pressedAt = (box: DOMRect) =>
 describe.each([720, 380])("a web app's row in a %spx chat", (width) => {
   it("shows the page from where Sign in was pressed, and has Done on the bar", async () => {
     const store = await showCard(width, ["notes", "mail"]);
-    await expect.element(button("Sign in")).toBeVisible();
-    const signIn = boxOf("Sign in");
+    // Notes' row is up; Mail's has its own Sign in on hover, where there is room.
+    const notesSignIn = button("Sign in").first();
+    await expect.element(notesSignIn).toBeVisible();
+    const signIn = notesSignIn.element().getBoundingClientRect();
 
-    await button("Sign in").click();
+    await notesSignIn.click();
     await expect.element(button("Show page")).toBeVisible();
     expect(pressedAt(signIn)?.textContent).toBe("Show page");
     expect(

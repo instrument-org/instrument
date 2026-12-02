@@ -6,7 +6,13 @@ import {
 } from "@/client/components/window/context";
 import { renderWithProviders } from "@/tests/render";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
-import { seedWindowTabsAtom } from "@/client/components/window/window-tabs";
+import { seedAppTabsAtom } from "@/client/components/window/app-tabs";
+import { groupHref } from "@/client/components/window/window-href";
+import {
+  seedWindowTabsAtom,
+  windowTabsAtom,
+} from "@/client/components/window/window-tabs";
+import { TabIdSchema } from "@/shared/tabs";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -192,18 +198,42 @@ function renderCard(
 
 const PART_ID = StoreId.newPartId();
 
+/** A tab the agent opened on a site before it asked, in the group on screen, where a test puts one. */
+let agentTabUrl: string | undefined;
+
 /** The tab the window's open answers ("tab-1"), which a site's sign-in is marked on. */
 function OpenTab() {
   const seed = useSetAtom(seedWindowTabsAtom);
+  const setAppTabs = useSetAtom(seedAppTabsAtom);
   useEffect(() => {
+    setAppTabs({
+      recentlyClosed: [],
+      selectedId: WINDOW_TAB,
+      tabs: [{ id: WINDOW_TAB, pathname: groupHref("g") }],
+    });
     seed({
       activeByGroup: { g: "tab-1" },
       groups: {},
-      tabs: [{ group: "g", id: "tab-1", kind: "page", openedAt: 1 }],
+      tabs: [
+        { group: "g", id: "tab-1", kind: "page", openedAt: 1 },
+        ...(agentTabUrl === undefined
+          ? []
+          : [
+              {
+                group: "g",
+                id: "tab-agent",
+                kind: "page" as const,
+                openedAt: 2,
+                url: agentTabUrl,
+              },
+            ]),
+      ],
     });
-  }, [seed]);
+  }, [seed, setAppTabs]);
   return null;
 }
+
+const WINDOW_TAB = TabIdSchema.parse("window");
 
 /** The card's lines and buttons, lines first. */
 function reads(): string[] {
@@ -231,6 +261,7 @@ beforeEach(() => {
   mocks.markWebSignedIn.mockReset();
   mocks.startOAuth.mockReset();
   mocks.setCredential.mockReset();
+  agentTabUrl = undefined;
   openPage.mockReset();
   showTab.mockReset();
   showTab.mockReturnValue(true);
@@ -499,6 +530,82 @@ describe("a web app's row", () => {
   });
 });
 
+describe("a web app's row while the chat waits on it", () => {
+  /** The chat's sign-in for Outlook as this computer wrote it. */
+  const outlookAsk = (live: boolean) => ({
+    answerable: true,
+    apps: [{ name: "Outlook", slug: "outlook", standing: "waiting" }],
+    askedAt: new Date(1),
+    askers: [],
+    computer: "Studio Mac",
+    device: "dev_0WNER000",
+    here: true,
+    id: "ask-1",
+    kind: "sign-in",
+    live,
+    messageId: StoreId.newMessageId(),
+    partId: PART_ID,
+  });
+
+  it("takes the tab the agent opened on the site as the sign-in page, with Done", async () => {
+    agentTabUrl = "https://outlook.office.com/mail/";
+    mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }, "web"));
+    mocks.signIn.mockResolvedValue(outlookAsk(true));
+    const { store } = renderCard("chat-1", {
+      kind: "sign-in",
+      name: "Outlook",
+      slug: "outlook",
+      state: "asked",
+    });
+
+    await screen.findByRole("button", { name: "Done signing in" });
+    expect(
+      store
+        .get(windowTabsAtom)
+        .tabs.filter((tab) => tab.signIn !== undefined)
+        .map((tab) => [tab.id, tab.signIn?.slug]),
+    ).toEqual([["tab-agent", "outlook"]]);
+    expect(showTab).not.toHaveBeenCalled();
+  });
+
+  it("leaves the tab alone once the chat no longer waits on the card", async () => {
+    agentTabUrl = "https://outlook.office.com/mail/";
+    mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }, "web"));
+    mocks.signIn.mockResolvedValue(outlookAsk(false));
+    const { store } = renderCard("chat-1", {
+      kind: "sign-in",
+      name: "Outlook",
+      slug: "outlook",
+      state: "asked",
+    });
+
+    await screen.findByRole("button", { name: "Sign in" });
+    expect(
+      store.get(windowTabsAtom).tabs.filter((tab) => tab.signIn !== undefined),
+    ).toEqual([]);
+  });
+
+  it("folds once written past, still offering the sign-in", async () => {
+    mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }, "web"));
+    mocks.signIn.mockResolvedValue(outlookAsk(false));
+    renderCard("chat-1", {
+      kind: "sign-in",
+      name: "Outlook",
+      slug: "outlook",
+      state: "asked",
+    });
+
+    await screen.findByText("No apps connected");
+    expect(reads()).toMatchInlineSnapshot(`
+      [
+        "No apps connected",
+        "Outlook",
+        "[Sign in]",
+      ]
+    `);
+  });
+});
+
 describe("how a sign-in ended", () => {
   const START = ["[Not now]", "[Sign in]", "[]"];
   const HEAD = ["Connect Outlook", "So I can read your mail.", "Outlook"];
@@ -691,6 +798,8 @@ describe("the card asking for several apps", () => {
         "[Sign in]",
         "[]",
         "[GGmail]",
+        "[Sign in]",
+        "[]",
       ]
     `);
   });
@@ -709,7 +818,11 @@ describe("the card asking for several apps", () => {
         "Gmail",
         "[Not now]",
         "[GGoogle Drive]",
+        "[Sign in]",
+        "[]",
         "[GGoogle Docs]",
+        "[Sign in]",
+        "[]",
         "[Sign in]",
         "[]",
       ]
@@ -732,7 +845,11 @@ describe("the card asking for several apps", () => {
         "[Sign in]",
         "[]",
         "[GGoogle Docs]",
+        "[Sign in]",
+        "[]",
         "[GGmail]",
+        "[Sign in]",
+        "[]",
       ]
     `);
   });

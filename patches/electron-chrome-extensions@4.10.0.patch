@@ -1,6 +1,6 @@
 diff --git a/dist/chrome-extension-api.preload.js b/dist/chrome-extension-api.preload.js
 index 67d3be4b5026069ec4ae73c1fc6e661f8a19098e..15956cc68dba54cdc9f6057f0fb35c6fa24395cf 100644
---- a/dist/chrome-extension-api.preload.js
+--- a/dist/chrome-extension-api.preload.js	
 +++ b/dist/chrome-extension-api.preload.js
 @@ -55,12 +55,11 @@
        if (options.serialize) {
@@ -386,8 +386,8 @@ index 67d3be4b5026069ec4ae73c1fc6e661f8a19098e..15956cc68dba54cdc9f6057f0fb35c6f
      if (!process.contextIsolated) {
        console.warn(`injectExtensionAPIs: context isolation disabled in ${location.href}`);
 diff --git a/dist/cjs/index.js b/dist/cjs/index.js
-index a91ca8fd07194abb081e9bb35fad0060fefddf91..86702e3403722976df91e020c0438802acccfcb3 100644
---- a/dist/cjs/index.js
+index a91ca8fd07194abb081e9bb35fad0060fefddf91..d25649795954253c6c941b1360c5af3d9979a7be 100644
+--- a/dist/cjs/index.js	
 +++ b/dist/cjs/index.js
 @@ -194,6 +194,10 @@ var _PopupView = class _PopupView extends import_node_events.EventEmitter {
        skipTaskbar: true,
@@ -480,9 +480,43 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..86702e3403722976df91e020c0438802
      }
      if (typeof this.impl.removeTab === "function") {
        this.impl.removeTab(tab, win);
-@@ -1850,13 +1859,25 @@ var NativeMessagingHost = class {
+@@ -1843,53 +1852,161 @@ async function readNativeMessagingHostConfig(application) {
+     }
+   }
+ }
++/** Chrome refuses a message from a native messaging host larger than this. */
++var NATIVE_MESSAGE_MAX_BYTES = 1024 * 1024;
++/**
++ * Open connections one extension may hold before its oldest is closed. Chrome
++ * has no such cap; it is here so that an extension reconnecting without
++ * disconnecting cannot start helper processes without end.
++ */
++var NATIVE_HOSTS_PER_EXTENSION = 8;
++/** How long a helper asked to end has before it is killed outright. */
++var NATIVE_HOST_KILL_AFTER_MS = 5e3;
++/** How much of a helper's error output is kept for the line logged when it ends. */
++var NATIVE_HOST_STDERR_TAIL = 2e3;
+ var NativeMessagingHost = class {
+-  constructor(extensionId, sender, connectionId, application, keepAlive = true) {
++  /**
++   * A helper process the extension talks to over stdio. It lives no longer
++   * than what opened it: the extension's port (keepAlive) or one message
++   * (not), the worker or page that sent it, and the extension itself. While a
++   * port is open its worker is kept running, as Chrome does.
++   */
++  constructor(extensionId, sender, connectionId, application, keepAlive = true, onDestroyed) {
+     this.connected = false;
++    this.destroyed = false;
++    this.stderrTail = "";
++    this.extensionId = extensionId;
++    this.application = application;
++    this.onDestroyed = onDestroyed;
+     this.receiveExtensionMessage = (_event, message) => {
        this.send(message);
      };
++    this.onSenderDestroyed = () => {
++      this.destroy("its page closed");
++    };
      this.receive = (data) => {
 -      const length = data.readUInt32LE(0);
 -      const message = JSON.parse(data.subarray(4, 4 + length).toString());
@@ -491,9 +525,14 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..86702e3403722976df91e020c0438802
 -        this.sender.send(`crx-native-msg-${this.connectionId}`, message);
 -      } else {
 -        this.resolveResponse?.(message);
++      if (this.destroyed) return;
 +      this.received = this.received ? Buffer.concat([this.received, data]) : data;
 +      while (this.received.length >= 4) {
 +        const length = this.received.readUInt32LE(0);
++        if (length > NATIVE_MESSAGE_MAX_BYTES) {
++          this.destroy(`it sent a message of ${length} bytes, over Chrome's limit`);
++          return;
++        }
 +        if (this.received.length < 4 + length) break;
 +        const body = this.received.subarray(4, 4 + length);
 +        this.received = this.received.subarray(4 + length);
@@ -506,6 +545,10 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..86702e3403722976df91e020c0438802
 +        }
 +        d7("receive: %s", message);
 +        if (this.keepAlive && this.sender) {
++          if (this.sender.isDestroyed?.()) {
++            this.destroy("its worker or page is gone");
++            return;
++          }
 +          this.sender.send(`crx-native-msg-${this.connectionId}`, message);
 +        } else {
 +          this.resolveResponse?.(message);
@@ -513,18 +556,178 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..86702e3403722976df91e020c0438802
        }
      };
      this.keepAlive = keepAlive;
-@@ -1878,6 +1899,10 @@ var NativeMessagingHost = class {
-       this.sender.send(`crx-native-msg-${this.connectionId}-disconnect`);
+     this.sender = sender;
++    this.connectionId = connectionId;
++    // A worker sender has a version id; a page sender is a WebContents.
++    this.workerVersionId = typeof sender?.versionId === "number" ? sender.versionId : void 0;
++    if (keepAlive && typeof sender?.startTask === "function") {
++      try {
++        this.workerTask = sender.startTask();
++      } catch (error) {
++        d7("startTask failed", error);
++      }
++    }
++    sender?.once?.("destroyed", this.onSenderDestroyed);
++    // A page's ports close when it navigates away or its renderer goes, as in Chrome.
++    this.onSenderNavigated = (details) => {
++      if (details?.isMainFrame && !details.isSameDocument) {
++        this.destroy("its page navigated away");
++      }
++    };
++    this.onSenderGone = () => {
++      this.destroy("its page's renderer went away");
++    };
++    if (typeof sender?.getURL === "function") {
++      sender.on("did-start-navigation", this.onSenderNavigated);
++      sender.on("render-process-gone", this.onSenderGone);
++    }
+     if (keepAlive) {
+       this.sender.ipc.on(`crx-native-msg-${connectionId}`, this.receiveExtensionMessage);
      }
+-    this.connectionId = connectionId;
+     this.ready = this.launch(application, extensionId);
+   }
+-  destroy() {
++  describe() {
++    return `${this.application} for ${this.extensionId}${this.process?.pid ? ` pid=${this.process.pid}` : ""}`;
++  }
++  /** Ends the helper and releases everything held for it; safe to call more than once. */
++  destroy(reason = "closed") {
++    if (this.destroyed) return;
++    this.destroyed = true;
+     this.connected = false;
+-    if (this.process) {
+-      this.process.kill();
++    const child = this.process;
++    if (this.keepAlive || reason !== "answered") {
++      const tail = this.stderrTail.trim();
++      console.info(
++        `native messaging: closed ${this.describe()} (${reason})${tail ? `; its last error output: ${tail.slice(-500)}` : ""}`
++      );
++    }
++    if (child) {
+       this.process = void 0;
++      if (child.exitCode === null && child.signalCode === null) {
++        child.stdin?.end();
++        child.kill();
++        setTimeout(() => {
++          if (child.exitCode === null && child.signalCode === null) {
++            console.warn(`native messaging: pid=${child.pid} ignored SIGTERM; killing it`);
++            child.kill("SIGKILL");
++          }
++        }, NATIVE_HOST_KILL_AFTER_MS).unref();
++      }
+     }
+-    if (this.keepAlive && this.sender) {
+-      this.sender.ipc.off(`crx-native-msg-${this.connectionId}`, this.receiveExtensionMessage);
+-      this.sender.send(`crx-native-msg-${this.connectionId}-disconnect`);
++    try {
++      this.workerTask?.end();
++    } catch (error) {
++      d7("ending the worker task failed", error);
+     }
++    this.workerTask = void 0;
++    const sender = this.sender;
      this.sender = void 0;
++    sender?.off?.("destroyed", this.onSenderDestroyed);
++    sender?.off?.("did-start-navigation", this.onSenderNavigated);
++    sender?.off?.("render-process-gone", this.onSenderGone);
++    if (this.keepAlive && sender && !sender.isDestroyed?.()) {
++      sender.ipc.off(`crx-native-msg-${this.connectionId}`, this.receiveExtensionMessage);
++      sender.send(`crx-native-msg-${this.connectionId}-disconnect`);
++    }
++    this.pending = void 0;
++    this.received = void 0;
 +    // As in Chrome, a one-off message whose host goes away unanswered fails
 +    // rather than waiting forever.
 +    this.rejectResponse?.(new Error("Native host has exited."));
 +    this.resolveResponse = this.rejectResponse = void 0;
++    this.onDestroyed?.(this);
    }
    async launch(application, extensionId) {
      const config = await readNativeMessagingHostConfig(application);
-@@ -1941,10 +1966,12 @@ var NativeMessagingHost = class {
++    if (this.destroyed) return;
+     if (!config) {
+-      d7("launch: unable to find %s for %s", application, extensionId);
+-      this.destroy();
++      this.destroy(`no host manifest for ${application}`);
+       return;
+     }
+     const extensionUrl = `chrome-extension://${extensionId}/`;
+     if (!config.allowed_origins?.includes(extensionUrl)) {
+-      d7("launch: %s not in allowed origins", extensionId);
+-      this.destroy();
++      this.destroy(`${application} does not allow this extension`);
+       return;
+     }
+     let isFile = false;
+@@ -1899,27 +2016,37 @@ var NativeMessagingHost = class {
+     } catch (error) {
+       d7("launch: unable to find %s", config.path, error);
+     }
++    if (this.destroyed) return;
+     if (!isFile) {
+-      this.destroy();
++      this.destroy(`no helper at ${config.path}`);
+       return;
+     }
+     d7("launch: spawning %s for %s", config.path, extensionId);
+-    this.process = (0, import_node_child_process.spawn)(config.path, [extensionUrl], {
++    const child = (0, import_node_child_process.spawn)(config.path, [extensionUrl], {
+       shell: false
+     });
+-    this.process.stdout.on("data", this.receive);
+-    this.process.stderr.on("data", (data) => {
++    this.process = child;
++    child.stdout.on("data", this.receive);
++    child.stderr.on("data", (data) => {
+       d7("stderr: %s", data.toString());
++      this.stderrTail = (this.stderrTail + data.toString()).slice(-NATIVE_HOST_STDERR_TAIL);
+     });
+-    this.process.on("error", (err) => {
+-      d7("error: %s", err);
+-      this.destroy();
++    // Writing to a helper that has exited fails here, not at the write.
++    child.stdin.on("error", (error) => {
++      this.destroy(`writing to it failed: ${error.message}`);
+     });
+-    this.process.on("exit", (code) => {
+-      d7("exited %d", code);
+-      this.destroy();
++    child.on("error", (error) => {
++      this.destroy(`it could not run: ${error.message}`);
++    });
++    child.on("exit", (code, signal) => {
++      if (this.process === child) {
++        this.destroy(`it exited, ${signal ? `signal ${signal}` : `code ${code}`}`);
++      }
+     });
+     this.connected = true;
++    if (this.keepAlive) {
++      console.info(`native messaging: opened ${this.describe()}`);
++    }
+     if (this.pending && this.pending.length > 0) {
+       d7("sending %d pending messages", this.pending.length);
+       this.pending.forEach((msg) => this.send(msg));
+@@ -1928,23 +2055,26 @@ var NativeMessagingHost = class {
+   }
+   send(json) {
+     d7("send", json);
++    if (this.destroyed) return;
+     if (!this.connected) {
+       const pending = this.pending || (this.pending = []);
+       pending.push(json);
+       d7("send: pending");
+       return;
+     }
+-    const message = JSON.stringify(json);
+-    const buffer = Buffer.alloc(4 + message.length);
+-    buffer.writeUInt32LE(message.length, 0);
+-    buffer.write(message, 4);
++    const body = Buffer.from(JSON.stringify(json) ?? "null", "utf8");
++    const buffer = Buffer.alloc(4 + body.length);
++    buffer.writeUInt32LE(body.length, 0);
++    body.copy(buffer, 4);
      this.process.stdin.write(buffer);
    }
    sendAndReceive(message) {
@@ -539,12 +742,70 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..86702e3403722976df91e020c0438802
    }
  };
  
-@@ -1976,8 +2003,17 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
+@@ -1953,19 +2083,46 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
+   constructor(ctx) {
+     super();
+     this.ctx = ctx;
+-    this.hostMap = {};
++    this.hosts = /* @__PURE__ */ new Map();
++    const forgetHost = (host) => {
++      if (this.hosts.get(host.connectionId) === host) {
++        this.hosts.delete(host.connectionId);
++      }
++    };
++    const destroyHosts = (predicate, reason) => {
++      for (const host of [...this.hosts.values()]) {
++        if (predicate(host)) host.destroy(reason);
++      }
++    };
++    // A stopped worker's ports are gone in Chrome too; its helpers go with them.
++    this.ctx.session.serviceWorkers.on("running-status-changed", ({ runningStatus, versionId }) => {
++      if (runningStatus === "stopped") {
++        destroyHosts((host) => host.workerVersionId === versionId, "its worker stopped");
++      }
++    });
++    (this.ctx.session.extensions || this.ctx.session).on("extension-unloaded", (_event, extension) => {
++      destroyHosts((host) => host.extensionId === extension.id, "its extension was unloaded");
++    });
+     this.connectNative = async (event, connectionId, application) => {
++      const extensionId = event.extension.id;
++      const open = [...this.hosts.values()].filter((host) => host.keepAlive && host.extensionId === extensionId);
++      for (const host of open.slice(0, Math.max(0, open.length - NATIVE_HOSTS_PER_EXTENSION + 1))) {
++        console.warn(`native messaging: ${extensionId} has ${open.length} connections open; closing its oldest`);
++        host.destroy("too many open connections");
++      }
++      this.hosts.get(connectionId)?.destroy("its connection id was reused");
+       const host = new NativeMessagingHost(
+-        event.extension.id,
++        extensionId,
+         event.sender,
+         connectionId,
+-        application
++        application,
++        true,
++        forgetHost
+       );
+-      this.hostMap[connectionId] = host;
++      this.hosts.set(connectionId, host);
+     };
+     this.disconnectNative = (event, connectionId) => {
+-      this.hostMap[connectionId]?.destroy();
+-      this.hostMap[connectionId] = void 0;
++      this.hosts.get(connectionId)?.destroy("the extension disconnected");
+     };
+     this.sendNativeMessage = async (event, application, message) => {
+       const connectionId = (0, import_node_crypto.randomUUID)();
+@@ -1974,10 +2131,21 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
+         event.sender,
+         connectionId,
          application,
-         false
+-        false
++        false,
++        forgetHost
        );
 -      await host.ready;
 -      return await host.sendAndReceive(message);
++      this.hosts.set(connectionId, host);
 +      // Chrome starts a host for each one-off message and ends it once the
 +      // reply is in; a host left running here stays for the app's lifetime.
 +      try {
@@ -554,12 +815,12 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..86702e3403722976df91e020c0438802
 +        }
 +        return await host.sendAndReceive(message);
 +      } finally {
-+        host.destroy();
++        host.destroy("answered");
 +      }
      };
      this.openOptionsPage = async ({ extension }) => {
        const manifest = getExtensionManifest(extension);
-@@ -1993,6 +2029,7 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
+@@ -1993,6 +2161,7 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
      handle("runtime.connectNative", this.connectNative, { permission: "nativeMessaging" });
      handle("runtime.disconnectNative", this.disconnectNative, { permission: "nativeMessaging" });
      handle("runtime.openOptionsPage", this.openOptionsPage);
@@ -567,7 +828,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..86702e3403722976df91e020c0438802
      handle("runtime.sendNativeMessage", this.sendNativeMessage, { permission: "nativeMessaging" });
    }
  };
-@@ -2273,7 +2310,13 @@ var RoutingDelegate = class _RoutingDelegate {
+@@ -2273,7 +2442,13 @@ var RoutingDelegate = class _RoutingDelegate {
      this.onRouterMessage = async (event, extensionId, handlerName, ...args) => {
        d8(`received '${handlerName}'`, args);
        const observer = this.sessionMap.get(getSessionFromEvent(event));
@@ -582,7 +843,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..86702e3403722976df91e020c0438802
      };
      this.onRemoteMessage = async (event, sessionPartition, handlerName, ...args) => {
        d8(`received remote '${handlerName}' for '${sessionPartition}'`, args);
-@@ -2629,9 +2672,10 @@ var PermissionsAPI = class {
+@@ -2629,9 +2804,10 @@ var PermissionsAPI = class {
    }
    processExtension(extension) {
      const manifest = extension.manifest;
@@ -595,7 +856,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..86702e3403722976df91e020c0438802
      });
    }
  };
-@@ -2723,8 +2767,39 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends import_no
+@@ -2723,8 +2899,39 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends import_no
        windows: new WindowsAPI(this.ctx)
      };
      this.listenForExtensions();
@@ -635,7 +896,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..86702e3403722976df91e020c0438802
    listenForExtensions() {
      const sessionExtensions = this.ctx.session.extensions || this.ctx.session;
      sessionExtensions.addListener("extension-loaded", (_event, extension) => {
-@@ -2773,6 +2848,22 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends import_no
+@@ -2773,6 +2980,22 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends import_no
      this.checkWebContentsArgument(tab);
      this.ctx.store.removeTab(tab);
    }
@@ -659,8 +920,8 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..86702e3403722976df91e020c0438802
    selectTab(tab) {
      this.checkWebContentsArgument(tab);
 diff --git a/dist/esm/index.mjs b/dist/esm/index.mjs
-index 43929222572e4d6875cc192aca0750da79d8ff14..3656be6789bd4636ff60e499d0c803d077c03d98 100644
---- a/dist/esm/index.mjs
+index 43929222572e4d6875cc192aca0750da79d8ff14..8435f2d42132e0f6a0fb3b13ae3f8288982464c0 100644
+--- a/dist/esm/index.mjs	
 +++ b/dist/esm/index.mjs
 @@ -157,6 +157,10 @@ var _PopupView = class _PopupView extends EventEmitter {
        skipTaskbar: true,
@@ -753,9 +1014,43 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..3656be6789bd4636ff60e499d0c803d0
      }
      if (typeof this.impl.removeTab === "function") {
        this.impl.removeTab(tab, win);
-@@ -1813,13 +1822,25 @@ var NativeMessagingHost = class {
+@@ -1806,53 +1815,161 @@ async function readNativeMessagingHostConfig(application) {
+     }
+   }
+ }
++/** Chrome refuses a message from a native messaging host larger than this. */
++var NATIVE_MESSAGE_MAX_BYTES = 1024 * 1024;
++/**
++ * Open connections one extension may hold before its oldest is closed. Chrome
++ * has no such cap; it is here so that an extension reconnecting without
++ * disconnecting cannot start helper processes without end.
++ */
++var NATIVE_HOSTS_PER_EXTENSION = 8;
++/** How long a helper asked to end has before it is killed outright. */
++var NATIVE_HOST_KILL_AFTER_MS = 5e3;
++/** How much of a helper's error output is kept for the line logged when it ends. */
++var NATIVE_HOST_STDERR_TAIL = 2e3;
+ var NativeMessagingHost = class {
+-  constructor(extensionId, sender, connectionId, application, keepAlive = true) {
++  /**
++   * A helper process the extension talks to over stdio. It lives no longer
++   * than what opened it: the extension's port (keepAlive) or one message
++   * (not), the worker or page that sent it, and the extension itself. While a
++   * port is open its worker is kept running, as Chrome does.
++   */
++  constructor(extensionId, sender, connectionId, application, keepAlive = true, onDestroyed) {
+     this.connected = false;
++    this.destroyed = false;
++    this.stderrTail = "";
++    this.extensionId = extensionId;
++    this.application = application;
++    this.onDestroyed = onDestroyed;
+     this.receiveExtensionMessage = (_event, message) => {
        this.send(message);
      };
++    this.onSenderDestroyed = () => {
++      this.destroy("its page closed");
++    };
      this.receive = (data) => {
 -      const length = data.readUInt32LE(0);
 -      const message = JSON.parse(data.subarray(4, 4 + length).toString());
@@ -764,9 +1059,14 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..3656be6789bd4636ff60e499d0c803d0
 -        this.sender.send(`crx-native-msg-${this.connectionId}`, message);
 -      } else {
 -        this.resolveResponse?.(message);
++      if (this.destroyed) return;
 +      this.received = this.received ? Buffer.concat([this.received, data]) : data;
 +      while (this.received.length >= 4) {
 +        const length = this.received.readUInt32LE(0);
++        if (length > NATIVE_MESSAGE_MAX_BYTES) {
++          this.destroy(`it sent a message of ${length} bytes, over Chrome's limit`);
++          return;
++        }
 +        if (this.received.length < 4 + length) break;
 +        const body = this.received.subarray(4, 4 + length);
 +        this.received = this.received.subarray(4 + length);
@@ -779,6 +1079,10 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..3656be6789bd4636ff60e499d0c803d0
 +        }
 +        d7("receive: %s", message);
 +        if (this.keepAlive && this.sender) {
++          if (this.sender.isDestroyed?.()) {
++            this.destroy("its worker or page is gone");
++            return;
++          }
 +          this.sender.send(`crx-native-msg-${this.connectionId}`, message);
 +        } else {
 +          this.resolveResponse?.(message);
@@ -786,18 +1090,178 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..3656be6789bd4636ff60e499d0c803d0
        }
      };
      this.keepAlive = keepAlive;
-@@ -1841,6 +1862,10 @@ var NativeMessagingHost = class {
-       this.sender.send(`crx-native-msg-${this.connectionId}-disconnect`);
+     this.sender = sender;
++    this.connectionId = connectionId;
++    // A worker sender has a version id; a page sender is a WebContents.
++    this.workerVersionId = typeof sender?.versionId === "number" ? sender.versionId : void 0;
++    if (keepAlive && typeof sender?.startTask === "function") {
++      try {
++        this.workerTask = sender.startTask();
++      } catch (error) {
++        d7("startTask failed", error);
++      }
++    }
++    sender?.once?.("destroyed", this.onSenderDestroyed);
++    // A page's ports close when it navigates away or its renderer goes, as in Chrome.
++    this.onSenderNavigated = (details) => {
++      if (details?.isMainFrame && !details.isSameDocument) {
++        this.destroy("its page navigated away");
++      }
++    };
++    this.onSenderGone = () => {
++      this.destroy("its page's renderer went away");
++    };
++    if (typeof sender?.getURL === "function") {
++      sender.on("did-start-navigation", this.onSenderNavigated);
++      sender.on("render-process-gone", this.onSenderGone);
++    }
+     if (keepAlive) {
+       this.sender.ipc.on(`crx-native-msg-${connectionId}`, this.receiveExtensionMessage);
      }
+-    this.connectionId = connectionId;
+     this.ready = this.launch(application, extensionId);
+   }
+-  destroy() {
++  describe() {
++    return `${this.application} for ${this.extensionId}${this.process?.pid ? ` pid=${this.process.pid}` : ""}`;
++  }
++  /** Ends the helper and releases everything held for it; safe to call more than once. */
++  destroy(reason = "closed") {
++    if (this.destroyed) return;
++    this.destroyed = true;
+     this.connected = false;
+-    if (this.process) {
+-      this.process.kill();
++    const child = this.process;
++    if (this.keepAlive || reason !== "answered") {
++      const tail = this.stderrTail.trim();
++      console.info(
++        `native messaging: closed ${this.describe()} (${reason})${tail ? `; its last error output: ${tail.slice(-500)}` : ""}`
++      );
++    }
++    if (child) {
+       this.process = void 0;
++      if (child.exitCode === null && child.signalCode === null) {
++        child.stdin?.end();
++        child.kill();
++        setTimeout(() => {
++          if (child.exitCode === null && child.signalCode === null) {
++            console.warn(`native messaging: pid=${child.pid} ignored SIGTERM; killing it`);
++            child.kill("SIGKILL");
++          }
++        }, NATIVE_HOST_KILL_AFTER_MS).unref();
++      }
+     }
+-    if (this.keepAlive && this.sender) {
+-      this.sender.ipc.off(`crx-native-msg-${this.connectionId}`, this.receiveExtensionMessage);
+-      this.sender.send(`crx-native-msg-${this.connectionId}-disconnect`);
++    try {
++      this.workerTask?.end();
++    } catch (error) {
++      d7("ending the worker task failed", error);
+     }
++    this.workerTask = void 0;
++    const sender = this.sender;
      this.sender = void 0;
++    sender?.off?.("destroyed", this.onSenderDestroyed);
++    sender?.off?.("did-start-navigation", this.onSenderNavigated);
++    sender?.off?.("render-process-gone", this.onSenderGone);
++    if (this.keepAlive && sender && !sender.isDestroyed?.()) {
++      sender.ipc.off(`crx-native-msg-${this.connectionId}`, this.receiveExtensionMessage);
++      sender.send(`crx-native-msg-${this.connectionId}-disconnect`);
++    }
++    this.pending = void 0;
++    this.received = void 0;
 +    // As in Chrome, a one-off message whose host goes away unanswered fails
 +    // rather than waiting forever.
 +    this.rejectResponse?.(new Error("Native host has exited."));
 +    this.resolveResponse = this.rejectResponse = void 0;
++    this.onDestroyed?.(this);
    }
    async launch(application, extensionId) {
      const config = await readNativeMessagingHostConfig(application);
-@@ -1904,10 +1929,12 @@ var NativeMessagingHost = class {
++    if (this.destroyed) return;
+     if (!config) {
+-      d7("launch: unable to find %s for %s", application, extensionId);
+-      this.destroy();
++      this.destroy(`no host manifest for ${application}`);
+       return;
+     }
+     const extensionUrl = `chrome-extension://${extensionId}/`;
+     if (!config.allowed_origins?.includes(extensionUrl)) {
+-      d7("launch: %s not in allowed origins", extensionId);
+-      this.destroy();
++      this.destroy(`${application} does not allow this extension`);
+       return;
+     }
+     let isFile = false;
+@@ -1862,27 +1979,37 @@ var NativeMessagingHost = class {
+     } catch (error) {
+       d7("launch: unable to find %s", config.path, error);
+     }
++    if (this.destroyed) return;
+     if (!isFile) {
+-      this.destroy();
++      this.destroy(`no helper at ${config.path}`);
+       return;
+     }
+     d7("launch: spawning %s for %s", config.path, extensionId);
+-    this.process = spawn2(config.path, [extensionUrl], {
++    const child = spawn2(config.path, [extensionUrl], {
+       shell: false
+     });
+-    this.process.stdout.on("data", this.receive);
+-    this.process.stderr.on("data", (data) => {
++    this.process = child;
++    child.stdout.on("data", this.receive);
++    child.stderr.on("data", (data) => {
+       d7("stderr: %s", data.toString());
++      this.stderrTail = (this.stderrTail + data.toString()).slice(-NATIVE_HOST_STDERR_TAIL);
+     });
+-    this.process.on("error", (err) => {
+-      d7("error: %s", err);
+-      this.destroy();
++    // Writing to a helper that has exited fails here, not at the write.
++    child.stdin.on("error", (error) => {
++      this.destroy(`writing to it failed: ${error.message}`);
+     });
+-    this.process.on("exit", (code) => {
+-      d7("exited %d", code);
+-      this.destroy();
++    child.on("error", (error) => {
++      this.destroy(`it could not run: ${error.message}`);
++    });
++    child.on("exit", (code, signal) => {
++      if (this.process === child) {
++        this.destroy(`it exited, ${signal ? `signal ${signal}` : `code ${code}`}`);
++      }
+     });
+     this.connected = true;
++    if (this.keepAlive) {
++      console.info(`native messaging: opened ${this.describe()}`);
++    }
+     if (this.pending && this.pending.length > 0) {
+       d7("sending %d pending messages", this.pending.length);
+       this.pending.forEach((msg) => this.send(msg));
+@@ -1891,23 +2018,26 @@ var NativeMessagingHost = class {
+   }
+   send(json) {
+     d7("send", json);
++    if (this.destroyed) return;
+     if (!this.connected) {
+       const pending = this.pending || (this.pending = []);
+       pending.push(json);
+       d7("send: pending");
+       return;
+     }
+-    const message = JSON.stringify(json);
+-    const buffer = Buffer.alloc(4 + message.length);
+-    buffer.writeUInt32LE(message.length, 0);
+-    buffer.write(message, 4);
++    const body = Buffer.from(JSON.stringify(json) ?? "null", "utf8");
++    const buffer = Buffer.alloc(4 + body.length);
++    buffer.writeUInt32LE(body.length, 0);
++    body.copy(buffer, 4);
      this.process.stdin.write(buffer);
    }
    sendAndReceive(message) {
@@ -812,12 +1276,72 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..3656be6789bd4636ff60e499d0c803d0
    }
  };
  
-@@ -1939,8 +1966,17 @@ var RuntimeAPI = class extends EventEmitter3 {
+@@ -1916,31 +2046,69 @@ var RuntimeAPI = class extends EventEmitter3 {
+   constructor(ctx) {
+     super();
+     this.ctx = ctx;
+-    this.hostMap = {};
++    this.hosts = /* @__PURE__ */ new Map();
++    const forgetHost = (host) => {
++      if (this.hosts.get(host.connectionId) === host) {
++        this.hosts.delete(host.connectionId);
++      }
++    };
++    const destroyHosts = (predicate, reason) => {
++      for (const host of [...this.hosts.values()]) {
++        if (predicate(host)) host.destroy(reason);
++      }
++    };
++    // A stopped worker's ports are gone in Chrome too; its helpers go with them.
++    this.ctx.session.serviceWorkers.on("running-status-changed", ({ runningStatus, versionId }) => {
++      if (runningStatus === "stopped") {
++        destroyHosts((host) => host.workerVersionId === versionId, "its worker stopped");
++      }
++    });
++    (this.ctx.session.extensions || this.ctx.session).on("extension-unloaded", (_event, extension) => {
++      destroyHosts((host) => host.extensionId === extension.id, "its extension was unloaded");
++    });
+     this.connectNative = async (event, connectionId, application) => {
++      const extensionId = event.extension.id;
++      const open = [...this.hosts.values()].filter((host) => host.keepAlive && host.extensionId === extensionId);
++      for (const host of open.slice(0, Math.max(0, open.length - NATIVE_HOSTS_PER_EXTENSION + 1))) {
++        console.warn(`native messaging: ${extensionId} has ${open.length} connections open; closing its oldest`);
++        host.destroy("too many open connections");
++      }
++      this.hosts.get(connectionId)?.destroy("its connection id was reused");
+       const host = new NativeMessagingHost(
+-        event.extension.id,
++        extensionId,
+         event.sender,
+         connectionId,
+-        application
++        application,
++        true,
++        forgetHost
+       );
+-      this.hostMap[connectionId] = host;
++      this.hosts.set(connectionId, host);
+     };
+     this.disconnectNative = (event, connectionId) => {
+-      this.hostMap[connectionId]?.destroy();
+-      this.hostMap[connectionId] = void 0;
++      this.hosts.get(connectionId)?.destroy("the extension disconnected");
+     };
+     this.sendNativeMessage = async (event, application, message) => {
+-      const connectionId = randomUUID();
++      const connectionId = (0, randomUUID)();
+       const host = new NativeMessagingHost(
+         event.extension.id,
+         event.sender,
+         connectionId,
          application,
-         false
+-        false
++        false,
++        forgetHost
        );
 -      await host.ready;
 -      return await host.sendAndReceive(message);
++      this.hosts.set(connectionId, host);
 +      // Chrome starts a host for each one-off message and ends it once the
 +      // reply is in; a host left running here stays for the app's lifetime.
 +      try {
@@ -827,12 +1351,12 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..3656be6789bd4636ff60e499d0c803d0
 +        }
 +        return await host.sendAndReceive(message);
 +      } finally {
-+        host.destroy();
++        host.destroy("answered");
 +      }
      };
      this.openOptionsPage = async ({ extension }) => {
        const manifest = getExtensionManifest(extension);
-@@ -1956,6 +1992,7 @@ var RuntimeAPI = class extends EventEmitter3 {
+@@ -1956,6 +2124,7 @@ var RuntimeAPI = class extends EventEmitter3 {
      handle("runtime.connectNative", this.connectNative, { permission: "nativeMessaging" });
      handle("runtime.disconnectNative", this.disconnectNative, { permission: "nativeMessaging" });
      handle("runtime.openOptionsPage", this.openOptionsPage);
@@ -840,7 +1364,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..3656be6789bd4636ff60e499d0c803d0
      handle("runtime.sendNativeMessage", this.sendNativeMessage, { permission: "nativeMessaging" });
    }
  };
-@@ -2236,7 +2273,13 @@ var RoutingDelegate = class _RoutingDelegate {
+@@ -2236,7 +2405,13 @@ var RoutingDelegate = class _RoutingDelegate {
      this.onRouterMessage = async (event, extensionId, handlerName, ...args) => {
        d8(`received '${handlerName}'`, args);
        const observer = this.sessionMap.get(getSessionFromEvent(event));
@@ -855,7 +1379,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..3656be6789bd4636ff60e499d0c803d0
      };
      this.onRemoteMessage = async (event, sessionPartition, handlerName, ...args) => {
        d8(`received remote '${handlerName}' for '${sessionPartition}'`, args);
-@@ -2592,9 +2635,10 @@ var PermissionsAPI = class {
+@@ -2592,9 +2767,10 @@ var PermissionsAPI = class {
    }
    processExtension(extension) {
      const manifest = extension.manifest;
@@ -868,7 +1392,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..3656be6789bd4636ff60e499d0c803d0
      });
    }
  };
-@@ -2686,8 +2730,39 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends EventEmit
+@@ -2686,8 +2862,39 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends EventEmit
        windows: new WindowsAPI(this.ctx)
      };
      this.listenForExtensions();
@@ -908,7 +1432,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..3656be6789bd4636ff60e499d0c803d0
    listenForExtensions() {
      const sessionExtensions = this.ctx.session.extensions || this.ctx.session;
      sessionExtensions.addListener("extension-loaded", (_event, extension) => {
-@@ -2736,6 +2811,22 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends EventEmit
+@@ -2736,6 +2943,22 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends EventEmit
      this.checkWebContentsArgument(tab);
      this.ctx.store.removeTab(tab);
    }
@@ -933,7 +1457,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..3656be6789bd4636ff60e499d0c803d0
      this.checkWebContentsArgument(tab);
 diff --git a/dist/types/browser/impl.d.ts b/dist/types/browser/impl.d.ts
 index 28dcab4817e9a14057da54b4e37bd48878aa678c..949fb067ee4ab7614765489379095729510b24fd 100644
---- a/dist/types/browser/impl.d.ts
+--- a/dist/types/browser/impl.d.ts	
 +++ b/dist/types/browser/impl.d.ts
 @@ -12,4 +12,14 @@ export interface ChromeExtensionImpl {
      createWindow?(details: chrome.windows.CreateData): Promise<Electron.BaseWindow>;
@@ -952,7 +1476,7 @@ index 28dcab4817e9a14057da54b4e37bd48878aa678c..949fb067ee4ab7614765489379095729
  }
 diff --git a/dist/types/browser/index.d.ts b/dist/types/browser/index.d.ts
 index b5295a5e9f69736026f89d621cd70ca0329b9e4a..124c6574c6a9c0a465197318542f1450a7830413 100644
---- a/dist/types/browser/index.d.ts
+--- a/dist/types/browser/index.d.ts	
 +++ b/dist/types/browser/index.d.ts
 @@ -1,6 +1,7 @@
  /// <reference types="node" />

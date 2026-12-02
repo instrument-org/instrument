@@ -80,7 +80,7 @@ patchedDependencies:
   '@extend-ai/react-docx@0.15.0': e7a6a5a08d4a4e777d68fa74bd5f232beb75c8aa3e10a0acf1c51abcf4c9d04d
   '@milkdown/plugin-block@7.22.3': b9318632951eb16125b92ecbd278cb0ec78cb55b6d3470261e4d68edb9b61a4c
   conf@14.0.0: 56254a98f20461a96d6b30db95d31a459ca15443a73844e166da79dcb6392d02
-  electron-chrome-extensions@4.10.0: 2f787ab65da20c79486007711ae6d6c9938645982226fdf67bd3353dc57280b1
+  electron-chrome-extensions@4.10.0: ab5ff6158660c0a61cd2e83e3f65f2af7a303c3849cafedde7f8167ddd5ce9be
   electron-chrome-web-store@0.13.0: 1d5c861e90f365b7b5710dd9db6a9c0a0e0d82bc72ffa4921c8a482d406e262a
   just-bash@3.6.1: 93ee7f3c73003aa70d41081d44ff89e4e3034094546916bc09f1a9426847fb2e
   sonner@2.0.7: 818c476ad2cc99c02030f98fa6a5bfe80737406b81613aeb90e545efb7e4ecdf
@@ -193,7 +193,7 @@ importers:
         version: 3.3.3
       electron-chrome-extensions:
         specifier: 4.10.0
-        version: 4.10.0(patch_hash=2f787ab65da20c79486007711ae6d6c9938645982226fdf67bd3353dc57280b1)(supports-color@10.1.0)
+        version: 4.10.0(patch_hash=ab5ff6158660c0a61cd2e83e3f65f2af7a303c3849cafedde7f8167ddd5ce9be)(supports-color@10.1.0)
       electron-chrome-web-store:
         specifier: 0.13.0
         version: 0.13.0(patch_hash=1d5c861e90f365b7b5710dd9db6a9c0a0e0d82bc72ffa4921c8a482d406e262a)(supports-color@10.1.0)
@@ -15314,7 +15314,7 @@ snapshots:
       - electron-builder-squirrel-windows
       - supports-color
 
-  electron-chrome-extensions@4.10.0(patch_hash=2f787ab65da20c79486007711ae6d6c9938645982226fdf67bd3353dc57280b1)(supports-color@10.1.0):
+  electron-chrome-extensions@4.10.0(patch_hash=ab5ff6158660c0a61cd2e83e3f65f2af7a303c3849cafedde7f8167ddd5ce9be)(supports-color@10.1.0):
     dependencies:
       debug: 4.4.3(supports-color@10.1.0)
     transitivePeerDependencies:

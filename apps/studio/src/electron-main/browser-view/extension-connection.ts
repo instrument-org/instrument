@@ -248,6 +248,11 @@ function askHost(
     helper.on("error", () => {
       finish(null);
     });
+    // A helper that exits before reading fails the write here; unheard, it
+    // would be an uncaught exception in the main process.
+    helper.stdin.on("error", () => {
+      finish(null);
+    });
     helper.on("exit", () => {
       finish(
         received.length > 4 ? received.subarray(4).toString("utf8") : null,

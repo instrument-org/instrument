@@ -100,7 +100,13 @@ async function withRolloverDecision({
     ...session,
     rolloverWindows: { ...session.rolloverWindows, [model]: decision },
   };
-  const saved = await ChatWrites.saveSession(decided, chatId);
+  const saved = await ChatWrites.rollover({
+    after: session.rolledOverAfterMessageId,
+    chatId,
+    sessionId: session.id,
+    usableTokens: session.rolledOverUnderUsableTokens,
+    windows: decided.rolloverWindows,
+  });
   return saved.isOk() ? decided : session;
 }
 
@@ -285,32 +291,18 @@ async function recordRollover({
     return undefined;
   }
 
-  // The row is read here rather than taken from the boundary read before,
-  // because the row is what is written: the store is still what keeps a
-  // session, and a row written from anything but itself would carry the
-  // other side's answer for every field the boundary is not.
-  const stored = await ChatReads.session({ chatId, sessionId });
-  const saveResult = await stored.asyncAndThen((row) =>
-    ChatWrites.saveSession(
-      {
-        ...row,
-        rolledOverAfterMessageId: newest.id,
-        rolledOverUnderUsableTokens: usable,
-        // A new boundary drops the verdicts on the last one; this model's
-        // is that it holds, since it was drawn under this window.
-        rolloverWindows:
-          usable === undefined
-            ? undefined
-            : {
-                [model.canonicalId]: {
-                  lifted: false,
-                  usableTokens: usable,
-                },
-              },
-      },
-      chatId,
-    ),
-  );
+  const saveResult = await ChatWrites.rollover({
+    after: newest.id,
+    chatId,
+    sessionId,
+    usableTokens: usable,
+    // A new boundary drops the verdicts on the last one; this model's is
+    // that it holds, since it was drawn under this window.
+    windows:
+      usable === undefined
+        ? undefined
+        : { [model.canonicalId]: { lifted: false, usableTokens: usable } },
+  });
 
   // A boundary we could not record is one that would not survive the next
   // turn, so the session keeps the history it had. The request may well be

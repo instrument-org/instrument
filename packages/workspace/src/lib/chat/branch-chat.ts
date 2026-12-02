@@ -316,23 +316,16 @@ async function carryRollover(
     >[0]["rolloverWindows"];
   },
 ): Promise<void> {
-  const session = await ChatReads.session({ chatId: branch, sessionId });
-  if (session.isErr()) {
-    throw session.error;
+  if (from.rolledOverAfterMessageId === undefined) {
+    return;
   }
-  const saved = await ChatWrites.saveSession(
-    {
-      ...session.value,
-      rolledOverAfterMessageId: from.rolledOverAfterMessageId,
-      ...(from.rolledOverUnderUsableTokens !== undefined && {
-        rolledOverUnderUsableTokens: from.rolledOverUnderUsableTokens,
-      }),
-      ...(from.rolloverWindows !== undefined && {
-        rolloverWindows: from.rolloverWindows,
-      }),
-    },
-    branch,
-  );
+  const saved = await ChatWrites.rollover({
+    after: from.rolledOverAfterMessageId,
+    chatId: branch,
+    sessionId,
+    usableTokens: from.rolledOverUnderUsableTokens,
+    windows: from.rolloverWindows,
+  });
   if (saved.isErr()) {
     throw saved.error;
   }

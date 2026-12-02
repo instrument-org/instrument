@@ -253,6 +253,43 @@ describe("a chat written through its records", () => {
     expect(session._unsafeUnwrap().title).toBe("Trip plans");
   });
 
+  it("keeps a rollover drawn after a row was read and before it was saved", async () => {
+    const { chatId, sessionId } = await startChat();
+    const first = userMessage(sessionId, "Total the sales.");
+    const second = userMessage(sessionId, "Now the regions.");
+    const rollOverAfter = async (after: StoreId.Message) => {
+      (
+        await ChatWrites.rollover({
+          after,
+          chatId,
+          sessionId,
+          usableTokens: 1000,
+          windows: undefined,
+        })
+      )._unsafeUnwrap();
+    };
+    (await ChatWrites.saveMessageWithParts(first, chatId))._unsafeUnwrap();
+    await rollOverAfter(first.id);
+    const stale = (
+      await ChatReads.session({ chatId, sessionId })
+    )._unsafeUnwrap();
+
+    (await ChatWrites.saveMessageWithParts(second, chatId))._unsafeUnwrap();
+    await rollOverAfter(second.id);
+    (
+      await ChatWrites.saveSession({ ...stale, title: "Sales" }, chatId)
+    )._unsafeUnwrap();
+
+    const session = (
+      await ChatReads.session({ chatId, sessionId })
+    )._unsafeUnwrap();
+    expect(stale.rolledOverAfterMessageId).toBe(first.id);
+    expect(session).toMatchObject({
+      rolledOverAfterMessageId: second.id,
+      title: "Sales",
+    });
+  });
+
   it("starts a task's log from the chat it was forked from", async () => {
     const { chatId, sessionId } = await startChat();
     const asked = userMessage(sessionId, "Find three hotels.");
@@ -364,20 +401,14 @@ describe("a chat written through its records", () => {
     const { chatId, sessionId } = await startChat();
     const asked = userMessage(sessionId, "Carry on.");
     (await ChatWrites.saveMessageWithParts(asked, chatId))._unsafeUnwrap();
-    const [session] = listView(await records.service.read(chatId));
-    if (!session) {
-      throw new Error("the chat has no session");
-    }
-
     (
-      await ChatWrites.saveSession(
-        {
-          ...session,
-          rolledOverAfterMessageId: asked.id,
-          rolledOverUnderUsableTokens: 120_000,
-        },
+      await ChatWrites.rollover({
+        after: asked.id,
         chatId,
-      )
+        sessionId,
+        usableTokens: 120_000,
+        windows: undefined,
+      })
     )._unsafeUnwrap();
 
     const read = await records.service.read(chatId);

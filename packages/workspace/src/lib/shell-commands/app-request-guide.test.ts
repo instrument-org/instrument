@@ -20,7 +20,6 @@ import {
 } from "../apps/guide-hand-off";
 import { loadApp, writeAppGuide } from "../apps/store";
 import { addChildTask } from "../chat/children";
-import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { getWorkspaceConfig } from "../workspace-config";
 import { capabilityContexts } from "../capabilities/context";
@@ -135,19 +134,14 @@ describe("app request and the app's guide", () => {
     usableTokens?: number,
     rolloverWindows?: Session.RolloverWindows,
   ) {
-    const row = (
-      await ChatReads.session({ chatId, sessionId: session })
-    )._unsafeUnwrap();
     (
-      await ChatWrites.saveSession(
-        {
-          ...row,
-          rolledOverAfterMessageId: after,
-          rolledOverUnderUsableTokens: usableTokens,
-          rolloverWindows,
-        },
+      await ChatWrites.rollover({
+        after,
         chatId,
-      )
+        sessionId: session,
+        usableTokens,
+        windows: rolloverWindows,
+      })
     )._unsafeUnwrap();
   }
 

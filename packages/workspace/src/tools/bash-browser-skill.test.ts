@@ -103,17 +103,21 @@ describe("bash attaches the agent-browser skill", () => {
   ) {
     (
       await ChatWrites.saveSession(
-        {
-          createdAt,
-          id: sessionId,
-          rolledOverAfterMessageId,
-          rolledOverUnderUsableTokens,
-          rolloverWindows,
-          title: "Browsing",
-        },
+        { createdAt, id: sessionId, title: "Browsing" },
         chatId,
       )
     )._unsafeUnwrap();
+    if (rolledOverAfterMessageId !== undefined) {
+      (
+        await ChatWrites.rollover({
+          after: rolledOverAfterMessageId,
+          chatId,
+          sessionId,
+          usableTokens: rolledOverUnderUsableTokens,
+          windows: rolloverWindows,
+        })
+      )._unsafeUnwrap();
+    }
   }
 
   it("attaches nothing to a command that is not agent-browser", async () => {

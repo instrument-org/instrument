@@ -381,16 +381,18 @@ describe("task new", () => {
       "mock-model-id": { lifted: true, usableTokens: 160_000 },
       small: { lifted: false, usableTokens: 800 },
     };
+    const after = chatMessages[1]?.id;
+    if (after === undefined) {
+      throw new Error("the chat has no second message");
+    }
     (
-      await ChatWrites.saveSession(
-        {
-          ...chat,
-          rolledOverAfterMessageId: chatMessages[1]?.id,
-          rolledOverUnderUsableTokens: 800,
-          rolloverWindows: windows,
-        },
-        context.chatId,
-      )
+      await ChatWrites.rollover({
+        after,
+        chatId: context.chatId,
+        sessionId: chat.id,
+        usableTokens: 800,
+        windows,
+      })
     )._unsafeUnwrap();
 
     const { handOffs } = await fork();

@@ -44,6 +44,33 @@ export namespace ChatWrites {
     );
   }
 
+  /**
+   * Where the session's window was last reset, with the window it was reset
+   * under and each model's verdict on it. The one write that moves an
+   * existing session's boundary: a row saved for anything else keeps the
+   * boundary on disk, whatever boundary it was read with.
+   */
+  export function rollover({
+    after,
+    chatId,
+    sessionId,
+    usableTokens,
+    windows,
+  }: {
+    after: StoreId.Message;
+    chatId: ChatId;
+    sessionId: StoreId.Session;
+    usableTokens: number | undefined;
+    windows: Session.RolloverWindows | undefined;
+  }): ResultAsync<void, TypedError.Storage> {
+    return records(chatId).andThen((writing) =>
+      wrote(
+        writing.rollover(chatId, sessionId, after, usableTokens, windows),
+        undefined,
+      ),
+    );
+  }
+
   /** A message with no parts of its own yet, or one whose metadata changed. */
   export function saveMessage(
     message: SessionMessage.Type,

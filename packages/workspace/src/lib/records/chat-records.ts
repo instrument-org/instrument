@@ -511,12 +511,10 @@ export class ChatRecords {
       await this.startSession(chatId, header);
       was = { title: startedTitle(header) };
     }
-    if (
-      saved.rolledOverAfterMessageId !== undefined &&
-      (known?.rollover?.after !== saved.rolledOverAfterMessageId ||
-        known.rollover.usableTokens !== saved.rolledOverUnderUsableTokens ||
-        !isEqual(known.rollover.windows, saved.rolloverWindows))
-    ) {
+    // A new session starts with the boundary it carries on from (a task's,
+    // its chat's). An existing one's moves only by `rollover`, so a row read
+    // before a rollover and saved after it cannot put the old boundary back.
+    if (!known && saved.rolledOverAfterMessageId !== undefined) {
       await this.rollover(
         chatId,
         saved.id,

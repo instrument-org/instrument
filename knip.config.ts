@@ -42,6 +42,8 @@ const config: KnipConfig = {
     "apps/studio": {
       entry: [
         "scripts/*.{ts,tsx,js}!",
+        // Loaded as an extension and run as its native host by scripts/check-extension-runtime.ts.
+        "scripts/extension-runtime-fixture/*.{js,mjs}!",
         "electron-builder/win-cloud-hsm-sign.js!",
         "electron-builder/win-sign-file.js!",
         "src/client/components/ui/*.tsx!",

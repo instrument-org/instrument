@@ -129,7 +129,7 @@ export function AppMark({
 
 /**
  * The chip at the start of the address field that says which of the app's
- * own apps the tab is in: its mark and its name, on a card of its own; Chats
+ * own apps the tab is in: its mark and its name, set off by a hairline; Chats
  * wears the bubbles of many chats, the page it goes to. A press on it goes
  * to the app where it has a place to go to. With
  * `nameFolds`, a narrow field (`@container/field`) shows the mark alone, so
@@ -149,6 +149,10 @@ export function AppChip({
     <>
       {app === "chat" ? (
         <ChatsCircleIcon className="size-3.5 shrink-0 text-foreground/70" />
+      ) : app === "files" ? (
+        // A filled folder 12px tall reads smaller than the line marks beside
+        // it, so the chip draws it 1px taller than rows and tabs do.
+        <FileSystemFolderGlyph className="h-3.25 w-auto shrink-0" />
       ) : (
         <AppMark app={app} />
       )}
@@ -161,10 +165,7 @@ export function AppChip({
       </span>
     </>
   );
-  const className = cn(
-    CHIP,
-    nameFolds ? "@max-[28rem]/field:pr-1.5" : "min-w-0 shrink",
-  );
+  const className = cn(FIELD_CHIP, !nameFolds && "min-w-0 shrink");
   if (!onPress) {
     return (
       <span className={className} data-app-chip={app}>
@@ -174,7 +175,7 @@ export function AppChip({
   }
   return (
     <button
-      className={cn(className, "hover:bg-foreground/10")}
+      className={cn(className, FIELD_CHIP_PRESSED)}
       data-app-chip={app}
       onClick={onPress}
       type="button"
@@ -207,11 +208,7 @@ export function SiteAppChip({
 }) {
   return (
     <button
-      className={cn(
-        CHIP,
-        "max-w-32 hover:bg-foreground/10 data-[state=open]:bg-foreground/10 @max-[28rem]/field:pr-1.5",
-        className,
-      )}
+      className={cn(FIELD_CHIP, FIELD_CHIP_PRESSED, "max-w-32", className)}
       type="button"
       {...button}
     >
@@ -240,11 +237,23 @@ export function SiteAppChip({
   );
 }
 
-/** A chip's card, at the start of the address field. */
-// Quieter than Chat at the field's other end (`ChatBesideChip`): a shade of
-// the field's own fill, with no card or edge of its own.
-const CHIP =
-  "-ml-1.5 flex h-6 shrink-0 cursor-default items-center gap-1.5 rounded-lg bg-foreground/6 pr-2 pl-1.5 text-[13px] font-medium text-foreground/80";
+/**
+ * A chip, at the start of the address field: flush with its top,
+ * start and bottom, out past the field's `px-3`. Its start wears the field's
+ * own `rounded-lg`, so the two curves are one, and its end is square.
+ */
+// A label for where the tab is more than a control: the field's own fill,
+// with a hairline down its square end a touch stronger than the field's
+// ring, which is all that sets it off from the words after it.
+export const FIELD_CHIP =
+  "-ml-3 flex shrink-0 cursor-default items-center gap-1.5 self-stretch rounded-l-lg border-r border-foreground/8 px-2.5 text-[13px] font-medium text-foreground/80";
+
+/**
+ * A chip that can be pressed: under the pointer, and while what it opened is
+ * open, its ink is full and it takes a fill a shade lighter than the field.
+ */
+export const FIELD_CHIP_PRESSED =
+  "hover:bg-card/40 hover:text-foreground data-[state=open]:bg-card/40 data-[state=open]:text-foreground dark:hover:bg-foreground/4 dark:data-[state=open]:bg-foreground/4";
 
 /**
  * The mark an address wears wherever it is kept, the mark its tab wears: a

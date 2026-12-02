@@ -1872,8 +1872,14 @@ describe("llmRequestLogic", () => {
       vi.restoreAllMocks();
     });
 
-    /** Runs a request whose history cannot be read, and gives back what it threw. */
-    async function failingRequest(arrange?: () => void) {
+    /**
+     * Runs a request whose history cannot be read back, answered as an error
+     * or thrown, and gives back the reply it ended with.
+     */
+    async function failingRequest(
+      fails: "answers" | "throws" = "answers",
+      arrange?: () => void,
+    ) {
       const chatId = createMockChatConfigForDir(
         path.join(chatsDir, `mock-${++chats}`),
         {
@@ -1895,9 +1901,16 @@ describe("llmRequestLogic", () => {
         chatId,
       );
       arrange?.();
-      vi.spyOn(ChatReads, "withBytes").mockReturnValueOnce(
-        errAsync(new TypedError.Storage("The history could not be read")),
-      );
+      const withBytes = vi.spyOn(ChatReads, "withBytes");
+      if (fails === "answers") {
+        withBytes.mockReturnValueOnce(
+          errAsync(new TypedError.Storage("The history could not be read")),
+        );
+      } else {
+        withBytes.mockImplementationOnce(() => {
+          throw new TypeError("Received undefined");
+        });
+      }
       const actor = createActor(llmRequestLogic, {
         input: {
           agent: {
@@ -1918,28 +1931,40 @@ describe("llmRequestLogic", () => {
           stop: new AbortController().signal,
         },
       });
-      const thrown = await new Promise<unknown>((resolve) => {
-        actor.subscribe({ complete: () => resolve(undefined), error: resolve });
+      await new Promise<void>((resolve, reject) => {
+        actor.subscribe({ complete: resolve, error: reject });
         actor.start();
       });
-      return { chatId, message: thrown instanceof Error ? thrown.message : "" };
+      const output = actor.getSnapshot().output;
+      return { chatId, error: output?.message.metadata.error };
     }
 
     const FAILURE = "Error preparing model messages:";
 
-    it("throws the failure and records it beside the transcript", async () => {
-      const { chatId, message } = await failingRequest();
+    it.each(["answers", "throws"] as const)(
+      "ends as a reply that failed when the build %s, with the failure beside the transcript",
+      async (fails) => {
+        const { chatId, error } = await failingRequest(fails);
 
-      expect(message).toContain(FAILURE);
-      const stored = await ChatReads.developerHistory({ chatId, sessionId });
-      expect(
-        stored
-          ._unsafeUnwrap()
-          .flatMap((one) => one.parts)
-          .filter((part) => part.type === "data-requestFailure")
-          .map((part) => part.data.error),
-      ).toEqual([message]);
-    });
+        expect(error).toMatchObject({
+          kind: "unknown",
+          message: expect.stringContaining(FAILURE),
+        });
+        const stored = (
+          await ChatReads.developerHistory({ chatId, sessionId })
+        )._unsafeUnwrap();
+        const reply = stored.find((one) => one.role === "assistant");
+        expect(reply?.metadata.error).toMatchObject({
+          kind: "unknown",
+          message: error?.message,
+        });
+        expect(
+          reply?.parts
+            .filter((part) => part.type === "data-requestFailure")
+            .map((part) => part.data.error),
+        ).toEqual([error?.message]);
+      },
+    );
 
     it.each([
       [
@@ -1952,17 +1977,18 @@ describe("llmRequestLogic", () => {
         "answers with an error",
         () => errAsync(new TypedError.Storage("Full", { cause: diskFull() })),
       ],
-    ])("throws the same failure when saving it %s", async (_how, save) => {
-      const { message: unbroken } = await failingRequest();
+    ])("ends with the same failure when saving it %s", async (_how, save) => {
+      const { error: unbroken } = await failingRequest();
       let captureException: MockInstance | undefined;
 
-      const { message } = await failingRequest(() => {
+      const { error } = await failingRequest("answers", () => {
         vi.spyOn(ChatWrites, "savePart").mockImplementation(save);
         captureException = vi.spyOn(getWorkspaceConfig(), "captureException");
       });
 
-      expect(message).toBe(unbroken);
-      expect(captureException).toHaveBeenCalledTimes(1);
+      expect(error).toEqual(unbroken);
+      // The failure itself, and the note that could not be saved.
+      expect(captureException).toHaveBeenCalledTimes(2);
     });
   });
 

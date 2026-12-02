@@ -1,4 +1,5 @@
-import type { TextStreamPart, ToolSet } from "ai";
+import type { ModelMessage, TextStreamPart, ToolSet } from "ai";
+import { err } from "neverthrow";
 
 import {
   activityTelemetry,
@@ -276,6 +277,7 @@ export const llmRequestLogic = fromPromise<
     });
   }
 
+  // A request that cannot be built fails the same way thrown or answered.
   const messagesResult = await prepareModelMessages({
     agent: input.agent,
     model: input.model,
@@ -322,32 +324,36 @@ export const llmRequestLogic = fromPromise<
         tools: request.tools,
       });
     },
-  });
+  }).catch((error: unknown) => err<ModelMessage[], unknown>(error));
 
+  // Ended as a reply that failed, so the chat shows the error with a way to
+  // try again or report it, and the next request leaves the reply out.
   if (messagesResult.isErr()) {
-    const error = `Error preparing model messages: ${JSON.stringify(messagesResult.error)}`;
-    // No reply was saved to hold this, so the session's last message keeps it.
-    const last = (
-      await ChatReads.messageIds({
-        chatId: input.chatId,
+    const failure = messagesResult.error;
+    const error = `Error preparing model messages: ${failure instanceof Error ? failure.message : JSON.stringify(failure)}`;
+    getWorkspaceConfig().captureException(failure, {
+      area: "llm-request",
+      chatId: input.chatId,
+      sessionId: input.sessionId,
+    });
+    assistantMessage.metadata.error = {
+      cause: describeErrorCause(failure),
+      kind: "unknown",
+      message: error,
+    };
+    assistantMessage.metadata.finishedAt = getCurrentDate();
+    await writes.saveMessage(assistantMessage);
+    await writes.saveDeveloperNote({
+      data: { error },
+      metadata: {
+        createdAt: getCurrentDate(),
+        id: StoreId.newPartId(),
+        messageId: assistantMessage.id,
         sessionId: input.sessionId,
-      })
-    )
-      .unwrapOr([])
-      .at(-1);
-    if (last !== undefined) {
-      await writes.saveDeveloperNote({
-        data: { error },
-        metadata: {
-          createdAt: getCurrentDate(),
-          id: StoreId.newPartId(),
-          messageId: last,
-          sessionId: input.sessionId,
-        },
-        type: "data-requestFailure",
-      });
-    }
-    throw new Error(error);
+      },
+      type: "data-requestFailure",
+    });
+    return { message: assistantMessage, parts: [] };
   }
 
   // Read before this step's message is stored, so the turn it describes is

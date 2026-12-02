@@ -269,7 +269,7 @@ export function contextRolloverWouldReclaim(
 ): boolean {
   let assistantTurns = 0;
   for (const message of messagesInWindow) {
-    if (message.role === "assistant") {
+    if (message.role === "assistant" && sendsSomething(message)) {
       assistantTurns += 1;
       if (assistantTurns >= MIN_ASSISTANT_TURNS_TO_RECLAIM) {
         return true;
@@ -277,6 +277,21 @@ export function contextRolloverWouldReclaim(
     }
   }
   return false;
+}
+
+/**
+ * Whether a request sends any of the message: a person's always does, and a
+ * model turn does when it said or called something. A reply that failed
+ * before it did (refused for size, an API error) sends nothing, so cutting
+ * it reclaims nothing.
+ */
+export function sendsSomething(message: SessionMessage.WithParts): boolean {
+  return (
+    message.role !== "assistant" ||
+    message.parts.some(
+      (part) => part.type !== "step-start" && !part.type.startsWith("data-"),
+    )
+  );
 }
 
 /**

@@ -228,10 +228,6 @@ const KNOWN_BROKEN = new Set<Invariant>([
   // a request with no new count after it (a retry after a failed reply)
   // clears again or summarizes: see the case below.
   "acts-once-per-count",
-  // A rollover counts failed replies as turns it reclaims, and tells a
-  // boundary that drops something by the messages it drops rather than by
-  // what the request sends: see the case below.
-  "rollover-drops-only-failed-replies",
 ]);
 
 /** The marker a user message `n` opens with, found wherever its text is sent. */
@@ -1372,7 +1368,7 @@ describe("context rollover invariants", () => {
     // and the guard against a boundary that drops nothing counts messages
     // (prepare-model-messages.ts:259). The same request goes out marked as
     // reset (seed 87, shrunk).
-    it.fails("rolls over only when that drops something the request sent", async () => {
+    it("rolls over only when that drops something the request sent", async () => {
       expect(
         await brokenBy(
           [

@@ -19,6 +19,7 @@ import {
   carriedStepId,
   contextRolloverWouldReclaim,
   rolloverWindowDecision,
+  sendsSomething,
 } from "./apply-context-rollover";
 import {
   computeContextBudget,
@@ -257,7 +258,12 @@ async function recordRollover({
           messages: history,
           rolledOverAfterMessageId: newest.id,
         });
-  if (!newest || !narrowed || narrowed.length >= history.length) {
+  if (
+    !newest ||
+    !narrowed ||
+    narrowed.filter(sendsSomething).length >=
+      history.filter(sendsSomething).length
+  ) {
     return undefined;
   }
 

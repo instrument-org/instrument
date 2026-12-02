@@ -1,3 +1,4 @@
+import { CountedMark } from "@/client/components/counted-mark";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { useSameIconSites } from "@/client/lib/same-icon-sites";
 import { getToolStreamingLabel, TOOL_ICONS } from "@/client/lib/tool-display";
@@ -206,16 +207,13 @@ export function Badges({
             initial={arrive}
             key={url}
           >
-            <Favicon
-              className="size-3.5"
-              tooltip={hosts.join(", ")}
-              url={url}
-            />
-            {hosts.length > 1 && (
-              <span className="ml-0.5 text-[11px] text-muted-foreground tabular-nums">
-                {hosts.length}
-              </span>
-            )}
+            <CountedMark count={hosts.length}>
+              <Favicon
+                className="size-3.5"
+                tooltip={hosts.join(", ")}
+                url={url}
+              />
+            </CountedMark>
           </motion.span>
         ))}
       </AnimatePresence>

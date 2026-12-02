@@ -1,3 +1,4 @@
+import { CountedMark } from "@/client/components/counted-mark";
 import { type WindowTab } from "@/client/atoms/window";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
 import { ShimmerSweep } from "@/client/components/shimmer-sweep";
@@ -189,14 +190,9 @@ export function GroupRowLines({
       )}
     >
       {others.map((run) => (
-        <span className="flex items-center gap-0.5" key={run.tab.id}>
+        <CountedMark count={run.count} key={run.tab.id}>
           {markOf(run.tab)}
-          {run.count > 1 && (
-            <span className="text-[11px] text-muted-foreground tabular-nums">
-              {run.count}
-            </span>
-          )}
-        </span>
+        </CountedMark>
       ))}
     </span>
   );

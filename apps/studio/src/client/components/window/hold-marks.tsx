@@ -1,3 +1,4 @@
+import { CountedMark } from "@/client/components/counted-mark";
 import { FileTypeIcon } from "@/client/components/extend/file-system";
 import { Favicon } from "@/client/components/favicon";
 import { SystemFolderIcon } from "@/client/components/icons/folder-glyph";
@@ -180,8 +181,10 @@ export function HoldMarks({
         // The fade is a fixed width past a padding of the same width, so a
         // line that fits ends before the fade and only what runs past the
         // edge is faded.
+        // The vertical padding keeps a count's tag, past the mark's bottom
+        // edge, inside the clip.
         !wrap &&
-          "min-w-0 flex-nowrap overflow-hidden mask-r-from-[calc(100%-1.5rem)] pr-6",
+          "-my-1 min-w-0 flex-nowrap overflow-hidden mask-r-from-[calc(100%-1.5rem)] py-1 pr-6",
         className,
       )}
       data-slot="holds"
@@ -219,14 +222,11 @@ export function HoldMarks({
                 tabIndex={-1}
                 type="button"
               >
-                <span className="grid size-4 place-items-center">
-                  {item.icon}
-                </span>
-                {names.length > 1 && (
-                  <span className="text-[11px] text-muted-foreground tabular-nums">
-                    {names.length}
+                <CountedMark count={names.length}>
+                  <span className="grid size-4 place-items-center">
+                    {item.icon}
                   </span>
-                )}
+                </CountedMark>
               </button>
             </TooltipTrigger>
             <TooltipContent>{names.join(", ")}</TooltipContent>

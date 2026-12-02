@@ -6,6 +6,7 @@ import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import {
   markIconlessThisSession,
   pageIconUrl,
+  type SiteIconTheme,
   useFaviconUrl,
   useIsIconlessThisSession,
 } from "@/client/lib/favicon-url";
@@ -31,6 +32,7 @@ export function Favicon({
   hasTooltip = true,
   onLoad,
   style,
+  theme,
   tooltip,
   url,
 }: {
@@ -45,6 +47,8 @@ export function Favicon({
   onLoad?: (event: SyntheticEvent<HTMLImageElement>) => void;
   /** Drawn on the icon itself, never on the stand-in for a site with none. */
   style?: CSSProperties | undefined;
+  /** The theme to draw the icon for whatever the screen's, where what it sits on keeps one color in both. */
+  theme?: SiteIconTheme;
   /** What the icon says on hover, where it stands for more than its own site; its host otherwise. */
   tooltip?: string;
   url: string;
@@ -54,7 +58,7 @@ export function Favicon({
   // one already found to have none this session draws it at once. Given an
   // icon later, it asks again.
   const isIconless = useIsIconlessThisSession(url);
-  const faviconUrl = useFaviconUrl(url);
+  const faviconUrl = useFaviconUrl(url, theme);
   // Taken apart here: what goes to the element's ref is a ref to the lint,
   // and the class beside it is read in render.
   const {
@@ -73,7 +77,11 @@ export function Favicon({
         // own square mark, and what tells a site from an app's circle.
         // The hairline is a ring outside the box, so the icon has all of it.
         "size-4 shrink-0 rounded-sm ring-1 ring-border/50 dark:ring-0",
-        FAVICON_SCHEME_CLASS_NAME,
+        theme === undefined
+          ? FAVICON_SCHEME_CLASS_NAME
+          : theme === "light"
+            ? "scheme-light"
+            : "scheme-dark",
         arrivalClassName,
         className,
       )}

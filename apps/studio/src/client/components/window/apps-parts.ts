@@ -52,7 +52,7 @@ export function appsPartLabel(part: AppsPart): string {
   return APP_CATEGORIES.find(({ id }) => id === part)?.label ?? part;
 }
 
-/** The categories work and home share, which lead the cards under no name. */
+/** The categories work and home share, which lead the page. */
 const SHARED: AppCategory[] = ["mail", "calendar", "notes"];
 /** The categories that are mostly a person's own. */
 const PERSONAL: AppCategory[] = [
@@ -71,22 +71,22 @@ const PERSONAL: AppCategory[] = [
 ];
 
 /**
- * The directory's categories as the Apps page groups its cards: what work
- * and home share under no name, then Personal, then Work, which takes every
- * category the first two do not name.
+ * The directory's categories as the Apps page groups its shelves: what work
+ * and home share, then Personal, then Business, which takes every category
+ * the first two do not name.
  */
 export function appCategoryGroups(
   categories: readonly AppCategory[] = APP_CATEGORY_IDS,
-): { categories: AppCategory[]; label?: string }[] {
+): { categories: AppCategory[]; label: string }[] {
   const has = (id: AppCategory) => categories.includes(id);
   return [
-    { categories: SHARED.filter(has) },
+    { categories: SHARED.filter(has), label: "Work & productivity" },
     { categories: PERSONAL.filter(has), label: "Personal" },
     {
       categories: categories.filter(
         (id) => !SHARED.includes(id) && !PERSONAL.includes(id),
       ),
-      label: "Work",
+      label: "Business",
     },
   ].filter((group) => group.categories.length > 0);
 }

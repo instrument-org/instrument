@@ -16,8 +16,12 @@ import { useSyncExternalStore } from "react";
  * A source that is not a parseable URL is passed through as it was written, so
  * the caller's own handling of a malformed href is what decides.
  */
-export function getFaviconUrl(url: string, retry = 0): string {
-  const src = `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${themeNow()}`;
+export function getFaviconUrl(
+  url: string,
+  retry = 0,
+  theme: SiteIconTheme = themeNow(),
+): string {
+  const src = `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}`;
   // The main process reads the host and theme alone, so the count only changes
   // the address the page sees, not what it is answered with.
   return retry > 0 ? `${src}&retry=${retry}` : src;
@@ -32,17 +36,27 @@ export function pageIconUrl(iconUrl: string, pageUrl: string): string {
   return `${APP_PROTOCOL}://page-icon/?${new URLSearchParams({ icon: iconUrl, page: pageUrl })}`;
 }
 
+/** The theme a site's icon is drawn for: the one on screen, or one fixed by what it sits on. */
+export type SiteIconTheme = "dark" | "light";
+
 /**
  * The address to draw a site's icon from, redrawing its reader when the theme
- * changes or the site is given another icon.
+ * changes or the site is given another icon. `theme` fixes the theme for an
+ * icon whose ground keeps one color in both, as a white plate does.
  */
-export function useFaviconUrl(url: string): string {
-  return useSyncExternalStore(subscribeToAddress, () => faviconUrlNow(url));
+export function useFaviconUrl(url: string, theme?: SiteIconTheme): string {
+  return useSyncExternalStore(subscribeToAddress, () =>
+    faviconUrlNow(url, theme),
+  );
 }
 
 /** The address a site's icon is drawn from right now, as `useFaviconUrl` reads it. */
-export function faviconUrlNow(url: string): string {
-  return getFaviconUrl(url, retries.get(withoutWww(hostOf(url))) ?? 0);
+export function faviconUrlNow(url: string, theme?: SiteIconTheme): string {
+  return getFaviconUrl(
+    url,
+    retries.get(withoutWww(hostOf(url))) ?? 0,
+    theme ?? themeNow(),
+  );
 }
 
 /** Calls the listener whenever an address `faviconUrlNow` gives may have changed: the theme, or a site given another icon. */
@@ -123,7 +137,7 @@ function subscribe(listener: () => void) {
 }
 
 /** The theme on screen, as the class the app sets on the page's root. */
-function themeNow() {
+function themeNow(): SiteIconTheme {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
 }
 

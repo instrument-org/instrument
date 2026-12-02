@@ -411,9 +411,10 @@ function ConnectRow({
     <>
       {/* A little taller than the name and the line beside it. */}
       <AppIcon
-        className="size-10 p-1.25"
+        className="size-10"
         icon={drawn?.icon}
         name={row.name}
+        plate
         site={drawn?.site ?? row.site}
         size="md"
       />

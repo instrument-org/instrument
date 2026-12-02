@@ -38,12 +38,12 @@ describe("appsPartLabel", () => {
 });
 
 describe("appCategoryGroups", () => {
-  it("puts every category under one group, the shared ones first under no name", () => {
+  it("puts every category under one group, the shared ones first", () => {
     const groups = appCategoryGroups();
     expect(groups.map((group) => group.label)).toEqual([
-      undefined,
+      "Work & productivity",
       "Personal",
-      "Work",
+      "Business",
     ]);
     expect(groups.flatMap((group) => group.categories).toSorted()).toEqual(
       APP_CATEGORY_IDS.toSorted(),
@@ -55,7 +55,7 @@ describe("appCategoryGroups", () => {
   it("leaves out a group none of the categories given is in", () => {
     expect(appCategoryGroups(["shopping", "developer"])).toEqual([
       { categories: ["shopping"], label: "Personal" },
-      { categories: ["developer"], label: "Work" },
+      { categories: ["developer"], label: "Business" },
     ]);
   });
 });

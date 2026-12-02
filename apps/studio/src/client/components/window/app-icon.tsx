@@ -15,11 +15,17 @@ import { cn } from "@/client/lib/utils";
  * site with no icon anywhere has the initial every surface draws for it; with
  * no site to ask, the app's own initial on a quiet tile fills the box, so a
  * missing mark reads as missing everywhere.
+ *
+ * On a plate (`plate`), as wherever an app's icon is 40px or larger, the
+ * icon sits on a white rounded square with a hairline edge, in both themes,
+ * so a glyph and a full-bleed square read as one set: an icon that is a
+ * plate of its own fills it, and any other is drawn for a light ground on it.
  */
 export function AppIcon({
   className,
   icon,
   name,
+  plate = false,
   site,
   size = "md",
 }: {
@@ -28,6 +34,8 @@ export function AppIcon({
   icon?: string | undefined;
   /** What the app is called, which its initial comes from when it has no site. */
   name?: string | undefined;
+  /** Draws the icon on a white plate. */
+  plate?: boolean;
   site?: string | undefined;
   size?: "lg" | "md" | "sm" | "xl";
 }) {
@@ -43,14 +51,26 @@ export function AppIcon({
     sm: "size-4 rounded-[3px]",
     xl: "size-16 rounded-2xl p-2.5",
   }[size];
-  const corners = size === "sm" ? "rounded-sm" : "rounded-[22%]";
-  const faviconUrl = useFaviconUrl(site ?? "");
-  const fit = useIconFit(icon ?? (site ? faviconUrl : undefined));
+  // On a plate the plate's corners are the icon's.
+  const corners = plate
+    ? undefined
+    : size === "sm"
+      ? "rounded-sm"
+      : "rounded-[22%]";
+  // A plate is white in both themes, so a site's icon is the light one.
+  const theme = plate ? "light" : undefined;
+  const faviconUrl = useFaviconUrl(site ?? "", theme);
+  const fit = useIconFit(icon ?? (site ? faviconUrl : undefined), {
+    onPlate: plate,
+  });
   const initial = name ? (
     <span
       aria-label={name}
       className={cn(
-        "grid size-full place-items-center rounded-[inherit] bg-foreground/10 font-semibold text-foreground/60",
+        "grid size-full place-items-center rounded-[inherit] font-semibold",
+        plate
+          ? "bg-gray-100 text-gray-500"
+          : "bg-foreground/10 text-foreground/60",
         size === "xl"
           ? "text-2xl"
           : size === "lg"
@@ -75,13 +95,21 @@ export function AppIcon({
         // The initial is the plate's own art and fills it edge to edge.
         !icon && !site && "p-0",
         box,
+        plate && "rounded-[28%] bg-white p-0",
         className,
       )}
+      style={plate ? PLATE_EDGE : undefined}
     >
       {icon ? (
         <img
           alt={name ?? ""}
-          className={cn("size-full object-contain", corners, fit.className)}
+          className={cn(
+            "size-full object-contain",
+            corners,
+            // An SVG mark carrying a half for each theme draws the light one.
+            plate && "scheme-light",
+            fit.className,
+          )}
           crossOrigin={fit.crossOrigin}
           draggable={false}
           // The directory draws one per service, each a request the main
@@ -96,7 +124,7 @@ export function AppIcon({
         <Favicon
           // A mark that brought a square background of its own is softened
           // at the corners.
-          className={cn("size-full border-0", corners)}
+          className={cn("size-full border-0", corners, plate && "ring-0")}
           crossOrigin={fit.crossOrigin}
           fallback={
             <FaviconFallback
@@ -108,6 +136,7 @@ export function AppIcon({
           hasTooltip={false}
           onLoad={fit.onLoad}
           style={fit.style}
+          theme={theme}
           url={site}
         />
       ) : (
@@ -116,6 +145,11 @@ export function AppIcon({
     </span>
   );
 }
+
+/** A plate's edge: a hairline and a soft shadow under it, as the plate sits on the page. */
+const PLATE_EDGE = {
+  boxShadow: "0 0 0 0.5px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.07)",
+};
 
 function initialOf(label: string): string {
   const first = label.trim().codePointAt(0);

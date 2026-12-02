@@ -28,6 +28,11 @@ const ROUND_PLATE_SIDE = 0.96;
  */
 const GLYPH_SIDE = 0.84;
 
+/** Whether the ink is a square plate of its own: a full-bleed square, a Mac app's squircle. */
+function isPlateInk(ink: IconInk): boolean {
+  return Math.abs(ink.width - ink.height) < 0.06 && ink.solidity > 0.88;
+}
+
 /**
  * How an icon is drawn so every kind reads the same size in one box: a Mac
  * app's icon loses the margin it carries around its squircle, a mark padded
@@ -43,12 +48,11 @@ export function iconFit(
     return undefined;
   }
   const isSquare = Math.abs(ink.width - ink.height) < 0.06;
-  const scale =
-    isSquare && ink.solidity > 0.88
-      ? PLATE_SIDE / longest
-      : isSquare && ink.solidity > 0.74
-        ? ROUND_PLATE_SIDE / longest
-        : Math.min(GLYPH_SIDE / Math.sqrt(ink.width * ink.height), 1 / longest);
+  const scale = isPlateInk(ink)
+    ? PLATE_SIDE / longest
+    : isSquare && ink.solidity > 0.74
+      ? ROUND_PLATE_SIDE / longest
+      : Math.min(GLYPH_SIDE / Math.sqrt(ink.width * ink.height), 1 / longest);
   return {
     scale,
     x: (0.5 - (ink.x + ink.width / 2)) * scale,
@@ -122,11 +126,11 @@ function measureIconInk(image: HTMLImageElement): IconInk | undefined {
 }
 
 /**
- * Each icon's fit by its address, measured the first time it loads anywhere
+ * Each icon's ink by its address, measured the first time it loads anywhere
  * and kept for the session, so the second place to draw it draws it fitted
  * from the start. Null for one whose pixels could not be read, drawn as it is.
  */
-const fits = new Map<string, null | ReturnType<typeof iconFit>>();
+const inks = new Map<string, IconInk | null>();
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -136,30 +140,66 @@ function subscribe(listener: () => void) {
   };
 }
 
+/** The side a glyph's ink takes on a white plate, as a share of the plate. */
+const ON_PLATE_SIDE = 0.6;
+/** The most of the plate a long, thin glyph's ink spans. */
+const ON_PLATE_LONGEST = 0.72;
+
 /**
- * Fits the `<img>` it is spread on to its ink (`iconFit`). The image is
- * fetched with CORS so its pixels can be read, and stays hidden from its load
- * until it is measured, so it never shows unfitted first. `src` undefined
- * fits nothing.
+ * How an icon is drawn on a white plate: one that is a plate of its own (a
+ * full-bleed square, a Mac app's squircle) fills it edge to edge, and any
+ * other sits on it with the area of a square `ON_PLATE_SIDE` of the plate.
  */
-export function useIconFit(src: string | undefined): {
+function plateFit(
+  ink: IconInk,
+): undefined | { scale: number; x: number; y: number } {
+  const longest = Math.max(ink.width, ink.height);
+  if (longest <= 0) {
+    return undefined;
+  }
+  const scale = isPlateInk(ink)
+    ? 1 / longest
+    : Math.min(
+        ON_PLATE_SIDE / Math.sqrt(ink.width * ink.height),
+        ON_PLATE_LONGEST / longest,
+      );
+  return {
+    scale,
+    x: (0.5 - (ink.x + ink.width / 2)) * scale,
+    y: (0.5 - (ink.y + ink.height / 2)) * scale,
+  };
+}
+
+/**
+ * Fits the `<img>` it is spread on to its ink: `iconFit`, or `plateFit` for
+ * one drawn on a white plate (`onPlate`). The image is fetched with CORS so
+ * its pixels can be read, and stays hidden from its load until it is
+ * measured, so it never shows unfitted first. `src` undefined fits nothing.
+ * `isPlate` says whether the icon is a plate of its own, once that is known.
+ */
+export function useIconFit(
+  src: string | undefined,
+  { onPlate = false }: { onPlate?: boolean } = {},
+): {
   className: string | undefined;
   crossOrigin: "anonymous";
+  isPlate: boolean | undefined;
   onLoad: (event: SyntheticEvent<HTMLImageElement>) => void;
   style: CSSProperties | undefined;
 } {
-  const fit = useSyncExternalStore(subscribe, () =>
-    src === undefined ? null : fits.get(src),
+  const ink = useSyncExternalStore(subscribe, () =>
+    src === undefined ? null : inks.get(src),
   );
+  const fit = ink ? (onPlate ? plateFit(ink) : iconFit(ink)) : undefined;
   return {
-    className: fit === undefined ? "opacity-0" : undefined,
+    className: ink === undefined ? "opacity-0" : undefined,
     crossOrigin: "anonymous",
+    isPlate: ink === undefined ? undefined : ink !== null && isPlateInk(ink),
     onLoad: (event) => {
-      if (src === undefined || fits.has(src)) {
+      if (src === undefined || inks.has(src)) {
         return;
       }
-      const ink = measureIconInk(event.currentTarget);
-      fits.set(src, ink ? (iconFit(ink) ?? null) : null);
+      inks.set(src, measureIconInk(event.currentTarget) ?? null);
       for (const listener of listeners) {
         listener();
       }

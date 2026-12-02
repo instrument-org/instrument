@@ -315,9 +315,9 @@ export function AppFront({
     >
       <div className="mx-auto w-full max-w-2xl">
         {/* No way back up to Apps here: the row above says where this is. */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
-          <span className="-ml-2 shrink-0" {...iconDrag}>
-            <AppIcon icon={icon} name={name} site={site} size="xl" />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
+          <span className="shrink-0" {...iconDrag}>
+            <AppIcon icon={icon} name={name} plate site={site} size="xl" />
           </span>
           <div className="min-w-40 flex-1">
             <h1 className="truncate font-serif text-3xl leading-tight font-normal tracking-tight">

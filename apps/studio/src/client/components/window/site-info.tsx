@@ -18,7 +18,7 @@ import {
 } from "@/client/lib/page-connection";
 import { fingerprintHex } from "@/client/lib/certificate-fingerprint";
 import { toast } from "@/client/lib/toast";
-import { osConventions } from "@/client/lib/utils";
+import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { withoutWww } from "@instrument-org/shared";
 import { SITE_SIGN_IN_WORDS } from "@instrument-org/workspace/client";
@@ -38,7 +38,7 @@ import { AppIcon } from "./app-icon";
 import { appsOfPage } from "./app-visits";
 import { useAppsBySlug } from "./apps-by-slug";
 import { waitingLine } from "./apps-home";
-import { SiteAppChip } from "./app-chip";
+import { FIELD_CHIP, FIELD_CHIP_PRESSED, SiteAppChip } from "./app-chip";
 import { useConnectOnSite } from "./connect-banner";
 import { SiteSettings, usePageCaptures } from "./page-capture-mark";
 import { useSiteSignIn } from "./site-sign-in";
@@ -139,7 +139,11 @@ export function SiteInfo({
       />
     ) : connection === "insecure" || connection === "certificate" ? (
       <button
-        className="-ml-1.5 flex h-6 shrink-0 cursor-default items-center gap-1 rounded-full bg-foreground/6 pr-2 pl-1.5 text-[13px] font-medium text-foreground/70 hover:bg-foreground/10 data-[state=open]:bg-foreground/10"
+        className={cn(
+          FIELD_CHIP,
+          FIELD_CHIP_PRESSED,
+          "gap-1 text-foreground/70",
+        )}
         type="button"
       >
         <WarningIcon className="size-3.5" />

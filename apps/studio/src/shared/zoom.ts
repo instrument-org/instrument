@@ -38,6 +38,19 @@ export function steppedZoom({
   return bounded / 100;
 }
 
+/**
+ * The highest rung of the zoom ladder at or below `factor`, or the lowest rung
+ * where `factor` is under every one, so a zoom worked out from a width reads
+ * as a familiar stop.
+ */
+export function ladderZoomAtMost(factor: number): number {
+  const percent = factor * 100;
+  const rung =
+    ZOOM_LADDER_PERCENTS.findLast((p) => p <= percent + 1e-6) ??
+    ZOOM_LADDER_PERCENTS[0];
+  return rung / 100;
+}
+
 /** The furthest the app's own zoom goes, each way. */
 export const ZOOM_MAX = 2;
 export const ZOOM_MIN = 0.5;

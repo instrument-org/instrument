@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { steppedZoom } from "./zoom";
+import { ladderZoomAtMost, steppedZoom } from "./zoom";
 
 // Browser guest range (matches desktop Chrome).
 const BROWSER = { max: 5, min: 0.25 };
@@ -32,4 +32,18 @@ describe("steppedZoom", () => {
       expect(steppedZoom({ direction, factor, ...range })).toBe(expected);
     },
   );
+});
+
+describe("ladderZoomAtMost", () => {
+  it.each([
+    { expected: 1, factor: 1 },
+    { expected: 0.9, factor: 0.99 },
+    { expected: 0.9, factor: 0.9 },
+    { expected: 0.8, factor: 0.89 },
+    { expected: 0.67, factor: 0.7 },
+    { expected: 0.5, factor: 0.52 },
+    { expected: 0.25, factor: 0.1 },
+  ])("$factor -> $expected", ({ expected, factor }) => {
+    expect(ladderZoomAtMost(factor)).toBe(expected);
+  });
 });

@@ -35,6 +35,7 @@ import {
   type BrowserGuestTarget,
   browserPartition,
 } from "@/shared/browser";
+import { ladderZoomAtMost } from "@/shared/zoom";
 import {
   PAGE_EDGE_CHANNEL,
   PAGE_THUMB_CHANNEL,
@@ -866,17 +867,23 @@ function fitAgentLayout(
     desiredSurfaces.delete(targetId);
     pooled.desiredSurface = null;
   }
-  const fit = layout.desktop
+  // The desktop width zooms out to the browser's own zoom stops, so the chip
+  // reads 90% rather than 99% and the page lays out at least that wide. A
+  // requested viewport fits in whole percents, so a side being dragged wider
+  // zooms the page a step at a time rather than on every pixel.
+  const zoom = layout.desktop
     ? slotLayoutWidth === undefined
       ? 1
-      : Math.min(1, Math.max(AGENT_PAGE_MIN_ZOOM, bounds.width / layout.width))
-    : Math.min(
-        BROWSER_ZOOM_MAX,
-        Math.max(BROWSER_ZOOM_MIN, bounds.width / layout.width),
-      );
-  // In whole percents, so a side being dragged wider zooms the page a step
-  // at a time rather than on every pixel.
-  const zoom = Math.round(fit * 100) / 100;
+      : Math.max(
+          AGENT_PAGE_MIN_ZOOM,
+          ladderZoomAtMost(Math.min(1, bounds.width / layout.width)),
+        )
+    : Math.round(
+        Math.min(
+          BROWSER_ZOOM_MAX,
+          Math.max(BROWSER_ZOOM_MIN, bounds.width / layout.width),
+        ) * 100,
+      ) / 100;
   if (zoom !== (agentZooms.get(targetId) ?? 1)) {
     setAgentZoom(pooled, zoom);
   }

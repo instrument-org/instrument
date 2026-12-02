@@ -1489,7 +1489,7 @@ export function ChatConversation({
                           </FoldsOpenedByFind>
                         </StoppedContext>
                       </NextStepsContext>
-                      {!isAgentRunning && !isAgentAlive && !isLookingBack && (
+                      {!isChatAlive && !isAgentAlive && !isLookingBack && (
                         <LeftOpenLine chatId={chatId} />
                       )}
                     </>

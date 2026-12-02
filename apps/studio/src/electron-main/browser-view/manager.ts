@@ -40,7 +40,10 @@ import { noop, throttle } from "radashi";
 import { applyProductBrandedMetadata } from "../lib/user-agent";
 import { pageEditorPreloadPath } from "../page-editor/sessions";
 import { isDrivenInstance } from "../windows/on-screen";
-import { runGuestTabSwitchChord } from "../menus/app-window";
+import {
+  runGuestCommandMenuChord,
+  runGuestTabSwitchChord,
+} from "../menus/app-window";
 import { commandWindow } from "../windows/window-command";
 import { carryAgentPointer } from "./agent-pointer";
 import { type DeviceEmulation, setDeviceEmulation } from "./device-emulation";
@@ -1014,6 +1017,10 @@ function createBrowserViewManager(): BrowserViewManager {
       const pageKey = pageKeyOfInput(input);
       if (pageKey) {
         commandWindow(window, { key: pageKey, type: "pageKey" });
+      }
+      if (runGuestCommandMenuChord(window, guest, input)) {
+        event.preventDefault();
+        return;
       }
       const tabChord = runGuestTabSwitchChord(window, input);
       if (tabChord !== undefined) {

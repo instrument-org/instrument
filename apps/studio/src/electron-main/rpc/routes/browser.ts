@@ -12,6 +12,7 @@ import {
   retryDownload,
 } from "@/electron-main/browser-view/download-list";
 import { retryDownloadFrom } from "@/electron-main/browser-view/downloads";
+import { passCommandMenuChordToPage } from "@/electron-main/menus/app-window";
 import { configureGuestSession } from "@/electron-main/browser-view/guest-session";
 import {
   certificateExceptions,
@@ -592,6 +593,12 @@ const page = {
     .handler(({ context, input }) => ({
       shown: sharePage({ callerId: context.webContentsId, url: input.url }),
     })),
+  /** Presses the Command Menu's chord in a page for the page's own use, by its guest's contents id. */
+  passCommandMenuChord: base
+    .input(z.object({ pageId: z.number() }))
+    .handler(({ input }) => {
+      passCommandMenuChordToPage(input.pageId);
+    }),
   /** Opens a web page's source in a tab after it, by its guest's contents id. */
   viewSource: base
     .input(z.object({ webContentsId: z.number() }))

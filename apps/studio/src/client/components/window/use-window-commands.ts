@@ -1,6 +1,9 @@
 import { type ChatId } from "@instrument-org/workspace/client";
 import {
+  type CommandMenuPage,
   commandMenuOpenAtom,
+  commandMenuPageAtom,
+  openCommandMenuOverPage,
   toggleCommandMenu,
 } from "@/client/atoms/command-menu";
 import { openSettings } from "@/client/atoms/settings-modal";
@@ -497,6 +500,17 @@ export function useWindowCommands(
             holdPageKey(command.key);
             continue;
           }
+          if (
+            typeof command === "object" &&
+            command.type === "commandMenuOverPage"
+          ) {
+            interruptHeldHints();
+            commandMenuChordInPage({
+              host: command.host,
+              pageId: command.pageId,
+            });
+            continue;
+          }
           // A chord the main process answered is a key the window never
           // saw, which puts a held modifier's numbers away all the same.
           interruptHeldHints();
@@ -644,8 +658,25 @@ export function useWindowCommands(
  */
 function openOrCloseCommandMenu() {
   const store = getDefaultStore();
-  if (store.get(commandMenuOpenAtom) || !isWindowHeld(store)) {
+  const page = store.get(commandMenuPageAtom);
+  if (store.get(commandMenuOpenAtom) && page) {
+    // Called up from a page: the chord again is the page's.
+    store.set(commandMenuOpenAtom, false);
+    void safe(
+      rpcClient.browser.page.passCommandMenuChord.call({ pageId: page.pageId }),
+    );
+  } else if (store.get(commandMenuOpenAtom) || !isWindowHeld(store)) {
     toggleCommandMenu();
+  }
+}
+
+/** The command menu's chord pressed in a page: as pressed in the window, naming the page. */
+function commandMenuChordInPage(page: CommandMenuPage) {
+  const store = getDefaultStore();
+  if (store.get(commandMenuOpenAtom)) {
+    openOrCloseCommandMenu();
+  } else if (!isWindowHeld(store)) {
+    openCommandMenuOverPage(page);
   }
 }
 

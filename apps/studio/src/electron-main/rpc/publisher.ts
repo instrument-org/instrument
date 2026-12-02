@@ -297,7 +297,9 @@ export type WindowCommand =
   | { index: number; type: "selectGroup" }
   /** An extension's shortcut for its button: press it, as a click does. */
   | { extensionId: string; type: "openExtensionPopup" }
-  | { key: PageKey; type: "pageKey" };
+  | { key: PageKey; type: "pageKey" }
+  /** The Command Menu's chord pressed in a page (`pageId`, its guest's contents id), which the menu offers to pass on. */
+  | { host: string; pageId: number; type: "commandMenuOverPage" };
 
 // Per subscription, starting empty when it subscribes: what a subscriber that
 // is still busy with one event holds of the ones after it. Several of these

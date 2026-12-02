@@ -21,6 +21,7 @@ import {
   type Input,
   type MenuItemConstructorOptions,
   type WebContents,
+  webContents as allWebContents,
 } from "electron";
 
 import { createOtherWindowViewMenu } from "./other-window";
@@ -119,6 +120,11 @@ const FILE_CHORDS: WindowChord[] = [
   // A new tab group, at the top of the sidebar's list.
   chord("newChat"),
   chord("commandMenu", (window) => {
+    // A chord just passed on to a page that the page left alone comes back
+    // here through the menu, and would open the menu it closed.
+    if (Date.now() - passedToPageAt < PASS_TO_PAGE_MS) {
+      return;
+    }
     // As with the field below: a page guest holding the keyboard keeps the
     // menu's input from taking it, so the window takes it back first.
     window.webContents.focus();
@@ -413,6 +419,67 @@ export function runGuestTabSwitchChord(
   }
   pressed.run(window);
   return pressed.label;
+}
+
+const COMMAND_MENU_ACCELERATOR = resolveAccelerator(
+  WINDOW_SHORTCUTS.commandMenu.accelerator,
+  { isMac: IS_MAC },
+);
+/** How long a Command Menu chord passed on to a page is the page's alone. */
+const PASS_TO_PAGE_MS = 500;
+/** Pages whose next Command Menu chord is their own, by guest contents id. */
+const passingToPage = new Set<number>();
+let passedToPageAt = 0;
+
+/**
+ * Opens the Command Menu for its chord pressed in a page, ahead of the page,
+ * since many sites keep a menu of their own on the same keys. The menu
+ * names the page and passes the chord on to it when pressed again
+ * (`passCommandMenuChordToPage`). True when the chord was the menu's.
+ */
+export function runGuestCommandMenuChord(
+  window: BrowserWindow,
+  guest: WebContents,
+  input: Input,
+): boolean {
+  if (
+    input.type !== "keyDown" ||
+    isSetupUp() ||
+    !matchesAccelerator(input, COMMAND_MENU_ACCELERATOR, { isMac: IS_MAC })
+  ) {
+    return false;
+  }
+  if (passingToPage.delete(guest.id)) {
+    return false;
+  }
+  if (!input.isAutoRepeat) {
+    window.webContents.focus();
+    commandWindow(window, {
+      host: URL.parse(guest.getURL())?.hostname.replace(/^www\./, "") ?? "",
+      pageId: guest.id,
+      type: "commandMenuOverPage",
+    });
+  }
+  return true;
+}
+
+/** Presses the Command Menu chord in a page, for the page's own use of it. */
+export function passCommandMenuChordToPage(pageId: number) {
+  const guest = allWebContents.fromId(pageId);
+  if (!guest || guest.isDestroyed()) {
+    return;
+  }
+  passingToPage.add(pageId);
+  passedToPageAt = Date.now();
+  // Taken back by the page's next key event; this lets it go should that
+  // event never come.
+  setTimeout(() => {
+    passingToPage.delete(pageId);
+  }, PASS_TO_PAGE_MS);
+  guest.focus();
+  const modifiers: ("control" | "meta")[] = [IS_MAC ? "meta" : "control"];
+  guest.sendInputEvent({ keyCode: "K", modifiers, type: "keyDown" });
+  guest.sendInputEvent({ keyCode: "K", modifiers, type: "keyUp" });
 }
 
 /** What the menu does with the windows themselves, which the windows' own module answers. */

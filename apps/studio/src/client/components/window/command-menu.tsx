@@ -5,7 +5,11 @@ import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { RelativeTime } from "@/client/components/relative-time";
 import { chatNotesAtom } from "@/client/atoms/chat-notes";
-import { commandMenuOpenAtom } from "@/client/atoms/command-menu";
+import {
+  commandMenuOpenAtom,
+  commandMenuPageAtom,
+} from "@/client/atoms/command-menu";
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { SCREENS } from "@/shared/instrument-screens";
@@ -1714,6 +1718,7 @@ export function CommandMenu({
   showTab: (tab: WindowTab) => void;
 }) {
   const [open, setOpen] = useAtom(commandMenuOpenAtom);
+  const page = useAtomValue(commandMenuPageAtom);
   const [search, setSearch] = useState("");
   const listId = useId();
 
@@ -1793,6 +1798,15 @@ export function CommandMenu({
             selection={selection}
             words={words}
           />
+          {page ? (
+            <p className="flex items-center gap-1.5 border-t px-3 py-2 text-xs text-muted-foreground">
+              Press
+              <ShortcutKeys
+                accelerator={WINDOW_SHORTCUTS.commandMenu.accelerator}
+              />
+              again for {page.host || "the page"}’s shortcut
+            </p>
+          ) : null}
         </div>
       </DialogContent>
     </Dialog>

@@ -258,6 +258,27 @@ export function toolResultsClearedThrough(
 }
 
 /**
+ * Whether a model reported a count since the newest clearing was recorded.
+ * A clearing is recorded on the newest message, whose count is the one it
+ * answered; until a later request is measured, that count says nothing of
+ * the request the clearing made, so a retry with no new count (after a
+ * failed reply) would clear again or summarize on the count already acted on.
+ */
+function measuredSinceClearing(
+  messages: readonly SessionMessage.WithParts[],
+): boolean {
+  const cleared = messages.findLastIndex((message) =>
+    message.parts.some((part) => part.type === "data-toolResultsCleared"),
+  );
+  const measured = messages.findLastIndex(
+    (message) =>
+      message.role === "assistant" &&
+      message.metadata.usage?.inputTokens !== undefined,
+  );
+  return measured > cleared;
+}
+
+/**
  * Tokens the request about to be sent is expected to hold: what the model
  * reported for the newest request it measured, plus what that request's
  * reply and the results of its calls add. Undefined when the newest count
@@ -502,7 +523,15 @@ export async function clearOldToolResults({
   sessionId: StoreId.Session;
   /** The model's usable context window, when it has one. */
   usableTokens: number | undefined;
-}): Promise<{ messages: ModelMessage[]; summaryDue: boolean } | undefined> {
+}): Promise<
+  | {
+      messages: ModelMessage[];
+      /** Whether this call recorded a clearing. */
+      recorded: boolean;
+      summaryDue: boolean;
+    }
+  | undefined
+> {
   const rendered = renderedToolResults(modelMessages);
   const tokensOf = (toolCallId: string) => {
     const result = rendered.get(toolCallId);
@@ -513,7 +542,7 @@ export async function clearOldToolResults({
 
   const stepTokens = clearingStepOf(model, usableTokens);
   const projectedTokens =
-    stepTokens === undefined
+    stepTokens === undefined || !measuredSinceClearing(messages)
       ? undefined
       : projectedPromptTokens({
           messages,
@@ -564,6 +593,7 @@ export async function clearOldToolResults({
 
   return {
     messages: withRecordedClearing({ messages, modelMessages, through }),
+    recorded: through !== toolResultsClearedThrough(messages),
     summaryDue:
       next === undefined &&
       stepTokens !== undefined &&

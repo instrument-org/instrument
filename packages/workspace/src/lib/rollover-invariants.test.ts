@@ -223,12 +223,7 @@ type Invariant = (typeof INVARIANTS)[number];
  * Invariants a known bug breaks, each with where it is written up. The sweep
  * leaves them out so it passes; a minimal case for each below shows the bug.
  */
-const KNOWN_BROKEN = new Set<Invariant>([
-  // A clearing is measured by the count the request before it reported, so
-  // a request with no new count after it (a retry after a failed reply)
-  // clears again or summarizes: see the case below.
-  "acts-once-per-count",
-]);
+const KNOWN_BROKEN = new Set<Invariant>([]);
 
 /** The marker a user message `n` opens with, found wherever its text is sent. */
 const userMarker = (n: number) => `<<U${n.toString()}>>`;
@@ -1277,8 +1272,8 @@ describe("context rollover invariants", () => {
     }
   }, 120_000);
 
-  // Known bugs, shrunk from the sweep: each fails until its bug is fixed.
-  describe("known to break", () => {
+  // Bugs the sweep found, shrunk, each kept so it stays fixed.
+  describe("found by the sweep", () => {
     const user: Op = { attach: false, chars: 40, kind: "user" };
     const step = (load: number, tools: ToolKind[]): Op => ({
       kind: "step",
@@ -1292,12 +1287,9 @@ describe("context rollover invariants", () => {
       twice: false,
     });
 
-    // docs/findings/context-rollover-open-leads.md, "A steering message at
-    // the cut drops the last step's results". `recordRollover` draws the
-    // boundary at the newest message (prepare-model-messages.ts:244), a
-    // person's, and `carriedStep` carries only an assistant boundary's step
-    // (apply-context-rollover.ts:117), so the screenshot the model just took
-    // is gone and the notice does not say so.
+    // A rollover drawn at a message the person sent mid-turn carries the
+    // step before it, whose screenshot the model has not read yet
+    // (`carriedStepId`).
     it("keeps the newest step's results when the person writes mid-turn", async () => {
       expect(
         await brokenBy(
@@ -1316,8 +1308,8 @@ describe("context rollover invariants", () => {
     });
 
     // The same cut in a task: its first request rolls over at its
-    // assignment, the newest message, and drops the chat's step it was
-    // forked from (seed 3, shrunk).
+    // assignment, and carries the chat's step it was forked from (seed 3,
+    // shrunk).
     it("keeps the step a task was forked from when its first request rolls over", async () => {
       expect(
         await brokenBy(
@@ -1336,13 +1328,9 @@ describe("context rollover invariants", () => {
     });
 
     // A request with no new count since a clearing (here a retry after a
-    // failed reply) reads the count the clearing answered: `projectedTokens`
-    // is the newest reported count plus the results after it
-    // (tool-result-clearing.ts:298), so with nothing left to clear
-    // `summaryDue` holds again (tool-result-clearing.ts:567) and the session
-    // summarizes and rolls over without the clearing ever being measured.
-    // With more left to clear, it clears again instead (seed 73).
-    it.fails("waits for a new count before acting again after a clearing", async () => {
+    // failed reply) neither clears again nor summarizes on the count the
+    // clearing already answered (`measuredSinceClearing`; seed 73).
+    it("waits for a new count before acting again after a clearing", async () => {
       expect(
         await brokenBy(
           [
@@ -1362,12 +1350,8 @@ describe("context rollover invariants", () => {
       ).toBeUndefined();
     });
 
-    // Four refusals for size roll the session over, but what the boundary
-    // drops is the refusals, which no request sends: the floor counts every
-    // assistant message as a turn to reclaim (apply-context-rollover.ts:217),
-    // and the guard against a boundary that drops nothing counts messages
-    // (prepare-model-messages.ts:259). The same request goes out marked as
-    // reset (seed 87, shrunk).
+    // Four refusals for size are no turns to reclaim, since no request sends
+    // them (`sendsSomething`), so they roll nothing over (seed 87, shrunk).
     it("rolls over only when that drops something the request sent", async () => {
       expect(
         await brokenBy(

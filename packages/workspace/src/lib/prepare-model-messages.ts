@@ -627,6 +627,20 @@ export async function prepareModelMessages({
   if (cleared === undefined) {
     return err(new Error("The request would record a clearing."));
   }
+  // The request was converted under the clearing before this one: which
+  // repeated search excerpts are sent as pointers, and so what each
+  // placeholder measures, follow the clearing in force. Built again under
+  // the one just recorded, it is the request every later one sends.
+  if (cleared.recorded) {
+    return prepareModelMessages({
+      agent,
+      chatId,
+      model,
+      sessionId,
+      signal,
+      summarize,
+    });
+  }
 
   // The step the window carries across the boundary, when it carries one
   // (`carriedStepId`).

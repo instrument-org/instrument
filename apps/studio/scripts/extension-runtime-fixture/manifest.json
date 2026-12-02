@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Extension runtime check",
+  "version": "1",
+  "permissions": ["tabs", "nativeMessaging"],
+  "optional_permissions": ["bookmarks"],
+  "background": { "service_worker": "worker.js" }
+}

@@ -105,6 +105,15 @@ const events = {
       }
     }
   }),
+  closePage: base.handler(async function* ({ context, signal }) {
+    for await (const event of publisher.subscribe("browser.close-page", {
+      signal,
+    })) {
+      if (isForHost(context.webContentsId, event.targetId)) {
+        yield event;
+      }
+    }
+  }),
   pagePressed: base.handler(async function* ({ context, signal }) {
     for await (const event of publisher.subscribe("browser.page-pressed", {
       signal,

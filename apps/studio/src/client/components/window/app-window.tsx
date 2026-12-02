@@ -1193,6 +1193,26 @@ function WindowShell({
     ),
   );
   useEffect(() => window.api.onCloseAsked?.(askToCloseWindow), []);
+  // A tab an extension closed, closed as the person's own close does.
+  const closePageAsked = useEffectEvent(
+    ({ targetId }: { targetId: string }) => {
+      if (windowTabs.allTabs.some((tab) => tab.id === targetId)) {
+        askToCloseTab(targetId);
+      }
+    },
+  );
+  useEffect(() => {
+    const controller = new AbortController();
+    void keepListening({
+      onEach: closePageAsked,
+      signal: controller.signal,
+      start: (signal) =>
+        rpcClient.browser.events.closePage.call(undefined, { signal }),
+    });
+    return () => {
+      controller.abort();
+    };
+  }, []);
   /**
    * Whether a group gives way to what is picked in it: unpinned, its one
    * tab a new tab nobody wrote in or on the chat list's address, so nothing

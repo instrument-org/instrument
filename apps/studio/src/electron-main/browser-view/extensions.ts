@@ -233,11 +233,11 @@ export function enableBrowserExtensions(
     createTab: (details) => openTabAsked(details),
     createWindow: openWindowAsked,
     grantedPermissions: ({ id }) => extensionRecord(id)?.optional,
-    // Not carried out: the tab stays open as the person left it.
+    // An extension's `tabs.remove` closes the tab as the person's own close
+    // does, as Chrome's does: a page may ask first, and so may a chat whose
+    // agent is on it.
     removeTab: (tab) => {
-      if (!isAppActing && !tab.isDestroyed()) {
-        log.info(`an extension asked to close a tab guest=${tab.id}`);
-      }
+      closeTabAsked(tab);
     },
     // An extension bringing up a tab (`tabs.update` with `active`, as
     // Norton does from its button for its sign-in tab) shows it in its
@@ -288,6 +288,7 @@ export function enableBrowserExtensions(
     }
     log.info(`extension unloaded ${extension.name} id=${extension.id}`);
     connections.delete(extension.id);
+    closeTabsOf(guestSession, extension.id);
     publisher.publish("browser.extensions-changed", null);
     reassignCommands(
       guestSession,
@@ -1483,6 +1484,35 @@ async function openWindowAsked(
   return window;
 }
 
+/** Closes a tab for an extension, through its window's own close. */
+function closeTabAsked(tab: WebContents): void {
+  const targetId = tabTargets.get(tab);
+  if (!targetId || tab.isDestroyed()) {
+    return;
+  }
+  log.info(`closing a tab for an extension guest=${tab.id}`);
+  publisher.publish("browser.close-page", { targetId });
+}
+
+/**
+ * Closes the tabs showing an extension's own pages as it unloads, as Chrome
+ * does for every reason but a crash (`CleanUpTabsOnUnload`): left open, a
+ * page would call an API that is no longer there.
+ */
+function closeTabsOf(guestSession: Session, extensionId: string): void {
+  const origin = `chrome-extension://${extensionId}/`;
+  for (const contents of webContents.getAllWebContents()) {
+    if (
+      !contents.isDestroyed() &&
+      contents.session === guestSession &&
+      tabTargets.has(contents) &&
+      contents.getURL().startsWith(origin)
+    ) {
+      closeTabAsked(contents);
+    }
+  }
+}
+
 /**
  * Closes a window an extension asked to close (`chrome.windows.remove`):
  * one it opened takes its tabs with it, each closing as a popup that closed
@@ -1494,7 +1524,9 @@ function closeWindowAsked(window: BaseWindow): void {
   }
   const tabs = extensionWindows.get(window);
   if (!tabs) {
+    // As the person closing it, so the window asks before it stops a chat.
     log.info(`an extension asked to close an app window id=${window.id}`);
+    window.close();
     return;
   }
   extensionWindows.delete(window);

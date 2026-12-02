@@ -38,6 +38,9 @@ interface PublisherEvents {
   // A page that asks before it closes, brought up in its window so the
   // person sees the question, as Chromium shows each such tab in turn.
   "browser.show-page": { targetId: BrowserTargetId };
+  // An extension closed a tab (`tabs.remove`), or its own page as it
+  // unloaded; the window closes it as the person's own close does.
+  "browser.close-page": { targetId: BrowserTargetId };
   "browser.sign-ins-changed": null;
   // A tab's page asked which certificate to identify the person with, or
   // stopped waiting for one.

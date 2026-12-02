@@ -1,0 +1,292 @@
+// Checks the patched electron-chrome-extensions against what Chrome does,
+// in Electron itself, without the app: listeners, tabs.remove,
+// windows.remove, permissions.request's user gesture, an extension
+// unloading with its page open, and native messaging. Each expectation is
+// Chromium's (docs/findings/password-manager-extensions.md says where to
+// read it). Run after changing patches/electron-chrome-extensions@*.patch:
+//
+//   pnpm --filter @instrument-org/studio check:extension-runtime
+//
+// macOS and Linux: the fixture's native host is a node script. Opens no
+// window; exits 0 when every check passes.
+
+import { app, BrowserWindow, session } from "electron";
+import { ElectronChromeExtensions } from "electron-chrome-extensions";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { isEqual } from "radashi";
+
+const fixture = path.join(import.meta.dirname, "extension-runtime-fixture");
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), "extension-runtime-"));
+app.setPath("userData", userData);
+app.dock?.hide();
+
+const uncaught: string[] = [];
+process.on("uncaughtException", (error) => {
+  uncaught.push(error.message);
+});
+setTimeout(() => {
+  console.log("Gave up after 60 s");
+  process.exit(2);
+}, 60_000).unref();
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+let failed = 0;
+/** Passes when what was seen is what Chrome gives. */
+const check = (name: string, seen: unknown, expected: unknown) => {
+  const passed = isEqual(seen, expected);
+  console.log(
+    passed
+      ? `pass ${name}`
+      : `FAIL ${name}: saw ${JSON.stringify(seen)}, expected ${JSON.stringify(expected)}`,
+  );
+  if (!passed) {
+    failed++;
+  }
+};
+/** How many of the fixture's native hosts are running. */
+const echoHosts = () => {
+  try {
+    return execFileSync("pgrep", ["-f", "echo-host.mjs"], { encoding: "utf8" })
+      .trim()
+      .split("\n")
+      .filter(Boolean).length;
+  } catch {
+    return 0;
+  }
+};
+
+async function main() {
+  const guestSession = session.fromPartition("persist:extension-runtime");
+  const calls = { removeTab: 0, removeWindow: 0, requestPermissions: 0 };
+  const extensions = new ElectronChromeExtensions({
+    createTab: () => Promise.reject(new Error("not used")),
+    removeTab: (tab) => {
+      calls.removeTab++;
+      setTimeout(() => {
+        tab.close();
+      }, 50);
+    },
+    removeWindow: (window) => {
+      calls.removeWindow++;
+      window.close();
+    },
+    requestPermissions: () => {
+      calls.requestPermissions++;
+      return Promise.resolve(false);
+    },
+    session: guestSession,
+  });
+  const extension = await guestSession.extensions.loadExtension(fixture);
+  const hosts = path.join(userData, "NativeMessagingHosts");
+  fs.mkdirSync(hosts, { recursive: true });
+  fs.writeFileSync(
+    path.join(hosts, "com.instrument.echo.json"),
+    JSON.stringify({
+      allowed_origins: [`chrome-extension://${extension.id}/`],
+      description: "echo",
+      name: "com.instrument.echo",
+      path: path.join(fixture, "echo-host.mjs"),
+      type: "stdio",
+    }),
+  );
+
+  const window = new BrowserWindow({
+    show: false,
+    webPreferences: { session: guestSession },
+  });
+  await window.loadURL(`chrome-extension://${extension.id}/page.html`);
+  extensions.addTab(window.webContents, window);
+  /** Runs script in the extension's page and answers what it returns. */
+  const run = (code: string, userGesture = false): Promise<unknown> =>
+    Promise.race([
+      window.webContents
+        .executeJavaScript(code, userGesture)
+        .then((value: unknown) => value)
+        .catch((error: unknown) => ({ error: String(error) })),
+      sleep(3000).then(() => ({ error: "no answer in 3 s" })),
+    ]);
+  const other = new BrowserWindow({
+    show: false,
+    webPreferences: { session: guestSession },
+  });
+  const otherTab = other.webContents;
+  await otherTab.loadURL("data:text/html,one");
+  extensions.addTab(otherTab, other);
+  const navigateOther = async (text: string) => {
+    await otherTab.loadURL(`data:text/html,${text}`);
+    await sleep(300);
+  };
+  await run(`
+    window.tabsRemoved = [];
+    window.windowsRemoved = [];
+    chrome.tabs.onRemoved.addListener((id) => tabsRemoved.push(id));
+    chrome.windows.onRemoved.addListener((id) => windowsRemoved.push(id));
+  `);
+
+  // Listeners: Chromium's EventEmitter (extensions/renderer/bindings).
+  check(
+    "removeListener takes off the function addListener was given",
+    await run(`(() => {
+      window.removedCalls = 0;
+      window.keptCalls = 0;
+      window.removed = () => removedCalls++;
+      window.kept = () => keptCalls++;
+      const event = chrome.tabs.onUpdated;
+      event.addListener(removed);
+      event.addListener(removed);
+      event.addListener(kept);
+      const had = event.hasListener(removed) && event.hasListeners();
+      event.removeListener(removed);
+      return { had, kept: event.hasListener(kept), still: event.hasListener(removed) };
+    })()`),
+    { had: true, kept: true, still: false },
+  );
+  await navigateOther("two");
+  check(
+    "a removed listener is not called and the one left is",
+    await run(`({ kept: keptCalls > 0, removed: removedCalls })`),
+    { kept: true, removed: 0 },
+  );
+  await run(`
+    window.onceCalls = 0;
+    window.once = () => { onceCalls++; chrome.tabs.onUpdated.removeListener(once); };
+    chrome.tabs.onUpdated.addListener(once);
+  `);
+  await navigateOther("three");
+  check(
+    "a listener that removes itself runs once",
+    await run(
+      `({ calls: onceCalls, has: chrome.tabs.onUpdated.hasListener(once) })`,
+    ),
+    { calls: 1, has: false },
+  );
+  await run(`
+    window.afterThrow = 0;
+    chrome.tabs.onUpdated.addListener(() => { throw new Error("thrown on purpose"); });
+    chrome.tabs.onUpdated.addListener(() => afterThrow++);
+  `);
+  await navigateOther("four");
+  check(
+    "a listener that throws does not stop the next",
+    await run(`afterThrow > 0`),
+    true,
+  );
+
+  // tabs.remove: TabsRemoveFunction in chrome/browser/extensions/api/tabs/tabs_api.cc.
+  check(
+    "tabs.remove of an unknown id fails",
+    await run(
+      `chrome.tabs.remove(999999).then(() => "answered", (error) => error.message)`,
+    ),
+    "No tab with id: 999999.",
+  );
+  const otherTabId = otherTab.id;
+  check(
+    "tabs.remove closes through the app and answers once closed",
+    {
+      answer: await run(
+        `chrome.tabs.remove(${otherTabId}).then(() => "answered", (error) => error.message)`,
+      ),
+      asked: calls.removeTab,
+      closed: otherTab.isDestroyed(),
+    },
+    { answer: "answered", asked: 1, closed: true },
+  );
+  await sleep(300);
+  check(
+    "tabs.onRemoved goes out once, for the tab that closed",
+    await run(`tabsRemoved`),
+    [otherTabId],
+  );
+
+  // windows.remove: WindowsRemoveFunction in the same file.
+  const third = new BrowserWindow({
+    show: false,
+    webPreferences: { session: guestSession },
+  });
+  await third.loadURL("data:text/html,third");
+  extensions.addTab(third.webContents, third);
+  const thirdId = third.id;
+  check(
+    "windows.remove of an unknown id fails",
+    await run(
+      `chrome.windows.remove(424242).then(() => "answered", (error) => error.message)`,
+    ),
+    "No window with id: 424242.",
+  );
+  await run(`chrome.windows.remove(${thirdId})`);
+  await sleep(400);
+  check(
+    "windows.remove closes through the app; windows.onRemoved goes out once",
+    {
+      asked: calls.removeWindow,
+      closed: third.isDestroyed(),
+      removed: await run(`windowsRemoved.filter((id) => id === ${thirdId})`),
+    },
+    { asked: 1, closed: true, removed: [thirdId] },
+  );
+
+  // permissions.request: PermissionsRequestFunction in extensions/browser/api/permissions.
+  const asked = `chrome.permissions.request({ permissions: ["bookmarks"] }).then((granted) => "answered " + granted, (error) => error.message)`;
+  check(
+    "permissions.request is refused without a user gesture",
+    { answer: await run(asked), asked: calls.requestPermissions },
+    {
+      answer: "This function must be called during a user gesture",
+      asked: 0,
+    },
+  );
+  check(
+    "permissions.request reaches the app with one",
+    { answer: await run(asked, true), asked: calls.requestPermissions },
+    { answer: "answered false", asked: 1 },
+  );
+
+  // Native messaging: a port to a host, a message with non-ASCII text, and
+  // the host ending with the port or the extension.
+  const before = echoHosts();
+  check(
+    "a native message with non-ASCII text arrives whole",
+    await run(`new Promise((resolve) => {
+      const port = chrome.runtime.connectNative("com.instrument.echo");
+      port.onMessage.addListener((message) => { resolve(message); port.disconnect(); });
+      port.postMessage({ title: "Sign in – ✓ 日本" });
+    })`),
+    { echo: { title: "Sign in – ✓ 日本" } },
+  );
+  await sleep(500);
+  check("the native host ends when its port disconnects", echoHosts(), before);
+  await run(
+    `window.port = chrome.runtime.connectNative("com.instrument.echo"); true`,
+  );
+  await sleep(500);
+  const open = echoHosts();
+  // Chromium closes an extension's own tabs as it unloads; this page is left
+  // open on purpose, standing for one the app has not closed yet.
+  guestSession.extensions.removeExtension(extension.id);
+  await sleep(500);
+  check(
+    "an extension unloading ends its native hosts",
+    { after: echoHosts(), open },
+    { after: before, open: before + 1 },
+  );
+  await run(
+    `try { chrome.tabs.onCreated.addListener(() => {}); } catch {} true`,
+  );
+  await sleep(300);
+  check(
+    "a page left after its extension unloads throws nothing in main",
+    uncaught,
+    [],
+  );
+
+  fs.rmSync(userData, { force: true, recursive: true });
+  console.log(failed === 0 ? "Every check passed" : `${failed} failed`);
+  process.exit(failed === 0 ? 0 : 1);
+}
+
+void app.whenReady().then(main);

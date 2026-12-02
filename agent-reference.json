@@ -6,6 +6,12 @@
       "directory": ".",
       "description": "The Electron apps/studio builds against. docs/api/ covers the APIs this build ships, lib/ the browser and renderer JS behind them, spec/ the maintainers' tests. directory is \".\" and it reports unverified because the repository root manifest is @electron-ci/dev-root and default_app/ claims the package name without a version; both are deliberate."
     },
+    "electron-chrome-extensions": {
+      "source": "npm:electron-chrome-extensions@4.10.0",
+      "ref": "3817c4236f8511156086eb4541f364679b277b40",
+      "directory": "packages/electron-chrome-extensions",
+      "description": "The Chrome extension runtime the in-app browser runs on, unpatched, at its 4.10.0 release commit. src/ is what patches/electron-chrome-extensions@4.10.0.patch edits in built form (dist/), spec/ the maintainers' tests. Chromium is the ground truth for what each API should do; docs/findings/password-manager-extensions.md says how to read it."
+    },
     "radashi": {
       "source": "npm:radashi@12.6.0",
       "ref": "v12.6.0",

@@ -49,7 +49,7 @@ import {
 import { PageZoomStepper } from "@/client/components/window/page-menu-items";
 import { PaneTabs } from "@/client/components/window/pane-tabs";
 import { PlaceMenu } from "@/client/components/window/place-menu";
-import { ProjectsSection } from "@/client/components/window/projects-section";
+import { seedProjectWellsAtom } from "@/client/components/window/project-wells";
 import { chatListOptions } from "@/client/components/window/chat-list-query";
 import { AllChats, SidePanel } from "@/client/components/window/side-panel";
 import {
@@ -650,16 +650,27 @@ function panel() {
   });
 }
 
-function projects() {
-  show(
-    <ProjectsSection
-      chats={[]}
-      onChoose={none}
-      onDetails={none}
+/** The sidebar, with the project pinned to it as a well. */
+function sidebar() {
+  const { store } = show(
+    <GroupSidebar
+      chatTitles={new Map()}
+      groupUp={undefined}
+      onClose={none}
+      onCloseAll={none}
+      onDuplicate={none}
       onNew={none}
+      onNewProject={none}
+      onPin={none}
+      onReopenLast={none}
+      onShow={none}
+      open={[]}
       projects={[PROJECT]}
     />,
   );
+  act(() => {
+    store.set(seedProjectWellsAtom, [{ id: PROJECT.id }]);
+  });
 }
 
 /**
@@ -747,24 +758,7 @@ const SECTIONS: {
       [
         "Top to bottom",
         () => {
-          show(
-            <GroupSidebar
-              chatTitles={new Map()}
-              groupUp={undefined}
-              onClose={none}
-              onCloseAll={none}
-              onDuplicate={none}
-              onNew={none}
-              onNewProject={none}
-              onPin={none}
-              onReopenLast={none}
-              onShow={none}
-              onShowProject={none}
-              open={[]}
-              projectId={undefined}
-              projects={[PROJECT]}
-            />,
-          );
+          sidebar();
           return controls();
         },
       ],
@@ -814,17 +808,17 @@ const SECTIONS: {
         },
       ],
       [
-        "Right-click a project, or its ⋯",
+        "Right-click a pinned project",
         () => {
-          projects();
-          return menuOf(/^Actions for/);
+          sidebar();
+          return rightClick(screen.getByRole("button", { name: PROJECT.name }));
         },
       ],
       [
         "Right-click the Projects heading",
         () => {
-          projects();
-          return rightClick(screen.getByRole("button", { name: "Projects" }));
+          sidebar();
+          return rightClick(screen.getByRole("heading", { name: "Projects" }));
         },
       ],
       [

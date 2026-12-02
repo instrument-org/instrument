@@ -1,13 +1,13 @@
 import { type RefObject, useLayoutEffect, useRef } from "react";
 
-/** How far the list travels as it settles into a project or back out. */
+/** How far the element travels as a list opens or goes back out. */
 const SHIFT_PX = 24;
 const SHIFT_MS = 260;
 
 /**
- * Slides the element in as the project it shows changes, the way a
- * navigation stack pushes and pops: from the right into a project or from
- * one project to another, from the left back out to the whole list. Played on the
+ * Slides the element in as the list it shows changes, the way a navigation
+ * stack pushes and pops: from the right into a list or from one list to
+ * another, from the left back out to where it started (none). Played on the
  * element already drawn, so nothing in it remounts and the list keeps its
  * rows, its focus and its scroll. Nothing on the first draw, and nothing
  * where the reader asked for less motion.

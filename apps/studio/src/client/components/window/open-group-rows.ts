@@ -4,17 +4,12 @@ import { type ChatId } from "@instrument-org/workspace/client";
 import { useAtomValue } from "jotai";
 
 import { useAppsBySlug } from "./apps-by-slug";
-import { draftTitle, type Project } from "./chats";
+import { draftTitle } from "./chats";
 import { useComputerVolumes } from "./computer-volumes";
 import { useFileTabTitles } from "./file-tab-titles";
 import { leadTabOf, type RowSides, rowSidesOf } from "./group-leads";
 import { sidebarRowOrderAtom } from "./held-chord-hints";
-import {
-  groupsInProject,
-  inSidebarOrder,
-  type TabGroup,
-  useOpenGroups,
-} from "./tab-groups";
+import { inSidebarOrder, type TabGroup, useOpenGroups } from "./tab-groups";
 import { chatOfTab, draftOfTab, isHomeTab } from "./tab-model";
 import { useProjectsById } from "./projects-by-id";
 import { tabTitle } from "./tab-title";
@@ -39,19 +34,17 @@ export interface OpenGroupRow {
 
 /**
  * This window's tab groups as the sidebar's rows have them: the ones the
- * sidebar shows, in its order (the root's while no sidebar shows any), then
- * the ones it lists inside a project, or outside the one it shows. A group
- * whose tabs are not in yet is left out.
+ * sidebar shows, in its order (pinned ones first while no sidebar shows
+ * any), then the ones folded away in a well. A group whose tabs are not in
+ * yet is left out.
  */
 export function useOpenGroupRows({
   chatTitles,
   enabled,
-  projects,
 }: {
   chatTitles: Map<ChatId, string>;
   /** Whether the titles pages give themselves are read off the disk. */
   enabled: boolean;
-  projects: readonly Project[];
 }): OpenGroupRow[] {
   const { open } = useOpenGroups();
   const { groupOwn, layoutOf } = useWindowTabs();
@@ -63,7 +56,7 @@ export function useOpenGroupRows({
   const rows = useAtomValue(sidebarRowOrderAtom);
   const shown =
     rows === undefined
-      ? inSidebarOrder(groupsInProject(open, undefined, projects))
+      ? inSidebarOrder(open)
       : rows.flatMap(
           (group) => open.find((entry) => entry.group === group) ?? [],
         );

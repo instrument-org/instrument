@@ -80,11 +80,7 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
   const chatTitles = new Map(chats.map((chat) => [chat.id, chat.title]));
   const { active: frontTab, allTabs } = useWindowTabs();
   // This window's groups, each as its row in the sidebar has it.
-  const groupRows = useOpenGroupRows({
-    chatTitles,
-    enabled,
-    projects: shell.projects,
-  });
+  const groupRows = useOpenGroupRows({ chatTitles, enabled });
   const groupRowOf = new Map(groupRows.map((row) => [row.entry.group, row]));
   const titleOfTab = useTabTitle(chatTitles);
 

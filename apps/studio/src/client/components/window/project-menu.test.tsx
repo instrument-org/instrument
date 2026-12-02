@@ -1,53 +1,40 @@
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { type Project } from "./chats";
-import { ProjectActionsButton, ProjectContextMenu } from "./project-menu";
+import { ProjectWellMenu } from "./project-menu";
 
-const HOUSE: Project = {
-  color: "#0f9d6e",
-  created: new Date(1),
-  emoji: "🏠",
-  id: "house",
-  name: "House",
-};
-
-describe("a project's menus", () => {
-  it.each([
-    [
-      "right-click",
-      () => {
-        renderWithProviders(
-          <ProjectContextMenu onDetails={() => {}} project={HOUSE}>
-            <button type="button">House</button>
-          </ProjectContextMenu>,
-        );
-        fireEvent.contextMenu(screen.getByRole("button", { name: "House" }));
-      },
-    ],
-    [
-      "⋯",
-      () => {
-        renderWithProviders(
-          <ProjectActionsButton onDetails={() => {}} project={HOUSE} />,
-        );
-        const dots = screen.getByRole("button", { name: "Actions for House" });
-        fireEvent.pointerDown(dots, { button: 0, ctrlKey: false });
-      },
-    ],
-  ])("offer the same rows on %s", async (_menu, raise) => {
-    raise();
-
-    const rows = (await screen.findAllByRole("menuitem")).map(
-      (item) => item.textContent,
+describe("a pinned project's menu", () => {
+  it("offers its page, its details, unpinning and deleting, each doing its own", async () => {
+    const ways = {
+      onDelete: vi.fn(),
+      onEdit: vi.fn(),
+      onOpen: vi.fn(),
+      onUnpin: vi.fn(),
+    };
+    renderWithProviders(
+      <ProjectWellMenu {...ways}>
+        <button type="button">House</button>
+      </ProjectWellMenu>,
     );
-    expect(rows).toMatchInlineSnapshot(`
+    fireEvent.contextMenu(screen.getByRole("button", { name: "House" }));
+
+    const rows = await screen.findAllByRole("menuitem");
+    expect(rows.map((item) => item.textContent)).toMatchInlineSnapshot(`
       [
-        "Project Details…",
-        "Show in Finder",
-        "Copy Path",
+        "Open Project Page",
+        "Edit Project…",
+        "Unpin from Sidebar",
+        "Delete Project",
       ]
     `);
+    const unpin = rows.find(
+      (item) => item.textContent === "Unpin from Sidebar",
+    );
+    if (unpin) {
+      fireEvent.click(unpin);
+    }
+    expect(ways.onUnpin).toHaveBeenCalledOnce();
+    expect(ways.onDelete).not.toHaveBeenCalled();
   });
 });

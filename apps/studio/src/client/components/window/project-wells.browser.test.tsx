@@ -1,0 +1,241 @@
+// First: React reads the counter's hook as it loads.
+import { settled } from "@/tests/render-count";
+import { renderAppWindow } from "@/tests/app-window";
+import { draftsAtom } from "@/client/drafts/store";
+import { sharedQueryClient } from "@/client/lib/tab-router";
+import { rpcClient } from "@/client/rpc/client";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
+import { getDefaultStore } from "jotai";
+import { expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+import { chatListOptions } from "./chat-list-query";
+import { type Chat, type Project } from "./chats";
+import { groupChordLabel, sidebarRowOrderAtom } from "./held-chord-hints";
+import { projectWellsAtom, seedProjectWellsAtom } from "./project-wells";
+import { runWindowCommand } from "./use-window-commands";
+import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
+
+const TRAVEL: Project = {
+  color: "#0f9d6e",
+  created: new Date(1),
+  id: "travel",
+  name: "Travel",
+};
+const GARDEN: Project = { created: new Date(2), id: "garden", name: "Garden" };
+
+/** The window with Travel and Garden, the wells as `wells` keeps them. */
+async function withProjects(wells: Parameters<typeof seedWells>[0]) {
+  await renderAppWindow();
+  sharedQueryClient.setQueryData(rpcClient.workspace.projects.list.queryKey(), [
+    TRAVEL,
+    GARDEN,
+  ]);
+  seedWells(wells);
+  await settled();
+}
+
+function seedWells(wells: null | { folded?: boolean; id: string }[]) {
+  getDefaultStore().set(seedProjectWellsAtom, wells);
+}
+
+/** The group up, by its key. */
+function up() {
+  return getDefaultStore().get(groupOnScreenAtom);
+}
+
+/** The project a group's row is in. */
+function projectOf(group: string | undefined) {
+  return group === undefined
+    ? undefined
+    : getDefaultStore().get(windowTabsAtom).groups?.[group]?.project;
+}
+
+/** The groups whose rows a well shows, by key. */
+function rowsIn(well: string) {
+  return [
+    ...document.querySelectorAll<HTMLElement>(
+      `[data-well="${well}"] [data-group-row]`,
+    ),
+  ].map((row) => row.dataset.groupRow);
+}
+
+/** The groups whose rows stand loose, outside every well. */
+function looseRows() {
+  return [...document.querySelectorAll<HTMLElement>("[data-group-row]")]
+    .filter((row) => row.closest("[data-well]") === null)
+    .map((row) => row.dataset.groupRow);
+}
+
+/** A group made from a well's +, in that well, and the window up on it. */
+async function newIn(project: Project) {
+  await userEvent.click(
+    page.getByRole("button", { name: `New chat in “${project.name}”` }),
+  );
+  await settled();
+  return up();
+}
+
+it("draws the wells kept, in their order, each with this window's groups in it", async () => {
+  await withProjects([{ id: "garden" }, { id: "travel" }]);
+  const first = looseRows();
+  const trip = await newIn(TRAVEL);
+  runWindowCommand("newChat");
+  await settled();
+  const loose = up();
+
+  expect(
+    [...document.querySelectorAll<HTMLElement>("[data-well]")].map(
+      (well) => well.dataset.well,
+    ),
+  ).toEqual(["garden", "travel"]);
+  expect(rowsIn("travel")).toEqual([trip]);
+  expect(rowsIn("garden")).toEqual([]);
+  expect(looseRows()).toEqual([loose, ...first]);
+});
+
+it("folds a well by its name, counting its groups, and unfolds it again", async () => {
+  await withProjects([{ id: "travel" }]);
+  const trip = await newIn(TRAVEL);
+  runWindowCommand("newChat");
+  await settled();
+  const name = page.getByRole("button", { exact: true, name: /^Travel/ });
+
+  await userEvent.click(name);
+  await settled();
+  expect(getDefaultStore().get(projectWellsAtom)).toEqual([
+    { folded: true, id: "travel" },
+  ]);
+  await expect.element(name).toHaveAttribute("aria-expanded", "false");
+  await expect.element(name).toMatchTextContent("Travel1");
+  expect(rowsIn("travel")).toEqual([]);
+
+  await userEvent.click(name);
+  await settled();
+  expect(rowsIn("travel")).toEqual([trip]);
+});
+
+it("shows the group up in a folded well under its head", async () => {
+  await withProjects([{ folded: true, id: "travel" }]);
+  const trip = await newIn(TRAVEL);
+  expect(rowsIn("travel")).toEqual([trip]);
+});
+
+it("numbers the rows it shows, a folded well's head standing for the group last up in it", async () => {
+  await withProjects([{ id: "travel" }]);
+  const initial = looseRows();
+  const first = await newIn(TRAVEL);
+  const second = await newIn(TRAVEL);
+  runWindowCommand("newChat");
+  await settled();
+  const loose = up();
+  expect(getDefaultStore().get(sidebarRowOrderAtom)).toEqual([
+    second,
+    first,
+    loose,
+    ...initial,
+  ]);
+
+  await userEvent.click(
+    page.getByRole("button", { exact: true, name: /^Travel/ }),
+  );
+  await settled();
+  expect(getDefaultStore().get(sidebarRowOrderAtom)).toEqual([
+    second,
+    loose,
+    ...initial,
+  ]);
+
+  await userEvent.keyboard("{Control>}");
+  // The folded well's head wears the first number.
+  await expect
+    .poll(
+      () =>
+        document.querySelector(
+          "[data-well='travel'] [data-well-head] [data-chord-hint]",
+        )?.textContent,
+    )
+    .toBe(groupChordLabel(1));
+  await userEvent.keyboard("{/Control}");
+});
+
+it("files nothing for a group dropped onto a folded well, which takes it and stays folded", async () => {
+  await withProjects([{ folded: true, id: "travel" }]);
+  runWindowCommand("newChat");
+  await settled();
+  const loose = up();
+  const words = "packing list";
+  await userEvent.click(page.getByRole("textbox"));
+  await userEvent.keyboard(words);
+  await settled();
+
+  const row = document.querySelector(`[data-group-row="${loose}"]`);
+  if (!row) {
+    throw new Error("the new group has no row");
+  }
+  await userEvent.dragAndDrop(
+    page.elementLocator(row),
+    page.getByRole("button", { exact: true, name: /^Travel/ }),
+  );
+  await settled();
+
+  expect(projectOf(loose)).toBe("travel");
+  expect(getDefaultStore().get(projectWellsAtom)).toEqual([
+    { folded: true, id: "travel" },
+  ]);
+  expect(
+    getDefaultStore()
+      .get(draftsAtom)
+      .find((draft) => draft.words === words)?.projectId,
+  ).toBeUndefined();
+});
+
+it("leaves a well's groups loose when it is unpinned", async () => {
+  await withProjects([{ id: "travel" }]);
+  const initial = looseRows();
+  const trip = await newIn(TRAVEL);
+
+  await userEvent.click(
+    page.getByRole("button", { name: "Unpin “Travel” from Sidebar" }),
+  );
+  await settled();
+
+  expect(getDefaultStore().get(projectWellsAtom)).toEqual([]);
+  expect(looseRows()).toEqual([trip, ...initial]);
+  expect(projectOf(trip)).toBe("travel");
+});
+
+it("seeds a computer's wells on their first read from the projects whose chats moved last", async () => {
+  await withProjects(null);
+  const chat = (id: string, project: string, at: number): Chat => ({
+    archived: false,
+    firstAsk: "",
+    holds: { apps: [], files: [], sites: [] },
+    id: ChatIdSchema.parse(`2026-12-02-${id}`),
+    lastUserMessageAt: at,
+    project,
+    sessionId: StoreId.newSessionId(),
+    starred: false,
+    status: "idle",
+    title: id,
+    titleByApp: true,
+    unread: false,
+    unreadByUser: false,
+    working: false,
+  });
+  expect(getDefaultStore().get(projectWellsAtom)).toBeNull();
+
+  sharedQueryClient.setQueryData(chatListOptions().queryKey, [
+    chat("roses", "garden", 9),
+    chat("lisbon", "travel", 5),
+  ]);
+  await settled();
+
+  expect(getDefaultStore().get(projectWellsAtom)).toEqual([
+    { id: "garden" },
+    { id: "travel" },
+  ]);
+  await expect
+    .element(page.getByRole("button", { exact: true, name: "Garden" }))
+    .toBeInTheDocument();
+});

@@ -197,6 +197,12 @@ import { WindowFrame } from "./window-frame";
 import { UpgradeIntro } from "@/client/components/upgrade-intro/upgrade-intro";
 import { groupTitleOf, useGroupLeadUpkeep } from "./group-leads";
 import { GroupSidebar, sidebarBounds } from "./group-sidebar";
+import {
+  projectWellsAtom,
+  SeedProjectWells,
+  sidebarRows,
+} from "./project-wells";
+import { projectWellCommand } from "@/shared/project-wells";
 import { WindowCorner } from "./inbox-toggle";
 import { isGroupScreenHref } from "./group-screen";
 import { useCloseStrandedHostedPages } from "./hosted-page";
@@ -205,9 +211,6 @@ import { useDragSystem } from "./drag/use-drag-system";
 import { useGroupTabMoves } from "./tab-drag";
 import {
   groupAlong,
-  groupsInProject,
-  listedProject,
-  isPinnedGroup,
   isWorthKeeping,
   startTabGroupsFromZero,
   useOpenGroups,
@@ -1360,25 +1363,20 @@ function WindowShell({
   );
   const projects = projectsQuery.data ?? [];
   useOpenRecentChats({ projects: projectsQuery.data });
-  // The project whose groups the sidebar lists, or none for its root.
-  const [shownProject, setShownProject] = useState<string>();
-  // The groups the sidebar lists.
-  const groupsHere = () =>
-    groupsInProject(groupList.open, shownProject, projects);
-  // The sidebar lists the groups where the group up is listed whenever
-  // another comes up or it changes projects, so it has its row; a step into
-  // a project or back out leaves the group up as it is.
-  const upEntry = groupList.open.find((entry) => entry.group === groupUp);
-  const isUpListed = upEntry !== undefined;
-  const upProject = upEntry && listedProject(upEntry, projects);
-  const upPlace = isUpListed ? [groupUp, upProject].join("\n") : undefined;
-  const [followedPlace, setFollowedPlace] = useState<string>();
-  if (upPlace !== followedPlace) {
-    setFollowedPlace(upPlace);
-    if (isUpListed) {
-      setShownProject(upProject);
-    }
-  }
+  /**
+   * The groups by the sidebar's rows, in its order, as the group chords and
+   * the steps to the next and previous group count them: as the sidebar
+   * shows them, or as it would while it is put away.
+   */
+  const rowsHere = () =>
+    store.get(sidebarRowOrderAtom) ??
+    sidebarRows({
+      groupUp,
+      open: groupList.open,
+      projects,
+      shownAt: (group) => windowTabs.groupOwn[group]?.shownAt,
+      wells: store.get(projectWellsAtom),
+    }).order;
   const createProject = useMutation(
     rpcClient.workspace.projects.create.mutationOptions({
       onError: (error) => {
@@ -1408,9 +1406,13 @@ function WindowShell({
     chatId?: ChatId;
     draftId?: string;
     name?: string;
+    /** Whether it is pinned to the sidebar as it lands, as one made from there is. */
+    pins?: boolean;
   }>();
   // The chat a new project is asked for from: filed under it as it lands.
-  const projectFor = newProject?.chatId ?? chatUp;
+  // One made from the sidebar is for no chat.
+  const projectFor =
+    newProject?.pins === true ? undefined : (newProject?.chatId ?? chatUp);
 
   // What the tab in view says it shows: a chat's or a site's tab up while
   // its pane is open, or the screen the window's tab is at.
@@ -1496,14 +1498,6 @@ function WindowShell({
     projects,
     windowTabs,
   });
-  /**
-   * The sidebar standing in a project, from the command menu: out if it was
-   * put away.
-   */
-  const enterProject = (projectId: string) => {
-    setSidebarOpen(true);
-    setShownProject(projectId);
-  };
   /**
    * The tab up to one of the places, from their chords, the command menu or
    * a place's mark in the address row. Chat is the chat of the tab group up:
@@ -1984,16 +1978,9 @@ function WindowShell({
         }
       },
       // Control+1 to Control+9 (Alt off the Mac): the sidebar's rows by
-      // place, as it lists them, pinned first.
+      // place, as it shows them, a folded well's head counting once.
       selectGroup: (index) => {
-        const listed = groupsHere();
-        const order = store.get(sidebarRowOrderAtom) ?? [
-          ...listed.filter(isPinnedGroup).map((entry) => entry.group),
-          ...listed
-            .filter((entry) => !isPinnedGroup(entry))
-            .map((entry) => entry.group),
-        ];
-        const next = order[index - 1];
+        const next = rowsHere()[index - 1];
         if (next !== undefined) {
           groups.show(next);
         }
@@ -2005,7 +1992,7 @@ function WindowShell({
         sidePanel.setOpen(!sidePanel.isShown);
       },
       selectChat: (direction) => {
-        const next = groupAlong(groupsHere(), groupUp, direction);
+        const next = groupAlong(rowsHere(), groupUp, direction);
         if (next !== undefined) {
           groups.show(next);
         }
@@ -2129,7 +2116,9 @@ function WindowShell({
     onNewProject: (chatId, name) => {
       setNewProject({ chatId, ...(name ? { name } : {}) });
     },
-    openProject: enterProject,
+    openProject: (projectId) => {
+      groups.openNew(projectId);
+    },
     openTabGroupCopy,
     openProjectInFiles: (project) => {
       void showProjectInFiles(project);
@@ -2171,7 +2160,7 @@ function WindowShell({
       groups.openNew(project);
     },
     onNewProject: () => {
-      setNewProject({});
+      setNewProject({ pins: true });
     },
     onPin: (group, pinned) => {
       groups.pin(group, pinned);
@@ -2279,9 +2268,7 @@ function WindowShell({
                     onPin={sidebarWays.onPin}
                     onReopenLast={shellWays.reopenTab}
                     onShow={sidebarWays.onShow}
-                    onShowProject={setShownProject}
                     open={groupList.open}
-                    projectId={shownProject}
                     projects={projects}
                   />
                 </ShellContext>
@@ -2343,6 +2330,7 @@ function WindowShell({
               stage,
             )}
             <KeptComposerReads />
+            <SeedProjectWells projects={projectsQuery.data} />
             <UpgradeIntro groupUp={groupUp} />
             <BookmarkAllTabs
               pages={() =>
@@ -2355,7 +2343,8 @@ function WindowShell({
               }
             />
             {/* Asked for from a chat's head or a draft's, so the project it
-              makes is filed on that chat or draft as it lands. */}
+              makes is filed on that chat or draft as it lands, or from the
+              sidebar, which pins it there. */}
             <ProjectDialog
               mode="create"
               {...(newProject?.name ? { name: newProject.name } : {})}
@@ -2381,6 +2370,12 @@ function WindowShell({
                     }
                     if (filedOn) {
                       setChatProject(filedOn, created.id);
+                    }
+                    if (newProject?.pins === true) {
+                      store.set(
+                        projectWellsAtom,
+                        projectWellCommand("pin", { id: created.id }),
+                      );
                     }
                   },
                 });

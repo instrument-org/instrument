@@ -1,31 +1,15 @@
-import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
 import {
   ContextMenu,
   ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/client/components/ui/dropdown-menu";
-import {
-  contextMenuComponents,
-  dropdownMenuComponents,
-  type MenuComponents,
-} from "@/client/components/ui/menu-components";
-import {
-  projectFolderPath,
-  showInFolderLabel,
-  showProjectInFiles,
-} from "@/client/lib/show-in-files";
-import { toast } from "@/client/lib/toast";
-import { cn } from "@/client/lib/utils";
-import { rpcClient } from "@/client/rpc/client";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
-import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
-import { InfoIcon } from "@phosphor-icons/react/Info";
+import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
+import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
+import { PushPinSlashIcon } from "@phosphor-icons/react/PushPinSlash";
+import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { type ReactNode } from "react";
 
 import { type Project } from "./chats";
@@ -33,122 +17,47 @@ import { PickList, PickListAction } from "./pick-list";
 import { ProjectMark } from "./project-mark";
 
 /**
- * The dots at the edge of a row that stands for a project, opening the project's
- * own menu. Invisible until the caller's hover class, focus, or the open menu
- * shows them, so a list of projects is not a list of dots.
+ * A pinned project's menu on right click, around its well's head: its page,
+ * its details, taking it out of the sidebar, and deleting it, which Undo
+ * brings back.
  */
-export function ProjectActionsButton({
-  className,
-  onDetails,
-  project,
-}: {
-  className?: string;
-  onDetails: (project: Project) => void;
-  project: Project;
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          aria-label={`Actions for ${project.name}`}
-          className={cn(
-            "grid size-5 shrink-0 place-items-center rounded-sm text-muted-foreground opacity-0 hover:bg-foreground/8 hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100",
-            className,
-          )}
-          type="button"
-        >
-          <DotsThreeIcon className="size-4" weight="bold" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="right">
-        <ProjectMenuRows
-          components={dropdownMenuComponents}
-          onDetails={onDetails}
-          project={project}
-        />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** A project's own menu on right click, around whatever row stands for the project. */
-export function ProjectContextMenu({
+export function ProjectWellMenu({
   children,
-  onDetails,
-  project,
+  onDelete,
+  onEdit,
+  onOpen,
+  onUnpin,
 }: {
   children: ReactNode;
-  onDetails: (project: Project) => void;
-  project: Project;
+  onDelete: () => void;
+  onEdit: () => void;
+  onOpen: () => void;
+  onUnpin: () => void;
 }) {
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent>
-        <ProjectMenuRows
-          components={contextMenuComponents}
-          onDetails={onDetails}
-          project={project}
-        />
+        <ContextMenuItem onSelect={onOpen}>
+          <AppWindowIcon className="size-4" />
+          Open Project Page
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={onEdit}>
+          <PencilSimpleIcon className="size-4" />
+          Edit Project…
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={onUnpin}>
+          <PushPinSlashIcon className="size-4" />
+          Unpin from Sidebar
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem onSelect={onDelete} variant="destructive">
+          <TrashIcon className="size-4" />
+          Delete Project
+        </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   );
-}
-
-/**
- * A project's rows in either of its menus: its details, then its folder,
- * which a project is, shown in Files or copied as a path.
- */
-function ProjectMenuRows({
-  components: { Item, Separator },
-  onDetails,
-  project,
-}: {
-  components: MenuComponents;
-  onDetails: (project: Project) => void;
-  project: Project;
-}) {
-  return (
-    <>
-      <Item
-        onSelect={() => {
-          onDetails(project);
-        }}
-      >
-        <InfoIcon className="size-4" />
-        Project Details…
-      </Item>
-      <Separator />
-      <Item
-        onSelect={() => {
-          void showProjectInFiles(project);
-        }}
-      >
-        <ShowInFolderIcon className="size-4" kind="folder" />
-        {showInFolderLabel()}
-      </Item>
-      <Item
-        onSelect={() => {
-          void copyProjectPath(project);
-        }}
-      >
-        <CopyIcon className="size-4" />
-        Copy Path
-      </Item>
-    </>
-  );
-}
-
-/** Puts a project's folder on the clipboard as its path on this computer. */
-async function copyProjectPath(project: Project) {
-  try {
-    const { rootDir } = await rpcClient.workspace.storage.location.call();
-    await navigator.clipboard.writeText(
-      projectFolderPath(rootDir, project.name),
-    );
-  } catch (error) {
-    toast.error("Couldn’t copy the path", { cause: error });
-  }
 }
 
 /** The list's id for no project, which no project has. */

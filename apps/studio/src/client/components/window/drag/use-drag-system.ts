@@ -383,7 +383,7 @@ function useLander(
           const { drop } = landing;
           // The window follows the tab, which stays the one up, as a
           // browser's tab dragged into another window does.
-          if (drop.kind === "between") {
+          if (drop.kind !== "into") {
             fillRoom(groups.make({ moving: held.id, place: drop.place }));
           } else {
             groups.moveTab(held.id, drop.group);
@@ -398,7 +398,7 @@ function useLander(
     }
     switch (landing.kind) {
       case "sidebar": {
-        if (landing.drop.kind === "between") {
+        if (landing.drop.kind !== "into") {
           groups.place(held.group, landing.drop.place);
           fillRoom(held.group);
         }
@@ -822,7 +822,7 @@ function groupTabLandingOf(
   if (
     held.kind === "group" &&
     landing.kind === "sidebar" &&
-    landing.drop.kind !== "between"
+    landing.drop.kind === "into"
   ) {
     return undefined;
   }

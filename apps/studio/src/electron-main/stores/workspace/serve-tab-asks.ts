@@ -87,10 +87,10 @@ function applyTabAsk(
 }
 
 /**
- * Applies one change a window asked of a value of its own that main alone
- * writes, its tabs or the groups it lists (`changeWindowKept`), and tells
- * that window, which alone shows it, what it is now, with the ask this
- * answers, changes or none.
+ * Applies one change a window asked of a value that main alone writes, its
+ * tabs, the groups it lists or the wells (`changeWindowKept`), and tells
+ * that window what it is now, with the ask this answers, changes or none.
+ * The wells are every window's, which `changeProjectWells` tells as well.
  */
 function answerWindowKeptAsk(
   ask: TabsAsk,

@@ -22,15 +22,13 @@ import { Input } from "@/client/components/ui/input";
 import { plainGroupName } from "@instrument-org/shared";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { getInitials } from "@/client/lib/get-initials";
-import { showProjectInFiles } from "@/client/lib/show-in-files";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { SCREENS } from "@/shared/instrument-screens";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
-import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { type ChatId } from "@instrument-org/workspace/client";
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { ChordHint } from "./chord-hint";
 import { HistoryButton, HistoryPopover } from "./recently-closed-menu";
 import { PopoverAnchor } from "@/client/components/ui/popover";
@@ -59,13 +57,16 @@ import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { GroupRowMenu, type GroupRowMenuActions } from "./group-row-menu";
 import { HelpButton } from "./help-button";
 import { sidebarTopInset } from "./inbox-toggle";
+import { isAsking } from "./chat-mark";
 import { type Project } from "./chats";
+import { ProjectsHeading, useWellReorder, WellHead } from "./project-well-head";
+import { projectWellsAtom, sidebarRows, type WellRows } from "./project-wells";
+import { projectWellCommand } from "@/shared/project-wells";
+import { useDeleteProject } from "./use-delete-project";
 import { NoticeToasts } from "@/client/components/help/notices";
 import { WhatsNewCard } from "./whats-new-card";
-import { ProjectBanner } from "./project-banner";
 import { projectColor } from "./project-colors";
 import { projectTint } from "./project-tint";
-import { ProjectsSection } from "./projects-section";
 import { SoftKey } from "@/client/components/soft-key";
 import { SidebarSearch } from "./sidebar-search";
 import {
@@ -93,14 +94,8 @@ import {
   roomSnapsAtom,
   sidebarDropAtom,
 } from "./sidebar-drop";
-import { useProjectShift } from "./use-project-shift";
 import { windowTabGroupsAtom } from "./open-groups";
-import {
-  groupsInProject,
-  isPinnedGroup,
-  otherGroupsInProject,
-  type TabGroup,
-} from "./tab-groups";
+import { isPinnedGroup, otherGroups, type TabGroup } from "./tab-groups";
 import {
   useGroupLayout,
   useGroupLead,
@@ -135,14 +130,17 @@ export function sidebarBounds(width: number): RailBounds {
 
 /**
  * The sidebar of tab groups down the window's left: the window's own row at
- * its top (past the traffic lights, the update pill at its end),
- * the projects, the pinned groups, a plain line, New, the
- * rest under it, newest first; at its foot, the account, History and Help. Opening a project takes the list over,
- * under its banner. A row dragged within the list lands where it is let
- * go, pinned above the line or unpinned below it, and one dragged out goes
- * to a window of its own or to another window's list (`pressGroupRow`).
- * A tab or files held over it light the row they would join, or stand as
- * the row they would make in a room between rows (`StandingRow`).
+ * its top (past the traffic lights, the update pill at its end), the pinned
+ * groups, the Projects heading and the wells of the projects pinned on this
+ * computer (`project-wells.ts`), each with this window's groups in it, a
+ * plain line, New, and the loose groups under it, newest first; at its
+ * foot, the account, History and Help. A row dragged within the list lands
+ * where it is let go, pinned among the pinned rows, in a well, or loose
+ * under New, which moves its row and files no chat; one dragged out goes
+ * to a window of its own or to another window's list (`pressGroupRow`). A
+ * tab or files held over it light the row they would join, or stand as the
+ * row they would make in a room between rows (`StandingRow`). A well's head
+ * folds it, and is carried to move it among the wells.
  */
 export function GroupSidebar({
   chatTitles,
@@ -155,9 +153,7 @@ export function GroupSidebar({
   onPin,
   onReopenLast,
   onShow,
-  onShowProject,
   open,
-  projectId,
   projects,
 }: {
   chatTitles: Map<ChatId, string>;
@@ -168,46 +164,38 @@ export function GroupSidebar({
   onCloseAll: (groups: string[], keep: string) => void;
   /** A copy of a group just below it, up in the window. */
   onDuplicate: (entry: TabGroup) => void;
-  /** New in the list shown: in the project it is, or at the root. */
+  /** New at the top of the loose rows, or a project's page in its well. */
   onNew: (project: string | undefined) => void;
+  /** Makes a project, pinned to the sidebar as it lands. */
   onNewProject: () => void;
   /** Pins a group above the line, or takes it back down. */
   onPin: (group: string, pinned: boolean) => void;
   /** What was closed last back, as Shift+Cmd+T does, from the menu of the list's empty space. */
   onReopenLast: () => void;
   onShow: (group: string, options: { newWindow: boolean }) => void;
-  /** Lists a project's groups in place of the root's, or the root's again with none. */
-  onShowProject: (project: string | undefined) => void;
   open: TabGroup[];
-  /** The project whose groups the list shows, or none for the root's. */
-  projectId: string | undefined;
   projects: Project[];
 }) {
   const [spaceMenu, setSpaceMenu] = useState<{ x: number; y: number }>();
-  const project = projects.find((entry) => entry.id === projectId);
-  // The list slides in as the sidebar steps into a project or back out of
-  // one.
-  const shiftRef = useRef<HTMLDivElement>(null);
-  useProjectShift(shiftRef, project?.id);
-  // The wash keeps the last project's color while it fades out, since the
-  // sidebar's own tint goes the moment the list leaves.
-  const [lastProject, setLastProject] = useState<Project>();
-  if (project && project !== lastProject) {
-    setLastProject(project);
-  }
-  const washProject = project ?? lastProject;
-
   const newHere = () => {
-    onNew(project?.id);
+    onNew(undefined);
   };
 
-  const { setGroupOwn } = useWindowTabs();
-  const listed = groupsInProject(open, project?.id, projects);
-  const pinned = listed.filter((entry) => isPinnedGroup(entry));
-  const rest = listed.filter((entry) => !isPinnedGroup(entry));
-  const chats = open.flatMap((entry) =>
-    entry.kind === "chat" ? [entry.chat] : [],
-  );
+  const { groupOwn, setGroupOwn } = useWindowTabs();
+  const [wellsKept, changeWells] = useAtom(projectWellsAtom);
+  const deleteProject = useDeleteProject();
+  const { carried, press: pressWell } = useWellReorder((id, before) => {
+    changeWells(
+      projectWellCommand("move", { id, ...(before ? { before } : {}) }),
+    );
+  });
+  const { loose, order, pinned, wells } = sidebarRows({
+    groupUp,
+    open,
+    projects,
+    shownAt: (group) => groupOwn[group]?.shownAt,
+    wells: wellsKept,
+  });
   const arriving = useArrivals(useAtomValue(windowTabGroupsAtom) ?? NO_GROUPS);
   const drop = useAtomValue(sidebarDropAtom);
   const navRef = useRef<HTMLElement>(null);
@@ -216,27 +204,37 @@ export function GroupSidebar({
   const roomSnaps = useAtomValue(roomSnapsAtom);
   const filled = useAtomValue(filledRoomAtom);
   const room = drop?.kind === "between" ? drop : undefined;
-  const pinnedKey = pinned.map((entry) => entry.group).join("\n");
+  const pinnedKey = [
+    ...pinned.map((entry) => entry.group),
+    ...wells.map(
+      (well) =>
+        `${well.project.id}:${well.folded === true ? "folded" : "open"}`,
+    ),
+  ].join("\n");
   const glides = usePinGlide(
     pinnedKey,
-    lifted !== undefined || drop !== undefined,
+    lifted !== undefined || drop !== undefined || carried !== undefined,
   );
   const moves = { glides, pinnedKey };
-  // The rows the list shows, in its order, which a row's menu closes around
-  // and the group chords pick by place.
-  const shownRows = [...pinned, ...rest];
-  const shownOrder = shownRows.map((entry) => entry.group);
-  const shownKey = shownOrder.join("\n");
+  // The rows the list shows, in its order, which a row's menu closes around,
+  // and the groups the chords pick by place, a folded well's head standing
+  // for one.
+  const shownRows = [
+    ...pinned,
+    ...wells.flatMap((well) => well.shown),
+    ...loose,
+  ];
+  const orderKey = order.join("\n");
   const setRowOrder = useSetAtom(sidebarRowOrderAtom);
   useEffect(() => {
-    setRowOrder(shownKey === "" ? [] : shownKey.split("\n"));
+    setRowOrder(orderKey === "" ? [] : orderKey.split("\n"));
     return () => {
       setRowOrder(undefined);
     };
-  }, [setRowOrder, shownKey]);
+  }, [setRowOrder, orderKey]);
   const groupNumbers =
     useAtomValue(heldHintAtom) === "groups"
-      ? groupChordNumbers(shownOrder)
+      ? groupChordNumbers(order)
       : undefined;
   const menuOf = (entry: TabGroup): GroupRowMenuActions => {
     // Pinned rows stay open, as a browser's pinned tabs do.
@@ -251,12 +249,7 @@ export function GroupSidebar({
           };
     };
     const at = shownRows.findIndex((each) => each.group === entry.group);
-    const others = otherGroupsInProject(
-      entry.group,
-      open,
-      project?.id,
-      projects,
-    );
+    const others = otherGroups(entry.group, open);
     return {
       isPinned: entry.pinned,
       onClose: () => {
@@ -295,25 +288,37 @@ export function GroupSidebar({
   });
 
   // What the list shows in order, for the room a drag opens in it: the
-  // items from the one it opens in front of on move aside.
-  // The line sets the projects and the pinned rows apart from New, so the
-  // main list always draws it; one project's list, only under pinned rows.
-  const hasDivider = !project || pinned.length > 0;
+  // items from the one it opens in front of on move aside. A well moves
+  // aside whole, and only the rows of the well the room opens in move on
+  // their own, its ground stretching under them.
   const items = [
     ...pinned.map((entry) => `row:${entry.group}`),
-    ...(hasDivider ? [":divider"] : []),
+    ":projects",
+    ...wells.flatMap((well) => [
+      `well:${well.project.id}`,
+      `head:${well.project.id}`,
+      ...well.shown.map((entry) => `row:${entry.group}`),
+    ]),
+    ":divider",
     ":new",
-    ...rest.map((entry) => `row:${entry.group}`),
+    ...loose.map((entry) => `row:${entry.group}`),
   ];
   const roomAt = room?.before === undefined ? -1 : items.indexOf(room.before);
-  const place = (item: string) => ({
-    item,
-    ...(room && roomAt !== -1 && items.indexOf(item) >= roomAt
-      ? { shift: room.gap }
-      : {}),
-    snaps: roomSnaps,
-  });
-  const listItem = (entry: TabGroup, section: "pinned" | "rest") => (
+  const shiftOf = (item: string) =>
+    room && roomAt !== -1 && items.indexOf(item) >= roomAt ? room.gap : 0;
+  const place = (item: string, { isInMovedWell = false } = {}) => {
+    const shift = isInMovedWell ? 0 : shiftOf(item);
+    return {
+      item,
+      ...(shift === 0 ? {} : { shift }),
+      snaps: roomSnaps,
+    };
+  };
+  const listItem = (
+    entry: TabGroup,
+    section: "pinned" | "rest",
+    options?: { isInMovedWell: boolean },
+  ) => (
     <SidebarRow
       chatTitles={chatTitles}
       chord={groupNumbers?.get(entry.group)}
@@ -329,55 +334,96 @@ export function GroupSidebar({
       onShow={onShow}
       section={section}
       {...moves}
-      {...place(`row:${entry.group}`)}
+      {...place(`row:${entry.group}`, options)}
     />
   );
+  const wellItem = (well: WellRows) => {
+    const { id } = well.project;
+    const isMoved = shiftOf(`well:${id}`) !== 0;
+    const stretch =
+      room && !isMoved && room.place.project === id && room.gap > 0
+        ? room.gap
+        : 0;
+    return (
+      <ListItem key={`well:${id}`} {...moves} {...place(`well:${id}`)}>
+        <div
+          className={cn(
+            "relative flex flex-col gap-0.5 rounded-xl pb-1 project-tint",
+            carried?.id === id && "opacity-50",
+          )}
+          data-project={id}
+          data-well={id}
+          style={projectTint(projectColor(well.project))}
+        >
+          {/* The well's ground, which stretches under a room opened in it. */}
+          <div
+            aria-hidden
+            className="absolute inset-x-0 top-0 rounded-xl bg-(--project-tint-surface)/40 dark:bg-(--project-tint-surface)/20"
+            style={{ bottom: -stretch }}
+          />
+          <div
+            className="relative"
+            data-drop-item={`head:${id}`}
+            data-folded={well.folded ? "" : undefined}
+            data-well-head=""
+          >
+            <WellHead
+              chord={
+                well.standsFor === undefined
+                  ? undefined
+                  : groupNumbers?.get(well.standsFor)
+              }
+              count={well.groups.length}
+              isDropInto={drop?.kind === "well" && drop.project === id}
+              isFolded={well.folded}
+              isWaiting={well.groups.some(
+                (entry) => entry.kind === "chat" && isAsking(entry.chat),
+              )}
+              onDelete={() => {
+                deleteProject(well.project);
+              }}
+              onEdit={() => {
+                openProjectDetails(id);
+              }}
+              onFold={(folded) => {
+                changeWells(projectWellCommand("fold", { folded, id }));
+              }}
+              onNew={() => {
+                onNew(id);
+              }}
+              onPress={(event) => {
+                pressWell(id, event);
+              }}
+              onUnpin={() => {
+                changeWells(projectWellCommand("unpin", { id }));
+              }}
+              project={well.project}
+            />
+          </div>
+          <AnimatePresence initial={false}>
+            {well.shown.map((entry) =>
+              listItem(entry, "rest", { isInMovedWell: isMoved }),
+            )}
+          </AnimatePresence>
+        </div>
+      </ListItem>
+    );
+  };
   const body = (
     <>
-      {project ? (
-        <>
-          <BackRow
-            label="Back"
-            onBack={() => {
-              onShowProject(undefined);
-            }}
-          />
-          <ProjectBanner
-            onDetails={(shown) => {
-              openProjectDetails(shown.id);
-            }}
-            onOpenInFiles={(shown) => {
-              void showProjectInFiles(shown);
-            }}
-            project={project}
-          />
-        </>
-      ) : (
-        <ProjectsSection
-          chats={chats}
-          onChoose={(chosen) => {
-            onShowProject(chosen.id);
-          }}
-          onDetails={(chosen) => {
-            openProjectDetails(chosen.id);
-          }}
-          onNew={onNewProject}
-          projects={projects}
-        />
-      )}
-      {/* Room between the project tiles and the pinned rows, so the first pinned row isn't read as a project. */}
-      {!project && pinned.length > 0 && <div className="h-1 shrink-0" />}
       <AnimatePresence>
         {pinned.map((entry) => listItem(entry, "pinned"))}
-        {hasDivider && (
-          <ListItem isInstant key=":divider" {...moves} {...place(":divider")}>
-            <div className="mx-2.5 my-1.5 h-px bg-border" />
-          </ListItem>
-        )}
+        <ListItem key=":projects" {...moves} {...place(":projects")}>
+          <ProjectsHeading hasWells={wells.length > 0} onNew={onNewProject} />
+        </ListItem>
+        {wells.map(wellItem)}
+        <ListItem isInstant key=":divider" {...moves} {...place(":divider")}>
+          <div className="mx-2.5 my-1.5 h-px bg-border" />
+        </ListItem>
         <ListItem key=":new" {...moves} {...place(":new")}>
           <NewRow onNew={newHere} />
         </ListItem>
-        {rest.map((entry) => listItem(entry, "rest"))}
+        {loose.map((entry) => listItem(entry, "rest"))}
       </AnimatePresence>
       {/* A room at the list's end takes up space for a whole group. */}
       {room && room.before === undefined && room.gap > 0 && (
@@ -396,15 +442,10 @@ export function GroupSidebar({
   );
 
   return (
-    // Its own stacking context, so the project's wash can sit under the rows.
     <nav
       aria-label="Tab groups"
       ref={navRef}
-      className={cn(
-        "relative isolate flex h-full w-full flex-col",
-        project && "project-tint",
-      )}
-      style={project ? projectTint(projectColor(project)) : undefined}
+      className="relative isolate flex h-full w-full flex-col"
       onContextMenu={(event) => {
         if (!isOnEmptySpace(event)) {
           return;
@@ -413,30 +454,17 @@ export function GroupSidebar({
         setSpaceMenu({ x: event.clientX, y: event.clientY });
       }}
     >
-      {/* While the list is one project, its tint washes down from the
-          window's top and fades out past the banner, behind the first rows;
-          sized against the whole sidebar, so a taller window washes further
-          down it. */}
-      {washProject && (
-        <div
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute inset-x-0 top-0 -z-10 h-[calc(20%+14rem)] bg-linear-to-b from-(--project-tint-surface)/50 to-transparent transition-opacity duration-300 ease-out project-tint motion-reduce:transition-none dark:from-(--project-tint-surface)/25 starting:opacity-0",
-            !project && "opacity-0",
-          )}
-          style={projectTint(projectColor(washProject))}
-        />
-      )}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <SidebarTop />
-        <div className="flex min-h-0 flex-1 flex-col" ref={shiftRef}>
+        <div className="flex min-h-0 flex-1 flex-col">
           {/* Search stays put while the list under it scrolls. */}
           <div className="shrink-0 pr-1 pl-2">
             <SidebarSearch />
           </div>
-          <GroupList project={project?.id}>
+          <GroupList>
             {body}
             {room?.gap === 0 && <ListDropLine top={room.top} />}
+            {carried?.landing && <ListDropLine top={carried.landing.line} />}
           </GroupList>
         </div>
         <WhatsNewCard />
@@ -770,23 +798,16 @@ function ListItem({
 }
 
 /**
- * The list under search, which scrolls whole, projects and New with it,
- * fading out at an end with more past it, and where a drag over it shows
- * where it lands (`sidebarDropAt`), in the project it lists (`data-project`,
- * none for the root), and a lifted row stands.
+ * The list under search, which scrolls whole, wells and New with it, fading
+ * out at an end with more past it, and where a drag over it shows where it
+ * lands (`sidebarDropAt`), and a lifted row stands. A drop in it lands at
+ * the root but in a well, whose box names its project (`data-project`).
  */
-function GroupList({
-  children,
-  project,
-}: {
-  children: ReactNode;
-  project: string | undefined;
-}) {
+function GroupList({ children }: { children: ReactNode }) {
   return (
     <div
       className="relative flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto scroll-fade-y pr-1 pb-2 pl-2"
       data-group-list=""
-      data-project={project}
     >
       {children}
     </div>
@@ -845,21 +866,6 @@ function NewRow({ onNew }: { onNew: () => void }) {
         </button>
       </PopoverAnchor>
     </HistoryPopover>
-  );
-}
-
-function BackRow({ label, onBack }: { label: string; onBack: () => void }) {
-  return (
-    <button
-      className="flex h-8 w-full shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-foreground/75 hover:bg-foreground/5"
-      onClick={onBack}
-      type="button"
-    >
-      <span className="grid size-4 place-items-center">
-        <CaretLeftIcon className="size-3.5" />
-      </span>
-      {label}
-    </button>
   );
 }
 

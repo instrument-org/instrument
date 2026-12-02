@@ -194,8 +194,9 @@ export function keptAtom<T>(
 }
 
 /**
- * A value of this window's own file that main alone writes (`APP_TABS_KEY`,
- * `TAB_GROUPS_KEY`): the window asks each change of it by name, shows its
+ * A value main alone writes, of this window's own file (`APP_TABS_KEY`,
+ * `TAB_GROUPS_KEY`) or of another `file` every window shares
+ * (`PROJECT_WELLS_KEY`): the window asks each change of it by name, shows its
  * asks at once over what main last told it, and lets each go as its answer
  * comes, as `window-tabs.ts` does for the tab groups. `apply` is the same
  * change main makes, and `share` keeps what is the same as the value shown
@@ -211,15 +212,17 @@ export function mainKeptAtom<
   initial: T,
   {
     apply,
+    file = WINDOW_KEPT_FILE,
     read,
     share = (_was, now) => now,
   }: {
     apply: (value: T, command: C) => T;
+    file?: KeptFile;
     read: (value: unknown, initial: T) => T;
     share?: (was: T, now: T) => T;
   },
 ) {
-  const keptValueAtom = keptAtom<T>(WINDOW_KEPT_FILE, key, initial, read);
+  const keptValueAtom = keptAtom<T>(file, key, initial, read);
   const askedAtom = atom<readonly { command: C; id: string }[]>([]);
   askedAtom.onMount = (set) =>
     onTabsAnswered((id) => {

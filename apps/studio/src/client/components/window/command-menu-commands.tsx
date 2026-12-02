@@ -34,6 +34,7 @@ import { SquareSplitHorizontalIcon } from "@phosphor-icons/react/SquareSplitHori
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { XIcon } from "@phosphor-icons/react/X";
 import { XSquareIcon } from "@phosphor-icons/react/XSquare";
+import { projectWellCommand } from "@/shared/project-wells";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 
@@ -42,12 +43,8 @@ import { type Chat } from "./chats";
 import { useShell } from "./shell-context";
 import { type TabAction } from "./tab-actions";
 import { useGroupTabMoves } from "./tab-drag";
-import {
-  listedProject,
-  otherGroupsInProject,
-  useOpenGroups,
-  useTabGroupActions,
-} from "./tab-groups";
+import { projectReadAs, projectWellsAtom } from "./project-wells";
+import { otherGroups, useOpenGroups, useTabGroupActions } from "./tab-groups";
 import { chatOfTab, sideIndexOf } from "./tab-model";
 import { runWindowCommand } from "./use-window-commands";
 import { useWindowTabs } from "./window-tabs";
@@ -91,6 +88,7 @@ export function useMenuCommands({
   const projects =
     useQuery(rpcClient.workspace.projects.list.queryOptions()).data ?? [];
   const [isSidebarOpen, setSidebarOpen] = useAtom(sidebarOpenAtom);
+  const [wells, changeWells] = useAtom(projectWellsAtom);
   const sidePanel = useSidePanel(tab?.group);
   const preferences = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
@@ -383,16 +381,23 @@ export function useMenuCommands({
   ]);
   const entry = open.find((each) => each.group === group);
   // The groups the sidebar's Close Other Tab Groups closes from this group's
-  // row, in the project it is listed in.
-  const others =
-    entry === undefined
-      ? []
-      : otherGroupsInProject(
-          entry.group,
-          open,
-          listedProject(entry, projects),
-          projects,
-        );
+  // row.
+  const others = entry === undefined ? [] : otherGroups(entry.group, open);
+  // The project the group's chat is filed under, else the one its row is
+  // in, which the sidebar pins as a well or unpins.
+  const filedUnder =
+    entry?.kind === "chat" ? entry.chat.project : entry?.project;
+  const groupProject = projects.find(
+    (each) =>
+      filedUnder !== undefined &&
+      each.id === projectReadAs(filedUnder, projects) &&
+      each.retired !== true,
+  );
+  const isProjectPinned =
+    groupProject !== undefined &&
+    wells?.some(
+      (well) => projectReadAs(well.id, projects) === groupProject.id,
+    ) === true;
   const groupCommands =
     group === undefined || entry === undefined
       ? []
@@ -438,6 +443,25 @@ export function useMenuCommands({
               groupActions.pin(group, !entry.pinned);
             },
           ),
+          groupProject &&
+            action(
+              "pin-project",
+              isProjectPinned
+                ? `Unpin “${groupProject.name}” from Sidebar`
+                : `Pin “${groupProject.name}” to Sidebar`,
+              isProjectPinned ? (
+                <PushPinSlashIcon className={ICON} />
+              ) : (
+                <PushPinIcon className={ICON} />
+              ),
+              () => {
+                changeWells(
+                  projectWellCommand(isProjectPinned ? "unpin" : "pin", {
+                    id: groupProject.id,
+                  }),
+                );
+              },
+            ),
           action(
             "duplicate-tab-group",
             "Duplicate Tab Group",

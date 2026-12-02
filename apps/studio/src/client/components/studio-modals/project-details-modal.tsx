@@ -2,7 +2,7 @@ import { projectDetailsModalAtom } from "@/client/atoms/project-details-modal";
 import { ProjectDialog } from "@/client/components/window/project-dialog";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
-import { toastWithUndo } from "@/client/components/window/undo-offers";
+import { useDeleteProject } from "@/client/components/window/use-delete-project";
 import {
   skipToken,
   useMutation,
@@ -42,12 +42,7 @@ export function ProjectDetailsModal() {
   const updateProject = useMutation(
     rpcClient.workspace.projects.update.mutationOptions(afterProjectChange),
   );
-  const retireProject = useMutation(
-    rpcClient.workspace.projects.retire.mutationOptions(afterProjectChange),
-  );
-  const restoreProject = useMutation(
-    rpcClient.workspace.projects.restore.mutationOptions(afterProjectChange),
-  );
+  const deleteProject = useDeleteProject();
   // Read from the query on every render rather than kept, so a re-read
   // after a change does not close the dialog under the user.
   const project = projectQuery.data;
@@ -63,22 +58,8 @@ export function ProjectDetailsModal() {
         }
         updateProject.mutate({ ...edits, projectId: project.id });
       }}
-      // Deleting retires the project; the chats keep everything, and Undo
-      // puts it back in the menus.
       onDelete={() => {
-        retireProject.mutate(
-          { projectId: project.id },
-          {
-            onSuccess: () => {
-              toastWithUndo(`Deleted “${project.name}”`, {
-                journalIds: [],
-                undo: () => {
-                  restoreProject.mutate({ projectId: project.id });
-                },
-              });
-            },
-          },
-        );
+        deleteProject(project);
       }}
       onOpenChange={(isOpen) => {
         if (!isOpen) {

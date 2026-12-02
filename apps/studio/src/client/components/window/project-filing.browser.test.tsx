@@ -9,6 +9,7 @@ import { expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { type Project } from "./chats";
+import { seedProjectWellsAtom } from "./project-wells";
 import { runWindowCommand } from "./use-window-commands";
 import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 
@@ -19,25 +20,19 @@ const TRAVEL: Project = {
   name: "Travel",
 };
 
-/** The window with the Travel project, its sidebar listing Travel's groups. */
-async function inTravel() {
+/** The window with the Travel project pinned to its sidebar as a well. */
+async function withTravel() {
   await renderAppWindow();
   sharedQueryClient.setQueryData(rpcClient.workspace.projects.list.queryKey(), [
     TRAVEL,
   ]);
+  getDefaultStore().set(seedProjectWellsAtom, [{ id: "travel" }]);
   await settled();
-  await userEvent.click(
-    page.getByRole("button", { exact: true, name: "Travel" }),
-  );
-  await settled();
-  expect(window.__studioDrive?.look().project).toBe("travel");
 }
 
-/** The sidebar's New. */
-function newRow() {
-  return page
-    .getByRole("navigation", { name: "Tab groups" })
-    .getByRole("button", { name: /^New ⌘/ });
+/** The + of Travel's well. */
+function newInTravel() {
+  return page.getByRole("button", { name: "New chat in “Travel”" });
 }
 
 /** Words typed into the box up, and the draft they settle into. */
@@ -66,9 +61,9 @@ function upGroupProject() {
     : store.get(windowTabsAtom).groups?.[up]?.project;
 }
 
-it("files a new chat from New in a project, which its box shows", async () => {
-  await inTravel();
-  await userEvent.click(newRow());
+it("files a new chat from a well's +, which its box shows", async () => {
+  await withTravel();
+  await userEvent.click(newInTravel());
   await settled();
   expect(upGroupProject()).toBe("travel");
   await expect
@@ -77,25 +72,23 @@ it("files a new chat from New in a project, which its box shows", async () => {
   expect((await typed("flights to lisbon"))?.projectId).toBe("travel");
 });
 
-it("files no chat for a new tab in a project's group, whose box shows none", async () => {
-  await inTravel();
-  await userEvent.click(newRow());
+it("files no chat for a new tab in a well's group, whose box shows none", async () => {
+  await withTravel();
+  await userEvent.click(newInTravel());
   await settled();
   runWindowCommand("newTab");
   await settled();
   expect(upGroupProject()).toBe("travel");
-  expect(window.__studioDrive?.look().project).toBe("travel");
   await expect
     .element(page.getByRole("button", { exact: true, name: "Project" }))
     .toBeInTheDocument();
   expect((await typed("hotels in porto"))?.projectId).toBeUndefined();
 });
 
-it("files no chat for New from the keyboard, which lists its group at the root", async () => {
-  await inTravel();
+it("files no chat for New from the keyboard, which lists its group loose", async () => {
+  await withTravel();
   runWindowCommand("newChat");
   await settled();
   expect(upGroupProject()).toBeUndefined();
-  expect(window.__studioDrive?.look().project).toBeNull();
   expect((await typed("train times"))?.projectId).toBeUndefined();
 });

@@ -20,6 +20,13 @@ import {
   openAppWindowIds,
 } from "@/electron-main/windows/app-window-ids";
 import { movedFilesAddress } from "@/shared/computer-href";
+import {
+  applyProjectWellCommand,
+  isProjectWellOp,
+  keptProjectWellsOf,
+  PROJECT_WELLS_KEY,
+  type ProjectWellCommand,
+} from "@/shared/project-wells";
 import { chatOfAddress } from "@/shared/tab-identity";
 import type { TabsModel } from "@/shared/tabs";
 import {
@@ -593,9 +600,31 @@ export function changeTabGroupList(
 }
 
 /**
- * One change a window asked of a value of its own that main alone writes,
- * by the value's key (`TabsAsk.windowKey`): its tabs or the groups it lists.
- * Nothing for a key or a change main does not know.
+ * Changes the projects pinned to the sidebar as wells on this computer
+ * (`project-wells.ts`) as they are kept now, keeps the result and has every
+ * window take it: main is the one writer of the wells. Answers what
+ * changed, nothing where nothing did.
+ */
+export function changeProjectWells(
+  command: ProjectWellCommand,
+): TabsChanged["changes"] {
+  const stored = getStore().get("layout", PROJECT_WELLS_KEY);
+  const after = applyProjectWellCommand(
+    keptProjectWellsOf(stored) ?? null,
+    command,
+  );
+  if (after === null || JSON.stringify(after) === JSON.stringify(stored)) {
+    return [];
+  }
+  changeKeptState("layout", PROJECT_WELLS_KEY, after);
+  return [["layout", PROJECT_WELLS_KEY, after]];
+}
+
+/**
+ * One change a window asked of a value that main alone writes, by the
+ * value's key (`TabsAsk.windowKey`): the window's own tabs or the groups it
+ * lists, or the wells every window shows. Nothing for a key or a change
+ * main does not know.
  */
 export function changeWindowKept(
   windowId: string,
@@ -607,6 +636,9 @@ export function changeWindowKept(
   }
   if (key === TAB_GROUPS_KEY && isTabGroupListOp(op)) {
     return changeTabGroupList(windowId, { arg, op });
+  }
+  if (key === PROJECT_WELLS_KEY && isProjectWellOp(op)) {
+    return changeProjectWells({ arg, op });
   }
   return [];
 }
@@ -1062,6 +1094,12 @@ export function serveKeptState() {
         if (windowId !== undefined) {
           windowStoreOf(windowId).set(file, key, value);
         }
+        return;
+      }
+      if (file === "layout" && key === PROJECT_WELLS_KEY) {
+        // Main is the one writer of the wells: a window asks each change by
+        // name (`changeProjectWells`).
+        logger.warn(`Not keeping a window's own write of ${key}`);
         return;
       }
       getStore().set(file, key, value);

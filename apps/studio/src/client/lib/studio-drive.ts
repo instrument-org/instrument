@@ -98,11 +98,13 @@ interface StudioDriveLoad {
 }
 
 interface StudioDriveLook {
-  /** The window's groups as the sidebar lists them. */
+  /** The window's groups as the sidebar lists them, the ones folded in a well last. */
   groups: {
     id: string;
     isPinned: boolean;
     isUp: boolean;
+    /** The project the group's row is in, by id. */
+    project: null | string;
     sides: {
       hasKeyboard: boolean;
       tabs: {
@@ -115,8 +117,6 @@ interface StudioDriveLook {
     }[];
   }[];
   path: null | string;
-  /** The project the sidebar's list is narrowed to, by id. */
-  project: null | string;
   sidebarOpen: boolean;
   theme: "dark" | "light";
   window: { height: number; width: number; zoom: number };
@@ -333,8 +333,13 @@ export function initStudioDrive() {
       const up = store.get(groupOnScreenAtom);
       const open = store.get(windowTabGroupsAtom) ?? [];
       const order = store.get(sidebarRowOrderAtom) ?? open;
-      const shown =
-        up !== undefined && !order.includes(up) ? [...order, up] : order;
+      const shown = [
+        ...order,
+        ...open.filter((group) => !order.includes(group)),
+        ...(up !== undefined && !order.includes(up) && !open.includes(up)
+          ? [up]
+          : []),
+      ];
       return {
         groups: shown.map((id) => {
           const layout = groupLayoutOf(tabs, id);
@@ -342,6 +347,7 @@ export function initStudioDrive() {
             id,
             isPinned: tabs.groups?.[id]?.pinned === true,
             isUp: id === up,
+            project: tabs.groups?.[id]?.project ?? null,
             sides: layout.sides.map((side, index) => ({
               hasKeyboard: layout.focused === index,
               tabs: side.tabs.map((tab) => ({
@@ -360,10 +366,6 @@ export function initStudioDrive() {
         path:
           getTabRouter(store.get(appTabsAtom).selectedId)?.history.location
             .href ?? null,
-        // The project whose groups the sidebar lists, as its list says.
-        project:
-          document.querySelector<HTMLElement>("[data-group-list]")?.dataset
-            .project ?? null,
         sidebarOpen: store.get(sidebarOpenAtom),
         theme: document.documentElement.classList.contains("dark")
           ? "dark"

@@ -105,9 +105,10 @@ export const KEPT_STATE_CHANNEL = {
  */
 export interface TabsAsk {
   /**
-   * The key of the asking window's own value the change is to, which main
-   * alone writes: its tabs (`APP_TABS_KEY`, `app-tab-ops.ts`) or the groups
-   * it lists (`TAB_GROUPS_KEY`, `tab-group-list-ops.ts`), with the change's
+   * The key of the value the change is to, which main alone writes: the
+   * asking window's tabs (`APP_TABS_KEY`, `app-tab-ops.ts`) or the groups
+   * it lists (`TAB_GROUPS_KEY`, `tab-group-list-ops.ts`), or the wells of
+   * `layout` (`PROJECT_WELLS_KEY`, `project-wells.ts`), with the change's
    * one argument first in `args`. None for a change to the tab groups
    * themselves (`tab-ops.ts`).
    */

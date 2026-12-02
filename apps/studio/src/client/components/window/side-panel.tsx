@@ -176,6 +176,10 @@ import { useGroupTab } from "./group-tab";
 import { useWindowTabs } from "./window-tabs";
 import { panelPickBeside } from "./beside-chat";
 import { useProjectShift } from "./use-project-shift";
+import { projectWellsAtom } from "./project-wells";
+import { projectWellCommand } from "@/shared/project-wells";
+import { PushPinIcon } from "@phosphor-icons/react/PushPin";
+import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { PickList } from "./pick-list";
 import { projectColor } from "./project-colors";
 import { ProjectMark } from "./project-mark";
@@ -422,7 +426,7 @@ export function SidePanelHere({
  * page in a new tab group instead. A chat open in a tab group
  * brings that group up instead, with its panel open. All chats and All
  * bookmarks show the whole list in the panel, with Back to the rest,
- * sliding in and back out as the sidebar steps into a project.
+ * sliding in and back out as a navigation stack pushes and pops.
  */
 export function SidePanel({
   group,
@@ -435,8 +439,7 @@ export function SidePanel({
 }) {
   const [view, setView] = useAtom(sidePanelViewAtom(group));
   // The list and its name slide in from the right as a whole list opens,
-  // and back from the left to the rest, as the sidebar steps into a
-  // project; the close button stays put.
+  // and back from the left to the rest; the close button stays put.
   const headShiftRef = useRef<HTMLDivElement>(null);
   const listShiftRef = useRef<HTMLDivElement>(null);
   const shownList = view === "home" ? undefined : view;
@@ -1242,6 +1245,9 @@ export function AllChats({
           }}
           projects={projects}
         />
+        {chosenProject && chosenProject.retired !== true && (
+          <ProjectPin project={chosenProject} />
+        )}
       </div>
       <PanelScroll>
         {isEmpty && filters.search.trim() !== "" ? (
@@ -1412,6 +1418,36 @@ function ProjectFilter({
         />
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * The pin beside the project the panel's chats are narrowed to, which pins
+ * it to the sidebar as a well, or takes its well out.
+ */
+function ProjectPin({ project }: { project: Project }) {
+  const [wells, changeWells] = useAtom(projectWellsAtom);
+  const isPinned = wells?.some((well) => well.id === project.id) === true;
+  const label = isPinned ? "Unpin from Sidebar" : "Pin to Sidebar";
+  return (
+    <ToolbarTooltip label={label}>
+      <button
+        aria-label={label}
+        aria-pressed={isPinned}
+        className="grid size-7 shrink-0 cursor-default place-items-center rounded-md text-foreground/65 hover:bg-foreground/7 hover:text-foreground"
+        onClick={() => {
+          changeWells(
+            projectWellCommand(isPinned ? "unpin" : "pin", { id: project.id }),
+          );
+        }}
+        type="button"
+      >
+        <PushPinIcon
+          className="size-3.5"
+          weight={isPinned ? "fill" : undefined}
+        />
+      </button>
+    </ToolbarTooltip>
   );
 }
 

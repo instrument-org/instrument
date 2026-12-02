@@ -144,9 +144,9 @@ export function outcomeOf(
     case "sidebar": {
       if (held.kind === "group") {
         // A whole group takes a room in the list, standing there itself.
-        return landing.drop.kind === "between" ? goes(undefined) : nothing;
+        return landing.drop.kind === "into" ? nothing : goes(undefined);
       }
-      if (landing.drop.kind === "between") {
+      if (landing.drop.kind !== "into") {
         return goes("New tab group");
       }
       const title = groupTitle(landing.drop.group);

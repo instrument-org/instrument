@@ -291,26 +291,118 @@ describe("a whole group over the sidebar", () => {
   });
 });
 
-describe("a list showing a project", () => {
+describe("a list with wells", () => {
+  /**
+   * A pinned row, the Projects heading, Travel's well open with one row,
+   * Garden's well folded, the divider, New and a loose row. In the list's
+   * px: pinned 0-52, heading 54-82, Travel's well 84-178 (its head 84-120,
+   * t1 122-174), Garden's 180-220 (its head 180-216), divider 222-235, New
+   * 237-273, x 275-327.
+   */
   beforeEach(() => {
-    document
-      .querySelector("[data-group-list]")
-      ?.setAttribute("data-project", "travel");
+    const list = document.querySelector("[data-group-list]");
+    if (list) {
+      const well = (id: string, rows: string, folded: boolean) => `
+        <div data-drop-item="well:${id}" data-project="${id}" data-well="${id}" style="position: relative; display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px; flex-shrink: 0;">
+          <div data-drop-item="head:${id}" data-well-head="" ${folded ? 'data-folded=""' : ""} style="height: 36px; flex-shrink: 0;"></div>
+          ${rows}
+        </div>`;
+      list.innerHTML = `
+        <div data-drop-item="row:chat-a" data-drop-group="chat-a" data-drop-section="pinned" style="height: 52px; flex-shrink: 0;"></div>
+        <div data-drop-item=":projects" style="height: 28px; flex-shrink: 0;"></div>
+        ${well("travel", '<div data-drop-item="row:t1" data-drop-group="t1" data-drop-section="rest" style="height: 52px; flex-shrink: 0;"></div>', false)}
+        ${well("garden", "", true)}
+        <div data-drop-item=":divider" style="height: 13px; flex-shrink: 0;"></div>
+        <div data-drop-item=":new" style="height: 36px; flex-shrink: 0;"></div>
+        <div data-drop-item="row:x" data-drop-group="x" data-drop-section="rest" style="height: 52px; flex-shrink: 0;"></div>
+        <div data-drop-empty="" style="flex: 1; min-height: 0;"></div>
+      `;
+    }
   });
 
-  it("lands a tab between rows in that project", () => {
-    expect(sidebarDropAt(...at(160), TAB).drop).toEqual(
-      line("row:draft:c", 160, {
-        after: "draft:b",
-        before: "draft:c",
-        project: "travel",
-      }),
-    );
+  it.each([
+    [
+      "the heading's top half",
+      60,
+      { after: "chat-a", pinned: true, project: null },
+    ],
+    ["the heading's bottom half", 78, { pinned: false, project: "travel" }],
+    [
+      "a well's row's top half",
+      130,
+      { before: "t1", pinned: false, project: "travel" },
+    ],
+    [
+      "a well's last row's bottom half",
+      170,
+      { after: "t1", pinned: false, project: "travel" },
+    ],
+    [
+      "a folded well's head's bottom half",
+      210,
+      { pinned: false, project: "garden" },
+    ],
+    ["New's bottom half", 262, { before: "x", pinned: false, project: null }],
+  ])("lands a tab over %s in that place", (_, y, place) => {
+    expect(sidebarDropAt(...at(y), TAB).drop).toMatchObject({
+      kind: "between",
+      place,
+    });
   });
 
-  it("lands a whole group between rows in that project", () => {
+  it("lands a tab rested on a folded well's head in that well", () => {
+    expect(sidebarDropAt(...at(198), { ...TAB, pick: rested }).drop).toEqual({
+      kind: "well",
+      place: { pinned: false, project: "garden" },
+      project: "garden",
+    });
+  });
+
+  it("takes a tab rested on an open well's head nowhere but the gap", () => {
     expect(
-      sidebarDropAt(...at(165), { carries: "group", gap: 54 }).drop,
-    ).toMatchObject({ place: { project: "travel" } });
+      sidebarDropAt(...at(102), { ...TAB, pick: rested }).drop,
+    ).toMatchObject({
+      kind: "between",
+    });
+  });
+
+  it.each([
+    ["on a folded well's head", 200, { kind: "well", project: "garden" }],
+    [
+      "before a well's row",
+      125,
+      {
+        before: "row:t1",
+        kind: "between",
+        place: { before: "t1", pinned: false, project: "travel" },
+      },
+    ],
+    [
+      "at a well's end",
+      160,
+      {
+        before: "well:garden",
+        kind: "between",
+        place: { after: "t1", pinned: false, project: "travel" },
+      },
+    ],
+    [
+      "under the pinned rows",
+      56,
+      {
+        before: ":projects",
+        kind: "between",
+        place: { after: "chat-a", pinned: true, project: null },
+      },
+    ],
+    [
+      "among the loose rows",
+      290,
+      { kind: "between", place: { pinned: false, project: null } },
+    ],
+  ])("lands a whole group %s there", (_, y, drop) => {
+    expect(
+      sidebarDropAt(...at(y), { carries: "group", gap: 54 }).drop,
+    ).toMatchObject(drop);
   });
 });

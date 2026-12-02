@@ -1,0 +1,287 @@
+import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
+import { cn } from "@/client/lib/utils";
+import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
+import { PlusIcon } from "@phosphor-icons/react/Plus";
+import { PushPinIcon } from "@phosphor-icons/react/PushPin";
+import { type PointerEvent as ReactPointerEvent, useState } from "react";
+
+import { type Project } from "./chats";
+import { ChordHint } from "./chord-hint";
+import { DROP_TONE } from "./drag/tone";
+import { groupChordLabel } from "./held-chord-hints";
+import { ProjectWellMenu } from "./project-menu";
+import { ProjectMark } from "./project-mark";
+import { useShowRightClickMenu } from "./right-click-menu";
+import { offsetIn } from "./sidebar-drop";
+
+/**
+ * The small heading over the wells, whose + makes a project; a right click
+ * offers the same. With no project pinned, a dashed row under it says how
+ * one comes to be there.
+ */
+export function ProjectsHeading({
+  hasWells,
+  onNew,
+}: {
+  hasWells: boolean;
+  onNew: () => void;
+}) {
+  const showMenu = useShowRightClickMenu();
+  return (
+    <section aria-label="Projects" className="pt-1">
+      <div
+        className="group/heading flex h-7 items-center justify-between pr-1 pl-2.5"
+        onContextMenu={(event) => {
+          event.preventDefault();
+          showMenu(event, [{ label: "New Project…", run: onNew }]);
+        }}
+      >
+        <h2 className="text-xs font-medium text-muted-foreground">Projects</h2>
+        <ToolbarTooltip label="New project">
+          <button
+            aria-label="New project"
+            className="grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 group-hover/heading:opacity-100 hover:bg-foreground/5 hover:text-foreground focus-visible:opacity-100"
+            onClick={onNew}
+            type="button"
+          >
+            <PlusIcon className="size-3.5" weight="bold" />
+          </button>
+        </ToolbarTooltip>
+      </div>
+      {!hasWells && (
+        <p className="mx-0.5 mb-1 rounded-lg border border-dashed border-foreground/15 px-2.5 py-2 text-[13px] text-muted-foreground">
+          Pin a project to keep it here
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * A well's head: the project's mark on a white tile and its name, whose
+ * press folds the well or opens it again, and, folded, how many groups are
+ * in it and a dot when one of them waits on the person. A well with no
+ * groups has nothing to fold, so its name opens the project's page as its
+ * + does. Its pin takes it out of the sidebar. A right click raises the
+ * project's menu (`ProjectWellMenu`). Ringed while a tab or a group held
+ * over it would land in it. Pressed and dragged, it moves among the wells
+ * (`useWellReorder`).
+ */
+export function WellHead({
+  chord,
+  count,
+  isDropInto,
+  isFolded,
+  isWaiting,
+  onDelete,
+  onEdit,
+  onFold,
+  onNew,
+  onPress,
+  onUnpin,
+  project,
+}: {
+  /** The group chord's number its head stands for while folded, shown while that modifier is held. */
+  chord: number | undefined;
+  /** How many of this window's groups are in it. */
+  count: number;
+  isDropInto: boolean;
+  isFolded: boolean;
+  isWaiting: boolean;
+  onDelete: () => void;
+  onEdit: () => void;
+  onFold: (folded: boolean) => void;
+  /** Opens the project's page: a new chat filed under it, in a group in the well. */
+  onNew: () => void;
+  /** A press that may become a drag of the well. */
+  onPress: (event: ReactPointerEvent<HTMLElement>) => void;
+  onUnpin: () => void;
+  project: Project;
+}) {
+  const name = `“${project.name}”`;
+  return (
+    <ProjectWellMenu
+      onDelete={onDelete}
+      onEdit={onEdit}
+      onOpen={onNew}
+      onUnpin={onUnpin}
+    >
+      <div
+        className={cn(
+          "group/well relative flex h-9 items-center rounded-lg pr-1 select-none",
+          isDropInto && DROP_TONE,
+          chord !== undefined && "[&_[data-well-end]]:hidden",
+        )}
+        data-drop-into={isDropInto ? "" : undefined}
+        onPointerDown={onPress}
+      >
+        <button
+          aria-expanded={count > 0 ? !isFolded : undefined}
+          className="flex h-full min-w-0 flex-1 items-center gap-1.5 pl-1.5 text-left text-sm font-medium text-(--project-tint-ink) outline-hidden"
+          onClick={() => {
+            if (count === 0) {
+              onNew();
+            } else {
+              onFold(!isFolded);
+            }
+          }}
+          type="button"
+        >
+          <span className="grid size-6 shrink-0 place-items-center rounded-md bg-background shadow-xs dark:bg-background/80">
+            <ProjectMark
+              className="size-4 text-[13px]"
+              plain
+              project={project}
+            />
+          </span>
+          <span className="truncate">{project.name}</span>
+          {count > 0 && (
+            <CaretDownIcon
+              aria-hidden
+              className={cn(
+                "size-3 shrink-0 opacity-60 transition-transform motion-reduce:transition-none",
+                isFolded && "-rotate-90",
+              )}
+              weight="bold"
+            />
+          )}
+          {isFolded && count > 0 && (
+            <span className="shrink-0 text-xs font-normal text-(--project-tint-ink)/70 tabular-nums">
+              {count}
+            </span>
+          )}
+          {isFolded && isWaiting && (
+            <span
+              aria-label="Waiting on you"
+              className="size-1.5 shrink-0 rounded-full bg-primary"
+              role="img"
+            />
+          )}
+        </button>
+        <span className="flex shrink-0 items-center" data-well-end="">
+          <ToolbarTooltip label={`New chat in ${name}`}>
+            <button
+              aria-label={`New chat in ${name}`}
+              className="grid size-6 place-items-center rounded-md text-(--project-tint-ink)/80 opacity-0 group-hover/well:opacity-100 hover:bg-foreground/5 focus-visible:opacity-100"
+              onClick={onNew}
+              type="button"
+            >
+              <PlusIcon className="size-3.5" weight="bold" />
+            </button>
+          </ToolbarTooltip>
+          <ToolbarTooltip label="Unpin from Sidebar">
+            <button
+              aria-label={`Unpin ${name} from Sidebar`}
+              className="grid size-6 place-items-center rounded-md text-(--project-tint-ink)/80 hover:bg-foreground/5"
+              onClick={onUnpin}
+              type="button"
+            >
+              <PushPinIcon className="size-3.5" weight="fill" />
+            </button>
+          </ToolbarTooltip>
+        </span>
+        {chord !== undefined && (
+          <ChordHint className="mr-1 shrink-0">
+            {groupChordLabel(chord)}
+          </ChordHint>
+        )}
+      </div>
+    </ProjectWellMenu>
+  );
+}
+
+/** How far a well's head is carried before it is a drag rather than a press. */
+const DRAG_PX = 4;
+
+/** Where a well carried over the list lands: in front of a well, or after the last, and the line that shows it, in the list's px. */
+interface WellLanding {
+  before: string | undefined;
+  line: number;
+}
+
+/** Where a well carried to a point on screen lands among the wells of `list`. */
+function wellLandingAt(list: HTMLElement, y: number): WellLanding | undefined {
+  const wells = [...list.querySelectorAll<HTMLElement>("[data-well]")];
+  const last = wells.at(-1);
+  if (!last) {
+    return undefined;
+  }
+  const next = wells.find((each) => {
+    const { bottom, top } = each.getBoundingClientRect();
+    return y < (top + bottom) / 2;
+  });
+  return next
+    ? { before: next.dataset.well, line: offsetIn(list, next) - 3 }
+    : { before: undefined, line: offsetIn(list, last) + last.offsetHeight + 3 };
+}
+
+/**
+ * A well's head pressed and carried up or down the list, which moves the
+ * well among the wells alone: never above the pinned groups or below the
+ * last well, and never out of the sidebar. The line between the wells it
+ * would land between shows while it is carried; letting go moves it there
+ * (`onMove`), and the press that ends a carry folds nothing.
+ */
+export function useWellReorder(
+  onMove: (id: string, before: string | undefined) => void,
+) {
+  const [carried, setCarried] = useState<
+    { id: string; landing: undefined | WellLanding } | undefined
+  >();
+  const press = (id: string, event: ReactPointerEvent<HTMLElement>) => {
+    const head = event.currentTarget;
+    const list = head.closest<HTMLElement>("[data-group-list]");
+    if (event.button !== 0 || !list) {
+      return;
+    }
+    const pointer = event.pointerId;
+    const from = event.clientY;
+    let isCarried = false;
+    let landing: undefined | WellLanding;
+    const move = (moved: PointerEvent) => {
+      if (moved.pointerId !== pointer) {
+        return;
+      }
+      if (!isCarried && Math.abs(moved.clientY - from) < DRAG_PX) {
+        return;
+      }
+      isCarried = true;
+      landing = wellLandingAt(list, moved.clientY);
+      setCarried({ id, landing });
+    };
+    const end = (ended: PointerEvent) => {
+      if (ended.pointerId !== pointer) {
+        return;
+      }
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      if (!isCarried) {
+        return;
+      }
+      setCarried(undefined);
+      // The click that ends the carry is the carry's, not the head's. A
+      // carry let go where no click follows leaves the swallow until the
+      // next press, which comes before that press's own click.
+      const swallow = (click: MouseEvent) => {
+        click.stopPropagation();
+        click.preventDefault();
+      };
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      window.addEventListener(
+        "pointerdown",
+        () => {
+          window.removeEventListener("click", swallow, { capture: true });
+        },
+        { capture: true, once: true },
+      );
+      if (ended.type === "pointerup" && landing) {
+        onMove(id, landing.before);
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  };
+  return { carried, press };
+}

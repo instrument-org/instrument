@@ -32,6 +32,3 @@ export const groupByDayAtom = keptAtom(
   "chat-list-day-groups.v1",
   false,
 );
-
-/** Whether the list's Projects section is open, or folded down to its heading. */
-export const projectsOpenAtom = keptAtom("view", "chat-list-projects.v1", true);

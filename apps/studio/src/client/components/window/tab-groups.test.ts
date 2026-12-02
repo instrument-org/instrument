@@ -14,9 +14,8 @@ import {
   emptyNewChatUp,
   glintsForNew,
   groupLists,
-  groupsInProject,
   isWorthKeeping,
-  otherGroupsInProject,
+  otherGroups,
   upkeptList,
 } from "./tab-groups";
 import { listedWith, listedWithout } from "./tab-group-list-ops";
@@ -194,7 +193,7 @@ describe("the tab groups another window has open", () => {
   });
 });
 
-describe("the groups of a project", () => {
+describe("the groups around a group", () => {
   const LISBON = ChatIdSchema.parse("2026-11-10-lisbon");
   const PARIS = ChatIdSchema.parse("2026-11-10-paris");
   const chat = (id: Chat["id"], project?: string): Chat => ({
@@ -242,37 +241,16 @@ describe("the groups of a project", () => {
       ],
     },
   });
-  const project = (id: string, retired?: true) => ({
-    created: new Date(0),
-    id,
-    name: id,
-    ...(retired ? { retired } : {}),
-  });
-  const projects = [project("travel"), project("retired", true)];
-
-  it.each([
-    ["travel", ["made"]],
-    ["retired", ["old"]],
-    [undefined, ["filed", "root", "mixed", "gone", "old"]],
-  ])("%s lists its own", (id, groups) => {
-    expect(
-      groupsInProject(open, id, projects).map((entry) => entry.group),
-    ).toEqual(groups);
-  });
-
   // Close Other Tab Groups, from the sidebar's row and from ⌘K alike.
   it.each([
-    ["filed", undefined, ["mixed", "gone", "old"]],
-    ["made", "travel", []],
-  ])(
-    "closes the others around %s in %s, the pinned staying",
-    (group, id, others) => {
-      const pinned = open.map((entry) =>
-        entry.group === "root" ? { ...entry, pinned: true } : entry,
-      );
-      expect(otherGroupsInProject(group, pinned, id, projects)).toEqual(others);
-    },
-  );
+    ["filed", ["made", "mixed", "gone", "old"]],
+    ["root", ["made", "filed", "mixed", "gone", "old"]],
+  ])("closes the others around %s, the pinned staying", (group, others) => {
+    const pinned = open.map((entry) =>
+      entry.group === "root" ? { ...entry, pinned: true } : entry,
+    );
+    expect(otherGroups(group, pinned)).toEqual(others);
+  });
 });
 
 describe("the empty new chat a new tab or New glints over", () => {

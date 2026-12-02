@@ -30,7 +30,7 @@ import {
   returnAfterArrival,
 } from "./group-return";
 import { chatListOptions } from "./chat-list-query";
-import { type Chat, draftTitle, type Project } from "./chats";
+import { type Chat, draftTitle } from "./chats";
 import { isGroupScreenHref } from "./group-screen";
 import { sidebarRowOrderAtom } from "./held-chord-hints";
 import { useTabGroupsElsewhere, windowTabGroupsAtom } from "./open-groups";
@@ -137,49 +137,15 @@ export function isWorthKeeping(draft: Draft): boolean {
 }
 
 /**
- * The project the sidebar lists a group in: none for one whose project is
- * retired or gone, which has no row to open it from.
+ * The groups Close Other Tab Groups closes around `group`: every other one
+ * the window has open, but the pinned ones, which stay open as a browser's
+ * pinned tabs do.
  */
-export function listedProject(
-  entry: TabGroup,
-  projects: readonly Project[],
-): string | undefined {
-  return projects.some(
-    (project) => project.id === entry.project && !project.retired,
-  )
-    ? entry.project
-    : undefined;
-}
-
-/**
- * The groups the sidebar lists while it stands in a project, or at its root
- * with none: each group is in one set alone.
- */
-export function groupsInProject(
-  open: readonly TabGroup[],
-  project: string | undefined,
-  projects: readonly Project[],
-): TabGroup[] {
-  return open.filter(
-    (entry) =>
-      (project === undefined
-        ? listedProject(entry, projects)
-        : entry.project) === project,
-  );
-}
-
-/**
- * The groups Close Other Tab Groups closes around `group`: the others the
- * sidebar lists with it in `project` (`groupsInProject`), but the pinned
- * ones, which stay open as a browser's pinned tabs do.
- */
-export function otherGroupsInProject(
+export function otherGroups(
   group: string,
   open: readonly TabGroup[],
-  project: string | undefined,
-  projects: readonly Project[],
 ): string[] {
-  return groupsInProject(open, project, projects).flatMap((entry) =>
+  return open.flatMap((entry) =>
     entry.group === group || isPinnedGroup(entry) ? [] : [entry.group],
   );
 }
@@ -289,21 +255,20 @@ export function inSidebarOrder(open: readonly TabGroup[]): TabGroup[] {
 }
 
 /**
- * The group a step down (1) or up (-1) the sidebar lands on from `from`, in
- * the order the sidebar lists them, pinned ones first; from no group, the
- * first or the last.
+ * The group a step down (1) or up (-1) the sidebar's rows (`rows`, by group)
+ * lands on from `from`; from no group, or one with no row, the first or the
+ * last.
  */
 export function groupAlong(
-  open: readonly TabGroup[],
+  rows: readonly string[],
   from: string | undefined,
   direction: -1 | 1,
 ): string | undefined {
-  const listed = inSidebarOrder(open);
-  const at = listed.findIndex((entry) => entry.group === from);
+  const at = from === undefined ? -1 : rows.indexOf(from);
   if (at === -1) {
-    return (direction === 1 ? listed[0] : listed.at(-1))?.group;
+    return direction === 1 ? rows[0] : rows.at(-1);
   }
-  return listed[at + direction]?.group;
+  return rows[at + direction];
 }
 
 /**
@@ -836,21 +801,16 @@ export function useTabGroupActions() {
    * The group to show once `group` is gone: the one it goes back to
    * (`GroupReturn`) while that is in the list, else the row under it in the sidebar,
    * else the one above, else none. The rows are read as the sidebar shows
-   * them, or worked out from `list` where no row of it shows the group: the
-   * groups listed in its project, or at the root with it. A row can outlast
-   * its group until the next render, so only groups still on this window's
-   * list count.
+   * them, a folded well's hidden ones left out, or worked out from `list`
+   * where no row of it shows the group, pinned ones first. A row can
+   * outlast its group until the next render, so only groups still on this
+   * window's list count.
    */
   const neighborOf = (group: string, list: readonly TabGroup[]) => {
-    const project = list.find((entry) => entry.group === group)?.project;
     const rows = store.get(sidebarRowOrderAtom);
     const order = rows?.includes(group)
       ? rows
-      : inSidebarOrder(
-          list.filter(
-            (entry) => entry.group === group || entry.project === project,
-          ),
-        ).map((entry) => entry.group);
+      : inSidebarOrder(list).map((entry) => entry.group);
     const left = order.filter((each) => each === group || isListedHere(each));
     const back = store.get(groupReturnAtom);
     if (back?.group === group && left.includes(back.to)) {

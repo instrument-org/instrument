@@ -94,6 +94,8 @@ describe("FaviconFallback", () => {
   it.each([
     ["https://example.com", "E"],
     ["https://www.northwind.com", "N"],
+    ["https://accounts.northwind.com/login", "N"],
+    ["https://shop.northwind.co.uk", "N"],
     ["http://localhost:3000", "globe"],
     ["http://app.localhost", "globe"],
     ["http://127.0.0.1:47123/pricing", "globe"],

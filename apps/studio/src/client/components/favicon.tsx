@@ -12,6 +12,7 @@ import {
 } from "@/client/lib/favicon-url";
 import { cn } from "@/client/lib/utils";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
+import { getDomain } from "tldts";
 import {
   type CSSProperties,
   type ReactNode,
@@ -128,7 +129,9 @@ export function FaviconFallback({
   const host = withoutWww(
     URL.canParse(label) ? new URL(label).hostname : label,
   );
-  const first = host.trim().codePointAt(0);
+  // The letter is the site's, as Safari draws it: `hioscar.com`'s H for
+  // `accounts.hioscar.com`, not the subdomain's A.
+  const first = (getDomain(host) ?? host).trim().codePointAt(0);
   const isNameless = isNamelessHost(host);
   // Drawn rather than laid out, so the letter scales with whatever box the
   // caller gives it, and a caller that sizes its icons by their svg sizes

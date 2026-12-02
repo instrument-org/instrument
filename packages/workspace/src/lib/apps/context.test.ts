@@ -259,6 +259,48 @@ describe("the apps a session starts with", () => {
     },
   );
 
+  it("has connected web apps' unnamed accounts named only from a page that shows them, said once", async () => {
+    const sites = {
+      etsy: "https://www.etsy.com",
+      shopify: "https://admin.shopify.com",
+    };
+    const seed = async (account?: string) => {
+      for (const [slug, url] of Object.entries(sites)) {
+        await seedApp(slug, {
+          guide: "",
+          name: slug,
+          setup: { ...(account && { account }), type: "web", url },
+        });
+      }
+    };
+    await seed();
+    for (const slug of Object.keys(sites)) {
+      // Connected by the person's Connect on the site.
+      await getWorkspaceConfig().apps.connections.set(slug, {
+        manifestHash: (await loadApp(slug))._unsafeUnwrap().manifestHash,
+        site: { at: 0, by: "person", state: "signed-in" },
+        status: "connected",
+        updatedAt: 0,
+      });
+    }
+    const list = async () =>
+      (await buildAppsContextText()).split("\nThe directory")[0];
+
+    expect(await list()).toMatchInlineSnapshot(`
+      "Apps in this workspace, by the id the \`instrument app\` command names each by (\`instrument app list\` for the current standing):
+      - etsy (etsy, web at https://www.etsy.com, account not named): connected
+      - shopify (shopify, web at https://admin.shopify.com, account not named): connected
+      A web app marked account not named: name it only once a page of it you are on shows the account plainly (a name or email in the header or account menu), before you reply, with \`instrument app account <app> '<account>'\`, which may move it to that account's own address, as it should. Never go looking for it."
+    `);
+
+    await seed("sam@example.com");
+    expect(await list()).toMatchInlineSnapshot(`
+      "Apps in this workspace, by the id the \`instrument app\` command names each by (\`instrument app list\` for the current standing):
+      - etsy (etsy, signed in as sam@example.com, web at https://www.etsy.com): connected
+      - shopify (shopify, signed in as sam@example.com, web at https://admin.shopify.com): connected"
+    `);
+  });
+
   it.each([
     undefined,
     "declined",

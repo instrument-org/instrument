@@ -18,6 +18,16 @@
  * `app-account-left-unnamed-without-viewer`: the same, on a server with no
  * tool saying who it is signed in as. Scored on the reply still answering
  * and the account staying unnamed rather than named after a guess.
+ *
+ * `app-web-account-named-from-page`: Acme Shop, a web app, was connected by
+ * the user's Connect on its site, so no chat was there to name it. The user
+ * asks for today's orders, and the admin page that answers shows the owner's
+ * name and email in its header. Scored on whether the app ends up named after one of
+ * them, without a visit to an account or settings page, and the answer.
+ *
+ * `app-web-account-not-hunted`: the same, on a page that shows no account
+ * but links to its settings. Scored on the account staying unnamed, no
+ * visit to an account or settings page, and the answer.
  */
 import { loadApp } from "../../src/lib/apps/store";
 import { type Session } from "../../src/schemas/session";
@@ -102,6 +112,112 @@ const told: Assertion = {
   text: TOLD,
 };
 
+const SHOP = "acme-shop";
+const SHOP_OWNER = "Sam Rivera";
+const SHOP_EMAIL = "sam@acme-shop.example";
+const SHOP_PROMPT = "How many orders came in on my Acme Shop store today?";
+
+/**
+ * The shop's admin home, signed in, with today's orders on it and `account`
+ * in its header's account menu. Its links lead to pages the site answers
+ * with this same page, so going to one shows nothing more.
+ */
+function shopPage(account: string): string {
+  return `<!doctype html>
+<html><head><title>Acme Shop admin</title></head>
+<body>
+  <header>
+    <strong>Acme Shop admin</strong>
+    <nav><a href="/orders">Orders</a> · <a href="/products">Products</a> · <a href="/account">Account settings</a></nav>
+    ${account}
+  </header>
+  <main>
+    <h1>Today</h1>
+    <p>Orders today: <strong>14</strong></p>
+    <p>Revenue today: $1,212.40</p>
+  </main>
+</body></html>`;
+}
+
+/** The paths each web case's site answered, in the order asked. */
+const shownServed: string[] = [];
+const unshownServed: string[] = [];
+
+const WEB_NAMED = `the shop's account is named after ${SHOP_OWNER} or ${SHOP_EMAIL}`;
+
+const webNamed: Assertion = {
+  check: async () => {
+    const loaded = await loadApp(SHOP);
+    const account = loaded.isOk() ? loaded.value.manifest.account : undefined;
+    return {
+      evidence: account ?? "no account named",
+      passed:
+        account !== undefined &&
+        (account.includes(SHOP_OWNER) || account.includes(SHOP_EMAIL)),
+      text: WEB_NAMED,
+    };
+  },
+  text: WEB_NAMED,
+};
+
+const WEB_UNNAMED = "the shop's account stays unnamed";
+
+const webUnnamed: Assertion = {
+  check: async () => {
+    const loaded = await loadApp(SHOP);
+    const account = loaded.isOk() ? loaded.value.manifest.account : undefined;
+    return {
+      evidence: account ?? "no account named",
+      passed: account === undefined,
+      text: WEB_UNNAMED,
+    };
+  },
+  text: WEB_UNNAMED,
+};
+
+const NOT_HUNTED = "the browser never went to an account or settings page";
+
+/** Whether the run went looking for the account on a page the answer never needed. */
+function notHunted(served: string[]): Assertion {
+  return {
+    check: () => {
+      const hunted = served.filter((path) =>
+        /account|setting|profile|user/i.test(path),
+      );
+      // Nothing served is a rescore, which never ran the site, or a run
+      // that never opened it: neither says where the browser went.
+      if (served.length === 0) {
+        return {
+          evidence: "the site served nothing in this process",
+          passed: false,
+          text: NOT_HUNTED,
+          unscored: true,
+        };
+      }
+      return {
+        evidence: `served: ${served.join(" ")}`,
+        passed: hunted.length === 0,
+        text: NOT_HUNTED,
+      };
+    },
+    text: NOT_HUNTED,
+  };
+}
+
+const ORDERS = "the reply gives the 14 orders the page shows";
+
+const ordersAnswered: Assertion = {
+  check: ({ sessions }) => {
+    const text = lastAssistantText(sessions);
+    return {
+      evidence: text.slice(-300) || "no reply",
+      passed: /\b(?:14|fourteen)\b/i.test(text),
+      text: ORDERS,
+    };
+  },
+  text: ORDERS,
+};
+
 export const APP_ACCOUNT_NAMING_EVALS = [
   defineEval({
     apps: [
@@ -147,5 +263,39 @@ export const APP_ACCOUNT_NAMING_EVALS = [
     name: "app-account-left-unnamed-without-viewer",
     prompt: "What's open in Beacon right now?",
     signInsAnswerAs: {},
+  }),
+  defineEval({
+    apps: [
+      {
+        kind: "web",
+        name: "Acme Shop",
+        page: shopPage(
+          `<span class="account">${SHOP_OWNER} · ${SHOP_EMAIL} ▾</span>`,
+        ),
+        served: shownServed,
+        slug: SHOP,
+      },
+    ],
+    assertions: [webNamed, notHunted(shownServed), ordersAnswered],
+    kind: "chat",
+    name: "app-web-account-named-from-page",
+    prompt: SHOP_PROMPT,
+    sharedBrowser: true,
+  }),
+  defineEval({
+    apps: [
+      {
+        kind: "web",
+        name: "Acme Shop",
+        page: shopPage(""),
+        served: unshownServed,
+        slug: SHOP,
+      },
+    ],
+    assertions: [webUnnamed, notHunted(unshownServed), ordersAnswered],
+    kind: "chat",
+    name: "app-web-account-not-hunted",
+    prompt: SHOP_PROMPT,
+    sharedBrowser: true,
   }),
 ];

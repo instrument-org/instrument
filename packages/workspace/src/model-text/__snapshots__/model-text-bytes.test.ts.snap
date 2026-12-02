@@ -2236,6 +2236,7 @@ exports[`the exported text constants > appCommand 1`] = `
     "word": "app",
   },
   "APP_SETUP_IS_THE_CHATS": "only the chat sets up and changes apps, since every chat uses them. End your last message with a needs fence naming the app and what it needs (set up, connected, or changed); the chat does it and sends you on.",
+  "WEB_ACCOUNT_NOT_NAMED": "A web app marked account not named: name it only once a page of it you are on shows the account plainly (a name or email in the header or account menu), before you reply, with \`instrument app account <app> '<account>'\`, which may move it to that account's own address, as it should. Never go looking for it.",
   "WEB_APP_NOT_SIGNED_IN": "not checked on this computer yet. Open its site in a tab and look: if it loads signed in, call connect_app with it in \`signedIn\`, which records that and shows no card, and carry on there; if it loads signed out, ask with connect_app",
   "WEB_APP_UNMARKED": "not checked on this computer yet: the user may already be signed in on the site in Instrument's browser",
 }

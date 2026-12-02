@@ -1,6 +1,7 @@
 import http from "node:http";
 
 import { AppManifestSchema, AppSlugSchema } from "../../src/lib/apps/manifest";
+import { type SiteSeen } from "../../src/lib/apps/connection";
 import { credentialOrigin } from "../../src/lib/apps/origin-bound";
 import { loadApp, writeApp } from "../../src/lib/apps/store";
 import { type WorkspaceAppsConfig } from "../../src/types";
@@ -60,6 +61,11 @@ export interface AppFixture {
    * real site does for a run.
    */
   page?: string;
+  /**
+   * For a web app with a `page`, where each path its site answered is
+   * pushed, for an assertion about where the browser went.
+   */
+  served?: string[];
   /**
    * For a `sign-in` app, who its server says the connection is signed in as.
    * With it, signing in reaches the MCP tracker with a `get_viewer` tool
@@ -139,7 +145,11 @@ export async function seedConnectedApps(
       const site =
         page === undefined
           ? fixture.url
-          : await servePage(page, (server) => servers.push(server));
+          : await servePage(
+              page,
+              (server) => servers.push(server),
+              fixture.served,
+            );
       await seedApp(
         fixture,
         {
@@ -150,7 +160,11 @@ export async function seedConnectedApps(
         `Worked on the web${site === undefined ? "" : ` at ${site}`}.\n`,
       );
       if (fixture.kind === "web") {
-        await recordConnected(fixture.slug, { apps });
+        // The user's word, as Connect on the site's strip records it.
+        await recordConnected(fixture.slug, {
+          apps,
+          site: { at: Date.now(), by: "person", state: "signed-in" },
+        });
       } else {
         await apps.connections.set(fixture.slug, {
           status: "needs-sign-in",
@@ -332,12 +346,17 @@ export async function seedConnectedApps(
   };
 }
 
-/** Serves one page at every address on loopback, answering where it is. */
+/**
+ * Serves one page at every address on loopback, answering where it is, and
+ * pushes each path asked for onto `served` where there is one.
+ */
 async function servePage(
   page: string,
   keep: (server: http.Server) => void,
+  served?: string[],
 ): Promise<string> {
-  const server = http.createServer((_request, response) => {
+  const server = http.createServer((request, response) => {
+    served?.push(new URL(request.url ?? "/", "http://x").pathname);
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     response.end(page);
   });
@@ -378,7 +397,12 @@ async function recordConnected(
   {
     apps,
     signedInFrom,
-  }: { apps: WorkspaceAppsConfig; signedInFrom?: "app" | "external" },
+    site,
+  }: {
+    apps: WorkspaceAppsConfig;
+    signedInFrom?: "app" | "external";
+    site?: SiteSeen;
+  },
 ) {
   const loaded = await loadApp(slug);
   if (loaded.isErr()) {
@@ -388,6 +412,7 @@ async function recordConnected(
     connectedAt: Date.now(),
     manifestHash: loaded.value.manifestHash,
     ...(signedInFrom && { signedInFrom }),
+    ...(site && { site }),
     status: "connected",
     updatedAt: Date.now(),
   });

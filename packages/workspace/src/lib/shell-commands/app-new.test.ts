@@ -1033,8 +1033,11 @@ describe("app account", () => {
       "--web",
       "https://mail.google.com/mail/u/1/",
     );
+    // Connected by the person's Connect on its site, as no chat named it.
+    const site = { at: 1, by: "person", state: "signed-in" } as const;
     await getWorkspaceConfig().apps.connections.set("gmail-work", {
       manifestHash: (await appOf("gmail-work")).manifestHash,
+      site,
       status: "connected",
       updatedAt: 1,
     });
@@ -1048,6 +1051,10 @@ describe("app account", () => {
     `);
     expect(
       await getWorkspaceConfig().apps.connections.get("gmail-work"),
-    ).toMatchObject({ manifestHash: after.manifestHash, status: "connected" });
+    ).toMatchObject({
+      manifestHash: after.manifestHash,
+      site,
+      status: "connected",
+    });
   });
 });

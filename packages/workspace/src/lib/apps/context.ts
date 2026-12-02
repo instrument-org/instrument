@@ -1,7 +1,10 @@
 import { APP_NAME } from "@instrument-org/shared";
 
 import { instructionsInContext } from "../instructions-in-context";
-import { APP_COMMAND } from "../../model-text/commands/app-command";
+import {
+  APP_COMMAND,
+  WEB_ACCOUNT_NOT_NAMED,
+} from "../../model-text/commands/app-command";
 import { getWorkspaceConfig } from "../workspace-config";
 import { getAppCatalog, isWebsiteEntry } from "./catalog";
 import {
@@ -35,6 +38,11 @@ export async function buildAppsContextText(): Promise<string> {
   for (const entry of invalid) {
     rows.push(`- ${entry.slug}: broken manifest, ${entry.message}`);
   }
+  // Said once under the list, however many web apps it marks.
+  const webUnnamed = apps.some(
+    (app) =>
+      app.manifest.type === "web" && accountUnnamed(app, connections[app.slug]),
+  );
   // Websites are counted, since naming hundreds of them in every chat buys
   // one lookup each.
   const catalog = getAppCatalog();
@@ -58,7 +66,7 @@ export async function buildAppsContextText(): Promise<string> {
 
   const lines = [
     rows.length > 0
-      ? `Apps in this workspace, by the id the \`${APP_COMMAND.name}\` command names each by (\`${APP_COMMAND.name} list\` for the current standing):\n${rows.join("\n")}`
+      ? `Apps in this workspace, by the id the \`${APP_COMMAND.name}\` command names each by (\`${APP_COMMAND.name} list\` for the current standing):\n${rows.join("\n")}${webUnnamed ? `\n${WEB_ACCOUNT_NOT_NAMED}` : ""}`
       : `No apps are connected yet. An app is a service you reach with the \`${APP_COMMAND.name}\` command once it is set up with it.`,
     `The directory (\`${APP_COMMAND.name} catalog <words>\`) knows these services and how they are reached: ${known}.${websites > 0 ? ` It also lists ${websites} websites people sign in to, such as stores, banks, airlines and streaming services. When a request is about the user's own account on a site (their orders, bills, bookings, or history there), look the site up by name with \`${APP_COMMAND.name} catalog <name>\`: its row sets it up as an app worked in the browser.` : ""}${xSearchHint(apps)}`,
   ];
@@ -69,18 +77,20 @@ export async function buildAppsContextText(): Promise<string> {
 }
 
 /**
- * A connected hosted app (MCP or API) behind a sign-in or key that nobody
- * has named, which the first chat to use it names by asking the service. A
- * web app is left out, since naming one moves it to that account's address,
- * and so is a local one, which mostly reaches whatever this computer has.
+ * A connected app nobody has named, which the first chat to use it names: a
+ * hosted one (MCP or API) behind a sign-in or key by asking the service, and
+ * a web app only from a page that shows the account, since naming one can
+ * move it to that account's address. A local app is left out, since it
+ * mostly reaches whatever this computer has.
  */
 export function accountUnnamed(
   app: AppInfo,
   connection: AppConnection | undefined,
 ): boolean {
   return (
-    (app.manifest.type === "mcp" || app.manifest.type === "api") &&
-    app.manifest.auth.kind !== "none" &&
+    (app.manifest.type === "web" ||
+      ((app.manifest.type === "mcp" || app.manifest.type === "api") &&
+        app.manifest.auth.kind !== "none")) &&
     app.manifest.account === undefined &&
     connection?.account === undefined &&
     isConnected(connection, app.manifestHash)

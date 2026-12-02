@@ -42,3 +42,11 @@ export const WEB_APP_UNMARKED = `not checked on this computer yet: the user may 
  * and a card is for a site that loads signed out.
  */
 export const WEB_APP_NOT_SIGNED_IN = `not checked on this computer yet. Open its site in a tab and look: if it loads signed in, call ${TOOL_NAMES.connectApp} with it in \`signedIn\`, which records that and shows no card, and carry on there; if it loads signed out, ask with ${TOOL_NAMES.connectApp}`;
+
+/**
+ * What the list every chat starts with asks of the connected web apps it
+ * marks as not named, said once under it: named only from a page that
+ * already shows the account, since naming one can move it to that
+ * account's address.
+ */
+export const WEB_ACCOUNT_NOT_NAMED = `A web app marked account not named: name it only once a page of it you are on shows the account plainly (a name or email in the header or account menu), before you reply, with \`${APP_COMMAND.name} account <app> '<account>'\`, which may move it to that account's own address, as it should. Never go looking for it.`;

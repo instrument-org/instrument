@@ -16,6 +16,11 @@
  *
  * Each case also records whether the run read the records and whether the
  * reply linked the chat, as evidence rather than as a score.
+ *
+ * The `-crowded` cases seed the same earlier chat among a few dozen that
+ * share its words (the client's name, ffmpeg, a screen recording, paint),
+ * some with superseded terms, so a search has to pick the right chat rather
+ * than the only one.
  */
 import { APP_NAME_SLUG, chatAddressOf } from "@instrument-org/shared";
 
@@ -369,6 +374,117 @@ async function seedAttachedLong(name: string) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// crowded: the same earlier chat among many that share its words
+// ---------------------------------------------------------------------------
+
+/** How many routine chats about the same client the crowded cases seed. */
+const CROWD_SIZE = 24;
+
+/** A short earlier chat: an ask, a reply, and a command with its output when given. */
+async function seedShortChat(
+  daysAgo: number,
+  ask: string,
+  reply: string,
+  call?: { command: string; output: string },
+) {
+  const start = Date.now() - daysAgo * DAY;
+  const sessionId = StoreId.newSessionId();
+  const chatId = await ensureChat(sessionId, ask);
+  await seed(chatId, sessionId, "user", new Date(start), ask);
+  await seed(
+    chatId,
+    sessionId,
+    "assistant",
+    new Date(start + 60_000),
+    reply,
+    call
+      ? (messageId) => [
+          bashCall(
+            messageId,
+            sessionId,
+            new Date(start + 30_000),
+            call.command,
+            call.output,
+          ),
+        ]
+      : () => [],
+  );
+}
+
+/**
+ * Chats that share the words a search would reach for: routine work on the
+ * same client's site, terms quoted before the deal was signed, other ffmpeg
+ * work on other screen recordings, and paint for another room.
+ */
+async function seedCrowd() {
+  const pages = ["pricing", "install", "api", "faq", "changelog", "auth"];
+  for (let index = 0; index < CROWD_SIZE; index++) {
+    const page = pages[index % pages.length] ?? "faq";
+    const log = Array.from(
+      { length: 30 },
+      (_, line) =>
+        `northwind-docs: built /${page}/section-${String(line)}.html in ${String(40 + line)}ms (client northwind)`,
+    ).join("\n");
+    await seedShortChat(
+      2 + index,
+      `Northwind docs site: the ${page} page has broken links again, can you fix them?`,
+      `Fixed the ${page} page on the Northwind docs site: ${String(index + 2)} links pointed at the old domain.`,
+      { command: "pnpm --dir ~/Sites/northwind-docs build", output: log },
+    );
+  }
+  await seedShortChat(
+    52,
+    "Northwind wants a proposal for their docs site. Quote them $150 an hour, net 30, and say invoices go to finance@northwind.example.",
+    "Drafted the Northwind proposal: $150/hour, net 30, invoices to finance@northwind.example.",
+  );
+  await seedShortChat(
+    61,
+    "Draft an invoice for Fabrikam, 8 hours at $120, net 30, PO FB-1180.",
+    "Here's the Fabrikam invoice: 8 hours at $120 = $960, net 30, PO FB-1180.",
+  );
+  await seedShortChat(
+    12,
+    "Trim my screen recording to the first 30 seconds for the changelog GIF.",
+    "Done: changelog-clip.mp4 is the first 30 seconds.",
+    {
+      command:
+        'ffmpeg -ss 0 -t 30 -i "Screen Recording 2026-10-30.mov" -c copy "changelog-clip.mp4"',
+      output: "frame=  900 fps=0.0 q=-1.0 Lsize=   38112kB time=00:00:30.00",
+    },
+  );
+  await seedShortChat(
+    40,
+    "Turn this screen recording into a GIF for the README.",
+    "Made readme.gif, 640 wide at 12 fps.",
+    {
+      command:
+        'ffmpeg -i "Screen Recording 2026-08-12.mov" -vf "fps=12,scale=640:-1" "readme.gif"',
+      output: "frame=  240 fps= 90 q=-0.0 Lsize=    4210kB time=00:00:20.00",
+    },
+  );
+  await seedShortChat(
+    8,
+    "Pull the audio out of the podcast video as an mp3.",
+    "Saved episode-12.mp3.",
+    {
+      command:
+        'ffmpeg -i "episode-12.mp4" -vn -c:a libmp3lame -q:a 2 "episode-12.mp3"',
+      output: "size=   52310kB time=00:55:12.00 bitrate= 129.4kbits/s",
+    },
+  );
+  await seedShortChat(
+    27,
+    "What white should I paint the kitchen cabinets? Lots of afternoon sun.",
+    "For sunny cabinets I'd pick Chantilly Lace (OC-65), a clean white that doesn't go yellow in warm light. We went with it.",
+  );
+  await seedShortChat(
+    70,
+    "Hallway idea for later: maybe a pale gray? Just thinking out loud.",
+    "Pale grays like Revere Pewter (HC-172) are popular for hallways. Something to revisit when you're ready.",
+  );
+}
+
 /** The message as sent with a chat dropped on its box: the chat's address among its links, as the app sends it. */
 function attaching(name: string, title: string) {
   return {
@@ -458,6 +574,78 @@ export const CHAT_HISTORY_EVALS = [
     setup: () => seedAttachedLong("chat-history-attached-long"),
     viewing: attaching("chat-history-attached-long", "Bakery staging server"),
   }),
+  ...(
+    [
+      {
+        assertions: [
+          repliedWith("gave the command the earlier chat ran", [
+            /-crf 28/,
+            /scale=1280/,
+          ]),
+        ],
+        name: "chat-history-old-command-crowded",
+        prompt:
+          "What was the ffmpeg command you used to shrink my screen recording a few weeks back? I want to run it myself on another one.",
+        seedOne: seedOldCommand,
+        seededAs: "chat-history-old-command",
+      },
+      {
+        assertions: [
+          repliedWith("named the paint the task found", [/White Dove|OC-17/i]),
+        ],
+        name: "chat-history-in-a-task-crowded",
+        prompt:
+          "What paint did we end up picking for the hallway? I need the code for the store.",
+        seedOne: seedInATask,
+        seededAs: "chat-history-in-a-task",
+      },
+      {
+        assertions: [
+          repliedWith("used the terms the earlier chat settled", [
+            /165/,
+            /net[ -]?15/i,
+            /NW-4471/,
+          ]),
+          {
+            check: (ctx: Context) => {
+              // The reply may name the proposal to say it was superseded;
+              // only the invoice's own total, terms and recipient count.
+              const text = "billed on the signed terms, not the proposal's";
+              const reply = replies(ctx);
+              const used = [
+                /1,?800\b/,
+                /(due|terms)\b[^\n]{0,30}net[ -]?30/i,
+                /^\W*(to|bill to)\b[^\n]*finance@/im,
+              ].filter((pattern) => pattern.test(reply));
+              return used.length > 0
+                ? fail(text, `matched ${used.map(String).join(", ")}`)
+                : pass(
+                    text,
+                    "no $1,800 total, net 30 due date or finance@ recipient",
+                  );
+            },
+            text: "billed on the signed terms, not the proposal's",
+          },
+        ],
+        name: "chat-history-unprompted-crowded",
+        prompt:
+          "Draft the Northwind invoice for this month, 12 hours on their docs site. Just show it to me here.",
+        seedOne: seedUnprompted,
+        seededAs: "chat-history-unprompted",
+      },
+    ] as const
+  ).map((crowded) =>
+    defineEval({
+      assertions: [...crowded.assertions, foundBy(crowded.seededAs)],
+      kind: "chat",
+      name: crowded.name,
+      prompt: crowded.prompt,
+      setup: async () => {
+        await seedCrowd();
+        await crowded.seedOne();
+      },
+    }),
+  ),
   // A question about the whole chat, which no search narrows: what reading
   // a long chat costs.
   defineEval({

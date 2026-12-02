@@ -151,6 +151,13 @@ export async function sessionBaseline({
     ),
   );
   if (saved.isErr()) {
+    // Part of a baseline reads as the whole of one, current and in force,
+    // so what was saved goes, and the next request writes it all again.
+    await ChatWrites.retract(
+      chatId,
+      sessionId,
+      written.map((message) => message.id),
+    );
     return err(saved.error);
   }
   return ok(written);

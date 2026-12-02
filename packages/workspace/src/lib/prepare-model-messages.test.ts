@@ -646,6 +646,42 @@ describe("prepareModelMessages", () => {
       expect(second).toEqual(first);
     });
 
+    it("writes the whole baseline on the next turn after a part of it failed to save", async () => {
+      await save(userMessage("First question"));
+      contextMessages = [
+        contextMessage(new Date(), "The system prompt."),
+        contextMessage(new Date(), "The computer this chat runs on.", "user"),
+      ];
+      const saveMessageWithParts =
+        ChatWrites.saveMessageWithParts.bind(ChatWrites);
+      const spy = vi
+        .spyOn(ChatWrites, "saveMessageWithParts")
+        .mockImplementation((message, id) =>
+          message.role === "session-context" &&
+          message.metadata.realRole === "user"
+            ? errAsync(new TypedError.Storage("Write failed"))
+            : saveMessageWithParts(message, id),
+        );
+      try {
+        const failed = await prepareModelMessages({
+          agent,
+          chatId,
+          model: anthropicModel,
+          sessionId,
+          signal: AbortSignal.timeout(30_000),
+        });
+        expect(failed.isErr()).toBe(true);
+      } finally {
+        spy.mockRestore();
+      }
+
+      const texts = modelTexts(await prepare());
+
+      expect(
+        texts.some((text) => text.includes("The computer this chat runs on.")),
+      ).toBe(true);
+    });
+
     it("rebuilds a baseline marked with a shape older than this build's", async () => {
       const stored = contextMessage(
         new Date(),

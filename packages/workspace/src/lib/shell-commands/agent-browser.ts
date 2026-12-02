@@ -101,6 +101,12 @@ import { cutScreenshotNote } from "./agent-browser-screenshot-cut";
 import { downloadInTab, downloadsFolderPath } from "./agent-browser-download";
 import { typedTextRuns } from "./agent-browser-typed-text";
 import { cappedWaitResult, capWait, uncappedWait } from "./agent-browser-wait";
+import {
+  frameWait,
+  frameWaitResult,
+  noteFrameCommand,
+  noteFrameLeft,
+} from "./agent-browser-frame";
 import { tabStanding } from "../capabilities/window";
 import {
   activeTabId,
@@ -1378,6 +1384,7 @@ export function createAgentBrowserCommand({
         (await closeChatTab({ chatId, sessionId }, only))
       ) {
         currentBrowserFollowUp()?.clear();
+        noteFrameLeft(sessionId);
         return {
           exitCode: 0,
           stderr: "",
@@ -1464,6 +1471,9 @@ export function createAgentBrowserCommand({
     const downloadFile = drivesChatTabs
       ? downloadFileIndex(resolvedArgs)
       : undefined;
+    // A wait upstream would run on the top document while the agent has a
+    // frame selected, run as an `eval` in the frame instead.
+    const inFrame = drivesPage ? frameWait(sessionId, resolvedArgs) : undefined;
     try {
       if (downloadFile !== undefined) {
         result = await downloadThroughTab({
@@ -1485,27 +1495,28 @@ export function createAgentBrowserCommand({
           signal: ctx.signal,
         });
       } else if (typedRuns === undefined) {
+        const runArgs = inFrame?.args ?? resolvedArgs;
         result = await runAgentBrowser({
           ...spawnOptions,
-          args: commandArgs,
+          args: inFrame ? [...connectionArgs, ...inFrame.args] : commandArgs,
           cancelSignal: ctx.signal,
           input: subprocessStdin(ctx.stdin),
         });
-        if (isEval(resolvedArgs)) {
+        if (isEval(runArgs)) {
           result = await awaitRunningScript({
             ask: (script) =>
               runAgentBrowser({
                 ...spawnOptions,
-                args: [
-                  ...connectionArgs,
-                  ...askForAnswerArgs(resolvedArgs, script),
-                ],
+                args: [...connectionArgs, ...askForAnswerArgs(runArgs, script)],
                 cancelSignal: ctx.signal,
                 input: undefined,
               }),
             first: result,
             signal: ctx.signal,
           });
+        }
+        if (inFrame) {
+          result = frameWaitResult(inFrame, result);
         }
       } else {
         // Each in turn, stopping at the first that fails, whose output is
@@ -1537,6 +1548,9 @@ export function createAgentBrowserCommand({
     const scrub = (text: string) => agentSpellingOfFileUrls(text, layout);
 
     const exitCode = result.exitCode ?? 1;
+    if (drivesPage) {
+      noteFrameCommand(sessionId, resolvedArgs, exitCode);
+    }
 
     if (drivesPage && exitCode === 0 && readsLiveRegionsFirst(resolvedArgs)) {
       await runAside(AFTER_ACTION_PAUSE_ARGS, AFTER_ACTION_PAUSE_TIMEOUT_MS);

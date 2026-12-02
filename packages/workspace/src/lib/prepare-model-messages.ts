@@ -132,24 +132,28 @@ const REQUEST_NOTES = new WeakMap<
 >();
 
 /**
- * A message said for this request alone, with what the session records of it:
- * captured here where the text is added, rather than worked out again later.
+ * A note this request adds after everything stored, with what the session
+ * records of it: captured here where the text is added, rather than worked
+ * out again later. Recorded on the reply the request produces, it is said
+ * again just before that reply on every later request
+ * (`SessionMessage.toModelMessages`), so it is shaped as that copy is.
  */
-export function transientNote(
+export function requestNote(
   kind: SessionMessageDataPart.RequestNoteDataPart["kind"],
   text: string,
   status?: SessionMessageDataPart.RequestNoteDataPart["status"],
 ): ModelMessage {
+  // In the AI SDK's key order, so a Claude account's fingerprint of the
+  // copy said again later is this one's.
   const message: ModelMessage = {
-    content: text,
-    providerOptions: TRANSIENT,
     role: "user",
+    content: [{ type: "text", text }],
   };
   REQUEST_NOTES.set(message, { kind, text, ...(status && { status }) });
   return message;
 }
 
-/** The notes a request carries, in the order they went on. */
+/** The notes a request adds, in the order they went on. */
 export function requestNotesIn(
   messages: readonly ModelMessage[],
 ): SessionMessageDataPart.RequestNoteDataPart[] {
@@ -157,37 +161,53 @@ export function requestNotesIn(
 }
 
 /**
- * Which of a request's notes the session records, given what it has recorded.
- * A rollover notice goes on every request and a budget notice restates its
- * count on each, so the first is kept when its text changes and the second when
- * its status does. The others say something of their one step and are all kept.
+ * The window's messages with the notes each reply's request went out with,
+ * as `data-requestNote` parts, which only a developer's read holds. Only past
+ * the boundary: a step carried across one is sent under a new front, and the
+ * notes its old request went out with say nothing true of it there.
  */
-export function notesToRecord(
-  notes: readonly SessionMessageDataPart.RequestNoteDataPart[],
-  recorded: readonly SessionMessage.WithParts[],
-  sessionId: StoreId.Session,
-): SessionMessageDataPart.RequestNoteDataPart[] {
-  const lastOf = (kind: SessionMessageDataPart.RequestNoteDataPart["kind"]) =>
-    recorded
-      .flatMap(({ parts }) => parts)
-      .findLast(
-        (part) =>
-          part.type === "data-requestNote" &&
-          part.metadata.sessionId === sessionId &&
-          part.data.kind === kind,
+async function withRequestNotes({
+  after,
+  chatId,
+  messages,
+  sessionId,
+}: {
+  after: StoreId.Message | undefined;
+  chatId: ChatId;
+  messages: SessionMessage.WithParts[];
+  sessionId: StoreId.Session;
+}): Promise<SessionMessage.WithParts[]> {
+  const recorded = await ChatReads.developerHistory({
+    chatId,
+    sessionId,
+  }).unwrapOr([]);
+  const notes = new Map(
+    recorded.flatMap((message) => {
+      const parts = message.parts.filter(
+        (part) => part.type === "data-requestNote",
       );
-  return notes.filter((note) => {
-    if (note.kind !== "budget" && note.kind !== "rollover") {
-      return true;
-    }
-    const last = lastOf(note.kind);
-    if (last?.type !== "data-requestNote") {
-      return true;
-    }
-    return note.kind === "budget"
-      ? last.data.status !== note.status
-      : last.data.text !== note.text;
+      return parts.length === 0 ? [] : [[message.id, parts] as const];
+    }),
+  );
+  return messages.map((message) => {
+    const said = notes.get(message.id);
+    return said === undefined || (after !== undefined && message.id <= after)
+      ? message
+      : { ...message, parts: [...message.parts, ...said] };
   });
+}
+
+/** The last note of a kind the window says again, if any. */
+function lastSaid(
+  messages: readonly SessionMessage.WithParts[],
+  kind: SessionMessageDataPart.RequestNoteDataPart["kind"],
+): SessionMessageDataPart.RequestNoteDataPart | undefined {
+  const part = messages
+    .flatMap(({ parts }) => parts)
+    .findLast(
+      (one) => one.type === "data-requestNote" && one.data.kind === kind,
+    );
+  return part?.type === "data-requestNote" ? part.data : undefined;
 }
 
 /**
@@ -618,7 +638,12 @@ export async function prepareModelMessages({
   if (withBytes.isErr()) {
     return err(withBytes.error);
   }
-  nonContextMessages = withBytes.value;
+  nonContextMessages = await withRequestNotes({
+    after: rolledOverAfterMessageId,
+    chatId,
+    messages: withBytes.value,
+    sessionId,
+  });
 
   // The front of every request, written once and read back verbatim; see
   // `session-baseline.ts` for the few times it is written again.
@@ -759,32 +784,28 @@ export async function prepareModelMessages({
     model,
   });
 
-  // Appended last, after the cache breakpoints have been placed, so a notice
-  // whose numbers move every turn sits behind the cached prefix instead of
-  // rewriting it. Nothing here is saved: the notice is recomputed from the
-  // budget on each request, so it disappears on its own once there is room
-  // again and never accumulates in the transcript.
+  // The notices go after everything stored, and each stays where it was first
+  // said: recorded on the reply this request produces, it is said again just
+  // before that reply on every later request, so the prefix a provider caches
+  // and a thinking block is signed over never loses it. A notice is added
+  // again only when it says something the window's last one of its kind does
+  // not.
+  //
   // Any history narrower than what the task holds is one a boundary was placed
   // in, which is the same test whether the boundary was recorded a moment ago
   // in this call or on an earlier turn. A boundary naming a message this
   // session no longer has drops nothing, and correctly says nothing here.
-  //
-  // Said on every request from here on rather than once at the cut: what is
-  // missing stays missing, and the turn that needs to recover from it is rarely
-  // the first one after.
   if (nonContextMessages.length < allNonContextMessages.length) {
     await makeHandoffNotesFolder(chatId);
-    preparedMessages.push(
-      transientNote(
-        "rollover",
-        contextRolloverNotice(
-          await readHandoffNotes(chatId, sessionId),
-          agentHandoffNotesPath(chatId, sessionId),
-          rolloverSummary(allNonContextMessages, rolledOverAfterMessageId),
-          carried !== undefined,
-        ),
-      ),
+    const text = contextRolloverNotice(
+      await readHandoffNotes(chatId, sessionId),
+      agentHandoffNotesPath(chatId, sessionId),
+      rolloverSummary(allNonContextMessages, rolledOverAfterMessageId),
+      carried !== undefined,
     );
+    if (lastSaid(orderedMessages, "rollover")?.text !== text) {
+      preparedMessages.push(requestNote("rollover", text));
+    }
   }
 
   // Near the clearing step (the price step or the usable window, whichever is
@@ -836,15 +857,20 @@ export async function prepareModelMessages({
   // After the rollover notice: that one says what the window is missing and
   // hands back the notes, and this one says how much room what remains has
   // left. Read the other way around, the instruction to write notes arrives
-  // before the agent has been given the ones it already wrote.
+  // before the agent has been given the ones it already wrote. Its count moves
+  // every step, so it is added again when its status changes and not for a
+  // new count alone.
   const notice = contextBudgetNotice(
     budget,
     agentHandoffNotesPath(chatId, sessionId),
   );
 
-  if (notice !== undefined) {
+  if (
+    notice !== undefined &&
+    lastSaid(orderedMessages, "budget")?.status !== budget.status
+  ) {
     await makeHandoffNotesFolder(chatId);
-    preparedMessages.push(transientNote("budget", notice, budget.status));
+    preparedMessages.push(requestNote("budget", notice, budget.status));
   }
 
   return ok(preparedMessages);

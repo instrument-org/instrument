@@ -42,9 +42,8 @@ import { isToolPart } from "../lib/is-tool-part";
 import { DEFAULT_MAX_OUTPUT_TOKENS } from "../lib/llm-token-limits";
 import {
   prepareModelMessages,
-  notesToRecord,
+  requestNote,
   requestNotesIn,
-  transientNote,
 } from "../lib/prepare-model-messages";
 import { refusalCandidates, suspectsRefusedMedia } from "../lib/refused-media";
 import { summarizeBeforePriceStep } from "../lib/price-step-summary";
@@ -363,10 +362,9 @@ export const llmRequestLogic = fromPromise<
     chatId: input.chatId,
   });
   if (turnNote !== undefined) {
-    // After the cache breakpoints, like the budget notice: for this request
-    // alone, and never stored, so a model keeping its own copy of the
-    // conversation must not count it as seen.
-    messagesResult.value.push(transientNote(turnNote.kind, turnNote.text));
+    // After everything stored, like the budget notice, and said again just
+    // before the reply on every later request.
+    messagesResult.value.push(requestNote(turnNote.kind, turnNote.text));
   }
 
   if (signal.aborted) {
@@ -377,17 +375,10 @@ export const llmRequestLogic = fromPromise<
   await writes.saveMessage(assistantMessage);
   live?.setMessage(assistantMessage);
 
-  // What this request alone goes out with, for a developer to read afterward.
-  // A hidden part on the reply it produced, so no request reads it.
-  const notes = requestNotesIn(messagesResult.value);
-  const recorded =
-    notes.length === 0
-      ? []
-      : await ChatReads.developerHistory({
-          chatId: input.chatId,
-          sessionId: input.sessionId,
-        }).unwrapOr([]);
-  for (const data of notesToRecord(notes, recorded, input.sessionId)) {
+  // The notes this request adds after everything stored, kept on the reply
+  // it produces: a hidden part a developer reads, and which every later
+  // request says again just before this reply.
+  for (const data of requestNotesIn(messagesResult.value)) {
     await writes.saveDeveloperNote({
       data,
       metadata: {

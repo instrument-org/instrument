@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { SessionMessage } from "../schemas/session/message";
-import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { TOOLS_FOR_MODEL_OUTPUT } from "../tools/all";
 import { dataPartVisibility } from "./data-part-visibility";
 import {
-  notesToRecord,
+  requestNote as requestNoteMessage,
   requestNotesIn,
-  transientNote,
 } from "./prepare-model-messages";
 import { developerNotesWithBodies } from "./transcript/developer-notes";
 import { transcriptMessage } from "./transcript/transcript-message";
@@ -69,22 +67,31 @@ describe("a request's note, as a hidden part", () => {
       "on a reply with nothing else",
       (id: StoreId.Message) => [requestNote(id)],
     ],
-  ])("leaves the model's messages byte for byte %s", async (_case, build) => {
-    const messages = [
-      message("user", (id) => [said(id, "Do it")]),
-      message("assistant", build),
-      message("user", (id) => [said(id, "Now this")]),
-    ];
-    const withPart = await SessionMessage.toModelMessages(
-      messages,
-      TOOLS_FOR_MODEL_OUTPUT,
-    );
-    const without = await SessionMessage.toModelMessages(
-      withoutNotes(messages),
-      TOOLS_FOR_MODEL_OUTPUT,
-    );
-    expect(JSON.stringify(withPart)).toBe(JSON.stringify(without));
-  });
+  ])(
+    "is said again, as it was first sent, just before the reply %s",
+    async (_case, build) => {
+      const messages = [
+        message("user", (id) => [said(id, "Do it")]),
+        message("assistant", build),
+        message("user", (id) => [said(id, "Now this")]),
+      ];
+      const withPart = await SessionMessage.toModelMessages(
+        messages,
+        TOOLS_FOR_MODEL_OUTPUT,
+      );
+      const [asked, ...rest] = await SessionMessage.toModelMessages(
+        withoutNotes(messages),
+        TOOLS_FOR_MODEL_OUTPUT,
+      );
+      expect(JSON.stringify(withPart)).toBe(
+        JSON.stringify([
+          asked,
+          requestNoteMessage("turn", "A note for one request."),
+          ...rest,
+        ]),
+      );
+    },
+  );
 
   it("stays out of what the column reads", () => {
     const reply = message("assistant", (id) => [
@@ -127,107 +134,20 @@ describe("a request's note, as a hidden part", () => {
   });
 });
 
-describe("notesToRecord", () => {
-  const recordedNote = (
-    data: SessionMessageDataPart.RequestNoteDataPart,
-    session = sessionId,
-  ) =>
-    message("assistant", (id) => [
-      {
-        data,
-        metadata: { ...meta(id), sessionId: session },
-        type: "data-requestNote",
-      } as SessionMessagePart.Type,
-    ]);
-
-  it.each<
-    [
-      string,
-      SessionMessageDataPart.RequestNoteDataPart,
-      SessionMessage.WithParts[],
-      boolean,
-    ]
-  >([
-    ["a first rollover notice", { kind: "rollover", text: "A" }, [], true],
-    [
-      "a rollover notice that says what the last one said",
-      { kind: "rollover", text: "A" },
-      [recordedNote({ kind: "rollover", text: "A" })],
-      false,
-    ],
-    [
-      "a rollover notice that says something new",
-      { kind: "rollover", text: "B" },
-      [recordedNote({ kind: "rollover", text: "A" })],
-      true,
-    ],
-    [
-      "a rollover notice measured against the last, not an earlier one",
-      { kind: "rollover", text: "A" },
-      [
-        recordedNote({ kind: "rollover", text: "A" }),
-        recordedNote({ kind: "rollover", text: "B" }),
-      ],
-      true,
-    ],
-    [
-      "a budget notice with a new count and the same status",
-      { kind: "budget", status: "warn", text: "90 left" },
-      [recordedNote({ kind: "budget", status: "warn", text: "100 left" })],
-      false,
-    ],
-    [
-      "a budget notice with a new status",
-      { kind: "budget", status: "exhausted", text: "0 left" },
-      [recordedNote({ kind: "budget", status: "warn", text: "100 left" })],
-      true,
-    ],
-    [
-      "a notice another session recorded",
-      { kind: "rollover", text: "A" },
-      [recordedNote({ kind: "rollover", text: "A" }, StoreId.newSessionId())],
-      true,
-    ],
-    [
-      "a note for one step, whatever came before",
-      { kind: "turn", text: "A" },
-      [recordedNote({ kind: "turn", text: "A" })],
-      true,
-    ],
-  ])("%s", (_name, note, recorded, kept) => {
-    expect(notesToRecord([note], recorded, sessionId)).toEqual(
-      kept ? [note] : [],
-    );
-  });
-
-  it("leaves what the request sends as it was", () => {
-    const messages = [
-      transientNote("rollover", "A"),
-      transientNote("budget", "B", "warn"),
-    ];
-    const before = JSON.stringify(messages);
-    notesToRecord(
-      requestNotesIn(messages),
-      [
-        recordedNote({ kind: "rollover", text: "A" }),
-        recordedNote({ kind: "budget", status: "warn", text: "B" }),
-      ],
-      sessionId,
-    );
-    expect(JSON.stringify(messages)).toBe(before);
-  });
-});
-
-describe("transientNote", () => {
+describe("requestNote", () => {
   it("reports each note it made, in the order they went on, and no other", () => {
     const messages = [
       { content: "Someone else's", role: "user" as const },
-      transientNote("rollover", "First"),
-      transientNote("budget", "Second"),
+      requestNoteMessage("rollover", "First"),
+      requestNoteMessage("budget", "Second", "warn"),
     ];
     expect(requestNotesIn(messages)).toEqual([
       { kind: "rollover", text: "First" },
-      { kind: "budget", text: "Second" },
+      { kind: "budget", status: "warn", text: "Second" },
     ]);
+  });
+
+  it("is no note a Claude Code process leaves out of what it has seen", () => {
+    expect(requestNoteMessage("turn", "A").providerOptions).toBeUndefined();
   });
 });

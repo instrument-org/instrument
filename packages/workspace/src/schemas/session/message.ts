@@ -456,11 +456,42 @@ export namespace SessionMessage {
     // A task reads the chat's step that started it with that step's calls
     // answered for it, whatever they returned to the chat.
     const handOff = withHandOffCalls(messages);
+    const uiMessages = toUIMessages(
+      handOff.messages.map((message) => ({
+        ...message,
+        parts: message.parts.filter((part) => part.type !== "data-requestNote"),
+      })),
+      options,
+    );
     return withHandOffResults(
-      await convertToModelMessages(toUIMessages(handOff.messages, options), {
-        tools,
-      }),
+      await convertToModelMessages(
+        handOff.messages.flatMap((message, index) => [
+          ...requestNotesBefore(message),
+          ...(uiMessages[index] === undefined ? [] : [uiMessages[index]]),
+        ]),
+        { tools },
+      ),
       handOff.results,
+    );
+  }
+
+  /**
+   * The notes a reply's request went out with, which a caller placed on the
+   * reply as its `data-requestNote` parts: each said again where it was first
+   * said, as a user message just before the reply, so every later request
+   * opens with the bytes that request sent.
+   */
+  function requestNotesBefore(message: WithParts): UIMessage[] {
+    return message.parts.flatMap((part) =>
+      part.type === "data-requestNote"
+        ? [
+            {
+              id: part.metadata.id,
+              parts: [{ text: part.data.text, type: "text" as const }],
+              role: "user" as const,
+            },
+          ]
+        : [],
     );
   }
 

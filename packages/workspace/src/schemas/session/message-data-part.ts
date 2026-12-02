@@ -2232,12 +2232,12 @@ export namespace SessionMessageDataPart {
   });
 
   /**
-   * An instruction one request went out with and no other: its kind and exact
-   * text, captured where it was added to the request (`transientNote`). The
-   * model never reads this part, so the request's bytes stay what they were; it
-   * is here so a developer can see afterward what steered a step. A notice said
-   * on every request is recorded when it changes (`notesToRecord`), so a card
-   * shows the first of a run of them.
+   * An instruction a request added after everything stored: its kind and
+   * exact text, captured where it was added (`requestNote`), on the reply
+   * that request produced. Every later request says it again just before
+   * that reply, so what was sent stays sent; a developer reads it as what
+   * steered the step. A rollover notice is added again only when its text
+   * changes and a budget notice when its status does.
    */
   const RequestNoteDataPartSchema = z.object({
     kind: z.enum([

@@ -1735,7 +1735,7 @@ describe("llmRequestLogic", () => {
   // A Claude account's process compares each request with the last one it
   // saw, and the note is gone by the next step; counted as seen, it reads
   // as an edited message and restarts the process from a replay.
-  it("sends the turn note as transient", async () => {
+  it("sends the turn note last, as a message a Claude account counts as seen", async () => {
     const testMachine = await createTestMachine({ chunks: [] });
     const messageId = StoreId.newMessageId();
     await ChatWrites.saveMessage(
@@ -1776,15 +1776,12 @@ describe("llmRequestLogic", () => {
       {
         "content": [
           {
+            "providerOptions": undefined,
             "text": "Say what you are doing.",
             "type": "text",
           },
         ],
-        "providerOptions": {
-          "instrument": {
-            "transient": true,
-          },
-        },
+        "providerOptions": undefined,
         "role": "user",
       }
     `);
@@ -1802,7 +1799,7 @@ describe("llmRequestLogic", () => {
       .map((part) => part.data);
   }
 
-  it("records a budget notice said on every request once, for its status", async () => {
+  it("says a budget notice once for its status, and again where it was first said", async () => {
     const testMachine = await createTestMachine({
       chunks: [
         { id: "1", type: "text-start" },
@@ -1818,16 +1815,22 @@ describe("llmRequestLogic", () => {
       await runTestMachine(testMachine);
     }
 
-    const said = (prompt: LanguageModelV4Prompt | undefined) =>
-      JSON.stringify(prompt?.at(-1));
-    expect(said(prompts[1])).toBe(said(prompts[2]));
     const notes = await recordedNotes(testMachine.chatId);
     const budget = notes.filter((note) => note.kind === "budget");
     expect(budget).toHaveLength(1);
     expect(budget[0]?.status).toBe("warn");
-    expect(said(prompts[2])).toContain(
-      JSON.stringify(budget[0]?.text).slice(1, -1),
-    );
+    const bytes = (prompt: LanguageModelV4Prompt = []) =>
+      prompt.map((message) =>
+        JSON.stringify(message, (key, value: unknown) =>
+          key === "providerOptions" ? undefined : value,
+        ),
+      );
+    const [, second = [], third = []] = prompts;
+    expect(bytes(third).slice(0, second.length)).toEqual(bytes(second));
+    const text = JSON.stringify(budget[0]?.text).slice(1, -1);
+    expect(
+      bytes(third).filter((message) => message.includes(text)),
+    ).toHaveLength(1);
   });
 
   it("sends a request whose note could not be saved", async () => {
@@ -2051,6 +2054,7 @@ describe("llmRequestLogic", () => {
         {
           "content": [
             {
+              "providerOptions": undefined,
               "text": "
       <instrument-system-note>
       Your last reply was cut off at the output limit, mid-word. Carry on from exactly where it stops, without repeating what is already there and without starting over. Write less at a time.
@@ -2058,11 +2062,7 @@ describe("llmRequestLogic", () => {
               "type": "text",
             },
           ],
-          "providerOptions": {
-            "instrument": {
-              "transient": true,
-            },
-          },
+          "providerOptions": undefined,
           "role": "user",
         },
       ]

@@ -329,6 +329,9 @@ describe("a message whose only other part is a request's note", () => {
       modelHistory,
       movedPast: own && movedPastOf(own.messages, own.stopped),
       opens: opensTypedTurn(modelHistory),
+      // A request's note is said again before the reply it is on, and
+      // nothing else of the request changes with it but where the cache
+      // breakpoints fall.
       request: JSON.stringify(
         (
           await prepareModelMessages({
@@ -338,7 +341,16 @@ describe("a message whose only other part is a request's note", () => {
             sessionId,
             signal: AbortSignal.timeout(30_000),
           })
-        )._unsafeUnwrap(),
+        )
+          ._unsafeUnwrap()
+          .filter(
+            (message) =>
+              !JSON.stringify(message.content).includes(
+                "A note for one request.",
+              ),
+          ),
+        (key, value: unknown) =>
+          key === "providerOptions" ? undefined : value,
       ),
       retriedDropped: dropRetriedFailedMessages(modelHistory).map(
         ({ id }) => id,

@@ -22,8 +22,8 @@ export type Continuation =
 export type Restart = { kind: "restart"; reason: string };
 
 /**
- * A message the workspace says for one request and keeps nowhere, such as a
- * notice of how much context is left. It is sent with the turn it rides on,
+ * A message the workspace says for one request and keeps nowhere, such as
+ * the instruction a side call ends on. It is sent with the turn it rides on,
  * and never counts toward what a process has seen, since the next request
  * leaves it out or says it differently.
  */
@@ -141,13 +141,11 @@ function rolesOf(messages: LanguageModelV4Message[]) {
  * alone.
  *
  * Transient notes go with tool results too, as they do for every other
- * provider, which reads them after the results: what a context budget or
- * rollover asks of the model applies mid-turn. Claude Code keeps every note
+ * provider, which reads them after the results. Claude Code keeps every note
  * it is given, where another provider is sent only the latest, so one this
  * process was already given since its turn began (`notesGiven`, by
- * fingerprint) is not sent again: a rollover notice, repeated on every
- * request with the handoff notes in it, would otherwise pile up a copy per
- * step.
+ * fingerprint) is not sent again: a note repeated on every request would
+ * otherwise pile up a copy per step.
  */
 export function continuationOf(
   session: {

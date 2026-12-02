@@ -28,7 +28,7 @@ import { handoffNotesDir, handoffNotesPath } from "./chat-dir-utils";
 import { ChatWrites } from "./chat-writes";
 import { TypedError } from "./errors";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
-import { prepareModelMessages } from "./prepare-model-messages";
+import { prepareModelMessages, requestNotesIn } from "./prepare-model-messages";
 import { SESSION_CONTEXT_VERSION } from "./session-baseline";
 import { chatDir, forgetChat, placeChat } from "./record-folders";
 import { SUMMARIZING_LINE } from "./summarizing";
@@ -60,6 +60,15 @@ function modelTexts(messages: ModelMessage[]) {
           return [];
         }),
   );
+}
+
+/** A request as its bytes, without the cache breakpoints each step moves. */
+function withoutProviderOptions(messages: ModelMessage[]) {
+  return JSON.parse(
+    JSON.stringify(messages, (key, value: unknown) =>
+      key === "providerOptions" ? undefined : value,
+    ),
+  ) as unknown;
 }
 
 /** A tool call id holding what Anthropic's id pattern refuses. */
@@ -253,6 +262,25 @@ describe("prepareModelMessages", () => {
   async function save(message: SessionMessage.WithParts) {
     const result = await ChatWrites.saveMessageWithParts(message, chatId);
     result._unsafeUnwrap();
+  }
+
+  /**
+   * Stores the reply to `request` with the notes it added, as a turn's
+   * request does (`llm-request.ts`).
+   */
+  async function answer(request: ModelMessage[], text: string, tokens = 0) {
+    const reply = assistantMessageWithUsage(text, tokens);
+    await save({
+      ...reply,
+      parts: [
+        ...reply.parts,
+        ...requestNotesIn(request).map((data) => ({
+          data,
+          metadata: partMetadata(reply.id),
+          type: "data-requestNote" as const,
+        })),
+      ],
+    });
   }
 
   async function prepare(model = anthropicModel) {
@@ -1038,16 +1066,33 @@ describe("prepareModelMessages", () => {
         expect(JSON.stringify(last?.content)).toContain("<context-budget>");
       });
 
-      it("never persists the notice", async () => {
+      it("keeps the notice out of the transcript", async () => {
         await save(userMessage("First question"));
         await save(assistantMessageWithUsage("getting full", 700));
 
-        await prepare(smallWindowModel);
+        await answer(await prepare(smallWindowModel), "noted", 720);
 
         const stored = await ChatReads.transcript({ sessionId, chatId });
         expect(JSON.stringify(stored._unsafeUnwrap())).not.toContain(
           "<context-budget>",
         );
+      });
+
+      it("says the notice again where it was first said, and no second one at the same status", async () => {
+        await save(userMessage("First question"));
+        await save(assistantMessageWithUsage("getting full", 700));
+        const first = await prepare(smallWindowModel);
+        await answer(first, "noted", 720);
+
+        const later = await prepare(smallWindowModel);
+
+        expect(withoutProviderOptions(later.slice(0, first.length))).toEqual(
+          withoutProviderOptions(first),
+        );
+        expect(requestNotesIn(later)).toEqual([]);
+        expect(
+          modelTexts(later).filter((text) => text.includes("<context-budget>")),
+        ).toHaveLength(1);
       });
     });
 
@@ -1219,16 +1264,22 @@ describe("prepareModelMessages", () => {
       // The failure this exists for was not the turn after the cut. An agent
       // told once, on the turn it rolled over, answered three further turns in
       // a format it had lost with its own history.
-      it("keeps saying so on later turns, not only the one that rolled over", async () => {
+      it("keeps saying so on later turns, where it was first said", async () => {
         await fillPast(4);
-        await prepare(smallWindowModel);
+        const first = await prepare(smallWindowModel);
+        await answer(first, "done");
 
         await save(userMessage("and again"));
         const later = await prepare(smallWindowModel);
 
+        expect(withoutProviderOptions(later.slice(0, first.length))).toEqual(
+          withoutProviderOptions(first),
+        );
         expect(
-          modelTexts(later).some((text) => text.includes("<context-rollover>")),
-        ).toBe(true);
+          modelTexts(later).filter((text) =>
+            text.includes("<context-rollover>"),
+          ),
+        ).toHaveLength(1);
       });
 
       it("says nothing about a rollover in a session that never had one", async () => {

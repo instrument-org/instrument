@@ -329,6 +329,8 @@ async function recordRollover({
   if (summary === undefined) {
     await mark();
   }
+  // A failed summary's wait counts turns in a window this one replaces.
+  failedSummaryAt.delete(sessionId);
   return { boundary: newest.id, narrowed };
 }
 
@@ -753,7 +755,6 @@ export async function prepareModelMessages({
       },
     );
     if (rolled) {
-      failedSummaryAt.delete(sessionId);
       return prepareModelMessages({ agent, chatId, model, sessionId, signal });
     }
     failedSummaryAt.set(sessionId, turns);

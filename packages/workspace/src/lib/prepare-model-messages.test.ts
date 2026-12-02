@@ -1545,6 +1545,31 @@ describe("prepareModelMessages", () => {
         expect(summarize).toHaveBeenCalledTimes(2);
       });
 
+      // The wait counts turns in the window the summary failed in; a window
+      // the session rolled over into since starts its count again.
+      it("asks again in a new window once it has four model turns, after a rollover with no summary", async () => {
+        await save(userMessage("First question"));
+        for (let index = 0; index < 8; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, 900));
+        }
+        const summarize = vi.fn(() => Promise.resolve(undefined));
+        await prepareWith(summarize, windowedModel);
+        expect(summarize).toHaveBeenCalledOnce();
+
+        // Past the window: rolled over by measure, with no summary asked.
+        await save(assistantMessageWithUsage("turn 8", 2000));
+        await prepareWith(summarize, windowedModel);
+        expect(await storedBoundary()).toBeDefined();
+        expect(summarize).toHaveBeenCalledOnce();
+
+        await save(userMessage("Second question"));
+        for (let index = 9; index < 13; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, 900));
+        }
+        await prepareWith(summarize, windowedModel);
+        expect(summarize).toHaveBeenCalledTimes(2);
+      });
+
       it("asks for nothing below 85% of the step", async () => {
         await save(userMessage("First question"));
         for (let index = 0; index < 4; index++) {

@@ -34,6 +34,7 @@ import { withoutWww } from "@instrument-org/shared";
 type LeftOpenTab = {
   address: string;
   byAgent?: boolean;
+  ids: string[];
   wasUp?: boolean;
   kind: string;
   title: string;
@@ -65,17 +66,24 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
   const groupTab = useGroupTab();
   const windowTabs = useWindowTabs();
   const appsBySlug = useAppsBySlug();
+  // A tab is still open by its id, which follows it as it navigates, or by
+  // its address, which a reopened tab shows under a new id.
   const openHere = new Set(
     groupTab?.group === undefined
       ? []
       : windowTabs
           .layoutOf(groupTab.group)
           .sides.flatMap((side) => side.tabs)
-          .map(
-            (tab) =>
-              describedTab({ titleOf: () => "", windowTabs }, tab).address,
-          ),
+          .flatMap((tab) => {
+            const described = describedTab(
+              { titleOf: () => "", windowTabs },
+              tab,
+            );
+            return [described.id, described.address];
+          }),
   );
+  const isOpenHere = (tab: LeftOpenTab) =>
+    openHere.has(tab.address) || tab.ids.some((id) => openHere.has(id));
   // The tabs missing as the chat came up, or as its group was last recorded.
   const [missing, setMissing] = useState<{
     addresses: Set<string>;
@@ -84,9 +92,7 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
   if (data && missing?.at !== data.at.getTime()) {
     setMissing({
       addresses: new Set(
-        data.tabs
-          .filter((tab) => !openHere.has(tab.address))
-          .map((tab) => tab.address),
+        data.tabs.filter((tab) => !isOpenHere(tab)).map((tab) => tab.address),
       ),
       at: data.at.getTime(),
     });
@@ -95,7 +101,7 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
     return null;
   }
   const away = data.tabs.filter(
-    (tab) => missing.addresses.has(tab.address) && !openHere.has(tab.address),
+    (tab) => missing.addresses.has(tab.address) && !isOpenHere(tab),
   );
   const counted = away.filter(
     (tab) => tab.byAgent !== true || tab.wasUp === true,

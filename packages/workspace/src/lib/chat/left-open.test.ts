@@ -117,13 +117,24 @@ describe("leftOpenOf", () => {
       ),
     ]);
     expect((await leftOpenOf(chatId))?.tabs).toEqual([
-      { address: "https://example.com/a", kind: "website", title: "A" },
+      {
+        address: "https://example.com/a",
+        ids: ["tab_a", "tab_e"],
+        kind: "website",
+        title: "A",
+      },
       {
         address: "/Users/mac-user/Notes/plan.md",
+        ids: ["tab_b"],
         kind: "file",
         title: "plan.md",
       },
-      { address: "/Users/mac-user/Notes", kind: "folder", title: "Notes" },
+      {
+        address: "/Users/mac-user/Notes",
+        ids: ["tab_c"],
+        kind: "folder",
+        title: "Notes",
+      },
     ]);
   });
 
@@ -158,6 +169,7 @@ describe("leftOpenOf", () => {
       {
         address: "https://example.com/orders",
         byAgent: true,
+        ids: ["tab_a", "tab_c"],
         kind: "website",
         title: "Orders",
         wasUp: true,
@@ -165,6 +177,7 @@ describe("leftOpenOf", () => {
       {
         address: "https://example.com/cart",
         byAgent: true,
+        ids: ["tab_b"],
         kind: "website",
         title: "Cart",
       },

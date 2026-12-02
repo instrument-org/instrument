@@ -5,10 +5,12 @@ import { resolveChat, sessionOfChat } from "../record-folders";
 
 /**
  * A tab the chat's group had open beside the chat, as the chat's records
- * last saw it. `wasUp` when it was the tab up on its side in this layout or
- * any one before it, which is when the person had it in front.
+ * last saw it. `ids` are the tabs that showed its address, which stay with
+ * a tab as it navigates. `wasUp` when it was the tab up on its side in this
+ * layout or any one before it, which is when the person had it in front.
  */
 type LeftOpenTab = Pick<LayoutTab, "address" | "byAgent" | "kind" | "title"> & {
+  ids: string[];
   wasUp?: boolean;
 };
 
@@ -84,6 +86,7 @@ export async function leftOpenOf(
     byAddress.set(tab.address, {
       address: tab.address,
       ...(byAgent ? { byAgent } : {}),
+      ids: [...(kept?.ids ?? []), tab.id],
       ...(everUp.has(tab.address) ? { wasUp: true } : {}),
       kind: tab.kind,
       title: kept?.title ?? tab.title,

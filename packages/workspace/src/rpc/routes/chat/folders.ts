@@ -57,7 +57,10 @@ export const liveChatLeftOpen = base
               byAgent: true,
               kind: true,
               title: true,
-            }).extend({ wasUp: z.boolean().optional() }),
+            }).extend({
+              ids: z.array(z.string()),
+              wasUp: z.boolean().optional(),
+            }),
           ),
         })
         .nullable(),

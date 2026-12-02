@@ -11,6 +11,8 @@ import { pumpStep, type StepSession } from "./step-stream";
 export interface RecordedStep {
   builtInTools: string[];
   messages: unknown[];
+  /** Our tools the step offered, by their own names. */
+  tools: string[];
 }
 
 /**
@@ -130,6 +132,7 @@ export async function replayStep(step: RecordedStep) {
     },
     rateLimit: undefined,
     stderr: "",
+    toolNames: new Set(step.tools),
   };
   const parts: LanguageModelV4StreamPart[] = [];
   const stream = new ReadableStream<LanguageModelV4StreamPart>({

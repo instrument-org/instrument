@@ -185,6 +185,25 @@ describe("recorded Claude Code steps", () => {
     `);
   });
 
+  it("a call to a tool Claude Code does not have stays inside one step", async () => {
+    const { problems, summaries } = await replayFixture("unknown-tool-call");
+    expect(problems).toEqual([]);
+    expect(summaries).toMatchInlineSnapshot(`
+      [
+        {
+          "awaitingToolCalls": 0,
+          "finishReason": "stop",
+          "hasInputTokens": true,
+          "hasOutputTokens": true,
+          "hasReasoning": true,
+          "hasText": true,
+          "sources": 0,
+          "toolCalls": [],
+        },
+      ]
+    `);
+  });
+
   it("a search Claude Code runs itself stays inside one step", async () => {
     const { problems, summaries } = await replayFixture("native-web-search");
     expect(problems).toEqual([]);

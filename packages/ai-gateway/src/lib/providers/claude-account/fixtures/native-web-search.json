@@ -1,6 +1,7 @@
 [
   {
     "builtInTools": ["WebSearch"],
+    "tools": ["add"],
     "messages": [
       {
         "rate_limit_info": {

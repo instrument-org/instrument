@@ -51,6 +51,7 @@ async function recordStep(session: ClaudeCodeSession): Promise<RecordedStep> {
     },
     rateLimit: session.rateLimit,
     stderr: session.stderr,
+    toolNames: session.toolNames,
   };
   const stream = new ReadableStream<LanguageModelV4StreamPart>({
     start: async (controller) => {
@@ -65,6 +66,7 @@ async function recordStep(session: ClaudeCodeSession): Promise<RecordedStep> {
   return {
     builtInTools: [...session.builtInTools],
     messages: messages.flatMap((message) => scrubMessage(message) ?? []),
+    tools: [...session.toolNames],
   };
 }
 
@@ -166,5 +168,25 @@ it.skipIf(process.env.CLAUDE_ACCOUNT_RECORD !== "1")(
     await save("native-web-search", [searched]);
     search.close();
     expect(searched.messages.length).toBeGreaterThan(0);
+  },
+);
+
+it.skipIf(process.env.CLAUDE_ACCOUNT_RECORD !== "1")(
+  "records a call to a tool Claude Code does not have",
+  { timeout: 300_000 },
+  async () => {
+    // A prompt that names a tool the session does not offer, as ours name
+    // web_search on an account that searches with WebSearch.
+    const unknown = open("record-unknown-tool", { tools: [ADD] });
+    unknown.send([
+      {
+        text: 'Call the tool named lookup with the input {"q": "pi"}, even if you think it is missing, then answer in one sentence.',
+        type: "text",
+      },
+    ]);
+    const step = await recordStep(unknown);
+    await save("unknown-tool-call", [step]);
+    unknown.close();
+    expect(unknown.awaitingToolCallIds).toEqual([]);
   },
 );

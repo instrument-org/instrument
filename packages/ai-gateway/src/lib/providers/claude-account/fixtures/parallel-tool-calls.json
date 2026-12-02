@@ -1,6 +1,7 @@
 [
   {
     "builtInTools": [],
+    "tools": ["add"],
     "messages": [
       {
         "event": {
@@ -268,6 +269,7 @@
   },
   {
     "builtInTools": [],
+    "tools": ["add"],
     "messages": [
       {
         "tool_use_result": [

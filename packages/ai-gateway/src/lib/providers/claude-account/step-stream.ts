@@ -24,6 +24,7 @@ export type StepSession = Pick<
   | "messages"
   | "rateLimit"
   | "stderr"
+  | "toolNames"
 >;
 
 /** Read the CLI's output for one step, ending where it calls our tools or its turn ends. */
@@ -216,12 +217,17 @@ export async function pumpStep(
             } else if (block.type === "tool_use") {
               // Our prompts name a tool as we do (`bash`), and the CLI lists it
               // under its MCP prefix, so a call can come either way; the
-              // session aliases the bare name to the same tool. A name that is
-              // neither goes to our loop as called, which answers it as an
-              // unknown tool.
+              // session aliases the bare name to the same tool.
               const toolName = block.name.startsWith(TOOL_PREFIX)
                 ? block.name.slice(TOOL_PREFIX.length)
                 : block.name;
+              // A name that is none of our tools, such as `web_search` on an
+              // account that searches with WebSearch, Claude Code answers
+              // itself as no such tool and goes on to the model, so the step
+              // goes on past it as past a built-in.
+              if (!session.toolNames.has(toolName)) {
+                break;
+              }
               blocks.set(event.index, {
                 id: block.id,
                 input: "",

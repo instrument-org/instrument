@@ -1,6 +1,7 @@
 [
   {
     "builtInTools": [],
+    "tools": ["add"],
     "messages": [
       {
         "rate_limit_info": {
@@ -174,6 +175,7 @@
   },
   {
     "builtInTools": [],
+    "tools": ["add"],
     "messages": [
       {
         "tool_use_result": [

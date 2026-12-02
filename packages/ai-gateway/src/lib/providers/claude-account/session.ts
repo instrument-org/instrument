@@ -91,6 +91,8 @@ export class ClaudeCodeSession implements MessageSource {
   readonly messages: AsyncIterator<SDKMessage, void>;
   /** The built-in tools this process runs itself, which our loop never sees. */
   readonly builtInTools: ReadonlySet<string>;
+  /** Our tools, by their own names, which the process lists under its MCP prefix. */
+  readonly toolNames: ReadonlySet<string>;
   /**
    * The context window Claude Code said it ran this step's model in, which
    * only the result ending a turn reports.
@@ -166,6 +168,7 @@ export class ClaudeCodeSession implements MessageSource {
     },
   ) {
     this.builtInTools = new Set(shape.builtInTools);
+    this.toolNames = new Set(shape.tools.map((tool) => tool.name));
     this.effort = shape.effort;
     this.fast = shape.fast ?? false;
     this.modelId = shape.modelId;

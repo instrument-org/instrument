@@ -165,8 +165,9 @@ export async function createProject({
  * Each with its other folders on this computer.
  *
  * A record folded into another (`projectAliases`) is listed as that project
- * under its own id, retired, so a chat filed under it reads as that project
- * and no menu offers it twice.
+ * under its own id, retired, with `legacyId` naming the project, as its
+ * record does, so a chat filed under it reads as that project and no menu
+ * offers it twice.
  */
 export async function listProjects(): Promise<ListedProject[]> {
   const store = await projectsStore();

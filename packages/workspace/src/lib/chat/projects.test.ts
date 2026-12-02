@@ -243,22 +243,35 @@ describe("listProjects", () => {
         id: second,
         record: {
           created: "2026-01-01T00:00:00Z",
-          legacyId: kitchen.id,
+          aliasOf: kitchen.id,
           retired: true,
         },
       },
     ]);
 
     expect(
-      (await listProjects()).map(({ emoji, id, name, retired }) => ({
+      (await listProjects()).map(({ emoji, id, aliasOf, name, retired }) => ({
         emoji,
         id,
+        aliasOf,
         name,
         retired,
       })),
     ).toEqual([
-      { emoji: "🍳", id: kitchen.id, name: "Kitchen", retired: undefined },
-      { emoji: "🍳", id: second, name: "Kitchen", retired: true },
+      {
+        emoji: "🍳",
+        id: kitchen.id,
+        aliasOf: undefined,
+        name: "Kitchen",
+        retired: undefined,
+      },
+      {
+        emoji: "🍳",
+        id: second,
+        aliasOf: kitchen.id,
+        name: "Kitchen",
+        retired: true,
+      },
     ]);
     expect(await isProject(second)).toBe(true);
     expect(await isProject("prj_nothing")).toBe(false);

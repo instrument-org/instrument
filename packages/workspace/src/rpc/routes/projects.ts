@@ -34,9 +34,11 @@ const ProjectNameSchema = z
   .max(PROJECT_NAME_MAX * 2);
 
 /**
- * A project as the menus, marks and filters name it. Its instructions (up to
- * 100k characters), the folders granted under it and the front matter this
- * build does not know are `get`'s, read where they are shown.
+ * A project as the menus, marks and filters name it, with the project a
+ * retired copy of one is read as (`aliasOf`, `listProjects`). Its
+ * instructions (up to 100k characters), the folders granted under it and the
+ * front matter this build does not know are `get`'s, read where they are
+ * shown.
  */
 const ProjectSummarySchema = ListedProjectSchema.pick({
   about: true,
@@ -45,6 +47,7 @@ const ProjectSummarySchema = ListedProjectSchema.pick({
   emoji: true,
   icon: true,
   id: true,
+  aliasOf: true,
   name: true,
   retired: true,
 });

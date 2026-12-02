@@ -47,6 +47,7 @@ import {
 
 import { type PageChromeSlots } from "./browser-tabs";
 import { useWindow } from "./context";
+import { FeedbackButton } from "./feedback-button";
 import { GroupItem } from "./group-item";
 import { isKeptScreen, keptScreensAtom, withoutClosed } from "./kept-screens";
 import { GroupNameChip } from "./group-name-chip";
@@ -1141,6 +1142,7 @@ function SideCard({
           taskTitles={shell.childTitles}
           trailing={
             <>
+              {isLast && <FeedbackButton group={group} />}
               {/* Room a full strip keeps to drag the window by. */}
               {isLast && isMacOS() && (
                 <div aria-hidden className="w-10 shrink-0" />
@@ -1178,6 +1180,7 @@ function SideCard({
                     : {
                         corner: (
                           <div className="flex shrink-0 items-center gap-0.5">
+                            {isLast && <FeedbackButton group={group} />}
                             <TabRowControl
                               chord="newTab"
                               disabled={false}

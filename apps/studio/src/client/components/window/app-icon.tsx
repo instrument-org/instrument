@@ -16,10 +16,14 @@ import { cn } from "@/client/lib/utils";
  * no site to ask, the app's own initial on a quiet tile fills the box, so a
  * missing mark reads as missing everywhere.
  *
- * On a plate (`plate`), as wherever an app's icon is 40px or larger, the
- * icon sits on a white rounded square with a hairline edge, in both themes,
- * so a glyph and a full-bleed square read as one set: an icon that is a
- * plate of its own fills it, and any other is drawn for a light ground on it.
+ * On a plate (`plate`), as wherever an app's icon is 40px or larger, every
+ * icon fills one rounded square, so a glyph and an app's own tile read as
+ * one set. What fills it goes by the icon's shape (`IconShape`): a glyph or
+ * a circle sits on a white plate with a hairline edge, in both themes, drawn
+ * for a light ground; a full-bleed square is the plate, rounded as iOS
+ * rounds it, with the hairline over its edge; and a square with corners of
+ * its own (a Mac app's squircle) fills the box unclipped, since rounding
+ * those corners again leaves a sliver of them and its shadow cut off.
  */
 export function AppIcon({
   className,
@@ -63,6 +67,19 @@ export function AppIcon({
   const fit = useIconFit(icon ?? (site ? faviconUrl : undefined), {
     onPlate: plate,
   });
+  // Which plate the icon gets, once its shape is known; none before, while
+  // the image is hidden.
+  const plateKind = !plate
+    ? undefined
+    : !icon && !site
+      ? "white"
+      : fit.shape === "square"
+        ? "clip"
+        : fit.shape === "rounded"
+          ? "own"
+          : fit.shape === undefined
+            ? undefined
+            : "white";
   const initial = name ? (
     <span
       aria-label={name}
@@ -95,10 +112,12 @@ export function AppIcon({
         // The initial is the plate's own art and fills it edge to edge.
         !icon && !site && "p-0",
         box,
-        plate && "rounded-[28%] bg-white p-0",
+        plate && "relative rounded-[22.37%] p-0",
+        plateKind === "white" && "bg-white",
+        plateKind === "own" && "overflow-visible",
         className,
       )}
-      style={plate ? PLATE_EDGE : undefined}
+      style={plateKind === "white" ? PLATE_EDGE : undefined}
     >
       {icon ? (
         <img
@@ -142,11 +161,14 @@ export function AppIcon({
       ) : (
         initial
       )}
+      {plateKind === "clip" ? (
+        <span className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.14)] dark:shadow-[inset_0_0_0_0.5px_rgb(255_255_255/0.14)]" />
+      ) : null}
     </span>
   );
 }
 
-/** A plate's edge: a hairline and a soft shadow under it, as the plate sits on the page. */
+/** A white plate's edge: a hairline and a soft shadow under it, as the plate sits on the page. */
 const PLATE_EDGE = {
   boxShadow: "0 0 0 0.5px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.07)",
 };

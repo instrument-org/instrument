@@ -28,9 +28,33 @@ const ROUND_PLATE_SIDE = 0.96;
  */
 const GLYPH_SIDE = 0.84;
 
-/** Whether the ink is a square plate of its own: a full-bleed square, a Mac app's squircle. */
+/**
+ * What an icon's ink is the shape of: a full-bleed square (App Store art,
+ * which iOS rounds itself), a square with corners of its own (a Mac app's
+ * squircle, a rounded favicon), a circle, or a glyph with ground around it.
+ */
+export type IconShape = "glyph" | "round" | "rounded" | "square";
+
+/** Ink over its box's area past which a square's corners are its own, unrounded. */
+const SQUARE_SOLIDITY = 0.985;
+
+export function iconShapeOf(ink: IconInk): IconShape {
+  if (Math.abs(ink.width - ink.height) >= 0.06) {
+    return "glyph";
+  }
+  return ink.solidity > SQUARE_SOLIDITY
+    ? "square"
+    : ink.solidity > 0.88
+      ? "rounded"
+      : ink.solidity > 0.74
+        ? "round"
+        : "glyph";
+}
+
+/** Whether the ink is a plate of its own: a full-bleed square, or a square with corners of its own. */
 function isPlateInk(ink: IconInk): boolean {
-  return Math.abs(ink.width - ink.height) < 0.06 && ink.solidity > 0.88;
+  const shape = iconShapeOf(ink);
+  return shape === "square" || shape === "rounded";
 }
 
 /**
@@ -47,10 +71,10 @@ export function iconFit(
   if (longest <= 0) {
     return undefined;
   }
-  const isSquare = Math.abs(ink.width - ink.height) < 0.06;
+  const shape = iconShapeOf(ink);
   const scale = isPlateInk(ink)
     ? PLATE_SIDE / longest
-    : isSquare && ink.solidity > 0.74
+    : shape === "round"
       ? ROUND_PLATE_SIDE / longest
       : Math.min(GLYPH_SIDE / Math.sqrt(ink.width * ink.height), 1 / longest);
   return {
@@ -146,9 +170,10 @@ const ON_PLATE_SIDE = 0.6;
 const ON_PLATE_LONGEST = 0.72;
 
 /**
- * How an icon is drawn on a white plate: one that is a plate of its own (a
- * full-bleed square, a Mac app's squircle) fills it edge to edge, and any
- * other sits on it with the area of a square `ON_PLATE_SIDE` of the plate.
+ * How an icon is drawn where it sits on a plate: one that is a plate of its
+ * own (a full-bleed square, a Mac app's squircle) fills the box edge to
+ * edge in place of the plate, and any other sits on a white plate with the
+ * area of a square `ON_PLATE_SIDE` of it.
  */
 function plateFit(
   ink: IconInk,
@@ -175,7 +200,8 @@ function plateFit(
  * one drawn on a white plate (`onPlate`). The image is fetched with CORS so
  * its pixels can be read, and stays hidden from its load until it is
  * measured, so it never shows unfitted first. `src` undefined fits nothing.
- * `isPlate` says whether the icon is a plate of its own, once that is known.
+ * `shape` is the ink's (`iconShapeOf`) once it is measured, and null for an
+ * image whose pixels could not be read.
  */
 export function useIconFit(
   src: string | undefined,
@@ -183,7 +209,7 @@ export function useIconFit(
 ): {
   className: string | undefined;
   crossOrigin: "anonymous";
-  isPlate: boolean | undefined;
+  shape: IconShape | null | undefined;
   onLoad: (event: SyntheticEvent<HTMLImageElement>) => void;
   style: CSSProperties | undefined;
 } {
@@ -194,7 +220,7 @@ export function useIconFit(
   return {
     className: ink === undefined ? "opacity-0" : undefined,
     crossOrigin: "anonymous",
-    isPlate: ink === undefined ? undefined : ink !== null && isPlateInk(ink),
+    shape: ink ? iconShapeOf(ink) : ink,
     onLoad: (event) => {
       if (src === undefined || inks.has(src)) {
         return;

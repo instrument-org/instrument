@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type IconInk, iconFit } from "./icon-fit";
+import { type IconInk, iconFit, iconShapeOf } from "./icon-fit";
 
 /** The side the ink is drawn at, as a share of the box. */
 function drawnSides(ink: IconInk) {
@@ -63,5 +63,33 @@ describe("iconFit", () => {
     expect(
       iconFit({ height: 0, solidity: 0, width: 0, x: 0, y: 0 }),
     ).toBeUndefined();
+  });
+});
+
+describe("iconShapeOf", () => {
+  it.each([
+    [
+      "App Store art",
+      { height: 1, solidity: 1, width: 1, x: 0, y: 0 },
+      "square",
+    ],
+    [
+      "a Mac app's squircle",
+      { height: 0.82, solidity: 0.94, width: 0.82, x: 0.09, y: 0.09 },
+      "rounded",
+    ],
+    ["a circle", { height: 1, solidity: 0.79, width: 1, x: 0, y: 0 }, "round"],
+    [
+      "a wide wordmark",
+      { height: 0.4, solidity: 0.98, width: 1, x: 0, y: 0.3 },
+      "glyph",
+    ],
+    [
+      "a sparse square mark",
+      { height: 0.8, solidity: 0.5, width: 0.8, x: 0.1, y: 0.1 },
+      "glyph",
+    ],
+  ] satisfies [string, IconInk, string][])("%s", (_, ink, shape) => {
+    expect(iconShapeOf(ink)).toBe(shape);
   });
 });

@@ -627,13 +627,16 @@ export async function prepareModelMessages({
     return err(new Error("The request would record a clearing."));
   }
 
-  // The boundary's own step, when the window carries it (`carriedStep`): the
-  // boundary is otherwise never in the window it bounds.
+  // The boundary's own step, when the window carries it (`carriedStep`). A
+  // boundary at a user message is in the window as that message, retained,
+  // and carries no step.
   const carried =
     rolledOverAfterMessageId === undefined
       ? undefined
       : nonContextMessages.find(
-          (message) => message.id === rolledOverAfterMessageId,
+          (message) =>
+            message.id === rolledOverAfterMessageId &&
+            message.role === "assistant",
         );
 
   const nonEmptyModelMessages = withCarriedResultsCapped({

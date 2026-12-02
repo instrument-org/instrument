@@ -1193,6 +1193,22 @@ describe("prepareModelMessages", () => {
 
         expect(await storedRolloverParts()).toHaveLength(1);
       });
+
+      // A cut at the person's newest message carries their words and no
+      // step, so the model is not told to continue from results it lacks.
+      it("claims no carried step when the cut came at the person's message", async () => {
+        await fillPast(4);
+        await save(userMessage("Next question"));
+
+        const messages = await prepare(smallWindowModel);
+        const notice = modelTexts(messages).find((text) =>
+          text.includes("<context-rollover>"),
+        );
+
+        expect(await storedBoundary()).toBeDefined();
+        expect(notice).toContain("have not been carried across at all");
+        expect(notice).not.toContain("Your last step before the cut");
+      });
     });
 
     describe("a model priced higher past a prompt size", () => {

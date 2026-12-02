@@ -7,6 +7,10 @@ import {
   PopoverTrigger,
 } from "@/client/components/ui/popover";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
+import {
+  FIELD_CHIP,
+  FIELD_CHIP_PRESSED,
+} from "@/client/components/window/app-chip";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { WindowContext } from "@/client/components/window/context";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
@@ -395,7 +399,11 @@ export function ExtensionPageBadge({ url }: { url: string }) {
     <Popover onOpenChange={setOpen} open={isOpen}>
       <PopoverTrigger
         aria-label="Extension page"
-        className="-ml-1.5 flex h-5 max-w-48 min-w-0 shrink-0 cursor-default items-center gap-1 rounded-full pr-2 pl-1.5 text-muted-foreground hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8"
+        className={cn(
+          FIELD_CHIP,
+          FIELD_CHIP_PRESSED,
+          "max-w-48 min-w-0 gap-1 text-muted-foreground",
+        )}
       >
         <PuzzlePieceIcon className="size-3.5 shrink-0" />
         <span className="truncate">{name ?? "Extension"}</span>

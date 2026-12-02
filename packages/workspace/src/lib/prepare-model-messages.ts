@@ -16,6 +16,7 @@ import { ChatReads } from "./chat-reads";
 import { chatAttachmentsDir } from "./chat-dir-utils";
 import {
   applyContextRollover,
+  carriedStepId,
   contextRolloverWouldReclaim,
   rolloverWindowDecision,
 } from "./apply-context-rollover";
@@ -621,16 +622,17 @@ export async function prepareModelMessages({
     return err(new Error("The request would record a clearing."));
   }
 
-  // The boundary's own step, when the window carries it (`carriedStep`). A
-  // boundary at a user message is in the window as that message, retained,
-  // and carries no step.
+  // The step the window carries across the boundary, when it carries one
+  // (`carriedStepId`).
+  const carriedId = carriedStepId(
+    allNonContextMessages,
+    rolledOverAfterMessageId,
+  );
   const carried =
-    rolledOverAfterMessageId === undefined
+    carriedId === undefined
       ? undefined
       : nonContextMessages.find(
-          (message) =>
-            message.id === rolledOverAfterMessageId &&
-            message.role === "assistant",
+          (message) => message.id === carriedId && message.role === "assistant",
         );
 
   const nonEmptyModelMessages = withCarriedResultsCapped({

@@ -1229,7 +1229,7 @@ describe("prepareModelMessages", () => {
       // mid-turn is saved between steps, so it is the newest when the next
       // step's request rolls over, and the boundary lands on it rather than
       // on the step whose results the model has not read yet.
-      it.fails("carries the last step's results when a message sent mid-turn is the newest", async () => {
+      it("carries the last step's results when a message sent mid-turn is the newest", async () => {
         await save(userMessage("First question"));
         for (let index = 0; index < 3; index++) {
           await save(assistantMessageWithUsage(`turn ${index}`, 900));

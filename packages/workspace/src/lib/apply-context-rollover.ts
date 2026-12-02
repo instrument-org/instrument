@@ -88,9 +88,64 @@ export function applyContextRollover({
 
   const withinWindow = messages.slice(boundary + 1);
   const retained = retainNewestUserMessages(messages.slice(0, boundary + 1));
-  const carried = carriedStep(messages[boundary]);
+  const stepIndex = carriedStepIndex(messages, boundary);
+  const carried =
+    stepIndex === undefined ? undefined : carriedStep(messages[stepIndex]);
+  if (stepIndex === undefined || carried === undefined) {
+    return [...retained, ...withinWindow];
+  }
 
-  return [...retained, ...(carried ? [carried] : []), ...withinWindow];
+  // The person's messages sent after the step come after it, as they were.
+  const after = new Set(
+    messages.slice(stepIndex + 1, boundary + 1).map((message) => message.id),
+  );
+  return [
+    ...retained.filter((message) => !after.has(message.id)),
+    carried,
+    ...retained.filter((message) => after.has(message.id)),
+    ...withinWindow,
+  ];
+}
+
+/**
+ * The id of the step a boundary carries across (`carriedStep`), when it
+ * carries one.
+ */
+export function carriedStepId(
+  messages: readonly SessionMessage.WithParts[],
+  rolledOverAfterMessageId: StoreId.Message | undefined,
+): StoreId.Message | undefined {
+  const boundary = messages.findIndex(
+    (message) => message.id === rolledOverAfterMessageId,
+  );
+  const stepIndex =
+    boundary === -1 ? undefined : carriedStepIndex(messages, boundary);
+  const step = stepIndex === undefined ? undefined : messages[stepIndex];
+  return carriedStep(step) === undefined ? undefined : step?.id;
+}
+
+/**
+ * Where the step a boundary may carry is: the boundary itself, or, for a
+ * boundary at the person's messages, the newest step before them. A message
+ * the person sends while a turn runs is saved between its steps, so it is
+ * the newest when the next step's request rolls over, and the step before it
+ * ended on results the model has not read yet; a task's first request has
+ * the chat's step that started it before its assignment the same way.
+ */
+function carriedStepIndex(
+  messages: readonly SessionMessage.WithParts[],
+  boundary: number,
+): number | undefined {
+  for (let index = boundary; index >= 0; index--) {
+    const role = messages[index]?.role;
+    if (role === "assistant") {
+      return index;
+    }
+    if (role !== "user") {
+      return undefined;
+    }
+  }
+  return undefined;
 }
 
 /**

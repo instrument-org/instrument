@@ -224,9 +224,6 @@ type Invariant = (typeof INVARIANTS)[number];
  * leaves them out so it passes; a minimal case for each below shows the bug.
  */
 const KNOWN_BROKEN = new Set<Invariant>([
-  // docs/findings/context-rollover-open-leads.md, "A steering message at the
-  // cut drops the last step's results".
-  "newest-step-results",
   // A clearing is measured by the count the request before it reported, so
   // a request with no new count after it (a retry after a failed reply)
   // clears again or summarizes: see the case below.
@@ -1054,9 +1051,19 @@ class Driver {
 
     const notice = texts.find((text) => text.includes("<context-rollover>"));
     if (notice !== undefined) {
-      const boundary = history.find(
+      // The boundary's step, or for a boundary at the person's messages the
+      // step just before them.
+      const at = history.findIndex(
         (message) => message.id === session.rolledOverAfterMessageId,
       );
+      const before = history.slice(0, at + 1).reverse();
+      const boundary = before
+        .slice(
+          0,
+          before.findIndex((message) => message.role !== "user") + 1 ||
+            undefined,
+        )
+        .find((message) => message.role === "assistant");
       const boundaryResultSent =
         boundary?.parts.some(
           (part) => isToolPart(part) && sentResults.has(part.toolCallId),
@@ -1295,7 +1302,7 @@ describe("context rollover invariants", () => {
     // person's, and `carriedStep` carries only an assistant boundary's step
     // (apply-context-rollover.ts:117), so the screenshot the model just took
     // is gone and the notice does not say so.
-    it.fails("keeps the newest step's results when the person writes mid-turn", async () => {
+    it("keeps the newest step's results when the person writes mid-turn", async () => {
       expect(
         await brokenBy(
           [
@@ -1315,7 +1322,7 @@ describe("context rollover invariants", () => {
     // The same cut in a task: its first request rolls over at its
     // assignment, the newest message, and drops the chat's step it was
     // forked from (seed 3, shrunk).
-    it.fails("keeps the step a task was forked from when its first request rolls over", async () => {
+    it("keeps the step a task was forked from when its first request rolls over", async () => {
       expect(
         await brokenBy(
           [

@@ -574,5 +574,57 @@
         "text": "const source = /^view-source:/i.exec(word);"
       }
     ]
+  },
+  {
+    "id": 41,
+    "question": "A site I use has its own Cmd+K shortcut. How do I use it in Instrument, since Cmd+K opens Instrument's menu?",
+    "answer": "Press ⌘K again while the command menu is open over the page: the line at the menu's foot says so (Press ⌘K again for <site>'s shortcut), and the second press closes the menu and sends ⌘K to the page.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/command-menu.tsx",
+        "text": "again for {page.host || \"the page\"}’s shortcut"
+      }
+    ]
+  },
+  {
+    "id": 42,
+    "question": "How do I send the Instrument team feedback about a chat?",
+    "answer": "The Feedback button in the window's top-right corner sends feedback about the group's chat. Send Feedback… is also in the chat's menu and the Help menu, Send feedback is under the box in Help, and /feedback or /bug in the reply box opens the same dialog.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/feedback-button.tsx",
+        "text": "Send feedback in the window's top-right corner."
+      }
+    ]
+  },
+  {
+    "id": 43,
+    "question": "How do I add a website I use, like my bank or Costco, to my apps?",
+    "answer": "On the site, the bar over the page offers to add it (Add, or Not now), once per site; after Add it says it was added, with Undo. The site card at the start of the address field has Connect too, and the Apps page's search takes any service. Suggest apps in Settings turns the bar off.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/connect-banner.tsx",
+        "text": "to use it in your chats"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/site-info.tsx",
+        "text": "status=\"Not added\""
+      }
+    ]
+  },
+  {
+    "id": 44,
+    "question": "The Apps page lists apps from my Mac under Ready to set up. How do I get one I don't want off that list?",
+    "answer": "Each row under Ready to set up has a ✕ that takes it off for good on this computer; Set up on the row connects it instead.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/apps-home.tsx",
+        "text": "close(service.entry.slug);"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/apps-parts.ts",
+        "text": "ready: \"Ready to set up\""
+      }
+    ]
   }
 ]

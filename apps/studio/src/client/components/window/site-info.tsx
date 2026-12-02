@@ -39,7 +39,7 @@ import { type ComponentType, type ReactNode, useRef, useState } from "react";
 import { AppIcon } from "./app-icon";
 import { appsOfPage } from "./app-visits";
 import { useAppsBySlug } from "./apps-by-slug";
-import { waitingLine } from "./apps-home";
+import { isUncheckedWebApp, waitingLine } from "./apps-home";
 import { FIELD_CHIP, FIELD_CHIP_PRESSED, SiteAppChip } from "./app-chip";
 import { addOfferLine, useAddOnSite } from "./connect-banner";
 import { SiteSettings, usePageCaptures } from "./page-capture-mark";
@@ -47,7 +47,7 @@ import { useSiteSignIn } from "./site-sign-in";
 import { useAppTest } from "./use-app-test";
 import { useOwnApps } from "./use-own-apps";
 import { useShowAppPage } from "./use-show-app-page";
-import { Connected, WebsiteAndPlan } from "./website-and-plan";
+import { Added, Connected, WebsiteAndPlan } from "./website-and-plan";
 
 type Service = NonNullable<RPCOutput["apps"]["serviceAt"]>;
 type OwnApp = ReturnType<typeof useOwnApps>[number];
@@ -288,22 +288,6 @@ export function SiteInfo({
   );
 }
 
-/**
- * A web app added and not yet seen signed in or out on this computer: usable
- * as far as anyone knows, since a chat that uses it looks at its site first
- * and asks for a sign-in only if it loads signed out. `connectedAt` tells a
- * sign-in that lapsed from one never made.
- */
-function isUncheckedWebApp(record: NonNullable<OwnApp["record"]>): boolean {
-  return (
-    record.type === "web" &&
-    (record.status === "untested" ||
-      (record.status === "needs-sign-in" &&
-        record.connection?.connectedAt === undefined &&
-        record.connection?.site === undefined))
-  );
-}
-
 /** One row of the card that opens a page or dialog of its own, with what it would show at its end. */
 function Row({
   Icon,
@@ -475,7 +459,7 @@ function ManageButton({
 }
 
 /**
- * An AI service's site: its website, connected, waiting on something (which
+ * An AI service's site: its website, connected, added, waiting on something (which
  * its page sorts out), or Add; and its plan, with its own sign-in.
  */
 function WebsiteAndPlanBox({
@@ -493,12 +477,14 @@ function WebsiteAndPlanBox({
 }) {
   const { add, busy } = useAddOnSite(service);
   // A plan alone has no record; of several accounts, one connected speaks
-  // for the website.
+  // for the website, else one added.
   const records = apps.flatMap((each) =>
     each.record === undefined ? [] : [each.record],
   );
   const record =
-    records.find((each) => each.status === "connected") ?? records[0];
+    records.find((each) => each.status === "connected") ??
+    records.find((each) => isUncheckedWebApp(each)) ??
+    records[0];
   return (
     <div className="mx-3 mb-2 overflow-hidden rounded-lg border border-border">
       <WebsiteAndPlan
@@ -519,6 +505,8 @@ function WebsiteAndPlanBox({
             </Button>
           ) : record.status === "connected" ? (
             <Connected />
+          ) : isUncheckedWebApp(record) ? (
+            <Added />
           ) : (
             <ManageButton
               onDone={onDone}

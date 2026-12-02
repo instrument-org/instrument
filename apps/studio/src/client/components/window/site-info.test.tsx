@@ -87,7 +87,7 @@ const CHATGPT = {
 };
 
 /** ChatGPT as the person's own app: the website's record, or the plan alone. */
-function ownChatGPT(record?: { status: string }) {
+function ownChatGPT(record?: { status: string; type?: string }) {
   return {
     name: "ChatGPT",
     record:
@@ -145,6 +145,13 @@ describe("an AI service's site card", () => {
       state: "both connected",
       website: "Connected",
     },
+    {
+      own: [ownChatGPT({ status: "needs-sign-in", type: "web" })],
+      plan: ["Chats in Instrument can use your plan.", "Connected"],
+      standing: "connected",
+      state: "the website added and not checked yet",
+      website: "Added",
+    },
   ])(
     "shows the website and the plan with $state",
     async ({ own, plan: [planLine, planEnd], standing, website }) => {
@@ -161,8 +168,8 @@ describe("an AI service's site card", () => {
         ),
       ).toBeTruthy();
       expect(
-        website === "Connected"
-          ? within(websiteRow).getByText("Connected")
+        website === "Connected" || website === "Added"
+          ? within(websiteRow).getByText(website)
           : within(websiteRow).getByRole("button", { name: website }),
       ).toBeTruthy();
       expect(within(planRow).getByText(planLine ?? "")).toBeTruthy();
@@ -287,6 +294,21 @@ describe("a website's site card", () => {
       lit: true,
       record: { status: "needs-sign-in" },
       state: "added and not checked yet",
+    },
+    {
+      line: "Added",
+      lit: true,
+      record: { status: "untested" },
+      state: "added and never tested",
+    },
+    {
+      line: "Signed out",
+      lit: false,
+      record: {
+        connection: { connectedAt: 1, error: "expired" },
+        status: "needs-sign-in",
+      },
+      state: "its sign-in lapsed",
     },
     {
       line: "Signed out",

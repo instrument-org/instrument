@@ -89,10 +89,19 @@ export function WebsiteAndPlan({
 
 /** A row's end once its part is connected. */
 export function Connected() {
+  return <Done>Connected</Done>;
+}
+
+/** A row's end once its website is added and not yet checked on this computer (`isUncheckedWebApp`). */
+export function Added() {
+  return <Done>Added</Done>;
+}
+
+function Done({ children }: { children: string }) {
   return (
     <span className="inline-flex h-6 items-center gap-1 text-xs text-muted-foreground">
       <CheckIcon className="size-3.5 text-brand-600 dark:text-brand-400" />
-      Connected
+      {children}
     </span>
   );
 }

@@ -4,7 +4,10 @@ import { Card } from "@/client/components/ui/card";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { AppIcon } from "@/client/components/window/app-icon";
 import { AppContextMenu } from "@/client/components/window/app-menu";
-import { waitingLine } from "@/client/components/window/apps-home";
+import {
+  isUncheckedWebApp,
+  waitingLine,
+} from "@/client/components/window/apps-home";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
@@ -125,7 +128,12 @@ function AppRow({ app }: { app: App }) {
     { href: `${APPS_HREF}/${app.slug}`, kind: "screen" },
     { isLink: true },
   );
-  const line = app.status === "connected" ? app.account : waitingLine(app);
+  const line =
+    app.status === "connected"
+      ? app.account
+      : isUncheckedWebApp(app)
+        ? "Added"
+        : waitingLine(app);
   return (
     <AppContextMenu app={app} name={app.name} opens={page.destinations}>
       <button

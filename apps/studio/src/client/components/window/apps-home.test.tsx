@@ -392,6 +392,39 @@ describe("AppsHome your apps", () => {
     ).toBeTruthy();
   });
 
+  it.each([
+    { line: "Added", opens: true, record: {}, state: "added, not checked" },
+    {
+      line: "Needs a sign-in",
+      opens: false,
+      record: {
+        connection: { site: { at: 1, by: "chat", state: "signed-out" } },
+      },
+      state: "seen signed out",
+    },
+    {
+      line: "Sign in again",
+      opens: false,
+      record: { connection: { connectedAt: 1, error: "expired" } },
+      state: "whose sign-in lapsed",
+    },
+  ])("says a web app $state is $line", async ({ line, opens, record }) => {
+    served.catalog = [costco];
+    served.apps = [
+      {
+        ...connected(costco),
+        status: "needs-sign-in",
+        type: "web",
+        ...record,
+      },
+    ];
+    page("yours");
+    expect(await screen.findByText(line)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open Costco" }) !== null).toBe(
+      opens,
+    );
+  });
+
   it("counts them all as the way to the rest, which is a page of its own", async () => {
     served.apps = Array.from({ length: 9 }, (_, index) => ({
       name: `App ${index}`,

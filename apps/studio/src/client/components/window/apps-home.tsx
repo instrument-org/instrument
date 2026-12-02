@@ -294,11 +294,12 @@ export function AppsHome({
     ): Row =>
     (isLast) => {
       const isConnected = app.status === "connected";
+      const isUnchecked = isUncheckedWebApp(app);
       const count = shown.count ?? 1;
       return (
         <AppRow
           end={
-            isConnected ? (
+            isConnected || isUnchecked ? (
               <OpenPill app={app} onOpenApp={onOpenApp} />
             ) : undefined
           }
@@ -323,7 +324,9 @@ export function AppsHome({
               : isConnected
                 ? ((shown.account === true ? app.account : undefined) ??
                   signedInLine(app))
-                : waitingLine(app)
+                : isUnchecked
+                  ? "Added"
+                  : waitingLine(app)
           }
           name={app.name}
           onPress={() => {
@@ -753,11 +756,13 @@ function useDirectory() {
   const apps = (list?.apps ?? NO_APPS).filter(
     (app) => app.neverConnected !== true,
   );
-  // Connected first, since theirs are the fronts worth opening; the ones
-  // still being set up follow, each saying what it waits for.
+  // Connected and added first, since theirs are the fronts worth opening;
+  // the ones still being set up follow, each saying what it waits for.
+  const isUsable = (app: App) =>
+    app.status === "connected" || isUncheckedWebApp(app);
   const own = [
-    ...apps.filter((app) => app.status === "connected"),
-    ...apps.filter((app) => app.status !== "connected"),
+    ...apps.filter((app) => isUsable(app)),
+    ...apps.filter((app) => !isUsable(app)),
   ];
   // An app of the workspace's is this service when the directory says it
   // is, whatever its slug, so a second account set up beside the first
@@ -1037,7 +1042,7 @@ function OwnCell({ app, onOpen }: { app: App; onOpen: () => void }) {
     slug: app.slug,
     website: websiteOfApp(app, useConnectedPlans()),
   });
-  const isConnected = app.status === "connected";
+  const isUsable = app.status === "connected" || isUncheckedWebApp(app);
   return (
     <AppContextMenu
       app={app}
@@ -1046,7 +1051,7 @@ function OwnCell({ app, onOpen }: { app: App; onOpen: () => void }) {
       opens={press.destinations}
     >
       <button
-        aria-label={isConnected ? app.name : `${app.name}, ${waitingLine(app)}`}
+        aria-label={isUsable ? app.name : `${app.name}, ${waitingLine(app)}`}
         className="flex w-16.5 shrink-0 flex-col items-center gap-1.5 rounded-xl py-1.5 hover:bg-foreground/5"
         {...press.clicks}
         onPointerDown={(event) => {
@@ -1055,7 +1060,7 @@ function OwnCell({ app, onOpen }: { app: App; onOpen: () => void }) {
         type="button"
       >
         <AppIcon
-          className={cn("size-10", !isConnected && "opacity-50")}
+          className={cn("size-10", !isUsable && "opacity-50")}
           icon={app.icon}
           name={app.name}
           plate
@@ -1312,6 +1317,25 @@ function useAppPress({
     },
     shortcut: { title: name, url: website },
   };
+}
+
+/**
+ * A web app added and not yet seen signed in or out on this computer: usable
+ * as far as anyone knows, since a chat that uses it looks at its site first
+ * and asks for a sign-in only if it loads signed out. Its rows and its chip
+ * show it as added, not as waiting. `connectedAt` tells a sign-in that lapsed
+ * from one never made.
+ */
+export function isUncheckedWebApp(
+  app: Pick<App, "connection" | "status" | "type">,
+): boolean {
+  return (
+    app.type === "web" &&
+    (app.status === "untested" ||
+      (app.status === "needs-sign-in" &&
+        app.connection?.connectedAt === undefined &&
+        app.connection?.site === undefined))
+  );
 }
 
 /** What an app not yet connected is waiting for, in a few words under its name. */

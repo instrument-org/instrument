@@ -47,7 +47,7 @@ export function ladderZoomAtMost(factor: number): number {
   const percent = factor * 100;
   const rung =
     ZOOM_LADDER_PERCENTS.findLast((p) => p <= percent + 1e-6) ??
-    ZOOM_LADDER_PERCENTS[0];
+    Math.min(...ZOOM_LADDER_PERCENTS);
   return rung / 100;
 }
 

@@ -168,13 +168,11 @@ export function RowLinesView({
 
 /**
  * Each built-in page's second line with no part of it open: the place or
- * view it starts at, how many apps are connected, bookmarks saved and
- * extensions installed, and the version running under Help. A count still
+ * view it starts at, how many bookmarks are saved and extensions
+ * installed, and the version running under Help. A count still
  * loading says nothing rather than none.
  */
 function usePageStartLines(): Record<ScreenName, string> {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions())
-    .data?.apps;
   const bookmarks = useAtomValue(bookmarksAtom);
   const extensions = useQuery(
     rpcClient.browserExtensions.live.list.experimental_liveOptions(),
@@ -185,10 +183,6 @@ function usePageStartLines(): Record<ScreenName, string> {
     n === undefined ? "" : n === 0 ? `None ${what}` : `${n} ${what}`;
   return {
     ...PAGE_START_LINES,
-    apps: count(
-      apps?.filter((app) => app.status === "connected").length,
-      "connected",
-    ),
     bookmarks: count(bookmarks.length, "saved"),
     extensions: count(extensions?.length, "installed"),
     help: version === undefined ? "" : versionLabel(version),
@@ -268,7 +262,11 @@ export function useRowLines(
       return quiet(title, siteOf(location.site) || "App");
     }
     case "apps": {
-      return quiet(title, startLines.apps);
+      // A part of Apps is titled for what it lists, over the page it is in.
+      return quiet(
+        title,
+        location.part === undefined ? startLines.apps : "Apps",
+      );
     }
     case "task": {
       return taskLines(

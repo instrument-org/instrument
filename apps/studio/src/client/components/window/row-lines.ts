@@ -141,7 +141,7 @@ export function newTabLines(words: string | undefined): RowLines {
 export const PAGE_START_LINES = {
   about: "",
   activity: "All",
-  apps: "",
+  apps: "All",
   browser: "",
   chats: "",
   bookmarks: "",

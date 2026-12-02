@@ -6,7 +6,8 @@ import { systemNote } from "../notes/system-note";
  * What the first step of a chat's turn is sent with when the user typed the
  * message it answers: a sentence to them before any work. A note rather than
  * a prompt rule, since it is read where the turn starts, and placed after the
- * cache breakpoints for that one request, never stored. A task gets none:
+ * cache breakpoints, then said again just before that step on every later
+ * request. A task gets none:
  * nobody reads its lines as they come.
  */
 export const TURN_NOTE = systemNote`
@@ -24,7 +25,7 @@ export const LENGTH_NOTE = systemNote`
 `;
 
 /**
- * What each step is sent with once a turn has done enough to have learned
+ * What one step of a turn is sent with once it has done enough to have learned
  * something lasting (`skillNoteDue`): the prompt's own rule to keep it, which
  * models follow when asked but do not recall mid-job. Models follow it
  * literally, so it names where each kind of thing goes and what needs

@@ -78,12 +78,23 @@ function keptWhatItLearned(input: string): boolean {
  * worked, or the turn has run at least `SKILL_NOTE_AFTER_CALLS` tool calls
  * without loading one of the workspace's own skills, and no call has kept
  * what the turn learned yet. Read from the turn's own steps, so a turn that
- * kept it stops carrying it.
+ * kept it stops carrying it. Once a turn, since every later request says a
+ * step's note again (`data-requestNote`), so a note on each step would pile up.
  */
 export function skillNoteDue(messages: SessionMessage.WithParts[]): boolean {
   const start = messages.findLastIndex((message) => message.role === "user");
-  const calls = messages
-    .slice(start + 1)
+  const turn = messages.slice(start + 1);
+  if (
+    turn.some((message) =>
+      message.parts.some(
+        (part) =>
+          part.type === "data-requestNote" && part.data.kind === "skill",
+      ),
+    )
+  ) {
+    return false;
+  }
+  const calls = turn
     .filter(
       (message) =>
         message.role === "assistant" &&

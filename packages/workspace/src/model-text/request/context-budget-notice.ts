@@ -4,11 +4,11 @@ import { CONTEXT_PRIVATE } from "./context-rollover-notice";
 /**
  * What the agent is told when its context window is running out.
  *
- * The notice is derived from the current budget on every request and is never
- * persisted, so it corrects itself as the numbers move and leaves no trace in
- * the transcript. It is also appended after the cache breakpoints rather than
- * folded into the prompt, so a number that changes every turn cannot invalidate
- * the cached prefix.
+ * The notice is derived from the current budget, and is added again only when
+ * its status changes; each one sent is recorded on its reply and said again
+ * just before it on every later request. It is appended after the cache
+ * breakpoints rather than folded into the prompt, so a number that changes
+ * cannot invalidate the cached prefix.
  *
  * The handoff notes file (`agentHandoffNotesPath`) is the answer to "durable
  * where?": it is a real file on disk, kept with the chat's records, and it

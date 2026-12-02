@@ -19,6 +19,7 @@ function message(
     | "loaded"
     | "memory"
     | "midTurn"
+    | "noted"
     | "saved"
     | "text"
     | "tool"
@@ -44,6 +45,13 @@ function message(
           data: { text: MID_TURN_NOTE },
           metadata: meta(),
           type: "data-intent",
+        };
+      }
+      case "noted": {
+        return {
+          data: { kind: "skill", text: SKILL_NOTE },
+          metadata: meta(),
+          type: "data-requestNote",
         };
       }
       case "text": {
@@ -216,7 +224,15 @@ describe("cutOffAtOutputLimit", () => {
 describe("skillNoteDue", () => {
   const asked = message("user", ["text"]);
   const step = (
-    ...parts: ("failed" | "guide" | "loaded" | "memory" | "saved" | "tool")[]
+    ...parts: (
+      | "failed"
+      | "guide"
+      | "loaded"
+      | "memory"
+      | "noted"
+      | "saved"
+      | "tool"
+    )[]
   ) => message("assistant", parts);
 
   it.each<[string, SessionMessage.WithParts[], boolean]>([
@@ -248,6 +264,17 @@ describe("skillNoteDue", () => {
     [
       "a turn of five calls that saved a memory",
       [asked, step("tool", "tool", "tool", "tool"), step("memory")],
+      false,
+    ],
+    [
+      "a turn of six calls whose fifth step already carried the note",
+      [
+        asked,
+        step("tool", "tool"),
+        step("tool", "tool"),
+        step("tool", "noted"),
+        step("tool"),
+      ],
       false,
     ],
     ["a turn whose last call failed", [asked, step("tool", "failed")], false],

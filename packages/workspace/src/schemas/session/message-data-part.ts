@@ -245,8 +245,8 @@ export namespace SessionMessageDataPart {
     ratingCard: { author: "any", cadence: "event", shown: "always" },
     // A request that failed before any reply was saved, for the margins too.
     requestFailure: { author: "any", cadence: "event", shown: "hidden" },
-    // What one request went out with, kept for the margins; nobody reads it in
-    // the column and the model never reads it at all.
+    // What one request went out with, kept for the margins and said again just
+    // before its reply on every later request; nobody reads it in the column.
     requestNote: { author: "any", cadence: "event", shown: "hidden" },
     // What the turn's `settings` commands set in the app, with Undo.
     settingChanges: { author: "any", cadence: "event", shown: "always" },

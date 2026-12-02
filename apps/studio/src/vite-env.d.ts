@@ -141,6 +141,8 @@ declare namespace NodeJS {
       /** Windows only: the personal account's OneDrive folder. */
       OneDriveConsumer: string | undefined;
       PATH: string | undefined;
+      /** Dev only: a proxy for all of Chromium's traffic (`socks5://127.0.0.1:25344`). See setup-environment.ts. */
+      PROXY_SERVER: string | undefined;
       /** A workspace to rehearse the launch migrations on a clone of (migration-rehearsal.test.ts). */
       REHEARSE_WORKSPACE: string | undefined;
       /** Dev only: the port electron-vite gives the Electron child for CDP. */

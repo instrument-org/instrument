@@ -46,6 +46,7 @@ Each entry is the plan's title and the opening of its status.
 - [Drive Studio a sequence at a time, not a command at a time](driving-studio-in-batches.md): The session runner landed (`studio-drive.mjs run` over `.agents/skills/studio-chrome-devtools/scripts/studio-app.mjs`), with saved recipes beside it (`sweep-...
 - [Files searches everything under the folder you're in](files-folder-search.md): Built: flat results, Folder column, name and kind matching in the main process, a spinner and a count, folders left out named when nothing is found.
 - [Moving files in the Finder](finder-moving-files.md): Accepted, 2026-10-02: undo-backed drag-to-move.
+- [Move electron-chrome-extensions into the repo](fork-electron-chrome-extensions.md): Approved and paused before any work: nothing has moved yet, and the library still runs from npm with `patches/electron-chrome-extensions@4.10.0.patch` and `p...
 - [Run the transcript scrollbar the full height of the pane](full-height-transcript-scrollbar.md): Proposed, not started: the composer is still a flex sibling below the `MessageScroller` in `task/chat.tsx`.
 - [Grouping a run of tool calls under what it is for](grouped-activities.md): In progress -- the `activity` field, the heading, and collapsing groups are built;
 - [Import bookmarks and extensions from another browser](import-from-another-browser.md): The Chromium reader and its bookmark ops are built (`electron-main/browser-import/`), with a developer-mode probe (`debug.browserImportProbe`);

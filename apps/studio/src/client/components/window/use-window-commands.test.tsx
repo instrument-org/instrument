@@ -144,14 +144,21 @@ describe("useWindowCommands", () => {
 
   it("says a link is not one it knows, with nothing of the link", async () => {
     renderWithDefaultStore(<Window />);
-    stream.push({ type: "linkNotOpened", unknownNoun: true });
+    stream.push({
+      shape: "instrument://recipe/…",
+      type: "linkNotOpened",
+      unknownNoun: true,
+    });
     await vi.waitFor(
       () => {
         expect(handlers.linkNotOpened).toHaveBeenCalledTimes(1);
       },
       { interval: 1 },
     );
-    expect(handlers.linkNotOpened).toHaveBeenCalledWith(true);
+    expect(handlers.linkNotOpened).toHaveBeenCalledWith(
+      true,
+      "instrument://recipe/…",
+    );
   });
 
   it("says how many files a link named past the most it opens", async () => {

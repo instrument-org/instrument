@@ -123,8 +123,8 @@ export function useWindowCommands(
     notOpened: (count: number) => void;
     /** A hosted page a link from outside named that could not be opened: said, by its host. */
     pageNotOpened: (host: string, why: "noAnswer" | "notKept") => void;
-    /** A link from outside that is not one this build knows: said, in fixed words. `unknownNoun`: it is in the app's scheme and leads with a noun this build has no reading of. */
-    linkNotOpened: (unknownNoun: boolean) => void;
+    /** A link from outside that is not one this build knows: said, in fixed words. `unknownNoun`: it is in the app's scheme and leads with a noun this build has no reading of. `shape`: the link without its words, for a report. */
+    linkNotOpened: (unknownNoun: boolean, shape: string) => void;
     /** A file handed to the app from outside it: a double click, Open With, or a launch naming it; or a link naming it, with the place in its page the link named. */
     openFile: (hostPath: string, place?: string) => void;
     /** A screen by its route, from outside the app, so in no tab yet. */
@@ -662,7 +662,7 @@ export type GroupAsk = Omit<
 /** Puts up what something outside the window asked for: a file, a screen by its route, a new tab group of files, files left unopened, a page or a link not opened said, a new chat's words, a new chat, or a close on its closed list reopened. */
 function answer(
   handlers: {
-    linkNotOpened: (unknownNoun: boolean) => void;
+    linkNotOpened: (unknownNoun: boolean, shape: string) => void;
     notOpened: (count: number) => void;
     pageNotOpened: (host: string, why: "noAnswer" | "notKept") => void;
     newChat: () => void;
@@ -684,7 +684,7 @@ function answer(
       break;
     }
     case "linkNotOpened": {
-      handlers.linkNotOpened(ask.unknownNoun);
+      handlers.linkNotOpened(ask.unknownNoun, ask.shape);
       break;
     }
     case "newChat": {

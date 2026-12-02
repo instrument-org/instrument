@@ -115,7 +115,11 @@ describe("tabHrefOfAsk", () => {
         type: "pageNotOpened",
         why: "noAnswer",
       },
-      { type: "linkNotOpened", unknownNoun: true },
+      {
+        shape: "instrument://recipe/…",
+        type: "linkNotOpened",
+        unknownNoun: true,
+      },
     ];
     expect(asked.map(tabHrefOfAsk)).toMatchInlineSnapshot(`
       [

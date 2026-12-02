@@ -8,6 +8,7 @@ import { fileHref, folderHref } from "@/shared/computer-href";
 import { outsideOpensOf, tabHrefOfAsk } from "../windows/app-window-asks";
 import {
   asksOfOutsideLink,
+  linkShapeOf,
   createArrivalOrder,
   createLinkGate,
   openOutsideLink,
@@ -915,7 +916,7 @@ describe("openOutsideLink", () => {
       ["something that is no address", "not a link", false],
     ])("says so for %s", async (_, url, unknownNoun) => {
       expect((await open(url)).asked).toEqual([
-        [{ type: "linkNotOpened", unknownNoun }],
+        [{ shape: linkShapeOf(url), type: "linkNotOpened", unknownNoun }],
       ]);
     });
 
@@ -939,26 +940,35 @@ describe("openOutsideLink", () => {
       [
         "a new link with too many words",
         `instrument://new?text=${"private%20words%20".repeat(200)}`,
-        "A new link in a shape the app does not read asks the window to say so",
+        "A new link in a shape the app does not read (instrument://new?…) asks the window to say so",
       ],
       [
         "a files link with a path after its noun",
         "instrument://files/Users/mac-user/Taxes?path=%2FUsers%2Fmac-user%2FTaxes%2F2025.pdf",
-        "A files link in a shape the app does not read asks the window to say so",
+        "A files link in a shape the app does not read (instrument://files/…?…) asks the window to say so",
       ],
       [
         "a new link with a port after its noun",
         `instrument://new:80?text=${"private%20words%20".repeat(200)}`,
-        "A new:80 link in a shape the app does not read asks the window to say so",
+        "A new:80 link in a shape the app does not read (instrument://new:80?…) asks the window to say so",
       ],
       [
         "a link with no noun and a path",
         "instrument:///Users/mac-user/Taxes/2025.pdf",
-        "A bare link in a shape the app does not read asks the window to say so",
+        "A bare link in a shape the app does not read (instrument:///…) asks the window to say so",
       ],
     ])("keeps nothing of %s but its noun", async (_, url, line) => {
       const { asked, logged } = await open(url);
-      expect(asked).toEqual([[{ type: "linkNotOpened", unknownNoun: false }]]);
+      expect(asked).toEqual([
+        [
+          {
+            shape: linkShapeOf(url),
+            type: "linkNotOpened",
+            unknownNoun: false,
+          },
+        ],
+      ]);
+      expect(JSON.stringify(asked)).not.toMatch(/private|Taxes/);
       expect(logged).toEqual([line]);
     });
 

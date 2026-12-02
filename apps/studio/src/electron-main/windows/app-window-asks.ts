@@ -44,8 +44,9 @@ export type AppWindowAsk =
    * it carries nothing of the link, whose text goes only to the log.
    * `unknownNoun` is whether it is in the app's scheme and leads with a noun
    * this build has no reading of, the one kind a newer build may open.
+   * `shape` is the link without its words (`linkShapeOf`), for a report.
    */
-  | { type: "linkNotOpened"; unknownNoun: boolean }
+  | { shape: string; type: "linkNotOpened"; unknownNoun: boolean }
   | { project?: string; type: "newChat"; words: string }
   /** New Chat pressed with no window open, for the window it opens. */
   | { type: "openNewChat" }

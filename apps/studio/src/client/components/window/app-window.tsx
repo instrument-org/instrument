@@ -62,7 +62,11 @@ import { useRefreshSkillsOnChange } from "@/client/hooks/use-refresh-skills-on-c
 import { useRefreshProjectsOnChange } from "@/client/hooks/use-refresh-projects-on-change";
 import { useTabRouters } from "@/client/hooks/use-tab-routers";
 import { wasPagePressed } from "@/client/lib/page-keyboard";
-import { restoreUnsentFeedback } from "@/client/lib/problem-reports";
+import { openReportDialog } from "@/client/atoms/report-dialog";
+import {
+  feedbackReport,
+  restoreUnsentFeedback,
+} from "@/client/lib/problem-reports";
 import { resolveComputerFileBase } from "@/client/lib/computer-file-url";
 import { ICON_CONTEXT_VALUE } from "@/client/lib/icon-context";
 import {
@@ -1684,10 +1688,29 @@ function WindowShell({
       // one with no click at all. A newer version is named only where one is
       // on its way and the link leads with a noun this build doesn't know,
       // the one kind a later build may have added; a link an agent guessed
-      // opens in no version.
-      linkNotOpened: (unknownNoun) => {
+      // opens in no version. Otherwise Report sends the link's shape alone,
+      // since a link from the website or an agent that doesn't open is ours
+      // to fix.
+      linkNotOpened: (unknownNoun, shape) => {
         if (!unknownNoun || !isUpdateOnItsWay(updateStatus)) {
-          toast.error("Couldn’t open this link");
+          toast.error("Couldn’t open this link", {
+            action: {
+              label: "Report",
+              onClick: () => {
+                openReportDialog(
+                  feedbackReport({
+                    surface: "outside-link",
+                    tag: "bug",
+                    writeup: {
+                      text: `Instrument couldn’t open a link shaped like ${shape}.`,
+                      title: "A link didn’t open",
+                    },
+                  }),
+                );
+              },
+            },
+            description: "If you got this link from us, please let us know.",
+          });
           return;
         }
         toast.error("Couldn’t open this link", {

@@ -127,6 +127,7 @@ export async function asksOfOutsideLink(
     case undefined: {
       return [
         {
+          shape: linkShapeOf(url),
           type: "linkNotOpened",
           unknownNoun: isInstrumentAddress(url) && leadsWithUnknownNoun(url),
         },
@@ -397,7 +398,7 @@ export async function openOutsideLink(
       log(
         leadsWithUnknownNoun(url)
           ? `A link the app does not know asks the window to say so: ${url.slice(0, LOGGED_MAX)}`
-          : `A ${noun} link in a shape the app does not read asks the window to say so`,
+          : `A ${noun} link in a shape the app does not read (${linkShapeOf(url)}) asks the window to say so`,
       );
     } else {
       log(
@@ -430,6 +431,21 @@ function isBareLink(url: string) {
   return (
     host === "" && (pathname === "" || pathname === "/") && !search && !hash
   );
+}
+
+/**
+ * What a link is made of, with none of its words: its scheme, its noun, and
+ * whether it has a path, a query and a fragment (`instrument://chat/…?…`).
+ * A link that does not open is logged and offered for a report this way, so
+ * a path or a chat's words in it stay on the computer.
+ */
+export function linkShapeOf(url: string) {
+  if (!URL.canParse(url)) {
+    return "malformed";
+  }
+  const { hash, host, pathname, protocol, search } = new URL(url);
+  const pathPart = pathname === "" || pathname === "/" ? "" : "/…";
+  return `${protocol}//${host.toLowerCase()}${pathPart}${search ? "?…" : ""}${hash ? "#…" : ""}`;
 }
 
 /** The noun a link leads with, which is all of it the log keeps. */

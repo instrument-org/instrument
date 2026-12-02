@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-02T16:06:01.355Z",
-  "entriesHash": "f4149056e3df705e",
+  "revision": "2026-12-02T17:34:19.573Z",
+  "entriesHash": "5db37bc0a03f0a8a",
   "entries": [
     {
       "slug": "17track",
@@ -2469,7 +2469,7 @@
       "slug": "chatgpt",
       "name": "ChatGPT",
       "tagline": "Chats, projects, and memory.",
-      "benefit": "access all your chats and use your existing plan",
+      "benefit": "search your past chats and saved memories",
       "examples": [
         "Import what ChatGPT remembers about me",
         "What have I asked ChatGPT about most?",
@@ -2737,7 +2737,7 @@
       "slug": "claude",
       "name": "Claude",
       "tagline": "Chats, projects, and artifacts.",
-      "benefit": "access all your chats and use your existing plan",
+      "benefit": "search your past chats and projects",
       "examples": [
         "Import what Claude remembers about me",
         "What have I asked Claude about most?",
@@ -6121,7 +6121,7 @@
       "slug": "grok",
       "name": "Grok",
       "tagline": "Chats and projects.",
-      "benefit": "access all your chats and use your existing plan",
+      "benefit": "search your past chats",
       "examples": [
         "Import what Grok remembers about me",
         "What have I asked Grok about most?",

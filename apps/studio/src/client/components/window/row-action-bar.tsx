@@ -43,6 +43,7 @@ export function RowActionBar({
     <span
       className="group/corner ml-auto flex shrink-0 items-center"
       data-held={isHeld || undefined}
+      data-row-end=""
     >
       {resting && (
         <span className="flex items-center gap-1 group-focus-within/corner:hidden group-hover/row:hidden group-has-data-[state=open]/corner:hidden group-data-held/corner:hidden">

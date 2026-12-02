@@ -916,6 +916,11 @@ export function GroupRow({
     <GroupRowLines
       chatTitles={chatTitles}
       close={close}
+      end={
+        chord !== undefined && (
+          <ChordHint className="shrink-0">{groupChordLabel(chord)}</ChordHint>
+        )
+      }
       held={held}
       isCloseShown={isCloseShown}
       isOnScreen={isUp}
@@ -961,6 +966,8 @@ export function GroupRow({
     <div
       className={cn(
         "group/row relative flex shrink-0 flex-col rounded-lg px-2.5 py-1.5",
+        // The keys stand in for the controls at the first line's end.
+        chord !== undefined && "[&_[data-row-end]]:hidden",
         isDropInto
           ? DROP_TONE
           : isUp
@@ -1000,7 +1007,7 @@ export function GroupRow({
       {...(isLifted ? {} : { "aria-label": label, role: "button" })}
     >
       {inner}
-      {chord !== undefined && (
+      {chord !== undefined && !sides && (
         <ChordHint className="absolute top-1/2 right-2 -translate-y-1/2">
           {groupChordLabel(chord)}
         </ChordHint>

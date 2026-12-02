@@ -319,6 +319,26 @@ describe("an email card in a chat's own reply", () => {
       .toBeVisible();
   });
 
+  test("while the reply streams in, it shows no Copy or Send", async () => {
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={sends()}>
+          <AssistantMessage
+            chatId={chatId}
+            part={{ ...textPart(EMAIL), state: "streaming" }}
+          />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await expect
+      .element(screen.getByText("Dishwasher still broken"))
+      .toBeVisible();
+    expect(screen.getByRole("button", { name: /^(Copy|Send)$/ }).all()).toEqual(
+      [],
+    );
+  });
+
   test("while its turn runs, it says it is sending and Send waits", async () => {
     const screen = await renderInBrowser(
       <div style={{ width: 560 }}>

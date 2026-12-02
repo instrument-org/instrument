@@ -84,12 +84,10 @@ const GMAIL_HOME = "https://mail.google.com/";
  * press again.
  */
 function MessageActions({
-  disabled = false,
   getMessage,
   kind,
   sender,
 }: {
-  disabled?: boolean;
   getMessage: () => MessageDraft;
   kind: MessageKind;
   sender?: MessageDraft["sender"];
@@ -116,7 +114,7 @@ function MessageActions({
   };
 
   if (!userSends) {
-    return <CopyWholeButton disabled={disabled} getMessage={getMessage} />;
+    return <CopyWholeButton getMessage={getMessage} />;
   }
 
   const message = getMessage();
@@ -127,14 +125,9 @@ function MessageActions({
   if (kind !== "email" && fence === undefined) {
     return (
       <>
-        <CopyWholeButton disabled={disabled} getMessage={getMessage} />
+        <CopyWholeButton getMessage={getMessage} />
         {canShare && (
-          <Button
-            disabled={disabled}
-            onClick={shareIt}
-            size="xs"
-            variant="brand"
-          >
+          <Button onClick={shareIt} size="xs" variant="brand">
             <ExportIcon />
             Share
           </Button>
@@ -183,13 +176,13 @@ function MessageActions({
   if (!part || !sends || fence === undefined) {
     return (
       <>
-        <CopyWholeButton disabled={disabled} getMessage={getMessage} />
+        <CopyWholeButton getMessage={getMessage} />
         {/* Not modal: a modal menu takes focus and the page from under it,
         and a card drawn inside the Markdown editor is redrawn when the editor
         loses them, taking the menu's trigger, and so the menu, with it. */}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <Button disabled={disabled} size="xs" variant="brand">
+            <Button size="xs" variant="brand">
               Send
               <CaretDownIcon />
             </Button>
@@ -212,7 +205,7 @@ function MessageActions({
         >
           Sent {sentTime(at)}
         </span>
-        <CopyWholeButton disabled={disabled} getMessage={getMessage} />
+        <CopyWholeButton getMessage={getMessage} />
         {link && (
           <Button
             onClick={() => {
@@ -256,12 +249,11 @@ function MessageActions({
           Sending…
         </span>
       )}
-      <CopyWholeButton disabled={disabled} getMessage={getMessage} />
+      <CopyWholeButton getMessage={getMessage} />
       {waysOut ? (
         <ButtonGroup aria-label="Send">
           <Button
-            className="rounded-r-none"
-            disabled={disabled || isSending}
+            disabled={isSending}
             onClick={sendIt}
             size="xs"
             variant="brand"
@@ -273,8 +265,7 @@ function MessageActions({
             <DropdownMenuTrigger asChild>
               <Button
                 aria-label="More ways to send"
-                className="rounded-l-none pr-1.5 pl-1"
-                disabled={disabled}
+                className="has-[>svg]:px-1.5"
                 size="xs"
                 variant="brand"
               >
@@ -285,12 +276,7 @@ function MessageActions({
           </DropdownMenu>
         </ButtonGroup>
       ) : (
-        <Button
-          disabled={disabled || isSending}
-          onClick={sendIt}
-          size="xs"
-          variant="brand"
-        >
+        <Button disabled={isSending} onClick={sendIt} size="xs" variant="brand">
           Send
         </Button>
       )}
@@ -327,7 +313,8 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * Words to send to someone, drawn as the thing they are rather than as prose: what it is and who it is for, the subject and body in the
  * reply's own type, and the ways out. The subject and body each copy from the
  * control that shows while they are hovered, an address copies when clicked,
- * and Copy takes the whole.
+ * and Copy takes the whole. The ways out show once the reply has finished
+ * arriving, so nothing half-written is copied or sent.
  *
  * An email opens filled in, in the mail app or in Gmail in the browser, each
  * named with its icon, and on macOS anything shares to Messages or wherever
@@ -426,42 +413,39 @@ export function MessageCard({
           </p>
         </CopyablePart>
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-1.5 px-3.5 pb-3">
-        {edit && (
-          <Tabs
-            className="mr-auto"
-            onValueChange={(value) => {
-              setIsOriginal(value === "original");
-            }}
-            value={showsOriginal ? "original" : "revised"}
-          >
-            <TabsList className="h-7 rounded-lg p-0.5">
-              <TabsTrigger className="px-2 text-xs" value="original">
-                Original
-              </TabsTrigger>
-              <TabsTrigger className="px-2 text-xs" value="revised">
-                Revised
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        )}
-        {showsOriginal ? (
-          <CopyWholeButton
-            disabled={!settled}
-            getMessage={() => message}
-            label="Copy original"
-          />
-        ) : message.kind === "prompt" ? (
-          <PromptActions disabled={!settled} message={message} />
-        ) : (
-          <MessageActions
-            disabled={!settled}
-            getMessage={() => message}
-            kind={message.kind}
-            sender={message.sender}
-          />
-        )}
-      </div>
+      {settled && (
+        <div className="flex flex-wrap items-center justify-end gap-1.5 px-3.5 pb-3">
+          {edit && (
+            <Tabs
+              className="mr-auto"
+              onValueChange={(value) => {
+                setIsOriginal(value === "original");
+              }}
+              value={showsOriginal ? "original" : "revised"}
+            >
+              <TabsList className="h-7 rounded-lg p-0.5">
+                <TabsTrigger className="px-2 text-xs" value="original">
+                  Original
+                </TabsTrigger>
+                <TabsTrigger className="px-2 text-xs" value="revised">
+                  Revised
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+          {showsOriginal ? (
+            <CopyWholeButton getMessage={() => message} label="Copy original" />
+          ) : message.kind === "prompt" ? (
+            <PromptActions message={message} />
+          ) : (
+            <MessageActions
+              getMessage={() => message}
+              kind={message.kind}
+              sender={message.sender}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -520,12 +504,10 @@ function EditedBody({ stretches }: { stretches: readonly EditStretch[] }) {
 
 /** Copy, taking the whole message as it pastes, and saying so for a moment. */
 function CopyWholeButton({
-  disabled,
   getMessage,
   label = "Copy",
   variant = "outline",
 }: {
-  disabled: boolean;
   getMessage: () => MessageDraft;
   label?: string;
   variant?: "brand" | "outline";
@@ -536,12 +518,7 @@ function CopyWholeButton({
     showCopied();
   };
   return (
-    <Button
-      disabled={disabled}
-      onClick={() => void copyWhole()}
-      size="xs"
-      variant={variant}
-    >
+    <Button onClick={() => void copyWhole()} size="xs" variant={variant}>
       {copied ? <CheckIcon /> : <CopyIcon />}
       {copied ? "Copied" : label}
     </Button>
@@ -588,13 +565,7 @@ const NO_CHAT = ChatIdSchema.parse("no-chat");
  * prompt for another app's agent, or one outside a reply, only copies, and
  * Copy is then the filled button.
  */
-function PromptActions({
-  disabled,
-  message,
-}: {
-  disabled: boolean;
-  message: MessageDraft;
-}) {
+function PromptActions({ message }: { message: MessageDraft }) {
   const part = useContext(ReplyPartContext);
   const { chatId } = useContext(MarkdownChatContext);
   const gesturesFor = useGesturesFor();
@@ -608,13 +579,7 @@ function PromptActions({
       : undefined;
   const getMessage = () => message;
   if (!part || !chatId || fence === undefined) {
-    return (
-      <CopyWholeButton
-        disabled={disabled}
-        getMessage={getMessage}
-        variant="brand"
-      />
-    );
+    return <CopyWholeButton getMessage={getMessage} variant="brand" />;
   }
   const sent = promptSentAt(part.metadata, fence);
 
@@ -671,7 +636,7 @@ function PromptActions({
         >
           Sent {sentTime(at)}
         </span>
-        <CopyWholeButton disabled={disabled} getMessage={getMessage} />
+        <CopyWholeButton getMessage={getMessage} />
         <Button
           onClick={(event) => {
             openChat(sent.chat, modifiersOf(event));
@@ -687,9 +652,9 @@ function PromptActions({
   }
   return (
     <>
-      <CopyWholeButton disabled={disabled} getMessage={getMessage} />
+      <CopyWholeButton getMessage={getMessage} />
       <Button
-        disabled={disabled || send.isPending}
+        disabled={send.isPending}
         onClick={(event) => void sendIt(modifiersOf(event))}
         size="xs"
         variant="brand"

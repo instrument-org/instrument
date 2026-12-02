@@ -1,4 +1,6 @@
 export const REGISTRY_FOLDER_NAMES = {
+  /** Site guides: skills for one website each, found by the page's host (`site-guides.ts`). */
+  sites: "sites",
   skills: "skills",
 } as const;
 

@@ -72,6 +72,7 @@ describe("nativeReachFor", () => {
       {
         "readOnly": [
           "skills",
+          "sites",
           "bin",
           "python",
           "environments",

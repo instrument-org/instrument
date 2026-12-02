@@ -130,7 +130,7 @@ export function nativeReachFor(
       // an app run from a disk image or another drive is under `/Volumes`,
       // a place that is closed until the person allows it.
       ...(appBundle ? [appBundle] : []),
-      // The skills the app ships and the person's other skill folders; the
+      // The skills and site guides the app ships and the person's other skill folders; the
       // workspace's own is the person's to change, programs included, and
       // what changes in it is seen (`setup-snapshot.ts`).
       ...layout.skills

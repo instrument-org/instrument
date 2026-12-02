@@ -85,6 +85,11 @@ export function runtimeLayout(runtimeDir: string) {
     /** What stands in for a closed file under bubblewrap. */
     sandbox: path.join(runtimeDir, "sandbox"),
     /**
+     * The site guides the app ships, copied out of its signed bundle at each
+     * launch with the skills, which native commands only read.
+     */
+    sites: path.join(runtimeDir, "sites"),
+    /**
      * The skills the app ships, copied out of its signed bundle at each
      * launch, which native commands only read.
      */

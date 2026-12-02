@@ -966,6 +966,7 @@ function layoutRules(
       runtime.office,
       runtime.preload,
       runtime.python,
+      runtime.sites,
       runtime.skills,
     ].map((path) => system("readOnly", path)),
     ...layout.temp.map((mount) => system("allow", mount.hostRoot)),

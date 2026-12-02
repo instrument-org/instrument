@@ -359,7 +359,9 @@ export function getSkillSources(
 /**
  * The folder each skill source is read from, and whether the agent may only
  * read it. One entry per folder: the two bundled sources collapse onto the
- * prepared directory, since neither can run from the signed app bundle.
+ * prepared directory, since neither can run from the signed app bundle. The
+ * prepared site guides come last, read-only: they are skills the agent is
+ * pointed at by a page's host rather than loads by name (`site-guides.ts`).
  *
  * The shell mounts these (`buildSkillMounts`) and the chat's rules allow
  * them (`permissions/chat-rules.ts`), from here, so that the tool that reads
@@ -384,6 +386,10 @@ export function skillSourceRoots(
     }
     roots.set(root, { dir: root, readOnly: id !== "workspace" });
   }
+  const sites = AbsolutePathSchema.parse(
+    runtimeLayout(config.runtimeDir).sites,
+  );
+  roots.set(sites, { dir: sites, readOnly: true });
   return [...roots.values()];
 }
 

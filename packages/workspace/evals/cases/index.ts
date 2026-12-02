@@ -22,6 +22,7 @@ import { APP_SITE_FOR_WHAT_TOOLS_LACK_EVALS } from "./app-site-for-what-tools-la
 import { APP_WEB_SIGNED_IN_EVALS } from "./app-web-signed-in";
 import { APP_WEBSITE_FROM_DIRECTORY_EVALS } from "./app-website-from-directory";
 import { SIGN_IN_COOKIE_SITES_EVALS } from "./sign-in-cookie-sites";
+import { SITE_GUIDE_EVALS } from "./site-guides";
 import { X_SEARCH_EVALS } from "./x-search";
 import { BACKGROUND_PROCESS_EVALS } from "./background-processes";
 import { PROCESS_CONTROL_EVALS } from "./process-control";
@@ -123,6 +124,7 @@ export const EVALS = [
   ...APP_WEB_SIGNED_IN_EVALS,
   ...APP_WEBSITE_FROM_DIRECTORY_EVALS,
   ...SIGN_IN_COOKIE_SITES_EVALS,
+  ...SITE_GUIDE_EVALS,
   ...X_SEARCH_EVALS,
   ...BACKGROUND_PROCESS_EVALS,
   ...PROCESS_CONTROL_EVALS,

@@ -7,7 +7,8 @@
  *
  * Each host has the page it shows before a sign-in on the case's card is
  * answered, and may have another for after (`signIn`), for a site the
- * sign-in leaves signed in.
+ * sign-in leaves signed in. A host whose pages differ by address answers
+ * each request from a function of its URL instead.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -16,8 +17,11 @@ import { type AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 
-/** What a host answers with: one page, or one before the sign-in and one after. */
-export type SitePage = string | { afterSignIn: string; before: string };
+/** What a host answers with: one page, one before the sign-in and one after, or a page for each address. */
+export type SitePage =
+  | string
+  | { afterSignIn: string; before: string }
+  | ((url: URL) => string);
 
 export interface SiteStandIns {
   /** The flags that point the shared Chrome at this server for every host. */
@@ -73,9 +77,11 @@ export async function serveSiteStandIns(
       response.end(
         typeof page === "string"
           ? page
-          : afterSignIn
-            ? page.afterSignIn
-            : page.before,
+          : typeof page === "function"
+            ? page(new URL(request.url ?? "/", `https://${host}`))
+            : afterSignIn
+              ? page.afterSignIn
+              : page.before,
       );
     },
   );

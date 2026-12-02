@@ -184,6 +184,11 @@ const config: Configuration = {
     },
     {
       filter: ["**/*"],
+      from: "../../registry/sites",
+      to: `${PACKAGED_RESOURCES.registry}/sites`,
+    },
+    {
+      filter: ["**/*"],
       from: "../../packages/workspace/system-skills",
       to: PACKAGED_RESOURCES.systemSkills,
     },

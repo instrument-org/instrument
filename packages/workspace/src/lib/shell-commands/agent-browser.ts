@@ -88,6 +88,7 @@ import {
   readsLiveRegionsFirst,
   savedScreenshotPath,
 } from "./agent-browser-follow-up";
+import { siteGuideNote } from "../site-guides";
 import { humanCheckNote } from "./agent-browser-human-check";
 import {
   DOCUMENT_WAIT_ARGS,
@@ -1685,7 +1686,8 @@ export function createAgentBrowserCommand({
     // last command there: every session of a chat drives every tab of it.
     // And the popups its pages opened, each a new tab of the chat. And,
     // after a command that changed or read the page, whether it asks for a
-    // check only the user can complete.
+    // check only the user can complete, and whether the app has a guide to
+    // its site.
     const notes = [
       screenshotNote,
       ...(drivesChatTabs
@@ -1698,6 +1700,10 @@ export function createAgentBrowserCommand({
               ? []
               : [
                   await humanCheckNote({
+                    browser: workspaceConfig.browser,
+                    sessionId,
+                  }),
+                  await siteGuideNote({
                     browser: workspaceConfig.browser,
                     sessionId,
                   }),

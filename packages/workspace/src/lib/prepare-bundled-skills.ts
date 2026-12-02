@@ -1,6 +1,7 @@
 import { cp, mkdir, readdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
 
+import { REGISTRY_FOLDER_NAMES } from "../constants";
 import { type AbsolutePath, AbsolutePathSchema } from "../schemas/paths";
 import { type WorkspaceConfig } from "../types";
 import { absolutePathJoin } from "./absolute-path-join";
@@ -35,8 +36,9 @@ const DEV_ONLY_NAMES = new Set([
 
 /**
  * Copies the skills the app ships into the runtime folder's `skills/`, the
- * one folder the bundled skills mount reads them from: the app bundle is
- * signed and replaced whole by the updater, so nothing reads from it in place.
+ * one folder the bundled skills mount reads them from, and its site guides
+ * into `sites/` beside it: the app bundle is signed and replaced whole by the
+ * updater, so nothing reads from it in place.
  *
  * Copied fresh at every launch, a few megabytes, so the folder always holds
  * the build that is running and a skill dropped from the app is gone from
@@ -77,9 +79,26 @@ export async function preparedBundledSkill(
 }
 
 async function prepare(config: PreparedSkillsConfig): Promise<void> {
-  const target = AbsolutePathSchema.parse(
-    runtimeLayout(config.runtimeDir).skills,
+  const runtime = runtimeLayout(config.runtimeDir);
+  await copyFoldersSwapped(
+    AbsolutePathSchema.parse(runtime.skills),
+    getSkillSources(config)
+      .filter((source) => BUNDLED_SOURCE_IDS.has(source.id))
+      .map((source) => source.dir),
   );
+  await copyFoldersSwapped(AbsolutePathSchema.parse(runtime.sites), [
+    absolutePathJoin(config.registryDir, REGISTRY_FOLDER_NAMES.sites),
+  ]);
+}
+
+/**
+ * Makes `target` hold a copy of every folder in `sources`, the first source
+ * winning a name two hold, built beside it and swapped in whole.
+ */
+async function copyFoldersSwapped(
+  target: AbsolutePath,
+  sources: readonly AbsolutePath[],
+): Promise<void> {
   // Named for this process, so two instances sharing a machine's folder
   // never build into the same one.
   const staging = `${target}.preparing-${process.pid}`;
@@ -87,12 +106,9 @@ async function prepare(config: PreparedSkillsConfig): Promise<void> {
   await rm(staging, { force: true, recursive: true });
   await mkdir(staging, { recursive: true });
 
-  const bundled = getSkillSources(config).filter((source) =>
-    BUNDLED_SOURCE_IDS.has(source.id),
-  );
   const copied = new Set<string>();
-  for (const source of bundled) {
-    const entries = await readdir(source.dir, { withFileTypes: true }).catch(
+  for (const source of sources) {
+    const entries = await readdir(source, { withFileTypes: true }).catch(
       () => [],
     );
     for (const entry of entries) {
@@ -100,15 +116,11 @@ async function prepare(config: PreparedSkillsConfig): Promise<void> {
         continue;
       }
       copied.add(entry.name);
-      await cp(
-        path.join(source.dir, entry.name),
-        path.join(staging, entry.name),
-        {
-          dereference: true,
-          filter: (from) => !DEV_ONLY_NAMES.has(path.basename(from)),
-          recursive: true,
-        },
-      );
+      await cp(path.join(source, entry.name), path.join(staging, entry.name), {
+        dereference: true,
+        filter: (from) => !DEV_ONLY_NAMES.has(path.basename(from)),
+        recursive: true,
+      });
     }
   }
 

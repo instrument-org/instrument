@@ -214,6 +214,7 @@ function lookupIn(
       entryOf(id)?.webContents?.mainFrame.url,
     entryOf,
     get: (id: number) => records.find((record) => record.id === id),
+    records: () => records.values(),
   };
 }
 
@@ -250,7 +251,7 @@ function makeSession() {
   type Listener = (
     event: unknown,
     item: FakeItem,
-    webContents: WebContents,
+    webContents: WebContents | null,
   ) => void;
   const listeners: Record<string, Listener[]> = {};
   const session = {
@@ -272,7 +273,13 @@ function makeSession() {
       cb({}, item, from.webContents);
     }
   }
-  return { session, trigger };
+  // Electron names no guest when the page that started it is gone.
+  function triggerWithoutPage(item: FakeItem) {
+    for (const cb of listeners["will-download"] ?? []) {
+      cb({}, item, null);
+    }
+  }
+  return { session, trigger, triggerWithoutPage };
 }
 
 describe("routeGuestDownloads", () => {
@@ -287,6 +294,19 @@ describe("routeGuestDownloads", () => {
       );
       const item = makeFakeItem();
       trigger(item, stray);
+
+      expect(item.cancel).not.toHaveBeenCalled();
+      expect(item.setSavePath).toHaveBeenCalledWith(
+        path.join(home.downloads, "report.pdf"),
+      );
+    });
+
+    it("lands in their Downloads folder when no page started it", () => {
+      const { session, triggerWithoutPage } = makeSession();
+      routeGuestDownloads(session, lookupIn(new Map()));
+
+      const item = makeFakeItem();
+      triggerWithoutPage(item);
 
       expect(item.cancel).not.toHaveBeenCalled();
       expect(item.setSavePath).toHaveBeenCalledWith(
@@ -1024,14 +1044,20 @@ describe("a download an agent's own click started", () => {
   function agentClicked({
     agentAt = Date.now(),
     personAt = 0,
-  }: { agentAt?: number; personAt?: number } = {}) {
+    showing = "https://example.com/report.pdf",
+  }: { agentAt?: number; personAt?: number; showing?: string } = {}) {
     const folder = path.join(home.dir, "work", "chat", "downloads");
     const entries = new Map<BrowserTargetId, BrowserEntry>();
     const entry = makeEntry();
+    entry.webContents = {
+      getURL: () => showing,
+      id: ++webContentsCounter,
+      isDestroyed: () => false,
+    } as WebContents;
     entry.lastAgentCommandAt = agentAt;
     entries.set(TARGET_ID, entry);
     const noted: unknown[] = [];
-    const { session, trigger } = makeSession();
+    const { session, trigger, triggerWithoutPage } = makeSession();
     routeGuestDownloads(
       session,
       lookupIn(entries, [
@@ -1045,8 +1071,34 @@ describe("a download an agent's own click started", () => {
         },
       },
     );
-    return { entry, folder, noted, trigger };
+    return { entry, folder, noted, trigger, triggerWithoutPage };
   }
+
+  // Chromium's PDF viewer names no page for the document it downloads.
+  it("from the PDF viewer, with no page named, lands in the chat's downloads folder", () => {
+    const { folder, triggerWithoutPage } = agentClicked();
+
+    const item = makeFakeItem();
+    triggerWithoutPage(item);
+
+    expect(item.cancel).not.toHaveBeenCalled();
+    expect(item.setSavePath).toHaveBeenCalledWith(
+      path.join(folder, "report.pdf"),
+    );
+  });
+
+  it("with no page named and no tab showing its address, is the person's", () => {
+    const { triggerWithoutPage } = agentClicked({
+      showing: "https://example.com/other.pdf",
+    });
+
+    const item = makeFakeItem();
+    triggerWithoutPage(item);
+
+    expect(item.setSavePath).toHaveBeenCalledWith(
+      path.join(home.downloads, "report.pdf"),
+    );
+  });
 
   it("lands in the chat's downloads folder under its own name, on the list as the agent's, and is told", () => {
     const { entry, folder, noted, trigger } = agentClicked();

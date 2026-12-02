@@ -188,7 +188,7 @@ function takeAnsweredSave(item: DownloadItem) {
 // `DownloadUIController` closes such a tab.
 export function routeGuestDownloads(
   session: Session,
-  registry: Pick<GuestRegistry, "documentOf" | "entryOf" | "get">,
+  registry: Pick<GuestRegistry, "documentOf" | "entryOf" | "get" | "records">,
   {
     agentFolderOf = agentDownloadsFolder,
     askHeld = () => undefined,
@@ -210,7 +210,11 @@ export function routeGuestDownloads(
     pageBecameDownload?: (targetId: BrowserEntry["targetId"]) => void;
   } = {},
 ) {
-  session.on("will-download", (_event, item, webContents) => {
+  session.on("will-download", (_event, item, page) => {
+    // Electron types the page as always there, but it is null when no page
+    // started the download: Chromium's PDF viewer downloads the document it
+    // shows that way, and so does a page gone by the time it starts.
+    const named: WebContents | null = page;
     logDownload(item);
     // Settles once the download is done and, when it completed, its mark is
     // written or could not be.
@@ -251,6 +255,15 @@ export function routeGuestDownloads(
         `download for=extension ${extensionAsk.extensionId} ${describeDownload(item)}`,
       );
       extensionAsk.started(saveForExtension(item, extensionAsk));
+      return;
+    }
+    // With no page named, the download is the one tab's showing its address,
+    // as the PDF viewer's is; with none, or more than one, the file is the
+    // person's, as Chrome saves it.
+    const webContents = named ?? tabShowing(registry, item);
+    if (!webContents) {
+      log.info(`download for=no-page ${describeDownload(item)}`);
+      saveForPerson(item, null);
       return;
     }
     const asked = takeAskedDownload(webContents.id, item);
@@ -360,6 +373,22 @@ export function routeGuestDownloads(
       onceItHasAPlace();
     }
   });
+}
+
+// The guest of the one tab showing the address a download came from, when
+// exactly one does.
+function tabShowing(
+  registry: Pick<GuestRegistry, "records">,
+  item: DownloadItem,
+): WebContents | undefined {
+  const urls = new Set([item.getURLChain()[0], item.getURL()]);
+  const showing = [...registry.records()].filter(
+    (record) =>
+      record.entry !== null &&
+      !record.contents.isDestroyed() &&
+      urls.has(record.contents.getURL()),
+  );
+  return showing.length === 1 ? showing[0]?.contents : undefined;
 }
 
 // A download the agent's own click or navigation started, with no folder

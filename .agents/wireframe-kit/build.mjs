@@ -78,6 +78,22 @@ const missingColors = (/** @type {string} */ body) => {
   return [...missing];
 };
 
+// Looks the app has dropped, which a part picks up by copying an older part's helpers.
+// Each is a warning rather than a failure, since a proposal may bring one back on purpose.
+const RETIRED = [
+  [
+    /ph-bell\b[\s\S]{0,600}?ph-clock-counter-clockwise/,
+    "a bell beside History at the sidebar's foot, which the app no longer has: the foot is the person, History and Help (sidebar's `help: { dot }` for Help's dot)",
+  ],
+  [
+    /border-dashed[^"]*"[^>]*>\s*(?:<[^>]+>\s*)*?<i class="ph ph-plus[^"]*"><\/i>\s*(?:<\/span>\s*)?(?:Add|New)\b/,
+    "a dashed add row; the side panel's add row is plain (panelAddRow)",
+  ],
+];
+/** What a frame's body draws that the app has dropped. */
+const retiredLooks = (/** @type {string} */ body) =>
+  RETIRED.filter(([re]) => re.test(body)).map(([, what]) => what);
+
 /** The library states `names` with their stylesheets trimmed to what the page can use, as add-snapshot.mjs stores them. */
 const snapshotStore = async (/** @type {string[]} */ names) => {
   const { addSnapshots, readSnapshot } = await import(
@@ -154,6 +170,9 @@ if (FRAMES) {
   // The frames by label, so a frame the reader names is a block to go to.
   for (const line of frames.frameList?.(result.index) ?? []) console.log(line);
   for (const f of fails) console.log(`FAIL ${partPath}: ${f}`);
+  for (const [i, st] of result.states.entries())
+    for (const what of st.error ? [] : retiredLooks(st.body))
+      console.log(`WARN ${partPath}: frame ${i + 1} "${st.title}" draws ${what}.`);
   for (const n of result.notes) console.log(`${partPath}: ${n}`);
   const drawn = result.states.filter((/** @type {any} */ s) => !s.error).length;
   console.log(
@@ -243,6 +262,9 @@ fs.writeFileSync(outPath, html);
 // RAW=<n> also writes frame n alone at true size, for a kit check, and RAW=all every
 // frame, one under another, to the temp folder; the build says where.
 const raw = writeRaw(states);
+for (const [i, st] of states.entries())
+  for (const what of retiredLooks(st.body))
+    console.log(`WARN ${partPath}: state ${i + 1} draws ${what}.`);
 console.log(
   `${outPath}: ${PROTOTYPE ? "a prototype" : `${states.length} frames`}, ${Math.round(html.length / 1024)} KB${snapNote}${raw ? `; frames at true size: ${raw}` : ""}`,
 );

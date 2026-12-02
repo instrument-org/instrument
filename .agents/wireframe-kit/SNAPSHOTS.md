@@ -7,23 +7,22 @@ A snapshot is Studio's own page in one state, and `snap(state, edit)` draws a fr
 The library is `.agents/wireframe-kit/snaps/` in this checkout, or wherever `SNAP_LIBRARY` points. Git ignores it, and each worktree keeps the screens of its own branch. A worktree without one starts from the main checkout's, which is quicker than capturing every state again: `cp -cR "$(git worktree list --porcelain | head -1 | cut -c10-)/.agents/wireframe-kit/snaps" .agents/wireframe-kit/snaps` (a clone on macOS, so it takes no room; leave out `-c` elsewhere). Never keep a library in a synced folder such as iCloud Drive: a capture rewrites hundreds of files. `INDEX.md` lists the states. Each has three files under `states/`: look at `<name>.png`, search `<name>.outline.txt` for the name of a control, and leave `<name>.json` alone.
 
 ```bash
-node .agents/wireframe-kit/snap/peek.mjs bell-update "What's new"       # one element as compact HTML, to clone or restyle
-node .agents/wireframe-kit/snap/capture.mjs chat-row-menu               # take a state again, in about a minute
+node .agents/wireframe-kit/snap/peek.mjs tg-chat-alone-panel "Add an app"  # one element as compact HTML, to clone or restyle
+node .agents/wireframe-kit/snap/capture.mjs tg-chat-alone-panel         # take a state again, in about a minute
 ```
 
-Capture a state when the library lacks it or the screen has changed since the date in `INDEX.md`. A new one is an entry in `STATES` in `snap/capture.mjs`, in your own worktree: a name, a line on what it shows, its themes, and how to reach it. The capture runs off screen on an invented workspace and leaves every other state as it was. For a state the app can't reach on demand (a failure, a slow load, a screen not built), edit the nearest one.
+Capture a state when the library lacks it, the screen has changed since the date in `INDEX.md`, or `INDEX.md` marks it **before** a commit (taken before the app dropped something every state shows, such as the bell) or lists it under "Not in capture.mjs". A new one is an entry in `STATES` in `snap/capture.mjs`, in your own worktree: a name, a line on what it shows, its themes, and how to reach it. The capture runs off screen on an invented workspace and leaves every other state as it was. For a state the app can't reach on demand (a failure, a slow load, a screen not built), edit the nearest one.
 
 ## Draw it
 
 ```html
-<script>frame({ title: "Notifications (Current design)", note: "…", body: snap("bell-update.dark") })</script>
+<script>frame({ title: "Side panel (Current design)", note: "…", body: snap("tg-chat-alone-panel") })</script>
 <script>frame({
-  title: "Notifications",
-  note: "We make What's new the main button and quiet Dismiss, so the update reads as good news.",
-  body: snap("bell-update.dark", ($) => {
-    $({ role: "button", text: "Dismiss", nth: 1 }).css("opacity: 0.7");
-    const title = $("Projects are here");
-    title.after(title.clone().text("Chats can live in folders now"));
+  title: "Side panel: Browse apps",
+  note: "Under Add an app, Browse apps opens the Apps page on its shelves.",
+  body: snap("tg-chat-alone-panel", ($) => {
+    const add = $({ role: "button", text: "Add an app" });
+    add.after(add.clone().text("Browse apps"));
   }),
 })</script>
 ```

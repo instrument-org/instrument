@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { STATES } from "./capture.mjs";
+import { APP_SINCE, STATES } from "./capture.mjs";
 import { LIBRARY } from "./lib.mjs";
 
 const argv = process.argv.slice(2);
@@ -116,15 +116,45 @@ const when = (/** @type {string} */ n) => {
   const c = states[n] ?? states[`${n}.dark`];
   return c.capturedAt ? `${c.capturedAt.slice(0, 10)}${c.commit ? ` at ${c.commit}` : ""}` : "";
 };
+/** Whether a state was captured at or after APP_SINCE's commit; one whose commit this checkout lacks counts as before. */
+const isSince = (/** @type {string} */ n) => {
+  const c = (states[n] ?? states[`${n}.dark`]).commit;
+  if (!c) return false;
+  try {
+    execFileSync("git", ["merge-base", "--is-ancestor", APP_SINCE.commit, c], { cwd: import.meta.dirname, stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+};
+const row = (/** @type {string} */ n) =>
+  `| \`${n}\` | ${keys.includes(`${n}.dark`) ? "yes" : ""} | ${when(n)}${isSince(n) ? "" : ` **before ${APP_SINCE.commit}**`} | ${STATES[n].about ?? ""} |`;
 const index = [
   "# Snapshot library",
   "",
   "Studio at 1280x800 in presentation mode, from a clean room seeded with the pricing scenario (four real chats, the Instrument folder, Screenshots). Each state is `states/<name>.json` (the snapshot), `.png` (look at it first) and `.outline.txt` (every control by the name snap() finds it by). A dark capture is `<name>.dark`. A state missing here, or captured more than a week ago, is one `snap/capture.mjs <name>` away.",
   "",
+  `A state marked **before ${APP_SINCE.commit}** shows the app from before ${APP_SINCE.what}: capture it again before drawing from it.`,
+  "",
   "| State | Dark too | Captured | What it shows |",
   "|---|---|---|---|",
-  ...names.map((n) => `| \`${n}\` | ${keys.includes(`${n}.dark`) ? "yes" : ""} | ${when(n)} | ${STATES[n]?.about ?? ""} |`),
+  ...names.filter((n) => STATES[n]).map(row),
   "",
 ];
+// A state capture.mjs no longer lists was taken of an app that has since moved on, or on
+// another branch, and may show what the app has dropped (the bell, the rail). Listed apart
+// so no one draws from it as today's screen.
+const retired = names.filter((n) => !STATES[n]);
+if (retired.length > 0)
+  index.push(
+    "## Not in capture.mjs",
+    "",
+    "Taken by a capture.mjs that no longer lists them, or on another branch. They may show what the app has since dropped, so don't draw today's screen from one: capture a listed state, or add one.",
+    "",
+    "| State | Dark too | Captured |",
+    "|---|---|---|",
+    ...retired.map((n) => `| \`${n}\` | ${keys.includes(`${n}.dark`) ? "yes" : ""} | ${when(n)} |`),
+    "",
+  );
 fs.writeFileSync(path.join(LIBRARY, "INDEX.md"), index.join("\n"));
 console.log(`${LIBRARY}: ${done.length} snapshots (${done.map((d) => `${d.key} ${d.kb} KB`).join(", ")})`);

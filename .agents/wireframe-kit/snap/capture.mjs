@@ -128,56 +128,6 @@ const studioSnapshot = (/** @type {Record<string, string>} */ pictures) => `(asy
   return s;
 })()`;
 
-/** Notices for the bell, as the main process would hand them over: an update and one from the feed. */
-const NOTICES = (/** @type {number} */ now) => [
-  {
-    action: { href: "/release-notes?since=2.0.0-beta.128", label: "What's new" },
-    body: "See what's changed since version 2.0.0-beta.128.",
-    id: `updated-${now}`,
-    kind: "update",
-    publishedAt: new Date(now - 4 * 60_000).toISOString(),
-    seen: false,
-    severity: "info",
-    title: "Instrument updated to 2.0.0-beta.129",
-  },
-  {
-    body: "Chats can now be filed under projects, each with its own instructions.",
-    id: "feed-projects",
-    kind: "whats-new",
-    publishedAt: new Date(now - 26 * 3600_000).toISOString(),
-    seen: true,
-    severity: "info",
-    title: "Projects are here",
-  },
-];
-
-/**
- * Puts notices in the renderer's query cache, where the bell reads them, by finding the
- * QueryClient on React's tree. The notices come from the API, which a clean room may not
- * reach, and the store they live in is shared with the developer's own instance.
- */
-const injectNotices = (/** @type {any} */ notices) => `(() => {
-  const host = document.getElementById('root') ?? document.body.firstElementChild;
-  const key = Object.keys(host).find((k) => k.startsWith('__reactContainer$'));
-  let fiber = host[key]?.stateNode?.current ?? host[key];
-  const seen = new Set();
-  const stack = [fiber];
-  let client = null;
-  while (stack.length && !client) {
-    const f = stack.pop();
-    if (!f || seen.has(f)) continue;
-    seen.add(f);
-    const c = f.memoizedProps?.client;
-    if (c && typeof c.getQueryCache === 'function') client = c;
-    if (f.child) stack.push(f.child);
-    if (f.sibling) stack.push(f.sibling);
-  }
-  if (!client) return 'no QueryClient';
-  const hits = client.getQueryCache().findAll().filter((q) => JSON.stringify(q.queryKey).includes('notices') && JSON.stringify(q.queryKey).includes('list'));
-  for (const q of hits) client.setQueryData(q.queryKey, ${JSON.stringify(notices)});
-  return hits.length + ' queries';
-})()`;
-
 /**
  * The bookmarks of the tg-* states that show any, as the ops that add them: a folder of
  * the competitors' pricing pages on the bar, then two loose bookmarks.
@@ -254,6 +204,14 @@ const narrowWindow = async (/** @type {any} */ h) => {
   });
 };
 
+/**
+ * The last commit that dropped something from the window every state shows. library.mjs
+ * marks a state captured before it as showing the app from before, so no one draws today's
+ * screen from it. Move it forward in the commit that drops a surface from the sidebar,
+ * the side panel or the window's frame, with `what` saying what went.
+ */
+export const APP_SINCE = { commit: "fc2efb3f7", what: "Help replaced the bell at the sidebar's foot and the side panel's add rows lost their dashed outline" };
+
 export const STATES = {
   help: {
     about: "Help scrolled to its foot: the What's new section's release cards and See all.",
@@ -274,7 +232,7 @@ export const STATES = {
     },
   },
   chat: {
-    about: "The pricing chat open: rail, the chat list (Search, View options, Inbox / Drafts / Archived, a Projects section, rows with project names), the chat's head, an answer with a table, the reply box.",
+    about: "The pricing chat open: the chat's head, an answer with a table, the reply box.",
     themes: ["light", "dark"],
     run: async (h) => h.go(`/chats/${h.chats.pricing}`, 1400),
   },
@@ -331,7 +289,7 @@ export const STATES = {
     },
   },
   apps: {
-    about: "Apps open from the rail.",
+    about: "The Apps page.",
     themes: ["light"],
     run: async (h) => h.go("/apps", 1400),
   },
@@ -351,18 +309,6 @@ export const STATES = {
       await h.files("Table view");
       await h.app.click({ selector: 'nav button[aria-label="New"]' });
       await wait(500);
-    },
-  },
-  "bell-update": {
-    about: "The bell open on two notices: an update (What's new, Dismiss) and a What's new from the feed.",
-    themes: ["light", "dark"],
-    run: async (h) => {
-      await h.go(`/chats/${h.chats.pricing}`, 1200);
-      await h.app.eval(injectNotices(NOTICES(Date.now())));
-      await wait(300);
-      await h.app.click({ selector: 'button[aria-label^="Notifications"]' });
-      await wait(500);
-      await h.app.eval(injectNotices(NOTICES(Date.now())));
     },
   },
   feedback: {

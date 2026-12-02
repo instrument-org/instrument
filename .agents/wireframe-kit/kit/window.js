@@ -20,10 +20,6 @@ const fadeEnd = `[mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),tra
 const softKey = (k) =>
   `<span class="inline-flex h-4.5 shrink-0 items-center rounded-[4px] bg-foreground/[0.04] px-1 font-sans text-[11px] font-medium text-muted-foreground ring-1 ring-foreground/[0.06]">${k}</span>`;
 
-/** The bell the sidebar's foot had before Help replaced it (not in the app): `dot` for something new (`"problem"` red), `count` for how many, `open` pressed. */
-const bell = ({ dot = false, count = 0, open = false } = {}) =>
-  `<span class="relative grid size-7 shrink-0 place-items-center rounded-lg ${open ? "bg-foreground/8 text-foreground" : "text-muted-foreground"}"><i class="ph ph-bell text-[16px]"></i>${count ? `<span class="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-semibold text-white">${count}</span>` : dot ? `<span class="absolute top-1 right-1 size-2 rounded-full ${dot === "problem" ? "bg-destructive" : "bg-brand-600"} ring-2 ring-[light-dark(#f2f1f0,#161312)]"></span>` : ""}</span>`;
-
 /** The signed-in person's mark: their initial on a tint, `size` a Tailwind size. */
 const avatar = (name = "Sam", { size = "size-6", tint = "#5b8a72" } = {}) =>
   `<span class="grid ${size} shrink-0 place-items-center rounded-md text-[11px] font-semibold text-white" style="background:${tint}">${name[0]}</span>`;
@@ -66,10 +62,12 @@ const sidebarProject = (p) => {
 /**
  * The 320px sidebar (tab-groups nav): Search ⌘K, Projects, a line, New ⌘N, then the
  * window's tab groups, pinned ones above a second line; at its foot the person's name
- * with History and Help (`bell` draws the bell that stood before History, which the app
- * no longer has; its notices toast over Help). `groups` are groupRow objects, `up` the index of
- * the group up, `pinned` how many of `groups` lead as pinned. `before` and `after` put
- * a proposal's own rows around the groups; `foot` replaces the foot's name. `head` stands
+ * (Settings with a gear when `user` is "", signed out), then History and Help, with
+ * Help's dot when `help` is `{ dot }` (`"problem"` red for something to act on, else the
+ * brand's for something new); the window's notices toast over Help. `groups` are
+ * groupRow objects, `up` the index of the group up, `pinned` how many of `groups` lead
+ * as pinned. `before` and `after` put a proposal's own rows around the groups; `foot`
+ * replaces the foot's name. `head` stands
  * in place of Projects, as stepping into a project does (projectHead), and `tint` washes
  * the sidebar's top in a project's color.
  */
@@ -85,7 +83,7 @@ const sidebar = ({
   head = "",
   tint = "",
   user = "Sam",
-  bell: bellOpts,
+  help = {},
   foot = "",
 } = {}) => {
   const rows = groups.map((g, i) => groupRow(i < pinned ? { ...g, pinned: true } : g, { up: i === up, hover: i === hover }));
@@ -111,10 +109,9 @@ const sidebar = ({
       ${after}
     </div>
     <div class="flex h-11 shrink-0 items-center gap-1 border-t border-border/60 pl-2">
-      ${foot || `<span class="flex h-9 min-w-0 flex-1 items-center gap-1.5 px-1.5">${avatar(user)}<span class="truncate text-[13px] font-medium">${user}</span></span>`}
-      ${bellOpts ? bell(bellOpts) : ""}
-      <span class="grid size-7 place-items-center text-muted-foreground"><i class="ph ph-clock-counter-clockwise text-[16px]"></i></span>
-      <span class="grid size-7 place-items-center text-muted-foreground"><i class="ph ph-question text-[16px]"></i></span>
+      ${foot || `<span class="flex h-9 min-w-0 flex-1 items-center gap-1.5 px-1.5">${user ? avatar(user) : `<span class="grid size-6 shrink-0 place-items-center text-muted-foreground"><i class="ph ph-gear-six text-[16px]"></i></span>`}<span class="truncate text-[13px] font-medium">${user || "Settings"}</span></span>`}
+      <span class="grid size-7 shrink-0 place-items-center text-muted-foreground"><i class="ph ph-clock-counter-clockwise text-[16px]"></i></span>
+      <span class="relative grid size-7 shrink-0 place-items-center text-muted-foreground"><i class="ph ph-question text-[16px]"></i>${help.dot ? `<span class="absolute top-1 right-1 size-2 rounded-full ring-2 ring-[light-dark(#f2f1f0,#151312)] ${help.dot === "problem" ? "bg-destructive" : "bg-brand-600"}"></span>` : ""}</span>
     </div>
   </nav>`;
 };
@@ -136,7 +133,15 @@ const sideCard = (inner, { w, ring = false } = {}) =>
 
 /** A side panel section's heading: its word and a caret that drills in. */
 const panelHeading = (word) =>
-  `<div class="mt-2 flex h-6 items-center px-2 text-xs font-medium text-muted-foreground first:mt-0">${word}<i class="ph ph-caret-right ml-0.5 text-[11px] opacity-60"></i></div>`;
+  `<div class="mt-2 flex h-6 items-center px-2 text-xs font-medium text-muted-foreground first:mt-0">${word}<i class="ph ph-caret-right ml-0.5 text-[12px] opacity-60"></i></div>`;
+
+/**
+ * A side panel row that adds something (`AddAppRow`, and `EMPTY_SLOT` standing in for an
+ * empty section): a plain 28px row in muted words with a plus, no outline or fill. The
+ * panel's Apps draws "Add an app" this way with no apps, and at the end of its drill-in.
+ */
+const panelAddRow = (label, { icon = "plus" } = {}) =>
+  `<div class="flex h-7 items-center gap-2 rounded-lg px-2 text-[13px] text-muted-foreground"><i class="ph ph-${icon} text-[16px]"></i>${label}</div>`;
 
 /** A chat's row in the side panel: its mark, its title, its project folded to the project's mark (the panel is too narrow for the name), and its date. `r` is a ROWS row. */
 const panelChatRow = (r) =>
@@ -162,7 +167,7 @@ const sidePanel = ({ body, back = "", chats = ROWS.slice(0, 4), files = PANEL_FI
     ${panelHead(back)}
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden pb-2">${
       body ??
-      `${panelHeading("Apps")}<div class="flex h-7 items-center gap-2 rounded-lg px-2 text-[13px] text-muted-foreground"><i class="ph ph-plus text-[16px]"></i>Add an app</div>
+      `${panelHeading("Apps")}${panelAddRow("Add an app")}
       ${panelHeading("Chats")}${chats.map(panelChatRow).join("")}
       ${panelHeading("Files")}${files.slice(0, 4).map(([mark, name]) => panelPlaceRow(mark, name)).join("")}<div class="flex h-7 items-center gap-2 rounded-lg px-2 text-[13px] text-muted-foreground"><span class="grid size-4 shrink-0 place-items-center"><i class="ph ph-arrow-right text-[14px]"></i></span>All files</div>
       ${bookmarks ? `${panelHeading("Bookmarks")}${panelPlaceRow(`<i class="ph ph-bookmarks-simple text-[15px] text-foreground/60"></i>`, "Bookmarks bar", { end: "3" })}` : ""}`

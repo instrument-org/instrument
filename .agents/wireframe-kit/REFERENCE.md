@@ -21,7 +21,7 @@ The shared scenario is the chat "Help desk pricing against competitors" (`PRICIN
 | `places.js` | Apps and the release notes as page bodies, and the command menu's rows |
 | `compose.js` | Around the composer: chips, the model trigger, its problem row, the note over the composer, and the + menu |
 | `picker.js` | The model picker |
-| `overlays.js` | Menus, popovers, dialogs, sheets, toasts, the command menu, the bell's list, a status card, Send feedback |
+| `overlays.js` | Menus, popovers, dialogs, sheets, toasts, the command menu, a status card, Send feedback |
 | `settings.js` | The Settings sheet and its pages |
 | `setup.js` | Setup at a first launch's 1240x840, and the plan cards |
 | `mac.js` | Outside the window: the Mac and the web |
@@ -36,12 +36,13 @@ Measured 2026-11-29 off the snapshot library's tab-group states. No bar and no r
 | Function | Draws |
 | --- | --- |
 | `appWindow({ sidebar, body, sides, panel, over, dark })` | The whole window at 1280x800: `sidebar` (`sidebar()`, or `false` for hidden), `body` (one side's inside, in one card) or `sides` (one card each; `[html, { w }]` fixes a width), `panel` (`sidePanel()`), `over` on a layer over everything |
-| `sidebar({ projects, groups, up, hover, pinned, open, before, after, user, bell, foot })` | The 320px sidebar: Search ⌘K, Projects, a line, New ⌘N, the window's tab groups (`pinned` of them first, above a line), and at its foot the person with History and Help (`bell` draws the bell the app had before Help replaced it). `before`/`after` put a proposal's rows around the groups |
+| `sidebar({ projects, groups, up, hover, pinned, open, before, after, user, help, foot })` | The 320px sidebar: Search ⌘K, Projects, a line, New ⌘N, the window's tab groups (`pinned` of them first, above a line), and at its foot the person (Settings when `user` is `""`), History and Help, with no bell; `help: { dot }` puts Help's dot on (`"problem"` red). `before`/`after` put a proposal's rows around the groups |
 | `groupRow(g, { up, hover })` | One tab group's row: its first tab's mark and title, the latest line under it, the other tabs' marks at the line's end, Pin and × under the pointer (`hover`). `g` is `{ title, line, tab, more, working, unread, ask, pinned }`; the group up is a white card, a pinned one wears its pin |
-| `sidebarProject(p)`, `softKey(k)`, `avatar(name, { size, tint })`, `bell({ dot, count, open })` | A project's tinted row, a ⌘ key chip, a person's initial mark, the bell the foot had before Help replaced it |
+| `sidebarProject(p)`, `softKey(k)`, `avatar(name, { size, tint })` | A project's tinted row, a ⌘ key chip, a person's initial mark |
 | `sideCard(inner, { w, ring })` | One side's card, rounded 10px |
 | `sidePanel({ body, back, chats, files, bookmarks })`, `panelChats({ rows, project, search })` | The 264px side panel: Apps, Chats, Files (four places, then All files), Bookmarks (`bookmarks: false` hides it); and its Chats drill-in |
 | `panelHeading(word)`, `panelChatRow(r)`, `panelPlaceRow(mark, name, { on, end })`, `panelHead(back)` | The side panel's pieces |
+| `panelAddRow(label, { icon })` | A row that adds something, or stands in an empty section ("Add an app"): plain muted words after a plus, no outline or fill |
 | `tooltip(title, { left, top, detail, w })` | A tooltip, or a hover card with `detail` under its title |
 
 ## Projects and the group menu (`inbox.js`)
@@ -116,8 +117,7 @@ Pass these as `appWindow`'s `over`, placed in the window's pixels.
 | `popover(inner, { left, top, w, p })`, `statusCard(title, line)` | A popover card; the card a warning pill opens |
 | `dialog({ title, line, body, buttons, close, w })`, `sheet(inner, { w, h })`, `scrim(inner)` | A dialog over the dimmed window, a bare sheet, the dimmed ground |
 | `toast(title, { line, action, keys, icon, stack })` | A toast at the window's bottom left, over the sidebar: a round pill, or a card with `line` and its button under the words |
-| `commandMenu({ q, rows })` | ⌘K over the window |
-| `notificationsPop({ items })` | The bell's list, gone from the app with the bell: each notice's own action, then Dismiss; empty says "You don't have any notifications." |
+| `commandMenu({ q, rows })` | ⌘K over the window: Recent chats, This chat, then New Tab Group, New Tab and Settings under a line; `rows` takes `"rule"` for a line |
 | `feedbackDialog({ comment, items, picked, preview })` | Send feedback as built |
 | `settingsSheet({ on, body, dev, search, extra })` | Settings over the window; `body` from `settingsGeneral()`, `settingsProviders({ signedIn, connected, plan, email })`, `settingsPermissions()`, `settingsMemory()`, or a proposal's own `settingsSection(label, settingsCard([settingsRow(...)]))` |
 | `settingsHead`, `settingsSection`, `settingsCard(rows, { divided })`, `settingsRow({ title, line, sub, icon, tile, end })`, `zoomStepper` | Settings' pieces |

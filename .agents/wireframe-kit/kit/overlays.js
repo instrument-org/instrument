@@ -1,8 +1,8 @@
 // ---- overlays ---------------------------------------------------------------------
 // What draws over the window: menus, popovers, tooltips, dialogs and sheets, toasts, the
-// command menu, the bell's list and a status pill's card. Pass them as appWindow's
-// `over`, placed in the window's pixels (`left`, `top`). Measured 2026-10-31; the bell's
-// list re-measured 2026-11-07.
+// command menu and a status pill's card. Pass them as appWindow's `over`, placed in the
+// window's pixels (`left`, `top`). Measured 2026-10-31; the command menu's rows checked
+// against the tg-cmdk snapshot 2026-12-02.
 
 /**
  * A menu (ui/dropdown-menu.tsx and ui/context-menu.tsx): 12px corners, 4px in, rows of
@@ -76,69 +76,43 @@ const toast = (title, { line = "", action = "", keys = "", icon = "", left = 12,
 
 /**
  * The command menu (command-menu.tsx), ⌘K from anywhere: 510px over the dimmed window,
- * its field over Go to, Commands and Recent chats, the first row lit. `q` types into
- * it; `rows` replaces the list with [icon, label, keys] rows under `head` labels
- * (`{ head }` items), the way the New tab page shows the same list in place.
+ * held 12% from the top, its field over Recent chats (then All chats), what the tab up
+ * offers ("This chat"), and under a line New Tab Group, New Tab and Settings, the first
+ * row lit. `q` types into it; `rows` replaces the list with [icon, label, keys] rows,
+ * `{ head }` labels and "rule" for a line, the way the New tab page shows the same list
+ * in place.
  */
-const commandMenu = ({ q = "", rows, top = 188 } = {}) => {
+const commandMenu = ({ q = "", rows, top = 96 } = {}) => {
   const list =
     rows ??
     [
-      { head: "Go to" },
-      ["chat-circle", "Chat", "⌃⌘1 ↩"],
-      ["folder-simple", "Files", "⌃⌘2"],
-      ["globe", "Browser", "⌃⌘3"],
-      ["shapes", "Apps", "⌃⌘4"],
-      { head: "Commands" },
-      ["note-pencil", "New chat", "⌘N"],
-      ["plus", "New tab", "⌘T"],
-      ["gear", "Settings", "⌘,"],
-      ["keyboard", "Keyboard shortcuts", "?"],
       { head: "Recent chats" },
-      ["chat-circle", PRICING_TITLE, ""],
+      ["chat-circle", ROWS[1].title, ROWS[1].day ?? "Nov 17"],
+      ["chat-circle", ROWS[2].title, ROWS[2].day ?? "Nov 17"],
+      ["chats", "All chats", ""],
+      { head: "This chat" },
+      ["square-split-horizontal", "New Tab in Split", "⌥⌘N"],
+      ["pencil-simple", "Rename", ""],
+      ["star", "Bookmark", ""],
+      ["folder-simple", "Move to Project…", ""],
+      ["archive", "Archive", ""],
+      "rule",
+      ["stack", "New Tab Group", "⌘N"],
+      ["plus", "New Tab", "⌘T"],
+      ["gear", "Settings", "⌘,"],
     ];
   let first = true;
   const body = list
     .map((r) => {
+      if (r === "rule") return `<div class="-mx-1 my-1 h-px bg-border"></div>`;
       if (r.head) return `<div class="px-3 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">${r.head}</div>`;
       const on = first;
       first = false;
       return cmdRow(r[0], r[1], r[2] || "", { on, h: 9 });
     })
     .join("");
-  return `<div class="absolute inset-0 z-40 bg-black/20"><div class="absolute left-1/2 w-[510px] -translate-x-1/2 overflow-hidden rounded-2xl bg-popover shadow-2xl ring-1 ring-black/8" style="top:${top}px"><div class="flex h-11 items-center gap-2.5 border-b border-border px-3.5 text-sm"><i class="ph ph-magnifying-glass text-[16px] text-muted-foreground"></i>${q ? `<span>${q}</span><span class="-ml-2 h-4 w-px bg-foreground"></span>` : `<span class="text-muted-foreground">Search or type an address</span>`}</div><div class="p-1">${body}</div></div></div>`;
+  return `<div class="absolute inset-0 z-40 bg-black/20"><div class="absolute left-1/2 w-[510px] -translate-x-1/2 overflow-hidden rounded-2xl bg-popover shadow-2xl ring-1 ring-black/8" style="top:${top}px"><div class="flex h-10 items-center gap-2.5 border-b border-border px-3.5 text-sm"><i class="ph ph-magnifying-glass text-[16px] text-muted-foreground"></i>${q ? `<span>${q}</span><span class="-ml-2 h-4 w-px bg-foreground"></span>` : `<span class="text-muted-foreground">Search or type an address</span>`}</div><div class="p-1">${body}</div></div></div>`;
 };
-
-/**
- * The bell's list (notifications-bell.tsx), hung under the bell at the window's top
- * right: "Notifications" over its notices, each a mark in a 28px muted tile, the title
- * with when dimmed beside it, its line, then its action (white, raised) and Dismiss
- * (outline). `items` are { icon, title, when, line, actions: [labels], tone } (tone
- * "warn" for a security warning's amber shield, "problem" for a crash's red mark);
- * none says "You don't have any notifications." Dismiss is always there, so `actions`
- * names only the notice's own.
- */
-const notificationsPop = ({ items = [], right = 8, top = 38 } = {}) =>
-  `<div class="absolute z-50 w-[380px] overflow-hidden rounded-xl bg-popover shadow-xl ring-1 ring-black/8" style="right:${right}px;top:${top}px">
-    <div class="flex h-10 items-center border-b border-border px-4 text-[13px] font-semibold">Notifications</div>
-    ${
-      items.length
-        ? `<div class="divide-y divide-border">${items
-            .map(
-              (n) => `
-    <div class="flex gap-3 px-4 py-3">
-      <span class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-muted ${n.tone === "warn" ? "text-warning-700" : n.tone === "problem" ? "text-destructive" : "text-muted-foreground"}"><i class="ph ph-${n.icon || "megaphone-simple"} text-[16px]"></i></span>
-      <div class="min-w-0 flex-1">
-        <div class="flex items-baseline gap-2"><span class="min-w-0 flex-1 text-[13px] font-medium">${n.title}</span><span class="shrink-0 text-[11px] text-muted-foreground/60">${n.when || ""}</span></div>
-        ${n.line ? `<p class="mt-0.5 text-xs text-muted-foreground">${n.line}</p>` : ""}
-        <div class="mt-2 flex gap-1.5">${(n.actions ?? []).map((a) => button(a, { size: "xs" })).join("")}${button("Dismiss", { size: "xs", tone: "outline" })}</div>
-      </div>
-    </div>`,
-            )
-            .join("")}</div>`
-        : `<p class="px-4 py-8 text-center text-[13px] text-muted-foreground">You don't have any notifications.</p>`
-    }
-  </div>`;
 
 /** The card a warning pill opens (network-status-pill.tsx): what is out and what still works. */
 const statusCard = (title, line, { right = 44, top = 38, extra = "" } = {}) =>

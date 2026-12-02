@@ -62,7 +62,7 @@ function RouteComponent() {
   );
 
   return (
-    <DebugPageScroller className="min-w-0 flex-1 overflow-y-auto p-8">
+    <DebugPageScroller className="size-full overflow-y-auto p-8">
       <div className="mx-auto flex max-w-3xl flex-col gap-8">
         <StateSection title="Dialogs">
           <StateRow

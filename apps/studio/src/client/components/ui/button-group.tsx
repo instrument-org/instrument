@@ -14,7 +14,7 @@ export function ButtonGroup({
   return (
     <div
       className={cn(
-        "flex w-fit items-stretch rounded-lg has-[>[data-variant=brand]]:shadow-xs has-[>[data-variant=default]]:shadow-sm [&>*]:relative [&>*]:focus-visible:z-10 [&>[data-slot=button]:not(:first-child)]:rounded-l-none [&>[data-slot=button]:not(:last-child)]:rounded-r-none [&>[data-variant=brand]]:shadow-none [&>[data-variant=default]]:shadow-none [&>[data-variant=brand]:not(:first-child)]:border-l [&>[data-variant=brand]:not(:first-child)]:border-white/25",
+        "flex w-fit items-stretch rounded-lg has-[>[data-variant=brand]]:shadow-xs has-[>[data-variant=default]]:shadow-sm [&>*]:relative [&>*]:focus-visible:z-10 [&>[data-slot=button]:not(:first-child)]:rounded-l-none [&>[data-slot=button]:not(:last-child)]:rounded-r-none [&>[data-variant=brand]]:shadow-none [&>[data-variant=brand]:not(:first-child)]:border-l [&>[data-variant=brand]:not(:first-child)]:border-white/25 [&>[data-variant=default]]:shadow-none",
         className,
       )}
       data-slot="button-group"

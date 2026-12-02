@@ -11,6 +11,7 @@ const { mocks } = vi.hoisted(() => ({
     connectBannerFailed: vi.fn<(input: object) => Promise<unknown>>(),
     connectBannerShown: vi.fn<(input: object) => Promise<unknown>>(),
     markWebSignedIn: vi.fn<(input: object) => Promise<unknown>>(),
+    setSuggestApps: vi.fn<(input: object) => Promise<unknown>>(),
     setUp: vi.fn<(input: object) => Promise<unknown>>(),
     startOAuth: vi.fn<(input: object) => Promise<unknown>>(),
   },
@@ -57,9 +58,7 @@ vi.mock("@/client/rpc/client", () => {
             }),
           },
         },
-        setSuggestApps: {
-          mutationOptions: mutation(() => Promise.resolve()),
-        },
+        setSuggestApps: { mutationOptions: mutation(mocks.setSuggestApps) },
       },
     },
   };
@@ -87,6 +86,31 @@ describe("ConnectBanner", () => {
     mocks.connectBannerFailed.mockResolvedValue(undefined);
     mocks.connectBannerShown.mockResolvedValue(undefined);
     mocks.markWebSignedIn.mockResolvedValue(undefined);
+    mocks.setSuggestApps.mockResolvedValue(undefined);
+  });
+
+  it("closes on Not now's own press, with no menu", async () => {
+    mocks.connectBannerAt.mockResolvedValue(COSTCO);
+    banner("https://www.costco.com/");
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("keeps Don’t Suggest Apps in its ⋯ menu", async () => {
+    mocks.connectBannerAt.mockResolvedValue(COSTCO);
+    banner("https://www.costco.com/");
+    const more = await screen.findByRole("button", { name: "More" });
+    fireEvent.pointerDown(more, { button: 0, ctrlKey: false });
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Don’t Suggest Apps" }),
+    );
+    await waitFor(() => {
+      expect(mocks.setSuggestApps).toHaveBeenCalledWith(
+        { enabled: false },
+        expect.anything(),
+      );
+    });
   });
 
   it("says what connecting the service lets the app do", async () => {

@@ -3,23 +3,23 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { toast } from "@/client/lib/toast";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
+import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { atom, useAtom } from "jotai";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
 
 import { AppIcon } from "./app-icon";
+import { PAGE_STRIP } from "./page-strip";
 
 type Offer = NonNullable<RPCOutput["apps"]["connectBannerAt"]>;
 
 /**
  * What each page tab's banner stands at, by tab: the host it was last asked
- * about, and the service offered there, if any, until Not Now hides it. Asked
+ * about, and the service offered there, if any, until Not now hides it. Asked
  * once per host a tab comes to, so the banner stays up as the page moves
  * about its web app and main is asked again only on another host.
  */
@@ -43,7 +43,7 @@ function webHostOf(url: string | undefined): string | undefined {
  * the person. The banner
  * shows on a host once, and again there only after a Connect that connected
  * nothing or once the app is removed, and goes as soon as the app connects,
- * as Not Now hides it and Don't Suggest Apps turns it off everywhere.
+ * as Not now hides it and Don't Suggest Apps turns it off everywhere.
  */
 export function ConnectBanner({
   tabId,
@@ -205,46 +205,104 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
     return null;
   }
   return (
-    <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border bg-card px-3 text-sm">
+    <div className={PAGE_STRIP}>
       <AppIcon
-        className="size-5 rounded-[4px] p-0"
+        className="size-4.5 rounded-[4px] p-0"
         icon={offer.icon}
         name={offer.name}
         site={offer.site}
       />
-      <span className="line-clamp-2 min-w-0 flex-1 leading-tight text-balance">
-        {offer.benefit === undefined
-          ? `Connect ${offer.name} to use it in your chats`
-          : `Connect ${offer.name} to ${offer.benefit}`}
-      </span>
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="ghost">
-            Not Now
-            <CaretDownIcon />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" side="bottom">
-          <DropdownMenuItem onSelect={hide}>Not Now</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onSelect={() => {
-              turnOff.mutate({ enabled: false });
-            }}
-          >
-            Don’t Suggest Apps
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Button
-        className="min-w-20"
-        disabled={busy}
-        onClick={connect}
-        size="sm"
-        variant="brand"
-      >
-        Connect
-      </Button>
+      <OfferLine
+        name={offer.name}
+        sentence={
+          offer.benefit === undefined
+            ? `Connect ${offer.name} to use it in your chats`
+            : `Connect ${offer.name} to ${offer.benefit}`
+        }
+      />
+      <div className="flex shrink-0 items-center gap-1.5">
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              aria-label="More"
+              className="size-6 px-0 text-muted-foreground"
+              size="xs"
+              variant="ghost"
+            >
+              <DotsThreeIcon className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" side="bottom">
+            <DropdownMenuItem
+              onSelect={() => {
+                turnOff.mutate({ enabled: false });
+              }}
+            >
+              Don’t Suggest Apps
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button
+          className="text-muted-foreground"
+          onClick={hide}
+          size="xs"
+          variant="ghost"
+        >
+          Not now
+        </Button>
+        <Button
+          className="min-w-16"
+          disabled={busy}
+          onClick={connect}
+          size="xs"
+          variant="brand"
+        >
+          Connect
+        </Button>
+      </div>
     </div>
+  );
+}
+
+/**
+ * The strip's words, always on one line: the whole sentence where it fits,
+ * and only "Connect <name>" where it doesn't, so no sentence is cut short.
+ * The sentence stays laid out, unseen, while the short line shows, so the
+ * strip knows when it fits again.
+ */
+function OfferLine({ name, sentence }: { name: string; sentence: string }) {
+  const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
+  const [whole, setWhole] = useState<HTMLSpanElement | null>(null);
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    if (!slot || !whole) {
+      return;
+    }
+    // Both on-screen px under the same zoom, so the zoom cancels out.
+    const measure = () => {
+      setFits(
+        whole.getBoundingClientRect().width <=
+          slot.getBoundingClientRect().width,
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(slot);
+    observer.observe(whole);
+    return () => {
+      observer.disconnect();
+    };
+  }, [slot, whole]);
+  return (
+    <span className="relative min-w-0 flex-1 truncate" ref={setSlot}>
+      <span
+        aria-hidden={fits ? undefined : true}
+        className={fits ? undefined : "invisible absolute"}
+        ref={setWhole}
+      >
+        {sentence}
+      </span>
+      {fits ? null : <span>{`Connect ${name}`}</span>}
+    </span>
   );
 }

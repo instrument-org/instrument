@@ -1,6 +1,6 @@
 import { Favicon, FaviconFallback } from "@/client/components/favicon";
-import { useFaviconUrl } from "@/client/lib/favicon-url";
-import { useIconFit } from "@/client/lib/icon-fit";
+import { useFaviconUrl, useScreenTheme } from "@/client/lib/favicon-url";
+import { readsOnDark, useIconFit } from "@/client/lib/icon-fit";
 import { cn } from "@/client/lib/utils";
 
 /**
@@ -19,8 +19,9 @@ import { cn } from "@/client/lib/utils";
  * On a plate (`plate`), as wherever an app's icon is 40px or larger, every
  * icon fills one rounded square, so a glyph and an app's own tile read as
  * one set. What fills it goes by the icon's shape (`IconShape`): a glyph or
- * a circle sits on a white plate with a hairline edge, in both themes, drawn
- * for a light ground; a full-bleed square is the plate, rounded as iOS
+ * a circle sits on a plate in the screen's theme with a hairline edge, drawn
+ * for that theme, white in light and a raised gray in dark, and on white in
+ * dark too when its ink is too dark to read there; a full-bleed square is the plate, rounded as iOS
  * rounds it, with the hairline over its edge; and a square with corners of
  * its own (a Mac app's squircle) fills the box unclipped, since rounding
  * those corners again leaves a sliver of them and its shadow cut off.
@@ -61,11 +62,13 @@ export function AppIcon({
     : size === "sm"
       ? "rounded-sm"
       : "rounded-[22%]";
-  // A plate is white in both themes, so a site's icon is the light one.
-  const theme = plate ? "light" : undefined;
+  // A plate is in the screen's theme, and its icon is drawn for it.
+  const screenTheme = useScreenTheme();
+  const theme = plate ? screenTheme : undefined;
   const faviconUrl = useFaviconUrl(site ?? "", theme);
   const fit = useIconFit(icon ?? (site ? faviconUrl : undefined), {
     onPlate: plate,
+    scheme: theme,
   });
   // Which plate the icon gets, once its shape is known; none before, while
   // the image is hidden.
@@ -79,14 +82,16 @@ export function AppIcon({
           ? "own"
           : fit.shape === undefined
             ? undefined
-            : "white";
+            : theme === "dark" && (!fit.ink || readsOnDark(fit.ink))
+              ? "dark"
+              : "white";
   const initial = name ? (
     <span
       aria-label={name}
       className={cn(
         "grid size-full place-items-center rounded-[inherit] font-semibold",
         plate
-          ? "bg-gray-100 text-gray-500"
+          ? "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300"
           : "bg-foreground/10 text-foreground/60",
         size === "xl"
           ? "text-2xl"
@@ -114,10 +119,17 @@ export function AppIcon({
         box,
         plate && "relative rounded-[22.37%] p-0",
         plateKind === "white" && "bg-white",
+        plateKind === "dark" && "bg-gray-800",
         plateKind === "own" && "overflow-visible",
         className,
       )}
-      style={plateKind === "white" ? PLATE_EDGE : undefined}
+      style={
+        plateKind === "white"
+          ? PLATE_EDGE
+          : plateKind === "dark"
+            ? DARK_PLATE_EDGE
+            : undefined
+      }
     >
       {icon ? (
         <img
@@ -125,8 +137,9 @@ export function AppIcon({
           className={cn(
             "size-full object-contain",
             corners,
-            // An SVG mark carrying a half for each theme draws the light one.
-            plate && "scheme-light",
+            // An SVG mark carrying a half for each theme draws the plate's.
+            theme === "light" && "scheme-light",
+            theme === "dark" && "scheme-dark",
             fit.className,
           )}
           crossOrigin={fit.crossOrigin}
@@ -171,6 +184,11 @@ export function AppIcon({
 /** A white plate's edge: a hairline and a soft shadow under it, as the plate sits on the page. */
 const PLATE_EDGE = {
   boxShadow: "0 0 0 0.5px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.07)",
+};
+
+/** A dark plate's edge: a light hairline, as the plate is lighter than the page under it. */
+const DARK_PLATE_EDGE = {
+  boxShadow: "inset 0 0 0 0.5px rgb(255 255 255 / 0.1)",
 };
 
 function initialOf(label: string): string {

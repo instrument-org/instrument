@@ -11,6 +11,8 @@ import {
  */
 export type IconInk = {
   height: number;
+  /** Share of the ink light enough to read on a dark plate. */
+  light: number;
   /** Ink over the box's area: about 1 for a square, 0.94 for a Mac app's squircle, 0.79 for a circle, less for a glyph. */
   solidity: number;
   width: number;
@@ -85,6 +87,15 @@ export function iconFit(
 }
 
 const SAMPLE_SIZE = 64;
+/** The luma, of 255, past which a pixel of ink reads on a dark plate. */
+const LIGHT_INK = 110;
+/** Share of an icon's ink that has to be light for it to sit on a dark plate. */
+const LIGHT_SHARE = 0.25;
+
+/** Whether an icon's ink reads on a dark plate, or would sink into it. */
+export function readsOnDark(ink: IconInk): boolean {
+  return ink.light >= LIGHT_SHARE;
+}
 const INK_ALPHA = 64;
 
 /**
@@ -124,10 +135,20 @@ function measureIconInk(image: HTMLImageElement): IconInk | undefined {
   let right = -1;
   let bottom = -1;
   let inked = 0;
+  let lit = 0;
   for (let row = 0; row < SAMPLE_SIZE; row++) {
     for (let column = 0; column < SAMPLE_SIZE; column++) {
-      if ((pixels[(row * SAMPLE_SIZE + column) * 4 + 3] ?? 0) > INK_ALPHA) {
+      const at = (row * SAMPLE_SIZE + column) * 4;
+      if ((pixels[at + 3] ?? 0) > INK_ALPHA) {
         inked++;
+        if (
+          0.2126 * (pixels[at] ?? 0) +
+            0.7152 * (pixels[at + 1] ?? 0) +
+            0.0722 * (pixels[at + 2] ?? 0) >
+          LIGHT_INK
+        ) {
+          lit++;
+        }
         left = Math.min(left, column);
         right = Math.max(right, column);
         top = Math.min(top, row);
@@ -142,6 +163,7 @@ function measureIconInk(image: HTMLImageElement): IconInk | undefined {
   const height = bottom - top + 1;
   return {
     height: height / SAMPLE_SIZE,
+    light: lit / inked,
     solidity: inked / (width * height),
     width: width / SAMPLE_SIZE,
     x: left / SAMPLE_SIZE,
@@ -205,27 +227,37 @@ function plateFit(
  */
 export function useIconFit(
   src: string | undefined,
-  { onPlate = false }: { onPlate?: boolean } = {},
+  {
+    onPlate = false,
+    scheme,
+  }: {
+    onPlate?: boolean;
+    /** The scheme an SVG carrying a half for each is drawn in, measured apart. */
+    scheme?: "dark" | "light";
+  } = {},
 ): {
   className: string | undefined;
   crossOrigin: "anonymous";
+  ink: IconInk | null | undefined;
   shape: IconShape | null | undefined;
   onLoad: (event: SyntheticEvent<HTMLImageElement>) => void;
   style: CSSProperties | undefined;
 } {
+  const key = src === undefined ? undefined : scheme ? `${src} ${scheme}` : src;
   const ink = useSyncExternalStore(subscribe, () =>
-    src === undefined ? null : inks.get(src),
+    key === undefined ? null : inks.get(key),
   );
   const fit = ink ? (onPlate ? plateFit(ink) : iconFit(ink)) : undefined;
   return {
     className: ink === undefined ? "opacity-0" : undefined,
     crossOrigin: "anonymous",
+    ink,
     shape: ink ? iconShapeOf(ink) : ink,
     onLoad: (event) => {
-      if (src === undefined || inks.has(src)) {
+      if (key === undefined || inks.has(key)) {
         return;
       }
-      inks.set(src, measureIconInk(event.currentTarget) ?? null);
+      inks.set(key, measureIconInk(event.currentTarget) ?? null);
       for (const listener of listeners) {
         listener();
       }

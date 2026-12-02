@@ -136,6 +136,11 @@ function subscribe(listener: () => void) {
   };
 }
 
+/** The theme on screen, redrawing its reader when it changes. */
+export function useScreenTheme(): SiteIconTheme {
+  return useSyncExternalStore(subscribeToAddress, themeNow);
+}
+
 /** The theme on screen, as the class the app sets on the page's root. */
 function themeNow(): SiteIconTheme {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";

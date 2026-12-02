@@ -17,32 +17,32 @@ describe("iconFit", () => {
   it.each([
     [
       "a Mac app's squircle",
-      { height: 0.82, solidity: 0.94, width: 0.82, x: 0.09, y: 0.09 },
+      { light: 1, height: 0.82, solidity: 0.94, width: 0.82, x: 0.09, y: 0.09 },
       [0.92, 0.92],
     ],
     [
       "a full-bleed square",
-      { height: 1, solidity: 1, width: 1, x: 0, y: 0 },
+      { light: 1, height: 1, solidity: 1, width: 1, x: 0, y: 0 },
       [0.92, 0.92],
     ],
     [
       "a circle",
-      { height: 1, solidity: 0.79, width: 1, x: 0, y: 0 },
+      { light: 1, height: 1, solidity: 0.79, width: 1, x: 0, y: 0 },
       [0.96, 0.96],
     ],
     [
       "a glyph padded in its file",
-      { height: 0.5, solidity: 0.41, width: 0.5, x: 0.25, y: 0.25 },
+      { light: 1, height: 0.5, solidity: 0.41, width: 0.5, x: 0.25, y: 0.25 },
       [0.84, 0.84],
     ],
     [
       "a wide glyph, held to the box",
-      { height: 0.535, solidity: 0.56, width: 0.961, x: 0, y: 0.246 },
+      { light: 1, height: 0.535, solidity: 0.56, width: 0.961, x: 0, y: 0.246 },
       [1, 0.56],
     ],
     [
       "a tall glyph",
-      { height: 1, solidity: 0.72, width: 0.664, x: 0.164, y: 0 },
+      { light: 1, height: 1, solidity: 0.72, width: 0.664, x: 0.164, y: 0 },
       [0.66, 1],
     ],
   ] satisfies [string, IconInk, number[]][])("draws %s", (_, ink, sides) => {
@@ -52,7 +52,14 @@ describe("iconFit", () => {
   });
 
   it("centers ink that sits off the middle of its image", () => {
-    const fit = iconFit({ height: 0.5, solidity: 0.5, width: 0.5, x: 0, y: 0 });
+    const fit = iconFit({
+      light: 1,
+      height: 0.5,
+      solidity: 0.5,
+      width: 0.5,
+      x: 0,
+      y: 0,
+    });
     expect(fit && { x: round(fit.x), y: round(fit.y) }).toEqual({
       x: 0.42,
       y: 0.42,
@@ -61,7 +68,7 @@ describe("iconFit", () => {
 
   it("leaves an image with no ink alone", () => {
     expect(
-      iconFit({ height: 0, solidity: 0, width: 0, x: 0, y: 0 }),
+      iconFit({ light: 1, height: 0, solidity: 0, width: 0, x: 0, y: 0 }),
     ).toBeUndefined();
   });
 });
@@ -70,23 +77,27 @@ describe("iconShapeOf", () => {
   it.each([
     [
       "App Store art",
-      { height: 1, solidity: 1, width: 1, x: 0, y: 0 },
+      { light: 1, height: 1, solidity: 1, width: 1, x: 0, y: 0 },
       "square",
     ],
     [
       "a Mac app's squircle",
-      { height: 0.82, solidity: 0.94, width: 0.82, x: 0.09, y: 0.09 },
+      { light: 1, height: 0.82, solidity: 0.94, width: 0.82, x: 0.09, y: 0.09 },
       "rounded",
     ],
-    ["a circle", { height: 1, solidity: 0.79, width: 1, x: 0, y: 0 }, "round"],
+    [
+      "a circle",
+      { light: 1, height: 1, solidity: 0.79, width: 1, x: 0, y: 0 },
+      "round",
+    ],
     [
       "a wide wordmark",
-      { height: 0.4, solidity: 0.98, width: 1, x: 0, y: 0.3 },
+      { light: 1, height: 0.4, solidity: 0.98, width: 1, x: 0, y: 0.3 },
       "glyph",
     ],
     [
       "a sparse square mark",
-      { height: 0.8, solidity: 0.5, width: 0.8, x: 0.1, y: 0.1 },
+      { light: 1, height: 0.8, solidity: 0.5, width: 0.8, x: 0.1, y: 0.1 },
       "glyph",
     ],
   ] satisfies [string, IconInk, string][])("%s", (_, ink, shape) => {

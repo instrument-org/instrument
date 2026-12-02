@@ -26,7 +26,7 @@ const PROJECTS = [
   project("plans"),
   project("old", { retired: true }),
   // The second id a 2.x build gave Travel's folder, folded into it.
-  project("travel-2", { legacyId: "travel", name: "travel", retired: true }),
+  project("travel-2", { aliasOf: "travel", name: "travel", retired: true }),
 ];
 
 const group = (

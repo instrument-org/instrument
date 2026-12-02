@@ -41,19 +41,19 @@ export const seedProjectWellsAtom = projectWells.seed;
 /**
  * The project a chat or a group filed under `id` is read as: the project a
  * folded-in second id stands for, which `listProjects` lists as a retired
- * copy of it under that id with `legacyId` naming it, else `id` itself.
+ * copy of it under that id with `aliasOf` naming it, else `id` itself.
  */
 export function projectReadAs(
   id: string,
   projects: readonly Project[],
 ): string {
   const listed = projects.find((project) => project.id === id);
-  if (listed?.retired !== true || listed.legacyId === undefined) {
+  if (listed?.retired !== true || listed.aliasOf === undefined) {
     return id;
   }
   const winner = projects.find(
     (project) =>
-      project.id === listed.legacyId &&
+      project.id === listed.aliasOf &&
       project.retired !== true &&
       project.name === listed.name,
   );

@@ -4,11 +4,11 @@ import {
 } from "@instrument-org/workspace/electron";
 
 /**
- * The service the banner over a page offers to connect, when it offers one:
+ * The service the banner over a page offers to add, when it offers one:
  * the directory's service or website whose web app the page is in
  * (`catalogEntryOfferedAt`), while the person has the banner on, on a host
  * it has not shown on before, and for a service the workspace has no app of
- * yet, connected or not, since connecting it again would make a second.
+ * yet, connected or not, since adding it again would make a second.
  */
 export function connectBannerEntry({
   address,

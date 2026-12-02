@@ -53,7 +53,7 @@ export const AGENT_SETTINGS = {
   "suggest-apps": {
     changeable: true,
     detail:
-      "On a site the app directory has an app for, one the user has not connected, a banner at the top of the page offers to connect it, once per site.",
+      "On a site the app directory has an app for, one the user has not added, a banner at the top of the page offers to add it to their apps, once per site.",
     title: "Suggest apps",
   },
   "search-engine": {

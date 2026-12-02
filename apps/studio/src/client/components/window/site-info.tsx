@@ -41,7 +41,7 @@ import { appsOfPage } from "./app-visits";
 import { useAppsBySlug } from "./apps-by-slug";
 import { waitingLine } from "./apps-home";
 import { FIELD_CHIP, FIELD_CHIP_PRESSED, SiteAppChip } from "./app-chip";
-import { useConnectOnSite } from "./connect-banner";
+import { addOfferLine, useAddOnSite } from "./connect-banner";
 import { SiteSettings, usePageCaptures } from "./page-capture-mark";
 import { useSiteSignIn } from "./site-sign-in";
 import { useAppTest } from "./use-app-test";
@@ -115,7 +115,11 @@ export function SiteInfo({
   // Several accounts of one service share its site, and nothing says which
   // the page is signed in to: the chip names the service, usable while any
   // account is, and the card has a box for each.
-  const statuses = apps.map((each) => each.record?.status ?? "connected");
+  const statuses = apps.map((each) =>
+    each.record === undefined || isUncheckedWebApp(each.record)
+      ? "connected"
+      : each.record.status,
+  );
   const status = statuses.includes("connected")
     ? "connected"
     : statuses.every((each) => each === "failed")
@@ -284,6 +288,22 @@ export function SiteInfo({
   );
 }
 
+/**
+ * A web app added and not yet seen signed in or out on this computer: usable
+ * as far as anyone knows, since a chat that uses it looks at its site first
+ * and asks for a sign-in only if it loads signed out. `connectedAt` tells a
+ * sign-in that lapsed from one never made.
+ */
+function isUncheckedWebApp(record: NonNullable<OwnApp["record"]>): boolean {
+  return (
+    record.type === "web" &&
+    (record.status === "untested" ||
+      (record.status === "needs-sign-in" &&
+        record.connection?.connectedAt === undefined &&
+        record.connection?.site === undefined))
+  );
+}
+
 /** One row of the card that opens a page or dialog of its own, with what it would show at its end. */
 function Row({
   Icon,
@@ -351,7 +371,9 @@ function AppBox({
     slug: app.slug,
   });
   const status = record?.status ?? "connected";
-  const needsSignInHere = status === "needs-sign-in" && record?.type === "web";
+  const isUnchecked = record !== undefined && isUncheckedWebApp(record);
+  const needsSignInHere =
+    status === "needs-sign-in" && record?.type === "web" && !isUnchecked;
   return (
     <ServiceBox
       icon={app.icon}
@@ -368,9 +390,11 @@ function AppBox({
         record?.account,
         status === "connected" || record === undefined
           ? "Connected"
-          : needsSignInHere
-            ? "Signed out"
-            : waitingLine(record),
+          : isUnchecked
+            ? "Added"
+            : needsSignInHere
+              ? "Signed out"
+              : waitingLine(record),
       ]
         .filter((part) => part !== undefined)
         .join(" · ")}
@@ -452,7 +476,7 @@ function ManageButton({
 
 /**
  * An AI service's site: its website, connected, waiting on something (which
- * its page sorts out), or Connect; and its plan, with its own sign-in.
+ * its page sorts out), or Add; and its plan, with its own sign-in.
  */
 function WebsiteAndPlanBox({
   apps,
@@ -467,7 +491,7 @@ function WebsiteAndPlanBox({
   provider: PlanProvider;
   service: Service;
 }) {
-  const { busy, connect } = useConnectOnSite(service);
+  const { add, busy } = useAddOnSite(service);
   // A plan alone has no record; of several accounts, one connected speaks
   // for the website.
   const records = apps.flatMap((each) =>
@@ -487,11 +511,11 @@ function WebsiteAndPlanBox({
             <Button
               className="min-w-16"
               disabled={busy}
-              onClick={connect}
+              onClick={add}
               size="xs"
               variant="brand"
             >
-              Connect
+              Add
             </Button>
           ) : record.status === "connected" ? (
             <Connected />
@@ -511,21 +535,17 @@ function WebsiteAndPlanBox({
 
 /** A service the directory works on this site that the person hasn't added: the banner's offer, with no Not now. */
 function OfferBox({ offer }: { offer: Service }) {
-  const { busy, connect } = useConnectOnSite(offer);
+  const { add, busy } = useAddOnSite(offer);
   return (
     <ServiceBox
       icon={offer.icon}
-      line={
-        offer.benefit === undefined
-          ? `Connect ${offer.name} to use it in your chats.`
-          : `Connect ${offer.name} to ${offer.benefit}.`
-      }
+      line={`${addOfferLine(offer.name)}.`}
       name={offer.name}
       site={offer.site}
       status="Not added"
     >
-      <Button disabled={busy} onClick={connect} size="sm" variant="brand">
-        Connect
+      <Button disabled={busy} onClick={add} size="sm" variant="brand">
+        Add
       </Button>
     </ServiceBox>
   );

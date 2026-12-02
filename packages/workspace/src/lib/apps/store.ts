@@ -63,8 +63,9 @@ const SIGN_IN_PREFIX = "sign-in/";
 const TO_SET_UP_PREFIX = "to-set-up/";
 /**
  * `connected/<slug>`: the app has connected on some computer since it was
- * set up, written once, the first time. A key of its own, so a build that
- * rewrites the app's own key never drops it.
+ * set up, or the person added it to the workspace's apps from its site
+ * (`addAppToWorkspace`), written once, the first time. A key of its own, so
+ * a build that rewrites the app's own key never drops it.
  */
 const CONNECTED_PREFIX = "connected/";
 
@@ -93,8 +94,9 @@ export interface AppInfo {
   /** Kept on this computer alone: set up here and not connected yet. */
   local?: true;
   /**
-   * Not connected on any computer since it was set up: one kept here alone,
-   * or one a build before this one shared before it connected.
+   * Neither connected on any computer nor added by the person since it was
+   * set up: one kept here alone, or one a build before this one shared
+   * before it connected.
    */
   neverConnected?: true;
   manifest: AppManifest;
@@ -301,7 +303,7 @@ function hasConnected(workspace: SyncedStore, slug: string): boolean {
   return false;
 }
 
-/** Records that the app has connected, once: what keeps it listed should its sign-in lapse everywhere later. */
+/** Records that the app has connected or was added, once: what keeps it listed should its sign-in lapse everywhere later. */
 export async function markConnected(slug: AppSlug): Promise<void> {
   const key = `${CONNECTED_PREFIX}${slug}`;
   await writeApps((store) => ({
@@ -698,6 +700,17 @@ export async function shareConnectedApp(slug: AppSlug): Promise<void> {
     }),
     local,
   );
+}
+
+/**
+ * Puts an app set up on this computer in the workspace's apps before it
+ * connects, for Add on its site: shared to every computer and kept listed
+ * as a connection would make it, with its connection left as it is, so
+ * nothing records a sign-in.
+ */
+export async function addAppToWorkspace(slug: AppSlug): Promise<void> {
+  await shareConnectedApp(slug);
+  await markConnected(slug);
 }
 
 /**

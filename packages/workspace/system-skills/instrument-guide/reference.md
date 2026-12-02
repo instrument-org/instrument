@@ -49,7 +49,7 @@ The AI models Instrument can use: your ChatGPT, Claude or Grok plan, or a provid
 
 The services Instrument works in for you, and connecting another.
 
-- **Suggest apps** (`suggest-apps`): Offer to connect an app when you visit its site. You can change it.
+- **Suggest apps** (`suggest-apps`): Offer to add an app when you visit its site. You can change it.
 
 ### Memory (`memory`)
 

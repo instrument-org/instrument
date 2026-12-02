@@ -83,7 +83,7 @@ export function AppsSection() {
   );
 }
 
-/** Whether a banner over a service's web app offers to connect it. */
+/** Whether a banner over a service's web app offers to add it. */
 function SuggestApps() {
   const { data: preferences } = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
@@ -104,7 +104,7 @@ function SuggestApps() {
         <span className="space-y-1">
           <span className="block text-sm font-medium">Suggest apps</span>
           <span className="block text-xs text-muted-foreground">
-            {APP_NAME} can offer to connect an app when you visit its site.
+            {APP_NAME} can offer to add an app when you visit its site.
           </span>
         </span>
         <Switch

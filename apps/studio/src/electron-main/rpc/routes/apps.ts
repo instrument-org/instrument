@@ -57,6 +57,7 @@ import {
   catalogKeyHelp,
   getAppCatalog,
   isMcpManifest,
+  addAppToWorkspace,
   addServicesToSetUp,
   dropServiceToSetUp,
   listApps,
@@ -540,10 +541,10 @@ const onThisMac = base
   });
 
 /**
- * What the banner over a page offers to connect, when it offers anything
+ * What the banner over a page offers to add, when it offers anything
  * (`connectBannerEntry`): the directory's service, by its slug, as it is
- * drawn, what connecting it gets the person, how it signs in, and the host
- * it is offered on.
+ * drawn, what connecting it gets the person (for an AI service's card),
+ * how it signs in, and the host it is offered on.
  */
 const connectBannerAt = base
   .input(z.object({ url: z.string() }))
@@ -624,14 +625,14 @@ const serviceAt = base
     };
   });
 
-/** The banner offering to connect an app showed on a host, so it doesn't show there again unless the host is forgotten. */
+/** The banner offering to add an app showed on a host, so it doesn't show there again unless the host is forgotten. */
 const connectBannerShown = base
   .input(z.object({ host: z.string().min(1) }))
   .handler(({ input }) => {
     noteConnectBannerHost(input.host);
   });
 
-/** The banner's Connect didn't connect its service, so the banner can show on the host again. */
+/** The banner's Add didn't add its service, so the banner can show on the host again. */
 const connectBannerFailed = base
   .input(z.object({ host: z.string().min(1) }))
   .handler(({ input }) => {
@@ -1353,10 +1354,19 @@ const markWebSignedIn = base
  * `signsIn` when it waits on a sign-in, which the press that set it up
  * starts. Answers `agent` when the directory cannot finish it alone, for the
  * caller to ask the agent instead. `onSite`, from a press on the service's
- * own page, sets a service that signs in directly up on its site.
+ * own page, sets a service that signs in directly up on its site. `add`,
+ * from Add on that page, puts the app in the workspace's apps at once,
+ * waiting on nothing: a chat that uses it looks at the site and asks for a
+ * sign-in only if it loads signed out.
  */
 const setUp = base
-  .input(z.object({ onSite: z.boolean().optional(), slug: z.string() }))
+  .input(
+    z.object({
+      add: z.boolean().optional(),
+      onSite: z.boolean().optional(),
+      slug: z.string(),
+    }),
+  )
   .output(
     z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("agent") }),
@@ -1375,6 +1385,11 @@ const setUp = base
     });
     if (result.kind === "agent") {
       return result;
+    }
+    if (input.add === true) {
+      await addAppToWorkspace(result.slug);
+      await dropServiceToSetUp(input.slug);
+      await appChanged(result.slug);
     }
     // One of the Mac's own apps has nothing to give but the go-ahead, and
     // pressing Connect is that: macOS is asked and the app connected now.

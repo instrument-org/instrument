@@ -11,6 +11,7 @@ import { recordConnection } from "./connection";
 import { findAppIcon, setAppIcon } from "./icon";
 import { AppManifestSchema, AppSlugSchema } from "./manifest";
 import {
+  addAppToWorkspace,
   addServicesToSetUp,
   appFingerprint,
   appKey,
@@ -156,6 +157,29 @@ describe("writing an app", () => {
       t: "del",
     });
     expect((await loadApp(slug))._unsafeUnwrap().local).toBeUndefined();
+  });
+
+  it("lists an app the person added from its site, with no connection recorded", async () => {
+    const web = AppSlugSchema.parse("costco");
+    await writeApp({
+      guide: "Orders.",
+      manifest: AppManifestSchema.parse({
+        type: "web",
+        url: "https://www.costco.com",
+      }),
+      name: "Costco",
+      slug: web,
+    });
+    expect((await loadApp(web))._unsafeUnwrap().neverConnected).toBe(true);
+
+    await addAppToWorkspace(web);
+
+    const added = (await loadApp(web))._unsafeUnwrap();
+    expect(added.local).toBeUndefined();
+    expect(added.neverConnected).toBeUndefined();
+    expect(await getWorkspaceConfig().apps.connections.get(web)).toBe(
+      undefined,
+    );
   });
 
   it("tells an app shared before it ever connected from one whose sign-in lapsed", async () => {

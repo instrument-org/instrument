@@ -6,6 +6,7 @@ import { SiteInfo } from "./site-info";
 
 const { mocks } = vi.hoisted(() => ({
   mocks: {
+    markWebSignedIn: vi.fn<(input: object) => Promise<unknown>>(),
     ownApps: vi.fn<() => unknown[]>(),
     service: vi.fn<() => Promise<unknown>>(),
     setUp: vi.fn<(input: object) => Promise<unknown>>(),
@@ -29,8 +30,9 @@ vi.mock("@/client/rpc/client", () => {
           list: { experimental_liveOptions: () => query("apps", { apps: [] }) },
         },
         markWebSignedIn: {
-          mutationOptions: mutation(() => Promise.resolve()),
+          mutationOptions: mutation(mocks.markWebSignedIn),
         },
+        remove: { mutationOptions: mutation(() => Promise.resolve()) },
         serviceAt: {
           queryOptions: () => ({
             queryFn: mocks.service,
@@ -64,6 +66,13 @@ vi.mock("./use-plan-connect", () => ({
 }));
 vi.mock("./use-own-apps", () => ({ useOwnApps: mocks.ownApps }));
 vi.mock("./apps-by-slug", () => ({ useAppsBySlug: () => new Map() }));
+vi.mock("./use-app-test", () => ({
+  useAppTest: () => ({ isPending: false, mutate: vi.fn() }),
+}));
+vi.mock("./site-sign-in", () => ({
+  useSiteSignIn: () => ({ canOpen: true, isWaiting: false, open: vi.fn() }),
+}));
+vi.mock("./use-show-app-page", () => ({ useShowAppPage: () => vi.fn() }));
 vi.mock("./page-capture-mark", () => ({
   SiteSettings: () => null,
   usePageCaptures: () => [],
@@ -113,14 +122,14 @@ describe("an AI service's site card", () => {
       plan: ["Use your Plus or Pro plan for chats in Instrument.", "Sign in"],
       standing: "neither",
       state: "neither connected",
-      website: "Connect",
+      website: "Add",
     },
     {
       own: [ownChatGPT()],
       plan: ["Chats in Instrument can use your plan.", "Connected"],
       standing: "connected",
       state: "the plan connected",
-      website: "Connect",
+      website: "Add",
     },
     {
       own: [ownChatGPT({ status: "connected" })],
@@ -165,15 +174,15 @@ describe("an AI service's site card", () => {
     },
   );
 
-  it("connects the website on its site from the card", async () => {
+  it("adds the website on its site from the card", async () => {
     mocks.ownApps.mockReturnValue([ownChatGPT()]);
     mocks.standing.mockReturnValue("connected");
     mocks.setUp.mockReturnValue(new Promise(() => undefined));
     const card = await openCard("https://chatgpt.com/", "ChatGPT");
-    fireEvent.click(within(card).getByRole("button", { name: "Connect" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.setUp).toHaveBeenCalledWith(
-        { onSite: true, slug: "chatgpt" },
+        { add: true, onSite: true, slug: "chatgpt" },
         expect.anything(),
       );
     });
@@ -216,5 +225,91 @@ describe("an AI service's site card", () => {
     ).toBeTruthy();
     expect(within(card).getByText("Search your past chats.")).toBeTruthy();
     expect(within(card).queryByRole("button", { name: "Sign in" })).toBeNull();
+  });
+});
+
+describe("a website's site card", () => {
+  const COSTCO = {
+    benefit: "check your orders and find receipts",
+    name: "Costco",
+    signInKind: "web",
+    site: "https://costco.com",
+    slug: "costco",
+  };
+
+  /** Costco as the person's own web app, with its connection on this computer. */
+  function ownCostco(record: { connection?: object; status: string }) {
+    return {
+      name: "Costco",
+      record: {
+        name: "Costco",
+        service: "costco",
+        slug: "costco",
+        type: "web",
+        ...record,
+      },
+      site: "https://costco.com",
+      sites: ["https://costco.com"],
+      slug: "costco",
+    };
+  }
+
+  beforeEach(() => {
+    for (const mock of Object.values(mocks)) {
+      mock.mockReset();
+    }
+    mocks.service.mockResolvedValue(COSTCO);
+    mocks.standing.mockReturnValue(undefined);
+  });
+
+  it("offers to add it with the strip's line, and records no sign-in", async () => {
+    mocks.ownApps.mockReturnValue([]);
+    mocks.setUp.mockReturnValue(new Promise(() => undefined));
+    const card = await openCard("https://www.costco.com/", "Costco");
+    expect(
+      within(card).getByText(
+        "Add Costco to your Instrument apps to use it in your chats.",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: "Add" }));
+    await waitFor(() => {
+      expect(mocks.setUp).toHaveBeenCalledWith(
+        { add: true, onSite: true, slug: "costco" },
+        expect.anything(),
+      );
+    });
+    expect(mocks.markWebSignedIn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      line: "Added",
+      lit: true,
+      record: { status: "needs-sign-in" },
+      state: "added and not checked yet",
+    },
+    {
+      line: "Signed out",
+      lit: false,
+      record: {
+        connection: { site: { at: 1, by: "chat", state: "signed-out" } },
+        status: "needs-sign-in",
+      },
+      state: "seen signed out",
+    },
+    {
+      line: "Connected",
+      lit: true,
+      record: { status: "connected" },
+      state: "connected",
+    },
+  ])("lights its chip when $state: $lit", async ({ line, lit, record }) => {
+    mocks.ownApps.mockReturnValue([ownCostco(record)]);
+    renderWithProviders(<SiteInfo url="https://www.costco.com/" />);
+    const chip = await screen.findByRole("button", { name: /Costco$/ });
+    expect(chip.querySelector(".grayscale") === null).toBe(lit);
+    fireEvent.click(chip);
+    const card = await screen.findByRole("dialog");
+    expect(within(card).getByText(line)).toBeTruthy();
   });
 });

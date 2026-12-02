@@ -12,7 +12,7 @@ const { mocks } = vi.hoisted(() => ({
     connectBannerShown: vi.fn<(input: object) => Promise<unknown>>(),
     markWebSignedIn: vi.fn<(input: object) => Promise<unknown>>(),
     plans: vi.fn<() => Record<string, boolean> | undefined>(),
-    setSuggestApps: vi.fn<(input: object) => Promise<unknown>>(),
+    remove: vi.fn<(input: object) => Promise<unknown>>(),
     setUp: vi.fn<(input: object) => Promise<unknown>>(),
     startOAuth: vi.fn<(input: object) => Promise<unknown>>(),
     startPlan: vi.fn(),
@@ -48,6 +48,7 @@ vi.mock("@/client/rpc/client", () => {
           },
         },
         markWebSignedIn: { mutationOptions: mutation(mocks.markWebSignedIn) },
+        remove: { mutationOptions: mutation(mocks.remove) },
         setUp: { mutationOptions: mutation(mocks.setUp) },
         startOAuth: { mutationOptions: mutation(mocks.startOAuth) },
       },
@@ -60,7 +61,6 @@ vi.mock("@/client/rpc/client", () => {
             }),
           },
         },
-        setSuggestApps: { mutationOptions: mutation(mocks.setSuggestApps) },
       },
     },
   };
@@ -106,19 +106,19 @@ describe("ConnectBanner", () => {
     mocks.connectBannerFailed.mockResolvedValue(undefined);
     mocks.connectBannerShown.mockResolvedValue(undefined);
     mocks.markWebSignedIn.mockResolvedValue(undefined);
-    mocks.setSuggestApps.mockResolvedValue(undefined);
+    mocks.remove.mockResolvedValue(undefined);
     mocks.plans.mockReturnValue({ chatgpt: false, claude: false, grok: false });
   });
 
-  it("asks on an AI service's site whether to connect the website or the plan", async () => {
+  it("asks on an AI service's site whether to add the website or connect the plan", async () => {
     mocks.connectBannerAt.mockResolvedValue(CHATGPT);
     banner("https://chatgpt.com/");
     expect(
       await screen.findByText(
-        "Connect ChatGPT to search your past chats and saved memories",
+        "Add ChatGPT to your Instrument apps to use it in your chats",
       ),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
     const card = await screen.findByRole("dialog");
     expect(within(card).getByText("ChatGPT website")).toBeTruthy();
     expect(
@@ -133,16 +133,16 @@ describe("ConnectBanner", () => {
     expect(mocks.setUp).not.toHaveBeenCalled();
   });
 
-  it("connects an AI service's website from its card", async () => {
+  it("adds an AI service's website from its card", async () => {
     mocks.connectBannerAt.mockResolvedValue(CHATGPT);
     mocks.setUp.mockReturnValue(new Promise(() => undefined));
     banner("https://chatgpt.com/");
-    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
     const card = await screen.findByRole("dialog");
-    fireEvent.click(within(card).getByRole("button", { name: "Connect" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.setUp).toHaveBeenCalledWith(
-        { onSite: true, slug: "chatgpt" },
+        { add: true, onSite: true, slug: "chatgpt" },
         expect.anything(),
       );
     });
@@ -153,17 +153,17 @@ describe("ConnectBanner", () => {
     mocks.connectBannerAt.mockResolvedValue(CHATGPT);
     mocks.setUp.mockReturnValue(new Promise(() => undefined));
     banner("https://chatgpt.com/");
-    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.setUp).toHaveBeenCalledWith(
-        { onSite: true, slug: "chatgpt" },
+        { add: true, onSite: true, slug: "chatgpt" },
         expect.anything(),
       );
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("offers nothing once an AI service's website is connected", async () => {
+  it("offers nothing once an AI service's website is added", async () => {
     mocks.connectBannerAt.mockResolvedValue(CHATGPT);
     mocks.apps.mockResolvedValue({
       apps: [
@@ -181,92 +181,61 @@ describe("ConnectBanner", () => {
       expect(mocks.connectBannerShown).toHaveBeenCalled();
     });
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
     });
-    expect(screen.queryByText(/Connect ChatGPT/)).toBeNull();
+    expect(screen.queryByText(/Add ChatGPT/)).toBeNull();
   });
 
   it("closes on Not now's own press, with no menu", async () => {
     mocks.connectBannerAt.mockResolvedValue(COSTCO);
     banner("https://www.costco.com/");
     fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
-    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("keeps Don’t Suggest Apps in its ⋯ menu", async () => {
-    mocks.connectBannerAt.mockResolvedValue(COSTCO);
-    banner("https://www.costco.com/");
-    const more = await screen.findByRole("button", { name: "More" });
-    fireEvent.pointerDown(more, { button: 0, ctrlKey: false });
-    fireEvent.click(
-      await screen.findByRole("menuitem", { name: "Don’t Suggest Apps" }),
-    );
-    await waitFor(() => {
-      expect(mocks.setSuggestApps).toHaveBeenCalledWith(
-        { enabled: false },
-        expect.anything(),
-      );
-    });
-  });
-
-  it("says what connecting the service lets the app do", async () => {
+  it("says the same line for every service, with no ⋯ menu", async () => {
     mocks.connectBannerAt.mockResolvedValue(COSTCO);
     banner("https://www.costco.com/");
     expect(
       await screen.findByText(
-        "Connect Costco to check your orders and find receipts",
+        "Add Costco to your Instrument apps to use it in your chats",
       ),
     ).toBeTruthy();
+    expect(screen.queryByText(/check your orders/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
   });
 
-  it("falls back to the plain line for a service with none of its own", async () => {
-    mocks.connectBannerAt.mockResolvedValue({
-      host: "app.intercom.com",
-      name: "Intercom",
-      signInKind: "sign-in",
-      site: "https://intercom.com",
-      slug: "intercom",
-    });
-    banner("https://app.intercom.com/a/inbox");
-    expect(
-      await screen.findByText("Connect Intercom to use it in your chats"),
-    ).toBeTruthy();
-  });
-
-  it("connects a website on the press and leaves the page where it is", async () => {
+  it("adds a website on the press, records no sign-in, and offers Undo", async () => {
     mocks.connectBannerAt.mockResolvedValue(COSTCO);
     mocks.setUp.mockResolvedValue({
       kind: "set-up",
       signsIn: true,
       slug: "costco",
     });
-    // The app shows as waiting on a sign-in between the two calls.
-    mocks.apps.mockResolvedValue({
-      apps: [
-        {
-          name: "Costco",
-          service: "costco",
-          slug: "costco",
-          status: "needs-sign-in",
-          type: "web",
-        },
-      ],
-    });
     banner("https://www.costco.com/");
-    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+    expect(await screen.findByText("Costco added to your apps")).toBeTruthy();
+    expect(mocks.setUp).toHaveBeenCalledWith(
+      { add: true, onSite: true, slug: "costco" },
+      expect.anything(),
+    );
+    expect(mocks.markWebSignedIn).not.toHaveBeenCalled();
+    expect(mocks.startOAuth).not.toHaveBeenCalled();
+    expect(mocks.connectBannerFailed).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => {
-      expect(mocks.markWebSignedIn).toHaveBeenCalledWith(
+      expect(mocks.remove).toHaveBeenCalledWith(
         { slug: "costco" },
         expect.anything(),
       );
     });
-    expect(mocks.setUp).toHaveBeenCalledWith(
-      { onSite: true, slug: "costco" },
-      expect.anything(),
-    );
-    expect(mocks.startOAuth).not.toHaveBeenCalled();
-    expect(mocks.connectBannerFailed).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText(
+        "Add Costco to your Instrument apps to use it in your chats",
+      ),
+    ).toBeTruthy();
   });
 
   it.each([
@@ -282,22 +251,11 @@ describe("ConnectBanner", () => {
         mocks.setUp.mockResolvedValue({ kind: "agent" });
       },
     ],
-    [
-      "connecting it fails",
-      () => {
-        mocks.setUp.mockResolvedValue({
-          kind: "set-up",
-          signsIn: true,
-          slug: "costco",
-        });
-        mocks.markWebSignedIn.mockRejectedValue(new Error("offline"));
-      },
-    ],
   ])("lets the banner show on the host again when %s", async (_, arrange) => {
     mocks.connectBannerAt.mockResolvedValue(COSTCO);
     arrange();
     banner("https://www.costco.com/");
-    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.connectBannerFailed).toHaveBeenCalledWith(
         { host: "www.costco.com" },
@@ -306,7 +264,7 @@ describe("ConnectBanner", () => {
     });
   });
 
-  it("connects a service with its own sign-in on its site too", async () => {
+  it("adds a service with its own sign-in on its site too", async () => {
     mocks.connectBannerAt.mockResolvedValue({
       host: "app.intercom.com",
       name: "Intercom",
@@ -320,17 +278,13 @@ describe("ConnectBanner", () => {
       slug: "intercom",
     });
     banner("https://app.intercom.com/a/inbox");
-    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
-    await waitFor(() => {
-      expect(mocks.markWebSignedIn).toHaveBeenCalledWith(
-        { slug: "intercom" },
-        expect.anything(),
-      );
-    });
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+    expect(await screen.findByText("Intercom added to your apps")).toBeTruthy();
     expect(mocks.setUp).toHaveBeenCalledWith(
-      { onSite: true, slug: "intercom" },
+      { add: true, onSite: true, slug: "intercom" },
       expect.anything(),
     );
+    expect(mocks.markWebSignedIn).not.toHaveBeenCalled();
     expect(mocks.startOAuth).not.toHaveBeenCalled();
   });
 
@@ -347,10 +301,10 @@ describe("ConnectBanner", () => {
       slug: "weather",
     });
     banner("https://www.weather.example/");
-    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.setUp).toHaveBeenCalledWith(
-        { onSite: false, slug: "weather" },
+        { add: true, onSite: false, slug: "weather" },
         expect.anything(),
       );
     });

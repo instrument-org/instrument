@@ -1,11 +1,5 @@
 import { Button } from "@/client/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/client/components/ui/dropdown-menu";
-import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -14,7 +8,7 @@ import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
 import { planOfApp } from "@/client/lib/ai-apps";
 import { toast } from "@/client/lib/toast";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
+import { APP_NAME } from "@instrument-org/shared";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { atom, useAtom } from "jotai";
 import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
@@ -46,12 +40,13 @@ function webHostOf(url: string | undefined): string | undefined {
 /**
  * The banner over a page in the web app of a service the directory connects
  * by a sign-in or works on its own site, while the workspace has no app of
- * it: Connect sets it up on its site and connects it by the press, with no
- * chat, the page left where it is, and the line says what connecting it gets
- * the person. The banner
- * shows on a host once, and again there only after a Connect that connected
- * nothing or once the app is removed, and goes as soon as the app connects,
- * as Not now hides it and Don't Suggest Apps turns it off everywhere.
+ * it: Add puts it in the person's apps by the press, with no chat, the page
+ * left where it is, and the strip then says so with an Undo. Adding records
+ * no sign-in: a chat that uses the app looks at its site first. The banner
+ * shows on a host once, and again there only after an Add that added
+ * nothing or once the app is removed, and goes once the service has an app
+ * added some other way, as Not now hides it. The Suggest apps setting turns
+ * it off everywhere.
  */
 export function ConnectBanner({
   tabId,
@@ -116,79 +111,72 @@ export function ConnectBanner({
   return <Banner hide={hide} offer={offer} />;
 }
 
+/** What the banner and the site card offer for a service on its own site. */
+export function addOfferLine(name: string): string {
+  return `Add ${name} to your ${APP_NAME} apps to use it in your chats`;
+}
+
 /**
- * Connect for a service the directory works on the page the person is on:
- * sets it up there and connects it by the press, with no chat, the page left
- * where it is. For the banner over the page and the page's site card.
- * `onFailed` runs when the press connects nothing.
+ * Add for a service the directory works on the page the person is on: sets
+ * it up there and puts it in the person's apps by the press, with no chat,
+ * the page left where it is, and records no sign-in. For the banner over the
+ * page and the page's site card. `added` is the app this press added, until
+ * Undo removes it; `onFailed` runs when the press adds nothing.
  */
-export function useConnectOnSite(
-  offer: Pick<Offer, "icon" | "name" | "signInKind" | "site" | "slug">,
+export function useAddOnSite(
+  offer: Pick<Offer, "name" | "signInKind" | "slug">,
   { onFailed }: { onFailed?: () => void } = {},
 ) {
   const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
-  // The app Connect set up, once it is there.
-  const [slug, setSlug] = useState<string>();
-  const isConnected = apps.data?.apps.some(
+  const [added, setAdded] = useState<string>();
+  const isAdded = apps.data?.apps.some(
     (candidate) =>
-      candidate.service === offer.slug && candidate.status === "connected",
+      candidate.service === offer.slug && candidate.neverConnected !== true,
   );
-  // The person is on the service's site, so Connect sets it up there, a
-  // service with a direct sign-in included, which its page then offers as
-  // an update. The site has no sign-in the app can see end, so the press is
-  // the person's word for it, as Done is on its sign-in bar. A server open
-  // to all has nothing to sign in to and connects as it is set up.
+  // The person is on the service's site, so Add sets it up there, a service
+  // with a direct sign-in included, which its page then offers as an
+  // update. A server open to all has nothing to sign in to and connects as
+  // it is set up.
   const onSite = offer.signInKind !== undefined;
-  const markSignedIn = useMutation(
-    rpcClient.apps.markWebSignedIn.mutationOptions({
-      onError: (error) => {
-        // The app set up is taken up again by the next press.
-        setSlug(undefined);
-        onFailed?.();
-        toast.error(`Couldn’t connect ${offer.name}`, { cause: error });
-      },
-      onSuccess: () => {
-        toast.success(`Connected ${offer.name}`, {
-          description: "Instrument can use it in your chats now.",
-          icon: (
-            <AppIcon
-              icon={offer.icon}
-              name={offer.name}
-              site={offer.site}
-              size="sm"
-            />
-          ),
-        });
-      },
-    }),
-  );
   const setUp = useMutation(
     rpcClient.apps.setUp.mutationOptions({
       onError: (error) => {
         onFailed?.();
-        toast.error(`Couldn’t set up ${offer.name}`, { cause: error });
+        toast.error(`Couldn’t add ${offer.name}`, { cause: error });
       },
       onSuccess: (result) => {
         if (result.kind === "set-up") {
-          setSlug(result.slug);
-          if (onSite) {
-            markSignedIn.mutate({ slug: result.slug });
-          }
+          setAdded(result.slug);
         } else {
           onFailed?.();
-          toast.error(`Couldn’t set up ${offer.name}`);
+          toast.error(`Couldn’t add ${offer.name}`);
         }
       },
     }),
   );
+  const remove = useMutation(
+    rpcClient.apps.remove.mutationOptions({
+      onError: (error) => {
+        toast.error(`Couldn’t remove ${offer.name}`, { cause: error });
+      },
+      onSuccess: () => {
+        setAdded(undefined);
+      },
+    }),
+  );
 
-  const busy = setUp.isPending || markSignedIn.isPending || slug !== undefined;
   return {
-    busy,
-    connect: () => {
-      setUp.mutate({ onSite, slug: offer.slug });
+    add: () => {
+      setUp.mutate({ add: true, onSite, slug: offer.slug });
     },
-    isConnected: isConnected === true,
+    added,
+    busy: setUp.isPending || remove.isPending,
+    isAdded: isAdded === true,
+    undo: () => {
+      if (added !== undefined) {
+        remove.mutate({ slug: added });
+      }
+    },
   };
 }
 
@@ -196,65 +184,48 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
   const { mutate: noteFailed } = useMutation(
     rpcClient.apps.connectBannerFailed.mutationOptions(),
   );
-  const { busy, connect, isConnected } = useConnectOnSite(offer, {
+  const { add, added, busy, isAdded, undo } = useAddOnSite(offer, {
     onFailed: () => {
       noteFailed({ host: offer.host });
     },
   });
-  const turnOff = useMutation(
-    rpcClient.preferences.setSuggestApps.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t change that setting", { cause: error });
-      },
-    }),
-  );
-  // On an AI service's site Connect could also mean its plan, so while the
-  // plan isn't connected Connect opens a card with the website and the plan.
+  // On an AI service's site Add could also mean its plan, so while the
+  // plan isn't connected Add opens a card with the website and the plan.
   const plan = planOfApp(offer);
   const plans = useConnectedPlans();
   const [isAsking, setAsking] = useState(false);
 
-  if (isConnected) {
+  if (added === undefined && isAdded) {
     return null;
+  }
+  const icon = (
+    <AppIcon
+      className="size-4.5 rounded-[4px] p-0"
+      icon={offer.icon}
+      name={offer.name}
+      site={offer.site}
+    />
+  );
+  if (added !== undefined) {
+    return (
+      <div className={PAGE_STRIP}>
+        {icon}
+        <span className="min-w-0 flex-1 truncate">
+          {`${offer.name} added to your apps`}
+        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button disabled={busy} onClick={undo} size="xs" variant="outline">
+            Undo
+          </Button>
+        </div>
+      </div>
+    );
   }
   return (
     <div className={PAGE_STRIP}>
-      <AppIcon
-        className="size-4.5 rounded-[4px] p-0"
-        icon={offer.icon}
-        name={offer.name}
-        site={offer.site}
-      />
-      <OfferLine
-        name={offer.name}
-        sentence={
-          offer.benefit === undefined
-            ? `Connect ${offer.name} to use it in your chats`
-            : `Connect ${offer.name} to ${offer.benefit}`
-        }
-      />
+      {icon}
+      <OfferLine name={offer.name} sentence={addOfferLine(offer.name)} />
       <div className="flex shrink-0 items-center gap-1.5">
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              aria-label="More"
-              className="size-6 px-0 text-muted-foreground"
-              size="xs"
-              variant="ghost"
-            >
-              <DotsThreeIcon className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" side="bottom">
-            <DropdownMenuItem
-              onSelect={() => {
-                turnOff.mutate({ enabled: false });
-              }}
-            >
-              Don’t Suggest Apps
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
         <Button
           className="text-muted-foreground"
           onClick={hide}
@@ -267,7 +238,7 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
           <Popover onOpenChange={setAsking} open={isAsking}>
             <PopoverTrigger asChild>
               <Button className="min-w-16" size="xs" variant="brand">
-                Connect
+                Add
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-90 p-0">
@@ -284,12 +255,12 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
                     disabled={busy}
                     onClick={() => {
                       setAsking(false);
-                      connect();
+                      add();
                     }}
                     size="xs"
                     variant="brand"
                   >
-                    Connect
+                    Add
                   </Button>
                 }
               />
@@ -299,11 +270,11 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
           <Button
             className="min-w-16"
             disabled={busy}
-            onClick={connect}
+            onClick={add}
             size="xs"
             variant="brand"
           >
-            Connect
+            Add
           </Button>
         )}
       </div>
@@ -313,7 +284,8 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
 
 /**
  * The strip's words, always on one line: the whole sentence where it fits,
- * and only "Connect <name>" where it doesn't, so no sentence is cut short.
+ * and only "Add <name> to your apps" where it doesn't, so no sentence is
+ * cut short.
  * The sentence stays laid out, unseen, while the short line shows, so the
  * strip knows when it fits again.
  */
@@ -349,7 +321,7 @@ function OfferLine({ name, sentence }: { name: string; sentence: string }) {
       >
         {sentence}
       </span>
-      {fits ? null : <span>{`Connect ${name}`}</span>}
+      {fits ? null : <span>{`Add ${name} to your apps`}</span>}
     </span>
   );
 }

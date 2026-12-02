@@ -138,7 +138,7 @@ export const SETTINGS_INDEX = [
     title: "Suggest a next message",
   },
   {
-    detail: "Offer to connect an app when you visit its site.",
+    detail: "Offer to add an app when you visit its site.",
     id: "suggest-apps",
     tab: "Apps",
     title: "Suggest apps",

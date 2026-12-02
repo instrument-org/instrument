@@ -4,7 +4,7 @@ import { page } from "vitest/browser";
 
 import { ConnectBanner } from "./connect-banner";
 
-const SENTENCE = "Connect Substack to find your subscriptions and saved posts";
+const SENTENCE = "Add Substack to your Instrument apps to use it in your chats";
 
 vi.mock("@/client/hooks/use-connected-plans", () => ({
   useConnectedPlans: () => undefined,
@@ -46,7 +46,7 @@ vi.mock("@/client/rpc/client", () => {
             }),
           },
         },
-        markWebSignedIn: { mutationOptions: mutation() },
+        remove: { mutationOptions: mutation() },
         setUp: { mutationOptions: mutation() },
       },
       preferences: {
@@ -58,16 +58,15 @@ vi.mock("@/client/rpc/client", () => {
             }),
           },
         },
-        setSuggestApps: { mutationOptions: mutation() },
       },
     },
   };
 });
 
-describe("the connect strip's line", () => {
+describe("the add strip's line", () => {
   it.each([
     [1200, SENTENCE],
-    [440, "Connect Substack"],
+    [440, "Add Substack to your apps"],
   ])("at %ipx wide reads %s on one line", async (width, line) => {
     await renderInBrowser(
       <div style={{ width }}>
@@ -75,10 +74,10 @@ describe("the connect strip's line", () => {
       </div>,
     );
     await expect
-      .element(page.getByRole("button", { name: "Connect" }))
+      .element(page.getByRole("button", { name: "Add" }))
       .toBeVisible();
     await expect.element(page.getByText(line, { exact: true })).toBeVisible();
-    const strip = page.getByRole("button", { name: "Connect" }).element()
+    const strip = page.getByRole("button", { name: "Add" }).element()
       .parentElement?.parentElement;
     expect(strip?.getBoundingClientRect().height).toBe(40);
   });

@@ -125,6 +125,7 @@ export { catalogSignInKind, catalogWayIn } from "./lib/apps/way-in";
 export { askMacosForBundledApp, bundledMacApp } from "./lib/apps/mac-app";
 export {
   AccountNameRefused,
+  addAppToWorkspace,
   addServicesToSetUp,
   dropServiceToSetUp,
   listApps,

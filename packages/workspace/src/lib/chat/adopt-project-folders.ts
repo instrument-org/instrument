@@ -48,8 +48,8 @@ export interface ProjectFoldersAdopted {
  * (`projectAliases`), and its granted folders go to the winner.
  *
  * Marked done in `project-folders.json` last, so a launch that fails
- * partway tries again; a marker that cannot be deleted is said in `left`
- * and stays.
+ * partway tries again. A marker whose project has no record, or that cannot
+ * be deleted, is said in `left` and stays, so its id is never lost.
  */
 export async function adoptProjectFolders({
   machineDir,
@@ -143,6 +143,7 @@ export async function adoptProjectFolders({
     return lists;
   });
 
+  const recorded = new Set([...listed.keys(), ...[...listed.values()].flat()]);
   for (const project of projects) {
     const marker = path.join(
       rootDir,
@@ -150,6 +151,10 @@ export async function adoptProjectFolders({
       project.name,
       PROJECT_ID_FILE_NAME,
     );
+    if (!recorded.has(project.id)) {
+      adopted.left.push({ reason: "it has no record to adopt", where: marker });
+      continue;
+    }
     try {
       await fs.rm(marker, { force: true });
     } catch (error) {

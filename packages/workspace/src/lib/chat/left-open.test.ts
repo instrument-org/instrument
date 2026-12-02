@@ -196,6 +196,18 @@ describe("leftOpenOf", () => {
     ]);
   });
 
+  it("names the chat's own tab in the last layout", async () => {
+    const chatId = await chatWithLayouts([
+      layoutOf({
+        address: "https://example.com/a",
+        id: "tab_a",
+        kind: "website",
+        title: "A",
+      }),
+    ]);
+    expect((await leftOpenOf(chatId))?.chatTab).toBe("tab_chat");
+  });
+
   it("answers nothing for a chat whose last layout is the chat alone", async () => {
     const chatId = await chatWithLayouts([layoutOf()]);
     expect(await leftOpenOf(chatId)).toBeUndefined();

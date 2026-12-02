@@ -50,6 +50,9 @@ type LeftOpenTab = {
  * side at a send; the pages Instrument opened behind those, which the person never had in
  * front, wait in a row of their own in the menu, and Reopen leaves them out.
  *
+ * Shown only once the chat has been closed and opened again: while the
+ * chat's tab is the one its records last saw, its group is the one it left.
+ *
  * Which tabs are missing is settled when the chat comes up, or when a send
  * records the group again: a tab the person closes while reading the chat
  * does not bring the line back, and the line goes once its tabs are open
@@ -66,21 +69,27 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
   const groupTab = useGroupTab();
   const windowTabs = useWindowTabs();
   const appsBySlug = useAppsBySlug();
-  // A tab is still open by its id, which follows it as it navigates, or by
-  // its address, which a reopened tab shows under a new id.
-  const openHere = new Set(
+  const groupTabs =
     groupTab?.group === undefined
       ? []
       : windowTabs
           .layoutOf(groupTab.group)
           .sides.flatMap((side) => side.tabs)
-          .flatMap((tab) => {
-            const described = describedTab(
-              { titleOf: () => "", windowTabs },
-              tab,
-            );
-            return [described.id, described.address];
-          }),
+          .map((tab) => ({
+            described: describedTab({ titleOf: () => "", windowTabs }, tab),
+            id: tab.id,
+          }));
+  // The chat's tab as its records last saw it is still the one it is in, so
+  // the chat was never closed and its group is the one it left.
+  const isTabRecorded =
+    data?.chatTab !== undefined &&
+    groupTabs.some(
+      (tab) => tab.id === groupTab?.id && tab.described.id === data.chatTab,
+    );
+  // A tab is still open by its id, which follows it as it navigates, or by
+  // its address, which a reopened tab shows under a new id.
+  const openHere = new Set(
+    groupTabs.flatMap(({ described }) => [described.id, described.address]),
   );
   const isOpenHere = (tab: LeftOpenTab) =>
     openHere.has(tab.address) || tab.ids.some((id) => openHere.has(id));
@@ -97,7 +106,7 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
       at: data.at.getTime(),
     });
   }
-  if (!data || !missing || (!openPage && !openFile)) {
+  if (!data || !missing || isTabRecorded || (!openPage && !openFile)) {
     return null;
   }
   const away = data.tabs.filter(

@@ -14,9 +14,13 @@ type LeftOpenTab = Pick<LayoutTab, "address" | "byAgent" | "kind" | "title"> & {
   wasUp?: boolean;
 };
 
-/** What a chat had open beside it, and when its records last saw the group. */
+/**
+ * What a chat had open beside it, and when its records last saw the group.
+ * `chatTab` is the id of the chat's own tab in that layout.
+ */
 export interface LeftOpen {
   at: Date;
+  chatTab?: string;
   tabs: LeftOpenTab[];
 }
 
@@ -93,7 +97,14 @@ export async function leftOpenOf(
     });
   }
   const tabs = [...byAddress.values()];
+  const chatTab = part.data.sides
+    .flatMap((side) => side.tabs)
+    .find((tab) => tab.isThisChat === true)?.id;
   return tabs.length === 0
     ? undefined
-    : { at: new Date(part.metadata.createdAt), tabs };
+    : {
+        at: new Date(part.metadata.createdAt),
+        ...(chatTab === undefined ? {} : { chatTab }),
+        tabs,
+      };
 }

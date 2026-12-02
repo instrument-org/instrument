@@ -51,6 +51,7 @@ export const liveChatLeftOpen = base
       z
         .object({
           at: z.coerce.date(),
+          chatTab: z.string().optional(),
           tabs: z.array(
             LayoutTabSchema.pick({
               address: true,

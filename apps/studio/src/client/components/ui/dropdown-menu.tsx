@@ -2,6 +2,7 @@ import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { cn } from "@/client/lib/utils";
+import { rememberFocus, returnFocus } from "@/client/components/ui/layer-focus";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CircleIcon } from "@phosphor-icons/react/Circle";
@@ -47,6 +48,8 @@ function DropdownMenuCheckboxItem({
 function DropdownMenuContent({
   className,
   collisionPadding,
+  onCloseAutoFocus,
+  ref,
   sideOffset = 4,
   style,
   ...props
@@ -69,6 +72,10 @@ function DropdownMenuContent({
         )}
         collisionPadding={collisionPadding ?? chromeCollisionPadding}
         data-slot="dropdown-menu-content"
+        onCloseAutoFocus={(event) => {
+          returnFocus(event, onCloseAutoFocus);
+        }}
+        ref={(element) => rememberFocus(element, ref)}
         sideOffset={sideOffset}
         style={useAppZoomStyle(style)}
         {...props}

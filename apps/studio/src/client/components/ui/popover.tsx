@@ -4,6 +4,7 @@ import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { cn } from "@/client/lib/utils";
+import { rememberFocus, returnFocus } from "@/client/components/ui/layer-focus";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import * as React from "react";
 
@@ -39,6 +40,8 @@ function PopoverContent({
   className,
   collisionPadding,
   maxHeight,
+  onCloseAutoFocus,
+  ref,
   sideOffset = 4,
   style,
   ...props
@@ -61,6 +64,10 @@ function PopoverContent({
         )}
         collisionPadding={collisionPadding ?? chromeCollisionPadding}
         data-slot="popover-content"
+        onCloseAutoFocus={(event) => {
+          returnFocus(event, onCloseAutoFocus);
+        }}
+        ref={(element) => rememberFocus(element, ref)}
         sideOffset={sideOffset}
         // An inline height rather than a class, because a class is the one form
         // of this a caller can take away without meaning to: `cn()` merges a

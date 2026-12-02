@@ -5,8 +5,14 @@ import {
   appTabCommand,
   applyAppTabCommand,
   freshAppTabs,
+  isAppTabOp,
   keptTabsOf as appTabsOf,
 } from "@/client/components/window/app-tab-ops";
+import {
+  applyTabGroupListCommand,
+  isTabGroupListOp,
+  type TabGroupListCommand,
+} from "@/client/components/window/tab-group-list-ops";
 import { freshTabId } from "@/client/lib/tab-actions";
 import {
   appWindowIdOf,
@@ -559,6 +565,53 @@ function closesWaiting(): ClosedEntry[] {
 }
 
 /**
+ * Changes the groups a window lists (`tab-group-list-ops.ts`) as they are
+ * kept now, and keeps the result: main is the one writer of the list. The
+ * groups an open window lists come off the windows closed to come back
+ * (`takeOffClosedWindows`). A window that has kept no list keeps none for
+ * a change that leaves it so. Answers what changed, nothing where nothing
+ * did.
+ */
+export function changeTabGroupList(
+  windowId: string,
+  command: TabGroupListCommand,
+): TabsChanged["changes"] {
+  const stored = getWindowKeptState(windowId, TAB_GROUPS_KEY);
+  const after = applyTabGroupListCommand(
+    keptTabGroupsOf(stored) ?? null,
+    command,
+  );
+  if (after === null || JSON.stringify(after) === JSON.stringify(stored)) {
+    return [];
+  }
+  setWindowKeptState(windowId, TAB_GROUPS_KEY, after);
+  if (openAppWindowIds().has(windowId)) {
+    takeOffClosedWindows(after);
+  }
+  publisher.publish("window.tab-groups-changed", null);
+  return [[WINDOW_KEPT_FILE, TAB_GROUPS_KEY, after]];
+}
+
+/**
+ * One change a window asked of a value of its own that main alone writes,
+ * by the value's key (`TabsAsk.windowKey`): its tabs or the groups it lists.
+ * Nothing for a key or a change main does not know.
+ */
+export function changeWindowKept(
+  windowId: string,
+  key: string,
+  { arg, op }: { arg: unknown; op: string },
+): TabsChanged["changes"] {
+  if (key === APP_TABS_KEY && isAppTabOp(op)) {
+    return changeAppTabs(windowId, { arg, op });
+  }
+  if (key === TAB_GROUPS_KEY && isTabGroupListOp(op)) {
+    return changeTabGroupList(windowId, { arg, op });
+  }
+  return [];
+}
+
+/**
  * A window's tabs as it loads: a tab at the inbox where it has none, and the
  * closes no window listed taken onto its closed list, but for a spare's,
  * whose tabs are written over as it is adopted, so the closes wait for a
@@ -1000,21 +1053,14 @@ export function serveKeptState() {
       }
       if (file === WINDOW_KEPT_FILE) {
         const windowId = appWindowIdOf(event.sender.id);
-        if (key === APP_TABS_KEY) {
-          // Main is the one writer of a window's tabs: a window asks each
-          // change by name (`changeAppTabs`).
-          logger.warn("Not keeping a window's own write of its tabs");
+        if (key === APP_TABS_KEY || key === TAB_GROUPS_KEY) {
+          // Main is the one writer of a window's tabs and the groups it
+          // lists: a window asks each change by name (`changeWindowKept`).
+          logger.warn(`Not keeping a window's own write of ${key}`);
           return;
         }
         if (windowId !== undefined) {
           windowStoreOf(windowId).set(file, key, value);
-        }
-        // Every window lists what the others have open.
-        if (key === TAB_GROUPS_KEY) {
-          if (windowId !== undefined) {
-            takeOffClosedWindows(keptTabGroupsOf(value) ?? []);
-          }
-          publisher.publish("window.tab-groups-changed", null);
         }
         return;
       }

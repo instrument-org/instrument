@@ -32,7 +32,7 @@ import { newestFirst } from "./closed-entry";
 /** The chat with no chat open: the inbox, and where a tab opens when the last one closes. */
 export const INBOX_HREF = "/chats";
 
-export const APP_TAB_OPS = {
+const APP_TAB_OPS = {
   addTab,
   /** What a change made to the closed list: entries added, in place of any with the same id, and ids taken off. */
   closedChanged: (model: TabsModel, change: ClosedChange): TabsModel =>

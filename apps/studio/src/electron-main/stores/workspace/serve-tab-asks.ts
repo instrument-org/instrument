@@ -10,9 +10,7 @@ import {
 import { BrowserWindow, ipcMain, type WebContents } from "electron";
 
 import { logger } from "../../lib/electron-logger";
-import { isAppTabOp } from "@/client/components/window/app-tab-ops";
-
-import { changeAppTabs, keepTabChanges, keptTabsOf } from "./kept-state";
+import { changeWindowKept, keepTabChanges, keptTabsOf } from "./kept-state";
 import { keptTabIds, makeTabGuest } from "./tab-guests";
 import { outcomeOfAsk, tabMembersIn, TabsAskSchema } from "./tab-service";
 
@@ -36,8 +34,8 @@ function applyTabAsk(
   },
 ): unknown {
   const windowId = asker === undefined ? undefined : appWindowIdOf(asker.id);
-  if (ask.appTabs === true) {
-    answerAppTabsAsk(ask, asker, windowId);
+  if (ask.windowKey !== undefined) {
+    answerWindowKeptAsk(ask, ask.windowKey, { asker, windowId });
     return undefined;
   }
   const { groups, own } = keptTabsOf(windowId);
@@ -89,20 +87,24 @@ function applyTabAsk(
 }
 
 /**
- * Applies one change a window asked of its own tabs (`app-tab-ops.ts`) and
- * tells that window, which alone shows them, what they are now, with the ask
- * this answers, changes or none.
+ * Applies one change a window asked of a value of its own that main alone
+ * writes, its tabs or the groups it lists (`changeWindowKept`), and tells
+ * that window, which alone shows it, what it is now, with the ask this
+ * answers, changes or none.
  */
-function answerAppTabsAsk(
+function answerWindowKeptAsk(
   ask: TabsAsk,
-  asker: undefined | WebContents,
-  windowId: string | undefined,
+  key: string,
+  {
+    asker,
+    windowId,
+  }: { asker: undefined | WebContents; windowId: string | undefined },
 ) {
   const { args, op } = ask.command;
   let changes: TabsChanged["changes"] = [];
-  if (windowId !== undefined && isAppTabOp(op)) {
+  if (windowId !== undefined) {
     try {
-      changes = changeAppTabs(windowId, { arg: args[0], op });
+      changes = changeWindowKept(windowId, key, { arg: args[0], op });
     } catch (error) {
       logger.error(`Could not apply the tab change ${op}`, error);
     }

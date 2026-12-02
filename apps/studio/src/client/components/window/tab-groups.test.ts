@@ -16,11 +16,10 @@ import {
   groupLists,
   groupsInProject,
   isWorthKeeping,
-  listedWith,
-  listedWithout,
   otherGroupsInProject,
   upkeptList,
 } from "./tab-groups";
+import { listedWith, listedWithout } from "./tab-group-list-ops";
 import {
   groupLayoutOf,
   raiseTab,

@@ -18,7 +18,7 @@ import {
   type WindowTabs,
 } from "./tab-model";
 import { joinTabGroups, splitTabGroups } from "./tab-members";
-import { listedWith, listedWithout } from "./tab-groups";
+import { listedWith, listedWithout } from "./tab-group-list-ops";
 import { applyTabCommand, type TabOp, type TabOpArgs } from "./tab-ops";
 
 /**

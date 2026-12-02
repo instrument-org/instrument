@@ -38,7 +38,8 @@ export const APP_TABS_KEY = "app-tabs.v2";
 
 /**
  * The key a window keeps its open tab groups under, by their ids, in its own
- * order. A window with nothing under it has opened none.
+ * order. A window with nothing under it has opened none. Main is its one
+ * writer: a window asks each change by name (`tab-group-list-ops.ts`).
  */
 export const TAB_GROUPS_KEY = "tab-group-list.v2";
 
@@ -103,8 +104,14 @@ export const KEPT_STATE_CHANNEL = {
  * is true only of the window asking beside it.
  */
 export interface TabsAsk {
-  /** A change to the asking window's own tabs (`app-tab-ops.ts`, its one argument first in `args`), where none is a change to the tab groups (`tab-ops.ts`). */
-  appTabs?: true;
+  /**
+   * The key of the asking window's own value the change is to, which main
+   * alone writes: its tabs (`APP_TABS_KEY`, `app-tab-ops.ts`) or the groups
+   * it lists (`TAB_GROUPS_KEY`, `tab-group-list-ops.ts`), with the change's
+   * one argument first in `args`. None for a change to the tab groups
+   * themselves (`tab-ops.ts`).
+   */
+  windowKey?: string;
   command: { args: readonly unknown[]; op: string };
   /** The ask's own id, by which the window knows the answer to it. */
   id: string;

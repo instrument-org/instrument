@@ -1,11 +1,6 @@
 import { type AppPlace, APPS_HREF, BROWSER_HREF } from "@/client/atoms/window";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
-import {
-  askTabs,
-  keptAtom,
-  nextTabAskId,
-  onTabsAnswered,
-} from "@/client/lib/kept-state";
+import { mainKeptAtom } from "@/client/lib/kept-state";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
 import { APP_TABS_KEY } from "@/shared/kept-state";
@@ -14,7 +9,7 @@ import { type Tab, type TabsModel } from "@/shared/tabs";
 import { rpcClient } from "@/client/rpc/client";
 import { folderHref, walkedToPlace } from "@/shared/computer-href";
 import { type TabId } from "@/shared/tabs";
-import { atom, getDefaultStore, useAtom, useStore } from "jotai";
+import { getDefaultStore, useAtom, useStore } from "jotai";
 import { isEqual } from "radashi";
 
 import {
@@ -34,42 +29,6 @@ export function openInNewWindow(...hrefs: string[]): Promise<boolean> {
     tabs: hrefs.map((pathname) => ({ id: freshTabId(), pathname })),
   });
 }
-
-/**
- * The window's tabs as main last told them (`APP_TABS_KEY`), opening on one
- * tab at the inbox where none are kept, as main seeds a window that has
- * none. Never written here: main is the one writer.
- */
-const keptAppTabsAtom = keptAtom<TabsModel>(
-  "window",
-  APP_TABS_KEY,
-  freshAppTabs(freshTabId()),
-  keptTabsOf,
-);
-
-/** A change this window asked of its own tabs that main has not answered yet. */
-interface AskedAppTabs {
-  command: AppTabCommand;
-  id: string;
-}
-
-/**
- * The changes this window asked of its own tabs that main has not answered
- * yet, oldest first, each shown at once over what main last told it and let
- * go as its answer comes, as `window-tabs.ts` does for the tab groups.
- */
-const askedAppTabsAtom = atom<readonly AskedAppTabs[]>([]);
-askedAppTabsAtom.onMount = (set) =>
-  onTabsAnswered((id) => {
-    set((asked) =>
-      asked.some((each) => each.id === id)
-        ? asked.filter((each) => each.id !== id)
-        : asked,
-    );
-  });
-
-/** The tabs this window last showed, which the next ones share what is the same with. */
-let lastShown: TabsModel | undefined;
 
 /** `now`, made of `was`'s own objects wherever the two say the same: main's word arrives as fresh copies. */
 function sharingWith(was: TabsModel, now: TabsModel): TabsModel {
@@ -94,53 +53,23 @@ function sharingWith(was: TabsModel, now: TabsModel): TabsModel {
   };
 }
 
+const appTabs = mainKeptAtom<TabsModel, AppTabCommand>(
+  APP_TABS_KEY,
+  freshAppTabs(freshTabId()),
+  { apply: applyAppTabCommand, read: keptTabsOf, share: sharingWith },
+);
+
 /**
  * The window's tabs, across its bar: each one a chat, a folder or file, the
  * apps or an app, kept across launches with each tab's own history, and the
- * window's closed list. A change is asked of main by name
- * (`appTabCommand`), shown here at once, and kept as main makes it.
+ * window's closed list. Main is their one writer: a change is asked of it
+ * by name (`appTabCommand`) and shown here at once. Where none are kept the
+ * window opens on one tab at the inbox, as main seeds a window with none.
  */
-export const appTabsAtom = atom(
-  (get) => {
-    const now = get(askedAppTabsAtom).reduce(
-      (model, ask) => applyAppTabCommand(model, ask.command),
-      get(keptAppTabsAtom),
-    );
-    lastShown = lastShown === undefined ? now : sharingWith(lastShown, now);
-    return lastShown;
-  },
-  (get, set, command: AppTabCommand) => {
-    const current = get(appTabsAtom);
-    const next = applyAppTabCommand(current, command);
-    if (next === current) {
-      return;
-    }
-    const asked = { command, id: nextTabAskId() };
-    if (
-      askTabs({
-        appTabs: true,
-        command: { args: [command.arg], op: command.op },
-        id: asked.id,
-      })
-    ) {
-      set(askedAppTabsAtom, (all) => [...all, asked]);
-    } else {
-      // With no one to ask, as in a test, the window keeps them itself.
-      set(keptAppTabsAtom, next);
-    }
-  },
-);
+export const appTabsAtom = appTabs.atom;
 
 /** The window's tabs set whole, as a test starts from them: nothing a window does, which asks main one named change at a time. */
-export const seedAppTabsAtom = atom(
-  null,
-  (get, set, seed: TabsModel | ((current: TabsModel) => TabsModel)) => {
-    set(
-      keptAppTabsAtom,
-      typeof seed === "function" ? seed(get(keptAppTabsAtom)) : seed,
-    );
-  },
-);
+export const seedAppTabsAtom = appTabs.seed;
 
 /**
  * The tab group an app tab's address stands on: the group it names, and

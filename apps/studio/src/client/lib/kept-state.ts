@@ -2,7 +2,9 @@ import {
   type KeptFile,
   type TabsAsk,
   type TabsChanged,
+  WINDOW_KEPT_FILE,
 } from "@/shared/kept-state";
+import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 
 /**
@@ -189,6 +191,87 @@ export function keptAtom<T>(
     },
     { getOnInit: true },
   );
+}
+
+/**
+ * A value of this window's own file that main alone writes (`APP_TABS_KEY`,
+ * `TAB_GROUPS_KEY`): the window asks each change of it by name, shows its
+ * asks at once over what main last told it, and lets each go as its answer
+ * comes, as `window-tabs.ts` does for the tab groups. `apply` is the same
+ * change main makes, and `share` keeps what is the same as the value shown
+ * before as the very objects it was. Outside Electron, with no one to ask,
+ * the window keeps the value itself. `seed` sets it whole, as a test starts
+ * from it.
+ */
+export function mainKeptAtom<
+  T extends object | null,
+  C extends { arg: unknown; op: string },
+>(
+  key: string,
+  initial: T,
+  {
+    apply,
+    read,
+    share = (_was, now) => now,
+  }: {
+    apply: (value: T, command: C) => T;
+    read: (value: unknown, initial: T) => T;
+    share?: (was: T, now: T) => T;
+  },
+) {
+  const keptValueAtom = keptAtom<T>(WINDOW_KEPT_FILE, key, initial, read);
+  const askedAtom = atom<readonly { command: C; id: string }[]>([]);
+  askedAtom.onMount = (set) =>
+    onTabsAnswered((id) => {
+      set((asked) =>
+        asked.some((each) => each.id === id)
+          ? asked.filter((each) => each.id !== id)
+          : asked,
+      );
+    });
+  let lastShown: { value: T } | undefined;
+  const shown = atom(
+    (get) => {
+      const now = get(askedAtom).reduce(
+        (value, ask) => apply(value, ask.command),
+        get(keptValueAtom),
+      );
+      lastShown = {
+        value: lastShown === undefined ? now : share(lastShown.value, now),
+      };
+      return lastShown.value;
+    },
+    (get, set, command: C) => {
+      const current = get(shown);
+      const next = apply(current, command);
+      if (next === current) {
+        return;
+      }
+      const asked = { command, id: nextTabAskId() };
+      if (
+        askTabs({
+          command: { args: [command.arg], op: command.op },
+          id: asked.id,
+          windowKey: key,
+        })
+      ) {
+        set(askedAtom, (all) => [...all, asked]);
+      } else {
+        set(keptValueAtom, next);
+      }
+    },
+  );
+  const seed = atom(null, (get, set, value: T | ((current: T) => T)) => {
+    set(keptValueAtom, isChange(value) ? value(get(keptValueAtom)) : value);
+  });
+  return { atom: shown, seed };
+}
+
+/** Whether a seed is a change to the value rather than the value, which is never a function. */
+function isChange<T extends object | null>(
+  seed: T | ((current: T) => T),
+): seed is (current: T) => T {
+  return typeof seed === "function";
 }
 
 /** Forgets everything kept, for tests, which share one module between them. */

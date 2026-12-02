@@ -17,6 +17,7 @@ import { atom, useAtomValue, useStore } from "jotai";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { appTabCommand, INBOX_HREF } from "./app-tab-ops";
+import { tabGroupListCommand } from "./tab-group-list-ops";
 import {
   appTabsAtom,
   groupOfHref,
@@ -99,38 +100,6 @@ export type TabGroup =
     };
 
 /**
- * A window's groups with one more: at the top, under New, unless it has it
- * already, or at a place, where it moves to when it is listed already. A
- * place names groups the list has, so it holds whatever else the list keeps
- * that the sidebar does not show; one naming none it has is the top.
- */
-export function listedWith(
-  list: null | readonly string[],
-  group: string,
-  place?: SidebarPlace,
-): string[] {
-  const listed = list ?? [];
-  if (place === undefined) {
-    return listed.includes(group) ? [...listed] : [group, ...listed];
-  }
-  const rest = listed.filter((entry) => entry !== group);
-  const before = place.before === undefined ? -1 : rest.indexOf(place.before);
-  if (before !== -1) {
-    return rest.toSpliced(before, 0, group);
-  }
-  const after = place.after === undefined ? -1 : rest.indexOf(place.after);
-  return rest.toSpliced(after + 1, 0, group);
-}
-
-/** A window's groups without one. */
-export function listedWithout(
-  list: null | readonly string[],
-  group: string,
-): string[] {
-  return (list ?? []).filter((entry) => entry !== group);
-}
-
-/**
  * A window that has kept no tab groups yet starts from none: no chat open,
  * and the one tab it has at the inbox, where a new group opens for it. What
  * an earlier build left in its tabs is not carried in.
@@ -139,7 +108,7 @@ export function startTabGroupsFromZero(store: ReturnType<typeof useStore>) {
   if (store.get(windowTabGroupsAtom) !== null) {
     return;
   }
-  store.set(windowTabGroupsAtom, []);
+  store.set(windowTabGroupsAtom, tabGroupListCommand("startOver", null));
   const id = freshTabId();
   store.set(
     appTabsAtom,
@@ -532,11 +501,22 @@ export function useTabGroupActions() {
     };
   };
 
-  /** Changes this window's list of groups, as it stands at the call. */
-  const setListed = (
-    update: (list: null | readonly string[]) => readonly string[],
-  ) => {
-    store.set(windowTabGroupsAtom, update(store.get(windowTabGroupsAtom)));
+  /** Lists a group in this window, at the top or at a place, moving it there when it is listed. */
+  const listHere = (group: string, place?: SidebarPlace) => {
+    store.set(
+      windowTabGroupsAtom,
+      tabGroupListCommand("listGroup", {
+        group,
+        ...(place === undefined ? {} : { place }),
+      }),
+    );
+  };
+  /** Takes a group off this window's list. */
+  const unlistHere = (group: string) => {
+    store.set(
+      windowTabGroupsAtom,
+      tabGroupListCommand("unlistGroups", { groups: [group] }),
+    );
   };
 
   const isListedHere = (group: string) =>
@@ -550,7 +530,7 @@ export function useTabGroupActions() {
 
   /** Brings a group up here, at the top of the list when it was not open here. */
   const showHere = (group: string, { replace = false } = {}) => {
-    setListed((list) => listedWith(list, group));
+    listHere(group);
     appTabs.navigate(groupHref(group), { replace });
   };
 
@@ -581,7 +561,7 @@ export function useTabGroupActions() {
 
   /** A group off this window's list, its tabs and its own record gone with it. */
   const drop = (group: string) => {
-    setListed((list) => listedWithout(list, group));
+    unlistHere(group);
     windowTabs.dropGroup(group);
   };
 
@@ -772,7 +752,7 @@ export function useTabGroupActions() {
       windowTabs.setGroupOwn(group, { project: into });
     }
     if (isShownHere) {
-      setListed((list) => listedWith(list, group, place));
+      listHere(group, place);
     }
     if (pinned || place?.pinned === true) {
       windowTabs.setGroupOwn(group, { pinned: true });
@@ -905,7 +885,7 @@ export function useTabGroupActions() {
 
   /** A group off this window's list, for another window to have open, with nothing about it changed. */
   const letGo = (group: string, list: readonly TabGroup[]) => {
-    setListed((listed) => listedWithout(listed, group));
+    unlistHere(group);
     moveOff(group, list);
   };
 
@@ -1003,7 +983,7 @@ export function useTabGroupActions() {
   const pin = (group: string, pinned: boolean) => {
     windowTabs.setGroupOwn(group, { pinned: pinned ? true : undefined });
     if (!pinned && isListedHere(group)) {
-      setListed((list) => listedWith(list, group, {}));
+      listHere(group, {});
     }
   };
 
@@ -1012,7 +992,7 @@ export function useTabGroupActions() {
     if (at.pinned !== undefined) {
       pin(group, at.pinned);
     }
-    setListed((list) => listedWith(list, group, at));
+    listHere(group, at);
   };
 
   /** The window off a group that is going, to the next in the list, when it was showing it. */
@@ -1075,7 +1055,7 @@ export function useTabGroupActions() {
       given !== undefined &&
       tabsIn(store.get(windowTabsAtom), given).length > 0
     ) {
-      setListed((list) => listedWith(list, given));
+      listHere(given);
       return;
     }
     const isOpen = store
@@ -1089,7 +1069,7 @@ export function useTabGroupActions() {
       isShownHere: false,
       project: null,
     });
-    setListed((list) => listedWith(list, group));
+    listHere(group);
   };
 
   /**
@@ -1334,7 +1314,12 @@ export function useTabGroupUpkeep(href: string, open: readonly TabGroup[]) {
       windowTabs.openIn(screenTab(group, tabHref), { group, select: true });
     }
     if (kept.length !== listed.length) {
-      store.set(windowTabGroupsAtom, kept);
+      store.set(
+        windowTabGroupsAtom,
+        tabGroupListCommand("unlistGroups", {
+          groups: listed.filter((group) => !kept.includes(group)),
+        }),
+      );
     }
     return { kept, state };
   };
@@ -1368,7 +1353,10 @@ export function useTabGroupUpkeep(href: string, open: readonly TabGroup[]) {
           groups.moveOff(group, open);
           return;
         }
-        store.set(windowTabGroupsAtom, listedWith(kept, group));
+        store.set(
+          windowTabGroupsAtom,
+          tabGroupListCommand("listGroup", { group }),
+        );
       }
       if (lastUp.current !== group) {
         store.set(groupReturnAtom, (back) => returnAfterArrival(back, group));
@@ -1453,7 +1441,12 @@ export function useTabGroupUpkeep(href: string, open: readonly TabGroup[]) {
       (group) => group === up || !elsewhere.includes(group),
     );
     if (listed && kept && kept.length !== listed.length) {
-      store.set(windowTabGroupsAtom, kept);
+      store.set(
+        windowTabGroupsAtom,
+        tabGroupListCommand("unlistGroups", {
+          groups: listed.filter((group) => !kept.includes(group)),
+        }),
+      );
     }
   }, [elsewhere, href, store]);
 }

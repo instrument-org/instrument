@@ -4,7 +4,7 @@ import { act } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { BrowserTabs } from "./browser-tabs";
-import { windowTabGroupsAtom } from "./open-groups";
+import { seedWindowTabGroupsAtom } from "./open-groups";
 import { seedWindowTabsAtom, windowTabsAtom } from "./window-tabs";
 
 const GROUP = "group_a";
@@ -98,7 +98,7 @@ it("keeps the tab's forward steps when another page attaches before a step back 
     />,
   );
   act(() => {
-    store.set(windowTabGroupsAtom, [GROUP]);
+    store.set(seedWindowTabGroupsAtom, [GROUP]);
     store.set(seedWindowTabsAtom, {
       activeByGroup: { [GROUP]: PAGE },
       groups: {},

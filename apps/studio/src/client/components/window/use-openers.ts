@@ -115,7 +115,7 @@ import { tabTitle } from "./tab-title";
 import { computerTabOf } from "./file-tabs";
 import { readWindowLook, windowDraws } from "./window-look";
 import { windowTabGroupsAtom } from "./open-groups";
-import { listedWith } from "./tab-groups";
+import { tabGroupListCommand } from "./tab-group-list-ops";
 import { openLinkAddress, setLinkedShower } from "./open-link-address";
 import { agentNamedTab, agentPageOfTab, pageFileOfTab } from "./hosted-page";
 
@@ -1547,8 +1547,12 @@ export function useOpeners({
           error: `${group} and ${anchor} are in different projects, which the sidebar lists apart.`,
         };
       }
-      store.set(windowTabGroupsAtom, (list) =>
-        listedWith(list, group, { [where]: anchor }),
+      store.set(
+        windowTabGroupsAtom,
+        tabGroupListCommand("listGroup", {
+          group,
+          place: { [where]: anchor },
+        }),
       );
       return {};
     }

@@ -399,21 +399,31 @@ describe("a tab group's lifetime", () => {
         },
       },
     }));
-    const { getWindowKeptState, serveKeptState } = await import("./kept-state");
+    const { changeWindowKept, getWindowKeptState, serveKeptState } =
+      await import("./kept-state");
     const { nameAppWindow } =
       await import("@/electron-main/windows/app-window-ids");
     nameAppWindow(1, "open");
     serveKeptState();
+    // A write of the window's own list is not kept: main is its one writer.
     handlers.get("kept-state:set")?.(
       { sender: { id: 1 } },
       "window",
       "tab-group-list.v2",
-      ["group:a", "group:b"],
+      ["group:a", "group:b", "group:c"],
     );
+    expect(getWindowKeptState("closed", "tab-group-list.v2")).toEqual([
+      "group:b",
+    ]);
+    changeWindowKept("open", "tab-group-list.v2", {
+      arg: { group: "group:b", place: { after: "group:a" } },
+      op: "listGroup",
+    });
     expect(getWindowKeptState("closed", "tab-group-list.v2")).toEqual([]);
     expect(getWindowKeptState("open", "tab-group-list.v2")).toEqual([
       "group:a",
       "group:b",
+      "group:empty",
     ]);
   });
 });

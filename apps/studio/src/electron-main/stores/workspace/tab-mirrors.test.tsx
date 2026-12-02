@@ -12,7 +12,11 @@ import {
   withSideClosed,
   withTabClosed,
 } from "@/client/components/window/closed-tabs";
-import { listedWith, upkeptList } from "@/client/components/window/tab-groups";
+import { upkeptList } from "@/client/components/window/tab-groups";
+import {
+  type TabGroupListCommand,
+  tabGroupListCommand,
+} from "@/client/components/window/tab-group-list-ops";
 import {
   joinTabGroups,
   splitTabGroups,
@@ -716,7 +720,8 @@ it.each([
 /**
  * The closed list across windows, main and an agent. Main here is the real
  * `kept-state.ts` (its IPC handlers, `putOnClosedList`, the closes waiting
- * in `closes-waiting.v1`, each window's own tabs changed by `changeAppTabs`)
+ * in `closes-waiting.v1`, each window's own tabs and list of groups changed
+ * by `changeWindowKept`)
  * with Electron faked: `ipcMain` hands the test its handlers and
  * `BrowserWindow` lists the open windows, whose `send` queues what main
  * tells each one. A window's changes to the tabs, its own included, are
@@ -750,7 +755,7 @@ const CLOSED_LIST_RULES = {
   listedHasTabs:
     "No window lists a group with no tabs once it has heard the change that emptied it",
   mainWrites:
-    "No window writes its own tabs or closed list: it asks main each change by name",
+    "No window writes its own tabs, closed list or list of groups: it asks main each change by name",
   newest: "Reopen Closed Tab brings back the newest close over every window",
   noLoss:
     "A close main put on a list stays on the stored list until it is reopened or falls off the end",
@@ -989,12 +994,9 @@ async function loadPage(slot: Slot, snapshot: unknown) {
         });
       }
     },
-    setListed: (change: (current: readonly string[]) => string[]) => {
+    listChange: (command: TabGroupListCommand) => {
       asPage(() => {
-        store.set(
-          windowTabGroupsAtom,
-          change(store.get(windowTabGroupsAtom) ?? []),
-        );
+        store.set(windowTabGroupsAtom, command);
       });
     },
     shown: () => store.get(windowTabsAtom),
@@ -1218,7 +1220,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
   /** A group of the window's own made and come up (`groups.make`). */
   const makeGroup = (page: Page) => {
     const group = fresh("group:made-");
-    page.setListed((list) => listedWith(list, group));
+    page.listChange(tabGroupListCommand("listGroup", { group }));
     page.ask(
       "openInGroup",
       { group, href: NEW_TAB_HREF, id: fresh("new-"), kind: "screen" },
@@ -1283,14 +1285,18 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
         );
       }
       if (upkept.length !== listed.length) {
-        page.setListed(() => upkept);
+        page.listChange(
+          tabGroupListCommand("unlistGroups", {
+            groups: listed.filter((group) => !upkept.includes(group)),
+          }),
+        );
       }
       const group = href === undefined ? undefined : groupOfHref(href);
       if (group !== undefined && !upkept.includes(group)) {
         if (tabsIn(page.shown(), group).length === 0) {
           moveOff(page, group, listed);
         } else if (isArrived) {
-          page.setListed((list) => listedWith(list, group));
+          page.listChange(tabGroupListCommand("listGroup", { group }));
         }
       }
     }
@@ -1305,23 +1311,23 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
   const applyAsk = (ask: TabsAsk, asker?: Slot) => {
     const windowId =
       asker === undefined ? undefined : ids.appWindowIdOf(asker.contents.id);
-    if (ask.appTabs === true) {
-      // `answerAppTabsAsk` in serve-tab-asks.ts.
-      let appTabChanges: TabsChanged["changes"] = [];
+    if (ask.windowKey !== undefined) {
+      // `answerWindowKeptAsk` in serve-tab-asks.ts.
+      let ownChanges: TabsChanged["changes"] = [];
       try {
-        appTabChanges =
+        ownChanges =
           windowId === undefined
             ? []
-            : kept.changeAppTabs(windowId, {
+            : kept.changeWindowKept(windowId, ask.windowKey, {
                 arg: ask.command.args[0],
-                op: ask.command.op as AppTabCommand["op"],
+                op: ask.command.op,
               });
       } catch (error) {
         fail("throws", `${ask.command.op}: ${String(error)}`);
       }
       asker?.contents.send(KEPT_STATE_CHANNEL.tabsChanged, {
         answers: ask.id,
-        changes: appTabChanges,
+        changes: ownChanges,
       } satisfies TabsChanged);
       return;
     }
@@ -1357,11 +1363,11 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
     if (sent?.kind === "tabs") {
       applyAsk(sent.ask, slot);
     } else if (sent?.kind === "set") {
-      if (sent.file === WINDOW_KEPT_FILE && sent.key === APP_TABS_KEY) {
-        fail(
-          "mainWrites",
-          `${slot.name} wrote its own tabs, ${closesIn(sent.value)}`,
-        );
+      if (
+        sent.file === WINDOW_KEPT_FILE &&
+        (sent.key === APP_TABS_KEY || sent.key === TAB_GROUPS_KEY)
+      ) {
+        fail("mainWrites", `${slot.name} wrote its own ${sent.key}`);
       }
       handler(KEPT_STATE_CHANNEL.set)(
         { sender: slot.contents },
@@ -1510,9 +1516,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
     } else if (reopening?.kind === "group") {
       // `groups.make` with `fill`.
       const group = fresh("group:again-");
-      page.setListed((list) =>
-        list.includes(group) ? [...list] : [group, ...list],
-      );
+      page.listChange(tabGroupListCommand("listGroup", { group }));
       if (reopening.isWholeGroup && entry.pinned === true) {
         page.ask("withGroupOwn", group, { pinned: true });
       }
@@ -1802,7 +1806,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
       noteMade(slot, page, id);
     }
     const order = page.listed();
-    page.setListed((list) => list.filter((entry) => entry !== group));
+    page.listChange(tabGroupListCommand("unlistGroups", { groups: [group] }));
     page.ask("dropGroup", group);
     moveOff(page, group, order);
     return `${slot.name}: close group ${group} (${id})`;
@@ -1915,7 +1919,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
         if (group === undefined) {
           return undefined;
         }
-        page.setListed((list) => listedWith(list, group));
+        page.listChange(tabGroupListCommand("listGroup", { group }));
         goTo(page, groupHref(group));
         return `${step.window}: shows ${group} here`;
       }

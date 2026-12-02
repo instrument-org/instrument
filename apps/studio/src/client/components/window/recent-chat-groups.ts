@@ -11,6 +11,7 @@ import { appTabsAtom } from "./app-tabs";
 import { chatListOptions } from "./chat-list-query";
 import { byLastUserMessage, type Chat, type Project } from "./chats";
 import { windowTabGroupsAtom } from "./open-groups";
+import { tabGroupListCommand } from "./tab-group-list-ops";
 import { chatOfTab } from "./tab-model";
 import { closedTabsOf } from "./closed-entry";
 import { chatHref, matchScreen, newGroupKey } from "./window-href";
@@ -238,7 +239,10 @@ export function useOpenRecentChats({
       windowTabs.setGroupOwn(group, project === undefined ? {} : { project });
       return group;
     });
-    store.set(windowTabGroupsAtom, (listed) => [...(listed ?? []), ...groups]);
+    store.set(
+      windowTabGroupsAtom,
+      tabGroupListCommand("listGroupsLast", { groups }),
+    );
   });
 
   const isReady =

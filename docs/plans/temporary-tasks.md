@@ -126,7 +126,7 @@ Item 1 first, because everything else reads the predicate.
 | 5 | Rename-then-reap deletion, recursive removal rather than the system trash | [`trash-task.ts`](../../packages/workspace/src/lib/trash-chat.ts) | Small |
 | 6 | Quit hook and name-pattern boot sweep, ordered ahead of the layout migration | [`create-workspace-actor.ts`](../../apps/studio/src/electron-main/lib/create-workspace-actor.ts) | Medium |
 | 7 | Disable zip export for temporary tasks | `rpc/routes/task/` | Tiny |
-| 8 | Stale-task landing state after a restart; exclude from recently-closed tabs | [`atoms/tabs.ts`](../../apps/studio/src/client/atoms/tabs.ts), router | Small |
+| 8 | Stale-task landing state after a restart; exclude from recently-closed tabs | [`app-tab-ops.ts`](../../apps/studio/src/client/components/window/app-tab-ops.ts), router | Small |
 | 9 | Sidebar icon, header sentence, creation disclosure, new-task entry point | `client/components/` | Small to medium |
 
 Sizes are estimates from reading the code, not measurements. Nothing on this list reaches the agent, the tools, the sandbox, or `taskDir()`, which stays a pure join because temporary tasks live in the ordinary tasks directory.

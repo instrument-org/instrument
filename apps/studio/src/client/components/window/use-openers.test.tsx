@@ -17,7 +17,7 @@ import { closeTabGroup } from "@/client/lib/tabs-model";
 
 import { appTabsAtom, seedAppTabsAtom, useAppTabs } from "./app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
-import { windowTabGroupsAtom } from "./open-groups";
+import { seedWindowTabGroupsAtom, windowTabGroupsAtom } from "./open-groups";
 import { type OpenAsk } from "./open-ask";
 import { openLinkAddress } from "./open-link-address";
 import { useOpeners } from "./use-openers";
@@ -318,7 +318,7 @@ function windowOnTwoSides({
     },
   );
   act(() => {
-    store.set(windowTabGroupsAtom, [GROUP, OTHER_GROUP]);
+    store.set(seedWindowTabGroupsAtom, [GROUP, OTHER_GROUP]);
     store.set(seedAppTabsAtom, {
       recentlyClosed: [],
       selectedId: WINDOW_TAB,
@@ -817,7 +817,7 @@ describe("an agent and the window's other tab groups", () => {
     async (pinned) => {
       const { result, store } = windowOnTwoSides();
       act(() => {
-        store.set(windowTabGroupsAtom, [GROUP]);
+        store.set(seedWindowTabGroupsAtom, [GROUP]);
         result.current.windowTabs.setGroupOwn(OTHER_GROUP, {
           pinned: pinned ? true : undefined,
         });

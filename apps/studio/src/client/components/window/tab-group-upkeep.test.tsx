@@ -11,7 +11,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { seedAppTabsAtom } from "./app-tabs";
 import { sidebarRowOrderAtom } from "./held-chord-hints";
-import { windowTabGroupsAtom } from "./open-groups";
+import { seedWindowTabGroupsAtom, windowTabGroupsAtom } from "./open-groups";
 import {
   type TabGroup,
   useTabGroupActions,
@@ -103,7 +103,7 @@ function windowWithGroup() {
       selectedId: WINDOW_TAB,
       tabs: [{ id: WINDOW_TAB, pathname: NOWHERE_YET }],
     });
-    store.set(windowTabGroupsAtom, [GROUP]);
+    store.set(seedWindowTabGroupsAtom, [GROUP]);
     result.current.seed({
       activeByGroup: { [GROUP]: CHAT_TAB },
       groups: {},
@@ -308,7 +308,7 @@ describe("the group that comes up as one closes", () => {
           kind: "screen",
         })),
       });
-      window.store.set(windowTabGroupsAtom, LISTED);
+      window.store.set(seedWindowTabGroupsAtom, LISTED);
     });
     act(() => {
       window.history.replace(groupHref(up));
@@ -584,7 +584,7 @@ describe("an agent placing tabs", () => {
   }) {
     const { actions, history, seed, store } = windowWithGroup();
     act(() => {
-      store.set(windowTabGroupsAtom, [GROUP, OTHER]);
+      store.set(seedWindowTabGroupsAtom, [GROUP, OTHER]);
       seed({
         activeByGroup: { [GROUP]: "chat", [OTHER]: "far" },
         ...(move.split ? { besideByGroup: { [GROUP]: "two" } } : {}),
@@ -748,7 +748,7 @@ describe("an agent putting tabs in a new window", () => {
     openNew.mockReset().mockResolvedValue(opens);
     const { actions, history, seed, store } = windowWithGroup();
     act(() => {
-      store.set(windowTabGroupsAtom, [GROUP, OTHER]);
+      store.set(seedWindowTabGroupsAtom, [GROUP, OTHER]);
       seed({
         activeByGroup: { [GROUP]: "chat", [OTHER]: "far" },
         groups: pinned ? { [OTHER]: { pinned: true } } : {},

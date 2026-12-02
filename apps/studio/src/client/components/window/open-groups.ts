@@ -1,21 +1,35 @@
-import { keptAtom } from "@/client/lib/kept-state";
+import { mainKeptAtom } from "@/client/lib/kept-state";
 import { rpcClient } from "@/client/rpc/client";
 import { keptTabGroupsOf, TAB_GROUPS_KEY } from "@/shared/kept-state";
 import { useQuery } from "@tanstack/react-query";
 import { atom, useAtomValue, useSetAtom } from "jotai";
+import { isEqual } from "radashi";
 import { useEffect } from "react";
+
+import {
+  applyTabGroupListCommand,
+  type TabGroupListCommand,
+} from "./tab-group-list-ops";
 
 /**
  * The tab groups this window has open, in its own order, by their keys. Null
  * for a window that has kept none yet, which opens none of the chats there
  * are (`startTabGroupsFromZero`).
  */
-export const windowTabGroupsAtom = keptAtom<null | readonly string[]>(
-  "window",
-  TAB_GROUPS_KEY,
-  null,
-  (value) => keptTabGroupsOf(value) ?? null,
-);
+const windowTabGroups = mainKeptAtom<
+  null | readonly string[],
+  TabGroupListCommand
+>(TAB_GROUPS_KEY, null, {
+  apply: applyTabGroupListCommand,
+  read: (value) => keptTabGroupsOf(value) ?? null,
+  share: (was, now) => (isEqual(was, now) ? was : now),
+});
+
+/** The tab groups this window has open. Main is their one writer: a change is asked of it by name (`tabGroupListCommand`) and shown here at once. */
+export const windowTabGroupsAtom = windowTabGroups.atom;
+
+/** The list set whole, as a test starts from it: nothing a window does. */
+export const seedWindowTabGroupsAtom = windowTabGroups.seed;
 
 /** The tab groups the other open windows have open, as main last said; undefined until it first answers. */
 const groupsElsewhereAtom = atom<readonly string[] | undefined>(undefined);

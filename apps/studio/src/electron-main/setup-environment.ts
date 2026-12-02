@@ -141,6 +141,14 @@ if (is.dev && fakeMicrophone) {
   }
 }
 
+// A development run started with PROXY_SERVER (`socks5://127.0.0.1:25344`)
+// sends all its traffic through that proxy, pages included, so a run can come
+// from another address while the computer's own stays as it is.
+const proxyServer = process.env.PROXY_SERVER;
+if (is.dev && proxyServer) {
+  app.commandLine.appendSwitch("proxy-server", proxyServer);
+}
+
 initializeElectronLogging();
 installAISDKWarningLogger();
 trustSystemCertificates();

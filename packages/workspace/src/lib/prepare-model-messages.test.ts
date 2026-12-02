@@ -1276,11 +1276,10 @@ describe("prepareModelMessages", () => {
         };
       }
 
-      // Finding: docs/findings/context-rollover-open-leads.md, "A steering
-      // message at the cut drops the last step's results". A message sent
-      // mid-turn is saved between steps, so it is the newest when the next
-      // step's request rolls over, and the boundary lands on it rather than
-      // on the step whose results the model has not read yet.
+      // A message sent mid-turn is saved between steps, so it is the newest
+      // when the next step's request rolls over, and the boundary lands on
+      // it; the step before it, whose results the model has not read yet,
+      // is carried (`carriedStepIndex`).
       it("carries the last step's results when a message sent mid-turn is the newest", async () => {
         await save(userMessage("First question"));
         for (let index = 0; index < 3; index++) {
@@ -1409,12 +1408,9 @@ describe("prepareModelMessages", () => {
         expect(await storedBoundary()).toBe(boundary);
       });
 
-      // Finding: docs/findings/context-rollover-open-leads.md, "A refused
-      // request's rollover check cannot see an assistant boundary's mark".
-      // The carried step leaves its mark (and its usage) behind, so the
-      // check reads past the boundary as if no reset had been tried, and
-      // once the window holds four model turns, three refusals and the
-      // carried step, it rolls over a second time.
+      // The carried step keeps its rollover mark, so the check sees the
+      // reset already tried and does not roll over a second time once the
+      // window holds four model turns, three refusals and the carried step.
       it("answers no refusal that follows a rollover at a carried step", async () => {
         await save(userMessage("First question"));
         for (let index = 0; index < 3; index++) {
@@ -1928,11 +1924,10 @@ describe("prepareModelMessages", () => {
         expect(texts.some((text) => text.includes("turn 0"))).toBe(false);
       });
 
-      // Finding: docs/findings/context-rollover-open-leads.md, "A blob read
-      // that fails for anything but a missing file fails the request". A
-      // blob that is there but cannot be read (here a folder in its place,
-      // as an unreadable or not yet downloaded file would be) rethrows from
-      // `inflated`, and every request fails the same way until it reads.
+      // A blob that is there but cannot be read (here a folder in its
+      // place, as an unreadable or not yet downloaded file would be) leaves
+      // its call to be sent without the file, rather than failing every
+      // request until it reads (`inflated`).
       it("builds the request when a call's blob cannot be read", async () => {
         await save(userMessage("Look at the chart"));
         await save(imageStep());
@@ -1962,9 +1957,8 @@ describe("prepareModelMessages", () => {
         }
       });
 
-      // Finding: docs/findings/context-rollover-open-leads.md, "A missing
-      // blob loses its call's text as well". The whole call becomes an
-      // error, so what a `bash` command printed goes with its screenshot.
+      // A missing blob takes only its file: what a `bash` command printed
+      // is still sent without its screenshot.
       it("keeps what a command printed when its screenshot's blob is missing", async () => {
         await save(userMessage("Open the page"));
         await save(screenshotStep());

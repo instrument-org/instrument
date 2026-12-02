@@ -137,10 +137,8 @@ it("sends files chosen on a card as copies, grants nothing, and says which card"
   );
 });
 
-// Finding: docs/findings/context-rollover-open-leads.md, "Memory and disk
-// notes across a rollover, and in tasks". Its memory half does not reach a
-// task: only a chat's message is told memory, so what `rolledOverAfter`
-// reads for a task never decides a memory note.
+// Only a chat's message is told memory, so what `rolledOverAfter` reads
+// for a task never decides a memory note.
 it("tells memory on a chat's message and never on a task's", async () => {
   createMockChatConfig(ChatIdSchema.parse("new-message-memory"));
   const sessionId = StoreId.newSessionId();

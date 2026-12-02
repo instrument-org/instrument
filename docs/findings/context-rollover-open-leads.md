@@ -1,33 +1,18 @@
 # Context rollover leads not yet fixed
 
-**Status:** open, checked 2026-12-02. An audit of the rollover path (`lib/prepare-model-messages.ts`, `lib/apply-context-rollover.ts`, `lib/records/`) after a chat stopped answering for good found the leads below. Each says how far it was checked: traced means read through the code, not reproduced by a test.
+**Status:** open, checked 2026-12-02. An audit of the rollover path (`lib/prepare-model-messages.ts`, `lib/apply-context-rollover.ts`, `lib/tool-result-clearing.ts`, `lib/records/`) after a chat stopped answering for good found the leads below. Each says how far it was checked: traced means read through the code, not reproduced by a test.
 
-A rollover runs rarely and only in long chats, so a bug here hides until someone's long chat reaches it. The ones already fixed have tests beside `prepare-model-messages.test.ts` and `chat-writes.test.ts`: a carried step's images read back from their blobs, a notice that claimed a carried step at a user-message boundary, a failed summary's wait outliving the window it counted, and a stale session row writing an old boundary back.
+A rollover runs rarely and only in long chats, so a bug here hides until someone's long chat reaches it. The leads the audit fixed have tests in `prepare-model-messages.test.ts`, and `rollover-invariants.test.ts` checks what every request must hold over random conversations (`ROLLOVER_SEQUENCES` and `ROLLOVER_SEED` widen or replay a sweep).
 
-## A steering message at the cut drops the last step's results
+## The summary and handoff notes are sent uncached
 
-Traced, and reproduced by a scratch test. A message the person sends mid-turn is saved between steps (`MaybeSteering`), so when the next step's request rolls over, the newest message is theirs and the boundary lands on it. `carriedStep` carries only an assistant boundary's last step, so the results the model had just received are dropped with the rest of its turns. The model is not told otherwise. Drawing the boundary at the newest assistant message when only user messages follow it would carry the step and keep the person's message whole in the window after it.
+Traced. The rollover notice, with the summary and the handoff notes in it, is appended after the cache breakpoints are placed, so every request in the window sends it uncached. That is deliberate for the budget notice, whose numbers move each turn, and the notice's own text says the summary "comes last here". Moving it in front of a breakpoint changes what the model reads and where, so it waits for an eval comparing the two; the notes would still move the cache whenever the agent rewrites them.
 
-## Memory and disk notes across a rollover, and in tasks
+## A lifted boundary sends placeholders naming files never written
 
-Traced, not reproduced. The memory note on a user message is built before the request decides to roll over, so the turn that rolls over sends only that message's change note, and `typedOnly` strips the whole note from older carried messages; the whole picture comes back on the next user message. For a task, `rolledOverAfter` in `last-told.ts` reads only rollover marks with the task's own `sessionId`, so a task that inherited its chat's boundary counts the chat's whole memory note from before it as told. `diskSpaceChanges` has the same session filter.
+Traced. Clearing saves a result to the work folder's tool output only when it is cleared from inside the window. When a larger model lifts the boundary (`rolloverWindows`), the whole history is sent, and `withRecordedClearing` turns every result up to the newest clearing into a placeholder, including ones from before the boundary that were never saved, so the placeholder names a file that is not there.
 
-## A chat's rollover takes a running task's inherited baseline away
+## A chat's clearing can reach a running task
 
-Traced, not reproduced. `sessionBaseline` retracts the chat's old baseline when the chat rolls over, and `historyOf` in `fold.ts` reads the parent's messages after retracts, so a task that was sending its chat's baseline writes one of its own on its next step: a full prefix rebuild mid-run, with a new environment snapshot.
+Traced. A clearing is recorded on the session's newest message. A chat whose step just forked a task records its next clearing on that step, which the task inherits (`historyOf` reads the parent's messages up to `forkedAt`), so the task's old results become placeholders mid-run and its prefix changes once. The files are in the work folder both share, so nothing is lost. A fix needs a rule for which inherited clearings a task honors, by when each was written against when the task began.
 
-## Taking back the boundary message sends the whole history once
-
-Traced, not reproduced. A rollover drawn at a user message the person then takes back with Stop (`takeBackUnanswered`) leaves the boundary naming a message the session no longer has, and `applyContextRollover` sends everything for a boundary it cannot place. The next request measures and rolls over again, so it recovers, but a summary written for the lost boundary is paid for twice.
-
-## A blob read that fails for anything but a missing file fails the request
-
-Traced. `inflated` in `records/views.ts` turns a missing blob into an error part on its call, and rethrows anything else (an I/O error, a cloud-synced file not yet downloaded). The request then fails to build. The failure now ends the turn as a reply with an error the person can see, but every turn fails the same way until the blob can be read.
-
-## A missing blob loses its call's text as well
-
-Traced. The call becomes `output-error` whole, so a `bash` call whose screenshot is gone loses its output text too, and once the blob arrives the call reads as a success again, which changes the cached prefix once. A branch made while a blob was missing never copies it (`branch-chat.ts` skips a missing file).
-
-## A refused request's rollover check cannot see an assistant boundary's mark
-
-Traced, not confirmed to matter. `contextOverflowNeedsRollover` reads the rollover mark in the window to know a refusal was already answered. When the boundary is an assistant message its mark is a data part, which `carriedStep` leaves out, so only the four-turn floor in `contextRolloverWouldReclaim` stops a second rollover on the same refusal.

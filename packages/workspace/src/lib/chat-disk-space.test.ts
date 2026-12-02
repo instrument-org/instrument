@@ -103,12 +103,10 @@ describe("diskSpaceChanges", () => {
     expect(await send(4)).toBe("low");
   });
 
-  // Finding: docs/findings/context-rollover-open-leads.md, "Memory and disk
-  // notes across a rollover, and in tasks". A task inherits its chat's
-  // boundary, so the chat's note from before it is not in what the task is
-  // sent, but `rolledOverAfter` reads only the task's own marks and counts
-  // the note as told: the task never hears the disk is low.
-  it.fails("tells a task forked past its chat's rollover that a disk is low", async () => {
+  // A task inherits its chat's boundary, whose mark is the chat's, so the
+  // chat's note from before it is not in what the task is sent: the
+  // boundary stored on the task is where what it was told starts.
+  it("tells a task forked past its chat's rollover that a disk is low", async () => {
     expect(await send(4)).toBe("low");
     await writeMessage(chatId, sessionId, "assistant", []);
     await send(4);
@@ -146,9 +144,9 @@ describe("diskSpaceChanges", () => {
       await ChatReads.history({ chatId, sessionId: taskSessionId })
     )._unsafeUnwrap();
 
-    expect(diskSpaceChanges(history, taskSessionId, [disk(4)])).toMatchObject([
-      { low: true },
-    ]);
+    expect(
+      diskSpaceChanges(history, taskSessionId, [disk(4)], boundary),
+    ).toMatchObject([{ low: true }]);
   });
 
   // What the task is sent holds no note of it, which is why it is news.

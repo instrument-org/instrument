@@ -4,6 +4,7 @@ import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
+import { ChatReads } from "./chat-reads";
 import { filesFolderPath } from "./chat/output-folder";
 import { diskSpaceOf, isLowOnSpace } from "./disk-space";
 import { getCurrentDate } from "./get-current-date";
@@ -49,12 +50,14 @@ export function diskSpaceChanges(
   history: SessionMessage.WithParts[],
   sessionId: StoreId.Session,
   measured: readonly DiskSpace[],
+  /** The boundary stored on the session (`rolledOverAfter`). */
+  boundary?: StoreId.Message,
 ): SessionMessageDataPart.DiskSpaceDataPart["disks"] {
   const toldLow = new Map<string, boolean>();
   for (const part of partsAfter(
     history,
     ["data-diskSpace"],
-    rolledOverAfter(history, sessionId),
+    rolledOverAfter(history, sessionId, boundary),
   )) {
     for (const disk of part.data.disks) {
       toldLow.set(disk.folder, disk.low);
@@ -87,7 +90,13 @@ export async function detectDiskSpaceChange({
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type | undefined> {
   const measured = await diskSpaceOf(chatFolders(chatId)).catch(() => []);
-  const disks = diskSpaceChanges(history, sessionId, measured);
+  const session = await ChatReads.session({ chatId, sessionId });
+  const disks = diskSpaceChanges(
+    history,
+    sessionId,
+    measured,
+    session.isOk() ? session.value.rolledOverAfterMessageId : undefined,
+  );
   if (disks.length === 0) {
     return undefined;
   }

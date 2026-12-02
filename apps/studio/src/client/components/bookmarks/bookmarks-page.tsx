@@ -603,7 +603,12 @@ export function BookmarksPage({
         />
       </div>
       {empty ? (
-        <div className="grid flex-1 place-items-center p-6 text-center text-sm text-muted-foreground">
+        // With no rows to walk, the page itself is worked from.
+        <div
+          className="grid flex-1 place-items-center p-6 text-center text-sm text-muted-foreground outline-none"
+          data-keyboard-home
+          tabIndex={-1}
+        >
           {isSearch ? (
             <NoSearchResults
               onClear={() => {

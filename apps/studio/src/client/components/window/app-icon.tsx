@@ -1,7 +1,12 @@
 import { Favicon, FaviconFallback } from "@/client/components/favicon";
-import { useFaviconUrl, useScreenTheme } from "@/client/lib/favicon-url";
+import {
+  siteMarkUrl,
+  useFaviconUrl,
+  useScreenTheme,
+} from "@/client/lib/favicon-url";
 import { readsOnDark, useIconFit } from "@/client/lib/icon-fit";
 import { cn } from "@/client/lib/utils";
+import { useState } from "react";
 
 /**
  * An app's icon: the site's own favicon through the proxy, so the directory,
@@ -21,7 +26,9 @@ import { cn } from "@/client/lib/utils";
  * one set. What fills it goes by the icon's shape (`IconShape`): a glyph or
  * a circle sits on a plate in the screen's theme with a hairline edge, drawn
  * for that theme, white in light and a raised gray in dark, and on white in
- * dark too when its ink is too dark to read there; a full-bleed square is the plate, rounded as iOS
+ * dark too when its ink is too dark to read there. On a dark plate a site's
+ * icon is its mark where the icon service could cut one out of its tile, so
+ * a logo the site draws on white sits on the dark plate as well; a full-bleed square is the plate, rounded as iOS
  * rounds it, with the hairline over its edge; and a square with corners of
  * its own (a Mac app's squircle) fills the box unclipped, since rounding
  * those corners again leaves a sliver of them and its shadow cut off.
@@ -66,7 +73,13 @@ export function AppIcon({
   const screenTheme = useScreenTheme();
   const theme = plate ? screenTheme : undefined;
   const faviconUrl = useFaviconUrl(site ?? "", theme);
-  const fit = useIconFit(icon ?? (site ? faviconUrl : undefined), {
+  // On a dark plate a site's mark comes first, cut out of its tile by the
+  // icon service, and its icon once the service has none.
+  const [markMissing, setMarkMissing] = useState<string>();
+  const markUrl =
+    !icon && site && theme === "dark" ? siteMarkUrl(site, "dark") : undefined;
+  const mark = markUrl === markMissing ? undefined : markUrl;
+  const fit = useIconFit(icon ?? mark ?? (site ? faviconUrl : undefined), {
     onPlate: plate,
     scheme: theme,
   });
@@ -76,15 +89,19 @@ export function AppIcon({
     ? undefined
     : !icon && !site
       ? "white"
-      : fit.shape === "square"
-        ? "clip"
-        : fit.shape === "rounded"
-          ? "own"
-          : fit.shape === undefined
-            ? undefined
-            : theme === "dark" && (!fit.ink || readsOnDark(fit.ink))
-              ? "dark"
-              : "white";
+      : mark !== undefined
+        ? fit.shape === undefined
+          ? undefined
+          : "dark"
+        : fit.shape === "square"
+          ? "clip"
+          : fit.shape === "rounded"
+            ? "own"
+            : fit.shape === undefined
+              ? undefined
+              : theme === "dark" && (!fit.ink || readsOnDark(fit.ink))
+                ? "dark"
+                : "white";
   const initial = name ? (
     <span
       aria-label={name}
@@ -150,6 +167,20 @@ export function AppIcon({
           loading="lazy"
           onLoad={fit.onLoad}
           src={icon}
+          style={fit.style}
+        />
+      ) : mark !== undefined ? (
+        <img
+          alt={name ?? ""}
+          className={cn("size-full object-contain", fit.className)}
+          crossOrigin={fit.crossOrigin}
+          draggable={false}
+          loading="lazy"
+          onError={() => {
+            setMarkMissing(mark);
+          }}
+          onLoad={fit.onLoad}
+          src={mark}
           style={fit.style}
         />
       ) : site ? (

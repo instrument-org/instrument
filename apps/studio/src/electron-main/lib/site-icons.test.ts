@@ -8,6 +8,7 @@ import {
   pageIconFor,
   rememberPageIcon,
   siteIconFor,
+  siteMarkFor,
 } from "./site-icons";
 
 const MINUTE_MS = 60 * 1000;
@@ -23,6 +24,8 @@ let site: {
   dark?: () => Response;
   google?: () => Response;
   light?: () => Response;
+  /** The service's answer for a dark mark. */
+  mark?: () => Response;
   pages: Record<string, () => Response>;
 };
 
@@ -32,7 +35,13 @@ beforeEach(async () => {
   site = { pages: {} };
   fetch = vi.fn((url: string) => {
     const answer = url.startsWith("https://icons.tryinstrument.com/")
-      ? site[url.endsWith("=dark") ? "dark" : "light"]
+      ? site[
+          url.endsWith("&variant=mark")
+            ? "mark"
+            : url.endsWith("=dark")
+              ? "dark"
+              : "light"
+        ]
       : url.startsWith("https://t0.gstatic.com/")
         ? site.google
         : site.pages[url];
@@ -323,5 +332,45 @@ describe("pageIconFor", () => {
     site.pages["http://static.example.net/a.png"] = image("plain");
     expect(await ask("http://static.example.net/a.png")).toBeUndefined();
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("siteMarkFor", () => {
+  const mark = (text: string) => () =>
+    new Response(text, {
+      headers: {
+        "cache-control": "public, max-age=604800",
+        "content-type": "image/png",
+        "x-icon-kind": "mark",
+      },
+    });
+  const markOf = async () =>
+    (await siteMarkFor("example.com", "dark", deps))?.bytes.toString();
+
+  it("asks for the mark by its variant and keeps it apart from the icon", async () => {
+    site.dark = image("icon");
+    site.mark = mark("mark");
+
+    expect(await markOf()).toBe("mark");
+    expect(await iconOf("dark")).toBe("icon");
+    expect(await markOf()).toBe("mark");
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "https://icons.tryinstrument.com/v1/example.com?theme=dark&variant=mark",
+      "https://icons.tryinstrument.com/v1/example.com?theme=dark",
+    ]);
+  });
+
+  it.each([
+    ["the service has none", none],
+    ["the answer is the icon, not a mark", image("icon")],
+  ])("is none when %s", async (_, answer) => {
+    site.mark = answer;
+    expect(await markOf()).toBeUndefined();
+  });
+
+  it("is none, with nothing kept, when the service cannot be asked", async () => {
+    expect(await markOf()).toBeUndefined();
+    site.mark = mark("mark");
+    expect(await markOf()).toBe("mark");
   });
 });

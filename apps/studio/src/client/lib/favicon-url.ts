@@ -28,6 +28,15 @@ export function getFaviconUrl(
 }
 
 /**
+ * The address of a site's mark in a theme: its logo alone on a transparent
+ * ground, which the icon service cuts out where it can. One it could not
+ * answers 404, and the site's icon is drawn instead.
+ */
+export function siteMarkUrl(url: string, theme: SiteIconTheme): string {
+  return `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}&variant=mark`;
+}
+
+/**
  * The address to draw the icon a page named for itself from, as main fetches
  * it for the page it is on: the web is not the renderer's to load images
  * from. A browser tab draws this ahead of its site's icon, as Chromium does.

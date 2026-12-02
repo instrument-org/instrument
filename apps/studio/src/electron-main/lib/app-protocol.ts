@@ -23,6 +23,7 @@ import {
   type Deps as SiteIconDeps,
   pageIconFor,
   siteIconFor,
+  siteMarkFor,
 } from "./site-icons";
 import {
   RENDERER_DOCUMENT_POLICY,
@@ -311,12 +312,12 @@ async function handleSiteIconRequest({
     return new Response(null, { status: 404 });
   }
   const host = decodeURIComponent(url.pathname.slice(1)).toLowerCase();
+  const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
   try {
-    const icon = await siteIconFor(
-      host,
-      url.searchParams.get("theme") === "dark" ? "dark" : "light",
-      siteIconDeps(),
-    );
+    const icon =
+      url.searchParams.get("variant") === "mark"
+        ? await siteMarkFor(host, theme, siteIconDeps())
+        : await siteIconFor(host, theme, siteIconDeps());
     if (!icon) {
       return new Response(null, { status: 404 });
     }

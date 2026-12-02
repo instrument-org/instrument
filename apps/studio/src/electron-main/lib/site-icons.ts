@@ -74,7 +74,20 @@ export interface Deps {
 export type Theme = "dark" | "light";
 
 /** Which of a host's kept icons: the service's in a theme, or its page's. */
-type Slot = "page-dark" | "page-light" | "served-dark" | "served-light";
+type Slot =
+  | "page-dark"
+  | "page-light"
+  | "served-dark"
+  | "served-dark-mark"
+  | "served-light"
+  | "served-light-mark";
+
+/**
+ * What of a site's icon the service is asked for: the icon as the site draws
+ * it, or its mark alone on a transparent ground, made to read on a plate in
+ * the theme, where the service could cut one out.
+ */
+type IconVariant = "icon" | "mark";
 
 type Stored = z.output<typeof StoredSchema>;
 
@@ -221,41 +234,67 @@ export async function siteIconFor(
   return standIn;
 }
 
-/** The service's icon for a host, kept or fresh. */
-async function servedIcon(
+/**
+ * A host's mark in a theme, or none: the service's alone, never a page's or
+ * a stand-in, since only the service cuts a mark out. Undefined as well when
+ * the service could not be reached, so the caller draws the icon instead.
+ */
+export async function siteMarkFor(
   host: string,
   theme: Theme,
   deps: Deps,
 ): Promise<SiteIcon | undefined> {
+  if (!isSiteIconHost(host)) {
+    return undefined;
+  }
+  try {
+    return await servedIcon(host, theme, deps, "mark");
+  } catch {
+    return undefined;
+  }
+}
+
+/** The service's icon or mark for a host, kept or fresh. */
+async function servedIcon(
+  host: string,
+  theme: Theme,
+  deps: Deps,
+  variant: IconVariant = "icon",
+): Promise<SiteIcon | undefined> {
   if (!isPublicPage(`https://${host}/`)) {
     return undefined;
   }
-  const slot: Slot = `served-${theme}`;
+  const slot = slotOf(theme, variant);
   const stored = await readStored(host, slot, deps.dir);
   const kept = stored?.type ? await readIcon(host, slot, deps.dir) : undefined;
   if (stored && (kept || !stored.type)) {
     if (deps.now() - stored.at >= stored.ttl) {
       // Stale: served as it is, and asked for again behind it. One that fails
       // leaves the stale answer standing.
-      void refresh(host, theme, deps).catch(() => undefined);
+      void refresh(host, theme, deps, variant).catch(() => undefined);
     }
     return kept;
   }
-  const fetched = await refresh(host, theme, deps);
+  const fetched = await refresh(host, theme, deps, variant);
   if (fetched === "failed") {
     throw new Error(`Could not reach the icon service for ${host}`);
   }
   return fetched === "none" ? undefined : fetched;
 }
 
-/** One request per host and theme at a time, however many rows ask at once. */
-function refresh(host: string, theme: Theme, deps: Deps) {
-  const key = `${host} ${theme}`;
+/** Where the service's answer for a theme and variant is kept. */
+function slotOf(theme: Theme, variant: IconVariant): Slot {
+  return variant === "mark" ? `served-${theme}-mark` : `served-${theme}`;
+}
+
+/** One request per host, theme and variant at a time, however many rows ask at once. */
+function refresh(host: string, theme: Theme, deps: Deps, variant: IconVariant) {
+  const key = `${host} ${theme} ${variant}`;
   const pending = inFlight.get(key);
   if (pending) {
     return pending;
   }
-  const run = fetchServed(host, theme, deps).finally(() => {
+  const run = fetchServed(host, theme, deps, variant).finally(() => {
     inFlight.delete(key);
   });
   inFlight.set(key, run);
@@ -266,18 +305,26 @@ async function fetchServed(
   host: string,
   theme: Theme,
   deps: Deps,
+  variant: IconVariant,
 ): Promise<"failed" | "none" | SiteIcon> {
   try {
     const response = await ask(
-      `${ICON_SERVICE}/v1/${host}?theme=${theme}`,
+      `${ICON_SERVICE}/v1/${host}?theme=${theme}${variant === "mark" ? "&variant=mark" : ""}`,
       deps,
     );
-    const isNone = response.status === 404 || response.status === 400;
+    // A mark is one the service says it is: a service that does not know the
+    // variant answers with the icon, which is not a mark.
+    const isNone =
+      response.status === 404 ||
+      response.status === 400 ||
+      (variant === "mark" &&
+        response.ok &&
+        response.headers.get("x-icon-kind") !== "mark");
     if (!response.ok && !isNone) {
       await response.body?.cancel();
       return "failed";
     }
-    const slot: Slot = `served-${theme}`;
+    const slot = slotOf(theme, variant);
     const ttl = ttlOf(response);
     if (isNone) {
       await response.body?.cancel();

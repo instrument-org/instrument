@@ -259,15 +259,19 @@ export function writeDraftFile(file: string, draft: DraftFile): void {
  * keys and no others, so the keeping is done here: every write goes through
  * this one place, whoever asked for it, and a key the phone or a newer build
  * left is still there afterwards. What the caller carries wins, so a key that
- * becomes one of ours takes its new value.
+ * becomes one of ours takes its new value. A file that is there and cannot
+ * be read throws, so the write never drops keys it could not see.
  */
 function withOthersKept(file: string, draft: DraftFile): DraftFile {
   let text: string;
   try {
     // oxlint-disable-next-line studio/no-sync-content-read -- synchronous on purpose: the draft store's apply writes through here, and a quit runs no promise to its end. The file is the one the store last read or wrote.
     text = fs.readFileSync(file, "utf8");
-  } catch {
-    return draft;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return draft;
+    }
+    throw error;
   }
   const others = {
     ...parseDraftFile(text, { at: draft.updated })?.others,

@@ -91,6 +91,39 @@ describe("the drafts folder", () => {
     `);
   });
 
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "writes nothing over a draft's file it cannot read",
+    () => {
+      const file = path.join(
+        draftsFolderDir(rootDir),
+        "2026-10-14",
+        "DRAFT.md",
+      );
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const held = [
+        "---",
+        'id: "d1"',
+        "created: 2026-10-14T18:22:04.000Z",
+        "voice: true",
+        "---",
+        "",
+        "Find a quiet dishwasher.",
+        "",
+      ].join("\n");
+      fs.writeFileSync(file, held, "utf8");
+      fs.chmodSync(file, 0o000);
+
+      try {
+        expect(() => {
+          writeDraftFile(file, draft({ words: "Find a quiet dishwasher." }));
+        }).toThrow(/EACCES/);
+      } finally {
+        fs.chmodSync(file, 0o644);
+      }
+      expect(fs.readFileSync(file, "utf8")).toBe(held);
+    },
+  );
+
   it("names a draft's folder for the day it was started", () => {
     expect(
       at(makeDraftFolder({ draft: draft(), rootDir, timeZone: ZONE })),

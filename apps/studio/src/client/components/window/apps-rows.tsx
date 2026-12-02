@@ -95,7 +95,15 @@ export function RowColumns({
   if (across) {
     const lastLine = Math.floor((rows.length - 1) / columns);
     return (
-      <div className={cn("grid gap-x-8", columns === 3 ? "grid-cols-3" : "")}>
+      <div
+        className={cn(
+          "grid gap-x-8",
+          // The row above one under the pointer is a whole line back.
+          columns === 3
+            ? "grid-cols-3 [&>*:has(+*+*+*:hover)_[data-row-edge]]:border-transparent"
+            : HIDE_EDGE_ABOVE_HOVER,
+        )}
+      >
         {rows.map((row, index) =>
           row(Math.floor(index / columns) === lastLine),
         )}
@@ -111,7 +119,7 @@ export function RowColumns({
           (column + 1) * perColumn,
         );
         return (
-          <div className="min-w-0" key={column}>
+          <div className={cn("min-w-0", HIDE_EDGE_ABOVE_HOVER)} key={column}>
             {inColumn.map((row, index) => row(index === inColumn.length - 1))}
           </div>
         );
@@ -119,6 +127,10 @@ export function RowColumns({
     </div>
   );
 }
+
+/** The hairline over a row under the pointer goes with its own, so its hover isn't cut by a line. */
+const HIDE_EDGE_ABOVE_HOVER =
+  "[&>*:has(+*:hover)_[data-row-edge]]:border-transparent";
 
 /**
  * One app as a row: its icon on its plate, its name over a quiet line, and
@@ -161,7 +173,7 @@ export function AppRow({
     isLast ? "border-transparent" : "border-border",
   );
   return (
-    <div className="group/row -mx-2 flex h-15 items-center rounded-lg px-2 hover:bg-foreground/4">
+    <div className="group/row -mx-2 flex h-15 items-center rounded-lg px-2 hover:bg-foreground/4 [&:hover_[data-row-edge]]:border-transparent">
       <button
         aria-label={label}
         className="flex h-full min-w-0 flex-1 items-center gap-3 text-left outline-none"
@@ -178,6 +190,7 @@ export function AppRow({
         <span className="shrink-0">{icon}</span>
         <span
           className={cn("flex min-w-0 flex-1 flex-col justify-center", edge)}
+          data-row-edge
         >
           <span className="truncate text-sm leading-5 font-medium">{name}</span>
           <span className="truncate text-[12.5px] leading-4.5 text-muted-foreground">
@@ -186,7 +199,10 @@ export function AppRow({
         </span>
       </button>
       {end === undefined && onClose === undefined ? null : (
-        <span className={cn("flex shrink-0 items-center gap-1 pl-3", edge)}>
+        <span
+          className={cn("flex shrink-0 items-center gap-1 pl-3", edge)}
+          data-row-edge
+        >
           {onClose === undefined ? null : (
             <ToolbarTooltip label="Remove from list">
               <Button
@@ -382,7 +398,9 @@ export function CategoryCard({
       type="button"
     >
       <span
-        className="shrink-0"
+        // `light-dark` reads the element's own scheme, which the app's root
+        // leaves light in either theme.
+        className="shrink-0 scheme-light dark:scheme-dark"
         style={{
           color: `light-dark(${color}, color-mix(in srgb, ${color} 68%, white))`,
         }}

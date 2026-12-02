@@ -158,3 +158,29 @@ it("writes once for a burst of pages, and at once for a quit", async () => {
   expect(fs.readdirSync(path.dirname(file))).toEqual(["tab-histories.json"]);
   fs.rmSync(dir, { force: true, recursive: true });
 });
+
+it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  "never writes over a file it could not read",
+  async () => {
+    vi.useFakeTimers();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "saved-histories-"));
+    const file = path.join(dir, "tab-histories.json");
+    const a = browserTargetOf(StoreId.newTabId());
+    const history = historyToSave([page("https://a/")], 0);
+    if (!history) {
+      throw new Error("nothing kept");
+    }
+    fs.writeFileSync(file, savedHistoriesText([[a, history]]));
+    fs.chmodSync(file, 0o000);
+    const saved = createSavedHistories(() => file);
+
+    expect(saved.read()).toEqual([]);
+    saved.writeLater(() => []);
+    await vi.advanceTimersByTimeAsync(1000);
+    saved.writeNow([]);
+
+    fs.chmodSync(file, 0o644);
+    expect(saved.read()).toEqual([[a, history]]);
+    fs.rmSync(dir, { force: true, recursive: true });
+  },
+);

@@ -181,10 +181,13 @@ const WRITE_DELAY_MS = 1000;
  * workspace's browser folder. Read once, as the first tab comes back; written
  * a beat after a page settles, off the main thread and replaced by rename, so
  * a crash mid-write leaves the last whole file. `writeNow` writes at once,
- * for a quit.
+ * for a quit. A file there that the read could not open (another program
+ * holding it, a folder that refuses) is never written over, since what this
+ * launch would write lacks every history in it.
  */
 export function createSavedHistories(fileOf: () => string) {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let isUnread = false;
   let writes = 0;
   let temporaries = 0;
   const temporaryOf = (file: string) => {
@@ -195,15 +198,16 @@ export function createSavedHistories(fileOf: () => string) {
     read: (): [BrowserTargetId, SavedHistory][] => {
       try {
         // oxlint-disable-next-line studio/no-sync-content-read -- the machine folder is local disk, and the first tab to come back waits on it
-        return readSavedHistories(fs.readFileSync(fileOf(), "utf8"));
+        const text = fs.readFileSync(fileOf(), "utf8");
+        isUnread = false;
+        return readSavedHistories(text);
       } catch (error) {
-        if (
-          !(
-            error instanceof Error &&
-            "code" in error &&
-            error.code === "ENOENT"
-          )
-        ) {
+        isUnread = !(
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "ENOENT"
+        );
+        if (isUnread) {
           log.warn(`Could not read the tabs' histories: ${String(error)}`);
         }
         return [];
@@ -213,6 +217,9 @@ export function createSavedHistories(fileOf: () => string) {
     writeLater: (
       histories: () => Iterable<[BrowserTargetId, SavedHistory]>,
     ) => {
+      if (isUnread) {
+        return;
+      }
       timer ??= setTimeout(() => {
         timer = undefined;
         writes += 1;
@@ -239,6 +246,9 @@ export function createSavedHistories(fileOf: () => string) {
       clearTimeout(timer);
       timer = undefined;
       writes += 1;
+      if (isUnread) {
+        return;
+      }
       try {
         const file = fileOf();
         const temporary = temporaryOf(file);

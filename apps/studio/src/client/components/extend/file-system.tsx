@@ -4119,7 +4119,9 @@ function FileSystemSearchField({
     <div
       className={cn(
         TOOLBAR_CONTROL_CLASSNAME,
-        "relative flex min-w-0 flex-1 items-center gap-1 overflow-hidden pr-6 pl-2 text-sm text-foreground transition-shadow outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 focus-within:ring-offset-background",
+        "relative flex min-w-0 flex-1 items-center gap-1 overflow-hidden pl-2 text-sm text-foreground transition-shadow outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 focus-within:ring-offset-background",
+        // Room for the clear button only while it is there.
+        isSearched ? "pr-6" : "pr-2",
       )}
     >
       <Search className="pointer-events-none size-3.5 shrink-0 text-muted-foreground" />
@@ -4149,7 +4151,7 @@ function FileSystemSearchField({
       ))}
       <input
         aria-label="Search files"
-        className="h-full w-0 min-w-12 flex-1 rounded-[inherit] bg-transparent outline-none placeholder:text-muted-foreground"
+        className="h-full w-0 min-w-12 flex-1 rounded-[inherit] bg-transparent text-ellipsis outline-none placeholder:text-muted-foreground"
         onChange={(event) => onValueChange(event.target.value)}
         onKeyDown={(event) => {
           if (!isOffering && value === "" && event.key === "ArrowDown") {

@@ -2135,7 +2135,10 @@ code:has(> [data-stream-word]) {
     border-inline-end: 0;
   }
 
+  /* Typography gives a head cell no top padding, which the tint shows as
+     its text sitting high. */
   & th {
+    padding-top: 0.5714286em;
     background-color: var(--table-head-tint);
   }
 

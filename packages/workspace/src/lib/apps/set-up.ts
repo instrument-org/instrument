@@ -1,11 +1,18 @@
 import {
+  catalogEndpointNeedsClient,
   catalogEntryForApp,
   getAppCatalog,
   serviceManifestFields,
 } from "./catalog";
 import { appChanged } from "./changed";
 import { recordConnection } from "./connection";
-import { AppManifestSchema, type AppSlug, AppSlugSchema } from "./manifest";
+import { isEqual } from "radashi";
+import {
+  type AppManifest,
+  AppManifestSchema,
+  type AppSlug,
+  AppSlugSchema,
+} from "./manifest";
 import {
   guidePlaceholdersLeft,
   guideSkeleton,
@@ -81,18 +88,19 @@ export async function setUpFromDirectory({
     return { kind: "set-up", slug: already.slug };
   }
   // One set up and left before it ever connected is taken up again, rather
-  // than joined by a second.
+  // than joined by a second, and set up afresh when the directory now
+  // reaches the service another way: an older directory may have listed a
+  // way in that cannot connect.
   const waiting = present.find(
     (app) =>
       app.neverConnected === true &&
       catalogEntryForApp(app.slug, app.manifest)?.slug === entry.slug,
   );
-  if (waiting) {
-    return { kind: "set-up", slug: waiting.slug };
-  }
   const fields = serviceManifestFields(entry, {
     anotherAccount: present.some(
-      (app) => catalogEntryForApp(app.slug, app.manifest)?.slug === entry.slug,
+      (app) =>
+        app !== waiting &&
+        catalogEntryForApp(app.slug, app.manifest)?.slug === entry.slug,
     ),
     web: way.kind === "web",
   });
@@ -137,20 +145,30 @@ export async function setUpFromDirectory({
                 }
               : undefined;
   if (candidate === undefined) {
-    return { kind: "agent" };
+    return waiting ? { kind: "set-up", slug: waiting.slug } : { kind: "agent" };
   }
   const manifest = AppManifestSchema.parse(candidate);
+  if (waiting && reachedSameWay(waiting.manifest, manifest)) {
+    return { kind: "set-up", slug: waiting.slug };
+  }
   // A broken file keeps its id, so the next app of the service passes it by.
   const taken = new Set([
     ...present.map((app) => String(app.slug)),
     ...invalid.map((app) => app.slug),
   ]);
-  const slug = AppSlugSchema.parse(nextFreeSlug(entry.slug, taken));
+  const slug =
+    waiting?.slug ?? AppSlugSchema.parse(nextFreeSlug(entry.slug, taken));
   const guide = guideSkeleton(manifest, entry, slug);
   if (guidePlaceholdersLeft(manifest, guide).length > 0) {
-    return { kind: "agent" };
+    return waiting ? { kind: "set-up", slug: waiting.slug } : { kind: "agent" };
   }
-  await writeApp({ guide, manifest, name, slug });
+  await writeApp({
+    guide,
+    manifest,
+    name,
+    replacesGuide: waiting !== undefined,
+    slug,
+  });
 
   if (manifest.type === "mcp" && manifest.auth.kind === "none") {
     // Nothing for the user to give: the test is the whole of connecting.
@@ -173,6 +191,44 @@ export async function setUpFromDirectory({
   }
   await appChanged(slug);
   return { kind: "set-up", slug };
+}
+
+/**
+ * Sets an app that never connected up again from the directory when its
+ * server signs in only with a client registered ahead of time that
+ * Instrument does not have: an app set up from an older directory, which no
+ * sign-in can connect. Whether it was set up again, under the same slug.
+ */
+export async function setUpAgainIfUnreachable(
+  slug: AppSlug,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const { apps } = await listApps();
+  const app = apps.find((candidate) => candidate.slug === slug);
+  if (
+    app?.neverConnected !== true ||
+    app.manifest.type !== "mcp" ||
+    !catalogEndpointNeedsClient(app.manifest.url)
+  ) {
+    return false;
+  }
+  const entry = catalogEntryForApp(app.slug, app.manifest);
+  if (entry === undefined) {
+    return false;
+  }
+  const result = await setUpFromDirectory({ signal, slug: entry.slug });
+  return result.kind === "set-up" && result.slug === slug;
+}
+
+/** Whether two setups reach a service the same way: kind, address, server package and sign-in. */
+function reachedSameWay(a: AppManifest, b: AppManifest): boolean {
+  const way = (manifest: AppManifest) => ({
+    auth: "auth" in manifest ? manifest.auth.kind : undefined,
+    package: "package" in manifest ? manifest.package : undefined,
+    type: manifest.type,
+    url: "url" in manifest ? manifest.url.replace(/\/+$/, "") : undefined,
+  });
+  return isEqual(way(a), way(b));
 }
 
 /** The slug for one more app of a service: its own, then -2, -3, and on. */

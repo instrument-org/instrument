@@ -71,6 +71,7 @@ import {
   catalogSignInKind,
   catalogWayIn,
   connectedElsewhere,
+  setUpAgainIfUnreachable,
   setUpFromDirectory,
   askMacosForBundledApp,
   bundledMacApp,
@@ -943,10 +944,12 @@ const startOAuth = base
     z.discriminatedUnion("status", [
       z.object({ status: z.literal("connected") }),
       z.object({ status: z.literal("refused") }),
+      /** Set up again from the directory, on its site: the sign-in to start is the site's. */
+      z.object({ status: z.literal("set-up-again") }),
       z.object({ status: z.literal("started"), url: z.string() }),
     ]),
   )
-  .handler(async ({ errors, input }) => {
+  .handler(async ({ errors, input, signal }) => {
     await requireShownOrigin({
       errors,
       origin: input.origin,
@@ -954,6 +957,9 @@ const startOAuth = base
     });
     if (input.chatId !== undefined) {
       await waitInChat(input.slug, input.chatId);
+    }
+    if (await setUpAgainIfUnreachable(input.slug, signal)) {
+      return { status: "set-up-again" as const };
     }
     // The callback server is what the provider sends the browser back to, so
     // it has to be up, on a port this redirect names, before the flow starts.

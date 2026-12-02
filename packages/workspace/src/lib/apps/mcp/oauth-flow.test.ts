@@ -53,6 +53,48 @@ describe("describeSignInFailure", () => {
   });
 });
 
+describe("beginMcpOAuth", () => {
+  const originalApps = getWorkspaceConfig().apps;
+  afterEach(() => {
+    setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+  });
+
+  // An app set up from a directory that listed Instacart's server as one
+  // that registers clients on the spot.
+  it("refuses a server the directory knows needs a registered client, without trying it", async () => {
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      apps: createMemoryAppsConfig(),
+    });
+    await writeApp({
+      guide: "",
+      manifest: {
+        auth: { kind: "oauth" },
+        type: "mcp",
+        url: "https://fig-mcp.instacart.com/mcp",
+      },
+      name: "Instacart",
+      slug: AppSlugSchema.parse("instacart"),
+    });
+
+    const begun = await beginMcpOAuth({
+      redirectUrl: "http://127.0.0.1:1/auth/callback/app",
+      relayRedirectUrl: (service) =>
+        `https://api.example/oauth/${service}/callback`,
+      relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,
+      slug: "instacart",
+      store: inMemoryStore(),
+    });
+
+    expect(begun._unsafeUnwrapErr()).toMatchInlineSnapshot(`
+      {
+        "message": "Could not start sign-in for "instacart": https://fig-mcp.instacart.com/mcp signs in only with a client registered with its vendor ahead of time, which Instrument does not have, so this sign-in cannot start. Set the app up the way \`instrument app catalog\` says for the service.",
+        "reason": "client-refused",
+      }
+    `);
+  });
+});
+
 describe("trying a sign-in again", () => {
   const originalApps = getWorkspaceConfig().apps;
   const slug = "refuses-after";

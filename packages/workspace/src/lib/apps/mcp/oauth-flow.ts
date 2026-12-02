@@ -15,7 +15,7 @@ import {
   redeemApiSignIn,
   startApiSignIn,
 } from "../api-oauth";
-import { catalogApiSignInClient } from "../catalog";
+import { catalogApiSignInClient, catalogEndpointNeedsClient } from "../catalog";
 import {
   readConnection,
   recordConnection,
@@ -172,6 +172,16 @@ export async function beginMcpOAuth({
       slug,
       store,
       ...(updatesTo?.type === "api" ? { updatesTo } : {}),
+    });
+  }
+
+  // An app set up from an older directory can point at a server the
+  // directory now knows registers no client on the spot, which no attempt
+  // here can get past.
+  if (catalogEndpointNeedsClient(manifest.url)) {
+    return err({
+      message: `Could not start sign-in for "${slug}": ${manifest.url} signs in only with a client registered with its vendor ahead of time, which ${APP_NAME} does not have, so this sign-in cannot start. Set the app up the way \`${APP_COMMAND.name} catalog\` says for the service.`,
+      reason: "client-refused",
     });
   }
 

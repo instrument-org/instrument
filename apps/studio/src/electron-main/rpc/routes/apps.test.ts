@@ -85,6 +85,9 @@ vi.mock(
     recordSiteSeen: mocks.recordSiteSeen,
     requireAppKeys: mocks.requireAppKeys,
     runAppTest: mocks.runAppTest,
+    // Its own tests are the workspace's; no app here was set up from an
+    // older directory.
+    setUpAgainIfUnreachable: () => Promise.resolve(false),
     withAppMcpClient: mocks.withAppMcpClient,
   }),
 );

@@ -120,7 +120,7 @@ export {
   readDirectoryIcons,
 } from "./lib/apps/directory-icon";
 export { findAppIcon } from "./lib/apps/icon";
-export { setUpFromDirectory } from "./lib/apps/set-up";
+export { setUpAgainIfUnreachable, setUpFromDirectory } from "./lib/apps/set-up";
 export { catalogSignInKind, catalogWayIn } from "./lib/apps/way-in";
 export { askMacosForBundledApp, bundledMacApp } from "./lib/apps/mac-app";
 export {

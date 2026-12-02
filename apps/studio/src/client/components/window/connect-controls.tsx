@@ -20,7 +20,8 @@ import {
   SITE_SIGN_IN_WORDS,
 } from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useAtom } from "jotai";
+import { useAtom, useSetAtom } from "jotai";
+import { signInsDueAtom } from "@/client/components/window/use-connect-from-directory";
 import {
   type ReactNode,
   useContext,
@@ -101,6 +102,7 @@ export function ConnectControls({
   // Whether a sign-in started here is still waiting, kept by the window
   // so it outlives these controls (see `useSignInLanding`).
   const [signInsWaiting, setSignInsWaiting] = useAtom(signInsWaitingAtom);
+  const setSignInsDue = useSetAtom(signInsDueAtom);
   const waitingIn = signInsWaiting.get(slug)?.where;
   const setWaiting = (
     started: { from: number | undefined; where: SignInDestination } | false,
@@ -155,6 +157,9 @@ export function ConnectControls({
           if (result.status === "started") {
             setWaiting({ from: listed?.connection?.updatedAt, where: opensIn });
             openAuthorization(result.url, where);
+          } else if (result.status === "set-up-again") {
+            // The app now signs in on its site; its page starts that sign-in.
+            setSignInsDue((current) => new Map(current).set(slug, where));
           }
         },
       },

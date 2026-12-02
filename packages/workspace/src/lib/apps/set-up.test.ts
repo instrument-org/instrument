@@ -13,7 +13,7 @@ import seed from "./catalog-seed.json";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { createMemoryAppsConfig } from "./memory-config";
-import { setUpFromDirectory } from "./set-up";
+import { setUpAgainIfUnreachable, setUpFromDirectory } from "./set-up";
 import { recordConnection } from "./connection";
 import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
@@ -137,6 +137,57 @@ describe("setUpFromDirectory", () => {
       kind: "set-up",
       slug: "notion",
     });
+  });
+
+  it("sets an app left from an older directory up afresh when the directory reaches the service another way", async () => {
+    // Instacart as an older directory listed it: a server that signs in on
+    // the spot, which it does not.
+    await seedApp("instacart", {
+      name: "Instacart",
+      setup: {
+        auth: { kind: "oauth" },
+        service: "instacart",
+        type: "mcp",
+        url: "https://fig-mcp.instacart.com/mcp",
+      },
+    });
+    await recordConnection("instacart", {
+      error: "Incompatible auth server",
+      status: "failed",
+    });
+
+    expect(await setUpFromDirectory({ slug: "instacart" })).toEqual({
+      kind: "set-up",
+      slug: "instacart",
+    });
+    expect(await manifestOf("instacart")).toMatchObject({
+      service: "instacart",
+      type: "web",
+      url: "https://www.instacart.com",
+    });
+    expect(
+      (await getWorkspaceConfig().apps.connections.get("instacart"))?.status,
+    ).toBe("needs-sign-in");
+  });
+
+  it("sets an app left from an older directory up again when its sign-in cannot start, and leaves one that can", async () => {
+    await seedApp("instacart", {
+      name: "Instacart",
+      setup: {
+        auth: { kind: "oauth" },
+        service: "instacart",
+        type: "mcp",
+        url: "https://fig-mcp.instacart.com/mcp",
+      },
+    });
+    await setUpFromDirectory({ slug: "linear" });
+
+    expect([
+      await setUpAgainIfUnreachable(AppSlugSchema.parse("instacart")),
+      await setUpAgainIfUnreachable(AppSlugSchema.parse("linear")),
+    ]).toEqual([true, false]);
+    expect((await manifestOf("instacart")).type).toBe("web");
+    expect((await manifestOf("linear")).type).toBe("mcp");
   });
 
   it("starts a web app's sign-in on the directory's sign-in page", async () => {

@@ -813,7 +813,21 @@ export function installKeyboardHome() {
     },
     { signal },
   );
+  // A part made inert or hidden with the keyboard in it, as a screen behind
+  // the one up is, whatever brought the other up (a chord, the command menu,
+  // a link). Chromium moves the keyboard to nothing at its next style update
+  // and fires no event for it, so the attribute is what is heard.
+  const putAway = new MutationObserver(() => {
+    if (isGone(document.activeElement)) {
+      focusScreenHome({ leaving: false });
+    }
+  });
+  putAway.observe(document.body, {
+    attributeFilter: ["inert", "hidden"],
+    subtree: true,
+  });
   return () => {
+    putAway.disconnect();
     controller.abort();
     endLoans();
     lastPlace = null;

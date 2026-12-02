@@ -92,6 +92,31 @@ it("leaves the keyboard in a popover a button opens while it fades in", async ()
   expect(document.activeElement?.tagName).toBe("INPUT");
 });
 
+it("puts the keyboard in the screen up when the one it was in is made inert", async () => {
+  document.body.innerHTML = `
+    <div data-app-tab-active>
+      <div data-screen="behind"><input aria-label="Search" /></div>
+      <div data-screen="up" hidden>
+        <div data-keyboard-home tabindex="-1">Settings</div>
+      </div>
+    </div>
+  `;
+  const input = document.querySelector("input");
+  const behind = document.querySelector('[data-screen="behind"]');
+  const up = document.querySelector<HTMLElement>('[data-screen="up"]');
+  if (!input || !behind || !up) {
+    throw new Error("fixture missing");
+  }
+  input.focus();
+
+  // A chord brings the other screen up, with no press for the window to hear.
+  up.hidden = false;
+  behind.setAttribute("inert", "");
+  await frames(3);
+
+  expect(document.activeElement).toBe(up.querySelector("[data-keyboard-home]"));
+});
+
 it("puts the keyboard in a screen's home without a ring until a key is pressed", async () => {
   document.body.innerHTML = `
     <div data-app-tab-active>

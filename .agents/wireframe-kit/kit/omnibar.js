@@ -1,15 +1,15 @@
 // ---- the address field and the toolbar row -----------------------------------------
 // The 40px row over a page or a folder in a tab group (tab-location-row.tsx), measured
-// off tg-page-alone, tg-pages-strip-no-sidebar and tg-files-in-place (2026-11-29).
+// off tg-page-alone, tg-pages-strip-no-sidebar and tg-files-in-place (2026-12-02).
 // Back, forward and reload share one frame; the address field (a 32px well a shade
-// darker than the card, white with a firmer ring while typing) runs the rest of the row
-// and carries Chat, the Mac app it opens in and the bookmark star at its end; a page's
-// extensions share a second frame, then the ⋮. A page says its host quiet and the rest
+// darker than the card, white with a firmer ring while typing) runs the rest of the row,
+// leads with the page's site information, and carries Chat, the Mac app it opens in and
+// the bookmark star at its end; a page's extensions share a second frame, then the framed ⋮. A page says its host quiet and the rest
 // loud; a folder leads with the Files chip and walks its path as crumbs. Every control
 // around the field is framed the same way (toolbar-control.ts).
 
 /** The frame every control around the field stands on (TOOLBAR_SURFACE_CLASSNAME). */
-const TOOL_SURFACE = "h-8 rounded-xl bg-card text-foreground/70 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-border";
+const TOOL_SURFACE = "h-8 rounded-lg bg-card text-foreground/70 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-border";
 
 /** A bare 28px glyph inside a shared frame (TabRowControl); `dim` for one that can't be pressed. */
 const toolGlyph = (icon, { dim = false } = {}) =>
@@ -36,8 +36,15 @@ const chatChip = `<span class="flex h-6 shrink-0 items-center gap-1.5 rounded-lg
 const starButton = (on = false) =>
   `<span class="-mr-1 grid size-6 shrink-0 place-items-center rounded-md ${on ? "text-[#f5a524]" : "text-foreground/45"}"><i class="ph ph-star text-[16px]"></i></span>`;
 
+/** A chip at the field's start (FIELD_CHIP): flush with the field's top, start and bottom, its end a hairline. `inner` is a mark and a word (HTML). */
+const fieldChip = (inner) =>
+  `<span class="-ml-3 flex shrink-0 items-center gap-1.5 self-stretch rounded-l-lg border-r border-foreground/8 px-2.5 text-[13px] font-medium text-foreground/80">${inner}</span>`;
+
 /** The Files chip leading a folder's or file's address (data-app-chip="files"). */
-const filesChip = `<span class="-ml-1.5 flex h-6 shrink-0 items-center gap-1.5 rounded-lg bg-foreground/6 pr-2 pl-1.5 text-[13px] font-medium text-foreground/80">${fileMark("folder", "text-[13px]")}Files</span>`;
+const filesChip = fieldChip(`${fileMark("folder", "text-[13px]")}Files`);
+
+/** A page's site information at the field's start (site-info.tsx), for a site that is no app: the sliders in a round 24px button. */
+const siteInfoGlyph = `<span class="-ml-1.5 grid size-6 shrink-0 place-items-center rounded-full text-foreground/60"><i class="ph ph-sliders-horizontal text-[14px]"></i></span>`;
 
 /**
  * The address field (address-field.tsx). `t` is what it stands on: a tab (see tabMark)
@@ -48,10 +55,12 @@ const filesChip = `<span class="-ml-1.5 flex h-6 shrink-0 items-center gap-1.5 r
  * the caret after them (its menu is omniMenu). `chat` false leaves Chat out, `star`
  * true fills the star, `openWith` a mark (HTML) for the Mac app it opens in, and `end`
  * replaces everything at the field's end. `chip` (a mark and a word, HTML) draws an
- * app page's chip alone, as Apps, Bookmarks and What's new show theirs.
+ * app page's chip alone, as Apps, Bookmarks and What's new show theirs. A page leads
+ * with its site information: the sliders, or with `app` (a mark and the app's name,
+ * HTML) the chip of the app whose site it is.
  */
-const addressField = (t, { url, chip, crumbs, fold = 0, focus = false, typed = "", ph = "Search or enter address", chat = true, star = false, openWith, end } = {}) => {
-  const box = `flex h-8 min-w-0 flex-1 items-center gap-2 rounded-xl px-3 pr-2 text-[13px] ring-1 ${focus || typed ? "bg-card ring-foreground/20" : "bg-[color-mix(in_oklab,var(--color-foreground)_4.5%,var(--color-background))] ring-foreground/[0.06]"}`;
+const addressField = (t, { url, chip, app, crumbs, fold = 0, focus = false, typed = "", ph = "Search or enter address", chat = true, star = false, openWith, end } = {}) => {
+  const box = `flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-3 pr-2 text-[13px] ring-1 ${focus || typed ? "bg-card ring-foreground/20" : "bg-[color-mix(in_oklab,var(--color-foreground)_4.5%,var(--color-background))] ring-foreground/[0.06]"}`;
   const isPage = Boolean(t?.site || url);
   const tail =
     end ??
@@ -59,13 +68,13 @@ const addressField = (t, { url, chip, crumbs, fold = 0, focus = false, typed = "
   if (typed)
     return `<div class="${box}"><span class="min-w-0 truncate text-foreground">${typed}</span><span class="-ml-2 h-3.5 w-px shrink-0 bg-foreground"></span><span class="flex-1"></span>${tail}</div>`;
   if (chip)
-    return `<div class="${box}"><span class="-ml-1.5 flex h-6 shrink-0 items-center gap-1.5 rounded-lg bg-foreground/6 pr-2 pl-1.5 text-[13px] font-medium text-foreground/80">${chip}</span><span class="flex-1"></span>${starButton(star)}</div>`;
+    return `<div class="${box}">${fieldChip(chip)}<span class="flex-1"></span>${starButton(star)}</div>`;
   if (!t || t.browser || t.newtab)
     return `<div class="${box}"><span class="min-w-0 flex-1 truncate text-muted-foreground">${ph}</span></div>`;
   if (isPage) {
-    const full = url ?? `www.${SITES[t.site].host}/pricing`;
+    const full = url ?? `${SITES[t.site].host}/pricing`;
     const host = full.split("/")[0];
-    return `<div class="${box}"><span class="min-w-0 flex-1 truncate ${focus ? "bg-[#b4d5fe]" : ""}"><span class="text-muted-foreground">${host}</span><span class="text-foreground">${full.slice(host.length)}</span></span>${tail}</div>`;
+    return `<div class="${box}">${focus ? "" : app ? fieldChip(app) : siteInfoGlyph}<span class="min-w-0 flex-1 truncate ${focus ? "bg-[#b4d5fe]" : ""}"><span class="text-muted-foreground">${host}</span><span class="text-foreground">${full.slice(host.length)}</span></span>${tail}</div>`;
   }
   const path = crumbs ?? (t.file ? ["mac-user", "Instrument", FILES[t.file].title] : ["mac-user", t.folder]);
   const sep = `<i class="ph ph-caret-right shrink-0 text-[11px] text-muted-foreground/50"></i>`;
@@ -111,6 +120,6 @@ const toolbarRow = (t, { lead = "", trail = "", field = {}, extensions = [], bor
   <div class="flex h-10 shrink-0 items-center gap-1.5 bg-background px-1.5 ${border ? "border-b border-border" : ""}">
     ${lead}${toolGroup(toolGlyph("arrow-left", { dim: !back }) + toolGlyph("arrow-right", { dim: true }) + (t?.folder || t?.file ? "" : toolGlyph("arrow-clockwise")))}
     ${addressField(t, field)}
-    ${isPage || isEmpty ? extensionsPill(extensions) + bareGlyph("dots-three-vertical") : ""}${trail}
+    ${isPage || isEmpty ? extensionsPill(extensions) + toolIcon("dots-three-vertical") : ""}${trail}
   </div>`;
 };

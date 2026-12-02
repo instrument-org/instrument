@@ -51,19 +51,25 @@ const dialog = ({ title, line = "", body = "", buttons = "", close = true, w = 5
     ${buttons ? `<div class="flex justify-end gap-2">${buttons}</div>` : ""}
   </div>`);
 
+/** A floating surface's lift (`shadow-float-md`): a soft shadow and a faint 1px edge. */
+const FLOAT_MD = "shadow-[0_4px_8px_-1px_rgb(10_13_18/0.05),0_2px_4px_-2px_rgb(10_13_18/0.06),0_0_0_1px_rgb(10_13_18/0.1)]";
+
 /**
- * A toast (ui/sonner.tsx) at the window's bottom left, 12px in: a pill of 13px words with
- * its `action` button and × at the end, or, with `line` under the title, a card the
- * stack's width. `icon` is HTML or a Phosphor name. `bottom`/`left` move it; `stack`
- * draws two quiet cards behind it.
+ * A toast (ui/sonner.tsx) at the window's bottom left, 12px in, over the sidebar when it
+ * is open: a round pill of 13px words as wide as them, its `action` button (with `keys`
+ * after the word, as Undo shows ⌘Z) and × at the end; or, with `line` under the title, a
+ * card 356px wide whose button sits on a row under the words, where the words start.
+ * `icon` is HTML or a Phosphor name, muted (a check for done, an "i" for a note).
+ * `bottom`/`left` move it; `stack` draws two quiet cards behind it.
  */
-const toast = (title, { line = "", action = "", icon = "", left = 12, bottom = 12, close = true, stack = false } = {}) => {
-  const ico = !icon ? "" : icon.startsWith("<") ? icon : `<i class="ph ph-${icon} text-[16px]"></i>`;
-  const act = action ? `<span class="shrink-0 rounded-md bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground shadow-xs">${action}</span>` : "";
+const toast = (title, { line = "", action = "", keys = "", icon = "", left = 12, bottom = 12, close = true, stack = false } = {}) => {
+  const ico = !icon ? "" : icon.startsWith("<") ? icon : `<i class="ph ph-${icon} text-[16px] text-muted-foreground"></i>`;
+  const label = keys ? `<span class="inline-flex items-center gap-1.5">${action}<span class="text-[11px] font-normal tracking-wide text-muted-foreground">${keys}</span></span>` : action;
+  const act = (round) => (action ? `<span class="inline-flex h-6 shrink-0 items-center ${round} bg-secondary px-2.5 text-xs font-medium text-secondary-foreground shadow-xs">${label}</span>` : "");
   const x = close ? `<span class="grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground"><i class="ph ph-x text-[12px]"></i></span>` : "";
   const card = line
-    ? `<div class="relative flex w-[356px] items-start gap-2 rounded-xl bg-popover py-2.5 pr-1.5 pl-3 text-[13px] shadow-xl ring-1 ring-black/5">${ico ? `<span class="mt-0.5 shrink-0">${ico}</span>` : ""}<div class="min-w-0 flex-1"><div class="font-medium">${title}</div><div class="mt-0.5 text-muted-foreground">${line}</div></div>${act}${x}</div>`
-    : `<div class="relative flex w-fit max-w-[356px] items-center gap-2 rounded-2xl bg-popover py-1.5 pr-1.5 pl-3 text-[13px] shadow-xl ring-1 ring-black/5">${ico}<span class="min-w-0 truncate">${title}</span>${act}${x}</div>`;
+    ? `<div class="relative flex w-[356px] items-start rounded-xl bg-popover py-2.5 pr-1.5 pl-3 text-[13px] text-popover-foreground ${FLOAT_MD}">${ico ? `<span class="mt-0.5 mr-2 flex shrink-0">${ico}</span>` : ""}<div class="min-w-0 flex-1"><div class="leading-5">${title}</div><div class="mt-0.5 line-clamp-3 text-xs text-muted-foreground">${line}</div>${action ? `<div class="mt-2 flex">${act("rounded-lg")}</div>` : ""}</div>${close ? `<span class="-mt-0.5 ml-2">${x}</span>` : ""}</div>`
+    : `<div class="relative flex w-fit max-w-[356px] items-center gap-2 rounded-full bg-popover py-1 pr-1 pl-4 text-[13px] text-popover-foreground ${FLOAT_MD}">${ico ? `<span class="flex shrink-0">${ico}</span>` : ""}<span class="min-w-0 truncate leading-5">${title}</span>${act("rounded-full")}${x}</div>`;
   const behind = stack ? `<div class="absolute inset-x-2 -top-2 h-6 rounded-xl bg-popover/80 shadow-md ring-1 ring-black/5"></div><div class="absolute inset-x-4 -top-3.5 h-6 rounded-xl bg-popover/60 shadow-sm ring-1 ring-black/5"></div>` : "";
   return `<div class="absolute z-50" style="left:${left}px;bottom:${bottom}px">${behind}${card}</div>`;
 };

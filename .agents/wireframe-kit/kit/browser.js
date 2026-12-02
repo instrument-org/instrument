@@ -1,22 +1,26 @@
 // ---- pages in a tab group -----------------------------------------------------------
 // A side of a tab group that shows web pages (group-side.tsx, app-tab-strip.tsx,
 // browser-panel.tsx), measured off tg-page-alone, tg-page-bar,
-// tg-pages-strip-no-sidebar, tg-named-strip-no-sidebar and tg-web-start (2026-11-29).
+// tg-pages-strip-no-sidebar, tg-named-strip-no-sidebar and tg-web-start (2026-12-02).
 // One page alone has no tab strip: its toolbar row is the side's top, with the sidebar
 // toggle before it and New Tab and the side panel toggle after. Two or more pages put a
 // 40px strip over the toolbar: the tabs (32px, growing to 240px, the one up raised
-// white with its ×), + after them, and at the strip's end the side panel toggle, or ×
+// white with its ×, a hairline between two at rest), + after them, and at the strip's end the side panel toggle, or ×
 // for a side beside a chat. The bookmarks bar, when on, is a 32px row under the toolbar.
 
-/** One page tab in the strip: its mark and its title fading at its end, raised white with its × when `on`. `t` is a tab (see tabMark), or finished HTML. */
-const pageTab = (t, { on = false } = {}) =>
+/**
+ * One page tab in the strip: its mark and its title fading at its end, raised white with
+ * its × when `on`. `rule` draws the hairline after it that parts two tabs at rest. `t` is
+ * a tab (see tabMark), or finished HTML.
+ */
+const pageTab = (t, { on = false, rule = false } = {}) =>
   typeof t === "string"
     ? t
-    : `<div class="relative flex h-8 max-w-60 min-w-20 flex-1 items-center gap-2 rounded-xl px-2.5 text-sm font-medium ${on ? "bg-card text-foreground shadow-xs" : "text-foreground/55"}"><span class="flex size-4 shrink-0 items-center justify-center">${tabMark(t, "size-3.5 text-[7px]")}</span><span class="min-w-0 flex-1 overflow-hidden whitespace-nowrap ${fadeEnd}">${t.title ?? tabTitle(t)}</span>${on ? `<span class="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded-md bg-card"><i class="ph ph-x text-[12px]"></i></span>` : ""}</div>`;
+    : `<div class="relative flex h-8 max-w-60 min-w-20 flex-1 items-center gap-2 rounded-lg px-2.5 ${rule ? "after:absolute after:top-1/4 after:-right-0.5 after:h-1/2 after:w-px after:bg-gray-300 after:content-['']" : ""} text-sm font-medium ${on ? "bg-card text-foreground shadow-xs" : "text-foreground/55"}"><span class="flex size-4 shrink-0 items-center justify-center">${tabMark(t, "size-3.5 text-[7px]")}</span><span class="min-w-0 flex-1 overflow-hidden whitespace-nowrap ${fadeEnd}">${t.title ?? tabTitle(t)}</span>${on ? `<span class="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded-md bg-card"><i class="ph ph-x text-[12px]"></i></span>` : ""}</div>`;
 
-/** The group's name as a chip leading the strip (a group named from its row's Name Tab Group). */
+/** The group's name as a small gray chip leading the strip (group-name-chip.tsx; a group named from its row's Name Tab Group). */
 const groupNameChip = (name) =>
-  `<span class="flex h-6 shrink-0 items-center rounded-lg bg-foreground/8 px-2 text-[13px] font-medium text-foreground/80">${name}</span>`;
+  `<span class="flex min-w-0 shrink items-center pr-2 pl-1"><span class="max-w-44 min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70">${name}</span></span>`;
 
 /**
  * The 40px strip over a side's pages (app-tab-strip.tsx): `toggle` the sidebar toggle at
@@ -27,7 +31,7 @@ const groupNameChip = (name) =>
 const tabStrip = ({ tabs, active = 0, toggle = false, name = "", end = "panel" } = {}) => `
   <div class="flex h-10 shrink-0 items-center pr-1.5">
     ${toggle ? `<div class="flex shrink-0 items-center px-1">${bareGlyph("sidebar-simple")}</div>` : `<span class="w-1.5"></span>`}
-    <div class="flex min-w-0 flex-1 items-center gap-1 pl-1.5">${name ? groupNameChip(name) : ""}${tabs.map((t, i) => pageTab(t, { on: i === active })).join("")}<span class="grid size-8 shrink-0 place-items-center rounded-xl text-muted-foreground/70"><i class="ph ph-plus text-[16px]"></i></span></div>
+    <div class="flex min-w-0 flex-1 items-center gap-1 pl-1.5">${name ? groupNameChip(name) : ""}${tabs.map((t, i) => pageTab(t, { on: i === active, rule: i !== active && i + 1 !== active })).join("")}<span class="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground/70"><i class="ph ph-plus text-[16px]"></i></span></div>
     <span class="w-10 shrink-0"></span>
     ${end === "panel" ? bareGlyph("sidebar-simple", { cls: "-scale-x-100" }) : end === "close" ? bareGlyph("x") : end}
   </div>`;

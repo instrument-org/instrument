@@ -9,7 +9,7 @@ const META = {
   title: "Kit baseline: every surface as built",
   line: "Everything the wireframe kit draws as the app ships today: the sidebar and its tab groups, a chat, the new tab, pages and Files inside a group, the side panel, Settings and the overlays, setup, and the Mac and web around the app.",
   source:
-    "We drew the window frames with the kit in kit/, trued to the snapshot library's tab-group states (2026-11-29). The chats, files, pages, prices, projects and release notes are the kit's invented pricing scenario. The desktop, menu bar, notification, Finder and website frames come from mac.js, drawn from macOS and a generic browser without measuring.",
+    "We drew the window frames with the kit in kit/, trued to the snapshot library's tab-group states (2026-12-02). The chats, files, pages, prices, projects and release notes are the kit's invented pricing scenario. The desktop, menu bar, notification, Finder and website frames come from mac.js, drawn from macOS and a generic browser without measuring.",
   slotH: 300,
 };
 
@@ -79,13 +79,13 @@ const pageStates = [
     title: "Pages in a group",
     note: "Three pages in one group with the sidebar hidden: the strip over the toolbar, the one up raised white with its ×, the side panel toggle at the strip's end.",
     measure: "tg-pages-strip-no-sidebar",
-    body: appWindow({ sidebar: false, body: pageSide({ tabs: PRICING_PAGES, active: 2, toggle: true, url: "www.g2.com/categories/help-desk" }) }),
+    body: appWindow({ sidebar: false, body: pageSide({ tabs: PRICING_PAGES, active: 2, toggle: true, url: "g2.com/categories/help-desk" }) }),
   },
   {
     title: "Named group",
     note: "A group named from its row's Name Tab Group leads its strip with the name's chip.",
     measure: "tg-named-strip-no-sidebar",
-    body: appWindow({ sidebar: false, body: pageSide({ tabs: PRICING_PAGES, active: 2, toggle: true, name: "Competitor pricing", url: "www.g2.com/categories/help-desk" }) }),
+    body: appWindow({ sidebar: false, body: pageSide({ tabs: PRICING_PAGES, active: 2, toggle: true, name: "Competitor pricing", url: "g2.com/categories/help-desk" }) }),
   },
   {
     title: "Page alone",
@@ -192,11 +192,6 @@ const states = [
   ...chatStates,
   ...pageStates,
   {
-    title: "Bell",
-    note: "The bell sits in the sidebar's foot, and its list opens over the window's bottom left.",
-    body: appWindow({ sidebar: sidebar({ bell: { open: true, dot: "problem" } }), over: `<div class="absolute bottom-12 left-2">${notificationsPop({ items: [{ icon: "warning-circle", tone: "problem", title: "Instrument quit unexpectedly", line: "Send a report so it can be fixed." }] })}</div>` }),
-  },
-  {
     title: "Settings",
     note: "Settings opens as a large sheet with the search and tabs down its left, and each tab's sections over white cards of rows.",
     measure: "settings-general",
@@ -233,7 +228,7 @@ const states = [
       body: chatSide({ working: "Reading plans on zendesk.com" }),
       over:
         dialog({ title: "Delete this chat?", line: "This chat and the tasks it started move to your Trash, where you can restore them. Files they saved to your own folders stay where they are.", buttons: button("Cancel", { tone: "outline" }) + button("Delete", { tone: "destructive" }) }) +
-        toast("Archived", { action: "Undo" }),
+        toast("Archived", { action: "Undo", keys: "⌘Z" }),
     }),
   },
   {

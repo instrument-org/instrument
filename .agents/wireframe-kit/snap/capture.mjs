@@ -574,6 +574,31 @@ export const STATES = {
       await h.chatAlone(h.chats.pricing);
     },
   },
+  "tg-chat-unfiled": {
+    about: "Tab groups: the board update chat, filed in no project, alone in its group: the Chats crumb before its title. Bookmarks kept, the bookmarks bar off.",
+    themes: ["light"],
+    run: async (h) => {
+      await h.bookmarksBar(false);
+      await h.bookmarks();
+      await h.chatAlone(h.chats.board);
+    },
+  },
+  "tg-toast-archived": {
+    about: "tg-chat-unfiled after Archive from the chat head's menu: the Archived toast with Undo at the window's bottom left, held by the pointer over it. Captured in developer mode, so it stands 24px higher than for someone not in it.",
+    themes: ["light"],
+    run: async (h) => {
+      await h.bookmarksBar(false);
+      await h.bookmarks();
+      await h.chatAlone(h.chats.board);
+      h.after(() => h.app.rpc("workspace.chats.unarchive", { id: h.chats.board }));
+      await h.app.click({ selector: 'button[aria-label="Chat menu"]' }, "chat menu");
+      await wait(400);
+      await h.app.eval(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim().startsWith("Archive")).click()`);
+      await wait(700);
+      await h.app.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 40, y: 772 });
+      await wait(400);
+    },
+  },
   "tg-chat-tabs": {
     about: "Tab groups: the pricing chat's group with two more chats opened from it, each a tab beside it (the SOC 2 quotes and the board update), the pricing chat's tab up. Bookmarks kept, the bookmarks bar off.",
     themes: ["light", "dark"],

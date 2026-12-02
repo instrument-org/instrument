@@ -36,11 +36,11 @@ Measured 2026-11-29 off the snapshot library's tab-group states. No bar and no r
 | Function | Draws |
 | --- | --- |
 | `appWindow({ sidebar, body, sides, panel, over, dark })` | The whole window at 1280x800: `sidebar` (`sidebar()`, or `false` for hidden), `body` (one side's inside, in one card) or `sides` (one card each; `[html, { w }]` fixes a width), `panel` (`sidePanel()`), `over` on a layer over everything |
-| `sidebar({ projects, groups, up, hover, pinned, open, before, after, user, bell, foot })` | The 320px sidebar: Search ⌘K, Projects, a line, New ⌘N, the window's tab groups (`pinned` of them first, above a line), and at its foot the person with the bell, History and Help. `before`/`after` put a proposal's rows around the groups |
-| `groupRow(g, { up, hover })` | One tab group's row: its first tab's mark and title, the latest line under it, the other tabs' marks at the line's end. `g` is `{ title, line, tab, more, working, unread, ask }`; the group up is a white card |
-| `sidebarProject(p)`, `softKey(k)`, `avatar(name, { size, tint })`, `bell({ dot, count, open })` | A project's tinted row, a ⌘ key chip, a person's initial mark, the foot's bell |
-| `sideCard(inner, { w, ring })` | One side's 18px card |
-| `sidePanel({ body, back, chats, files })`, `panelChats({ rows, project, search })` | The 264px side panel: Apps, Chats, Files, Bookmarks; and its Chats drill-in |
+| `sidebar({ projects, groups, up, hover, pinned, open, before, after, user, bell, foot })` | The 320px sidebar: Search ⌘K, Projects, a line, New ⌘N, the window's tab groups (`pinned` of them first, above a line), and at its foot the person with History and Help (`bell` draws the bell the app had before Help replaced it). `before`/`after` put a proposal's rows around the groups |
+| `groupRow(g, { up, hover })` | One tab group's row: its first tab's mark and title, the latest line under it, the other tabs' marks at the line's end, Pin and × under the pointer (`hover`). `g` is `{ title, line, tab, more, working, unread, ask, pinned }`; the group up is a white card, a pinned one wears its pin |
+| `sidebarProject(p)`, `softKey(k)`, `avatar(name, { size, tint })`, `bell({ dot, count, open })` | A project's tinted row, a ⌘ key chip, a person's initial mark, the bell the foot had before Help replaced it |
+| `sideCard(inner, { w, ring })` | One side's card, rounded 10px |
+| `sidePanel({ body, back, chats, files, bookmarks })`, `panelChats({ rows, project, search })` | The 264px side panel: Apps, Chats, Files (four places, then All files), Bookmarks (`bookmarks: false` hides it); and its Chats drill-in |
 | `panelHeading(word)`, `panelChatRow(r)`, `panelPlaceRow(mark, name, { on, end })`, `panelHead(back)` | The side panel's pieces |
 | `tooltip(title, { left, top, detail, w })` | A tooltip, or a hover card with `detail` under its title |
 
@@ -59,7 +59,7 @@ Measured 2026-11-29 off tg-chat-alone and tg-three-groups. A chat is one side of
 | Function | Draws |
 | --- | --- |
 | `chatSide({ title, project, body, working, foot, reply, replyEl, head, close, toggle, panel, stick })` | What fills a chat's side card: head, transcript in its 768px column (`stick: "bottom"` sits it on the composer), a live row naming `working`, `foot` (a card or note over the composer) and the composer (`reply` passes replyBox's options, `replyEl` replaces it). `panel` says the side panel shows |
-| `chatHead(title, { project, right, close, toggle, panel })` | The head: sidebar toggle, the project's crumb and "/", the title and caret, `right`, New Tab's +, then × (`close`, a split side) or Show Side Panel (gone when `panel`) |
+| `chatHead(title, { project, right, close, toggle, panel, crumbHover })` | The head: sidebar toggle, the crumb (the project's, or Chats with no `project`) and "/" (a caret under the pointer, `crumbHover`), the title and caret, `right`, New Tab's +, then × (`close`, a split side) or Show Side Panel (gone when `panel`) |
 | `replyBox({ ph, text, chips, model, mark, project })` | The composer: the words over +, the Project chip (`project`: true or a name), the model, the mic and Send |
 | `newTabSide({ text, project, model, toggle, foot })` | A new tab: back, forward and reload, the faint mark over "How can I help?" (a picked project's mark and name instead), the composer with its Project chip |
 | `turnMeta({ when, model, mark })`, `you(text)`, `agent(text)` | Where a turn starts, the person's tinted bubble, the agent's plain 15px words |
@@ -76,7 +76,7 @@ Measured 2026-11-29 off tg-page-alone, tg-pages-strip-no-sidebar and tg-files-in
 | Function | Draws |
 | --- | --- |
 | `toolbarRow(t, { lead, trail, field, extensions, border })` | The 40px row over a page, file or folder: `lead`, back and forward framed with reload, the address field (`field`), a page's extensions and ⋮, then `trail` |
-| `addressField(t, { url, chip, crumbs, fold, focus, typed, ph, chat, star, openWith, end })` | The field: a page's host quiet and path loud, a folder's or file's crumbs after the Files chip, an app page's `chip`; `focus` and `typed` for typing |
+| `addressField(t, { url, chip, app, crumbs, fold, focus, typed, ph, chat, star, openWith, end })` | The field: a page's site information (the sliders, or `app`, the chip of the app whose site it is), then its host quiet and path loud, a folder's or file's crumbs after the Files chip, an app page's `chip`; `focus` and `typed` for typing |
 | `omniMenu(rows, { left, top, w, on })`, `searchMark` | Its suggestions, as `[mark, words, hint]` |
 | `TOOL_SURFACE`, `toolGlyph(icon, { dim })`, `toolGroup(inner)`, `toolIcon(icon)`, `bareGlyph(icon, { cls })`, `extensionsPill(marks)`, `chatChip`, `starButton(on)`, `filesChip` | The framed controls and the field's own chips |
 
@@ -115,9 +115,9 @@ Pass these as `appWindow`'s `over`, placed in the window's pixels.
 | `menu(items, { left, top, w })` | Any menu: `"rule"`, `[icon, label, keys]`, or `{ label, icon, keys, head, dot, check, sub, danger, on, muted }` |
 | `popover(inner, { left, top, w, p })`, `statusCard(title, line)` | A popover card; the card a warning pill opens |
 | `dialog({ title, line, body, buttons, close, w })`, `sheet(inner, { w, h })`, `scrim(inner)` | A dialog over the dimmed window, a bare sheet, the dimmed ground |
-| `toast(title, { line, action, icon, stack })` | A toast at the bottom left |
+| `toast(title, { line, action, keys, icon, stack })` | A toast at the window's bottom left, over the sidebar: a round pill, or a card with `line` and its button under the words |
 | `commandMenu({ q, rows })` | ⌘K over the window |
-| `notificationsPop({ items })` | The bell's list: each notice's own action, then Dismiss; empty says "You don't have any notifications." |
+| `notificationsPop({ items })` | The bell's list, gone from the app with the bell: each notice's own action, then Dismiss; empty says "You don't have any notifications." |
 | `feedbackDialog({ comment, items, picked, preview })` | Send feedback as built |
 | `settingsSheet({ on, body, dev, search, extra })` | Settings over the window; `body` from `settingsGeneral()`, `settingsProviders({ signedIn, connected, plan, email })`, `settingsPermissions()`, `settingsMemory()`, or a proposal's own `settingsSection(label, settingsCard([settingsRow(...)]))` |
 | `settingsHead`, `settingsSection`, `settingsCard(rows, { divided })`, `settingsRow({ title, line, sub, icon, tile, end })`, `zoomStepper` | Settings' pieces |

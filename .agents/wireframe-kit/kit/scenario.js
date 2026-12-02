@@ -105,7 +105,6 @@ const GROUPS = [
 
 /** The side panel's Files: the project folders first, then the Instrument folder and the person's own places, as [mark HTML, name]. */
 const PANEL_FILES = [
-  [`<span class="grid size-3.5 place-items-center rounded-sm text-[9px]" style="background:#99ce9a60">💼</span>`, "Pricing"],
   [fileMark("output", "text-[14px]"), "Instrument"],
   [`<i class="ph ph-house text-[15px] text-muted-foreground"></i>`, "mac-user"],
   [fileMark("folder", "text-[14px]"), "Desktop"],

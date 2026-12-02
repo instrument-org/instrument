@@ -1,6 +1,6 @@
 // ---- a chat ---------------------------------------------------------------------
 // A chat as one side of a tab group (chat-screen.tsx, chat-header.tsx, transcript/),
-// measured off tg-chat-alone and tg-three-groups 2026-11-29: a 48px head (the sidebar
+// measured off tg-chat-alone, tg-chat-unfiled and tg-three-groups 2026-12-02: a 48px head (the sidebar
 // toggle, the project's crumb and "/", the title and its caret, then New Tab), one
 // transcript column of turns (the person's tinted bubble, the agent's plain words, a
 // line per activity, the task card and the live card), and the composer at the foot:
@@ -175,21 +175,21 @@ const headGlyph = (icon, { dim = false } = {}) =>
 
 /**
  * A chat's 40px head (chat-header.tsx, chat-crumb.tsx): the sidebar toggle (`toggle`),
- * the project's crumb (its mark and name, which show the project's chats in the side
- * panel, then "/", which changes the project), the title with its caret (the chat's
- * menu), `right` (a proposal's own controls), New Tab's +, and then × when `close` (a
- * side of a split group) or else Show Side Panel, which `panel` (the panel shown) hides.
- * With no `project`, the crumb is left out.
+ * the crumb (the project's mark and name in its ink, or with no `project` the chats mark
+ * and "Chats" in muted ink; a press shows those chats in the side panel), then "/", which
+ * turns into a caret under the pointer and changes the project (`crumbHover` draws that,
+ * both halves lit), the title with its caret (the chat's menu), `right` (a proposal's own
+ * controls), New Tab's +, and then × when `close` (a side of a split group) or else Show
+ * Side Panel, which `panel` (the panel shown) hides.
  */
-const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", close = false, toggle = true, panel = false } = {}) => {
+const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", close = false, toggle = true, panel = false, crumbHover = false } = {}) => {
   const t = project ? projectByName(project) : null;
-  const crumb = t
-    ? `<span class="flex h-8 shrink-0 items-center gap-1.5 pr-1.5 pl-1 text-sm font-medium text-(--project-tint-ink)" style="${projectTint(t.color)}">${projectMark(t, "md")}<span class="max-w-40 truncate">${t.name}</span></span><span class="pr-3 pl-1 text-sm text-foreground/30">/</span>`
-    : "";
+  const fill = crumbHover ? "bg-foreground/5" : "";
+  const crumb = `<span class="mr-1.5 -ml-1.5 flex h-8 max-w-1/2 min-w-0 shrink-0 items-center"><span class="flex h-8 min-w-0 items-center gap-1.5 rounded-l-lg pr-1 pl-1.5 text-sm ${fill} ${t ? "text-(--project-tint-ink)" : "text-muted-foreground"}" ${t ? `style="${projectTint(t.color)}"` : ""}>${t ? projectMark(t, "md") : `<i class="ph ph-chats-circle shrink-0 text-[16px]"></i>`}<span class="max-w-40 min-w-0 truncate">${t ? t.name : "Chats"}</span></span><span class="flex h-8 w-5 shrink-0 items-center justify-center rounded-r-lg ${fill}">${crumbHover ? `<i class="ph ph-caret-down text-[12px] text-muted-foreground"></i>` : `<span class="text-sm text-foreground/30">/</span>`}</span></span>`;
   return `
-  <div class="flex h-10 w-full min-w-0 shrink-0 items-center gap-x-1 bg-background pr-2 pl-2">
-    ${toggle ? `<span class="flex shrink-0 items-center px-1">${sidebarToggle}</span>` : `<span class="w-2"></span>`}
-    <div class="flex h-8 min-w-0 flex-1 items-center">${crumb}<span class="flex h-8 min-w-0 items-center gap-1 text-sm font-medium"><span class="min-w-0 truncate">${title}</span><i class="ph ph-caret-down shrink-0 text-[12px] text-muted-foreground"></i></span></div>
+  <div class="flex h-10 w-full min-w-0 shrink-0 items-center gap-x-1 bg-background pr-2 pl-1.5">
+    ${toggle ? `<span class="flex shrink-0 items-center pr-2">${sidebarToggle}</span>` : `<span class="w-2.5"></span>`}
+    <div class="flex h-8 min-w-0 flex-1 items-center">${crumb}<span class="flex h-8 min-w-0 items-center text-sm font-medium"><span class="min-w-0 truncate pr-0.5">${title}</span><span class="grid h-8 shrink-0 place-items-center px-1"><i class="ph ph-caret-down text-[12px] text-muted-foreground"></i></span></span></div>
     <div class="flex shrink-0 items-center gap-0.5">${right}${headGlyph("plus")}${close ? headGlyph("x") : panel ? "" : panelToggle}</div>
   </div>`;
 };

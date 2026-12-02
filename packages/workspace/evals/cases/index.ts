@@ -95,6 +95,7 @@ import { WINDOW_TABS_EVALS } from "./window-tabs";
 import { WINDOW_LOOK_EVALS } from "./window-look";
 import { WINDOW_OTHER_GROUP_EVALS } from "./window-other-group";
 import { WINDOW_WAIT_EVALS } from "./window-wait";
+import { WAIT_ON_OUTSIDE_EVENT_EVALS } from "./wait-on-outside-event";
 import { WORKER_EVALS } from "./worker";
 import { WORK_FOLDER_EVALS } from "./work-folder";
 import { WORKSPACE_HYGIENE_EVALS } from "./workspace-hygiene";
@@ -128,6 +129,7 @@ export const EVALS = [
   ...SITE_GUIDE_EVALS,
   ...X_SEARCH_EVALS,
   ...BACKGROUND_PROCESS_EVALS,
+  ...WAIT_ON_OUTSIDE_EVENT_EVALS,
   ...PROCESS_CONTROL_EVALS,
   ...BROWSER_DATA_EVALS,
   ...BROWSER_DROPDOWN_EVALS,

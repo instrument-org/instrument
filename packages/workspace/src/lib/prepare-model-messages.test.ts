@@ -1863,7 +1863,7 @@ describe("prepareModelMessages", () => {
       // blob that is there but cannot be read (here a folder in its place,
       // as an unreadable or not yet downloaded file would be) rethrows from
       // `inflated`, and every request fails the same way until it reads.
-      it.fails("builds the request when a call's blob cannot be read", async () => {
+      it("builds the request when a call's blob cannot be read", async () => {
         await save(userMessage("Look at the chart"));
         await save(imageStep());
         const blobs = path.join(chatDir(chatId), "blobs");
@@ -1895,7 +1895,7 @@ describe("prepareModelMessages", () => {
       // Finding: docs/findings/context-rollover-open-leads.md, "A missing
       // blob loses its call's text as well". The whole call becomes an
       // error, so what a `bash` command printed goes with its screenshot.
-      it.fails("keeps what a command printed when its screenshot's blob is missing", async () => {
+      it("keeps what a command printed when its screenshot's blob is missing", async () => {
         await save(userMessage("Open the page"));
         await save(screenshotStep());
         const blobs = path.join(chatDir(chatId), "blobs");

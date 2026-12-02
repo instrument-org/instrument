@@ -8,7 +8,12 @@ import { isDeveloperNotePart } from "../data-part-visibility";
 import { isToolPart } from "../is-tool-part";
 import { type ChatRead } from "./chat-records";
 import { historyOf } from "./fold";
-import { type LoadBlob, partFromRecord } from "./part-blobs";
+import { getWorkspaceConfig } from "../workspace-config";
+import {
+  type LoadBlob,
+  partFromRecord,
+  partFromRecordWithoutUnread,
+} from "./part-blobs";
 import { sessionOf } from "./session-of";
 
 /**
@@ -361,8 +366,11 @@ function inConversation(
 }
 
 /**
- * A call's output with its blobs read back into `base64Data`, or, for a
- * blob that is gone, the call as an error that says so.
+ * A call's output with its blobs read back into `base64Data`. A blob that is
+ * gone or cannot be read takes only the file it held out of the output, so
+ * what a command printed beside a screenshot stays; a call whose output was
+ * that file becomes an error that says so. Either way the request is built,
+ * since a call read this way is sent on every request after it.
  */
 async function inflated(
   part: SessionMessagePart.Type,
@@ -371,15 +379,22 @@ async function inflated(
   try {
     return await partFromRecord(part, load);
   } catch (error) {
-    if (!isToolPart(part) || !isMissing(error)) {
+    if (!isToolPart(part)) {
       throw error;
     }
-    return SessionMessagePart.coerce({
-      ...part,
-      errorText:
-        "The file this call returned is no longer in the chat's records.",
-      state: "output-error",
-    });
+    if (!isMissing(error)) {
+      getWorkspaceConfig().captureException(error, { area: "chat-blobs" });
+    }
+    return (
+      (await partFromRecordWithoutUnread(part, load)) ??
+      SessionMessagePart.coerce({
+        ...part,
+        errorText: isMissing(error)
+          ? "The file this call returned is no longer in the chat's records."
+          : "The file this call returned could not be read.",
+        state: "output-error",
+      })
+    );
   }
 }
 

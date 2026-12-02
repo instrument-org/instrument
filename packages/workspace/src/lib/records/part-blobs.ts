@@ -56,20 +56,53 @@ export function partFromRecord(
   part: SessionMessagePart.Type,
   load: LoadBlob,
 ): Promise<SessionMessagePart.Type> {
-  return withOutput(part, async (object) => {
-    const { blob, bytes, mediaType, ...rest } = object;
-    if (
-      typeof blob !== "string" ||
-      !isBlobName(blob) ||
-      typeof bytes !== "number" ||
-      typeof mediaType !== "string" ||
-      "base64Data" in rest
-    ) {
-      return object;
-    }
-    const data = await load(blob);
-    return { ...rest, base64Data: Buffer.from(data).toString("base64") };
-  });
+  return withOutput(part, (object) => readBack(object, load));
+}
+
+/**
+ * The part with every blob in its output read back, and each object whose
+ * blob could not be read left out of the object or list it was in: a
+ * command's screenshot goes, and what the command printed stays. Undefined
+ * when the output itself was the file that could not be read.
+ */
+export async function partFromRecordWithoutUnread(
+  part: SessionMessagePart.Type,
+  load: LoadBlob,
+): Promise<SessionMessagePart.Type | undefined> {
+  if (!isToolPart(part) || part.output === undefined) {
+    return part;
+  }
+  const output = await mapObjects(part.output, (object) =>
+    readBack(object, load).catch(() => UNREAD),
+  );
+  if (output === UNREAD) {
+    return undefined;
+  }
+  return output === part.output
+    ? part
+    : SessionMessagePart.coerce({ ...part, output });
+}
+
+/** An object whose blob could not be read, left out of what holds it. */
+const UNREAD: Record<string, unknown> = {};
+
+/** The object with its blob read back into `base64Data`, when it names one. */
+async function readBack(
+  object: Record<string, unknown>,
+  load: LoadBlob,
+): Promise<Record<string, unknown>> {
+  const { blob, bytes, mediaType, ...rest } = object;
+  if (
+    typeof blob !== "string" ||
+    !isBlobName(blob) ||
+    typeof bytes !== "number" ||
+    typeof mediaType !== "string" ||
+    "base64Data" in rest
+  ) {
+    return object;
+  }
+  const data = await load(blob);
+  return { ...rest, base64Data: Buffer.from(data).toString("base64") };
 }
 
 type ObjectChange = (
@@ -101,7 +134,11 @@ async function mapObjects(
     const items = await Promise.all(
       value.map((item) => mapObjects(item, change)),
     );
-    return items.every((item, index) => item === value[index]) ? value : items;
+    const kept = items.filter((item) => item !== UNREAD);
+    return kept.length === value.length &&
+      kept.every((item, index) => item === value[index])
+      ? value
+      : kept;
   }
   if (!isRecord(value)) {
     return value;
@@ -114,8 +151,11 @@ async function mapObjects(
       ],
     ),
   );
-  const same = entries.every(([key, item]) => item === value[key]);
-  return change(same ? value : Object.fromEntries(entries));
+  const kept = entries.filter(([, item]) => item !== UNREAD);
+  const same =
+    kept.length === entries.length &&
+    kept.every(([key, item]) => item === value[key]);
+  return change(same ? value : Object.fromEntries(kept));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

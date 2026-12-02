@@ -63,3 +63,27 @@ export function useAppsBySlug(): AppsBySlug {
     }),
   ]);
 }
+
+/**
+ * Whether a host is the app's own site: its domain or a subdomain of it, or
+ * the host of its web app, which can sit under another domain (Gmail's at
+ * mail.google.com). Matching below the app's domain alone keeps docs.google.com
+ * out of Google Calendar. An app that runs on this computer owns no site, even
+ * where the directory names its maker's.
+ */
+export function isSiteOf(host: string, app: AppOfSlug | undefined) {
+  if (!app || app.local || !app.site) {
+    return false;
+  }
+  const domain = hostOf(app.site);
+  return (
+    host === domain ||
+    host.endsWith(`.${domain}`) ||
+    (app.home !== undefined && host === hostOf(app.home))
+  );
+}
+
+/** A site as its name alone: the host, with the address's machinery left off. */
+function hostOf(site: string) {
+  return URL.canParse(site) ? new URL(site).host : site;
+}

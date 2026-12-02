@@ -21,7 +21,7 @@ import { extensionOf } from "@/shared/rendered-kinds";
 import { type ReactNode, type SyntheticEvent } from "react";
 
 import { AppIcon } from "./app-icon";
-import { type AppsBySlug } from "./apps-by-slug";
+import { type AppsBySlug, isSiteOf } from "./apps-by-slug";
 import { nameOf } from "./host-path";
 import { useOwnApps } from "./use-own-apps";
 import { withoutWww } from "@instrument-org/shared";
@@ -295,25 +295,6 @@ function addressOf(site: string) {
 /** A site as its name alone: the host, with the address's machinery left off. */
 function hostOf(site: string) {
   return URL.canParse(site) ? new URL(site).host : site;
-}
-
-/**
- * Whether a host is the app's own site: its domain or a subdomain of it, or
- * the host of its web app, which can sit under another domain (Gmail's at
- * mail.google.com). Matching below the app's domain alone keeps docs.google.com
- * out of Google Calendar. An app that runs on this computer owns no site, even
- * where the directory names its maker's.
- */
-function isSiteOf(host: string, app: ReturnType<AppsBySlug["get"]>) {
-  if (!app || app.local || !app.site) {
-    return false;
-  }
-  const domain = hostOf(app.site);
-  return (
-    host === domain ||
-    host.endsWith(`.${domain}`) ||
-    (app.home !== undefined && host === hostOf(app.home))
-  );
 }
 
 /** Keeps a mark's gesture from reaching the row it sits on, which would open the chat as well. */

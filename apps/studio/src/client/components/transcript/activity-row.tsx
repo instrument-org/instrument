@@ -25,6 +25,7 @@ import { StepSentence } from "../message-part/step-sentence";
 import { ToolCallBody } from "../message-part/tool-call";
 import { Favicon } from "../favicon";
 import { AppChipIcon } from "../inline-link";
+import { isSiteOf, useAppsBySlug } from "../window/apps-by-slug";
 import { SessionMarkdown } from "../session-markdown";
 import { ShimmerSweep } from "../shimmer-sweep";
 import { Button } from "../ui/button";
@@ -180,7 +181,16 @@ export function Badges({
   sites: readonly string[];
 }) {
   const isReduced = useReducedMotion();
-  const icons = useSameIconSites(sites.map((site) => `https://${site}`));
+  const appsBySlug = useAppsBySlug();
+  // A site of an app the row reached is left to the app's mark, which
+  // already stands for it.
+  const icons = useSameIconSites(
+    sites
+      .filter(
+        (site) => !apps.some((slug) => isSiteOf(site, appsBySlug.get(slug))),
+      )
+      .map((site) => `https://${site}`),
+  );
   if (apps.length === 0 && icons.length === 0) {
     return null;
   }

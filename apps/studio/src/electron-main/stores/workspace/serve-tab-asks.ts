@@ -10,7 +10,9 @@ import {
 import { BrowserWindow, ipcMain, type WebContents } from "electron";
 
 import { logger } from "../../lib/electron-logger";
-import { keepTabChanges, keptTabsOf } from "./kept-state";
+import { isAppTabOp } from "@/client/components/window/app-tab-ops";
+
+import { changeAppTabs, keepTabChanges, keptTabsOf } from "./kept-state";
 import { keptTabIds, makeTabGuest } from "./tab-guests";
 import { outcomeOfAsk, tabMembersIn, TabsAskSchema } from "./tab-service";
 
@@ -34,6 +36,10 @@ function applyTabAsk(
   },
 ): unknown {
   const windowId = asker === undefined ? undefined : appWindowIdOf(asker.id);
+  if (ask.appTabs === true) {
+    answerAppTabsAsk(ask, asker, windowId);
+    return undefined;
+  }
   const { groups, own } = keptTabsOf(windowId);
   const members = new Map([
     ...tabMembersIn("groups", groups),
@@ -80,6 +86,33 @@ function applyTabAsk(
     }
   }
   return outcome.value;
+}
+
+/**
+ * Applies one change a window asked of its own tabs (`app-tab-ops.ts`) and
+ * tells that window, which alone shows them, what they are now, with the ask
+ * this answers, changes or none.
+ */
+function answerAppTabsAsk(
+  ask: TabsAsk,
+  asker: undefined | WebContents,
+  windowId: string | undefined,
+) {
+  const { args, op } = ask.command;
+  let changes: TabsChanged["changes"] = [];
+  if (windowId !== undefined && isAppTabOp(op)) {
+    try {
+      changes = changeAppTabs(windowId, { arg: args[0], op });
+    } catch (error) {
+      logger.error(`Could not apply the tab change ${op}`, error);
+    }
+  }
+  if (asker !== undefined && !asker.isDestroyed()) {
+    asker.send(KEPT_STATE_CHANNEL.tabsChanged, {
+      answers: ask.id,
+      changes,
+    } satisfies TabsChanged);
+  }
 }
 
 let ownAsks = 0;

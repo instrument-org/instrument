@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TabIdSchema } from "@/shared/tabs";
 
-import { appTabsAtom } from "./app-tabs";
+import { seedAppTabsAtom } from "./app-tabs";
 import { WindowContext, type WindowContextValue } from "./context";
 import {
   SiteSignInBar,
@@ -263,7 +263,7 @@ describe("opening a site's sign-in", () => {
   /** The window on group `g`, with a tab at `url` there, and one at `elsewhere` in another group, opened since. */
   function Window({ elsewhere, url }: { elsewhere?: string; url: string }) {
     const seed = useSetAtom(seedWindowTabsAtom);
-    const setAppTabs = useSetAtom(appTabsAtom);
+    const setAppTabs = useSetAtom(seedAppTabsAtom);
     useEffect(() => {
       setAppTabs({
         recentlyClosed: [],

@@ -11,7 +11,7 @@ import { type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { skillHref } from "./tab-location";
-import { appTabsAtom, useAppTabs } from "./app-tabs";
+import { appTabsAtom, seedAppTabsAtom, useAppTabs } from "./app-tabs";
 import { openLinkAddress } from "./open-link-address";
 import { useWindowTabs, windowTabsAtom } from "./window-tabs";
 
@@ -98,7 +98,7 @@ function renderTabs() {
     },
   );
   act(() => {
-    store.set(appTabsAtom, {
+    store.set(seedAppTabsAtom, {
       recentlyClosed: [],
       selectedId: TAB,
       tabs: [{ id: TAB, pathname: `/chats/${CHAT}` }],

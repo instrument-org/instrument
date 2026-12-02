@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { type TabsModel } from "./tabs";
+
 /**
  * The files that hold what the app's windows keep across launches. The main
  * process owns them; a window reads them all once as it loads and writes a
@@ -27,7 +29,11 @@ const KEPT_FILES = [...SHARED_KEPT_FILES, WINDOW_KEPT_FILE] as const;
 
 export type KeptFile = (typeof KEPT_FILES)[number];
 
-/** The key a window keeps its strip of tabs under. */
+/**
+ * The key a window keeps its strip of tabs under, with the tab up and its
+ * closed list. Main is its one writer: a window asks each change by name
+ * (`app-tab-ops.ts`) and shows what main tells it.
+ */
 export const APP_TABS_KEY = "app-tabs.v2";
 
 /**
@@ -97,6 +103,8 @@ export const KEPT_STATE_CHANNEL = {
  * is true only of the window asking beside it.
  */
 export interface TabsAsk {
+  /** A change to the asking window's own tabs (`app-tab-ops.ts`, its one argument first in `args`), where none is a change to the tab groups (`tab-ops.ts`). */
+  appTabs?: true;
   command: { args: readonly unknown[]; op: string };
   /** The ask's own id, by which the window knows the answer to it. */
   id: string;
@@ -132,17 +140,14 @@ export interface TabGuestOpen {
 export interface TabsChanged {
   answers?: string;
   changes: [file: KeptFile, key: string, value: unknown][];
-  /** What main put on the window's closed list or took off it, which the window merges into its own (`withClosedChanged`). */
-  closed?: ClosedChange;
 }
 
 /**
- * A change main makes to a window's closed list (`APP_TABS_KEY`), by entry:
- * closes it put there, an agent's or another window's, and closes it took
- * off. Never the whole list, which the window writes itself.
+ * A change to a window's closed list (`APP_TABS_KEY`), by entry: closes put
+ * there, a person's, an agent's or another window's, and closes taken off.
  */
 export interface ClosedChange {
-  added: readonly { closedAt?: number; id: string }[];
+  added: readonly TabsModel["recentlyClosed"][number][];
   forgotten: readonly string[];
 }
 

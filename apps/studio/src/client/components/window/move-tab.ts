@@ -3,7 +3,6 @@ import { freshTabId } from "@/client/lib/tab-actions";
 import { getRouterHistory } from "@/client/lib/tab-router-history";
 import { captureTabView, tabViewRoot } from "@/client/lib/tab-view-state";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
-import { insertTab, removeTab } from "@/client/lib/tabs-model";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import {
   neighborAt,
@@ -15,7 +14,8 @@ import {
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
 
-import { appTabsAtom, groupOfHref, INBOX_HREF } from "./app-tabs";
+import { appTabCommand, INBOX_HREF } from "./app-tab-ops";
+import { appTabsAtom, groupOfHref } from "./app-tabs";
 import { showTabCarryView } from "./tab-carry-view";
 import { windowTabsAtom } from "./window-tabs";
 
@@ -78,8 +78,9 @@ export function letTabGo(key: string) {
   if (!tab) {
     return;
   }
-  store.set(appTabsAtom, (current) =>
-    removeTab(current, {
+  store.set(
+    appTabsAtom,
+    appTabCommand("removeTab", {
       id: tab.id,
       newTab: { id: freshTabId(), pathname: INBOX_HREF },
     }),
@@ -88,8 +89,12 @@ export function letTabGo(key: string) {
 
 /** A tab from another window comes up here, at the place along the strip it was held at. */
 export function receiveTab(tab: Tab, index?: number) {
-  getDefaultStore().set(appTabsAtom, (current) =>
-    insertTab(current, { ...(index === undefined ? {} : { index }), tab }),
+  getDefaultStore().set(
+    appTabsAtom,
+    appTabCommand("insertTab", {
+      ...(index === undefined ? {} : { index }),
+      tab,
+    }),
   );
 }
 

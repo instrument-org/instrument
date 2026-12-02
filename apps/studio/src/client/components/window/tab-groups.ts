@@ -16,10 +16,10 @@ import { unique } from "radashi";
 import { atom, useAtomValue, useStore } from "jotai";
 import { useEffect, useEffectEvent, useRef } from "react";
 
+import { appTabCommand, INBOX_HREF } from "./app-tab-ops";
 import {
   appTabsAtom,
   groupOfHref,
-  INBOX_HREF,
   openInNewWindow,
   useAppTabs,
 } from "./app-tabs";
@@ -141,11 +141,10 @@ export function startTabGroupsFromZero(store: ReturnType<typeof useStore>) {
   }
   store.set(windowTabGroupsAtom, []);
   const id = freshTabId();
-  store.set(appTabsAtom, {
-    recentlyClosed: [],
-    selectedId: id,
-    tabs: [{ id, pathname: INBOX_HREF }],
-  });
+  store.set(
+    appTabsAtom,
+    appTabCommand("startOver", { id, pathname: INBOX_HREF }),
+  );
 }
 
 /** Whether a group is pinned above the line, by its own pin. */

@@ -1,34 +1,32 @@
-import { tabsAtomOf } from "@/client/atoms/tabs";
 import { type AppPlace, APPS_HREF, BROWSER_HREF } from "@/client/atoms/window";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
+import {
+  askTabs,
+  keptAtom,
+  nextTabAskId,
+  onTabsAnswered,
+} from "@/client/lib/kept-state";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
-import {
-  addTab,
-  closeOtherTabs,
-  closeTab,
-  closeTabsToRight,
-  duplicateTab,
-  reopenClosed,
-  reorderTabs,
-  selectAdjacent,
-  selectByIndex,
-  selectTab,
-  setTabPathname,
-} from "@/client/lib/tabs-model";
 import { APP_TABS_KEY } from "@/shared/kept-state";
 import { asksMoreThan } from "@/shared/tab-identity";
 import { type Tab, type TabsModel } from "@/shared/tabs";
 import { rpcClient } from "@/client/rpc/client";
 import { folderHref, walkedToPlace } from "@/shared/computer-href";
 import { type TabId } from "@/shared/tabs";
-import { getDefaultStore, useAtom, useStore } from "jotai";
+import { atom, getDefaultStore, useAtom, useStore } from "jotai";
+import { isEqual } from "radashi";
 
+import {
+  type AppTabCommand,
+  appTabCommand,
+  applyAppTabCommand,
+  freshAppTabs,
+  INBOX_HREF,
+  keptTabsOf,
+} from "./app-tab-ops";
 import { openLinkAddress } from "./open-link-address";
 import { matchScreen, showsSame } from "./window-href";
-
-/** The chat with no chat open: the inbox, and where a tab opens when the last one closes. */
-export const INBOX_HREF = "/chats";
 
 /** Addresses in a window of their own beside this one, each a tab, the first up. */
 export function openInNewWindow(...hrefs: string[]): Promise<boolean> {
@@ -38,10 +36,111 @@ export function openInNewWindow(...hrefs: string[]): Promise<boolean> {
 }
 
 /**
- * The window's tabs, across its bar: each one a chat, a folder or file, the
- * apps or an app, kept across launches with each tab's own history.
+ * The window's tabs as main last told them (`APP_TABS_KEY`), opening on one
+ * tab at the inbox where none are kept, as main seeds a window that has
+ * none. Never written here: main is the one writer.
  */
-export const appTabsAtom = tabsAtomOf(APP_TABS_KEY, INBOX_HREF);
+const keptAppTabsAtom = keptAtom<TabsModel>(
+  "window",
+  APP_TABS_KEY,
+  freshAppTabs(freshTabId()),
+  keptTabsOf,
+);
+
+/** A change this window asked of its own tabs that main has not answered yet. */
+interface AskedAppTabs {
+  command: AppTabCommand;
+  id: string;
+}
+
+/**
+ * The changes this window asked of its own tabs that main has not answered
+ * yet, oldest first, each shown at once over what main last told it and let
+ * go as its answer comes, as `window-tabs.ts` does for the tab groups.
+ */
+const askedAppTabsAtom = atom<readonly AskedAppTabs[]>([]);
+askedAppTabsAtom.onMount = (set) =>
+  onTabsAnswered((id) => {
+    set((asked) =>
+      asked.some((each) => each.id === id)
+        ? asked.filter((each) => each.id !== id)
+        : asked,
+    );
+  });
+
+/** The tabs this window last showed, which the next ones share what is the same with. */
+let lastShown: TabsModel | undefined;
+
+/** `now`, made of `was`'s own objects wherever the two say the same: main's word arrives as fresh copies. */
+function sharingWith(was: TabsModel, now: TabsModel): TabsModel {
+  if (isEqual(was, now)) {
+    return was;
+  }
+  const before = new Map(was.tabs.map((tab) => [tab.id, tab]));
+  const tabs = now.tabs.map((tab) => {
+    const same = before.get(tab.id);
+    return same !== undefined && isEqual(same, tab) ? same : tab;
+  });
+  return {
+    ...now,
+    recentlyClosed: isEqual(was.recentlyClosed, now.recentlyClosed)
+      ? was.recentlyClosed
+      : now.recentlyClosed,
+    tabs:
+      tabs.length === was.tabs.length &&
+      tabs.every((tab, at) => tab === was.tabs[at])
+        ? was.tabs
+        : tabs,
+  };
+}
+
+/**
+ * The window's tabs, across its bar: each one a chat, a folder or file, the
+ * apps or an app, kept across launches with each tab's own history, and the
+ * window's closed list. A change is asked of main by name
+ * (`appTabCommand`), shown here at once, and kept as main makes it.
+ */
+export const appTabsAtom = atom(
+  (get) => {
+    const now = get(askedAppTabsAtom).reduce(
+      (model, ask) => applyAppTabCommand(model, ask.command),
+      get(keptAppTabsAtom),
+    );
+    lastShown = lastShown === undefined ? now : sharingWith(lastShown, now);
+    return lastShown;
+  },
+  (get, set, command: AppTabCommand) => {
+    const current = get(appTabsAtom);
+    const next = applyAppTabCommand(current, command);
+    if (next === current) {
+      return;
+    }
+    const asked = { command, id: nextTabAskId() };
+    if (
+      askTabs({
+        appTabs: true,
+        command: { args: [command.arg], op: command.op },
+        id: asked.id,
+      })
+    ) {
+      set(askedAppTabsAtom, (all) => [...all, asked]);
+    } else {
+      // With no one to ask, as in a test, the window keeps them itself.
+      set(keptAppTabsAtom, next);
+    }
+  },
+);
+
+/** The window's tabs set whole, as a test starts from them: nothing a window does, which asks main one named change at a time. */
+export const seedAppTabsAtom = atom(
+  null,
+  (get, set, seed: TabsModel | ((current: TabsModel) => TabsModel)) => {
+    set(
+      keptAppTabsAtom,
+      typeof seed === "function" ? seed(get(keptAppTabsAtom)) : seed,
+    );
+  },
+);
 
 /**
  * The tab group an app tab's address stands on: the group it names, and
@@ -131,8 +230,9 @@ function walkTab(store: Store, tab: Tab, href: string) {
     entries: [...entries.slice(0, index + 1), href],
     index: index + 1,
   };
-  store.set(appTabsAtom, (model) =>
-    setTabPathname(model, { history, id: tab.id, pathname: href }),
+  store.set(
+    appTabsAtom,
+    appTabCommand("setTabPathname", { history, id: tab.id, pathname: href }),
   );
 }
 
@@ -155,7 +255,7 @@ function showTabHere(
     return false;
   }
   if (select && current.selectedId !== here.id) {
-    store.set(appTabsAtom, (model) => selectTab(model, { id: here.id }));
+    store.set(appTabsAtom, appTabCommand("selectTab", { id: here.id }));
   }
   // A place in a page's file keeps the folder beside it as it was.
   const walked = walkedToPlace(href, here.pathname);
@@ -201,8 +301,8 @@ export function useAppTabs() {
     if (at === undefined) {
       return;
     }
-    setModel((current) =>
-      addTab(current, {
+    setModel(
+      appTabCommand("addTab", {
         ...(behind?.length
           ? { history: { entries: [...behind, at], index: behind.length } }
           : {}),
@@ -248,8 +348,9 @@ export function useAppTabs() {
   /** The tab up to an address, or a tab of its own when asked, as `goHere`. */
   const go = goHere;
   const closeInModel = (id: TabId) => {
-    setModel((current) =>
-      closeTab(current, {
+    setModel(
+      appTabCommand("closeTab", {
+        closedAt: Date.now(),
         id,
         newTab: { id: freshTabId(), pathname: INBOX_HREF },
       }),
@@ -275,15 +376,15 @@ export function useAppTabs() {
     activeRouter,
     close,
     closeOthers: (id: TabId) => {
-      setModel((current) => closeOtherTabs(current, { id }));
+      setModel(appTabCommand("closeOtherTabs", { closedAt: Date.now(), id }));
     },
     closeToRight: (id: TabId) => {
-      setModel((current) => closeTabsToRight(current, { id }));
+      setModel(appTabCommand("closeTabsToRight", { closedAt: Date.now(), id }));
     },
     /** A copy of the tab beside it, up; at `pathname` for a copy that needs a place of its own. */
     duplicate: (id: TabId, pathname?: string) => {
-      setModel((current) =>
-        duplicateTab(current, {
+      setModel(
+        appTabCommand("duplicateTab", {
           id,
           newId: freshTabId(),
           ...(pathname === undefined ? {} : { pathname }),
@@ -321,11 +422,9 @@ export function useAppTabs() {
         .catch(() => false)
         .then((windowCameBack) => {
           if (tab && !windowCameBack) {
-            setModel((current) =>
-              reopenClosed(current, {
-                entry: current.recentlyClosed.findIndex(
-                  (each) => each.id === tab.id,
-                ),
+            setModel(
+              appTabCommand("reopenClosed", {
+                entry: tab.id,
                 id: freshTabId(),
               }),
             );
@@ -335,21 +434,17 @@ export function useAppTabs() {
     /** This window's tab already showing what an address shows, up and walked there (`showTabHere`); false where none does. */
     selectShowing: (href: string): boolean => showTabHere(href, { store }),
     reorder: (ids: TabId[]) => {
-      setModel((current) => reorderTabs(current, { ids }));
+      setModel(appTabCommand("reorderTabs", { ids }));
     },
     select: (id: TabId) => {
-      setModel((current) => selectTab(current, { id }));
+      setModel(appTabCommand("selectTab", { id }));
     },
     /** A tab by its place in the strip, counted from one; nine is the last. */
     selectIndex: (index: number) => {
-      setModel((current) =>
-        selectByIndex(current, {
-          index: index >= 9 ? current.tabs.length - 1 : index - 1,
-        }),
-      );
+      setModel(appTabCommand("selectByPlace", { place: index }));
     },
     selectRelative: (delta: -1 | 1) => {
-      setModel((current) => selectAdjacent(current, { delta }));
+      setModel(appTabCommand("selectAdjacent", { delta }));
     },
   };
 }

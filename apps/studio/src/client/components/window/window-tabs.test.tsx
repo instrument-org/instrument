@@ -13,7 +13,7 @@ import { createStore, Provider } from "jotai";
 import { type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { appTabsAtom } from "./app-tabs";
+import { seedAppTabsAtom } from "./app-tabs";
 import {
   glintingNewChatTabsAtom,
   groupOnScreenAtom,
@@ -40,7 +40,7 @@ function at(pathname: string) {
   });
   // Once mounted, since mounting reads the tabs back from storage.
   act(() => {
-    store.set(appTabsAtom, {
+    store.set(seedAppTabsAtom, {
       recentlyClosed: [],
       selectedId: TAB,
       tabs: [{ id: TAB, pathname }],

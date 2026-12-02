@@ -1,4 +1,4 @@
-import { INBOX_HREF } from "@/client/components/window/app-tabs";
+import { INBOX_HREF } from "@/client/components/window/app-tab-ops";
 import { GroupView } from "@/client/components/window/group-view";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { chatHref, matchScreen } from "@/client/components/window/window-href";

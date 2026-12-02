@@ -1,10 +1,7 @@
-import { withClosedChanged } from "@/client/components/window/closed-entry";
 import {
-  APP_TABS_KEY,
   type KeptFile,
   type TabsAsk,
   type TabsChanged,
-  WINDOW_KEPT_FILE,
 } from "@/shared/kept-state";
 import { atomWithStorage } from "jotai/utils";
 
@@ -55,7 +52,7 @@ const answerListeners = new Set<(id: string) => void>();
  * member is taken in before anyone hears of one, so no reader sees half of a
  * tab's move, and the ask it answers is let go only after.
  */
-function hearTabsChanged({ answers, changes, closed }: TabsChanged) {
+function hearTabsChanged({ answers, changes }: TabsChanged) {
   for (const [file, key, value] of changes) {
     remember(file, key, value);
   }
@@ -64,24 +61,19 @@ function hearTabsChanged({ answers, changes, closed }: TabsChanged) {
       listener(file, key, value);
     }
   }
-  // Main's change to the closed list, merged into this window's own and
-  // written back with its tabs: that write is how main knows it was heard
-  // (`mergedClosed`).
-  if (closed !== undefined) {
-    const value = withClosedChanged(
-      kept().get(slotOf(WINDOW_KEPT_FILE, APP_TABS_KEY)),
-      closed,
-    );
-    writeKept(WINDOW_KEPT_FILE, APP_TABS_KEY, value);
-    for (const listener of listeners) {
-      listener(WINDOW_KEPT_FILE, APP_TABS_KEY, value);
-    }
-  }
   if (answers !== undefined) {
     for (const listener of answerListeners) {
       listener(answers);
     }
   }
+}
+
+let asks = 0;
+
+/** An id for an ask of the tabs, which no other ask of this window's has. */
+export function nextTabAskId(): string {
+  asks += 1;
+  return asks.toString();
 }
 
 /**

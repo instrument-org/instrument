@@ -1,5 +1,4 @@
 import type { WindowTab } from "@/client/atoms/window";
-import type { ClosedChange } from "@/shared/kept-state";
 
 /**
  * What a closed list entry holds, read from the entry alone with no schema,
@@ -24,38 +23,6 @@ export function newestFirst<T extends { closedAt?: number }>(
     )
     .map(({ entry }) => entry)
     .slice(0, MAX_RECENTLY_CLOSED);
-}
-
-/**
- * A window's kept tabs (`APP_TABS_KEY`) with a change main made to its
- * closed list: the entries added, in place of any with the same id, the
- * ones forgotten taken off, newest first. Everything else in the value is
- * kept as it is, and a window with no tabs kept yet gets tabs with none.
- */
-export function withClosedChanged(
-  value: unknown,
-  { added, forgotten }: ClosedChange,
-): unknown {
-  const base: { recentlyClosed?: unknown } =
-    typeof value === "object" && value !== null && !Array.isArray(value)
-      ? value
-      : { selectedId: null, tabs: [] };
-  const listed = Array.isArray(base.recentlyClosed)
-    ? base.recentlyClosed.filter(
-        (entry): entry is { closedAt?: number; id: unknown } =>
-          typeof entry === "object" && entry !== null && "id" in entry,
-      )
-    : [];
-  const gone = new Set([...forgotten, ...added.map((entry) => entry.id)]);
-  return {
-    ...base,
-    recentlyClosed: newestFirst([
-      ...added,
-      ...listed.filter(
-        (entry) => typeof entry.id !== "string" || !gone.has(entry.id),
-      ),
-    ]),
-  };
 }
 
 /**

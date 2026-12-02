@@ -7,6 +7,7 @@ import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import {
   askTabs,
   keptMembersAtom,
+  nextTabAskId,
   onTabsAnswered,
 } from "@/client/lib/kept-state";
 import { walkedToPlace } from "@/shared/computer-href";
@@ -101,8 +102,6 @@ askedAtom.onMount = (set) =>
 
 /** How many changes this window has asked of the tabs and not had answered. */
 export const tabChangesAskedAtom = atom((get) => get(askedAtom).length);
-
-let asks = 0;
 
 /** The tabs this window last showed, which the next ones share what is the same with. */
 let lastShown: WindowTabs | undefined;
@@ -252,12 +251,11 @@ const applyAtom = atom(null, (get, set, command: TabCommand): unknown => {
   ) {
     // The main process owns the tabs and applies the change itself. What it
     // changes here is shown at once, until main says what it made of it.
-    asks += 1;
     const { guest, ...change } = command;
     const asked: Asked = {
       command: change,
       ...(guest === undefined ? {} : { guest }),
-      id: asks.toString(),
+      id: nextTabAskId(),
       onScreen,
       openers: current.openers ?? NO_OPENERS,
     };

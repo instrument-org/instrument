@@ -5,6 +5,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
+import { appTabCommand } from "@/client/components/window/app-tab-ops";
 import { appTabsAtom } from "@/client/components/window/app-tabs";
 import {
   type ClosedGroup,
@@ -13,7 +14,6 @@ import {
 import { GroupRowLines } from "@/client/components/window/group-row-lines";
 import { ShellContext } from "@/client/components/window/shell-context";
 import { useTabTitle } from "@/client/components/window/tab-title";
-import { forgetClosed } from "@/client/lib/tabs-model";
 import { cn } from "@/client/lib/utils";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useAtomValue, useStore } from "jotai";
@@ -140,8 +140,12 @@ function ClosedGroupCard({
         <ContextMenuSeparator />
         <ContextMenuItem
           onSelect={() => {
-            store.set(appTabsAtom, (current) =>
-              forgetClosed(current, { id: group.id }),
+            store.set(
+              appTabsAtom,
+              appTabCommand("closedChanged", {
+                added: [],
+                forgotten: [group.id],
+              }),
             );
           }}
           variant="destructive"

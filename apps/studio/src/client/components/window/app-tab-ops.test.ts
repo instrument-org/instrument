@@ -2,7 +2,7 @@ import { addTab, emptyTabsModel } from "@/client/lib/tabs-model";
 import { TabIdSchema } from "@/shared/tabs";
 import { expect, it } from "vitest";
 
-import { keptTabsOf } from "./tabs";
+import { keptTabsOf } from "./app-tab-ops";
 
 const initial = addTab(emptyTabsModel(), {
   id: TabIdSchema.parse("first"),

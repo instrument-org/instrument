@@ -8,7 +8,7 @@ import { createStore, Provider } from "jotai";
 import { type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { appTabsAtom, useAppTabs } from "./app-tabs";
+import { appTabsAtom, seedAppTabsAtom, useAppTabs } from "./app-tabs";
 
 const { otherWindows, showInOtherWindow } = vi.hoisted(() => ({
   /** What the other windows keep of their strips. */
@@ -50,7 +50,7 @@ function window(pathname = "/chats") {
   });
   // Once mounted, since mounting reads the tabs back from storage.
   act(() => {
-    store.set(appTabsAtom, {
+    store.set(seedAppTabsAtom, {
       recentlyClosed: [],
       selectedId: HOME,
       tabs: [{ id: HOME, pathname }],
@@ -96,7 +96,7 @@ function windowShowing(showing: string) {
     ),
   });
   act(() => {
-    store.set(appTabsAtom, {
+    store.set(seedAppTabsAtom, {
       recentlyClosed: [],
       selectedId: UP,
       tabs: [
@@ -194,7 +194,7 @@ describe("a tab another window asks for, by an address that asks more of it", ()
       ),
     });
     act(() => {
-      store.set(appTabsAtom, {
+      store.set(seedAppTabsAtom, {
         recentlyClosed: [],
         selectedId: UP,
         tabs: [

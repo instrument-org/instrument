@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type WindowTabs } from "@/client/components/window/tab-model";
+import { appTabCommand } from "@/client/components/window/app-tab-ops";
 import { closedTabsOf } from "@/client/components/window/closed-entry";
 import { groupHref } from "@/client/components/window/window-href";
 import { reopenClosed } from "@/client/lib/tabs-model";
@@ -574,8 +575,9 @@ describe("an agent's close on the closed list", () => {
   const closedIds = (value: unknown) =>
     TabsModelSchema.parse(value).recentlyClosed.map((entry) => entry.id);
 
-  it("stays on the window's list through a write the window sent before it took it in", async () => {
-    const { getWindowKeptState, putOnClosedList } = await launch();
+  it("goes on the window's list, which keeps no write of the window's own", async () => {
+    const { changeAppTabs, getWindowKeptState, putOnClosedList } =
+      await launch();
     const add = agentCloseOnList(
       state,
       { group: "group:a", keeps: true, tab: "a1" },
@@ -585,28 +587,39 @@ describe("an agent's close on the closed list", () => {
     expect(closedIds(getWindowKeptState("open", APP_TABS_KEY))).toEqual([
       "agent",
     ]);
-    // The window is told the close alone, never its whole tabs.
+    // The window is told its tabs as main keeps them now.
     expect(page.send.mock.calls).toMatchObject([
       [
         "kept-state:tabs-changed",
-        { changes: [], closed: { added: [{ id: "agent" }], forgotten: [] } },
+        {
+          changes: [
+            [
+              "window",
+              APP_TABS_KEY,
+              {
+                recentlyClosed: [{ id: "agent" }],
+                tabs: [{ pathname: "/chats" }],
+              },
+            ],
+          ],
+        },
       ],
     ]);
-    // The window's write, on its way before main's change reached it.
-    const set = handlers.get("kept-state:set");
-    set?.({ sender: page }, "window", APP_TABS_KEY, fresh);
-    expect(closedIds(getWindowKeptState("open", APP_TABS_KEY))).toEqual([
-      "agent",
-    ]);
-    expect(page.send).toHaveBeenCalledTimes(1);
-    // The window took it in and wrote it back, then reopened it.
-    set?.(
+    // A write of the window's own, as an earlier build's page sent, is not kept.
+    handlers.get("kept-state:set")?.(
       { sender: page },
       "window",
       APP_TABS_KEY,
-      getWindowKeptState("open", APP_TABS_KEY),
+      fresh,
     );
-    set?.({ sender: page }, "window", APP_TABS_KEY, fresh);
+    expect(closedIds(getWindowKeptState("open", APP_TABS_KEY))).toEqual([
+      "agent",
+    ]);
+    // The window's reopen, asked by name, takes it off.
+    changeAppTabs(
+      "open",
+      appTabCommand("closedChanged", { added: [], forgotten: ["agent"] }),
+    );
     expect(closedIds(getWindowKeptState("open", APP_TABS_KEY))).toEqual([]);
   });
 
@@ -633,9 +646,13 @@ describe("an agent's close on the closed list", () => {
     const [entry] = loaded.recentlyClosed;
     expect(entry?.id).toBe("agent");
     expect(closedTabsOf(entry ?? {}).map((tab) => tab.id)).toEqual(["z1"]);
+    // Its tabs start from one at the inbox, as a window with none draws them.
     expect(
       reopenClosed(loaded, { id: TabIdSchema.parse("back") }).tabs,
-    ).toMatchObject([{ id: "back", pathname: groupHref("group:z") }]);
+    ).toMatchObject([
+      { pathname: "/chats" },
+      { id: "back", pathname: groupHref("group:z") },
+    ]);
   });
 
   it("keeps waiting while a spare window loads, for a window of the person's", async () => {

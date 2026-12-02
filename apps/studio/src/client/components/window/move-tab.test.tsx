@@ -10,7 +10,7 @@ vi.mock("@/client/rpc/client", () => ({
   rpcClient: { window: { moveTab: { call: moveTabCall } } },
 }));
 
-const { appTabsAtom } = await import("./app-tabs");
+const { appTabsAtom, seedAppTabsAtom } = await import("./app-tabs");
 const { letTabGo, moveTabOut, receiveTab } = await import("./move-tab");
 const { showTabCarryView, stripIndexAt, tabCarryViewAtom, tabsInView } =
   await import("./tab-carry-view");
@@ -39,7 +39,7 @@ function layOutStrip(ids: string[], zoom = 1) {
 }
 
 beforeEach(() => {
-  store.set(appTabsAtom, (current) => ({
+  store.set(seedAppTabsAtom, (current) => ({
     ...current,
     recentlyClosed: [],
     selectedId: asId("a"),
@@ -179,7 +179,7 @@ describe("a window as a tab is let go", () => {
 
 describe("moving a tab from a menu", () => {
   beforeEach(() => {
-    store.set(appTabsAtom, (current) => ({
+    store.set(seedAppTabsAtom, (current) => ({
       ...current,
       selectedId: asId("a"),
       tabs: [asTab("a"), asTab("b")],
@@ -237,7 +237,7 @@ describe("moving a tab from a menu", () => {
   });
 
   it("leaves a window's only tab where it is, but can take it to another window", async () => {
-    store.set(appTabsAtom, (current) => ({
+    store.set(seedAppTabsAtom, (current) => ({
       ...current,
       selectedId: asId("a"),
       tabs: [asTab("a")],

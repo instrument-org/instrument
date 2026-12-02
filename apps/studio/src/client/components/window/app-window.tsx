@@ -84,7 +84,7 @@ import { getRouterHistory } from "@/client/lib/tab-router-history";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
 import { restoreTabView } from "@/client/lib/tab-view-state";
 import { keepEntryScrolls } from "@/client/lib/entry-scrolls";
-import { forgetClosed, setTabPathname } from "@/client/lib/tabs-model";
+import { emptyTabsModel, type TabsModel } from "@/client/lib/tabs-model";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { type TabId, TabIdSchema } from "@/shared/tabs";
 import { spokenMessage, toast } from "@/client/lib/toast";
@@ -134,6 +134,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import { appTabCommand } from "./app-tab-ops";
 import { appTabsAtom, groupOfHref, placeOfHref, useAppTabs } from "./app-tabs";
 import { addressOfTab } from "@/client/bookmarks/address";
 import { useMoveChatStarsToBookmarks } from "@/client/bookmarks/chat-stars";
@@ -417,8 +418,8 @@ function AppTabView({
   }, [arrivesWithFocus, isActive]);
   useEffect(() => {
     const unsubscribe = router.subscribe("onResolved", () => {
-      setModel((model) =>
-        setTabPathname(model, {
+      setModel(
+        appTabCommand("setTabPathname", {
           history: getRouterHistory(router),
           id: tab.id,
           pathname: router.state.location.href,
@@ -443,16 +444,7 @@ function AppTabView({
       return;
     }
     return restoreTabView(root, arrivingView, () => {
-      setModel((model) => ({
-        ...model,
-        tabs: model.tabs.map((each) => {
-          if (each.id !== tab.id) {
-            return each;
-          }
-          const { arrivingView: _done, ...rest } = each;
-          return rest;
-        }),
-      }));
+      setModel(appTabCommand("hasArrived", { id: tab.id }));
     });
   }, [arrivingView, setModel, tab.id]);
   return (
@@ -611,6 +603,16 @@ function WindowShell({
     groupList.open.map((entry) => entry.group),
   );
   useCloseStrandedHostedPages();
+  /** A close onto the window's closed list, as `close` puts it on an empty one; a close that keeps nothing puts nothing there. */
+  const listClosed = (close: (closed: TabsModel) => TabsModel) => {
+    const { recentlyClosed: added } = close(emptyTabsModel());
+    if (added.length > 0) {
+      store.set(
+        appTabsAtom,
+        appTabCommand("closedChanged", { added, forgotten: [] }),
+      );
+    }
+  };
   /**
    * A group onto the window's closed list whole, as it stands now, so
    * Shift+Cmd+T brings it back as it was, where `keeps` says so of its tabs
@@ -628,7 +630,7 @@ function WindowShell({
     }
     const id = freshTabId();
     const isPinned = state.groups?.[group]?.pinned === true;
-    store.set(appTabsAtom, (current) =>
+    listClosed((current) =>
       withGroupClosed(current, groupLayoutOf(state, group), kept, {
         id,
         pathname: groupHref(group),
@@ -1108,7 +1110,7 @@ function WindowShell({
       (!byAgent || agentCloseKeeps([closedAs], wasPagePressed))
     ) {
       const { group } = tab;
-      store.set(appTabsAtom, (current) =>
+      listClosed((current) =>
         withTabClosed(current, windowTabs.layoutOf(group), closedAs, {
           id: freshTabId(),
           pathname: groupHref(group),
@@ -1134,7 +1136,7 @@ function WindowShell({
       return;
     }
     const kept = keptOf(layout.sides[side]?.tabs ?? [], closingAsWritten);
-    store.set(appTabsAtom, (current) =>
+    listClosed((current) =>
       withSideClosed(current, layout, side, kept, {
         id: freshTabId(),
         pathname: groupHref(group),
@@ -1241,7 +1243,10 @@ function WindowShell({
     if (!entry) {
       return;
     }
-    store.set(appTabsAtom, (current) => forgetClosed(current, { id }));
+    store.set(
+      appTabsAtom,
+      appTabCommand("closedChanged", { added: [], forgotten: [id] }),
+    );
     // A tab id is never opened twice. A page's guest went with it, and
     // comes back when the page shows, at the address it had, the way a
     // launch brings a tab's page back.

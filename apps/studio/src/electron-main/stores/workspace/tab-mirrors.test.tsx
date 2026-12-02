@@ -26,7 +26,11 @@ import {
 } from "@/client/components/window/tab-model";
 import { type TabCommand } from "@/client/components/window/tab-ops";
 import { groupHref } from "@/client/components/window/window-href";
-import { forgetClosed, setTabPathname } from "@/client/lib/tabs-model";
+import { emptyTabsModel } from "@/client/lib/tabs-model";
+import {
+  type AppTabCommand,
+  appTabCommand,
+} from "@/client/components/window/app-tab-ops";
 import {
   APP_TABS_KEY,
   KEPT_STATE_CHANNEL,
@@ -712,11 +716,12 @@ it.each([
 /**
  * The closed list across windows, main and an agent. Main here is the real
  * `kept-state.ts` (its IPC handlers, `putOnClosedList`, the closes waiting
- * in `closes-waiting.v1`, the merge of a window's write in `closed-list.ts`)
+ * in `closes-waiting.v1`, each window's own tabs changed by `changeAppTabs`)
  * with Electron faked: `ipcMain` hands the test its handlers and
  * `BrowserWindow` lists the open windows, whose `send` queues what main
- * tells each one. A window's changes to the tabs are applied as
- * `applyTabAsk` in `serve-tab-asks.ts` applies them, less the guests. Each
+ * tells each one. A window's changes to the tabs, its own included, are
+ * applied as `applyTabAsk` in `serve-tab-asks.ts` applies them, less the
+ * guests. Each
  * window is its own `window-tabs.ts`, `app-tabs.ts` and `open-groups.ts`
  * over its own `client/lib/kept-state.ts`, and a person's close, side
  * close, group close and reopen compose them as `app-window.tsx` does
@@ -744,6 +749,8 @@ const CLOSED_LIST_RULES = {
     "Once every message has arrived, each window lists the groups main keeps for it, each with tabs in main",
   listedHasTabs:
     "No window lists a group with no tabs once it has heard the change that emptied it",
+  mainWrites:
+    "No window writes its own tabs or closed list: it asks main each change by name",
   newest: "Reopen Closed Tab brings back the newest close over every window",
   noLoss:
     "A close main put on a list stays on the stored list until it is reopened or falls off the end",
@@ -965,10 +972,22 @@ async function loadPage(slot: Slot, snapshot: unknown) {
       return model.tabs.find((tab) => tab.id === model.selectedId)?.pathname;
     },
     listed: () => store.get(windowTabGroupsAtom) ?? [],
-    setAppTabs: (change: (current: TabsModel) => TabsModel) => {
+    appTabsChange: (command: AppTabCommand) => {
       asPage(() => {
-        store.set(appTabsAtom, change);
+        store.set(appTabsAtom, command);
       });
+    },
+    /** A close onto the window's list, as `listClosed` in app-window.tsx puts it there. */
+    listClosed: (close: (closed: TabsModel) => TabsModel) => {
+      const { recentlyClosed: added } = close(emptyTabsModel());
+      if (added.length > 0) {
+        asPage(() => {
+          store.set(
+            appTabsAtom,
+            appTabCommand("closedChanged", { added, forgotten: [] }),
+          );
+        });
+      }
     },
     setListed: (change: (current: readonly string[]) => string[]) => {
       asPage(() => {
@@ -1190,12 +1209,11 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
 
   /** The window's tab up to an address, as the window's router goes there. */
   const goTo = (page: Page, pathname: string) => {
-    page.setAppTabs((current) => {
-      const id = current.selectedId ?? current.tabs[0]?.id;
-      return id === undefined
-        ? current
-        : setTabPathname(current, { id, pathname });
-    });
+    const current = page.appTabs();
+    const id = current.selectedId ?? current.tabs[0]?.id;
+    if (id !== undefined) {
+      page.appTabsChange(appTabCommand("setTabPathname", { id, pathname }));
+    }
   };
   /** A group of the window's own made and come up (`groups.make`). */
   const makeGroup = (page: Page) => {
@@ -1287,6 +1305,26 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
   const applyAsk = (ask: TabsAsk, asker?: Slot) => {
     const windowId =
       asker === undefined ? undefined : ids.appWindowIdOf(asker.contents.id);
+    if (ask.appTabs === true) {
+      // `answerAppTabsAsk` in serve-tab-asks.ts.
+      let appTabChanges: TabsChanged["changes"] = [];
+      try {
+        appTabChanges =
+          windowId === undefined
+            ? []
+            : kept.changeAppTabs(windowId, {
+                arg: ask.command.args[0],
+                op: ask.command.op as AppTabCommand["op"],
+              });
+      } catch (error) {
+        fail("throws", `${ask.command.op}: ${String(error)}`);
+      }
+      asker?.contents.send(KEPT_STATE_CHANNEL.tabsChanged, {
+        answers: ask.id,
+        changes: appTabChanges,
+      } satisfies TabsChanged);
+      return;
+    }
     const { groups, own } = kept.keptTabsOf(windowId);
     const members = new Map([
       ...tabMembersIn("groups", groups),
@@ -1319,6 +1357,12 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
     if (sent?.kind === "tabs") {
       applyAsk(sent.ask, slot);
     } else if (sent?.kind === "set") {
+      if (sent.file === WINDOW_KEPT_FILE && sent.key === APP_TABS_KEY) {
+        fail(
+          "mainWrites",
+          `${slot.name} wrote its own tabs, ${closesIn(sent.value)}`,
+        );
+      }
       handler(KEPT_STATE_CHANNEL.set)(
         { sender: slot.contents },
         sent.file,
@@ -1432,7 +1476,9 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
       );
     }
     reopened.set(id, slot.name);
-    page.setAppTabs((current) => forgetClosed(current, { id: entry.id }));
+    page.appTabsChange(
+      appTabCommand("closedChanged", { added: [], forgotten: [entry.id] }),
+    );
     const state = page.shown();
     const listed = page.listed();
     const again: string[] = [];
@@ -1745,7 +1791,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
     const id = fresh("closed-") as TabId;
     if (closing.length > 0) {
       const isPinned = state.groups?.[group]?.pinned === true;
-      page.setAppTabs((current) =>
+      page.listClosed((current) =>
         withGroupClosed(current, groupLayoutOf(state, group), closing, {
           id,
           pathname: groupHref(group),
@@ -1795,7 +1841,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
           }
           const closing = keptOfClosing(layout.sides[side]?.tabs ?? []);
           const id = fresh("closed-") as TabId;
-          page.setAppTabs((current) =>
+          page.listClosed((current) =>
             withSideClosed(current, layout, side, closing, {
               id,
               pathname: groupHref(group),
@@ -1812,7 +1858,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
           return `${closeGroupInWindow(slot, page, group)}, as its last tab ${tab.id}`;
         }
         const id = fresh("closed-") as TabId;
-        page.setAppTabs((current) =>
+        page.listClosed((current) =>
           withTabClosed(current, layout, tab, {
             id,
             pathname: groupHref(group),
@@ -2015,7 +2061,11 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
         }
         return `${step.window} → main: ${
           sent.kind === "tabs"
-            ? sent.ask.command.op
+            ? `${sent.ask.command.op}${
+                sent.ask.command.op === "closedChanged"
+                  ? ` ${JSON.stringify(sent.ask.command.args[0], (key, value: unknown) => (key === "added" && Array.isArray(value) ? value.map((each: { id: string }) => each.id) : value))}`
+                  : ""
+              }`
             : `${sent.key}${sent.key === APP_TABS_KEY ? ` [${closesIn(sent.value)}]` : ""}`
         }`;
       }
@@ -2027,11 +2077,13 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
         }
         return `main → ${step.window}: ${
           told.kind === "tabs"
-            ? `tabs changed${told.told.answers === undefined ? "" : `, answering ${told.told.answers}`}${
-                told.told.closed === undefined
-                  ? ""
-                  : `, closed list +[${told.told.closed.added.map((each) => each.id).join(", ")}] -[${told.told.closed.forgotten.join(", ")}]`
-              }`
+            ? `tabs changed${told.told.answers === undefined ? "" : `, answering ${told.told.answers}`}${told.told.changes
+                .flatMap(([, key, value]) =>
+                  key === APP_TABS_KEY
+                    ? [`, closed list [${closesIn(value)}]`]
+                    : [],
+                )
+                .join("")}`
             : told.kind === "reopen"
               ? `reopen ${told.entry}`
               : `${told.key}${told.key === APP_TABS_KEY ? ` [${closesIn(told.value)}]` : ""}`

@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { closeTabGroup } from "@/client/lib/tabs-model";
 
-import { appTabsAtom, useAppTabs } from "./app-tabs";
+import { appTabsAtom, seedAppTabsAtom, useAppTabs } from "./app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { windowTabGroupsAtom } from "./open-groups";
 import { type OpenAsk } from "./open-ask";
@@ -319,7 +319,7 @@ function windowOnTwoSides({
   );
   act(() => {
     store.set(windowTabGroupsAtom, [GROUP, OTHER_GROUP]);
-    store.set(appTabsAtom, {
+    store.set(seedAppTabsAtom, {
       recentlyClosed: [],
       selectedId: WINDOW_TAB,
       tabs: [{ id: WINDOW_TAB, pathname: groupHref(GROUP) }],
@@ -1152,7 +1152,7 @@ describe("an agent tidying tabs and reading History", () => {
   it("lists a closed group by the id its reopen takes, and reopens it", async () => {
     const { store } = windowOnTwoSides();
     act(() => {
-      store.set(appTabsAtom, (current) =>
+      store.set(seedAppTabsAtom, (current) =>
         closeTabGroup(current, {
           id: TabIdSchema.parse("closed_1"),
           pathname: groupHref("group_old"),

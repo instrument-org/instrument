@@ -8,9 +8,9 @@ import {
 } from "@/shared/tabs";
 
 /**
- * Renderer-owned tab state and the pure transitions over it: selection,
- * ordering, reopen-closed, single-tab-route dedupe. Lets the whole app window
- * live in one web contents.
+ * A window's own tabs and the pure transitions over it: selection, ordering,
+ * reopen-closed. Main applies them as named changes (`app-tab-ops.ts`), and
+ * the window shows them over what main last told it.
  *
  * Every function is pure: it returns a new model and never mutates the input,
  * so it is trivially unit-testable and safe to drive a Jotai atom.
@@ -48,9 +48,11 @@ export function addTab(
 export function closeTab(
   model: TabsModel,
   {
+    closedAt = Date.now(),
     id,
     newTab,
   }: {
+    closedAt?: number;
     id: TabId;
     /** Used to seed a fresh tab when the last one is closed. */
     newTab: { id: TabId; pathname: string };
@@ -68,7 +70,7 @@ export function closeTab(
   // every navigation (see setTabPathname), so reopen restores from the model
   // rather than a separate close-time snapshot.
   const recentlyClosed = [
-    { ...tab, closedAt: Date.now(), index: closingIndex },
+    { ...tab, closedAt, index: closingIndex },
     ...model.recentlyClosed,
   ].slice(0, MAX_RECENTLY_CLOSED);
 
@@ -237,17 +239,27 @@ export function insertTab(
  */
 export function closeOtherTabs(
   model: TabsModel,
-  { id }: { id: TabId },
+  { closedAt = Date.now(), id }: { closedAt?: number; id: TabId },
 ): TabsModel {
-  return closeWhere(model, id, (index, keptIndex) => index !== keptIndex);
+  return closeWhere(
+    model,
+    id,
+    (index, keptIndex) => index !== keptIndex,
+    closedAt,
+  );
 }
 
 /** Every tab right of this one closed, as `closeOtherTabs` closes them. */
 export function closeTabsToRight(
   model: TabsModel,
-  { id }: { id: TabId },
+  { closedAt = Date.now(), id }: { closedAt?: number; id: TabId },
 ): TabsModel {
-  return closeWhere(model, id, (index, keptIndex) => index > keptIndex);
+  return closeWhere(
+    model,
+    id,
+    (index, keptIndex) => index > keptIndex,
+    closedAt,
+  );
 }
 
 /**
@@ -404,17 +416,17 @@ function neighborId(tabs: Tab[], closingIndex: number) {
   return neighborAt(tabs, closingIndex)?.id ?? null;
 }
 
-/** The tabs a test picks closed, onto the closed list leftmost first, and `id` up. */
+/** The tabs a test picks closed at `closedAt`, onto the closed list leftmost first, and `id` up. */
 function closeWhere(
   model: TabsModel,
   id: TabId,
   closes: (index: number, keptIndex: number) => boolean,
+  closedAt: number,
 ): TabsModel {
   const keptIndex = model.tabs.findIndex((tab) => tab.id === id);
   if (keptIndex === -1) {
     return model;
   }
-  const closedAt = Date.now();
   const closed = model.tabs.flatMap((tab, index) =>
     closes(index, keptIndex) ? [{ ...tab, closedAt, index }] : [],
   );

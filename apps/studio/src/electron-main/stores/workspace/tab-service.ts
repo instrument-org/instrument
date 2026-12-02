@@ -40,6 +40,7 @@ readTabsAgainstHomeDir(os.homedir());
 
 /** An ask as it arrives from a window, as much of it as is checked before it is applied. */
 export const TabsAskSchema = z.object({
+  appTabs: z.literal(true).optional(),
   command: z.object({ args: z.array(z.unknown()), op: z.string() }),
   guest: z
     .object({

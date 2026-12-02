@@ -9,7 +9,7 @@ import { createStore, Provider, useAtomValue, useSetAtom } from "jotai";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { appTabsAtom } from "./app-tabs";
+import { seedAppTabsAtom } from "./app-tabs";
 import { sidebarRowOrderAtom } from "./held-chord-hints";
 import { windowTabGroupsAtom } from "./open-groups";
 import {
@@ -98,7 +98,7 @@ function windowWithGroup() {
     },
   );
   act(() => {
-    store.set(appTabsAtom, {
+    store.set(seedAppTabsAtom, {
       recentlyClosed: [],
       selectedId: WINDOW_TAB,
       tabs: [{ id: WINDOW_TAB, pathname: NOWHERE_YET }],
@@ -314,7 +314,7 @@ describe("the group that comes up as one closes", () => {
       window.history.replace(groupHref(up));
       // What the router's own tab writes once a step resolves, which a close
       // reads before the next one has.
-      window.store.set(appTabsAtom, {
+      window.store.set(seedAppTabsAtom, {
         recentlyClosed: [],
         selectedId: WINDOW_TAB,
         tabs: [{ id: WINDOW_TAB, pathname: groupHref(up) }],
@@ -374,7 +374,7 @@ describe("the group that comes up as one closes", () => {
   ) => {
     act(() => {
       history.push(groupHref(group));
-      store.set(appTabsAtom, (model) => ({
+      store.set(seedAppTabsAtom, (model) => ({
         ...model,
         tabs: [{ id: WINDOW_TAB, pathname: groupHref(group) }],
       }));

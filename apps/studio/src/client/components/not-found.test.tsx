@@ -7,7 +7,7 @@ import { createStore, Provider } from "jotai";
 import { type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { appTabsAtom } from "./window/app-tabs";
+import { appTabsAtom, seedAppTabsAtom } from "./window/app-tabs";
 import { GroupTabContext } from "./window/group-tab";
 import { missingHref } from "./window/missing-page";
 
@@ -38,7 +38,7 @@ afterEach(() => {
 async function tabAt(entries: string[], closeTab?: () => void) {
   window.api.windowType = "app";
   const store = createStore();
-  store.set(appTabsAtom, {
+  store.set(seedAppTabsAtom, {
     recentlyClosed: [],
     selectedId: WINDOW_TAB,
     tabs: [{ id: WINDOW_TAB, pathname: "/chats" }],

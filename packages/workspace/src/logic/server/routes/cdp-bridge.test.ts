@@ -424,7 +424,7 @@ describe("openTargetSession on a local page", () => {
 
   it("keeps the page's errors for the agent's result, but not while the tab is outside", async () => {
     const target = BrowserTargetIdSchema.parse(
-      "tab_00000000018888888888888889",
+      "tab_0000000001888888888888888B",
     );
     const { command, guest, logError } = connect(target);
     await command("Page.enable");

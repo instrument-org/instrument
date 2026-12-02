@@ -111,7 +111,7 @@ export function OpenFileButton({
             // the group's leading inset. An icon size keeps a caller's height
             // override from dragging in `has-[>svg]:px-*`, whose `:has()`
             // specificity would beat these paddings.
-            className="w-auto rounded-l-none pr-2 pl-1.5"
+            className="w-auto rounded-lg rounded-l-none pr-2 pl-1.5"
             onClick={onClick}
             size="icon-sm"
             type="button"

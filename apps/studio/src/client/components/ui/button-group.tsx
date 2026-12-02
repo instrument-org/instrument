@@ -3,9 +3,9 @@ import { Slot } from "@radix-ui/react-slot";
 import * as React from "react";
 
 /**
- * Buttons joined into one control. Brand halves share one shadow, the
- * group's, since each half's own ring would draw a double line where they
- * meet, and a light hairline divides them.
+ * Buttons joined into one control. Filled halves (brand, default) share one
+ * shadow, the group's, since each half's own ring would draw a double line
+ * where they meet; brand halves are divided by a light hairline.
  */
 export function ButtonGroup({
   className,
@@ -14,7 +14,7 @@ export function ButtonGroup({
   return (
     <div
       className={cn(
-        "flex w-fit items-stretch rounded-lg has-[>[data-variant=brand]]:shadow-xs [&>*]:relative [&>*]:focus-visible:z-10 [&>[data-slot=button]:not(:first-child)]:rounded-l-none [&>[data-slot=button]:not(:last-child)]:rounded-r-none [&>[data-variant=brand]]:shadow-none [&>[data-variant=brand]:not(:first-child)]:border-l [&>[data-variant=brand]:not(:first-child)]:border-white/25",
+        "flex w-fit items-stretch rounded-lg has-[>[data-variant=brand]]:shadow-xs has-[>[data-variant=default]]:shadow-sm [&>*]:relative [&>*]:focus-visible:z-10 [&>[data-slot=button]:not(:first-child)]:rounded-l-none [&>[data-slot=button]:not(:last-child)]:rounded-r-none [&>[data-variant=brand]]:shadow-none [&>[data-variant=default]]:shadow-none [&>[data-variant=brand]:not(:first-child)]:border-l [&>[data-variant=brand]:not(:first-child)]:border-white/25",
         className,
       )}
       data-slot="button-group"

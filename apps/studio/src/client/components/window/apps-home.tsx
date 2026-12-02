@@ -39,6 +39,7 @@ import {
   useShowOpenMenu,
 } from "@/client/hooks/use-open-target";
 import { hasNoPlan, planOfApp } from "@/client/lib/ai-apps";
+import { leaveField } from "@/client/lib/keyboard-home";
 import { SubscriptionMark } from "@/client/components/setup/steps/choose-ai";
 import { CONNECT_PLANS } from "@/client/lib/connect-copy";
 import { cn, osConventions } from "@/client/lib/utils";
@@ -389,8 +390,9 @@ export function AppsHome({
     <div
       className="@container/apps h-full min-h-0 overflow-y-auto outline-none scroll-fade-none"
       data-find-surface
-      // The page itself takes the keyboard as the screen comes up, so the
-      // arrow keys scroll it and no app looks chosen.
+      // The search takes the keyboard as the page comes up, since finding an
+      // app is what the page is for; the page itself is where the keyboard
+      // goes back to, so the arrow keys scroll it and no app looks chosen.
       data-keyboard-home
       onScroll={followScroll}
       ref={pageRef}
@@ -428,10 +430,24 @@ export function AppsHome({
                 page, with the brand's green as its focus. */}
             <input
               aria-label="Search apps"
+              autoFocus
               ref={searchRef}
               className="h-11 w-full rounded-xl border-0 bg-card pr-24 pl-11 text-[15px] shadow-xs transition-shadow outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-brand-500/30 dark:bg-input/30"
               onChange={(event) => {
                 setQuery(event.target.value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape") {
+                  return;
+                }
+                // Clears the search, then hands the keyboard to the page.
+                event.preventDefault();
+                event.stopPropagation();
+                if (query === "") {
+                  leaveField(event.currentTarget);
+                } else {
+                  setQuery("");
+                }
               }}
               placeholder={
                 more.length > 0 ? `Search ${more.length} apps` : "Search apps"

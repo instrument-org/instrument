@@ -23,9 +23,10 @@ import { liveMessages } from "./chat/activity";
 import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
 import { TypedError } from "./errors";
+import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
 import { prepareModelMessages } from "./prepare-model-messages";
 import { SESSION_CONTEXT_VERSION } from "./session-baseline";
-import { chatDir } from "./record-folders";
+import { chatDir, forgetChat, placeChat } from "./record-folders";
 import { SUMMARIZING_LINE } from "./summarizing";
 import { shellPath } from "./workspace-fs-layout";
 
@@ -1276,12 +1277,21 @@ describe("prepareModelMessages", () => {
         };
       }
 
-      // Finding: docs/findings/context-rollover-open-leads.md, "Memory and
-      // disk notes across a rollover, and in tasks". The newest message's
-      // note was written as a change against a whole note the cut then
-      // strips (`typedOnly`), so the turn that rolls over hears only the
-      // change; the next user message tells the whole again.
-      it.fails("tells the whole of memory on the turn that rolls over", async () => {
+      // The newest message's note was written as a change against a whole
+      // note the cut then strips (`typedOnly`), so the rollover tells the
+      // whole of memory on that message (`withMemoryToldWhole`).
+      it("tells the whole of memory on the turn that rolls over", async () => {
+        // Only the chat's own session is told memory.
+        forgetChat(chatId);
+        placeChat(chatId, sessionId);
+        await saveMemory(memoryDir(), {
+          name: "units",
+          text: "Prefers metric units.",
+        });
+        await saveMemory(memoryDir(), {
+          name: "city",
+          text: "Lives in Lisbon.",
+        });
         const first = userMessage("First question");
         await save({
           ...first,
@@ -1312,11 +1322,17 @@ describe("prepareModelMessages", () => {
           ],
         });
 
-        const texts = modelTexts(await prepare(smallWindowModel));
+        try {
+          const texts = modelTexts(await prepare(smallWindowModel));
 
-        expect(
-          texts.some((text) => text.includes("Prefers metric units.")),
-        ).toBe(true);
+          expect(
+            texts.some((text) => text.includes("Prefers metric units.")),
+          ).toBe(true);
+        } finally {
+          // Memory is the workspace's, which every other test here shares.
+          await forgetMemory(memoryDir(), "units");
+          await forgetMemory(memoryDir(), "city");
+        }
       });
 
       /** A refused request, then the person's next message, `times` over. */

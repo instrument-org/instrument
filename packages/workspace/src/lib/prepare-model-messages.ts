@@ -14,6 +14,7 @@ import { TOOLS_FOR_MODEL_OUTPUT } from "../tools/all";
 import { addCacheControlToMessages } from "./add-cache-control";
 import { ChatReads } from "./chat-reads";
 import { chatAttachmentsDir } from "./chat-dir-utils";
+import { sessionRole } from "./chat/children";
 import {
   applyContextRollover,
   carriedStepId,
@@ -27,6 +28,7 @@ import {
   usableContextTokens,
 } from "./context-budget";
 import { ChatWrites } from "./chat-writes";
+import { createMemoryPart } from "./create-memory-part";
 import { contextBudgetNotice } from "../model-text/request/context-budget-notice";
 import { contextOverflowNeedsRollover } from "./context-overflow";
 import {
@@ -330,7 +332,55 @@ async function recordRollover({
   }
   // A failed summary's wait counts turns in a window this one replaces.
   failedSummaryAt.delete(sessionId);
-  return { boundary: newest.id, narrowed };
+  return {
+    boundary: newest.id,
+    narrowed: await withMemoryToldWhole({ chatId, narrowed, sessionId }),
+  };
+}
+
+/**
+ * The window with the whole of memory told on its newest user message, for
+ * a chat whose rollover just cut the whole note it was told: the person's
+ * older messages are carried without their notes (`typedOnly`), so what
+ * memory holds would otherwise go unsaid until the next message, and a
+ * note of changes on the newest one would be all the model heard. Saved,
+ * so every request in the window sends it.
+ */
+async function withMemoryToldWhole({
+  chatId,
+  narrowed,
+  sessionId,
+}: {
+  chatId: ChatId;
+  narrowed: SessionMessage.WithParts[];
+  sessionId: StoreId.Session;
+}): Promise<SessionMessage.WithParts[]> {
+  const index = narrowed.findLastIndex((message) => message.role === "user");
+  const newestUser = narrowed[index];
+  if (
+    sessionRole(chatId, sessionId) !== "chat" ||
+    newestUser === undefined ||
+    newestUser.parts.some(
+      (part) => part.type === "data-memory" && part.data.tells === "whole",
+    )
+  ) {
+    return narrowed;
+  }
+  // Worked out from no history, it is the whole of memory, or nothing for
+  // a memory that is empty.
+  const part = await createMemoryPart({
+    createdAt: new Date(),
+    history: [],
+    messageId: newestUser.id,
+    sessionId,
+  });
+  if (part === undefined || (await ChatWrites.savePart(part, chatId)).isErr()) {
+    return narrowed;
+  }
+  return narrowed.with(index, {
+    ...newestUser,
+    parts: [...newestUser.parts, part],
+  });
 }
 
 export async function prepareModelMessages({

@@ -799,6 +799,21 @@ function stated(
 }
 
 /**
+ * The memory note a message adds: its whole note when it has one, which a
+ * rollover adds beside the note of changes the message was sent with and
+ * says everything that one does.
+ */
+function memoryNote(parts: readonly SessionMessagePart.Type[]) {
+  const notes = parts.filter(
+    (part): part is NamedDataPart<"memory"> => part.type === "data-memory",
+  );
+  const part = notes.find((note) => note.data.tells === "whole") ?? notes.at(0);
+  return part === undefined
+    ? undefined
+    : { part, text: memoryModelNote(part.data) };
+}
+
+/**
  * The tab group's layout and what changed in it, said as one note: the
  * changes where there are some, the whole layout where there is nothing to
  * change from (`tabGroupModelNote`).
@@ -890,7 +905,7 @@ const USER_TURN_NOTES = [
   noted("asks", ({ data }) => asksModelNote(data)),
   noted("workspaceInstructions", stated),
   noted("project", stated),
-  noted("memory", ({ data }) => memoryModelNote(data)),
+  memoryNote,
   noted("setupNews", ({ data }) => setupNewsModelNote(data)),
   noted("modelChange", ({ data }) => modelChangeModelNote(data)),
   noted("modelAnswered", ({ data }) => modelAnsweredModelNote(data)),

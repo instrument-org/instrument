@@ -19,6 +19,7 @@ import {
 import { resolveDarwinTarget } from "@/electron-main/lib/file-open-target/resolve-darwin";
 import { openExternal } from "@/electron-main/lib/open-external";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
+import { printFile as printFileOnDisk } from "@/electron-main/lib/print-file";
 import {
   quitsWithLastWindow,
   requestQuitApproval,
@@ -330,6 +331,11 @@ const showFileInFolder = base
       throw errors.FILE_NOT_FOUND();
     }
   });
+
+/** A PDF or picture through the system's print dialog: "canceled" when the person closes it. */
+const printFile = base
+  .input(z.object({ filepath: z.string() }))
+  .handler(({ input }) => printFileOnDisk(input.filepath));
 
 const openFolder = base
   .input(
@@ -762,6 +768,7 @@ export const utils = {
   sendTargets,
   shareFiles,
   shareText,
+  printFile,
   showFileInFolder,
   showFilesPicker,
   showFolderPicker,

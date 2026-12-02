@@ -11,6 +11,9 @@ import { getComputerFileUrl } from "@/client/lib/computer-file-url";
 import { fileUrlOf } from "@/client/lib/file-url";
 import { COMPUTER_FILE_REFUSAL_HEADER } from "@/shared/computer-file-refusal";
 import { getFileType } from "@/client/lib/get-file-type";
+import { answerCommands } from "@/client/lib/keyboard-place";
+import { printFile } from "@/client/lib/print-file";
+import { isPrintableFile } from "@/shared/print-file";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import {
   pageHoldingKeyboard,
@@ -397,6 +400,25 @@ export function FilesScreen({
       },
     });
   }, [pageSlot, hostedTabId, setEditTabs]);
+  // A PDF or picture answers Print for its side, printed from the file on
+  // disk rather than from what the viewer drew.
+  const printablePath =
+    activeFile !== undefined && isPrintableFile(activeFile.hostPath)
+      ? activeFile.hostPath
+      : undefined;
+  useEffect(() => {
+    if (!layout || printablePath === undefined) {
+      return;
+    }
+    return answerCommands({
+      answers: {
+        printPage: () => {
+          void printFile(printablePath);
+        },
+      },
+      element: () => layout,
+    });
+  }, [layout, printablePath]);
   // Edit belongs to the file it was switched on for: following a link to
   // another file, or leaving, shows the next one as its page.
   useEffect(() => {

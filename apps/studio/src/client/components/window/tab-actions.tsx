@@ -17,7 +17,9 @@ import {
   showInFolder,
   showInFolderLabel,
 } from "@/client/lib/show-in-files";
+import { printFile } from "@/client/lib/print-file";
 import { toast } from "@/client/lib/toast";
+import { isPrintableFile } from "@/shared/print-file";
 import { osConventions } from "@/client/lib/utils";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { expandHomePath } from "@instrument-org/shared";
@@ -210,6 +212,19 @@ export function useFrontTabActions({
             void revealInFileManager(filePath);
           },
         },
+        ...(isPrintableFile(filePath)
+          ? [
+              {
+                chord: WINDOW_SHORTCUTS.printPage.accelerator,
+                icon: <PrinterIcon className="size-4" />,
+                id: "print",
+                label: "Print…",
+                run: () => {
+                  void printFile(filePath);
+                },
+              },
+            ]
+          : []),
         {
           icon: <CopyIcon className="size-4" />,
           id: "copy-path",

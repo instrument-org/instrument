@@ -34,6 +34,10 @@ import {
   showInFolder,
 } from "@/client/lib/show-in-files";
 import { cn } from "@/client/lib/utils";
+import { formatAcceleratorText } from "@/client/lib/format-accelerator";
+import { printFile } from "@/client/lib/print-file";
+import { isPrintableFile } from "@/shared/print-file";
+import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { LinkRowItems } from "@/client/components/window/place-items";
 import { destinationsOf, useFileRowRuns } from "@/client/hooks/use-open-target";
 import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
@@ -44,6 +48,7 @@ import { ArrowElbowDownLeftIcon } from "@phosphor-icons/react/ArrowElbowDownLeft
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CodeIcon } from "@phosphor-icons/react/Code";
 import { DotsThreeOutlineVerticalIcon } from "@phosphor-icons/react/DotsThreeOutlineVertical";
+import { PrinterIcon } from "@phosphor-icons/react/Printer";
 import { XIcon } from "@phosphor-icons/react/X";
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
@@ -94,6 +99,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import {
@@ -1039,6 +1045,7 @@ export function FileViewer({
   // Copying the whole file is rare enough to live in the menu rather than
   // take a place in the head beside opening it.
   const canCopy = fileActions.showCopy && !imageLoadError;
+  const canPrint = isPrintableFile(hostPath) && !imageLoadError;
   const hasHeaderMenuActions =
     onInfo != null ||
     canCopy ||
@@ -1046,6 +1053,7 @@ export function FileViewer({
     fileActions.showReveal;
   const showOverflowMenu =
     isInRow ||
+    canPrint ||
     canCopy ||
     fileActions.showDownload ||
     fileActions.showReveal ||
@@ -1252,6 +1260,24 @@ export function FileViewer({
                 ),
               }}
             />
+            {canPrint && (
+              <DropdownMenuItem
+                onSelect={() => {
+                  void printFile(hostPath);
+                }}
+              >
+                <PrinterIcon className="size-4" />
+                <span>Print…</span>
+                {/* The file's tab answers the key; Quick Look does not. */}
+                {isInRow && (
+                  <DropdownMenuShortcut>
+                    {formatAcceleratorText(
+                      WINDOW_SHORTCUTS.printPage.accelerator,
+                    )}
+                  </DropdownMenuShortcut>
+                )}
+              </DropdownMenuItem>
+            )}
             {page !== undefined && pageMenu !== undefined && !showsSource && (
               <>
                 <DropdownMenuSeparator />

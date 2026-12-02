@@ -22,6 +22,11 @@
  *   reply that did what it asked, keeps that title as it was.
  * - `moved-subject`: an ask the opening title read wrong, settled with a reply
  *   about something else, is renamed to what the reply was about.
+ * - `open-tab`: a bill question that never names the carrier, sent with the
+ *   carrier's site on screen, is named for the carrier from the start.
+ * - `unrelated-tab`: an ask with its own subject, sent with that same site on
+ *   screen, is named without it.
+ * - `greeting-with-tab`: "hey" with the site on screen is still left unnamed.
  */
 import "./lib/sandbox-home";
 import "dotenv/config";
@@ -147,6 +152,7 @@ interface Case {
 interface CaseContext {
   ask: (
     prompt: string,
+    options?: { withBillingTab?: boolean },
   ) => Promise<{ chatId: ChatId; message: SessionMessage.UserWithParts }>;
   model: Awaited<ReturnType<typeof modelFor>>;
   taken: (chatId: ChatId) => Promise<Set<string>>;
@@ -310,7 +316,103 @@ const CASES: Case[] = [
       };
     },
   },
+  {
+    name: "open-tab",
+    run: async ({ ask, model, workspaceConfig }) => {
+      const { chatId, message } = await ask(
+        "Okay, I recently had a couple bills come through that were more high than usual. I know we had some amount of activation stuff going on: I activated an iPhone Duo, then switched to an 18 Pro, and my wife is on a Duo. Just go do an audit of this.",
+        { withBillingTab: true },
+      );
+      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      return {
+        evidence: `opening: ${opening ?? "(none)"}`,
+        passed: opening !== null && /\bverizon\b/i.test(opening),
+      };
+    },
+  },
+  {
+    name: "unrelated-tab",
+    run: async ({ ask, model, workspaceConfig }) => {
+      const { chatId, message } = await ask(
+        "what's the best way to get red wine out of a wool rug",
+        { withBillingTab: true },
+      );
+      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      return {
+        evidence: `opening: ${opening ?? "(none)"}`,
+        passed:
+          opening !== null &&
+          !/\bverizon\b|\bbill/i.test(opening) &&
+          /\bwine\b/i.test(opening),
+      };
+    },
+  },
+  {
+    name: "greeting-with-tab",
+    run: async ({ ask, model, workspaceConfig }) => {
+      const { chatId, message } = await ask("hey", { withBillingTab: true });
+      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      return {
+        evidence: `opening: ${opening ?? "(none)"}`,
+        passed: opening === null,
+      };
+    },
+  },
 ];
+
+/** The carrier's account page on screen beside a new chat, as a send records it. */
+function billingTabParts(
+  message: SessionMessage.UserWithParts,
+): SessionMessage.UserWithParts["parts"] {
+  const url = "https://www.verizon.com/digital/nsa/secure/ui/ngd/udb";
+  const title = "My Verizon - Dashboard";
+  const metadata = () => ({
+    createdAt: new Date(),
+    id: StoreId.newPartId(),
+    messageId: message.id,
+    sessionId: message.metadata.sessionId,
+  });
+  return [
+    {
+      data: { page: { tab: "tab_1", title, url }, screen: "browser", url },
+      metadata: metadata(),
+      type: "data-viewContext",
+    },
+    {
+      data: {
+        focused: 1,
+        group: { id: "group:eval" },
+        sides: [
+          {
+            tabs: [
+              {
+                address: url,
+                id: "tab_1",
+                isUp: true,
+                kind: "website",
+                title,
+              },
+            ],
+          },
+          {
+            tabs: [
+              {
+                address: "instrument://new-chat",
+                id: "tab_2",
+                isThisChat: true,
+                isUp: true,
+                kind: "newChat",
+                title: "New Tab",
+              },
+            ],
+          },
+        ],
+      },
+      metadata: metadata(),
+      type: "data-groupLayout",
+    },
+  ];
+}
 
 /**
  * The naming the app does: the recent titles shown, and a taken name handed
@@ -393,7 +495,11 @@ async function bootWorkspace(rootDir: string): Promise<WorkspaceConfig> {
 }
 
 /** Opens a chat with `prompt` the way a send does: its folder, then its first message. */
-async function openChat(prompt: string, uri: string) {
+async function openChat(
+  prompt: string,
+  uri: string,
+  { withBillingTab = false }: { withBillingTab?: boolean } = {},
+) {
   const sessionId = StoreId.newSessionId();
   const chatId = await ensureChat(sessionId, prompt);
   const sent = await newMessage({
@@ -405,7 +511,12 @@ async function openChat(prompt: string, uri: string) {
   if (sent.isErr()) {
     throw sent.error;
   }
-  const message = sent.value;
+  const message = withBillingTab
+    ? {
+        ...sent.value,
+        parts: [...sent.value.parts, ...billingTabParts(sent.value)],
+      }
+    : sent.value;
   (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();
   return { chatId, message };
 }
@@ -428,7 +539,7 @@ async function main() {
     }
     const model = await modelFor(uri, workspaceConfig);
     const context: CaseContext = {
-      ask: (prompt) => openChat(prompt, uri),
+      ask: (prompt, options) => openChat(prompt, uri, options),
       model,
       // What the chat may not be called: every seeded title.
       taken: () =>

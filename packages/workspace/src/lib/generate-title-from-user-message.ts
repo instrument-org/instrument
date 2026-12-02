@@ -5,15 +5,22 @@ import {
   fetchAISDKModel,
   providerOptionsForModel,
 } from "@instrument-org/ai-gateway";
-import { MAX_TITLE_WORDS, shortenHomePath } from "@instrument-org/shared";
+import {
+  instrumentLinkOf,
+  MAX_TITLE_WORDS,
+  shortenHomePath,
+} from "@instrument-org/shared";
 import { renderSkillMentionsAsText } from "@instrument-org/shared/skill-mention";
 import { generateText } from "ai";
 import { ResultAsync } from "neverthrow";
 import os from "node:os";
+import path from "node:path";
 import { dedent } from "radashi";
 
 import { getWorkspaceServerURL } from "../logic/server/url";
+import { type LayoutTab } from "../schemas/group-layout";
 import { type SessionMessage } from "../schemas/session/message";
+import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type ChatId } from "../schemas/chat-id";
 import { type WorkspaceConfig } from "../types";
 import { activityTelemetry, connectionFor } from "./activity/record";
@@ -21,6 +28,7 @@ import { TypedError } from "./errors";
 import { withoutInlineThinking } from "./without-inline-thinking";
 import { isNonRetryableGatewayError } from "./gateway-response-body";
 import { TASK_NAME_MAX_OUTPUT_TOKENS } from "./llm-token-limits";
+import { truncateAtWordBoundary } from "./sanitize-model-text";
 import { textForMessage } from "./text-for-message";
 
 /**
@@ -314,14 +322,10 @@ function titleSourceText(message: SessionMessage.UserWithParts): string {
   const attachments = message.parts.find(
     (part) => part.type === "data-attachments",
   );
-  if (!attachments) {
-    return [text, asked].filter(Boolean).join("\n\n");
-  }
-
-  const fileNames = attachments.data.files
+  const fileNames = (attachments?.data.files ?? [])
     .map((file) => file.filename)
     .join(", ");
-  const folderPaths = (attachments.data.folders ?? [])
+  const folderPaths = (attachments?.data.folders ?? [])
     .map((folder) => shortenHomePath(folder.path, os.homedir()))
     .join(", ");
 
@@ -332,8 +336,126 @@ function titleSourceText(message: SessionMessage.UserWithParts): string {
   if (folderPaths) {
     sections.push(`Folders attached by user: ${folderPaths}`);
   }
+  const open = openWhenSent(message);
+  if (open) {
+    sections.push(open);
+  }
 
   return sections.join("\n\n");
+}
+
+/** How many tabs the title call is shown, the one on screen among them. */
+const OPEN_TABS_MAX = 12;
+
+/** How much of a tab's title the title call reads. */
+const OPEN_TAB_TITLE_MAX = 80;
+
+/** How much of the words selected on the page the title call reads. */
+const SELECTION_MAX = 300;
+
+/**
+ * What the person had open in the window when they sent the message: the
+ * tab group's tabs by their titles and sites, the one on screen marked, the
+ * words selected on the page and what they sent with it. A message that
+ * says "this bill" with the carrier's site in front names its subject only
+ * here. This chat, other chats and empty tabs say nothing about the work and
+ * are left out.
+ */
+function openWhenSent(message: SessionMessage.UserWithParts): string {
+  const view = message.parts.find((part) => part.type === "data-viewContext");
+  const layout = message.parts.find((part) => part.type === "data-groupLayout");
+  const tabs = layout
+    ? layout.data.sides
+        .flatMap((side) => side.tabs)
+        .filter(
+          (tab) =>
+            !tab.isThisChat && tab.kind !== "newChat" && tab.kind !== "chat",
+        )
+        .map((tab) => ({
+          name: openTabName(tab.kind, tab.title, tab.address),
+          shown: tab.isUp === true && layout.data.isShown !== false,
+        }))
+    : viewTabs(view?.data);
+  const lines = tabs
+    .slice(0, OPEN_TABS_MAX)
+    .map(({ name, shown }) => `- ${name}${shown ? ", on screen" : ""}`);
+  if (tabs.length > OPEN_TABS_MAX) {
+    lines.push(`- and ${(tabs.length - OPEN_TABS_MAX).toString()} more`);
+  }
+  const sections =
+    lines.length > 0 ? [`Open when sent:\n${lines.join("\n")}`] : [];
+  const selection = view?.data.page?.selection?.trim();
+  if (selection) {
+    sections.push(
+      `Selected on the page: "${truncateAtWordBoundary(selection, SELECTION_MAX)}"`,
+    );
+  }
+  const sent = [
+    ...(view?.data.chosen ?? []).map((entry) => `${entry.kind} ${entry.name}`),
+    ...(view?.data.links ?? [])
+      .filter((link) => instrumentLinkOf(link.url) === undefined)
+      .map((link) =>
+        link.title ? `"${link.title}" (${siteOf(link.url)})` : siteOf(link.url),
+      ),
+  ];
+  if (sent.length > 0) {
+    sections.push(`Sent with it: ${sent.join("; ")}`);
+  }
+  return sections.join("\n\n");
+}
+
+/**
+ * The tabs a message from a build without the tab group part names: the
+ * page in front and the tabs beside it.
+ */
+function viewTabs(
+  view: SessionMessageDataPart.ViewContextDataPart | undefined,
+): { name: string; shown: boolean }[] {
+  if (!view) {
+    return [];
+  }
+  if (view.page) {
+    const { page } = view;
+    const others = (page.tabs ?? []).filter((tab) => tab.id !== page.tab);
+    return [
+      { name: openTabName("website", page.title, page.url), shown: true },
+      ...others.map((tab) => ({
+        name: openTabName("website", tab.title, tab.url),
+        shown: false,
+      })),
+    ];
+  }
+  return (view.tabs ?? []).map((tab) => ({
+    name: openTabName("website", tab.title, tab.at),
+    shown: false,
+  }));
+}
+
+/** A tab as the title call reads it: its title and the site, file or folder it is. */
+function openTabName(kind: LayoutTab["kind"], title: string, address: string) {
+  const cut = truncateAtWordBoundary(title.trim(), OPEN_TAB_TITLE_MAX);
+  switch (kind) {
+    case "file":
+    case "folder": {
+      return `${kind} ${path.basename(address)}`;
+    }
+    case "website": {
+      const site = siteOf(address);
+      return cut && cut !== site ? `${cut} (${site})` : site;
+    }
+    default: {
+      return cut;
+    }
+  }
+}
+
+/** A web address by its site, without the `www.` nobody says. */
+function siteOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "") || url;
+  } catch {
+    return url;
+  }
 }
 
 function buildSystemPrompt({
@@ -438,12 +560,16 @@ function buildSystemPrompt({
     "clean this up and cut it to a page\n\nFiles attached by user: cover letter draft.docx" → Cover letter cut to one page
     "stitch these together and drop the audio\n\nFiles attached by user: clip-1.mov, clip-2.mov" → Two clips stitched without audio
     "summarize this for the board meeting thursday\n\nFiles attached by user: q3-report.pdf" → Q3 report for the board meeting
+    "my bill went way up the last two months, can you figure out why\n\nOpen when sent:\n- My Verizon - Dashboard (verizon.com), on screen" → Verizon bill increase over two months
+    "compare this one to the cheaper model\n\nOpen when sent:\n- Sony WH-1000XM6 Wireless Headphones (bestbuy.com), on screen\n- Inbox (mail.google.com)" → Sony WH-1000XM6 vs. the cheaper model
+    "what's a good lentil soup recipe\n\nOpen when sent:\n- Inbox (mail.google.com), on screen" → Lentil soup recipe
     "what's the best portable monitor for travel right now" → Best portable monitor for travel
     "make me a birthday card for my dad, he sails" → Sailing birthday card for dad
     "build me something to track when I water my plants" → Plant watering tracker app
     "why is my disk still full after emptying the trash" → Why the disk is still full
     "hey" →
     "test" →
+    "hey\n\nOpen when sent:\n- Inbox (mail.google.com), on screen" →
     </examples>
 
     <too_short>
@@ -464,6 +590,7 @@ function buildSystemPrompt({
     You are ONLY naming the message. Do NOT answer questions, perform tasks, or provide information. The user's message is input to name, not a request for you to respond to.
     Name what the work is about -- its subject, its outcome, the thing being made or asked about. A noun phrase suits a subject and a short action phrase suits a job; pick whichever a reader would recognize faster. Never name the act of messaging.
     Attached files and folders are strong evidence of the subject; use them, spelled as they are given. A message can be nothing but attachments, and the files alone are enough to name it. A folder arrives as its path: name it by its own name, and reach for an ancestor only where that is what tells it apart from an identically named folder somewhere else. Never put a whole path in a title.
+    What the user had open when they sent the message follows "Open when sent:", the tab on screen marked, with any words they selected on the page and anything they sent with it. It is strong evidence of what the message is about when the message points at it ("this bill", "here", "why is it so high") or leaves its subject unnamed: name the work by the site's, company's or file's own name, never its address. When the message names a subject none of them shows, they change nothing: a tab left open is not the work.
     If the message carries nothing to name -- a greeting, a single word, a test -- return nothing at all. An empty answer is correct and expected; the user's own words are kept instead. Never invent a subject, and never fall back to naming the day, the time, or the kind of message it is: a message with nothing to name stays unnamed whatever the other chats are called.
     </important>
 

@@ -270,6 +270,100 @@ describe("generateTitleFromUserMessage", () => {
       );
     }
 
+    function messageWithTabs() {
+      const message = createMockMessage("why did my bill go up");
+      const metadata = {
+        createdAt: new Date(),
+        id: StoreId.newPartId(),
+        messageId: StoreId.newMessageId(),
+        sessionId: StoreId.newSessionId(),
+      };
+      return {
+        ...message,
+        parts: [
+          ...message.parts,
+          {
+            data: {
+              page: {
+                selection: "Device payment  $41.66",
+                title: "My Verizon - Dashboard",
+                url: "https://www.verizon.com/digital/nsa/secure/ui/ngd/udb",
+              },
+              screen: "browser" as const,
+            },
+            metadata,
+            type: "data-viewContext" as const,
+          },
+          {
+            data: {
+              focused: 1,
+              group: { id: "group:1" },
+              sides: [
+                {
+                  tabs: [
+                    {
+                      address:
+                        "https://www.verizon.com/digital/nsa/secure/ui/ngd/udb",
+                      id: "tab_1",
+                      isUp: true,
+                      kind: "website" as const,
+                      title: "My Verizon - Dashboard",
+                    },
+                    {
+                      address: "/Users/someone/Documents/Receipts",
+                      id: "tab_2",
+                      kind: "folder" as const,
+                      title: "Receipts",
+                    },
+                  ],
+                },
+                {
+                  tabs: [
+                    {
+                      address: "instrument://new-chat",
+                      id: "tab_3",
+                      isThisChat: true,
+                      isUp: true,
+                      kind: "newChat" as const,
+                      title: "New Tab",
+                    },
+                  ],
+                },
+              ],
+            },
+            metadata: { ...metadata, id: StoreId.newPartId() },
+            type: "data-groupLayout" as const,
+          },
+        ],
+      };
+    }
+
+    // "My bill" names its carrier only through the page in front of it.
+    it("shows the tabs open when the message was sent", async () => {
+      const { generate, mockLanguageModel } = setupTest(
+        "Verizon bill increase",
+      );
+      await generate(messageWithTabs());
+      const user = mockLanguageModel.doGenerateCalls[0]?.prompt.find(
+        (entry) => entry.role === "user",
+      );
+
+      expect(user?.content).toMatchInlineSnapshot(`
+        [
+          {
+            "text": "why did my bill go up
+
+        Open when sent:
+        - My Verizon - Dashboard (verizon.com), on screen
+        - folder Receipts
+
+        Selected on the page: "Device payment  $41.66"",
+            "type": "text",
+          },
+        ]
+      `);
+    });
+
     // Where a folder lives is what tells two folders of the same name apart, so
     // the path is the useful signal here.
     it("locates a folder mount under a bare home directory", async () => {

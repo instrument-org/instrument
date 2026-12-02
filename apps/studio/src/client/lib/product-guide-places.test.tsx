@@ -21,13 +21,16 @@ import {
   AppContextMenu,
   AppMenuButton,
 } from "@/client/components/window/app-menu";
+import { AppsHome } from "@/client/components/window/apps-home";
 import { BookmarksBar } from "@/client/components/window/bookmarks-bar";
 import { BrowserDownloadsButton } from "@/client/components/window/browser-downloads";
 import { BrowserPageMenu } from "@/client/components/window/browser-page-menu";
 import { useChatActionsFor } from "@/client/components/window/chat-actions";
 import { ChatHeader } from "@/client/components/window/chat-header";
 import { ChatRow } from "@/client/components/window/chat-row";
+import { ConnectBanner } from "@/client/components/window/connect-banner";
 import { RightClickMenu } from "@/client/components/window/right-click-menu";
+import { SiteInfo } from "@/client/components/window/site-info";
 import { type Chat, type Project } from "@/client/components/window/chats";
 import { useCommandMenuRows } from "@/client/components/window/command-menu";
 import {
@@ -244,10 +247,30 @@ const APP = {
   type: "mcp",
 } as ComponentProps<typeof AppMenuButton>["app"];
 
-rpc.answers["apps.live.catalog"] = [{ name: "<app>", slug: "app" }];
+rpc.answers["apps.live.catalog"] = [
+  { name: "<app>", slug: "app" },
+  {
+    category: "notes",
+    domain: "example.org",
+    name: "<service>",
+    slug: "service",
+  },
+];
 rpc.answers["apps.live.list"] = {
   apps: [{ ...APP, home: PAGE.url, type: "web" }],
+  invalid: [],
 };
+rpc.answers["apps.connectBannerAt"] = {
+  benefit: "<what it does>",
+  host: "example.org",
+  name: "<service>",
+  signInKind: "web",
+  site: "https://example.org",
+  slug: "service",
+};
+rpc.answers["apps.fromBrowser"] = [{ host: "example.org", slug: "service" }];
+rpc.answers["apps.onThisMac"] = [];
+rpc.answers["apps.readyToSetUpClosed"] = [];
 rpc.answers["browser.live.adBlocking"] = {
   listsUpdatedAt: null,
   pages: [{ agentOff: false, blocked: [], site: "<site>", targetId: TARGET }],
@@ -459,11 +482,11 @@ async function rightClick(target: HTMLElement) {
   return menuUp();
 }
 
-/** Every control on screen, the ones that show only on pointing included. */
-function controls() {
+/** Every control on screen, or in `root`, the ones that show only on pointing included. */
+function controls(root: ParentNode = document) {
   const seen = new Set<string>();
   const offers = [
-    ...document.querySelectorAll<HTMLElement>(
+    ...root.querySelectorAll<HTMLElement>(
       'button,input:not([type="file"],[type="checkbox"]),[role="textbox"],[role="combobox"]:not(input)',
     ),
   ].flatMap((element) => {
@@ -563,6 +586,19 @@ function Commands({ words }: { words: string }) {
     .map((row) =>
       row.type === "item" ? <button key={row.id}>{row.label}</button> : null,
     );
+}
+
+/** The card the start of a page's address field opens. */
+async function siteCard(url: string) {
+  show(<SiteInfo url={url} />);
+  await settle();
+  fireEvent.click(screen.getByRole("button"));
+  await settle();
+  const card = document.querySelector('[role="dialog"]');
+  if (!card) {
+    throw new Error("no site card came up");
+  }
+  return controls(card);
 }
 
 function LinkMenu() {
@@ -934,6 +970,29 @@ const SECTIONS: {
         },
       ],
       [
+        "The site card, from the start of the address field, on an app's site",
+        () => siteCard(PAGE.url),
+      ],
+      [
+        "The site card on any other site",
+        () => siteCard("https://example.net"),
+      ],
+      [
+        "A bar over the site of a service not in the user's apps, once per site",
+        async () => {
+          // Read here alone: other parts read preferences through a
+          // `select` the stand-in client does not run.
+          rpc.answers["preferences.live.get"] = { suggestApps: true };
+          try {
+            show(<ConnectBanner tabId={PAGE.id} url="https://example.org" />);
+            await settle();
+            return controls();
+          } finally {
+            delete rpc.answers["preferences.live.get"];
+          }
+        },
+      ],
+      [
         "Ad blocking, the shield at the toolbar's right",
         async () => {
           show(<AdBlockingPanel onClose={none} targetId={TARGET} />);
@@ -1214,6 +1273,21 @@ const SECTIONS: {
   },
   {
     places: [
+      [
+        "A row under Ready to set up, a service used here and not added",
+        async () => {
+          show(<AppsHome onOpenApp={none} onOpenPart={none} />);
+          await settle();
+          // The pill's row, past the span at its end.
+          const row = screen
+            .getByRole("button", { name: "Set up" })
+            .closest("div");
+          if (!row) {
+            throw new Error("no row under Ready to set up");
+          }
+          return controls(row);
+        },
+      ],
       [
         "Right-click an app's tile",
         () => {

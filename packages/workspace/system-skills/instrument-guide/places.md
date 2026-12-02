@@ -31,6 +31,9 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 - Right-click a link: Open Link, Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group; Download Linked File, Download Linked File As…; Add Link to Bookmarks…, Copy Link
 - Right-click a picture: Open Image in New Tab, Save Image As…, Copy Image, Copy Image Address
 - Downloads, in the toolbar once something was downloaded: Downloads, Clear, Show in Files, Remove from list
+- The site card, from the start of the address field, on an app's site: Manage, Connection is secure, Cookies and site data
+- The site card on any other site: Connection is secure, Cookies and site data
+- A bar over the site of a service not in the user's apps, once per site: Not now, Add
 - Ad blocking, the shield at the toolbar's right: Block ads and trackers (<site>), Settings
 - Ad blocking's row on the Extensions page: Show in the row, Turn off ad blocking
 
@@ -76,6 +79,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## Apps
 
+- A row under Ready to set up, a service used here and not added: <service> (In this browser), Remove <service> from list, Set up
 - Right-click an app's tile: See What Instrument Can Do, Check Connection; Name Account…, Connect Another Account; Disconnect, Remove…
 - ⋯ by the app's name on its page: See What Instrument Can Do, Check Connection; Remove…
 - ⋯ on an account's row: Name Account…; Disconnect, Remove…

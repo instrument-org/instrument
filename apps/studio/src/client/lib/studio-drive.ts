@@ -1,7 +1,7 @@
 import { openLogin } from "@/client/atoms/login-modal";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { resetStudioModals } from "@/client/atoms/studio-modal";
-import { sidebarOpenAtom, sidebarProjectAtom } from "@/client/atoms/tab-groups";
+import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
 import { type WindowTab } from "@/client/atoms/window";
 import { zoomAtom } from "@/client/atoms/zoom";
 import { appTabCommand } from "@/client/components/window/app-tab-ops";
@@ -360,7 +360,10 @@ export function initStudioDrive() {
         path:
           getTabRouter(store.get(appTabsAtom).selectedId)?.history.location
             .href ?? null,
-        project: store.get(sidebarProjectAtom) ?? null,
+        // The project whose groups the sidebar lists, as its list says.
+        project:
+          document.querySelector<HTMLElement>("[data-group-list]")?.dataset
+            .project ?? null,
         sidebarOpen: store.get(sidebarOpenAtom),
         theme: document.documentElement.classList.contains("dark")
           ? "dark"

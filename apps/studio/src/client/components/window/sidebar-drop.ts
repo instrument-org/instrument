@@ -132,12 +132,13 @@ interface Slot {
  * there moving on once the pointer is a little past a row's middle, among
  * the pinned rows, pinned, or the rest, New's middle parting the two; and
  * in the group of a row whose middle the pointer has rested on (`pick`),
- * never its own. A whole group lands in the room between
- * rows whose edge is nearest, among the pinned rows or the rest. Measured from the list as laid
- * out, so the rows moved aside for a room do not move the room, and in the
- * list's own px, which the window's zoom scales. Over the sidebar but not its
- * list (its search, a project's banner), or over a list showing search,
- * it lands nowhere but is still over the sidebar.
+ * never its own. A whole group lands in the room between rows whose edge is
+ * nearest, among the pinned rows or the rest. Either lands in the project
+ * the list shows (`data-project`), or at the root. Measured from the list as
+ * laid out, so the rows moved aside for a room do not move the room, and in
+ * the list's own px, which the window's zoom scales. Over the sidebar but
+ * not its list (its search, a project's banner), or over a list showing
+ * search, it lands nowhere but is still over the sidebar.
  */
 export function sidebarDropAt(
   x: number,
@@ -163,6 +164,7 @@ export function sidebarDropAt(
   const top = (each: HTMLElement) => each.offsetTop;
   const bottom = (each: HTMLElement) => each.offsetTop + each.offsetHeight;
   const keyOf = (each: HTMLElement | undefined) => each?.dataset.dropItem;
+  const project = list.dataset.project ?? null;
   const groupOf = (each: HTMLElement) => each.dataset.dropGroup ?? "";
   const pinned = items.filter((each) => each.dataset.dropSection === "pinned");
   const rest = items.filter((each) => each.dataset.dropSection === "rest");
@@ -226,6 +228,7 @@ export function sidebarDropAt(
           ...(after ? { after: groupOf(after) } : {}),
           ...(next ? { before: groupOf(next) } : {}),
           pinned: isPinned,
+          project,
         },
         top: next
           ? top(next) - half
@@ -245,6 +248,7 @@ export function sidebarDropAt(
         ...(index > 0 ? { after: groupOf(pinned[index - 1] ?? each) } : {}),
         before: groupOf(each),
         pinned: true,
+        project,
       },
       y: top(each),
     });
@@ -255,6 +259,7 @@ export function sidebarDropAt(
     place: {
       ...(lastPinned ? { after: groupOf(lastPinned) } : {}),
       pinned: true,
+      project,
     },
     y: lastPinned ? bottom(lastPinned) : top(newRow),
   });
@@ -265,6 +270,7 @@ export function sidebarDropAt(
         ...(index > 0 ? { after: groupOf(rest[index - 1] ?? each) } : {}),
         before: groupOf(each),
         pinned: false,
+        project,
       },
       y: top(each),
     });
@@ -272,7 +278,11 @@ export function sidebarDropAt(
   const lastRest = rest.at(-1);
   slots.push({
     before: undefined,
-    place: { ...(lastRest ? { after: groupOf(lastRest) } : {}), pinned: false },
+    place: {
+      ...(lastRest ? { after: groupOf(lastRest) } : {}),
+      pinned: false,
+      project,
+    },
     y: lastRest ? bottom(lastRest) : bottom(newRow),
   });
 

@@ -137,12 +137,15 @@ export function groupOfWholeKey(key: string): string | undefined {
 
 /**
  * Where in a window's sidebar a tab group lands: just before one listed
- * group, or else just after another, among the pinned rows or the rest.
+ * group, or else just after another, among the pinned rows or the rest, in
+ * the list of a project or the root's (`project`, null for the root). The
+ * project is where the group is listed alone, and files no chat.
  */
 const SidebarPlaceSchema = z.object({
   after: z.string().optional(),
   before: z.string().optional(),
   pinned: z.boolean().optional(),
+  project: z.string().nullable().optional(),
 });
 export type SidebarPlace = z.output<typeof SidebarPlaceSchema>;
 

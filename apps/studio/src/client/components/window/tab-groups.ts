@@ -1,6 +1,6 @@
-import { sidebarProjectAtom } from "@/client/atoms/tab-groups";
 import { NEW_TAB_HREF, type WindowTab } from "@/client/atoms/window";
 import { draftsAtom, draftsLoadedAtom } from "@/client/drafts/store";
+import { pickNewChatProjectAtom } from "@/client/drafts/new-chat-box";
 import { keptInOtherWindows } from "@/client/lib/kept-state";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
@@ -71,8 +71,8 @@ import {
  * either side (the side with the keyboard first), whose latest line and
  * state its row shows, a new chat with words in it up with the keyboard, or
  * tabs alone. A chat's state is the chat's own, so every row with a tab up
- * on one chat shows it. A group is `pinned` by its own pin, and in the
- * `project` it was made in, whatever its chats are filed under.
+ * on one chat shows it. A group is `pinned` by its own pin, and listed in
+ * its `project`, whatever its chats are filed under.
  */
 export type TabGroup =
   | {
@@ -706,9 +706,9 @@ export function useTabGroupActions() {
   /**
    * A new group at the top of the list, under New, or at a place in it,
    * pinned there when the place is among the pinned rows: one side with a
-   * new chat in it, unless something else is to open in it. One shown here
-   * is in the project the sidebar stands in, unless another, or none, is
-   * named.
+   * new chat in it, unless something else is to open in it. It is listed in
+   * the project named, or the place's, and at the root when neither names
+   * one; that is where its row is, and files no chat.
    */
   const make = ({
     fill,
@@ -733,7 +733,7 @@ export function useTabGroupActions() {
     pinned?: boolean;
     /** Where it goes in the list, when not at the top. */
     place?: SidebarPlace;
-    /** The project it is in, or null for the root. */
+    /** The project it is listed in, or null for the root; the place's when not given. */
     project?: null | string;
     /** Takes the place of the window's address rather than stepping on from it. */
     replace?: boolean;
@@ -744,10 +744,7 @@ export function useTabGroupActions() {
     if (returns !== undefined && isShownHere) {
       setReturn(group, returns);
     }
-    const into =
-      project === undefined && isShownHere
-        ? store.get(sidebarProjectAtom)
-        : project;
+    const into = project === undefined ? place?.project : project;
     if (into) {
       windowTabs.setGroupOwn(group, { project: into });
     }
@@ -783,17 +780,21 @@ export function useTabGroupActions() {
   /**
    * New, as the person asks for it: a group made at the top of the list,
    * up with its box's keyboard, as a new tab always is. Asked over an empty
-   * new chat, the composer that comes up glints.
+   * new chat, the composer that comes up glints. New in a project lists the
+   * group in it and files the new chat under it, which its box shows.
    */
-  const openNew = () => {
+  const openNew = (project?: string) => {
     const asked = askNew(
       emptyNewChatUp(store.get(windowTabsAtom), groupUp())?.id,
       {
         opensTab: true,
       },
     );
-    const group = make({ returns: "once" });
+    const group = make({ project: project ?? null, returns: "once" });
     const tab = selectedTabIn(store.get(windowTabsAtom), group)?.id;
+    if (project !== undefined && tab !== undefined) {
+      store.set(pickNewChatProjectAtom, { projectId: project, tabId: tab });
+    }
     asked.made(tab);
     if (asked.glints) {
       glint(tab);
@@ -826,6 +827,7 @@ export function useTabGroupActions() {
         }
       },
       place: { after: entry.group, ...(entry.pinned ? { pinned: true } : {}) },
+      project: entry.project ?? null,
       returns: "untilUnrelated",
     });
   };
@@ -834,12 +836,13 @@ export function useTabGroupActions() {
    * The group to show once `group` is gone: the one it goes back to
    * (`GroupReturn`) while that is in the list, else the row under it in the sidebar,
    * else the one above, else none. The rows are read as the sidebar shows
-   * them, or worked out from `list` where no row of it shows the group. A row
-   * can outlast its group until the next render, so only groups still on this
-   * window's list count.
+   * them, or worked out from `list` where no row of it shows the group: the
+   * groups listed in its project, or at the root with it. A row can outlast
+   * its group until the next render, so only groups still on this window's
+   * list count.
    */
   const neighborOf = (group: string, list: readonly TabGroup[]) => {
-    const project = store.get(sidebarProjectAtom);
+    const project = list.find((entry) => entry.group === group)?.project;
     const rows = store.get(sidebarRowOrderAtom);
     const order = rows?.includes(group)
       ? rows
@@ -987,10 +990,17 @@ export function useTabGroupActions() {
     }
   };
 
-  /** A group to a place in this window's list, pinned there or unpinned when the place says (`pin`). */
+  /**
+   * A group to a place in this window's list, pinned there or unpinned when
+   * the place says (`pin`), and listed in the place's project or at the root
+   * when it names either, which files no chat.
+   */
   const place = (group: string, at: SidebarPlace) => {
     if (at.pinned !== undefined) {
       pin(group, at.pinned);
+    }
+    if (at.project !== undefined) {
+      windowTabs.setGroupOwn(group, { project: at.project ?? undefined });
     }
     listHere(group, at);
   };

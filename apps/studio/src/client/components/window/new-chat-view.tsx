@@ -1,4 +1,3 @@
-import { sidebarProjectAtom } from "@/client/atoms/tab-groups";
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
 import { noteHttpsByDefault } from "@/client/hooks/use-browser-history";
 import { AnimatedOutlineBrandIconGlyph } from "@/client/components/brand-icon";
@@ -81,11 +80,7 @@ import {
 import { NewTabPageList } from "./new-tab-page-list";
 import { type PageRow } from "./page-rows";
 import { useComposerAsks } from "./staged-asks";
-import {
-  glintingNewChatTabsAtom,
-  useTabsAtom,
-  useWindowTabs,
-} from "./window-tabs";
+import { glintingNewChatTabsAtom, useWindowTabs } from "./window-tabs";
 
 /**
  * A new chat, written in its tab group: the room a chat would have, with the
@@ -191,28 +186,6 @@ export function NewChatView({
   useLayoutEffect(() => {
     followAddress();
   }, [draftId, draftsLoaded, tabId]);
-  // A new chat that has been filed nowhere yet starts filed under the
-  // project its tab group is in, or the one the sidebar stands in.
-  const ownProject =
-    useAtomValue(useTabsAtom()).groups?.[
-      windowTabs.allTabs.find((tab) => tab.id === tabId)?.group ?? ""
-    ]?.project;
-  const startFiled = useEffectEvent(() => {
-    if (
-      draftId !== undefined ||
-      store.get(newChatBoxesAtom)[tabId] !== undefined
-    ) {
-      return;
-    }
-    const start = ownProject ?? store.get(sidebarProjectAtom);
-    if (shell.projects.some((entry) => entry.id === start)) {
-      store.set(pickNewChatProjectAtom, { projectId: start, tabId });
-    }
-  });
-  const areProjectsLoaded = shell.projects.length > 0;
-  useLayoutEffect(() => {
-    startFiled();
-  }, [areProjectsLoaded, draftId, tabId]);
   // What the box held besides its words (a picture's own preview among it)
   // is kept with the draft as the box lets go of it, so this screen shows it
   // again as it was. A draft sent from here keeps nothing of the box, which

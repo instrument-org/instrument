@@ -1,17 +1,13 @@
-import { sidebarProjectAtom } from "@/client/atoms/tab-groups";
 import { useWindow } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { ShellContext } from "@/client/components/window/shell-context";
-import {
-  useTabsAtom,
-  useWindowTabs,
-} from "@/client/components/window/window-tabs";
+import { useWindowTabs } from "@/client/components/window/window-tabs";
 import { createDraftAtom } from "@/client/drafts/store";
 import { appMentionToken } from "@/client/lib/app-mention";
 import { rpcClient } from "@/client/rpc/client";
 import { type SignInDestination } from "@/client/components/window/use-sign-in-landing";
 import { useMutation } from "@tanstack/react-query";
-import { atom, useAtomValue, useSetAtom, useStore } from "jotai";
+import { atom, useSetAtom } from "jotai";
 import { useContext } from "react";
 import { ulid } from "ulid";
 import { toast } from "@/client/lib/toast";
@@ -39,11 +35,8 @@ export function useConnectFromDirectory() {
   const groupTab = useGroupTab();
   const from = groupTab?.id;
   const shell = useContext(ShellContext);
-  const store = useStore();
   const createDraft = useSetAtom(createDraftAtom);
   const windowTabs = useWindowTabs();
-  const groupProject =
-    useAtomValue(useTabsAtom()).groups?.[groupTab?.group ?? ""]?.project;
   const askAgent = (prompt: string) => {
     const modelURI = shell?.defaultModelURI;
     if (
@@ -56,15 +49,11 @@ export function useConnectFromDirectory() {
       ask(prompt, { from });
       return;
     }
-    const filed = groupProject ?? store.get(sidebarProjectAtom);
     const now = Date.now();
     const id = ulid();
     createDraft({
       createdAt: now,
       id,
-      ...(shell.projects.some((project) => project.id === filed)
-        ? { projectId: filed }
-        : {}),
       updatedAt: now,
       words: prompt,
     });

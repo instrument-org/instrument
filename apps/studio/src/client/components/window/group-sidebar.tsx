@@ -4,7 +4,6 @@ import {
   SIDEBAR_WIDTH_DEFAULT,
   SIDEBAR_WIDTH_MAX,
   SIDEBAR_WIDTH_MIN,
-  sidebarProjectAtom,
 } from "@/client/atoms/tab-groups";
 import { zoomAtom } from "@/client/atoms/zoom";
 import { layoutMoveInZoom } from "@/client/lib/motion";
@@ -31,7 +30,7 @@ import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { type ChatId } from "@instrument-org/workspace/client";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { ChordHint } from "./chord-hint";
 import { HistoryButton, HistoryPopover } from "./recently-closed-menu";
 import { PopoverAnchor } from "@/client/components/ui/popover";
@@ -156,7 +155,9 @@ export function GroupSidebar({
   onPin,
   onReopenLast,
   onShow,
+  onShowProject,
   open,
+  projectId,
   projects,
 }: {
   chatTitles: Map<ChatId, string>;
@@ -167,17 +168,21 @@ export function GroupSidebar({
   onCloseAll: (groups: string[], keep: string) => void;
   /** A copy of a group just below it, up in the window. */
   onDuplicate: (entry: TabGroup) => void;
-  onNew: () => void;
+  /** New in the list shown: in the project it is, or at the root. */
+  onNew: (project: string | undefined) => void;
   onNewProject: () => void;
   /** Pins a group above the line, or takes it back down. */
   onPin: (group: string, pinned: boolean) => void;
   /** What was closed last back, as Shift+Cmd+T does, from the menu of the list's empty space. */
   onReopenLast: () => void;
   onShow: (group: string, options: { newWindow: boolean }) => void;
+  /** Lists a project's groups in place of the root's, or the root's again with none. */
+  onShowProject: (project: string | undefined) => void;
   open: TabGroup[];
+  /** The project whose groups the list shows, or none for the root's. */
+  projectId: string | undefined;
   projects: Project[];
 }) {
-  const [projectId, setProjectId] = useAtom(sidebarProjectAtom);
   const [spaceMenu, setSpaceMenu] = useState<{ x: number; y: number }>();
   const project = projects.find((entry) => entry.id === projectId);
   // The list slides in as the sidebar steps into a project or back out of
@@ -191,6 +196,10 @@ export function GroupSidebar({
     setLastProject(project);
   }
   const washProject = project ?? lastProject;
+
+  const newHere = () => {
+    onNew(project?.id);
+  };
 
   const { setGroupOwn } = useWindowTabs();
   const listed = groupsInProject(open, project?.id, projects);
@@ -330,7 +339,7 @@ export function GroupSidebar({
           <BackRow
             label="Back"
             onBack={() => {
-              setProjectId(undefined);
+              onShowProject(undefined);
             }}
           />
           <ProjectBanner
@@ -347,7 +356,7 @@ export function GroupSidebar({
         <ProjectsSection
           chats={chats}
           onChoose={(chosen) => {
-            setProjectId(chosen.id);
+            onShowProject(chosen.id);
           }}
           onDetails={(chosen) => {
             openProjectDetails(chosen.id);
@@ -366,7 +375,7 @@ export function GroupSidebar({
           </ListItem>
         )}
         <ListItem key=":new" {...moves} {...place(":new")}>
-          <NewRow onNew={onNew} />
+          <NewRow onNew={newHere} />
         </ListItem>
         {rest.map((entry) => listItem(entry, "rest"))}
       </AnimatePresence>
@@ -425,7 +434,7 @@ export function GroupSidebar({
           <div className="shrink-0 pr-1 pl-2">
             <SidebarSearch />
           </div>
-          <GroupList>
+          <GroupList project={project?.id}>
             {body}
             {room?.gap === 0 && <ListDropLine top={room.top} />}
           </GroupList>
@@ -444,7 +453,7 @@ export function GroupSidebar({
       >
         <WindowSpaceMenu
           kind="group"
-          onNew={onNew}
+          onNew={newHere}
           onReopenLast={onReopenLast}
         />
       </TabMenuAtPoint>
@@ -763,13 +772,21 @@ function ListItem({
 /**
  * The list under search, which scrolls whole, projects and New with it,
  * fading out at an end with more past it, and where a drag over it shows
- * where it lands (`sidebarDropAt`) and a lifted row stands.
+ * where it lands (`sidebarDropAt`), in the project it lists (`data-project`,
+ * none for the root), and a lifted row stands.
  */
-function GroupList({ children }: { children: ReactNode }) {
+function GroupList({
+  children,
+  project,
+}: {
+  children: ReactNode;
+  project: string | undefined;
+}) {
   return (
     <div
       className="relative flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto scroll-fade-y pr-1 pb-2 pl-2"
       data-group-list=""
+      data-project={project}
     >
       {children}
     </div>

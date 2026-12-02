@@ -42,12 +42,17 @@ afterEach(() => {
 const line = (
   before: string | undefined,
   top: number,
-  place: { after?: string; before?: string; pinned?: boolean },
+  place: {
+    after?: string;
+    before?: string;
+    pinned?: boolean;
+    project?: null | string;
+  },
 ) => ({
   before,
   gap: 0,
   kind: "between",
-  place: { pinned: false, ...place },
+  place: { pinned: false, project: null, ...place },
   top,
 });
 
@@ -187,7 +192,7 @@ describe("a whole group over the sidebar", () => {
         before: "row:chat-a",
         gap: 54,
         kind: "between",
-        place: { before: "chat-a", pinned: true },
+        place: { before: "chat-a", pinned: true, project: null },
         top: 0,
       },
     ],
@@ -198,7 +203,7 @@ describe("a whole group over the sidebar", () => {
         before: ":divider",
         gap: 54,
         kind: "between",
-        place: { after: "chat-a", pinned: true },
+        place: { after: "chat-a", pinned: true, project: null },
         top: 54,
       },
     ],
@@ -209,7 +214,7 @@ describe("a whole group over the sidebar", () => {
         before: "row:draft:b",
         gap: 54,
         kind: "between",
-        place: { before: "draft:b", pinned: false },
+        place: { before: "draft:b", pinned: false, project: null },
         top: 107,
       },
     ],
@@ -220,7 +225,12 @@ describe("a whole group over the sidebar", () => {
         before: "row:draft:c",
         gap: 54,
         kind: "between",
-        place: { after: "draft:b", before: "draft:c", pinned: false },
+        place: {
+          after: "draft:b",
+          before: "draft:c",
+          pinned: false,
+          project: null,
+        },
         top: 161,
       },
     ],
@@ -231,7 +241,7 @@ describe("a whole group over the sidebar", () => {
         before: undefined,
         gap: 54,
         kind: "between",
-        place: { after: "draft:c", pinned: false },
+        place: { after: "draft:c", pinned: false, project: null },
         top: 215,
       },
     ],
@@ -243,12 +253,12 @@ describe("a whole group over the sidebar", () => {
   });
 
   it.each([
-    ["New's top half", 30, ":divider", { pinned: true }, 0],
+    ["New's top half", 30, ":divider", { pinned: true, project: null }, 0],
     [
       "New's bottom half",
       40,
       "row:draft:b",
-      { before: "draft:b", pinned: false },
+      { before: "draft:b", pinned: false, project: null },
       53,
     ],
   ])(
@@ -273,10 +283,34 @@ describe("a whole group over the sidebar", () => {
         before: undefined,
         gap: 54,
         kind: "between",
-        place: { after: "draft:b", pinned: false },
+        place: { after: "draft:b", pinned: false, project: null },
         top: 161,
       },
       isOver: true,
     });
+  });
+});
+
+describe("a list showing a project", () => {
+  beforeEach(() => {
+    document
+      .querySelector("[data-group-list]")
+      ?.setAttribute("data-project", "travel");
+  });
+
+  it("lands a tab between rows in that project", () => {
+    expect(sidebarDropAt(...at(160), TAB).drop).toEqual(
+      line("row:draft:c", 160, {
+        after: "draft:b",
+        before: "draft:c",
+        project: "travel",
+      }),
+    );
+  });
+
+  it("lands a whole group between rows in that project", () => {
+    expect(
+      sidebarDropAt(...at(165), { carries: "group", gap: 54 }).drop,
+    ).toMatchObject({ place: { project: "travel" } });
   });
 });

@@ -1,4 +1,3 @@
-import { sidebarProjectAtom } from "@/client/atoms/tab-groups";
 import { type WindowTab } from "@/client/atoms/window";
 import { draftsAtom } from "@/client/drafts/store";
 import { type ChatId } from "@instrument-org/workspace/client";
@@ -9,6 +8,7 @@ import { draftTitle, type Project } from "./chats";
 import { useComputerVolumes } from "./computer-volumes";
 import { useFileTabTitles } from "./file-tab-titles";
 import { leadTabOf, type RowSides, rowSidesOf } from "./group-leads";
+import { sidebarRowOrderAtom } from "./held-chord-hints";
 import {
   groupsInProject,
   inSidebarOrder,
@@ -39,9 +39,9 @@ export interface OpenGroupRow {
 
 /**
  * This window's tab groups as the sidebar's rows have them: the ones the
- * sidebar lists, in its order, then the ones it lists inside a project, or
- * outside the one it stands in. A group whose tabs are not in yet is left
- * out.
+ * sidebar shows, in its order (the root's while no sidebar shows any), then
+ * the ones it lists inside a project, or outside the one it shows. A group
+ * whose tabs are not in yet is left out.
  */
 export function useOpenGroupRows({
   chatTitles,
@@ -60,12 +60,16 @@ export function useOpenGroupRows({
   const projectsById = useProjectsById();
   const taskTitles = useTaskTitles();
   const volumes = useComputerVolumes();
-  const shown = new Set(
-    groupsInProject(open, useAtomValue(sidebarProjectAtom), projects),
-  );
+  const rows = useAtomValue(sidebarRowOrderAtom);
+  const shown =
+    rows === undefined
+      ? inSidebarOrder(groupsInProject(open, undefined, projects))
+      : rows.flatMap(
+          (group) => open.find((entry) => entry.group === group) ?? [],
+        );
   const listed = [
-    ...inSidebarOrder(open.filter((entry) => shown.has(entry))),
-    ...inSidebarOrder(open.filter((entry) => !shown.has(entry))),
+    ...shown,
+    ...inSidebarOrder(open.filter((entry) => !shown.includes(entry))),
   ].flatMap((entry) => {
     const sides = rowSidesOf(layoutOf(entry.group));
     return sides

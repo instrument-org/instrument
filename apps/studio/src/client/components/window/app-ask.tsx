@@ -1,4 +1,3 @@
-import { sidebarProjectAtom } from "@/client/atoms/tab-groups";
 import { typedWordsAtom } from "@/client/atoms/prompt-value";
 import {
   PromptInput,
@@ -18,7 +17,7 @@ import {
 } from "@/client/lib/app-mention";
 import { type Draft } from "@/shared/drafts";
 import { useQuery } from "@tanstack/react-query";
-import { useSetAtom, useStore } from "jotai";
+import { useSetAtom } from "jotai";
 import { type RefObject, useEffect } from "react";
 import { ulid } from "ulid";
 
@@ -40,15 +39,14 @@ const RECENT_CHATS_SHOWN = 5;
  * The box on an app's page: a new chat's composer with the app already named
  * at its head, as if picked from the @ menu. What it sends starts a chat in
  * this tab, the page turning into the chat the way a new tab's box does
- * (`startChat`), filed as a new chat in this group would be, with back going
- * to the page. A service with several accounts wears a chip naming which
+ * (`startChat`), filed under no project, since the box names none, with back
+ * going to the page. A service with several accounts wears a chip naming which
  * the chat may use, every one until one is picked from its menu.
  */
 export function AppAskBox({
   accounts = [],
   inputRef,
   name,
-  projectId,
   slug,
   tabId,
 }: {
@@ -56,13 +54,10 @@ export function AppAskBox({
   accounts?: readonly ServiceAccount[];
   inputRef: RefObject<PromptInputRef | null>;
   name: string;
-  /** The project the tab's group is in, which the chat is filed under. */
-  projectId: string | undefined;
   slug: string;
   tabId: string;
 }) {
   const shell = useShell();
-  const store = useStore();
   const createDraft = useSetAtom(createDraftAtom);
   const setWords = useSetAtom(typedWordsAtom);
   // Words are kept per app, so a tab moving between apps never carries one
@@ -136,14 +131,10 @@ export function AppAskBox({
           ) {
             return;
           }
-          const filed = projectId ?? store.get(sidebarProjectAtom);
           const now = Date.now();
           const draft: Draft = {
             createdAt: now,
             id: ulid(),
-            ...(shell.projects.some((project) => project.id === filed)
-              ? { projectId: filed }
-              : {}),
             updatedAt: now,
             words: sending.prompt,
           };

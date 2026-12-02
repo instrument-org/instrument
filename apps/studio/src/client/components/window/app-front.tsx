@@ -52,10 +52,7 @@ import {
   isNewChatTab,
   sideOf,
 } from "@/client/components/window/tab-model";
-import {
-  useTabsAtom,
-  useWindowTabs,
-} from "@/client/components/window/window-tabs";
+import { useWindowTabs } from "@/client/components/window/window-tabs";
 import { type PromptInputRef } from "@/client/components/prompt-input";
 import {
   FixWithInstrumentButton,
@@ -127,8 +124,6 @@ export function AppFront({
     (beside === undefined || !(isChatTab(beside) || isNewChatTab(beside)))
       ? groupTabId
       : undefined;
-  const groupProject =
-    useAtomValue(useTabsAtom()).groups?.[groupTab?.group ?? ""]?.project;
   const boxRef = useRef<PromptInputRef>(null);
   const ask = (line: string) => {
     askWindow(line, { from: groupTabId });
@@ -455,7 +450,6 @@ export function AppFront({
               accounts={boxAccounts}
               inputRef={boxRef}
               name={name}
-              projectId={groupProject}
               slug={slug}
               tabId={boxTabId}
             />

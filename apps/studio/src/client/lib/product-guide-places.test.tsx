@@ -759,7 +759,9 @@ const SECTIONS: {
               onPin={none}
               onReopenLast={none}
               onShow={none}
+              onShowProject={none}
               open={[]}
+              projectId={undefined}
               projects={[PROJECT]}
             />,
           );

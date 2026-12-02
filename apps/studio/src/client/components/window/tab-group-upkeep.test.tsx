@@ -1,3 +1,4 @@
+import { newChatBoxesAtom } from "@/client/drafts/new-chat-box";
 import { type TabRouter } from "@/client/lib/tab-router";
 import { setTabRouter } from "@/client/lib/tab-router-registry";
 import { TabIdSchema } from "@/shared/tabs";
@@ -18,7 +19,7 @@ import {
   useTabGroupUpkeep,
 } from "./tab-groups";
 import { groupHref, matchScreen } from "./window-href";
-import { groupLayoutOf, tabsIn } from "./tab-model";
+import { groupLayoutOf, selectedTabIn, tabsIn } from "./tab-model";
 import { seedWindowTabsAtom, windowTabsAtom } from "./window-tabs";
 
 vi.mock("@/client/lib/kept-state", async (importOriginal) => ({
@@ -193,6 +194,77 @@ describe("New", () => {
     expect(before).not.toContain(made);
     expect(rest).toEqual(before);
     expect(history.location.href).toBe(groupHref(made ?? ""));
+  });
+});
+
+describe("a group's project, which lists it and files no chat", () => {
+  /** The project a group is listed in, and the one its new chat's box is filed under. */
+  const projectsOf = (
+    store: ReturnType<typeof windowWithGroup>["store"],
+    group: string,
+  ) => {
+    const tab = selectedTabIn(store.get(windowTabsAtom), group)?.id ?? "";
+    return {
+      box: store.get(newChatBoxesAtom)[tab]?.projectId,
+      group: store.get(windowTabsAtom).groups?.[group]?.project,
+    };
+  };
+
+  it("is the drop's, for a group made between rows of a project, whose new chat is filed under none", () => {
+    const { actions, store } = windowWithGroup();
+    let made = "";
+    act(() => {
+      made = actions().make({
+        place: { after: GROUP, pinned: false, project: "travel" },
+      });
+    });
+    expect(projectsOf(store, made)).toEqual({
+      box: undefined,
+      group: "travel",
+    });
+  });
+
+  it("is the one New names, and its new chat is filed under it", () => {
+    const { actions, store } = windowWithGroup();
+    act(() => {
+      actions().openNew("travel");
+    });
+    const [made = ""] = store.get(windowTabGroupsAtom) ?? [];
+    expect(projectsOf(store, made)).toEqual({
+      box: "travel",
+      group: "travel",
+    });
+  });
+
+  it("is the root for a group made with none named", () => {
+    const { actions, store } = windowWithGroup();
+    let made = "";
+    act(() => {
+      made = actions().make({ place: { after: GROUP } });
+    });
+    expect(projectsOf(store, made)).toEqual({
+      box: undefined,
+      group: undefined,
+    });
+  });
+
+  it.each([
+    ["a project's", { project: "travel" }, "travel"],
+    ["the root's", { project: null }, undefined],
+    ["a place naming neither", {}, "work"],
+  ])("follows a whole group moved among %s rows", (_case, at, project) => {
+    const { actions, seed, store } = windowWithGroup();
+    act(() => {
+      seed({
+        activeByGroup: { [GROUP]: CHAT_TAB },
+        groups: { [GROUP]: { project: "work" } },
+        tabs: [{ group: GROUP, href: "/chats", id: CHAT_TAB, kind: "screen" }],
+      });
+    });
+    act(() => {
+      actions().place(GROUP, at);
+    });
+    expect(store.get(windowTabsAtom).groups?.[GROUP]?.project).toBe(project);
   });
 });
 

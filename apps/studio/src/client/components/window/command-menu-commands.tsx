@@ -313,6 +313,7 @@ export function useMenuCommands({
         ? () => {
             groupActions.make({
               moving: tab.id,
+              project: windowTabs.groupOwn[group]?.project ?? null,
               ...(windowTabs.groupOwn[group]?.pinned
                 ? {}
                 : { place: { after: group } }),

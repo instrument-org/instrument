@@ -1,5 +1,4 @@
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
-import { sidebarProjectAtom } from "@/client/atoms/tab-groups";
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
 import {
   claimDraftAtom,
@@ -159,9 +158,9 @@ export function useDrafts({
     openDraftInChat(id);
   };
   /**
-   * Makes a draft, filed under a project when the pane stands in one and with
-   * words already in it when a button handed some over, and brings it up
-   * where drafts are written from where the tab stands (see `showDraft`).
+   * Makes a draft, filed under the project named and with words already in
+   * it when a button handed some over, and brings it up where drafts are
+   * written from where the tab stands (see `showDraft`).
    * Every ask is a new draft, beside the ones already open. `show` puts it
    * up somewhere else.
    */
@@ -182,17 +181,12 @@ export function useDrafts({
     show(draft.id);
     return draft.id;
   };
-  /** The project the sidebar stands in. */
-  const sidebarProject = () => {
-    const id = store.get(sidebarProjectAtom);
-    return projects.find((project) => project.id === id)?.id;
-  };
   /**
    * A draft a button hands over a line to, made at once since it has
-   * something in it, filed as New files one, put up by `show` when given.
+   * something in it, filed under no project, put up by `show` when given.
    */
   const draftWith = (words = "", show?: (id: string) => void) =>
-    startDraft(sidebarProject(), words, show);
+    startDraft(undefined, words, show);
   /**
    * A new chat a link from outside asked for, with its words: a draft of its
    * own beside any already open, so nothing the person wrote is replaced,

@@ -218,7 +218,6 @@ import { windowTabGroupsAtom } from "./open-groups";
 import { useOpenRecentChats } from "./recent-chat-groups";
 import {
   sidebarOpenAtom,
-  sidebarProjectAtom,
   sidebarWidthAtom,
   sidePanelWidthAtom,
 } from "@/client/atoms/tab-groups";
@@ -1361,20 +1360,25 @@ function WindowShell({
   );
   const projects = projectsQuery.data ?? [];
   useOpenRecentChats({ projects: projectsQuery.data });
-  // The groups of the project the sidebar stands in, or of its root.
+  // The project whose groups the sidebar lists, or none for its root.
+  const [shownProject, setShownProject] = useState<string>();
+  // The groups the sidebar lists.
   const groupsHere = () =>
-    groupsInProject(groupList.open, store.get(sidebarProjectAtom), projects);
-  // The sidebar stands where the group up is listed whenever another comes
-  // up or it changes projects, so it has its row; a step into a project or
-  // back out leaves the group up as it is.
+    groupsInProject(groupList.open, shownProject, projects);
+  // The sidebar lists the groups where the group up is listed whenever
+  // another comes up or it changes projects, so it has its row; a step into
+  // a project or back out leaves the group up as it is.
   const upEntry = groupList.open.find((entry) => entry.group === groupUp);
   const isUpListed = upEntry !== undefined;
   const upProject = upEntry && listedProject(upEntry, projects);
-  useEffect(() => {
+  const upPlace = isUpListed ? [groupUp, upProject].join("\n") : undefined;
+  const [followedPlace, setFollowedPlace] = useState<string>();
+  if (upPlace !== followedPlace) {
+    setFollowedPlace(upPlace);
     if (isUpListed) {
-      store.set(sidebarProjectAtom, upProject);
+      setShownProject(upProject);
     }
-  }, [groupUp, isUpListed, store, upProject]);
+  }
   const createProject = useMutation(
     rpcClient.workspace.projects.create.mutationOptions({
       onError: (error) => {
@@ -1498,7 +1502,7 @@ function WindowShell({
    */
   const enterProject = (projectId: string) => {
     setSidebarOpen(true);
-    store.set(sidebarProjectAtom, projectId);
+    setShownProject(projectId);
   };
   /**
    * The tab up to one of the places, from their chords, the command menu or
@@ -2163,8 +2167,8 @@ function WindowShell({
     onDuplicate: (entry) => {
       groups.duplicate(entry);
     },
-    onNew: () => {
-      groups.openNew();
+    onNew: (project) => {
+      groups.openNew(project);
     },
     onNewProject: () => {
       setNewProject({});
@@ -2275,7 +2279,9 @@ function WindowShell({
                     onPin={sidebarWays.onPin}
                     onReopenLast={shellWays.reopenTab}
                     onShow={sidebarWays.onShow}
+                    onShowProject={setShownProject}
                     open={groupList.open}
+                    projectId={shownProject}
                     projects={projects}
                   />
                 </ShellContext>

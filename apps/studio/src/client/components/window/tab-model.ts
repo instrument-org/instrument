@@ -62,7 +62,7 @@ export interface WindowTabs {
   tabs: WindowTab[];
 }
 
-/** What a group keeps of its own: its pin, the project it was made in, the name it was given, how its two sides are sized (`sideShare`), whether its side panel was opened or closed, and when it last came up. */
+/** What a group keeps of its own: its pin, the project it is listed in, the name it was given, how its two sides are sized (`sideShare`), whether its side panel was opened or closed, and when it last came up. */
 export interface GroupOwn {
   /** The side sized as a chat while the group has two, set as it gets them (`withChatSides`). */
   chatSide?: 0 | 1;
@@ -75,7 +75,7 @@ export interface GroupOwn {
    */
   name?: string;
   pinned?: true;
-  /** The project whose set of groups it was made in, by its id. */
+  /** The project whose list in the sidebar it is in, by its id: where it was made, dropped or moved, which files no chat. */
   project?: string;
   /** The left side's share of the row past the gutter, as the person dragged it. */
   share?: number;

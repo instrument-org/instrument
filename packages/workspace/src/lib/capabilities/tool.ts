@@ -11,6 +11,7 @@ import {
 } from "../../tools/types";
 import { sessionRole } from "../chat/children";
 import { executeError } from "../execute-error";
+import { getWorkspaceConfig } from "../workspace-config";
 import { refusedForRole, unavailableReason } from "./admit";
 import { noteRoleRefusal } from "./role-refusals";
 import {
@@ -65,13 +66,16 @@ export function modelTool<
     toolCallId: string;
   }): ToolResultPart["output"] => {
     try {
-      return spec.toModelOutput({
-        // Recorded parts are cast rather than parsed on the way out of the
-        // store, so these are the shapes the call was recorded with.
-        input: input as ToolInput<In>,
-        output: output as z.output<Stored>,
-        toolCallId,
-      });
+      return withFileBytes(
+        spec.toModelOutput({
+          // Recorded parts are cast rather than parsed on the way out of the
+          // store, so these are the shapes the call was recorded with.
+          input: input as ToolInput<In>,
+          output: output as z.output<Stored>,
+          toolCallId,
+        }),
+        spec.name,
+      );
     } catch {
       return typeof output === "string"
         ? { type: "text", value: output }
@@ -127,6 +131,47 @@ export function modelTool<
   // exactly `BaseInputSchema.extend(input.shape)`, which is what
   // `ToolInputSchema<In>` names, and the rest comes from `spec` as typed.
   return agentTool as AgentTool<Name, ToolInputSchema<In>, Stored>;
+}
+
+/** What the model reads in place of a file whose bytes were not read back. */
+export const MISSING_FILE_BYTES_TEXT =
+  "(The file this call returned could not be read back, so it is not shown.)";
+
+/**
+ * The output with each file it sends that has no bytes said as a line of
+ * text instead, and reported. A file without bytes fails the whole request
+ * when it is sent, and every later request with it, so one call's file read
+ * from a log without its blob would stop the session for good.
+ */
+function withFileBytes(
+  output: ToolResultPart["output"],
+  toolName: string,
+): ToolResultPart["output"] {
+  if (output.type !== "content" || !output.value.some(hasNoBytes)) {
+    return output;
+  }
+  getWorkspaceConfig().captureException(
+    new Error(`A ${toolName} result sent a file with no bytes to the model`),
+    { area: "tool-output" },
+  );
+  return {
+    ...output,
+    value: output.value.map((item) =>
+      hasNoBytes(item)
+        ? { text: MISSING_FILE_BYTES_TEXT, type: "text" as const }
+        : item,
+    ),
+  };
+}
+
+function hasNoBytes(
+  item: Extract<ToolResultPart["output"], { type: "content" }>["value"][number],
+): boolean {
+  if (item.type !== "file" || item.data.type !== "data") {
+    return false;
+  }
+  const bytes: unknown = item.data.data;
+  return bytes === undefined || bytes === null;
 }
 
 /**

@@ -122,6 +122,7 @@ import { recordProgramStart } from "./command-runs";
 import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
 import { workDir } from "../work-dir";
 import { pageDownloadsNote } from "../chat/page-downloads";
+import { pageRefusedPickersNote } from "../chat/page-pickers";
 import { shellPath } from "../shell-path";
 
 const AGENT_BROWSER_SKILL_NAME = "agent-browser";
@@ -1684,7 +1685,8 @@ export function createAgentBrowserCommand({
 
     // Who else acted in the tabs this command drove since this session's
     // last command there: every session of a chat drives every tab of it.
-    // And the popups its pages opened, each a new tab of the chat. And,
+    // And the popups its pages opened, each a new tab of the chat, and the
+    // pickers they were refused. And,
     // after a command that changed or read the page, whether it asks for a
     // check only the user can complete, and whether the app has a guide to
     // its site.
@@ -1694,6 +1696,7 @@ export function createAgentBrowserCommand({
         ? [
             pageOpenedTabsNote({ sessionId }),
             pageDownloadsNote({ sessionId }),
+            pageRefusedPickersNote({ sessionId }),
             await tabNewsNote({ chatId, sessionId }),
             await closedTabsNote({ chatId, sessionId }),
             ...(pageEffect(resolvedArgs) === "none"

@@ -46,6 +46,12 @@ import {
 } from "../menus/app-window";
 import { commandWindow } from "../windows/window-command";
 import { carryAgentPointer } from "./agent-pointer";
+import {
+  forgetPickerHold,
+  holdPickersForAgent,
+  releasePickersToPerson,
+  takesRefusedPicker,
+} from "./agent-pickers";
 import { type DeviceEmulation, setDeviceEmulation } from "./device-emulation";
 import { sendCommand } from "./dispatch-command";
 import { captureDownloadWillBeginGuid, holdsDownloadEvent } from "./downloads";
@@ -607,6 +613,7 @@ function createBrowserViewManager(): BrowserViewManager {
     wc.debugger.attach("1.3");
     entry.focusEmulated = false;
     entry.frameSessions.clear();
+    forgetPickerHold(entry);
     // Pairs with the guest session's product-branded client hints: the headers
     // and navigator.userAgentData have to name the same browser, and this is
     // the only side that needs the debugger.
@@ -623,6 +630,9 @@ function createBrowserViewManager(): BrowserViewManager {
         }
         const frameSession = sessionId || undefined;
         noteFrameSession(current, method, params);
+        if (takesRefusedPicker(current, method, params)) {
+          return;
+        }
         if (method === "Page.downloadWillBegin" && frameSession === undefined) {
           captureDownloadWillBeginGuid(current, params);
         }
@@ -1068,6 +1078,10 @@ function createBrowserViewManager(): BrowserViewManager {
         input.type,
         focusGuard.isGuarded(targetId),
       );
+      const usedEntry = byPerson ? entries.get(targetId) : undefined;
+      if (usedEntry) {
+        releasePickersToPerson(usedEntry);
+      }
       // What started each run of input counted as the person's, which an
       // agent is told of as the user using its tab: a key or click that
       // reached the guest while no agent command held it, as a test harness
@@ -1926,6 +1940,8 @@ function createBrowserViewManager(): BrowserViewManager {
       noteAgentCommand(driven);
       driven.hasAgentInput ||= method.startsWith("Input.");
       await emulateFocus(driven);
+      ensureDebuggerAttached(driven);
+      await holdPickersForAgent(driven);
     }
     const settle = focusGuard.armCommand(
       targetId,

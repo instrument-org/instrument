@@ -270,6 +270,10 @@ export {
   agentDownloadsFolder,
   notePageDownload,
 } from "./lib/chat/page-downloads";
+export {
+  notePageRefusedPicker,
+  type PagePicker,
+} from "./lib/chat/page-pickers";
 export { notePersonUsedTab } from "./lib/chat/person-used-tabs";
 export { type BrowserSite } from "./schemas/browser-site";
 export { WINDOW_ID } from "./schemas/window-id";

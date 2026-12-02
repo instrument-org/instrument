@@ -398,9 +398,7 @@ export function CategoryCard({
       type="button"
     >
       <span
-        // `light-dark` reads the element's own scheme, which the app's root
-        // leaves light in either theme.
-        className="shrink-0 scheme-light dark:scheme-dark"
+        className="shrink-0"
         style={{
           color: `light-dark(${color}, color-mix(in srgb, ${color} 68%, white))`,
         }}

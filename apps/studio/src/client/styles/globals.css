@@ -426,6 +426,8 @@ body {
    LIGHT MODE THEME ☀️
    ========================= */
 :root {
+  /* What `light-dark()` and the browser's own controls draw for. */
+  color-scheme: light;
   --radius: 0.5rem;
   /* The window card's corner: the Mac window's own corner, as Electron
      draws it, less the card's 8px gap, so the two curves nest. */
@@ -607,6 +609,7 @@ body {
    DARK MODE THEME 🌙
    ========================= */
 .dark {
+  color-scheme: dark;
   --background: var(--gray-900);
   --setup-ground-top: color-mix(
     in oklab,

@@ -1170,9 +1170,7 @@ function ReadyCard({
   );
   return (
     <section
-      // `light-dark` in its ground reads the element's own scheme, which the
-      // app's root leaves light in either theme.
-      className="-mx-5 rounded-2xl border border-transparent px-5 pt-4.5 pb-1.5 scheme-light dark:scheme-dark"
+      className="-mx-5 rounded-2xl border border-transparent px-5 pt-4.5 pb-1.5"
       style={READY_CARD_GROUND}
     >
       <div className="flex items-center justify-between gap-3">

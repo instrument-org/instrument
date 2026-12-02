@@ -340,7 +340,10 @@ function LiveFrame({
 
   return (
     <iframe
-      className="pointer-events-none absolute top-0 left-0 origin-top-left border-0"
+      // A frame whose page declares another scheme than its element's is
+      // painted on an opaque ground; `normal` matches a page that declares
+      // none, so that page stays see-through in either theme.
+      className="pointer-events-none absolute top-0 left-0 origin-top-left border-0 scheme-normal"
       // Once its document has loaded, the frame's script gets one end of a
       // channel, and everything after goes over it. The frame loads again
       // each time a page written into it finishes, and keeps the port it has.

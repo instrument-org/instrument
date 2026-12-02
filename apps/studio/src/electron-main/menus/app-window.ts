@@ -399,25 +399,41 @@ const GUEST_TAB_SWITCH_CHORDS = [
 ];
 
 /**
- * Runs a tab-switch chord a page with the keyboard was sent, ahead of the
- * page, as Chrome keeps them from pages. The menu would answer only the keys
- * the page left unhandled, and a page parked off screen hands none on.
- * Returns the chord's label when one ran.
+ * The chords Chrome keeps from pages besides switching tabs: a new window
+ * (here a new tab group), a new tab, closing a tab or a window (here a tab
+ * group), and reopening one. Chrome hands these to a page in full screen
+ * first, where Escape, which no page can keep, is the way out.
  */
-export function runGuestTabSwitchChord(
+const GUEST_TAB_CHORDS = [chord("newChat"), ...TAB_CHORDS, ...TAB_ALIAS_CHORDS];
+
+/**
+ * Runs a tab chord a page with the keyboard was sent, ahead of the page, as
+ * Chrome keeps them from pages. The menu would answer only the keys the page
+ * left unhandled, and a page parked off screen hands none on. A page in full
+ * screen is offered all but the tab-switch chords first, and the menu
+ * answers what it leaves. Returns the chord's label when one was taken.
+ */
+export function runGuestChordAheadOfPage(
   window: BrowserWindow,
   input: Input,
+  { pageFullScreen }: { pageFullScreen: boolean },
 ): string | undefined {
   if (input.type !== "keyDown" || isSetupUp()) {
     return undefined;
   }
-  const pressed = GUEST_TAB_SWITCH_CHORDS.find(({ accelerator }) =>
+  const pressed = [
+    ...GUEST_TAB_SWITCH_CHORDS,
+    ...(pageFullScreen ? [] : GUEST_TAB_CHORDS),
+  ].find(({ accelerator }) =>
     matchesAccelerator(input, accelerator, { isMac: IS_MAC }),
   );
   if (!pressed) {
     return undefined;
   }
-  pressed.run(window);
+  // A held Close Tab closes once, as in the window (`bindAppWindowChords`).
+  if (!(input.isAutoRepeat && pressed.id === "closeTab")) {
+    pressed.run(window);
+  }
   return pressed.label;
 }
 

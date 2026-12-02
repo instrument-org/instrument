@@ -380,25 +380,74 @@ describe("a window chord from the menu", () => {
 
 describe("a tab chord sent to a page", () => {
   it.each([
-    ["Cmd+Shift+[", press("{", "BracketLeft", "meta", "shift"), "previousTab"],
-    ["Cmd+Shift+]", press("}", "BracketRight", "meta", "shift"), "nextTab"],
-    ["Ctrl+Tab", press("Tab", "Tab", "control"), "nextTab"],
-    ["Cmd+Shift+T, not a tab chord", press("T", "KeyT", "meta", "shift"), null],
-  ])("%s", async (_name, input, ran) => {
+    [
+      "Cmd+Shift+[",
+      press("{", "BracketLeft", "meta", "shift"),
+      false,
+      "previousTab",
+    ],
+    [
+      "Cmd+Shift+]",
+      press("}", "BracketRight", "meta", "shift"),
+      false,
+      "nextTab",
+    ],
+    ["Ctrl+Tab", press("Tab", "Tab", "control"), false, "nextTab"],
+    [
+      "Ctrl+Tab in full screen",
+      press("Tab", "Tab", "control"),
+      true,
+      "nextTab",
+    ],
+    ["Cmd+W", press("w", "KeyW", "meta"), false, "closeTab"],
+    ["Cmd+T", press("t", "KeyT", "meta"), false, "newTab"],
+    ["Cmd+N", press("n", "KeyN", "meta"), false, "newChat"],
+    ["Cmd+Shift+T", press("T", "KeyT", "meta", "shift"), false, "reopenTab"],
+    [
+      "Cmd+W in full screen, the page's first",
+      press("w", "KeyW", "meta"),
+      true,
+      null,
+    ],
+    ["Cmd+B, not a tab chord", press("b", "KeyB", "meta"), false, null],
+  ])("%s", async (_name, input, pageFullScreen, ran) => {
     Object.defineProperty(process, "platform", { value: "darwin" });
     vi.resetModules();
-    const { runGuestTabSwitchChord } = await import("./app-window");
+    const { runGuestChordAheadOfPage } = await import("./app-window");
     publish.mockClear();
     // A stand-in with only what a command to the window reads.
     const window = {
       isDestroyed: () => false,
       webContents: { id: 1 },
-    } as unknown as Parameters<typeof runGuestTabSwitchChord>[0];
-    const label = runGuestTabSwitchChord(window, {
-      ...input,
-      type: "keyDown",
-    } as Input);
+    } as unknown as Parameters<typeof runGuestChordAheadOfPage>[0];
+    const label = runGuestChordAheadOfPage(
+      window,
+      { ...input, type: "keyDown" } as Input,
+      { pageFullScreen },
+    );
     expect(commandOf(publish.mock.calls[0]?.[1])).toBe(ran);
     expect(label !== undefined).toBe(ran !== null);
+  });
+
+  it("closes once for a held Cmd+W", async () => {
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    vi.resetModules();
+    const { runGuestChordAheadOfPage } = await import("./app-window");
+    publish.mockClear();
+    const window = {
+      isDestroyed: () => false,
+      webContents: { id: 1 },
+    } as unknown as Parameters<typeof runGuestChordAheadOfPage>[0];
+    const label = runGuestChordAheadOfPage(
+      window,
+      {
+        ...press("w", "KeyW", "meta"),
+        isAutoRepeat: true,
+        type: "keyDown",
+      } as Input,
+      { pageFullScreen: false },
+    );
+    expect(label).toBe("Close Tab");
+    expect(publish).not.toHaveBeenCalled();
   });
 });

@@ -42,7 +42,7 @@ import { pageEditorPreloadPath } from "../page-editor/sessions";
 import { isDrivenInstance } from "../windows/on-screen";
 import {
   runGuestCommandMenuChord,
-  runGuestTabSwitchChord,
+  runGuestChordAheadOfPage,
 } from "../menus/app-window";
 import { commandWindow } from "../windows/window-command";
 import { carryAgentPointer } from "./agent-pointer";
@@ -1022,7 +1022,9 @@ function createBrowserViewManager(): BrowserViewManager {
         event.preventDefault();
         return;
       }
-      const tabChord = runGuestTabSwitchChord(window, input);
+      const tabChord = runGuestChordAheadOfPage(window, input, {
+        pageFullScreen: guests.get(guest.id)?.htmlFullScreen ?? false,
+      });
       if (tabChord !== undefined) {
         event.preventDefault();
         log.info(

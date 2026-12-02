@@ -2005,6 +2005,7 @@ function startedSession(
     createdAt,
     earlierVersions: new Map(),
     forked: false,
+    replacedBaselines: [],
     ...(forkedAt !== undefined && { forkedAt }),
     ...(handle !== undefined && { handle }),
     id,

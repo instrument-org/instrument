@@ -1518,13 +1518,10 @@ describe("prepareModelMessages", () => {
         ).toContain("Your last step before the cut");
       });
 
-      // Finding: docs/findings/context-rollover-open-leads.md, "A chat's
-      // rollover takes a running task's inherited baseline away". The chat
-      // retracts the baseline the task was sending and its new one sorts
-      // after the task began, so the task writes a baseline of its own
-      // mid-run: a new front for every later request, with a new snapshot
-      // of the computer in it.
-      it.fails("keeps sending the baseline the task began with", async () => {
+      // The chat retracts the baseline the task was sending and its new one
+      // sorts after the task began; the task goes on with the one it began
+      // with, so its requests keep their front (`baselineAsBegun`).
+      it("keeps sending the baseline the task began with", async () => {
         const first = await forkThenRollTheChatOver();
 
         const request = await prepare(smallWindowModel);

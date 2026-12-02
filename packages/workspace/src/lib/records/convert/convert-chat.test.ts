@@ -359,6 +359,7 @@ describe("convertChat", () => {
           "earlierVersions": Map {},
           "forked": false,
           "id": "ses_01K7A000000000000000000001",
+          "replacedBaselines": [],
           "rollover": {
             "after": "msg_01K7A000000000000000000005",
             "usableTokens": 120000,
@@ -449,6 +450,7 @@ describe("convertChat", () => {
           "handle": "t1",
           "id": "ses_01K7A000000000000000000002",
           "parent": "ses_01K7A000000000000000000001",
+          "replacedBaselines": [],
           "settings": {},
           "startedAs": "Find hotels",
           "stopped": {

@@ -84,6 +84,11 @@ export interface FoldedSession {
    * id, oldest message first.
    */
   earlierVersions: ReadonlyMap<StoreId.Message, SessionMessage.WithParts[]>;
+  /**
+   * The baselines the session replaced, oldest first: a task that began
+   * while one was in force goes on sending it (`historyOf`).
+   */
+  replacedBaselines: SessionMessage.WithParts[];
   parent?: StoreId.Session;
   rollover?: {
     after: StoreId.Message;
@@ -565,18 +570,51 @@ export function historyOf(
         first === undefined || message.id < first ? message.id : first,
       undefined,
     );
-    const inherited =
-      parent === undefined || forkedAt === undefined
-        ? []
-        : history(parent, visited).filter(
-            (message) =>
-              message.id <= forkedAt ||
-              (message.role === "session-context" &&
-                (began === undefined || message.id < began)),
-          );
-    return [...inherited, ...found.messages];
+    if (parent === undefined || forkedAt === undefined) {
+      return found.messages;
+    }
+    const parentHistory = history(parent, visited);
+    const inherited = parentHistory.filter(
+      (message) => message.id <= forkedAt && message.role !== "session-context",
+    );
+    return [
+      ...baselineAsBegun(
+        [
+          ...parentHistory,
+          ...(chat.sessions.find((candidate) => candidate.id === parent)
+            ?.replacedBaselines ?? []),
+        ],
+        began,
+      ),
+      ...inherited,
+      ...found.messages,
+    ].toSorted((a, b) => compare([a.id], [b.id]));
   };
   return history(session, new Set());
+}
+
+/**
+ * The baseline in force when a task began, from its parent's messages and
+ * the baselines its parent replaced: the newest one written before the
+ * task's first message, or the newest of all for a task with none yet. A
+ * baseline is written whole, its system prompt first, so it starts at the
+ * newest system message.
+ */
+function baselineAsBegun(
+  messages: SessionMessage.WithParts[],
+  began: StoreId.Message | undefined,
+): SessionMessage.WithParts[] {
+  const written = messages
+    .filter(
+      (message): message is SessionMessage.ContextWithParts =>
+        message.role === "session-context" &&
+        (began === undefined || message.id < began),
+    )
+    .toSorted((a, b) => compare([a.id], [b.id]));
+  const start = written.findLastIndex(
+    (message) => message.metadata.realRole === "system",
+  );
+  return written.slice(Math.max(start, 0));
 }
 
 function folded(
@@ -584,7 +622,8 @@ function folded(
   session: SessionState,
   settings: SettingState,
 ): FoldedSession {
-  const { earlierVersions, messages, writtenBy } = messagesOf(session);
+  const { earlierVersions, messages, replacedBaselines, writtenBy } =
+    messagesOf(session);
   const rollover = rolloverOf(session);
   return {
     app: header.app,
@@ -601,6 +640,7 @@ function folded(
     settings: foldedSettings(settings),
     messages,
     earlierVersions,
+    replacedBaselines,
     ...(header.parent === undefined ? {} : { parent: header.parent }),
     ...(rollover && { rollover }),
     ...(session.sites && { sites: session.sites.value }),
@@ -636,6 +676,7 @@ function rolloverOf(session: SessionState): FoldedSession["rollover"] {
 function messagesOf(session: SessionState): {
   earlierVersions: Map<StoreId.Message, SessionMessage.WithParts[]>;
   messages: SessionMessage.WithParts[];
+  replacedBaselines: SessionMessage.WithParts[];
   writtenBy: Map<string, DeviceId>;
 } {
   const parts = new Map<string, Written<SessionMessagePart.Type>[]>();
@@ -678,6 +719,9 @@ function messagesOf(session: SessionState): {
   return {
     earlierVersions,
     messages: all.filter(({ id }) => !session.retracted.has(id)),
+    replacedBaselines: all.filter(
+      ({ id, role }) => role === "session-context" && session.retracted.has(id),
+    ),
     writtenBy,
   };
 }

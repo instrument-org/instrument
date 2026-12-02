@@ -162,7 +162,7 @@ function carriedStepIndex(
  * its next edit. Only the last step goes: the calls before it are what the
  * summary is for. A call with no result yet is left out, since its result is
  * what a provider needs beside it, and so are the data parts, which describe
- * the window the step was sent in (the rollover's own mark among them). So
+ * the window the step was sent in, all but the rollover's own mark. So
  * is the step's usage: it measured the request at the cut, and read as the
  * new window's occupancy it would roll the session over again at once.
  */
@@ -175,15 +175,16 @@ export function carriedStep(
   const start = message.parts.findLastIndex(
     (part) => part.type === "step-start",
   );
-  const parts = message.parts
-    .slice(start + 1)
-    .filter(
-      (part) =>
-        !part.type.startsWith("data-") &&
-        (!isToolPart(part) ||
-          part.state === "output-available" ||
-          part.state === "output-error"),
-    );
+  const parts = message.parts.slice(start + 1).filter(
+    (part) =>
+      // The rollover's own mark stays: no note renders it, and it is how
+      // a refusal after the cut tells the window was already reset.
+      (part.type === "data-contextRollover" ||
+        !part.type.startsWith("data-")) &&
+      (!isToolPart(part) ||
+        part.state === "output-available" ||
+        part.state === "output-error"),
+  );
   if (!parts.some(isToolPart)) {
     return undefined;
   }

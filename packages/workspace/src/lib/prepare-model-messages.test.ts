@@ -1348,7 +1348,7 @@ describe("prepareModelMessages", () => {
       // check reads past the boundary as if no reset had been tried, and
       // once the window holds four model turns, three refusals and the
       // carried step, it rolls over a second time.
-      it.fails("answers no refusal that follows a rollover at a carried step", async () => {
+      it("answers no refusal that follows a rollover at a carried step", async () => {
         await save(userMessage("First question"));
         for (let index = 0; index < 3; index++) {
           await save(assistantMessageWithUsage(`turn ${index}`, 900));

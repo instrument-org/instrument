@@ -312,6 +312,10 @@ describe("applyContextRollover", () => {
             "toolCallId": "c2",
             "type": "tool-bash",
           },
+          {
+            "data": {},
+            "type": "data-contextRollover",
+          },
         ]
       `);
     });

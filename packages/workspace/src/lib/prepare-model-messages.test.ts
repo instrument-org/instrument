@@ -3,6 +3,9 @@ import type { ModelMessage } from "ai";
 import { subMinutes } from "date-fns/subMinutes";
 import fs from "node:fs/promises";
 import path from "node:path";
+
+import { CHAT_FOLDER_NAMES } from "../constants";
+import { workDir } from "./work-dir";
 import { errAsync, ResultAsync } from "neverthrow";
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
@@ -1713,6 +1716,26 @@ describe("prepareModelMessages", () => {
           ).toHaveLength(2);
         },
       );
+
+      // The work folder is this computer's: on another, or once it was
+      // removed, a placeholder would name a file that is not there.
+      it("writes a cleared result's file again when the work folder lost it", async () => {
+        // Every test here shares the mock chat's work folder.
+        const saved = path.join(workDir(chatId), CHAT_FOLDER_NAMES.toolOutput);
+        await fs.rm(saved, { force: true, recursive: true });
+        await save(userMessage("Read them all"));
+        for (let index = 0; index < 5; index++) {
+          await save(readStep(3000, 900));
+        }
+        await prepareWith(() => Promise.resolve(undefined));
+        const names = await fs.readdir(saved);
+        expect(names).toHaveLength(2);
+        await fs.rm(saved, { force: true, recursive: true });
+
+        await prepareWith(() => Promise.resolve(undefined));
+
+        expect((await fs.readdir(saved)).toSorted()).toEqual(names.toSorted());
+      });
 
       it.each(stepCases)(
         "%s, rolls over onto a summary written from the request itself once nothing is left to clear",

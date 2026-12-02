@@ -578,17 +578,20 @@ export async function clearOldToolResults({
       chatId,
     );
     if (saved.isOk()) {
-      await saveClearedResults({
-        chatId,
-        rendered,
-        results: results.filter(
-          (result) =>
-            result.messageId <= next.through &&
-            (through === undefined || result.messageId > through),
-        ),
-      });
       through = next.through;
     }
+  }
+  // Every cleared result's file, not only the newly cleared ones': a
+  // result cleared before a boundary that is now lifted was never saved,
+  // and the work folder is this computer's, so a chat carried on from
+  // another one has none of them.
+  if (!readOnly && through !== undefined) {
+    const clearedThrough = through;
+    await saveClearedResults({
+      chatId,
+      rendered,
+      results: results.filter((result) => result.messageId <= clearedThrough),
+    });
   }
 
   return {
@@ -664,8 +667,8 @@ function savings(
 }
 
 /**
- * Each newly cleared result written where its placeholder says, as the model
- * was sent it. Best effort: a result that could not be saved is still
+ * Each cleared result not yet in the work folder written where its
+ * placeholder says, as the model was sent it. Best effort: a result that could not be saved is still
  * cleared, and its placeholder says to repeat the call.
  */
 export async function saveClearedResults({
@@ -691,10 +694,21 @@ export async function saveClearedResults({
     report(error);
     return;
   }
+  // One listing, so a request whose results are all saved writes nothing.
+  let saved: ReadonlySet<string>;
+  try {
+    saved = new Set(await fs.readdir(folder));
+  } catch (error) {
+    report(error);
+    return;
+  }
   await Promise.all(
     results.map(async (result) => {
       const output = rendered.get(result.toolCallId);
-      if (output === undefined) {
+      if (
+        output === undefined ||
+        saved.has(path.basename(savedResultPath(result.partId)))
+      ) {
         return;
       }
       const files =

@@ -141,13 +141,76 @@ test("a table wider than the room wraps into it rather than scrolling", async ()
     </tbody>,
   );
 
-  // The measure plus the slack past its trailing edge. The leading gutter is
-  // the spacer's until it is scrolled away, so it is not room the table has.
-  const lead = document.querySelector<HTMLElement>(".markdown-table-lead");
-  expect(element.offsetWidth).toBe(
-    frame.clientWidth - (lead?.offsetWidth ?? 0),
-  );
+  // The whole room: the slack past the measure's trailing edge, and then the
+  // leading gutter, which the spacer gives up.
+  expect(element.offsetWidth).toBe(frame.clientWidth);
   expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth + 1);
+});
+
+test("a table a little wider than the measure grows right and keeps its leading edge", async () => {
+  const { element, row } = await renderWideTranscript(
+    <tbody>
+      <tr>
+        {[
+          "Harborview Commons",
+          "Single floor",
+          "Ground-floor teams",
+          "$1.9M over",
+        ].map((cell) => (
+          <td key={cell}>{cell}</td>
+        ))}
+      </tr>
+    </tbody>,
+  );
+
+  const table = element.getBoundingClientRect();
+  const measure = row.getBoundingClientRect();
+  expect(table.width).toBeGreaterThan(measure.width);
+  expect(table.width).toBeLessThan(measure.width + (TRANSCRIPT - MEASURE) / 2);
+  expect(table.left).toBe(measure.left);
+});
+
+test("a table under its fit for the measure but not the room stays a table", async () => {
+  const { element, frame, row } = await renderWideTranscript(
+    <>
+      <thead>
+        <tr>
+          {[
+            "Model",
+            "Price",
+            "Weight",
+            "Battery",
+            "Screen",
+            "Ports",
+            "Best for",
+          ].map((cell) => (
+            <th key={cell}>{cell}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          {[
+            "Air 13",
+            "$1,099",
+            "2.7 lb",
+            "18 hours",
+            "13.6 inch",
+            "2× USB-C, MagSafe",
+            "Travel and writing",
+          ].map((cell) => (
+            <td key={cell}>{cell}</td>
+          ))}
+        </tr>
+      </tbody>
+    </>,
+  );
+  // Shaped in the browser as a reply would be.
+  frame.dataset.fit = "38";
+  element.dataset.narrow = "records";
+
+  expect(row.offsetWidth).toBeLessThan(38 * 16);
+  expect(getComputedStyle(element).display).toBe("table");
 });
 
 test("offers no Open on a table that fits", async () => {
@@ -164,7 +227,7 @@ test("offers no Open on a table that fits", async () => {
 
 test("offers Open on a table the transcript wraps", async () => {
   const notes =
-    "A note long enough that the column wraps inside the transcript but reads on one line in Quick Look";
+    "A note long enough that the column wraps inside the transcript, even past both of its gutters, but reads on one line in Quick Look";
   const wide = await renderWideTranscript(
     <>
       <thead>

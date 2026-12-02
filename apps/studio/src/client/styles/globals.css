@@ -2021,10 +2021,10 @@ code:has(> [data-stream-word]) {
    text measure is a reading rule for prose, and a six-column comparison held
    to it gives each column about seventy pixels and stacks every value. So the
    block spans the transcript, and a leading spacer keeps the table aligned
-   with the prose at rest. Scrolling spends that spacer first, letting later
-   columns use the room before the prose too, and what still does not fit
-   scrolls inside the block rather than under the whole conversation, which is
-   what a bare `<table>` did.
+   with the prose until the room past the measure's trailing edge runs out.
+   Past that the spacer gives way, so a wider table takes the room before the
+   prose too, and what still does not fit scrolls inside the block rather than
+   under the whole conversation, which is what a bare `<table>` did.
  */
 .markdown-table-row {
   position: relative;
@@ -2057,9 +2057,28 @@ code:has(> [data-stream-word]) {
   margin-block: 2rem 0;
 }
 
-.markdown-table-frame {
+/* Registered, so each resolves `100cqi` against the row, where it is
+   declared, and the block inherits the px: inside the room below, `100cqi`
+   is the room. */
+@property --table-measure {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --table-bleed {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* The room a table may take: the measure and the slack past both of its
+   edges, the whole usable transcript. It is the container the narrow forms
+   below query, so a table stacks or scrolls only when the room is too
+   narrow for it, and a bar or held column is sized from the measure. */
+.markdown-table-room {
   --table-edge: 1rem;
-  --table-fade: 1rem;
+  --table-measure: 100cqi;
   /* The slack between the text measure and one edge of the centered
      transcript, and 0 with no transcript to measure. */
   --table-bleed: max(
@@ -2067,11 +2086,18 @@ code:has(> [data-stream-word]) {
     calc((var(--transcript-room) - 2 * var(--table-edge) - 100cqi) / 2)
   );
 
-  display: flex;
-  /* The whole usable transcript is the viewport. The table does not begin at
-     its leading edge, though: `markdown-table-lead` occupies that gutter until
-     horizontal scrolling carries it away. */
+  container-type: inline-size;
   width: calc(100% + 2 * var(--table-bleed));
+}
+
+.markdown-table-frame {
+  --table-fade: 1rem;
+
+  display: flex;
+  /* The whole room is the viewport. The table does not begin at its leading
+     edge, though: `markdown-table-lead` occupies that gutter until the table
+     needs it or horizontal scrolling carries it away. */
+  width: 100%;
   overflow-x: auto;
   /* `auto` on one axis makes the other a scroll container too, which a
      table's own block margins would then find something to scroll. */
@@ -2079,8 +2105,11 @@ code:has(> [data-stream-word]) {
   overscroll-behavior-x: contain;
 }
 
+/* Gives way once the table has taken the room past the measure's trailing
+   edge, so a table grows right first and then left. */
 .markdown-table-lead {
-  flex: 0 0 var(--table-bleed);
+  flex: 0 1 var(--table-bleed);
+  min-width: 0;
 }
 
 /* Floored at the prose measure, so a table of two short columns fills the
@@ -2088,18 +2117,18 @@ code:has(> [data-stream-word]) {
    both gutters, which is what the floor subtracts to arrive back at the
    measure.
 
-   The cap is the room the frame can show without being scrolled: the measure
-   plus the slack past its trailing edge, the leading gutter being the spacer's
-   until it is scrolled away. Up to there the table is laid out at its own
-   width; past it the cells wrap, which is what keeps one long column from
-   taking the whole viewport and pushing every other column out of sight.
+   The cap is the whole room, which the table reaches by taking the slack past
+   the measure's trailing edge and then the spacer's. Up to there the table is
+   laid out at its own width; past it the cells wrap, which is what keeps one
+   long column from taking the whole viewport and pushing every other column
+   out of sight.
    Scrolling is what is left when even the wrapped table does not fit, which is
    a table with too many columns rather than one with too much text. */
 .markdown-table-frame > table {
   flex: 0 0 auto;
   width: max-content;
   min-width: calc(100% - 2 * var(--table-bleed));
-  max-width: calc(100% - var(--table-bleed));
+  max-width: 100%;
   margin: 0;
 }
 
@@ -2994,8 +3023,9 @@ span[data-unbroken] > * {
 
 /* A table under its fit: the narrowest block it reads well in,
    estimated from its cells and rounded to one of these widths
-   (`tableShape`). Each width flags the frame of a table with that fit, and
-   the forms below hang off the flag, so they are written once. */
+   (`tableShape`), against the room it may take (`markdown-table-room`).
+   Each width flags the frame of a table with that fit, and the forms below
+   hang off the flag, so they are written once. */
 @container (width < 12rem) {
   .markdown-table-frame[data-fit="12"] {
     --table-narrow: true;
@@ -3270,9 +3300,9 @@ span[data-unbroken] > * {
       position: sticky;
       inset-inline-start: 0;
       z-index: 1;
-      width: min(var(--label-width), 40cqi);
-      min-width: min(var(--label-width), 40cqi);
-      max-width: 40cqi;
+      width: min(var(--label-width), 0.4 * var(--table-measure));
+      min-width: min(var(--label-width), 0.4 * var(--table-measure));
+      max-width: calc(0.4 * var(--table-measure));
       background-color: var(--markdown-surface, var(--background));
 
       & * {
@@ -3339,10 +3369,10 @@ span[data-unbroken] > * {
   /* The block less the labels, the widest amount, the padding either side
      of the line between the columns, and the gap before the amount. */
   --bar-want: min(
-    30cqi,
+    0.3 * var(--table-measure),
     10rem,
-    100cqi - var(--label-width) - var(--bar-room) - 2 * var(--bar-inset) -
-      var(--bar-gap)
+    var(--table-measure) - var(--label-width) - var(--bar-room) - 2 *
+      var(--bar-inset) - var(--bar-gap)
   );
   /* The scaled difference is past any track from 3rem up, and below zero
      under it. */

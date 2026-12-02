@@ -186,11 +186,11 @@ const copy = (rows: string[][], format?: TableCopyFormat) => {
 /**
  * A Markdown table whose resting position keeps the prose's leading edge. Its
  * scroll frame spans the transcript: a leading spacer holds the table at that
- * edge initially, then scrolls away so later columns can use the room before
- * the prose too. It also carries the controls a table wants once it is one
+ * edge until the room past the prose's trailing edge runs out, then gives way
+ * or scrolls away so later columns can use the room before the prose too. It also carries the controls a table wants once it is one
  * thing rather than a run of prose: copy, copy one row, and open.
  *
- * The geometry is all in `markdown-table-row` / `markdown-table-frame`; what is
+ * The geometry is all in `markdown-table-row` / `-room` / `-frame`; what is
  * here is whether there is still table past either end, so a fade appears on
  * the side there is more on. That is measured here; the scroll-timeline
  * approach `scroll-fade-y` uses holds its last value when a scroller stops
@@ -501,22 +501,24 @@ export const MarkdownTable = ({
       onMouseLeave={hideRowControl}
       onMouseMove={trackRow}
     >
-      <div
-        className="markdown-table-frame scrollbar-thin scrollbar-color"
-        data-fit={narrow?.fit}
-        ref={frameRef}
-      >
-        <span aria-hidden className="markdown-table-fade" data-edge="start" />
-        <span aria-hidden className="markdown-table-lead" />
-        <table
-          data-bars={hasBars || undefined}
-          data-narrow={narrow?.shape}
-          data-pictures={isPictures || undefined}
-          data-stack={stack}
+      <div className="markdown-table-room">
+        <div
+          className="markdown-table-frame scrollbar-thin scrollbar-color"
+          data-fit={narrow?.fit}
+          ref={frameRef}
         >
-          {children}
-        </table>
-        <span aria-hidden className="markdown-table-fade" data-edge="end" />
+          <span aria-hidden className="markdown-table-fade" data-edge="start" />
+          <span aria-hidden className="markdown-table-lead" />
+          <table
+            data-bars={hasBars || undefined}
+            data-narrow={narrow?.shape}
+            data-pictures={isPictures || undefined}
+            data-stack={stack}
+          >
+            {children}
+          </table>
+          <span aria-hidden className="markdown-table-fade" data-edge="end" />
+        </div>
       </div>
 
       <div

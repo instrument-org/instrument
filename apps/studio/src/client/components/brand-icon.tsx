@@ -64,6 +64,33 @@ export const BrandIconGlyph = ({
 };
 
 /**
+ * The glyph as a line icon, for a row of them: the disc's edge and the three
+ * gaps between its four shapes, drawn as strokes on Phosphor's 256 grid. The
+ * four shapes outlined one by one close up into a blot at 14px. The box is
+ * cropped so the disc is 13px across in a 14px slot, the room its two inner
+ * lines need, and the stroke thinned by as much, so on screen it is still
+ * Phosphor's bold weight, the app's own (`ICON_CONTEXT_VALUE`).
+ */
+export const LineBrandIconGlyph = ({ className }: { className?: string }) => {
+  return (
+    <svg
+      aria-hidden
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeWidth="22"
+      viewBox="12 12 232 232"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      {/* One path, so the stroke is painted once: as shapes of their own, a
+          see-through color doubled where the lines meet the circle. */}
+      <path d="M32 128a96 96 0 1 0 192 0a96 96 0 1 0-192 0ZM36 100H220M36 156H220M128 100V156" />
+    </svg>
+  );
+};
+
+/**
  * The glyph that, under the pointer, fades its fill and draws its four
  * shapes in outline one after another, and takes the outline back as the
  * pointer leaves.

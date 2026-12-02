@@ -1,7 +1,7 @@
 import { SHOW_LABELS } from "@/client/components/activity/activity-timeline";
 import { type Show, SHOWS } from "@/shared/history-show";
 import { PlaceIcon } from "@/client/components/window/place-icons";
-import { BrandIconGlyph } from "@/client/components/brand-icon";
+import { LineBrandIconGlyph } from "@/client/components/brand-icon";
 import { debugPageTitle } from "@/client/routes/debug/-debug-routes";
 import {
   type ScreenName,
@@ -136,10 +136,11 @@ export function screenIdentity(
     // A new tab wears the glyph its page shows in the middle, faint, so in
     // its strip tab and its sidebar row alike it reads as a place rather than
     // as a button beside New. Its tab is the New Tab, and the place it is at
-    // is a new chat, which the location bar writes into.
+    // is a new chat, which the location bar writes into. It is drawn in line,
+    // at the weight and size of the icons the other rows wear.
     case "inbox": {
       return {
-        icon: <BrandIconGlyph className="size-3.5 text-foreground/40" />,
+        icon: <LineBrandIconGlyph className="size-3.5 text-foreground/25" />,
         location: { kind: "newChat" },
         title: "New Tab",
       };

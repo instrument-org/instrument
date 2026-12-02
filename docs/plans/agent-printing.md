@@ -1,0 +1,85 @@
+# Plan: the agent prints for the person
+
+Status: open. Not started, and the card gets wireframed before any building. What it builds on has landed: Print… and ⌘P print a PDF or picture from its file tab through a window no one sees (`apps/studio/src/electron-main/lib/print-file.ts`, 7139b62bc).
+
+## What this is for
+
+An agent that makes something meant for paper (a return label, a form, a boarding pass) should be able to print it, and understand what will come out before it does: which printer, which pages, one side or two, and whether the page looks right. Printing is to the agent what browsing is: a device it has to read and drive, not a button it presses blind.
+
+The case that shaped it: a two-page return PDF, label on page 1 and mailing instructions on page 2, sent to a printer that defaults to two-sided. Pressing ⌘P prints the instructions on the back of the label. An agent that read the printer's defaults and previewed the job would print page 1, one-sided.
+
+## The shape
+
+A planned print behind a card:
+
+1. The agent learns the printers and what each can do (`printers list`, `printers show`).
+2. It previews the job with the settings it chose (`printers preview`) and looks at the pages, as it reads a screenshot in the browser.
+3. It asks to print (`printers print`), which puts up a card and ends the turn, as every card does (exit code 2 from a capability command).
+4. The card shows a page picture and one line of settings, with **Print** and **Options…**. Print sends the job with no dialog; Options… opens the system print dialog.
+5. On its next turn the agent can read how the job went (`printers jobs`).
+
+Ruled out:
+
+- A button that only opens the system dialog: the agent learns nothing about what will print.
+- Printing with no card: paper is an outside action, and the app asks before those.
+- A top-level `print` command: zsh has a `print` builtin, Debian-family systems usually ship a `print` shortcut to the printer, and every agent command is a group and a verb.
+
+## Commands
+
+All in one group, so `printers --help` covers the topic. Output below is illustrative.
+
+```text
+$ printers list
+Office_Laser   Office Laser   default · idle
+  black & white · 2-sided by default · Letter
+
+$ printers show Office_Laser
+Office Laser (default printer)
+state:     idle, accepting jobs, no alerts
+color:     black & white only
+2-sided:   off | long edge (default) | short edge
+paper:     Letter
+quality:   normal
+queue:     empty
+
+$ printers preview "return-label.pdf" --pages 1 --sides one
+file:      2 pages, Letter, portrait
+printing:  page 1 of 2 · 1 copy · one-sided · black & white · 100% scale
+preview:   print-preview/page-1.png
+notes:     printer default is 2-sided; --sides one overrides it
+           file has color; this printer prints it in gray
+
+$ printers print "return-label.pdf" --printer Office_Laser --pages 1 --sides one
+Card up: Print “return-label.pdf”?
+
+$ printers jobs
+Office_Laser-42   return-label.pdf   completed 17:41
+```
+
+`list`, `show`, `preview` and `jobs` read only and need no card. The group name is acceptable rather than loved (`printers print` reads doubled); revisit it with the wireframes.
+
+## Where each answer comes from
+
+Nothing is bundled: Electron and what each system already has cover it.
+
+- **Every system, Electron:** the printer list (`webContents.getPrintersAsync()`: name, display name, default, status) and the print itself (`webContents.print` with `silent`, `deviceName`, `copies`, `pageRanges`, `duplexMode`, `color`, `landscape`, `pageSize`, `margins`, `scaleFactor`). On macOS `pageRanges` honors one range. The preview is `printToPDF` with the same settings in the same hidden window, then a picture of each page.
+- **macOS and Linux, CUPS:** what a printer can do and how a job ended. CUPS answers IPP, whose fields read cleaner than `lpoptions` text: `sides-supported`, `color-supported`, `media-supported`, `printer-state`, `printer-state-reasons`; jobs from `lpstat` or IPP Get-Jobs. Electron's print callback says only that the job was handed to the system, so CUPS is the only way to know it printed or stuck. `lpoptions`, `lpstat` and `ipptool` ship with macOS; on Linux the CUPS client tools are common but not guaranteed, and without them the agent gets Electron's list and printing alone.
+- **Windows, PowerShell:** `Get-Printer`, `Get-PrintConfiguration`, `Get-PrintJob`. Ship macOS first; Windows may say less rather than nothing.
+
+The real design work is one small vocabulary the agent sees (`--sides one|long|short`, `--paper letter|a4|…`, `--color gray|color`), which each system's answers are mapped into: CUPS says `two-sided-long-edge` and `na_letter_8.5x11in`, Windows `TwoSidedLongEdge` and `Letter`.
+
+Preview notes come from cheap checks: the file's page count and page size against the paper, color content on a black-and-white printer, and printer defaults the chosen settings override. Clipping is not detected; the agent sees it in the page picture.
+
+## Steps
+
+1. Wireframe the card: the page picture, the settings line, Print and Options…, and its states (printing, printed, failed, printer offline, canceled).
+2. Main process: the printer list and capabilities (Electron plus CUPS on macOS), the preview, and printing with settings, reusing `print-file.ts`'s hidden window.
+3. The capability commands in `packages/workspace/src/lib/capabilities/` and a print ask kind for the card, built as the existing permission cards are (`docs/architecture/chat-records.md` for asks).
+4. Job status from CUPS, read by `printers jobs`.
+5. Windows through PowerShell.
+
+## Open questions
+
+- Whether the system dialog that Options… opens comes up with the agent's printer and settings already set. Chromium may open it on its own defaults, which would make Options… a fresh start.
+- Whether Print on the card prints at once or the card is the confirmation for a print the agent already chose. The plan assumes the card is the confirmation.
+- Formats the app draws itself (Word, PowerPoint, Excel, CSV, Markdown) have nothing of Chromium's to print yet; printing them means printing what the viewer drew, a separate piece of work.

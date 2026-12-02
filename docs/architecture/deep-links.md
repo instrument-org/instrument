@@ -28,6 +28,10 @@ Inside the window, a link to the website's open page carrying an address of a no
 
 A noun names one thing by one path segment and only takes the person to it. `new` is the one verb, and what it makes is written in query parameters, so a later verb has the same shape. A Windows path keeps its drive letter as the first segment (`instrument://file/C:/Users/windows-user/report.pdf`). A `~/` at the start of a file path means the person's home folder, on this computer whatever their user name on it (`instrument://file/~/wireframes/x.html`, `files?path=~/wireframes/x.html`), and nothing else is expanded: `~user/` is read as written.
 
+## Links sent from elsewhere
+
+The website, the API's sign-in pages, Slack cards and the open-in-instrument skill each build these links in their own repository, against no copy of the reader here. [`links-sent-to-the-app.test.ts`](../../apps/studio/src/electron-main/lib/links-sent-to-the-app.test.ts) lists every shape they send and checks this build opens each one, so a change here that stops reading one fails, and a producer that starts sending a new shape adds it there first. A new shape goes out only once the release people install reads it: the website and the skill can't tell which version of the app they hand a link to, and an older one says it can't open the link, or opens part of a tab group and drops the rest without a word.
+
 ## How a link arrives
 
 Three roads, all into the launch's `receive` ([`launch.ts`](../../apps/studio/src/electron-main/windows/launch.ts)), which hands a link to `handleDeepLink` in [`index.ts`](../../apps/studio/src/electron-main/index.ts): `open-url` on macOS, the launch's own arguments on Windows and Linux, and `second-instance` when the app is already running there. The first two are listened for before `ready`, because the link that launches the app arrives before it. None runs while the workspace is refused.

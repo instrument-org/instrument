@@ -93,6 +93,7 @@ import { FOLDER_INTEREST_EVALS } from "./folder-interest";
 import { WEB_SEARCH_EVALS } from "./web-search";
 import { WINDOW_TABS_EVALS } from "./window-tabs";
 import { WINDOW_LOOK_EVALS } from "./window-look";
+import { WINDOW_OTHER_GROUP_EVALS } from "./window-other-group";
 import { WINDOW_WAIT_EVALS } from "./window-wait";
 import { WORKER_EVALS } from "./worker";
 import { WORK_FOLDER_EVALS } from "./work-folder";
@@ -199,6 +200,7 @@ export const EVALS = [
   ...WEB_SEARCH_EVALS,
   ...WINDOW_TABS_EVALS,
   ...WINDOW_LOOK_EVALS,
+  ...WINDOW_OTHER_GROUP_EVALS,
   ...WINDOW_WAIT_EVALS,
   ...WORKER_EVALS,
   ...WORK_FOLDER_EVALS,

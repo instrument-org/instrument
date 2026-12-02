@@ -932,10 +932,10 @@ export function useOpeners({
     return {};
   };
   /**
-   * Brings a tab up on its side, and its group with it when the window
-   * shows another: the keyboard stays on the side the group had it.
+   * Brings a tab up on its side of its group and nothing more: the window
+   * stays on the group it shows.
    */
-  const showTabWhereItIs = (
+  const raiseTabWhereItIs = (
     tabId: string,
   ): { error?: string; shown?: WindowTab } => {
     // A file tab's page names the file tab.
@@ -951,16 +951,27 @@ export function useOpeners({
       return { error: `no tab ${tabId} is open.` };
     }
     windowTabs.raise(tab.id);
-    if (tab.group !== windowTabs.groupOnScreen) {
+    return { shown: tab };
+  };
+  /**
+   * Brings a tab up on its side, and its group with it when the window
+   * shows another: the keyboard stays on the side the group had it.
+   */
+  const showTabWhereItIs = (
+    tabId: string,
+  ): { error?: string; shown?: WindowTab } => {
+    const raised = raiseTabWhereItIs(tabId);
+    const tab = raised.shown;
+    if (tab?.group !== undefined && tab.group !== windowTabs.groupOnScreen) {
       return { ...showWholeGroup(tab.group), shown: tab };
     }
-    return { shown: tab };
+    return raised;
   };
   /** The tab a link named in what it reopened, brought up once it is back. */
   const linkedTab = useRef<string>(undefined);
   /**
-   * What a link to a tab group or a tab does: brings it up, as `show` does,
-   * reopening it first when it is on this window's closed list.
+   * What a link to a tab group or a tab does: brings it up with its group on
+   * screen, reopening it first when it is on this window's closed list.
    */
   const showLinked = (kind: "group" | "tab", id: string) => {
     linkedTab.current = undefined;
@@ -1487,9 +1498,6 @@ export function useOpeners({
         ? { behind: !opened.front, ...agentAnswerOf(opened.id, undefined) }
         : { error: "the window did not open a tab." };
     }
-    if (action.kind === "showGroup") {
-      return showWholeGroup(action.group);
-    }
     if (action.kind === "groupTabs" || action.kind === "moveTabs") {
       const missing = action.tabIds.filter(
         (id) => namedTab(id)?.group === undefined,
@@ -1693,9 +1701,9 @@ export function useOpeners({
           : { error: `tab ${action.tabId} is not a page.` };
       }
       case "show": {
-        // Up on its side of its group, and the group on screen when the
-        // window shows another; which side has the keyboard stays.
-        const shown = showTabWhereItIs(tab.id);
+        // Up on its side of its group, never switching the window to that
+        // group: a background chat would take the screen from the person.
+        const shown = raiseTabWhereItIs(tab.id);
         return shown.error === undefined ? { tabId: agentIdOf(tab) } : shown;
       }
       case "step": {

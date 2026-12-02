@@ -58,8 +58,6 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
     kind: z.literal("step"),
     tabId: z.string(),
   }),
-  /** Brings a tab group's window forward, showing that group. */
-  z.object({ group: z.string(), kind: z.literal("showGroup") }),
   /** Closes a tab group whole, as the sidebar's X does: onto the closed list, with an Undo, unless it is unpinned and every tab is an agent's own the person never used. */
   z.object({ group: z.string(), kind: z.literal("closeGroup") }),
   /** Makes a new tab group of tabs, moved there as Move to New Tab Group moves one; the window stays on the group it shows. */

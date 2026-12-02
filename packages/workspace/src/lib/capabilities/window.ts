@@ -597,7 +597,7 @@ export const windowShow = defineCapability({
       }
       inGroup = named.group;
     }
-    // Each in turn: a tab or a group by its id comes forward, and a page,
+    // Each in turn: a tab by its id comes up in its group, and a page,
     // file or folder opens in a tab of its own.
     const outcomes: Outcome[] = [];
     for (const arg of targets) {
@@ -606,7 +606,7 @@ export const windowShow = defineCapability({
     return noteShownPages(outcomes, ctx);
   },
   summary:
-    "Show each to the user: a url, file, folder or app address (a chat, an app, a task, a built-in page) opens in a tab of its own, never in place of you, printing the tab's id, which `agent-browser tab` takes, and where it landed; a tab's id makes it the tab its side shows, switching the window to its group when another is on screen; a group's id switches the window to that group. With --group, what opens goes into that group and the window stays where it is.",
+    "Show each to the user: a url, file, folder or app address (a chat, an app, a task, a built-in page) opens in a tab of its own, never in place of you, printing the tab's id, which `agent-browser tab` takes, and where it landed; a tab's id makes it the tab its side shows in its own group, the window staying on the group the user is in. With --group, what opens goes into that group and the window stays where it is.",
   surfaces: {
     cli: {
       flagNames: { into: "in" },
@@ -650,20 +650,25 @@ async function showOne(
   ctx: CapabilityContext,
   inGroup?: LayoutSnapshot,
 ): Promise<Outcome> {
+  // Only the user switches the window to a group: one switched by a chat
+  // working out of sight takes the screen from what they are doing.
   if (isGroupId(arg)) {
-    const answer = await ask({ group: arg, kind: "showGroup" }, ctx);
-    const error = answer ? answer.error : NO_WINDOW;
-    if (error !== undefined) {
-      return { failed: true, said: error, target: arg };
-    }
-    const shown = (await windowsOf(ctx))
+    const group = (await windowsOf(ctx))
       .flatMap((window) => window.groups)
       .find((each) => each.group.id === arg);
-    return {
-      failed: false,
-      said: `Tab group ${shown ? groupWords(shown) : arg}: on screen, its window in front.`,
-      target: arg,
-    };
+    return group === undefined
+      ? { failed: true, said: `no tab group ${arg} is open.`, target: arg }
+      : group.isShown !== false
+        ? {
+            failed: false,
+            said: `Tab group ${groupWords(group)}: on screen.`,
+            target: arg,
+          }
+        : {
+            failed: true,
+            said: `Tab group ${groupWords(group)} is not on screen, and only the user switches the window to a group: link it in your reply, which takes them there when clicked.`,
+            target: arg,
+          };
   }
   if (isTabId(arg)) {
     const answer = await ask({ kind: "show", tabId: arg }, ctx);
@@ -1068,8 +1073,8 @@ export const windowWait = defineCapability({
           : `no tab ${tab} in this chat. \`${NAME} list\` names its tabs.`,
       );
     }
-    // Showing, so the page they are asked to use is the one they see. A card
-    // over a page the window did not show asks for what they cannot do.
+    // Up on its side, so the page they are asked to use is the one they see
+    // once they come to the chat; the window stays on the group they are in.
     const shown = await ask({ kind: "show", tabId: page.id }, ctx);
     const failed = shown ? shown.error : NO_WINDOW;
     if (failed !== undefined) {
@@ -1085,7 +1090,7 @@ export const windowWait = defineCapability({
       { page: { title: page.title, url: page.url } },
     );
     recordRaisedAsk(askId);
-    return `Showed the user tab ${page.id} ("${page.title || page.url}") with a card ${ABOVE_REPLY_BOX} titled "${title.trim()}", your reason, ${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}.${place ? ` Tab ${page.id}: ${place}.` : ""} Your turn ends here; their answer wakes you.`;
+    return `Brought up tab ${page.id} ("${page.title || page.url}") with a card ${ABOVE_REPLY_BOX} titled "${title.trim()}", your reason, ${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}.${place ? ` Tab ${page.id}: ${place}.` : ""} Your turn ends here; their answer wakes you.`;
   },
   summary: `Hand the user a page of this chat's for what only they can do there (sign in, prove they are a person) and wait: a card shows your title and reason with ${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}, your turn ends, and their answer wakes you.`,
   surfaces: {

@@ -19,6 +19,7 @@ import {
   type LayoutRead,
   type LayoutSnapshot,
   type LayoutTab,
+  type ListedGroup,
 } from "../../src/schemas/group-layout";
 import { AbsolutePathSchema } from "../../src/schemas/paths";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
@@ -196,42 +197,52 @@ export function createStandInWindow(chrome?: SharedChrome) {
   /** The tabs `window new` took to a window of their own. */
   const apart = new Map<string, StandInTab>();
 
-  /** A list's answer, with the window `window new` opened behind the case's own, once there is one. */
+  /** The user's other tab groups in the case's window, which it lists after the chat's own. */
+  let besides: ListedGroup[] = [];
+
+  /** A list's answer, with the case's other groups and the window `window new` opened behind the case's own, once there are any. */
   const withApart = (
     answer: Omit<WindowTabAnswer, "requestId">,
   ): Omit<WindowTabAnswer, "requestId"> => {
     const own = answer.read?.layout;
-    if (apart.size === 0 || !own) {
+    if ((apart.size === 0 && besides.length === 0) || !own) {
       return answer;
     }
     return {
       ...answer,
       windows: [
         // A stand-in group goes by its id, as a list names one it has no row for.
-        { groups: [{ ...own, title: own.group.id }], isThisWindow: true },
         {
-          groups: [
-            {
-              focused: 0,
-              group: { id: NEW_WINDOW_GROUP },
-              title: NEW_WINDOW_GROUP,
-              sides: [
-                {
-                  tabs: [...apart.values()].map((tab, at) => ({
-                    address: tab.at,
-                    id: tab.id,
-                    ...(at === 0 && { isUp: true }),
-                    kind:
-                      tab.kind === "page"
-                        ? ("website" as const)
-                        : ("builtIn" as const),
-                    title: "",
-                  })),
-                },
-              ],
-            },
-          ],
+          groups: [{ ...own, title: own.group.id }, ...besides],
+          isThisWindow: true,
         },
+        ...(apart.size === 0
+          ? []
+          : [
+              {
+                groups: [
+                  {
+                    focused: 0,
+                    group: { id: NEW_WINDOW_GROUP },
+                    title: NEW_WINDOW_GROUP,
+                    sides: [
+                      {
+                        tabs: [...apart.values()].map((tab, at) => ({
+                          address: tab.at,
+                          id: tab.id,
+                          ...(at === 0 && { isUp: true }),
+                          kind:
+                            tab.kind === "page"
+                              ? ("website" as const)
+                              : ("builtIn" as const),
+                          title: "",
+                        })),
+                      },
+                    ],
+                  },
+                ],
+              },
+            ]),
       ],
     };
   };
@@ -373,7 +384,6 @@ export function createStandInWindow(chrome?: SharedChrome) {
       });
     }
     if (
-      action.kind === "showGroup" ||
       action.kind === "closeGroup" ||
       action.kind === "joinSides" ||
       action.kind === "pinGroup" ||
@@ -608,6 +618,10 @@ export function createStandInWindow(chrome?: SharedChrome) {
           });
         }
       }
+    },
+    /** Lists the other tab groups a case says the window has, none when it names none. */
+    listBesides(groups: readonly ListedGroup[] | undefined) {
+      besides = structuredClone([...(groups ?? [])]);
     },
     /** Keeps the bookmarks a case says the user has. */
     keep(listed: readonly ListedBookmark[] | undefined) {

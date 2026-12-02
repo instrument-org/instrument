@@ -58,7 +58,7 @@ import { session as sessionRoute } from "../src/rpc/routes/session";
 import { chats as chatsRoute } from "../src/rpc/routes/chats";
 import { permissions as permissionsRoute } from "../src/rpc/routes/permissions";
 import { type FileUpload } from "../src/schemas/file-upload";
-import { type LayoutRead } from "../src/schemas/group-layout";
+import { type LayoutRead, type ListedGroup } from "../src/schemas/group-layout";
 import { type SessionMessageDataPart } from "../src/schemas/session/message-data-part";
 import { type ChooseQuestion, chooseQuestions } from "../src/lib/choose-call";
 import { type SessionMessagePart } from "../src/schemas/session/message-part";
@@ -796,6 +796,8 @@ export interface EvalCase {
   viewing?: SessionMessageDataPart.ViewContextDataPart;
   /** The bookmarks the user has, which the stand-in window lists and changes. One window serves a whole run, so run such a case alone. */
   bookmarks?: ListedBookmark[];
+  /** The user's other tab groups in the window, which the stand-in window lists after the chat's own. */
+  otherGroups?: ListedGroup[];
   /**
    * The tab group the chat works in as the case's message was sent, as the
    * window reads it: the notes on the message say it and what changed since,
@@ -1279,6 +1281,7 @@ export async function runEvals(
         standInWindow.seed(evalCase.viewing);
         standInWindow.lay(evalCase.layout);
         standInWindow.keep(evalCase.bookmarks);
+        standInWindow.listBesides(evalCase.otherGroups);
         standInWindow.showPicture(
           evalCase.windowPicture === undefined
             ? undefined

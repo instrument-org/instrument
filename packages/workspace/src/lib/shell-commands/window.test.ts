@@ -439,8 +439,7 @@ function answeringWindow() {
                 { groups: [ELSEWHERE].map(open) },
               ],
             }
-          : action.kind === "showGroup" ||
-              action.kind === "closeGroup" ||
+          : action.kind === "closeGroup" ||
               action.kind === "joinSides" ||
               action.kind === "pinGroup" ||
               action.kind === "nameGroup" ||
@@ -1034,9 +1033,7 @@ describe("a tab on an HTML file", () => {
 
     expect(result.exitCode).toBe(0);
     expect(raised[0]?.[2]).toBe(fileTab);
-    expect(result.stdout).toContain(
-      `Showed the user tab ${fileTab} ("Report")`,
-    );
+    expect(result.stdout).toContain(`Brought up tab ${fileTab} ("Report")`);
     expect(result.stdout).not.toContain(filePage);
   });
 });
@@ -1185,18 +1182,15 @@ describe("window list, of other groups", () => {
 });
 
 describe("window show and close, of a group", () => {
-  it("switches the window to a group by its id", async () => {
+  it("refuses to switch the window to a group, pointing at its link", async () => {
     const result = await run({}, "show", "group:docs");
 
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).toMatchInlineSnapshot(`
-      "Tab group "Launch plan" instrument://group/group:docs: on screen, its window in front.
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "instrument window: Tab group "Launch plan" instrument://group/group:docs is not on screen, and only the user switches the window to a group: link it in your reply, which takes them there when clicked.
       "
     `);
-    expect(asked[0]?.action).toEqual({
-      group: "group:docs",
-      kind: "showGroup",
-    });
+    expect(asked.map(({ action }) => action.kind)).not.toContain("show");
   });
 
   it("takes a tab's address as the tab, and says which group it is in", async () => {
@@ -1639,7 +1633,7 @@ describe("window group, move, history and restore", () => {
     ]);
     expect(raised).toHaveLength(1);
     expect(pinnedList(result.stdout)).toMatchInlineSnapshot(`
-      "Showed the user tab <page> ("Suite plans") with a card above the reply box titled "Log in", your reason, Done and Skip. Tab <page>: showing on the right side, beside you. Your turn ends here; their answer wakes you.
+      "Brought up tab <page> ("Suite plans") with a card above the reply box titled "Log in", your reason, Done and Skip. Tab <page>: showing on the right side, beside you. Your turn ends here; their answer wakes you.
       "
     `);
   });

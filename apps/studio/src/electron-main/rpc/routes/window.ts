@@ -332,7 +332,7 @@ const placeTabCarry = base
     placeCarry(context.webContentsId, input.index);
   });
 
-/** The asking window in front of the others, as a tab group shown on an agent's ask comes up. */
+/** The asking window in front of the others, as a tab group a link outside it named comes up. */
 const bringForward = base.handler(({ context }) => {
   const window = getCallingWindow(context.webContentsId);
   if (!window || window.isDestroyed()) {

@@ -756,29 +756,10 @@ describe("an agent and the window's other tab groups", () => {
     spies.tasks = [];
   });
 
-  it("switches the window to a group by its id", async () => {
-    windowOnTwoSides();
-    await answerTo({ group: OTHER_GROUP, kind: "showGroup" }, "g1");
-    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP);
-  });
-
-  it("refuses a group that is not open", async () => {
-    windowOnTwoSides();
-    const answer = await answerTo(
-      { group: "group_gone", kind: "showGroup" },
-      "g2",
-    );
-    expect(answer).toEqual({
-      error: "no tab group group_gone is open.",
-      requestId: "g2",
-    });
-    expect(spies.showGroup).not.toHaveBeenCalled();
-  });
-
-  it("takes the person to a tab in a group not on screen, up on its side", async () => {
+  it("brings up a tab in a group not on screen without switching the window to it", async () => {
     const { result } = windowOnTwoSides();
     await answerTo({ kind: "show", tabId: OTHER_BEHIND }, "t1");
-    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP);
+    expect(spies.showGroup).not.toHaveBeenCalled();
     expect(result.current.windowTabs.layoutOf(OTHER_GROUP).sides[0]?.up).toBe(
       OTHER_BEHIND,
     );

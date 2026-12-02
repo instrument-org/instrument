@@ -8,7 +8,9 @@ const inFront = vi.hoisted(() => ({
     webContents: { id: number };
   },
 }));
+const quit = vi.hoisted(() => vi.fn<() => void>());
 vi.mock("electron", () => ({
+  app: { quit },
   BrowserWindow: {
     fromWebContents: () => ({
       isDestroyed: () => false,
@@ -409,6 +411,31 @@ describe("a tab chord sent to a page", () => {
       true,
       null,
     ],
+    [
+      "Ctrl+2",
+      press("2", "Digit2", "control"),
+      false,
+      { index: 2, type: "selectGroup" },
+    ],
+    [
+      "Option+Cmd+Down",
+      press("ArrowDown", "ArrowDown", "alt", "meta"),
+      false,
+      "nextChat",
+    ],
+    [
+      "Option+Cmd+Left",
+      press("ArrowLeft", "ArrowLeft", "alt", "meta"),
+      false,
+      "focusLeftSide",
+    ],
+    ["Option+Cmd+W", press("w", "KeyW", "alt", "meta"), false, "closeSplit"],
+    [
+      "Ctrl+2 in full screen, the page's first",
+      press("2", "Digit2", "control"),
+      true,
+      null,
+    ],
     ["Cmd+B, not a tab chord", press("b", "KeyB", "meta"), false, null],
   ])("%s", async (_name, input, pageFullScreen, ran) => {
     Object.defineProperty(process, "platform", { value: "darwin" });
@@ -425,7 +452,7 @@ describe("a tab chord sent to a page", () => {
       { ...input, type: "keyDown" } as Input,
       { pageFullScreen },
     );
-    expect(commandOf(publish.mock.calls[0]?.[1])).toBe(ran);
+    expect(commandOf(publish.mock.calls[0]?.[1])).toEqual(ran);
     expect(label !== undefined).toBe(ran !== null);
   });
 
@@ -449,5 +476,59 @@ describe("a tab chord sent to a page", () => {
     );
     expect(label).toBe("Close Tab");
     expect(publish).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "Shift+Cmd+N opens a window",
+      press("N", "KeyN", "meta", "shift"),
+      false,
+      "New Window",
+    ],
+    [
+      "Ctrl+Shift+Cmd+W closes the window",
+      press("W", "KeyW", "control", "meta", "shift"),
+      false,
+      "Close Window",
+    ],
+    ["Cmd+Q quits", press("q", "KeyQ", "meta"), false, "Quit"],
+    ["Cmd+Q quits from full screen", press("q", "KeyQ", "meta"), true, "Quit"],
+  ])("%s", async (_name, input, pageFullScreen, label) => {
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    vi.resetModules();
+    const { createAppWindowMenu, runGuestChordAheadOfPage } =
+      await import("./app-window");
+    const openNew = vi.fn<() => void>();
+    createAppWindowMenu({
+      canMerge: false,
+      canReopenClosed: false,
+      isAnswered: () => true,
+      mergeAll: () => {},
+      openNew,
+      openNewWithChat: () => {},
+      reopenClosed: () => {},
+      reopenClosedWindow: () => {},
+    });
+    quit.mockClear();
+    const close = vi.fn<() => void>();
+    const window = {
+      close,
+      isDestroyed: () => false,
+      webContents: { id: 1 },
+    } as unknown as Parameters<typeof runGuestChordAheadOfPage>[0];
+    expect(
+      runGuestChordAheadOfPage(window, { ...input, type: "keyDown" } as Input, {
+        pageFullScreen,
+      }),
+    ).toBe(label);
+    expect({
+      closed: close.mock.calls.length,
+      opened: openNew.mock.calls.length,
+      quit: quit.mock.calls.length,
+    }).toEqual({
+      closed: label === "Close Window" ? 1 : 0,
+      opened: label === "New Window" ? 1 : 0,
+      quit: label === "Quit" ? 1 : 0,
+    });
   });
 });

@@ -17,6 +17,7 @@ import {
   type WindowShortcutId,
 } from "@/shared/window-shortcuts";
 import {
+  app,
   BrowserWindow,
   type Input,
   type MenuItemConstructorOptions,
@@ -406,12 +407,52 @@ const GUEST_TAB_SWITCH_CHORDS = [
  */
 const GUEST_TAB_CHORDS = [chord("newChat"), ...TAB_CHORDS, ...TAB_ALIAS_CHORDS];
 
+/** What the menu's File rows do with windows, from the menu built last, for New Window pressed in a page. */
+let latestWindowActions: undefined | WindowMenuActions;
+
 /**
- * Runs a tab chord a page with the keyboard was sent, ahead of the page, as
- * Chrome keeps them from pages. The menu would answer only the keys the page
- * left unhandled, and a page parked off screen hands none on. A page in full
- * screen is offered all but the tab-switch chords first, and the menu
- * answers what it leaves. Returns the chord's label when one was taken.
+ * The chords for getting around the app, which no page has a use for: a tab
+ * group by place, the next or previous one, the sides of a split, a new
+ * window and closing one. On a Mac only for the group and side chords, whose
+ * Alt+Shift and an arrow elsewhere are editors' keys (moving a line).
+ */
+const GUEST_APP_CHORDS: WindowChord[] = [
+  ...GROUP_SWITCH_CHORDS,
+  ...(IS_MAC ? [...CHAT_CHORDS, ...SIDE_CHORDS] : []),
+  {
+    ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.newWindow),
+    run: () => {
+      latestWindowActions?.openNew();
+    },
+  },
+  {
+    ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.closeWindow),
+    run: (window) => {
+      window.close();
+    },
+  },
+];
+
+/** Quit, which Chrome keeps from a page in full screen too. */
+const GUEST_QUIT_CHORDS: WindowChord[] =
+  process.platform === "win32" && WINDOW_MENU_SHORTCUTS.quit.noChordOnWindows
+    ? []
+    : [
+        {
+          ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.quit),
+          run: () => {
+            app.quit();
+          },
+        },
+      ];
+
+/**
+ * Runs a chord a page with the keyboard was sent, ahead of the page, as
+ * Chrome keeps its tab and window chords from pages. The menu would answer
+ * only the keys the page left unhandled, and a page parked off screen hands
+ * none on. A page in full screen is offered all but the tab switches and
+ * Quit first, and the menu answers what it leaves. Returns the chord's label
+ * when one was taken.
  */
 export function runGuestChordAheadOfPage(
   window: BrowserWindow,
@@ -423,7 +464,8 @@ export function runGuestChordAheadOfPage(
   }
   const pressed = [
     ...GUEST_TAB_SWITCH_CHORDS,
-    ...(pageFullScreen ? [] : GUEST_TAB_CHORDS),
+    ...GUEST_QUIT_CHORDS,
+    ...(pageFullScreen ? [] : [...GUEST_TAB_CHORDS, ...GUEST_APP_CHORDS]),
   ].find(({ accelerator }) =>
     matchesAccelerator(input, accelerator, { isMac: IS_MAC }),
   );
@@ -521,6 +563,7 @@ export interface WindowMenuActions {
 export function createAppWindowMenu(
   windows: WindowMenuActions,
 ): MenuItemConstructorOptions[] {
+  latestWindowActions = windows;
   const fileMenu: MenuItemConstructorOptions = {
     label: "File",
     submenu: [

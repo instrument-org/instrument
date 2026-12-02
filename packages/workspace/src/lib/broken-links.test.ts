@@ -9,6 +9,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 import { brokenLinksIn } from "./broken-links";
+import { projectsStore, writeProjectRecords } from "./chat/project-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 
@@ -50,10 +51,16 @@ describe("brokenLinksIn", () => {
     await fs.mkdir(path.join(root, "Memory"));
     await fs.writeFile(path.join(root, "Memory", "no-stevia.md"), "No stevia.");
     await fs.mkdir(path.join(root, "Projects", "Daily"), { recursive: true });
-    await fs.writeFile(
-      path.join(root, "Projects", "Daily", "AGENTS.md"),
-      "---\nid: prj_01JDAILY\n---\n",
-    );
+    await writeProjectRecords(await projectsStore(), [
+      {
+        id: "prj_01JDAILY",
+        record: {
+          created: "2026-06-01T00:00:00Z",
+          home: "Projects/Daily",
+          name: "Daily",
+        },
+      },
+    ]);
     await fs.mkdir(path.join(systemSkills, "instrument-guide"), {
       recursive: true,
     });

@@ -6,6 +6,7 @@ import {
 } from "@/client/lib/favicon-url";
 import { readsOnDark, useIconFit } from "@/client/lib/icon-fit";
 import { cn } from "@/client/lib/utils";
+import { useWhiteTileCutout } from "@/client/lib/white-tile-cutout";
 import { useState } from "react";
 
 /**
@@ -28,7 +29,9 @@ import { useState } from "react";
  * for that theme, white in light and a raised gray in dark, and on white in
  * dark too when its ink is too dark to read there. On a dark plate a site's
  * icon is its mark where the icon service could cut one out of its tile, so
- * a logo the site draws on white sits on the dark plate as well; a full-bleed square is the plate, rounded as iOS
+ * a logo the site draws on white sits on the dark plate as well, and an
+ * icon of its own drawn on a white tile is cut from it the same way in the
+ * app (`useWhiteTileCutout`); a full-bleed square is the plate, rounded as iOS
  * rounds it, with the hairline over its edge; and a square with corners of
  * its own (a Mac app's squircle) fills the box unclipped, since rounding
  * those corners again leaves a sliver of them and its shadow cut off.
@@ -83,25 +86,41 @@ export function AppIcon({
     onPlate: plate,
     scheme: theme,
   });
+  // On a dark plate an icon of its own that is a tile (App Store art) is
+  // asked for its logo cut from the tile, which is white only some of the
+  // time; the icon stays hidden until the answer is in.
+  const isTile = fit.shape === "square" || fit.shape === "rounded";
+  const cutout = useWhiteTileCutout(
+    icon && theme === "dark" && isTile ? icon : undefined,
+  );
+  const cutoutFit = useIconFit(cutout ?? undefined, { onPlate: true });
+  const awaitingCutout =
+    icon && theme === "dark" && isTile && cutout === undefined;
   // Which plate the icon gets, once its shape is known; none before, while
   // the image is hidden.
   const plateKind = !plate
     ? undefined
     : !icon && !site
       ? "white"
-      : mark !== undefined
-        ? fit.shape === undefined
-          ? undefined
-          : "dark"
-        : fit.shape === "square"
-          ? "clip"
-          : fit.shape === "rounded"
-            ? "own"
-            : fit.shape === undefined
+      : awaitingCutout
+        ? undefined
+        : cutout
+          ? cutoutFit.shape === undefined
+            ? undefined
+            : "dark"
+          : mark !== undefined
+            ? fit.shape === undefined
               ? undefined
-              : theme === "dark" && (!fit.ink || readsOnDark(fit.ink))
-                ? "dark"
-                : "white";
+              : "dark"
+            : fit.shape === "square"
+              ? "clip"
+              : fit.shape === "rounded"
+                ? "own"
+                : fit.shape === undefined
+                  ? undefined
+                  : theme === "dark" && (!fit.ink || readsOnDark(fit.ink))
+                    ? "dark"
+                    : "white";
   const initial = name ? (
     <span
       aria-label={name}
@@ -148,7 +167,17 @@ export function AppIcon({
             : undefined
       }
     >
-      {icon ? (
+      {cutout ? (
+        <img
+          alt={name ?? ""}
+          className={cn("size-full object-contain", cutoutFit.className)}
+          crossOrigin={cutoutFit.crossOrigin}
+          draggable={false}
+          onLoad={cutoutFit.onLoad}
+          src={cutout}
+          style={cutoutFit.style}
+        />
+      ) : icon ? (
         <img
           alt={name ?? ""}
           className={cn(
@@ -158,6 +187,7 @@ export function AppIcon({
             theme === "light" && "scheme-light",
             theme === "dark" && "scheme-dark",
             fit.className,
+            awaitingCutout && "opacity-0",
           )}
           crossOrigin={fit.crossOrigin}
           draggable={false}

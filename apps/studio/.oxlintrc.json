@@ -358,7 +358,8 @@
                 "group": [
                   "@instrument-org/workspace/*",
                   "!@instrument-org/workspace/client",
-                  "!@instrument-org/workspace/report-outline"
+                  "!@instrument-org/workspace/report-outline",
+                  "!@instrument-org/workspace/browser-target-id"
                 ],
                 "message": "This entry of @instrument-org/workspace is not meant for the window. Use @instrument-org/workspace/client; to allow another that imports no Node module, list it beside report-outline."
               },

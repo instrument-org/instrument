@@ -1,5 +1,5 @@
 import { TabIconsSchema } from "@instrument-org/shared/icons";
-import { BrowserTargetIdSchema } from "@instrument-org/workspace/client";
+import { BrowserTargetIdSchema } from "@instrument-org/workspace/browser-target-id";
 import { z } from "zod";
 
 // A tab's memory-history stack, captured on close so reopening restores the

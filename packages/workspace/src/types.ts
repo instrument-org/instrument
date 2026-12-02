@@ -10,7 +10,6 @@ import {
   type ReasoningEffort,
 } from "@instrument-org/ai-gateway";
 import { type CaptureExceptionFunction } from "@instrument-org/shared";
-import { z } from "zod";
 
 import { type HistoryAction } from "./lib/actions/schema";
 import { type AppSettings } from "./lib/app-settings";
@@ -24,6 +23,10 @@ import { type MemoryLevel } from "./machines/page-lifetime";
 import { type BrowserSite } from "./schemas/browser-site";
 import { type ChatId } from "./schemas/chat-id";
 import { type AbsolutePath, type WorkspaceDir } from "./schemas/paths";
+import {
+  type BrowserTargetId,
+  BrowserTargetIdSchema,
+} from "./schemas/browser-target-id";
 import { StoreId } from "./schemas/store-id";
 import { type WebSearchClient } from "./schemas/web-search";
 import { type WindowBox } from "./schemas/window-look";
@@ -233,12 +236,10 @@ export interface BrowserTarget {
   url: string;
 }
 
-// The bridge routing key for one browser view: the id of the window tab it
-// is drawn in. Branded apart from a tab id, since a tab showing a screen of
-// the app has no browser view.
-export const BrowserTargetIdSchema = StoreId.TabSchema.brand("BrowserTargetId");
-
-export type BrowserTargetId = z.output<typeof BrowserTargetIdSchema>;
+export {
+  type BrowserTargetId,
+  BrowserTargetIdSchema,
+} from "./schemas/browser-target-id";
 
 /**
  * What the host app keeps about apps, outside every mount: the credentials,

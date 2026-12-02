@@ -62,6 +62,7 @@ Each entry is the plan's title and the opening of its status.
 - [A page's popup is a tab of its group](popups-as-tabs.md): open
 - [How the agent presents files, data, and artifacts](presentation-syntax.md): The file group is built and measured;
 - [Privacy-first diagnostics and feedback](privacy-first-diagnostics-and-feedback.md): In progress.
+- [Projects 3.0](projects-3-0.md): open
 - [Radashi → es-toolkit migration (Instrument monorepo)](radashi-to-es-toolkit-migration.md): Planned, not started (checked 2026-10-29: radashi is imported in 148 files, es-toolkit in none).
 - [Rainy-day refactors](rainy-day-refactors.md): A running list;
 - [The code React Compiler never sees](react-compiler-blind-spots.md): Proposal, mostly not started (checked 2026-10-29).

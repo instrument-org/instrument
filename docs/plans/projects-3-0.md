@@ -1,0 +1,126 @@
+# Plan: projects 3.0
+
+Status: open.
+
+A project stops being a folder in the workspace's `Projects/` and becomes a record the app keeps, over any folder the person picks. In the sidebar, the projects pinned on this computer are wells of their open tab groups. The decision and what it rests on are in [projects are records over any folder](../decisions/2026-12-02-projects-are-records-over-any-folder.md).
+
+## What changes for the person
+
+- **Any folder.** Any folder can be a project. The app writes nothing into it except `AGENTS.md`, and only when the person asks for one. A new empty project gets a suggested folder at `Projects/<name>` in the Instrument folder, and a folder made there is never added on its own.
+- **Wells.** The projects pinned on this computer are wells in the sidebar, under a small "Projects" heading, below the pinned groups. A well's name folds it. Its + opens the project's page as a new tab, whose row in the well reads New Tab.
+- **The project's page.** It is the new-tab view for that project, with the box first and focused. It shows the instructions, the files, and the chats, and sending turns the tab into the chat.
+- **The side panel.** The panel lists every project, with New Project at the end.
+- **Filing.**
+  - A chat is filed under a project in three ways only: the project the prompt box shows when it is sent (the + page and the chip), the "Add to <project>" offer, and the crumb's picker.
+  - Dragging a row or tab is layout and never files a chat.
+  - A loose row whose project isn't pinned here wears the project's corner badge.
+- **⌃1 to ⌃9** count the rows that are visible, so a folded well's rows are skipped.
+- **Deleting a project.** Delete Project keeps the folder and the chats. Its chats read as unfiled and stop using its instructions.
+- **Renaming.** Renaming changes the project's name. It renames the folder too only when the app made that folder in the default location, and says so when the new name is taken there.
+- **A missing folder.** When a folder is missing or on another computer, the well and the page offer Locate…. Another computer shows where the folder was, as text.
+- **The agent.** It can do everything the UI does with projects: create, set the mark and color, add and remove folders, write instructions. It can make a project on a folder outside its chat's reach only after the person allows it on a permission card.
+- **CLAUDE.md.** It is read wherever `AGENTS.md` is read, when there is no `AGENTS.md` beside it.
+
+## Data model
+
+| What | Where | Synced |
+| --- | --- | --- |
+| Project record: `created`, `name` (new), `about`, `color`, `emoji`, `icon`, `legacyId`, `retired`, `home` (new), `hints` (new) | `projects` synced store | yes |
+| The project's folders on this computer, primary first | `<machine>/project-folders.json` (new) | no |
+| Wells: the pinned projects, in order, each with `folded` | `layout` kept file, key `project-wells.v1` (new), written only by main | no, per device |
+| A tab group's project (layout: which well it sits in) | `project` on the group member, as today | no |
+| A chat's project (filing) | the chat's `project` setting, as today | yes |
+
+- **`home`** is a path relative to the workspace (`Projects/Kitchen remodel`), set only for a folder inside the workspace. Another computer resolves it without asking.
+- **`hints`** are `{ folderName?, shownPath?, rootCommit?, remote? }`. They offer a match on another computer or after a move, and are shown as "was at ~/Dropbox/Reno". They never grant or open anything. `shownPath` is relative to the home folder and is display text only.
+- **Ids.** A new project takes `unusedFolderId(basename(folder))`, the id a 2.x build gives the same folder, so a build that hasn't upgraded agrees with an upgraded one on a project made in `Projects/`.
+- **Retired is deleted.** Delete Project sets `retired: true` and never deletes the key: chats, drafts and groups keep the id. A retired project reads as no project for filing, the crumb, the badge and the agent's instructions. Its name and mark stay readable for history.
+- **Names** are unique among live projects. The agent addresses projects by name.
+- **A folder may back several projects.**
+- **Why not `permissions.json`.** Folder paths stay out of it. Reset Permissions replaces it whole, a 2.x build strips any field it doesn't know nested in a project there, and a 2.x project dialog rewrites a project's list. Its `projects` key is read once at migration and left for 2.x builds.
+- **Moving the Instrument folder** rewrites `project-folders.json`, through `rewrite-stored-paths.ts`.
+
+## Migration
+
+One new launch step after the existing chain in `upgrade-workspace.ts`. It runs once per computer and is recorded in the machine folder.
+
+1. **Read.** Read today's projects with the folder reader, frozen in a `legacy-projects` module that only migrations use.
+2. **Record.** For each project, write `name` (the folder's name) and `home: "Projects/<name>"` into its record.
+3. **Folders.** Write its folder list: `<root>/Projects/<name>` first, then any other folders `permissions.json` lists for it.
+4. **Markers.** Delete each `.instrument-project` once its contents are recorded.
+5. **One project per folder.**
+   - If two ids claim the same `home`, the named record wins.
+   - The other is retired, with `legacyId` pointing at the winner, and is read as the winner.
+   - This catches the duplicate a 2.x build makes when it finds a project folder with no marker during the mixed-version window and gives it a new id.
+6. **Wells.** Seed `project-wells.v1` with the 5 projects whose chats moved most recently, skipping retired ones.
+
+**The mixed-version window.** Each computer updates in the background on its own schedule, so mixed versions last hours to days.
+
+- A 2.x build on another computer that finds a migrated folder makes a project with a new id and writes a marker. That computer's view is wrong until it updates, and nothing is lost.
+- Its own migration then folds that duplicate into the original under step 5.
+- A project a 2.x build makes outside `Projects/` doesn't exist; 2.x builds only make them inside it. One it makes inside `Projects/` during the window is adopted when that computer updates.
+
+## Stages
+
+Each stage lands on its own, with tests, checked with `pnpm check-and-test:ci` in the worktree.
+
+1. **Record and folders file, nothing visible.**
+   - Add the new record fields and `project-folders.json` with its reads and writes.
+   - Add the `legacy-projects` freeze, the migration step and the duplicate guard.
+   - `listProjects` reads the record and the folders file.
+   - Stop writing markers anywhere (`saveProjectId`, `keepProjectId`, the id-file writes).
+   - Add the path rewrite.
+   - Every migrated project still lives in `Projects/`, so behavior is unchanged.
+2. **The agent.**
+   - Reach, the extra-folder rules, `$INSTRUMENT_PROJECT` and the transcript watch come from the folders file.
+   - The `data-project` part gains `folder` and `missing`.
+   - The model text and system prompt describe a project as a record over a folder.
+   - Instructions come from `AGENTS.md`, else `CLAUDE.md`, in the primary folder, and the workspace root does the same.
+   - `instrument projects` reaches parity with the UI. `create --folder` and adding folders are gated on reach or a permission card.
+   - A missing or deleted folder (including mid-run) leaves the chat working, with the note saying so.
+   - Setup-change cards and live changes key by id.
+3. **Any folder in the project sheet.**
+   - The New Project sheet suggests the default folder and can pick an existing one.
+   - Edit Project gets Other folders and Locate….
+   - Renaming follows the rule above.
+   - The in-app instructions editor goes; Edit opens the file, Create writes an empty `AGENTS.md`.
+   - Files stops treating `Projects/` as protected.
+   - Delete Project replaces retire wording.
+4. **Sidebar refactor, no new look.**
+   - Delete `sidebarProjectAtom`.
+   - Every make, drop and draft takes its project explicitly; a drop's place carries its container's project.
+   - New chats file only from the prompt box's project.
+5. **Wells.**
+   - Add `project-wells.v1` and its main ops.
+   - Wells in the list, folding, ⌃1 to ⌃9 over visible rows.
+   - Drops on a well and between wells; dragging a well.
+   - Delete the project view, tiles and banner.
+6. **The project's page and the panel.**
+   - + opens the page as a tab (New Tab row).
+   - The page shows the instructions, files and chats, and offers Locate… when the folder is missing.
+   - The panel lists every project with New Project.
+   - The crumb and ⌘K open the page.
+7. **Filing and badges.** The "Add to <project>" offer over the box, and the corner badge on loose rows and on the group's icon in the tab bar while the sidebar is closed.
+8. **Docs and a real run.**
+   - Update `system-overview.md`, `synced-stores.md`, `agent-sandbox.md`, `threat-model.md`, `drafts.md` and `windows.md`.
+   - Run the app on a copy of a real 2.0.11 workspace to check the migration end to end.
+
+Stages 1 and 2 change stored data and what the agent reaches. Read them against [changing the format](../architecture/chat-records.md#changing-the-format) and the [threat model](../architecture/threat-model.md) before they land.
+
+## Waiting on Neil
+
+These touch stage 5 only. Until he answers, the build takes the first option in each.
+
+- **Unpinning a well with open groups:**
+  1. its groups stay as loose badged rows;
+  2. they close after a confirmation that names any running chat;
+  3. the well stays dashed until they close.
+- **Pinned groups:** always above the wells, or allowed among them.
+- **Delete Project:** what happens to the chats. As proposed above.
+
+## Not in 3.0
+
+- **Nested instructions:** `AGENTS.md` below the project folder.
+- **Shell start folder:** starting the shell in the project folder instead of the chat's work folder. Check with an eval first.
+- **Spring-loaded wells:** springing a folded well open while a Finder file is dragged over it.
+- **A Projects item in the left sidebar:** Neil's wish for its own item and page, to judge once wells run.

@@ -293,3 +293,22 @@ describe("a signed-out account with a sign-in due", () => {
     expect(showTab).not.toHaveBeenCalled();
   });
 });
+
+describe("a service not yet connected", () => {
+  it("says what it is and what to ask it in full", async () => {
+    const { onToApps, wrap } = setUp([]);
+    Object.assign(served.catalog[0] as object, {
+      examples: ["What did my team send me today?"],
+      tagline: "Mail, threads, labels, and drafts.",
+    });
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+
+    expect(
+      await screen.findByText("Mail, threads, labels, and drafts."),
+    ).toBeTruthy();
+    expect(screen.getByText("Things to ask")).toBeTruthy();
+    expect(screen.getByText("What did my team send me today?")).toBeTruthy();
+  });
+});

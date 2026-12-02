@@ -26,6 +26,7 @@ import {
   AskCard,
   ThingsToDo,
 } from "@/client/components/window/app-page-parts";
+import { PageSection } from "@/client/components/window/page-section";
 import { AppWaysIn, hasWaysIn } from "@/client/components/window/app-ways-in";
 import { AppMenuButton } from "@/client/components/window/app-menu";
 import { AppKeys } from "@/client/components/window/app-keys";
@@ -74,6 +75,7 @@ import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { cn, osConventions } from "@/client/lib/utils";
 import { privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { toast } from "@/client/lib/toast";
+import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { UserIcon } from "@phosphor-icons/react/User";
 import { SITE_SIGN_IN_WORDS } from "@instrument-org/workspace/client";
@@ -323,6 +325,12 @@ export function AppFront({
             <h1 className="truncate font-serif text-3xl leading-tight font-normal tracking-tight">
               {name}
             </h1>
+            {/* What the app is, in full: its row on the Apps page cuts it. */}
+            {entry?.tagline ? (
+              <p className="text-[15px] leading-6 text-foreground/80">
+                {entry.tagline}
+              </p>
+            ) : null}
             <p className="truncate text-[13px] leading-5 text-muted-foreground">
               {macApp !== undefined
                 ? ""
@@ -378,6 +386,26 @@ export function AppFront({
 
         {isSettingUp ? (
           <AppSetUp app={app} entry={entry} name={name} slug={slug} />
+        ) : null}
+
+        {/* What it is good for, before it is connected and there is a box to
+          ask it. */}
+        {isSettingUp && examples.length > 0 ? (
+          <div className="mt-8">
+            <PageSection title="Things to ask">
+              <ul className="flex flex-col gap-1.5 pt-2">
+                {examples.map((example) => (
+                  <li
+                    className="flex gap-1.5 text-[13px] leading-5 text-muted-foreground"
+                    key={example}
+                  >
+                    <ArrowBendDownRightIcon className="mt-0.5 size-3.5 shrink-0" />
+                    {example}
+                  </li>
+                ))}
+              </ul>
+            </PageSection>
+          </div>
         ) : null}
 
         {rows.length > 0 ? (

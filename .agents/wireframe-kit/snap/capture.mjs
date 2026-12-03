@@ -750,6 +750,14 @@ export const STATES = {
       await h.files("Table view");
     },
   },
+  "tg-files-this-mac": {
+    about: "Tab groups: Files alone in a group at This Mac, where the side panel's Browse files lands: Folders, Drives with free space, Cloud storage.",
+    themes: ["light"],
+    run: async (h) => {
+      await h.app.goto(`/files?path=&root=${encodeURIComponent("computer:")}`);
+      await wait(1400);
+    },
+  },
   "tg-files-wide-search": {
     about: "tg-files-wide with search opened from the magnifying glass and \"pricing\" typed: matches from every folder under Instrument.",
     themes: ["light", "dark"],

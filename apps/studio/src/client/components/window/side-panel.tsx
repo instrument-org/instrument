@@ -503,10 +503,11 @@ export function SidePanel({
   });
   // Gray and a little faint until the pointer or the keyboard is on it,
   // something is held over it, or a menu of its own is open, so its icons
-  // draw no eye away from the page.
+  // draw no eye away from the page. None of it moves the window, so the
+  // pointer coming onto any part of it, a gap between rows included, is seen.
   return (
     <div
-      className="@container flex min-h-0 flex-1 flex-col opacity-85 grayscale has-focus-visible:opacity-100 has-focus-visible:grayscale-0 has-data-[state=open]:opacity-100 has-data-[state=open]:grayscale-0 data-pointer-in:opacity-100 data-pointer-in:grayscale-0"
+      className="@container flex min-h-0 flex-1 flex-col opacity-85 grayscale [-webkit-app-region:no-drag] has-focus-visible:opacity-100 has-focus-visible:grayscale-0 has-data-[state=open]:opacity-100 has-data-[state=open]:grayscale-0 data-pointer-in:opacity-100 data-pointer-in:grayscale-0"
       data-pointer-in={pointer.isIn || isHeldOver || undefined}
       data-side-panel=""
       onPointerEnter={pointer.onPointerEnter}
@@ -610,15 +611,12 @@ function PanelHead({
   );
 }
 
-/**
- * What scrolls in the panel, fading out at an end with more past it. The
- * room under the last row moves the window, as the ground around it does.
- */
+/** What scrolls in the panel, fading out at an end with more past it. */
 function PanelScroll({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y pb-2 [-webkit-app-region:no-drag]">
       {children}
-      <div className={cn("min-h-2 flex-1", WINDOW_DRAG)} />
+      <div className="min-h-2 flex-1" />
     </div>
   );
 }
@@ -1002,9 +1000,9 @@ function ChatsSection({
 }
 
 /**
- * Whether the pointer is over the panel's column. The column's ground moves
- * the window, and over it the page gets no pointer events, so `:hover` would
- * end in every gap between rows. The pointer counts as in from the moment it
+ * Whether the pointer is over the panel's column. The margin around the
+ * panel moves the window, and over it the page gets no pointer events, so
+ * `:hover` would end there. The pointer counts as in from the moment it
  * enters until it moves somewhere outside the column, or out of the window.
  */
 function usePointerInColumn(ref: RefObject<HTMLElement | null>) {

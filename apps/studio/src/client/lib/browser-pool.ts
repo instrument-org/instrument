@@ -37,6 +37,10 @@ import {
 } from "@/shared/browser";
 import { ladderZoomAtMost } from "@/shared/zoom";
 import {
+  AGENT_PAGE_LAYOUT_WIDTH,
+  AGENT_PAGE_MIN_ZOOM,
+} from "@instrument-org/shared";
+import {
   PAGE_EDGE_CHANNEL,
   PAGE_THUMB_CHANNEL,
 } from "@/shared/page-editor-channels";
@@ -289,21 +293,28 @@ const agentZooms = new Map<BrowserTargetId, number>();
 // the slot's width each time the slot is measured: the desktop width a page
 // the agent opened starts at (`desktop`), which only ever zooms out and only
 // in a slot that asks for it, or the width the agent asked for with a viewport
-// request, which can zoom in too. The person zooming the page takes it out.
+// request, which zooms in too when narrower than the desktop width. A page
+// the person opened gets the desktop width when an agent starts working in it
+// (`untilHidden`), in any slot, until it has been out of sight a while
+// (`RESTORE_AFTER_HIDDEN_MS`). The person zooming the page takes it out.
 const agentLayouts = new Map<
   BrowserTargetId,
-  { desktop: boolean; width: number }
+  { desktop: boolean; untilHidden?: true; width: number }
 >();
+
+// How long a page zoomed for the agent until hidden stays out of sight before
+// it goes back to its site's zoom: past a tab switched away and back, a split
+// being rearranged, or a slot measured again.
+const RESTORE_AFTER_HIDDEN_MS = 5000;
+
+// The pages zoomed for the agent until hidden that are out of sight, by the
+// timer that puts each back on its site's zoom.
+const restoreTimers = new Map<BrowserTargetId, ReturnType<typeof setTimeout>>();
 
 // Targets a slot asking for a desktop width has shown, so a page the agent
 // opened is given the desktop width once, by the first such slot, and not
 // again after the person has zoomed it themselves.
 const shownOnce = new Set<BrowserTargetId>();
-
-// The narrowest zoom an agent's page is at for the desktop width. Under it the
-// text is too small to read, and the page lays out narrower than desktop
-// instead.
-const AGENT_PAGE_MIN_ZOOM = 0.5;
 
 // Ids of targets whose guest has attached, mirrored from the desired-targets
 // stream so the UI can show the live guest vs a placeholder without a second
@@ -541,6 +552,29 @@ export function initBrowserPool(): () => void {
     }
   }
 
+  async function runZoomOutsForAgent() {
+    while (true) {
+      if (signal.aborted) {
+        return;
+      }
+      try {
+        const subscription =
+          await rpcClient.browser.events.zoomOutForAgent.call(undefined, {
+            signal,
+          });
+        for await (const { targetId } of subscription) {
+          zoomOutForAgent(targetId);
+        }
+      } catch (error) {
+        if (controller.signal.aborted) {
+          return;
+        }
+        captureException(error);
+      }
+      await sleep(RECONNECT_DELAY_MS);
+    }
+  }
+
   async function runGuestSurfaces() {
     while (true) {
       if (signal.aborted) {
@@ -575,6 +609,7 @@ export function initBrowserPool(): () => void {
   window.addEventListener("blur", onHostBlur, { signal });
   const stopAskingAfterKeyboard = onKeyboardLentToPage(askAfterKeyboard);
   void runGuestSurfaces();
+  void runZoomOutsForAgent();
   void runPageSteps();
   // A page whose zoom main moved with its site's, which its readout reads
   // again.
@@ -849,6 +884,59 @@ function setAgentZoom(pooled: PooledWebview, factor: number) {
   }
 }
 
+// Lay a page on screen out at the desktop width, for an agent starting to work
+// in it, until it has been out of sight a while. A page already at an agent's
+// width, or zoomed by the person, is left as it is.
+function zoomOutForAgent(targetId: BrowserTargetId) {
+  const pooled = pool.get(targetId);
+  if (!pooled || agentLayouts.has(targetId) || !paintOwners.has(targetId)) {
+    return;
+  }
+  agentLayouts.set(targetId, {
+    desktop: true,
+    untilHidden: true,
+    width: AGENT_PAGE_LAYOUT_WIDTH,
+  });
+  placeGuest(targetId);
+}
+
+// Puts a page zoomed for the agent until hidden back on its site's zoom once
+// it has stayed out of sight; shown again before then, it keeps the zoom.
+function restoreOnceHidden(targetId: BrowserTargetId, hidden: boolean) {
+  if (!hidden) {
+    clearTimeout(restoreTimers.get(targetId));
+    restoreTimers.delete(targetId);
+    return;
+  }
+  if (
+    restoreTimers.has(targetId) ||
+    agentLayouts.get(targetId)?.untilHidden !== true
+  ) {
+    return;
+  }
+  restoreTimers.set(
+    targetId,
+    setTimeout(() => {
+      restoreTimers.delete(targetId);
+      const pooled = pool.get(targetId);
+      if (
+        !pooled ||
+        paintOwners.has(targetId) ||
+        agentLayouts.get(targetId)?.untilHidden !== true
+      ) {
+        return;
+      }
+      agentLayouts.delete(targetId);
+      agentZooms.delete(targetId);
+      void safe(rpcClient.browser.rejoinSiteZoom.call({ targetId })).then(
+        () => {
+          pooled.webview.dispatchEvent(new Event("zoom-set"));
+        },
+      );
+    }, RESTORE_AFTER_HIDDEN_MS),
+  );
+}
+
 // Zoom the guest so it lays out at its agent layout width in the slot showing
 // it, once the guest can be driven. A viewport request a slot answers is spent
 // as a size, so parking the guest keeps the slot's size rather than the size
@@ -870,9 +958,14 @@ function fitAgentLayout(
   // The desktop width zooms out to the browser's own zoom stops, so the chip
   // reads 90% rather than 99% and the page lays out at least that wide. A
   // requested viewport fits in whole percents, so a side being dragged wider
-  // zooms the page a step at a time rather than on every pixel.
+  // zooms the page a step at a time rather than on every pixel. Only one
+  // narrower than the desktop width (a phone's) zooms in: one at the desktop
+  // width or wider asks for the desktop layout, which a wide side already
+  // gives at 100%.
+  const zoomInAtMost =
+    layout.width < AGENT_PAGE_LAYOUT_WIDTH ? BROWSER_ZOOM_MAX : 1;
   const zoom = layout.desktop
-    ? slotLayoutWidth === undefined
+    ? slotLayoutWidth === undefined && layout.untilHidden !== true
       ? 1
       : Math.max(
           AGENT_PAGE_MIN_ZOOM,
@@ -880,7 +973,7 @@ function fitAgentLayout(
         )
     : Math.round(
         Math.min(
-          BROWSER_ZOOM_MAX,
+          zoomInAtMost,
           Math.max(BROWSER_ZOOM_MIN, bounds.width / layout.width),
         ) * 100,
       ) / 100;
@@ -958,6 +1051,8 @@ function disposeWebview(targetId: BrowserTargetId) {
   pool.delete(targetId);
   paintOwners.delete(targetId);
   slotClaims.delete(targetId);
+  clearTimeout(restoreTimers.get(targetId));
+  restoreTimers.delete(targetId);
   agentZooms.delete(targetId);
   agentLayouts.delete(targetId);
   shownOnce.delete(targetId);
@@ -1424,6 +1519,7 @@ function placeGuest(targetId: BrowserTargetId) {
     }
   }
   reportShown(pooled, winner !== undefined);
+  restoreOnceHidden(targetId, winner === undefined);
   if (!winner) {
     paintOwners.delete(targetId);
     pooled.webview.removeAttribute(PAGE_ON_SCREEN);

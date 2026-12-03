@@ -1,6 +1,10 @@
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../schemas/session/message-part";
-import { type BrowserTargetId } from "../types";
+import {
+  AGENT_PAGE_LAYOUT_WIDTH,
+  AGENT_PAGE_MIN_ZOOM,
+} from "@instrument-org/shared";
+import { type BrowserTargetId, type PageLayout } from "../types";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { BLANK_PAGE_URL } from "./browser-state";
@@ -112,26 +116,67 @@ async function chatTabsStatus(
     chatPageTabs(chatId),
     getChatState(chatDir(chatId)),
   ]);
-  return (listed ?? []).map((tab) => {
-    const { targetId } = tab;
-    const loaded = browser.getTargetMeta(targetId) !== null;
-    const { title, url } = tabPage(browser, targetId, {
-      listed: loaded ? undefined : tab,
-      titles,
-    });
-    return {
-      id: tab.id,
-      // Kept by the tab's id, or by its page's, as an earlier build kept it.
-      ...(openedTabs.some(
-        (opened) => opened.id === tab.id || opened.id === targetId,
-      )
-        ? { openedBy: "task" as const }
-        : {}),
-      ...(title ? { title } : {}),
-      url: spell(url || BLANK_PAGE_URL),
-      ...(loaded ? tabStanding(targetId, listed) : { unloaded: true }),
-    };
-  });
+  return await Promise.all(
+    (listed ?? []).map(async (tab) => {
+      const { targetId } = tab;
+      const loaded = browser.getTargetMeta(targetId) !== null;
+      const { title, url } = tabPage(browser, targetId, {
+        listed: loaded ? undefined : tab,
+        titles,
+      });
+      const standing = loaded ? tabStanding(targetId, listed) : undefined;
+      // A page out of sight lays out at the size it is parked at, which no
+      // person set.
+      const layout =
+        standing !== undefined &&
+        standing.onScreen !== false &&
+        !standing.asleep
+          ? await browser.pageLayout?.(targetId)
+          : undefined;
+      return {
+        id: tab.id,
+        // Kept by the tab's id, or by its page's, as an earlier build kept it.
+        ...(openedTabs.some(
+          (opened) => opened.id === tab.id || opened.id === targetId,
+        )
+          ? { openedBy: "task" as const }
+          : {}),
+        ...(title ? { title } : {}),
+        url: spell(url || BLANK_PAGE_URL),
+        ...(standing ?? { unloaded: true }),
+        ...(layout ? narrowLayout(layout) : {}),
+      };
+    }),
+  );
+}
+
+/**
+ * What the note says of a page's layout: its width while under the desktop
+ * width, down to a multiple of 50 so a side dragged a little reads the same,
+ * with the person's zoom when it is theirs. A page the agent's side zoomed is
+ * at the width it asked for or as near the desktop width as reads.
+ */
+export function narrowLayout({ width, zoom, zoomedBy }: PageLayout) {
+  if (width >= AGENT_PAGE_LAYOUT_WIDTH) {
+    return {};
+  }
+  const layoutWidth = Math.floor(width / 50) * 50;
+  return zoomedBy === "person"
+    ? { layoutWidth, personZoom: Math.round(zoom * 100) }
+    : { layoutWidth };
+}
+
+/**
+ * Whether the agent's `set viewport` at the desktop width would help a page
+ * and still read: it lays out narrower at 100%, no one's zoom, in a side wide
+ * enough to show the desktop width at a readable zoom.
+ */
+export function zoomsOutReadably({ width, zoom, zoomedBy }: PageLayout) {
+  return (
+    zoomedBy === undefined &&
+    width < AGENT_PAGE_LAYOUT_WIDTH &&
+    width * zoom >= AGENT_PAGE_LAYOUT_WIDTH * AGENT_PAGE_MIN_ZOOM
+  );
 }
 
 /**

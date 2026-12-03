@@ -216,6 +216,16 @@ const events = {
       }
     }
   }),
+  zoomOutForAgent: base.handler(async function* ({ context, signal }) {
+    for await (const event of publisher.subscribe(
+      "browser.zoom-out-for-agent",
+      { signal },
+    )) {
+      if (isForHost(context.webContentsId, event.targetId)) {
+        yield event;
+      }
+    }
+  }),
   stepPage: base.handler(async function* ({ context, signal }) {
     for await (const event of publisher.subscribe("browser.step-page", {
       signal,
@@ -390,6 +400,15 @@ const syncGuestShown = base
     // no longer its to give.
     if (isForHost(context.webContentsId, input.targetId)) {
       getBrowserViewManager().setGuestShown(input.targetId, input.shown);
+    }
+  });
+
+// A guest the agent's side zoomed on its own, back on its site's zoom.
+const rejoinSiteZoom = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ context, input }) => {
+    if (isForHost(context.webContentsId, input.targetId)) {
+      getBrowserViewManager().rejoinSiteZoom(input.targetId);
     }
   });
 
@@ -1119,6 +1138,7 @@ export const browser = {
   syncGuestShown,
   zoomGuest,
   zoomGuestAlone,
+  rejoinSiteZoom,
   zoomsItself,
   keepHistory,
   syncGuestSurface,

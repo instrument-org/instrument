@@ -101,3 +101,18 @@ export function applySiteZoom(page: WebContents, url: string): boolean {
   page.setZoomFactor(factor);
   return true;
 }
+
+/**
+ * Puts a page the agent's side zoomed on its own back on its site's zoom,
+ * the one a person set for the site or 100%, remembering nothing for it. Set
+ * while still isolated, since leaving isolated mode for a site with no zoom
+ * of its own makes the page's zoom the site's, which would reach the site's
+ * other pages.
+ */
+export function rejoinSiteZoom(page: WebContents): void {
+  if (page.getZoomMode() !== "isolated") {
+    return;
+  }
+  page.setZoomFactor(rememberedSiteZoom(page.getURL()) ?? 1);
+  page.setZoomMode("default");
+}

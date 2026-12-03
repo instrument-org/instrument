@@ -1,3 +1,4 @@
+import { AGENT_PAGE_LAYOUT_WIDTH } from "@instrument-org/shared";
 import { CHAT_HIDDEN_TAB_CAP } from "../../schemas/chat-state";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { systemNote } from "./system-note";
@@ -17,6 +18,22 @@ export function browserStatusModelNote(data: Status) {
   return systemNote`
     Pages in the user's tab group: ${tabs}.${closed}
   `;
+}
+
+/**
+ * The line an `agent-browser` result ends with when the app zoomed the page
+ * out to its desktop layout before the command ran.
+ */
+export function narrowPageZoomedModelNote({
+  tab,
+  width,
+  zoom,
+}: {
+  tab: string;
+  width: number;
+  zoom: number;
+}): string {
+  return `Tab ${tab} laid out about ${width} px wide, where most sites show a tablet layout that hides navigation and content behind menus, so the app zoomed it to ${Math.round(zoom * 100)}% to show its ${AGENT_PAGE_LAYOUT_WIDTH} px desktop layout before this command. The user sees that on the address field and can undo it, and the page goes back to their zoom once it is out of sight.\n`;
 }
 
 /**
@@ -41,7 +58,18 @@ function tabLine(tab: Tab) {
     tab.memoryMb === undefined
       ? ""
       : `, ${tab.memoryMb} MB${tab.cpuPercent === undefined ? "" : `, ${tab.cpuPercent}% CPU`}${shared}`;
-  return `${tab.id} at ${tab.url}${opened}${place}${cost}`;
+  return `${tab.id} at ${tab.url}${opened}${place}${layoutClause(tab)}${cost}`;
+}
+
+function layoutClause(tab: Tab) {
+  if (tab.layoutWidth === undefined) {
+    return "";
+  }
+  const zoom =
+    tab.personZoom === undefined
+      ? ""
+      : ` at the person's ${tab.personZoom}% zoom`;
+  return `, laid out about ${tab.layoutWidth} px wide${zoom}`;
 }
 
 /**

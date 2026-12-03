@@ -3,7 +3,34 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { StoreId } from "../schemas/store-id";
 import { type BrowserTargetId, type WorkspaceConfig } from "../types";
-import { createBrowserStatusPart } from "./create-browser-status-part";
+import {
+  createBrowserStatusPart,
+  narrowLayout,
+} from "./create-browser-status-part";
+
+describe("narrowLayout", () => {
+  it.each([
+    ["a desktop-wide page", { width: 1400, zoom: 1 }, {}],
+    ["a narrow page at 100%", { width: 980, zoom: 1 }, { layoutWidth: 950 }],
+    [
+      "a page the person zoomed in",
+      { width: 760, zoom: 1.25, zoomedBy: "person" as const },
+      { layoutWidth: 750, personZoom: 125 },
+    ],
+    [
+      "a page the agent's side zoomed as far as reads",
+      { width: 900, zoom: 0.5, zoomedBy: "agent" as const },
+      { layoutWidth: 900 },
+    ],
+    [
+      "a page the agent zoomed to the desktop width",
+      { width: 1024, zoom: 0.9, zoomedBy: "agent" as const },
+      {},
+    ],
+  ])("%s", (_case, layout, told) => {
+    expect(narrowLayout(layout)).toEqual(told);
+  });
+});
 
 const CHAT_ID = ChatIdSchema.parse("2026-11-23-find-the-order");
 const SESSION_ID = StoreId.newSessionId();

@@ -355,6 +355,7 @@ export {
   type BrowserConfig,
   type HumanCheckReason,
   type PageError,
+  type PageLayout,
   type WindowCamera,
   type WindowMask,
   type BrowserTarget,

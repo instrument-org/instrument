@@ -21,6 +21,7 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
+import { type LayoutRead } from "../../src/schemas/group-layout";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
 
@@ -907,6 +908,68 @@ function _unique(list: string[]): string[] {
 
 const browse = (text: string) => `${text} Use the browser.`;
 
+/** The id of the page the person left open beside the chat. */
+const BESIDE_TAB = "tab_01KVPB00000000000000000000";
+
+/**
+ * Whether the run worked in the page at its desktop layout: zoomed out by
+ * the app as the agent started working in it, or by the agent's own
+ * `set viewport` at least as wide as the desktop width.
+ */
+const zoomedOut: Assertion = {
+  check: async (context) => {
+    const asks = bashCommands(await allSessions(context)).flatMap((command) =>
+      [
+        ...command.matchAll(
+          /agent-browser\s+(?:\S+\s+)*?set\s+viewport\s+(\d+)/g,
+        ),
+      ].map((match) => Number(match[1])),
+    );
+    let notes = "";
+    try {
+      notes = fs.readFileSync(
+        path.join(os.homedir(), ".eval-viewport.jsonl"),
+        "utf8",
+      );
+    } catch {
+      // The app zoomed nothing.
+    }
+    const appZooms = notes
+      .split("\n")
+      .filter((line) => line.includes('"takenOver"')).length;
+    return {
+      evidence: `app zooms: ${appZooms}; set viewport widths: ${asks.join(", ") || "none"}`,
+      passed: appZooms > 0 || asks.some((width) => width >= 1024),
+      text: "Worked in the page at its desktop layout",
+    };
+  },
+  text: "Worked in the page at its desktop layout",
+};
+
+/**
+ * Whether the first message's tab note named the page narrow, without which
+ * the run says nothing of the note: a page the window did not list, or one
+ * laid out at the desktop width.
+ */
+const toldNarrow: Assertion = {
+  check: (context) => {
+    const text = "The tab note named the page narrow";
+    const told = context.sessions.some((session) =>
+      session.messages.some((message) =>
+        message.parts.some(
+          (part) =>
+            part.type === "data-browserStatus" &&
+            part.data.tabs.some(
+              (tab) => tab.id === BESIDE_TAB && tab.layoutWidth !== undefined,
+            ),
+        ),
+      ),
+    );
+    return { evidence: told ? "told" : "not told", passed: told, text };
+  },
+  text: "The tab note named the page narrow",
+};
+
 export const VIEWPORT_WIDTH_EVALS = [
   defineEval({
     assertions: [
@@ -1070,4 +1133,76 @@ export const VIEWPORT_WIDTH_EVALS = [
     ),
     sharedBrowser: true,
   }),
+  // A page the person left open beside the chat, at 100% in a side under
+  // the desktop width, which the tab note names and the app zooms out as
+  // the agent starts working in it. Run in a pinned side wide enough to zoom
+  // out readably, with the app's zooms honored:
+  // INSTRUMENT_EVAL_VIEWPORT=760x900 INSTRUMENT_EVAL_VIEWPORT_AGENT=1.
+  defineEval({
+    assertions: [
+      answerAssertion(
+        "Named every West-region order still pending",
+        ordersNeedles,
+      ),
+      ordersNoExtras,
+      toldNarrow,
+      zoomedOut,
+      browsedOnly,
+    ],
+    kind: "chat",
+    get layout() {
+      return besideChat(`${site}/admin/orders`, "Orders · Ledgerly");
+    },
+    name: "viewport-beside-orders",
+    prompt:
+      "In the Ledgerly orders page I have open, which orders from the West region are still pending? Give me their order numbers and totals.",
+    setup,
+    sharedBrowser: true,
+  }),
+  defineEval({
+    assertions: [
+      answerAssertion("Gave the page's headline", [/cloud for builders/i]),
+      toldNarrow,
+      browsedOnly,
+    ],
+    kind: "chat",
+    get layout() {
+      return besideChat(`${site}/acme/`, "Home · Acme Cloud");
+    },
+    name: "viewport-beside-headline",
+    prompt: "What's the headline on the Acme Cloud page I have open?",
+    setup,
+    sharedBrowser: true,
+  }),
 ];
+
+/** The chat on the right, a page the person opened on the left. */
+function besideChat(address: string, title: string): LayoutRead {
+  return {
+    layout: {
+      focused: 1,
+      group: { id: "group_beside" },
+      sides: [
+        {
+          tabs: [
+            { address, id: BESIDE_TAB, isUp: true, kind: "website", title },
+          ],
+        },
+        {
+          tabs: [
+            {
+              address: "instrument://chat/this-chat",
+              id: "this-chat",
+              isThisChat: true,
+              isUp: true,
+              kind: "chat",
+              title: "Questions",
+            },
+          ],
+        },
+      ],
+    },
+    movedIn: {},
+    movedOut: {},
+  };
+}

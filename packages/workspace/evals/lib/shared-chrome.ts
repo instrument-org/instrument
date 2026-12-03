@@ -150,6 +150,12 @@ function screenScale(): number {
   return Number.isFinite(scale) && scale > 0 ? scale : 2;
 }
 
+/** The width a page an agent works in lays out at (`AGENT_PAGE_LAYOUT_WIDTH`). */
+const AGENT_LAYOUT_WIDTH = 1024;
+
+/** The browser's zoom stops at or under 100%, which the app's desktop zoom takes one of. */
+const ZOOM_STOPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1];
+
 /** The page zoom the app's browser allows (`BROWSER_ZOOM_MIN` and `BROWSER_ZOOM_MAX`). */
 const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 5;
@@ -517,6 +523,47 @@ export async function launchSharedChrome(
           throw new Error(`No target ${targetId}`);
         }
         await send("Page.navigate", { url }, page.session);
+      },
+      // The page's own width, and, in a pinned side, the zoom that draws it
+      // there: the app's or the agent's, since no person zooms here.
+      pageLayout: async (targetId) => {
+        const page = pages.get(targetId);
+        if (!page) {
+          return undefined;
+        }
+        const read = (await send(
+          "Runtime.evaluate",
+          { expression: "window.innerWidth", returnByValue: true },
+          page.session,
+        ).catch(() => undefined)) as
+          | undefined
+          | { result?: { value?: unknown } };
+        const width = read?.result?.value;
+        if (typeof width !== "number" || width <= 0) {
+          return undefined;
+        }
+        const zoom = pinned ? pinned.width / width : 1;
+        return Math.abs(zoom - 1) < 0.005
+          ? { width, zoom: 1 }
+          : { width, zoom, zoomedBy: "agent" as const };
+      },
+      // As the app zooms a page the person opened when an agent starts
+      // working in it, to the highest of the browser's zoom stops that
+      // lays it out at the desktop width, no further than half size.
+      zoomOutForAgent: async (targetId) => {
+        const page = pages.get(targetId);
+        if (!page || !pinned?.agent) {
+          return undefined;
+        }
+        const fit = pinned.width / AGENT_LAYOUT_WIDTH;
+        const zoom = Math.max(
+          0.5,
+          ...ZOOM_STOPS.filter((zoomStop) => zoomStop <= fit + 0.001),
+        );
+        const applied = zoomedMetrics(pinned, Math.round(pinned.width / zoom));
+        await send("Emulation.setDeviceMetricsOverride", applied, page.session);
+        noteViewport({ applied, takenOver: targetId, zoom });
+        return zoom;
       },
       onTargetDestroyed: (targetId, listener) => {
         const page = pages.get(targetId);

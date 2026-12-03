@@ -35,6 +35,17 @@ import {
   type WindowTabRequest,
 } from "./schemas/window-tab";
 
+/**
+ * How wide a page lays out, in CSS pixels, at what zoom, and whose zoom it
+ * is: the agent's side zooms a page on its own, any other zoom is the
+ * person's. 100% is no one's.
+ */
+export type PageLayout = {
+  width: number;
+  zoom: number;
+  zoomedBy?: "agent" | "person";
+};
+
 /** What a page asks of a person that an agent must not try to get past. */
 export type HumanCheckReason = "account-warning" | "challenge" | "rate-limit";
 
@@ -124,6 +135,20 @@ export interface BrowserConfig {
   humanCheck?: (
     targetId: BrowserTargetId,
   ) => Promise<{ reason: HumanCheckReason; url: string } | undefined>;
+  /**
+   * How the page in a target lays out (`PageLayout`), read from the page
+   * when asked. Undefined for a target with no live page or one that zooms
+   * itself (a PDF), and unset where there is no window.
+   */
+  pageLayout?: (targetId: BrowserTargetId) => Promise<PageLayout | undefined>;
+  /**
+   * Zooms a page on screen out to lay out at the desktop width an agent's
+   * pages get (`AGENT_PAGE_LAYOUT_WIDTH`), as the address field's chip shows,
+   * until it has been out of sight a while, when it goes back to its site's
+   * zoom. Resolves with the zoom once the page has laid out at it, or
+   * undefined when it did not.
+   */
+  zoomOutForAgent?: (targetId: BrowserTargetId) => Promise<number | undefined>;
   /**
    * How short the system is of memory, by its own account, read when asked.
    * Unset where there is no system to read, as in tests, and pages then

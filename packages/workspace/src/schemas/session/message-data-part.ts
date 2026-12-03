@@ -447,11 +447,19 @@ export namespace SessionMessageDataPart {
         asleep: z.boolean().optional(),
         cpuPercent: z.number().optional(),
         id: z.string(),
+        /**
+         * How wide its page lays out on screen, in CSS pixels down to a
+         * multiple of 50, only while under the desktop width
+         * (`AGENT_PAGE_LAYOUT_WIDTH`).
+         */
+        layoutWidth: z.number().optional(),
         memoryMb: z.number().optional(),
         /** Whether the user's window draws it now. */
         onScreen: z.boolean().optional(),
         /** `task` for a tab an agent of the chat opened; `handed` only in notes earlier builds wrote. */
         openedBy: z.enum(["handed", "task"]).optional(),
+        /** With `layoutWidth`: the zoom in percent the person gave the page. */
+        personZoom: z.number().optional(),
         /** The other tabs its process draws too, whose cost this is as well. */
         sharedWith: z.array(z.string()).optional(),
         title: z.string().optional(),

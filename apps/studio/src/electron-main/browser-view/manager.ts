@@ -1,4 +1,5 @@
 import path from "node:path";
+import { AGENT_PAGE_LAYOUT_WIDTH } from "@instrument-org/shared";
 import { pageTextOf, READ_PAGE_TEXT } from "@instrument-org/shared/page-text";
 import {
   historyStandingOn,
@@ -35,7 +36,7 @@ import {
   WebContentsView,
   type WindowOpenHandlerResponse,
 } from "electron";
-import { noop, throttle } from "radashi";
+import { noop, sleep, throttle } from "radashi";
 
 import { applyProductBrandedMetadata } from "../lib/user-agent";
 import { pageEditorPreloadPath } from "../page-editor/sessions";
@@ -116,6 +117,7 @@ import {
 } from "./history-recorder";
 import { getHistoryStore } from "./history-store";
 import { humanCheckOf } from "./human-check";
+import { pageLayoutOf } from "./page-layout";
 import {
   createSavedHistories,
   historyToSave,
@@ -156,7 +158,12 @@ import {
   popupState,
   publishPopupState,
 } from "./popup-tabs";
-import { applySiteZoom, siteZoomKey, zoomPageForPerson } from "./site-zoom";
+import {
+  applySiteZoom,
+  rejoinSiteZoom,
+  siteZoomKey,
+  zoomPageForPerson,
+} from "./site-zoom";
 import { pageMediaChanged } from "./page-media";
 import { createPutAwaySound } from "./put-away-sound";
 import { stopScreencast } from "./screencast";
@@ -175,6 +182,11 @@ import {
   pageAddressOfLink,
   sameTabNavigationUrl,
 } from "./window-open-policy";
+
+/** How long a page asked to zoom out for the agent may take to lay out again. */
+const ZOOM_OUT_WAIT_MS = 1500;
+/** How often it is read meanwhile. */
+const ZOOM_OUT_POLL_MS = 100;
 
 // How long createTarget waits for the renderer to mount the guest `<webview>`
 // and Electron to fire `did-attach-webview`. The app window's renderer is alive
@@ -327,6 +339,8 @@ export interface BrowserViewManager {
   // person's own tabs on the same site. One call, so the zoom is never set
   // while the guest still shares its site's.
   zoomGuestAlone: (targetId: BrowserTargetId, factor: number) => void;
+  // Put a guest the agent's side zoomed on its own back on its site's zoom.
+  rejoinSiteZoom: (targetId: BrowserTargetId) => void;
   // Whether a guest's page zooms itself (Chromium's PDF viewer, in `manual`
   // zoom mode), whose zoom is the viewer's own fit rather than a page zoom.
   zoomsItself: (targetId: BrowserTargetId) => boolean;
@@ -2004,6 +2018,36 @@ function createBrowserViewManager(): BrowserViewManager {
         ? record.userInputAt
         : undefined;
     },
+    pageLayout: async (targetId) => {
+      const guest = entries.get(targetId)?.webContents;
+      return guest && !guest.isDestroyed()
+        ? await pageLayoutOf(guest)
+        : undefined;
+    },
+    zoomOutForAgent: async (targetId) => {
+      const entry = entries.get(targetId);
+      if (!entry?.shown || !entry.webContents) {
+        return undefined;
+      }
+      const guest = entry.webContents;
+      publisher.publish("browser.zoom-out-for-agent", { targetId });
+      // Until the window has zoomed it and the page has laid out again.
+      for (const deadline = Date.now() + ZOOM_OUT_WAIT_MS; ;) {
+        await sleep(ZOOM_OUT_POLL_MS);
+        const layout = guest.isDestroyed()
+          ? undefined
+          : await pageLayoutOf(guest);
+        if (
+          layout?.zoomedBy === "agent" &&
+          layout.width >= AGENT_PAGE_LAYOUT_WIDTH
+        ) {
+          return layout.zoom;
+        }
+        if (Date.now() > deadline) {
+          return undefined;
+        }
+      }
+    },
     humanCheck: async (targetId) => {
       const guest = entries.get(targetId)?.webContents;
       return guest && !guest.isDestroyed()
@@ -2361,6 +2405,13 @@ function createBrowserViewManager(): BrowserViewManager {
       return (
         !!guest && !guest.isDestroyed() && guest.getZoomMode() === "manual"
       );
+    },
+    rejoinSiteZoom: (targetId) => {
+      const guest = entries.get(targetId)?.webContents;
+      if (guest && !guest.isDestroyed()) {
+        rejoinSiteZoom(guest);
+        tellZoomMoved(targetId);
+      }
     },
     zoomGuestAlone: (targetId, factor) => {
       const guest = entries.get(targetId)?.webContents;

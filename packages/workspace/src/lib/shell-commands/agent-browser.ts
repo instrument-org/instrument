@@ -90,6 +90,7 @@ import {
 } from "./agent-browser-follow-up";
 import { siteGuideNote } from "../site-guides";
 import { humanCheckNote } from "./agent-browser-human-check";
+import { zoomOutNarrowPage } from "./agent-browser-narrow-page";
 import {
   DOCUMENT_WAIT_ARGS,
   DOCUMENT_WAIT_TIMEOUT_MS,
@@ -1431,6 +1432,18 @@ export function createAgentBrowserCommand({
         DOCUMENT_WAIT_TIMEOUT_MS + DOCUMENT_WAIT_GRACE_MS,
       );
     }
+    // A narrow page the person opened lays out at the desktop width before
+    // the first command that reads or acts in it, as one an agent opened
+    // does. Not on a switch to the tab, which reads nothing of it.
+    const zoomedOutNote =
+      drivesChatTabs &&
+      pageEffect(resolvedArgs) !== "none" &&
+      parseAgentBrowserArgs(resolvedArgs).subcommand !== "tab"
+        ? await zoomOutNarrowPage({
+            browser: workspaceConfig.browser,
+            sessionId,
+          })
+        : undefined;
     const followUp =
       isInfoOnly || browserFreeRead ? undefined : currentBrowserFollowUp();
     // What the page's live regions say before an action, for the follow-up
@@ -1702,8 +1715,8 @@ export function createAgentBrowserCommand({
     // And the popups its pages opened, each a new tab of the chat, and the
     // pickers they were refused. And,
     // after a command that changed or read the page, whether it asks for a
-    // check only the user can complete, and whether the app has a guide to
-    // its site.
+    // check only the user can complete, whether the app zoomed it out to
+    // the desktop width, and whether the app has a guide to its site.
     const notes = [
       screenshotNote,
       ...(drivesChatTabs
@@ -1720,6 +1733,7 @@ export function createAgentBrowserCommand({
                     browser: workspaceConfig.browser,
                     sessionId,
                   }),
+                  zoomedOutNote,
                   await siteGuideNote({
                     browser: workspaceConfig.browser,
                     sessionId,

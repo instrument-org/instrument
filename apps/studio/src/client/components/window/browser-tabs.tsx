@@ -27,7 +27,10 @@ import { rpcClient } from "@/client/rpc/client";
 import { fileHref } from "@/shared/computer-href";
 import { hostGroupOf, ownerOfHostGroup } from "@/shared/kept-state";
 import { hasTextDirective } from "@/shared/text-fragment";
-import { isPageEditAddress } from "@instrument-org/shared";
+import {
+  AGENT_PAGE_LAYOUT_WIDTH,
+  isPageEditAddress,
+} from "@instrument-org/shared";
 import { pageTextOf, READ_PAGE_TEXT } from "@instrument-org/shared/page-text";
 import {
   type BrowserTargetId,
@@ -985,14 +988,6 @@ export function BrowserTabs({
     </div>
   );
 }
-
-/**
- * The width a page an agent opened lays out at. Most sites switch to their
- * tablet or phone layout below 1024px, which hides content the agent reads
- * the page by, so a side narrower than this shows such a page zoomed out to
- * its desktop layout.
- */
-const AGENT_PAGE_LAYOUT_WIDTH = 1024;
 
 // The desktop width for a page an agent opened to work in. A page it opened
 // to show the person lays out at the side's own width, as the person's own

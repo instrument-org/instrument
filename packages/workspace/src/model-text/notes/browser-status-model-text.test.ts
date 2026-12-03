@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { browserStatusModelNote } from "./browser-status-model-text";
+import {
+  browserStatusChangesModelNote,
+  browserStatusModelNote,
+} from "./browser-status-model-text";
 
 describe("browserStatusModelNote", () => {
   it("says where each tab stands and what it costs", () => {
@@ -118,6 +121,58 @@ describe("browserStatusModelNote", () => {
       "
       <instrument-system-note>
       Pages in the user's tab group: t1 at https://mail.example.com/; t2 at https://shop.example.com/orders, opened by an agent, its page unloaded.
+      </instrument-system-note>"
+    `);
+  });
+});
+
+describe("a page laid out narrower than the desktop width", () => {
+  const tab = (narrow: object) => ({
+    id: "t1",
+    memoryMb: 400,
+    onScreen: true,
+    url: "https://example.com/account",
+    ...narrow,
+  });
+
+  it("names the person's zoom", () => {
+    expect(
+      browserStatusModelNote({
+        status: "tabs",
+        tabs: [tab({ layoutWidth: 700, personZoom: 125 })],
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      Pages in the user's tab group: t1 at https://example.com/account, laid out about 700 px wide at the person's 125% zoom, 400 MB.
+      </instrument-system-note>"
+    `);
+  });
+
+  it("gives the width of a page at 100%", () => {
+    expect(
+      browserStatusModelNote({
+        status: "tabs",
+        tabs: [tab({ layoutWidth: 450 })],
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      Pages in the user's tab group: t1 at https://example.com/account, laid out about 450 px wide, 400 MB.
+      </instrument-system-note>"
+    `);
+  });
+
+  it("names a page that changed to narrow", () => {
+    expect(
+      browserStatusChangesModelNote(
+        { status: "tabs", tabs: [tab({})] },
+        { status: "tabs", tabs: [tab({ layoutWidth: 900 })] },
+      ),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      Pages changed: t1 at https://example.com/account, laid out about 900 px wide, 400 MB.
       </instrument-system-note>"
     `);
   });

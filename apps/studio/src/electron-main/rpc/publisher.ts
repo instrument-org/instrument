@@ -161,6 +161,9 @@ interface PublisherEvents {
     size: null | { height: number; width: number };
     targetId: BrowserTargetId;
   };
+  // A page on screen to zoom out to the desktop width an agent's pages lay
+  // out at, until it has been out of sight a while.
+  "browser.zoom-out-for-agent": { targetId: BrowserTargetId };
   // A page's own menu asked to step back or forward. The window walks the
   // tab the page is in, the way its arrows and thumb buttons do, rather
   // than the guest stepping its own history alone.

@@ -434,3 +434,18 @@ export const CLAUDE_ACCOUNT_PROVIDER_CONFIG = {
   id: "claude-account",
   type: "claude-account",
 } as const;
+
+/**
+ * The width a page an agent opened lays out at. Most sites switch to their
+ * tablet or phone layout below 1024px, which hides content the agent reads
+ * the page by, so a side narrower than this shows such a page zoomed out to
+ * its desktop layout.
+ */
+export const AGENT_PAGE_LAYOUT_WIDTH = 1024;
+
+/**
+ * The narrowest zoom an agent's page is at for the desktop width. Under it the
+ * text is too small to read, and the page lays out narrower than desktop
+ * instead.
+ */
+export const AGENT_PAGE_MIN_ZOOM = 0.5;

@@ -21,7 +21,7 @@
   {
     "id": 2,
     "question": "How do I pin a tab group so it stays at the top of the sidebar?",
-    "answer": "Right-click the group's row in the sidebar and choose Pin Tab Group (or drag the row up among the pinned ones). It then sits at the top of the list, above the Projects heading and New.",
+    "answer": "Right-click the group's row in the sidebar and choose Pin Tab Group (or drag the row among the pinned ones). It then sits with the pinned groups, under the Projects heading and the pinned projects and above New.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/group-row-menu.tsx",
@@ -29,7 +29,7 @@
       },
       {
         "file": "apps/studio/src/client/components/window/group-sidebar.tsx",
-        "text": "pinned among the pinned rows"
+        "text": "pinned groups, a plain line, New"
       }
     ]
   },
@@ -261,18 +261,22 @@
   {
     "id": 18,
     "question": "Where did the chat I archived go?",
-    "answer": "The chats in the side panel (⇧⌘F, Chats on the bookmarks bar, or Chats ahead of a chat's title), Archived under the search.",
+    "answer": "The chats in the side panel (⇧⌘F, Chats on the bookmarks bar, or Chats ahead of the title of a chat in no project), Archived under the search.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/side-panel.tsx",
         "text": "label: \"Archived\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/chat-crumb.tsx",
+        "text": "\"Show all chats\""
       }
     ]
   },
   {
     "id": 19,
     "question": "How do I delete a project, and what happens to the chats in it?",
-    "answer": "Right-click the project (its well's head in the sidebar, or its row under Projects in the side panel) › Delete Project, or Edit Project… › Delete project (or ask Instrument). It goes at once, and the toast's Undo puts it back. Its chats are kept, just no longer filed; its folder stays.",
+    "answer": "Right-click the project (its well's head in the sidebar, or its row on the Projects page) › Delete Project, or the ⋯ menu on the project's page › Delete Project, or Edit Project… › Delete project (or ask Instrument). It goes at once, and the toast's Undo puts it back. Its chats are kept, just no longer filed; its folder stays.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/project-menu.tsx",
@@ -285,6 +289,10 @@
       {
         "file": "apps/studio/src/client/components/window/use-delete-project.ts",
         "text": "toastWithUndo(`Deleted “${project.name}”`"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/projects-page.tsx",
+        "text": "deleteProject(project);"
       }
     ]
   },
@@ -477,7 +485,7 @@
   {
     "id": 34,
     "question": "How do I see only one project's chats?",
-    "answer": "Open the project's page, which lists its chats newest first (Show all for the rest): press the project's name at the top of one of its chats, the + on its well in the sidebar, its row under Projects in the side panel, right-click › Open Project Page, or find the project with ⌘K. The chat list in the side panel has no project filter.",
+    "answer": "Open the project's page, which lists its chats newest first (Show all for the rest): press the project's name at the top of one of its chats, the + on its well in the sidebar, its row on the Projects page (press Projects in the sidebar), right-click › Open Project Page, or find the project with ⌘K. The chat list in the side panel has no project filter.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/chat-crumb.tsx",
@@ -490,6 +498,10 @@
       {
         "file": "apps/studio/src/client/components/window/project-menu.tsx",
         "text": "Open Project Page"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/project-well-head.tsx",
+        "text": "onClick={openProjectsPage}"
       }
     ]
   },
@@ -604,7 +616,7 @@
   {
     "id": 43,
     "question": "How do I add a website I use, like my bank or Costco, to my apps?",
-    "answer": "On the site, the bar over the page offers to add it (Add, or Not now), once per site; after Add it says it was added, with Undo. The site card at the start of the address field has Connect too, and the Apps page's search takes any service. Suggest apps in Settings turns the bar off.",
+    "answer": "On the site, the bar over the page offers to add it (Add, or Not now), once per site; after Add the bar folds into the app chip at the start of the address field and a toast says it was added, with Undo. The site card at the start of the address field has Connect too, and the Apps page's search takes any service. Suggest apps in Settings turns the bar off.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/connect-banner.tsx",
@@ -613,6 +625,10 @@
       {
         "file": "apps/studio/src/client/components/window/site-info.tsx",
         "text": "status=\"Not added\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/connect-banner.tsx",
+        "text": "added to your apps"
       }
     ]
   },
@@ -634,7 +650,7 @@
   {
     "id": 45,
     "question": "How do I keep a project in the sidebar?",
-    "answer": "Pin it: Pin to Sidebar in the ⋯ menu at the top of the project's page, or right-click the project under Projects in the side panel (press Projects in the sidebar) › Pin to Sidebar. It shows as a well under the pinned tab groups, listing the tab groups in that project and folding under its name; its pin button, or right-click › Unpin from Sidebar, takes it out. A project made with the + by the sidebar's Projects heading is pinned as it is made.",
+    "answer": "Pin it: the pin on its row on the Projects page (press Projects in the sidebar), right-click the project there › Pin to Sidebar, or Pin to Sidebar in the ⋯ menu at the top of the project's page. It shows as a well under the sidebar's Projects heading, right under Search and above the pinned tab groups, listing the tab groups in that project and folding under its name; its pin button, or right-click › Unpin from Sidebar, takes it out. A project made with the + by the sidebar's Projects heading is pinned as it is made.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/project-page.tsx",
@@ -647,6 +663,14 @@
       {
         "file": "apps/studio/src/client/components/window/project-well-head.tsx",
         "text": "No pinned projects"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/projects-page.tsx",
+        "text": "isPinned ? \"Unpin from Sidebar\" : \"Pin to Sidebar\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/group-sidebar.tsx",
+        "text": "the Projects heading and the wells of the projects pinned on this"
       }
     ]
   },
@@ -672,7 +696,7 @@
   {
     "id": 47,
     "question": "My project says its folder wasn't found. How do I fix it?",
-    "answer": "Press Locate… where it says Folder not found, on the project's page or under Folder in Edit Project…, and pick where the folder is now. Folder not on this computer means it is on another of the user's computers; Locate… works there too.",
+    "answer": "Press Locate… where it says Folder not found, on the project's page or under Folder in Edit Project…, and pick where the folder is now. Folder not on this computer means it is on another of the user's computers; Locate… works there too. The Projects page marks such a project's row with the same words.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/project-page.tsx",
@@ -685,6 +709,10 @@
       {
         "file": "apps/studio/src/client/components/window/project-dialog.tsx",
         "text": "{missing ? \"Folder not found\" : \"Not on this computer\"}"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/projects-page.tsx",
+        "text": "FOLDER_MISSING_LABELS[project.folderMissing]"
       }
     ]
   },
@@ -700,6 +728,29 @@
       {
         "file": "apps/studio/src/client/components/window/project-offer.tsx",
         "text": "aria-label=\"Dismiss\""
+      }
+    ]
+  },
+  {
+    "id": 49,
+    "question": "Where do I edit a project's instructions?",
+    "answer": "On the project's page: Edit Instructions under the instructions shown over its box (Create Instructions when it has none), or Edit Instructions in the page's ⋯ menu. Either opens the file (the folder's AGENTS.md, or its CLAUDE.md where there is none; an empty AGENTS.md is made when there is neither) beside the page. Edit Project… has Edit instructions too, and Instrument can write them when asked.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/project-page.tsx",
+        "text": "Create Instructions"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/project-page.tsx",
+        "text": "onEditInstructions={"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/project-menu.tsx",
+        "text": "Edit Instructions"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/project-dialog.tsx",
+        "text": "\"Create instructions\" : \"Edit instructions\""
       }
     ]
   }

@@ -1,3 +1,4 @@
+import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
 import { applyTabCommand, type TabCommand } from "./tab-ops";
@@ -93,4 +94,32 @@ describe("a change to the tabs, by name", () => {
         .tabs,
     ).toEqual(tabs.tabs);
   });
+});
+
+describe("a page opened beside a chat", () => {
+  const chat = ChatIdSchema.parse("2026-11-14-example-com");
+  it.each([
+    ["an agent showing it to the person", true, chat, true],
+    ["an agent working in it", false, chat, undefined],
+    ["the person's link in the chat", true, undefined, undefined],
+  ])(
+    "is marked shown to the person only for %s",
+    (_, isShown, openedBy, marked) => {
+      const { state } = applyTabCommand(tabs, here, {
+        args: [
+          {
+            ask: { chatTab: "t1", isShown },
+            id: "b",
+            openedAt: 1,
+            ...(openedBy === undefined ? {} : { openedBy }),
+            url: "https://example.org/",
+          },
+        ],
+        op: "openPageBesideChat",
+      });
+      expect(state.tabs.find((tab) => tab.id === "b")?.shownToPerson).toBe(
+        marked,
+      );
+    },
+  );
 });

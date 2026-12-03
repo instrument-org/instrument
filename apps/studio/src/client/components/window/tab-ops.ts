@@ -256,6 +256,9 @@ export const TAB_OPS = {
         kind: "page",
         openedAt: ask.openedAt,
         ...(ask.openedBy === undefined ? {} : { openedBy: ask.openedBy }),
+        ...(ask.openedBy !== undefined && ask.ask.isShown === true
+          ? { shownToPerson: true }
+          : {}),
         ...(ask.url ? { openedUrl: ask.url, url: ask.url } : {}),
       },
       ask.ask,

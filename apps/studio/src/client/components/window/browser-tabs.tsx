@@ -994,12 +994,15 @@ export function BrowserTabs({
  */
 const AGENT_PAGE_LAYOUT_WIDTH = 1024;
 
-// The desktop width for a page an agent opened, unless the page is a file: an
-// HTML file is made to fit any width, so it lays out at the side's own.
+// The desktop width for a page an agent opened to work in. A page it opened
+// to show the person lays out at the side's own width, as the person's own
+// pages do, and so does a file: an HTML file is made to fit any width.
 function withAgentLayoutWidth(
-  tab: Pick<WindowTab, "openedBy"> & Pick<BrowserTab, "url">,
+  tab: Pick<WindowTab, "openedBy" | "shownToPerson"> & Pick<BrowserTab, "url">,
 ) {
-  return tab.openedBy === undefined || hostPathOfFileUrl(tab.url) !== undefined
+  return tab.openedBy === undefined ||
+    tab.shownToPerson === true ||
+    hostPathOfFileUrl(tab.url) !== undefined
     ? {}
     : { layoutWidth: AGENT_PAGE_LAYOUT_WIDTH };
 }

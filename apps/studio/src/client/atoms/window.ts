@@ -118,6 +118,12 @@ interface TabHistory {
   /** The chat whose agent opened it; absent for a tab the person opened. */
   openedBy?: ChatId;
   /**
+   * On a page an agent opened, that it opened the page to show the person
+   * (`window show`) rather than to work in, so the page lays out at its
+   * side's own width.
+   */
+  shownToPerson?: true;
+  /**
    * On a chat's tab, when the person last sent the chat a message from it.
    * Of a chat's tabs, the one sent from last is where its agent works
    * (`workingTabOf`).

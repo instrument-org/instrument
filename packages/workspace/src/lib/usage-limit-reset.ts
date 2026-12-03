@@ -1,7 +1,8 @@
 /**
  * When a usage refusal says the limit resets, read from its response body:
- * Claude's `resets_at` (seconds since the epoch, or an ISO time), or
- * ChatGPT's `resets_in_seconds`, counted from when the refusal came.
+ * Claude's `resets_at` (seconds since the epoch, or an ISO time),
+ * ChatGPT's `resets_in_seconds`, counted from when the refusal came, or
+ * Instrument's own `resetsAt` (an ISO time).
  * Undefined when the body names neither, which ChatGPT's Subscription
  * Sharing refusal never does.
  */
@@ -33,6 +34,8 @@ export function usageLimitResetsAt(
         : "resets_in_seconds" in inner &&
             typeof inner.resets_in_seconds === "number"
           ? new Date(refusedAt.getTime() + inner.resets_in_seconds * 1000)
-          : undefined;
+          : "resetsAt" in inner && typeof inner.resetsAt === "string"
+            ? new Date(inner.resetsAt)
+            : undefined;
   return at && !Number.isNaN(at.getTime()) ? at : undefined;
 }

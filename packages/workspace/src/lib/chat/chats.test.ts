@@ -232,6 +232,7 @@ async function agentSays(
     error,
     failed = false,
     finished = true,
+    finishedMinute,
     minute = 0,
     providerConfigId,
   }: {
@@ -241,6 +242,8 @@ async function agentSays(
     /** Whether the step ended in an error rather than its stop. */
     failed?: boolean;
     finished?: boolean;
+    /** When the step finished, when later than it began. */
+    finishedMinute?: number;
     minute?: number;
     /** The connection the step ran on. */
     providerConfigId?: string;
@@ -260,7 +263,7 @@ async function agentSays(
       }),
       ...(error && { error }),
       finishReason: failed || error ? "error" : "stop",
-      ...(finished ? { finishedAt: at(minute) } : {}),
+      ...(finished ? { finishedAt: at(finishedMinute ?? minute) } : {}),
       modelId: "glm-5.3-flash",
       providerId: "openai-compatible",
       sessionId,
@@ -880,6 +883,32 @@ describe("listChats", () => {
         usageBack: true,
       });
       expect((await statusOf(other))?.status).toBe("limited");
+    });
+
+    it("stays limited when the answer on that connection began before the refusal", async () => {
+      const stopped = await stoppedChat("config-in-flight");
+      const sessionId = await session(chatId, "earlier");
+      await userSays(chatId, sessionId, "earlier", 1);
+      await agentSays(chatId, sessionId, "Done.", {
+        finishedMinute: 4,
+        minute: 1,
+        providerConfigId: "config-in-flight",
+      });
+      vi.setSystemTime(at(5));
+      expect((await statusOf(stopped))?.status).toBe("limited");
+    });
+
+    it("stops being limited once the reset Instrument named has passed", async () => {
+      const stopped = await stoppedChat("config-instrument", {
+        error: {
+          code: "usage-limit-exceeded",
+          resetsAt: new Date(at(2).getTime() + 3_600_000).toISOString(),
+        },
+      });
+      vi.setSystemTime(at(2).getTime() + 3_599_000);
+      expect((await statusOf(stopped))?.status).toBe("limited");
+      vi.setSystemTime(at(2).getTime() + 3_600_000);
+      expect((await statusOf(stopped))?.status).toBe("idle");
     });
   });
 

@@ -41,8 +41,8 @@ import { ChatStatusSchema, chatStatusOf, chatWorks } from "./chat-status";
 import {
   answeredSince,
   noteAnswers,
+  liftedChats,
   noteLimited,
-  takeLiftedChats,
   type UsageLimitStop,
   usageLimitStands,
 } from "./usage-limit-lifts";
@@ -267,7 +267,7 @@ export async function listedChats(
   );
   // A chat stopped at a usage limit, read before a chat that answered on the
   // same connection since, is read again with that answer known.
-  for (const row of await read(takeLiftedChats(ids))) {
+  for (const row of await read(liftedChats(ids))) {
     if (row) {
       listed.set(row.id, row);
     }
@@ -978,21 +978,28 @@ function resetOf(error: object, refusedAt: Date) {
   return resetsAt === undefined ? {} : { resetsAt: resetsAt.getTime() };
 }
 
-/** When a reply last finished without an error on each connection. */
+/**
+ * When the latest reply that finished without an error began, on each
+ * connection. Its start, not its end: a reply already under way when another
+ * chat was refused says nothing about the usage coming back.
+ */
 function answeredAtOf(
   messages: SessionMessage.WithParts[],
 ): Record<string, number> {
   const answeredAt: Record<string, number> = {};
   for (const message of messages) {
-    if (message.role !== "assistant" || message.metadata.error) {
+    if (
+      message.role !== "assistant" ||
+      message.metadata.error ||
+      message.metadata.finishedAt === undefined
+    ) {
       continue;
     }
-    const finishedAt = message.metadata.finishedAt?.getTime();
     const { providerConfigId } = providerConfigOf(message);
-    if (finishedAt !== undefined && providerConfigId !== undefined) {
+    if (providerConfigId !== undefined) {
       answeredAt[providerConfigId] = Math.max(
         answeredAt[providerConfigId] ?? 0,
-        finishedAt,
+        message.metadata.createdAt.getTime(),
       );
     }
   }

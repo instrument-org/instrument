@@ -90,13 +90,20 @@ export function noteLimited(
 }
 
 /**
- * The chats an answer elsewhere has lifted since this was last asked, to
- * read again: every one, or those `among` the ids given.
+ * The chats `among` the ids given that an answer elsewhere has lifted, to
+ * read again. Leaves them for `takeLiftedChats`, so a reader other than the
+ * live list can't use up the lift before the list's rows hear of it.
  */
-export function takeLiftedChats(among?: readonly ChatId[]): ChatId[] {
-  const ids = [...lifted].filter((id) => among?.includes(id) ?? true);
-  for (const id of ids) {
-    lifted.delete(id);
-  }
+export function liftedChats(among: readonly ChatId[]): ChatId[] {
+  return [...lifted].filter((id) => among.includes(id));
+}
+
+/**
+ * Every chat an answer elsewhere has lifted since this was last asked, for
+ * the live list to read again.
+ */
+export function takeLiftedChats(): ChatId[] {
+  const ids = [...lifted];
+  lifted.clear();
   return ids;
 }

@@ -418,7 +418,6 @@ export function AppsHome({
           }}
           onOpenApp={onOpenApp}
           own={own}
-          width={width}
         />
       ) : null}
       {ready.length > 0 ? (
@@ -991,21 +990,21 @@ function OwnLine({
   onOpenAll,
   onOpenApp,
   own,
-  width,
 }: {
   onOpenAll: () => void;
   onOpenApp: (slug: string) => void;
   own: App[];
-  /** The page's column, in layout pixels; zero before it is measured. */
-  width: number;
 }) {
+  // The line's own width, which leaves out the column's side padding.
+  const lineRef = useRef<HTMLElement>(null);
+  const width = useLayoutWidth(lineRef);
   const tiles = ownTiles(own);
   const fits =
     width > 0
       ? Math.max(1, Math.floor((width + OWN_LINE_OUTSET) / OWN_CELL_WIDTH))
       : OWN_SHOWN;
   return (
-    <section>
+    <section ref={lineRef}>
       <ShelfHead
         all={
           tiles.length > fits

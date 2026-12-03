@@ -37,6 +37,7 @@ import { pageToChat, pagesForChat } from "./draft-band";
 import { draftLinksOf, withDraftLinks } from "./draft-links";
 import { asksPart } from "./asks-part";
 import { stagedAsksAtom, useStagedAskActions } from "./staged-asks";
+import { projectPageOf } from "./tab-model";
 import { type useWindowTabs } from "./window-tabs";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { chatHref, newChatHref } from "./window-href";
@@ -290,6 +291,10 @@ export function useDrafts({
       () => undefined,
     );
     const layoutSent = layoutOf?.(sentFrom);
+    // A send that fails brings a project's page back as that page.
+    const sentFromTab = windowTabs.allTabs.find((tab) => tab.id === sentFrom);
+    const pageSent =
+      sentFromTab === undefined ? undefined : projectPageOf(sentFromTab);
     // Chosen here rather than by the workspace, so the window can be the
     // chat's before the chat exists.
     const sessionId = StoreId.newSessionId();
@@ -400,7 +405,7 @@ export function useDrafts({
       }
       if (failed) {
         releaseDraft(id);
-        turnTab(sentFrom, newChatHref(id));
+        turnTab(sentFrom, newChatHref(id, { project: pageSent }));
         setSent((current) => withoutKey(current, chatId));
         toast.error("Couldn’t start the chat", { cause: failed.error });
         void trashIfEmpty(chatId, sessionId);

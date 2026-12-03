@@ -9,6 +9,7 @@ import { useComputerVolumes } from "./computer-volumes";
 import { useFileTabTitles } from "./file-tab-titles";
 import { leadTabOf, type RowSides, rowSidesOf } from "./group-leads";
 import { sidebarRowOrderAtom } from "./held-chord-hints";
+import { useProjectsById } from "./projects-by-id";
 import { inSidebarOrder, type TabGroup, useOpenGroups } from "./tab-groups";
 import { chatOfTab, draftOfTab, isHomeTab } from "./tab-model";
 import { tabTitle } from "./tab-title";
@@ -51,6 +52,7 @@ export function useOpenGroupRows({
   const appsBySlug = useAppsBySlug();
   const taskTitles = useTaskTitles();
   const volumes = useComputerVolumes();
+  const projects = useProjectsById();
   const rows = useAtomValue(sidebarRowOrderAtom);
   const shown =
     rows === undefined
@@ -79,6 +81,7 @@ export function useOpenGroupRows({
       appsBySlug,
       chatTitles,
       ...(fileTitles ? { fileTitles } : {}),
+      projects,
       taskTitles,
       ...(volumes ? { volumes } : {}),
     });

@@ -74,8 +74,9 @@ export function draftInNewChatBox(
 
 /**
  * The project the person filed a tab's new chat under, by its Project button
- * or New in a project: the draft's own once there is one, and before then
- * the one the box keeps for it.
+ * or the first project its words name, or the project whose page the tab is:
+ * the draft's own once there is one, and before then the one the box keeps
+ * for it.
  */
 export function pickedNewChatProject(
   draft: Draft | undefined,
@@ -128,14 +129,25 @@ export function closingNewChat(
   if (written === undefined || written === null) {
     return { href };
   }
+  // A project's page closes as that page, whatever became of its draft.
+  const page = { project: screen.project };
   const draft = drafts.find((each) => each.id === written);
   if (draft === undefined) {
-    return { href: newChatHref() };
+    return { href: newChatHref(undefined, page) };
   }
   if (isNewChatEmptied(draft, { hasTabs: false, isBoxEmpty: true })) {
-    return { emptied: draft.id, href: newChatHref() };
+    return { emptied: draft.id, href: newChatHref(undefined, page) };
   }
-  return { href: screen.draft === written ? href : newChatHref(written) };
+  return {
+    href: screen.draft === written ? href : newChatHref(written, page),
+  };
+}
+
+/** The project whose page a tab is, by the address its router is at now. */
+function projectPageOfTab(tabId: string): string | undefined {
+  const href = getGroupTabRouter(tabId)?.history.location.href;
+  const screen = href === undefined ? undefined : matchScreen(href);
+  return screen?.kind === "inbox" ? screen.project : undefined;
 }
 
 /**
@@ -178,9 +190,9 @@ export const pickNewChatProjectAtom = atom(
  * The draft made for a tab's new chat, and written into from here: for its
  * first words, and for a paste or a page opened beside it, which need a
  * draft before any words have settled into one. Filed under the project
- * picked for it, or the one the caller names. The tab's address names it in
- * the same step, so the tab is kept naming it however soon the app quits.
- * Answers with its id.
+ * whose page the tab is, else the one picked for it, else the one the caller
+ * names. The tab's address names it in the same step, so the tab is kept
+ * naming it however soon the app quits. Answers with its id.
  */
 export const makeNewChatDraftAtom = atom(
   null,
@@ -193,7 +205,8 @@ export const makeNewChatDraftAtom = atom(
       words = "",
     }: { projectId?: string; tabId: string; words?: string },
   ): string => {
-    const filed = get(newChatBoxesAtom)[tabId]?.projectId ?? projectId;
+    const page = projectPageOfTab(tabId);
+    const filed = page ?? get(newChatBoxesAtom)[tabId]?.projectId ?? projectId;
     const now = Date.now();
     const draft: Draft = {
       createdAt: now,
@@ -209,7 +222,9 @@ export const makeNewChatDraftAtom = atom(
       ...boxes,
       [tabId]: { draftId: draft.id, isMadeHere: true },
     }));
-    getGroupTabRouter(tabId)?.history.replace(newChatHref(draft.id));
+    getGroupTabRouter(tabId)?.history.replace(
+      newChatHref(draft.id, { project: page }),
+    );
     return draft.id;
   },
 );
@@ -237,7 +252,9 @@ export const dropNewChatWordsAtom = atom(
     }));
     if (id !== null) {
       void set(applyDraftOpsAtom, [{ id, type: "remove" }]);
-      getGroupTabRouter(tabId)?.history.replace(newChatHref());
+      getGroupTabRouter(tabId)?.history.replace(
+        newChatHref(undefined, { project: projectPageOfTab(tabId) }),
+      );
     }
   },
 );

@@ -7,8 +7,8 @@ A project stops being a folder in the workspace's `Projects/` and becomes a reco
 ## What changes for the person
 
 - **Any folder.** Any folder can be a project. The app writes nothing into it except `AGENTS.md`, and only when the person asks for one. A new empty project gets a suggested folder at `Projects/<name>` in the Instrument folder, and a folder made there is never added on its own.
-- **Wells.** The projects pinned on this computer are wells in the sidebar, under a small "Projects" heading right below search, above the pinned groups. A well's name folds it. Its + opens the project's page as a new tab, whose row in the well reads New Tab.
-- **The project's page.** It is the new-tab view for that project, with the box first and focused. It shows the instructions, the files, and the chats, and sending turns the tab into the chat.
+- **Wells.** The projects pinned on this computer are wells in the sidebar, under a small "Projects" heading right below search, above the pinned groups. A well's name folds it. Its + opens the project's page as a new tab, whose row reads the project's name and wears its mark.
+- **The project's page.** It is the new-tab view for that project, with the box first and focused. It shows the instructions, the files, and the chats, and sending turns the tab into the chat. It stays that project's: its box has no Project button, and nothing typed in it files the chat elsewhere. A plain new tab that picks a project (the Project button, `/project`, or the first project named with @) stays a new tab, the project shown only on the button.
 - **The Projects page.** The sidebar's Projects heading opens a page of every project, newest chat first, with a search, New Project, and a pin on each row. The side panel lists no projects.
 - **Filing.**
   - A chat is filed under a project in three ways only: the project the prompt box shows when it is sent (the + page and the chip), the "Add to <project>" offer, and the crumb's picker.

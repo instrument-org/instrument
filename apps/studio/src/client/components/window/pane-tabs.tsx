@@ -38,6 +38,7 @@ import { usePageDialogTargets } from "./browser-page-dialog";
 import { CaptureTabIcon, usePageCaptures } from "./page-capture-mark";
 import { MediaMarkIcon, mediaMarkOf, usePageMedia } from "./page-media-mark";
 import { usePageWaits } from "./page-wait";
+import { useProjectsById } from "./projects-by-id";
 import { agentIdOf } from "./tab-history";
 import { computerTabOf } from "./file-tabs";
 import { isInVersionsFolder, VersionTabMark } from "./file-versions";
@@ -179,6 +180,7 @@ export function PaneTabs({
   // The chat tab being renamed in place, by its strip key.
   const [renaming, setRenaming] = useState<string>();
   const deleteChat = useDeleteChat();
+  const projects = useProjectsById();
   const tabOf = (key: string) => tabs.find((tab) => stripKeyOf(tab) === key);
   // Worked out after the hooks, so the React Compiler keeps the tabs as drawn
   // until one of these changes.
@@ -188,6 +190,7 @@ export function PaneTabs({
     appsBySlug,
     chatTitles,
     ...(fileTitles ? { fileTitles } : {}),
+    projects,
     taskTitles,
     ...(volumes ? { volumes } : {}),
   };
@@ -644,11 +647,13 @@ export function ScreenMark({
   chatTitles: ScreenNames["chatTitles"];
   href: string;
 }) {
+  const projects = useProjectsById();
   // The strip and the sidebar draw a file by its type alone, with the number
   // of the version a chat's tab has up over it, and a folder as a folder.
   const { icon: own, location } = screenIdentity(href, {
     appsBySlug,
     chatTitles,
+    projects,
   });
   if (location.kind === "file") {
     const icon = <FileTypeIcon className="size-3.5" fileName={location.name} />;

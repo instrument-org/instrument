@@ -19,7 +19,12 @@ import {
   useTabGroupUpkeep,
 } from "./tab-groups";
 import { groupHref, matchScreen } from "./window-href";
-import { groupLayoutOf, selectedTabIn, tabsIn } from "./tab-model";
+import {
+  groupLayoutOf,
+  projectPageOf,
+  selectedTabIn,
+  tabsIn,
+} from "./tab-model";
 import { seedWindowTabsAtom, windowTabsAtom } from "./window-tabs";
 
 vi.mock("@/client/lib/kept-state", async (importOriginal) => ({
@@ -203,10 +208,11 @@ describe("a group's project, which lists it and files no chat", () => {
     store: ReturnType<typeof windowWithGroup>["store"],
     group: string,
   ) => {
-    const tab = selectedTabIn(store.get(windowTabsAtom), group)?.id ?? "";
+    const tab = selectedTabIn(store.get(windowTabsAtom), group);
     return {
-      box: store.get(newChatBoxesAtom)[tab]?.projectId,
+      box: store.get(newChatBoxesAtom)[tab?.id ?? ""]?.projectId,
       group: store.get(windowTabsAtom).groups?.[group]?.project,
+      page: tab && projectPageOf(tab),
     };
   };
 
@@ -224,15 +230,16 @@ describe("a group's project, which lists it and files no chat", () => {
     });
   });
 
-  it("is the one New names, and its new chat is filed under it", () => {
+  it("is the one New names, and its tab is the project's page", () => {
     const { actions, store } = windowWithGroup();
     act(() => {
       actions().openNew("travel");
     });
     const [made = ""] = store.get(windowTabGroupsAtom) ?? [];
     expect(projectsOf(store, made)).toEqual({
-      box: "travel",
+      box: undefined,
       group: "travel",
+      page: "travel",
     });
   });
 

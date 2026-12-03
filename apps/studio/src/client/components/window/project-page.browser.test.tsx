@@ -3,7 +3,11 @@ import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
 import { commandMenuOpenAtom } from "@/client/atoms/command-menu";
 import { draftsAtom } from "@/client/drafts/store";
-import { newChatBoxesAtom } from "@/client/drafts/new-chat-box";
+import {
+  draftInNewChatBox,
+  newChatBoxesAtom,
+  pickedNewChatProject,
+} from "@/client/drafts/new-chat-box";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
@@ -14,13 +18,16 @@ import {
   WINDOW_ID,
 } from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { chatListOptions } from "./chat-list-query";
 import { type Chat, type Project } from "./chats";
 import { projectWellsAtom, seedProjectWellsAtom } from "./project-wells";
-import { selectedTabIn } from "./tab-model";
+import { projectPageOf, selectedTabIn } from "./tab-model";
+import { runWindowCommand } from "./use-window-commands";
+import { appTabsAtom } from "./app-tabs";
+import { closedGroupTabOf } from "./closed-entry";
 import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 
 const TRAVEL: Project = {
@@ -142,12 +149,43 @@ function tabUp() {
   return selectedTabIn(store.get(windowTabsAtom), store.get(groupOnScreenAtom));
 }
 
-/** The project the new chat of the tab up is filed under. */
+/** The project whose page the tab up is, by its address. */
 function pageProject() {
   const tab = tabUp();
-  return tab === undefined
-    ? undefined
-    : getDefaultStore().get(newChatBoxesAtom)[tab.id]?.projectId;
+  return tab === undefined ? undefined : projectPageOf(tab);
+}
+
+/** The project the new chat of the tab up is filed under, as its box or its draft has it. */
+function filedProject() {
+  const tab = tabUp();
+  if (tab === undefined) {
+    return undefined;
+  }
+  const store = getDefaultStore();
+  const boxes = store.get(newChatBoxesAtom);
+  return pickedNewChatProject(
+    draftInNewChatBox(store.get(draftsAtom), boxes, tab.id),
+    boxes[tab.id],
+  );
+}
+
+/** The rows of the @ menu up in the box, as their text. */
+function mentionRows() {
+  return [
+    ...document.querySelectorAll(
+      '[data-slot="popover-content"] button, [data-slot="popover-content"] > div',
+    ),
+  ].map((row) => row.textContent);
+}
+
+/** A project named with @ in the box up, its menu's first match taken. */
+async function mention(find: string, name: string) {
+  await userEvent.keyboard(`@${find}`);
+  await vi.waitFor(() => {
+    expect(mentionRows().some((row) => row?.endsWith(name))).toBe(true);
+  });
+  await userEvent.keyboard("{Enter}");
+  await settled();
 }
 
 /** The project's page in the tab up: its name as the page's heading. */
@@ -213,6 +251,153 @@ it("opens a well's + as the project's page, its box focused, with its instructio
     .element(page.getByRole("menuitem", { name: "Unpin from Sidebar" }))
     .toBeVisible();
   await userEvent.keyboard("{Escape}");
+});
+
+it("keeps a project's page on its project: no Project button, and Backspace or an @-mention leaves it", async () => {
+  await withProjects();
+  await userEvent.click(
+    page.getByRole("button", { name: "New chat in “Travel”" }),
+  );
+  await settled();
+  await expect.element(pageHeading("Travel")).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: /^Project(:.*)?$/ }))
+    .not.toBeInTheDocument();
+
+  await userEvent.keyboard("{Backspace}");
+  await settled();
+  expect(pageProject()).toBe("travel");
+  await expect.element(pageHeading("Travel")).toBeVisible();
+
+  await userEvent.keyboard("ask ");
+  await mention("gar", "Garden");
+  expect(pageProject()).toBe("travel");
+  // Filed as its words settle into a draft.
+  await expect.poll(filedProject).toBe("travel");
+  await expect.element(pageHeading("Travel")).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: /^Project(:.*)?$/ }))
+    .not.toBeInTheDocument();
+  const draft = getDefaultStore()
+    .get(draftsAtom)
+    .find((each) => each.words.startsWith("ask "));
+  expect(draft?.words).toContain("instrument://project/garden");
+  expect(draft?.projectId).toBe("travel");
+});
+
+it("shows a project picked on a new tab as the pill beside +, the tab staying a new tab", async () => {
+  await withProjects();
+  runWindowCommand("newChat");
+  await settled();
+  await userEvent.click(
+    page.getByRole("button", { exact: true, name: "Project" }),
+  );
+  await userEvent.click(page.getByRole("option", { name: "Garden" }));
+  await settled();
+
+  await expect
+    .element(page.getByRole("button", { name: "Project: Garden" }))
+    .toBeVisible();
+  expect(pageProject()).toBeUndefined();
+  expect(filedProject()).toBe("garden");
+  await expect.element(pageHeading("Garden")).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("region", { name: "Chats" }))
+    .not.toBeInTheDocument();
+
+  // Backspace in the empty box takes it off.
+  await userEvent.keyboard("{Backspace}");
+  await settled();
+  expect(filedProject()).toBeUndefined();
+  await expect
+    .element(page.getByRole("button", { exact: true, name: "Project" }))
+    .toBeVisible();
+
+  // The first project named picks it; one named after that stays a mention.
+  await mention("gar", "Garden");
+  await expect
+    .element(page.getByRole("button", { name: "Project: Garden" }))
+    .toBeVisible();
+  await mention("tra", "Travel");
+  expect(filedProject()).toBe("garden");
+  expect(pageProject()).toBeUndefined();
+  await expect.element(pageHeading("Travel")).not.toBeInTheDocument();
+
+  // Its × takes it off.
+  await userEvent.click(
+    page.getByRole("button", { name: "Take out of Garden" }),
+  );
+  await settled();
+  expect(filedProject()).toBeUndefined();
+});
+
+it("opens a project's page rather than bringing up a new tab with that project picked", async () => {
+  await withProjects();
+  runWindowCommand("newChat");
+  await settled();
+  await userEvent.click(
+    page.getByRole("button", { exact: true, name: "Project" }),
+  );
+  await userEvent.click(page.getByRole("option", { name: "Garden" }));
+  await settled();
+  const plain = tabUp()?.id;
+
+  getDefaultStore().set(commandMenuOpenAtom, true);
+  await settled();
+  await userEvent.keyboard("garden project");
+  await expect
+    .element(page.getByRole("option", { name: /Garden/ }).first())
+    .toBeVisible();
+  await userEvent.keyboard("{Enter}");
+  await settled();
+  expect(tabUp()?.id).not.toBe(plain);
+  expect(pageProject()).toBe("garden");
+});
+
+it("titles a project's page by the project, with its mark, in the sidebar row, the strip and the window", async () => {
+  await withProjects();
+  await userEvent.click(
+    page.getByRole("button", { name: "New chat in “Travel”" }),
+  );
+  await settled();
+  expect(
+    document.querySelector('[aria-label="Travel tab group"]'),
+  ).not.toBeNull();
+  expect(document.title).toBe("Travel");
+
+  // A second tab in the group puts up its strip, the page's tab named for
+  // the project and wearing its mark, the new tab plain.
+  const pageTab = tabUp()?.id ?? "";
+  runWindowCommand("newTab");
+  await settled();
+  const strip = (id: string) =>
+    document.querySelector(`[data-tab-key="${id}"]`);
+  await expect.poll(() => strip(pageTab)?.textContent).toContain("Travel");
+  expect(strip(pageTab)?.querySelector(".project-tint")).not.toBeNull();
+  const plain = tabUp()?.id ?? "";
+  expect(strip(plain)?.textContent).toContain("New Tab");
+  expect(strip(plain)?.querySelector(".project-tint")).toBeNull();
+});
+
+it("keeps a closed project's page on the closed list as its page, for Shift+Command+T", async () => {
+  await withProjects();
+  await userEvent.click(
+    page.getByRole("button", { name: "New chat in “Travel”" }),
+  );
+  await settled();
+  runWindowCommand("newTab");
+  await settled();
+  runWindowCommand("previousTab");
+  await settled();
+  expect(pageProject()).toBe("travel");
+  runWindowCommand("closeTab");
+  await settled();
+
+  const [closed] = getDefaultStore().get(appTabsAtom).recentlyClosed;
+  const tab = closed && closedGroupTabOf(closed);
+  expect(tab?.kind === "screen" ? tab.href : undefined).toBe(
+    "/chats?project=travel",
+  );
 });
 
 it("opens Edit Instructions beside the page, keeping the page in its tab", async () => {

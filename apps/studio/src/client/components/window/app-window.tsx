@@ -24,9 +24,7 @@ import {
 } from "@/client/drafts/store";
 import {
   closingNewChat,
-  draftInNewChatBox,
   newChatBoxesAtom,
-  pickedNewChatProject,
   settleMadeDraft,
 } from "@/client/drafts/new-chat-box";
 import { type Draft, holdsSomething, isOnItsWay } from "@/shared/drafts";
@@ -157,6 +155,7 @@ import {
   isNewChatTab,
   groupLayoutOf,
   isTabNamed,
+  projectPageOf,
   reopenedTab,
   selectedTabIn,
   sideIndexOf,
@@ -2118,17 +2117,10 @@ function WindowShell({
     },
     // A page of the project's already open comes up, as an open chat does;
     // else the page opens as a new tab, in its well where it has one.
+    // A new tab that only picked the project is not its page.
     openProject: (projectId) => {
-      const boxes = store.get(newChatBoxesAtom);
-      const allDrafts = store.get(draftsAtom);
       const open = windowTabs.allTabs.find(
-        (tab) =>
-          tab.group !== undefined &&
-          isNewChatTab(tab) &&
-          pickedNewChatProject(
-            draftInNewChatBox(allDrafts, boxes, tab.id),
-            boxes[tab.id],
-          ) === projectId,
+        (tab) => tab.group !== undefined && projectPageOf(tab) === projectId,
       );
       if (open?.group === undefined) {
         groups.openNew(projectId);

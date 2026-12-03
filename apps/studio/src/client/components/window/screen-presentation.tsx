@@ -30,6 +30,8 @@ import { FolderMark } from "./folder-mark";
 import { RECENTS_ROOT } from "./computer-page";
 import { joinHostPath, segmentsOf } from "./host-path";
 import { askedAddressOf } from "./missing-page";
+import { type Project } from "./chats";
+import { ProjectMark } from "./project-mark";
 import { locationCrumbs, type TabLocation, type Volume } from "./tab-location";
 import { type ComputerTab, matchScreen, type Screen } from "./window-href";
 
@@ -51,6 +53,8 @@ export interface ScreenNames {
   chatTitles?: Map<ChatId, string>;
   /** The titles pages give themselves by host path, for a tab standing on one; a page not in it goes by its file name. */
   fileTitles?: Map<string, string>;
+  /** The projects in use by id, for a tab on a project's page; a page of one not in it reads as a new tab. */
+  projects?: ReadonlyMap<string, Project>;
   /** Each task's title by its id, for a tab standing on one; a task not in it is a "Task". */
   taskTitles?: Map<StoreId.Session, string>;
   /** The disks the sidebar lists, which name a folder tab at the top of one. */
@@ -73,7 +77,14 @@ export interface ScreenIdentity {
  */
 export function screenIdentity(
   href: string,
-  { appsBySlug, chatTitles, fileTitles, taskTitles, volumes }: ScreenNames,
+  {
+    appsBySlug,
+    chatTitles,
+    fileTitles,
+    projects,
+    taskTitles,
+    volumes,
+  }: ScreenNames,
 ): ScreenIdentity {
   const screen = matchScreen(href);
   switch (screen.kind) {
@@ -127,8 +138,21 @@ export function screenIdentity(
     // its strip tab and its sidebar row alike it reads as a place rather than
     // as a button beside New. Its tab is the New Tab, and the place it is at
     // is a new chat, which the location bar writes into. It is drawn in line,
-    // at the weight and size of the icons the other rows wear.
+    // at the weight and size of the icons the other rows wear. A project's
+    // page goes by the project's name and mark, so a row of it out of its
+    // well still says which project it is.
     case "inbox": {
+      const project =
+        screen.project === undefined
+          ? undefined
+          : projects?.get(screen.project);
+      if (project) {
+        return {
+          icon: <ProjectMark project={project} size="sm" />,
+          location: { kind: "newChat" },
+          title: project.name,
+        };
+      }
       return {
         icon: <LineBrandIconGlyph className="size-3.5 text-foreground/25" />,
         location: { kind: "newChat" },

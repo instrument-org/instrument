@@ -88,9 +88,16 @@ function ChatTabHead({ chatId }: { chatId: ChatId }) {
 
 /**
  * A new chat in a tab of a group, as its route draws it: the zero state,
- * writing into the draft its address names once it has words.
+ * writing into the draft its address names once it has words, and the page
+ * of the project its address names.
  */
-export function GroupNewChatScreen({ draftId }: { draftId?: string }) {
+export function GroupNewChatScreen({
+  draftId,
+  projectPage,
+}: {
+  draftId?: string;
+  projectPage?: string;
+}) {
   const groupTab = useGroupTab();
   const isActive = useIsActiveTab();
   const tabId = groupTab?.id ?? "";
@@ -104,6 +111,7 @@ export function GroupNewChatScreen({ draftId }: { draftId?: string }) {
         isCentered
         isPaneShown={false}
         onOpenBeside={() => undefined}
+        projectPage={projectPage}
         tabId={tabId}
         takesCaret={isActive && hasKeyboard}
       />

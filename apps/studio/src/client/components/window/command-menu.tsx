@@ -66,6 +66,7 @@ import { chatOfTab } from "@/client/components/window/tab-model";
 import { showsSame } from "@/client/components/window/window-href";
 import { settingsHrefOf } from "@/client/components/settings/settings-href";
 import { useMinuteClock } from "@/client/components/window/use-minute-clock";
+import { useProjectsById } from "@/client/components/window/projects-by-id";
 import { useWindowTabs } from "@/client/components/window/window-tabs";
 import {
   findNamed,
@@ -314,6 +315,7 @@ export function useCommandMenuRows({
   // The apps set up here, by the names the window has for them: one only in
   // the directory is no place to go yet.
   const appsBySlug = useAppsBySlug();
+  const projectsById = useProjectsById();
   const installed = useQuery(
     rpcClient.apps.live.list.experimental_liveOptions(),
   );
@@ -1366,7 +1368,11 @@ export function useCommandMenuRows({
             url={tab.url ?? tab.openedUrl ?? ""}
           />
         ) : (
-          screenIdentity(tab.href, { appsBySlug, chatTitles }).icon
+          screenIdentity(tab.href, {
+            appsBySlug,
+            chatTitles,
+            projects: projectsById,
+          }).icon
         ),
       id: `tab:${tab.id}`,
       label: titleOfTab(tab),

@@ -803,6 +803,15 @@ export function isNewChatTab(tab: WindowTab): boolean {
   return tab.kind === "screen" && matchScreen(tab.href).kind === "inbox";
 }
 
+/** The project whose page a tab is, by its address; none for a new tab, whatever project its box picked. */
+export function projectPageOf(tab: WindowTab): string | undefined {
+  if (tab.kind !== "screen") {
+    return undefined;
+  }
+  const screen = matchScreen(tab.href);
+  return screen.kind === "inbox" ? screen.project : undefined;
+}
+
 /** The draft a new chat's tab writes into, once its address names one. */
 export function draftOfTab(tab: WindowTab): string | undefined {
   if (tab.kind !== "screen") {
@@ -846,11 +855,13 @@ export function chatUpIn(state: WindowTabs, group: string): ChatId | undefined {
 
 /**
  * A new tab that never went anywhere, which a reopen would give back as a new
- * one would: not worth keeping on the closed list.
+ * one would: not worth keeping on the closed list. A project's page is not
+ * one, since a new tab never gives it back.
  */
 export function isBlankNewTab(tab: WindowTab): boolean {
   return (
     isHomeTab(tab) &&
+    projectPageOf(tab) === undefined &&
     (tab.past?.length ?? 0) === 0 &&
     (tab.kind !== "screen" || (tab.history?.entries.length ?? 0) <= 1)
   );

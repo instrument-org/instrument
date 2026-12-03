@@ -61,14 +61,14 @@ function upGroupProject() {
     : store.get(windowTabsAtom).groups?.[up]?.project;
 }
 
-it("files a new chat from a well's +, which its box shows", async () => {
+it("files a new chat from a well's +, the project's page, which has no Project button", async () => {
   await withTravel();
   await userEvent.click(newInTravel());
   await settled();
   expect(upGroupProject()).toBe("travel");
   await expect
     .element(page.getByRole("button", { name: "Project: Travel" }))
-    .toBeInTheDocument();
+    .not.toBeInTheDocument();
   expect((await typed("flights to lisbon"))?.projectId).toBe("travel");
 });
 

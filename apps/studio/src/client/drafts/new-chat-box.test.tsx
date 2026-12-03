@@ -114,16 +114,45 @@ describe("a new chat in the Chat screen", () => {
     expect(inBox()?.words).toBe("Before the switch");
   });
 
-  it("names the draft in the tab's address in the step that makes it", () => {
-    const { inBox, store, type } = window();
-    const replace = vi.fn();
-    // Only the history is read: a whole router would load the route tree.
-    setGroupTabRouter(TAB, { history: { replace } } as unknown as TabRouter);
+  it.each([
+    { href: "/chats", named: (id: string) => `/chats?draft=${id}` },
+    {
+      href: "/chats?project=travel",
+      named: (id: string) => `/chats?project=travel&draft=${id}`,
+    },
+  ])(
+    "names the draft in the tab's address at $href in the step that makes it",
+    ({ href, named }) => {
+      const { inBox, store, type } = window();
+      const replace = vi.fn();
+      // Only the history is read: a whole router would load the route tree.
+      setGroupTabRouter(TAB, {
+        history: { location: { href }, replace },
+      } as unknown as TabRouter);
+      try {
+        type("Quit right after this");
+        expect(replace).not.toHaveBeenCalled();
+        settleMadeDraft(store, TAB);
+        expect(replace.mock.calls).toEqual([[named(inBox()?.id ?? "")]]);
+      } finally {
+        deleteGroupTabRouter(TAB);
+      }
+    },
+  );
+
+  it("files the draft written on a project's page under the project, whatever its box picked", () => {
+    const { inBox, settle, store, type } = window();
+    setGroupTabRouter(TAB, {
+      history: {
+        location: { href: "/chats?project=travel" },
+        replace: () => undefined,
+      },
+    } as unknown as TabRouter);
     try {
-      type("Quit right after this");
-      expect(replace).not.toHaveBeenCalled();
-      settleMadeDraft(store, TAB);
-      expect(replace.mock.calls).toEqual([[`/chats?draft=${inBox()?.id}`]]);
+      store.set(pickNewChatProjectAtom, { projectId: "garden", tabId: TAB });
+      type("Hotels in Lisbon");
+      settle();
+      expect(inBox()?.projectId).toBe("travel");
     } finally {
       deleteGroupTabRouter(TAB);
     }
@@ -242,6 +271,18 @@ describe("a new chat's tab as it closes", () => {
       expected: { href: "/chats" },
       href: "/chats",
       why: "a new tab with no draft closes as it is",
+    },
+    {
+      boxes: { [TAB]: { draftId: "emptied" } },
+      expected: { emptied: "emptied", href: "/chats?project=travel" },
+      href: "/chats?project=travel&draft=emptied",
+      why: "a project's page closes as its page, an emptied draft thrown away",
+    },
+    {
+      boxes: { [TAB]: { draftId: "kept" } },
+      expected: { href: "/chats?project=travel&draft=kept" },
+      href: "/chats?project=travel",
+      why: "a project's page closes as its page with the draft its box writes into",
     },
     {
       boxes: { [TAB]: { draftId: "emptied" } },

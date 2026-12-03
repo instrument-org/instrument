@@ -38,7 +38,9 @@ vi.mock("@/client/rpc/client", () => ({
 
 vi.mock("@/client/lib/group-tab-router-registry", () => ({
   getGroupTabRouter: () =>
-    calls.router ? { history: { replace: calls.turn } } : undefined,
+    calls.router
+      ? { history: { location: { href: "/chats" }, replace: calls.turn } }
+      : undefined,
 }));
 
 vi.mock("@/client/lib/logger", () => ({

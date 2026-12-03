@@ -67,11 +67,11 @@ function looseRows() {
     .map((row) => row.dataset.groupRow);
 }
 
-/** The name on Travel's well, which folds it. */
+/** The name on Travel's well, which folds it, and not a row of Travel's page, which is named for it too. */
 function travelHead() {
   return page
     .getByRole("navigation", { name: "Tab groups" })
-    .getByRole("button", { exact: true, name: /^Travel/ });
+    .getByRole("button", { exact: true, name: /^Travel(?! tab group$)/ });
 }
 
 /** A group made from a well's +, in that well, and the window up on it. */

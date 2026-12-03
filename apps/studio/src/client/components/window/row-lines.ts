@@ -118,15 +118,21 @@ export function pageLines(
     : quiet(title, site);
 }
 
-/** A new tab's two lines: New Tab, over the words typed in it so far. */
-export function newTabLines(words: string | undefined): RowLines {
+/**
+ * A new tab's two lines: New Tab (a project's page, the project's name),
+ * over the words typed in it so far.
+ */
+export function newTabLines(
+  words: string | undefined,
+  title = "New Tab",
+): RowLines {
   if (words === undefined || words.trim() === "") {
-    return quiet("New Tab", "");
+    return quiet(title, "");
   }
   return {
     line: draftTitle(words),
     strong: false,
-    title: "New Tab",
+    title,
     tone: "draft",
   };
 }

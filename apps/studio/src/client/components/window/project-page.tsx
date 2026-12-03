@@ -51,8 +51,8 @@ const CHATS_SHOWN = 8;
 const FILES_SHOWN = 5;
 
 /**
- * A project's page: a new tab whose new chat is filed under the project
- * (`pickedNewChatProject`). Over its box, the project's mark and name and
+ * A project's page: a new chat whose tab's address names the project
+ * (`projectPageOf`), filed under it. Over its box, the project's mark and name and
  * where its folder is, then its instructions; in the bar over the page, the
  * project's menu (`ProjectMoreMenu`). What the page opens of the project's
  * own (its instructions, its folder) opens beside it (`onOpenBeside`).

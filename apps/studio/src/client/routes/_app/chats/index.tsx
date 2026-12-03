@@ -20,5 +20,13 @@ function NewChatRoute() {
       return screen.kind === "inbox" ? screen.draft : undefined;
     },
   });
-  return groupTab ? <GroupNewChatScreen draftId={draft} /> : null;
+  const project = useRouterState({
+    select: (state) => {
+      const screen = matchScreen(state.location.href);
+      return screen.kind === "inbox" ? screen.project : undefined;
+    },
+  });
+  return groupTab ? (
+    <GroupNewChatScreen draftId={draft} projectPage={project} />
+  ) : null;
 }

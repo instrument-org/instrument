@@ -33,6 +33,7 @@ import { useFileTabTitles } from "./file-tab-titles";
 import { usePageDialogTargets } from "./browser-page-dialog";
 import { CaptureTabIcon, usePageCaptures } from "./page-capture-mark";
 import { ScreenMark } from "./pane-tabs";
+import { useProjectsById } from "./projects-by-id";
 import { RowActionBar } from "./row-action-bar";
 import {
   chatLines,
@@ -211,10 +212,12 @@ export function useRowLines(
   const tasks = useTasksOf(
     named?.chat === undefined ? [] : [{ chat: named.chat, id: named.task }],
   );
+  const projects = useProjectsById();
   const names = {
     appsBySlug,
     chatTitles,
     ...(fileTitles ? { fileTitles } : {}),
+    projects,
     taskTitles,
     ...(volumes ? { volumes } : {}),
   };
@@ -237,7 +240,10 @@ export function useRowLines(
     }
     case "newChat": {
       const draft = draftOfTab(tab);
-      return newTabLines(drafts.find((each) => each.id === draft)?.words);
+      return newTabLines(
+        drafts.find((each) => each.id === draft)?.words,
+        title,
+      );
     }
     case "file":
     case "folder": {

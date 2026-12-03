@@ -623,6 +623,11 @@ describe("closeGroupTab", () => {
       false,
     ],
     ["a folder", screenTab("f", "/files", DRAFT), false],
+    [
+      "a project's page, which a new tab never gives back",
+      screenTab("p", "/chats?project=travel", DRAFT),
+      false,
+    ],
   ])("counts %s as blank: %s", (_case, tab, isBlank) => {
     expect(isBlankNewTab(tab)).toBe(isBlank);
   });

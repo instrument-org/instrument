@@ -39,8 +39,13 @@ export type Screen =
   | { group: string; kind: "group" }
   /** Every chat there is, open or not: the index Chat's chip goes to. */
   | { kind: "chats" }
-  /** The chat with no chat open: a new chat beside the inbox, written into the draft named when there is one. */
-  | { draft?: string; kind: "inbox" }
+  /**
+   * The chat with no chat open: a new chat beside the inbox, written into the
+   * draft named when there is one. With `project`, it is that project's page,
+   * which files what is sent from it under the project for as long as it is
+   * open; without, a new tab, whose box picks a project of its own.
+   */
+  | { draft?: string; kind: "inbox"; project?: string }
   /** What Instrument remembers, as a page of its own. */
   | { kind: "memory"; name: string }
   /** A tab group a reply links by its id: the window brings it up, or says it closed. */
@@ -218,7 +223,12 @@ export function matchScreen(href: string): Screen {
       return { group, kind: "group" };
     }
     const draft = search.get("draft");
-    return draft ? { draft, kind: "inbox" } : { kind: "inbox" };
+    const project = search.get("project");
+    return {
+      ...(draft ? { draft } : {}),
+      kind: "inbox",
+      ...(project ? { project } : {}),
+    };
   }
   const chat = at(SCREEN_ROUTES.chat);
   if (chat) {
@@ -307,13 +317,19 @@ export function chatHref(chat: ChatId | StoreId.Session): string {
 
 /**
  * The address of the Chat screen with no chat open, writing a new chat: into
- * the draft named, or a fresh one that is made with its first word.
+ * the draft named, or a fresh one that is made with its first word. With
+ * `project`, it is that project's page.
  */
-export function newChatHref(draftId?: string): string {
+export function newChatHref(
+  draftId?: string,
+  { project }: { project?: string | undefined } = {},
+): string {
   const inbox = pathOf(SCREEN_ROUTES.inbox, {});
-  return draftId === undefined
-    ? inbox
-    : `${inbox}?${new URLSearchParams({ draft: draftId }).toString()}`;
+  const search = new URLSearchParams({
+    ...(project === undefined ? {} : { project }),
+    ...(draftId === undefined ? {} : { draft: draftId }),
+  }).toString();
+  return search === "" ? inbox : `${inbox}?${search}`;
 }
 
 /** The address of the window's tab showing a tab group, by the group's key. */

@@ -2,9 +2,8 @@ import { NEW_TAB_HREF } from "@/client/atoms/window";
 import { chatsAskOf } from "@/client/components/window/chats-ask";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { useSidePanel } from "@/client/components/window/side-panel-state";
-import { pickNewChatProjectAtom } from "@/client/drafts/new-chat-box";
+import { newChatHref } from "@/client/components/window/window-href";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useSetAtom } from "jotai";
 import { useEffect, useEffectEvent } from "react";
 
 /**
@@ -23,15 +22,14 @@ function ChatListRoute() {
   const groupTab = useGroupTab();
   const router = useRouter();
   const { openChats } = useSidePanel(groupTab?.group);
-  const pickProject = useSetAtom(pickNewChatProjectAtom);
   const leave = useEffectEvent(() => {
     const { href } = router.history.location;
     const project = new URL(href, "http://tabs").searchParams.get("project");
     if (project && groupTab) {
-      pickProject({ projectId: project, tabId: groupTab.id });
-    } else {
-      openChats(chatsAskOf(href) ?? {});
+      router.history.replace(newChatHref(undefined, { project }));
+      return;
     }
+    openChats(chatsAskOf(href) ?? {});
     router.history.replace(NEW_TAB_HREF);
   });
   useEffect(() => {

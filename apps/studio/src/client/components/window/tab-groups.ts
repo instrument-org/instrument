@@ -1,6 +1,5 @@
 import { NEW_TAB_HREF, type WindowTab } from "@/client/atoms/window";
 import { draftsAtom, draftsLoadedAtom } from "@/client/drafts/store";
-import { pickNewChatProjectAtom } from "@/client/drafts/new-chat-box";
 import { keptInOtherWindows } from "@/client/lib/kept-state";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
@@ -42,6 +41,7 @@ import {
   groupLayoutOf,
   groupsOfOneTab,
   isNewChatTab,
+  projectPageOf,
   selectedTabIn,
   sideIndexOf,
   tabShowing,
@@ -300,7 +300,7 @@ export function upkeptList(
  * with its title and icon until it loads, and a screen at its own address,
  * a chat's included, since a chat may have any number of tabs. A new chat
  * is copied as a new chat with nothing in it, since its draft is one
- * composer's. None takes its history. `up` and `beside` are the copies of
+ * composer's, and a project's page as that project's page. None takes its history. `up` and `beside` are the copies of
  * the tabs they name: the tab up on the side with the keyboard, and on the
  * other side.
  */
@@ -332,7 +332,9 @@ export function copiedTabs(
     }
     const side = tab.side === 1 ? { side: 1 as const } : {};
     if (tab.kind === "screen") {
-      const href = isNewChatTab(tab) ? newChatHref() : tab.href;
+      const href = isNewChatTab(tab)
+        ? newChatHref(undefined, { project: projectPageOf(tab) })
+        : tab.href;
       return { group, href, id, kind: "screen", ...side };
     }
     const address = tab.url ?? tab.openedUrl;
@@ -746,7 +748,7 @@ export function useTabGroupActions() {
    * New, as the person asks for it: a group made at the top of the list,
    * up with its box's keyboard, as a new tab always is. Asked over an empty
    * new chat, the composer that comes up glints. New in a project lists the
-   * group in it and files the new chat under it, which its box shows.
+   * group in it and opens the project's page in it.
    */
   const openNew = (project?: string) => {
     const asked = askNew(
@@ -755,11 +757,14 @@ export function useTabGroupActions() {
         opensTab: true,
       },
     );
-    const group = make({ project: project ?? null, returns: "once" });
+    const group = make({
+      ...(project === undefined
+        ? {}
+        : { href: newChatHref(undefined, { project }) }),
+      project: project ?? null,
+      returns: "once",
+    });
     const tab = selectedTabIn(store.get(windowTabsAtom), group)?.id;
-    if (project !== undefined && tab !== undefined) {
-      store.set(pickNewChatProjectAtom, { projectId: project, tabId: tab });
-    }
     asked.made(tab);
     if (asked.glints) {
       glint(tab);

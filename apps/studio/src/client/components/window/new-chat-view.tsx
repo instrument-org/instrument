@@ -87,10 +87,13 @@ import { glintingNewChatTabsAtom, useWindowTabs } from "./window-tabs";
  * chat's own composer and nothing made until something is written in it.
  * Filling the group, it opens as a new chat did in 1.0: the composer at the
  * middle, under the Instrument mark and a line, a pale glint crossing it
- * once as a new tab or New is asked for over an empty new tab. Filed under a
- * project, it is that project's page: the project's head over the composer
- * and its instructions, chats and files under it (`project-page.tsx`). In
- * the column beside the group's tabs, the composer is at the foot. The draft its first words make is named in the tab's address, so a
+ * once as a new tab or New is asked for over an empty new tab. At a
+ * project's page's address it is that page: the project's head over the
+ * composer and its instructions, chats and files under it
+ * (`project-page.tsx`), filing what is sent under the project with no way to
+ * pick another. A new tab stays one whatever project its box picks, which
+ * shows only on the Project button. In the column beside the group's tabs,
+ * the composer is at the foot. The draft its first words make is named in the tab's address, so a
  * draft opened from the side panel's Drafts comes up here. What it carries besides its words
  * is what a chat's composer carries: its group's tabs and what the person
  * attached. Its title and menu are the chat's tab's.
@@ -104,6 +107,7 @@ export function NewChatView({
   isCentered,
   isPaneShown,
   onOpenBeside,
+  projectPage,
   tabId,
   takesCaret,
 }: {
@@ -117,6 +121,8 @@ export function NewChatView({
   isPaneShown: boolean;
   /** Brings the side panel up for something just opened into it. */
   onOpenBeside: (group: string) => void;
+  /** The project whose page this is, as the tab's address names it. */
+  projectPage?: string | undefined;
   tabId: string;
   /** Whether its composer takes the caret: while nothing beside it has a field of its own. */
   takesCaret: boolean;
@@ -254,18 +260,24 @@ export function NewChatView({
   });
   useFolderItems({ draft, input: inputRef, staging });
 
-  // Picked for it (New in a project, its Project button, or the project's
-  // page asked for), the new chat is that project's page, around its box.
-  // A project only suggested by its words files it quietly.
+  // A project's page is around its box and files what is sent under it (a
+  // deleted project's reads as a new tab); a new tab's box shows the
+  // project it picked on its Project button alone.
+  const pageOf = shell.projects.find(
+    (entry) => entry.id === projectPage && entry.retired !== true,
+  );
   const pickedId = pickedNewChatProject(draft, boxes[tabId]);
-  const roomOf = shell.projects.find((entry) => entry.id === pickedId);
+  const picked =
+    projectPage === undefined
+      ? shell.projects.find((entry) => entry.id === pickedId)
+      : undefined;
   const pickProject = useSetAtom(pickNewChatProjectAtom);
   /**
-   * The new chat filed under a project from its Project button, as New in
-   * that project files one, or taken out of the one it is under.
+   * A new tab's chat filed under a project from its Project button, or taken
+   * out of the one it is under.
    */
-  const fileUnder = (picked: Project | undefined) => {
-    const next = picked?.id;
+  const fileUnder = (project: Project | undefined) => {
+    const next = project?.id;
     pickProject({ projectId: next, tabId });
     if (draft) {
       updateDraft({
@@ -428,7 +440,10 @@ export function NewChatView({
       return;
     }
     inputRef.current?.swapIn({ items: [], prompt: "" });
-    dropNewChatWords({ projectId: pickedId, tabId });
+    dropNewChatWords({
+      projectId: projectPage === undefined ? pickedId : undefined,
+      tabId,
+    });
   };
   // In this tab whatever it opens, a chat included, as sending turns a new
   // tab into its chat in place.
@@ -504,12 +519,16 @@ export function NewChatView({
   };
   const [isProjectListOpen, setProjectListOpen] = useState(false);
   // `/project` opens the Project button's list, under the box, to type into.
-  const commands = [
-    projectCommand(() => {
-      setProjectListOpen(true);
-    }),
-  ];
-  const projectButton = (
+  // A project's page has neither.
+  const commands =
+    projectPage === undefined
+      ? [
+          projectCommand(() => {
+            setProjectListOpen(true);
+          }),
+        ]
+      : [];
+  const projectButton = projectPage === undefined && (
     <NewChatProjectButton
       isOpen={isProjectListOpen}
       onOpenChange={setProjectListOpen}
@@ -517,21 +536,21 @@ export function NewChatView({
       onReturnFocus={() => {
         inputRef.current?.focus();
       }}
-      picked={roomOf}
+      picked={picked}
       projects={shell.projects.filter((entry) => !entry.retired)}
     />
   );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {roomOf && (
+      {pageOf && (
         // A project's page wears a wash of its color from the top, running
         // up behind the bar over the tab (a new tab's, which is clear), and
         // under everything drawn on the page.
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 -top-10 -z-10 h-80 bg-linear-to-b from-(--project-tint-surface)/80 via-(--project-tint-surface)/35 to-transparent project-tint dark:from-(--project-tint-surface)/45 dark:via-(--project-tint-surface)/15"
-          style={projectTint(projectColor(roomOf))}
+          style={projectTint(projectColor(pageOf))}
         />
       )}
       {/* Over the composer: filling the group, the mark and its line, with
@@ -542,7 +561,7 @@ export function NewChatView({
       <div
         className={cn(
           "flex min-h-0 flex-col items-center px-6",
-          roomOf
+          pageOf
             ? isCentered
               ? "shrink-0 pt-16 pb-6"
               : "flex-1 overflow-y-auto scroll-fade-y pt-6 pb-4"
@@ -552,14 +571,14 @@ export function NewChatView({
               ),
         )}
       >
-        {roomOf ? (
+        {pageOf ? (
           <div className="flex w-full max-w-2xl flex-col gap-8 px-3">
             <ProjectPageHead
-              key={roomOf.id}
+              key={pageOf.id}
               onOpenBeside={openBeside}
-              project={roomOf}
+              project={pageOf}
             />
-            {!isCentered && <ProjectPageParts project={roomOf} tabId={tabId} />}
+            {!isCentered && <ProjectPageParts project={pageOf} tabId={tabId} />}
           </div>
         ) : (
           isCentered && <NewChatIntro />
@@ -583,10 +602,10 @@ export function NewChatView({
           ) {
             return;
           }
-          // Backspace in an empty box takes the project off, the way a
-          // token comes out of a search field.
+          // Backspace in a new tab's empty box takes the project it picked
+          // off, the way a token comes out of a search field.
           if (
-            roomOf &&
+            picked &&
             words === "" &&
             event.key === "Backspace" &&
             !event.shiftKey &&
@@ -697,10 +716,11 @@ export function NewChatView({
           autoFocus={takesCaret}
           commands={commands}
           onMenuOpenChange={setBoxMenuOpen}
-          // The first project named files the chat; one named after the chat
-          // has a project only goes with the message.
+          // The first project named on a new tab files the chat; one named
+          // after the chat has a project, or on a project's page, only goes
+          // with the message.
           onNameProject={(named) => {
-            if (!roomOf) {
+            if (projectPage === undefined && !picked) {
               fileUnder(shell.projects.find((entry) => entry.id === named.id));
             }
           }}
@@ -784,7 +804,7 @@ export function NewChatView({
             shell.startChat(id, send, tabId);
           }}
           placeholder={
-            roomOf ? `New chat in ${roomOf.name}` : `Talk to ${APP_NAME}`
+            pageOf ? `New chat in ${pageOf.name}` : `Talk to ${APP_NAME}`
           }
           places={places}
           ref={inputRef}
@@ -818,10 +838,10 @@ export function NewChatView({
       {/* As much room under the composer as over it, so it stands at the
           middle; on a project's page, the rest of the page. */}
       {isCentered &&
-        (roomOf ? (
+        (pageOf ? (
           <div className="min-h-0 flex-1 overflow-y-auto scroll-fade-y px-6 pt-8">
             <div className="mx-auto w-full max-w-2xl px-3">
-              <ProjectPageParts project={roomOf} tabId={tabId} />
+              <ProjectPageParts project={pageOf} tabId={tabId} />
             </div>
           </div>
         ) : (

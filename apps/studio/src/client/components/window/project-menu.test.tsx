@@ -25,7 +25,7 @@ describe("a project's menu", () => {
         "Open Project Page",
         "Edit Project…",
         "Unpin from Sidebar",
-        "Delete Project",
+        "Delete Project…",
       ]
     `);
     const unpin = rows.find(

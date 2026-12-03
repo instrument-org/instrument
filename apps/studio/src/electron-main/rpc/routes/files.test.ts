@@ -9,6 +9,17 @@ import { fileJournal, identityOf } from "@/electron-main/lib/file-journal";
 import { type InitialRPCContext } from "../context";
 import { files } from "./files";
 
+// The workspace's projects, which a test sets.
+const listed = vi.hoisted(() => ({
+  projects: [] as {
+    created: Date;
+    folder?: string;
+    id: string;
+    name: string;
+    retired?: true;
+  }[],
+}));
+
 // The system clipboard as what was last written to it and what it holds:
 // one item, by its formats. `pasteboard` is the Mac module's list of the
 // files on it, undefined where there is no module.
@@ -65,6 +76,7 @@ vi.mock("@/electron-main/lib/mac-native", () => ({
   finderEntries: () => Promise.resolve([]),
   renameExclusive: () => Promise.resolve(false),
   pasteboardFiles: () => Promise.resolve(clipboardState.pasteboard),
+  trashItem: () => Promise.resolve(undefined),
   resolveAlias: (filePath: string) =>
     Promise.resolve(aliasTargets.get(filePath)),
 }));
@@ -89,6 +101,7 @@ vi.mock(
   async (importOriginal) => ({
     ...(await importOriginal()),
     confirmedBlock: () => Promise.resolve(protection.block),
+    listProjects: () => Promise.resolve(listed.projects),
   }),
 );
 
@@ -120,6 +133,7 @@ afterEach(async () => {
   workspace.folder = "/nowhere/workspace";
   fakeHome.path = "/nowhere/home";
   protection.block = undefined;
+  listed.projects = [];
   await fs.rm(dir, { force: true, recursive: true });
 });
 
@@ -732,3 +746,45 @@ it.each([
     );
   },
 );
+
+it("moves a project's folder to the Trash only where Delete Project may, judged again whatever was offered", async () => {
+  const home = path.join(dir, "home");
+  fakeHome.path = home;
+  workspace.folder = path.join(dir, "Instrument");
+  const garden = path.join(dir, "Garden");
+  const shared = path.join(dir, "Shared");
+  for (const folder of [home, workspace.folder, garden, shared]) {
+    await fs.mkdir(folder, { recursive: true });
+  }
+  listed.projects = [
+    { folder: garden, id: "garden" },
+    { folder: shared, id: "shared" },
+    { folder: shared, id: "also-shared" },
+    { folder: home, id: "home" },
+    { folder: workspace.folder, id: "workspace" },
+    { folder: path.join(dir, "Gone"), id: "gone" },
+    { id: "elsewhere" },
+  ].map((project) => ({ ...project, created: new Date(0), name: project.id }));
+  const trashed: string[] = [];
+  const { shell } = await import("electron");
+  shell.trashItem = async (at: string) => {
+    trashed.push(at);
+    await fs.rm(at, { recursive: true });
+  };
+  const toTrash = (projectId: string) =>
+    call(files.projectFolderToTrash, { projectId }, options);
+
+  expect(await toTrash("garden")).toEqual({ folder: garden });
+  for (const refused of ["shared", "home", "workspace", "gone", "elsewhere"]) {
+    expect(await toTrash(refused)).toBeNull();
+    await expect(
+      call(files.trashProjectFolder, { projectId: refused }, options),
+    ).rejects.toMatchObject({ code: "PROTECTED" });
+  }
+  expect(trashed).toEqual([]);
+
+  await call(files.trashProjectFolder, { projectId: "garden" }, options);
+  expect(trashed).toEqual([garden]);
+  expect(await fs.stat(garden).catch(() => null)).toBeNull();
+  expect(await fs.stat(shared).then((stats) => stats.isDirectory())).toBe(true);
+});

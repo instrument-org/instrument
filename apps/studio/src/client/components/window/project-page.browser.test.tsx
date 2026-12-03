@@ -462,7 +462,14 @@ it("turns a project's page into a new tab as its own Delete deletes the project,
   expect(filedProject()).toBe("travel");
 
   await userEvent.click(page.getByRole("button", { name: "More" }));
-  await userEvent.click(page.getByRole("menuitem", { name: "Delete Project" }));
+  await userEvent.click(
+    page.getByRole("menuitem", { name: "Delete Project…" }),
+  );
+  await userEvent.click(
+    page
+      .getByRole("alertdialog")
+      .getByRole("button", { exact: true, name: "Delete Project" }),
+  );
   await settled();
   await expect.poll(pageProject).toBeUndefined();
   await expect.element(pageHeading("Travel")).not.toBeInTheDocument();

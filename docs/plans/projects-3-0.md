@@ -1,6 +1,6 @@
 # Plan: projects 3.0
 
-Status: done. Neil's three questions below are still open, and the build takes the first option in each. Whether a second computer's projects fold cleanly is [a follow-up](../follow-ups/projects-mixed-version-duplicates.md).
+Status: done. Neil's questions below are still open, and the build takes the first option in each. Whether a second computer's projects fold cleanly is [a follow-up](../follow-ups/projects-mixed-version-duplicates.md).
 
 A project stops being a folder in the workspace's `Projects/` and becomes a record the app keeps, over any folder the person picks. In the sidebar, the projects pinned on this computer are wells of their open tab groups. The decision and what it rests on are in [projects are records over any folder](../decisions/2026-12-02-projects-are-records-over-any-folder.md).
 
@@ -15,7 +15,7 @@ A project stops being a folder in the workspace's `Projects/` and becomes a reco
   - Dragging a row or tab is layout and never files a chat.
   - A loose row whose project isn't pinned here wears the project's corner badge.
 - **⌃1 to ⌃9** count the rows that are visible, so a folded well's rows are skipped.
-- **Deleting a project.** Delete Project keeps the folder and the chats. Its chats read as unfiled and stop using its instructions.
+- **Deleting a project.** Delete Project… asks, with two boxes off by default: also move the primary folder to the Trash, and also delete the project's chats. Left unchecked, the folder and the chats stay, and its chats read as unfiled and stop using its instructions. The folder is offered only where it is on this computer, no other project in use has it or a folder inside it, and it is none of the folders Files keeps in place nor `Projects/`; main judges it again before trashing. The toast's Undo puts back the project and everything that went to the Trash. `instrument projects retire` keeps both, always.
 - **Renaming.** Renaming changes the project's name. It renames the folder too only when the app made that folder in the default location, and says so when the new name is taken there.
 - **A missing folder.** When a folder is missing or on another computer, the well and the page offer Locate…. Another computer shows where the folder was, as text.
 - **The agent.** It can do everything the UI does with projects: create, set the mark and color, add and remove folders, write instructions. It can make a project on a folder outside its chat's reach only after the person allows it on a permission card.
@@ -120,7 +120,6 @@ These touch stage 5 only. Until he answers, the build takes the first option in 
   2. they close after a confirmation that names any running chat;
   3. the well stays dashed until they close.
 - **Pinned groups:** always above the wells, or allowed among them.
-- **Delete Project:** what happens to the chats. As proposed above.
 
 ## Not in 3.0
 

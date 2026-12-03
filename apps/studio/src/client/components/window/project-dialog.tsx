@@ -785,7 +785,7 @@ function ProjectForm({
               }}
               variant="ghost"
             >
-              Delete project
+              Delete project…
             </Button>
           )}
         </div>

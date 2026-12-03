@@ -9,7 +9,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 - Top to bottom: Search (⌘K / Ctrl+K), Projects, New project, <project>, New chat in “<project>”, Unpin “<project>” from Sidebar, New (⌘N / Ctrl+N), Settings, History, Help
 - Right-click a tab group: Open in New Window, Duplicate Tab Group; Pin Tab Group, Name Tab Group; Close Tab Group, Close Other Tab Groups, Close Tab Groups Above, Close Tab Groups Below
 - Right-click the empty space: New Tab Group (⌘N / Ctrl+N), Reopen Closed Tab (⇧⌘T / Ctrl+Shift+T); New Window (⇧⌘N / Ctrl+Shift+N), Merge All Windows
-- Right-click a pinned project: Open Project Page, Edit Project…, Unpin from Sidebar; Delete Project
+- Right-click a pinned project: Open Project Page, Edit Project…, Unpin from Sidebar; Delete Project…
 - Right-click the Projects heading: New Project…
 - History button: <tab groups closed lately>; Show All History
 

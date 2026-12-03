@@ -88,7 +88,7 @@ function ProjectMenuItems({
       <Separator />
       <Item onSelect={onDelete} variant="destructive">
         <TrashIcon className="size-4" />
-        Delete Project
+        Delete Project…
       </Item>
     </>
   );

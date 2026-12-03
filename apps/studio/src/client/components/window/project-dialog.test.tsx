@@ -283,10 +283,10 @@ describe("ProjectDialog", () => {
     expect(nameField()).toMatchObject({ value: "Greenhouse" });
   });
 
-  it("deletes a project from its details without asking first", () => {
+  it("hands Delete project… on to the delete sheet and closes the details", () => {
     const { onDelete, onOpenChange } = editing({});
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete project" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete project…" }));
 
     expect(onDelete).toHaveBeenCalled();
     expect(onOpenChange).toHaveBeenCalledWith(false);

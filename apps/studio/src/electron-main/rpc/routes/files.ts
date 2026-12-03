@@ -17,6 +17,7 @@ import {
 } from "@/electron-main/lib/trash-journaled";
 import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
 import { pathKey } from "@/electron-main/lib/path-identity";
+import { judgeProjectFolder } from "@/electron-main/lib/project-folder-trash";
 import {
   executePlacing,
   fileSystemOps,
@@ -70,12 +71,16 @@ import { getMachinePreferences } from "@/electron-main/stores/machine/preference
 import { getMachineState } from "@/electron-main/stores/machine/state";
 import { copyName, newFolderName, osOf } from "@/shared/os-conventions";
 import {
+  instrumentFolderOf,
   keptInPlaceReason,
   SYSTEM_FOLDER_REASON,
 } from "@/shared/instrument-folders";
 import { moveFavorites } from "@/shared/favorite-places";
 import { StoryboardSchema } from "@/shared/video-storyboard";
-import { resolveThroughAliases } from "@instrument-org/workspace/electron";
+import {
+  listProjects,
+  resolveThroughAliases,
+} from "@instrument-org/workspace/electron";
 import { eventIterator, ORPCError } from "@orpc/server";
 import { clipboard, ClipboardItem, shell, webContents } from "electron";
 import { createHash, randomUUID } from "node:crypto";
@@ -783,6 +788,68 @@ const trash = base
   });
 
 /**
+ * A project's primary folder as Delete Project judges it (`judgeProjectFolder`):
+ * Files' rule, and `Projects/` besides, which Files lets the person change
+ * but is where every new project's folder is suggested.
+ */
+async function judgedProjectFolder(projectId: string) {
+  return judgeProjectFolder(projectId, {
+    isFolder: (at) =>
+      fs.stat(at).then(
+        (stats) => stats.isDirectory(),
+        () => false,
+      ),
+    keptInPlace: async (at) =>
+      (await keptInPlace(at)) ??
+      (instrumentFolderOf(pathKey(at), {
+        os: OS,
+        workspace: pathKey(getWorkspaceFolder()),
+      }) === undefined
+        ? undefined
+        : "Instrument suggests new projects’ folders here, so it stays where it is."),
+    key: pathKey,
+    projects: await listProjects(),
+  });
+}
+
+/** The folder Delete Project may move to the Trash with a project, or null where it offers none. */
+const projectFolderToTrash = base
+  .input(z.object({ projectId: z.string() }))
+  .output(z.object({ folder: z.string() }).nullable())
+  .handler(async ({ input }) => {
+    const judged = await judgedProjectFolder(input.projectId);
+    return "folder" in judged ? { folder: judged.folder } : null;
+  });
+
+/**
+ * Moves a project's primary folder to the Trash for Delete Project, judged
+ * again here whatever the sheet offered. The journal entry stays off Files'
+ * ⌘Z, and only the toast's Undo, holding its id, puts it back.
+ */
+const trashProjectFolder = base
+  .errors({
+    CANNOT_TRASH: { message: "That could not be moved to the trash" },
+    ...PROTECTED_ERRORS,
+  })
+  .input(z.object({ projectId: z.string() }))
+  .output(z.object({ journalId: z.string().nullable() }))
+  .handler(async ({ errors, input }) => {
+    const judged = await judgedProjectFolder(input.projectId);
+    if ("refused" in judged) {
+      throw errors.PROTECTED({ message: judged.refused });
+    }
+    try {
+      return {
+        journalId: await trashJournaled(judged.folder, { onlyById: true }),
+      };
+    } catch (error) {
+      throw errors.CANNOT_TRASH({
+        message: error instanceof Error ? error.message : undefined,
+      });
+    }
+  });
+
+/**
  * What the app keeps by path, carried along with a rename or its undo: the
  * recents, and the sidebar's Favorites.
  */
@@ -1403,8 +1470,10 @@ export const files = {
   folderListed: folderListedRoute,
   folderSize: folderSizeRoute,
   probeMedia: probeMediaRoute,
+  projectFolderToTrash,
   storyboard,
   trash,
+  trashProjectFolder,
   undo,
   askFolder: askFolderRoute,
   searchFolder: searchFolderRoute,

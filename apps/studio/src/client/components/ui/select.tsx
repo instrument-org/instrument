@@ -1,3 +1,4 @@
+import { rememberFocus, returnFocus } from "@/client/components/ui/layer-focus";
 import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
@@ -19,7 +20,9 @@ function SelectContent({
   children,
   className,
   collisionPadding,
+  onCloseAutoFocus,
   position = "item-aligned",
+  ref,
   style,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
@@ -45,7 +48,11 @@ function SelectContent({
         )}
         collisionPadding={collisionPadding ?? chromeCollisionPadding}
         data-slot="select-content"
+        onCloseAutoFocus={(event) => {
+          returnFocus(event, onCloseAutoFocus);
+        }}
         position={position}
+        ref={(element) => rememberFocus(element, ref)}
         style={useAppZoomStyle(style)}
         {...props}
       >

@@ -140,6 +140,11 @@ img:not([draggable="true"]) {
 
 @custom-variant dark (&:is(.dark *));
 
+/* A ring shows for keyboard navigation and in a text field, never for focus
+   code moves after a click (`focus-ring.ts`). Redefined here so every
+   `focus-visible:` utility, the `group-` and `has-` forms included, follows. */
+@custom-variant focus-visible (&:focus-visible:is(:root[data-keyboard-nav] *, input, textarea, select, [contenteditable]:not([contenteditable="false"])));
+
 html,
 body,
 #root {
@@ -165,6 +170,15 @@ body {
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 0;
+  }
+  :root:not([data-keyboard-nav])
+    :focus-visible:not(
+      input,
+      textarea,
+      select,
+      [contenteditable]:not([contenteditable="false"])
+    ) {
+    outline: none;
   }
 
   /* Monospace text is code, a command, or a path, and it is drawn as the

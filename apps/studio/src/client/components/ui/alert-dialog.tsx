@@ -2,6 +2,7 @@ import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { buttonVariants } from "@/client/components/ui/button";
 import { type ShortcutAccelerator } from "@/shared/shortcuts";
 import { handleContentExitAnimation } from "@/client/components/ui/dialog-exit";
+import { rememberFocus, returnFocus } from "@/client/components/ui/layer-focus";
 import {
   DialogWindowContext,
   useDialogWindowHold,
@@ -122,11 +123,13 @@ function AlertDialogContent({
   maxHeight,
   maxWidth = "32rem",
   onAnimationEnd,
+  onCloseAutoFocus,
   onCloseTab,
   onExitComplete,
   onEscapeKeyDown,
   onKeyDown,
   onOpenAutoFocus,
+  ref,
   style,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
@@ -152,6 +155,9 @@ function AlertDialogContent({
           className,
         )}
         data-slot="alert-dialog-content"
+        onCloseAutoFocus={(event) => {
+          returnFocus(event, onCloseAutoFocus);
+        }}
         onEscapeKeyDown={onEscapeKeyDown}
         // The keyboard starts on the dialog itself, with no button ringed,
         // as a desktop dialog opens: Return and Esc answer it, and Tab
@@ -175,6 +181,7 @@ function AlertDialogContent({
           onAnimationEnd,
           onExitComplete,
         )}
+        ref={(element) => rememberFocus(element, ref)}
         style={useAppZoomStyle({
           ...style,
           maxHeight: dialogMaxSize("height", maxHeight),

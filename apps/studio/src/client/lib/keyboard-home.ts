@@ -13,7 +13,7 @@
  *   beside it.
  * - A press of the pointer on a button leaves the keyboard where it was, as
  *   a Mac's buttons do: the rail, a toolbar's toggle, a tab. Tab still
- *   reaches every one.
+ *   reaches every one. A right press leaves it anywhere but in a field.
  * - The keyboard left on nothing a person can see (a column put away, a
  *   screen gone) goes to the home of the screen on show. What counts as
  *   nothing is one answer (`isKeyboardNowhere`), for everything that asks
@@ -25,6 +25,7 @@
  *   is not heard taking it (`keyboard-loan.ts`).
  */
 
+import { isTypingTarget } from "@/client/lib/is-typing-target";
 import {
   installKeyboardLoan,
   returnLentKeyboard,
@@ -664,6 +665,10 @@ export function focusChatComposer() {
   });
 }
 
+/** What a press puts the keyboard in, besides a button. */
+const FOCUSABLE =
+  'a[href], input, textarea, select, [contenteditable="true"], [tabindex]';
+
 /**
  * The button a press is on, which may be a row that is one only by its role
  * and takes no focus itself. A field or a focusable part inside such a row
@@ -671,9 +676,7 @@ export function focusChatComposer() {
  */
 function buttonPressed(target: Element) {
   const button = target.closest('button, [role="button"]:not([tabindex])');
-  const focusable = target.closest(
-    'a[href], input, textarea, select, [contenteditable="true"], [tabindex]',
-  );
+  const focusable = target.closest(FOCUSABLE);
   return button !== null && focusable !== button && button.contains(focusable)
     ? null
     : button;
@@ -698,6 +701,19 @@ export function installKeyboardHome() {
   window.addEventListener(
     "mousedown",
     (event) => {
+      // A right press only opens a menu, which gives the keyboard back to
+      // where it was when it goes, so nothing it lands on takes it. A field
+      // still does, for a menu about its words.
+      if (event.button === 2) {
+        const focusable =
+          event.target instanceof Element
+            ? event.target.closest(FOCUSABLE)
+            : null;
+        if (!isTypingTarget(focusable)) {
+          event.preventDefault();
+        }
+        return;
+      }
       const button =
         event.button === 0 && event.target instanceof Element
           ? buttonPressed(event.target)

@@ -1,6 +1,7 @@
 import { zoomAtom } from "@/client/atoms/zoom";
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
+import { showsFocusRing } from "@/client/lib/focus-ring";
 import { cn } from "@/client/lib/utils";
 import { useAtomValue } from "jotai";
 import {
@@ -264,7 +265,7 @@ export function useSharedTooltipTrigger(
     onFocus: (event: React.FocusEvent<HTMLElement>) => {
       // A focus handed back by a closing menu is not a request to read the
       // control (`TooltipTrigger`); a visible one is.
-      if (event.currentTarget.matches(":focus-visible")) {
+      if (showsFocusRing(event.currentTarget)) {
         tooltips.reach(id, event.currentTarget, tip, "focus");
       }
     },

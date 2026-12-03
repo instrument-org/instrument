@@ -9,6 +9,7 @@ import { initBeforeLeaving } from "./lib/before-leaving";
 import { initBrowserNavigationNotices } from "./lib/browser-navigation-notices";
 import { initBrowserPool } from "./lib/browser-pool";
 import { initExceptionCapture } from "./lib/capture-exception";
+import { installFocusRing } from "./lib/focus-ring";
 import { firstAnswers } from "./lib/first-answers";
 import { initWheelZoom } from "./lib/page-chords";
 import { initNetworkStatusForwarding } from "./lib/network-status-forwarding";
@@ -29,6 +30,7 @@ initDebugRpcBridge();
 initNetworkStatusForwarding();
 watchOpenOverlays();
 watchScrollFades();
+installFocusRing();
 initSystemContextMenuOnShift();
 
 function start() {

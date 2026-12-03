@@ -1,4 +1,22 @@
 import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/client/components/ui/alert-dialog";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/client/components/ui/context-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/client/components/ui/dialog";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -9,8 +27,16 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/client/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/client/components/ui/select";
 import { installKeyboardHome } from "@/client/lib/keyboard-home";
 import { renderInBrowser } from "@/tests/render-browser";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -28,6 +54,7 @@ const focusedName = () =>
   document.activeElement?.textContent;
 
 function Screen() {
+  const [isRenaming, setRenaming] = useState(false);
   return (
     <>
       <textarea aria-label="Prompt" />
@@ -37,8 +64,21 @@ function Screen() {
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           <DropdownMenuItem>Copy</DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              setRenaming(true);
+            }}
+          >
+            Rename…
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <Dialog onOpenChange={setRenaming} open={isRenaming}>
+        <DialogContent>
+          <DialogTitle>Rename</DialogTitle>
+          <input aria-label="Name" />
+        </DialogContent>
+      </Dialog>
       <Popover>
         <PopoverTrigger asChild>
           <button type="button">Details</button>
@@ -47,11 +87,37 @@ function Screen() {
           <button type="button">Inside</button>
         </PopoverContent>
       </Popover>
+      <ContextMenu>
+        <ContextMenuTrigger asChild>
+          <button type="button">Row</button>
+        </ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuItem>Open</ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+      <Select defaultValue="list">
+        <SelectTrigger aria-label="View">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="list">List</SelectItem>
+          <SelectItem value="grid">Grid</SelectItem>
+        </SelectContent>
+      </Select>
+      <AlertDialog>
+        <AlertDialogTrigger asChild>
+          <button type="button">Log out</button>
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogTitle>Log out?</AlertDialogTitle>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
 
-it("gives the keyboard back to where it was before a menu or popover opened", async () => {
+it("gives the keyboard back to where it was before a menu, popover, select or dialog opened", async () => {
   await renderInBrowser(<Screen />);
   const prompt = page.getByRole("textbox", { name: "Prompt" });
   await userEvent.click(prompt);
@@ -68,6 +134,37 @@ it("gives the keyboard back to where it was before a menu or popover opened", as
   expect(focusedName()).toBe("Prompt");
 
   await userEvent.click(page.getByRole("button", { name: "Details" }));
+  await userEvent.keyboard("{Escape}");
+  await settled();
+  expect(focusedName()).toBe("Prompt");
+
+  await userEvent.click(page.getByRole("button", { name: "Row" }), {
+    button: "right",
+  });
+  await userEvent.keyboard("{Escape}");
+  await settled();
+  expect(focusedName()).toBe("Prompt");
+
+  await userEvent.click(page.getByRole("combobox", { name: "View" }));
+  await userEvent.keyboard("{Escape}");
+  await settled();
+  expect(focusedName()).toBe("Prompt");
+
+  await userEvent.click(page.getByRole("combobox", { name: "View" }));
+  await userEvent.click(page.getByRole("option", { name: "Grid" }));
+  await settled();
+  expect(focusedName()).toBe("Prompt");
+
+  // A dialog chosen from a menu goes back to where the menu was opened from.
+  await userEvent.click(page.getByRole("button", { name: "Chat menu" }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Rename…" }));
+  await settled();
+  expect(focusedName()).toBe("Name");
+  await userEvent.keyboard("{Escape}");
+  await settled();
+  expect(focusedName()).toBe("Prompt");
+
+  await userEvent.click(page.getByRole("button", { name: "Log out" }));
   await userEvent.keyboard("{Escape}");
   await settled();
   expect(focusedName()).toBe("Prompt");

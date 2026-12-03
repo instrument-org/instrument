@@ -4,19 +4,21 @@ import { focusScreenHome, isKeyboardNowhere } from "@/client/lib/keyboard-home";
 import { isShown } from "@/client/lib/keyboard-place";
 
 /**
- * Where the keyboard goes as a menu or popover closes: back to where it was
- * when the layer opened. One opened from the keyboard was opened from its
- * focused trigger, so the keyboard goes back there, ringed. One opened with
- * the pointer left the keyboard where it was, since a press on a button does
- * (`keyboard-home.ts`), so it goes back to that and the trigger shows no ring.
- * Radix sends it to the trigger either way.
+ * Where the keyboard goes as a menu, popover, select or dialog closes: back
+ * to where it was when the layer opened. One opened from the keyboard was
+ * opened from its focused trigger, so the keyboard goes back there. One
+ * opened with the pointer left the keyboard where it was, since a press on a
+ * button does (`keyboard-home.ts`), so it goes back to that. Radix sends it to
+ * the trigger either way, and a dialog opened from a menu item has none.
  *
  * A content element gives `rememberFocus` its ref and `returnFocus` its
  * `onCloseAutoFocus`. Where the keyboard was is read as the content mounts,
  * which is before Radix's focus scope moves the keyboard into it, and kept by
- * the element, which Radix fires the close event on.
+ * the element, which Radix fires the close event on. A layer opened from
+ * inside another, as a dialog chosen from a menu is, keeps where the outer
+ * one was opened from too, for when the item it was opened from has gone.
  */
-const focusBeforeOpen = new WeakMap<Element, HTMLElement | null>();
+const focusBeforeOpen = new Map<Element, HTMLElement[]>();
 
 /** The content's ref: notes where the keyboard is, then hands the element to the caller's `ref`. */
 export function rememberFocus(
@@ -27,11 +29,14 @@ export function rememberFocus(
   // keyboard in the layer.
   if (element && !focusBeforeOpen.has(element)) {
     const focused = document.activeElement;
+    const outer = [...focusBeforeOpen].findLast(([content]) =>
+      content.contains(focused),
+    );
     focusBeforeOpen.set(
       element,
       focused instanceof HTMLElement && focused !== document.body
-        ? focused
-        : null,
+        ? [focused, ...(outer?.[1] ?? [])]
+        : [],
     );
   }
   if (typeof ref === "function") {
@@ -55,18 +60,19 @@ export function returnFocus(
 ) {
   onCloseAutoFocus?.(event);
   const content = event.target instanceof Element ? event.target : null;
-  const place = content ? focusBeforeOpen.get(content) : undefined;
+  const places = content ? focusBeforeOpen.get(content) : undefined;
   if (content) {
     focusBeforeOpen.delete(content);
   }
-  if (event.defaultPrevented || place === undefined) {
+  if (event.defaultPrevented || places === undefined) {
     return;
   }
   event.preventDefault();
   if (!isKeyboardNowhere()) {
     return;
   }
-  if (place?.isConnected && isShown(place)) {
+  const place = places.find((each) => each.isConnected && isShown(each));
+  if (place) {
     place.focus({ preventScroll: true });
   } else {
     focusScreenHome({ leaving: false });

@@ -10,6 +10,7 @@
  */
 import "@/client/styles/globals.css";
 import { resetStudioModals } from "@/client/atoms/studio-modal";
+import { installFocusRing } from "@/client/lib/focus-ring";
 import { clearKeptState } from "@/client/lib/kept-state";
 import { watchScrollFades } from "@/client/lib/scroll-fades";
 import { watchOpenOverlays } from "@/client/lib/window-drag-overlays";
@@ -29,6 +30,13 @@ watchOpenOverlays();
 
 // The scroll fades draw only on scrollers the app marks as overflowing.
 watchScrollFades();
+
+// Rings show only once the keyboard moves (`focus-ring.ts`), and a test's
+// Tab is the window's. Each test starts as a window does, with none showing.
+installFocusRing();
+afterEach(() => {
+  document.documentElement.removeAttribute("data-keyboard-nav");
+});
 
 // Persisted atoms outlive more than that. What the windows keep (`keptAtom`)
 // is one module's memory here, and a plain `atomWithStorage` writes through to

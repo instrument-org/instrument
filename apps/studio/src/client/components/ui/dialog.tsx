@@ -13,6 +13,7 @@ import {
   shakeInPlace,
 } from "@/client/components/ui/dialog-dismiss";
 import { handleContentExitAnimation } from "@/client/components/ui/dialog-exit";
+import { rememberFocus, returnFocus } from "@/client/components/ui/layer-focus";
 import {
   DialogWindowContext,
   useDialogWindowHold,
@@ -57,6 +58,7 @@ function DialogContent({
   maxHeight,
   maxWidth = "32rem",
   onAnimationEnd,
+  onCloseAutoFocus,
   onExitComplete,
   onEscapeKeyDown,
   onInteractOutside,
@@ -135,14 +137,12 @@ function DialogContent({
             }
           }
         }}
+        onCloseAutoFocus={(event) => {
+          returnFocus(event, onCloseAutoFocus);
+        }}
         ref={(node) => {
           content.current = node;
-          if (typeof ref === "function") {
-            return ref(node);
-          }
-          if (ref) {
-            ref.current = node;
-          }
+          return rememberFocus(node, ref);
         }}
         style={useAppZoomStyle({
           ...style,

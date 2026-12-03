@@ -3,6 +3,7 @@
 import { useAppZoomStyle, zoomMaxSize } from "@/client/hooks/use-app-zoom";
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
+import { showsFocusRing } from "@/client/lib/focus-ring";
 import { cn } from "@/client/lib/utils";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import * as React from "react";
@@ -104,7 +105,7 @@ function TooltipTrigger({
         // arrival that did ask for it, since reading a control is all a
         // keyboard user can do before acting on it. Preventing the default is
         // how Radix's composed handler is told to stay out of this one.
-        if (!event.currentTarget.matches(":focus-visible")) {
+        if (!showsFocusRing(event.currentTarget)) {
           event.preventDefault();
         }
       }}

@@ -38,6 +38,15 @@ import { isProject } from "./projects";
 import { hasWakeOnItsWay } from "./wake-queue";
 import { isStopNote } from "./wake-event";
 import { ChatStatusSchema, chatStatusOf, chatWorks } from "./chat-status";
+import {
+  answeredSince,
+  noteAnswers,
+  noteLimited,
+  takeLiftedChats,
+  type UsageLimitStop,
+  usageLimitStands,
+} from "./usage-limit-lifts";
+import { usageLimitResetsAt } from "../usage-limit-reset";
 import { createWriteQueue } from "../create-write-queue";
 
 /** How much of the agent's last reply a chat's row shows. */
@@ -122,6 +131,11 @@ export const ChatSchema = z.object({
    * spent (`usage`).
    */
   stoppedFor: z.enum(["payment", "plan", "usage"]).optional(),
+  /**
+   * Whether the chat's last turn stopped at a usage window that a later
+   * answer on the same connection, in any chat, shows has come back.
+   */
+  usageBack: z.literal(true).optional(),
   title: z.string(),
   /**
    * Whether the agent has named the chat. Until it has, `title` is the
@@ -237,19 +251,28 @@ export async function listedChats(
   knownApps?: Set<string>,
 ): Promise<Map<ChatId, Chat>> {
   const shared = knownApps === undefined ? await loadShared() : { knownApps };
-  const rows = await parallel({ limit: READ_LIMIT }, ids, async (chatId) => {
-    const sessionId = sessionOfChat(chatId);
-    if (!sessionId) {
-      return;
-    }
-    const digest = await chatDigest(chatId, sessionId);
-    return digest ? chatFor(digest, chatId, shared) : undefined;
-  });
-  return new Map(
-    rows.flatMap((row): [ChatId, Chat][] =>
+  const read = (among: readonly ChatId[]) =>
+    parallel({ limit: READ_LIMIT }, among, async (chatId) => {
+      const sessionId = sessionOfChat(chatId);
+      if (!sessionId) {
+        return;
+      }
+      const digest = await chatDigest(chatId, sessionId);
+      return digest ? chatFor(digest, chatId, shared) : undefined;
+    });
+  const listed = new Map(
+    (await read(ids)).flatMap((row): [ChatId, Chat][] =>
       row === undefined ? [] : [[row.id, row]],
     ),
   );
+  // A chat stopped at a usage limit, read before a chat that answered on the
+  // same connection since, is read again with that answer known.
+  for (const row of await read(takeLiftedChats(ids))) {
+    if (row) {
+      listed.set(row.id, row);
+    }
+  }
+  return listed;
 }
 
 /**
@@ -560,6 +583,10 @@ interface ChatDigest {
   failed: boolean;
   /** Whether that error was a usage limit, which `failed` then leaves out. */
   limited: boolean;
+  /** While `limited` for a spent usage window: when, on what, and when it resets. */
+  limit?: UsageLimitStop;
+  /** When a reply last finished without an error on each connection, by provider config id. */
+  answeredAt: Record<string, number>;
   /**
    * Whether that limit was Instrument's refusal for a plan rather than a
    * spent window, and whether the plan was missing or its payment failed.
@@ -668,6 +695,7 @@ async function chatFor(
   shared: Shared,
 ): Promise<Chat> {
   const { session } = digest;
+  noteAnswers(digest.answeredAt);
   const { running: filed } = await chatActivity(chatId);
   const runningTasks = filed.map((task) => ({
     id: task.sessionId,
@@ -700,6 +728,12 @@ async function chatFor(
     ),
   );
   const ask = status === "working" ? undefined : anyAsk;
+  noteLimited(chatId, status === "limited" ? digest.limit : undefined);
+  const usageBack =
+    digest.limited &&
+    digest.limit !== undefined &&
+    status !== "limited" &&
+    answeredSince(digest.limit);
 
   const [lead] = runningTasks;
   // A turn under way names its step from what it holds in memory, where a
@@ -752,6 +786,7 @@ async function chatFor(
     ...(status === "limited" && {
       stoppedFor: digest.planRefusal ?? ("usage" as const),
     }),
+    ...(usageBack && { usageBack }),
     firstAsk: digest.firstAsk,
     runningTasks,
     sessionId: session.id,
@@ -881,6 +916,14 @@ function digestOf(
     limited && "responseBody" in error
       ? planRefusalOf(error.responseBody)
       : undefined;
+  const limit: UsageLimitStop | undefined =
+    limited && !planRefusal
+      ? {
+          at: lastAssistant.metadata.createdAt.getTime(),
+          ...providerConfigOf(lastAssistant),
+          ...resetOf(error, lastAssistant.metadata.createdAt),
+        }
+      : undefined;
   // The user's Stop, rather than what it left behind: a turn stopped before
   // it began left only the message no turn took up, and one stopped between
   // steps left nothing at all.
@@ -897,6 +940,8 @@ function digestOf(
       lastUserMessageAt: lastUserMessage.metadata.createdAt.getTime(),
     }),
     limited,
+    ...(limit && { limit }),
+    answeredAt: answeredAtOf(messages),
     madeFiles: filesHeld(messages),
     ...(planRefusal && { planRefusal }),
     openedHosts: commands.flatMap(openedHostsIn),
@@ -913,6 +958,45 @@ function digestOf(
     ...(stepInTurn !== undefined && { stepInTurn }),
     stopped,
   };
+}
+
+/** The connection a reply ran on, by its provider config id. */
+function providerConfigOf(message: SessionMessage.WithParts) {
+  const providerConfigId =
+    message.role === "assistant"
+      ? message.metadata.aiGatewayModel?.params.providerConfigId
+      : undefined;
+  return providerConfigId === undefined ? {} : { providerConfigId };
+}
+
+/** When a usage refusal said its limit resets, in ms. */
+function resetOf(error: object, refusedAt: Date) {
+  const resetsAt =
+    "responseBody" in error
+      ? usageLimitResetsAt(error.responseBody, refusedAt)
+      : undefined;
+  return resetsAt === undefined ? {} : { resetsAt: resetsAt.getTime() };
+}
+
+/** When a reply last finished without an error on each connection. */
+function answeredAtOf(
+  messages: SessionMessage.WithParts[],
+): Record<string, number> {
+  const answeredAt: Record<string, number> = {};
+  for (const message of messages) {
+    if (message.role !== "assistant" || message.metadata.error) {
+      continue;
+    }
+    const finishedAt = message.metadata.finishedAt?.getTime();
+    const { providerConfigId } = providerConfigOf(message);
+    if (finishedAt !== undefined && providerConfigId !== undefined) {
+      answeredAt[providerConfigId] = Math.max(
+        answeredAt[providerConfigId] ?? 0,
+        finishedAt,
+      );
+    }
+  }
+  return answeredAt;
 }
 
 function filedHostsOf(
@@ -1206,7 +1290,10 @@ function statusOf(
     ...chatStatusOf({
       askedAt,
       failed: digest.failed,
-      limited: digest.limited,
+      limited:
+        digest.limited &&
+        (digest.limit === undefined ||
+          usageLimitStands(digest.limit, Date.now())),
       ownTurn: hasOwnTurn(chatId),
       spokeAt: digest.lastUserMessageAt ?? 0,
       stopped: digest.stopped,

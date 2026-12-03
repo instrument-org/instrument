@@ -849,6 +849,68 @@ describe("the chat's billing notice", () => {
     expect(onContinue).toHaveBeenCalledOnce();
   });
 
+  const untimedChatGPTStop = (hoursAgo: number) =>
+    [
+      {
+        id: "msg_refused",
+        metadata: {
+          aiGatewayModel: {
+            name: "GPT",
+            params: { provider: "chatgpt-account" },
+          },
+          createdAt: new Date(Date.now() - hoursAgo * 60 * 60 * 1000),
+          error: {
+            classification: "usage-limit",
+            kind: "api-call",
+            message: "Refused",
+            name: "AI_APICallError",
+            responseBody: JSON.stringify({
+              error: { code: "subscription_sharing_usage_limit_exceeded" },
+            }),
+            statusCode: 400,
+            url: "https://chatgpt.com",
+          },
+          sessionId: "s",
+        },
+        parts: [],
+        role: "assistant",
+      },
+    ] as unknown as SessionMessage.WithParts[];
+
+  it("says a ChatGPT limit with no reset only stopped the chat once hours have passed, and can be set aside", async () => {
+    const onContinue = vi.fn();
+    renderWithProviders(
+      <ChatNoteHarness
+        isAgentRunning={false}
+        messages={untimedChatGPTStop(6)}
+        modelURI={CHATGPT}
+        onContinue={onContinue}
+      />,
+    );
+
+    expect(
+      await screen.findByText(/^ChatGPT stopped this chat at your usage limit/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Manage usage" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onContinue).toHaveBeenCalledOnce();
+  });
+
+  it("says nothing of a ChatGPT limit with no reset a week on", async () => {
+    renderWithProviders(
+      <ChatNoteHarness
+        isAgentRunning={false}
+        messages={untimedChatGPTStop(7 * 24)}
+        modelURI={CHATGPT}
+      />,
+    );
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByText(/usage limit/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   it("offers the free account in a Claude chat that couldn't make an image", async () => {
     platform.signedIn = false;
     platform.models = [{ params: { provider: "claude-account" } }];

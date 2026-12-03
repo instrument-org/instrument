@@ -9,6 +9,7 @@ import {
   providerErrorCodes,
 } from "./classify-provider-error";
 import { PLAN_NOT_ELIGIBLE_CODES } from "./plan-not-eligible-codes";
+import { usageLimitResetsAt } from "./usage-limit-reset";
 
 /**
  * Whether a plan account (a ChatGPT or Claude account) can run a turn right
@@ -102,42 +103,9 @@ export function readAccountCheckFailure(error: unknown): AccountCheck {
   };
 }
 
-/**
- * The reset time a usage refusal names in its body, as an ISO time: Claude's
- * `resets_at` in seconds since the epoch, or ChatGPT's `resets_in_seconds`
- * from now.
- */
+/** The reset time a usage refusal names in its body, as an ISO time. */
 function resetsAtOf(error: unknown) {
-  if (!APICallError.isInstance(error) || !error.responseBody) {
-    return undefined;
-  }
-  let body: unknown;
-  try {
-    body = JSON.parse(error.responseBody);
-  } catch {
-    return undefined;
-  }
-  const inner =
-    typeof body === "object" && body !== null && "error" in body
-      ? body.error
-      : undefined;
-  if (typeof inner !== "object" || inner === null) {
-    return undefined;
-  }
-  if ("resets_at" in inner) {
-    const at = inner.resets_at;
-    if (typeof at === "number") {
-      return new Date(at * 1000).toISOString();
-    }
-    if (typeof at === "string") {
-      return at;
-    }
-  }
-  if (
-    "resets_in_seconds" in inner &&
-    typeof inner.resets_in_seconds === "number"
-  ) {
-    return new Date(Date.now() + inner.resets_in_seconds * 1000).toISOString();
-  }
-  return undefined;
+  return APICallError.isInstance(error)
+    ? usageLimitResetsAt(error.responseBody, new Date())?.toISOString()
+    : undefined;
 }

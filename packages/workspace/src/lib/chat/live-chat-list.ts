@@ -19,6 +19,7 @@ import {
 import { chatListRereads, type RereadCause } from "./chat-list-rereads";
 import { listChatIds } from "./chat-records";
 import { type Chat, knownAppSlugs, listedChats } from "./chats";
+import { takeLiftedChats } from "./usage-limit-lifts";
 
 /**
  * How often a chat's row is read again for changes only in memory: a reply
@@ -282,6 +283,16 @@ async function readChatList(
       } else if (rows.delete(id)) {
         removed.push(id);
       }
+    }
+    // A reply that just finished may show a usage limit gone in chats
+    // stopped at it, which nothing of theirs moved.
+    const lifted = takeLiftedChats().filter(
+      (id) => rows.has(id) && !ids.includes(id),
+    );
+    if (lifted.length > 0) {
+      const more = await readAgain(lifted);
+      upserts.push(...more.upserts);
+      removed.push(...more.removed);
     }
     return { removed, upserts };
   };

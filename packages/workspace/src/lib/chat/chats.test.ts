@@ -22,6 +22,7 @@ import { type SessionMessageDataPart } from "../../schemas/session/message-data-
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { chatFor } from "../../test/helpers/chat-record";
+import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
 import { chatTaskFor } from "../../test/helpers/chat-task";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { closeHeldStores } from "../synced-store/held-stores";
@@ -232,6 +233,7 @@ async function agentSays(
     failed = false,
     finished = true,
     minute = 0,
+    providerConfigId,
   }: {
     commands?: string[];
     /** The error the step ended in, when it ended in one. */
@@ -240,6 +242,8 @@ async function agentSays(
     failed?: boolean;
     finished?: boolean;
     minute?: number;
+    /** The connection the step ran on. */
+    providerConfigId?: string;
   } = {},
 ) {
   const messageId = StoreId.newMessageId();
@@ -248,6 +252,12 @@ async function agentSays(
     id: messageId,
     metadata: {
       createdAt: at(minute),
+      ...(providerConfigId && {
+        aiGatewayModel: createMockAIGatewayModel({
+          provider: "chatgpt-account",
+          providerConfigId,
+        }),
+      }),
       ...(error && { error }),
       finishReason: failed || error ? "error" : "stop",
       ...(finished ? { finishedAt: at(minute) } : {}),
@@ -792,22 +802,82 @@ describe("listChats", () => {
     expect(answered?.status).toBe("idle");
   });
 
-  it("says a chat stopped at a usage limit is limited, not failed", async () => {
-    const chatId = await freshChat();
-    const sessionId = await session(chatId, "hru");
-    await userSays(chatId, sessionId, "hru", 1);
-    await agentSays(chatId, sessionId, "", {
-      error: {
+  describe("a chat stopped at a usage limit", () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const spent = (responseBody?: object) =>
+      ({
         classification: "usage-limit",
-        kind: "unknown",
+        kind: "api-call",
         message: "Usage limit reached.",
-      },
-      minute: 2,
+        name: "AI_APICallError",
+        ...(responseBody && { responseBody: JSON.stringify(responseBody) }),
+        statusCode: 429,
+        url: "http://127.0.0.1/ai-gateway/providers/x/responses",
+      }) satisfies SessionMessage.Assistant["metadata"]["error"];
+    const stoppedChat = async (
+      providerConfigId: string,
+      responseBody?: object,
+    ) => {
+      const sessionId = await session(chatId, "hru");
+      await userSays(chatId, sessionId, "hru", 1);
+      await agentSays(chatId, sessionId, "", {
+        error: spent(responseBody),
+        minute: 2,
+        providerConfigId,
+      });
+      return sessionId;
+    };
+    const statusOf = async (sessionId: StoreId.Session) =>
+      (await listChats()).find((chat) => chat.sessionId === sessionId);
+
+    let chatId: ChatId;
+    beforeEach(async () => {
+      chatId = await freshChat();
+      vi.useFakeTimers({ toFake: ["Date"] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
-    const [chat] = await listChats();
-    expect(chat?.status).toBe("limited");
-    expect(chat?.stoppedFor).toBe("usage");
+    it("is limited, not failed, and stops being limited a week on when no reset was named", async () => {
+      const stopped = await stoppedChat("config-untimed");
+      vi.setSystemTime(at(3));
+      expect(await statusOf(stopped)).toMatchObject({
+        status: "limited",
+        stoppedFor: "usage",
+      });
+      vi.setSystemTime(at(2).getTime() + 7 * DAY_MS);
+      const aged = await statusOf(stopped);
+      expect(aged?.status).toBe("idle");
+      expect(aged?.usageBack).toBeUndefined();
+    });
+
+    it("stops being limited once the reset the provider named has passed", async () => {
+      const stopped = await stoppedChat("config-timed", {
+        error: { resets_in_seconds: 3600, type: "usage_limit_reached" },
+      });
+      vi.setSystemTime(at(2).getTime() + 3_599_000);
+      expect((await statusOf(stopped))?.status).toBe("limited");
+      vi.setSystemTime(at(2).getTime() + 3_600_000);
+      expect((await statusOf(stopped))?.status).toBe("idle");
+    });
+
+    it("has its usage back once another chat on the same connection answers", async () => {
+      const stopped = await stoppedChat("config-shared");
+      const other = await stoppedChat("config-other");
+      const sessionId = await session(chatId, "later");
+      await userSays(chatId, sessionId, "later", 3);
+      await agentSays(chatId, sessionId, "Done.", {
+        minute: 4,
+        providerConfigId: "config-shared",
+      });
+      vi.setSystemTime(at(5));
+      expect(await statusOf(stopped)).toMatchObject({
+        status: "idle",
+        usageBack: true,
+      });
+      expect((await statusOf(other))?.status).toBe("limited");
+    });
   });
 
   it("says a chat Instrument refused for want of a plan stopped for its plan", async () => {

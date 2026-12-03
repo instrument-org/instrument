@@ -6,6 +6,8 @@ import {
   planAccountNoteText,
   planAccountStop,
   planAccountStopLine,
+  untimedStopAge,
+  untimedStopAgesAt,
 } from "./plan-account-stop";
 
 const STOPPED_AT = new Date(2026, 9, 8, 14, 0);
@@ -138,6 +140,59 @@ describe("planAccountStop", () => {
     }
     expect(planAccountNoteText(stop, new Date(2026, 9, 8, 16, 0))).toEqual({
       title: "Your Claude usage limit has reset.",
+    });
+  });
+});
+
+describe("a ChatGPT limit with no reset time", () => {
+  const stop = planAccountStop(
+    stoppedTurn({ provider: "chatgpt-account" }) as SessionMessage.Assistant,
+  );
+  if (!stop) {
+    throw new Error("expected a stop");
+  }
+  const hoursOn = (hours: number) =>
+    new Date(STOPPED_AT.getTime() + hours * 60 * 60 * 1000);
+
+  it.each([
+    {
+      age: "fresh",
+      hours: 4.9,
+      title: "You’ve reached your ChatGPT usage limit.",
+    },
+    {
+      age: "stale",
+      hours: 5,
+      title: "ChatGPT stopped this chat at your usage limit earlier today.",
+    },
+    {
+      age: "stale",
+      hours: 24,
+      title: "ChatGPT stopped this chat at your usage limit yesterday.",
+    },
+    {
+      age: "stale",
+      hours: 72,
+      title: "ChatGPT stopped this chat at your usage limit on October 8.",
+    },
+    { age: "expired", hours: 168, title: undefined },
+  ])("is $age $hours hours on", ({ age, hours, title }) => {
+    const now = hoursOn(hours);
+    expect(untimedStopAge(stop, now)).toBe(age);
+    if (title) {
+      expect(planAccountNoteText(stop, now).title).toBe(title);
+    }
+  });
+
+  it("redraws at five hours and then at a week", () => {
+    expect(untimedStopAgesAt(stop, hoursOn(1))).toEqual(hoursOn(5));
+    expect(untimedStopAgesAt(stop, hoursOn(6))).toEqual(hoursOn(168));
+    expect(untimedStopAgesAt(stop, hoursOn(168))).toBeUndefined();
+  });
+
+  it("says the usage is back once the connection has answered since", () => {
+    expect(planAccountNoteText(stop, hoursOn(1), true)).toEqual({
+      title: "Your ChatGPT usage limit has reset.",
     });
   });
 });

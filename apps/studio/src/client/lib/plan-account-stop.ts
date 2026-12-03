@@ -1,10 +1,13 @@
 import {
   PLAN_NOT_ELIGIBLE_CODES,
+  UNTIMED_LIMIT_MS,
+  usageLimitResetsAt,
   type SessionMessage,
   type TranscriptMessage,
 } from "@instrument-org/workspace/client";
 import { z } from "zod";
 
+import { calendarDaysBetween, describeDate } from "./billing";
 import {
   CONNECT_NAMES,
   connectNote,
@@ -33,15 +36,23 @@ const CONNECT_PROVIDER = {
  */
 export type PlanAccountStop =
   | { kind: "not-eligible"; provider: PlanAccountProvider }
-  | { kind: "usage-limit"; provider: PlanAccountProvider; resetsAt?: Date };
+  | {
+      kind: "usage-limit";
+      provider: PlanAccountProvider;
+      resetsAt?: Date;
+      stoppedAt: Date;
+    };
+
+/**
+ * How long a usage limit with no reset time is shown as a stop, before the
+ * note says only that it stopped the chat: the shortest window a plan
+ * provider is known to use.
+ */
+const UNTIMED_STOP_FRESH_MS = 5 * 60 * 60 * 1000;
 
 const bodySchema = z.object({
   error: z.object({
     code: z.string().nullish(),
-    /** Claude's reset, in seconds since the epoch. */
-    resets_at: z.number().nullish(),
-    /** A reset given as seconds from the answer. */
-    resets_in_seconds: z.number().nullish(),
     type: z.string().nullish(),
   }),
 });
@@ -93,19 +104,16 @@ export function planAccountStop(
   if (classification !== "usage-limit") {
     return undefined;
   }
+  const stoppedAt = new Date(message.metadata.createdAt);
   const resetsAt =
-    typeof body?.resets_at === "number"
-      ? new Date(body.resets_at * 1000)
-      : typeof body?.resets_in_seconds === "number"
-        ? new Date(
-            new Date(message.metadata.createdAt).getTime() +
-              body.resets_in_seconds * 1000,
-          )
-        : undefined;
+    error.kind === "api-call"
+      ? usageLimitResetsAt(error.responseBody, stoppedAt)
+      : undefined;
   return {
     kind: "usage-limit",
     provider,
-    ...(resetsAt && !Number.isNaN(resetsAt.getTime()) && { resetsAt }),
+    ...(resetsAt && { resetsAt }),
+    stoppedAt,
   };
 }
 
@@ -148,16 +156,65 @@ export function hasUsageReturned(stop: PlanAccountStop, now: Date) {
 }
 
 /**
+ * How a usage limit with no reset time has aged: shown as a stop at first,
+ * then `stale`, said only as having stopped the chat, and `expired`, not
+ * said at all. Undefined for any other stop.
+ */
+export function untimedStopAge(
+  stop: PlanAccountStop,
+  now: Date,
+): "expired" | "fresh" | "stale" | undefined {
+  if (stop.kind !== "usage-limit" || stop.resetsAt) {
+    return undefined;
+  }
+  const age = now.getTime() - stop.stoppedAt.getTime();
+  return age >= UNTIMED_LIMIT_MS
+    ? "expired"
+    : age >= UNTIMED_STOP_FRESH_MS
+      ? "stale"
+      : "fresh";
+}
+
+/** When an untimed stop next ages (`untimedStopAge`), for its note to redraw then. */
+export function untimedStopAgesAt(stop: PlanAccountStop, now: Date) {
+  const age = untimedStopAge(stop, now);
+  if (stop.kind !== "usage-limit" || age === undefined || age === "expired") {
+    return undefined;
+  }
+  return new Date(
+    stop.stoppedAt.getTime() +
+      (age === "fresh" ? UNTIMED_STOP_FRESH_MS : UNTIMED_LIMIT_MS),
+  );
+}
+
+/** "earlier today", "yesterday", "on December 2". */
+function describeStoppedAt(stoppedAt: Date, now: Date) {
+  const days = calendarDaysBetween(stoppedAt, now);
+  return days <= 0
+    ? "earlier today"
+    : days === 1
+      ? "yesterday"
+      : `on ${describeDate(stoppedAt, now)}`;
+}
+
+/**
  * The words of the note over the reply box: what stopped the chat, and when
- * the provider said the usage comes back, as a line of its own.
+ * the provider said the usage comes back, as a line of its own. `usageBack`
+ * is a later answer on the same connection, in any chat.
  */
 export function planAccountNoteText(
   stop: PlanAccountStop,
   now: Date,
+  usageBack = false,
 ): { line?: string; title: string } {
   const name = planAccountName(stop.provider);
-  if (hasUsageReturned(stop, now)) {
+  if (usageBack || hasUsageReturned(stop, now)) {
     return { title: `Your ${name} usage limit has reset.` };
+  }
+  if (stop.kind === "usage-limit" && untimedStopAge(stop, now) === "stale") {
+    return {
+      title: `${name} stopped this chat at your usage limit ${describeStoppedAt(stop.stoppedAt, now)}.`,
+    };
   }
   if (stop.kind === "usage-limit" && stop.resetsAt) {
     return {

@@ -152,7 +152,7 @@ export function describeDay(date: Date) {
   });
 }
 
-function calendarDaysBetween(from: Date, to: Date) {
+export function calendarDaysBetween(from: Date, to: Date) {
   const start = new Date(from.getFullYear(), from.getMonth(), from.getDate());
   const end = new Date(to.getFullYear(), to.getMonth(), to.getDate());
   return Math.round((end.getTime() - start.getTime()) / 86_400_000);

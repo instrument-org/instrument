@@ -89,7 +89,7 @@ describe("readAccountCheckFailure", () => {
         resets_at: "2026-10-08T20:00:00Z",
         type: "claude_account_usage_limit_exceeded",
       }),
-      expected: { resetsAt: "2026-10-08T20:00:00Z", state: "out-of-usage" },
+      expected: { resetsAt: "2026-10-08T20:00:00.000Z", state: "out-of-usage" },
       label: "a usage refusal with its reset as a time",
     },
     {

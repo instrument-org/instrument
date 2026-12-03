@@ -31,7 +31,10 @@ import {
   lastPlanAccountStop,
   planAccountNoteText,
   type PlanAccountStop,
+  untimedStopAge,
+  untimedStopAgesAt,
 } from "@/client/lib/plan-account-stop";
+import { chatListOptions } from "@/client/components/window/chat-list-query";
 import { rpcClient } from "@/client/rpc/client";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { OUR_MODELS } from "@instrument-org/shared";
@@ -228,14 +231,23 @@ export function useChatNote({
   const planStop = lastPlanAccountStop({ isAgentRunning, messages });
   const plan =
     planStop && planStop.stop.provider === provider ? planStop : undefined;
+  // A later answer on the same connection, in any chat, shows the usage
+  // came back, whether or not the provider said when it would.
+  const { data: usageBack = false } = useQuery({
+    ...chatListOptions(),
+    enabled: plan !== undefined && chatId !== undefined,
+    select: (chats) =>
+      chats.find((chat) => chat.id === chatId)?.usageBack === true,
+  });
 
   // A note that names a reset redraws itself once it passes, so "until 3:40
-  // PM" turns into Continue without waiting on anything else to change.
+  // PM" turns into Continue without waiting on anything else to change, and
+  // one with no reset redraws as it ages (`untimedStopAge`).
   const resetsAt =
     billing?.kind === "blocked"
       ? billing.resetsAt
       : plan?.stop.kind === "usage-limit"
-        ? plan.stop.resetsAt
+        ? (plan.stop.resetsAt ?? untimedStopAgesAt(plan.stop, now))
         : undefined;
   const [, redraw] = useState(0);
   useEffect(() => {
@@ -343,17 +355,22 @@ export function useChatNote({
 
   if (plan) {
     const key = `${plan.messageId}:${plan.stop.kind}`;
-    const isReady = hasUsageReturned(plan.stop, now);
-    if (!(isReady && dismissed === key)) {
+    const isReady = usageBack || hasUsageReturned(plan.stop, now);
+    const age = isReady ? undefined : untimedStopAge(plan.stop, now);
+    if (
+      age !== "expired" &&
+      !((isReady || age === "stale") && dismissed === key)
+    ) {
       // Whether a ChatGPT or Claude plan has room again is the provider's to
       // say, so the note never holds a send: the next turn is how to find out.
       return {
         holdsSend: false,
-        rank: isReady ? "ready" : "stop",
+        rank: isReady ? "ready" : age === "stale" ? "quiet" : "stop",
         render: (context) => (
           <PlanAccountNote
             context={context}
             isReady={isReady}
+            isStale={age === "stale"}
             now={now}
             onContinue={() => {
               setDismissed(key);
@@ -363,6 +380,7 @@ export function useChatNote({
               setDismissed(key);
             }}
             stop={plan.stop}
+            usageBack={usageBack}
           />
         ),
       };
@@ -563,26 +581,55 @@ function BillingNote({
  * comes back, with Change model and where to see its usage beside it
  * (ChatGPT's own page, or the plan's row in Settings), and Try again, since
  * usage bought on the provider's site comes back before any reset it named.
- * Continue once the reset has passed.
+ * Continue once the reset has passed or the connection has answered since.
+ * A limit with no reset time, once stale, says only that it stopped the chat,
+ * and can be set aside.
  */
 function PlanAccountNote({
   context,
   isReady,
+  isStale,
   now,
   onContinue,
   onDismiss,
   stop,
+  usageBack,
 }: {
   context: ChatNoteContext;
   isReady: boolean;
+  /** A limit with no reset time, old enough that it may well be gone. */
+  isStale: boolean;
   now: Date;
   onContinue: () => void;
   onDismiss: () => void;
   stop: PlanAccountStop;
+  usageBack: boolean;
 }) {
   const openSettings = useOpenSettings();
   const openUsage = useOpenChatGPTUsage();
-  const { line, title } = planAccountNoteText(stop, now);
+  const { line, title } = planAccountNoteText(stop, now, usageBack);
+  if (isStale) {
+    return (
+      <ReplyNote
+        action={
+          <>
+            <ReplyNoteButton onClick={context.openModelPicker}>
+              Change model
+            </ReplyNoteButton>
+            <ReplyNoteButton emphasis onClick={onContinue}>
+              Try again
+            </ReplyNoteButton>
+          </>
+        }
+        data-plan-account-note="usage-limit-stale"
+        icon={GaugeIcon}
+        onDismiss={onDismiss}
+        tone="neutral"
+      >
+        <span className="font-medium">{title}</span>
+      </ReplyNote>
+    );
+  }
   if (isReady) {
     return (
       <ReplyNote

@@ -293,11 +293,11 @@ describe("a whole group over the sidebar", () => {
 
 describe("a list with wells", () => {
   /**
-   * A pinned row, the Projects heading, Travel's well open with one row,
-   * Garden's well folded, the divider, New and a loose row. In the list's
-   * px: pinned 0-52, heading 54-82, Travel's well 84-178 (its head 84-120,
-   * t1 122-174), Garden's 180-220 (its head 180-216), divider 222-235, New
-   * 237-273, x 275-327.
+   * The Projects heading, Travel's well open with one row, Garden's well
+   * folded, a pinned row, the divider, New and a loose row. In the list's
+   * px: heading 0-28, Travel's well 30-124 (its head 30-66, t1 68-120),
+   * Garden's 126-166 (its head 126-162), pinned 168-220, divider 222-235,
+   * New 237-273, x 275-327.
    */
   beforeEach(() => {
     const list = document.querySelector("[data-group-list]");
@@ -308,10 +308,10 @@ describe("a list with wells", () => {
           ${rows}
         </div>`;
       list.innerHTML = `
-        <div data-drop-item="row:chat-a" data-drop-group="chat-a" data-drop-section="pinned" style="height: 52px; flex-shrink: 0;"></div>
         <div data-drop-item=":projects" style="height: 28px; flex-shrink: 0;"></div>
         ${well("travel", '<div data-drop-item="row:t1" data-drop-group="t1" data-drop-section="rest" style="height: 52px; flex-shrink: 0;"></div>', false)}
         ${well("garden", "", true)}
+        <div data-drop-item="row:chat-a" data-drop-group="chat-a" data-drop-section="pinned" style="height: 52px; flex-shrink: 0;"></div>
         <div data-drop-item=":divider" style="height: 13px; flex-shrink: 0;"></div>
         <div data-drop-item=":new" style="height: 36px; flex-shrink: 0;"></div>
         <div data-drop-item="row:x" data-drop-group="x" data-drop-section="rest" style="height: 52px; flex-shrink: 0;"></div>
@@ -320,27 +320,36 @@ describe("a list with wells", () => {
     }
   });
 
+  // Marks' middles: Travel's head 48, t1 94, Garden's head 144, Garden's
+  // bottom edge 166 (it takes no room), chat-a 194, New 255; the line moves
+  // on 6px past each.
   it.each([
-    [
-      "the heading's top half",
-      60,
-      { after: "chat-a", pinned: true, project: null },
-    ],
-    ["the heading's bottom half", 78, { pinned: false, project: "travel" }],
+    ["the heading", 10, { pinned: false, project: "travel" }],
     [
       "a well's row's top half",
-      130,
+      80,
       { before: "t1", pinned: false, project: "travel" },
     ],
     [
       "a well's last row's bottom half",
-      170,
+      110,
       { after: "t1", pinned: false, project: "travel" },
     ],
     [
       "a folded well's head's bottom half",
-      210,
+      155,
       { pinned: false, project: "garden" },
+    ],
+    ["the last well's bottom edge", 166, { pinned: false, project: "garden" }],
+    [
+      "the pinned row just under the last well",
+      175,
+      { before: "chat-a", pinned: true, project: null },
+    ],
+    [
+      "the pinned row's bottom half",
+      210,
+      { after: "chat-a", pinned: true, project: null },
     ],
     ["New's bottom half", 262, { before: "x", pinned: false, project: null }],
   ])("lands a tab over %s in that place", (_, y, place) => {
@@ -350,8 +359,17 @@ describe("a list with wells", () => {
     });
   });
 
+  it("draws the line for the last well's end inside it, and for the first pinned row's top under it", () => {
+    expect(sidebarDropAt(...at(160), TAB).drop).toEqual(
+      line("row:chat-a", 163, { project: "garden" }),
+    );
+    expect(sidebarDropAt(...at(175), TAB).drop).toEqual(
+      line("row:chat-a", 167, { before: "chat-a", pinned: true }),
+    );
+  });
+
   it("lands a tab rested on a folded well's head in that well", () => {
-    expect(sidebarDropAt(...at(198), { ...TAB, pick: rested }).drop).toEqual({
+    expect(sidebarDropAt(...at(144), { ...TAB, pick: rested }).drop).toEqual({
       kind: "well",
       place: { pinned: false, project: "garden" },
       project: "garden",
@@ -360,17 +378,17 @@ describe("a list with wells", () => {
 
   it("takes a tab rested on an open well's head nowhere but the gap", () => {
     expect(
-      sidebarDropAt(...at(102), { ...TAB, pick: rested }).drop,
+      sidebarDropAt(...at(48), { ...TAB, pick: rested }).drop,
     ).toMatchObject({
       kind: "between",
     });
   });
 
   it.each([
-    ["on a folded well's head", 200, { kind: "well", project: "garden" }],
+    ["on a folded well's head", 140, { kind: "well", project: "garden" }],
     [
       "before a well's row",
-      125,
+      70,
       {
         before: "row:t1",
         kind: "between",
@@ -379,7 +397,7 @@ describe("a list with wells", () => {
     ],
     [
       "at a well's end",
-      160,
+      110,
       {
         before: "well:garden",
         kind: "between",
@@ -387,12 +405,31 @@ describe("a list with wells", () => {
       },
     ],
     [
-      "under the pinned rows",
-      56,
+      "just under the last well, above the pinned rows",
+      167,
       {
-        before: ":projects",
+        before: "row:chat-a",
+        kind: "between",
+        place: { before: "chat-a", pinned: true, project: null },
+        top: 168,
+      },
+    ],
+    [
+      "under the pinned rows",
+      224,
+      {
+        before: ":divider",
         kind: "between",
         place: { after: "chat-a", pinned: true, project: null },
+      },
+    ],
+    [
+      "on the heading, at the first well's top",
+      10,
+      {
+        before: "row:t1",
+        kind: "between",
+        place: { before: "t1", pinned: false, project: "travel" },
       },
     ],
     [
@@ -402,7 +439,7 @@ describe("a list with wells", () => {
     ],
     [
       "on the top of an open well's head",
-      84,
+      30,
       {
         before: "row:t1",
         kind: "between",

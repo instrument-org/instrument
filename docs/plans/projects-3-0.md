@@ -7,7 +7,7 @@ A project stops being a folder in the workspace's `Projects/` and becomes a reco
 ## What changes for the person
 
 - **Any folder.** Any folder can be a project. The app writes nothing into it except `AGENTS.md`, and only when the person asks for one. A new empty project gets a suggested folder at `Projects/<name>` in the Instrument folder, and a folder made there is never added on its own.
-- **Wells.** The projects pinned on this computer are wells in the sidebar, under a small "Projects" heading, below the pinned groups. A well's name folds it. Its + opens the project's page as a new tab, whose row in the well reads New Tab.
+- **Wells.** The projects pinned on this computer are wells in the sidebar, under a small "Projects" heading right below search, above the pinned groups. A well's name folds it. Its + opens the project's page as a new tab, whose row in the well reads New Tab.
 - **The project's page.** It is the new-tab view for that project, with the box first and focused. It shows the instructions, the files, and the chats, and sending turns the tab into the chat.
 - **The side panel.** The panel lists every project, with New Project at the end.
 - **Filing.**

@@ -137,13 +137,13 @@ export function sidebarBounds(width: number): RailBounds {
 
 /**
  * The sidebar of tab groups down the window's left: the window's own row at
- * its top (past the traffic lights, the update pill at its end), the pinned
- * groups, the Projects heading and the wells of the projects pinned on this
- * computer (`project-wells.ts`), each with this window's groups in it, a
- * plain line, New, and the loose groups under it, newest first; at its
- * foot, the account, History and Help. A row dragged within the list lands
- * where it is let go, pinned among the pinned rows, in a well, or loose
- * under New, which moves its row and files no chat; one dragged out goes
+ * its top (past the traffic lights, the update pill at its end), search,
+ * the Projects heading and the wells of the projects pinned on this
+ * computer (`project-wells.ts`), each with this window's groups in it, the
+ * pinned groups, a plain line, New, and the loose groups under it, newest
+ * first; at its foot, the account, History and Help. A row dragged within
+ * the list lands where it is let go, in a well, pinned among the pinned
+ * rows, or loose under New, which moves its row and files no chat; one dragged out goes
  * to a window of its own or to another window's list (`pressGroupRow`). A
  * tab or files held over it light the row they would join, or stand as the
  * row they would make in a room between rows (`StandingRow`). A well's head
@@ -213,11 +213,11 @@ export function GroupSidebar({
   const filled = useAtomValue(filledRoomAtom);
   const room = drop?.kind === "between" ? drop : undefined;
   const pinnedKey = [
-    ...pinned.map((entry) => entry.group),
     ...wells.map(
       (well) =>
         `${well.project.id}:${well.folded === true ? "folded" : "open"}`,
     ),
+    ...pinned.map((entry) => entry.group),
   ].join("\n");
   const glides = usePinGlide(
     pinnedKey,
@@ -228,8 +228,8 @@ export function GroupSidebar({
   // and the groups the chords pick by place, a folded well's head standing
   // for one.
   const shownRows = [
-    ...pinned,
     ...wells.flatMap((well) => well.shown),
+    ...pinned,
     ...loose,
   ];
   const orderKey = order.join("\n");
@@ -300,13 +300,13 @@ export function GroupSidebar({
   // aside whole, and only the rows of the well the room opens in move on
   // their own, its ground stretching under them.
   const items = [
-    ...pinned.map((entry) => `row:${entry.group}`),
     ":projects",
     ...wells.flatMap((well) => [
       `well:${well.project.id}`,
       `head:${well.project.id}`,
       ...well.shown.map((entry) => `row:${entry.group}`),
     ]),
+    ...pinned.map((entry) => `row:${entry.group}`),
     ":divider",
     ":new",
     ...loose.map((entry) => `row:${entry.group}`),
@@ -421,7 +421,6 @@ export function GroupSidebar({
   const body = (
     <>
       <AnimatePresence>
-        {pinned.map((entry) => listItem(entry, "pinned"))}
         <ListItem key=":projects" {...moves} {...place(":projects")}>
           <ProjectsHeading
             hasWells={wells.length > 0}
@@ -430,6 +429,7 @@ export function GroupSidebar({
           />
         </ListItem>
         {wells.map(wellItem)}
+        {pinned.map((entry) => listItem(entry, "pinned"))}
         <ListItem isInstant key=":divider" {...moves} {...place(":divider")}>
           <div className="mx-2.5 my-1.5 h-px bg-border" />
         </ListItem>
@@ -734,8 +734,9 @@ function useArrivals(listed: readonly string[]): ReadonlySet<string> {
  * it fades, out of reach meanwhile. While a drag over the list opens a room
  * in front of it, it and everything after it move aside by the room's
  * height; a row lifted out of the list shuts its place. As a group is
- * pinned or unpinned, every item glides from where it was to its new place
- * (`usePinGlide`), measured only when the pinned rows change. Marked for
+ * pinned or unpinned, or a well folds, every item glides from where it was
+ * to its new place (`usePinGlide`), measured only when the wells or the
+ * pinned rows change. Marked for
  * where a drag lands (`sidebarDropAt`), which measures it as laid out.
  */
 function ListItem({
@@ -755,11 +756,11 @@ function ListItem({
   glides: boolean;
   group?: string;
   isArriving?: boolean;
-  /** It comes and goes at once, as the line under the pinned rows does with the first pinned and the last unpinned. */
+  /** It moves at once rather than gliding, as the line above New does. */
   isInstant?: boolean;
   isLifted?: boolean;
   item: string;
-  /** The pinned groups in order, whose change is what it glides on. */
+  /** The wells and the pinned groups in order, whose change is what it glides on. */
   pinnedKey: string;
   section?: "pinned" | "rest";
   shift?: number;

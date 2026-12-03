@@ -146,10 +146,10 @@ export interface WellRows {
 }
 
 /**
- * The sidebar's rows: the pinned groups on top; the wells, each with this
- * window's unpinned groups listed in its project (read through
- * `projectReadAs`); and the loose groups under New, whose project is none,
- * not in use, or not pinned here. `order` is the groups by the rows that
+ * The sidebar's rows: the wells on top, each with this window's unpinned
+ * groups listed in its project (read through `projectReadAs`); the pinned
+ * groups under them; and the loose groups under New, whose project is
+ * none, not in use, or not pinned here. `order` is the groups by the rows that
  * stand for them, as the group chords count them: a folded well counts once,
  * for the group up in it or the one its head stands for, and not at all
  * when it has none.
@@ -218,12 +218,12 @@ export function sidebarRows({
   );
   const loose = unpinned.filter((entry) => !inWells.has(entry.group));
   const order = [
-    ...pinned.map((entry) => entry.group),
     ...wellRows.flatMap((well) =>
       well.standsFor === undefined
         ? well.shown.map((entry) => entry.group)
         : [well.standsFor],
     ),
+    ...pinned.map((entry) => entry.group),
     ...loose.map((entry) => entry.group),
   ];
   return { loose, order, pinned, wells: wellRows };

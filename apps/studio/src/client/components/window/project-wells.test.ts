@@ -208,7 +208,7 @@ describe("the sidebar's rows", () => {
       ]),
     ).toEqual({
       loose: ["loose", "g1", "retired", "gone"],
-      order: ["pin", "t1", "t2", "loose", "g1", "retired", "gone"],
+      order: ["t1", "t2", "pin", "loose", "g1", "retired", "gone"],
       pinned: ["pin"],
       wells: [
         {
@@ -225,7 +225,7 @@ describe("the sidebar's rows", () => {
     expect(
       rows([{ folded: true, id: "travel" }, { id: "garden" }]),
     ).toMatchObject({
-      order: ["pin", "t2", "g1", "loose", "retired", "gone"],
+      order: ["t2", "g1", "pin", "loose", "retired", "gone"],
       wells: [
         { id: "travel", shown: [], standsFor: "t2" },
         { id: "garden", shown: ["g1"], standsFor: undefined },
@@ -235,7 +235,7 @@ describe("the sidebar's rows", () => {
 
   it("shows the group up in a folded well, which counts in its place", () => {
     expect(rows([{ folded: true, id: "travel" }], "t1")).toMatchObject({
-      order: ["pin", "t1", "loose", "g1", "retired", "gone"],
+      order: ["t1", "pin", "loose", "g1", "retired", "gone"],
       wells: [{ id: "travel", shown: ["t1"], standsFor: undefined }],
     });
   });

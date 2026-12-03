@@ -248,8 +248,8 @@ function wellLandingAt(list: HTMLElement, y: number): WellLanding | undefined {
 
 /**
  * A well's head pressed and carried up or down the list, which moves the
- * well among the wells alone: never above the pinned groups or below the
- * last well, and never out of the sidebar. The line between the wells it
+ * well among the wells alone: never above the first well or below the
+ * last, and never out of the sidebar. The line between the wells it
  * would land between shows while it is carried; letting go moves it there
  * (`onMove`), and the press that ends a carry folds nothing.
  */

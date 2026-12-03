@@ -151,15 +151,15 @@ function isSameSection(a: Section, b: Section): boolean {
 
 /**
  * One thing a tab picks among: a group's row, a well's head (the place a
- * folded well takes in), or a mark that parts two sections (the Projects
- * heading, New).
+ * folded well takes in), or a mark that parts two sections: the last
+ * well's bottom edge (`end`), which takes no room, and New.
  */
 interface Mark {
   element: HTMLElement;
   /** A folded well's head, which takes what rests on it. */
   folded?: boolean;
   group?: string;
-  kind: "group" | "head" | "heading" | "new";
+  kind: "end" | "group" | "head" | "new";
   section: Section;
 }
 
@@ -189,14 +189,14 @@ function placeIn(
 /**
  * Where something carried over the sidebar at a point lands. A tab lands as
  * a group of its own in the gap between rows nearest the pointer, the line
- * there moving on once the pointer is a little past a row's middle: among
- * the pinned rows, pinned, the Projects heading parting them from the
- * wells; in a well, as the gap at a well's end, or just under a folded
- * well's head, is that well's; or among the loose rows, New's middle
- * parting them from what is above. It goes in the group of a row whose
+ * there moving on once the pointer is a little past a row's middle: in a
+ * well, as the gap at a well's end, or just under a folded well's head, is
+ * that well's; among the pinned rows under the wells, pinned, the last
+ * well's bottom edge parting them from it; or among the loose rows, New's
+ * middle parting them from what is above. It goes in the group of a row whose
  * middle the pointer has rested on (`pick`), never its own, and into a
  * folded well whose head it rests on. A whole group lands in the room
- * between rows whose edge is nearest, in the pinned rows, an open well or
+ * between rows whose edge is nearest, in an open well, the pinned rows or
  * the loose rows; at the top of an open well whose head the point is on;
  * and into a folded well whose head the point is on. A well
  * lands its drop in its project (its box's `data-project`) and the rest at
@@ -264,9 +264,6 @@ export function sidebarDropAt(
     if (key === ":new") {
       return [{ element: each, kind: "new", section: "loose" }];
     }
-    if (key === ":projects") {
-      return [{ element: each, kind: "heading", section: "pinned" }];
-    }
     return [];
   });
   const newRow = marks.find((each) => each.kind === "new")?.element;
@@ -309,22 +306,33 @@ export function sidebarDropAt(
       return { drop: undefined, isOver: true };
     }
     // The rows in the list's order with the marks that part its sections:
-    // the heading after the pinned rows, each well's head, and New after
-    // whatever is above it, so passing a mark's middle moves the line from
-    // the end of one section to the start of the next.
+    // each well's head, the last well's bottom edge before the pinned rows,
+    // and New after whatever is above it, so passing a mark's middle moves
+    // the line from the end of one section to the start of the next.
     const rows = marks.filter(
-      (each) =>
-        (each.kind !== "heading" || pinned.length > 0) &&
-        (each.kind !== "new" || pinned.length > 0 || heads.length > 0),
+      (each) => each.kind !== "new" || pinned.length > 0 || heads.length > 0,
     );
+    const lastWell = items.findLast(
+      (each) => keyOf(each)?.startsWith("well:") === true,
+    );
+    const firstPinned = rows.findIndex(
+      (each) => each.kind === "group" && each.section === "pinned",
+    );
+    if (lastWell && firstPinned !== -1) {
+      rows.splice(firstPinned, 0, {
+        element: lastWell,
+        kind: "end",
+        section: "pinned",
+      });
+    }
     const pick = (carry.pick ?? gapAt)(
       at,
       rows.map((each) => ({
         isTakeable:
           (each.kind === "group" && each.group !== carry.from) ||
           (each.kind === "head" && each.folded === true),
-        size: each.element.offsetHeight,
-        start: top(each.element),
+        size: each.kind === "end" ? 0 : each.element.offsetHeight,
+        start: each.kind === "end" ? bottom(each.element) : top(each.element),
       })),
     );
     const takes = pick.kind === "into" ? rows[pick.index] : undefined;
@@ -341,12 +349,8 @@ export function sidebarDropAt(
     const next = rows[pick.index];
     // The section a gap is in: the one its row above stands in, or opens.
     const section: Section =
-      prev === undefined || prev.kind === "heading"
-        ? next === undefined
-          ? "loose"
-          : next.kind === "heading"
-            ? "pinned"
-            : next.section
+      prev === undefined || prev.kind === "end"
+        ? (next?.section ?? "loose")
         : prev.section;
     const after = prev?.kind === "group" ? prev.group : undefined;
     // The row under the line when it is in the line's section; past the
@@ -387,8 +391,8 @@ export function sidebarDropAt(
     return intoWell(onHead);
   }
   const slots: Slot[] = [];
-  // Before each row of a section, and at its end: the pinned rows', then
-  // each open well's, then the loose rows'. A folded well takes a group on
+  // Before each row of a section, and at its end: each open well's, then
+  // the pinned rows', then the loose rows'. A folded well takes a group on
   // its head alone.
   const sectionSlots = (
     section: Section,
@@ -412,14 +416,6 @@ export function sidebarDropAt(
       y: lastRow ? bottom(lastRow.element) : end.y,
     });
   };
-  const heading = marks.find((each) => each.kind === "heading")?.element;
-  sectionSlots("pinned", pinned, {
-    before:
-      heading ??
-      items.find((each) => each.dataset.dropItem === ":divider") ??
-      newRow,
-    y: top(heading ?? newRow),
-  });
   // An open well's first slot, by its head: a group on the head lands there.
   const firstSlots = new Map<HTMLElement, Slot>();
   for (const head of heads) {
@@ -441,6 +437,13 @@ export function sidebarDropAt(
       firstSlots.set(head.element, slot);
     }
   }
+  // With none pinned, the pinned rows' one slot stands at New, whose middle
+  // parts it from the loose rows'.
+  sectionSlots("pinned", pinned, {
+    before:
+      items.find((each) => each.dataset.dropItem === ":divider") ?? newRow,
+    y: top(newRow),
+  });
   sectionSlots(
     "loose",
     marks.filter((each) => each.kind === "group" && each.section === "loose"),

@@ -197,7 +197,8 @@ function placeIn(
  * middle the pointer has rested on (`pick`), never its own, and into a
  * folded well whose head it rests on. A whole group lands in the room
  * between rows whose edge is nearest, in the pinned rows, an open well or
- * the loose rows, and into a folded well whose head the point is on. A well
+ * the loose rows; at the top of an open well whose head the point is on;
+ * and into a folded well whose head the point is on. A well
  * lands its drop in its project (its box's `data-project`) and the rest at
  * the root. Measured from the list as laid out, so the rows moved aside for
  * a room do not move the room, and in the list's own px, which the window's
@@ -419,6 +420,8 @@ export function sidebarDropAt(
       newRow,
     y: top(heading ?? newRow),
   });
+  // An open well's first slot, by its head: a group on the head lands there.
+  const firstSlots = new Map<HTMLElement, Slot>();
   for (const head of heads) {
     if (head.folded === true) {
       continue;
@@ -428,10 +431,15 @@ export function sidebarDropAt(
         each.kind === "group" && isSameSection(each.section, head.section),
     );
     const end = itemAfter(rows.at(-1)?.element ?? head.element);
+    const first = slots.length;
     sectionSlots(head.section, rows, {
       before: end,
       y: bottom(head.element),
     });
+    const slot = slots[first];
+    if (slot) {
+      firstSlots.set(head.element, slot);
+    }
   }
   sectionSlots(
     "loose",
@@ -439,6 +447,13 @@ export function sidebarDropAt(
     { before: undefined, y: bottom(newRow) },
   );
 
+  const onOpenHead = heads.find(
+    (each) => at >= top(each.element) && at < bottom(each.element),
+  );
+  const headSlot = onOpenHead && firstSlots.get(onOpenHead.element);
+  if (headSlot) {
+    return room(headSlot, carry.gap);
+  }
   const nearest = slots.reduce((best, slot) =>
     Math.abs(slot.y - at) < Math.abs(best.y - at) ? slot : best,
   );

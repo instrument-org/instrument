@@ -400,6 +400,15 @@ describe("a list with wells", () => {
       290,
       { kind: "between", place: { pinned: false, project: null } },
     ],
+    [
+      "on the top of an open well's head",
+      84,
+      {
+        before: "row:t1",
+        kind: "between",
+        place: { before: "t1", pinned: false, project: "travel" },
+      },
+    ],
   ])("lands a whole group %s there", (_, y, drop) => {
     expect(
       sidebarDropAt(...at(y), { carries: "group", gap: 54 }).drop,

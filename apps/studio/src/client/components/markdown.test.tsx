@@ -77,6 +77,13 @@ vi.mock("@/client/components/theme-provider", () => ({
   useTheme: () => ({ resolvedTheme: "light" }),
 }));
 
+// What links to other apps were opened, and the schemes the person chose to
+// always open, hoisted for the mock below.
+const APP_LINKS = vi.hoisted(() => ({
+  always: new Set<string>(),
+  opened: [] as string[],
+}));
+
 vi.mock("@/client/rpc/client", async () => {
   const { skipToken } = await import("@tanstack/react-query");
   return {
@@ -102,6 +109,21 @@ vi.mock("@/client/rpc/client", async () => {
                 : null,
             queryKey: ["appForLink", input],
           }),
+        },
+        // Answers as the main process does: unasked, a link opens only when
+        // its scheme was always opened before.
+        openAppLink: {
+          call: ({ answer, url }: { answer?: string; url: string }) => {
+            const scheme = new URL(url).protocol;
+            if (answer === "always") {
+              APP_LINKS.always.add(scheme);
+            }
+            if (!answer && !APP_LINKS.always.has(scheme)) {
+              return Promise.resolve({ opened: false });
+            }
+            APP_LINKS.opened.push(url);
+            return Promise.resolve({ opened: true });
+          },
         },
         openExternalLink: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       },
@@ -381,6 +403,57 @@ describe("Markdown links", () => {
     expect(
       (await screen.findByRole("button", { name: "the project" })).dataset.href,
     ).toBe("vscode://file/Users/someone/project");
+  });
+
+  it("asks before opening a link to another app, until told to always open it", async () => {
+    APP_LINKS.always.clear();
+    APP_LINKS.opened.length = 0;
+    renderMarkdown("Open [the project](vscode://file/Users/someone/project).");
+    const chip = () => screen.getByRole("button", { name: "the project" });
+    await screen.findByRole("button", { name: "the project" });
+
+    fireEvent.click(chip());
+    await screen.findByRole("alertdialog", {
+      name: "Open Visual Studio Code?",
+    });
+    expect(
+      screen.getByText("vscode://file/Users/someone/project"),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Cancel/ }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    expect(APP_LINKS.opened).toEqual([]);
+
+    fireEvent.click(chip());
+    await screen.findByRole("alertdialog");
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Open Visual Studio Code/ }),
+    );
+    await waitFor(() => {
+      expect(APP_LINKS.opened).toEqual(["vscode://file/Users/someone/project"]);
+    });
+
+    fireEvent.click(chip());
+    await screen.findByRole("alertdialog");
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: "Always open Visual Studio Code links",
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Open Visual Studio Code/ }),
+    );
+    await waitFor(() => {
+      expect(APP_LINKS.opened).toHaveLength(2);
+    });
+    expect(APP_LINKS.always).toEqual(new Set(["vscode:"]));
+
+    fireEvent.click(chip());
+    await waitFor(() => {
+      expect(APP_LINKS.opened).toHaveLength(3);
+    });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("leaves a link no app here opens as plain text", async () => {

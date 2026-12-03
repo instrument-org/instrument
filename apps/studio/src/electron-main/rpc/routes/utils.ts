@@ -18,7 +18,6 @@ import {
 } from "@/electron-main/lib/file-open-target";
 import { resolveDarwinTarget } from "@/electron-main/lib/file-open-target/resolve-darwin";
 import { openExternal } from "@/electron-main/lib/open-external";
-import { opensHeld } from "@/electron-main/lib/held-opens";
 import { isOtherAppLink } from "@/shared/app-links";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import { printFile as printFileOnDisk } from "@/electron-main/lib/print-file";
@@ -32,6 +31,10 @@ import {
   restoreClearedExceptionEvents,
 } from "@/electron-main/lib/exception-store";
 import { base } from "@/electron-main/rpc/base";
+import {
+  forgetAlwaysOpenAppLinks,
+  openAppLink,
+} from "@/electron-main/rpc/routes/app-links";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   isAppWindow,
@@ -143,20 +146,6 @@ const appForLink = base
   .input(z.object({ url: z.string().refine(isOtherAppLink) }))
   .output(SendTargetSchema.nullable())
   .handler(({ input }) => appForUrl(input.url));
-
-/**
- * Opens a reply's link to another app, from a click on its chip. Apart from
- * `openExternalLink`, whose allowlist also guards what a page navigates to
- * without a click.
- */
-const openAppLink = base
-  .input(z.object({ url: z.string().refine(isOtherAppLink) }))
-  .output(z.undefined())
-  .handler(async ({ input }) => {
-    if (!opensHeld("external", input.url)) {
-      await shell.openExternal(input.url);
-    }
-  });
 
 /**
  * Hands text to the OS's share menu, drawn where the pointer is, so it goes to
@@ -795,6 +784,7 @@ export const utils = {
   fileOpenTarget,
   live,
   appForLink,
+  forgetAlwaysOpenAppLinks,
   openAppLink,
   openExternalLink,
   openFileWith,

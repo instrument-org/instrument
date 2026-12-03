@@ -50,6 +50,7 @@ import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
 import { SANDBOX_OFF_COPY, SANDBOX_OFF_REASONS } from "@/shared/sandbox-off";
 import { MacAppIcon } from "@/client/components/mac-app-icon";
+import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { type Icon } from "@phosphor-icons/react";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
@@ -416,6 +417,7 @@ export function PermissionsSection() {
           </div>
         )}
       </section>
+      <AlwaysOpenAppLinks />
       <EveryChatCanUse
         appFiles={placeById.get("appFiles")?.level}
         output={placeById.get("output")?.paths[0]}
@@ -484,6 +486,72 @@ export function PermissionsSection() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+/**
+ * The apps whose links in a reply open without asking, chosen with the box
+ * in the question a link to another app asks, each with a way to be asked
+ * again. Drawn only once there is one.
+ */
+function AlwaysOpenAppLinks() {
+  const { data: preferences } = useQuery(
+    rpcClient.preferences.live.get.experimental_liveOptions(),
+  );
+  const schemes = preferences?.alwaysOpenAppLinkSchemes ?? [];
+  if (schemes.length === 0) {
+    return null;
+  }
+  return (
+    <section className="space-y-2">
+      <h4 className="text-sm font-medium text-muted-foreground">
+        Open links without asking
+      </h4>
+      <div className="divide-y overflow-hidden rounded-lg border">
+        {schemes.map((scheme) => (
+          <AlwaysOpenAppLinkRow key={scheme} scheme={scheme} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function AlwaysOpenAppLinkRow({ scheme }: { scheme: string }) {
+  const { data: target } = useQuery(
+    rpcClient.utils.appForLink.queryOptions({
+      input: { url: scheme },
+      staleTime: Infinity,
+    }),
+  );
+  const forget = useMutation(
+    rpcClient.utils.forgetAlwaysOpenAppLinks.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t change that setting", { cause: error });
+      },
+    }),
+  );
+  return (
+    <div className="flex items-center gap-3 p-3">
+      <span className="flex w-7 shrink-0 justify-center">
+        {target?.iconUrl ? (
+          <img alt="" className="size-5 rounded-xs" src={target.iconUrl} />
+        ) : (
+          <GenericAppIcon className="size-5" />
+        )}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-sm">
+        {target?.name ?? scheme}
+      </span>
+      <Button
+        onClick={() => {
+          forget.mutate({ scheme });
+        }}
+        size="sm"
+        variant="outline"
+      >
+        Remove
+      </Button>
     </div>
   );
 }

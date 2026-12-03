@@ -54,6 +54,9 @@ export const WorkspacePreferencesSchema = z.object({
     AgentCompletionNotificationModeSchema.catch("unfocused"),
   // The sites ads and trackers load on anyway, by registrable domain.
   adBlockOffSites: z.array(z.string()).catch([]),
+  // The schemes whose links in a reply or a Markdown file open their app on
+  // a click without asking first, as URL protocols (`slack:`).
+  alwaysOpenAppLinkSchemes: z.array(z.string()).catch([]),
   // Whether ad blocking's shield shows in the browser's row.
   adBlockingPinned: z.boolean().catch(true),
   // Ads and trackers blocked in the in-app browser; see content-blocking.ts.

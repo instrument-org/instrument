@@ -33,7 +33,7 @@ import { FingerprintIcon } from "@phosphor-icons/react/Fingerprint";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
 import { KeyboardIcon } from "@phosphor-icons/react/Keyboard";
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { atom, useAtomValue } from "jotai";
 import {
   Children,
@@ -41,11 +41,13 @@ import {
   type ReactNode,
   useContext,
   useMemo,
+  useState,
 } from "react";
 
 import { EmailLink } from "./email-link";
 import { ExternalLink } from "./external-link";
 import { FAVICON_SCHEME_CLASS_NAME, PageFavicon } from "./favicon";
+import { OpenAppLinkDialog } from "./open-app-link-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { LinkedTabsContext } from "./transcript/linked-tabs-context";
 import { AppIcon } from "./window/app-icon";
@@ -336,7 +338,9 @@ export function InlineLink({
  * chip wearing that app's icon, with its name in the tooltip: it opens an app
  * rather than a page. The app is the one this computer hands the link to;
  * where none does (an app not installed, a reply read on another computer)
- * the label is plain text, as a link to nothing.
+ * the label is plain text, as a link to nothing. A click asks before opening
+ * unless the person chose to always open the link's scheme, which the main
+ * process decides.
  */
 function OtherAppLink({
   children,
@@ -347,22 +351,43 @@ function OtherAppLink({
   className?: string;
   href: string;
 }) {
-  const { data: target, isPending } = useQuery(
-    rpcClient.utils.appForLink.queryOptions({
-      input: { url: href },
-      staleTime: Infinity,
-    }),
-  );
+  const appQuery = rpcClient.utils.appForLink.queryOptions({
+    input: { url: href },
+    staleTime: Infinity,
+  });
+  const { data: target, isPending } = useQuery(appQuery);
+  const queryClient = useQueryClient();
+  const [asking, setAsking] = useState(false);
   if (!isPending && !target) {
     return <span className={className}>{children}</span>;
   }
-  const open = () => {
-    rpcClient.utils.openAppLink.call({ url: href }).catch((error: unknown) => {
+  const open = async (answer?: "always" | "once") => {
+    try {
+      // A click while the lookup is out waits for it, since the question
+      // names the app.
+      const app = await queryClient.fetchQuery(appQuery);
+      if (!app) {
+        return;
+      }
+      const { opened } = await rpcClient.utils.openAppLink.call({
+        answer,
+        url: href,
+      });
+      if (!opened) {
+        setAsking(true);
+      }
+    } catch (error) {
       toast.error("Couldn’t open that link", { cause: error });
-    });
+    }
   };
   const chip = (
-    <ChipButton className={className} data-href={href} onActivate={open}>
+    <ChipButton
+      className={className}
+      data-href={href}
+      onActivate={() => {
+        void open();
+      }}
+    >
       <ChipBody
         icon={
           target?.iconUrl ? (
@@ -377,14 +402,37 @@ function OtherAppLink({
       </ChipBody>
     </ChipButton>
   );
+  const question = (
+    <OpenAppLinkDialog
+      address={href}
+      appName={target?.name ?? ""}
+      onOpen={(always) => {
+        void open(always ? "always" : "once");
+      }}
+      onOpenChange={(next) => {
+        if (!next) {
+          setAsking(false);
+        }
+      }}
+      open={asking}
+    />
+  );
   if (!target) {
-    return chip;
+    return (
+      <>
+        {chip}
+        {question}
+      </>
+    );
   }
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>{chip}</TooltipTrigger>
-      <TooltipContent>{target.name}</TooltipContent>
-    </Tooltip>
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>{chip}</TooltipTrigger>
+        <TooltipContent>{target.name}</TooltipContent>
+      </Tooltip>
+      {question}
+    </>
   );
 }
 

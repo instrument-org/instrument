@@ -21,6 +21,7 @@ import {
   askTargetName,
   chatReads,
   chatSettles,
+  isInPasswordsPlace,
   openAsks,
   siteOf,
   taskAskOpens,
@@ -58,7 +59,8 @@ const FOLDER_BUTTONS = [
 /**
  * The card a notification says a chat waits on, as the person reads it, and
  * whether it gets Allow and Don’t allow: only a folder card open for this
- * computer to answer, the one answer a notification is the place for. None
+ * computer to answer, the one answer a notification is the place for, and
+ * not one for a folder of sign-ins, whose warning only the card shows. None
  * for a card this computer can't answer or one waiting on the system.
  */
 export function cardNotice(
@@ -78,7 +80,7 @@ export function cardNotice(
     case "folder": {
       const name = askTargetName(ask.kind, ask.target);
       return {
-        buttons: true,
+        buttons: !isInPasswordsPlace(ask.target),
         line: ask.file
           ? `Can Instrument change ${name}?`
           : `Can Instrument use ${name}?`,

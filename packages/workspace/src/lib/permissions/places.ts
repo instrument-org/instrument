@@ -340,6 +340,23 @@ export interface PlacePaths {
   unlisted?: string[];
 }
 
+/**
+ * Whether `target` is in the passwords place: a folder of sign-ins the agent
+ * asks about first, or one of the places holding every sign-in at once.
+ */
+export function isInPasswordsPlace(target: string, home = os.homedir()) {
+  const passwords = placePaths(home).find((place) => place.id === "passwords");
+  return [
+    ...(passwords?.paths ?? []),
+    ...(passwords?.closedUnlessAllowed ?? []),
+  ].some((root) => {
+    const inside = path.relative(root, target);
+    return (
+      inside === "" || (!inside.startsWith("..") && !path.isAbsolute(inside))
+    );
+  });
+}
+
 /** Every built-in place this platform has, as paths in `home`. */
 export function placePaths(
   home = os.homedir(),

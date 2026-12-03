@@ -1,3 +1,5 @@
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { type Ask } from "@instrument-org/workspace/electron";
@@ -42,6 +44,15 @@ describe("cardNotice", () => {
       }
     `);
   });
+
+  it.each([".ssh", ".config/gh", "Library/Application Support/Google/Chrome"])(
+    "leaves the buttons off a card for %s, whose warning only the card shows",
+    (place) => {
+      expect(
+        cardNotice(folderAsk({ target: path.join(os.homedir(), place) })),
+      ).toMatchObject({ buttons: false });
+    },
+  );
 
   it("asks about a file by its name", () => {
     expect(

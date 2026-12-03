@@ -225,6 +225,11 @@ export const TurnView = memo(function TurnView({
             isWaiting={waitsForStep || turn.inherited === true}
             opener={turn.opener}
           />
+          {waitsForStep && (
+            <p className="pr-1 text-right text-xs text-muted-foreground">
+              Queued
+            </p>
+          )}
           {changes && <InstructionsChangesNote changes={changes} />}
         </MessageScrollerItem>
       )}
@@ -497,11 +502,6 @@ function TurnBody({
       <AnimatePresence custom={isFolded} initial={false}>
         {rows}
       </AnimatePresence>
-      {waitsForStep && (
-        <p className="-mt-1 pr-1 text-right text-xs text-muted-foreground">
-          Queued
-        </p>
-      )}
       {turn.live?.kind === "thinking" && !waitsForStep && !isHolding && (
         <ThinkingRow
           isSummarizing={turn.live.summarizing === true}

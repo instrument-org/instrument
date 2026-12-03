@@ -23,6 +23,7 @@ function isMacAppOnly(entry: AppCatalogEntry): boolean {
 
 /** The hosts an entry names as its own: its domain and its web app's. */
 function ownHosts(entry: AppCatalogEntry): string[] {
+  if (entry.homePathOnly) return [];
   const home = entry.home === undefined ? undefined : URL.parse(entry.home);
   return [entry.domain, ...(home ? [home.hostname] : [])];
 }

@@ -39,6 +39,21 @@
     "id": 1051937863,
     "license": "trademark"
   },
+  "adobe-express": {
+    "source": "app-store",
+    "id": 1051937863,
+    "license": "trademark"
+  },
+  "adobe-firefly": {
+    "source": "app-store",
+    "id": 6742595426,
+    "license": "trademark"
+  },
+  "adobe-lightroom": {
+    "source": "app-store",
+    "id": 878783582,
+    "license": "trademark"
+  },
   "adp": {
     "source": "app-store",
     "id": 444553167,
@@ -210,6 +225,11 @@
     "license": "trademark",
     "override": "svgl and thesvg carry the mark Apollo retired"
   },
+  "app-store-connect": {
+    "source": "app-store",
+    "id": 1234793120,
+    "license": "trademark"
+  },
   "apple-tv": {
     "source": "app-store",
     "id": 1174078549,
@@ -278,6 +298,11 @@
   "babylist": {
     "source": "app-store",
     "id": 718582092,
+    "license": "trademark"
+  },
+  "band": {
+    "source": "app-store",
+    "id": 542613198,
     "license": "trademark"
   },
   "bandlab": {
@@ -1178,6 +1203,11 @@
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
   },
+  "google-chat": {
+    "source": "app-store",
+    "id": 1163852619,
+    "license": "trademark"
+  },
   "google-docs": {
     "source": "dashboard-icons",
     "path": "svg/google-docs.svg",
@@ -1191,9 +1221,24 @@
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
   },
+  "google-flow": {
+    "source": "app-store",
+    "id": 6751294549,
+    "license": "trademark"
+  },
+  "google-meet": {
+    "source": "app-store",
+    "id": 1096918571,
+    "license": "trademark"
+  },
   "google-photos": {
     "source": "app-store",
     "id": 962194608,
+    "license": "trademark"
+  },
+  "google-play-console": {
+    "source": "app-store",
+    "id": 1606772645,
     "license": "trademark"
   },
   "google-sheets": {
@@ -1207,6 +1252,11 @@
     "path": "google-slides.svg",
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
+  },
+  "google-voice": {
+    "source": "app-store",
+    "id": 318698524,
+    "license": "trademark"
   },
   "grafana": {
     "source": "svgl",
@@ -1506,6 +1556,11 @@
     "id": 469863705,
     "license": "trademark"
   },
+  "kick": {
+    "source": "app-store",
+    "id": 6446202561,
+    "license": "trademark"
+  },
   "kickstarter": {
     "source": "app-store",
     "id": 596961532,
@@ -1534,6 +1589,11 @@
   "klaviyo": {
     "source": "site",
     "url": "https://www.klaviyo.com/icons/icon-512x512.png",
+    "license": "trademark"
+  },
+  "kling-ai": {
+    "source": "app-store",
+    "id": 6738049229,
     "license": "trademark"
   },
   "kohls": {
@@ -1717,6 +1777,11 @@
     "path": "meta.svg",
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
+  },
+  "meta-business-suite": {
+    "source": "app-store",
+    "id": 514643583,
+    "license": "trademark"
   },
   "meta-quest": {
     "source": "app-store",
@@ -2395,6 +2460,11 @@
     "id": 1627516370,
     "license": "trademark"
   },
+  "runway": {
+    "source": "app-store",
+    "id": 1665024375,
+    "license": "trademark"
+  },
   "safeway": {
     "source": "app-store",
     "id": 521487551,
@@ -2724,6 +2794,11 @@
     "id": 497387361,
     "license": "trademark"
   },
+  "tailscale": {
+    "source": "app-store",
+    "id": 1470499037,
+    "license": "trademark"
+  },
   "talbots": {
     "source": "app-store",
     "id": 1577611535,
@@ -2835,6 +2910,11 @@
   "tiktok": {
     "source": "app-store",
     "id": 835599320,
+    "license": "trademark"
+  },
+  "tiktok-studio": {
+    "source": "app-store",
+    "id": 6478151677,
     "license": "trademark"
   },
   "tiller": {
@@ -3240,6 +3320,11 @@
   "youtube-music": {
     "source": "app-store",
     "id": 1017492454,
+    "license": "trademark"
+  },
+  "youtube-studio": {
+    "source": "app-store",
+    "id": 888530356,
     "license": "trademark"
   },
   "youtube-tv": {

@@ -285,6 +285,11 @@ describe("catalogEntryOfferedAt", () => {
     // Worked on their sites until their sign-in clients are approved.
     ["https://mail.google.com/mail/u/0/", "gmail"],
     ["https://calendar.google.com/calendar/u/0/r", "google-calendar"],
+    ["https://voice.google.com/u/0/messages", "google-voice"],
+    ["https://www.tiktok.com/tiktokstudio/analytics", "tiktok-studio"],
+    ["https://www.tiktok.com/@example", "tiktok"],
+    ["https://play.google.com/console/u/1/developers", "google-play-console"],
+    ["https://play.google.com/store/apps", undefined],
     ["https://www.figma.com/files", "figma"],
     ["https://app.slack.com/client", "slack"],
     ["https://www.costco.com/OrderStatusCmd", "costco"],

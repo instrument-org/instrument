@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-03T14:44:00.594Z",
-  "entriesHash": "8a60139c8aa4bc31",
+  "revision": "2026-12-03T15:51:36.080Z",
+  "entriesHash": "ead67c6ddd9d27af",
   "entries": [
     {
       "slug": "17track",
@@ -166,6 +166,61 @@
         "What plan am I on?",
         "When does my subscription renew?",
         "What files did I edit recently?"
+      ]
+    },
+    {
+      "slug": "adobe-express",
+      "name": "Adobe Express",
+      "tagline": "Graphic design and video projects.",
+      "benefit": "find your designs and video projects",
+      "description": "Adobe Express has the designs and videos you’ve made or saved in your projects.",
+      "domain": "new.express.adobe.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://new.express.adobe.com/",
+      "category": "design",
+      "tier": "listed",
+      "rank": 24,
+      "examples": [
+        "Which designs did I work on this week?",
+        "Find the latest version of my event flyer."
+      ]
+    },
+    {
+      "slug": "adobe-firefly",
+      "name": "Adobe Firefly",
+      "tagline": "AI image and video generation.",
+      "benefit": "find your recent images and videos",
+      "description": "Adobe Firefly has a generation history for the images and videos you’ve made in the web app.",
+      "domain": "firefly.adobe.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://firefly.adobe.com/",
+      "category": "design",
+      "tier": "listed",
+      "rank": 27,
+      "examples": [
+        "What images did I generate this week?",
+        "Find my latest video generation."
+      ]
+    },
+    {
+      "slug": "adobe-lightroom",
+      "name": "Adobe Lightroom",
+      "tagline": "Cloud photo library and albums.",
+      "benefit": "find photos and browse your albums",
+      "description": "Lightroom on the web shows your synced photo library and albums.",
+      "domain": "lightroom.adobe.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://lightroom.adobe.com/",
+      "category": "design",
+      "aliases": ["lightroom"],
+      "tier": "listed",
+      "rank": 25,
+      "examples": [
+        "Which albums did I add photos to recently?",
+        "Find my latest edited photos."
       ]
     },
     {
@@ -950,6 +1005,24 @@
       ]
     },
     {
+      "slug": "app-store-connect",
+      "name": "App Store Connect",
+      "tagline": "App Store listings, submissions, and releases.",
+      "benefit": "check your apps’ review and release status",
+      "description": "App Store Connect shows your App Store listings and the review and release status of each submitted version.",
+      "domain": "appstoreconnect.apple.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://appstoreconnect.apple.com/apps",
+      "category": "developer",
+      "tier": "listed",
+      "rank": 25,
+      "examples": [
+        "Which of my apps are waiting for review?",
+        "What’s the status of my latest submission?"
+      ]
+    },
+    {
       "slug": "apple-calendar",
       "name": "Apple Calendar",
       "tagline": "Events from every calendar added to this Mac.",
@@ -1486,6 +1559,25 @@
         "What's left on my registry?",
         "What gifts have I received?",
         "Which orders arrive this week?"
+      ]
+    },
+    {
+      "slug": "band",
+      "name": "BAND",
+      "tagline": "Group posts, calendars, and sign-ups.",
+      "benefit": "catch up on your groups’ posts and events",
+      "description": "BAND has private group feeds, event calendars, and sign-ups for the groups you belong to.",
+      "domain": "band.us",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.band.us/",
+      "category": "social",
+      "aliases": ["naver band"],
+      "tier": "listed",
+      "rank": 25,
+      "examples": [
+        "What events are coming up in my groups?",
+        "What did I miss in my groups this week?"
       ]
     },
     {
@@ -5817,6 +5909,24 @@
       "accountHomeTakes": "email"
     },
     {
+      "slug": "google-chat",
+      "name": "Google Chat",
+      "tagline": "Direct messages and group spaces.",
+      "benefit": "find messages and catch up on your spaces",
+      "description": "Google Chat has direct messages, group conversations, and spaces in your Google account.",
+      "domain": "chat.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://chat.google.com/",
+      "category": "mail",
+      "tier": "listed",
+      "rank": 15,
+      "examples": [
+        "What’s new in my unread spaces?",
+        "Where did someone share the project timeline?"
+      ]
+    },
+    {
       "slug": "google-docs",
       "name": "Google Docs",
       "tagline": "Documents, comments, and edits.",
@@ -5921,6 +6031,42 @@
       "accountHomeTakes": "email"
     },
     {
+      "slug": "google-flow",
+      "name": "Google Flow",
+      "tagline": "AI video projects and generated clips.",
+      "benefit": "find the clips and projects you’ve made",
+      "description": "Google Flow has the video projects and generated clips saved to your Google account.",
+      "domain": "flow.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://flow.google.com/",
+      "category": "design",
+      "tier": "listed",
+      "rank": 37,
+      "examples": [
+        "Which clips did I make this week?",
+        "Find the latest clip in my current project."
+      ]
+    },
+    {
+      "slug": "google-meet",
+      "name": "Google Meet",
+      "tagline": "Video meetings and meeting links.",
+      "benefit": "find your upcoming meetings and their links",
+      "description": "Google Meet shows upcoming meetings from your Google account and their join links.",
+      "domain": "meet.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://meet.google.com/",
+      "category": "calendar",
+      "tier": "listed",
+      "rank": 13,
+      "examples": [
+        "What’s my next Google Meet?",
+        "Find the link for my first meeting tomorrow."
+      ]
+    },
+    {
       "slug": "google-photos",
       "name": "Google Photos",
       "tagline": "Photos, albums, and shared albums.",
@@ -5938,6 +6084,26 @@
         "What photos did I take last month?",
         "Which albums have I shared?",
         "What albums do I have?"
+      ]
+    },
+    {
+      "slug": "google-play-console",
+      "name": "Google Play Console",
+      "tagline": "Google Play listings, releases, and review status.",
+      "benefit": "check the status of your Google Play releases",
+      "description": "Google Play Console shows your published apps, release tracks, and publishing status.",
+      "domain": "play.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://play.google.com/console",
+      "homePathOnly": true,
+      "signIn": "https://accounts.google.com/ServiceLogin?service=androiddeveloper&continue=https%3A%2F%2Fplay.google.com%2Fconsole%2Fdeveloper%2F",
+      "category": "developer",
+      "tier": "listed",
+      "rank": 26,
+      "examples": [
+        "Which releases are in review?",
+        "What version is live in production?"
       ]
     },
     {
@@ -6041,6 +6207,26 @@
       "addAccount": "https://accounts.google.com/AddSession?service=wise&continue=https://docs.google.com/presentation/",
       "accountHome": "https://docs.google.com/presentation/?authuser={account}",
       "accountHomeTakes": "email"
+    },
+    {
+      "slug": "google-voice",
+      "name": "Google Voice",
+      "tagline": "Texts, voicemail, and call history.",
+      "benefit": "check your texts, voicemail and missed calls",
+      "description": "Google Voice has text conversations, voicemail transcripts, and call history for your Voice number.",
+      "domain": "voice.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://voice.google.com/u/0/calls",
+      "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fvoice.google.com%2Fu%2F0%2Fcalls",
+      "category": "mail",
+      "aliases": ["google voicemail"],
+      "tier": "listed",
+      "rank": 14,
+      "examples": [
+        "Who left me a voicemail this week?",
+        "Which calls did I miss yesterday?"
+      ]
     },
     {
       "slug": "grafana",
@@ -7415,6 +7601,25 @@
       ]
     },
     {
+      "slug": "kick",
+      "name": "KICK",
+      "tagline": "Live streams, followed channels, and creator analytics.",
+      "benefit": "see who’s live and check your channel’s activity",
+      "description": "KICK shows the channels you follow and gives creators a dashboard with stream activity and analytics.",
+      "domain": "kick.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://kick.com/",
+      "category": "entertainment",
+      "aliases": ["kick streaming"],
+      "tier": "listed",
+      "rank": 35,
+      "examples": [
+        "Which channels I follow are live now?",
+        "How did my latest stream perform?"
+      ]
+    },
+    {
       "slug": "kickstarter",
       "name": "Kickstarter",
       "tagline": "Backed projects, pledges, and saves.",
@@ -7556,6 +7761,25 @@
         "How did my last campaign do?",
         "Which flows bring in the most revenue?",
         "How big is my email list?"
+      ]
+    },
+    {
+      "slug": "kling-ai",
+      "name": "Kling AI",
+      "tagline": "AI video and image generation.",
+      "benefit": "find videos and images you’ve generated",
+      "description": "Kling AI’s web studio has the videos and images you’ve generated in your account.",
+      "domain": "kling.ai",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://kling.ai/app/",
+      "category": "design",
+      "aliases": ["kling"],
+      "tier": "listed",
+      "rank": 36,
+      "examples": [
+        "Which clips did I generate this week?",
+        "Find the most recent video I made."
       ]
     },
     {
@@ -8375,6 +8599,24 @@
       "category": "ai",
       "aliases": ["llama"],
       "tier": "listed"
+    },
+    {
+      "slug": "meta-business-suite",
+      "name": "Meta Business Suite",
+      "tagline": "Facebook and Instagram publishing, messages, and insights.",
+      "benefit": "check scheduled posts and messages for your pages",
+      "description": "Meta Business Suite has a content planner, post insights, and a combined inbox for the Facebook Pages and Instagram accounts you manage.",
+      "domain": "business.facebook.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://business.facebook.com/",
+      "category": "marketing",
+      "tier": "listed",
+      "rank": 16,
+      "examples": [
+        "What posts are scheduled for this week?",
+        "Which messages in my inbox still need a reply?"
+      ]
     },
     {
       "slug": "meta-quest",
@@ -11477,6 +11719,24 @@
       ]
     },
     {
+      "slug": "runway",
+      "name": "Runway",
+      "tagline": "AI video projects and generated media.",
+      "benefit": "find your generated clips and project assets",
+      "description": "Runway has your generation sessions, uploaded assets, and shared projects in its web workspace.",
+      "domain": "app.runwayml.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.runwayml.com/",
+      "category": "design",
+      "tier": "listed",
+      "rank": 26,
+      "examples": [
+        "Find the clips I generated this week.",
+        "Which assets are in my latest project?"
+      ]
+    },
+    {
       "slug": "safeway",
       "name": "Safeway",
       "tagline": "Orders, Just for U deals, and lists.",
@@ -13057,6 +13317,25 @@
       ]
     },
     {
+      "slug": "tailscale",
+      "name": "Tailscale",
+      "tagline": "Private network devices and access settings.",
+      "benefit": "find devices on your network",
+      "description": "The Tailscale admin console shows your tailnet’s devices, connection status, and access settings.",
+      "domain": "login.tailscale.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://console.tailscale.com/admin/machines",
+      "category": "developer",
+      "aliases": ["tailnet"],
+      "tier": "listed",
+      "rank": 22,
+      "examples": [
+        "Which devices are on my tailnet?",
+        "Which devices haven’t connected recently?"
+      ]
+    },
+    {
       "slug": "talbots",
       "name": "Talbots",
       "tagline": "Orders, rewards, and wish list.",
@@ -13555,6 +13834,24 @@
         "What have I saved?",
         "What did I miss in my notifications?",
         "Which messages haven't I answered?"
+      ]
+    },
+    {
+      "slug": "tiktok-studio",
+      "name": "TikTok Studio",
+      "tagline": "TikTok posts and creator analytics.",
+      "benefit": "see how your posts are doing",
+      "description": "TikTok Studio has your published posts and their performance, including views and engagement.",
+      "domain": "tiktok.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.tiktok.com/tiktokstudio",
+      "category": "marketing",
+      "tier": "listed",
+      "rank": 23,
+      "examples": [
+        "Which of my recent posts got the most views?",
+        "How did my latest post perform?"
       ]
     },
     {
@@ -15328,6 +15625,24 @@
         "What's on my Watch later list?",
         "What have I watched lately?",
         "Which channels am I subscribed to?"
+      ]
+    },
+    {
+      "slug": "youtube-studio",
+      "name": "YouTube Studio",
+      "tagline": "YouTube uploads, comments, and channel analytics.",
+      "benefit": "check your uploads and see how they’re doing",
+      "description": "YouTube Studio has your channel’s uploads, scheduled videos, comments, and analytics.",
+      "domain": "studio.youtube.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://studio.youtube.com/",
+      "category": "marketing",
+      "tier": "listed",
+      "rank": 15,
+      "examples": [
+        "Which videos are scheduled to go out this week?",
+        "How did my latest upload perform?"
       ]
     },
     {

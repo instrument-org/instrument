@@ -62,6 +62,8 @@ const AppCatalogEntrySchema = z.object({
   family: z.literal(APP_FAMILY_IDS).optional(),
   /** The signed-in web app, when it is not the domain's front page. */
   home: z.string().optional(),
+  /** Whether only the web app's path belongs to this service. */
+  homePathOnly: z.boolean().optional(),
   /**
    * Where signing in on the web starts, when that is not `home`: signed out,
    * a service's home is often its marketing page, with the sign-in a click
@@ -550,10 +552,10 @@ export function catalogEntryFinder(
     entriesOn.set(host, entries.add(entry));
   };
   for (const entry of catalog) {
-    onHost(entry.domain, entry);
+    if (!entry.homePathOnly) onHost(entry.domain, entry);
     const home = URL.parse(entry.home ?? `https://${entry.domain}`);
     if (home !== null) {
-      onHost(home.host, entry);
+      if (!entry.homePathOnly) onHost(home.host, entry);
       appsOn.set(home.host, [
         ...(appsOn.get(home.host) ?? []),
         { entry, path: home.pathname },

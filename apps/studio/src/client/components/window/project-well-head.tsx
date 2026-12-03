@@ -91,9 +91,9 @@ function openProjectsPage() {
 }
 
 /**
- * A well's head: the project's mark on a white tile and its name, whose
- * press folds the well or opens it again, and, folded, how many groups are
- * in it and a dot when one of them waits on the person. A well with no
+ * A well's head: the project's mark on a tile a step deeper than the well
+ * and its name, whose press folds the well or opens it again, and, folded,
+ * how many groups are in it and a dot when one of them waits on the person. A well with no
  * groups has nothing to fold, so its name opens the project's page as its
  * + does. Its pin takes it out of the sidebar. A right click raises the
  * project's menu (`ProjectMenu`). Ringed while a tab or a group held
@@ -142,7 +142,8 @@ export function WellHead({
     >
       <div
         className={cn(
-          "group/well relative flex h-8 items-center rounded-lg pr-1 select-none",
+          // Its pin ends where a pinned row's does, 10px in from the edge.
+          "group/well relative flex h-8 items-center rounded-lg pr-1.5 select-none",
           isDropInto && DROP_TONE,
           chord !== undefined && "[&_[data-well-end]]:hidden",
         )}
@@ -151,7 +152,7 @@ export function WellHead({
       >
         <button
           aria-expanded={count > 0 ? !isFolded : undefined}
-          className="flex h-full min-w-0 flex-1 items-center gap-1.5 pl-1 text-left text-sm font-medium text-(--project-tint-ink) outline-hidden"
+          className="flex h-full min-w-0 flex-1 items-center gap-2 pl-1 text-left text-[13px] font-semibold text-(--project-tint-ink) outline-hidden"
           onClick={() => {
             if (count === 0) {
               onNew();
@@ -161,7 +162,7 @@ export function WellHead({
           }}
           type="button"
         >
-          <span className="grid size-6 shrink-0 place-items-center rounded-md bg-background shadow-xs dark:bg-background/80">
+          <span className="grid size-6 shrink-0 place-items-center rounded-md bg-(--project-tint-edge)/60">
             <ProjectMark
               className="size-4 text-[13px]"
               plain
@@ -173,14 +174,14 @@ export function WellHead({
             <CaretDownIcon
               aria-hidden
               className={cn(
-                "size-3 shrink-0 opacity-60 transition-transform motion-reduce:transition-none",
+                "-ml-1 size-3 shrink-0 opacity-45 transition-transform motion-reduce:transition-none",
                 isFolded && "-rotate-90",
               )}
               weight="bold"
             />
           )}
           {isFolded && count > 0 && (
-            <span className="shrink-0 text-xs font-normal text-(--project-tint-ink)/70 tabular-nums">
+            <span className="shrink-0 text-xs font-medium text-(--project-tint-ink)/55 tabular-nums">
               {count}
             </span>
           )}

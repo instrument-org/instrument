@@ -1025,10 +1025,12 @@ export function GroupRow({
         isDropInto
           ? DROP_TONE
           : isUp
-            ? "bg-card shadow-xs ring-1 ring-black/[0.04]"
+            ? // In a project's well, a card in the well's hue standing off
+              // its tint: near white in light, a lit tile in dark.
+              "bg-card shadow-xs ring-1 ring-black/[0.04] in-data-well:bg-[color-mix(in_oklab,var(--project-tint-raised)_45%,var(--card))]"
             : isCloseShown
-              ? "bg-foreground/[0.04]"
-              : "hover:bg-foreground/[0.04]",
+              ? "bg-foreground/[0.04] in-data-well:bg-[color-mix(in_oklab,var(--project-tint-raised)_45%,var(--card))]/50"
+              : "hover:bg-foreground/[0.04] in-data-well:hover:bg-[color-mix(in_oklab,var(--project-tint-raised)_45%,var(--card))]/50",
         onShow && "cursor-default",
         onPress && "select-none",
       )}

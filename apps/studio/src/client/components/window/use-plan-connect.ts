@@ -5,11 +5,11 @@ import {
 } from "@/client/hooks/use-connect";
 import { type PlanProvider } from "@/client/hooks/use-connected-plans";
 import { showConnectToast } from "@/client/lib/connect-toast";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 
 import { WindowContext } from "./context";
 import { useOptionalPlanSignIns } from "./plan-sign-in";
-import { type SignInDestination } from "./use-sign-in-landing";
+import { type PlanSignInDestination } from "./use-sign-in-landing";
 
 /**
  * A plan's sign-in from a surface that isn't the AI's own page (Providers in
@@ -26,6 +26,10 @@ export function usePlanConnect() {
     grok: useGrokConnect(),
   };
   const canSignInHere = signIns !== null && Boolean(appWindow?.browser);
+  // Where each sign-in started outside the app window went, while it waits.
+  const [startedIn, setStartedIn] = useState<
+    Partial<Record<PlanProvider, PlanSignInDestination>>
+  >({});
 
   const start = (
     provider: PlanProvider,
@@ -33,26 +37,34 @@ export function usePlanConnect() {
       accountId,
       another,
       where,
-    }: { accountId?: string; another?: boolean; where: SignInDestination },
+    }: {
+      accountId?: string;
+      another?: boolean;
+      where: PlanSignInDestination;
+    },
   ) => {
     if (signIns !== null && appWindow !== null) {
       signIns[provider].start({
         accountId,
         ...(another === true && { another }),
         openPage: appWindow.openPage,
-        where: canSignInHere ? where : "external",
+        where: where === "app" && !canSignInHere ? "external" : where,
       });
       return;
     }
+    // Outside the app window a page can only open in the person's browser.
+    const opensIn = where === "link" ? where : "external";
+    setStartedIn((current) => ({ ...current, [provider]: opensIn }));
     const started =
       provider === "chatgpt"
-        ? flows.chatgpt.start(accountId ? { accountId } : undefined)
+        ? flows.chatgpt.start({ ...(accountId && { accountId }), opensIn })
         : provider === "claude"
           ? flows.claude.start({
               ...(accountId && { accountId }),
               ...(another === true && { another }),
+              opensIn,
             })
-          : flows[provider].start();
+          : flows.grok.start({ opensIn });
     void started.then((result) => {
       if (result) {
         showConnectToast(result, provider, () => {
@@ -73,11 +85,11 @@ export function usePlanConnect() {
     phase: (provider: PlanProvider) => (signIns ?? flows)[provider].phase,
     start,
     /** Where a sign-in under way was sent, or undefined while none is. */
-    waitingIn: (provider: PlanProvider): SignInDestination | undefined =>
+    waitingIn: (provider: PlanProvider): PlanSignInDestination | undefined =>
       signIns
         ? signIns[provider].waitingIn
         : flows[provider].waiting
-          ? "external"
+          ? (startedIn[provider] ?? "external")
           : undefined,
   };
 }

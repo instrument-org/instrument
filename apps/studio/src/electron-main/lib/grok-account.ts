@@ -712,9 +712,9 @@ export async function signInWithGrok({
       saveUnlessReplaced(registrationById(registration.id), registration);
       grantOf(registration.id).send({ type: "signedIn" });
       await checkGrokSubscriptions({ accountId: registration.id });
-      // The person approved on xAI's page in their own browser; bring them
-      // back to the app.
-      if (opensIn === "external") {
+      // The person approved on xAI's page in a browser of their own; bring
+      // them back to the app.
+      if (opensIn !== "app") {
         focusAppWindow();
       }
       const saved = registrationById(registration.id) ?? registration;

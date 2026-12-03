@@ -1,3 +1,4 @@
+import { type PlanSignInDestination } from "@/client/components/window/use-sign-in-landing";
 import { rpcClient } from "@/client/rpc/client";
 import { type ConnectOutcome } from "@/shared/connect-outcome";
 import { type ChatId } from "@instrument-org/workspace/client";
@@ -20,7 +21,7 @@ import {
 
 /** Where a plan's sign-in page opens; the person's own browser unless said. */
 interface SignInPlace {
-  opensIn?: "app" | "external";
+  opensIn?: PlanSignInDestination;
 }
 
 const failed = (error: unknown): ConnectResult => ({

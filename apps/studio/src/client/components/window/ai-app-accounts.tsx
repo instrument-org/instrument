@@ -35,7 +35,10 @@ import { AccountRow, AccountsCard, AskCard, RowMenu } from "./app-page-parts";
 import { SignInButton, SignInWaitingLine, WaitingLine } from "./sign-in-button";
 import { useSetUpThenSignIn } from "./use-set-up-then-sign-in";
 import { useSiteSignIn } from "./site-sign-in";
-import { type SignInDestination } from "./use-sign-in-landing";
+import {
+  type PlanSignInDestination,
+  type SignInDestination,
+} from "./use-sign-in-landing";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
 
@@ -286,12 +289,12 @@ function usePlan({
   useEffect(() => (isUp ? noteShown() : undefined), [isUp, provider]);
 
   const isBusy = signIn.phase !== "idle";
-  const start = (where: SignInDestination, accountId?: string) => {
+  const start = (where: PlanSignInDestination, accountId?: string) => {
     signIn.start({
       accountId,
       openPage,
       slug,
-      where: browser ? where : "external",
+      where: where === "app" && !browser ? "external" : where,
     });
   };
   const outcome = isBusy ? undefined : signIn.outcome;
@@ -322,6 +325,9 @@ function usePlan({
               : "Sign in"
         }
         onCancel={signIn.cancel}
+        onCopyLink={() => {
+          start("link", account?.id);
+        }}
         onStart={(where) => {
           start(where, account?.id);
         }}
@@ -469,7 +475,10 @@ function WaitingWords({ provider }: { provider: PlanProvider }) {
       <WaitingLine>{claudeWaitingLine(claude)}</WaitingLine>
     );
   }
-  return provider === "grok" && signIn.waitingIn === "external" && grokCode ? (
+  return provider === "grok" &&
+    signIn.waitingIn !== undefined &&
+    signIn.waitingIn !== "app" &&
+    grokCode ? (
     <WaitingLine>{grokWaitingLine(grokCode.userCode)}</WaitingLine>
   ) : (
     <SignInWaitingLine where={signIn.waitingIn ?? "external"} />

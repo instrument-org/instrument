@@ -11,6 +11,12 @@ import { toast } from "@/client/lib/toast";
 export type SignInDestination = "app" | "external";
 
 /**
+ * Where a plan's sign-in goes, which can also be a link copied for the person
+ * to open in whichever browser or profile they sign in with.
+ */
+export type PlanSignInDestination = SignInDestination | "link";
+
+/**
  * The app sign-ins started from the window and not yet finished, by slug,
  * with when the app's connection record was last written as the sign-in
  * started (for an update, when its last try ended) and whether it started in

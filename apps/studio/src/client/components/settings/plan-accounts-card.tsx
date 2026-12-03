@@ -26,7 +26,7 @@ import {
   WaitingLine,
 } from "@/client/components/window/sign-in-button";
 import { usePlanConnect } from "@/client/components/window/use-plan-connect";
-import { type SignInDestination } from "@/client/components/window/use-sign-in-landing";
+import { type PlanSignInDestination } from "@/client/components/window/use-sign-in-landing";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { type ReactNode, useState } from "react";
 
@@ -114,7 +114,7 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
   );
 
   const signIn = (
-    where: SignInDestination,
+    where: PlanSignInDestination,
     { accountId, another }: { accountId?: string; another?: boolean } = {},
   ) => {
     setPressed(accountId ?? NEW_ACCOUNT);
@@ -157,6 +157,9 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
           canSignInHere={connect.canSignInHere}
           label={account.signInAgain}
           onCancel={cancelSignIn}
+          onCopyLink={() => {
+            signIn("link", { accountId: account.id });
+          }}
           onStart={(where) => {
             signIn(where, { accountId: account.id });
           }}
@@ -242,6 +245,9 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
               canSignInHere={connect.canSignInHere}
               label={accounts.length === 0 ? "Sign in" : "Add another account"}
               onCancel={cancelSignIn}
+              onCopyLink={() => {
+                signIn("link", { another: accounts.length > 0 });
+              }}
               onStart={(where) => {
                 signIn(where, { another: accounts.length > 0 });
               }}

@@ -146,7 +146,7 @@ let finishing = false;
 let signingOut: string | undefined;
 /** The account folder the newest sign-in is for. */
 let signInTarget: string = FIRST_ACCOUNT_ID;
-/** Where the newest sign-in's page opened: only one outside the app brings the window forward as it lands. */
+/** Where the newest sign-in's page opened: one outside the app brings the window forward as it lands. */
 let signInOpensIn: PlanSignInOpensIn = "external";
 
 const signIn = createActor(
@@ -161,7 +161,7 @@ const signIn = createActor(
           announce();
           if (
             readings.get(signInTarget)?.kind === "signed-in" &&
-            signInOpensIn === "external"
+            signInOpensIn !== "app"
           ) {
             focusAppWindow();
           }
@@ -172,7 +172,7 @@ const signIn = createActor(
       // Authorize is looking at the browser until the app comes back.
       landed: () => {
         finishing = true;
-        if (signInOpensIn === "external") {
+        if (signInOpensIn !== "app") {
           focusAppWindow();
         }
       },

@@ -8,13 +8,17 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { Spinner } from "@/client/components/ui/spinner";
-import { type SignInDestination } from "@/client/components/window/use-sign-in-landing";
+import {
+  type PlanSignInDestination,
+  type SignInDestination,
+} from "@/client/components/window/use-sign-in-landing";
 import { InstrumentGlyph } from "@/client/components/wordmark";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { FAILED_SIGN_IN_LABELS } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
+import { LinkIcon } from "@phosphor-icons/react/Link";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode } from "react";
 
@@ -47,6 +51,7 @@ export function SignInButton({
   first = "external",
   label = "Sign in",
   onCancel,
+  onCopyLink,
   onMenuOpen,
   onStart,
   size = "sm",
@@ -62,6 +67,11 @@ export function SignInButton({
   fix?: (() => void) | undefined;
   label?: string;
   onCancel: () => void;
+  /**
+   * Starts the sign-in with its link copied rather than opened, for a browser
+   * or profile of the person's choosing; without it the menu has no such item.
+   */
+  onCopyLink?: () => void;
   onMenuOpen?: () => void;
   onStart: (where: SignInDestination) => void;
   size?: "default" | "sm" | "xs";
@@ -72,7 +82,8 @@ export function SignInButton({
   const { appName, iconUrl } = browser.data ?? {};
   const off = busy || waiting;
   const ink = variant === "outline" ? "text-foreground" : undefined;
-  const hasMenu = canSignInHere || fix !== undefined;
+  const hasMenu =
+    canSignInHere || fix !== undefined || onCopyLink !== undefined;
   const ways: Record<SignInDestination, ReactNode> = {
     app: (
       <DropdownMenuItem
@@ -166,6 +177,12 @@ export function SignInButton({
               ) : (
                 ways.external
               )}
+              {onCopyLink ? (
+                <DropdownMenuItem onSelect={onCopyLink}>
+                  <LinkIcon className="size-4" />
+                  Copy sign-in link
+                </DropdownMenuItem>
+              ) : null}
               {fix ? (
                 <>
                   <DropdownMenuSeparator />
@@ -193,13 +210,15 @@ export function WaitingLine({ children }: { children: ReactNode }) {
 }
 
 /** Where to finish a sign-in under way. */
-export function SignInWaitingLine({ where }: { where: SignInDestination }) {
+export function SignInWaitingLine({ where }: { where: PlanSignInDestination }) {
   const browser = useDefaultBrowser();
   return (
     <WaitingLine>
       {where === "external"
         ? `Finish signing in with ${browser.data?.appName ?? "your browser"}`
-        : "Finish signing in on the page that opened"}
+        : where === "link"
+          ? "Link copied. Open it in any browser to sign in."
+          : "Finish signing in on the page that opened"}
     </WaitingLine>
   );
 }

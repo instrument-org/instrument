@@ -275,6 +275,12 @@ export function MessageError({
         onCancel={() => {
           planConnect.cancel(plan);
         }}
+        onCopyLink={() => {
+          planConnect.start(plan, {
+            accountId: message.metadata.aiGatewayModel?.params.providerConfigId,
+            where: "link",
+          });
+        }}
         onStart={(where) => {
           planConnect.start(plan, {
             accountId: message.metadata.aiGatewayModel?.params.providerConfigId,

@@ -56,15 +56,20 @@ const ANSWERS: Record<string, unknown> = {
   "providerConfig.metadata.list": [],
 };
 
-/** Any `rpcClient` path, answering queries from `ANSWERS` and doing nothing else. */
+/** Each call made, by its path, with its input. */
+const calls: { input: unknown; path: string }[] = [];
+
+/** Any `rpcClient` path, answering queries from `ANSWERS` and recording calls. */
 function rpcPath(path: string[]): unknown {
   const options = () => ({
     queryFn: () => ANSWERS[path.join(".")] ?? null,
     queryKey: path,
   });
   const end: Record<string, unknown> = {
-    call: () =>
-      Promise.resolve(ANSWERS[path.join(".")] ?? (async function* () {})()),
+    call: (input: unknown) => {
+      calls.push({ input, path: path.join(".") });
+      return new Promise(() => {});
+    },
     experimental_liveOptions: options,
     mutationOptions: () => ({ mutationFn: () => Promise.resolve() }),
     queryOptions: options,
@@ -80,6 +85,7 @@ function rpcPath(path: string[]): unknown {
 vi.mock("@/client/rpc/client", () => ({ rpcClient: rpcPath([]) }));
 
 afterEach(() => {
+  calls.length = 0;
   installWindowStubs();
 });
 
@@ -111,6 +117,32 @@ describe("plan account cards", () => {
     await expect
       .element(page.getByRole("menuitem", { name: "Add another account" }))
       .toBeVisible();
+  });
+
+  it("signs an account in again from a copied link", async () => {
+    const screen = await renderInBrowser(
+      <div className="w-[640px]">
+        <ClaudeAccountCard />
+      </div>,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Other ways to sign in" }),
+    );
+    await userEvent.click(
+      page.getByRole("menuitem", { name: "Copy sign-in link" }),
+    );
+    await expect
+      .element(
+        screen.getByText("Link copied. Open it in any browser to sign in."),
+      )
+      .toBeVisible();
+    expect(
+      calls.find((call) => call.path === "claudeAccount.signIn")?.input,
+    ).toEqual({
+      accountId: "claude-account-b",
+      another: undefined,
+      opensIn: "link",
+    });
   });
 
   it("keeps ChatGPT's several accounts and Grok's single one as they were", async () => {

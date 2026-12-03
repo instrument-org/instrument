@@ -83,7 +83,7 @@ export function GrokAccountCard() {
       }}
       provider="grok"
       waitingLine={
-        connect.waitingIn("grok") === "external" && pending ? (
+        connect.waitingIn("grok") !== "app" && pending ? (
           <WaitingLine>
             Enter{" "}
             <span className="font-mono font-medium text-foreground select-all">

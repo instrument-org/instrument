@@ -34,9 +34,12 @@ function StatusIcon({ status }: { status: Shown }) {
   );
 }
 
-/** What setup's pill says: there is no app to fall back on yet, so offline asks to connect. */
+/**
+ * What setup's pill says. Offline only says so, since a local model
+ * (Ollama, LM Studio) takes setup through to the app with no network.
+ */
 const SETUP_LABELS: Record<Shown, string> = {
-  offline: "You’re offline. Connect to continue.",
+  offline: "You’re offline",
   "instrument-unreachable": "Can’t reach Instrument",
 };
 

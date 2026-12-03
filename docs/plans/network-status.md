@@ -16,7 +16,7 @@ A failed request to the platform API reports its outcome to the probe as it does
 
 ## On screen
 
-- **The pill**, beside the bell in the window bar, and in setup's top-right corner. Offline: "You're offline. Connect to continue." in setup, "Offline" in the app. Unreachable: "Can't reach Instrument". It goes away by itself.
+- **The pill**, beside the bell in the window bar, and in setup's top-right corner. Offline: "You're offline" in setup, since a local model gets through setup with no network, "Offline" in the app. Unreachable: "Can't reach Instrument". It goes away by itself.
 - **The card**, opened from the app's pill. Offline: "You're offline" / "Instrument can't reach AI providers until your computer is back online. Your local files and folders still work." Unreachable: "Can't reach Instrument models" / "Chats on Instrument models, web search, and dictation aren't available right now." A Status link joins it once there is a status page. It never mentions other providers.
 
 The development-build indicator for an API server that isn't running (`PlatformApiIndicator`) becomes this pill, naming the server only in developer mode.

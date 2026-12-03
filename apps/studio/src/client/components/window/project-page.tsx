@@ -355,7 +355,8 @@ function PartHeading({ children }: { children: string }) {
 /**
  * The project's chats not archived, newest first, a chat filed under a
  * folded-in second id included. A chat open in a group brings that group
- * up; any other opens in the page's tab. Nothing while it has none.
+ * up; any other opens in the page's tab. With none, its heading over No
+ * chats yet, so the files keep their column beside it.
  */
 function ProjectChats({ project, tabId }: { project: Project; tabId: string }) {
   const shell = useShell();
@@ -373,7 +374,14 @@ function ProjectChats({ project, tabId }: { project: Project; tabId: string }) {
     ),
   );
   if (chats.length === 0) {
-    return null;
+    return (
+      <section aria-label="Chats" className="flex min-w-0 flex-col">
+        <PartHeading>Chats</PartHeading>
+        <p className="flex h-7 items-center px-2 text-[13px] text-muted-foreground">
+          No chats yet
+        </p>
+      </section>
+    );
   }
   const shown = isAllShown ? chats : chats.slice(0, CHATS_SHOWN);
   return (

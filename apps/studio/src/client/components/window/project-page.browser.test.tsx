@@ -387,6 +387,25 @@ it("offers Pin to Sidebar in the ⋯ menu of a project not pinned, and no Files 
   expect(getDefaultStore().get(projectWellsAtom)).toEqual([{ id: "garden" }]);
 });
 
+it("says a project has no chats yet, keeping its files in their column", async () => {
+  await withProjects();
+  sharedQueryClient.setQueryData(chatListOptions().queryKey, []);
+  await userEvent.click(
+    page.getByRole("button", { name: "New chat in “Travel”" }),
+  );
+  await settled();
+
+  const chats = page.getByRole("region", { name: "Chats" });
+  await expect.element(chats).toMatchTextContent("ChatsNo chats yet");
+  const files = page.getByRole("region", { name: "Files" });
+  await expect.element(files.getByText("itinerary.md")).toBeVisible();
+  // Two columns side by side: Files to the right of Chats, on its line.
+  const chatsBox = chats.element().getBoundingClientRect();
+  const filesBox = files.element().getBoundingClientRect();
+  expect(filesBox.left).toBeGreaterThan(chatsBox.right);
+  expect(filesBox.top).toBe(chatsBox.top);
+});
+
 it("says where a missing folder was, with Locate…, in place of the instructions and files", async () => {
   await withProjects({
     garden: {

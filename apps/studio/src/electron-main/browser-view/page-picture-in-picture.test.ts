@@ -1,4 +1,7 @@
-import { PAGE_PICTURE_IN_PICTURE_CHANNEL } from "@/shared/page-editor-channels";
+import {
+  PAGE_PICTURE_IN_PICTURE_ASK_CHANNEL,
+  PAGE_PICTURE_IN_PICTURE_CHANNEL,
+} from "@/shared/page-editor-channels";
 import { type WebContents } from "electron";
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
@@ -22,7 +25,11 @@ vi.mock("electron", () => ({
 vi.mock("./log", () => ({ log: { info: vi.fn() } }));
 
 import { guests } from "./guest-registry";
-import { listenForPictureInPicture } from "./page-picture-in-picture";
+import { USER_INPUT_WINDOW_MS } from "./external-app-links";
+import {
+  listenForPictureInPicture,
+  mayFloatVideo,
+} from "./page-picture-in-picture";
 
 const MAIN = { frameTreeNodeId: 1 };
 let nextId = 300;
@@ -58,5 +65,34 @@ describe("a page saying its video floats", () => {
     say(contents, true, { frameTreeNodeId: 7 });
     say(contents, "true");
     expect(record.pictureInPicture).toBe(false);
+  });
+});
+
+describe("a page asking to float a video", () => {
+  listenForPictureInPicture();
+  const ask = (contents: WebContents) => {
+    const event = { returnValue: undefined as unknown, sender: contents };
+    heard.get(PAGE_PICTURE_IN_PICTURE_ASK_CHANNEL)?.(event, undefined);
+    return event.returnValue;
+  };
+
+  it("may when a person just used the tab, and not on an agent's click alone", () => {
+    const { contents, record } = guest();
+    expect(ask(contents)).toBe(false);
+
+    record.userInputAt = Date.now();
+    expect(ask(contents)).toBe(true);
+  });
+
+  it("may not once the person's input is old", () => {
+    const { record } = guest();
+    record.userInputAt = 1000;
+    expect(mayFloatVideo(record, 1000 + USER_INPUT_WINDOW_MS + 1)).toBe(false);
+  });
+
+  it("may move a video already floating to another", () => {
+    const { record } = guest();
+    record.pictureInPicture = true;
+    expect(mayFloatVideo(record)).toBe(true);
   });
 });

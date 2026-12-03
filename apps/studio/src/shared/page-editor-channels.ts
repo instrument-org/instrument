@@ -45,6 +45,14 @@ export const PAGE_EDIT_CHANNEL = "page-edit";
  */
 export const PAGE_PICTURE_IN_PICTURE_CHANNEL = "page-picture-in-picture";
 
+/**
+ * Whether a video of the page may go into its own floating window, asked
+ * synchronously by the guest's preload as the page requests it; main answers
+ * `true` or `false`.
+ */
+export const PAGE_PICTURE_IN_PICTURE_ASK_CHANNEL =
+  "page-picture-in-picture-ask";
+
 /** From main to the guest's preload: end every track the page is capturing. */
 export const PAGE_CAPTURE_STOP_CHANNEL = "page-capture:stop";
 

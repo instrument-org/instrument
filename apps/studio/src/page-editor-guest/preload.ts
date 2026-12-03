@@ -9,6 +9,7 @@ import {
   PAGE_EDGE_CHANNEL,
   PAGE_EDITOR_CHANNEL,
   PAGE_LEAVING_CHANNEL,
+  PAGE_PICTURE_IN_PICTURE_ASK_CHANNEL,
   PAGE_PICTURE_IN_PICTURE_CHANNEL,
   PAGE_THUMB_CHANNEL,
 } from "@/shared/page-editor-channels";
@@ -552,9 +553,27 @@ function reportEdits() {
  * window, which no Electron event says. The page's `enterpictureinpicture`
  * and `leavepictureinpicture` reach the document on the way down, so a
  * listener here hears a video anywhere in the page's own tree; one inside a
- * shadow root or a frame below the main one is not heard.
+ * shadow root or a frame below the main one is not heard. And asks main
+ * before a video of the main frame floats (`mayFloatVideo`), refusing the
+ * page as a browser refuses one with no user gesture when main says no.
  */
 function reportPictureInPicture() {
+  const mayFloat = () => {
+    try {
+      // oxlint-disable-next-line no-restricted-properties -- the page's request has to be answered before its promise settles, while the person's click still counts as one
+      return ipcRenderer.sendSync(PAGE_PICTURE_IN_PICTURE_ASK_CHANNEL) === true;
+    } catch {
+      return false;
+    }
+  };
+  try {
+    contextBridge.executeInMainWorld({
+      args: [mayFloat],
+      func: guardPictureInPictureInPage,
+    });
+  } catch {
+    // A page with no main world to run in has no video to float either.
+  }
   const tell = () => {
     ipcRenderer.send(
       PAGE_PICTURE_IN_PICTURE_CHANNEL,
@@ -563,6 +582,29 @@ function reportPictureInPicture() {
   };
   document.addEventListener("enterpictureinpicture", tell, { capture: true });
   document.addEventListener("leavepictureinpicture", tell, { capture: true });
+}
+
+/** Runs in the page's world, so everything it uses is its own. */
+function guardPictureInPictureInPage(mayFloat: () => boolean) {
+  const video = window.HTMLVideoElement?.prototype;
+  // oxlint-disable-next-line typescript/unbound-method -- the browser's own, called on each video with `call`
+  const request = video?.requestPictureInPicture;
+  if (!video || typeof request !== "function") {
+    return;
+  }
+  video.requestPictureInPicture = function requestPictureInPicture(
+    this: HTMLVideoElement,
+  ) {
+    if (!mayFloat()) {
+      return Promise.reject(
+        new DOMException(
+          "Must be handling a user gesture if there isn't already an element in Picture-in-Picture.",
+          "NotAllowedError",
+        ),
+      );
+    }
+    return request.call(this);
+  };
 }
 
 handThumbsToWindow();

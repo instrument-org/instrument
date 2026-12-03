@@ -1,5 +1,6 @@
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { MotionGlobalConfig } from "motion/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConnectBanner } from "./connect-banner";
@@ -16,8 +17,23 @@ const { mocks } = vi.hoisted(() => ({
     setUp: vi.fn<(input: object) => Promise<unknown>>(),
     startOAuth: vi.fn<(input: object) => Promise<unknown>>(),
     startPlan: vi.fn(),
+    toast: vi.fn<(message: string, data?: object) => void>(),
+    toastError: vi.fn(),
   },
 }));
+
+MotionGlobalConfig.skipAnimations = true;
+
+vi.mock("@/client/lib/toast", () => ({
+  toast: Object.assign(mocks.toast, { error: mocks.toastError }),
+}));
+
+/** Presses the Undo of the toast that said `message`. */
+function undoOfToast(message: string) {
+  const said = mocks.toast.mock.calls.find(([text]) => text === message);
+  const action = (said?.[1] as { action?: { onClick: () => void } })?.action;
+  action?.onClick();
+}
 
 vi.mock("@/client/rpc/client", () => {
   const mutation =
@@ -48,7 +64,7 @@ vi.mock("@/client/rpc/client", () => {
           },
         },
         markWebSignedIn: { mutationOptions: mutation(mocks.markWebSignedIn) },
-        remove: { mutationOptions: mutation(mocks.remove) },
+        remove: { call: mocks.remove },
         setUp: { mutationOptions: mutation(mocks.setUp) },
         startOAuth: { mutationOptions: mutation(mocks.startOAuth) },
       },
@@ -206,7 +222,7 @@ describe("ConnectBanner", () => {
     expect(screen.queryByRole("button", { name: "More" })).toBeNull();
   });
 
-  it("adds a website on the press, records no sign-in, and offers Undo", async () => {
+  it("adds a website on the press, records no sign-in, and offers Undo in a toast", async () => {
     mocks.connectBannerAt.mockResolvedValue(COSTCO);
     mocks.setUp.mockResolvedValue({
       kind: "set-up",
@@ -215,7 +231,17 @@ describe("ConnectBanner", () => {
     });
     banner("https://www.costco.com/");
     fireEvent.click(await screen.findByRole("button", { name: "Add" }));
-    expect(await screen.findByText("Costco added to your apps")).toBeTruthy();
+    await waitFor(() => {
+      expect(mocks.toast).toHaveBeenCalledWith(
+        "Costco added to your apps",
+        expect.objectContaining({ action: expect.anything() }),
+      );
+    });
+    expect(
+      screen.queryByText(
+        "Add Costco to your Instrument apps to use it in your chats",
+      ),
+    ).toBeNull();
     expect(mocks.setUp).toHaveBeenCalledWith(
       { add: true, onSite: true, slug: "costco" },
       expect.anything(),
@@ -224,18 +250,14 @@ describe("ConnectBanner", () => {
     expect(mocks.startOAuth).not.toHaveBeenCalled();
     expect(mocks.connectBannerFailed).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    await waitFor(() => {
-      expect(mocks.remove).toHaveBeenCalledWith(
-        { slug: "costco" },
-        expect.anything(),
-      );
-    });
+    undoOfToast("Costco added to your apps");
+    expect(mocks.remove).toHaveBeenCalledWith({ slug: "costco" });
+    // The strip stays gone on this tab; the site's chip still offers Add.
     expect(
-      await screen.findByText(
+      screen.queryByText(
         "Add Costco to your Instrument apps to use it in your chats",
       ),
-    ).toBeTruthy();
+    ).toBeNull();
   });
 
   it.each([
@@ -279,7 +301,12 @@ describe("ConnectBanner", () => {
     });
     banner("https://app.intercom.com/a/inbox");
     fireEvent.click(await screen.findByRole("button", { name: "Add" }));
-    expect(await screen.findByText("Intercom added to your apps")).toBeTruthy();
+    await waitFor(() => {
+      expect(mocks.toast).toHaveBeenCalledWith(
+        "Intercom added to your apps",
+        expect.anything(),
+      );
+    });
     expect(mocks.setUp).toHaveBeenCalledWith(
       { add: true, onSite: true, slug: "intercom" },
       expect.anything(),

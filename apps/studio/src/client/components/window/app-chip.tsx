@@ -193,6 +193,12 @@ export function AppChip({
  * that can't be used here yet, its icon gray and its name softer, and
  * `failed` adds a warning mark in the chip's own ink.
  */
+/**
+ * Set on a site's app chip for a moment as an app added from the page's
+ * strip lands in it, which flashes it once (`globals.css`).
+ */
+export const SITE_APP_CHIP_ARRIVED = "data-arrived";
+
 export function SiteAppChip({
   className,
   faded = false,
@@ -211,6 +217,7 @@ export function SiteAppChip({
   return (
     <button
       className={cn(FIELD_CHIP, FIELD_CHIP_PRESSED, "max-w-32", className)}
+      data-site-app-chip
       type="button"
       {...button}
     >

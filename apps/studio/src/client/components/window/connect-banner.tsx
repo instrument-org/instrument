@@ -7,12 +7,22 @@ import {
 import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
 import { planOfApp } from "@/client/lib/ai-apps";
 import { toast } from "@/client/lib/toast";
+import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
+import { CheckIcon } from "@phosphor-icons/react/Check";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { atom, useAtom } from "jotai";
-import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
+import { animate, useReducedMotion } from "motion/react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
+import { SITE_APP_CHIP_ARRIVED } from "./app-chip";
 import { AppIcon } from "./app-icon";
 import { PAGE_STRIP } from "./page-strip";
 import { WebsiteAndPlan } from "./website-and-plan";
@@ -41,7 +51,8 @@ function webHostOf(url: string | undefined): string | undefined {
  * The banner over a page in the web app of a service the directory connects
  * by a sign-in or works on its own site, while the workspace has no app of
  * it: Add puts it in the person's apps by the press, with no chat, the page
- * left where it is, and the strip then says so with an Undo. Adding records
+ * left where it is, and the strip folds into the address field's app chip
+ * while a toast says so, with Undo. Adding records
  * no sign-in: a chat that uses the app looks at its site first. The banner
  * shows on a host once, and again there only after an Add that added
  * nothing or once the app is removed, and goes once the service has an app
@@ -120,15 +131,17 @@ export function addOfferLine(name: string): string {
  * Add for a service the directory works on the page the person is on: sets
  * it up there and puts it in the person's apps by the press, with no chat,
  * the page left where it is, and records no sign-in. For the banner over the
- * page and the page's site card. `added` is the app this press added, until
- * Undo removes it; `onFailed` runs when the press adds nothing.
+ * page and the page's site card. `onAdded` runs with the added app's slug,
+ * and `onFailed` when the press adds nothing.
  */
 export function useAddOnSite(
   offer: Pick<Offer, "name" | "signInKind" | "slug">,
-  { onFailed }: { onFailed?: () => void } = {},
+  {
+    onAdded,
+    onFailed,
+  }: { onAdded?: (slug: string) => void; onFailed?: () => void } = {},
 ) {
   const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
-  const [added, setAdded] = useState<string>();
   const isAdded = apps.data?.apps.some(
     (candidate) =>
       candidate.service === offer.slug && candidate.neverConnected !== true,
@@ -146,7 +159,7 @@ export function useAddOnSite(
       },
       onSuccess: (result) => {
         if (result.kind === "set-up") {
-          setAdded(result.slug);
+          onAdded?.(result.slug);
         } else {
           onFailed?.();
           toast.error(`Couldn’t add ${offer.name}`);
@@ -154,87 +167,183 @@ export function useAddOnSite(
       },
     }),
   );
-  const remove = useMutation(
-    rpcClient.apps.remove.mutationOptions({
-      onError: (error) => {
-        toast.error(`Couldn’t remove ${offer.name}`, { cause: error });
-      },
-      onSuccess: () => {
-        setAdded(undefined);
-      },
-    }),
-  );
-
   return {
     add: () => {
       setUp.mutate({ add: true, onSite, slug: offer.slug });
     },
-    added,
-    busy: setUp.isPending || remove.isPending,
+    busy: setUp.isPending,
     isAdded: isAdded === true,
-    undo: () => {
-      if (added !== undefined) {
-        remove.mutate({ slug: added });
-      }
-    },
   };
+}
+
+/** How long Add shows its check before the strip leaves, in ms. */
+const CHECK_MS = 200;
+/** How long the strip takes to fold away, and its icon to reach the chip. */
+const FOLD_S = 0.35;
+const FOLD_EASE = [0.2, 0, 0, 1] as const;
+
+/**
+ * The address field's app chip beside the strip: the nearest one above it,
+ * which is its own tab's, as the strip and the field share the tab's head.
+ */
+function chipBeside(strip: HTMLElement): HTMLElement | null {
+  for (
+    let above = strip.parentElement;
+    above !== null;
+    above = above.parentElement
+  ) {
+    const chip = above.querySelector<HTMLElement>("[data-site-app-chip]");
+    if (chip !== null) {
+      return chip;
+    }
+  }
+  return null;
+}
+
+/**
+ * Folds the strip away while a copy of its icon flies into the address
+ * field's app chip, which then glows once, so the eye follows the app to
+ * where it now lives. `done` runs once the icon has landed.
+ */
+async function foldIntoChip(
+  strip: HTMLElement,
+  icon: HTMLElement,
+  done: () => void,
+) {
+  const chip = chipBeside(strip);
+  const target = chip?.firstElementChild?.getBoundingClientRect();
+  const from = icon.getBoundingClientRect();
+  const fold = animate(
+    strip,
+    { borderBottomWidth: 0, height: 0, opacity: 0 },
+    { duration: FOLD_S, ease: FOLD_EASE },
+  );
+  if (chip == null || target === undefined || from.width === 0) {
+    await fold;
+    done();
+    return;
+  }
+  const flier = icon.cloneNode(true);
+  if (!(flier instanceof HTMLElement)) {
+    await fold;
+    done();
+    return;
+  }
+  Object.assign(flier.style, {
+    height: `${from.height}px`,
+    left: `${from.left}px`,
+    margin: "0",
+    pointerEvents: "none",
+    position: "fixed",
+    top: `${from.top}px`,
+    width: `${from.width}px`,
+    zIndex: "50",
+  });
+  document.body.append(flier);
+  const x = target.left + target.width / 2 - (from.left + from.width / 2);
+  const y = target.top + target.height / 2 - (from.top + from.height / 2);
+  await animate(
+    flier,
+    { scale: [1, 1.15, target.width / from.width], x: [0, x], y: [0, y] },
+    { duration: FOLD_S, ease: FOLD_EASE },
+  );
+  flier.remove();
+  chip.setAttribute(SITE_APP_CHIP_ARRIVED, "");
+  window.setTimeout(() => {
+    chip.removeAttribute(SITE_APP_CHIP_ARRIVED);
+  }, 700);
+  done();
 }
 
 function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
   const { mutate: noteFailed } = useMutation(
     rpcClient.apps.connectBannerFailed.mutationOptions(),
   );
-  const { add, added, busy, isAdded, undo } = useAddOnSite(offer, {
+  const stripRef = useRef<HTMLDivElement>(null);
+  const iconRef = useRef<HTMLSpanElement>(null);
+  const pressedAt = useRef(0);
+  const [isPressed, setPressed] = useState(false);
+  const isReduced = useReducedMotion() === true;
+  // Added, the strip leaves and a toast says so, with Undo: the strip
+  // doesn't come back on this tab, and the chip's card still offers Add.
+  const leave = (slug: string) => {
+    const said = () => {
+      toast(`${offer.name} added to your apps`, {
+        action: {
+          label: UNDO_LABEL,
+          onClick: () => {
+            rpcClient.apps.remove.call({ slug }).catch((error: unknown) => {
+              toast.error(`Couldn’t remove ${offer.name}`, { cause: error });
+            });
+          },
+        },
+      });
+    };
+    const strip = stripRef.current;
+    const icon = iconRef.current;
+    if (isReduced || strip === null || icon === null) {
+      hide();
+      said();
+      return;
+    }
+    window.setTimeout(
+      () => {
+        void foldIntoChip(strip, icon, () => {
+          hide();
+          said();
+        });
+      },
+      Math.max(0, CHECK_MS - (performance.now() - pressedAt.current)),
+    );
+  };
+  const { add, busy, isAdded } = useAddOnSite(offer, {
+    onAdded: leave,
     onFailed: () => {
+      setPressed(false);
       noteFailed({ host: offer.host });
     },
   });
+  const press = () => {
+    pressedAt.current = performance.now();
+    setPressed(true);
+    add();
+  };
   // On an AI service's site Add could also mean its plan, so while the
   // plan isn't connected Add opens a card with the website and the plan.
   const plan = planOfApp(offer);
   const plans = useConnectedPlans();
   const [isAsking, setAsking] = useState(false);
 
-  if (added === undefined && isAdded) {
+  if (!isPressed && isAdded) {
     return null;
   }
-  const icon = (
-    <AppIcon
-      className="size-4.5 rounded-[4px] p-0"
-      icon={offer.icon}
-      name={offer.name}
-      site={offer.site}
-    />
+  const addLabel = isPressed ? (
+    <CheckIcon aria-label="Added" className="size-3.5" weight="bold" />
+  ) : (
+    "Add"
   );
-  if (added !== undefined) {
-    return (
-      <div className={PAGE_STRIP}>
-        {icon}
-        <span className="min-w-0 flex-1 truncate">
-          {`${offer.name} added to your apps`}
-        </span>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button disabled={busy} onClick={undo} size="xs" variant="outline">
-            Undo
-          </Button>
-        </div>
-      </div>
-    );
-  }
   return (
-    <div className={PAGE_STRIP}>
-      {icon}
+    <div className={PAGE_STRIP} ref={stripRef}>
+      <span className="flex shrink-0" ref={iconRef}>
+        <AppIcon
+          className="size-4.5 rounded-[4px] p-0"
+          icon={offer.icon}
+          name={offer.name}
+          site={offer.site}
+        />
+      </span>
       <OfferLine name={offer.name} sentence={addOfferLine(offer.name)} />
       <div className="flex shrink-0 items-center gap-1.5">
         <Button
           className="text-muted-foreground"
+          disabled={isPressed}
           onClick={hide}
           size="xs"
           variant="ghost"
         >
           Not now
         </Button>
-        {plan !== undefined && plans?.[plan] !== true ? (
+        {plan !== undefined && plans?.[plan] !== true && !isPressed ? (
           <Popover onOpenChange={setAsking} open={isAsking}>
             <PopoverTrigger asChild>
               <Button className="min-w-16" size="xs" variant="brand">
@@ -255,7 +364,7 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
                     disabled={busy}
                     onClick={() => {
                       setAsking(false);
-                      add();
+                      press();
                     }}
                     size="xs"
                     variant="brand"
@@ -269,12 +378,12 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
         ) : (
           <Button
             className="min-w-16"
-            disabled={busy}
-            onClick={add}
+            disabled={busy && !isPressed}
+            onClick={isPressed ? undefined : press}
             size="xs"
             variant="brand"
           >
-            Add
+            {addLabel}
           </Button>
         )}
       </div>

@@ -24,10 +24,14 @@ export function configureAppSession(ses: Session): void {
   applyStandardUserAgent(ses);
   applySpellCheckerLanguages(ses);
 
-  ses.setPermissionRequestHandler((_webContents, permission, callback) => {
-    // Disable fullscreen API for things like video players
-    callback(permission !== "fullscreen");
-  });
+  ses.setPermissionRequestHandler(
+    (_webContents, permission, callback, details) => {
+      // The app's own document may go full screen (the file viewer's player);
+      // a frame inside it, such as a page a reply draws, may not. A page in
+      // the in-app browser asks its own session (`guest-session.ts`).
+      callback(permission !== "fullscreen" || details.isMainFrame);
+    },
+  );
 
   registerAppProtocol(ses);
   // Before any window loads: a frame is given its loaders for custom schemes

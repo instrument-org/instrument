@@ -603,12 +603,16 @@ export function createStandInWindow(chrome?: SharedChrome) {
     /**
      * Lays the window out as the case's group, which the chat's opens then
      * land in as the app places them. A case with no group and no tabs of
-     * its own starts as a new chat does, alone in its group.
+     * its own starts as a new chat does, alone in its group. Given a shared
+     * Chrome, each website in the group is a live page there once this
+     * resolves, as a page the person left open beside the chat is.
+     * Returns the websites the group shows, each the tab up on its side.
      */
-    lay(read: LayoutRead | undefined) {
+    async lay(read: LayoutRead | undefined): Promise<string[]> {
       const start = read?.layout ?? (tabs.size === 0 ? CHAT_ALONE : undefined);
       layout = start === undefined ? undefined : structuredClone(start);
       previous = undefined;
+      const opening: Promise<void>[] = [];
       for (const tab of layout?.sides.flatMap((side) => side.tabs) ?? []) {
         if (!tab.isThisChat) {
           tabs.set(tab.id, {
@@ -616,8 +620,18 @@ export function createStandInWindow(chrome?: SharedChrome) {
             id: tab.id,
             kind: tab.kind === "website" ? "page" : "screen",
           });
+          if (chrome && tab.kind === "website") {
+            opening.push(chrome.ensure(tab.id, tab.address));
+          }
         }
       }
+      await Promise.all(opening);
+      return (layout?.sides ?? []).flatMap(({ tabs: sideTabs }) => {
+        const up =
+          sideTabs.find((tab) => tab.isUp) ??
+          (sideTabs.length === 1 ? sideTabs[0] : undefined);
+        return up?.kind === "website" && !up.isThisChat ? [up.id] : [];
+      });
     },
     /** Lists the other tab groups a case says the window has, none when it names none. */
     listBesides(groups: readonly ListedGroup[] | undefined) {

@@ -137,7 +137,7 @@ import {
 import { ensureChat } from "../src/lib/chat/chat-records";
 import { createProject, updateProject } from "../src/lib/chat/projects";
 import { StoreId } from "../src/schemas/store-id";
-import { type WorkspaceConfig } from "../src/types";
+import { browserTargetOf, type WorkspaceConfig } from "../src/types";
 import { makeToolBinIn } from "../scripts/lib/tool-bin-dir";
 import { newDeviceId } from "../src/lib/records/device-id";
 import { askedOnCard } from "../src/tools/connect-app-output";
@@ -1278,8 +1278,6 @@ export async function runEvals(
           workspaceRef: actor,
         };
 
-        standInWindow.seed(evalCase.viewing);
-        standInWindow.lay(evalCase.layout);
         standInWindow.keep(evalCase.bookmarks);
         standInWindow.listBesides(evalCase.otherGroups);
         standInWindow.showPicture(
@@ -1292,6 +1290,16 @@ export async function runEvals(
             ensureWorkspaceFolder();
           }
           await evalCase.setup?.();
+          // After setup, so a tab can be at an address the setup serves.
+          standInWindow.seed(evalCase.viewing);
+          // Drawn, as a page shown beside the chat is, for what an agent
+          // is told only of a page on screen.
+          for (const shown of await standInWindow.lay(evalCase.layout)) {
+            actor.send({
+              type: "acquireBrowserPresence",
+              value: { targetId: browserTargetOf(shown) },
+            });
+          }
           if (evalCase.actions) {
             writeActions(evalCase.actions, { sentAt: Date.now() });
           }

@@ -20,7 +20,7 @@ afterEach(() => {
 // app would say it is in view.
 it("places a new chat's first page beside it, showing", async () => {
   const window = createStandInWindow();
-  window.lay(undefined);
+  await window.lay(undefined);
   stop = window.listen();
   const tabId = StoreId.newTabId();
   await askWindow({

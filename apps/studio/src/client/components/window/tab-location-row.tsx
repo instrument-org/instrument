@@ -125,7 +125,7 @@ export function TabLocationRow({
   fieldTakesCaret?: boolean;
   /** Whether the row has the field that says where you are; a tab whose own page takes addresses has only the arrows and reload. */
   hasField?: boolean;
-  /** Whether back, forward and reload stand as bare marks, out of their framed group: a new tab's, which only hints at a browser. */
+  /** Whether back, forward and reload stand as bare marks, out of their framed group, on a clear row with no rule under it: a new tab's, which only hints at a browser. */
   isBare?: boolean;
   /** What the page puts ahead of the row's own controls, at its far left: a toggle for a panel along the page's left edge. */
   leading?: ReactNode;
@@ -176,7 +176,10 @@ export function TabLocationRow({
       // up its words for its mark when the row is narrow, and a group, so
       // its controls fold only where its menu lists them (`ROW_FOLDS`).
       className={cn(
-        "group/tabrow @container/tabrow flex h-10 shrink-0 items-center gap-1.5 border-b border-border bg-background",
+        "group/tabrow @container/tabrow flex h-10 shrink-0 items-center gap-1.5",
+        // A new tab's row is clear and unruled, so the page's ground runs
+        // up into it.
+        !isBare && "border-b border-border bg-background",
         // The sidebar toggle's slot brings its own inset, so the toggle
         // stands where it does at the start of a strip.
         // A 32px control at either end sits 4px in, as far as from the

@@ -529,6 +529,7 @@ export function GroupItem({
         canGoForward={canGoForward}
         hasField={false}
         isBare
+        trailing={rowProps.trailing}
         location={location}
         onBack={goBack}
         onForward={goForward}
@@ -739,7 +740,9 @@ function Bare({
 }) {
   return (
     <div
-      className="relative flex h-full flex-col bg-background"
+      // Its own stack, so what a screen draws under everything (a project
+      // page's wash) stays over its ground.
+      className="relative isolate flex h-full flex-col bg-background"
       ref={anchorRef}
     >
       {head}

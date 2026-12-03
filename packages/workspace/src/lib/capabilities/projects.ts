@@ -323,8 +323,8 @@ async function folderMissing(hostPath: string): Promise<string | undefined> {
 /**
  * The gate on giving a project a folder: allowed where the chat already
  * reaches it to change (a folder granted in it or allowed in Settings, or
- * the Instrument folder), and otherwise the card `ask_permission` raises
- * for it, so a project never opens a folder the person has not said yes
+ * the Instrument folder), and otherwise the card `ask_permission` raises,
+ * asking for that folder itself, so a project never opens a folder the person has not said yes
  * to. The command runs again once they allow it.
  */
 async function folderGate(
@@ -346,16 +346,13 @@ async function folderGate(
   if (decided.allowed) {
     return { kind: "allowed" };
   }
-  const askId = await recordAsk(
-    { ...ctx.asker, reason },
-    "folder",
-    decided.folder,
-    decided.file && { file: true },
-  );
+  // The card asks for the folder the project takes, which the person named,
+  // never a broader one above it as a card for a path in it would.
+  const askId = await recordAsk({ ...ctx.asker, reason }, "folder", hostPath);
   return {
     askId,
     kind: "card",
-    message: `${shown(hostPath)} is not a folder this chat reaches, so nothing was changed. The user now sees a card ${ABOVE_REPLY_BOX} asking for ${shown(decided.folder)}; your turn ends here, and once they allow it, run this command again.`,
+    message: `${shown(hostPath)} is not a folder this chat reaches, so nothing was changed. The user now sees a card ${ABOVE_REPLY_BOX} asking for ${shown(hostPath)}; your turn ends here, and once they allow it, run this command again.`,
   };
 }
 

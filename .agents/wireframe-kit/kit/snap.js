@@ -35,7 +35,9 @@ function snap(state, edit) {
     edit?.($);
   });
   if (isSidebarHidden) return drawn;
-  const lights = `<div aria-hidden="true" style="position:absolute;left:0;top:0;height:40px;display:flex;align-items:center;pointer-events:none;z-index:2">${trafficLights}</div>`;
+  // Centered in the tab strip's 40px band under the 8px of ground above the cards,
+  // as traffic-lights.ts places them in an app window.
+  const lights = `<div aria-hidden="true" style="position:absolute;left:0;top:8px;height:40px;display:flex;align-items:center;pointer-events:none;z-index:2">${trafficLights}</div>`;
   return drawn.replace(/<\/div>$/, `${lights}</div>`);
 }
 /** A state's size, for a frame's `w` and `h`: `{ ...snap.size("chat"), body: snap("chat") }`. */

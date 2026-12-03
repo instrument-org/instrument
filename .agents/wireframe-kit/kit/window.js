@@ -222,7 +222,7 @@ const appWindow = ({ sidebar: side = sidebar(), body = chatSide(), sides, panel 
     ${side || ""}
     <div class="${PANE} flex min-w-0 flex-1 gap-2 py-2 pl-2 ${panel ? "" : "pr-2"}">${cards}</div>
     ${panel}
-    <div class="pointer-events-none absolute top-0 left-0 flex h-10 items-center">${side ? trafficLights : ""}</div>
+    <div class="pointer-events-none absolute top-2 left-0 flex h-10 items-center">${side ? trafficLights : ""}</div>
     ${over}
   </div>`;
 };

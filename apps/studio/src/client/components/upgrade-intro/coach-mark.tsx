@@ -56,6 +56,13 @@ function useTargetBox(find: () => Box | undefined): Box | undefined {
 const RING_GAP = 3;
 
 /**
+ * How long a coach mark waits for what it points at before it goes on as
+ * its button would: a step with nothing on screen to point at (an
+ * extension's side panel in place of the app's, say) has no button to press.
+ */
+const MISSING_TARGET_MS = 2000;
+
+/**
  * One step of an upgrade introduction: an even teal ring around part of the
  * window, the window left as it is under it, and a card beside it with a
  * picture, what the part is for, and the one way on. Neither Escape nor a
@@ -83,6 +90,17 @@ export function CoachMark({
 }) {
   const box = useTargetBox(find);
   const container = usePortalContainer();
+  const isMissing = box === undefined;
+  const goOn = useEffectEvent(action.onClick);
+  useEffect(() => {
+    if (!isMissing) {
+      return;
+    }
+    const timer = setTimeout(goOn, MISSING_TARGET_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isMissing]);
   if (!box) {
     return null;
   }

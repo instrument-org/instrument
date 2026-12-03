@@ -1895,23 +1895,6 @@ code:has(> [data-stream-word]) {
   }
 }
 
-/* The list's project on the new chat beside it, rising in as the list steps
- * into the project; see `ProjectRoom`. */
-.project-room-in {
-  animation: project-room-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
-
-@keyframes project-room-in {
-  from {
-    opacity: 0;
-    scale: 0.97;
-    translate: 0 8px;
-  }
-}
-
 /* The search inside a project, opening out of its glass at the head's end. */
 .head-field-in {
   animation: head-field-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;

@@ -195,10 +195,51 @@ it("opens a well's + as the project's page, its box focused, with its instructio
   expect(
     document.activeElement?.closest("[contenteditable=true]"),
   ).not.toBeNull();
-  // A page of a pinned project offers no pin.
+  // Its head, then its instructions, then its box, then its chats.
+  const heading = document.querySelector("h1");
+  const instructions = document.querySelector("[aria-label=Instructions]");
+  const box = document.activeElement;
+  const chats = document.querySelector("[aria-label=Chats]");
+  const follows = (a: Element | null | undefined, b: Element | null) =>
+    a && b
+      ? Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+      : false;
+  expect(follows(heading, instructions)).toBe(true);
+  expect(follows(instructions, box ?? null)).toBe(true);
+  expect(follows(box, chats)).toBe(true);
+  // A page of a pinned project offers to unpin it from its ⋯ menu.
+  await userEvent.click(page.getByRole("button", { name: "More" }));
   await expect
-    .element(page.getByRole("button", { name: "Pin to Sidebar" }))
-    .not.toBeInTheDocument();
+    .element(page.getByRole("menuitem", { name: "Unpin from Sidebar" }))
+    .toBeVisible();
+  await userEvent.keyboard("{Escape}");
+});
+
+it("opens Edit Instructions beside the page, keeping the page in its tab", async () => {
+  await withProjects();
+  await userEvent.click(
+    page.getByRole("button", { name: "New chat in “Travel”" }),
+  );
+  await settled();
+  const pageTab = tabUp()?.id;
+
+  await userEvent.click(
+    page.getByRole("button", { name: "Edit Instructions" }),
+  );
+  await settled();
+
+  const store = getDefaultStore();
+  const group = store.get(groupOnScreenAtom) ?? "";
+  const tabs = store.get(windowTabsAtom);
+  const beside = [tabs.activeByGroup[group], tabs.besideByGroup?.[group]];
+  // The page and the file, on the group's two sides.
+  expect(beside).toContain(pageTab);
+  const file = tabs.tabs.find(
+    (tab) => beside.includes(tab.id) && tab.id !== pageTab,
+  );
+  expect(file?.kind === "screen" ? file.href : undefined).toContain(
+    "AGENTS.md",
+  );
 });
 
 it("files the chat sent from the page under the project", async () => {
@@ -329,20 +370,21 @@ it("opens the project's page from the crumb over a chat filed under it", async (
   await expect.element(pageHeading("Travel")).toBeVisible();
 });
 
-it("offers Pin to Sidebar on the page of a project not pinned, which pins it", async () => {
+it("offers Pin to Sidebar in the ⋯ menu of a project not pinned, and no Files while its folder has none", async () => {
   await withProjects({ wells: [] });
   getDefaultStore().set(commandMenuOpenAtom, true);
   await settled();
   await userEvent.keyboard("garden project{Enter}");
   await settled();
   await expect.element(pageHeading("Garden")).toBeVisible();
+  await expect
+    .element(page.getByRole("region", { name: "Files" }))
+    .not.toBeInTheDocument();
 
-  await userEvent.click(page.getByRole("button", { name: "Pin to Sidebar" }));
+  await userEvent.click(page.getByRole("button", { name: "More" }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Pin to Sidebar" }));
   await settled();
   expect(getDefaultStore().get(projectWellsAtom)).toEqual([{ id: "garden" }]);
-  await expect
-    .element(page.getByRole("button", { name: "Pin to Sidebar" }))
-    .not.toBeInTheDocument();
 });
 
 it("says where a missing folder was, with Locate…, in place of the instructions and files", async () => {

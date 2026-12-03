@@ -634,11 +634,11 @@
   {
     "id": 45,
     "question": "How do I keep a project in the sidebar?",
-    "answer": "Pin it: Pin to Sidebar on the project's page, or right-click the project under Projects in the side panel (press Projects in the sidebar) › Pin to Sidebar. It shows as a well under the pinned tab groups, listing the tab groups in that project and folding under its name; its pin button, or right-click › Unpin from Sidebar, takes it out. A project made with the + by the sidebar's Projects heading is pinned as it is made.",
+    "answer": "Pin it: Pin to Sidebar in the ⋯ menu at the top of the project's page, or right-click the project under Projects in the side panel (press Projects in the sidebar) › Pin to Sidebar. It shows as a well under the pinned tab groups, listing the tab groups in that project and folding under its name; its pin button, or right-click › Unpin from Sidebar, takes it out. A project made with the + by the sidebar's Projects heading is pinned as it is made.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/project-page.tsx",
-        "text": "Pin to Sidebar"
+        "text": "<ProjectMoreMenu"
       },
       {
         "file": "apps/studio/src/client/components/window/project-menu.tsx",

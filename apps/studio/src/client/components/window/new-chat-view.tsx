@@ -61,7 +61,9 @@ import {
 import { AskPills } from "./ask-pills";
 import { type Project } from "./chats";
 import { NewChatProjectButton } from "./new-chat-project-button";
+import { projectColor } from "./project-colors";
 import { ProjectPageHead, ProjectPageParts } from "./project-page";
+import { projectTint } from "./project-tint";
 import { includedItemsOf } from "./draft-context";
 import { DraftLinkChips } from "./draft-link-chips";
 import { draftLinksOf, withChatAttached } from "./draft-links";
@@ -522,6 +524,16 @@ export function NewChatView({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {roomOf && (
+        // A project's page wears a wash of its color from the top, running
+        // up behind the bar over the tab (a new tab's, which is clear), and
+        // under everything drawn on the page.
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 -top-10 -z-10 h-80 bg-linear-to-b from-(--project-tint-surface)/80 via-(--project-tint-surface)/35 to-transparent project-tint dark:from-(--project-tint-surface)/45 dark:via-(--project-tint-surface)/15"
+          style={projectTint(projectColor(roomOf))}
+        />
+      )}
       {/* Over the composer: filling the group, the mark and its line, with
           the composer at the middle, or a project's page's head, with the
           composer under it and the rest of the page below; in the column,
@@ -542,7 +554,11 @@ export function NewChatView({
       >
         {roomOf ? (
           <div className="flex w-full max-w-2xl flex-col gap-8 px-3">
-            <ProjectPageHead key={roomOf.id} project={roomOf} />
+            <ProjectPageHead
+              key={roomOf.id}
+              onOpenBeside={openBeside}
+              project={roomOf}
+            />
             {!isCentered && <ProjectPageParts project={roomOf} tabId={tabId} />}
           </div>
         ) : (

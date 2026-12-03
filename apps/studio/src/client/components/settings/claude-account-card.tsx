@@ -1,41 +1,22 @@
 import { useSettingsAsk } from "@/client/components/settings/settings-ask";
 import { openLogin } from "@/client/atoms/login-modal";
-import { settingAnchor } from "@/client/components/settings/settings-index";
-import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { ClaudeSignInCode } from "@/client/components/claude-sign-in-code";
 import { Button } from "@/client/components/ui/button";
-import { Card } from "@/client/components/ui/card";
-import { DropdownMenuItem } from "@/client/components/ui/dropdown-menu";
 import { Progress } from "@/client/components/ui/progress";
+import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
-  ProviderMoreMenu,
-  DISABLED_LINE,
-  DisableItem,
-  useProviderSwitch,
-} from "@/client/components/settings/provider-switch";
-import { cn } from "@/client/lib/utils";
+  NEW_ACCOUNT,
+  PlanAccountsCard,
+} from "@/client/components/settings/plan-accounts-card";
+import { DISABLED_LINE } from "@/client/components/settings/provider-switch";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
-import {
-  AIProviderConfigIdSchema,
-  APP_NAME,
-  CLAUDE_ACCOUNT_PROVIDER_CONFIG,
-} from "@instrument-org/shared";
+import { APP_NAME } from "@instrument-org/shared";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { format } from "date-fns/format";
 import { capitalize } from "radashi";
-import {
-  SignInButton,
-  SignInWaitingLine,
-  WaitingLine,
-} from "@/client/components/window/sign-in-button";
-import { usePlanConnect } from "@/client/components/window/use-plan-connect";
 import { useEffect, useState } from "react";
-
-const CLAUDE_ID = AIProviderConfigIdSchema.parse(
-  CLAUDE_ACCOUNT_PROVIDER_CONFIG.id,
-);
 
 /** A usage window this full is worth pointing out a way past. */
 const RUNNING_LOW_PERCENT = 80;
@@ -43,150 +24,113 @@ const RUNNING_LOW_PERCENT = 80;
 type Status = RPCOutput["claudeAccount"]["signIn"]["status"];
 
 /**
- * The Claude account as a row among the providers, laid out like the ChatGPT
- * account's. One press connects it: Instrument installs its own copy of
- * Claude Code when it needs to, and the sign-in finishes on Anthropic's page
- * in the browser. Usage opens on request, since reading it starts Claude Code.
+ * The Claude accounts. One press connects one: Instrument installs its own
+ * copy of Claude Code when it needs to, and the sign-in finishes on
+ * Anthropic's page in the browser, or with a code from another device. Usage
+ * opens on request, since reading it starts Claude Code.
  */
 export function ClaudeAccountCard() {
-  const connect = usePlanConnect();
   const { data: status } = useQuery(
     rpcClient.claudeAccount.live.status.experimental_liveOptions(),
   );
   const signOut = useMutation(
     rpcClient.claudeAccount.signOut.mutationOptions(),
   );
-  const providerSwitch = useProviderSwitch();
   const ask = useSettingsAsk();
-  const [showUsage, setShowUsage] = useState(ask?.usage === "claude-account");
+  // The account whose usage is open.
+  const [usageOf, setUsageOf] = useState<string>();
+  const askedForUsage = ask?.usage === "claude-account";
+  const firstSignedIn = status?.accounts.find(
+    (account) => account.kind === "signed-in",
+  )?.id;
   useEffect(() => {
-    if (ask?.usage === "claude-account") {
-      setShowUsage(true);
+    if (askedForUsage && firstSignedIn !== undefined) {
+      setUsageOf((open) => open ?? firstSignedIn);
     }
-  }, [ask]);
+  }, [askedForUsage, firstSignedIn]);
   if (!status) {
     return null;
   }
 
   const installing = status.install?.state === "downloading";
-  const waitingIn = connect.waitingIn("claude");
-  const waiting = status.signingIn || installing || waitingIn !== undefined;
-  const off = status.kind === "signed-in" && providerSwitch.isOff(CLAUDE_ID);
+  const known = (id: string | undefined) =>
+    status.accounts.some((account) => account.id === id);
+  // A sign-in started somewhere else, or the install before one.
+  const waitingFor =
+    status.signingIn || installing
+      ? known(status.signingInTo)
+        ? status.signingInTo
+        : NEW_ACCOUNT
+      : undefined;
 
   return (
-    <Card className="gap-0 p-4">
-      <div
-        className="flex items-start justify-between gap-4"
-        {...settingAnchor("claude-account")}
-      >
-        <div
-          className={cn(
-            "flex min-w-0 flex-1 items-start gap-3",
-            off && "opacity-50 grayscale",
-          )}
+    <PlanAccountsCard
+      anchor={settingAnchor("claude-account")}
+      accounts={status.accounts.map((account) => ({
+        id: account.id,
+        kind: account.kind,
+        label: account.label,
+        line: (off: boolean) => (
+          <span className="block truncate">
+            {off ? DISABLED_LINE : describe(account)}
+          </span>
+        ),
+        signedIn: account.kind === "signed-in",
+        ...(account.kind !== "signed-in" && { signInAgain: "Sign in again" }),
+      }))}
+      arrival={status.accounts
+        .map((account) => `${account.id}:${account.kind}`)
+        .join(" ")}
+      detail={(account) =>
+        status.signingIn &&
+        status.signInLink &&
+        (account === undefined
+          ? !known(status.signingInTo)
+          : status.signingInTo === account.id) ? (
+          <ClaudeSignInCode className="mt-2" link={status.signInLink} />
+        ) : account?.kind === "signed-in" && usageOf === account.id ? (
+          <PlanUsage accountId={account.id} />
+        ) : null
+      }
+      emptyLine={emptyLine(status)}
+      onCancel={() => {
+        void rpcClient.claudeAccount.cancelSignIn.call({});
+      }}
+      onSignOut={(account) => {
+        signOut.mutate({ accountId: account.id });
+      }}
+      provider="claude"
+      readyAction={(account, size) => (
+        <Button
+          aria-expanded={usageOf === account.id}
+          onClick={() => {
+            setUsageOf(usageOf === account.id ? undefined : account.id);
+          }}
+          size={size}
+          variant="outline"
         >
-          <div className="flex h-6 w-8 shrink-0 items-center justify-center">
-            <AIProviderIcon type="claude-account" />
-          </div>
-          <div className="min-w-0 flex-1 space-y-1">
-            <h3 className="truncate font-medium text-foreground">
-              Claude account
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              {off ? (
-                DISABLED_LINE
-              ) : connect.phase("claude") === "checking" ? (
-                <WaitingLine>Checking your Claude plan</WaitingLine>
-              ) : status.signingIn && !installing && !status.finishing ? (
-                <SignInWaitingLine where={waitingIn ?? "external"} />
-              ) : (
-                describe(status)
-              )}
-            </p>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {off ? (
-            <Button
-              onClick={() => {
-                providerSwitch.setEnabled(CLAUDE_ID, true);
-              }}
-              variant="outline"
-            >
-              Enable
-            </Button>
-          ) : status.kind === "signed-in" ? (
-            <Button
-              aria-expanded={showUsage}
-              onClick={() => {
-                setShowUsage(!showUsage);
-              }}
-              variant="outline"
-            >
-              <CaretRightIcon
-                className={
-                  showUsage
-                    ? "rotate-90 transition-transform"
-                    : "transition-transform"
-                }
-              />
-              Usage
-            </Button>
-          ) : null}
-          {status.kind === "signed-in" ? (
-            <ProviderMoreMenu label="Claude account">
-              {!off && (
-                <DisableItem
-                  onSelect={() => {
-                    providerSwitch.setEnabled(CLAUDE_ID, false);
-                  }}
-                />
-              )}
-              <DropdownMenuItem
-                disabled={signOut.isPending}
-                onSelect={() => {
-                  signOut.mutate({});
-                }}
-              >
-                Sign out
-              </DropdownMenuItem>
-            </ProviderMoreMenu>
-          ) : (
-            <SignInButton
-              canSignInHere={connect.canSignInHere}
-              label={
-                status.kind === "signed-out" && status.expired
-                  ? "Sign in again"
-                  : "Sign in"
-              }
-              onCancel={() => {
-                if (waitingIn !== undefined) {
-                  connect.cancel("claude");
-                  return;
-                }
-                // A sign-in started somewhere else.
-                void rpcClient.claudeAccount.cancelSignIn.call({});
-              }}
-              onStart={(where) => {
-                connect.start("claude", { where });
-              }}
-              size="default"
-              variant="default"
-              waiting={waiting}
-            />
-          )}
-        </div>
-      </div>
-      {status.kind !== "signed-in" && status.signingIn && status.signInLink && (
-        <ClaudeSignInCode className="mt-2 pl-11" link={status.signInLink} />
+          <CaretRightIcon
+            className={
+              usageOf === account.id
+                ? "rotate-90 transition-transform"
+                : "transition-transform"
+            }
+          />
+          Usage
+        </Button>
       )}
-      {status.kind === "signed-in" && !off && showUsage && <PlanUsage />}
-    </Card>
+      waitingFor={waitingFor}
+      waitingLine={
+        installing || status.finishing || status.install?.state === "failed"
+          ? emptyLine(status)
+          : undefined
+      }
+    />
   );
 }
 
-/** One line for where the account stands and, when it needs it, what to do. */
-function describe(status: Status) {
+/** Where the install or a sign-in stands, else what connecting gives. */
+function emptyLine(status: Status) {
   if (status.install?.state === "downloading") {
     const { received, total } = status.install;
     const percent = total > 0 ? Math.round((received / total) * 100) : 0;
@@ -198,34 +142,34 @@ function describe(status: Status) {
   if (status.install?.state === "failed") {
     return `Claude Code didn’t install: ${status.install.failed}`;
   }
-  switch (status.kind) {
+  return status.kind === "not-installed" && !status.canInstall
+    ? `Claude Code doesn’t run on this computer, so ${APP_NAME} can’t use a Claude subscription here.`
+    : "Pay for a Claude plan? Use it here.";
+}
+
+/** One line for where an account stands. */
+function describe(account: Status["accounts"][number]) {
+  switch (account.kind) {
     case "signed-in": {
       // Claude's own name ("Ultra"), or Claude Code's lowercase `pro`, `max`
       // where its text status names none.
-      return [status.email, status.plan && capitalize(status.plan)]
+      return [account.label, account.plan && capitalize(account.plan)]
         .filter(Boolean)
         .join(" · ");
     }
     case "signed-out": {
-      return status.expired
-        ? "You’re signed out."
-        : "Pay for a Claude plan? Use it here.";
+      return `${account.label} · Signed out`;
     }
     case "not-a-plan": {
       return "This sign-in uses an API key rather than a Claude subscription. Sign in with your Claude account.";
     }
-    case "not-installed": {
-      return status.canInstall
-        ? "Pay for a Claude plan? Use it here."
-        : `Claude Code doesn’t run on this computer, so ${APP_NAME} can’t use a Claude subscription here.`;
-    }
   }
 }
 
-/** The subscription's usage windows, read when opened and on request. */
-function PlanUsage() {
+/** An account's usage windows, read when opened and on request. */
+function PlanUsage({ accountId }: { accountId: string }) {
   const usage = useQuery({
-    ...rpcClient.claudeAccount.usage.queryOptions(),
+    ...rpcClient.claudeAccount.usage.queryOptions({ input: { accountId } }),
     staleTime: 60_000,
   });
   const { data: hasToken } = useQuery(
@@ -237,7 +181,7 @@ function PlanUsage() {
   );
 
   return (
-    <div className="mt-4 flex flex-col gap-3 pl-11">
+    <div className="mt-4 mb-2 flex flex-col gap-3">
       {usage.isPending && (
         <p className="text-sm text-muted-foreground">Reading your usage…</p>
       )}

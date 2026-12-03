@@ -50,13 +50,13 @@ describe("setup's account answers", () => {
     expect(answers.hasUsableAI([chatgpt, key])).toBe(true);
   });
 
-  it("checks each account once, by its own id, and Claude without one", async () => {
+  it("checks each account once, by its own id", async () => {
     const { answers, check } = answersWith();
     await answers.checkAll([chatgpt, claude, key]);
     await answers.checkAll([chatgpt, claude, key]);
     expect(check.mock.calls.map(([input]) => input)).toEqual([
       { accountId: "acct-1", provider: "chatgpt" },
-      { provider: "claude" },
+      { accountId: claude.id, provider: "claude" },
     ]);
   });
 

@@ -134,7 +134,7 @@ function chooseDefaultModel({
         : Promise.resolve(undefined);
     }
     case "claude": {
-      return setClaudeAccountDefaultModel();
+      return setClaudeAccountDefaultModel({ accountId });
     }
     case "grok": {
       const id = accountId ?? firstGrokAccount()?.id;
@@ -189,19 +189,31 @@ async function checkChatGPT({ accountId, signal }: Parameters<Check>[0]) {
  * `out-of-usage` until the last full one resets. Otherwise one short request
  * settles it.
  */
-async function checkClaude({ signal }: Parameters<Check>[0]) {
+async function checkClaude({ accountId, signal }: Parameters<Check>[0]) {
   const status = await untilAborted(
     refreshClaudeAccountStatus({ force: true }),
     signal,
   );
-  if (status.kind === "not-installed" || status.kind === "signed-out") {
+  const account =
+    accountId === undefined
+      ? (status.accounts.find((candidate) => candidate.kind === "signed-in") ??
+        status.accounts[0])
+      : status.accounts.find((candidate) => candidate.id === accountId);
+  if (
+    status.kind === "not-installed" ||
+    !account ||
+    account.kind === "signed-out"
+  ) {
     return { kind: "signed-out" } as const;
   }
-  if (status.kind === "not-a-plan") {
+  if (account.kind === "not-a-plan") {
     return { kind: "no-plan" } as const;
   }
   // Usage is a shortcut; the request below answers without it.
-  const usage = await untilAborted(claudeAccountUsage(), signal).catch(() => {
+  const usage = await untilAborted(
+    claudeAccountUsage(account.id),
+    signal,
+  ).catch(() => {
     signal.throwIfAborted();
     return null;
   });
@@ -216,7 +228,7 @@ async function checkClaude({ signal }: Parameters<Check>[0]) {
     return { kind: "out-of-usage", ...(resetsAt && { resetsAt }) } as const;
   }
   const config = getAIProviderConfigs().find(
-    (candidate) => candidate.type === "claude-account",
+    (candidate) => candidate.id === account.id,
   );
   if (!config) {
     return { kind: "signed-out" } as const;
@@ -228,7 +240,7 @@ async function checkClaude({ signal }: Parameters<Check>[0]) {
       (models) =>
         models.find((model) => model.tags.includes("default")) ?? models[0],
     ),
-    status.plan,
+    account.plan,
   );
 }
 

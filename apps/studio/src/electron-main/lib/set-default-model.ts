@@ -52,12 +52,15 @@ export async function setChatGPTAccountDefaultModel({
  * makes the account's default-tagged model (the newest Sonnet) the default.
  * Answers with the model's name, so the connection can say what changed.
  */
-export async function setClaudeAccountDefaultModel(): Promise<
-  string | undefined
-> {
-  const config = getAIProviderConfigs().find(
+export async function setClaudeAccountDefaultModel({
+  accountId,
+}: { accountId?: string } = {}): Promise<string | undefined> {
+  const claudeConfigs = getAIProviderConfigs().filter(
     (candidate) => candidate.type === "claude-account",
   );
+  const config =
+    claudeConfigs.find((candidate) => candidate.id === accountId) ??
+    claudeConfigs[0];
   if (!config) {
     return undefined;
   }

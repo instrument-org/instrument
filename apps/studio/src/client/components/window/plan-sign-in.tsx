@@ -37,6 +37,8 @@ import { useWindowTabs } from "./window-tabs";
 /** One attempt at a plan's sign-in, as it was pressed. */
 interface Attempt {
   accountId: string | undefined;
+  /** Adds an account beside those signed in, rather than using one. */
+  another?: boolean;
   /** The chat whose card the row asking for the plan is on. */
   askedIn?: ChatId;
   /** The app whose sign-in card row asked for the plan. */
@@ -159,6 +161,7 @@ function usePlanSignIn(
   provider: PlanProvider,
   flow: ConnectFlow<{
     accountId?: string;
+    another?: boolean;
     chatId?: ChatId;
     forApp?: string;
     opensIn?: SignInDestination;
@@ -181,6 +184,7 @@ function usePlanSignIn(
     void flow.start({
       opensIn: next.where,
       ...(next.accountId === undefined ? {} : { accountId: next.accountId }),
+      ...(next.another === true && { another: true }),
       ...(next.forApp === undefined ? {} : { forApp: next.forApp }),
       ...(next.askedIn === undefined ? {} : { chatId: next.askedIn }),
     });

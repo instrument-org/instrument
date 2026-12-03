@@ -234,6 +234,12 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    */
   claudeAccount: "claude-account",
   /**
+   * The config folders of every Claude account after the first, one per
+   * account (`claude-accounts/claude-account-<suffix>/`), each kept like
+   * `claudeAccount`.
+   */
+  claudeAccounts: "claude-accounts",
+  /**
    * `workspace.db`: the index of the workspace's chats and of every
    * device's activity log, rebuilt from the workspace whenever it is missing.
    */
@@ -423,8 +429,9 @@ export const GROK_ACCOUNT_PROVIDER_CONFIG = {
 } as const;
 
 /**
- * The Claude account's config, synthesized in the main process while
- * Instrument's own copy of Claude Code is signed in to a Claude subscription.
+ * The Claude account's config, synthesized in the main process for each
+ * Claude subscription Instrument's own copy of Claude Code is signed in to.
+ * Its `id` is the first account's; each one after it has an id of its own.
  * It carries no key: Claude Code holds the sign-in, and requests run through
  * it.
  */

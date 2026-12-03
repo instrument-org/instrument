@@ -198,22 +198,20 @@ function usePlanAccounts(provider: PlanProvider): PlanAccount[] | undefined {
       }));
     }
     case "claude": {
-      return (
-        claude &&
-        (claude.kind === "signed-in"
-          ? [
-              {
-                id: "claude",
-                isUsable: true,
-                label: claude.email ?? "Claude",
-                line: joined(
-                  claude.email,
-                  claude.plan && capitalize(claude.plan),
-                ),
-              },
-            ]
-          : [])
-      );
+      return claude?.accounts.map((account) => ({
+        id: account.id,
+        isUsable: account.kind === "signed-in",
+        label: account.label,
+        line: joined(
+          account.label,
+          account.kind === "signed-in" &&
+            account.plan &&
+            capitalize(account.plan),
+          account.kind === "signed-out" && "Signed out",
+          account.kind === "not-a-plan" &&
+            "This sign-in uses an API key rather than a Claude subscription",
+        ),
+      }));
     }
     case "grok": {
       return grok?.accounts.map((account) => ({
@@ -272,7 +270,7 @@ function usePlan({
         return;
       }
       case "claude": {
-        signOutOfClaude.mutate({}, failed);
+        signOutOfClaude.mutate({ accountId: id }, failed);
         return;
       }
       case "grok": {

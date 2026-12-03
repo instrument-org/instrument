@@ -147,13 +147,16 @@ export function useChatGPTConnect(): ConnectFlow<
  * Connecting a Claude account: Instrument's copy of Claude Code installs when
  * it needs to, the sign-in finishes on Anthropic's page (or with a code pasted
  * from another device), and an account signed in already connects at once.
+ * `accountId` signs in to that account again and `another` adds one.
  * `status` is Claude Code's, for the install's progress and the sign-in link.
  */
 export function useClaudeConnect() {
   const { data: status } = useQuery(
     rpcClient.claudeAccount.live.status.experimental_liveOptions(),
   );
-  const flow = useConnectFlow<SignInPlace | void>({
+  const flow = useConnectFlow<
+    (SignInPlace & { accountId?: string; another?: boolean }) | void
+  >({
     onCancel: (phase) => {
       void (phase === "checking"
         ? rpcClient.accountCheck.cancel.call({ provider: "claude" })
@@ -161,19 +164,26 @@ export function useClaudeConnect() {
     },
     run: async (input, { onPhase, signal }) => {
       const signedIn = await rpcClient.claudeAccount.signIn
-        .call({ opensIn: input?.opensIn }, { signal })
+        .call(
+          {
+            accountId: input?.accountId,
+            another: input?.another,
+            opensIn: input?.opensIn,
+          },
+          { signal },
+        )
         .catch((error: unknown) => ({
+          account: undefined,
           error: error instanceof Error ? error.message : String(error),
-          status: undefined,
         }));
       if (signedIn.error !== undefined) {
         return { outcome: { kind: "failed", message: signedIn.error } };
       }
-      if (signedIn.status?.kind === "not-a-plan") {
+      if (signedIn.account?.kind === "not-a-plan") {
         // Signed in to an API key or a cloud provider rather than a plan.
         return { outcome: { kind: "no-plan" } };
       }
-      if (signedIn.status?.kind !== "signed-in") {
+      if (signedIn.account?.kind !== "signed-in") {
         return {
           outcome: {
             kind: "failed",
@@ -183,7 +193,7 @@ export function useClaudeConnect() {
       }
       onPhase("checking");
       return rpcClient.accountCheck.connect.call(
-        { provider: "claude" },
+        { accountId: signedIn.account.id, provider: "claude" },
         { signal },
       );
     },

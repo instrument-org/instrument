@@ -3,6 +3,7 @@ import {
   cancelClaudeSignIn,
   claudeAccountStatus,
   claudeAccountUsage,
+  firstClaudeAccount,
   signInToClaude,
   signOutOfClaude,
   submitClaudeSignInCode,
@@ -11,10 +12,7 @@ import {
 import { PlanSignInOpensInSchema } from "@/electron-main/lib/plan-sign-in-page";
 import { base } from "@/electron-main/rpc/base";
 import { setProviderConfigEnabled } from "@/electron-main/stores/workspace/provider-configs";
-import {
-  AIProviderConfigIdSchema,
-  CLAUDE_ACCOUNT_PROVIDER_CONFIG,
-} from "@instrument-org/shared";
+import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { z } from "zod";
 
 import { publisher } from "../publisher";
@@ -30,12 +28,19 @@ const live = {
 /**
  * Signs in to Claude: installs our copy of Claude Code when it is not in yet,
  * opens Anthropic's sign-in page in the browser, and answers once the sign-in
- * ends, with the account read back. Signed in already, it answers at once.
- * Connecting the account (the check and the default model) is
- * `accountCheck.connect`.
+ * ends, with the account read back. `accountId` signs in to that account
+ * again and `another` adds one; with neither, an account signed in already
+ * answers at once. Connecting the account (the check and the default model)
+ * is `accountCheck.connect`.
  */
 const signIn = base
-  .input(z.object({ opensIn: PlanSignInOpensInSchema }))
+  .input(
+    z.object({
+      accountId: z.string().optional(),
+      another: z.boolean().optional(),
+      opensIn: PlanSignInOpensInSchema,
+    }),
+  )
   .handler(({ input }) => signInToClaude(input));
 
 /**
@@ -51,19 +56,30 @@ const cancelSignIn = base.handler(() => {
   cancelClaudeSignIn();
 });
 
-/** Signs Instrument's copy of Claude Code out of its Claude account. */
-const signOut = base.handler(async () => {
-  const status = await signOutOfClaude();
-  // Signing in again later starts the account on.
-  setProviderConfigEnabled(
-    AIProviderConfigIdSchema.parse(CLAUDE_ACCOUNT_PROVIDER_CONFIG.id),
-    true,
-  );
-  return status;
-});
+/**
+ * Signs Instrument's copy of Claude Code out of a Claude account and forgets
+ * it: `accountId`, or the first signed in when it names none.
+ */
+const signOut = base
+  .input(z.object({ accountId: z.string().optional() }))
+  .handler(async ({ input }) => {
+    const id = input.accountId ?? firstClaudeAccount()?.id;
+    if (id === undefined) {
+      return claudeAccountStatus();
+    }
+    const status = await signOutOfClaude(id);
+    // Signing in again later starts the account on.
+    setProviderConfigEnabled(AIProviderConfigIdSchema.parse(id), true);
+    return status;
+  });
 
-/** The subscription's usage by window, read fresh from Claude Code each time. */
-const usage = base.handler(() => claudeAccountUsage());
+/**
+ * An account's usage by window (the first signed in when `accountId` names
+ * none), read fresh from Claude Code each time.
+ */
+const usage = base
+  .input(z.object({ accountId: z.string().optional() }).optional())
+  .handler(({ input }) => claudeAccountUsage(input?.accountId));
 
 export const claudeAccount = {
   cancelSignIn,

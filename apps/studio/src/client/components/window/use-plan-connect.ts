@@ -29,11 +29,16 @@ export function usePlanConnect() {
 
   const start = (
     provider: PlanProvider,
-    { accountId, where }: { accountId?: string; where: SignInDestination },
+    {
+      accountId,
+      another,
+      where,
+    }: { accountId?: string; another?: boolean; where: SignInDestination },
   ) => {
     if (signIns !== null && appWindow !== null) {
       signIns[provider].start({
         accountId,
+        ...(another === true && { another }),
         openPage: appWindow.openPage,
         where: canSignInHere ? where : "external",
       });
@@ -42,11 +47,20 @@ export function usePlanConnect() {
     const started =
       provider === "chatgpt"
         ? flows.chatgpt.start(accountId ? { accountId } : undefined)
-        : flows[provider].start();
+        : provider === "claude"
+          ? flows.claude.start({
+              ...(accountId && { accountId }),
+              ...(another === true && { another }),
+            })
+          : flows[provider].start();
     void started.then((result) => {
       if (result) {
         showConnectToast(result, provider, () => {
-          start(provider, { ...(accountId && { accountId }), where });
+          start(provider, {
+            ...(accountId && { accountId }),
+            ...(another === true && { another }),
+            where,
+          });
         });
       }
     });

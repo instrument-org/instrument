@@ -27,6 +27,7 @@ vi.mock("./get-ai-provider-configs", () => ({
   getAIProviderConfigs: () => [
     { id: "gpt-1", type: "chatgpt-account" },
     { id: "claude", type: "claude-account" },
+    { id: "claude-2", type: "claude-account" },
   ],
 }));
 vi.mock("./chatgpt-account", () => ({
@@ -65,7 +66,10 @@ beforeEach(() => {
     { ok: true, value: [{ tags: ["default"], uri: "gpt/model" }] },
   ]);
   mocks.checkAccountWithRequest.mockResolvedValue({ state: "ready" });
-  mocks.claudeStatus.mockResolvedValue({ kind: "signed-in", plan: "max" });
+  mocks.claudeStatus.mockResolvedValue({
+    accounts: [{ id: "claude", kind: "signed-in", plan: "max" }],
+    kind: "signed-in",
+  });
   mocks.claudeUsage.mockResolvedValue({ windows: [] });
   mocks.checkGrokSubscriptions.mockResolvedValue(undefined);
   mocks.setChatGPT.mockResolvedValue("GPT");
@@ -138,10 +142,46 @@ describe("checkAccount", () => {
     });
   });
 
+  it("checks the Claude account named, with its own plan and usage", async () => {
+    mocks.claudeStatus.mockResolvedValue({
+      accounts: [
+        { id: "claude", kind: "signed-in", plan: "max" },
+        { id: "claude-2", kind: "signed-in", plan: "pro" },
+      ],
+      kind: "signed-in",
+    });
+    await expect(
+      checkAccount({ accountId: "claude-2", provider: "claude" }),
+    ).resolves.toEqual({ kind: "ready", plan: "pro" });
+    expect(mocks.claudeUsage).toHaveBeenCalledWith("claude-2");
+    await expect(
+      checkAccount({ accountId: "claude-gone", provider: "claude" }),
+    ).resolves.toEqual({ kind: "signed-out" });
+  });
+
   it.each([
-    { expected: { kind: "signed-out" }, status: { kind: "signed-out" } },
-    { expected: { kind: "signed-out" }, status: { kind: "not-installed" } },
-    { expected: { kind: "no-plan" }, status: { kind: "not-a-plan" } },
+    {
+      expected: { kind: "signed-out" },
+      status: {
+        accounts: [{ expired: true, id: "claude", kind: "signed-out" }],
+        kind: "signed-out",
+      },
+    },
+    {
+      expected: { kind: "signed-out" },
+      status: { accounts: [], kind: "signed-out" },
+    },
+    {
+      expected: { kind: "signed-out" },
+      status: { accounts: [], kind: "not-installed" },
+    },
+    {
+      expected: { kind: "no-plan" },
+      status: {
+        accounts: [{ authMethod: "apiKey", id: "claude", kind: "not-a-plan" }],
+        kind: "not-a-plan",
+      },
+    },
   ])("answers Claude's $status.kind as $expected.kind", async (row) => {
     mocks.claudeStatus.mockResolvedValue(row.status);
     await expect(checkAccount({ provider: "claude" })).resolves.toEqual(

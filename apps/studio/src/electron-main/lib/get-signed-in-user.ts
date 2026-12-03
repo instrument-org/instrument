@@ -50,7 +50,7 @@ const PEOPLE_WAIT_MS = 10_000;
 /**
  * Every account signed in that is known without a request, for a report to
  * take out of what it sends: the Instrument account as last fetched, every
- * ChatGPT and Grok account kept here, and the Claude account as Claude Code
+ * ChatGPT and Grok account kept here, and each Claude account as Claude Code
  * last named it.
  */
 export function knownSignedInPeople(): Person[] {
@@ -62,9 +62,11 @@ export function knownSignedInPeople(): Person[] {
     ...(me ? [{ email: me.email, name: me.name }] : []),
     ...chatGPTAccountPeople(),
     ...grokAccountPeople(),
-    ...(claude.kind === "signed-in" && claude.email
-      ? [{ email: claude.email }]
-      : []),
+    ...claude.accounts.flatMap((account) =>
+      account.kind === "signed-in" && account.email
+        ? [{ email: account.email }]
+        : [],
+    ),
   ];
 }
 

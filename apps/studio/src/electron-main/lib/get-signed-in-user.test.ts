@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { claude, me, token } = vi.hoisted(() => ({
-  claude: { email: "sam@claude.example", kind: "signed-in" },
+  claude: {
+    accounts: [
+      { email: "sam@claude.example", id: "claude-account", kind: "signed-in" },
+      { email: "sam@work.example", id: "claude-account-2", kind: "signed-in" },
+      { id: "claude-account-3", kind: "signed-out" },
+    ],
+  },
   me: {
     cached: undefined as undefined | { email: string; name: string },
     fails: false,
@@ -57,6 +63,7 @@ describe("signed-in people", () => {
       { email: "sam@chatgpt.example", name: "Sam" },
       { email: "sam@grok.example" },
       { email: "sam@claude.example" },
+      { email: "sam@work.example" },
     ]);
   });
 

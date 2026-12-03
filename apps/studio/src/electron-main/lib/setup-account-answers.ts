@@ -94,10 +94,7 @@ export function createSetupAccountAnswers({
           if (provider === undefined || answers.has(config.id)) {
             return;
           }
-          const outcome = await check({
-            ...(provider !== "claude" && { accountId: config.id }),
-            provider,
-          });
+          const outcome = await check({ accountId: config.id, provider });
           if (!answers.has(config.id)) {
             note(config.id, outcome);
           }

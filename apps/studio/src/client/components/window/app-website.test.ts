@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { websiteOfApp, websiteOfService } from "./app-website";
 
-const NO_PLAN = { chatgpt: false, claude: false, grok: false };
-const CHATGPT_PLAN = { ...NO_PLAN, chatgpt: true };
-
 describe("websiteOfApp", () => {
   it.each([
     [
@@ -15,7 +12,6 @@ describe("websiteOfApp", () => {
         status: "needs-sign-in",
         type: "web",
       },
-      NO_PLAN,
       "https://www.costco.com",
     ],
     [
@@ -27,7 +23,6 @@ describe("websiteOfApp", () => {
         status: "connected",
         type: "mcp",
       },
-      NO_PLAN,
       "https://www.figma.com/files",
     ],
     [
@@ -38,7 +33,6 @@ describe("websiteOfApp", () => {
         status: "connected",
         type: "mcp",
       },
-      NO_PLAN,
       undefined,
     ],
     [
@@ -49,11 +43,10 @@ describe("websiteOfApp", () => {
         status: "connected",
         type: "mcp-local",
       },
-      NO_PLAN,
       undefined,
     ],
     [
-      "an AI not connected opens its page while its plan is not",
+      "an AI whose website is not connected opens its page",
       {
         home: "https://chatgpt.com",
         service: "chatgpt",
@@ -61,20 +54,7 @@ describe("websiteOfApp", () => {
         status: "needs-sign-in",
         type: "web",
       },
-      NO_PLAN,
       undefined,
-    ],
-    [
-      "an AI not connected opens its site once its plan is",
-      {
-        home: "https://chatgpt.com",
-        service: "chatgpt",
-        slug: "chatgpt",
-        status: "needs-sign-in",
-        type: "web",
-      },
-      CHATGPT_PLAN,
-      "https://chatgpt.com",
     ],
     [
       "an AI connected opens its site",
@@ -85,11 +65,10 @@ describe("websiteOfApp", () => {
         status: "connected",
         type: "web",
       },
-      NO_PLAN,
       "https://chatgpt.com",
     ],
-  ] as const)("%s", (_, app, plans, website) => {
-    expect(websiteOfApp(app, plans)).toBe(website);
+  ] as const)("%s", (_, app, website) => {
+    expect(websiteOfApp(app)).toBe(website);
   });
 });
 
@@ -102,13 +81,11 @@ describe("websiteOfService", () => {
         home: "https://www.figma.com/files",
         slug: "figma",
       },
-      NO_PLAN,
       "https://www.figma.com/files",
     ],
     [
       "its front page where it names no web app",
       { domain: "costco.com", slug: "costco" },
-      NO_PLAN,
       "https://costco.com",
     ],
     [
@@ -119,36 +96,19 @@ describe("websiteOfService", () => {
         interfaces: [{ format: "mac-app", name: "Notes" }],
         slug: "apple-notes",
       },
-      NO_PLAN,
       undefined,
     ],
     [
-      "none for an AI whose plan is not connected",
+      "none for an AI, whose plan alone leaves its site signed out",
       { domain: "claude.ai", slug: "claude" },
-      CHATGPT_PLAN,
       undefined,
     ],
-    [
-      "none for an AI while the plans have not answered",
-      { domain: "chatgpt.com", slug: "chatgpt" },
-      undefined,
-      undefined,
-    ],
-    [
-      "an AI's site once its plan is connected",
-      { domain: "chatgpt.com", slug: "chatgpt" },
-      CHATGPT_PLAN,
-      "https://chatgpt.com",
-    ],
-  ] as const)("%s", (_, entry, plans, website) => {
+  ] as const)("%s", (_, entry, website) => {
     expect(
-      websiteOfService(
-        {
-          ...entry,
-          interfaces: "interfaces" in entry ? [...entry.interfaces] : [],
-        },
-        plans,
-      ),
+      websiteOfService({
+        ...entry,
+        interfaces: "interfaces" in entry ? [...entry.interfaces] : [],
+      }),
     ).toBe(website);
   });
 });

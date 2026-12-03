@@ -60,7 +60,6 @@ import {
 import { GroupRowLines } from "@/client/components/window/group-row-lines";
 import { HoldMarks } from "@/client/components/window/hold-marks";
 import { websiteOfApp } from "@/client/components/window/app-website";
-import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
 import { type OpenGroupRow } from "@/client/components/window/open-group-rows";
 import { chatOfTab } from "@/client/components/window/tab-model";
 import { showsSame } from "@/client/components/window/window-href";
@@ -319,7 +318,6 @@ export function useCommandMenuRows({
   const installed = useQuery(
     rpcClient.apps.live.list.experimental_liveOptions(),
   );
-  const plans = useConnectedPlans();
   // The skills a person keeps, theirs and other agents', which open as
   // folders the way Settings' rows do; the ones Instrument ships have no
   // folder to open.
@@ -1202,7 +1200,7 @@ export function useCommandMenuRows({
       // Its website where it has one, its page in Instrument otherwise.
       run: () => {
         const record = installed.data?.apps.find((each) => each.slug === slug);
-        const website = record && websiteOfApp(record, plans);
+        const website = record && websiteOfApp(record);
         if (website === undefined) {
           openScreen(`${APPS_HREF}/${slug}`);
         } else {

@@ -1068,7 +1068,7 @@ function OwnCell({ app, onOpen }: { app: App; onOpen: () => void }) {
     name: app.name,
     onOpen,
     slug: app.slug,
-    website: websiteOfApp(app, useConnectedPlans()),
+    website: websiteOfApp(app),
   });
   const isUsable = app.status === "connected" || isUncheckedWebApp(app);
   return (
@@ -1136,7 +1136,7 @@ function OpenPill({
       onOpenApp(app.slug);
     },
     slug: app.slug,
-    website: websiteOfApp(app, useConnectedPlans()),
+    website: websiteOfApp(app),
   });
   return (
     <RowPill aria-label={`Open ${app.name}`} {...press.clicks}>

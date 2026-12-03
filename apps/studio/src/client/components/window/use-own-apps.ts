@@ -46,13 +46,13 @@ export function useOwnApps() {
     ...listed.map((app) => ({
       ...own(app.slug, app.type === "mcp-local"),
       /** Where picking it goes when it has a website (`websiteOfApp`); its page in Instrument otherwise. */
-      opensAt: websiteOfApp(app, plans),
+      opensAt: websiteOfApp(app),
       /** The app's own record, which its menu checks, names and removes. */
       record: app,
     })),
     ...plansOnly.map((entry) => ({
       ...own(entry.slug, false),
-      opensAt: websiteOfService(entry, plans),
+      opensAt: websiteOfService(entry),
       record: undefined,
     })),
   ];

@@ -1,5 +1,7 @@
 # Feedback reports send an outline of the chat, never what the agent read
 
+> Partly superseded by [Problem reports send the scripts the agent wrote](2026-12-03-reports-send-the-agents-scripts.md) (2026-12-03): a script an interpreter runs, and code the file tools write, go as written.
+
 Date: 2026-10-31
 
 ## Context

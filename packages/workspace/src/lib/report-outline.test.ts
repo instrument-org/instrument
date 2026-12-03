@@ -204,6 +204,113 @@ describe("outlineSessionLog", () => {
     expect(sources.files).toBe(3);
   });
 
+  it.each([
+    ["append.py", "print(1)"],
+    ["notes.md", "<8 chars>"],
+  ])(
+    "sends what the agent wrote to %s as a script or as its length",
+    (filePath, content) => {
+      expect(
+        outlineRecord(
+          part({
+            input: { content: "print(1)", filePath },
+            state: "input-available",
+            toolCallId: "call_1",
+            type: "tool-write_file",
+          }),
+          emptySources(),
+        ),
+      ).toHaveProperty("part.input", { content, filePath });
+    },
+  );
+
+  it("keeps a layout's ids, kinds and changes, and each tab's address as its host", () => {
+    expect(
+      outlineRecord(
+        part({
+          data: {
+            changes: [
+              {
+                change: "navigated",
+                tab: {
+                  address: "https://music.youtube.com/playlist?list=PL1",
+                  id: "tab_1",
+                  kind: "browser",
+                  title: SECRET,
+                },
+              },
+            ],
+          },
+          type: "data-layoutChanges",
+        }),
+        emptySources(),
+      ),
+    ).toHaveProperty("part.data", {
+      changes: [
+        {
+          change: "navigated",
+          tab: {
+            address: "https://music.youtube.com/<17 chars>",
+            id: "tab_1",
+            kind: "browser",
+            title: "<11 chars>",
+          },
+        },
+      ],
+    });
+  });
+
+  it("sends a task's tabs as their hosts and setup news without what it names", () => {
+    expect(
+      outlineRecord(
+        part({
+          data: { events: [{ tabs: [{ url: "https://a.com/private" }] }] },
+          type: "data-taskEvent",
+        }),
+        emptySources(),
+      ),
+    ).toHaveProperty(
+      "part.data.events.0.tabs.0.url",
+      "https://a.com/<7 chars>",
+    );
+    expect(
+      outlineRecord(
+        part({
+          data: {
+            changes: [{ change: "added", kind: "skill", name: SECRET }],
+            told: { [`skill:${SECRET}`]: "x" },
+          },
+          type: "data-setupNews",
+        }),
+        emptySources(),
+      ),
+    ).toHaveProperty("part.data", {
+      changes: [{ change: "added", kind: "skill", name: "<11 chars>" }],
+      told: 1,
+    });
+  });
+
+  it("keeps a reply's token counts and drops the provider's raw breakdown", () => {
+    const usage = { inputTokens: 900, outputTokens: 20 };
+    expect(
+      outlineRecord(
+        {
+          at: "2026-10-31T00:00:00.000Z",
+          message: {
+            id: "msg_1",
+            metadata: {
+              usage: { ...usage, raw: { attribution: { items: SECRET } } },
+            },
+            role: "assistant",
+          },
+          seq: 1,
+          t: "message",
+        },
+        emptySources(),
+      ),
+    ).toHaveProperty("message.metadata.usage", usage);
+  });
+
   it("keeps what kind of note a request went out with, and its words as their length", () => {
     expect(
       outlineRecord(
@@ -596,7 +703,17 @@ describe("outlineCommand", () => {
       "cat <<'EOF' | agent-browser eval --stdin\n(() => document.cookie)()\nEOF",
       "cat <<'EOF' | agent-browser eval --stdin\n<25 chars>\nEOF",
     ],
-    [`python -c "${"x".repeat(90)}"`, 'python -c "<90 chars>"'],
+    // A script the agent wrote goes as written.
+    [`python -c "${"x".repeat(90)}"`, `python -c "${"x".repeat(90)}"`],
+    [
+      "python - <<'PY'\nprint(open('a.json').read())\nPY",
+      "python - <<'PY'\nprint(open('a.json').read())\nPY",
+    ],
+    [
+      `agent-browser eval '${"y".repeat(90)}'`,
+      `agent-browser eval '${"y".repeat(90)}'`,
+    ],
+    [`python read.py '${"z".repeat(90)}'`, "python read.py '<90 chars>'"],
     [
       "rg -n -A12 'Your cart' page.txt | head -3",
       "rg -n -A12 'Your cart' page.txt | head -3",

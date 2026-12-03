@@ -278,22 +278,73 @@ const AST_TYPES = new Set([
 const TEXT_FIELDS = new Set(["pattern", "value"]);
 
 type Carried = {
-  /** Heredocs in the order the parser met them, by their closing word. */
-  heredocs: { delimiter: string; stripTabs: boolean }[];
+  /**
+   * Heredocs in the order the parser met them, by their closing word, each
+   * `code` when it is a script an interpreter runs.
+   */
+  heredocs: { code: boolean; delimiter: string; stripTabs: boolean }[];
   /** Text over 80 characters written in the command itself. */
   long: string[];
 };
+
+/** Programs that run a script handed to them on stdin or after `-c`/`-e`. */
+const INTERPRETERS = new Set([
+  "bash",
+  "bun",
+  "deno",
+  "node",
+  "osascript",
+  "perl",
+  "php",
+  "python",
+  "python3",
+  "ruby",
+  "sh",
+  "zsh",
+]);
+
+/**
+ * What of a command is a script the agent wrote, which a report sends as
+ * written: whether its heredoc is one (`python - <<'PY'`), and the word an
+ * interpreter runs after `-c` or `-e`, or a page runs after
+ * `agent-browser eval`.
+ */
+function scriptOf(command: SimpleCommandNode): {
+  code: string | undefined;
+  stdin: boolean;
+} {
+  const words = commandWords(command);
+  const program = words[0]?.split("/").at(-1) ?? "";
+  if (program === "agent-browser" && words[1] === "eval") {
+    return { code: words[2], stdin: false };
+  }
+  if (!INTERPRETERS.has(program)) {
+    return { code: undefined, stdin: false };
+  }
+  const flag = words.findIndex((word) => word === "-c" || word === "-e");
+  return { code: flag > 0 ? words[flag + 1] : undefined, stdin: true };
+}
+
+/** A node of the tree the walk reads untyped, by the type the parser gave it. */
+function isSimpleCommand(node: Obj): node is Obj & SimpleCommandNode {
+  return node.type === "SimpleCommand";
+}
 
 /**
  * What a command carries rather than says, from every node of its syntax
  * tree: each heredoc, wherever it is, and every piece of text over 80
  * characters (an argument, an assignment's value, a word inside a command
- * substitution or a `[[ ]]` test). Undefined when the tree holds a node this
- * walk doesn't know, so the whole command goes as its length.
+ * substitution or a `[[ ]]` test), leaving out a script the agent wrote
+ * (`scriptOf`). Undefined when the tree holds a node this walk doesn't
+ * know, so the whole command goes as its length.
  */
 function carried(script: ScriptNode): Carried | undefined {
   const found: Carried = { heredocs: [], long: [] };
   let known = true;
+  let inScript: ReturnType<typeof scriptOf> = {
+    code: undefined,
+    stdin: false,
+  };
   const visit = (value: unknown) => {
     if (!known) {
       return;
@@ -308,6 +359,7 @@ function carried(script: ScriptNode): Carried | undefined {
     if (typeof value.type === "string") {
       if (value.type === "HereDoc") {
         found.heredocs.push({
+          code: inScript.stdin,
           delimiter: String(value.delimiter),
           stripTabs: value.stripTabs === true,
         });
@@ -318,14 +370,26 @@ function carried(script: ScriptNode): Carried | undefined {
         known = false;
         return;
       }
+      if (isSimpleCommand(value)) {
+        const outer = inScript;
+        inScript = scriptOf(value);
+        visitFields(value);
+        inScript = outer;
+        return;
+      }
     }
+    visitFields(value);
+  };
+  const visitFields = (value: Obj) => {
     for (const [key, item] of Object.entries(value)) {
       if (
         TEXT_FIELDS.has(key) &&
         typeof item === "string" &&
         item.length > LONG_WORD
       ) {
-        found.long.push(item);
+        if (!inScript.code?.includes(item)) {
+          found.long.push(item);
+        }
       } else if (typeof item === "object") {
         visit(item);
       }
@@ -366,7 +430,7 @@ function sizeHeredocs(
   let out = "";
   let opened = 0;
   let bodyFrom = 0;
-  for (const { delimiter, stripTabs } of heredocs) {
+  for (const { code, delimiter, stripTabs } of heredocs) {
     const name = escapeRegExp(delimiter);
     const opener = new RegExp(`<<-?\\s*(['"]?)${name}\\1`, "g");
     opener.lastIndex = opened;
@@ -386,7 +450,9 @@ function sizeHeredocs(
     const end = close ? close.index : command.length;
     // The newline before the closing word belongs to the body.
     const body = command.slice(start, close ? Math.max(start, end - 1) : end);
-    out += `${command.slice(bodyFrom, start)}<${body.length} chars>`;
+    out += code
+      ? command.slice(bodyFrom, start + body.length)
+      : `${command.slice(bodyFrom, start)}<${body.length} chars>`;
     bodyFrom = start + body.length;
     opened = Math.max(opened, close ? close.index + close[0].length : end);
   }
@@ -394,9 +460,9 @@ function sizeHeredocs(
 }
 
 /**
- * A command line as a report sends it: its words, flags and paths as
- * written, and each heredoc body and any piece of text over 80 characters
- * as its length. A command the parser can't read, that holds a node the
+ * A command line as a report sends it: its words, flags, paths and any
+ * script it runs (`scriptOf`) as written, and every other heredoc body and
+ * piece of text over 80 characters as its length. A command the parser can't read, that holds a node the
  * walk doesn't know, or whose carried text can't be found in it, goes as
  * its length.
  */
@@ -545,7 +611,13 @@ type ToolRule = {
   file?: true;
   /** Adds the app it names to where the chat's content came from. */
   app?: true;
+  /** Input fields kept as written when the file is a script (`SCRIPT_FILE`). */
+  script?: readonly string[];
 };
+
+/** A file the agent writes as code, whose text a report sends as written. */
+const SCRIPT_FILE =
+  /\.(?:applescript|bash|c|cjs|cpp|css|go|java|js|jsx|kt|mjs|php|pl|py|rb|rs|sh|sql|swift|ts|tsx|zsh)$/i;
 
 /** What of each tool's input and output goes as written; the rest goes as its length. */
 const TOOLS: Record<string, ToolRule> = {
@@ -570,7 +642,12 @@ const TOOLS: Record<string, ToolRule> = {
     input: ["slug", "reason"],
     output: ["kind", "name", "slug", "state", "site"],
   },
-  "tool-edit_file": { file: true, input: ["filePath"], output: ["filePath"] },
+  "tool-edit_file": {
+    file: true,
+    input: ["filePath"],
+    output: ["filePath"],
+    script: ["newString", "oldString"],
+  },
   "tool-load_skill": { input: ["name"], output: ["skillName"] },
   "tool-read_file": {
     file: true,
@@ -598,6 +675,7 @@ const TOOLS: Record<string, ToolRule> = {
   "tool-write_file": {
     file: true,
     input: ["filePath"],
+    script: ["content"],
     output: ["filePath", "isNewFile", "bytes"],
   },
 };
@@ -657,13 +735,19 @@ function toolPart(part: Obj, sources: OutlineSources): Obj {
     if (rule?.app && isObj(rest.input) && typeof rest.input.slug === "string") {
       sources.apps.add(rest.input.slug);
     }
+    const script =
+      isObj(rest.input) &&
+      typeof rest.input.filePath === "string" &&
+      SCRIPT_FILE.test(rest.input.filePath)
+        ? (rule?.script ?? [])
+        : [];
     next = {
       ...envelope(rest),
       ...("input" in rest && {
         input: rule
           ? pick(
               rest.input,
-              [...SAID, ...(rule.input ?? [])],
+              [...SAID, ...(rule.input ?? []), ...script],
               rule.inputHosts,
               sources,
             )
@@ -707,6 +791,33 @@ const NOTES_KEPT = new Set([
   "data-project",
   "data-workspaceInstructions",
 ]);
+
+/** Fields of a tab group's layout that hold only the app's own ids and states. */
+const LAYOUT_KEPT = new Set(["change", "id", "kind"]);
+
+/**
+ * A layout note (`data-groupLayout`, `data-turnEndLayout`,
+ * `data-layoutChanges`) with its ids, kinds and changes as written, each
+ * tab's address as its host, and every other string as its length.
+ */
+function layoutOutline(value: unknown, sources: OutlineSources): unknown {
+  if (Array.isArray(value)) {
+    return value.map((each) => layoutOutline(each, sources));
+  }
+  if (!isObj(value)) {
+    return size(value);
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, each]) => [
+      key,
+      key === "address"
+        ? hostOnly(each, sources)
+        : LAYOUT_KEPT.has(key) && typeof each === "string"
+          ? each
+          : layoutOutline(each, sources),
+    ]),
+  );
+}
 
 function notePart(part: Obj, sources: OutlineSources): Obj {
   const type = String(part.type);
@@ -789,6 +900,23 @@ function notePart(part: Obj, sources: OutlineSources): Obj {
     case "data-requestNote": {
       return { ...part, data: pick(data, ["kind", "status"]) };
     }
+    case "data-groupLayout":
+    case "data-layoutChanges":
+    case "data-turnEndLayout": {
+      return { ...part, data: layoutOutline(data, sources) };
+    }
+    case "data-setupNews": {
+      // `told` is keyed by what it names (`skill:<name>`), so it goes as a count.
+      return {
+        ...part,
+        data: {
+          changes: list("changes").map((change) =>
+            pick(change, ["change", "kind"]),
+          ),
+          told: isObj(data.told) ? Object.keys(data.told).length : 0,
+        },
+      };
+    }
     default: {
       return { ...part, data: size(data) };
     }
@@ -799,7 +927,8 @@ function notePart(part: Obj, sources: OutlineSources): Obj {
 
 /**
  * `value` with every tab's `page` in it, at any depth (an ask, its outcome,
- * the note answering it), as its title's length and its address's host.
+ * the note answering it), as its title's length and its address's host, and
+ * every other web address in a `url` or `web` field as its host.
  */
 function withPagesAsHosts(value: Obj, sources: OutlineSources): Obj {
   const inside = (each: unknown): unknown =>
@@ -813,9 +942,32 @@ function withPagesAsHosts(value: Obj, sources: OutlineSources): Obj {
       key,
       key === "page" && isObj(each)
         ? { title: size(each.title), url: hostOnly(each.url, sources) }
-        : inside(each),
+        : (key === "url" || key === "web") && hostOf(each)
+          ? hostOnly(each, sources)
+          : inside(each),
     ]),
   );
+}
+
+/**
+ * A message record without its usage's `raw`: the provider's own breakdown,
+ * which older builds stored at tens of KB a step, enough to crowd
+ * every task out of a report's budget.
+ */
+function withoutRawUsage(record: Obj): Obj {
+  const message = record.message;
+  if (!isObj(message) || !isObj(message.metadata)) {
+    return record;
+  }
+  const usage = message.metadata.usage;
+  if (!isObj(usage) || !("raw" in usage)) {
+    return record;
+  }
+  const { raw: _raw, ...kept } = usage;
+  return {
+    ...record,
+    message: { ...message, metadata: { ...message.metadata, usage: kept } },
+  };
 }
 
 /** Record kinds that carry only the app's own bookkeeping, kept whole. */
@@ -884,6 +1036,9 @@ export function outlineRecord(
       }
     }
     return record;
+  }
+  if (kind === "message") {
+    return withoutRawUsage(record);
   }
   if (RECORDS_KEPT.has(kind)) {
     return record;

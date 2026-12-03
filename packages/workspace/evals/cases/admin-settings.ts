@@ -60,7 +60,7 @@ function settingsLinks(reply: string): string[] {
  * The reply links a pane by one of the identifiers System Settings opens it
  * by: its own, or the System Preferences one it still maps.
  */
-function linksPane(ids: string[], pane: string): Assertion {
+export function linksPane(ids: string[], pane: string): Assertion {
   const text = `the reply links the ${pane} pane`;
   return {
     check: ({ sessions }) => {

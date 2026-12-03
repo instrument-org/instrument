@@ -40,15 +40,17 @@ const VARIABLE_FOLDERS = [
 ] as const satisfies [keyof Environment, string, string][];
 
 /**
- * A change to the computer only an administrator can make goes through a
- * bash call with `admin`, which the user allows on a card and in the
- * system's own prompt; after a no, the user gets a link that opens its page
- * of the system's settings, which Studio opens for this platform's scheme
- * (`openExternal`). `shell` is what runs an admin command here, and
- * `example` that link, written the way the reply writes it.
+ * A link in a reply that opens a page of the system's settings, which Studio
+ * opens for this platform's scheme (`openExternal`) and draws apart from a
+ * web link. The agent links one wherever the user changes a setting
+ * themselves, and after a no to a change only an administrator can make,
+ * which otherwise goes through a bash call with `admin` that the user allows
+ * on a card and in the system's own prompt. `shell` is what runs an admin
+ * command here, and `example` a settings link, written the way the reply
+ * writes it.
  */
-function adminSettingsGuidance(shell: string, example: string): string {
-  return `A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in ${shell}: never sudo, and never ask for the user's password. If they don't allow it, give them a Markdown link in your reply that opens its page of the system's settings, and say what to change there: ${example}.`;
+function settingsGuidance(shell: string, example: string): string {
+  return `A Markdown link in your reply can open a page of the system's settings: ${example}. Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page and say what to change there. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in ${shell}: never sudo, and never ask for the user's password. If they don't allow it, link its page.`;
 }
 
 /**
@@ -65,18 +67,18 @@ export function platformGuidance(platform: string): string | undefined {
       return [
         `The Mac's own ${MAC_APPS.map((app) => app.name).join(", ")} are apps like any other (${MAC_APPS.map((app) => `\`${app.server}\``).join(", ")}), set up from \`${APP_COMMAND.name} catalog\`.`,
         `To find a file by what is in it or about it (words inside a PDF or document, its kind, when it was made) rather than by name, ask Spotlight: \`mdfind -onlyin ~ 'boarding pass'\`, or a query such as \`mdfind -onlyin ~ 'kMDItemContentType == com.adobe.pdf && kMDItemContentCreationDate > $time.today(-7)'\`. It answers across the home folder in a second, and lists only what you may read: a folder this chat can't open is left out with no error, so before saying a file isn't there, ask for the folder it would be in.`,
-        adminSettingsGuidance(
+        settingsGuidance(
           "the Mac's own bash, not your shell",
-          "[Open Date & Time settings](x-apple.systempreferences:com.apple.Date-Time-Settings.extension), and a Privacy & Security pane by its anchor, `x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone`",
+          "[Open Sound settings](x-apple.systempreferences:com.apple.Sound-Settings.extension), a Privacy & Security pane by its anchor, `x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone`, and any other pane by the `CFBundleIdentifier` of its `.appex` in `/System/Library/ExtensionKit/Extensions/`",
         ),
       ].join(" ");
     }
     case "win32": {
       return [
         "The shell spells a Windows path the POSIX way (`C:\\Users\\sam` is `/c/Users/sam`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. `/tmp` in the shell is the temp folder (`%TEMP%`); a script gets it from its language (`tempfile.gettempdir()`, `os.tmpdir()`, `$env:TEMP`) rather than writing `/tmp`. `tasklist` lists every process on the computer; a program you start (PowerShell's `Get-Process` included) may see only its own.",
-        adminSettingsGuidance(
+        settingsGuidance(
           "Windows PowerShell",
-          "[Open Date & time settings](ms-settings:dateandtime)",
+          "[Open Sound settings](ms-settings:sound)",
         ),
       ].join(" ");
     }

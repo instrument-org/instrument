@@ -58,6 +58,7 @@ export namespace SessionMessageDataPart {
     "setupChanges",
     "setupNews",
     "signedIn",
+    "signInLeft",
     "skillMentions",
     "stepFacts",
     "suggestions",
@@ -258,6 +259,9 @@ export namespace SessionMessageDataPart {
     setupNews: { author: "any", cadence: "diff", shown: "dev" },
     // The note over the reply box that asked for it is gone once it lands.
     signedIn: { author: "app", cadence: "event", shown: "hidden" },
+    // A sign-in card still waited on when the person wrote past it: the
+    // card is theirs to see, the note the agent's.
+    signInLeft: { author: "any", cadence: "event", shown: "dev" },
     skillMentions: { author: "person", cadence: "event", shown: "dev" },
     projectMentions: { author: "person", cadence: "event", shown: "dev" },
     // What a shell call did, and the line a turn folds to: the transcript reads
@@ -1997,6 +2001,17 @@ export namespace SessionMessageDataPart {
   >;
 
   /**
+   * The web apps a sign-in card still waited on as the person wrote past
+   * it, who may have signed in on the site and said so rather than pressing
+   * Done.
+   */
+  const SignInLeftDataPartSchema = z.object({
+    apps: z.array(z.object({ name: z.string(), slug: z.string() })).min(1),
+  });
+
+  export type SignInLeftDataPart = z.output<typeof SignInLeftDataPartSchema>;
+
+  /**
    * Whole minutes since the user last wrote in this chat, written to a
    * message they sent after a long enough silence to mean they went away and
    * came back.
@@ -2318,6 +2333,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.setupChanges]: SetupChangesDataPartSchema,
     [NameSchema.enum.setupNews]: SetupNewsDataPartSchema,
     [NameSchema.enum.signedIn]: SignedInDataPartSchema,
+    [NameSchema.enum.signInLeft]: SignInLeftDataPartSchema,
     [NameSchema.enum.skillMentions]: SkillMentionsDataPartSchema,
     [NameSchema.enum.projectMentions]: ProjectMentionsDataPartSchema,
     [NameSchema.enum.stepFacts]: StepFactsDataPartSchema,

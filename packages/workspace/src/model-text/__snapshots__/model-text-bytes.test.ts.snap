@@ -3080,6 +3080,21 @@ Since you last heard, another chat, the person or a program changed the workspac
 ]
 `;
 
+exports[`the notes a stored data part renders > signInLeft 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-signInLeft",
+    "</user_message>",
+    "
+<instrument-system-note>
+The sign-in card for Notion is no longer waiting. If this message says the user signed in, look at each site's tab; for one that loads signed in, record it (\`instrument app site notion signed-in\`) so the app is connected.
+</instrument-system-note>",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > signedIn 1`] = `
 [
   [

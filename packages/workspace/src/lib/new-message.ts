@@ -33,7 +33,8 @@ import { folderReach, reachedProjectFolders } from "./chat/folder-reach";
 import { filedAs, type ListedProject, listProjects } from "./chat/projects";
 import { projectMentionIds } from "./project-mentions";
 import { tabHolders } from "./chat/chat-tabs";
-import { openAdminCommands } from "./chat/asks";
+import { openAdminCommands, waitingSignIns } from "./chat/asks";
+import { listApps } from "./apps/store";
 import { chatDir, resolveChat } from "./record-folders";
 import {
   chatModelURI,
@@ -398,6 +399,18 @@ export async function newMessage({
       parts.push(adminAskOpenPart);
     }
 
+    // A sign-in card this message moves past, whose apps the person may have
+    // signed in to on their sites and said so here.
+    const signInLeftPart = await createSignInLeftPart({
+      chatId,
+      createdAt,
+      messageId,
+      sessionId,
+    });
+    if (signInLeftPart) {
+      parts.push(signInLeftPart);
+    }
+
     // What the user did in the app since they last wrote here, as the kinds
     // of things done: the names stay on this computer, behind
     // `instrument activity`.
@@ -585,6 +598,48 @@ async function createAdminAskOpenPart({
         metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
         type: "data-adminAskOpen",
       };
+}
+
+/**
+ * The web apps a sign-in card still waits on as the message moves past it,
+ * if any: a site's sign-in is the one the agent can see and record.
+ */
+async function createSignInLeftPart({
+  chatId,
+  createdAt,
+  messageId,
+  sessionId,
+}: {
+  chatId: ChatId;
+  createdAt: Date;
+  messageId: StoreId.Message;
+  sessionId: StoreId.Session;
+}): Promise<SessionMessagePart.Type | undefined> {
+  // What to tell the agent is best-effort; never block sending.
+  const apps = await waitingWebSignIns(chatId).catch((error: unknown) => {
+    getWorkspaceConfig().captureException(error);
+    return [];
+  });
+  return apps.length === 0
+    ? undefined
+    : {
+        data: { apps },
+        metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
+        type: "data-signInLeft",
+      };
+}
+
+async function waitingWebSignIns(chatId: ChatId) {
+  const waiting = await waitingSignIns(chatId);
+  if (waiting.length === 0) {
+    return [];
+  }
+  const web = new Set<string>(
+    (await listApps()).apps
+      .filter((app) => app.manifest.type === "web")
+      .map((app) => app.slug),
+  );
+  return waiting.filter((app) => web.has(app.slug));
 }
 
 /**

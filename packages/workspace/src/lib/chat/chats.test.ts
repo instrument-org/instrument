@@ -33,6 +33,7 @@ import {
   recordQuestion,
   recordSignIn,
   releaseQuestions,
+  waitingSignIns,
 } from "./asks";
 import { openAsks } from "./open-asks";
 import { refreshSignIn } from "./drive-asks";
@@ -1306,6 +1307,82 @@ describe("listChats", () => {
     await userSays(chatId, sessionId, "never mind", 7);
     recordChanged(chatId, "state");
     expect((await listChats())[0]?.status).toBe("idle");
+  });
+
+  it("names the apps a sign-in card waits on for the message that writes past it", async () => {
+    const chatId = await freshChat();
+    await seedApp("oscar", {
+      name: "Oscar",
+      setup: { type: "web", url: "https://accounts.hioscar.com" },
+    });
+    await seedApp("apple-reminders", {
+      name: "Reminders",
+      setup: {
+        auth: { kind: "none" },
+        package: "apple-reminders",
+        runtime: "bundled",
+        type: "mcp-local",
+      },
+    });
+    const connections = getWorkspaceConfig().apps.connections;
+    await connections.set("oscar", { status: "needs-sign-in", updatedAt: 1 });
+    await connections.set("apple-reminders", {
+      status: "needs-approval",
+      updatedAt: 1,
+    });
+    const sessionId = await session(chatId, "Insurance");
+    await userSays(chatId, sessionId, "look at my plan", 1);
+    const messageId = StoreId.newMessageId();
+    const partId = StoreId.newPartId();
+    await ChatWrites.saveMessageWithParts(
+      {
+        id: messageId,
+        metadata: {
+          createdAt: at(5),
+          finishedAt: at(5),
+          finishReason: "stop",
+          modelId: "glm-5.3-flash",
+          providerId: "openai-compatible",
+          sessionId,
+        },
+        parts: [
+          {
+            input: {
+              reason: "To read it.",
+              slugs: ["oscar", "apple-reminders"],
+            },
+            metadata: {
+              ...partMetadata({ messageId, sessionId }),
+              id: partId,
+              createdAt: at(5),
+              endedAt: at(5),
+            },
+            output: { apps: [] },
+            state: "output-available",
+            toolCallId: "call_connect",
+            type: "tool-connect_app",
+          },
+        ],
+        role: "assistant",
+      },
+      await chatFor(sessionId),
+    );
+    await recordSignIn(
+      { chatId: await chatFor(sessionId), messageId, partId, sessionId },
+      [
+        { name: "Oscar", slug: "oscar" },
+        { name: "Reminders", slug: "apple-reminders" },
+      ],
+      undefined,
+    );
+
+    expect(await waitingSignIns(await chatFor(sessionId))).toEqual([
+      { name: "Oscar", slug: "oscar" },
+      { name: "Reminders", slug: "apple-reminders" },
+    ]);
+    await userSays(chatId, sessionId, "done", 7);
+    recordChanged(chatId, "state");
+    expect(await waitingSignIns(await chatFor(sessionId))).toEqual([]);
   });
 
   it("stops waiting on a sign-in card once the user stops the chat", async () => {

@@ -2,6 +2,7 @@ import { AppUpdateControls } from "@/client/components/window/app-update";
 import { waitingLine } from "@/client/components/window/apps-home";
 import { ConnectControls } from "@/client/components/window/connect-controls";
 import { SignInWaitingLine } from "@/client/components/window/sign-in-button";
+import { type SignInDestinationOrLink } from "@/client/components/window/use-sign-in-landing";
 import { formatRelativeTime } from "@/client/lib/relative-time";
 import { cn, osConventions } from "@/client/lib/utils";
 import { type RPCOutput } from "@/client/rpc/client";
@@ -48,7 +49,7 @@ export function AppWaysIn({
   app: App;
   isSignedOut: boolean;
   name: string;
-  waitingIn: "app" | "external" | undefined;
+  waitingIn: SignInDestinationOrLink | undefined;
 }) {
   return (
     <div className="pb-2">
@@ -77,7 +78,7 @@ function DirectConnection({
   app: App;
   isSignedOut: boolean;
   name: string;
-  waitingIn: "app" | "external" | undefined;
+  waitingIn: SignInDestinationOrLink | undefined;
 }) {
   if (app.type === "web") {
     const { update } = app;
@@ -161,7 +162,7 @@ function Website({
   app: App;
   isSignedOut: boolean;
   name: string;
-  waitingIn: "app" | "external" | undefined;
+  waitingIn: SignInDestinationOrLink | undefined;
 }) {
   const { thisComputer } = osConventions();
   const site = app.connection?.site;

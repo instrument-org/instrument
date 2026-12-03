@@ -12,9 +12,12 @@ import {
   FixWithInstrumentButton,
   useFixConnection,
 } from "@/client/components/window/fix-connection";
-import { SignInButton } from "@/client/components/window/sign-in-button";
 import {
-  type SignInDestination,
+  copySignInLink,
+  SignInButton,
+} from "@/client/components/window/sign-in-button";
+import {
+  type SignInDestinationOrLink,
   signInsWaitingAtom,
 } from "@/client/components/window/use-sign-in-landing";
 import { useModalBack } from "@/client/hooks/use-modal-back";
@@ -71,8 +74,9 @@ export function AppUpdateControls({
     }),
   );
   const cancelOAuth = useMutation(rpcClient.apps.cancelOAuth.mutationOptions());
-  const start = (where: SignInDestination) => {
-    const opens = browser ? where : "external";
+  const start = (where: SignInDestinationOrLink) => {
+    // A copied link is opened in a browser the person picks.
+    const opens = where === "app" && browser ? "app" : "external";
     startUpdate.mutate(
       { opensIn: opens, slug },
       {
@@ -82,10 +86,12 @@ export function AppUpdateControls({
               from: ended?.at,
               inChat: chatId !== undefined,
               isUpdate: true,
-              where: opens,
+              where: where === "link" ? where : opens,
             }),
           );
-          if (opens === "app") {
+          if (where === "link") {
+            copySignInLink(url);
+          } else if (opens === "app") {
             openPage(url);
           } else {
             openExternalLink(url, { addReferral: false });
@@ -156,6 +162,9 @@ export function AppUpdateControls({
               busy={startUpdate.isPending}
               canSignInHere={Boolean(browser)}
               onCancel={cancel}
+              onCopyLink={() => {
+                start("link");
+              }}
               onStart={start}
               variant="brand"
               waiting={false}

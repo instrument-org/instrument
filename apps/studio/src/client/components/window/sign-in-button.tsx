@@ -9,11 +9,12 @@ import {
 } from "@/client/components/ui/dropdown-menu";
 import { Spinner } from "@/client/components/ui/spinner";
 import {
-  type PlanSignInDestination,
+  type SignInDestinationOrLink,
   type SignInDestination,
 } from "@/client/components/window/use-sign-in-landing";
 import { InstrumentGlyph } from "@/client/components/wordmark";
 import { cn } from "@/client/lib/utils";
+import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { FAILED_SIGN_IN_LABELS } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
@@ -209,8 +210,19 @@ export function WaitingLine({ children }: { children: ReactNode }) {
   );
 }
 
+/** Puts a sign-in page's address on the clipboard, for Copy sign-in link. */
+export function copySignInLink(url: string) {
+  navigator.clipboard.writeText(url).catch((error: unknown) => {
+    toast.error("Couldn’t copy the link", { cause: error });
+  });
+}
+
 /** Where to finish a sign-in under way. */
-export function SignInWaitingLine({ where }: { where: PlanSignInDestination }) {
+export function SignInWaitingLine({
+  where,
+}: {
+  where: SignInDestinationOrLink;
+}) {
   const browser = useDefaultBrowser();
   return (
     <WaitingLine>

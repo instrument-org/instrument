@@ -103,6 +103,9 @@ export function XAppAccounts({
               canSignInHere={browser !== null}
               first="app"
               onCancel={signIn.cancel}
+              onCopyLink={() => {
+                signIn.start({ accountId: undefined, openPage, where: "link" });
+              }}
               onStart={(where) => {
                 signIn.start({
                   accountId: undefined,

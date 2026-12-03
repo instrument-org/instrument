@@ -654,6 +654,15 @@ function GrokPlanSignIn({
       canSignInHere={shell.browser !== null}
       first="app"
       onCancel={signIn.cancel}
+      onCopyLink={() => {
+        signIn.start({
+          accountId: undefined,
+          ...(askedIn === undefined ? {} : { askedIn }),
+          forApp: slug,
+          openPage: shell.openPage,
+          where: "link",
+        });
+      }}
       onStart={(where) => {
         signIn.start({
           accountId: undefined,

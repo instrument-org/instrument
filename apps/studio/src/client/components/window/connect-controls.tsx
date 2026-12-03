@@ -5,10 +5,14 @@ import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import {
   type SignInDestination,
+  type SignInDestinationOrLink,
   signInsWaitingAtom,
 } from "@/client/components/window/use-sign-in-landing";
 import { FixWithInstrumentButton } from "@/client/components/window/fix-connection";
-import { SignInButton } from "@/client/components/window/sign-in-button";
+import {
+  copySignInLink,
+  SignInButton,
+} from "@/client/components/window/sign-in-button";
 import { useSiteSignIn } from "@/client/components/window/site-sign-in";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import { rpcClient } from "@/client/rpc/client";
@@ -89,7 +93,7 @@ export function ConnectControls({
   /** Called once `startsIn` has been acted on. */
   onStarted?: () => void;
   /** Where to start the sign-in as soon as the app is here to be signed in to, for a press that set the app up first. */
-  startsIn?: SignInDestination | undefined;
+  startsIn?: SignInDestinationOrLink | undefined;
   /** For a local app, what would run on this machine, in words. */
   runs?: string;
   slug: string;
@@ -105,7 +109,9 @@ export function ConnectControls({
   const setSignInsDue = useSetAtom(signInsDueAtom);
   const waitingIn = signInsWaiting.get(slug)?.where;
   const setWaiting = (
-    started: { from: number | undefined; where: SignInDestination } | false,
+    started:
+      | { from: number | undefined; where: SignInDestinationOrLink }
+      | false,
   ) => {
     setSignInsWaiting((current) => {
       const next = new Map(current);
@@ -140,11 +146,12 @@ export function ConnectControls({
       },
     }),
   );
-  const signIn = (where: SignInDestination) => {
+  const signIn = (where: SignInDestinationOrLink) => {
     if (origin === undefined) {
       return;
     }
-    const opensIn = appWindow?.browser ? where : "external";
+    // A copied link is opened in a browser the person picks.
+    const opensIn = where === "app" && appWindow?.browser ? "app" : "external";
     startOAuth.mutate(
       {
         ...inChat,
@@ -155,8 +162,16 @@ export function ConnectControls({
       {
         onSuccess: (result) => {
           if (result.status === "started") {
-            setWaiting({ from: listed?.connection?.updatedAt, where: opensIn });
-            openAuthorization(result.url, where);
+            if (where === "link") {
+              setWaiting({ from: listed?.connection?.updatedAt, where });
+              copySignInLink(result.url);
+            } else {
+              setWaiting({
+                from: listed?.connection?.updatedAt,
+                where: opensIn,
+              });
+              openAuthorization(result.url, where);
+            }
           } else if (result.status === "set-up-again") {
             // The app now signs in on its site; its page starts that sign-in.
             setSignInsDue((current) => new Map(current).set(slug, where));
@@ -301,6 +316,9 @@ export function ConnectControls({
               : FAILED_SIGN_IN_LABELS.retry
           }
           onCancel={cancelSignIn}
+          onCopyLink={() => {
+            signIn("link");
+          }}
           onMenuOpen={() => {
             // Hidden where the row has no room for it.
             setFixInMenu(

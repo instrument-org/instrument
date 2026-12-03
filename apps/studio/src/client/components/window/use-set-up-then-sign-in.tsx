@@ -9,7 +9,7 @@ import { ConnectControls } from "./connect-controls";
 import { useWindow } from "./context";
 import { SignInButton } from "./sign-in-button";
 import { signInsDueAtom } from "./use-connect-from-directory";
-import { type SignInDestination } from "./use-sign-in-landing";
+import { type SignInDestinationOrLink } from "./use-sign-in-landing";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
 
@@ -39,7 +39,7 @@ export function useSetUpThenSignIn({
   slug: string;
 }) {
   const { browser, openScreen } = useWindow();
-  const [startsIn, setStartsIn] = useState<SignInDestination>();
+  const [startsIn, setStartsIn] = useState<SignInDestinationOrLink>();
   // A Connect press elsewhere that set this app up and opened its page,
   // for the sign-in to start here as soon as the app is.
   const [signInsDue, setSignInsDue] = useAtom(signInsDueAtom);
@@ -99,7 +99,7 @@ export function useSetUpThenSignIn({
       ),
     };
   }
-  const start = (where: SignInDestination) => {
+  const start = (where: SignInDestinationOrLink) => {
     setStartsIn(where);
     setUp.mutate({ slug: entrySlug });
   };
@@ -123,6 +123,9 @@ export function useSetUpThenSignIn({
           busy={off}
           canSignInHere={Boolean(browser)}
           onCancel={stop}
+          onCopyLink={() => {
+            start("link");
+          }}
           onStart={start}
           variant="brand"
           waiting={false}

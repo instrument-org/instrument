@@ -36,7 +36,7 @@ import { SignInButton, SignInWaitingLine, WaitingLine } from "./sign-in-button";
 import { useSetUpThenSignIn } from "./use-set-up-then-sign-in";
 import { useSiteSignIn } from "./site-sign-in";
 import {
-  type PlanSignInDestination,
+  type SignInDestinationOrLink,
   type SignInDestination,
 } from "./use-sign-in-landing";
 
@@ -289,7 +289,7 @@ function usePlan({
   useEffect(() => (isUp ? noteShown() : undefined), [isUp, provider]);
 
   const isBusy = signIn.phase !== "idle";
-  const start = (where: PlanSignInDestination, accountId?: string) => {
+  const start = (where: SignInDestinationOrLink, accountId?: string) => {
     signIn.start({
       accountId,
       openPage,

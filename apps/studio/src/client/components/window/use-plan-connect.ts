@@ -9,7 +9,7 @@ import { useContext, useState } from "react";
 
 import { WindowContext } from "./context";
 import { useOptionalPlanSignIns } from "./plan-sign-in";
-import { type PlanSignInDestination } from "./use-sign-in-landing";
+import { type SignInDestinationOrLink } from "./use-sign-in-landing";
 
 /**
  * A plan's sign-in from a surface that isn't the AI's own page (Providers in
@@ -28,7 +28,7 @@ export function usePlanConnect() {
   const canSignInHere = signIns !== null && Boolean(appWindow?.browser);
   // Where each sign-in started outside the app window went, while it waits.
   const [startedIn, setStartedIn] = useState<
-    Partial<Record<PlanProvider, PlanSignInDestination>>
+    Partial<Record<PlanProvider, SignInDestinationOrLink>>
   >({});
 
   const start = (
@@ -40,7 +40,7 @@ export function usePlanConnect() {
     }: {
       accountId?: string;
       another?: boolean;
-      where: PlanSignInDestination;
+      where: SignInDestinationOrLink;
     },
   ) => {
     if (signIns !== null && appWindow !== null) {
@@ -85,7 +85,7 @@ export function usePlanConnect() {
     phase: (provider: PlanProvider) => (signIns ?? flows)[provider].phase,
     start,
     /** Where a sign-in under way was sent, or undefined while none is. */
-    waitingIn: (provider: PlanProvider): PlanSignInDestination | undefined =>
+    waitingIn: (provider: PlanProvider): SignInDestinationOrLink | undefined =>
       signIns
         ? signIns[provider].waitingIn
         : flows[provider].waiting

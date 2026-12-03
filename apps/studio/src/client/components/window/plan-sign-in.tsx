@@ -30,7 +30,7 @@ import {
 
 import { WindowContext, type WindowContextValue } from "./context";
 import { PAGE_STRIP } from "./page-strip";
-import { type PlanSignInDestination } from "./use-sign-in-landing";
+import { type SignInDestinationOrLink } from "./use-sign-in-landing";
 import { useShowAppPage } from "./use-show-app-page";
 import { useWindowTabs } from "./window-tabs";
 
@@ -48,7 +48,7 @@ interface Attempt {
   slug?: string;
   /** The tab its page is in, once it opened in one. */
   tab?: string;
-  where: PlanSignInDestination;
+  where: SignInDestinationOrLink;
 }
 
 interface PlanSignIn {
@@ -61,9 +61,9 @@ interface PlanSignIn {
   /** The tab its page is in, while it waits and until Done. */
   tab: string | undefined;
   /** Where the last press sent it. */
-  where: PlanSignInDestination | undefined;
+  where: SignInDestinationOrLink | undefined;
   /** Where the sign-in under way was sent. */
-  waitingIn: PlanSignInDestination | undefined;
+  waitingIn: SignInDestinationOrLink | undefined;
   /** The account it signs in again, rather than a new one. */
   accountId: string | undefined;
 }
@@ -164,7 +164,7 @@ function usePlanSignIn(
     another?: boolean;
     chatId?: ChatId;
     forApp?: string;
-    opensIn?: PlanSignInDestination;
+    opensIn?: SignInDestinationOrLink;
   } | void>,
   isShown: (provider: PlanProvider) => boolean,
 ): PlanSignIn & { takePage: (url: string) => void } {

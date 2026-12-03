@@ -5,7 +5,7 @@ import { useWindowTabs } from "@/client/components/window/window-tabs";
 import { createDraftAtom } from "@/client/drafts/store";
 import { appMentionToken } from "@/client/lib/app-mention";
 import { rpcClient } from "@/client/rpc/client";
-import { type SignInDestination } from "@/client/components/window/use-sign-in-landing";
+import { type SignInDestinationOrLink } from "@/client/components/window/use-sign-in-landing";
 import { useMutation } from "@tanstack/react-query";
 import { atom, useSetAtom } from "jotai";
 import { useContext } from "react";
@@ -18,9 +18,9 @@ import { toast } from "@/client/lib/toast";
  * the press that set the app up is the one that signs in. The page takes it
  * off once it has started.
  */
-export const signInsDueAtom = atom<ReadonlyMap<string, SignInDestination>>(
-  new Map(),
-);
+export const signInsDueAtom = atom<
+  ReadonlyMap<string, SignInDestinationOrLink>
+>(new Map());
 
 /**
  * Connect on a service the directory lists: set up from the directory's

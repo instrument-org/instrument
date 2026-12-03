@@ -26,7 +26,7 @@ import {
   WaitingLine,
 } from "@/client/components/window/sign-in-button";
 import { usePlanConnect } from "@/client/components/window/use-plan-connect";
-import { type PlanSignInDestination } from "@/client/components/window/use-sign-in-landing";
+import { type SignInDestinationOrLink } from "@/client/components/window/use-sign-in-landing";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { type ReactNode, useState } from "react";
 
@@ -114,7 +114,7 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
   );
 
   const signIn = (
-    where: PlanSignInDestination,
+    where: SignInDestinationOrLink,
     { accountId, another }: { accountId?: string; another?: boolean } = {},
   ) => {
     setPressed(accountId ?? NEW_ACCOUNT);

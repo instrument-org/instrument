@@ -171,4 +171,28 @@ describe("setup's facts", () => {
       expect(read()).toMatchObject({ hasInstrumentPlan: true });
     });
   });
+
+  // An error the API answered with leaves the network online, so no change
+  // of it asks again.
+  it("ask for the plan again a little later when the API answered with an error", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      mocks.token = "another sign-in";
+      mocks.network = "online";
+      mocks.billingStatus = () => Promise.reject(new Error("500"));
+      mocks.listeners.get("session.apiBearerToken.updated")?.();
+      await vi.waitFor(() => {
+        expect(read()).toMatchObject({ isCheckingPlan: false });
+      });
+      expect(read()).toMatchObject({ hasInstrumentPlan: false });
+
+      mocks.billingStatus = () =>
+        Promise.resolve({ subscription: {}, trial: { state: "none" } });
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(read()).toMatchObject({ hasInstrumentPlan: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -173,8 +173,20 @@ function hasPendingMove(workspaceId: string): boolean {
   );
 }
 
+/**
+ * How long after a plan read that found no answer it is asked again, doubled
+ * each time, up to `PLAN_RETRIES` times. An answer that was an error (the API
+ * down, a body that doesn't parse) leaves the network online, so nothing else
+ * would ask again.
+ */
+const PLAN_RETRY_MS = 10_000;
+const PLAN_RETRIES = 6;
+
+let planRetry: ReturnType<typeof setTimeout> | undefined;
+
 /** Reads the billing status for the sign-in there is now, if any. */
-async function refreshPlanFact(): Promise<void> {
+async function refreshPlanFact(retry = 0): Promise<void> {
+  clearTimeout(planRetry);
   const token = getToken();
   if (!token) {
     planRead = undefined;
@@ -189,6 +201,16 @@ async function refreshPlanFact(): Promise<void> {
     };
   } catch {
     // Unknown: offline, or the API answered nothing usable.
+    if (retry < PLAN_RETRIES) {
+      planRetry = setTimeout(
+        () => {
+          if (getToken() === token && planRead?.token !== token) {
+            void refreshPlanFact(retry + 1).then(refreshSetupFacts);
+          }
+        },
+        PLAN_RETRY_MS * 2 ** retry,
+      );
+    }
   } finally {
     planTriedFor = token;
   }

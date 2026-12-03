@@ -1,5 +1,4 @@
 import { openBuiltInPage } from "@/client/atoms/page-requests";
-import { FeatureLinkButton } from "@/client/components/help/feature-card";
 import { Markdown } from "@/client/components/markdown";
 import { Prose } from "@/client/components/prose";
 import { updateCardOf } from "@/client/lib/release-notes";
@@ -10,9 +9,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 /**
  * The update this computer launched into, at the sidebar's foot until it's
- * opened or closed: the release's lead feature with its picture or video,
- * else its features or its opening line. A release whose media is on its way
- * shows nothing until the media lands or the wait runs out.
+ * opened or closed: the release's lead feature with its picture or video.
+ * An update with no picture shows no card, and a release whose media is on
+ * its way shows nothing until the media lands or the wait runs out.
  */
 export function WhatsNewCard() {
   const { data: update } = useQuery(
@@ -85,14 +84,7 @@ export function WhatsNewCard() {
         >
           <Markdown markdown={content.line} />
         </Prose>
-        <div className="mt-2 flex flex-wrap gap-x-3 px-0.5">
-          {content.link && (
-            <FeatureLinkButton
-              className="text-[12.5px]"
-              link={content.link}
-              onOpen={close}
-            />
-          )}
+        <div className="mt-2 px-0.5">
           <button
             className="text-[12.5px] font-medium text-brand-text hover:underline"
             onClick={() => {

@@ -308,54 +308,36 @@ describe("updateCardOf", () => {
       to: "2.0.10",
     });
 
-  it("leads with a picture, else names the features, else gives the summary", () => {
-    const shown = (body: string, now = PUBLISHED + 60_000) => {
-      const content = card(body, { now });
-      return content && { ...content, media: content.media?.video };
-    };
-    expect({
-      noFeatures: shown("A small release.\n\n## Chats\n\n- One."),
-      picture: shown(NOTES(READY, { zoom: ZOOM })),
-      picturesNeverCame: shown(
-        NOTES(PENDING),
-        PUBLISHED + PICTURES_WAIT_MS + 1,
-      ),
-      words: shown(NOTES(READY)),
-    }).toMatchInlineSnapshot(`
-      {
-        "noFeatures": {
-          "line": "A small release.",
-          "media": undefined,
-          "title": "Updated to 2.0.10",
-        },
-        "picture": {
-          "line": "Click a large picture to zoom in where you clicked. Plus Find in chats.",
-          "media": "https://releases.tryinstrument.com/whats-new/2.0.10/zoom.mp4",
-          "title": "Zoom into pictures",
-        },
-        "picturesNeverCame": {
-          "line": "Zoom into pictures and Find in chats.",
-          "media": undefined,
-          "title": "What’s new in 2.0.10",
-        },
-        "words": {
-          "line": "Zoom into pictures and Find in chats.",
-          "media": undefined,
-          "title": "What’s new in 2.0.10",
-        },
-      }
-    `);
-  });
-
-  it("carries the lead feature's link", () => {
+  it("shows a feature with a picture, with its own line", () => {
     const body = NOTES(READY, { zoom: ZOOM }).replace(
       "where you clicked.",
       "where you clicked. [Try it](https://tryinstrument.com/open#screen/files)",
     );
-    expect(card(body)?.link).toEqual({
-      href: "https://tryinstrument.com/open#screen/files",
-      label: "Try it",
-    });
+    const content = card(body);
+    expect(content && { ...content, media: content.media?.video })
+      .toMatchInlineSnapshot(`
+        {
+          "line": "Click a large picture to zoom in where you clicked.",
+          "media": "https://releases.tryinstrument.com/whats-new/2.0.10/zoom.mp4",
+          "title": "Zoom into pictures",
+        }
+      `);
+  });
+
+  it.each([
+    ["no feature has a picture", NOTES(READY), PUBLISHED + 60_000],
+    [
+      "no feature is listed",
+      "A small release.\n\n## Chats\n\n- One.",
+      PUBLISHED + 60_000,
+    ],
+    [
+      "the pictures never came",
+      NOTES(PENDING),
+      PUBLISHED + PICTURES_WAIT_MS + 1,
+    ],
+  ])("shows nothing when %s", (_, body, now) => {
+    expect(card(body, { now })).toBeNull();
   });
 
   it("waits while pictures are on their way", () => {
@@ -369,10 +351,7 @@ describe("updateCardOf", () => {
     });
   });
 
-  it("names the version when the release notes didn't load", () => {
-    expect(card("", { list: [] })).toMatchObject({
-      line: "See what’s changed since version 2.0.9.",
-      title: "Updated to 2.0.10",
-    });
+  it("shows nothing when the release notes didn't load", () => {
+    expect(card("", { list: [] })).toBeNull();
   });
 });

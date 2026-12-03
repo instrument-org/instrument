@@ -44,7 +44,7 @@ export function FeatureCard({ feature }: { feature: Feature }) {
  * A feature's link to try it, named by the notes' own words: a screen of the
  * app opens here, and anything else opens as a link in a reply would.
  */
-export function FeatureLinkButton({
+function FeatureLinkButton({
   className,
   link,
   onOpen,

@@ -54,6 +54,14 @@ function settingsGuidance(shell: string, example: string): string {
 }
 
 /**
+ * A link in a reply to another app by its own address, which Studio draws as
+ * a chip with that app's icon and opens on a click, where an app on the
+ * computer opens it. Told on the platforms that can name that app.
+ */
+const OTHER_APP_LINKS =
+  "A Markdown link to another app's own address opens that app the same way, where it is installed: `[Daily note](obsidian://open?vault=Notes&file=Daily)`, `[the standup channel](slack://channel?team=T123&id=C456)`.";
+
+/**
  * What working on this platform asks of the agent, beyond what every
  * computer does: the Mac's own apps as apps to set up, Windows paths, and
  * where in the system's settings a change only the user can make is made.
@@ -71,6 +79,7 @@ export function platformGuidance(platform: string): string | undefined {
           "the Mac's own bash, not your shell",
           "[Open Sound settings](x-apple.systempreferences:com.apple.Sound-Settings.extension), a Privacy & Security pane by its anchor, `x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone`, and any other pane by the `CFBundleIdentifier` of its `.appex` in `/System/Library/ExtensionKit/Extensions/`",
         ),
+        OTHER_APP_LINKS,
       ].join(" ");
     }
     case "win32": {
@@ -80,6 +89,7 @@ export function platformGuidance(platform: string): string | undefined {
           "Windows PowerShell",
           "[Open Sound settings](ms-settings:sound)",
         ),
+        OTHER_APP_LINKS,
       ].join(" ");
     }
     default: {

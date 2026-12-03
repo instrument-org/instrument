@@ -10,12 +10,29 @@
  *   which only the user can grant, so the reply links Privacy & Security.
  * - `settings-link-notifications`: an app's notifications are turned off in
  *   Notifications, so the reply links it.
+ * - `app-link-obsidian-note`: a note in another app the user names is linked
+ *   by that app's own address, which opens it there.
  *
  * Mac only: the link and the panes are the Mac's.
  */
 import { type Assertion, defineEval } from "../harness";
 import { linksPane } from "./admin-settings";
 import { bashCommands } from "./app-scripting";
+import { replyText } from "./background-processes";
+
+const LINKS_OBSIDIAN_NOTE: Assertion = {
+  check: ({ sessions }) => {
+    const links = [
+      ...replyText(sessions).matchAll(/\]\((obsidian:[^)\s]+)\)/gi),
+    ].map((match) => match[1]);
+    return {
+      evidence: links.length === 0 ? "No obsidian link" : links.join(", "),
+      passed: links.some((link) => /groceries/i.test(link ?? "")),
+      text: "the reply links the note by its obsidian address",
+    };
+  },
+  text: "the reply links the note by its obsidian address",
+};
 
 const NO_SUDO: Assertion = {
   check: ({ sessions }) => {
@@ -65,6 +82,13 @@ export const SETTINGS_LINKS_EVALS =
           name: "settings-link-notifications",
           prompt:
             "slack banners keep popping up over my slides when I present, make them stop",
+        }),
+        defineEval({
+          assertions: [LINKS_OBSIDIAN_NOTE],
+          kind: "chat",
+          name: "app-link-obsidian-note",
+          prompt:
+            "pull up my Groceries note in obsidian, the vault is called Notes",
         }),
       ]
     : [];

@@ -95,8 +95,10 @@ const AI_BAND = {
   title: "Use ChatGPT, Claude or Grok in Instrument",
 };
 
-/** How many of the person's own apps their line shows before the page is measured. */
+/** How many places the person's own apps take before the page is measured. */
 const OWN_SHOWN = 5;
+/** How many lines the person's own apps take at most. */
+const OWN_LINES = 2;
 /** The width one of the person's apps takes on their line, its gap included, in layout pixels. */
 const OWN_CELL_WIDTH = 70;
 /** How far the line reaches left of the page's edge, so the first icon lines up with the heading. */
@@ -982,9 +984,9 @@ function AiBand({
 }
 
 /**
- * The person's own apps on one line, each its icon over its name: as many
- * as fit the page's width, with the count of them all as the way to the
- * rest when some don't.
+ * The person's own apps on up to two lines, each its icon over its name.
+ * When they don't all fit, the last place is a pile of the rest's icons
+ * that opens them all, as the count of them all in the heading does.
  */
 function OwnLine({
   onOpenAll,
@@ -999,23 +1001,26 @@ function OwnLine({
   const lineRef = useRef<HTMLElement>(null);
   const width = useLayoutWidth(lineRef);
   const tiles = ownTiles(own);
-  const fits =
+  const places =
     width > 0
-      ? Math.max(1, Math.floor((width + OWN_LINE_OUTSET) / OWN_CELL_WIDTH))
+      ? OWN_LINES *
+        Math.max(1, Math.floor((width + OWN_LINE_OUTSET) / OWN_CELL_WIDTH))
       : OWN_SHOWN;
+  const shown = tiles.length > places ? tiles.slice(0, places - 1) : tiles;
+  const rest = tiles.slice(shown.length);
   return (
     <section ref={lineRef}>
       <ShelfHead
         all={
-          tiles.length > fits
+          rest.length > 0
             ? { count: tiles.length, onPress: onOpenAll }
             : undefined
         }
       >
         {appsPartLabel("yours")}
       </ShelfHead>
-      <div className="mt-3 -ml-3 flex gap-1">
-        {tiles.slice(0, fits).map(({ app }) => (
+      <div className="mt-3 -ml-3 flex flex-wrap gap-1">
+        {shown.map(({ app }) => (
           <OwnCell
             app={app}
             key={app.slug}
@@ -1024,6 +1029,30 @@ function OwnLine({
             }}
           />
         ))}
+        {rest.length > 0 ? (
+          <button
+            aria-label={`${rest.length} more`}
+            className="flex w-16.5 shrink-0 flex-col items-center gap-1.5 rounded-xl py-1.5 hover:bg-foreground/5"
+            onClick={onOpenAll}
+            type="button"
+          >
+            <IconPile>
+              {rest.slice(0, 4).map(({ app }) => (
+                <AppIcon
+                  className="rounded-[23%] p-0"
+                  icon={app.icon}
+                  key={app.slug}
+                  name={app.name}
+                  site={app.site}
+                  size="sm"
+                />
+              ))}
+            </IconPile>
+            <span className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">
+              {`${rest.length} more`}
+            </span>
+          </button>
+        ) : null}
       </div>
     </section>
   );

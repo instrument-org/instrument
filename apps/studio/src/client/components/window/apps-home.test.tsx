@@ -376,7 +376,7 @@ describe("AppsHome shelves", () => {
 });
 
 describe("AppsHome your apps", () => {
-  it("shows them on one line, each opening its app, with no way to the rest while they all fit", async () => {
+  it("shows them, each opening its app, with no way to the rest while they all fit", async () => {
     served.apps = [connected(figma)];
     const { onOpenApp } = page();
     fireEvent.click(await screen.findByRole("button", { name: "Figma" }));
@@ -435,8 +435,10 @@ describe("AppsHome your apps", () => {
     const { onOpenPart, unmount } = page();
     fireEvent.click(await screen.findByRole("button", { name: "All 9" }));
     expect(onOpenPart).toHaveBeenCalledWith("yours");
-    // Eight on the line, the last three of them only where the page is wide.
-    expect(screen.queryByRole("button", { name: "App 8" })).toBeNull();
+    // Unmeasured, four apps and a pile of the other five, which opens them all too.
+    expect(screen.queryByRole("button", { name: "App 4" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "5 more" }));
+    expect(onOpenPart).toHaveBeenCalledTimes(2);
     unmount();
 
     page("yours");

@@ -44,6 +44,8 @@ export interface WindowShell {
   goToPlace: (place: AppPlace) => void;
   /** Makes a tab group, as Cmd+N does. */
   newGroup: () => void;
+  /** Makes a project, pinned to the sidebar as it lands, as the sidebar's Projects heading does. */
+  newProject: () => void;
   /** Opens a new tab in the tab group up, as Cmd+T does. */
   newTab: () => void;
   /** A project asked for from a chat's menu, with what was typed: the project it makes files that chat. */
@@ -59,7 +61,10 @@ export interface WindowShell {
     tabId: string,
     options?: { fromPage?: boolean; withPage?: boolean },
   ) => void;
-  /** Takes the tab up to Chat with the inbox standing in a project, by its id, putting away the chat or draft up beside it for a new chat filed under the project. */
+  /**
+   * Brings up a project's page, by its id: a new tab whose new chat is filed
+   * under it, in its well where it is pinned. One already open comes up.
+   */
   openProject: (projectId: string) => void;
   /** Opens a project's folder in Files. */
   openProjectInFiles: (project: Project) => void;

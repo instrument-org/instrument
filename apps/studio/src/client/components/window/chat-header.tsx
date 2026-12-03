@@ -64,6 +64,7 @@ export function ChatHeader({
   onArchived,
   onDeleted,
   onNewProject,
+  onOpenProject,
   onSetProject,
   onShowChats,
   projects,
@@ -81,8 +82,10 @@ export function ChatHeader({
   /** Makes a project, named for what was typed in the picker when anything was, and files the chat under it. */
   onNewProject: (name?: string) => void;
   onSetProject: (project: null | string) => void;
-  /** Shows the chats of what the chat is under in the side panel. */
-  onShowChats: (project: string | undefined) => void;
+  /** Opens a project's page, by its id. */
+  onOpenProject: (project: string) => void;
+  /** Shows every chat in the side panel. */
+  onShowChats: () => void;
   projects: Project[];
   /** What sits at the head's right. */
   trailing?: ReactNode;
@@ -114,6 +117,7 @@ export function ChatHeader({
                 deleteChat(chat, { onDeleted });
               }}
               onNewProject={onNewProject}
+              onOpenProject={onOpenProject}
               onSetProject={onSetProject}
               onShowChats={onShowChats}
               titleClassName="text-sm font-medium"
@@ -146,7 +150,7 @@ function layoutWidthOf(element: HTMLElement | null) {
 
 /**
  * What a chat is under and its title, as the chat's head draws them: the
- * project shows its chats in the side panel and is changed there
+ * project opens its page and is changed from the caret after it
  * (`ChatCrumb`), a press on the
  * title puts a field in its place and a drag carries it out as the chat's
  * address, and the caret after it opens the chat's menu.
@@ -156,6 +160,7 @@ function ChatHeading({
   menu,
   onDelete,
   onNewProject,
+  onOpenProject,
   onSetProject,
   onShowChats,
   titleClassName,
@@ -168,8 +173,10 @@ function ChatHeading({
   /** Makes a project, named for what was typed in the picker when anything was, and files the chat under it. */
   onNewProject: (name?: string) => void;
   onSetProject: (project: null | string) => void;
-  /** Shows the chats of what the chat is under in the side panel. */
-  onShowChats: (project: string | undefined) => void;
+  /** Opens a project's page, by its id. */
+  onOpenProject: (project: string) => void;
+  /** Shows every chat in the side panel. */
+  onShowChats: () => void;
   /** The type the title is set in, which its rename field takes too. */
   titleClassName: string;
   projects: Project[];
@@ -234,6 +241,7 @@ function ChatHeading({
       <ChatCrumb
         isPicking={isPickingProject}
         onNewProject={onNewProject}
+        onOpenProject={onOpenProject}
         onPickingChange={setPickingProject}
         onSetProject={onSetProject}
         onShowChats={onShowChats}

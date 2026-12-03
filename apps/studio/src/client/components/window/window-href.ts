@@ -37,8 +37,8 @@ export type Screen =
   | { kind: "bookmarks" }
   /** A tab group, by its key: the window's tab showing it. */
   | { group: string; kind: "group" }
-  /** Every chat there is, open or not: the index Chat's chip goes to. One project's, when its id is named. */
-  | { kind: "chats"; project?: string }
+  /** Every chat there is, open or not: the index Chat's chip goes to. */
+  | { kind: "chats" }
   /** The chat with no chat open: a new chat beside the inbox, written into the draft named when there is one. */
   | { draft?: string; kind: "inbox" }
   /** What Instrument remembers, as a page of its own. */
@@ -262,8 +262,7 @@ export function matchScreen(href: string): Screen {
     return { kind: "debug", pathname };
   }
   if (at(SCREEN_ROUTES.chats)) {
-    const project = search.get("project");
-    return { kind: "chats", ...(project ? { project } : {}) };
+    return { kind: "chats" };
   }
   if (at(SCREEN_ROUTES.settingsStart)) {
     return { kind: "settings" };
@@ -291,11 +290,6 @@ export function matchScreen(href: string): Screen {
 
 /** The address of every chat, open or not, which opens the side panel's chat list. */
 export const CHATS_INDEX_HREF: string = SCREEN_ROUTES.chats;
-
-/** The chat list's address filtered to one project. */
-export function projectHref(project: string): string {
-  return `${CHATS_INDEX_HREF}?${new URLSearchParams({ project }).toString()}`;
-}
 
 /**
  * The address of a chat's screen, or of a chat named by its session, which

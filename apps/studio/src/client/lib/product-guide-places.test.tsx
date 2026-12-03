@@ -613,6 +613,7 @@ function chatHead() {
       onDeleted={none}
       onNewProject={none}
       onSetProject={none}
+      onOpenProject={none}
       onShowChats={none}
       projects={[PROJECT]}
     />,

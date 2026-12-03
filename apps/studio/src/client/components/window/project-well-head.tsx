@@ -9,22 +9,26 @@ import { type Project } from "./chats";
 import { ChordHint } from "./chord-hint";
 import { DROP_TONE } from "./drag/tone";
 import { groupChordLabel } from "./held-chord-hints";
-import { ProjectWellMenu } from "./project-menu";
+import { ProjectMenu } from "./project-menu";
 import { ProjectMark } from "./project-mark";
 import { useShowRightClickMenu } from "./right-click-menu";
 import { offsetIn } from "./sidebar-drop";
 
 /**
- * The small heading over the wells, whose + makes a project; a right click
- * offers the same. With no project pinned, a dashed row under it says how
- * one comes to be there.
+ * The small heading over the wells, whose press shows every project in the
+ * side panel and whose + makes a project; a right click offers the same.
+ * With no project pinned, a dashed row under it says how one comes to be
+ * there.
  */
 export function ProjectsHeading({
   hasWells,
   onNew,
+  onShowAll,
 }: {
   hasWells: boolean;
   onNew: () => void;
+  /** Shows every project in the side panel, or puts it away when it shows them already. */
+  onShowAll: () => void;
 }) {
   const showMenu = useShowRightClickMenu();
   return (
@@ -36,7 +40,15 @@ export function ProjectsHeading({
           showMenu(event, [{ label: "New Project…", run: onNew }]);
         }}
       >
-        <h2 className="text-xs font-medium text-muted-foreground">Projects</h2>
+        <h2 className="flex">
+          <button
+            className="-ml-1.5 flex h-6 items-center rounded-md px-1.5 text-xs font-medium text-muted-foreground outline-hidden hover:bg-foreground/5 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            onClick={onShowAll}
+            type="button"
+          >
+            Projects
+          </button>
+        </h2>
         <ToolbarTooltip label="New project">
           <button
             aria-label="New project"
@@ -63,7 +75,7 @@ export function ProjectsHeading({
  * in it and a dot when one of them waits on the person. A well with no
  * groups has nothing to fold, so its name opens the project's page as its
  * + does. Its pin takes it out of the sidebar. A right click raises the
- * project's menu (`ProjectWellMenu`). Ringed while a tab or a group held
+ * project's menu (`ProjectMenu`). Ringed while a tab or a group held
  * over it would land in it. Pressed and dragged, it moves among the wells
  * (`useWellReorder`).
  */
@@ -100,11 +112,12 @@ export function WellHead({
 }) {
   const name = `“${project.name}”`;
   return (
-    <ProjectWellMenu
+    <ProjectMenu
+      isPinned
       onDelete={onDelete}
       onEdit={onEdit}
       onOpen={onNew}
-      onUnpin={onUnpin}
+      onTogglePin={onUnpin}
     >
       <div
         className={cn(
@@ -186,7 +199,7 @@ export function WellHead({
           </ChordHint>
         )}
       </div>
-    </ProjectWellMenu>
+    </ProjectMenu>
   );
 }
 

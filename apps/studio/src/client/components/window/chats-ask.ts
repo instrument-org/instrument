@@ -4,12 +4,11 @@ import { atom, getDefaultStore } from "jotai";
 import { type ChatPlace } from "./chats";
 import { matchScreen } from "./window-href";
 
-/** Which chats a side panel opens on: a project's, a place's, or words to search for. */
+/** Which chats a side panel opens on: a place's, or words to search for. */
 export interface ChatsAsk {
   /** Put the caret in the panel's search. */
   focus?: boolean;
   place?: ChatPlace;
-  project?: string;
   search?: string;
 }
 
@@ -30,9 +29,9 @@ export function showChatsInPanel(ask: ChatsAsk = {}) {
 }
 
 /**
- * The chats an address of the chat list names (`/chat-list`, with a
- * `project`, a `place` or words `q` to search for), which the side panel
- * shows; nothing for any other address.
+ * The chats an address of the chat list names (`/chat-list`, with a `place`
+ * or words `q` to search for), which the side panel shows; nothing for any
+ * other address.
  */
 export function chatsAskOf(href: string): ChatsAsk | undefined {
   const screen = matchScreen(href);
@@ -44,7 +43,6 @@ export function chatsAskOf(href: string): ChatsAsk | undefined {
   const search = query.get("q");
   return {
     ...(place === "archived" || place === "drafts" ? { place } : {}),
-    ...(screen.project === undefined ? {} : { project: screen.project }),
     ...(search ? { search } : {}),
   };
 }

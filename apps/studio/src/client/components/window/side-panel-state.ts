@@ -65,7 +65,12 @@ export const sidePanelRoomChangedAtom = atom(
 );
 
 /** What a side panel shows: its sections, or one of them whole. */
-export type SidePanelView = "apps" | "bookmarks" | "chats" | "home";
+export type SidePanelView =
+  | "apps"
+  | "bookmarks"
+  | "chats"
+  | "home"
+  | "projects";
 
 const viewByGroupAtom = atom<Readonly<Partial<Record<string, SidePanelView>>>>(
   {},
@@ -157,9 +162,7 @@ export function useSidePanel(group: string | undefined) {
   const [isShownWithoutRoom, setShownWithoutRoom] =
     useAtom(shownWithoutRoomAtom);
   const [view, setView] = useAtom(sidePanelViewAtom(group ?? ""));
-  const [chatFilters, setChatFilters] = useAtom(
-    sidePanelChatFiltersAtom(group ?? ""),
-  );
+  const setChatFilters = useSetAtom(sidePanelChatFiltersAtom(group ?? ""));
   const setSearchAsked = useSetAtom(sidePanelSearchAskedAtom(group ?? ""));
   const layout = group === undefined ? undefined : windowTabs.layoutOf(group);
   const side = layout?.sides[layout.focused];
@@ -187,12 +190,11 @@ export function useSidePanel(group: string | undefined) {
       }
     }
   };
-  const openChats = ({ focus = false, place, project, search }: ChatsAsk) => {
+  const openChats = ({ focus = false, place, search }: ChatsAsk) => {
     setView("chats");
     setChatFilters({
       ...NO_FILTERS,
       ...(place === undefined ? {} : { place }),
-      projects: project === undefined ? [] : [project],
       search: search ?? "",
     });
     if (focus) {
@@ -226,20 +228,27 @@ export function useSidePanel(group: string | undefined) {
     /** Opens the panel on the group's chats, every chat or the ones `ask` narrows to. */
     openChats,
     /**
-     * Shows the group's chats in its panel, every chat or the chats of
-     * `project`, or puts the panel away when it shows just that already.
+     * Shows every chat in the group's panel, or puts the panel away when it
+     * shows them already.
      */
-    showChats: (project: string | undefined) => {
-      const projects = project === undefined ? [] : [project];
-      const isShowing =
-        (isOpen || isFloating) &&
-        view === "chats" &&
-        chatFilters.projects.join() === projects.join();
-      if (isShowing) {
+    showChats: () => {
+      if ((isOpen || isFloating) && view === "chats") {
         setOpen(false);
         return;
       }
-      openChats(project === undefined ? {} : { project });
+      openChats({});
+    },
+    /**
+     * Shows every project in the group's panel, or puts the panel away when
+     * it shows them already.
+     */
+    showProjects: () => {
+      if ((isOpen || isFloating) && view === "projects") {
+        setOpen(false);
+        return;
+      }
+      setView("projects");
+      setOpen(true);
     },
   };
 }

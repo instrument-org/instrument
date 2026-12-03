@@ -23,7 +23,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { createContext, type ReactNode, use, useEffect, useState } from "react";
 
-import { useProjectsById } from "./projects-by-id";
 import { useAppsBySlug } from "./apps-by-slug";
 import { chatListOptions } from "./chat-list-query";
 import { isAsking } from "./chat-mark";
@@ -200,7 +199,6 @@ export function useRowLines(
 ): RowLines {
   const { chats, drafts } = useRowSources();
   const appsBySlug = useAppsBySlug();
-  const projects = useProjectsById();
   const taskTitles = useTaskTitles();
   const load = usePageLoad(tab);
   const places = useQuery(rpcClient.workspace.computer.places.queryOptions());
@@ -217,7 +215,6 @@ export function useRowLines(
     appsBySlug,
     chatTitles,
     ...(fileTitles ? { fileTitles } : {}),
-    projects,
     taskTitles,
     ...(volumes ? { volumes } : {}),
   };
@@ -250,7 +247,7 @@ export function useRowLines(
       return quiet(title, location.part ?? startLines[location.screen]);
     }
     case "chats": {
-      return quiet(title, location.project ? "Project" : "All");
+      return quiet(title, "All");
     }
     case "debug": {
       return quiet(title, location.address);

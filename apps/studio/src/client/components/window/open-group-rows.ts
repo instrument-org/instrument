@@ -11,7 +11,6 @@ import { leadTabOf, type RowSides, rowSidesOf } from "./group-leads";
 import { sidebarRowOrderAtom } from "./held-chord-hints";
 import { inSidebarOrder, type TabGroup, useOpenGroups } from "./tab-groups";
 import { chatOfTab, draftOfTab, isHomeTab } from "./tab-model";
-import { useProjectsById } from "./projects-by-id";
 import { tabTitle } from "./tab-title";
 import { useTaskTitles } from "./task-titles";
 import { useWindowTabs } from "./window-tabs";
@@ -50,7 +49,6 @@ export function useOpenGroupRows({
   const { groupOwn, layoutOf } = useWindowTabs();
   const drafts = useAtomValue(draftsAtom);
   const appsBySlug = useAppsBySlug();
-  const projectsById = useProjectsById();
   const taskTitles = useTaskTitles();
   const volumes = useComputerVolumes();
   const rows = useAtomValue(sidebarRowOrderAtom);
@@ -81,7 +79,6 @@ export function useOpenGroupRows({
       appsBySlug,
       chatTitles,
       ...(fileTitles ? { fileTitles } : {}),
-      projects: projectsById,
       taskTitles,
       ...(volumes ? { volumes } : {}),
     });

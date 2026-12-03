@@ -129,6 +129,7 @@ async function renderChatWithMenu() {
         onDeleted={() => undefined}
         onNewProject={() => undefined}
         onSetProject={() => undefined}
+        onOpenProject={() => undefined}
         onShowChats={() => undefined}
         projects={[HOUSE]}
       />

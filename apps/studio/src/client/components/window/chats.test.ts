@@ -20,7 +20,6 @@ import {
   type Filterable,
   hasWords,
   inPlace,
-  inProject,
   matchesFilters,
   NO_FILTERS,
   outsideFilters,
@@ -76,8 +75,8 @@ describe("outsideFilters", () => {
     chat({ title: "Roof repair" }),
   ];
 
-  it("finds the chats the words turn up on that the place and the project keep out", () => {
-    // The inbox hides the archived one; a project hides the one filed elsewhere.
+  it("finds the chats the words turn up on that the place keeps out", () => {
+    // The inbox hides the archived one.
     expect(
       outsideFilters(
         chats,
@@ -85,19 +84,12 @@ describe("outsideFilters", () => {
         PROJECT_NAMES,
       ).map((each) => each.title),
     ).toEqual(["Protein powder returns"]);
-    expect(
-      outsideFilters(
-        chats,
-        { ...NO_FILTERS, search: "protein", projects: ["shopping"] },
-        PROJECT_NAMES,
-      ).map((each) => each.title),
-    ).toEqual(["Protein powder returns", "Protein bars"]);
   });
 
   it("finds nothing when nothing is searched for, whatever the filters hide", () => {
-    expect(
-      outsideFilters(chats, { ...NO_FILTERS, projects: ["house"] }),
-    ).toEqual([]);
+    expect(outsideFilters(chats, { ...NO_FILTERS, place: "archived" })).toEqual(
+      [],
+    );
   });
 });
 
@@ -124,12 +116,6 @@ describe("matchesFilters", () => {
       { tags: ["bookmarked"] },
       chat({ bookmarked: true }),
       chat({ archived: true, bookmarked: true }),
-    ],
-    [
-      "a project",
-      { projects: ["house"] },
-      chat({ project: "house" }),
-      chat({ project: "money" }),
     ],
     [
       "an app",
@@ -179,35 +165,6 @@ describe("matchesFilters", () => {
   ])("leaves a chat put away out of %s", (_, filters, kept) => {
     expect(matchesFilters(kept, filters)).toBe(true);
     expect(matchesFilters({ ...kept, archived: true }, filters)).toBe(false);
-  });
-
-  it("leaves a chat put away out of the project it is filed under, and keeps it in Archived", () => {
-    const filed = chat({ archived: true, project: "house" });
-    expect(matchesFilters(filed, { ...NO_FILTERS, projects: ["house"] })).toBe(
-      false,
-    );
-    expect(
-      matchesFilters(filed, {
-        ...NO_FILTERS,
-        place: "archived",
-        projects: ["house"],
-      }),
-    ).toBe(true);
-  });
-
-  it("finds a chat put away in a project among the matches outside it", () => {
-    const filed = chat({
-      archived: true,
-      project: "house",
-      title: "Roof repair",
-    });
-    expect(
-      outsideFilters([filed], {
-        ...NO_FILTERS,
-        projects: ["house"],
-        search: "roof",
-      }),
-    ).toEqual([filed]);
   });
 
   it.each([
@@ -263,24 +220,24 @@ describe("matchesFilters", () => {
   it("wants any of a group's choices and all of the groups", () => {
     const filters = {
       ...NO_FILTERS,
-      apps: ["gmail"],
-      projects: ["house", "errands"],
+      apps: ["gmail", "github"],
+      tags: ["unread" as const],
     };
     expect(
       matchesFilters(
-        chat({ holds: { apps: ["gmail"] }, project: "errands" }),
+        chat({ holds: { apps: ["github"] }, unread: true }),
         filters,
       ),
     ).toBe(true);
     expect(
       matchesFilters(
-        chat({ holds: { apps: ["gmail"] }, project: "money" }),
+        chat({ holds: { apps: ["linear"] }, unread: true }),
         filters,
       ),
     ).toBe(false);
-    expect(
-      matchesFilters(chat({ holds: { apps: [] }, project: "house" }), filters),
-    ).toBe(false);
+    expect(matchesFilters(chat({ holds: { apps: ["gmail"] } }), filters)).toBe(
+      false,
+    );
   });
 
   it("narrows a mark by the search too", () => {
@@ -332,18 +289,6 @@ describe("the marks the search narrows by", () => {
     ).toBe(true);
     expect(matchesFilters(chat({ bookmarked: true }), filters)).toBe(false);
   });
-
-  it("narrows a project too", () => {
-    const filters: ChatFilters = {
-      ...NO_FILTERS,
-      projects: ["house"],
-      tags: ["unread"],
-    };
-    expect(
-      matchesFilters(chat({ project: "house", unread: true }), filters),
-    ).toBe(true);
-    expect(matchesFilters(chat({ project: "house" }), filters)).toBe(false);
-  });
 });
 
 describe("moving the column", () => {
@@ -353,13 +298,11 @@ describe("moving the column", () => {
     tags: ["bookmarked" as const],
   };
 
-  it("leaves a project or an app for a place, keeping the search and its marks", () => {
-    expect(
-      inPlace(
-        { ...searched, apps: ["gmail"], projects: ["house"] },
-        "archived",
-      ),
-    ).toEqual({ ...searched, place: "archived" });
+  it("leaves an app for a place, keeping the search and its marks", () => {
+    expect(inPlace({ ...searched, apps: ["gmail"] }, "archived")).toEqual({
+      ...searched,
+      place: "archived",
+    });
     expect(inPlace({ ...searched, place: "archived" }, undefined)).toEqual(
       searched,
     );
@@ -371,16 +314,6 @@ describe("moving the column", () => {
       place: "drafts",
       tags: [],
     });
-  });
-
-  it("steps into a project from any place, and back out of the one it stands in", () => {
-    expect(inProject({ ...searched, place: "archived" }, "house")).toEqual({
-      ...searched,
-      projects: ["house"],
-    });
-    expect(inProject({ ...searched, projects: ["house"] }, "house")).toEqual(
-      searched,
-    );
   });
 });
 
@@ -711,7 +644,7 @@ describe("the search field's words in each place", () => {
         { ...NO_FILTERS, place: "archived" as const },
       ].map((filters) => [
         searchPlaceholderFor(filters),
-        emptyLineFor({ ...filters, search: "zzq" }, 3, undefined),
+        emptyLineFor({ ...filters, search: "zzq" }, 3),
       ]),
     ).toMatchInlineSnapshot(`
       [

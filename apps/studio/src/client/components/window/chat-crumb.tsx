@@ -15,8 +15,9 @@ const SEGMENT =
 
 /**
  * What a chat is under, ahead of its title as a step of a path: its project,
- * or Chats for one in none. A press on the name shows those chats in the side
- * panel, or puts it away when it shows them already. The slash
+ * or Chats for one in none. A press on a project's name opens the project's
+ * page; on Chats, it shows every chat in the side panel, or puts it away
+ * when it shows them already. The slash
  * after it turns into a caret under the pointer or the keyboard, in the same
  * space, and opens the list that files the chat elsewhere. On a narrow head
  * the mark stands alone.
@@ -24,6 +25,7 @@ const SEGMENT =
 export function ChatCrumb({
   isPicking,
   onNewProject,
+  onOpenProject,
   onPickingChange,
   onSetProject,
   onShowChats,
@@ -32,10 +34,12 @@ export function ChatCrumb({
 }: {
   isPicking: boolean;
   onNewProject: (name?: string) => void;
+  /** Opens a project's page, by its id. */
+  onOpenProject: (project: string) => void;
   onPickingChange: (isPicking: boolean) => void;
   onSetProject: (project: null | string) => void;
-  /** Shows the chats the name stands for, the project's or every chat, in the side panel. */
-  onShowChats: (project: string | undefined) => void;
+  /** Shows every chat in the side panel. */
+  onShowChats: () => void;
   /** The project the chat is filed under. */
   project: Project | undefined;
   projects: Project[];
@@ -49,16 +53,20 @@ export function ChatCrumb({
   return (
     <div className="group/crumb mr-1.5 -ml-1.5 flex h-8 max-w-1/2 min-w-0 shrink-0 items-center">
       <button
-        aria-label={project ? `Show chats in ${name}` : "Show all chats"}
+        aria-label={project ? `Open “${name}”` : "Show all chats"}
         className={cn(
           SEGMENT,
           "min-w-0 gap-1.5 rounded-l-lg pr-1 pl-1.5 text-sm",
           project
-            ? "project-tint text-(--project-tint-ink)"
+            ? "text-(--project-tint-ink) project-tint"
             : "text-muted-foreground",
         )}
         onClick={() => {
-          onShowChats(project?.id);
+          if (project) {
+            onOpenProject(project.id);
+          } else {
+            onShowChats();
+          }
         }}
         style={project ? projectTint(projectColor(project)) : undefined}
         title={name}

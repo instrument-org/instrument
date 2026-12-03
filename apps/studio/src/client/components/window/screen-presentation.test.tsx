@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import routeTreeSource from "../../routeTree.gen.ts?raw";
 import { screenIdentity } from "./screen-presentation";
-import { newChatHref, projectHref } from "./window-href";
+import { newChatHref } from "./window-href";
 
 const CONTEXT = { appsBySlug: new Map() };
 
@@ -25,18 +25,6 @@ describe("screenIdentity", () => {
     ["on its draft", newChatHref("01M7BVSPAMVP4SR3P07E7PFGCQ")],
   ])("names a new chat's tab New Tab, %s", (_case, href) => {
     expect(screenIdentity(href, CONTEXT).title).toBe("New Tab");
-  });
-
-  it("names a project's page by the project, and every chat's once it is gone", () => {
-    const href = projectHref("house");
-    const projects = new Map([["house", { name: "House" }]]);
-    const known = { ...CONTEXT, projects };
-    expect(screenIdentity(href, known).title).toBe("House");
-    expect(screenIdentity(href, CONTEXT).title).toBe("Chats");
-    expect(screenIdentity(href, known).location).toEqual({
-      kind: "chats",
-      project: { name: "House" },
-    });
   });
 
   it("names a part of the Apps page for what it lists, under Apps", () => {

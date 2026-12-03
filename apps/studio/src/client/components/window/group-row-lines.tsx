@@ -13,7 +13,6 @@ import {
 } from "@instrument-org/workspace/client";
 import { type ReactNode, useState } from "react";
 
-import { useProjectsById } from "./projects-by-id";
 import { useAppsBySlug } from "./apps-by-slug";
 import { chatDotOf, ChatMarkIcon } from "./chat-mark";
 import { FadeTitle } from "./fade-title";
@@ -96,7 +95,6 @@ export function GroupRowLines({
   titleRanges?: null | number[];
 }) {
   const appsBySlug = useAppsBySlug();
-  const projects = useProjectsById();
   const taskTitles = useTaskTitles();
   const { chats } = useRowSources();
   const media = usePageMedia();
@@ -133,14 +131,10 @@ export function GroupRowLines({
     const { location } = screenIdentity(tab.href, {
       appsBySlug,
       chatTitles,
-      projects,
       taskTitles,
     });
     if (location.kind === "file") {
       return `file:${extensionOf(location.path)}`;
-    }
-    if (location.kind === "chats" && location.project) {
-      return `project:${tab.id}`;
     }
     return location.kind === "chat" ? `chat:${tab.id}` : location.kind;
   };

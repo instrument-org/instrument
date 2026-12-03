@@ -117,9 +117,11 @@ const sidebar = ({
 };
 
 /**
- * What stands in place of Projects once the sidebar steps into one (project-banner.tsx):
- * Back, the start of its instructions, then Edit and Show in Files. Pass it as
- * sidebar's `head` with the project's color as `tint`. `extra` goes over the buttons.
+ * The head the sidebar showed in place of Projects when it stepped into one, which the
+ * app no longer has: a project is a well in the sidebar (project-wells.tsx) and its page
+ * a new tab (project-page.tsx). Kept for pages drawn before: Back, the start of its
+ * instructions, then Edit and Show in Files. Pass it as sidebar's `head` with the
+ * project's color as `tint`. `extra` goes over the buttons.
  */
 const projectHead = (project, { extra = "", buttons = ["Edit", "Show in Files"], instructions = false } = {}) => {
   const t = typeof project === "string" ? projectByName(project) : project;

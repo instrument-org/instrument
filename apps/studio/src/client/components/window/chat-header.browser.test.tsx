@@ -57,6 +57,7 @@ async function renderHeader() {
       chat={CHAT}
       onDeleted={() => undefined}
       onNewProject={() => undefined}
+      onOpenProject={() => undefined}
       onShowChats={() => undefined}
       onSetProject={() => undefined}
       projects={[]}

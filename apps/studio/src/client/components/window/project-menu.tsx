@@ -8,6 +8,7 @@ import {
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
+import { PushPinIcon } from "@phosphor-icons/react/PushPin";
 import { PushPinSlashIcon } from "@phosphor-icons/react/PushPinSlash";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { type ReactNode } from "react";
@@ -17,22 +18,25 @@ import { PickList, PickListAction } from "./pick-list";
 import { ProjectMark } from "./project-mark";
 
 /**
- * A pinned project's menu on right click, around its well's head: its page,
- * its details, taking it out of the sidebar, and deleting it, which Undo
- * brings back.
+ * A project's menu on right click, around its well's head and its row in
+ * the side panel: its page, its details, pinning it to the sidebar or taking
+ * it out, and deleting it, which Undo brings back.
  */
-export function ProjectWellMenu({
+export function ProjectMenu({
   children,
+  isPinned,
   onDelete,
   onEdit,
   onOpen,
-  onUnpin,
+  onTogglePin,
 }: {
   children: ReactNode;
+  /** Whether it is pinned to the sidebar on this computer. */
+  isPinned: boolean;
   onDelete: () => void;
   onEdit: () => void;
   onOpen: () => void;
-  onUnpin: () => void;
+  onTogglePin: () => void;
 }) {
   return (
     <ContextMenu>
@@ -46,9 +50,13 @@ export function ProjectWellMenu({
           <PencilSimpleIcon className="size-4" />
           Edit Project…
         </ContextMenuItem>
-        <ContextMenuItem onSelect={onUnpin}>
-          <PushPinSlashIcon className="size-4" />
-          Unpin from Sidebar
+        <ContextMenuItem onSelect={onTogglePin}>
+          {isPinned ? (
+            <PushPinSlashIcon className="size-4" />
+          ) : (
+            <PushPinIcon className="size-4" />
+          )}
+          {isPinned ? "Unpin from Sidebar" : "Pin to Sidebar"}
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem onSelect={onDelete} variant="destructive">

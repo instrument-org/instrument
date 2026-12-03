@@ -24,7 +24,9 @@ import {
 } from "@/client/drafts/store";
 import {
   closingNewChat,
+  draftInNewChatBox,
   newChatBoxesAtom,
+  pickedNewChatProject,
   settleMadeDraft,
 } from "@/client/drafts/new-chat-box";
 import { type Draft, holdsSomething, isOnItsWay } from "@/shared/drafts";
@@ -2074,6 +2076,7 @@ function WindowShell({
       | "discardDraft"
       | "goToPlace"
       | "newGroup"
+      | "newProject"
       | "newTab"
       | "onNewDraftProject"
       | "onNewProject"
@@ -2101,6 +2104,9 @@ function WindowShell({
     newGroup: () => {
       groups.openNew();
     },
+    newProject: () => {
+      setNewProject({ pins: true });
+    },
     newTab: () => {
       groups.newTab();
     },
@@ -2110,8 +2116,26 @@ function WindowShell({
     onNewProject: (chatId, name) => {
       setNewProject({ chatId, ...(name ? { name } : {}) });
     },
+    // A page of the project's already open comes up, as an open chat does;
+    // else the page opens as a new tab, in its well where it has one.
     openProject: (projectId) => {
-      groups.openNew(projectId);
+      const boxes = store.get(newChatBoxesAtom);
+      const allDrafts = store.get(draftsAtom);
+      const open = windowTabs.allTabs.find(
+        (tab) =>
+          tab.group !== undefined &&
+          isNewChatTab(tab) &&
+          pickedNewChatProject(
+            draftInNewChatBox(allDrafts, boxes, tab.id),
+            boxes[tab.id],
+          ) === projectId,
+      );
+      if (open?.group === undefined) {
+        groups.openNew(projectId);
+        return;
+      }
+      windowTabs.select(open.id);
+      groups.show(open.group);
     },
     openTabGroupCopy,
     openProjectInFiles: (project) => {

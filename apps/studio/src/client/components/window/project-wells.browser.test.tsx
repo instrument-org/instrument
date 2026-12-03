@@ -67,6 +67,13 @@ function looseRows() {
     .map((row) => row.dataset.groupRow);
 }
 
+/** The name on Travel's well, which folds it. */
+function travelHead() {
+  return page
+    .getByRole("navigation", { name: "Tab groups" })
+    .getByRole("button", { exact: true, name: /^Travel/ });
+}
+
 /** A group made from a well's +, in that well, and the window up on it. */
 async function newIn(project: Project) {
   await userEvent.click(
@@ -99,7 +106,7 @@ it("folds a well by its name, counting its groups, and unfolds it again", async 
   const trip = await newIn(TRAVEL);
   runWindowCommand("newChat");
   await settled();
-  const name = page.getByRole("button", { exact: true, name: /^Travel/ });
+  const name = travelHead();
 
   await userEvent.click(name);
   await settled();
@@ -136,9 +143,7 @@ it("numbers the rows it shows, a folded well's head standing for the group last 
     ...initial,
   ]);
 
-  await userEvent.click(
-    page.getByRole("button", { exact: true, name: /^Travel/ }),
-  );
+  await userEvent.click(travelHead());
   await settled();
   expect(getDefaultStore().get(sidebarRowOrderAtom)).toEqual([
     second,
@@ -173,10 +178,7 @@ it("files nothing for a group dropped onto a folded well, which takes it and sta
   if (!row) {
     throw new Error("the new group has no row");
   }
-  await userEvent.dragAndDrop(
-    page.elementLocator(row),
-    page.getByRole("button", { exact: true, name: /^Travel/ }),
-  );
+  await userEvent.dragAndDrop(page.elementLocator(row), travelHead());
   await settled();
 
   expect(projectOf(loose)).toBe("travel");

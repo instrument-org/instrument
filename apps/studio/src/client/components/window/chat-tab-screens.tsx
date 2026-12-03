@@ -55,9 +55,9 @@ export function GroupChatScreen({ chatId }: { chatId: ChatId }) {
 }
 
 /**
- * The head over a chat in its tab: the project it is in, whose chats its
- * press shows in the group's side panel, its title, which renames it, and the caret that opens its menu at
- * the left.
+ * The head over a chat in its tab: the project it is in, whose press opens
+ * the project's page, its title, which renames it, and the caret that opens
+ * its menu at the left.
  */
 function ChatTabHead({ chatId }: { chatId: ChatId }) {
   const groupTab = useGroupTab();
@@ -79,6 +79,7 @@ function ChatTabHead({ chatId }: { chatId: ChatId }) {
       onSetProject={(next) => {
         shell.setChatProject(chatId, next);
       }}
+      onOpenProject={shell.openProject}
       onShowChats={sidePanel.showChats}
       projects={shell.projects}
     />

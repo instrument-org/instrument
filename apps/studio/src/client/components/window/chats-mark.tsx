@@ -116,6 +116,7 @@ export function ChatsMark({ open }: { open: OpenAddress }) {
 export function RecentChatRow({
   chat,
   density = "one",
+  isProjectShown = true,
   onDelete,
   onOpen,
   onPress,
@@ -124,6 +125,8 @@ export function RecentChatRow({
   chat: Chat;
   /** How much of the chat the row shows: see `RowDensity`. */
   density?: RowDensity;
+  /** Whether the row names the project the chat is filed under: not on that project's page. */
+  isProjectShown?: boolean;
   onDelete: () => void;
   onOpen: () => void;
   onPress: (event: React.PointerEvent<HTMLElement>) => void;
@@ -145,6 +148,7 @@ export function RecentChatRow({
       density={density}
       isOpen={false}
       isPlain
+      isProjectShown={isProjectShown}
       mark={
         <ChatMarkIcon
           dot={chatDotOf(chat)}

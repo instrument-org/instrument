@@ -6,7 +6,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## Sidebar
 
-- Top to bottom: Search (⌘K / Ctrl+K), New project, <project>, New chat in “<project>”, Unpin “<project>” from Sidebar, New (⌘N / Ctrl+N), Settings, History, Help
+- Top to bottom: Search (⌘K / Ctrl+K), Projects, New project, <project>, New chat in “<project>”, Unpin “<project>” from Sidebar, New (⌘N / Ctrl+N), Settings, History, Help
 - Right-click a tab group: Open in New Window, Duplicate Tab Group; Pin Tab Group, Name Tab Group; Close Tab Group, Close Other Tab Groups, Close Tab Groups Above, Close Tab Groups Below
 - Right-click the empty space: New Tab Group (⌘N / Ctrl+N), Reopen Closed Tab (⇧⌘T / Ctrl+Shift+T); New Window (⇧⌘N / Ctrl+Shift+N), Merge All Windows
 - Right-click a pinned project: Open Project Page, Edit Project…, Unpin from Sidebar; Delete Project
@@ -46,7 +46,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## A chat
 
-- Its top: Show chats in <project>, Change project, <chat>, Chat menu
+- Its top: Open “<project>”, Change project, <chat>, Chat menu
 - Its menu, on the caret after the title or a right-click on its tab: Stop; Mark as Unread, Add to Bookmarks; Rename, Project › [No project, <project>, New Project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive; Delete Chat
 - On a message of yours, pointing at it: Edit message, Copy message
 - Under a reply: Branch from here
@@ -57,12 +57,12 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## Side panel
 
-- Top to bottom, a heading opening all of its list: Close Side Panel, Apps, Chats, Files, Bookmarks
+- Top to bottom, a heading opening all of its list: Close Side Panel, Apps, Chats, Projects, Files, Bookmarks
 - Right-click an app in it: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Manage; Check Connection; Name Account…, Connect Another Account; Disconnect, Remove…
 
 ## Chats in the side panel
 
-- Top of the list: Search chats, View options, Drafts, Archived, All projects
+- Top of the list: Search chats, View options, Drafts, Archived
 - View options, at the search's right: Three lines (Title, preview, project and files), Two lines (Title, then project or last reply), One line (Just the titles)
 - On a chat, pointing at it: Project, Archive, Mark as Unread, Add to Bookmarks
 - Right-click a chat: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Mark as Unread, Add to Bookmarks; Rename, Project › [No project, <project>, New Project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive; Delete Chat

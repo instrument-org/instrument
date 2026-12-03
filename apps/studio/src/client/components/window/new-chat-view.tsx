@@ -60,10 +60,8 @@ import {
 
 import { AskPills } from "./ask-pills";
 import { type Project } from "./chats";
-import { projectColor } from "./project-colors";
 import { NewChatProjectButton } from "./new-chat-project-button";
-import { ProjectMark } from "./project-mark";
-import { projectTint } from "./project-tint";
+import { ProjectPageHead, ProjectPageParts } from "./project-page";
 import { includedItemsOf } from "./draft-context";
 import { DraftLinkChips } from "./draft-link-chips";
 import { draftLinksOf, withChatAttached } from "./draft-links";
@@ -87,8 +85,10 @@ import { glintingNewChatTabsAtom, useWindowTabs } from "./window-tabs";
  * chat's own composer and nothing made until something is written in it.
  * Filling the group, it opens as a new chat did in 1.0: the composer at the
  * middle, under the Instrument mark and a line, a pale glint crossing it
- * once as a new tab or New is asked for over an empty new tab. In the column
- * beside the group's tabs, the composer is at the foot. The draft its first words make is named in the tab's address, so a
+ * once as a new tab or New is asked for over an empty new tab. Filed under a
+ * project, it is that project's page: the project's head over the composer
+ * and its instructions, chats and files under it (`project-page.tsx`). In
+ * the column beside the group's tabs, the composer is at the foot. The draft its first words make is named in the tab's address, so a
  * draft opened from the side panel's Drafts comes up here. What it carries besides its words
  * is what a chat's composer carries: its group's tabs and what the person
  * attached. Its title and menu are the chat's tab's.
@@ -252,9 +252,9 @@ export function NewChatView({
   });
   useFolderItems({ draft, input: inputRef, staging });
 
-  // Picked for it (New in a project, or its Project button), the new chat
-  // is that project's room, and says so over its box. A project only
-  // suggested by its words files it quietly.
+  // Picked for it (New in a project, its Project button, or the project's
+  // page asked for), the new chat is that project's page, around its box.
+  // A project only suggested by its words files it quietly.
   const pickedId = pickedNewChatProject(draft, boxes[tabId]);
   const roomOf = shell.projects.find((entry) => entry.id === pickedId);
   const pickProject = useSetAtom(pickNewChatProjectAtom);
@@ -523,16 +523,28 @@ export function NewChatView({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Over the composer: filling the group, the mark and its line, with
-          the composer at the middle; in the column, the room over a
-          composer at the foot. */}
+          the composer at the middle, or a project's page's head, with the
+          composer under it and the rest of the page below; in the column,
+          the room over a composer at the foot, which a project's page
+          fills whole. */}
       <div
         className={cn(
-          "flex min-h-0 flex-1 flex-col items-center overflow-hidden px-6",
-          isCentered ? "justify-end pb-12" : "justify-center",
+          "flex min-h-0 flex-col items-center px-6",
+          roomOf
+            ? isCentered
+              ? "shrink-0 pt-16 pb-6"
+              : "flex-1 overflow-y-auto scroll-fade-y pt-6 pb-4"
+            : cn(
+                "flex-1 overflow-hidden",
+                isCentered ? "justify-end pb-12" : "justify-center",
+              ),
         )}
       >
         {roomOf ? (
-          <ProjectRoom key={roomOf.id} project={roomOf} />
+          <div className="flex w-full max-w-2xl flex-col gap-8 px-3">
+            <ProjectPageHead key={roomOf.id} project={roomOf} />
+            {!isCentered && <ProjectPageParts project={roomOf} tabId={tabId} />}
+          </div>
         ) : (
           isCentered && <NewChatIntro />
         )}
@@ -755,7 +767,9 @@ export function NewChatView({
             // its place from its first frame.
             shell.startChat(id, send, tabId);
           }}
-          placeholder={`Talk to ${APP_NAME}`}
+          placeholder={
+            roomOf ? `New chat in ${roomOf.name}` : `Talk to ${APP_NAME}`
+          }
           places={places}
           ref={inputRef}
         />
@@ -786,17 +800,22 @@ export function NewChatView({
         )}
       </div>
       {/* As much room under the composer as over it, so it stands at the
-          middle. */}
-      {isCentered && <div className="min-h-0 flex-1" />}
+          middle; on a project's page, the rest of the page. */}
+      {isCentered &&
+        (roomOf ? (
+          <div className="min-h-0 flex-1 overflow-y-auto scroll-fade-y px-6 pt-8">
+            <div className="mx-auto w-full max-w-2xl px-3">
+              <ProjectPageParts project={roomOf} tabId={tabId} />
+            </div>
+          </div>
+        ) : (
+          <div className="min-h-0 flex-1" />
+        ))}
     </div>
   );
 }
 
-/**
- * What stands over a new chat's composer: a mark over a line. Both kinds,
- * the plain new chat's and a project's, are this one block, so switching
- * between them changes what it shows and nothing moves.
- */
+/** What stands over a new chat's composer: a mark over a line. */
 function NewChatHead({
   heading,
   mark,
@@ -825,32 +844,6 @@ function NewChatIntro() {
         </div>
       }
     />
-  );
-}
-
-/** The project a new chat is filed under, in the plain new chat's place: its mark and its name. */
-function ProjectRoom({ project }: { project: Project }) {
-  return (
-    <div
-      className="project-room-in project-tint"
-      style={projectTint(projectColor(project))}
-    >
-      <NewChatHead
-        heading={
-          <span className="text-(--project-tint-ink)">{project.name}</span>
-        }
-        mark={
-          <span className="grid size-16 place-items-center rounded-2xl bg-background shadow-xs ring-1 ring-border/60">
-            <ProjectMark
-              className="size-10 text-[32px]"
-              plain
-              project={project}
-              size="lg"
-            />
-          </span>
-        }
-      />
-    </div>
   );
 }
 

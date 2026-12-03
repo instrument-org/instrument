@@ -20,7 +20,6 @@ import { useAtomValue } from "jotai";
 import { type ReactNode, useRef, useState } from "react";
 
 import { tabTooltip } from "./app-tab-strip";
-import { useProjectsById } from "./projects-by-id";
 import { useAppsBySlug } from "./apps-by-slug";
 import {
   ChatTabItems,
@@ -120,7 +119,6 @@ export function PaneTabs({
   trailing?: ReactNode;
 }) {
   const appsBySlug = useAppsBySlug();
-  const projects = useProjectsById();
   // The chat whose versions of a file a tab may have up: the one its group
   // has up, as the tab's row reads it.
   const groups = [
@@ -190,7 +188,6 @@ export function PaneTabs({
     appsBySlug,
     chatTitles,
     ...(fileTitles ? { fileTitles } : {}),
-    projects,
     taskTitles,
     ...(volumes ? { volumes } : {}),
   };
@@ -647,13 +644,11 @@ export function ScreenMark({
   chatTitles: ScreenNames["chatTitles"];
   href: string;
 }) {
-  const projects = useProjectsById();
   // The strip and the sidebar draw a file by its type alone, with the number
   // of the version a chat's tab has up over it, and a folder as a folder.
   const { icon: own, location } = screenIdentity(href, {
     appsBySlug,
     chatTitles,
-    projects,
   });
   if (location.kind === "file") {
     const icon = <FileTypeIcon className="size-3.5" fileName={location.name} />;

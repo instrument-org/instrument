@@ -1,7 +1,6 @@
 import { type WindowTab } from "@/client/atoms/window";
 import { type ChatId } from "@instrument-org/workspace/client";
 
-import { useProjectsById } from "./projects-by-id";
 import { useAppsBySlug } from "./apps-by-slug";
 import { useComputerVolumes } from "./computer-volumes";
 import { pageTabTitle } from "./file-tabs";
@@ -22,13 +21,11 @@ export function tabTitle(tab: WindowTab, names: ScreenNames): string {
 /** The names a tab's address alone can't say, but the titles files give themselves (`useFileTabTitles`). */
 export function useTabNames(chatTitles: Map<ChatId, string>) {
   const appsBySlug = useAppsBySlug();
-  const projects = useProjectsById();
   const taskTitles = useTaskTitles();
   const volumes = useComputerVolumes();
   return {
     appsBySlug,
     chatTitles,
-    projects,
     taskTitles,
     ...(volumes ? { volumes } : {}),
   } satisfies ScreenNames;

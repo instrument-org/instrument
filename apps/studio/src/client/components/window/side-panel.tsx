@@ -49,11 +49,6 @@ import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { applyDraftOpsAtom } from "@/client/drafts/store";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/client/components/ui/popover";
-import {
   type BarItem,
   type BookmarkFolder,
   type Bookmarks,
@@ -73,7 +68,6 @@ import {
 import { folderNameFromPath } from "@instrument-org/shared";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
-import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
@@ -128,8 +122,8 @@ import {
   emptyLineFor,
   searchPlaceholderFor,
   hasWords,
+  byNewestChat,
   matchesFilters,
-  NO_PROJECT,
   outsideFilters,
   type Project,
   shortActivityLabel,
@@ -176,22 +170,21 @@ import { useGroupTab } from "./group-tab";
 import { useWindowTabs } from "./window-tabs";
 import { panelPickBeside } from "./beside-chat";
 import { useProjectShift } from "./use-project-shift";
-import { projectWellsAtom } from "./project-wells";
+import { projectReadAs, projectWellsAtom } from "./project-wells";
 import { projectWellCommand } from "@/shared/project-wells";
-import { PushPinIcon } from "@phosphor-icons/react/PushPin";
-import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
-import { PickList } from "./pick-list";
-import { projectColor } from "./project-colors";
 import { ProjectMark } from "./project-mark";
-import { NoProjectMark } from "./project-menu";
-import { projectTint } from "./project-tint";
+import { ProjectMenu } from "./project-menu";
 import { NoSearchResults, SearchField } from "./search-field";
 import { useShell } from "./shell-context";
+import { useDeleteProject } from "./use-delete-project";
+import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { useMinuteClock } from "./use-minute-clock";
 import { chatHref, newChatHref } from "./window-href";
 
 /** How many chats the panel lists before All chats, newest first. */
 const RECENT_CHATS_SHOWN = 4;
+/** How many projects the panel lists before All projects, the one used last first. */
+const RECENT_PROJECTS_SHOWN = 5;
 /** How many files and folders the panel lists under Browse files. */
 const FILES_SHOWN = 4;
 /** How many loose bookmarks the panel lists before All bookmarks. */
@@ -558,6 +551,11 @@ export function SidePanel({
                 setView("chats");
               }}
             />
+            <ProjectsSection
+              onAll={() => {
+                setView("projects");
+              }}
+            />
             <FilesSection open={openScreen} />
             <BookmarksSection
               onAll={() => {
@@ -575,6 +573,7 @@ export function SidePanel({
           />
         )}
         {view === "chats" && <AllChats group={group} open={openScreen} />}
+        {view === "projects" && <AllProjects group={group} />}
         {view === "bookmarks" && (
           <PanelScroll>
             <BookmarkTree isBarOpenAtFirst open={open} />
@@ -1021,6 +1020,161 @@ function ChatsSection({
 }
 
 /**
+ * The projects in use, the one whose chat moved last first and then the
+ * newest made, each with when its chat moved last, a chat filed under a
+ * folded-in second id counting for the project it is read as.
+ */
+function useProjectsByUse(): {
+  lastUsed: number | undefined;
+  project: Project;
+}[] {
+  const { projects } = useShell();
+  const chats = useQuery(chatListOptions()).data ?? [];
+  const read = chats.flatMap((chat) =>
+    chat.project === undefined
+      ? []
+      : [
+          {
+            lastUserMessageAt: chat.lastUserMessageAt,
+            project: projectReadAs(chat.project, projects),
+          },
+        ],
+  );
+  const lastUsed = new Map<string, number>();
+  for (const chat of read) {
+    lastUsed.set(
+      chat.project,
+      Math.max(lastUsed.get(chat.project) ?? 0, chat.lastUserMessageAt),
+    );
+  }
+  return byNewestChat(
+    projects.filter((project) => project.retired !== true),
+    read,
+  ).map((project) => ({ lastUsed: lastUsed.get(project.id), project }));
+}
+
+/** The projects used last, each opening its page, and the way to all of them. */
+function ProjectsSection({ onAll }: { onAll: () => void }) {
+  const projects = useProjectsByUse();
+  if (projects.length === 0) {
+    return null;
+  }
+  return (
+    <>
+      <Heading opens={{ onClick: onAll }}>Projects</Heading>
+      {projects.slice(0, RECENT_PROJECTS_SHOWN).map((entry) => (
+        <ProjectRow key={entry.project.id} {...entry} />
+      ))}
+      {projects.length > RECENT_PROJECTS_SHOWN && (
+        <MoreRow label="All projects" onClick={onAll} />
+      )}
+    </>
+  );
+}
+
+/**
+ * Every project in use, the one used last first, found by its name, then the
+ * way to make another. A press opens a project's page; a right click pins it
+ * to the sidebar or takes it out, edits it, or deletes it.
+ */
+function AllProjects({ group }: { group: string }) {
+  const projects = useProjectsByUse();
+  const sidePanel = useSidePanel(group);
+  const shell = useShell();
+  const [search, setSearch] = useState("");
+  const found = projects.filter(({ project }) =>
+    hasWords(search, [project.name]),
+  );
+  return (
+    <>
+      <div className="mb-1 flex shrink-0 items-center pl-1 [&_button]:[-webkit-app-region:no-drag]">
+        <SearchField
+          className="h-8 pl-7 text-[13px] [-webkit-app-region:no-drag] [&>svg]:left-2.5"
+          onChange={setSearch}
+          {...(sidePanel.isFloating && {
+            onEscapeEmpty: () => {
+              sidePanel.setOpen(false);
+            },
+          })}
+          placeholder="Search projects"
+          value={search}
+        />
+      </div>
+      <PanelScroll>
+        {found.length === 0 && search.trim() !== "" ? (
+          <NoSearchResults
+            className="items-start px-2 py-1.5 text-left text-[13px]"
+            onClear={() => {
+              setSearch("");
+            }}
+            words={search}
+          />
+        ) : (
+          found.map((entry) => <ProjectRow key={entry.project.id} {...entry} />)
+        )}
+        <button
+          className={cn(ROW, "text-muted-foreground")}
+          onClick={shell.newProject}
+          type="button"
+        >
+          <PlusIcon className="size-4 shrink-0" />
+          New Project
+        </button>
+      </PanelScroll>
+    </>
+  );
+}
+
+/**
+ * One project in the panel: its mark, its name and when its chat moved
+ * last. A press opens its page (`openProject`); a right click raises the
+ * project's menu (`ProjectMenu`).
+ */
+function ProjectRow({
+  lastUsed,
+  project,
+}: {
+  lastUsed: number | undefined;
+  project: Project;
+}) {
+  const shell = useShell();
+  const now = useMinuteClock();
+  const [wells, changeWells] = useAtom(projectWellsAtom);
+  const deleteProject = useDeleteProject();
+  const isPinned = wells?.some((well) => well.id === project.id) === true;
+  const open = () => {
+    shell.openProject(project.id);
+  };
+  return (
+    <ProjectMenu
+      isPinned={isPinned}
+      onDelete={() => {
+        deleteProject(project);
+      }}
+      onEdit={() => {
+        openProjectDetails(project.id);
+      }}
+      onOpen={open}
+      onTogglePin={() => {
+        changeWells(
+          projectWellCommand(isPinned ? "unpin" : "pin", { id: project.id }),
+        );
+      }}
+    >
+      <button className={ROW} onClick={open} type="button">
+        <ProjectMark project={project} />
+        <span className="min-w-0 flex-1 truncate">{project.name}</span>
+        {lastUsed !== undefined && (
+          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+            {shortActivityLabel(new Date(lastUsed), now)}
+          </span>
+        )}
+      </button>
+    </ProjectMenu>
+  );
+}
+
+/**
  * Whether the pointer is over the panel's column. The column's ground moves
  * the window, and over it the page gets no pointer events, so `:hover` would
  * end in every gap between rows. The pointer counts as in from the moment it
@@ -1082,12 +1236,12 @@ const VIEW_TITLES = {
   apps: "Apps",
   bookmarks: "Bookmarks",
   chats: "Chats",
+  projects: "Projects",
 } satisfies Record<Exclude<SidePanelView, "home">, string>;
 
 /**
- * The chats, newest first, narrowed by the search and its marks, by Drafts or
- * Archived, and by one project (or none) from the selector at the row's end.
- * Nothing picked is every chat not archived. A search that finds chats the
+ * The chats, newest first, narrowed by the search and its marks, and by
+ * Drafts or Archived. Nothing picked is every chat not archived. A search that finds chats the
  * filters keep out counts them on a rule under the list, which shows them
  * under it when pressed.
  */
@@ -1098,7 +1252,7 @@ export function AllChats({
   group: string;
   open: OpenAddress;
 }) {
-  const [kept, setFilters] = useAtom(sidePanelChatFiltersAtom(group));
+  const [filters, setFilters] = useAtom(sidePanelChatFiltersAtom(group));
   const density = useAtomValue(sidePanelRowDensityAtom);
   const sidePanel = useSidePanel(group);
   const shell = useShell();
@@ -1106,24 +1260,11 @@ export function AllChats({
   const now = useMinuteClock();
   const { data } = useQuery(chatListOptions());
   const chats = withBookmarks(data ?? [], useAtomValue(bookmarkedChatsAtom));
-  const projectsQuery = useQuery(
-    rpcClient.workspace.projects.list.queryOptions(),
-  );
-  const projects = projectsQuery.data ?? [];
+  const projects =
+    useQuery(rpcClient.workspace.projects.list.queryOptions()).data ?? [];
   const projectNames = new Map(
     projects.map((project) => [project.id, project.name]),
   );
-  // A project deleted since it was picked narrows nothing.
-  const filters = projectsQuery.isSuccess
-    ? {
-        ...kept,
-        projects: kept.projects.filter(
-          (id) =>
-            id === NO_PROJECT ||
-            projects.some((project) => project.id === id && !project.retired),
-        ),
-      }
-    : kept;
   // Search Chats puts the caret in the search once it is drawn; opening the
   // chats any other way leaves the keyboard where it was.
   const [isSearchAsked, setSearchAsked] = useAtom(
@@ -1153,15 +1294,12 @@ export function AllChats({
   const shownOutside = widenedIn === viewKey ? byLastUserMessage(outside) : [];
   const isDrafts = filters.place === "drafts";
   const drafts = isDrafts
-    ? shell.drafts.filter(
-        (draft) =>
-          (filters.projects.length === 0 ||
-            filters.projects.includes(draft.projectId ?? NO_PROJECT)) &&
-          hasWords(filters.search, [
-            draftTitle(draft.words),
-            draft.words,
-            projectNames.get(draft.projectId ?? "") ?? "",
-          ]),
+    ? shell.drafts.filter((draft) =>
+        hasWords(filters.search, [
+          draftTitle(draft.words),
+          draft.words,
+          projectNames.get(draft.projectId ?? "") ?? "",
+        ]),
       )
     : [];
   // A mark is offered while the view, before any mark narrows it, has a chat
@@ -1175,9 +1313,6 @@ export function AllChats({
             chat[tag.id] && matchesFilters(chat, unmarked, projectNames),
         ),
       );
-  const chosenProject = projects.find(
-    (project) => project.id === filters.projects[0],
-  );
   const isEmpty = isDrafts
     ? drafts.length === 0
     : matched.length === 0 && shownOutside.length === 0;
@@ -1237,17 +1372,6 @@ export function AllChats({
             </button>
           );
         })}
-        <span className="flex-1" />
-        <ProjectFilter
-          chosen={filters.projects[0]}
-          onPick={(id) => {
-            setFilters({ ...filters, projects: id === undefined ? [] : [id] });
-          }}
-          projects={projects}
-        />
-        {chosenProject && chosenProject.retired !== true && (
-          <ProjectPin project={chosenProject} />
-        )}
       </div>
       <PanelScroll>
         {isEmpty && filters.search.trim() !== "" ? (
@@ -1260,7 +1384,7 @@ export function AllChats({
           />
         ) : isEmpty ? (
           <p className="px-2 py-1.5 text-[13px] text-muted-foreground">
-            {emptyLineFor(filters, chats.length, chosenProject)}
+            {emptyLineFor(filters, chats.length)}
           </p>
         ) : isDrafts ? (
           drafts.map((draft) => (
@@ -1326,8 +1450,8 @@ const PLACES: { id: ChatPlace; label: string }[] = [
 ];
 
 /**
- * The filters standing in `place`, or in none: the project and the search
- * stay, and the marks too, except in Drafts, where a draft carries neither.
+ * The filters standing in `place`, or in none: the search stays, and the
+ * marks too, except in Drafts, where a draft carries neither.
  */
 function withPlace(
   filters: ChatFilters,
@@ -1339,116 +1463,6 @@ function withPlace(
     ...(place === undefined ? {} : { place }),
     tags: place === "drafts" ? [] : filters.tags,
   };
-}
-
-/** The selector's id for every project, which no project has. */
-const ALL_PROJECTS = "all";
-
-/**
- * The one project the panel's chats are narrowed to, or none of them, picked
- * from a list that finds a project by name: All projects, each project, then
- * No project for the chats filed under none. The one picked stands in the
- * button in its tint.
- */
-function ProjectFilter({
-  chosen,
-  onPick,
-  projects,
-}: {
-  /** The project picked, `NO_PROJECT` for none; every project without it. */
-  chosen: string | undefined;
-  onPick: (id: string | undefined) => void;
-  projects: Project[];
-}) {
-  const [isOpen, setOpen] = useState(false);
-  const project = projects.find((entry) => entry.id === chosen);
-  return (
-    <Popover onOpenChange={setOpen} open={isOpen}>
-      <PopoverTrigger asChild>
-        <button
-          className={cn(
-            "flex h-7 min-w-0 cursor-default items-center gap-1.5 rounded-md px-2 text-[13px]",
-            project
-              ? "bg-(--project-tint-surface)/70 font-medium text-(--project-tint-ink) project-tint hover:bg-(--project-tint-surface)"
-              : chosen === NO_PROJECT
-                ? "bg-foreground/10 font-medium text-foreground"
-                : "bg-foreground/4 text-foreground/65 hover:bg-foreground/7 hover:text-foreground data-[state=open]:bg-foreground/10",
-          )}
-          style={project ? projectTint(projectColor(project)) : undefined}
-          type="button"
-        >
-          {project && <ProjectMark project={project} />}
-          <span className="min-w-0 truncate">
-            {project?.name ??
-              (chosen === NO_PROJECT ? "No project" : "All projects")}
-          </span>
-          <CaretDownIcon className="size-3 shrink-0 opacity-70" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        className="flex w-60 flex-col p-1"
-        role="menu"
-        side="bottom"
-        sideOffset={4}
-      >
-        <PickList
-          chosen={chosen ?? ALL_PROJECTS}
-          entries={[
-            {
-              icon: <span className="size-3 shrink-0" />,
-              id: ALL_PROJECTS,
-              isNone: true,
-              label: "All projects",
-            },
-            ...projects
-              .filter((entry) => !entry.retired)
-              .map((entry) => ({
-                icon: <ProjectMark project={entry} />,
-                id: entry.id,
-                label: entry.name,
-              })),
-            { icon: <NoProjectMark />, id: NO_PROJECT, label: "No project" },
-          ]}
-          findPlaceholder="Find a project"
-          onPick={(id) => {
-            onPick(id === ALL_PROJECTS ? undefined : id);
-            setOpen(false);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/**
- * The pin beside the project the panel's chats are narrowed to, which pins
- * it to the sidebar as a well, or takes its well out.
- */
-function ProjectPin({ project }: { project: Project }) {
-  const [wells, changeWells] = useAtom(projectWellsAtom);
-  const isPinned = wells?.some((well) => well.id === project.id) === true;
-  const label = isPinned ? "Unpin from Sidebar" : "Pin to Sidebar";
-  return (
-    <ToolbarTooltip label={label}>
-      <button
-        aria-label={label}
-        aria-pressed={isPinned}
-        className="grid size-7 shrink-0 cursor-default place-items-center rounded-md text-foreground/65 hover:bg-foreground/7 hover:text-foreground"
-        onClick={() => {
-          changeWells(
-            projectWellCommand(isPinned ? "unpin" : "pin", { id: project.id }),
-          );
-        }}
-        type="button"
-      >
-        <PushPinIcon
-          className="size-3.5"
-          weight={isPinned ? "fill" : undefined}
-        />
-      </button>
-    </ToolbarTooltip>
-  );
 }
 
 /** The folders that fill the Files section's rows while fewer files have been opened: home, then Downloads, Documents and Desktop. */

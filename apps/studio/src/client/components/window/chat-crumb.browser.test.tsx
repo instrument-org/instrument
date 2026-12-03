@@ -11,6 +11,7 @@ const TAXES: Project = { created: new Date(0), id: "taxes", name: "Taxes" };
 
 async function renderCrumb(project?: Project) {
   const calls = {
+    onOpenProject: vi.fn(),
     onSetProject: vi.fn(),
     onShowChats: vi.fn(),
   };
@@ -37,25 +38,21 @@ const pick = async (name: string) => {
   await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
 };
 
-it.each([
-  ["a project's chats", HOUSE, "Show chats in House", "house"],
-  [
-    "every chat, for a chat in no project",
-    undefined,
-    "Show all chats",
-    undefined,
-  ],
-])(
-  "shows %s from its name, a Command click included",
-  async (_case, project, name, shown) => {
-    const { onShowChats } = await renderCrumb(project);
-    await userEvent.click(page.getByRole("button", { name }));
-    await userEvent.click(page.getByRole("button", { name }), {
-      modifiers: ["Meta"],
-    });
-    expect(onShowChats.mock.calls).toEqual([[shown], [shown]]);
-  },
-);
+it("opens the project's page from its name", async () => {
+  const { onOpenProject, onShowChats } = await renderCrumb(HOUSE);
+  await userEvent.click(page.getByRole("button", { name: "Open “House”" }));
+  expect(onOpenProject.mock.calls).toEqual([["house"]]);
+  expect(onShowChats).not.toHaveBeenCalled();
+});
+
+it("shows every chat from Chats, for a chat in no project, a Command click included", async () => {
+  const { onOpenProject, onShowChats } = await renderCrumb();
+  const chats = page.getByRole("button", { name: "Show all chats" });
+  await userEvent.click(chats);
+  await userEvent.click(chats, { modifiers: ["Meta"] });
+  expect(onShowChats).toHaveBeenCalledTimes(2);
+  expect(onOpenProject).not.toHaveBeenCalled();
+});
 
 it("files the chat under one project or none, and leaves it alone on the one it is in", async () => {
   const { onSetProject } = await renderCrumb(HOUSE);

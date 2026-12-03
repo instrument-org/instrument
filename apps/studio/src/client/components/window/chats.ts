@@ -22,8 +22,6 @@ export interface ChatFilters {
   place?: ChatPlace;
   /** Words that all have to turn up somewhere on a chat's row, whatever their case. */
   search: string;
-  /** Project ids a chat has to be filed under one of, `NO_PROJECT` for none. */
-  projects: string[];
   /** Marks a chat has to carry every one of, standing in the search as tokens: on top of whatever view the column is. */
   tags: ChatTag[];
 }
@@ -37,13 +35,9 @@ export type ChatTag = "bookmarked" | "unread";
 /** A project as the workspace keeps it: a tag with a name, a mark, and a tint. */
 export type Project = RPCOutput["workspace"]["projects"]["list"][number];
 
-/** What `ChatFilters.projects` names for the chats filed under no project, an id no project has. */
-export const NO_PROJECT = "";
-
 export const NO_FILTERS: ChatFilters = {
   apps: [],
   search: "",
-  projects: [],
   tags: [],
 };
 
@@ -70,9 +64,9 @@ export interface Filterable {
 
 /**
  * The column standing in a place: the inbox (none), Drafts or Archived, the
- * tabs under the search. A place is a view of every chat, so it leaves a
- * project or an app behind; the marks narrowing the search stay, except in
- * Drafts, where a draft carries neither.
+ * tabs under the search. A place is a view of every chat, so it leaves an
+ * app behind; the marks narrowing the search stay, except in Drafts, where a
+ * draft carries neither.
  */
 export function inPlace(
   filters: ChatFilters,
@@ -82,23 +76,8 @@ export function inPlace(
   return {
     ...rest,
     apps: [],
-    projects: [],
     ...(place === undefined ? {} : { place }),
     tags: place === "drafts" ? [] : filters.tags,
-  };
-}
-
-/**
- * The column standing in one project, or back in the inbox for the one it
- * already stands in. The project is the whole of its collection, so the
- * place is left; the marks narrowing the search and the search stay.
- */
-export function inProject(filters: ChatFilters, id: string): ChatFilters {
-  const { place: _place, ...rest } = filters;
-  return {
-    ...rest,
-    apps: [],
-    projects: filters.projects.includes(id) ? [] : [id],
   };
 }
 
@@ -186,15 +165,14 @@ export function matchesFilters(
   return (
     matchesPlace(chat, filters) &&
     filters.tags.every((tag) => chat[tag]) &&
-    anyOf(filters.projects, [chat.project ?? NO_PROJECT]) &&
     anyOf(filters.apps, chat.holds.apps) &&
     matchesSearch(chat, filters.search, projectNames)
   );
 }
 
 /**
- * The chats the words searched for turn up on that the place, project, or
- * app filter keeps out of the list. A search reads inside the place the
+ * The chats the words searched for turn up on that the place or app filter
+ * keeps out of the list. A search reads inside the place the
  * column stands in, so a match filed elsewhere would be silently missing;
  * the list counts these at its end and shows them under it when asked.
  * Nothing searched for means nothing is missing, whatever the filters hide.
@@ -222,8 +200,7 @@ function anyOf<T extends string>(chosen: T[], held: T[]) {
 /**
  * Whether a chat is in the place the column stands in. A chat put away
  * is in Archived alone, the way mail keeps what was archived out of the
- * inbox, so the inbox is every other chat, and a project chosen there shows
- * what is filed under it and not put away. A search finds the ones put away
+ * inbox, so the inbox is every other chat. A search finds the ones put away
  * through the matches outside the filters. Drafts are not chats at all yet,
  * so that place holds none.
  */
@@ -504,11 +481,7 @@ export function searchPlaceholderFor(filters: ChatFilters): string {
 }
 
 /** What the list says when it has nothing to show, by where the column stands. */
-export function emptyLineFor(
-  filters: ChatFilters,
-  total: number,
-  project: Project | undefined,
-): string {
+export function emptyLineFor(filters: ChatFilters, total: number): string {
   const search = filters.search.trim();
   if (search !== "") {
     return noResultsFor(search);
@@ -524,9 +497,6 @@ export function emptyLineFor(
   }
   if (filters.place === "archived") {
     return "Chats you archive will show up here";
-  }
-  if (project) {
-    return `Chats you file under ${project.name} will show up here`;
   }
   return total === 0 ? "Press New to start a chat" : "There’s nothing here yet";
 }

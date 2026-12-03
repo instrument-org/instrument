@@ -93,6 +93,9 @@ const GUEST_RASTER_BUDGET = 1.3;
  * visible. Hiding/closing the slot never disposes a guest.
  */
 
+/** Out of sight, yet still painted by Chromium (see the paint-host mode above). */
+const PARKED_OPACITY = "0.001";
+
 interface Bounds {
   height: number;
   width: number;
@@ -104,6 +107,12 @@ interface PooledWebview {
   // Whether main put the guest to sleep, which hides it while parked so it
   // draws nothing. A slot showing it wakes it.
   asleep: boolean;
+  // Whether the guest still holds the blank document it is mounted on, from
+  // before its first page commits. A slot showing it keeps it out of sight
+  // until then, since Chromium paints that document in its color scheme's
+  // canvas, black under a dark theme, rather than letting the app show
+  // through.
+  blankStart: boolean;
   container: HTMLDivElement;
   // A size the agent asked this guest to lay out at, which outranks the size
   // it parks at otherwise (see `lastVisibleBounds`). Null for a guest nobody
@@ -1015,7 +1024,7 @@ function applyPaintHost(pooled: PooledWebview) {
     contain: "layout paint size style",
     height: `${height}px`,
     left: "0",
-    opacity: "0.001",
+    opacity: PARKED_OPACITY,
     overflow: "hidden",
     pointerEvents: "none",
     position: "fixed",
@@ -1189,6 +1198,7 @@ function ensureWebview(
 
   const pooled: PooledWebview = {
     asleep: false,
+    blankStart: true,
     container,
     desiredSurface: desiredSurfaces.get(targetId) ?? null,
     generation,
@@ -1200,6 +1210,26 @@ function ensureWebview(
     targetId,
     webview,
   };
+  // The guest comes into sight with its first page, which draws nothing until
+  // it paints, so the app shows through until then; or, when it stays on the
+  // blank document, once that has loaded.
+  const endBlankStart = () => {
+    if (!pooled.blankStart) {
+      return;
+    }
+    pooled.blankStart = false;
+    if (pool.get(targetId) === pooled && paintOwners.has(targetId)) {
+      container.style.opacity = "1";
+    }
+  };
+  webview.addEventListener("did-navigate", (event) => {
+    // The address, as Electron's `<webview>` fires it.
+    const { url } = event as Event & GuestEventMap["did-navigate"];
+    if (url !== "about:blank") {
+      endBlankStart();
+    }
+  });
+  webview.addEventListener("did-stop-loading", endBlankStart);
   // The element's methods throw until its guest is dom-ready, so the guest is
   // handed out only from then on.
   webview.addEventListener(
@@ -1566,7 +1596,7 @@ function placeGuest(targetId: BrowserTargetId) {
     contain: "layout paint size style",
     height: `${bounds.height}px`,
     left: `${bounds.x}px`,
-    opacity: "1",
+    opacity: pooled.blankStart ? PARKED_OPACITY : "1",
     overflow: "hidden",
     pointerEvents: "auto",
     position: "fixed",

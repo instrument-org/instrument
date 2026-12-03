@@ -188,6 +188,20 @@ const popOut = Symbol("popped-out window");
 const inlineBounds = { height: 800, width: 500, x: 700, y: 80 };
 const popOutBounds = { height: 740, width: 760, x: 500, y: 130 };
 
+// Runs first: a guest has its blank document only until its first page.
+it("keeps a new guest out of sight in its slot until its first page commits", () => {
+  const navigate = (url: string) => {
+    element()?.dispatchEvent(Object.assign(new Event("did-navigate"), { url }));
+  };
+  showOverSlot(target, inlineBounds, inline);
+  expect(placement().opacity).toBe("0.001");
+  navigate("about:blank");
+  expect(placement().opacity).toBe("0.001");
+  navigate("https://example.com/");
+  expect(placement().opacity).toBe("1");
+  setPaintHost(target, inline);
+});
+
 it("keeps the page in the frontmost slot while one beneath measures after it", () => {
   showOverSlot(target, popOutBounds, popOut, null, 41);
   showOverSlot(target, inlineBounds, inline);

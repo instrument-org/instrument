@@ -1145,11 +1145,11 @@ function SideCard({
           taskTitles={shell.childTitles}
           trailing={
             <>
-              {isLast && <FeedbackButton group={group} />}
               {/* Room a full strip keeps to drag the window by. */}
               {isLast && isMacOS() && (
                 <div aria-hidden className="w-10 shrink-0" />
               )}
+              {isLast && <FeedbackButton group={group} />}
               {splitControl}
             </>
           }

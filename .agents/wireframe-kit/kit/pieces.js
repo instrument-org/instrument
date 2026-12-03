@@ -40,17 +40,7 @@ const card = (children = "", { title = "", line = "", icon = "", end = "", foot 
   }${line ? `<p class="mt-1 text-xs leading-5 text-muted-foreground">${line}</p>` : ""}${children ? `<div class="${title || line ? "mt-2.5" : ""}">${children}</div>` : ""}${foot ? `<div class="mt-3 flex items-center gap-2">${foot}</div>` : ""}</div>`;
 
 /**
- * The reply box (replyBox) with what proposals add: `text` typed, with the caret when
- * `focus`, or `ph` waiting; `chips` over the words; `above` inside the box over them (a
- * note, a suggestion row); `start` in place of the plus and `end` in place of the mic and
- * arrow; `working` swaps the arrow for stop. `w` in pixels.
+ * The composer as a proposal draws it: replyBox with, unless given, the model at "Auto"
+ * and no Project chip. Every replyBox option passes through.
  */
-const composer = ({ text = "", ph = "Talk to Instrument", chips = "", above = "", start = plusButton, end, working = false, focus = false, w, cls = "" } = {}) => {
-  const stop = `<span class="grid size-7 shrink-0 place-items-center text-foreground/55"><i class="ph ph-microphone text-[16px]"></i></span><span class="grid size-7 shrink-0 place-items-center rounded-full bg-foreground"><span class="size-2.5 rounded-[2px] bg-background"></span></span>`;
-  const caret = focus ? `<span class="inline-block h-4 w-px translate-y-0.5 bg-foreground"></span>` : "";
-  return `<div class="flex flex-col rounded-[22px] bg-[light-dark(#ffffff,#262624)] p-1.5 shadow-sm ${focus ? "ring-1 ring-foreground/15" : ""} ${cls}"${w ? ` style="width:${w}px"` : ""}>
-    ${above ? `<div class="px-2 pt-1 pb-1.5">${above}</div>` : ""}
-    ${chips ? `<div class="flex flex-wrap items-center gap-1 px-1 pb-1.5">${chips}</div>` : ""}
-    <div class="flex items-center gap-2">${start}<span class="min-w-0 flex-1 truncate text-[13px] ${text ? "" : "text-gray-400"}">${text}${caret}${text ? "" : ph}</span>${end ?? (working ? stop : replyEnds)}</div>
-  </div>`;
-};
+const composer = (opts = {}) => replyBox({ model: "Auto", mark: "", ...opts });

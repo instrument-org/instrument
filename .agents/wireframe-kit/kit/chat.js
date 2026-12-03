@@ -198,22 +198,31 @@ const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", clos
  * The composer (composer-frame.tsx): a white card, 18px corners, the words (or `ph`) on
  * top over at least 48px, `chips` over the words, then + (and the Project chip on a new
  * tab, `project`: true for "Project", or a project's name), and at the right the model
- * (`model`, with its mark), the mic and Send.
+ * (`model`, with its mark; "" for none), the mic and Send. What proposals add: `above`
+ * inside the box over the words, `start` in place of the + and Project chip, `end` in place
+ * of the mic and Send, `working` for Stop, the caret on `focus`, `w` in pixels and `cls` on
+ * the box.
  */
-const replyBox = ({ ph = "Talk to Instrument", text = "", chips = "", model = "Claude", mark = "claude", project = false } = {}) => {
+const replyBox = ({ ph = "Talk to Instrument", text = "", chips = "", model = "Claude", mark = "claude", project = false, above = "", start, end, working = false, focus = false, w, cls = "" } = {}) => {
   const p = project === true ? null : project ? projectByName(project) : null;
   const projectChip = project
     ? p
       ? `<span class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-(--project-tint-ink) ring-1 ring-black/10" style="${projectTint(p.color)}">${projectMark(p, "sm")}${p.name}<i class="ph ph-caret-down text-[11px]"></i></span>`
       : `<span class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-foreground/70 ring-1 ring-black/10"><i class="ph ph-stack text-[13px]"></i>Project<i class="ph ph-caret-down text-[11px]"></i></span>`
     : "";
+  const caret = focus ? `<span class="inline-block h-4 w-px translate-y-0.5 bg-foreground"></span>` : "";
+  const stop = `<span class="grid size-7 shrink-0 place-items-center text-foreground/60"><i class="ph ph-microphone text-[18px]"></i></span><span class="grid size-8 shrink-0 place-items-center rounded-full bg-brand-600"><span class="size-3 rounded-[2px] bg-white"></span></span>`;
+  const modelControl = model
+    ? `<span class="flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">${BRAND_URI[mark] ? brand(mark, "size-4 opacity-60 grayscale") : `<i class="ph ph-sparkle text-[15px]"></i>`}<span class="truncate">${model}</span><i class="ph ph-caret-down text-[11px]"></i></span>`
+    : "";
   return `
-  <div class="flex flex-col rounded-[18px] bg-[light-dark(var(--color-card),#282524)] px-3 pt-3 pb-2 shadow-[0_1px_2px_rgb(0_0_0/0.05),0_4px_12px_-4px_rgb(0_0_0/0.08)] ring-1 ring-black/6">
+  <div class="flex flex-col rounded-[18px] bg-[light-dark(var(--color-card),#282524)] px-3 pt-3 pb-2 shadow-[0_1px_2px_rgb(0_0_0/0.05),0_4px_12px_-4px_rgb(0_0_0/0.08)] ring-1 ring-black/6${cls ? ` ${cls}` : ""}"${w ? ` style="width:${w}px"` : ""}>
+    ${above ? `<div class="pb-2">${above}</div>` : ""}
     ${chips ? `<div class="flex flex-wrap items-center gap-1.5 pb-2">${chips}</div>` : ""}
-    <div class="min-h-12 text-sm leading-6 ${text ? "" : "text-muted-foreground"}">${text || ph}</div>
+    <div class="min-h-12 text-sm leading-6 ${text ? "" : "text-muted-foreground"}">${text ? `${text}${caret}` : `${caret}${ph}`}</div>
     <div class="flex items-end justify-between gap-2 pt-2">
-      <div class="flex min-w-0 items-center gap-1.5">${plusButton}${projectChip}</div>
-      <div class="flex min-w-0 items-center gap-4"><span class="flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">${BRAND_URI[mark] ? brand(mark, "size-4 opacity-60 grayscale") : `<i class="ph ph-sparkle text-[15px]"></i>`}<span class="truncate">${model}</span><i class="ph ph-caret-down text-[11px]"></i></span><span class="flex items-center gap-1.5">${replyEnds}</span></div>
+      <div class="flex min-w-0 items-center gap-1.5">${start ?? `${plusButton}${projectChip}`}</div>
+      <div class="flex min-w-0 items-center gap-4">${modelControl}<span class="flex items-center gap-1.5">${end ?? (working ? stop : replyEnds)}</span></div>
     </div>
   </div>`;
 };

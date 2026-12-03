@@ -62,7 +62,7 @@ import {
 } from "@/client/components/draft-staging";
 import { reachModel } from "@/client/lib/model-status";
 import { createMessageOptions } from "@/client/lib/message-sends";
-import { cn, osConventions } from "@/client/lib/utils";
+import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
 import {
   PermissionAsksFoot,
   type PickedSend,
@@ -180,6 +180,18 @@ const SEND_THIS: Record<
 
 // Layout px: the composer's whole box, notes inside it and buttons included.
 const CONVERSATION_COMPOSER_MAX_HEIGHT = 280;
+
+/**
+ * Whether a menu, dialog or list is up, which takes a press ahead of the
+ * chat. Read as the press begins, before that layer's own listener closes it.
+ */
+function isLayerUp() {
+  return (
+    document.querySelector(
+      ':is([role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"])[data-state="open"], [data-radix-focus-guard]',
+    ) !== null
+  );
+}
 
 /**
  * A chat's conversation: its transcript and its composer.
@@ -1109,6 +1121,29 @@ export function ChatConversation({
     );
   };
 
+  /**
+   * Whether the keyboard is in this chat (its side of the tab group has it,
+   * and the caret is in the chat or on nothing there) with the caret in no
+   * field but the reply box.
+   */
+  const isKeyboardInChat = (focused: EventTarget | null) => {
+    const root = conversationRef.current;
+    const place = keyboardPlace();
+    if (
+      root === null ||
+      place === null ||
+      !(root.contains(place) || place.contains(root))
+    ) {
+      return false;
+    }
+    return (
+      !isTypingTarget(focused) ||
+      (focused instanceof Element &&
+        composerRef.current?.contains(focused) === true &&
+        focused.closest(".prompt-editor") !== null)
+    );
+  };
+
   // Escape is Stop while the keyboard is in this chat: its side of the tab
   // group has the keyboard, and the caret is in the chat or on nothing
   // there. The box answers its own Escape (`onEscape`), ahead of the
@@ -1118,8 +1153,6 @@ export function ChatConversation({
   // here, since a page is drawn by a guest of its own.
   const stopOnEscape = useEffectEvent(
     (event: KeyboardEvent, wasLayerUp: boolean) => {
-      const root = conversationRef.current;
-      const place = keyboardPlace();
       if (
         event.key !== "Escape" ||
         event.repeat ||
@@ -1130,9 +1163,7 @@ export function ChatConversation({
         event.metaKey ||
         event.shiftKey ||
         wasLayerUp ||
-        root === null ||
-        place === null ||
-        !(root.contains(place) || place.contains(root)) ||
+        !isKeyboardInChat(event.target) ||
         isTypingTarget(event.target)
       ) {
         return;
@@ -1148,10 +1179,7 @@ export function ChatConversation({
     // Read before any layer's own listener closes it on the same press.
     let wasLayerUp = false;
     const onPress = () => {
-      wasLayerUp =
-        document.querySelector(
-          ':is([role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"])[data-state="open"], [data-radix-focus-guard]',
-        ) !== null;
+      wasLayerUp = isLayerUp();
     };
     const onEscape = (event: KeyboardEvent) => {
       stopOnEscape(event, wasLayerUp);
@@ -1163,6 +1191,84 @@ export function ChatConversation({
       window.removeEventListener("keydown", onEscape);
     };
   }, [isChatRunning]);
+
+  // The command key with Enter sends the first suggestion while the box is
+  // empty and the keyboard is in this chat. The box answers its own press
+  // (`onCommandEnterWhenEmpty`); this answers one with the caret on nothing
+  // that types, as Escape's Stop does. The keys show beside the suggestion
+  // only while the press would send it.
+  const [isNextStepChordHere, setIsNextStepChordHere] = useState(false);
+  const readNextStepChordHere = useEffectEvent(() => {
+    setIsNextStepChordHere(isKeyboardInChat(document.activeElement));
+  });
+  const sendNextStepOnChord = useEffectEvent(
+    (event: KeyboardEvent, wasLayerUp: boolean) => {
+      if (
+        event.key !== "Enter" ||
+        !commandKeyHeld(event) ||
+        event.repeat ||
+        event.isComposing ||
+        event.defaultPrevented ||
+        event.altKey ||
+        event.shiftKey ||
+        wasLayerUp ||
+        firstNextStep === undefined ||
+        !isBoxEmpty ||
+        isTypingTarget(event.target) ||
+        !isKeyboardInChat(event.target)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      pressNextStep(firstNextStep);
+    },
+  );
+  const hasNextStep = firstNextStep !== undefined;
+  useEffect(() => {
+    if (!hasNextStep) {
+      return;
+    }
+    readNextStepChordHere();
+    let frame = 0;
+    // A press moves the keyboard's place once the press is through.
+    const readNextFrame = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        readNextStepChordHere();
+      });
+    };
+    const sides = new MutationObserver(readNextFrame);
+    const group = conversationRef.current?.closest("[data-group-sides]");
+    if (group) {
+      sides.observe(group, {
+        attributeFilter: ["data-keyboard"],
+        subtree: true,
+      });
+    }
+    let wasLayerUp = false;
+    const onPress = () => {
+      wasLayerUp = isLayerUp();
+    };
+    const onChord = (event: KeyboardEvent) => {
+      sendNextStepOnChord(event, wasLayerUp);
+    };
+    document.addEventListener("focusin", readNextFrame);
+    document.addEventListener("focusout", readNextFrame);
+    window.addEventListener("pointerdown", readNextFrame, { capture: true });
+    window.addEventListener("keydown", onPress, { capture: true });
+    window.addEventListener("keydown", onChord);
+    return () => {
+      cancelAnimationFrame(frame);
+      sides.disconnect();
+      document.removeEventListener("focusin", readNextFrame);
+      document.removeEventListener("focusout", readNextFrame);
+      window.removeEventListener("pointerdown", readNextFrame, {
+        capture: true,
+      });
+      window.removeEventListener("keydown", onPress, { capture: true });
+      window.removeEventListener("keydown", onChord);
+    };
+  }, [hasNextStep]);
 
   const promptInput = (
     <PromptInput
@@ -1345,6 +1451,7 @@ export function ChatConversation({
   // the set inline in the tree keeps the compiler from memoizing any of it.
   const nextStepsShown = {
     isBoxEmpty,
+    isChordHere: isNextStepChordHere,
     lines: nextSteps,
     onSend: pressNextStep,
   };

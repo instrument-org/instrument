@@ -40,9 +40,11 @@ function rows() {
 /** A transcript taller than its window, whose rows arrive on a press of "arrive". */
 function Harness({
   isBoxEmpty = true,
+  isChordHere = true,
   onSend = () => undefined,
 }: {
   isBoxEmpty?: boolean;
+  isChordHere?: boolean;
   onSend?: (line: string) => void;
 }) {
   const [lines, setLines] = useState<string[]>([]);
@@ -62,7 +64,9 @@ function Harness({
             <MessageScrollerContent>
               <MessageScrollerItem className="flex flex-col gap-2">
                 <div style={{ height: 600 }}>the reply</div>
-                <NextStepsContext value={{ isBoxEmpty, lines, onSend }}>
+                <NextStepsContext
+                  value={{ isBoxEmpty, isChordHere, lines, onSend }}
+                >
                   <NextStepRows />
                 </NextStepsContext>
               </MessageScrollerItem>
@@ -151,7 +155,12 @@ function SentHarness() {
                 >
                   <div style={{ height: 40 }}>the reply</div>
                   <NextStepsContext
-                    value={{ isBoxEmpty: true, lines, onSend: () => undefined }}
+                    value={{
+                      isBoxEmpty: true,
+                      isChordHere: true,
+                      lines,
+                      onSend: () => undefined,
+                    }}
                   >
                     <NextStepRows />
                   </NextStepsContext>
@@ -197,8 +206,14 @@ it("sends the row pressed, and shows the chord on the first while the box is emp
   expect(onSend).toHaveBeenCalledExactlyOnceWith("Redo it at 25 agents");
 });
 
-it("shows no chord once the box has words", async () => {
-  const screen = await renderInBrowser(<Harness isBoxEmpty={false} />);
+it.each([
+  { case: "once the box has words", props: { isBoxEmpty: false } },
+  {
+    case: "while the keyboard is somewhere the chord does not reach",
+    props: { isChordHere: false },
+  },
+])("shows no chord $case", async ({ props }) => {
+  const screen = await renderInBrowser(<Harness {...props} />);
   await screen.getByRole("button", { name: "arrive" }).click();
   await expect
     .element(screen.getByRole("button", { name: "Add Help Scout" }))

@@ -10,10 +10,16 @@ import { useMessageScroller } from "../ui/message-scroller";
 export interface NextSteps {
   /**
    * The reply box has nothing in it, so the command key with Enter sends the
-   * first line: its keys show beside it. With words in the box that chord
-   * sends those, and the rows step back.
+   * first line. With words in the box that chord sends those, and the rows
+   * step back.
    */
   isBoxEmpty: boolean;
+  /**
+   * The keyboard is where the chord reaches the chat: the reply box, or
+   * nothing that types in the chat. The first line's keys show only while
+   * this and `isBoxEmpty` both hold.
+   */
+  isChordHere: boolean;
   /** The suggested messages, likeliest first. */
   lines: readonly string[];
   onSend: (line: string) => void;
@@ -44,7 +50,7 @@ export function NextStepRows() {
   return <Rows {...steps} />;
 }
 
-function Rows({ isBoxEmpty, lines, onSend }: NextSteps) {
+function Rows({ isBoxEmpty, isChordHere, lines, onSend }: NextSteps) {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollToEnd } = useMessageScroller();
   // The rows arrive a moment after the reply they follow, once nothing is
@@ -108,7 +114,7 @@ function Rows({ isBoxEmpty, lines, onSend }: NextSteps) {
           <span className="min-w-0 truncate rounded-md px-1.5 py-0.5 group-hover/next-step:bg-muted/50 group-focus-visible/next-step:bg-muted/50">
             {line}
           </span>
-          {index === 0 && isBoxEmpty && (
+          {index === 0 && isBoxEmpty && isChordHere && (
             <span className="shrink-0 opacity-80">
               <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
             </span>

@@ -52,14 +52,21 @@ export function noteAnswers(answeredAt: Record<string, number>): void {
  * reset named, not past `UNTIMED_LIMIT_MS`.
  */
 export function usageLimitStands(stop: UsageLimitStop, now: number): boolean {
-  if (
-    stop.resetsAt === undefined
-      ? now - stop.at >= UNTIMED_LIMIT_MS
-      : stop.resetsAt <= now
-  ) {
-    return false;
-  }
-  return !answeredSince(stop);
+  return usageLimitEndsAt(stop) > now && !answeredSince(stop);
+}
+
+/**
+ * When a usage limit ends by time alone: the reset the provider named, or
+ * with none named, `UNTIMED_LIMIT_MS` after the refusal.
+ */
+function usageLimitEndsAt(stop: UsageLimitStop): number {
+  return stop.resetsAt ?? stop.at + UNTIMED_LIMIT_MS;
+}
+
+/** When the limit a chat was last read as stopped at ends by time alone. */
+export function limitEndsAt(chatId: ChatId): number | undefined {
+  const stop = limitedOn.get(chatId);
+  return stop && usageLimitEndsAt(stop);
 }
 
 /** Whether the connection that refused has answered since, in any chat. */

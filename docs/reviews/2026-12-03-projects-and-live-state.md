@@ -24,7 +24,7 @@ This second pass focused on project pages, selected project state in the new-cha
 
 ### C. The live chat list keeps showing “Limit reached” after the reset
 
-- Status: open
+- Status: fixed
 - Where: [live-chat-list.ts:243](/packages/workspace/src/lib/chat/live-chat-list.ts#L243), [live-chat-list.ts:337](/packages/workspace/src/lib/chat/live-chat-list.ts#L337), [chats.ts:1293](/packages/workspace/src/lib/chat/chats.ts#L1293), [usage-limit-lifts.ts:54](/packages/workspace/src/lib/chat/usage-limit-lifts.ts#L54), [chat-row.tsx:716](/apps/studio/src/client/components/window/chat-row.tsx#L716)
 - What: A fresh read clears a timed usage stop at its reset and an untimed usage stop after a week. The running list does not schedule a read for either deadline. A stopped chat can keep its old sidebar state while the app stays open, even if unrelated rows are read. A refresh of the stopped row or a successful reply on the same connection clears it.
 - Evidence: A live-stream probe captured a limited row just before its timed reset, advanced the clock to the deadline, and observed no live patch in the following 250 ms. A fresh read returned idle immediately, and explicitly refreshing the stopped row emitted its idle patch. The event sources establish the same gap for untimed expiry. The probe exercised the real subscription with fixture chat records.

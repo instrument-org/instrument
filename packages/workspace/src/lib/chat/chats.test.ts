@@ -384,6 +384,20 @@ async function userSays(
   return messageId;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A usage-limit refusal, with the body it came with. */
+const spent = (responseBody?: object) =>
+  ({
+    classification: "usage-limit",
+    kind: "api-call",
+    message: "Usage limit reached.",
+    name: "AI_APICallError",
+    ...(responseBody && { responseBody: JSON.stringify(responseBody) }),
+    statusCode: 429,
+    url: "http://127.0.0.1/ai-gateway/providers/x/responses",
+  }) satisfies SessionMessage.Assistant["metadata"]["error"];
+
 describe("listChats", () => {
   it("reads no chat's sessions again once its row is digested", async () => {
     const chatId = await freshChat();
@@ -803,17 +817,6 @@ describe("listChats", () => {
   });
 
   describe("a chat stopped at a usage limit", () => {
-    const DAY_MS = 24 * 60 * 60 * 1000;
-    const spent = (responseBody?: object) =>
-      ({
-        classification: "usage-limit",
-        kind: "api-call",
-        message: "Usage limit reached.",
-        name: "AI_APICallError",
-        ...(responseBody && { responseBody: JSON.stringify(responseBody) }),
-        statusCode: 429,
-        url: "http://127.0.0.1/ai-gateway/providers/x/responses",
-      }) satisfies SessionMessage.Assistant["metadata"]["error"];
     const stoppedChat = async (
       providerConfigId: string,
       responseBody?: object,
@@ -2020,6 +2023,73 @@ describe("liveChatRows", () => {
       unsubscribe();
       stopRecordArrivals();
     }
+  });
+
+  // A usage limit ends by time alone, which writes nothing, so the list
+  // keeps a timer for the nearest end among its limited rows.
+  describe("with a chat stopped at a usage limit", () => {
+    const stoppedChat = async (responseBody?: object) => {
+      const chatId = await freshChat();
+      const sessionId = await session(chatId, "hru");
+      await userSays(chatId, sessionId, "hru", 1);
+      await agentSays(chatId, sessionId, "", {
+        error: spent(responseBody),
+        minute: 2,
+        providerConfigId: `config-${StoreId.newSessionId()}`,
+      });
+      return sessionId;
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      {
+        body: {
+          error: { resets_in_seconds: 3600, type: "usage_limit_reached" },
+        },
+        endsAt: at(2).getTime() + 3_600_000,
+        name: "at the reset the provider named",
+      },
+      {
+        body: undefined,
+        endsAt: at(2).getTime() + 7 * DAY_MS,
+        name: "a week on when no reset was named",
+      },
+    ])("sends the row idle $name", async ({ body, endsAt }) => {
+      const sessionId = await stoppedChat(body);
+      vi.setSystemTime(endsAt - 1000);
+      const { events, first, next, stop } = await open();
+      expect(first?.[0]).toMatchObject({
+        status: "limited",
+        stoppedFor: "usage",
+      });
+
+      await vi.advanceTimersByTimeAsync(999);
+      expect(events).toHaveLength(1);
+
+      const answer = next();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await answer).toMatchObject([{ sessionId, status: "idle" }]);
+      expect(events.at(-1)).toMatchObject({ kind: "patch", removed: [] });
+      stop();
+    });
+
+    it("clears its timer when no one follows the list", async () => {
+      await stoppedChat();
+      vi.setSystemTime(at(3));
+      const { stop } = await open();
+      // Lets the wait `open` set for the first answer run out.
+      await vi.advanceTimersByTimeAsync(200);
+      expect(vi.getTimerCount()).toBe(1);
+
+      stop();
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 
   it("says a chat is idle once its turn ends, which writes nothing", async () => {

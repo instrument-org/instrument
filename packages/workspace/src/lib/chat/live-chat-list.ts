@@ -19,7 +19,7 @@ import {
 import { chatListRereads, type RereadCause } from "./chat-list-rereads";
 import { listChatIds } from "./chat-records";
 import { type Chat, knownAppSlugs, listedChats } from "./chats";
-import { takeLiftedChats } from "./usage-limit-lifts";
+import { limitEndsAt, takeLiftedChats } from "./usage-limit-lifts";
 
 /**
  * How often a chat's row is read again for changes only in memory: a reply
@@ -27,6 +27,13 @@ import { takeLiftedChats } from "./usage-limit-lifts";
  * it is on.
  */
 const LIVE_READ_MS = 500;
+
+/**
+ * The longest wait for a usage limit to end before looking again: a timer
+ * counts only while the computer is awake, so one that slept past the end
+ * catches up within this, and it is well under `setTimeout`'s 24.8-day most.
+ */
+const LONGEST_LIMIT_WAIT_MS = 60 * 60 * 1000;
 
 /** The chat each change is to. */
 function chatsMoved(changes: RecordChanged[]): ChatId[] {
@@ -247,6 +254,7 @@ async function readChatList(
   const refreshes = refreshesOf(current);
   const held = heldReads(signal);
   const rereads = chatListRereads();
+  const limitEnds = usageLimitEnds(current);
   /** Chats read at least once, whether or not they had a row to show. */
   const read = new Set<ChatId>();
   /** The apps the workspace has, as last read; filled in before the first read. */
@@ -329,6 +337,7 @@ async function readChatList(
       ms: awakeMsSince(firstStarted),
       read: first.length,
     });
+    limitEnds.schedule();
     let rev = 0;
     current.rev = rev;
     for (const follower of current.followers) {
@@ -398,8 +407,10 @@ async function readChatList(
           refresh.done({ epoch: current.epoch, rev });
         }
       }
+      limitEnds.schedule();
     }
   } finally {
+    limitEnds.stop();
     await records.return();
     // Not awaited: it may be waiting on an app change that ends only when
     // the request's signal does.
@@ -464,6 +475,14 @@ export function refreshChatRow(id: ChatId): Promise<ListedAt | null> {
   if (!current || current.stop.signal.aborted) {
     return Promise.resolve(null);
   }
+  return requestRefresh(current, id);
+}
+
+/** Asks `current` to read a chat's row again, as `refreshChatRow` does. */
+function requestRefresh(
+  current: Reading,
+  id: ChatId,
+): Promise<ListedAt | null> {
   return new Promise((resolve) => {
     const refresh: Refresh = {
       done: (at) => {
@@ -478,6 +497,69 @@ export function refreshChatRow(id: ChatId): Promise<ListedAt | null> {
     current.refreshes.push(refresh);
     current.wakeRefreshes?.();
   });
+}
+
+/**
+ * Reads again the rows stopped at a usage limit once the limit ends by time
+ * alone (`limitEndsAt`), which writes nothing a row would hear: `schedule`
+ * keeps one timer for the nearest end among the rows, and when it fires asks
+ * for the rows come due as `refreshChatRow` does. Called after every read,
+ * so a row that changes or goes moves the timer; `stop` clears it.
+ */
+function usageLimitEnds(current: Reading) {
+  const { signal } = current.stop;
+  let timer: NodeJS.Timeout | undefined;
+  /** When the timer is set to fire, by `Date.now()`. */
+  let timerAt: number | undefined;
+  const stop = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    timerAt = undefined;
+  };
+  const limitedRows = () =>
+    [...current.rows.values()].flatMap((row) => {
+      const endsAt = row.status === "limited" ? limitEndsAt(row.id) : undefined;
+      return endsAt === undefined ? [] : [{ endsAt, id: row.id }];
+    });
+  const schedule = () => {
+    if (signal.aborted) {
+      stop();
+      return;
+    }
+    const ends = limitedRows();
+    if (ends.length === 0) {
+      stop();
+      return;
+    }
+    const now = Date.now();
+    const at = Math.min(
+      ...ends.map((end) => end.endsAt),
+      now + LONGEST_LIMIT_WAIT_MS,
+    );
+    if (timer !== undefined && timerAt === at) {
+      return;
+    }
+    stop();
+    timerAt = at;
+    timer = setTimeout(
+      () => {
+        timer = undefined;
+        timerAt = undefined;
+        const due = limitedRows().filter((end) => end.endsAt <= Date.now());
+        if (due.length === 0) {
+          schedule();
+          return;
+        }
+        for (const { id } of due) {
+          void requestRefresh(current, id);
+        }
+      },
+      Math.max(0, at - now),
+    );
+    timer.unref();
+  };
+  signal.addEventListener("abort", stop, { once: true });
+  return { schedule, stop };
 }
 
 /** Chats whose read was held, now due. */

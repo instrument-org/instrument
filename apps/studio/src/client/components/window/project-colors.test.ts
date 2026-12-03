@@ -1,7 +1,17 @@
 import { isProjectIconName } from "@instrument-org/shared/project-marks";
 import { describe, expect, it } from "vitest";
 
-import { starterIcon } from "./project-colors";
+import { starterColor, starterIcon } from "./project-colors";
+
+describe("starterColor", () => {
+  it.each([
+    { expected: "#99ce9a", taken: [] },
+    { expected: "#78d1c0", taken: ["feather"] },
+    { expected: "#f2a7a6", taken: Array.from({ length: 13 }, () => "feather") },
+  ])("gives $expected after $taken.length", ({ expected, taken }) => {
+    expect(starterColor(taken)).toBe(expected);
+  });
+});
 
 describe("starterIcon", () => {
   it.each([

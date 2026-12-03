@@ -5,6 +5,7 @@
  */
 
 import {
+  PROJECT_COLOR_HEXES,
   PROJECT_COLORS,
   PROJECT_HUES,
   type ProjectIconName,
@@ -86,4 +87,17 @@ const STARTER_ICONS = [
  */
 export function starterIcon(taken: readonly string[]): ProjectIconName {
   return STARTER_ICONS.find((icon) => !taken.includes(icon)) ?? "feather";
+}
+
+/**
+ * A color for a project about to be made, stepped through the palette by how
+ * many projects wear an icon already, from the pale green, so new projects
+ * in a row come out in different colors as well as different icons.
+ */
+export function starterColor(taken: readonly string[]): string {
+  const start = PROJECT_COLORS.indexOf(PROJECT_COLOR_HEXES["pale-green"]);
+  return (
+    PROJECT_COLORS[(start + taken.length) % PROJECT_COLORS.length] ??
+    FALLBACK_COLOR
+  );
 }

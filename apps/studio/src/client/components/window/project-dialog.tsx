@@ -15,6 +15,7 @@ import { RadioGroup, RadioGroupItem } from "@/client/components/ui/radio-group";
 import { joinHostPath } from "@/client/components/window/host-path";
 import {
   PROJECT_COLORS,
+  starterColor,
   starterIcon,
 } from "@/client/components/window/project-colors";
 import { ProjectMark } from "@/client/components/window/project-mark";
@@ -27,15 +28,11 @@ import { folderLabel } from "@/client/lib/path-utils";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
-import { PROJECT_COLOR_HEXES } from "@instrument-org/shared/project-marks";
 import { PROJECTS_FOLDER_NAME } from "@instrument-org/workspace/client";
 import { MinusCircleIcon } from "@phosphor-icons/react/MinusCircle";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { type ReactNode, useRef, useState } from "react";
-
-/** A new project starts on the pale green, wearing a starter icon (`starterIcon`). */
-const NEW_PROJECT_COLOR = PROJECT_COLOR_HEXES["pale-green"];
 
 /** What the user chooses about a project: its name, its mark, its tint and its folders. */
 export interface ProjectChoice {
@@ -132,7 +129,7 @@ export function ProjectDialog(
           description="Filing chats under a project makes them easier to find later."
           failure="Couldn’t create the project"
           initial={{
-            color: NEW_PROJECT_COLOR,
+            color: starterColor(taken),
             emoji: "",
             folders: [],
             icon: starterIcon(taken),

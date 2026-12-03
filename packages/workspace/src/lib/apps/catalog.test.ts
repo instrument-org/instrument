@@ -480,6 +480,18 @@ describe("Microsoft Graph's sign-in", () => {
   });
 });
 
+describe("an entry only its web app's path matches", () => {
+  // Builds before homePathOnly drop the field and give the entry its whole
+  // host; they require authMethods, so an entry without it is one they skip.
+  it("leaves out authMethods, so builds that can't read it skip it", () => {
+    const pathOnly = seed.entries.filter((entry) => "homePathOnly" in entry);
+    expect(pathOnly.length).toBeGreaterThan(0);
+    for (const entry of pathOnly) {
+      expect(entry, entry.slug).not.toHaveProperty("authMethods");
+    }
+  });
+});
+
 describe("the seed's revision", () => {
   it("moves whenever the entries change", () => {
     expect(

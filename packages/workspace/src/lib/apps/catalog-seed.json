@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-03T18:41:23.222Z",
-  "entriesHash": "8cc6098e5d3de480",
+  "revision": "2026-12-03T18:50:34.505Z",
+  "entriesHash": "c73b2295d0952780",
   "entries": [
     {
       "slug": "17track",
@@ -4005,7 +4005,6 @@
       "benefit": "find your saved places and lists",
       "description": "Google Maps has the places you’ve saved, your lists, and the places you’ve searched for in your Google account.",
       "domain": "maps.google.com",
-      "authMethods": [],
       "interfaces": [],
       "home": "https://www.google.com/maps",
       "homePathOnly": true,
@@ -4024,7 +4023,6 @@
       "benefit": "see how your site shows up in Google search",
       "description": "Google Search Console has your sites’ search clicks, top queries, and indexing problems.",
       "domain": "search.google.com",
-      "authMethods": [],
       "interfaces": [],
       "home": "https://search.google.com/search-console",
       "homePathOnly": true,
@@ -6430,7 +6428,6 @@
       "benefit": "check the status of your Google Play releases",
       "description": "Google Play Console shows your published apps, release tracks, and publishing status.",
       "domain": "play.google.com",
-      "authMethods": [],
       "interfaces": [],
       "home": "https://play.google.com/console",
       "homePathOnly": true,
@@ -14217,7 +14214,6 @@
       "benefit": "see how your posts are doing",
       "description": "TikTok Studio has your published posts and their performance, including views and engagement.",
       "domain": "tiktok.com",
-      "authMethods": [],
       "interfaces": [],
       "home": "https://www.tiktok.com/tiktokstudio",
       "homePathOnly": true,

@@ -32,13 +32,19 @@ const AppCatalogEntrySchema = z.object({
       test: z.string(),
     })
     .optional(),
-  authMethods: z.array(
-    z.object({
-      label: z.string(),
-      note: z.string().optional(),
-      type: z.enum(["api_key", "oauth2", "pat", "token"]),
-    }),
-  ),
+  /**
+   * Left out only by an entry builds before `homePathOnly` must not read
+   * (see there), which they require it of.
+   */
+  authMethods: z
+    .array(
+      z.object({
+        label: z.string(),
+        note: z.string().optional(),
+        type: z.enum(["api_key", "oauth2", "pat", "token"]),
+      }),
+    )
+    .default([]),
   /** Other names a person calls the product by: "jira" for Atlassian, "excel" for OneDrive. */
   aliases: z.array(z.string()).optional(),
   /**
@@ -62,7 +68,12 @@ const AppCatalogEntrySchema = z.object({
   family: z.literal(APP_FAMILY_IDS).optional(),
   /** The signed-in web app, when it is not the domain's front page. */
   home: z.string().optional(),
-  /** Whether only the web app's path belongs to this service. */
+  /**
+   * Whether only the web app's path belongs to this service. Builds before
+   * this field drop it and claim the whole host for the entry (every Google
+   * search for Google Maps), so such an entry leaves out `authMethods`, which
+   * those builds require, and they skip it.
+   */
   homePathOnly: z.boolean().optional(),
   /**
    * Where signing in on the web starts, when that is not `home`: signed out,

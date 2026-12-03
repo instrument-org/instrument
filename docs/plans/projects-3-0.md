@@ -1,6 +1,6 @@
 # Plan: projects 3.0
 
-Status: open.
+Status: done. Neil's three questions below are still open, and the build takes the first option in each. Whether a second computer's projects fold cleanly is [a follow-up](../follow-ups/projects-mixed-version-duplicates.md).
 
 A project stops being a folder in the workspace's `Projects/` and becomes a record the app keeps, over any folder the person picks. In the sidebar, the projects pinned on this computer are wells of their open tab groups. The decision and what it rests on are in [projects are records over any folder](../decisions/2026-12-02-projects-are-records-over-any-folder.md).
 

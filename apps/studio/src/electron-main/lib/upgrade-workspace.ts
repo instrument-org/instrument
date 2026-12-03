@@ -189,12 +189,14 @@ export async function upgradeWorkspace({
     // this computer's permission settings, before the moves below rewrite
     // the paths those settings hold.
     await moveProjectFolderGrants(deviceId, rootDir);
-    // Last, each project becomes a record naming its folder, with this
-    // computer's list of its folders, and its `.instrument-project` goes.
-    await timeBootStep("upgrade.adoptProjectFolders", () =>
-      adoptProjects(deviceId, rootDir),
-    );
   }
+  // Last, each project becomes a record naming its folder, with this
+  // computer's list of its folders, and its `.instrument-project` goes. On a
+  // computer that has adopted them, only a folder that still has a marker is
+  // read, and the step costs a listing of `Projects/` where none has one.
+  await timeBootStep("upgrade.adoptProjectFolders", () =>
+    adoptProjects(deviceId, rootDir),
+  );
   await timeBootStep("upgrade.moveAppFoldersToStore", () =>
     moveAppsToStore(deviceId, rootDir),
   );
@@ -342,7 +344,8 @@ function adoptedProjectFolders(): boolean {
 /**
  * Give every project a name and its folder in its record, list its folders
  * on this computer, and take each `.instrument-project` away, once per
- * computer. A failure must not block boot, and the next launch tries again.
+ * computer and again while a folder still has one. A failure must not block
+ * boot, and the next launch tries again.
  */
 async function adoptProjects(deviceId: DeviceId, rootDir: string) {
   try {

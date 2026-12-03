@@ -52,6 +52,8 @@ interface FolderRead {
   /** When the folder was made, or failing that last changed. */
   made: Date;
   name: string;
+  /** Whether it has an `.instrument-project`, read or not. */
+  marked: boolean;
   /** Its `AGENTS.md` or its `.instrument-project` is there but cannot be read just now. */
   unreadable?: true;
 }
@@ -67,21 +69,39 @@ interface FolderRead {
 export async function readProjects(
   place: WorkspacePlace = runningPlace(),
 ): Promise<Project[]> {
-  const store = await projectsStore(place);
-  const read = settled(store, await readFolders(place.rootDir));
-  return read.idFiles.length === 0 && read.records.length === 0
-    ? read.projects
-    : store.exclusive(() => readProjectsAlone(store, place.rootDir));
+  return (await readLegacyProjects(place)).projects;
 }
 
-/** `readProjects` inside a change, which is alone already. */
+/**
+ * `readProjects`, saying too whether a project folder, or `Projects/`
+ * itself, is there but could not be read, which leaves its project out.
+ * With `markedOnly`, only the folders that still have an
+ * `.instrument-project` are read: what a computer that adopted the projects
+ * already looks at again, where every other folder in `Projects/` is the
+ * person's or a project's that has a record over it.
+ */
+export async function readLegacyProjects(
+  place: WorkspacePlace,
+  { markedOnly = false }: { markedOnly?: boolean } = {},
+): Promise<{ projects: Project[]; unreadable: boolean }> {
+  const store = await projectsStore(place);
+  const read = settled(store, await readFolders(place.rootDir, markedOnly));
+  return read.idFiles.length === 0 && read.records.length === 0
+    ? read
+    : store.exclusive(() =>
+        readProjectsAlone(store, place.rootDir, markedOnly),
+      );
+}
+
+/** `readLegacyProjects` inside a change, which is alone already. */
 async function readProjectsAlone(
   store: SyncedStore,
   rootDir: string,
-): Promise<Project[]> {
-  const { idFiles, projects, records } = settled(
+  markedOnly: boolean,
+): Promise<{ projects: Project[]; unreadable: boolean }> {
+  const { idFiles, projects, records, unreadable } = settled(
     store,
-    await readFolders(rootDir),
+    await readFolders(rootDir, markedOnly),
   );
   await writeProjectRecords(store, records);
   for (const { folder, id } of idFiles) {
@@ -92,24 +112,56 @@ async function readProjectsAlone(
       // later read, and the other projects list meanwhile.
     }
   }
-  return projects;
+  return { projects, unreadable };
 }
 
+/** Every project folder read, and whether `Projects/` could not be listed. */
 async function readFolders(
   rootDir: string,
-): Promise<(FolderRead | undefined)[]> {
+  markedOnly: boolean,
+): Promise<{ folders: (FolderRead | undefined)[]; unlisted: boolean }> {
+  const dir = projectsDirOf(rootDir);
+  let entries: fs.Dirent[];
+  try {
+    entries = await fs.promises.readdir(dir, { withFileTypes: true });
+  } catch (error) {
+    return { folders: [], unlisted: !isMissing(error) };
+  }
+  const folders = await Promise.all(
+    projectFolderNames(entries).map((name) =>
+      readProjectFolder(path.join(dir, name)),
+    ),
+  );
+  return {
+    folders: markedOnly
+      ? folders.filter((folder) => folder?.marked === true)
+      : folders,
+    unlisted: false,
+  };
+}
+
+/**
+ * Whether a folder in the workspace's `Projects/` still has an
+ * `.instrument-project`: a listing of `Projects/` and a look for the file in
+ * each folder, reading none.
+ */
+export async function hasProjectMarkers(rootDir: string): Promise<boolean> {
   const dir = projectsDirOf(rootDir);
   let entries: fs.Dirent[];
   try {
     entries = await fs.promises.readdir(dir, { withFileTypes: true });
   } catch {
-    return [];
+    return false;
   }
-  return Promise.all(
+  const found = await Promise.all(
     projectFolderNames(entries).map((name) =>
-      readProjectFolder(path.join(dir, name)),
+      fs.promises.lstat(path.join(dir, name, PROJECT_ID_FILE_NAME)).then(
+        () => true,
+        () => false,
+      ),
     ),
   );
+  return found.includes(true);
 }
 
 /**
@@ -130,11 +182,15 @@ async function readFolders(
  */
 function settled(
   store: SyncedStore,
-  folders: readonly (FolderRead | undefined)[],
+  {
+    folders,
+    unlisted,
+  }: { folders: readonly (FolderRead | undefined)[]; unlisted: boolean },
 ): {
   idFiles: { folder: string; id: string }[];
   projects: Project[];
   records: { at: number; id: string; record: ProjectRecord }[];
+  unreadable: boolean;
 } {
   const records = projectRecords(store);
   const claimed = new Set<string>();
@@ -192,7 +248,12 @@ function settled(
     toWrite.push({ at: 0, id, record: recordOf(project) });
     projects.push(project);
   }
-  return { idFiles, projects: inListOrder(projects), records: toWrite };
+  return {
+    idFiles,
+    projects: inListOrder(projects),
+    records: toWrite,
+    unreadable: unlisted || oldestFirst.some((folder) => folder.unreadable),
+  };
 }
 
 /**
@@ -378,6 +439,7 @@ function folderRead({
   return {
     ...(id ? { idFile: id } : {}),
     made,
+    marked: idFile !== "none",
     name,
     ...(read === "unreadable" || idFile === "unreadable"
       ? { unreadable: true }

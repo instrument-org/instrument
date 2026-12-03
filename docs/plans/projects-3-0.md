@@ -42,7 +42,7 @@ A project stops being a folder in the workspace's `Projects/` and becomes a reco
 
 ## Migration
 
-One new launch step after the existing chain in `upgrade-workspace.ts`. It runs once per computer and is recorded in the machine folder.
+One new launch step after the existing chain in `upgrade-workspace.ts`. It runs once per computer and is recorded in the machine folder, and is not recorded while a project folder cannot be read. On a computer that has recorded it, it runs again over the folders that still have a marker.
 
 1. **Read.** Read today's projects with the folder reader, frozen in a `legacy-projects` module that only migrations use.
 2. **Record.** For each project, write `name` (the folder's name) and `home: "Projects/<name>"` into its record.

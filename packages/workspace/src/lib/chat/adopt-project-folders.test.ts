@@ -11,10 +11,15 @@ import { adoptProjectFolders } from "./adopt-project-folders";
 import { readProjects, writeProject } from "./legacy-projects";
 import { PROJECT_ID_FILE_NAME, toTheSecond } from "./project-file";
 import {
+  markProjectFoldersAdopted,
   projectFoldersAdopted,
   readProjectFoldersSync,
 } from "./project-folders-file";
-import { projectRecords, projectsStore } from "./project-records";
+import {
+  projectRecords,
+  projectsStore,
+  writeProjectRecords,
+} from "./project-records";
 import { folderProjectId, listProjects, projectsDir } from "./projects";
 
 let root: string;
@@ -195,6 +200,101 @@ describe("adoptProjectFolders", () => {
       fs.readFileSync(path.join(machine, "project-folders.json"), "utf8"),
     ).toBe(folders);
     expect((await listProjects()).map((project) => project.name)).toEqual([
+      "Kitchen",
+    ]);
+  });
+
+  it("leaves the computer to adopt again at the next launch while a project folder cannot be read", async () => {
+    const kitchen = await made2x("Kitchen");
+    const garden = await made2x("Garden");
+    // Garden's AGENTS.md is there but cannot be read as a file just now.
+    const words = path.join(projectsDir(), "Garden", "AGENTS.md");
+    fs.mkdirSync(words);
+
+    const first = await adoptProjectFolders(here());
+
+    expect(projectFoldersAdopted(machine)).toBe(false);
+    expect(first.left).toEqual([
+      {
+        reason:
+          "a project folder could not be read, so this computer adopts them again at the next launch",
+        where: projectsDir(),
+      },
+    ]);
+    // Every marker stays, so the next launch reads every folder as before.
+    expect(markers()).toEqual({ Garden: garden.id, Kitchen: kitchen.id });
+
+    fs.rmdirSync(words);
+    await adoptProjectFolders(here());
+
+    expect(projectFoldersAdopted(machine)).toBe(true);
+    expect(markers()).toEqual({});
+    expect(await records()).toEqual(
+      new Map([
+        [
+          kitchen.id,
+          {
+            created: "2026-06-01T00:00:00Z",
+            home: "Projects/Kitchen",
+            name: "Kitchen",
+          },
+        ],
+        [
+          garden.id,
+          {
+            created: "2026-06-01T00:00:00Z",
+            home: "Projects/Garden",
+            name: "Garden",
+          },
+        ],
+      ]),
+    );
+  });
+
+  it("adopts a project whose marker is still there on a computer already marked done, and only that one", async () => {
+    // A computer a build that skipped an unreadable folder marked done.
+    const kitchen = await made2x("Kitchen");
+    const garden = await made2x("Garden");
+    fs.rmSync(path.join(projectsDir(), "Kitchen", PROJECT_ID_FILE_NAME));
+    await writeProjectRecords(await projectsStore(), [
+      {
+        id: kitchen.id,
+        record: {
+          created: "2026-06-01T00:00:00Z",
+          home: "Projects/Kitchen",
+          name: "Kitchen",
+        },
+      },
+    ]);
+    markProjectFoldersAdopted(machine);
+    // A folder of the person's, which no marker makes a project.
+    fs.mkdirSync(path.join(projectsDir(), "Scratch"));
+
+    await adoptProjectFolders(here());
+
+    expect(markers()).toEqual({});
+    const adopted = await records();
+    expect(adopted.size).toBe(2);
+    expect(adopted.get(garden.id)).toEqual({
+      created: "2026-06-01T00:00:00Z",
+      home: "Projects/Garden",
+      name: "Garden",
+    });
+    expect(readProjectFoldersSync(machine).get(garden.id)).toEqual([
+      path.join(projectsDir(), "Garden"),
+    ]);
+    const folders = fs.readFileSync(
+      path.join(machine, "project-folders.json"),
+      "utf8",
+    );
+
+    expect(await adoptProjectFolders(here())).toEqual({ done: [], left: [] });
+    expect(await records()).toEqual(adopted);
+    expect(
+      fs.readFileSync(path.join(machine, "project-folders.json"), "utf8"),
+    ).toBe(folders);
+    expect((await listProjects()).map((project) => project.name)).toEqual([
+      "Garden",
       "Kitchen",
     ]);
   });

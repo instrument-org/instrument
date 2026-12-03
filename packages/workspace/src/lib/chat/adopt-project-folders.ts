@@ -4,7 +4,7 @@ import path from "node:path";
 import { readJsonRecordSync } from "../json-record-file";
 import { permissionSettingsOf, permissionsFileIn } from "../permissions/rules";
 import { type WorkspacePlace } from "../synced-store/held-stores";
-import { readProjects } from "./legacy-projects";
+import { hasProjectMarkers, readLegacyProjects } from "./legacy-projects";
 import { PROJECT_ID_FILE_NAME, PROJECTS_FOLDER_NAME } from "./project-file";
 import {
   markProjectFoldersAdopted,
@@ -49,7 +49,16 @@ export interface ProjectFoldersAdopted {
  *
  * Marked done in `project-folders.json` last, so a launch that fails
  * partway tries again. A marker whose project has no record, or that cannot
- * be deleted, is said in `left` and stays, so its id is never lost.
+ * be deleted, is said in `left` and stays, so its id is never lost. Where a
+ * project folder is there but cannot be read, which leaves its project out,
+ * every marker stays and nothing is marked done, so the next launch reads
+ * every folder as this one did and adopts them all.
+ *
+ * On a computer marked done, it runs again only while a folder in
+ * `Projects/` still has a marker (`hasProjectMarkers`), reading only those
+ * folders: a project an earlier launch left out, or a second id a build
+ * before 3.0 gave an adopted folder since. Every other folder there is the
+ * person's or a project's that has a record, and is never made a project.
  */
 export async function adoptProjectFolders({
   machineDir,
@@ -59,11 +68,14 @@ export async function adoptProjectFolders({
   place: WorkspacePlace;
 }): Promise<ProjectFoldersAdopted> {
   const adopted: ProjectFoldersAdopted = { done: [], left: [] };
-  if (projectFoldersAdopted(machineDir)) {
+  const { rootDir } = place;
+  const again = projectFoldersAdopted(machineDir);
+  if (again && !(await hasProjectMarkers(rootDir))) {
     return adopted;
   }
-  const { rootDir } = place;
-  const projects = await readProjects(place);
+  const { projects, unreadable } = await readLegacyProjects(place, {
+    markedOnly: again,
+  });
   const store = await projectsStore(place);
   await store.caughtUp();
   const records = projectRecords(store);
@@ -143,6 +155,14 @@ export async function adoptProjectFolders({
     return lists;
   });
 
+  if (unreadable) {
+    adopted.left.push({
+      reason:
+        "a project folder could not be read, so this computer adopts them again at the next launch",
+      where: path.join(rootDir, PROJECTS_FOLDER_NAME),
+    });
+    return adopted;
+  }
   const recorded = new Set([...listed.keys(), ...[...listed.values()].flat()]);
   for (const project of projects) {
     const marker = path.join(

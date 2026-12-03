@@ -172,7 +172,10 @@ export async function turnNoteFor({
   if (correction !== undefined) {
     return { kind: "correction", text: correction };
   }
-  if (skillNoteDue(messages.value)) {
+  // `history` leaves out the request notes `skillNoteDue` looks for to send
+  // its note once a turn.
+  const recorded = await ChatReads.developerHistory({ chatId, sessionId });
+  if (recorded.isOk() && skillNoteDue(recorded.value)) {
     return { kind: "skill", text: SKILL_NOTE };
   }
   return sessionRole(chatId, sessionId) === "chat" &&

@@ -413,3 +413,85 @@ describe("a message whose only other part is a request's note", () => {
     },
   );
 });
+
+describe("the skill note read from a chat's records", () => {
+  it("goes on one step of a turn", async () => {
+    const sessionId = StoreId.newSessionId();
+    createMockChatConfig(ChatIdSchema.parse("mock"), { model });
+    const chatId = await chatFor(sessionId);
+    const createdAt = new Date("2026-11-05T12:00:00Z");
+    await ChatWrites.saveSession(
+      { createdAt, id: sessionId, title: "A chat" },
+      chatId,
+    );
+    const meta = (messageId: StoreId.Message) => ({
+      createdAt,
+      id: StoreId.newPartId(),
+      messageId,
+      sessionId,
+    });
+    const user = StoreId.newMessageId();
+    await ChatWrites.saveMessage(
+      { id: user, metadata: { createdAt, sessionId }, role: "user" },
+      chatId,
+    );
+    await ChatWrites.savePart(
+      { metadata: meta(user), state: "done", text: "Do it", type: "text" },
+      chatId,
+    );
+    const step = async (calls: number) => {
+      const id = StoreId.newMessageId();
+      await ChatWrites.saveMessage(
+        {
+          id,
+          metadata: {
+            aiGatewayModel: model,
+            createdAt,
+            finishReason: "tool-calls",
+            finishedAt: createdAt,
+            modelId: "mock-model-id",
+            providerId: "mock-provider-id",
+            sessionId,
+          },
+          role: "assistant",
+        },
+        chatId,
+      );
+      for (let call = 0; call < calls; call += 1) {
+        await ChatWrites.savePart(
+          {
+            input: { command: "ls", explanation: "Working", yieldMs: 1000 },
+            metadata: { ...meta(id), endedAt: createdAt },
+            output: {
+              command: "ls",
+              commands: ["ls"],
+              durationMs: 0,
+              exitCode: 0,
+              omittedBytes: 0,
+              output: "",
+            },
+            state: "output-available",
+            toolCallId: `call-${StoreId.newPartId()}`,
+            type: "tool-bash",
+          },
+          chatId,
+        );
+      }
+      return id;
+    };
+    const ref = { chatId, sessionId };
+
+    const noted = await step(5);
+    expect((await turnNoteFor(ref))?.kind).toBe("skill");
+    await ChatWrites.savePart(
+      {
+        data: { kind: "skill", text: "Keep what you learned." },
+        metadata: meta(noted),
+        type: "data-requestNote",
+      },
+      chatId,
+    );
+    await step(1);
+    expect(await turnNoteFor(ref)).toBeUndefined();
+  });
+});

@@ -357,7 +357,7 @@ export function GroupSidebar({
       <ListItem key={`well:${id}`} {...moves} {...place(`well:${id}`)}>
         <div
           className={cn(
-            "relative flex flex-col gap-0.5 rounded-xl pb-1 project-tint",
+            "relative flex flex-col gap-0.5 rounded-xl p-1 project-tint",
             carried?.id === id && "opacity-50",
           )}
           data-project={id}

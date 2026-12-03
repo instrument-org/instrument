@@ -646,7 +646,7 @@
       },
       {
         "file": "apps/studio/src/client/components/window/project-well-head.tsx",
-        "text": "Pin a project to keep it here"
+        "text": "No pinned projects"
       }
     ]
   },

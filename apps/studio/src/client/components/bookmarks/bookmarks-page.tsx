@@ -613,11 +613,25 @@ export function BookmarksPage({
           tabIndex={0}
         >
           <div className="relative rounded-xl border border-border bg-card p-2">
-            {rows.map((row) => (
+            {rows.map((row, at) => (
               <OutlineRowView
                 drop={drop.row}
                 isHeld={drop.held.has(row.id)}
                 isPicked={selection.ids.has(row.id)}
+                joins={{
+                  above: isPickedBeside(
+                    row,
+                    rows[at - 1],
+                    selection.ids,
+                    isSearch,
+                  ),
+                  below: isPickedBeside(
+                    row,
+                    rows[at + 1],
+                    selection.ids,
+                    isSearch,
+                  ),
+                }}
                 isSearch={isSearch}
                 key={`${row.id}${row.kind === "bookmark" && row.folder ? ":in" : ""}`}
                 menu={menuOf(row)}
@@ -751,6 +765,21 @@ function PageMenu({
   );
 }
 
+/** Whether `next` is picked at the same depth as `row`, so the two picked rows draw as one block. */
+function isPickedBeside(
+  row: OutlineRow,
+  next: OutlineRow | undefined,
+  picked: ReadonlySet<string>,
+  isSearch: boolean,
+) {
+  return (
+    next !== undefined &&
+    picked.has(row.id) &&
+    picked.has(next.id) &&
+    (isSearch || next.depth === row.depth)
+  );
+}
+
 /**
  * One row of the outline, History's row less its time and its box: a
  * folder's caret, the mark, the name, what it is, and its ⋮. What is in
@@ -761,6 +790,7 @@ function OutlineRowView({
   isHeld,
   isPicked,
   isSearch,
+  joins,
   menu,
   onClick,
   onMenu,
@@ -774,6 +804,8 @@ function OutlineRowView({
   isHeld: boolean;
   isPicked: boolean;
   isSearch: boolean;
+  /** Which picked neighbors this picked row runs into, drawing one block. */
+  joins: { above: boolean; below: boolean };
   menu: RowMenuItem[];
   onClick: (event: React.MouseEvent) => void;
   /** Its menu is opening, which picks it where it is not picked. */
@@ -819,6 +851,8 @@ function OutlineRowView({
             depth === 1 && "ml-7.5",
             depth === 2 && "ml-15",
             isPicked ? "bg-foreground/8" : "hover:bg-foreground/5",
+            isPicked && joins.above && "rounded-t-none",
+            isPicked && joins.below && "rounded-b-none",
             isInto && DROP_TONE,
             isHeld && "opacity-40",
           )}

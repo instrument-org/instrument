@@ -29,6 +29,7 @@ vi.mock("./rendered-pictures", () => ({ renderPicture }));
 const { fileThumbnail, pruneThumbnails } = await import("./file-thumbnails");
 
 interface Picture {
+  getScaleFactors: () => number[];
   getSize: () => { height: number; width: number };
   isEmpty: () => boolean;
   resize: (size: { height: number; width: number }) => Picture;
@@ -41,6 +42,7 @@ const SQUARE = { height: 100, width: 100 };
 
 function picture(bytes: string, size = SQUARE, opaque = false): Picture {
   return {
+    getScaleFactors: () => [2],
     getSize: () => size,
     isEmpty: () => false,
     resize: (to) => picture(`${bytes} ${to.width}x${to.height}`, to, opaque),
@@ -273,6 +275,54 @@ describe("fileThumbnail", () => {
     createThumbnailFromPath.mockResolvedValue(picture("system"));
     const drawn = await fileThumbnail(code, 512, { dir });
     expect(drawn?.bytes.toString()).toBe("system");
+  });
+
+  describe("a video", () => {
+    let video: string;
+    let ffmpeg: string;
+    let asked: string;
+
+    beforeEach(async () => {
+      video = path.join(root, "clip.mp4");
+      await fs.writeFile(video, "");
+      asked = path.join(root, "ffmpeg-args");
+      ffmpeg = path.join(root, "ffmpeg");
+      // Writes its arguments down and a frame out, or fails for the clip
+      // named "broken".
+      await fs.writeFile(
+        ffmpeg,
+        `#!/bin/sh\necho "$@" >> "${asked}"\ncase "$*" in *broken*) exit 1;; esac\nprintf frame\n`,
+        { mode: 0o755 },
+      );
+    });
+
+    it("takes a frame with ffmpeg where the system drew its stock icon", async () => {
+      createThumbnailFromPath.mockResolvedValue(picture("stock icon"));
+      const drawn = await fileThumbnail(video, 512, { dir, ffmpeg });
+      expect(drawn?.bytes.toString()).toBe("frame");
+      const args = await fs.readFile(asked, "utf8");
+      expect(args).toContain("-ss 1 -i");
+      expect(args).toContain("scale='min(iw,1024)':'min(ih,1024)'");
+    });
+
+    it("keeps a frame the system drew", async () => {
+      createThumbnailFromPath.mockResolvedValue(
+        picture("system frame", SQUARE, true),
+      );
+      const drawn = await fileThumbnail(video, 512, { dir, ffmpeg });
+      expect(drawn?.bytes.toString()).toBe("jpeg system frame");
+      await expect(fs.stat(asked)).rejects.toThrow();
+    });
+
+    it("keeps the stock icon where ffmpeg takes no frame either", async () => {
+      const broken = path.join(root, "broken.mp4");
+      await fs.writeFile(broken, "");
+      createThumbnailFromPath.mockResolvedValue(picture("stock icon"));
+      const drawn = await fileThumbnail(broken, 512, { dir, ffmpeg });
+      expect(drawn?.bytes.toString()).toBe("stock icon");
+      // A second in, then the first frame.
+      expect((await fs.readFile(asked, "utf8")).split("\n")).toHaveLength(3);
+    });
   });
 });
 

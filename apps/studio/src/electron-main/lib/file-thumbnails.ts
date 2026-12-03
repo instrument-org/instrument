@@ -1,8 +1,11 @@
+import { FFMPEG_PATH } from "@instrument-org/workspace/electron";
 import { app, nativeImage, type NativeImage } from "electron";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 
+import { getFileType } from "@/client/lib/get-file-type";
 import { createScopedLogger } from "./electron-logger";
 import { fileIcon } from "./mac-native";
 import { isInMacosAppContainer } from "@/shared/macos-guarded-folders";
@@ -37,6 +40,11 @@ const log = createScopedLogger("FileThumbnails");
  *
  * A folder on a Mac is drawn as the Finder's icon for it, which is how an app
  * or another package the browser lists as one item shows as itself.
+ *
+ * Quick Look answers some videos with the stock icon for their type rather
+ * than a frame, and says nothing of it. A frame is opaque and the icon is
+ * not, so a video whose picture shows through gets a frame from the bundled
+ * ffmpeg instead.
  */
 
 /** The sizes asked for, in px along the longer side: a row's, a tile's and a preview pane's. */
@@ -56,7 +64,7 @@ const PAGE_SHAPED = /\.(?:csv|htm|html|json|markdown|md|rtf|txt)$/i;
 /** A page's width over its height, as the renderer draws a page. */
 const PAGE_ASPECT = 0.78;
 /** Part of the key, so pictures drawn before a change to how they are drawn are drawn again. */
-const DRAWING = "13";
+const DRAWING = "14";
 
 /** How many are kept on disk; past it the least recently drawn go. */
 const KEPT = 4000;
@@ -71,6 +79,8 @@ const JPEG_QUALITY = 90;
 
 export interface Deps {
   dir: string;
+  /** The ffmpeg a video's frame is taken with where the system has none. */
+  ffmpeg?: string;
 }
 
 /** A picture encoded, and the format it is in, which is also its file's extension. */
@@ -89,7 +99,10 @@ export interface Thumbnail extends Encoded {
 
 /** Where thumbnails are kept: beside the app's other caches of the person's files. */
 export function fileThumbnailDeps(): Deps {
-  return { dir: path.join(app.getPath("userData"), "file-thumbnails") };
+  return {
+    dir: path.join(app.getPath("userData"), "file-thumbnails"),
+    ffmpeg: FFMPEG_PATH,
+  };
 }
 
 const inFlight = new Map<string, Promise<null | Thumbnail>>();
@@ -153,6 +166,7 @@ export async function fileThumbnail(
               PAGE_SHAPED.test(hostPath)
                 ? { height: size, width: Math.round(size * PAGE_ASPECT) }
                 : { height: size, width: size },
+              deps,
             ),
           ),
         ));
@@ -199,14 +213,20 @@ export async function fileThumbnail(
  * is most of what a folder of thumbnails costs the app's own thread.
  */
 function encode(image: NativeImage): Encoded {
+  return isOpaque(image)
+    ? { bytes: image.toJPEG(JPEG_QUALITY), format: "jpg" }
+    : { bytes: image.toPNG(), format: "png" };
+}
+
+function isOpaque(image: NativeImage) {
   const bitmap = image.toBitmap();
   // Four bytes a pixel, alpha last whichever order the other three are in.
   for (let at = 3; at < bitmap.length; at += 4) {
     if (bitmap[at] !== 0xff) {
-      return { bytes: image.toPNG(), format: "png" };
+      return false;
     }
   }
-  return { bytes: image.toJPEG(JPEG_QUALITY), format: "jpg" };
+  return true;
 }
 
 /** The picture kept on disk under `key`, in whichever format it was kept in. */
@@ -245,11 +265,31 @@ const renderedInFlight = new Map<
 async function draw(
   hostPath: string,
   box: { height: number; width: number },
+  deps: Deps,
 ): Promise<NativeImage | null> {
   const size = Math.max(box.height, box.width);
   if (process.platform === "darwin" || process.platform === "win32") {
     try {
-      return await nativeImage.createThumbnailFromPath(hostPath, box);
+      const drawn = await nativeImage.createThumbnailFromPath(hostPath, box);
+      if (
+        !deps.ffmpeg ||
+        isOpaque(drawn) ||
+        getFileType({ filename: path.basename(hostPath) }) !== "video"
+      ) {
+        return drawn;
+      }
+      // The system's stock icon for a video it drew no frame of. The frame
+      // is taken at the screen's scale, as the system draws.
+      const scale = Math.max(1, ...drawn.getScaleFactors());
+      const frame = await videoFrame(
+        hostPath,
+        {
+          height: Math.round(box.height * scale),
+          width: Math.round(box.width * scale),
+        },
+        deps.ffmpeg,
+      );
+      return frame ?? drawn;
     } catch {
       // No system picture of it; a PNG or JPEG can still be scaled here.
     }
@@ -268,6 +308,62 @@ async function draw(
     quality: "good",
     width: Math.max(1, Math.round(width * scale)),
   });
+}
+
+/** How long ffmpeg has to take a video's frame. */
+const FRAME_TIMEOUT_MS = 20_000;
+
+/**
+ * A frame of the video inside `box` px, never larger than the video: a
+ * second in, past a recording's first blank frame, or the first frame of a
+ * video shorter than that. Null where ffmpeg takes none.
+ */
+async function videoFrame(
+  hostPath: string,
+  box: { height: number; width: number },
+  ffmpeg: string,
+): Promise<NativeImage | null> {
+  for (const seconds of ["1", "0"]) {
+    const png = await new Promise<Buffer | null>((resolve) => {
+      execFile(
+        ffmpeg,
+        [
+          "-nostdin",
+          "-v",
+          "error",
+          "-ss",
+          seconds,
+          "-i",
+          hostPath,
+          "-frames:v",
+          "1",
+          "-vf",
+          `scale='min(iw,${box.width})':'min(ih,${box.height})':force_original_aspect_ratio=decrease`,
+          "-f",
+          "image2pipe",
+          "-c:v",
+          "png",
+          "-",
+        ],
+        {
+          encoding: "buffer",
+          killSignal: "SIGKILL",
+          maxBuffer: 64 * 1024 * 1024,
+          timeout: FRAME_TIMEOUT_MS,
+          windowsHide: true,
+        },
+        (error, stdout) => {
+          resolve(error || stdout.length === 0 ? null : stdout);
+        },
+      );
+    });
+    const image = png && nativeImage.createFromBuffer(png);
+    if (image && !image.isEmpty()) {
+      return image;
+    }
+  }
+  log.warn("No frame of a video the system drew no picture of");
+  return null;
 }
 
 /** The Finder's icon for a folder, `size` px square; nothing off a Mac. */

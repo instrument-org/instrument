@@ -22,7 +22,8 @@ import {
  * by hand or by another agent, never changes what the app knows about the
  * project.
  *
- * Builds before 3.0 read none of `name`, `home` and `hints`, and keep them
+ * Builds before 3.0 read none of `name`, `home`, `hints` and `madeFolder`,
+ * and builds of 3.0 before `madeFolder` do not read it; each keeps them
  * on every write (`withUnknownFieldsOf`); they named a project by its folder
  * in `Projects/` and found its record by the id in the folder's
  * `.instrument-project` (`legacy-projects.ts`).
@@ -62,6 +63,12 @@ const ProjectRecordSchema = z.object({
    * workspace, so every computer finds it without asking.
    */
   home: z.string().optional(),
+  /**
+   * Whether the app made its primary folder, in the default `Projects/`,
+   * for it: the one folder a rename moves along with the project. Cleared
+   * when the person points it at another folder.
+   */
+  madeFolder: z.literal(true).optional(),
   /** A Phosphor icon's name, in place of an emoji. A project has one or the other. */
   icon: z.string().optional(),
   /**

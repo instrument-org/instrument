@@ -238,6 +238,7 @@ describe("instrument projects create", () => {
         "color": "#765fca",
         "home": "Projects/Kitchen",
         "icon": "cooking-pot",
+        "madeFolder": true,
         "name": "Kitchen",
       }
     `);

@@ -489,9 +489,10 @@ export function projectsDir(): AbsolutePath {
 /**
  * Changes what the user chose about a project. A new name one project in
  * use already has, or one no folder can take, is refused with a
- * `ProjectNameError`. A new name moves the project's folder too when it is
- * the one the app made for it in `Projects/`, and is refused where
- * `Projects/` already has a folder of that name. A new primary folder that
+ * `ProjectNameError`. A new name moves the project's folder too when the
+ * app made it for the project in `Projects/` (its record's `madeFolder`),
+ * and is refused where `Projects/` already has a folder of that name. A
+ * record that does not say so keeps its folder where it is. A new primary folder that
  * is not a folder on this computer is refused too. Anything left out is left
  * alone. Its folders are this computer's, in its machine folder.
  */
@@ -747,6 +748,7 @@ async function createProjectNow(
         created: utcStamp(project.created),
         ...markAfter({}, { emoji, icon }),
         ...(home === undefined ? { hints: hintsOf(folder) } : { home }),
+        ...(madeFolder ? { madeFolder: true } : {}),
         name: wanted,
       },
     },
@@ -944,7 +946,7 @@ async function updateProjectNow(
   // What the folder list here opens with, which a change to the other
   // folders keeps first.
   let head = folders[0] ?? primary;
-  let { hints, home, name } = record;
+  let { hints, home, madeFolder, name } = record;
   if (change.folder !== undefined) {
     const located = path.resolve(change.folder);
     if (!(await isFolder(located))) {
@@ -954,6 +956,7 @@ async function updateProjectNow(
     head = located;
     home = homeOf(located, rootDir);
     hints = home === undefined ? hintsOf(located) : undefined;
+    madeFolder = undefined;
     await setProjectFolders(projectId, [
       located,
       ...folders.slice(1).filter((each) => each !== located),
@@ -974,7 +977,7 @@ async function updateProjectNow(
       );
     }
     const madeIn =
-      name === record.name || primary === undefined
+      name === record.name || primary === undefined || !madeFolder
         ? undefined
         : defaultFolderParent(primary, record.name, rootDir);
     const moved =
@@ -1004,6 +1007,7 @@ async function updateProjectNow(
     hints: _hints,
     home: _home,
     icon: _icon,
+    madeFolder: _madeFolder,
     retired: _retired,
     ...rest
   } = record;
@@ -1020,6 +1024,7 @@ async function updateProjectNow(
         ...markAfter(record, change),
         ...(hints === undefined ? {} : { hints }),
         ...(home === undefined ? {} : { home }),
+        ...(madeFolder ? { madeFolder } : {}),
         name,
         ...(nextRetired ? { retired: true } : {}),
       },
@@ -1038,11 +1043,10 @@ async function updateProjectNow(
 }
 
 /**
- * The folder a project's primary folder is in when the app made it there
- * for the project: `Projects/` in the Instrument folder (`projectsDir`), or
- * in the workspace, where builds before 3.0 made every project's folder,
- * named for the project. Nothing for any other folder, which a rename
- * leaves where it is.
+ * The `Projects/` a project's primary folder is in, named for the project:
+ * the one in the Instrument folder (`projectsDir`), or the workspace's,
+ * where builds before 3.0 made every project's folder. Nothing for any
+ * other folder, which a rename leaves where it is.
  */
 function defaultFolderParent(
   primary: string,

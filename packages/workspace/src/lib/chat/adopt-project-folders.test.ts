@@ -129,6 +129,7 @@ describe("adoptProjectFolders", () => {
           {
             created: "2026-06-01T00:00:00Z",
             home: "Projects/Kitchen",
+            madeFolder: true,
             name: "Kitchen",
           },
         ],
@@ -137,6 +138,7 @@ describe("adoptProjectFolders", () => {
           {
             created: "2026-06-01T00:00:00Z",
             home: "Projects/Garden",
+            madeFolder: true,
             name: "Garden",
             retired: true,
           },
@@ -236,6 +238,7 @@ describe("adoptProjectFolders", () => {
           {
             created: "2026-06-01T00:00:00Z",
             home: "Projects/Kitchen",
+            madeFolder: true,
             name: "Kitchen",
           },
         ],
@@ -244,6 +247,7 @@ describe("adoptProjectFolders", () => {
           {
             created: "2026-06-01T00:00:00Z",
             home: "Projects/Garden",
+            madeFolder: true,
             name: "Garden",
           },
         ],
@@ -278,6 +282,7 @@ describe("adoptProjectFolders", () => {
     expect(adopted.get(garden.id)).toEqual({
       created: "2026-06-01T00:00:00Z",
       home: "Projects/Garden",
+      madeFolder: true,
       name: "Garden",
     });
     expect(readProjectFoldersSync(machine).get(garden.id)).toEqual([

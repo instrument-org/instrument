@@ -114,6 +114,7 @@ describe("createProject", () => {
       created: utcStamp(made.created),
       emoji: "🛒",
       home: "Projects/Shopping",
+      madeFolder: true,
       name: "Shopping",
     });
     expect((await readProjectFolders()).get(made.id)).toEqual([
@@ -432,6 +433,62 @@ describe("updateProject", () => {
     });
   });
 
+  it.each([
+    ["picked", true],
+    ["found there", false],
+  ])(
+    "renames only the project over a folder in Projects/ it was %s, not made",
+    async (_case, picked) => {
+      const atlas = path.join(projectsDir(), "Atlas");
+      await fs.mkdir(atlas, { recursive: true });
+      await fs.writeFile(path.join(atlas, "notes.txt"), "north");
+      const made = await createProject({
+        ...(picked ? { folder: atlas } : {}),
+        name: "Atlas",
+      });
+      expect(await storeOf(made.id)).not.toHaveProperty("madeFolder");
+
+      await updateProject(made.id, { name: "Maps" });
+
+      expect(tree(projectsDir())).toEqual(["Atlas/notes.txt"]);
+      expect(await storeOf(made.id)).toMatchObject({
+        home: "Projects/Atlas",
+        name: "Maps",
+      });
+    },
+  );
+
+  it("renames only the project over a folder in Projects/ whose record does not say the app made it", async () => {
+    // A record a build of 3.0 before `madeFolder` wrote.
+    const id = folderProjectId("Atlas");
+    await fs.mkdir(path.join(projectsDir(), "Atlas"), { recursive: true });
+    await writeProjectRecords(await projectsStore(), [
+      {
+        id,
+        record: {
+          created: "2026-01-01T00:00:00Z",
+          home: "Projects/Atlas",
+          name: "Atlas",
+        },
+      },
+    ]);
+
+    await updateProject(id, { name: "Maps" });
+
+    expect(fsSync.readdirSync(projectsDir())).toEqual(["Atlas"]);
+  });
+
+  it("forgets it made the folder once the project is pointed at another", async () => {
+    const made = await createProject({ name: "Trips" });
+    expect(await storeOf(made.id)).toMatchObject({ madeFolder: true });
+    const elsewhere = path.join(projectsDir(), "Elsewhere");
+    await fs.mkdir(elsewhere);
+
+    await updateProject(made.id, { folder: elsewhere });
+
+    expect(await storeOf(made.id)).not.toHaveProperty("madeFolder");
+  });
+
   it("renames only the project when its folder is not one it made in Projects/", async () => {
     const id = "prj_SITE";
     const site = await fs.mkdtemp(path.join(os.tmpdir(), "projects-site-"));
@@ -620,6 +677,7 @@ describe("project folders", () => {
       created: utcStamp(made.created),
       emoji: "🛒",
       home: "Projects/Shopping",
+      madeFolder: true,
       name: "Shopping",
     });
     expect((await readProjectFolders()).get(made.id)).toEqual([

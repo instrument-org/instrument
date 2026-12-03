@@ -33,7 +33,7 @@ export interface ProjectFoldersAdopted {
  *
  * 1. Reads every project folder as those builds did (`legacy-projects.ts`).
  * 2. Writes each record's `name` (its folder's) and `home`
- *    (`Projects/<name>`).
+ *    (`Projects/<name>`), and `madeFolder`, since the app made the folder.
  * 3. Writes this computer's folder list for each: that folder first, then
  *    the folders `permissions.json` granted under it, which stays as it is
  *    for those builds.
@@ -117,7 +117,7 @@ export async function adoptProjectFolders({
     }
     writes.push({
       id: project.id,
-      record: { ...record, home, name: project.name },
+      record: { ...record, home, madeFolder: true, name: project.name },
     });
     claims.set(homeKey(home), project.id);
     listed.set(project.id, listed.get(project.id) ?? []);

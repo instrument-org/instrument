@@ -25,13 +25,14 @@ A project stops being a folder in the workspace's `Projects/` and becomes a reco
 
 | What | Where | Synced |
 | --- | --- | --- |
-| Project record: `created`, `name` (new), `about`, `color`, `emoji`, `icon`, `legacyId`, `retired`, `home` (new), `hints` (new) | `projects` synced store | yes |
+| Project record: `created`, `name` (new), `about`, `color`, `emoji`, `icon`, `legacyId`, `retired`, `home` (new), `hints` (new), `madeFolder` (new) | `projects` synced store | yes |
 | The project's folders on this computer, primary first | `<machine>/project-folders.json` (new) | no |
 | Wells: the pinned projects, in order, each with `folded` | `layout` kept file, key `project-wells.v1` (new), written only by main | no, per device |
 | A tab group's project (layout: which well it sits in) | `project` on the group member, as today | no |
 | A chat's project (filing) | the chat's `project` setting, as today | yes |
 
 - **`home`** is a path relative to the workspace (`Projects/Kitchen remodel`), set only for a folder inside the workspace. Another computer resolves it without asking.
+- **`madeFolder`** is `true` when the app made the primary folder in the default `Projects/`: New Project sets it when it makes the folder, adoption sets it for a 2.x project's folder, and Locate… clears it. Renaming moves the folder only when it is set, so a record written before it existed keeps its folder where it is.
 - **`hints`** are `{ folderName?, shownPath?, rootCommit?, remote? }`. They offer a match on another computer or after a move, and are shown as "was at ~/Dropbox/Reno". They never grant or open anything. `shownPath` is relative to the home folder and is display text only.
 - **Ids.** A new project over `Projects/<name>` in the workspace takes `unusedFolderId(basename(folder))`, the id a 2.x build gives the same folder, so a build that hasn't upgraded agrees with an upgraded one on a project made there. A project over any other folder takes an id of its own, since a folder's name says nothing about which project it is.
 - **Retired is deleted.** Delete Project sets `retired: true` and never deletes the key: chats, drafts and groups keep the id. A retired project reads as no project for filing, the crumb, the badge and the agent's instructions. Its name and mark stay readable for history.

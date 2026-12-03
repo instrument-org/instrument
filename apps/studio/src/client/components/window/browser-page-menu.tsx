@@ -190,10 +190,7 @@ export function BrowserPageMenu({
             Share…
           </DropdownMenuItem>
         )}
-        {/* In a row of the window's the app is the address field's own
-            button, and the menu names it too, with the others that could
-            open a page's file. */}
-        {typeof chrome === "object" && page?.openIn && (
+        {page?.openIn && (
           <OpenInAppMenuItems
             menuComponents={dropdownMenuComponents}
             target={page.openIn}

@@ -12,13 +12,13 @@ import { OpenWithDropdown, OpenWithMenu } from "./open-with-menu";
 import { type MenuComponents } from "./ui/menu-components";
 
 /**
- * The app a file or page opens in outside Instrument, as its icon at the end
- * of the address field: it says what the thing is by the app people know it
- * from.
+ * The app a file or folder opens in outside Instrument, as its icon at the
+ * end of the address field: it says what the thing is by the app people know
+ * it from.
  *
  * Where the system can list every app that takes a file (macOS), the icon and
  * a caret beside it open the Open With list every menu has, the default app
- * first. Elsewhere, and for a site, there is nothing to choose between, so a
+ * first. Elsewhere there is nothing to choose between, so a
  * press opens it there: pointed at or focused, the icon grows leftward over
  * the field's tail to say where, and all of it opens, so a quick press on
  * the icon lands before the words arrive.

@@ -9,8 +9,8 @@
  * - Below 36rem: Downloads, while nothing downloads; and the pinned
  *   extensions' buttons and the shield, which the puzzle piece's menu lists
  *   (`PINNED_EXTENSIONS_FOLD`).
- * - Below 32rem: Forward, and the field's open-in-app button, which ⋮ names
- *   among the apps that open the page (`OPEN_IN_APP_FOLD`).
+ * - Below 32rem: Forward, and a file's or folder's open-in-app button
+ *   (`OPEN_IN_APP_FOLD`).
  * - Below 28rem: the pane's New Tab, and the whole extensions group.
  * - Below 22rem: the bookmark star.
  *

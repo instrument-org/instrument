@@ -26,10 +26,7 @@ import {
 } from "@/client/components/window/drag/content-drag";
 import { Omnibar } from "@/client/components/window/omnibar";
 import { editField } from "@/client/components/window/omnibar-field";
-import {
-  type OpenInAppTarget,
-  openInAppTargetOfUrl,
-} from "@/client/hooks/use-open-in-app";
+import { type OpenInAppTarget } from "@/client/hooks/use-open-in-app";
 import { SiteInfo } from "./site-info";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { fileUrlOf } from "@/client/lib/file-url";
@@ -901,9 +898,10 @@ function bookmarkTitleOf(location: TabLocation): string {
 }
 
 /**
- * What another app can open of the place: a file, a folder (which the
- * computer's file manager opens standing in it), or a site's address. The
- * recents and the disks are no folder, and have no path to hand over.
+ * What another app can open of the place, as a button in its field: a file,
+ * or a folder (which the computer's file manager opens standing in it). The
+ * recents and the disks are no folder, and have no path to hand over. A
+ * page has none, since its ⋮ menu names the browser that opens it.
  */
 function openInAppTargetOf(location: TabLocation): OpenInAppTarget | undefined {
   switch (location.kind) {
@@ -919,9 +917,6 @@ function openInAppTargetOf(location: TabLocation): OpenInAppTarget | undefined {
             ...(location.selected ? { reveal: location.selected } : {}),
           }
         : undefined;
-    }
-    case "page": {
-      return openInAppTargetOfUrl(location.url);
     }
     default: {
       return;

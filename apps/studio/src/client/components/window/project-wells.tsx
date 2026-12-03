@@ -149,18 +149,26 @@ export interface WellRows {
  * The sidebar's rows: the wells on top, each with this window's unpinned
  * groups listed in its project (read through `projectReadAs`); the pinned
  * groups under them; and the loose groups under New, whose project is
- * none, not in use, or not pinned here. `order` is the groups by the rows that
+ * none, not in use, or not pinned here. A folded well shows the group up,
+ * when it is one of its own, unless it was up as the well was folded
+ * (`foldedAway`). `order` is the groups by the rows that
  * stand for them, as the group chords count them: a folded well counts once,
  * for the group up in it or the one its head stands for, and not at all
  * when it has none.
  */
 export function sidebarRows({
+  foldedAway,
   groupUp,
   open,
   projects,
   shownAt,
   wells,
 }: {
+  /**
+   * The group that was up as the person folded the well it is in: it folds
+   * away with the rest rather than staying out, until another group is up.
+   */
+  foldedAway?: string | undefined;
   groupUp: string | undefined;
   open: readonly TabGroup[];
   projects: readonly Project[];
@@ -196,7 +204,9 @@ export function sidebarRows({
       : projectReadAs(entry.project, projects);
   const wellRows = shownWells.map(({ folded, project }): WellRows => {
     const groups = unpinned.filter((entry) => wellOf(entry) === project.id);
-    const up = groups.find((entry) => entry.group === groupUp);
+    const up = groups.find(
+      (entry) => entry.group === groupUp && entry.group !== foldedAway,
+    );
     const lastShown = groups.reduce<TabGroup | undefined>(
       (best, entry) =>
         best === undefined ||

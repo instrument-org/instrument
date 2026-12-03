@@ -122,6 +122,22 @@ it("folds a well by its name, counting its groups, and unfolds it again", async 
   expect(rowsIn("travel")).toEqual([trip]);
 });
 
+it("folds away every row of the well it is in, the group up included", async () => {
+  await withProjects([{ id: "travel" }]);
+  const first = await newIn(TRAVEL);
+  const second = await newIn(TRAVEL);
+  expect(rowsIn("travel")).toEqual([second, first]);
+
+  await userEvent.click(travelHead());
+  await settled();
+  expect(up()).toBe(second);
+  expect(rowsIn("travel")).toEqual([]);
+
+  await userEvent.click(travelHead());
+  await settled();
+  expect(rowsIn("travel")).toEqual([second, first]);
+});
+
 it("shows the group up in a folded well under its head", async () => {
   await withProjects([{ folded: true, id: "travel" }]);
   const trip = await newIn(TRAVEL);

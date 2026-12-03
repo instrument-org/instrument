@@ -195,7 +195,14 @@ export function GroupSidebar({
       projectWellCommand("move", { id, ...(before ? { before } : {}) }),
     );
   });
+  // The group up as the person folded its well, which folds with the rest;
+  // a group that comes up in a folded well later stays out of it.
+  const [foldedAway, setFoldedAway] = useState<string>();
+  if (foldedAway !== undefined && foldedAway !== groupUp) {
+    setFoldedAway(undefined);
+  }
   const { loose, order, pinned, wells } = sidebarRows({
+    foldedAway,
     groupUp,
     open,
     projects,
@@ -393,6 +400,11 @@ export function GroupSidebar({
                 openProjectDetails(id);
               }}
               onFold={(folded) => {
+                setFoldedAway(
+                  folded && well.groups.some((entry) => entry.group === groupUp)
+                    ? groupUp
+                    : undefined,
+                );
                 changeWells(projectWellCommand("fold", { folded, id }));
               }}
               onNew={() => {

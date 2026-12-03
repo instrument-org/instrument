@@ -1833,7 +1833,9 @@ describe("llmRequestLogic", () => {
     ).toHaveLength(1);
   });
 
-  it("sends a request whose note could not be saved", async () => {
+  // A note no later request can say again would leave this one's prefix,
+  // which a thinking block is signed over, different from theirs.
+  it("sends a request whose note could not be saved, without the note", async () => {
     const savePart = ChatWrites.savePart.bind(ChatWrites);
     const savePartSpy = vi
       .spyOn(ChatWrites, "savePart")
@@ -1860,6 +1862,7 @@ describe("llmRequestLogic", () => {
     savePartSpy.mockRestore();
 
     expect(prompts).toHaveLength(1);
+    expect(JSON.stringify(prompts[0])).not.toContain("Say what you are doing.");
     expect(messages.at(-1)?.parts.map((part) => part.type)).toContain("text");
     expect(captureException).toHaveBeenCalledTimes(1);
   });

@@ -152,25 +152,30 @@ export const llmRequestLogic = fromPromise<
           return undefined;
         },
       ),
+    /** Saves the part, and says whether it was saved. */
     savePart: async (part: SessionMessagePart.Type) => {
       if (storageFullError !== undefined) {
-        return;
+        return false;
       }
       const saved = await ChatWrites.savePart(part, input.chatId);
       if (saved.isErr()) {
         reportStorageError(saved.error);
+        return false;
       }
+      return true;
     },
     /**
-     * What is kept for a developer alone, which decides nothing about the
-     * request: a save that fails is reported like any other and stops there,
-     * so it neither fails a request nor stands in for the error it records.
+     * A part only a developer reads: a save that fails is reported like any
+     * other and stops there, so it neither fails a request nor stands in for
+     * the error it records. Says whether it was saved, since a request note
+     * that was not goes unsent.
      */
     saveDeveloperNote: async (part: SessionMessagePart.Type) => {
       try {
-        await writes.savePart(part);
+        return await writes.savePart(part);
       } catch (error) {
         reportStorageError(error);
+        return false;
       }
     },
   };
@@ -378,18 +383,26 @@ export const llmRequestLogic = fromPromise<
 
   // The notes this request adds after everything stored, kept on the reply
   // it produces: a hidden part a developer reads, and which every later
-  // request says again just before this reply.
-  for (const data of requestNotesIn(messagesResult.value)) {
-    await writes.saveDeveloperNote({
-      data,
-      metadata: {
-        createdAt: getCurrentDate(),
-        id: StoreId.newPartId(),
-        messageId: assistantMessage.id,
-        sessionId: input.sessionId,
-      },
-      type: "data-requestNote",
-    });
+  // request says again just before this reply. A note that could not be
+  // saved is left out of this request too: no later one could say it again,
+  // and the prefix this reply's thinking is signed over would differ from
+  // theirs.
+  for (const message of messagesResult.value.slice()) {
+    for (const data of requestNotesIn([message])) {
+      const saved = await writes.saveDeveloperNote({
+        data,
+        metadata: {
+          createdAt: getCurrentDate(),
+          id: StoreId.newPartId(),
+          messageId: assistantMessage.id,
+          sessionId: input.sessionId,
+        },
+        type: "data-requestNote",
+      });
+      if (!saved) {
+        messagesResult.value.splice(messagesResult.value.indexOf(message), 1);
+      }
+    }
   }
 
   const abortListener = () => {

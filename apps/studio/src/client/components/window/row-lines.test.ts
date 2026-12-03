@@ -181,14 +181,11 @@ describe("newTabLines", () => {
     [
       "Line up Intercom’s seats",
       "Kitchen",
-      quiet("Kitchen", "Line up Intercom’s seats", "draft"),
+      { ...quiet("Line up Intercom’s seats", ""), isDraft: true },
     ],
-  ])(
-    "says what is typed in %j, in a page of project %j",
-    (words, project, expected) => {
-      expect(newTabLines(words, project)).toEqual(expected);
-    },
-  );
+  ])("says what is typed in %j, titled %j", (words, title, expected) => {
+    expect(newTabLines(words, title)).toEqual(expected);
+  });
 });
 
 describe("tabsBesideLead", () => {

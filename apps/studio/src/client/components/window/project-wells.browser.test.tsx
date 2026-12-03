@@ -337,6 +337,16 @@ it("pins an unpinned well again from its head, back among the wells", async () =
   expect(getDefaultStore().get(unpinnedWellsAtom)).toEqual([]);
 });
 
+it("titles a project's page in its own well New Tab, which the well already names", async () => {
+  await withProjects([{ id: "travel" }]);
+  const trip = await newIn(TRAVEL);
+
+  expect(rowsIn("travel")).toEqual([trip]);
+  expect(
+    document.querySelector(`[data-group-row="${trip}"]`)?.textContent,
+  ).toBe("New Tab");
+});
+
 it("puts a new group of an unpinned project in its well", async () => {
   await withProjects([{ id: "travel" }]);
   const trip = await newIn(TRAVEL);

@@ -140,7 +140,7 @@ export function screenIdentity(
     // is a new chat, which the location bar writes into. It is drawn in line,
     // at the weight and size of the icons the other rows wear. A project's
     // page goes by the project's name and mark, so a row of it out of its
-    // well still says which project it is.
+    // well still says which project it is; in its well it wears the glyph.
     case "inbox": {
       const project =
         screen.project === undefined
@@ -154,7 +154,7 @@ export function screenIdentity(
         };
       }
       return {
-        icon: <LineBrandIconGlyph className="size-3.5 text-foreground/25" />,
+        icon: <NewTabGlyph />,
         location: { kind: "newChat" },
         title: "New Tab",
       };
@@ -369,4 +369,9 @@ function folderTitle(
     { home, ...(volumes ? { volumes } : {}) },
   );
   return crumbs.at(-1)?.label ?? osConventions().computer;
+}
+
+/** The faint app glyph a new tab wears in its strip tab and its sidebar row. */
+export function NewTabGlyph() {
+  return <LineBrandIconGlyph className="size-3.5 text-foreground/25" />;
 }

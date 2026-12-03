@@ -13,11 +13,9 @@ import { withoutWww } from "@instrument-org/shared";
 /**
  * The ink of a row's second line: `quiet` for where a tab is, `work` for a
  * chat or a task at work, `ask` for a chat's question, `news` for a reply not yet
- * read, `fail` for what went wrong, and `draft` for words typed in a
- * project's page. A new tab's words take its title instead, in the same ink
- * (`RowLines.isDraft`).
+ * read, and `fail` for what went wrong.
  */
-export type LineTone = "ask" | "draft" | "fail" | "news" | "quiet" | "work";
+export type LineTone = "ask" | "fail" | "news" | "quiet" | "work";
 
 /**
  * What one tab says on its two lines in a sidebar row: its title, and under
@@ -25,7 +23,7 @@ export type LineTone = "ask" | "draft" | "fail" | "news" | "quiet" | "work";
  * unread, whatever else the chat says.
  */
 export interface RowLines {
-  /** Whether the title is the words typed in a new tab, set in the `draft` tone's ink. */
+  /** Whether the title is the words typed in a new tab, set in `DRAFT_INK`. */
   isDraft?: boolean;
   line: string;
   strong: boolean;
@@ -124,26 +122,16 @@ export function pageLines(
 }
 
 /**
- * A new tab's one line: New Tab, or in its place the words typed in it so
- * far. A project's page has two, the project's name over the words typed in
- * it.
+ * A new tab's one line: `title` (New Tab, or a project's page out of its
+ * well, the project's name), or in its place the words typed in it so far.
  */
 export function newTabLines(
   words: string | undefined,
-  project?: string,
+  title = "New Tab",
 ): RowLines {
-  if (words === undefined || words.trim() === "") {
-    return quiet(project ?? "New Tab", "");
-  }
-  if (project === undefined) {
-    return { ...quiet(draftTitle(words), ""), isDraft: true };
-  }
-  return {
-    line: draftTitle(words),
-    strong: false,
-    title: project,
-    tone: "draft",
-  };
+  return words === undefined || words.trim() === ""
+    ? quiet(title, "")
+    : { ...quiet(draftTitle(words), ""), isDraft: true };
 }
 
 /**

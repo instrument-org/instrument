@@ -30,8 +30,15 @@ import { leadTabOf, type RowSides } from "./group-leads";
 import { RowActionBar } from "./row-action-bar";
 import { type RowAction } from "./row-shell";
 import { type RowLines, siteOf, tabsBesideLead } from "./row-lines";
-import { TabMark, TONE_INK, useRowLines, useRowSources } from "./row-half";
-import { screenIdentity } from "./screen-presentation";
+import {
+  DRAFT_INK,
+  isPageOfWell,
+  TabMark,
+  TONE_INK,
+  useRowLines,
+  useRowSources,
+} from "./row-half";
+import { NewTabGlyph, screenIdentity } from "./screen-presentation";
 import { chatOfTab } from "./tab-model";
 import { useTaskTitles } from "./task-titles";
 
@@ -85,6 +92,7 @@ export function GroupRowLines({
   pin,
   sides,
   titleRanges = null,
+  well,
 }: {
   /** A project the lead tab's mark wears in its corner (`ProjectBadge`). */
   badge?: ProjectMarkSpec | undefined;
@@ -106,6 +114,8 @@ export function GroupRowLines({
   sides: RowSides;
   /** What a search matched in the title. */
   titleRanges?: null | number[];
+  /** The project whose well the row sits in: a page of it reads as a new tab, its mark the new tab's glyph. */
+  well?: string | undefined;
 }) {
   const appsBySlug = useAppsBySlug();
   const taskTitles = useTaskTitles();
@@ -123,7 +133,7 @@ export function GroupRowLines({
   const mediaMark = mediaMarkOf(media, targets);
   const sound = soundOf(media, targets);
   const setPagesMuted = useSetPagesMuted();
-  const leadLines = useRowLines(lead, chatTitles);
+  const leadLines = useRowLines(lead, chatTitles, well);
   const pinMotion = usePinMotion(pin?.isPinned ?? false);
   const lines: RowLines =
     name === undefined
@@ -178,7 +188,15 @@ export function GroupRowLines({
       <ChatMarkIcon
         dot={chat === undefined ? undefined : dotOf(chat, tab)}
         icon={
-          <TabMark appsBySlug={appsBySlug} chatTitles={chatTitles} tab={tab} />
+          isPageOfWell(tab, well) ? (
+            <NewTabGlyph />
+          ) : (
+            <TabMark
+              appsBySlug={appsBySlug}
+              chatTitles={chatTitles}
+              tab={tab}
+            />
+          )
         }
       />
     );
@@ -224,7 +242,7 @@ export function GroupRowLines({
               ? "font-semibold text-foreground"
               : cn(
                   "font-medium",
-                  lines.isDraft ? TONE_INK.draft : "text-foreground/85",
+                  lines.isDraft ? DRAFT_INK : "text-foreground/85",
                 ),
           )}
         >

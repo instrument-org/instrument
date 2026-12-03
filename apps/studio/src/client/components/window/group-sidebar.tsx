@@ -415,6 +415,7 @@ export function GroupSidebar({
       onClose={onClose}
       onShow={onShow}
       section={section}
+      well={options?.well}
       {...moves}
       {...place(`row:${entry.group}`, options)}
     />
@@ -738,6 +739,7 @@ function SidebarRowView({
   section,
   shift,
   snaps,
+  well,
 }: {
   badge: Project | undefined;
   chatTitles: Map<ChatId, string>;
@@ -760,6 +762,8 @@ function SidebarRowView({
   section: "pinned" | "rest";
   shift?: number;
   snaps: boolean;
+  /** The project whose well the row sits in. */
+  well: string | undefined;
 }) {
   return (
     <ListItem
@@ -785,6 +789,7 @@ function SidebarRowView({
         onClose={onClose}
         onPress={pressGroupRow}
         onShow={onShow}
+        well={well}
       />
     </ListItem>
   );
@@ -1051,6 +1056,7 @@ export function GroupRow({
   onClose,
   onPress,
   onShow,
+  well,
 }: {
   /** A project its lead mark wears in its corner (`rowBadge`). */
   badge?: ProjectMarkSpec | undefined;
@@ -1070,6 +1076,8 @@ export function GroupRow({
   /** A press that may become a drag of the row. */
   onPress?: (group: string, event: ReactPointerEvent<HTMLElement>) => void;
   onShow?: (group: string, options: { newWindow: boolean }) => void;
+  /** The project whose well the row sits in (`GroupRowLines`). */
+  well?: string | undefined;
 }) {
   const names = useTabNames(chatTitles);
   const held = useGroupLead(entry.group);
@@ -1143,6 +1151,7 @@ export function GroupRow({
         }
       }
       sides={sides}
+      well={well}
     />
   ) : (
     // A group whose tabs are not in yet goes by its own title.

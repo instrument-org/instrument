@@ -85,11 +85,13 @@ const NO_CHATS: readonly Chat[] = [];
 /** The ink of each tone of a row's second line; `work` shimmers as the chat list's working line does. */
 export const TONE_INK: Record<Exclude<LineTone, "work">, string> = {
   ask: "text-foreground",
-  draft: "text-foreground/70",
   fail: "text-error-700 dark:text-error-300",
   news: "text-foreground/80",
   quiet: "text-muted-foreground",
 };
+
+/** The ink of a title that is the words typed in a new tab (`RowLines.isDraft`). */
+export const DRAFT_INK = "text-foreground/70";
 
 /** What a row's X closes: `label` names it. */
 export interface RowClose {
@@ -128,7 +130,7 @@ export function RowLinesView({
                 ? "font-semibold text-foreground"
                 : cn(
                     "font-medium",
-                    lines.isDraft ? TONE_INK.draft : "text-foreground/85",
+                    lines.isDraft ? DRAFT_INK : "text-foreground/85",
                   ),
             )}
           >
@@ -195,11 +197,14 @@ function usePageStartLines(): Record<ScreenName, string> {
 /**
  * What a tab says on its row's two lines: a chat or a task its state, a page its site,
  * a file the title it gives itself over the folders it is in, a built-in page its name over the
- * part open, a new tab the words typed in it (`row-lines.ts`).
+ * part open, a new tab the words typed in it (`row-lines.ts`). `well` is the
+ * project whose well the row sits in, where a page of that project, which the
+ * well already names, reads as New Tab.
  */
 export function useRowLines(
   tab: WindowTab,
   chatTitles: Map<ChatId, string>,
+  well?: string,
 ): RowLines {
   const { chats, drafts } = useRowSources();
   const appsBySlug = useAppsBySlug();
@@ -245,7 +250,7 @@ export function useRowLines(
       const draft = draftOfTab(tab);
       return newTabLines(
         drafts.find((each) => each.id === draft)?.words,
-        projectPageOf(tab) === undefined ? undefined : title,
+        isPageOfWell(tab, well) ? undefined : title,
       );
     }
     case "file":
@@ -432,4 +437,12 @@ export function TabMark({
       />
     </span>
   );
+}
+
+/** Whether a tab is the page of the project whose well its row sits in. */
+export function isPageOfWell(
+  tab: WindowTab,
+  well: string | undefined,
+): boolean {
+  return well !== undefined && projectPageOf(tab) === well;
 }

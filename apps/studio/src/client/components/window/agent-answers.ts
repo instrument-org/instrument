@@ -142,7 +142,6 @@ export const ROW_FACT_ANSWERS = {
   "dot.working": "chat.working",
   isDraft: "group.drafts",
   "line.ask": ["chat.status", "chat.latest"],
-  "line.draft": "group.drafts",
   "line.fail": ["chat.status", "mark.failed", "mark.stopped"],
   "line.news": ["chat.latest", "chat.unread"],
   "line.quiet": ["tab.address", "chat.latest", "chat.stopped_for"],

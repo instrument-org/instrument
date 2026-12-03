@@ -30,6 +30,7 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
 }));
 vi.mock("./guest-session", () => ({ configureGuestSession: vi.fn() }));
+vi.mock("./session-cookies", () => ({ forgetSessionCookies: vi.fn() }));
 vi.mock("./extensions", () => ({
   registerExtensionTab: () => () => {},
   registerPopupTab: () => () => {},

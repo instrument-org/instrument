@@ -12,6 +12,7 @@ import {
   enableContentBlocking,
 } from "./content-blocking";
 import { routeGuestDownloads } from "./downloads";
+import { keepSessionCookies } from "./session-cookies";
 import { lastWindowInputAt, mayOpenInAnotherApp } from "./external-app-links";
 import { askToOpenInAnotherApp } from "./external-app-prompt";
 import {
@@ -48,7 +49,11 @@ import { reportConsoleErrors, reportPageErrors } from "./page-errors";
 import { contactGoogle } from "./search-engine";
 import { guestWindowOpenHandler, isHttpUrl } from "./window-open-policy";
 
-let configured: null | { dir: string; session: Session } = null;
+let configured: null | {
+  cookiesRestored: Promise<void>;
+  dir: string;
+  session: Session;
+} = null;
 
 /**
  * The workspace's browser session, which every task guest and every window a
@@ -77,7 +82,16 @@ export function configureGuestSession(profileDir: string): Session {
   // profile in place), and the workspace's .instrument dir is made lazily.
   fs.mkdirSync(profileDir, { recursive: true });
   const guestSession = session.fromPath(profileDir, { cache: true });
-  configured = { dir: profileDir, session: guestSession };
+  configured = {
+    cookiesRestored: keepSessionCookies(
+      guestSession,
+      path.dirname(profileDir),
+    ).catch((error: unknown) => {
+      log.error("Could not restore the session cookies", error);
+    }),
+    dir: profileDir,
+    session: guestSession,
+  };
 
   // Before any contents exists in the session, so each one has a record from
   // its first navigation on. Every window in the session but a tab's guest is
@@ -276,6 +290,25 @@ export function configureGuestSession(profileDir: string): Session {
     }
   });
   return guestSession;
+}
+
+/** The longest launch waits for the kept session cookies before pages load without them. */
+const COOKIE_RESTORE_WAIT_MS = 2000;
+
+/**
+ * Resolves once the session cookies the last run kept are set back, or after
+ * `COOKIE_RESTORE_WAIT_MS`, so the workspace starts, and its windows' pages
+ * load, signed in. At once when no page has opened the session.
+ */
+export async function sessionCookiesRestored(): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    configured?.cookiesRestored,
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, COOKIE_RESTORE_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
 }
 
 /**

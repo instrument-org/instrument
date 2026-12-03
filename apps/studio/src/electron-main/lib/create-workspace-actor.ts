@@ -90,6 +90,7 @@ import { createActor, fromPromise } from "xstate";
 
 import { getBrowserViewManager } from "../browser-view/manager";
 import { flushKeptState } from "../stores/workspace/kept-state";
+import { writeSessionCookiesNow } from "../browser-view/session-cookies";
 import { searchWeb } from "../platform-api/web-search";
 import { recordInstalledUpdate } from "./actions";
 import { createAppsConfig, rememberAppsReady } from "./apps";
@@ -437,6 +438,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           // the last moments goes to disk here.
           flushKeptState();
           writeTabGroupsFileNow();
+          writeSessionCookiesNow();
           writeDeviceStatusClosed();
           app.exit(quitExitCode());
         },

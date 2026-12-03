@@ -78,7 +78,7 @@ export function requireSavableKeys({
  * A key file holding `json`, or undefined where there is no keyring to
  * encrypt with (a Linux desktop without one, or CI).
  */
-function encodeKeyFile(json: string): string | undefined {
+export function encodeKeyFile(json: string): string | undefined {
   if (is.dev) {
     return json;
   }

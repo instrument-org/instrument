@@ -7,6 +7,7 @@ import { configureGuestSession } from "./guest-session";
 import { clearHoverPictures } from "@/electron-main/windows/hover-pictures";
 import { forgetSiteCapture } from "./page-capture";
 import { keepOnlyPageThumbnails } from "./page-thumbnails";
+import { forgetSessionCookies } from "./session-cookies";
 
 /** The in-app browser's session, opened if no page has opened it yet this run. */
 export function browserSession(): Session {
@@ -136,6 +137,8 @@ export async function clearBrowsingData({
   const ses = browserSession();
   if (siteData) {
     await ses.clearStorageData({ storages: [...SITE_STORAGES] });
+    // The session cookies kept for the next launch would bring them back.
+    forgetSessionCookies();
     // Cookies and storage are written to disk lazily; flush so a quit right
     // after does not bring back what was just cleared.
     await ses.cookies.flushStore();

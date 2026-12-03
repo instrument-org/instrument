@@ -6,6 +6,7 @@ vi.mock("@instrument-org/workspace/electron", () => ({
   getBrowserSessionDir: vi.fn(),
 }));
 vi.mock("./guest-session", () => ({ configureGuestSession: vi.fn() }));
+vi.mock("./session-cookies", () => ({ forgetSessionCookies: vi.fn() }));
 
 describe("cookieSitesOf", () => {
   it("names each site once by its registrable domain, most cookies first", () => {

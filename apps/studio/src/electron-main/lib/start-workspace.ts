@@ -8,7 +8,10 @@ import {
   workspaceRouter,
 } from "@instrument-org/workspace/electron";
 
-import { startBrowserExtensions } from "../browser-view/guest-session";
+import {
+  sessionCookiesRestored,
+  startBrowserExtensions,
+} from "../browser-view/guest-session";
 import { askedDraftCarries } from "../drafts/asked-draft-carries";
 import { startFinishingAnsweredDrafts } from "../drafts/finish-answered-drafts";
 import { startSendingAskedDrafts } from "../drafts/send-asked-drafts";
@@ -67,6 +70,9 @@ export function startWorkspace(): Promise<void> {
     // Their session is in the workspace's machine folder, and a window's
     // extension buttons ask for them as soon as a tab's row is drawn.
     timeBootStepSync("startBrowserExtensions", startBrowserExtensions);
+    // Before any window's tab loads a page, so it carries the session cookies
+    // the last run kept.
+    await timeBootStep("restoreSessionCookies", sessionCookiesRestored);
     // A draft a phone asked this computer to send, which it sends on the
     // chat's own model, or a new chat's on the default, as a window would.
     const context = { workspaceConfig, workspaceRef };

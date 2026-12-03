@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-02T17:34:19.573Z",
-  "entriesHash": "5db37bc0a03f0a8a",
+  "revision": "2026-12-03T14:34:15.564Z",
+  "entriesHash": "80c4c8a4a04cd40c",
   "entries": [
     {
       "slug": "17track",
@@ -15289,6 +15289,26 @@
         "What's in my DVR library?",
         "What shows am I recording?",
         "When does my membership renew?"
+      ]
+    },
+    {
+      "slug": "youtube-music",
+      "name": "YouTube Music",
+      "tagline": "Library, playlists, and listening history.",
+      "benefit": "find your playlists and liked songs",
+      "description": "YouTube Music is Google's music streaming service. A signed-in person has a library of saved songs, albums and artists, playlists, liked songs, and listening history. It signs in with the Google account. Reached on the web: the user signs in to music.youtube.com in Instrument's browser.",
+      "domain": "music.youtube.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://music.youtube.com",
+      "category": "entertainment",
+      "aliases": ["yt music", "youtube music premium"],
+      "tier": "listed",
+      "rank": 20,
+      "examples": [
+        "What's in my liked songs?",
+        "Which playlists have I made?",
+        "What have I listened to lately?"
       ]
     },
     {

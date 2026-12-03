@@ -171,4 +171,106 @@ describe("detectDateChange", () => {
 
     expect(result).toBeUndefined();
   });
+
+  // A task's history holds its chat's baseline and its own, and a note from
+  // before its own was written again is one that baseline already says.
+  it("reports nothing on the day a task's rollover wrote its own baseline again", async () => {
+    const chatId = createMockChatConfig(ChatIdSchema.parse("mock"));
+    const chatSessionId = StoreId.newSessionId();
+    const taskSessionId = StoreId.newSessionId();
+    const writeBaseline = async (at: Date, sessionId: StoreId.Session) => {
+      const messageId = StoreId.newMessageId();
+      (
+        await ChatWrites.saveMessageWithParts(
+          {
+            id: messageId,
+            metadata: {
+              agentName: "main",
+              createdAt: at,
+              realRole: "system",
+              sessionId,
+            },
+            parts: [
+              {
+                metadata: {
+                  createdAt: at,
+                  id: StoreId.newPartId(),
+                  messageId,
+                  sessionId,
+                },
+                state: "done",
+                text: "System prompt",
+                type: "text",
+              },
+            ],
+            role: "session-context",
+          } satisfies SessionMessage.ContextWithParts,
+          chatId,
+        )
+      )._unsafeUnwrap();
+      return messageId;
+    };
+    const say = async (
+      sessionId: StoreId.Session,
+      parts: SessionMessagePart.Type[] = [],
+      messageId = StoreId.newMessageId(),
+    ) => {
+      (
+        await ChatWrites.saveMessageWithParts(
+          {
+            id: messageId,
+            metadata: { createdAt: new Date(), sessionId },
+            parts,
+            role: "user",
+          } satisfies SessionMessage.UserWithParts,
+          chatId,
+        )
+      )._unsafeUnwrap();
+      return messageId;
+    };
+    const detect = async () =>
+      detectDateChange({
+        history: (
+          await ChatReads.history({ chatId, sessionId: taskSessionId })
+        )._unsafeUnwrap(),
+        messageId: StoreId.newMessageId(),
+        sessionId: taskSessionId,
+      });
+
+    useClock(localDate(2013, 8, 31, 9));
+    await ChatWrites.saveSession(
+      { createdAt: new Date(), id: chatSessionId, title: "Chat" },
+      chatId,
+    );
+    await writeBaseline(localDate(2013, 8, 31, 9), chatSessionId);
+    const forkedAt = await say(chatSessionId);
+    await ChatWrites.saveSession(
+      {
+        createdAt: new Date(),
+        forkedAtMessageId: forkedAt,
+        id: taskSessionId,
+        parentId: chatSessionId,
+        title: "Task",
+      },
+      chatId,
+    );
+    await say(taskSessionId);
+    const taskBaseline = await writeBaseline(
+      localDate(2013, 8, 31, 9),
+      taskSessionId,
+    );
+    useClock(localDate(2013, 9, 1, 1));
+    const corrected = await detect();
+    if (!corrected) {
+      throw new Error("Expected a correction on the first message of the day");
+    }
+    await say(taskSessionId, [corrected], corrected.metadata.messageId);
+    useClock(localDate(2013, 9, 2, 9));
+    (
+      await ChatWrites.retract(chatId, taskSessionId, [taskBaseline])
+    )._unsafeUnwrap();
+    await writeBaseline(localDate(2013, 9, 2, 9), taskSessionId);
+
+    expect(await detect()).toBeUndefined();
+  });
 });

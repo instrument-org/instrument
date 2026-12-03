@@ -5,6 +5,7 @@ import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { contextDateKey } from "./context-date";
 import { getCurrentDate } from "./get-current-date";
+import { baselineInForce } from "./session-baseline";
 
 /**
  * Reports the local date on the first message of a day the session has not seen
@@ -12,10 +13,10 @@ import { getCurrentDate } from "./get-current-date";
  * its context was written on.
  *
  * One clock read at send time, compared against the session's own record: the
- * session-context message it started from, or the latest correction since it
-was written. No
- * timer, and nothing is rewritten -- the correction is a new part on the message
- * being sent, which is what keeps the request prefix in front of it byte-stable.
+ * baseline in force (a task's own once it wrote one), or the latest correction
+ * since it was written. No timer, and nothing is rewritten -- the correction is
+ * a new part on the message being sent, which is what keeps the request prefix
+ * in front of it byte-stable.
  *
  * Returns undefined while the session has no context message yet (the first
  * message of a task, whose baseline is written moments later with today's date)
@@ -31,10 +32,12 @@ export function detectDateChange({
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
 }): SessionMessagePart.Type | undefined {
-  // ulid sorts oldest to newest, and the store makes no ordering promise.
-  const baseline = alphabetical(
-    history.filter((message) => message.role === "session-context"),
-    (message) => message.id,
+  const baseline = baselineInForce(
+    history.filter(
+      (message): message is SessionMessage.ContextWithParts =>
+        message.role === "session-context",
+    ),
+    sessionId,
   ).at(0);
   if (!baseline) {
     return undefined;

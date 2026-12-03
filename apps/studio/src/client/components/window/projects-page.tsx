@@ -6,6 +6,7 @@ import { useFindTarget } from "@/client/hooks/use-find-target";
 import { leaveField } from "@/client/lib/keyboard-home";
 import { cn } from "@/client/lib/utils";
 import { projectWellCommand } from "@/shared/project-wells";
+import { FolderDashedIcon } from "@phosphor-icons/react/FolderDashed";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
@@ -176,9 +177,15 @@ function NewProjectButton({ onNew }: { onNew: () => void }) {
   );
 }
 
+/** What a row says of a primary folder that is not here, in the words the project's page uses (`MissingFolder`). */
+const FOLDER_MISSING_LABELS = {
+  notFound: "Folder not found",
+  notOnThisComputer: "Folder not on this computer",
+} as const satisfies Record<NonNullable<Project["folderMissing"]>, string>;
+
 /**
  * One project: its mark and name, how many chats it has and when the newest
- * moved, and its pin, filled while it is pinned to the sidebar on this
+ * moved, where its folder is not here, and its pin, filled while it is pinned to the sidebar on this
  * computer and shown on hover while it is not. A press opens the project's
  * page; a right click raises the project's menu (`ProjectMenu`).
  */
@@ -230,6 +237,12 @@ function ProjectRow({ chats, newest, project }: ProjectEntry) {
                 : `${count} · ${activityLabel(new Date(newest), now)}`}
             </span>
           </span>
+          {project.folderMissing !== undefined && (
+            <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <FolderDashedIcon aria-hidden className="size-3.5" />
+              {FOLDER_MISSING_LABELS[project.folderMissing]}
+            </span>
+          )}
         </button>
         <ToolbarTooltip
           label={isPinned ? "Unpin from Sidebar" : "Pin to Sidebar"}

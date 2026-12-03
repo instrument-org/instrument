@@ -520,6 +520,20 @@ export async function projectDetails(projectId: string): Promise<
 }
 
 /**
+ * Why a project's primary folder is not here, where it is not: `notFound`
+ * where this computer has a folder for it that is gone from disk, and
+ * `notOnThisComputer` where it has none. Nothing for a folder that is here.
+ */
+export async function primaryFolderMissing(
+  project: Pick<ListedProject, "folder">,
+): Promise<"notFound" | "notOnThisComputer" | undefined> {
+  if (project.folder === undefined) {
+    return "notOnThisComputer";
+  }
+  return (await isFolder(project.folder)) ? undefined : "notFound";
+}
+
+/**
  * The file a project's instructions are in, by its path, made as an empty
  * `AGENTS.md` in its primary folder where that folder has neither an
  * `AGENTS.md` nor a `CLAUDE.md`. A file already there is left as it is. A

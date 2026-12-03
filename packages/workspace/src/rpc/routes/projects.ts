@@ -6,6 +6,7 @@ import {
   createProjectInstructions,
   ListedProjectSchema,
   listProjects,
+  primaryFolderMissing,
   projectDetails,
   restoreProject,
   retireProject,
@@ -54,12 +55,30 @@ const ProjectSummarySchema = ListedProjectSchema.pick({
 });
 
 /**
- * The conversation's projects: in use first, in the order made, then retired.
- * The output schema leaves out what `ProjectSummarySchema` does not name.
+ * The conversation's projects: in use first, in the order made, then retired,
+ * each in use with why its primary folder is not here (`folderMissing`) where
+ * it is not. The output schema leaves out what `ProjectSummarySchema` does
+ * not name.
  */
 const listProjectsRoute = base
-  .output(ProjectSummarySchema.array())
-  .handler(() => listProjects());
+  .output(
+    ProjectSummarySchema.extend({
+      folderMissing: z.enum(["notFound", "notOnThisComputer"]).optional(),
+    }).array(),
+  )
+  .handler(async () =>
+    Promise.all(
+      (await listProjects()).map(async (project) => {
+        const folderMissing =
+          project.retired === true
+            ? undefined
+            : await primaryFolderMissing(project);
+        return folderMissing === undefined
+          ? project
+          : { ...project, folderMissing };
+      }),
+    ),
+  );
 
 /**
  * One project whole, as its details show it: with the file its instructions

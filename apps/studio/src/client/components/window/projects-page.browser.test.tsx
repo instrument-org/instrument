@@ -102,6 +102,29 @@ it("lists every live project, newest chat first, with its chats and the newest o
   `);
 });
 
+it("marks a project whose folder is not here", async () => {
+  await show([
+    TRAVEL,
+    { ...GARDEN, folderMissing: "notFound" },
+    { ...TAXES, folderMissing: "notOnThisComputer" },
+  ]);
+  await expect.element(page.getByText("Folder not found")).toBeVisible();
+
+  expect(await ariaSnapshot(page.getByRole("list", { name: "Projects" })))
+    .toMatchInlineSnapshot(`
+    "- list "Projects":
+      - listitem:
+        - button "Travel 2 chats · 10:31 AM"
+        - button "Unpin “Travel” from Sidebar" [pressed]
+      - listitem:
+        - button "Garden 1 chat · Nov 26 Folder not found"
+        - button "Pin “Garden” to Sidebar"
+      - listitem:
+        - button "Taxes 0 chats Folder not on this computer"
+        - button "Pin “Taxes” to Sidebar""
+  `);
+});
+
 it("finds projects by name, and says when none match", async () => {
   await show([TRAVEL, GARDEN, TAXES]);
   const search = page.getByRole("textbox", { name: "Search projects" });

@@ -4,7 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { readProjectFolders } from "../../lib/chat/project-folders-file";
+import {
+  readProjectFolders,
+  setProjectFolders,
+} from "../../lib/chat/project-folders-file";
 import { PROJECT_FILE_NAME, projectsDir } from "../../lib/chat/projects";
 import {
   getWorkspaceConfig,
@@ -266,6 +269,42 @@ it("says where a project's folder was when it is not on this computer, and locat
   expect((await readProjectFolders()).get(created.id)).toEqual([
     path.join(folder, "site moved"),
   ]);
+});
+
+it("lists why each project's folder is not here, where it is not", async () => {
+  const site = path.join(folder, "site");
+  const notes = path.join(folder, "notes");
+  const away = path.join(folder, "away");
+  for (const dir of [site, notes, away]) {
+    fs.mkdirSync(dir);
+  }
+  const create = (at: string, name: string) =>
+    call(projects.create, { folder: at, name }, { context: createContext() });
+  await create(site, "Site");
+  await create(notes, "Notes");
+  const elsewhere = await create(away, "Away");
+  fs.rmSync(notes, { recursive: true });
+  // Another computer's project: none of its folders are on this one.
+  await setProjectFolders(elsewhere.id, []);
+
+  expect(
+    (await list()).map(({ folderMissing, name }) => ({ folderMissing, name })),
+  ).toMatchInlineSnapshot(`
+    [
+      {
+        "folderMissing": "notOnThisComputer",
+        "name": "Away",
+      },
+      {
+        "folderMissing": "notFound",
+        "name": "Notes",
+      },
+      {
+        "folderMissing": undefined,
+        "name": "Site",
+      },
+    ]
+  `);
 });
 
 it("makes an empty AGENTS.md for a project's instructions, once, and leaves a CLAUDE.md as it is", async () => {

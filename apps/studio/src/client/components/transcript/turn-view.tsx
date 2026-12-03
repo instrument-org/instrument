@@ -499,7 +499,7 @@ function TurnBody({
       </AnimatePresence>
       {waitsForStep && (
         <p className="-mt-1 pr-1 text-right text-xs text-muted-foreground">
-          Read after this step
+          Queued
         </p>
       )}
       {turn.live?.kind === "thinking" && !waitsForStep && !isHolding && (

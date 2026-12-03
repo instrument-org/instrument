@@ -68,10 +68,17 @@ export function useBrowserSlot({
     }
 
     // Reconciles the guest's device emulation to `device` (null clears it).
-    // Always sends, not deduped against the last value this hook sent: a
-    // stale/pre-fix session's leftover override should still clear on the
-    // next show even if this hook's own desired state (null) hasn't changed.
+    // The first sync of each show always sends, so a stale/pre-fix session's
+    // leftover override still clears even if this hook's own desired state
+    // (null) hasn't changed. Later ones send only a change: a slot that moves
+    // is measured every frame, and each send is a CDP command to the guest.
+    let sent: string | undefined;
     const syncEmulation = (device: DeviceEmulation | null) => {
+      const next = JSON.stringify(device);
+      if (next === sent) {
+        return;
+      }
+      sent = next;
       // Best-effort; a transient RPC failure just leaves the guest at its
       // last-applied state until the next sync.
       void safe(rpcClient.browser.setEmulatedDevice.call({ device, targetId }));

@@ -1,18 +1,18 @@
 import { type ReactNode } from "react";
 
-/** How far the tag reaches past the mark's right and bottom edges, in px. */
-const PAST_RIGHT = 6;
-const PAST_BOTTOM = 4;
-const TAG_HEIGHT = 11;
-/** The gap cut around the tag, so it reads on any row color. */
+/** How far the pill's left end sits inside the mark's right edge, in px. */
+const INSIDE = 3;
+const PILL_HEIGHT = 10;
+/** The gap cut around the pill, so it reads on any row color. */
 const GAP = 1.5;
 
 /**
  * A mark standing for several things of one kind, with how many in a small
- * gray tag over its lower right corner. The tag cuts its outline out of the
- * mark rather than painting a ring in the row's color, so it sits right on a
- * row at rest, under the pointer or up. Gray and square-cornered, it stays
- * apart from a chat's round colored dot at the top right.
+ * round gray pill hung off its lower right corner. The pill's left end stays
+ * put and more digits widen it outward, so the mark keeps nearly all of its
+ * face. The pill cuts its outline out of the mark rather than painting a ring
+ * in the row's color, so it sits right on a row at rest, under the pointer or
+ * up. Gray, it stays apart from a chat's colored dot at the top right.
  */
 export function CountedMark({
   children,
@@ -25,25 +25,22 @@ export function CountedMark({
     return children;
   }
   const digits = String(count).length;
-  const width = digits === 1 ? TAG_HEIGHT : 5 + digits * 5.5;
-  const cut = `${width - PAST_RIGHT + GAP}px ${TAG_HEIGHT - PAST_BOTTOM + GAP}px`;
+  const width = digits === 1 ? PILL_HEIGHT : 6 + digits * 4;
+  const radius = PILL_HEIGHT / 2;
+  // The cut is a circle around the pill's left end, centered on the mark's
+  // bottom edge, which is the only part of the pill over the mark.
+  const cut = `radial-gradient(circle at calc(100% + ${radius - INSIDE}px) 100%, transparent ${radius + GAP}px, #000 ${radius + GAP + 0.5}px)`;
   return (
-    // The margin keeps the tag's overhang clear of the next mark.
-    <span className="relative mr-1.5 flex shrink-0">
-      <span
-        className="flex"
-        style={{
-          maskComposite: "exclude",
-          maskImage: "linear-gradient(#000 0 0), linear-gradient(#000 0 0)",
-          maskPosition: "0 0, 100% 100%",
-          maskRepeat: "no-repeat",
-          maskSize: `100% 100%, ${cut}`,
-        }}
-      >
+    // The margin keeps the pill's overhang clear of the next mark.
+    <span
+      className="relative flex shrink-0"
+      style={{ marginRight: width - INSIDE }}
+    >
+      <span className="flex" style={{ maskImage: cut }}>
         {children}
       </span>
       <span
-        className="absolute -right-1.5 -bottom-1 flex h-2.75 items-center justify-center rounded-[3px] bg-foreground/12 text-[9px] leading-none font-semibold text-foreground/75 tabular-nums"
+        className="absolute -bottom-1.25 left-[calc(100%-3px)] flex h-2.5 items-center justify-center rounded-full bg-foreground/12 text-[8px] leading-none font-semibold text-foreground/70 tabular-nums"
         style={{ width }}
       >
         {count}

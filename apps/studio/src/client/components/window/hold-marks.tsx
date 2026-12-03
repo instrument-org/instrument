@@ -184,7 +184,7 @@ export function HoldMarks({
         // The vertical padding keeps a count's tag, past the mark's bottom
         // edge, inside the clip.
         !wrap &&
-          "-my-1 min-w-0 flex-nowrap overflow-hidden mask-r-from-[calc(100%-1.5rem)] py-1 pr-6",
+          "-my-1.25 min-w-0 flex-nowrap overflow-hidden mask-r-from-[calc(100%-1.5rem)] py-1.25 pr-6",
         className,
       )}
       data-slot="holds"

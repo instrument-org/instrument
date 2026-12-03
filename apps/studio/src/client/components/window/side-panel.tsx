@@ -59,13 +59,12 @@ import {
   rootItems,
   siblingsIn,
 } from "@/shared/bookmarks";
-import { COMPUTER_ROOT, fileHref, folderHref } from "@/shared/computer-href";
+import { fileHref, folderHref } from "@/shared/computer-href";
 import { WINDOW_CARD_GAP, windowCardTop } from "@/shared/constants";
 import {
   type BrowserTargetId,
   type ChatId,
 } from "@instrument-org/workspace/client";
-import { folderNameFromPath } from "@instrument-org/shared";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
@@ -1293,27 +1292,27 @@ function withPlace(
   };
 }
 
-/** The folders that fill the Files section's rows while fewer files have been opened: home, then Downloads, Documents and Desktop. */
-const FOLDERS_FIRST = ["", "Downloads", "Documents", "Desktop"];
+/** The folders that fill the Files section's rows while fewer files have been opened. */
+const FOLDERS_FIRST = ["Downloads", "Documents", "Desktop"];
 
 /**
- * Browse files, which opens the computer's overview, then the files the
- * person opened, newest first, with the folders people reach for filling
- * the rows the files leave, so the section always has `FILES_SHOWN` rows.
+ * Browse files, which opens the home folder, then the files the person
+ * opened, newest first, with the folders people reach for filling the rows
+ * the files leave, up to `FILES_SHOWN` rows.
  * Only the folders' names are listed, which macOS asks nothing for.
  */
 function FilesSection({ open }: { open: OpenAddress }) {
   const { files } = useRecentFiles();
   const now = useMinuteClock();
   const home = window.api.homeDir;
-  const browse = bookmarkClicks(folderHref(COMPUTER_ROOT), open);
+  const browse = bookmarkClicks(folderHref("~"), open);
   const shown = files.slice(0, FILES_SHOWN);
   const folders = FOLDERS_FIRST.slice(0, FILES_SHOWN - shown.length).map(
     (name): Place => {
-      const path = name === "" ? home : joinHostPath(home, name);
+      const path = joinHostPath(home, name);
       return {
         icon: <FolderMark path={path} size="large" />,
-        name: name === "" ? folderNameFromPath(home) : name,
+        name,
         path,
       };
     },

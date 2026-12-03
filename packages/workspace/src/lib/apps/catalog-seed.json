@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-03T18:50:34.505Z",
-  "entriesHash": "c73b2295d0952780",
+  "revision": "2026-12-03T19:57:00.276Z",
+  "entriesHash": "472511a843de84c7",
   "entries": [
     {
       "slug": "17track",
@@ -3016,6 +3016,7 @@
         }
       ],
       "home": "https://dashboard.clerk.com",
+      "signIn": "https://dashboard.clerk.com/sign-in",
       "category": "developer",
       "tier": "listed",
       "rank": 418,
@@ -5250,7 +5251,7 @@
         }
       ],
       "macBundleIds": ["video.fathom.electron"],
-      "home": "https://fathom.video",
+      "home": "https://fathom.video/home",
       "category": "calendar",
       "tier": "listed",
       "rank": 55,
@@ -7387,7 +7388,7 @@
       "category": "automation",
       "tier": "listed",
       "registryName": "com.ifttt/mcp",
-      "home": "https://ifttt.com/my_applets",
+      "home": "https://ifttt.ai/my_applets",
       "rank": 262,
       "examples": [
         "What applets do I have turned on?",
@@ -8888,7 +8889,7 @@
           "auth": "oauth"
         }
       ],
-      "home": "https://www.mermaidchart.com",
+      "home": "https://mermaid.ai/app",
       "category": "design",
       "aliases": ["mermaid"],
       "tier": "listed",
@@ -9037,7 +9038,7 @@
       "authMethods": [],
       "interfaces": [],
       "macBundleIds": ["com.microsoft.m365copilot"],
-      "home": "https://copilot.microsoft.com",
+      "home": "https://copilot.com/",
       "category": "ai",
       "aliases": ["copilot", "bing chat"],
       "tier": "featured",
@@ -15105,6 +15106,7 @@
       ],
       "docsUrl": "https://vercel.com/docs",
       "home": "https://vercel.com/dashboard",
+      "signIn": "https://vercel.com/login",
       "category": "developer",
       "tier": "listed",
       "rank": 22,

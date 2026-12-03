@@ -276,23 +276,27 @@
   {
     "id": 19,
     "question": "How do I delete a project, and what happens to the chats in it?",
-    "answer": "Right-click the project (its well's head in the sidebar, or its row on the Projects page) › Delete Project, or the ⋯ menu on the project's page › Delete Project, or Edit Project… › Delete project (or ask Instrument). It goes at once, and the toast's Undo puts it back. Its chats are kept, just no longer filed; its folder stays.",
+    "answer": "Right-click the project (its well's head in the sidebar, or its row on the Projects page) › Delete Project…, or the ⋯ menu on the project's page › Delete Project…, or Edit Project… › Delete project… (or ask Instrument). A sheet asks first, with two boxes left unchecked: also move its folder to the Trash, and also delete its chats. With neither checked its chats are kept, just no longer filed, and its folder stays; the toast's Undo puts back everything that went.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/project-menu.tsx",
-        "text": "Delete Project"
+        "text": "Delete Project…"
       },
       {
         "file": "apps/studio/src/client/components/window/project-dialog.tsx",
         "text": "Delete project"
       },
       {
-        "file": "apps/studio/src/client/components/window/use-delete-project.ts",
-        "text": "toastWithUndo(`Deleted “${project.name}”`"
-      },
-      {
         "file": "apps/studio/src/client/components/window/projects-page.tsx",
         "text": "deleteProject(project);"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/use-delete-project.ts",
+        "text": "`Deleted “${project.name}”`"
+      },
+      {
+        "file": "apps/studio/src/client/components/studio-modals/delete-project-modal.tsx",
+        "text": "Also delete its ${chats.length.toString()} chats"
       }
     ]
   },

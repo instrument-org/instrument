@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-03T19:57:00.276Z",
-  "entriesHash": "472511a843de84c7",
+  "revision": "2026-12-03T21:12:17.396Z",
+  "entriesHash": "5b072a63d586166e",
   "entries": [
     {
       "slug": "17track",
@@ -21,6 +21,25 @@
         "Where is my package?",
         "Which packages arrive this week?",
         "Which parcels have been delivered?"
+      ]
+    },
+    {
+      "slug": "aaa",
+      "name": "AAA",
+      "tagline": "Membership, roadside help, and travel bookings.",
+      "benefit": "check your membership and travel bookings",
+      "description": "AAA has your membership card and renewal, roadside assistance requests, member discounts, and trips booked through AAA Travel. Each region is served by its own club’s site.",
+      "domain": "aaa.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.aaa.com/",
+      "category": "travel",
+      "aliases": ["triple a", "auto club"],
+      "tier": "listed",
+      "rank": 43,
+      "examples": [
+        "When does my AAA membership renew?",
+        "What trips have I booked through AAA?"
       ]
     },
     {
@@ -1299,6 +1318,25 @@
       ]
     },
     {
+      "slug": "arbys",
+      "name": "Arby’s",
+      "tagline": "Orders, rewards, and favorites.",
+      "benefit": "reorder your usual and check your rewards",
+      "description": "Arby’s has your online orders, Arby’s Rewards points, and saved favorites.",
+      "domain": "arbys.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.arbys.com/",
+      "category": "food",
+      "aliases": ["arbys"],
+      "tier": "listed",
+      "rank": 30,
+      "examples": [
+        "What did I order last time?",
+        "How many rewards points do I have?"
+      ]
+    },
+    {
       "slug": "asana",
       "name": "Asana",
       "tagline": "Tasks, projects, and goals across the workspace.",
@@ -1578,6 +1616,24 @@
         "Which orders arrive this week?",
         "What have I bought this year?",
         "What's on my wish list?"
+      ]
+    },
+    {
+      "slug": "babbel",
+      "name": "Babbel",
+      "tagline": "Courses, lessons, and progress.",
+      "benefit": "check your progress and pick your next lesson",
+      "description": "Babbel has your language courses, completed lessons, and words to review.",
+      "domain": "babbel.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://my.babbel.com/",
+      "category": "life",
+      "tier": "listed",
+      "rank": 37,
+      "examples": [
+        "Which lesson am I on?",
+        "How many words do I have to review?"
       ]
     },
     {
@@ -1958,6 +2014,24 @@
       ]
     },
     {
+      "slug": "bloomberg",
+      "name": "Bloomberg",
+      "tagline": "Articles, saved stories, and subscription.",
+      "benefit": "find articles and summarize saved stories",
+      "description": "Bloomberg has its articles past the paywall, your saved stories, and your subscription details.",
+      "domain": "bloomberg.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.bloomberg.com/",
+      "category": "entertainment",
+      "tier": "listed",
+      "rank": 31,
+      "examples": [
+        "What stories have I saved?",
+        "When does my subscription renew?"
+      ]
+    },
+    {
       "slug": "bluesky",
       "name": "Bluesky",
       "tagline": "Feeds, posts, and messages.",
@@ -2205,6 +2279,25 @@
       "tier": "listed"
     },
     {
+      "slug": "buffalo-wild-wings",
+      "name": "Buffalo Wild Wings",
+      "tagline": "Orders, rewards, and favorites.",
+      "benefit": "reorder your usual and check your rewards",
+      "description": "Buffalo Wild Wings has your online orders, Blazin’ Rewards points, and saved favorites.",
+      "domain": "buffalowildwings.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.buffalowildwings.com/",
+      "category": "food",
+      "aliases": ["bww", "b-dubs"],
+      "tier": "listed",
+      "rank": 38,
+      "examples": [
+        "What did I order last time?",
+        "How many rewards points do I have?"
+      ]
+    },
+    {
       "slug": "buffer",
       "name": "Buffer",
       "tagline": "Scheduled social posts.",
@@ -2351,6 +2444,24 @@
       "category": "calendar",
       "tier": "featured",
       "rank": 14
+    },
+    {
+      "slug": "calm",
+      "name": "Calm",
+      "tagline": "Meditations, sleep stories, and your history.",
+      "benefit": "find a meditation or sleep story",
+      "description": "Calm has guided meditations, sleep stories, and music, your listening history, and your subscription.",
+      "domain": "calm.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.calm.com/app",
+      "category": "life",
+      "tier": "listed",
+      "rank": 28,
+      "examples": [
+        "What meditations have I done lately?",
+        "When does my subscription renew?"
+      ]
     },
     {
       "slug": "canva",
@@ -2570,6 +2681,24 @@
         "What's my balance?",
         "What did I spend last month?",
         "What were my biggest charges this month?"
+      ]
+    },
+    {
+      "slug": "cava",
+      "name": "CAVA",
+      "tagline": "Orders, rewards, and favorites.",
+      "benefit": "reorder your usual and check your rewards",
+      "description": "CAVA has your online orders, CAVA Rewards, and saved favorites.",
+      "domain": "cava.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://cava.com/",
+      "category": "food",
+      "tier": "listed",
+      "rank": 34,
+      "examples": [
+        "What did I order last time?",
+        "How many rewards points do I have?"
       ]
     },
     {
@@ -3604,6 +3733,25 @@
       ]
     },
     {
+      "slug": "cricut",
+      "name": "Cricut Design Space",
+      "tagline": "Projects, images, and cut designs.",
+      "benefit": "find your projects and start a new design",
+      "description": "Cricut Design Space has your saved projects, uploaded images, and the designs you send to your Cricut machine.",
+      "domain": "cricut.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://design.cricut.com/",
+      "category": "design",
+      "aliases": ["cricut"],
+      "tier": "listed",
+      "rank": 25,
+      "examples": [
+        "Which projects have I saved?",
+        "Find a birthday card design to cut."
+      ]
+    },
+    {
       "slug": "cronometer",
       "name": "Cronometer",
       "tagline": "Food diary, nutrition, and health metrics.",
@@ -3888,6 +4036,25 @@
       "docsUrl": "https://help.descript.com/api-and-mcp/mcp-custom"
     },
     {
+      "slug": "dice",
+      "name": "DICE",
+      "tagline": "Tickets to concerts and club nights.",
+      "benefit": "find shows and check your tickets",
+      "description": "DICE sells tickets to concerts, club nights, and festivals, and has the artists and venues you follow.",
+      "domain": "dice.fm",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://dice.fm/",
+      "signIn": "https://dice.fm/login",
+      "category": "entertainment",
+      "tier": "listed",
+      "rank": 53,
+      "examples": [
+        "What shows are on near me this weekend?",
+        "Which artists do I follow on DICE?"
+      ]
+    },
+    {
       "slug": "firebase",
       "name": "Firebase",
       "tagline": "App backends, databases, and hosting.",
@@ -4053,6 +4220,100 @@
       "examples": ["What’s due this week?", "Which tasks did I add from email?"]
     },
     {
+      "slug": "handshake",
+      "name": "Handshake",
+      "tagline": "Jobs, applications, and career events.",
+      "benefit": "track your applications and find jobs",
+      "description": "Handshake has job and internship postings for students and recent graduates, your applications, messages from employers, and career fair events.",
+      "domain": "joinhandshake.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.joinhandshake.com/",
+      "category": "life",
+      "tier": "listed",
+      "rank": 33,
+      "examples": [
+        "Which jobs have I applied to?",
+        "Which messages haven’t I answered?"
+      ]
+    },
+    {
+      "slug": "hudl",
+      "name": "Hudl",
+      "tagline": "Game film, highlights, and team schedules.",
+      "benefit": "find game film and highlights",
+      "description": "Hudl has your team’s game film, highlights, stats, and schedule.",
+      "domain": "hudl.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.hudl.com/",
+      "signIn": "https://www.hudl.com/login",
+      "category": "life",
+      "tier": "listed",
+      "rank": 23,
+      "examples": [
+        "Where’s the film from last Friday’s game?",
+        "What highlights were added this week?"
+      ]
+    },
+    {
+      "slug": "jersey-mikes",
+      "name": "Jersey Mike’s",
+      "tagline": "Orders, rewards, and favorites.",
+      "benefit": "reorder your usual and check your rewards",
+      "description": "Jersey Mike’s has your online orders, Shore Points rewards, and saved favorites.",
+      "domain": "jerseymikes.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.jerseymikes.com/",
+      "category": "food",
+      "aliases": ["jersey mikes"],
+      "tier": "listed",
+      "rank": 36,
+      "examples": [
+        "What did I order last time?",
+        "How many rewards points do I have?"
+      ]
+    },
+    {
+      "slug": "kfc",
+      "name": "KFC",
+      "tagline": "Orders, rewards, and favorites.",
+      "benefit": "reorder your usual and check your rewards",
+      "description": "KFC has your online orders, KFC Rewards points, and saved favorites.",
+      "domain": "kfc.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.kfc.com/",
+      "category": "food",
+      "aliases": ["kentucky fried chicken"],
+      "tier": "listed",
+      "rank": 24,
+      "examples": [
+        "What did I order last time?",
+        "How many rewards points do I have?"
+      ]
+    },
+    {
+      "slug": "little-caesars",
+      "name": "Little Caesars",
+      "tagline": "Orders, rewards, and favorites.",
+      "benefit": "reorder your usual and check your rewards",
+      "description": "Little Caesars has your online orders, Little Caesars Rewards, and saved favorites.",
+      "domain": "littlecaesars.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://littlecaesars.com/en-us/",
+      "category": "food",
+      "aliases": ["little caesars pizza"],
+      "tier": "listed",
+      "rank": 33,
+      "examples": [
+        "What did I order last time?",
+        "How many rewards points do I have?"
+      ]
+    },
+    {
       "slug": "mailchimp",
       "name": "Mailchimp",
       "tagline": "Email campaigns and audiences.",
@@ -4068,6 +4329,25 @@
       "examples": [
         "How did my last campaign perform?",
         "How many subscribers joined this month?"
+      ]
+    },
+    {
+      "slug": "masterclass",
+      "name": "MasterClass",
+      "tagline": "Classes, progress, and saved lessons.",
+      "benefit": "pick up where you left off in a class",
+      "description": "MasterClass has video classes taught by well-known experts, your progress in each, and the lessons you’ve saved.",
+      "domain": "masterclass.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.masterclass.com/",
+      "signIn": "https://www.masterclass.com/auth/login",
+      "category": "life",
+      "tier": "listed",
+      "rank": 39,
+      "examples": [
+        "Which classes have I started?",
+        "What did I save to watch later?"
       ]
     },
     {
@@ -4090,6 +4370,93 @@
       ]
     },
     {
+      "slug": "meta-ads-manager",
+      "name": "Meta Ads Manager",
+      "tagline": "Facebook and Instagram ad campaigns.",
+      "benefit": "check how your ads are doing",
+      "description": "Meta Ads Manager has your Facebook and Instagram ad campaigns, their budgets, and how each one performed.",
+      "domain": "adsmanager.facebook.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://adsmanager.facebook.com/adsmanager/",
+      "category": "marketing",
+      "aliases": ["facebook ads", "instagram ads", "ads manager"],
+      "tier": "listed",
+      "rank": 16,
+      "examples": [
+        "How did my ads do this week?",
+        "Which campaign has the lowest cost per result?"
+      ]
+    },
+    {
+      "slug": "mgm-plus",
+      "name": "MGM+",
+      "tagline": "Series, movies, and your list.",
+      "benefit": "find what you were watching and what is new",
+      "description": "MGM+ has its series and movies, your watchlist, what you’re partway through, and your subscription.",
+      "domain": "mgmplus.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.mgmplus.com/",
+      "category": "entertainment",
+      "aliases": ["mgm plus", "epix"],
+      "tier": "listed",
+      "rank": 21,
+      "examples": [
+        "What’s on my list?",
+        "Which shows did I start but not finish?"
+      ]
+    },
+    {
+      "slug": "panda-express",
+      "name": "Panda Express",
+      "tagline": "Orders, rewards, and favorites.",
+      "benefit": "reorder your usual and check your rewards",
+      "description": "Panda Express has your online orders, Panda Rewards points, and saved favorites.",
+      "domain": "pandaexpress.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.pandaexpress.com/",
+      "category": "food",
+      "aliases": ["panda"],
+      "tier": "listed",
+      "rank": 26,
+      "examples": [
+        "What did I order last time?",
+        "How many rewards points do I have?"
+      ]
+    },
+    {
+      "slug": "paycom",
+      "name": "Paycom",
+      "tagline": "Pay stubs, time off, and tax forms.",
+      "benefit": "find your pay stubs and check time off",
+      "description": "Paycom’s payroll and HR site has an employee’s pay stubs, tax forms, time off, and benefits.",
+      "domain": "paycomonline.net",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.paycomonline.net/v4/ee/web.php/app/login",
+      "category": "money",
+      "tier": "listed",
+      "rank": 88,
+      "examples": ["What was my last paycheck?", "How much time off do I have?"]
+    },
+    {
+      "slug": "paylocity",
+      "name": "Paylocity",
+      "tagline": "Pay stubs, time off, and tax forms.",
+      "benefit": "find your pay stubs and check time off",
+      "description": "Paylocity’s payroll and HR site has an employee’s pay stubs, tax forms, time off, and benefits.",
+      "domain": "paylocity.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://access.paylocity.com/",
+      "category": "money",
+      "tier": "listed",
+      "rank": 88,
+      "examples": ["What was my last paycheck?", "How much time off do I have?"]
+    },
+    {
       "slug": "picsart",
       "name": "Picsart",
       "tagline": "Photo and video editing projects.",
@@ -4106,6 +4473,59 @@
         "Which projects did I edit this week?",
         "Find the collage I made last month."
       ]
+    },
+    {
+      "slug": "popeyes",
+      "name": "Popeyes",
+      "tagline": "Orders, rewards, and favorites.",
+      "benefit": "reorder your usual and check your rewards",
+      "description": "Popeyes has your online orders, Popeyes Rewards points, and saved favorites.",
+      "domain": "popeyes.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.popeyes.com/",
+      "category": "food",
+      "tier": "listed",
+      "rank": 24,
+      "examples": [
+        "What did I order last time?",
+        "How many rewards points do I have?"
+      ]
+    },
+    {
+      "slug": "raising-canes",
+      "name": "Raising Cane’s",
+      "tagline": "Orders, rewards, and favorites.",
+      "benefit": "reorder your usual and check your rewards",
+      "description": "Raising Cane’s has your online orders, Caniac Club rewards, and saved favorites.",
+      "domain": "raisingcanes.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.raisingcanes.com/",
+      "category": "food",
+      "aliases": ["raising canes", "canes"],
+      "tier": "listed",
+      "rank": 37,
+      "examples": [
+        "What did I order last time?",
+        "How many rewards points do I have?"
+      ]
+    },
+    {
+      "slug": "shop",
+      "name": "Shop",
+      "tagline": "Order tracking across online stores.",
+      "benefit": "track your orders from online stores",
+      "description": "Shop, from Shopify, tracks orders from many online stores in one place and has your saved stores and Shop Pay details.",
+      "domain": "shop.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://shop.com/",
+      "category": "shopping",
+      "aliases": ["shop app", "shop pay"],
+      "tier": "listed",
+      "rank": 20,
+      "examples": ["Where are my packages?", "What did I order last month?"]
     },
     {
       "slug": "skool",
@@ -4127,6 +4547,25 @@
       ]
     },
     {
+      "slug": "smartthings",
+      "name": "SmartThings",
+      "tagline": "Smart home devices and routines.",
+      "benefit": "check your devices and routines",
+      "description": "Samsung SmartThings has your connected devices, their status, your rooms, and your routines.",
+      "domain": "smartthings.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://my.smartthings.com/",
+      "category": "home",
+      "aliases": ["samsung smartthings"],
+      "tier": "listed",
+      "rank": 35,
+      "examples": [
+        "Which lights are on right now?",
+        "Is the front door locked?"
+      ]
+    },
+    {
       "slug": "splitwise",
       "name": "Splitwise",
       "tagline": "Shared expenses and balances.",
@@ -4144,6 +4583,41 @@
         "Who still owes me money?",
         "What did we spend on the beach trip?"
       ]
+    },
+    {
+      "slug": "sportsengine",
+      "name": "SportsEngine",
+      "tagline": "Youth sports teams, schedules, and registrations.",
+      "benefit": "check game schedules and registrations",
+      "description": "SportsEngine has the youth sports teams you follow or manage, their schedules and scores, and your registrations and payments.",
+      "domain": "sportsengine.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.sportsengine.com/",
+      "signIn": "https://www.sportsengine.com/login/",
+      "category": "life",
+      "tier": "listed",
+      "rank": 22,
+      "examples": [
+        "When is the next game?",
+        "Which registrations still need payment?"
+      ]
+    },
+    {
+      "slug": "starz",
+      "name": "STARZ",
+      "tagline": "Series, movies, and your list.",
+      "benefit": "find what you were watching and what is new",
+      "description": "STARZ has its series and movies, your watchlist, what you’re partway through, and your subscription.",
+      "domain": "starz.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.starz.com/us/en/",
+      "signIn": "https://www.starz.com/us/en/login",
+      "category": "entertainment",
+      "tier": "listed",
+      "rank": 21,
+      "examples": ["What’s on my list?", "When does my subscription renew?"]
     },
     {
       "slug": "tella",
@@ -13949,6 +14423,44 @@
       ]
     },
     {
+      "slug": "the-atlantic",
+      "name": "The Atlantic",
+      "tagline": "Articles, saved stories, and subscription.",
+      "benefit": "find articles and summarize saved stories",
+      "description": "The Atlantic has its articles past the paywall, your saved stories, and your subscription details.",
+      "domain": "theatlantic.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.theatlantic.com/",
+      "category": "entertainment",
+      "aliases": ["atlantic"],
+      "tier": "listed",
+      "rank": 31,
+      "examples": [
+        "What stories have I saved?",
+        "When does my subscription renew?"
+      ]
+    },
+    {
+      "slug": "the-economist",
+      "name": "The Economist",
+      "tagline": "Articles, saved stories, and subscription.",
+      "benefit": "find articles and summarize saved stories",
+      "description": "The Economist has its articles past the paywall, your saved stories, and your subscription details.",
+      "domain": "economist.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.economist.com/",
+      "category": "entertainment",
+      "aliases": ["economist"],
+      "tier": "listed",
+      "rank": 31,
+      "examples": [
+        "What stories have I saved?",
+        "When does my subscription renew?"
+      ]
+    },
+    {
       "slug": "the-knot",
       "name": "The Knot",
       "tagline": "Checklist, guest list, and registry.",
@@ -13989,6 +14501,25 @@
       ]
     },
     {
+      "slug": "the-new-yorker",
+      "name": "The New Yorker",
+      "tagline": "Articles, saved stories, and subscription.",
+      "benefit": "find articles and summarize saved stories",
+      "description": "The New Yorker has its articles past the paywall, your saved stories, and your subscription details.",
+      "domain": "newyorker.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.newyorker.com/",
+      "category": "entertainment",
+      "aliases": ["new yorker"],
+      "tier": "listed",
+      "rank": 31,
+      "examples": [
+        "What stories have I saved?",
+        "When does my subscription renew?"
+      ]
+    },
+    {
       "slug": "the-storygraph",
       "name": "The StoryGraph",
       "tagline": "Reading tracker, stats, and to-read pile.",
@@ -14024,6 +14555,25 @@
       "examples": [
         "What articles have I saved?",
         "What topics do I follow?",
+        "When does my subscription renew?"
+      ]
+    },
+    {
+      "slug": "the-washington-post",
+      "name": "The Washington Post",
+      "tagline": "Articles, saved stories, and subscription.",
+      "benefit": "find articles and summarize saved stories",
+      "description": "The Washington Post has its articles past the paywall, your saved stories, and your subscription details.",
+      "domain": "washingtonpost.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.washingtonpost.com/",
+      "category": "entertainment",
+      "aliases": ["washington post", "wapo"],
+      "tier": "listed",
+      "rank": 30,
+      "examples": [
+        "What stories have I saved?",
         "When does my subscription renew?"
       ]
     },
@@ -15411,6 +15961,43 @@
         "Which orders arrive this week?",
         "What have I saved to my lists?",
         "What can I still return?"
+      ]
+    },
+    {
+      "slug": "waze",
+      "name": "Waze",
+      "tagline": "Live traffic, saved places, and routes.",
+      "benefit": "plan a drive with live traffic",
+      "description": "Waze has live traffic, crashes, and police reports from other drivers, plus your saved places like home and work.",
+      "domain": "waze.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.waze.com/live-map/",
+      "category": "travel",
+      "tier": "listed",
+      "rank": 11,
+      "examples": [
+        "How long will it take to drive to work right now?",
+        "Is there traffic on my way home?"
+      ]
+    },
+    {
+      "slug": "webex",
+      "name": "Webex",
+      "tagline": "Meetings, recordings, and messages.",
+      "benefit": "find your recordings and upcoming meetings",
+      "description": "Cisco Webex has your scheduled meetings, recordings and their transcripts, and team messages.",
+      "domain": "webex.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://web.webex.com/",
+      "category": "calendar",
+      "aliases": ["cisco webex"],
+      "tier": "listed",
+      "rank": 32,
+      "examples": [
+        "What meetings do I have today?",
+        "Summarize my last recorded meeting."
       ]
     },
     {

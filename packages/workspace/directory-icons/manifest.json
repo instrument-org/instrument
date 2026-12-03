@@ -4,6 +4,11 @@
     "id": 1004956012,
     "license": "trademark"
   },
+  "aaa": {
+    "source": "app-store",
+    "id": 310730297,
+    "license": "trademark"
+  },
   "aarp": {
     "source": "app-store",
     "id": 394286729,
@@ -246,6 +251,11 @@
     "id": 1174078549,
     "license": "trademark"
   },
+  "arbys": {
+    "source": "app-store",
+    "id": 1348507359,
+    "license": "trademark"
+  },
   "asana": {
     "source": "svgl",
     "path": "asana-logo.svg",
@@ -304,6 +314,11 @@
   "b-and-h-photo": {
     "source": "app-store",
     "id": 390928219,
+    "license": "trademark"
+  },
+  "babbel": {
+    "source": "app-store",
+    "id": 829587759,
     "license": "trademark"
   },
   "babylist": {
@@ -387,6 +402,11 @@
     "id": 1287596508,
     "license": "trademark"
   },
+  "bloomberg": {
+    "source": "app-store",
+    "id": 281941097,
+    "license": "trademark"
+  },
   "bluesky": {
     "source": "app-store",
     "id": 6444370199,
@@ -429,6 +449,11 @@
     "url": "https://browserbase.com/favicon.svg",
     "license": "trademark"
   },
+  "buffalo-wild-wings": {
+    "source": "app-store",
+    "id": 1031364004,
+    "license": "trademark"
+  },
   "buffer": {
     "source": "app-store",
     "id": 490474324,
@@ -450,6 +475,11 @@
     "path": "calendly.svg",
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
+  },
+  "calm": {
+    "source": "app-store",
+    "id": 571800810,
+    "license": "trademark"
   },
   "canva": {
     "source": "svgl",
@@ -501,6 +531,11 @@
   "cash-app": {
     "source": "app-store",
     "id": 711923939,
+    "license": "trademark"
+  },
+  "cava": {
+    "source": "app-store",
+    "id": 726270499,
     "license": "trademark"
   },
   "cbs-sports": {
@@ -724,6 +759,11 @@
     "id": 626392754,
     "license": "trademark"
   },
+  "cricut": {
+    "source": "app-store",
+    "id": 749471884,
+    "license": "trademark"
+  },
   "cronometer": {
     "source": "app-store",
     "id": 1145935738,
@@ -793,6 +833,11 @@
   "dhl": {
     "source": "app-store",
     "id": 1426463073,
+    "license": "trademark"
+  },
+  "dice": {
+    "source": "app-store",
+    "id": 898358948,
     "license": "trademark"
   },
   "dicks-sporting-goods": {
@@ -1396,6 +1441,11 @@
     "id": 1111447047,
     "license": "trademark"
   },
+  "handshake": {
+    "source": "app-store",
+    "id": 1220620171,
+    "license": "trademark"
+  },
   "hbo-max": {
     "source": "app-store",
     "id": 1666653815,
@@ -1482,6 +1532,11 @@
     "path": "icons/hubspot/default.svg",
     "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
     "license": "CC0-1.0"
+  },
+  "hudl": {
+    "source": "app-store",
+    "id": 412223222,
+    "license": "trademark"
   },
   "hugging-face": {
     "source": "svgl",
@@ -1588,6 +1643,11 @@
     "id": 925338276,
     "license": "trademark"
   },
+  "jersey-mikes": {
+    "source": "app-store",
+    "id": 718290805,
+    "license": "trademark"
+  },
   "jetblue": {
     "source": "app-store",
     "id": 481370590,
@@ -1621,6 +1681,11 @@
   "keybank": {
     "source": "app-store",
     "id": 510717503,
+    "license": "trademark"
+  },
+  "kfc": {
+    "source": "app-store",
+    "id": 1538999662,
     "license": "trademark"
   },
   "khan-academy": {
@@ -1734,6 +1799,11 @@
     "id": 1593515263,
     "license": "trademark"
   },
+  "little-caesars": {
+    "source": "app-store",
+    "id": 992600579,
+    "license": "trademark"
+  },
   "live-nation": {
     "source": "app-store",
     "id": 404040847,
@@ -1807,6 +1877,11 @@
     "id": 455004730,
     "license": "trademark"
   },
+  "masterclass": {
+    "source": "app-store",
+    "id": 1273867416,
+    "license": "trademark"
+  },
   "medium": {
     "source": "app-store",
     "id": 828256236,
@@ -1855,6 +1930,11 @@
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
   },
+  "meta-ads-manager": {
+    "source": "app-store",
+    "id": 964397083,
+    "license": "trademark"
+  },
   "meta-ai": {
     "source": "svgl",
     "path": "meta.svg",
@@ -1874,6 +1954,11 @@
   "metricool": {
     "source": "app-store",
     "id": 1072510529,
+    "license": "trademark"
+  },
+  "mgm-plus": {
+    "source": "app-store",
+    "id": 1387514950,
     "license": "trademark"
   },
   "michaels": {
@@ -2163,6 +2248,11 @@
     "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
     "license": "CC0-1.0"
   },
+  "panda-express": {
+    "source": "app-store",
+    "id": 903990394,
+    "license": "trademark"
+  },
   "pandadoc": {
     "source": "app-store",
     "id": 1210645479,
@@ -2219,9 +2309,19 @@
     "id": 527740152,
     "license": "trademark"
   },
+  "paycom": {
+    "source": "app-store",
+    "id": 1207929487,
+    "license": "trademark"
+  },
   "paycor": {
     "source": "app-store",
     "id": 555322549,
+    "license": "trademark"
+  },
+  "paylocity": {
+    "source": "app-store",
+    "id": 652438572,
     "license": "trademark"
   },
   "paypal": {
@@ -2290,6 +2390,11 @@
   "pocketsmith": {
     "source": "app-store",
     "id": 1159515083,
+    "license": "trademark"
+  },
+  "popeyes": {
+    "source": "app-store",
+    "id": 1386566985,
     "license": "trademark"
   },
   "poshmark": {
@@ -2398,6 +2503,11 @@
   "raindrop": {
     "source": "app-store",
     "id": 1021913807,
+    "license": "trademark"
+  },
+  "raising-canes": {
+    "source": "app-store",
+    "id": 1530642656,
     "license": "trademark"
   },
   "rakuten": {
@@ -2626,6 +2736,11 @@
     "id": 976353472,
     "license": "trademark"
   },
+  "shop": {
+    "source": "app-store",
+    "id": 1223471316,
+    "license": "trademark"
+  },
   "shopify": {
     "source": "svgl",
     "path": "shopify.svg",
@@ -2696,6 +2811,11 @@
     "id": 945077360,
     "license": "trademark"
   },
+  "smartthings": {
+    "source": "app-store",
+    "id": 1222822904,
+    "license": "trademark"
+  },
   "snapchat": {
     "source": "app-store",
     "id": 447188370,
@@ -2746,6 +2866,11 @@
     "id": 1572007006,
     "license": "trademark"
   },
+  "sportsengine": {
+    "source": "app-store",
+    "id": 499597400,
+    "license": "trademark"
+  },
   "sportsyou": {
     "source": "app-store",
     "id": 1186906455,
@@ -2793,6 +2918,11 @@
   "starlink": {
     "source": "app-store",
     "id": 1537177988,
+    "license": "trademark"
+  },
+  "starz": {
+    "source": "app-store",
+    "id": 550221096,
     "license": "trademark"
   },
   "state-employees-credit-union": {
@@ -2960,6 +3090,16 @@
     "id": 314716233,
     "license": "trademark"
   },
+  "the-atlantic": {
+    "source": "app-store",
+    "id": 397599894,
+    "license": "trademark"
+  },
+  "the-economist": {
+    "source": "app-store",
+    "id": 1239397626,
+    "license": "trademark"
+  },
   "the-knot": {
     "source": "app-store",
     "id": 457941553,
@@ -2970,6 +3110,11 @@
     "id": 284862083,
     "license": "trademark"
   },
+  "the-new-yorker": {
+    "source": "app-store",
+    "id": 1081530898,
+    "license": "trademark"
+  },
   "the-storygraph": {
     "source": "app-store",
     "id": 1570489264,
@@ -2978,6 +3123,11 @@
   "the-wall-street-journal": {
     "source": "app-store",
     "id": 364387007,
+    "license": "trademark"
+  },
+  "the-washington-post": {
+    "source": "app-store",
+    "id": 352509417,
     "license": "trademark"
   },
   "threads": {
@@ -3293,6 +3443,16 @@
   "wayfair": {
     "source": "app-store",
     "id": 1442116592,
+    "license": "trademark"
+  },
+  "waze": {
+    "source": "app-store",
+    "id": 323229106,
+    "license": "trademark"
+  },
+  "webex": {
+    "source": "app-store",
+    "id": 833967564,
     "license": "trademark"
   },
   "webflow": {

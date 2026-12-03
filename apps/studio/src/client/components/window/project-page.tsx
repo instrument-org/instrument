@@ -13,6 +13,7 @@ import {
   PROJECT_FILE_NAME,
   WINDOW_ID,
 } from "@instrument-org/workspace/client";
+import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -211,9 +212,9 @@ function Instructions({
   return (
     <section
       aria-label="Instructions"
-      className="flex flex-col items-start gap-2.5 border-l-2 border-border pl-4"
+      className="flex min-w-0 flex-col items-start gap-2.5 border-l-2 border-border pl-4"
     >
-      <p className="line-clamp-4 text-[15px] leading-relaxed whitespace-pre-line text-foreground/85">
+      <p className="line-clamp-4 w-full text-[15px] leading-relaxed wrap-break-word whitespace-pre-line text-foreground/85">
         {words}
       </p>
       <Button size="sm" variant="outline" {...edit}>
@@ -355,6 +356,9 @@ function ProjectChats({ project, tabId }: { project: Project; tabId: string }) {
           }}
           type="button"
         >
+          <span className="grid size-4 shrink-0 place-items-center">
+            <ArrowRightIcon className="size-3.5" />
+          </span>
           Show all {chats.length}
         </button>
       )}

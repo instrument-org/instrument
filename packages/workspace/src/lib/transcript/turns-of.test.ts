@@ -1839,6 +1839,22 @@ describe("the work card", () => {
     ).toBe(false);
   });
 
+  it("says a message is waiting while a thought goes on above it, with Thinking only there", () => {
+    const thinking = message("assistant", (id) => [
+      {
+        metadata: meta(id),
+        state: "streaming",
+        text: "Let me think.",
+        type: "reasoning",
+      } as SessionMessagePart.Type,
+    ]);
+    const turns = turnsOf([typed("One"), thinking, typed("Also this")], {
+      isRunning: true,
+    });
+    expect(turns[0]?.live?.kind).toBe("thinking");
+    expect(waitsForStep(turns)).toBe(true);
+  });
+
   it("stays the working line between an activity's calls", () => {
     const [turn] = turnsOf(
       [

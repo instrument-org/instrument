@@ -369,20 +369,16 @@ function replyEndOf(chain: Turn[]): ReplyEnd {
 
 /**
  * Whether the last turn's message is waiting on a step still going in the turn
- * before it. The agent reads it when that step ends, and it joins that turn then.
+ * before it (a call, words or a thought), which is that turn still working
+ * (`isStillGoing`). The agent reads it when that step ends, and it joins that
+ * turn then.
  */
 export function waitsForStep(turns: readonly Turn[]): boolean {
   const last = turns.at(-1);
   return (
     last?.live?.kind === "thinking" &&
     last.rows.length === 0 &&
-    turns
-      .at(-2)
-      ?.rows.some(
-        (row) =>
-          (row.kind === "activity" && isRunningRow(row)) ||
-          (row.kind === "text" && row.part.state === "streaming"),
-      ) === true
+    turns.at(-2)?.phase === "working"
   );
 }
 

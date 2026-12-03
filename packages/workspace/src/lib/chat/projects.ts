@@ -943,29 +943,17 @@ async function updateProjectNow(
     folders,
     rootDir,
   );
-  // What the folder list here opens with, which a change to the other
-  // folders keeps first.
-  let head = folders[0] ?? primary;
-  let { hints, home, madeFolder, name } = record;
-  if (change.folder !== undefined) {
-    const located = path.resolve(change.folder);
-    if (!(await isFolder(located))) {
-      throw new ProjectNameError(`There is no folder at ${located}`);
-    }
-    primary = located;
-    head = located;
-    home = homeOf(located, rootDir);
-    hints = home === undefined ? hintsOf(located) : undefined;
-    madeFolder = undefined;
-    await setProjectFolders(projectId, [
-      located,
-      ...folders.slice(1).filter((each) => each !== located),
-    ]);
+  // Every check comes before the first write, so a change refused for one
+  // part writes none of it.
+  const located =
+    change.folder === undefined ? undefined : path.resolve(change.folder);
+  if (located !== undefined && !(await isFolder(located))) {
+    throw new ProjectNameError(`There is no folder at ${located}`);
   }
+  const name =
+    change.name === undefined ? record.name : checkedProjectName(change.name);
   if (change.name !== undefined) {
-    name = checkedProjectName(change.name);
-    const projects = await namedProjects(store);
-    const clash = projects.find(
+    const clash = (await namedProjects(store)).find(
       (entry) =>
         entry.id !== projectId &&
         !entry.retired &&
@@ -976,26 +964,44 @@ async function updateProjectNow(
         `There is already a project called “${clash.name}”`,
       );
     }
-    const madeIn =
-      name === record.name || primary === undefined || !madeFolder
-        ? undefined
-        : defaultFolderParent(primary, record.name, rootDir);
-    const moved =
-      madeIn === undefined
-        ? undefined
-        : await moveDefaultFolder(madeIn, record.name, name);
-    if (moved) {
-      primary = moved.to;
-      if (home === undefined) {
-        hints = hintsOf(moved.to);
-      } else {
-        home = homeOf(moved.to, rootDir);
-      }
-      if (head === moved.from) {
-        head = moved.to;
-        if (folders.length > 0) {
-          await setProjectFolders(projectId, [moved.to, ...folders.slice(1)]);
-        }
+  }
+  if (change.instructions !== undefined && (located ?? primary) === undefined) {
+    throw new ProjectNameError(`“${name}” has no folder on this computer`);
+  }
+  // What the folder list here opens with, which a change to the other
+  // folders keeps first.
+  let head = folders[0] ?? primary;
+  let { hints, home, madeFolder } = record;
+  if (located !== undefined) {
+    primary = located;
+    head = located;
+    home = homeOf(located, rootDir);
+    hints = home === undefined ? hintsOf(located) : undefined;
+    madeFolder = undefined;
+    await setProjectFolders(projectId, [
+      located,
+      ...folders.slice(1).filter((each) => each !== located),
+    ]);
+  }
+  const madeIn =
+    name === record.name || primary === undefined || !madeFolder
+      ? undefined
+      : defaultFolderParent(primary, record.name, rootDir);
+  const moved =
+    madeIn === undefined
+      ? undefined
+      : await moveDefaultFolder(madeIn, record.name, name);
+  if (moved) {
+    primary = moved.to;
+    if (home === undefined) {
+      hints = hintsOf(moved.to);
+    } else {
+      home = homeOf(moved.to, rootDir);
+    }
+    if (head === moved.from) {
+      head = moved.to;
+      if (folders.length > 0) {
+        await setProjectFolders(projectId, [moved.to, ...folders.slice(1)]);
       }
     }
   }
@@ -1030,10 +1036,7 @@ async function updateProjectNow(
       },
     },
   ]);
-  if (change.instructions !== undefined) {
-    if (primary === undefined) {
-      throw new ProjectNameError(`“${name}” has no folder on this computer`);
-    }
+  if (change.instructions !== undefined && primary !== undefined) {
     if (home !== undefined) {
       await fs.promises.mkdir(primary, { recursive: true });
     }

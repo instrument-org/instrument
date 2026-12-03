@@ -489,6 +489,42 @@ describe("updateProject", () => {
     expect(await storeOf(made.id)).not.toHaveProperty("madeFolder");
   });
 
+  it("changes nothing, its folder included, when one part of a change is refused", async () => {
+    await createProject({ name: "Home" });
+    const made = await createProject({ name: "Trips" });
+    const elsewhere = await fs.mkdtemp(path.join(os.tmpdir(), "projects-d-"));
+    roots.push(elsewhere);
+    const record = await storeOf(made.id);
+    const folders = await readProjectFolders();
+
+    await expect(
+      updateProject(made.id, { folder: elsewhere, name: "home" }),
+    ).rejects.toThrow(
+      new ProjectNameError("There is already a project called “Home”"),
+    );
+
+    expect(await storeOf(made.id)).toEqual(record);
+    expect(await readProjectFolders()).toEqual(folders);
+    expect(
+      (await listProjects()).find((each) => each.id === made.id)?.folder,
+    ).toBe(path.join(projectsDir(), "Trips"));
+  });
+
+  it("refuses instructions for a project with no folder here before changing its name", async () => {
+    const id = "prj_AWAY";
+    await writeProjectRecords(await projectsStore(), [
+      { id, record: { created: "2026-01-01T00:00:00Z", name: "Away" } },
+    ]);
+
+    await expect(
+      updateProject(id, { instructions: "Pack light.", name: "Abroad" }),
+    ).rejects.toThrow(
+      new ProjectNameError("“Abroad” has no folder on this computer"),
+    );
+
+    expect(await storeOf(id)).toMatchObject({ name: "Away" });
+  });
+
   it("renames only the project when its folder is not one it made in Projects/", async () => {
     const id = "prj_SITE";
     const site = await fs.mkdtemp(path.join(os.tmpdir(), "projects-site-"));

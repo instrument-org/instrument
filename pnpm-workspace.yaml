@@ -21,6 +21,7 @@ catalog:
   "@orpc/server": ^1.16.1
   "@orpc/shared": ^1.16.1
   "@orpc/tanstack-query": ^1.16.1
+  # Exact, so each new patch release does not fail `pnpm dedupe --check`.
   "@types/node": 24.13.1
   "@types/react": ^19.3.0
   "@types/react-dom": ^19.3.0
@@ -46,7 +47,11 @@ ignoredOptionalDependencies:
   - "@anthropic-ai/claude-agent-sdk-linux-x64-musl"
   - "@anthropic-ai/claude-agent-sdk-win32-arm64"
   - "@anthropic-ai/claude-agent-sdk-win32-x64"
+  # Native addons just-bash's `tar` pulls in for zstd and xz; tar falls back
+  # without them.
   - "@mongodb-js/zstd"
+  # The app uses Node's built-in SQLite (`node:sqlite`), so the native build
+  # never runs.
   - better-sqlite3
   - node-liblzma
 
@@ -69,6 +74,9 @@ minimumReleaseAgeExclude:
   - "@anthropic-ai/claude-agent-sdk@0.3.332"
 
 overrides:
+  # The node-abi electron-builder resolves can predate the Electron Studio builds
+  # against, and then cannot map its ABI, so @electron/rebuild fails. Scoped to
+  # @electron/rebuild so nothing else moves.
   "@electron/rebuild>node-abi": 4.35.0
   # Collapse jiti to a single version so vite (which has jiti as an optional
   # peer) resolves to one peer-variant. Two jiti versions otherwise spawn two
@@ -101,6 +109,8 @@ patchedDependencies:
   conf@14.0.0: patches/conf@14.0.0.patch
   electron-chrome-extensions@4.10.0: patches/electron-chrome-extensions@4.10.0.patch
   electron-chrome-web-store@0.13.0: patches/electron-chrome-web-store@0.13.0.patch
+  # Generated, never hand-edited: `pnpm scripts:rebuild-just-bash-patch` builds it
+  # from patches/just-bash-sources/ (docs/architecture/just-bash-upstream.md).
   just-bash@3.6.1: patches/just-bash@3.6.1.patch
   sonner@2.0.7: patches/sonner@2.0.7.patch
 

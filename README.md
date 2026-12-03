@@ -4,20 +4,24 @@
   </a>
   <h1><a href="https://tryinstrument.com">Instrument</a></h1>
   <p>A calm, powerful, private AI workspace, perfectly at home on your computer.</p>
+  <p><a href="https://tryinstrument.com"><b>Download for Mac, Windows and Linux</b></a></p>
 </div>
 
 ---
 
-Instrument is an AI workspace that runs privately on your computer. It has a built-in browser, works with your local files, and runs its own tools to complete complex, multi-step tasks rather than just answering questions.
+Most AI talks about your work. Instrument does it, with real tools: the files on your computer, a browser of its own, and the apps you already use. You can watch it work, step by step.
 
-- Complete challenging multi-step tasks with AI
-- Create and edit documents, slides, spreadsheets, and reports
-- Browse and act on the web with an onboard AI agent
-- Every task saves as a local folder you own, versioned automatically
+- **Chats, websites and files open as tabs.** Group them by job, set two side by side, and move any of them to a window of its own.
+- **Its own browser** works through websites for you, with your Chrome extensions and passkeys.
+- **Projects** keep a job's chats, files and instructions in one place, so every chat inside starts out knowing the work.
+- **Any model, even mid-chat**: your ChatGPT, Claude or Grok plan, your own API key, a model running on your computer, or Instrument's own plan.
 
-Works with Claude, GPT, Gemini, or local models.
+## Your work stays yours
 
----
+- Your chats, memories and skills are plain files in your Instrument folder. Keep it in iCloud Drive, Dropbox or OneDrive and your work is on every computer you use.
+- Delete the folder and they're gone. We never get a copy.
+- The app has no analytics. It checks for updates and news, and sends an error report only if you've switched that on.
+- When you use Instrument's own AI, the model maker sees a request from Instrument, without your name, email or address.
 
 ## Support and feedback
 
@@ -28,27 +32,21 @@ Reports and requests start as discussions, not issues. Please pick the matching 
 - **Question, or need help with setup?** [Open a Q&A discussion](https://github.com/instrument-org/instrument/discussions/new?category=q-a).
 - **Security vulnerability?** Email `security@tryinstrument.com` rather than filing publicly. See [SECURITY.md](.github/SECURITY.md).
 
-The [issue tracker](https://github.com/instrument-org/instrument/issues) holds work we have accepted; discussions get promoted to issues once they reach an actionable conclusion. [CONTRIBUTING.md](CONTRIBUTING.md) has the full routing and what makes a report actionable.
+The [issue tracker](https://github.com/instrument-org/instrument/issues) holds work we have accepted; discussions become issues once they reach an actionable conclusion. [CONTRIBUTING.md](CONTRIBUTING.md) has the full routing and what makes a report actionable.
 
----
+## Development
 
-## Setup for development
-
-Prerequisites: [.agents/setup.md](.agents/setup.md). Environment variables: [.agents/env.md](.agents/env.md).
+Prerequisites are in [.agents/setup.md](.agents/setup.md), environment variables in [.agents/env.md](.agents/env.md).
 
 ```bash
 pnpm studio   # run Studio
 pnpm sync     # pull the latest main
 ```
 
-Both get the checkout ready before anything else (dependencies, the `registry/` submodule, the Mac bridge, `apps/studio/.env.local`), so they are safe to run at any time, on a fresh clone or after a pull. The account and billing API that Studio signs in through runs from the `internal` repository, with `pnpm api` at its root.
+Both get the checkout ready first (dependencies, the `registry/` submodule, the Mac bridge, `apps/studio/.env.local`), so they are safe to run at any time, on a fresh clone or after a pull. A dev build signs in to the production Instrument API, which is not part of this repository.
 
-## Dependencies
+[docs/](docs/README.md) covers how the app is built.
 
-### `pnpm-workspace.yaml`
+## License
 
-- `@types/node` is pinned to an exact version in the `catalog:` to avoid constant `pnpm dedupe --check` failures.
-- `better-sqlite3` is ignored in `pnpm-workspace.yaml` to avoid the native dependency installation because we are using Node's native SQLite support.
-- `@mongodb-js/zstd` and `node-liblzma` are ignored because they are native addons pulled in by `just-bash`'s `tar` command for zstd/xz support; tar works without them via fallback.
-- `@electron/rebuild>node-abi` is overridden to `4.31.0`. electron-builder 26.8.2 resolves `node-abi` 4.24.0, which predates Electron 42 and cannot map its ABI, so `@electron/rebuild` fails. The override is scoped to `@electron/rebuild` so nothing else is affected.
-- `just-bash@3.4.1` is patched with changes we carry ahead of upstream releases (see `patches/just-bash@3.4.1.patch`). The patch is generated, not hand-edited: `pnpm scripts:rebuild-just-bash-patch` rebuilds it from the sources named in `patches/just-bash-sources/`. Everything we patch or work around in `just-bash`, and what has to be true before each can go, is registered in [docs/architecture/just-bash-upstream.md](docs/architecture/just-bash-upstream.md).
+[Apache 2.0](LICENSE).

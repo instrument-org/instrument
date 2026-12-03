@@ -1,4 +1,5 @@
 import { FolderRow } from "@/client/components/folder-row";
+import { FolderTrail } from "@/client/components/folder-trail";
 import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
@@ -288,9 +289,11 @@ function NewProjectFolder({
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-sm">New folder</span>
             {suggested !== undefined && (
-              <span className="truncate text-xs text-muted-foreground">
-                {suggested}
-              </span>
+              <FolderTrail
+                className="text-xs text-muted-foreground"
+                lastHasMenu={false}
+                path={suggested}
+              />
             )}
           </span>
         </label>
@@ -298,10 +301,17 @@ function NewProjectFolder({
           <RadioGroupItem className="mt-0.5" value="existing" />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-sm">Use an existing folder</span>
-            <span className="truncate text-xs text-muted-foreground">
-              {picked ??
-                "Its AGENTS.md, if it has one, becomes the instructions."}
-            </span>
+            {picked === undefined ? (
+              <span className="text-xs text-muted-foreground">
+                Its AGENTS.md, if it has one, becomes the instructions.
+              </span>
+            ) : (
+              <FolderTrail
+                className="text-xs text-muted-foreground"
+                lastHasMenu={false}
+                path={picked}
+              />
+            )}
           </span>
           <Button
             onClick={(event) => {
@@ -383,11 +393,18 @@ function OwnFolder({
           <span className="text-sm">
             {missing ? "Folder not found" : "Not on this computer"}
           </span>
-          {where !== undefined && (
-            <span className="truncate text-xs text-muted-foreground">
-              {where}
-            </span>
-          )}
+          {where !== undefined &&
+            (folder === undefined ? (
+              <span className="truncate text-xs text-muted-foreground">
+                {where}
+              </span>
+            ) : (
+              <FolderTrail
+                className="text-xs text-muted-foreground"
+                lastHasMenu={false}
+                path={folder}
+              />
+            ))}
         </span>
         <Button
           onClick={() => {

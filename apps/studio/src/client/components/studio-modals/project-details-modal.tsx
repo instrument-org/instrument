@@ -27,11 +27,20 @@ export function ProjectDetailsModal() {
       input: open ? { projectId: open.projectId } : skipToken,
     }),
   );
+  // A project's whole read is refetched even once the details close, and
+  // waited on before the sheet does: the next opening seeds its fields from
+  // the cache before any refetch lands, and a field seeded stale reads as an
+  // unsaved change.
   const afterProjectChange = {
-    onSuccess: () =>
+    onSuccess: async () => {
       void queryClient.invalidateQueries({
         queryKey: rpcClient.workspace.projects.key(),
-      }),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: rpcClient.workspace.projects.get.key(),
+        refetchType: "all",
+      });
+    },
   };
   // A refusal is said in the sheet, which stays open for it.
   const updateProject = useMutation(

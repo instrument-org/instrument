@@ -111,7 +111,9 @@ describe("ProjectDialog", () => {
 
     fireEvent.change(nameField(), { target: { value: "Garden" } });
     expect(
-      await screen.findByText("/Users/me/Instrument/Projects/Garden"),
+      await screen.findByLabelText(
+        "Users › me › Instrument › Projects › Garden",
+      ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
 
@@ -131,7 +133,7 @@ describe("ProjectDialog", () => {
     const { onCreate } = making();
 
     fireEvent.click(screen.getByRole("button", { name: "Choose…" }));
-    await screen.findByText(GARDEN);
+    await screen.findByLabelText("Users › me › Garden");
     expect(nameField()).toHaveProperty("value", "Garden");
     expect(
       screen.getByRole("radio", { name: /Use an existing folder/ }),

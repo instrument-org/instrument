@@ -33,13 +33,18 @@ export function useDeleteChat() {
 
 /** Whether deleting the chat stops something: its turn or a task's, or a process it left running. */
 async function isAtWork(chat: Chat) {
-  if (chat.working || chat.status === "working") {
+  if (isTurnRunning(chat)) {
     return true;
   }
   const running = await rpcClient.workspace.chats.backgroundProcesses.list
     .call({ id: chat.id })
     .catch(() => []);
   return running.length > 0;
+}
+
+/** Whether the chat's turn or one of its tasks' is running, as the chat list has it. */
+export function isTurnRunning(chat: Pick<Chat, "status" | "working">) {
+  return chat.working || chat.status === "working";
 }
 
 /** The chats this window is deleting now, so a second Delete while the first waits on the trash does nothing. */

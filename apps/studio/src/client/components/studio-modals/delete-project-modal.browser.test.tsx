@@ -9,8 +9,31 @@ import { osConventions } from "@/client/lib/utils";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+
+const { deleteNow } = vi.hoisted(() => ({
+  deleteNow:
+    vi.fn<
+      (
+        project: Pick<Project, "id" | "name">,
+        choice: { chats: readonly string[]; folderName?: string | undefined },
+      ) => void
+    >(),
+}));
+
+// The delete itself, which trashes each chat through `trashChat` as the
+// sidebar's Stop and Delete does, is `use-delete-project`'s: here, what the
+// sheet hands it.
+vi.mock(
+  "@/client/components/window/use-delete-project",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@/client/components/window/use-delete-project")
+    >()),
+    useDeleteProjectNow: () => deleteNow,
+  }),
+);
 
 const TRAVEL: Project = { created: new Date(1), id: "travel", name: "Travel" };
 const GARDEN: Project = { created: new Date(2), id: "garden", name: "Garden" };
@@ -22,7 +45,10 @@ const EMPTY: Project = { created: new Date(3), id: "empty", name: "Empty" };
 function chat(
   id: string,
   project: string,
-  { archived = false }: { archived?: boolean } = {},
+  {
+    archived = false,
+    working = false,
+  }: { archived?: boolean; working?: boolean } = {},
 ): Chat {
   return {
     archived,
@@ -38,7 +64,7 @@ function chat(
     titleByApp: true,
     unread: false,
     unreadByUser: false,
-    working: false,
+    working,
   };
 }
 
@@ -82,7 +108,17 @@ async function sheetFor(project: Project) {
 function confirmButton() {
   return page
     .getByRole("alertdialog")
-    .getByRole("button", { name: /^Delete Project/ });
+    .getByRole("button", { name: /^(Stop and )?Delete Project/ });
+}
+
+/** Travel's chats in the list, Tokyo's turn running or not. */
+function travelChats({ tokyoWorking }: { tokyoWorking: boolean }) {
+  sharedQueryClient.setQueryData(chatListOptions().queryKey, [
+    chat("lisbon", "travel"),
+    chat("tokyo", "travel", { working: tokyoWorking }),
+    chat("oslo", "travel", { archived: true }),
+    chat("roses", "garden"),
+  ]);
 }
 
 it("names what goes with the project on its button, and turns it red once anything does", async () => {
@@ -148,4 +184,65 @@ it("offers nothing more for a project with no chats and no folder offered, and C
   await userEvent.click(sheet.getByRole("button", { name: "Cancel" }));
   await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
   expect(getDefaultStore().get(deleteProjectModalAtom)).toBeNull();
+});
+
+it("says a chat going with the project is at work, and leads its button with Stop and, as the state moves", async () => {
+  const sheet = await sheetFor(TRAVEL);
+  travelChats({ tokyoWorking: true });
+  const chats = sheet.getByRole("checkbox", {
+    name: "Also delete its 2 chats",
+  });
+  await expect.element(confirmButton()).toHaveAccessibleName("Delete Project");
+  await expect
+    .element(sheet.getByText("1 is still working."))
+    .not.toBeInTheDocument();
+
+  await userEvent.click(chats);
+  await expect.element(sheet.getByText("1 is still working.")).toBeVisible();
+  await expect
+    .element(confirmButton())
+    .toHaveAccessibleName("Stop and Delete Project and Chats");
+  await expect
+    .element(confirmButton())
+    .toHaveAttribute("data-variant", "destructive");
+
+  await userEvent.click(
+    sheet.getByRole("checkbox", {
+      name: `Also move “Travel” to the ${osConventions().trash}`,
+    }),
+  );
+  await expect
+    .element(confirmButton())
+    .toHaveAccessibleName("Stop and Delete Project, Folder and Chats");
+
+  travelChats({ tokyoWorking: false });
+  await expect
+    .element(confirmButton())
+    .toHaveAccessibleName("Delete Project, Folder and Chats");
+  await expect
+    .element(sheet.getByText("1 is still working."))
+    .not.toBeInTheDocument();
+
+  travelChats({ tokyoWorking: true });
+  await expect
+    .element(confirmButton())
+    .toHaveAccessibleName("Stop and Delete Project, Folder and Chats");
+});
+
+it("hands the chats at work to the delete with the rest, which stops them as it trashes them", async () => {
+  deleteNow.mockClear();
+  const sheet = await sheetFor(TRAVEL);
+  travelChats({ tokyoWorking: true });
+  await userEvent.click(
+    sheet.getByRole("checkbox", { name: "Also delete its 2 chats" }),
+  );
+  await userEvent.click(confirmButton());
+  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+  expect(deleteNow).toHaveBeenCalledExactlyOnceWith(
+    { created: TRAVEL.created, id: "travel", name: "Travel" },
+    {
+      chats: ["2026-12-03-lisbon", "2026-12-03-tokyo"],
+      folderName: undefined,
+    },
+  );
 });

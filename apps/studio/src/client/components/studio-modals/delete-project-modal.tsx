@@ -12,11 +12,12 @@ import {
 import { Checkbox } from "@/client/components/ui/checkbox";
 import { chatListOptions } from "@/client/components/window/chat-list-query";
 import { type Project } from "@/client/components/window/chats";
+import { isTurnRunning } from "@/client/components/window/delete-chat";
 import { projectReadAs } from "@/client/components/window/project-wells";
 import { useDeleteProjectNow } from "@/client/components/window/use-delete-project";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import { type ReactNode, useId, useState } from "react";
 
@@ -41,15 +42,35 @@ export function DeleteProjectModal() {
   );
 }
 
-/** The confirm button's words for what goes along with the project. */
-function deleteProjectLabel(folder: boolean, chats: boolean) {
-  if (folder && chats) {
-    return "Delete Project, Folder and Chats";
+/**
+ * The confirm button's words for what goes along with the project, led by
+ * "Stop and" when a chat going with it is at work, as deleting one such
+ * chat from the sidebar asks.
+ */
+function deleteProjectLabel(
+  folder: boolean,
+  chats: boolean,
+  stopsChats: boolean,
+) {
+  const label =
+    folder && chats
+      ? "Delete Project, Folder and Chats"
+      : folder
+        ? "Delete Project and Folder"
+        : chats
+          ? "Delete Project and Chats"
+          : "Delete Project";
+  return stopsChats ? `Stop and ${label}` : label;
+}
+
+/** What the sheet says under its chats box of the ones at work. */
+function workingLine(working: number, chats: number) {
+  if (chats === 1) {
+    return "It’s still working.";
   }
-  if (folder) {
-    return "Delete Project and Folder";
-  }
-  return chats ? "Delete Project and Chats" : "Delete Project";
+  return working === 1
+    ? "1 is still working."
+    : `${working.toString()} are still working.`;
 }
 
 /** A folder's own name, the last in its path. */
@@ -81,6 +102,19 @@ function DeleteProjectSheet({
       chat.project !== undefined &&
       projectReadAs(chat.project, projects ?? []) === project.id,
   );
+  // At work as `useDeleteChat` judges it: a turn running, or a process the
+  // chat left running.
+  const running = useQueries({
+    queries: chats.map((chat) =>
+      rpcClient.workspace.chats.backgroundProcesses.list.queryOptions({
+        input: { id: chat.id },
+      }),
+    ),
+  });
+  const working = chats.filter(
+    (chat, index) =>
+      isTurnRunning(chat) || (running[index]?.data?.length ?? 0) > 0,
+  ).length;
   const folderName = folder === undefined ? undefined : folderNameOf(folder);
   const isFolderGoing = folderName !== undefined && isFolderChecked;
   const isChatsGoing = chats.length > 0 && isChatsChecked;
@@ -117,6 +151,13 @@ function DeleteProjectSheet({
             {chats.length > 0 && (
               <AlsoBox
                 checked={isChatsChecked}
+                detail={
+                  isChatsChecked && working > 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      {workingLine(working, chats.length)}
+                    </p>
+                  ) : undefined
+                }
                 label={
                   chats.length === 1
                     ? "Also delete its chat"
@@ -139,7 +180,11 @@ function DeleteProjectSheet({
             }}
             variant={isFolderGoing || isChatsGoing ? "destructive" : "default"}
           >
-            {deleteProjectLabel(isFolderGoing, isChatsGoing)}
+            {deleteProjectLabel(
+              isFolderGoing,
+              isChatsGoing,
+              isChatsGoing && working > 0,
+            )}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

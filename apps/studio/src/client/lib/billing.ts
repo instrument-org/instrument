@@ -594,7 +594,7 @@ export function stopLineText(refusal: BillingRefusal) {
     }
     default: {
       return refusal.code === "usage-limit-exceeded"
-        ? "Stopped: you’ve reached your plan’s limit for now."
+        ? "Stopped: usage limit reached."
         : `Stopped: ${APP_NAME} needs a plan.`;
     }
   }

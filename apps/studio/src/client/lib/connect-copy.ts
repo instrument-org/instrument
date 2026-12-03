@@ -129,8 +129,8 @@ export function connectPageCopy(
     case "out-of-usage": {
       return {
         subtitle: [
-          usageLimitReason(provider, outcome.resetsAt, now),
-          `You can continue and use ${CONNECT_NAMES[provider]} ${outcome.resetsAt ? "then" : "once it resets"}, or choose another way to use AI.`,
+          usageLimitReason(outcome.resetsAt, now),
+          `Continue to use ${CONNECT_NAMES[provider]} ${outcome.resetsAt ? "then" : "once your limit resets"}, or choose another way to use AI.`,
         ]
           .filter(Boolean)
           .join(" "),
@@ -255,7 +255,7 @@ export function connectToast(
     }
     case "out-of-usage": {
       return {
-        description: usageLimitReason(provider, outcome.resetsAt, now),
+        description: usageLimitReason(outcome.resetsAt, now),
         isError: true,
         title: outOfUsageTitle(provider),
       };
@@ -356,28 +356,25 @@ export function noCreditsPageCopy(): ConnectPageCopy {
   };
 }
 
-function usageLimitReason(
-  provider: ConnectProvider,
-  resetsAt: string | undefined,
-  now: Date,
-) {
-  const name = CONNECT_NAMES[provider];
+/** "Your limit resets at 3:40 PM.", when the provider said when. */
+function usageLimitReason(resetsAt: string | undefined, now: Date) {
   return resetsAt
-    ? `Your ${name} plan hit its limit, and ${name} says it resets ${describeWhen(new Date(resetsAt), now).replace(/^at /, "around ")}.`
-    : provider === "chatgpt"
-      ? undefined
-      : `Your ${name} plan hit its limit for now.`;
+    ? `Your limit resets ${resetsWhen(new Date(resetsAt), now)}.`
+    : undefined;
 }
 
 /**
- * ChatGPT refuses the same way for a spent plan and for the weekly cap a
- * person can put on one app, so its words name a limit and never the plan.
+ * When a usage limit resets, after "resets": "at 3:40 PM", "tomorrow at
+ * 9:12 AM", "Monday at 9:12 AM", "on November 5".
  */
+export function resetsWhen(resetsAt: Date, now: Date) {
+  const when = describeWhen(resetsAt, now);
+  return /^(at|tomorrow) |^\w+day at /.test(when) ? when : `on ${when}`;
+}
+
+/** What the limit a plan reached is called: "You’ve reached your Claude usage limit". */
 export function outOfUsageTitle(provider: ConnectProvider) {
-  const name = CONNECT_NAMES[provider];
-  return provider === "chatgpt"
-    ? `You’ve reached your ${name} usage limit`
-    : `${name} is out of usage for now`;
+  return `You’ve reached your ${CONNECT_NAMES[provider]} usage limit`;
 }
 
 function outOfUsageLine(
@@ -387,7 +384,7 @@ function outOfUsageLine(
 ) {
   const name = CONNECT_NAMES[provider];
   return resetsAt
-    ? `${name} is out of usage until ${describeWhen(new Date(resetsAt), now).replace(/^at /, "")}.`
+    ? `Your ${name} usage limit resets ${resetsWhen(new Date(resetsAt), now)}.`
     : `${outOfUsageTitle(provider)}.`;
 }
 

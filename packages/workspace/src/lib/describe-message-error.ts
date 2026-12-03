@@ -113,8 +113,7 @@ export function describeMessageError(
     }
     case "usage-limit": {
       return {
-        detail:
-          "You've reached the usage limit your plan allows this app. Review it in the provider's usage settings, or switch to another model.",
+        detail: "Try again once your limit resets, or switch to another model.",
         summary: "Usage limit reached",
       };
     }

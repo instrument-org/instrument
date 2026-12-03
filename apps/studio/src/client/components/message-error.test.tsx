@@ -279,7 +279,7 @@ describe("MessageError", () => {
         statusCode: 400,
         url: "http://localhost/ai-gateway/providers/chatgpt-account/responses",
       },
-      line: "I had to stop here. You’ve reached your ChatGPT usage limit.",
+      line: "Stopped: ChatGPT usage limit reached.",
       provider: "chatgpt-account",
     },
     {
@@ -291,7 +291,7 @@ describe("MessageError", () => {
         statusCode: 429,
         url: "claude-account://",
       },
-      line: "I had to stop here. Your Claude plan is out of usage for now.",
+      line: "Stopped: Claude usage limit reached.",
       provider: "claude-account",
     },
   ] satisfies {
@@ -324,7 +324,7 @@ describe("MessageError", () => {
 
     expect(
       screen.getByText(
-        "I couldn’t start on this. Grok says this account doesn’t have an eligible paid plan.",
+        "Stopped: this Grok account needs a plan with Grok API access.",
       ),
     ).not.toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
@@ -675,7 +675,7 @@ describe("MessageError", () => {
       },
       {
         body: { code: "usage-limit-exceeded", window: "5h" },
-        line: "Stopped: you’ve reached your plan’s limit for now.",
+        line: "Stopped: usage limit reached.",
         statusCode: 429,
       },
     ])(

@@ -45,11 +45,11 @@ function stoppedTurn({
 describe("planAccountStop", () => {
   it.each([
     {
-      line: "I had to stop here. Your Claude plan is out of usage until 3:40 PM.",
+      line: "Stopped: Claude usage limit reached.",
       name: "Claude out of usage with its reset",
       note: {
         line: "It resets at 3:40 PM.",
-        title: "Claude is out of usage for now.",
+        title: "You’ve reached your Claude usage limit.",
       },
       turn: stoppedTurn({
         body: {
@@ -60,7 +60,7 @@ describe("planAccountStop", () => {
       }),
     },
     {
-      line: "I had to stop here. You’ve reached your ChatGPT usage limit.",
+      line: "Stopped: ChatGPT usage limit reached.",
       name: "ChatGPT out of usage with no reset",
       note: { title: "You’ve reached your ChatGPT usage limit." },
       turn: stoppedTurn({
@@ -69,7 +69,7 @@ describe("planAccountStop", () => {
       }),
     },
     {
-      line: "I couldn’t start on this. ChatGPT says this account can’t be used in other apps without a paid plan.",
+      line: "Stopped: this ChatGPT account needs a paid plan.",
       name: "ChatGPT with no paid plan",
       note: { title: "Your ChatGPT account doesn’t have a paid plan." },
       turn: stoppedTurn({
@@ -79,19 +79,19 @@ describe("planAccountStop", () => {
       }),
     },
     {
-      line: "I couldn’t start on this. Grok says this account doesn’t have an eligible paid plan.",
+      line: "Stopped: this Grok account needs a plan with Grok API access.",
       name: "a Grok account with no plan",
       note: { title: "Your Grok account doesn’t have a paid plan." },
       turn: stoppedTurn({ classification: "auth", provider: "grok-account" }),
     },
     {
-      line: "I had to stop here. Your Grok plan is out of usage for now.",
+      line: "Stopped: Grok usage limit reached.",
       name: "Grok out of usage",
-      note: { title: "Grok is out of usage for now." },
+      note: { title: "You’ve reached your Grok usage limit." },
       turn: stoppedTurn({ provider: "grok-account" }),
     },
     {
-      line: "I couldn’t start on this. ChatGPT says this account can’t be used in other apps without a paid plan.",
+      line: "Stopped: this ChatGPT account needs a paid plan.",
       name: "ChatGPT with plan access left out",
       note: { title: "Your ChatGPT account doesn’t have a paid plan." },
       turn: stoppedTurn({
@@ -105,7 +105,7 @@ describe("planAccountStop", () => {
     if (!stop) {
       throw new Error("expected a stop");
     }
-    expect(planAccountStopLine(stop, STOPPED_AT)).toBe(line);
+    expect(planAccountStopLine(stop)).toBe(line);
     expect(planAccountNoteText(stop, STOPPED_AT)).toEqual(note);
   });
 

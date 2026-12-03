@@ -50,8 +50,8 @@ describe("connectPageCopy", () => {
       connectPageCopy({ kind: "out-of-usage", resetsAt }, "claude", { now }),
     ).toEqual({
       subtitle:
-        "Your Claude plan hit its limit, and Claude says it resets around 3:40 PM. You can continue and use Claude then, or choose another way to use AI.",
-      title: "Claude is out of usage for now",
+        "Your limit resets at 3:40 PM. Continue to use Claude then, or choose another way to use AI.",
+      title: "You’ve reached your Claude usage limit",
     });
   });
 
@@ -89,12 +89,12 @@ describe("connectPageCopy", () => {
           "title": "Your Grok account doesn’t have a paid plan",
         },
         "out-of-usage": {
-          "subtitle": "Your Grok plan hit its limit for now. You can continue and use Grok once it resets, or choose another way to use AI.",
-          "title": "Grok is out of usage for now",
+          "subtitle": "Continue to use Grok once your limit resets, or choose another way to use AI.",
+          "title": "You’ve reached your Grok usage limit",
         },
         "out-of-usage with reset": {
-          "subtitle": "Your Grok plan hit its limit, and Grok says it resets around 3:40 PM. You can continue and use Grok then, or choose another way to use AI.",
-          "title": "Grok is out of usage for now",
+          "subtitle": "Your limit resets at 3:40 PM. Continue to use Grok then, or choose another way to use AI.",
+          "title": "You’ve reached your Grok usage limit",
         },
         "ready": {
           "subtitle": "New chats use GPT-6 from your plan.",
@@ -138,8 +138,8 @@ describe("connectNote", () => {
         "Your Grok account doesn’t have a paid plan.",
         "Your ChatGPT account doesn’t have a paid plan.",
         "Your Claude account doesn’t have a paid plan.",
-        "Claude is out of usage until 3:40 PM.",
-        "Grok is out of usage for now.",
+        "Your Claude usage limit resets at 3:40 PM.",
+        "You’ve reached your Grok usage limit.",
         "You’ve reached your ChatGPT usage limit.",
         "You’re signed out of ChatGPT.",
         undefined,

@@ -157,7 +157,7 @@ export const PAGE_START_LINES = {
 const LIMITED_LINES = {
   payment: "Payment failed",
   plan: "Needs a plan",
-  usage: "Out of usage",
+  usage: "Limit reached",
 } as const;
 
 /** Two quiet lines, or in the tone given. */

@@ -5,8 +5,12 @@ import {
 } from "@instrument-org/workspace/client";
 import { z } from "zod";
 
-import { describeWhen } from "./billing";
-import { CONNECT_NAMES, connectNote, outOfUsageTitle } from "./connect-copy";
+import {
+  CONNECT_NAMES,
+  connectNote,
+  outOfUsageTitle,
+  resetsWhen,
+} from "./connect-copy";
 
 /** A plan the person brings from ChatGPT, Claude or Grok, signed in to its account. */
 export type PlanAccountProvider =
@@ -134,11 +138,6 @@ function planAccountName(provider: PlanAccountProvider) {
   return CONNECT_NAMES[CONNECT_PROVIDER[provider]];
 }
 
-/** "3:40 PM", "tomorrow at 9:12 AM", "Monday at 9:12 AM", "November 5". */
-function describeReset(resetsAt: Date, now: Date) {
-  return describeWhen(resetsAt, now).replace(/^at /, "");
-}
-
 /** Has the usage the stop was about come back by now. */
 export function hasUsageReturned(stop: PlanAccountStop, now: Date) {
   return (
@@ -161,10 +160,8 @@ export function planAccountNoteText(
     return { title: `Your ${name} usage limit has reset.` };
   }
   if (stop.kind === "usage-limit" && stop.resetsAt) {
-    // "at 3:40 PM", "tomorrow at 9:12 AM", "Monday at 9:12 AM", or a date.
-    const when = describeWhen(stop.resetsAt, now);
     return {
-      line: `It resets ${/^(at|tomorrow) |^\w+day at /.test(when) ? when : `on ${when}`}.`,
+      line: `It resets ${resetsWhen(stop.resetsAt, now)}.`,
       title: `${outOfUsageTitle(CONNECT_PROVIDER[stop.provider])}.`,
     };
   }
@@ -181,21 +178,15 @@ export function planAccountNoteText(
 }
 
 /**
- * The line the stopped turn ends on in the transcript, said as of when it
- * stopped, so it stays true once the usage is back.
+ * The line the stopped turn ends on in the transcript. It names no time, so
+ * it stays true however long after the stop it is read.
  */
-export function planAccountStopLine(stop: PlanAccountStop, stoppedAt: Date) {
+export function planAccountStopLine(stop: PlanAccountStop) {
   const name = planAccountName(stop.provider);
   if (stop.kind === "not-eligible") {
     return stop.provider === "grok-account"
-      ? "I couldn’t start on this. Grok says this account doesn’t have an eligible paid plan."
-      : `I couldn’t start on this. ${name} says this account can’t be used in other apps without a paid plan.`;
+      ? "Stopped: this Grok account needs a plan with Grok API access."
+      : `Stopped: this ${name} account needs a paid plan.`;
   }
-  if (stop.resetsAt) {
-    return `I had to stop here. Your ${name} plan is out of usage until ${describeReset(stop.resetsAt, stoppedAt)}.`;
-  }
-  // ChatGPT doesn't say whether the plan or this app's own cap ran out.
-  return stop.provider === "chatgpt-account"
-    ? `I had to stop here. You’ve reached your ${name} usage limit.`
-    : `I had to stop here. Your ${name} plan is out of usage for now.`;
+  return `Stopped: ${name} usage limit reached.`;
 }

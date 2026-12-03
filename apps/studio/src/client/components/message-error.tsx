@@ -196,14 +196,7 @@ export function MessageError({
   // over the reply box says when it is back and how to keep going.
   const planStop = planAccountStop(message);
   if (planStop) {
-    return (
-      <BillingStopLine
-        text={planAccountStopLine(
-          planStop,
-          new Date(message.metadata.createdAt),
-        )}
-      />
-    );
+    return <BillingStopLine text={planAccountStopLine(planStop)} />;
   }
   if (onlineRetry) {
     return <OnlineRetryNotice retry={onlineRetry} />;
@@ -555,13 +548,6 @@ function describeForProvider(
     return described;
   }
   if (provider === "grok-account") {
-    if (classification === "usage-limit") {
-      return {
-        detail:
-          "Your Grok subscription has hit its limit for now. Try again later, or switch to another model.",
-        summary: "Grok is out of usage for now",
-      };
-    }
     if (classification === "auth") {
       return {
         detail:

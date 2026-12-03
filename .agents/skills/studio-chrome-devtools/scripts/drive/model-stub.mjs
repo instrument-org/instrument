@@ -115,7 +115,7 @@ export async function startModelStub(replies = []) {
               : JSON.stringify(lastUser?.content ?? "").slice(0, 200),
           reply,
         });
-        if (parsed.stream === false) {
+        if (parsed.stream !== true) {
           const text = typeof reply === "string" ? reply : (reply.text ?? "");
           response.writeHead(200, { "content-type": "application/json" });
           response.end(

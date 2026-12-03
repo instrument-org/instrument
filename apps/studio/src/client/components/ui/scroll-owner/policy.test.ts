@@ -225,6 +225,17 @@ describe("scrollableOf", () => {
       scrollableOf({ kind: "follow" }, g, { ...SETTINGS, autoScroll: false }),
     ).toEqual({ end: true, start: true });
   });
+
+  it.each([
+    [1360, false],
+    [1351, true],
+  ])(
+    "counts the column's bottom padding as nothing below, at scrollTop %i: %s",
+    (scrollTop, end) => {
+      const g = geometry({ bottomInset: 32, contentBottom: 2000, scrollTop });
+      expect(scrollableOf({ kind: "keep" }, g, SETTINGS).end).toBe(end);
+    },
+  );
 });
 
 it.each([

@@ -43,6 +43,8 @@ export interface ScrollGeometry {
   spacer: number;
   /** The content's own room above its first row, kept above an anchored message too. */
   topInset?: number;
+  /** The content's own room below its last row, which is nothing to scroll to. */
+  bottomInset?: number;
   viewportHeight: number;
 }
 
@@ -202,7 +204,9 @@ export function scrollableOf(
   settings: ScrollSettings,
 ): { end: boolean; start: boolean } {
   const below =
-    geometry.contentBottom - (geometry.scrollTop + geometry.viewportHeight);
+    geometry.contentBottom -
+    (geometry.bottomInset ?? 0) -
+    (geometry.scrollTop + geometry.viewportHeight);
   // While following, the gap a chunk opens closes in the same frame, so it
   // is never published, or the jump button would blink once per chunk.
   const isHeld =

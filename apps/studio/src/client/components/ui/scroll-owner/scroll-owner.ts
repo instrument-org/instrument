@@ -726,14 +726,16 @@ export class ScrollOwner {
     }
     const contentBottom =
       scrollTopOf(content, viewport) + content.offsetHeight - this.spacerHeight;
+    const style = getComputedStyle(content);
     return {
       ...(anchor?.isConnected && {
         anchorTop: scrollTopOf(anchor, viewport),
       }),
+      bottomInset: Number.parseFloat(style.paddingBottom) || 0,
       contentBottom,
       scrollTop: viewport.scrollTop,
       spacer: this.spacerHeight,
-      topInset: Number.parseFloat(getComputedStyle(content).paddingTop) || 0,
+      topInset: Number.parseFloat(style.paddingTop) || 0,
       viewportHeight: viewport.clientHeight,
     };
   }

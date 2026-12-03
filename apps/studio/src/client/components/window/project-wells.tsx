@@ -61,6 +61,20 @@ export function projectReadAs(
 }
 
 /**
+ * The project in use that `id` is read as (`projectReadAs`), as the project
+ * picker lists it: none for a deleted one.
+ */
+export function liveProject(
+  id: string,
+  projects: readonly Project[],
+): Project | undefined {
+  const readAs = projectReadAs(id, projects);
+  return projects.find(
+    (project) => project.id === readAs && project.retired !== true,
+  );
+}
+
+/**
  * The projects a computer starts with pinned: the `SEEDED_WELLS` in use
  * whose chats moved most recently, a chat filed under a folded-in second id
  * counting for the project it is read as, then the newest made.

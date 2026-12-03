@@ -16,7 +16,7 @@ This second pass focused on project pages, selected project state in the new-cha
 
 ### B. An already-open project page still offers to start a chat in a deleted project
 
-- Status: open
+- Status: fixed
 - Where: [use-delete-project.ts:24](/apps/studio/src/client/components/window/use-delete-project.ts#L24), [new-chat-view.tsx:260](/apps/studio/src/client/components/window/new-chat-view.tsx#L260), [new-chat-view.tsx:520](/apps/studio/src/client/components/window/new-chat-view.tsx#L520), [message.ts:187](/packages/workspace/src/rpc/routes/message.ts#L187), [projects.ts:208](/packages/workspace/src/lib/chat/projects.ts#L208), [new-message.ts:659](/packages/workspace/src/lib/new-message.ts#L659)
 - What: Open Travel's project page, then delete Travel in another window. After the project list refreshes, the open page retains Travel's heading and the composer still shows “Project: Travel.” The page looks ready to start a project chat, but the workspace reads a retired project as unfiled when building the agent's project context. The composer also behaves this way when the delete action comes from the open page's own menu.
 - Evidence: A Chromium probe opened Travel from its well and delivered the refreshed project list with Travel retired. The heading, button, and selected project id all remained. The message-context consequence was traced statically through `filedAs`. The probe did not send a model request.

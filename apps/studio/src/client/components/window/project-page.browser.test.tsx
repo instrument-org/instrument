@@ -30,6 +30,53 @@ import { appTabsAtom } from "./app-tabs";
 import { closedGroupTabOf } from "./closed-entry";
 import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 
+// Deleting a project and its Undo answer at once, as main would, the list
+// read again with the project retired or back; every other request stays
+// unanswered (`renderAppWindow`).
+vi.mock("@/client/rpc/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/client/rpc/client")>();
+  const retiring =
+    (retired: boolean) =>
+    (options: object): object => ({
+      ...options,
+      mutationFn: async ({ projectId }: { projectId: string }) => {
+        const { sharedQueryClient: client } =
+          await import("@/client/lib/tab-router");
+        client.setQueryData(
+          actual.rpcClient.workspace.projects.list.queryKey(),
+          (list: Project[] | undefined) =>
+            list?.map(({ retired: _was, ...project }) =>
+              project.id !== projectId
+                ? { ...project, ...(_was ? { retired: _was } : {}) }
+                : retired
+                  ? { ...project, retired: true as const }
+                  : project,
+            ),
+        );
+      },
+    });
+  const over = <T extends object>(target: T, key: string, value: unknown) =>
+    new Proxy(target, {
+      get: (from, name) =>
+        name === key ? value : (Reflect.get(from, name) as unknown),
+    });
+  const projects = over(
+    over(actual.rpcClient.workspace.projects, "retire", {
+      mutationOptions: retiring(true),
+    }),
+    "restore",
+    { mutationOptions: retiring(false) },
+  );
+  return {
+    ...actual,
+    rpcClient: over(
+      actual.rpcClient,
+      "workspace",
+      over(actual.rpcClient.workspace, "projects", projects),
+    ),
+  };
+});
+
 const TRAVEL: Project = {
   color: "#0f9d6e",
   created: new Date(1),
@@ -377,6 +424,129 @@ it("titles a project's page by the project, with its mark, in the sidebar row, t
   const plain = tabUp()?.id ?? "";
   expect(strip(plain)?.textContent).toContain("New Tab");
   expect(strip(plain)?.querySelector(".project-tint")).toBeNull();
+});
+
+/** The projects list as main sends it again, as after a change in another window. */
+async function projectsListed(projects: Project[]) {
+  sharedQueryClient.setQueryData(
+    rpcClient.workspace.projects.list.queryKey(),
+    projects,
+  );
+  await settled();
+}
+
+/** Words typed into the box up, once they settle into a draft. */
+async function typed(words: string) {
+  await userEvent.keyboard(words);
+  await expect
+    .poll(() =>
+      getDefaultStore()
+        .get(draftsAtom)
+        .some((draft) => draft.words === words),
+    )
+    .toBe(true);
+}
+
+/** The words in the box up. */
+function boxWords() {
+  return page.getByRole("textbox").element().textContent;
+}
+
+it("turns a project's page into a new tab as its own Delete deletes the project, its words kept, and Undo leaves it a new tab", async () => {
+  await withProjects();
+  await userEvent.click(
+    page.getByRole("button", { name: "New chat in “Travel”" }),
+  );
+  await settled();
+  await typed("Hotels in Lisbon");
+  expect(filedProject()).toBe("travel");
+
+  await userEvent.click(page.getByRole("button", { name: "More" }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Delete Project" }));
+  await settled();
+  await expect.poll(pageProject).toBeUndefined();
+  await expect.element(pageHeading("Travel")).not.toBeInTheDocument();
+  expect(filedProject()).toBeUndefined();
+  expect(boxWords()).toBe("Hotels in Lisbon");
+  const tab = tabUp();
+  expect(tab?.kind === "screen" ? tab.href : undefined).toMatch(
+    /^\/chats\?draft=/,
+  );
+  await expect
+    .element(page.getByRole("button", { exact: true, name: "Project" }))
+    .toBeVisible();
+
+  await userEvent.click(page.getByRole("button", { name: "Undo" }));
+  await settled();
+  await expect
+    .poll(
+      () =>
+        sharedQueryClient
+          .getQueryData<Project[]>(rpcClient.workspace.projects.list.queryKey())
+          ?.find((project) => project.id === "travel")?.retired,
+    )
+    .toBeUndefined();
+  expect(pageProject()).toBeUndefined();
+  expect(filedProject()).toBeUndefined();
+  expect(boxWords()).toBe("Hotels in Lisbon");
+});
+
+it("turns a project's page into a new tab as another window deletes the project, and Undo there leaves it one", async () => {
+  await withProjects();
+  await userEvent.click(
+    page.getByRole("button", { name: "New chat in “Travel”" }),
+  );
+  await settled();
+  await typed("Hotels in Lisbon");
+
+  await projectsListed([{ ...TRAVEL, retired: true }, GARDEN]);
+  await expect.poll(pageProject).toBeUndefined();
+  expect(filedProject()).toBeUndefined();
+  expect(boxWords()).toBe("Hotels in Lisbon");
+  expect(document.title).toBe("New Tab");
+
+  await projectsListed([TRAVEL, GARDEN]);
+  expect(pageProject()).toBeUndefined();
+  await expect.element(pageHeading("Travel")).not.toBeInTheDocument();
+  expect(boxWords()).toBe("Hotels in Lisbon");
+});
+
+it("takes a deleted project off a new tab's pill, and reads a folded-in one as the project it went into", async () => {
+  await withProjects();
+  runWindowCommand("newChat");
+  await settled();
+  await userEvent.click(
+    page.getByRole("button", { exact: true, name: "Project" }),
+  );
+  await userEvent.click(page.getByRole("option", { name: "Garden" }));
+  await settled();
+  await typed("Roses");
+
+  await projectsListed([TRAVEL, { ...GARDEN, retired: true }]);
+  await expect
+    .element(page.getByRole("button", { exact: true, name: "Project" }))
+    .toBeVisible();
+  await expect.poll(filedProject).toBeUndefined();
+  expect(boxWords()).toBe("Roses");
+});
+
+it("turns the page of a project folded into another into that project's page", async () => {
+  await withProjects({ wells: [{ id: "travel" }, { id: "garden" }] });
+  await userEvent.click(
+    page.getByRole("button", { name: "New chat in “Garden”" }),
+  );
+  await settled();
+  await typed("Roses");
+  expect(pageProject()).toBe("garden");
+
+  await projectsListed([
+    TRAVEL,
+    { ...GARDEN, aliasOf: "travel", name: "Travel", retired: true },
+  ]);
+  await expect.poll(pageProject).toBe("travel");
+  await expect.poll(filedProject).toBe("travel");
+  await expect.element(pageHeading("Travel")).toBeVisible();
+  expect(boxWords()).toBe("Roses");
 });
 
 it("keeps a closed project's page on the closed list as its page, for Shift+Command+T", async () => {

@@ -25,6 +25,9 @@ import {
   settleMadeDraft,
 } from "@/client/drafts/new-chat-box";
 import { cancelWords } from "@/client/drafts/settle-words";
+import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
+import { rpcClient } from "@/client/rpc/client";
+import { useQuery } from "@tanstack/react-query";
 import {
   draftsAtom,
   draftsLoadedAtom,
@@ -63,6 +66,8 @@ import { type Project } from "./chats";
 import { NewChatProjectButton } from "./new-chat-project-button";
 import { projectColor } from "./project-colors";
 import { ProjectPageHead, ProjectPageParts } from "./project-page";
+import { liveProject } from "./project-wells";
+import { newChatHref } from "./window-href";
 import { projectTint } from "./project-tint";
 import { includedItemsOf } from "./draft-context";
 import { DraftLinkChips } from "./draft-link-chips";
@@ -260,16 +265,18 @@ export function NewChatView({
   });
   useFolderItems({ draft, input: inputRef, staging });
 
-  // A project's page is around its box and files what is sent under it (a
-  // deleted project's reads as a new tab); a new tab's box shows the
-  // project it picked on its Project button alone.
-  const pageOf = shell.projects.find(
-    (entry) => entry.id === projectPage && entry.retired !== true,
-  );
+  // A project's page is around its box and files what is sent under it; a
+  // new tab's box shows the project it picked on its Project button alone.
+  // Both read a project as the picker does (`liveProject`): a folded-in id
+  // as the project it went into, a deleted one as none.
+  const pageOf =
+    projectPage === undefined
+      ? undefined
+      : liveProject(projectPage, shell.projects);
   const pickedId = pickedNewChatProject(draft, boxes[tabId]);
   const picked =
-    projectPage === undefined
-      ? shell.projects.find((entry) => entry.id === pickedId)
+    projectPage === undefined && pickedId !== undefined
+      ? liveProject(pickedId, shell.projects)
       : undefined;
   const pickProject = useSetAtom(pickNewChatProjectAtom);
   /**
@@ -290,6 +297,52 @@ export function NewChatView({
       });
     }
   };
+
+  // Once the projects are read, a page whose project was deleted turns
+  // into a new tab with no project, its draft and words kept, and one of a
+  // folded-in id into the page of the project it went into; a new tab's
+  // pick follows the same way. Undo of the delete leaves the tab as it
+  // turned.
+  const projectsRead = useQuery(
+    rpcClient.workspace.projects.list.queryOptions(),
+  ).isSuccess;
+  const followProjects = useEffectEvent(() => {
+    // A project not listed yet (one just made, the list not read again) is
+    // left as it is.
+    const isListed = (id: string | undefined) =>
+      shell.projects.some((entry) => entry.id === id);
+    if (!projectsRead) {
+      return;
+    }
+    if (
+      projectPage !== undefined &&
+      isListed(projectPage) &&
+      pageOf?.id !== projectPage
+    ) {
+      const next = pageOf?.id;
+      if (draft) {
+        updateDraft({
+          id: draft.id,
+          update: ({ projectId: _was, ...current }) => ({
+            ...current,
+            ...(next === undefined ? {} : { projectId: next }),
+          }),
+        });
+      }
+      getGroupTabRouter(tabId)?.history.replace(
+        newChatHref(draft?.id ?? draftId, { project: next }),
+      );
+    } else if (
+      projectPage === undefined &&
+      isListed(pickedId) &&
+      picked?.id !== pickedId
+    ) {
+      fileUnder(picked);
+    }
+  });
+  useEffect(() => {
+    followProjects();
+  }, [projectsRead, shell.projects, projectPage, pickedId]);
 
   // The plus opens the web, the computer and Apps beside the new chat, the
   // way a chat's plus opens them beside the chat (`openBesideChat`): on the

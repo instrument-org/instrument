@@ -152,7 +152,6 @@ const MARK_OF_PART: Record<
   "data-setupChanges": "skill",
   "data-setupNews": "skill",
   "data-signedIn": "apps",
-  "data-signInLeft": "apps",
   "data-skillMentions": "skill",
   "data-projectMentions": "project",
   "data-stepFacts": "note",
@@ -351,12 +350,6 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-adminAskOpen": {
       return named("Admin card up", someOf(part.data.commands));
-    }
-    case "data-signInLeft": {
-      return named(
-        "Sign-in written past",
-        someOf(part.data.apps.map((app) => app.name)),
-      );
     }
     case "data-messageGap": {
       return `Time away: ${awayFor(part.data.minutes)}`;

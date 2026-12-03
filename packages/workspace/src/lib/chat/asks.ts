@@ -122,24 +122,6 @@ export async function openAdminCommands(chatId: ChatId): Promise<string[]> {
   );
 }
 
-/**
- * The apps a sign-in card of this computer's still waits on, which a message
- * the person is sending now moves past: they may have signed in and said so
- * rather than pressing Done.
- */
-export async function waitingSignIns(
-  chatId: ChatId,
-): Promise<{ name: string; slug: string }[]> {
-  const here = thisDevice();
-  return (await chatAskStates(chatId)).flatMap(({ ask, live }) =>
-    live && ask.kind === "sign-in" && ask.device === here
-      ? ask.apps
-          .filter((app) => app.standing === "waiting" && app.plan === undefined)
-          .map(({ name, slug }) => ({ name, slug }))
-      : [],
-  );
-}
-
 /** Where each of the chat's asks stands now, every computer's, oldest first. */
 export async function chatAskStates(chatId: ChatId): Promise<AskState[]> {
   return askStates({ ...(await askRecords(chatId)), now: Date.now() });

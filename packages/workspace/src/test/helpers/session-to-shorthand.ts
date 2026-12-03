@@ -85,9 +85,6 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-pageTakeover": {
       return `<data-pageTakeover ${part.data.stage}="${part.data.tab}" />`;
     }
-    case "data-signInLeft": {
-      return `<data-signInLeft apps="${part.data.apps.map((app) => app.slug).join(", ")}" />`;
-    }
     case "data-adminAskOpen": {
       return `<data-adminAskOpen commands="${part.data.commands.join(", ")}" />`;
     }

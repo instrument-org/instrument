@@ -475,12 +475,6 @@
     "type": "data-signedIn"
   },
   {
-    "data": { "apps": [{ "name": "Oscar", "slug": "oscar" }] },
-    "note": "as written on 2026-12-02",
-    "reads": "data-signInLeft",
-    "type": "data-signInLeft"
-  },
-  {
     "data": {
       "names": ["launch"]
     },

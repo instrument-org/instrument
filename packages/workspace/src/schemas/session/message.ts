@@ -55,7 +55,6 @@ import { outputLimitModelNote } from "../../model-text/notes/output-limit-model-
 import { memoryModelNote } from "../../model-text/notes/memory-model-text";
 import { setupNewsModelNote } from "../../model-text/notes/setup-news-model-text";
 import { adminAskOpenModelNote } from "../../model-text/notes/admin-command-model-text";
-import { signInLeftModelNote } from "../../model-text/notes/sign-in-left-model-text";
 import { messageGapModelNote } from "../../model-text/notes/message-gap-model-text";
 import { neutralizeTags } from "../../model-text/notes/system-note";
 import {
@@ -936,7 +935,6 @@ const USER_TURN_NOTES = [
   noted("messageSend", ({ data }) => messageSendModelNote(data)),
   noted("signedIn", ({ data }) => signedInModelNote(data)),
   noted("adminAskOpen", ({ data }) => adminAskOpenModelNote(data)),
-  noted("signInLeft", ({ data }) => signInLeftModelNote(data)),
   noted("viewContext", stated),
   tabGroupNote,
   noted("actions", ({ data }) => actionsModelNote(data)),

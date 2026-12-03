@@ -16,8 +16,8 @@ describe("platformApiBaseUrl", () => {
 
     settlePlatformApiServer("staging");
 
-    expect(platformApiBaseUrl()).toBe("https://staging.api.tryinstrument.com");
-    expect(platformApiOrigin()).toBe("https://staging.api.tryinstrument.com");
+    expect(platformApiBaseUrl()).toBe("https://staging.api.instrument.work");
+    expect(platformApiOrigin()).toBe("https://staging.api.instrument.work");
   });
 
   it("settles on the build's own server when nothing is chosen", () => {
@@ -29,10 +29,10 @@ describe("platformApiBaseUrl", () => {
 
 describe("websiteBaseUrl", () => {
   it.each([
-    ["production", "https://tryinstrument.com"],
-    ["staging", "https://staging.tryinstrument.com"],
+    ["production", "https://instrument.work"],
+    ["staging", "https://staging.instrument.work"],
     // The build's own server, which is neither.
-    [undefined, "https://tryinstrument.com"],
+    [undefined, "https://instrument.work"],
   ] as const)("goes with %s", (server, website) => {
     settlePlatformApiServer(server);
 

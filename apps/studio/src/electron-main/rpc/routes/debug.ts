@@ -149,7 +149,7 @@ const trigger = {
         {
           action: {
             label: "Download",
-            url: "https://tryinstrument.com/download",
+            url: "https://instrument.work/download",
           },
           body: stuck
             ? `A newer version came out 9 days ago, and this computer is still on ${app.getVersion()}. Downloading it again usually fixes this.`
@@ -223,7 +223,7 @@ const trigger = {
       {
         action: {
           label: "Read more",
-          url: "https://tryinstrument.com",
+          url: "https://instrument.work",
         },
         body: "Projects now keep their own instructions, so every chat you file under one starts with them.",
         id: `simulated-whats-new-${now}`,

@@ -32,11 +32,9 @@ describe("resolvePlatformApiBaseUrl", () => {
   it.each([DEVELOPMENT, RELEASE, PREVIEW])(
     "offers production and staging to every build ($kind)",
     (flavor) => {
-      expect(resolve("production", flavor)).toBe(
-        "https://api.tryinstrument.com",
-      );
+      expect(resolve("production", flavor)).toBe("https://api.instrument.work");
       expect(resolve("staging", flavor)).toBe(
-        "https://staging.api.tryinstrument.com",
+        "https://staging.api.instrument.work",
       );
     },
   );
@@ -73,6 +71,8 @@ describe("PlatformApiServerSchema", () => {
 
 describe("platformApiServerLabel", () => {
   it.each([
+    ["https://api.instrument.work", undefined],
+    ["https://staging.api.instrument.work", "Staging"],
     ["https://api.tryinstrument.com", undefined],
     ["https://staging.api.tryinstrument.com", "Staging"],
     ["http://localhost:49100", "Local"],

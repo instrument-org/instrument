@@ -1,5 +1,5 @@
 import { type RPCOutput } from "@/client/rpc/client";
-import { APP_NAME } from "@instrument-org/shared";
+import { APP_NAME, WHATS_NEW_MEDIA_URLS } from "@instrument-org/shared";
 
 export type Release = RPCOutput["releases"]["list"]["releases"][number];
 
@@ -95,12 +95,6 @@ export type Feature = {
  */
 export const PICTURES_WAIT_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Where a feature's media may come from: the release bucket's own folder,
- * the one host the window's policy lets the page load media from.
- */
-const WHATS_NEW_MEDIA = "https://releases.tryinstrument.com/whats-new/";
-
 const WHATS_NEW_HEADING = /^##\s+What's new\s*$/im;
 const NEXT_SECTION = /^##\s/m;
 const FEATURE = /^[-*]\s+\*\*(?<title>.+?)\.?\*\*\s*(?<line>.*)$/;
@@ -126,8 +120,15 @@ function whatsNewSection(body: string) {
   return { end, start: heading.index, text: body.slice(from, end) };
 }
 
+/**
+ * `url` when it is in the release bucket's own folder, on either domain, the
+ * one place the window's policy lets the page load media from.
+ */
 const fromBucket = (url: string | undefined) =>
-  url?.startsWith(WHATS_NEW_MEDIA) ? url : undefined;
+  url !== undefined &&
+  WHATS_NEW_MEDIA_URLS.some((folder) => url.startsWith(folder))
+    ? url
+    : undefined;
 
 /** A media line's picture, or its video and poster; undefined for anything else or from anywhere else. */
 function mediaOf(line: string): FeatureMedia | undefined {

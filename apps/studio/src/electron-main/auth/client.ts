@@ -23,7 +23,7 @@ import {
   setSessionToken,
 } from "@/electron-main/stores/workspace/session";
 import { type SignInOutcome } from "@/shared/sign-in-outcome";
-import { APP_DOMAIN } from "@instrument-org/shared";
+import { APP_DOMAIN, LEGACY_APP_DOMAIN } from "@instrument-org/shared";
 import { accountSignedIn } from "@instrument-org/workspace/electron";
 import { createAuthClient } from "better-auth/client";
 import { app } from "electron";
@@ -182,7 +182,8 @@ export async function signInSocial(): Promise<
 /**
  * `next` with this app's loopback port added, when it is a page on the
  * website this build talks to: the same host family as the platform API
- * (tryinstrument.com and its subdomains, or a local API's localhost).
+ * (instrument.work or the earlier domain, and their subdomains, or a local
+ * API's localhost).
  * Anything else is dropped, so the sign-in ends on the app's own page.
  */
 export function continueOnWebsite(next: string | undefined, port: number) {
@@ -196,7 +197,10 @@ export function continueOnWebsite(next: string | undefined, port: number) {
   const allowed = isLocal(api)
     ? isLocal(url.hostname)
     : url.protocol === "https:" &&
-      (url.hostname === APP_DOMAIN || url.hostname.endsWith(`.${APP_DOMAIN}`));
+      [APP_DOMAIN, LEGACY_APP_DOMAIN].some(
+        (domain) =>
+          url.hostname === domain || url.hostname.endsWith(`.${domain}`),
+      );
   if (!allowed) {
     return undefined;
   }

@@ -81,7 +81,7 @@ describe("the assembled auth callback server", () => {
   it("sends the browser on to the website when the sign-in names it", async () => {
     mocks.instrument.mockResolvedValue({
       email: "dana@example.com",
-      next: "https://tryinstrument.com/welcome?port=51234",
+      next: "https://instrument.work/welcome?port=51234",
       outcome: "signed-in",
     });
     const response = await createAuthCallbackApp().request(
@@ -89,7 +89,7 @@ describe("the assembled auth callback server", () => {
     );
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe(
-      "https://tryinstrument.com/welcome?port=51234",
+      "https://instrument.work/welcome?port=51234",
     );
   });
 

@@ -1,12 +1,26 @@
-import { type AppFlavor } from "@instrument-org/shared";
+import {
+  APP_DOMAIN,
+  type AppFlavor,
+  LEGACY_APP_DOMAIN,
+} from "@instrument-org/shared";
 import { z } from "zod";
 
 /** The platform API servers a developer can point the app at by name. */
 const PLATFORM_API_SERVERS = {
   local: "http://localhost:49100",
-  production: "https://api.tryinstrument.com",
-  staging: "https://staging.api.tryinstrument.com",
+  production: `https://api.${APP_DOMAIN}`,
+  staging: `https://staging.api.${APP_DOMAIN}`,
 } as const;
+
+/**
+ * The origin production and staging had on the earlier domain, by their
+ * origin now. Both still answer there, for builds made before the move, and
+ * the sign-ins those builds kept are under it.
+ */
+const LEGACY_PLATFORM_API_ORIGINS: Record<string, string> = {
+  [PLATFORM_API_SERVERS.production]: `https://api.${LEGACY_APP_DOMAIN}`,
+  [PLATFORM_API_SERVERS.staging]: `https://staging.api.${LEGACY_APP_DOMAIN}`,
+};
 
 const NAMED_SERVERS = ["production", "staging", "local"] as const;
 
@@ -81,12 +95,30 @@ export function platformApiOriginOf(baseUrl: string): string {
   return URL.parse(baseUrl)?.origin ?? baseUrl;
 }
 
-/** The named server a base URL is on, if it is one of them. */
+/** The earlier domain's origin for the server at `origin`, if it had one. */
+export function legacyPlatformApiOriginOf(origin: string): string | undefined {
+  return LEGACY_PLATFORM_API_ORIGINS[origin];
+}
+
+/** The origin a server on the earlier domain's `legacyOrigin` has now. */
+export function platformApiOriginFromLegacy(
+  legacyOrigin: string,
+): string | undefined {
+  return Object.keys(LEGACY_PLATFORM_API_ORIGINS).find(
+    (origin) => LEGACY_PLATFORM_API_ORIGINS[origin] === legacyOrigin,
+  );
+}
+
+/**
+ * The named server a base URL is on, if it is one of them, on either
+ * domain.
+ */
 export function namedPlatformApiServerOf(
   baseUrl: string,
 ): NamedServer | undefined {
   const origin = platformApiOriginOf(baseUrl);
-  return NAMED_SERVERS.find((name) => PLATFORM_API_SERVERS[name] === origin);
+  const current = platformApiOriginFromLegacy(origin) ?? origin;
+  return NAMED_SERVERS.find((name) => PLATFORM_API_SERVERS[name] === current);
 }
 
 /**

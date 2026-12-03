@@ -106,8 +106,22 @@ export const APP_BUNDLE_ID =
 export const APP_REPO_NAME = "instrument";
 export const GITHUB_ORG = "instrument-org";
 export const APP_REPO_URL = `https://github.com/${GITHUB_ORG}/${APP_REPO_NAME}`;
-export const APP_DOMAIN = "tryinstrument.com";
+export const APP_DOMAIN = "instrument.work";
+/**
+ * The domain the website, the API, the update feeds and the icon service had
+ * before instrument.work. Its API, releases and icons hosts still answer, for
+ * builds made before the move, and its web pages redirect to instrument.work.
+ * The app reads it to accept links and media on it, to carry over what an
+ * earlier build kept under it (sign-ins), and where an identity must not
+ * change (mail, the OAuth client id, model providers' attribution).
+ */
+export const LEGACY_APP_DOMAIN = "tryinstrument.com";
 export const APP_URL = `https://${APP_DOMAIN}`;
+/**
+ * The address model providers credit the app's requests to. OpenRouter's app
+ * rankings are keyed by it, so it stays on the earlier domain.
+ */
+export const ATTRIBUTION_URL = `https://${LEGACY_APP_DOMAIN}`;
 // Where a shared page is hosted, each at `https://<id>.instrument.page/`.
 export const PAGES_DOMAIN = "instrument.page";
 export const RELEASE_NOTES_URL = `${APP_REPO_URL}/releases`;
@@ -121,18 +135,28 @@ export const SANDBOX_OFF_URL = `${APP_REPO_URL}/blob/main/docs/architecture/nati
 // What the notice for web pages running without Chromium's sandbox links to.
 export const BROWSER_SANDBOX_OFF_URL = `${SANDBOX_OFF_URL}#when-web-pages-have-no-sandbox`;
 export const SUPPORT_URL = `https://${APP_DOMAIN}/support`;
-// Where customers ask for help, as the website names it.
-export const SUPPORT_EMAIL = `support@${APP_DOMAIN}`;
+// Where customers ask for help, as the website names it. It stays on the
+// earlier domain, where the support inbox is set up.
+export const SUPPORT_EMAIL = `support@${LEGACY_APP_DOMAIN}`;
 // The company that publishes the app, as its copyright line names it.
 export const COMPANY_NAME = "Old Habit Software, LLC";
 export const MANUAL_DOWNLOAD_URL = `${APP_URL}/download`;
 export const AI_GATEWAY_API_KEY_NOT_NEEDED = "NOT_NEEDED";
 // Identity every commit the agent makes is authored and committed under, so a
-// repository's history never attributes agent work to the user.
-export const GIT_AGENT_EMAIL = `agent@${APP_DOMAIN}`;
+// repository's history never attributes agent work to the user. On the
+// earlier domain, so the agent's commits keep one author across the move.
+export const GIT_AGENT_EMAIL = `agent@${LEGACY_APP_DOMAIN}`;
 export const GIT_AGENT_NAME = `${APP_NAME} Agent`;
 export const SETTINGS_FILE_NAME = `settings.json`;
 export const RELEASES_BUCKET_URL = `https://releases.${APP_DOMAIN}`;
+/**
+ * The release bucket's folder of What's new pictures and videos, on both
+ * domains: release notes name the earlier one, which every build reads.
+ */
+export const WHATS_NEW_MEDIA_URLS = [
+  `${RELEASES_BUCKET_URL}/whats-new/`,
+  `https://releases.${LEGACY_APP_DOMAIN}/whats-new/`,
+];
 /**
  * What Velopack knows the Windows app by: the folder it installs into under
  * %LOCALAPPDATA%, its uninstall entry, and the names of its packages and

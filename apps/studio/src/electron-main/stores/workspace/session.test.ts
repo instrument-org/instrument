@@ -119,6 +119,42 @@ describe("session store", () => {
     });
   });
 
+  it("copies a sign-in on the earlier domain to the same server's origin now", async () => {
+    writeEncrypted({
+      apiBearerTokens: {
+        "https://api.tryinstrument.com": "production",
+        "https://staging.api.instrument.work": "staging-now",
+        "https://staging.api.tryinstrument.com": "staging-before",
+      },
+    });
+    const { getSessionToken } = await import("./session");
+
+    expect(getSessionToken("https://api.instrument.work")).toBe("production");
+    expect(getSessionToken("https://staging.api.instrument.work")).toBe(
+      "staging-now",
+    );
+    expect(readEncrypted()).toEqual({
+      apiBearerTokens: {
+        "https://api.instrument.work": "production",
+        "https://api.tryinstrument.com": "production",
+        "https://staging.api.instrument.work": "staging-now",
+        "https://staging.api.tryinstrument.com": "staging-before",
+      },
+    });
+  });
+
+  it("forgets the earlier domain's copy with the sign-in", async () => {
+    writeEncrypted({
+      apiBearerTokens: { "https://api.tryinstrument.com": "production" },
+    });
+    const { forgetSessionToken, getSessionToken } = await import("./session");
+
+    forgetSessionToken("https://api.instrument.work");
+
+    expect(getSessionToken("https://api.instrument.work")).toBeUndefined();
+    expect(readEncrypted()).toEqual({ apiBearerTokens: {} });
+  });
+
   it("reads another workspace's bearer tokens without opening its store", async () => {
     writeEncrypted({
       apiBearerToken: "elsewhere",

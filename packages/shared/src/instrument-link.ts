@@ -1,4 +1,9 @@
-import { APP_DOMAIN, APP_NAME_SLUG, APP_PROTOCOL } from "./constants";
+import {
+  APP_DOMAIN,
+  APP_NAME_SLUG,
+  APP_PROTOCOL,
+  LEGACY_APP_DOMAIN,
+} from "./constants";
 import { expandHomePath } from "./folder-paths";
 
 // The one reading of an `instrument://` address, for the window that opens
@@ -77,10 +82,10 @@ export function isInstrumentAddress(url: string): boolean {
 
 /**
  * The app's own address a link to the website's open page carries after its
- * `#` (`https://tryinstrument.com/open#screen/help` is
+ * `#` (`https://instrument.work/open#screen/help` is
  * `instrument://screen/help`), for a link that names something in the
- * window. Release notes link that way because GitHub drops an
- * `instrument://` link. Undefined for any other link, and for one whose
+ * window, on either domain. Release notes link that way because GitHub drops
+ * an `instrument://` link. Undefined for any other link, and for one whose
  * address this build cannot read, which stays a link to the website.
  */
 export function appAddressOfOpenPageLink(url: string): string | undefined {
@@ -91,7 +96,9 @@ export function appAddressOfOpenPageLink(url: string): string | undefined {
   const host = parsed.host.toLowerCase();
   if (
     parsed.protocol !== "https:" ||
-    (host !== APP_DOMAIN && host !== `www.${APP_DOMAIN}`) ||
+    ![APP_DOMAIN, LEGACY_APP_DOMAIN].some(
+      (domain) => host === domain || host === `www.${domain}`,
+    ) ||
     parsed.pathname.replace(/\/+$/, "") !== "/open"
   ) {
     return undefined;
@@ -214,7 +221,7 @@ export type OutsideTab = { side?: "left" | "right" } & (
 /**
  * What a link from outside may lead with besides a noun: a file's path,
  * several (`files`, or `open`, the website's word for the same link, which
- * a reply that has seen `tryinstrument.com/open` writes), a hosted page, and
+ * a reply that has seen `instrument.work/open` writes), a hosted page, and
  * the one verb.
  */
 const OUTSIDE_HOSTS = ["file", "files", "new", "open", "page"] as const;

@@ -34,7 +34,7 @@ beforeEach(async () => {
   now = Date.UTC(2026, 8, 23);
   site = { pages: {} };
   fetch = vi.fn((url: string) => {
-    const answer = url.startsWith("https://icons.tryinstrument.com/")
+    const answer = url.startsWith("https://icons.instrument.work/")
       ? site[
           url.endsWith("&variant=mark")
             ? "mark"
@@ -99,8 +99,8 @@ describe("siteIconFor", () => {
     expect(await iconOf("dark")).toBe("for dark");
     expect(await iconOf()).toBe("for light");
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-      "https://icons.tryinstrument.com/v1/example.com?theme=light",
-      "https://icons.tryinstrument.com/v1/example.com?theme=dark",
+      "https://icons.instrument.work/v1/example.com?theme=light",
+      "https://icons.instrument.work/v1/example.com?theme=dark",
     ]);
     expect(fetch.mock.calls[0]?.[1]).toMatchObject({
       credentials: "omit",
@@ -314,7 +314,7 @@ describe("pageIconFor", () => {
     site.pages["https://static.example.net/mail.ico"] = image("page");
     expect(await ask("https://static.example.net/mail.ico")).toBe("page");
     expect(fetch).not.toHaveBeenCalledWith(
-      expect.stringContaining("icons.tryinstrument.com"),
+      expect.stringContaining("icons.instrument.work"),
       expect.anything(),
     );
   });
@@ -355,8 +355,8 @@ describe("siteMarkFor", () => {
     expect(await iconOf("dark")).toBe("icon");
     expect(await markOf()).toBe("mark");
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-      "https://icons.tryinstrument.com/v1/example.com?theme=dark&variant=mark",
-      "https://icons.tryinstrument.com/v1/example.com?theme=dark",
+      "https://icons.instrument.work/v1/example.com?theme=dark&variant=mark",
+      "https://icons.instrument.work/v1/example.com?theme=dark",
     ]);
   });
 

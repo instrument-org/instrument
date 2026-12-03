@@ -6,7 +6,7 @@ An `instrument://` address names something in the app. Inside the window it is a
 
 Each build answers to its own scheme (`appProtocolOf` in [`constants.ts`](../../packages/shared/src/constants.ts)): `instrument` for the app people install, `instrument-local` for development and `instrument-preview-<name>` for a preview, so a link never reaches a build it was not meant for. A reply always writes `instrument://`, and every build reads that as its own inside the window.
 
-Inside the window, a link to the website's open page carrying an address of a noun (`https://tryinstrument.com/open#screen/help`) is read as that address (`appAddressOfOpenPageLink` in [`instrument-link.ts`](../../packages/shared/src/instrument-link.ts)), so it opens and looks like one; any other link to the page stays a web link. Release notes link features that way, since GitHub shows an `instrument://` link as plain text, and the website hands the same address to the app (`screen`, `settings`, `app` and `skill`) or offers the download. A link ending a feature's bullet in the notes' What's new is that feature's button on the What's new and Help pages (`whatsNewOf` in [`release-notes.ts`](../../apps/studio/src/client/lib/release-notes.ts)).
+Inside the window, a link to the website's open page carrying an address of a noun (`https://instrument.work/open#screen/help`, or the same on tryinstrument.com, the domain before it) is read as that address (`appAddressOfOpenPageLink` in [`instrument-link.ts`](../../packages/shared/src/instrument-link.ts)), so it opens and looks like one; any other link to the page stays a web link. Release notes link features that way, since GitHub shows an `instrument://` link as plain text, and the website hands the same address to the app (`screen`, `settings`, `app` and `skill`) or offers the download. A link ending a feature's bullet in the notes' What's new is that feature's button on the What's new and Help pages (`whatsNewOf` in [`release-notes.ts`](../../apps/studio/src/client/lib/release-notes.ts)).
 
 ## The links
 
@@ -22,7 +22,7 @@ Inside the window, a link to the website's open page carrying an address of a no
 | `instrument://screen/<name>` | one of `SCREENS` in [`instrument-screens.ts`](../../apps/studio/src/shared/instrument-screens.ts) |
 | `instrument://file/<absolute path>?<query>#<fragment>` | a file in its viewer, or a folder in Files; a page's file at the place its query and fragment name |
 | `instrument://files?path=<path>&path=<path>&group=<word>` | a tab group: each file or folder as `file/` opens one, each web page and each screen a chat, app, task or `screen/` address names, up to 20, in tabs of their own; `left=` and `right=` in place of `path=` put a tab on that side; `group` names the tab group they belong in |
-| `instrument://open?path=<path>&group=<word>` | the same as `files`: `open` is the website's word (`tryinstrument.com/open`), which agents guess for it |
+| `instrument://open?path=<path>&group=<word>` | the same as `files`: `open` is the website's word (`instrument.work/open`), which agents guess for it |
 | `instrument://page/<id>/<token>` | a copy of the page hosted at `https://<id>.instrument.page/<token>/`, kept in Downloads |
 | `instrument://new?text=<words>&project=<id>` | a new chat's draft with the words in it |
 

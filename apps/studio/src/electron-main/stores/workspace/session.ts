@@ -10,7 +10,11 @@ import {
 } from "@/electron-main/lib/key-file";
 import { buildDefaultPlatformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { platformApiOriginOf } from "@/shared/platform-api-server";
+import {
+  legacyPlatformApiOriginOf,
+  platformApiOriginFromLegacy,
+  platformApiOriginOf,
+} from "@/shared/platform-api-server";
 import Store from "@/electron-main/stores/store";
 import fs from "node:fs";
 import path from "node:path";
@@ -35,24 +39,39 @@ type SessionState = z.output<typeof SessionStateSchema>;
 
 /**
  * `state` with an earlier build's one bearer token moved under the origin of
- * the server this build was made against, which is the one it signed in to.
- * A token already kept for that origin wins.
+ * the server this build was made against, which is the one it signed in to,
+ * and each token kept under a server's origin on the earlier domain copied
+ * to its origin now, which is the same server. A token already kept for an
+ * origin wins. The earlier domain's copy stays, for a build from before the
+ * move that runs on this workspace again.
  */
 function withTokensByOrigin(
   state: SessionState,
   defaultOrigin: string,
 ): SessionState {
   const { apiBearerToken, ...rest } = state;
-  if (!apiBearerToken) {
-    return rest;
-  }
-  return {
-    ...rest,
-    apiBearerTokens: {
-      [defaultOrigin]: apiBearerToken,
-      ...rest.apiBearerTokens,
-    },
+  const tokens = {
+    ...(apiBearerToken ? { [defaultOrigin]: apiBearerToken } : {}),
+    ...rest.apiBearerTokens,
   };
+  for (const [origin, token] of Object.entries(tokens)) {
+    const current = platformApiOriginFromLegacy(origin);
+    if (current !== undefined && tokens[current] === undefined) {
+      tokens[current] = token;
+    }
+  }
+  return Object.keys(tokens).length === 0
+    ? rest
+    : { ...rest, apiBearerTokens: tokens };
+}
+
+/** Whether `state` has a token on the earlier domain not yet copied over. */
+function hasUncopiedLegacyToken(state: SessionState): boolean {
+  const tokens = state.apiBearerTokens ?? {};
+  return Object.keys(tokens).some((origin) => {
+    const current = platformApiOriginFromLegacy(origin);
+    return current !== undefined && tokens[current] === undefined;
+  });
 }
 
 function buildDefaultOrigin(): string {
@@ -61,8 +80,9 @@ function buildDefaultOrigin(): string {
 
 let SESSION_STORE: null | Store<SessionState> = null;
 
-// Set while reading a file that carries keys the schema does not know, or an
-// earlier build's one token, so the store is rewritten once in today's shape.
+// Set while reading a file that carries keys the schema does not know, an
+// earlier build's one token, or a token on the earlier domain to copy, so the
+// store is rewritten once in today's shape.
 let REWRITE_ON_OPEN = false;
 
 /**
@@ -83,7 +103,10 @@ function parseSessionState(raw: unknown): SessionState {
   ) {
     REWRITE_ON_OPEN = true;
   }
-  if (parsed.data.apiBearerToken != null) {
+  if (
+    parsed.data.apiBearerToken != null ||
+    hasUncopiedLegacyToken(parsed.data)
+  ) {
     REWRITE_ON_OPEN = true;
   }
   return withTokensByOrigin(parsed.data, buildDefaultOrigin());
@@ -173,10 +196,18 @@ export function setSessionToken(origin: string, token: string) {
   });
 }
 
-/** Forget the sign-in to the server at `origin`, keeping every other one. */
+/**
+ * Forget the sign-in to the server at `origin`, and its copy under the
+ * server's origin on the earlier domain, which the next read would otherwise
+ * copy back. Every other server's is kept.
+ */
 export function forgetSessionToken(origin: string) {
   const store = getSessionStore();
-  const { [origin]: _forgotten, ...others } =
-    store.get("apiBearerTokens") ?? {};
+  const legacy = legacyPlatformApiOriginOf(origin);
+  const others = Object.fromEntries(
+    Object.entries(store.get("apiBearerTokens") ?? {}).filter(
+      ([kept]) => kept !== origin && kept !== legacy,
+    ),
+  );
   store.set("apiBearerTokens", others);
 }

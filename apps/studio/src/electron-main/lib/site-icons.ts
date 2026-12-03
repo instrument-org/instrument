@@ -4,7 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import { isPublicPage } from "@/electron-main/browser-view/page-title-fetch";
-import { withoutWww } from "@instrument-org/shared";
+import { APP_DOMAIN, withoutWww } from "@instrument-org/shared";
 
 /**
  * Site icons, fetched once and kept on disk.
@@ -33,7 +33,7 @@ import { withoutWww } from "@instrument-org/shared";
  * worth keeping private, and an icon belongs to the site.
  */
 
-const ICON_SERVICE = "https://icons.tryinstrument.com";
+const ICON_SERVICE = `https://icons.${APP_DOMAIN}`;
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 /** How long an answer that does not say is kept, and the most one may say. */

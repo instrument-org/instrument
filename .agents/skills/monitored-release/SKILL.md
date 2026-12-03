@@ -155,7 +155,7 @@ When asked to follow the release with What's new pictures or videos, the notes g
    wrangler r2 object put instrument-releases/whats-new/<version>/zoom.mp4 --file zoom.mp4 --content-type video/mp4 --remote
    ```
 
-   They are served from `https://releases.tryinstrument.com/whats-new/<version>/`, the only place the app loads What's new media from. A retake goes up under a new name, since the edge may keep the old file a while.
+   They are served from `https://releases.tryinstrument.com/whats-new/<version>/`, the only place the app loads What's new media from. Builds from 3.0 also load them from `releases.instrument.work`, but every build reads the tryinstrument.com address, so the notes use that one. A retake goes up under a new name, since the edge may keep the old file a while.
 4. Edit the notes: set the note to `status: ready`, and under each feature's bullet add its media in an HTML comment on an indented line of its own, a still alone or a still linked to its video:
 
    ```markdown

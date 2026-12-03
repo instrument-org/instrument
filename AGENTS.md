@@ -1,6 +1,6 @@
 # Instrument Monorepo
 
-pnpm monorepo for the Instrument desktop app platform. The public website is https://tryinstrument.com; the app talks to its API at `api.tryinstrument.com` (`staging.api.` for staging) and fetches updates from `releases.tryinstrument.com`. Neither the website nor the API lives in this repo.
+pnpm monorepo for the Instrument desktop app platform. The public website is https://instrument.work; the app talks to its API at `api.instrument.work` (`staging.api.` for staging) and fetches updates from `releases.instrument.work`. tryinstrument.com, the domain before it, still answers for builds made before 3.0 (`LEGACY_APP_DOMAIN`). Neither the website nor the API lives in this repo.
 
 - `apps/studio`: Electron desktop app (main product)
 - `packages/workspace`: Core AI agents, workflow logic, and workspace management

@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  api: "https://api.instrument.work",
   calls: [] as unknown[],
   complete: vi.fn(),
   pending: new Map<string, string>(),
   updates: new Set<string>(),
 }));
 
+vi.mock("@/electron-main/platform-api/base-url", () => ({
+  platformApiBaseUrl: () => mocks.api,
+}));
 vi.mock("@/electron-main/lib/directory-icons", () => ({
   directoryIconDataUri: vi.fn(),
   iconDataUri: vi.fn(),
@@ -43,7 +47,13 @@ vi.mock("@instrument-org/workspace/electron", () => ({
   pendingMcpOAuthSlug: (state: string) => mocks.pending.get(state),
 }));
 
-import { receiveAppCallback, rememberAppsReady, signInRefusalOf } from "./apps";
+import {
+  appOAuthRelayUrl,
+  appOAuthTokenUrl,
+  receiveAppCallback,
+  rememberAppsReady,
+  signInRefusalOf,
+} from "./apps";
 
 beforeEach(() => {
   mocks.calls.length = 0;
@@ -280,5 +290,23 @@ describe("signInRefusalOf", () => {
     ["server_error", undefined, "refused"],
   ] as const)("%s (%s) is %s", (error, description, expected) => {
     expect(signInRefusalOf({ description, error })).toBe(expected);
+  });
+});
+
+describe("appOAuthRelayUrl", () => {
+  it.each([
+    ["https://api.instrument.work", "https://api.tryinstrument.com"],
+    [
+      "https://staging.api.instrument.work",
+      "https://staging.api.tryinstrument.com",
+    ],
+    ["https://api.tryinstrument.com", "https://api.tryinstrument.com"],
+    ["http://localhost:49100", "https://staging.api.tryinstrument.com"],
+  ])("relays a sign-in for %s through %s", (api, relay) => {
+    mocks.api = api;
+    expect([appOAuthRelayUrl("linear"), appOAuthTokenUrl("linear")]).toEqual([
+      `${relay}/oauth/linear/callback`,
+      `${relay}/oauth/linear/token`,
+    ]);
   });
 });

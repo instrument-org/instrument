@@ -280,15 +280,18 @@ const remove = devOnly
     // The sign-ins go with the workspace, so the platform session behind
     // each ends too, on its own server, unless another workspace holds the
     // same one (a workspace made with the sign-in copied shares its
-    // session), which would be signed out with it.
+    // session), which would be signed out with it. A session kept under a
+    // server's origin on both domains ends once.
     const others = listings
       .filter((other) => other !== listing)
       .map((other) => readBearerTokensIn(keysDirOf(getUserDataDir(), other)));
     const tokens = readBearerTokensIn(keysDirOf(getUserDataDir(), listing));
     await Promise.all(
       Object.entries(tokens)
-        .filter(([origin, token]) =>
-          others.every((held) => held[origin] !== token),
+        .filter(
+          ([origin, token], index, all) =>
+            all.findIndex(([, first]) => first === token) === index &&
+            others.every((held) => held[origin] !== token),
         )
         .map(([origin, token]) =>
           revokeSession(

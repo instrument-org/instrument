@@ -1,4 +1,4 @@
-import { APP_NAME, APP_URL } from "@instrument-org/shared";
+import { APP_NAME, ATTRIBUTION_URL } from "@instrument-org/shared";
 
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
 
@@ -9,7 +9,7 @@ export function setAttributionHeaders(
   providerType: AIGatewayProviderConfig.Type["type"],
 ) {
   headers.set("X-Title", APP_NAME);
-  headers.set("HTTP-Referer", APP_URL);
+  headers.set("HTTP-Referer", ATTRIBUTION_URL);
 
   if (providerType === "openrouter") {
     headers.set("X-OpenRouter-Categories", OPENROUTER_APP_CATEGORIES);

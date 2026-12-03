@@ -214,6 +214,14 @@ describe("whatsNewOf", () => {
     `);
   });
 
+  it("takes media from the release bucket on instrument.work too", () => {
+    const picture =
+      "https://releases.instrument.work/whats-new/2.0.10/find.jpg";
+    expect(
+      of(READY, { find: hidden(`![Find](${picture})`) })?.features[1]?.media,
+    ).toEqual({ poster: picture, video: undefined });
+  });
+
   it.each([
     ["another host", hidden("![Find](https://example.com/whats-new/find.jpg)")],
     [

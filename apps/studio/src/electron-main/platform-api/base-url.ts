@@ -4,7 +4,12 @@ import {
   resolvePlatformApiBaseUrl,
   trimBaseUrl,
 } from "@/shared/platform-api-server";
-import { APP_DOMAIN, APP_FLAVOR, APP_URL } from "@instrument-org/shared";
+import {
+  APP_DOMAIN,
+  APP_FLAVOR,
+  APP_URL,
+  LEGACY_APP_DOMAIN,
+} from "@instrument-org/shared";
 
 let settled: string | undefined;
 
@@ -47,16 +52,20 @@ const LOCAL_WEBSITE_URL = "http://localhost:49110";
 
 /**
  * The website that goes with the platform API this process talks to: the
- * API's host without its `api.` (`staging.api.tryinstrument.com` has
- * `staging.tryinstrument.com`), the local website for a local API, and
- * tryinstrument.com for any other server.
+ * API's host without its `api.` (`staging.api.instrument.work` has
+ * `staging.instrument.work`, and the same on the earlier domain), the local
+ * website for a local API, and instrument.work for any other server.
  */
 export function websiteBaseUrl(): string {
   const host = URL.parse(platformApiBaseUrl())?.hostname ?? "";
   if (host === "localhost" || host === "127.0.0.1") {
     return LOCAL_WEBSITE_URL;
   }
-  if (host === `api.${APP_DOMAIN}` || host.endsWith(`.api.${APP_DOMAIN}`)) {
+  if (
+    [APP_DOMAIN, LEGACY_APP_DOMAIN].some(
+      (domain) => host === `api.${domain}` || host.endsWith(`.api.${domain}`),
+    )
+  ) {
     return `https://${host.replace(/(^|\.)api\./, "$1")}`;
   }
   return APP_URL;

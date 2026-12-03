@@ -1,10 +1,10 @@
 <div align="center">
-  <a href="https://tryinstrument.com">
+  <a href="https://instrument.work">
     <img src=".github/assets/app-icon-stylized.png" width="96" alt="Instrument" />
   </a>
-  <h1><a href="https://tryinstrument.com">Instrument</a></h1>
+  <h1><a href="https://instrument.work">Instrument</a></h1>
   <p>A calm, powerful, private AI workspace, perfectly at home on your computer.</p>
-  <p><a href="https://tryinstrument.com"><b>Download for Mac, Windows and Linux</b></a></p>
+  <p><a href="https://instrument.work"><b>Download for Mac, Windows and Linux</b></a></p>
 </div>
 
 ---

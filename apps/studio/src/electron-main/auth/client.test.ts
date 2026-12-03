@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ base: "https://api.tryinstrument.com" }));
+const api = vi.hoisted(() => ({ base: "https://api.instrument.work" }));
 const machine = vi.hoisted(() => ({
   revoked: [] as string[],
   token: undefined as string | undefined,
@@ -70,6 +70,14 @@ import { continueOnWebsite, signOut } from "./client";
 describe("continueOnWebsite", () => {
   it.each([
     [
+      "https://instrument.work/welcome",
+      "https://instrument.work/welcome?port=51234",
+    ],
+    [
+      "https://staging.instrument.work/welcome",
+      "https://staging.instrument.work/welcome?port=51234",
+    ],
+    [
       "https://tryinstrument.com/welcome",
       "https://tryinstrument.com/welcome?port=51234",
     ],
@@ -77,8 +85,10 @@ describe("continueOnWebsite", () => {
       "https://staging.tryinstrument.com/welcome",
       "https://staging.tryinstrument.com/welcome?port=51234",
     ],
-    ["http://tryinstrument.com/welcome", undefined],
+    ["http://instrument.work/welcome", undefined],
+    ["https://instrument.work.evil.example/welcome", undefined],
     ["https://tryinstrument.com.evil.example/welcome", undefined],
+    ["https://evilinstrument.work/welcome", undefined],
     ["https://evil.example/welcome", undefined],
     ["http://localhost:49110/welcome", undefined],
     ["not a url", undefined],
@@ -93,7 +103,7 @@ describe("continueOnWebsite", () => {
       "http://localhost:49110/welcome?port=51234",
     );
     expect(
-      continueOnWebsite("https://tryinstrument.com/welcome", 51_234),
+      continueOnWebsite("https://instrument.work/welcome", 51_234),
     ).toBeUndefined();
   });
 });
@@ -103,7 +113,7 @@ describe("signOut", () => {
     ["ends a session no other workspace holds", "other-token", ["Bearer mine"]],
     ["keeps a session another workspace shares", "mine", []],
   ])("%s", async (_name, othersToken, revoked) => {
-    api.base = "https://api.tryinstrument.com";
+    api.base = "https://api.instrument.work";
     machine.revoked = [];
     machine.token = "mine";
     machine.workspaces = [
@@ -111,8 +121,8 @@ describe("signOut", () => {
       { id: "copy", path: "/copy" },
     ];
     machine.tokens = {
-      "/keys/copy": { "https://api.tryinstrument.com": othersToken },
-      "/keys/here": { "https://api.tryinstrument.com": "mine" },
+      "/keys/copy": { "https://api.instrument.work": othersToken },
+      "/keys/here": { "https://api.instrument.work": "mine" },
     };
     await signOut();
     expect(machine.revoked).toEqual(revoked);

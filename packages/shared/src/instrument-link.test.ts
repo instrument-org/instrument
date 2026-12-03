@@ -690,22 +690,28 @@ describe("chatIdNamedBy", () => {
 
 describe("appAddressOfOpenPageLink", () => {
   it.each([
+    ["https://instrument.work/open#screen/help", "instrument://screen/help"],
     ["https://tryinstrument.com/open#screen/help", "instrument://screen/help"],
+    [
+      "https://www.instrument.work/open/#settings/skills",
+      "instrument://settings/skills",
+    ],
     [
       "https://www.tryinstrument.com/open/#settings/skills",
       "instrument://settings/skills",
     ],
     [
-      "https://tryinstrument.com/open#skill/instrument:create-page",
+      "https://instrument.work/open#skill/instrument:create-page",
       "instrument://skill/instrument:create-page",
     ],
-    ["https://tryinstrument.com/open#/Users/mac-user/a.md", undefined],
-    ["https://tryinstrument.com/open#f=%2FUsers%2Fa.md", undefined],
-    ["https://tryinstrument.com/open#new?text=hi", undefined],
-    ["https://tryinstrument.com/open#screen/help/more", undefined],
-    ["https://tryinstrument.com/open#someday/thing", undefined],
-    ["https://tryinstrument.com/download#screen/help", undefined],
-    ["http://tryinstrument.com/open#screen/help", undefined],
+    ["https://instrument.work/open#/Users/mac-user/a.md", undefined],
+    ["https://instrument.work/open#f=%2FUsers%2Fa.md", undefined],
+    ["https://instrument.work/open#new?text=hi", undefined],
+    ["https://instrument.work/open#screen/help/more", undefined],
+    ["https://instrument.work/open#someday/thing", undefined],
+    ["https://instrument.work/download#screen/help", undefined],
+    ["http://instrument.work/open#screen/help", undefined],
+    ["https://api.instrument.work/open#screen/help", undefined],
     ["https://evil.example/open#screen/help", undefined],
     ["instrument://screen/help", undefined],
   ])("%s", (url, expected) => {

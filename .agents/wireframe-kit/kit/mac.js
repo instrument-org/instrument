@@ -145,7 +145,7 @@ const contextMenu = (items, { left, top, w = 250 } = {}) => `
 
 /** Someone else's browser, true size, for the website and anything people see before installing. */
 const browserWindow = ({
-  url = "tryinstrument.com",
+  url = "instrument.work",
   tabs = ["Instrument"],
   body = "",
 } = {}) => `

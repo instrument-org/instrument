@@ -1,4 +1,4 @@
-import { APP_DOMAIN, APP_NAME } from "@instrument-org/shared";
+import { APP_NAME, LEGACY_APP_DOMAIN } from "@instrument-org/shared";
 import {
   discoverOAuthServerInfo,
   type OAuthClientProvider,
@@ -18,9 +18,10 @@ import { fetchForMcp } from "./fetch";
 /**
  * Instrument's client metadata document, whose address is its client id with
  * a vendor that reads one in place of a registration. The website serves it;
- * it names the loopback callback and not our API's relay.
+ * it names the loopback callback and not our API's relay. On the earlier
+ * domain, since a vendor ties the sign-ins it granted to that client id.
  */
-const CLIENT_METADATA_URL = `https://${APP_DOMAIN}/oauth/client-metadata.json`;
+const CLIENT_METADATA_URL = `https://${LEGACY_APP_DOMAIN}/oauth/client-metadata.json`;
 
 /**
  * Everything the OAuth flow must persist for one app, keyed by slug. The

@@ -1,7 +1,7 @@
 import { type LanguageModelV4 } from "@ai-sdk/provider";
 import {
   APP_NAME,
-  APP_URL,
+  ATTRIBUTION_URL,
   OUR_MODELS,
   type WorkspaceServerURL,
 } from "@instrument-org/shared";
@@ -41,7 +41,10 @@ export async function createOpenRouterLanguageModel({
     baseURL: internalURL({ config, workspaceServerURL }),
     fetch,
     // The app attribution the OpenRouter provider sends on the chat path.
-    headers: { "HTTP-Referer": APP_URL, "X-OpenRouter-Title": APP_NAME },
+    headers: {
+      "HTTP-Referer": ATTRIBUTION_URL,
+      "X-OpenRouter-Title": APP_NAME,
+    },
   });
   const middleware = openRouterResponsesMiddleware(config);
   return (modelId) =>

@@ -3,7 +3,7 @@
 import { createGateway } from "@ai-sdk/gateway";
 import {
   APP_NAME,
-  APP_URL,
+  ATTRIBUTION_URL,
   type WorkspaceServerURL,
 } from "@instrument-org/shared";
 
@@ -225,7 +225,7 @@ export async function createOpenRouterSDK(
   return createOpenRouter({
     apiKey,
     appName: APP_NAME,
-    appUrl: APP_URL,
+    appUrl: ATTRIBUTION_URL,
     baseURL,
     fetch: openRouterCacheShape(fetch),
     ...extraConfig,
@@ -255,7 +255,7 @@ export function createVercelSDK(
     baseURL,
     fetch,
     headers: {
-      "http-referer": APP_URL,
+      "http-referer": ATTRIBUTION_URL,
       "x-title": APP_NAME,
     },
   });

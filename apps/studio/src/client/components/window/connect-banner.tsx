@@ -176,8 +176,8 @@ export function useAddOnSite(
   };
 }
 
-/** How long Add shows its check before the strip leaves, in ms. */
-const CHECK_MS = 200;
+/** How long Add shows its check before the strip leaves, in seconds. */
+const CHECK_S = 0.2;
 /** How long the strip takes to fold away, and its icon to reach the chip. */
 const FOLD_S = 0.35;
 const FOLD_EASE = [0.2, 0, 0, 1] as const;
@@ -203,11 +203,13 @@ function chipBeside(strip: HTMLElement): HTMLElement | null {
 /**
  * Folds the strip away while a copy of its icon flies into the address
  * field's app chip, which then glows once, so the eye follows the app to
- * where it now lives. `done` runs once the icon has landed.
+ * where it now lives, after `delay` seconds. `done` runs once the icon has
+ * landed.
  */
 async function foldIntoChip(
   strip: HTMLElement,
   icon: HTMLElement,
+  delay: number,
   done: () => void,
 ) {
   const chip = chipBeside(strip);
@@ -216,7 +218,7 @@ async function foldIntoChip(
   const fold = animate(
     strip,
     { borderBottomWidth: 0, height: 0, opacity: 0 },
-    { duration: FOLD_S, ease: FOLD_EASE },
+    { delay, duration: FOLD_S, ease: FOLD_EASE },
   );
   if (chip == null || target === undefined || from.width === 0) {
     await fold;
@@ -245,13 +247,19 @@ async function foldIntoChip(
   await animate(
     flier,
     { scale: [1, 1.15, target.width / from.width], x: [0, x], y: [0, y] },
-    { duration: FOLD_S, ease: FOLD_EASE },
+    { delay, duration: FOLD_S, ease: FOLD_EASE },
   );
   flier.remove();
+  // Its icon's pop ends too, and bubbles up: only the chip's own flash ends
+  // the arrival.
+  const arrived = (event: AnimationEvent) => {
+    if (event.target === chip) {
+      chip.removeAttribute(SITE_APP_CHIP_ARRIVED);
+      chip.removeEventListener("animationend", arrived);
+    }
+  };
+  chip.addEventListener("animationend", arrived);
   chip.setAttribute(SITE_APP_CHIP_ARRIVED, "");
-  window.setTimeout(() => {
-    chip.removeAttribute(SITE_APP_CHIP_ARRIVED);
-  }, 700);
   done();
 }
 
@@ -286,15 +294,11 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
       said();
       return;
     }
-    window.setTimeout(
-      () => {
-        void foldIntoChip(strip, icon, () => {
-          hide();
-          said();
-        });
-      },
-      Math.max(0, CHECK_MS - (performance.now() - pressedAt.current)),
-    );
+    const shown = (performance.now() - pressedAt.current) / 1000;
+    void foldIntoChip(strip, icon, Math.max(0, CHECK_S - shown), () => {
+      hide();
+      said();
+    });
   };
   const { add, busy, isAdded } = useAddOnSite(offer, {
     onAdded: leave,

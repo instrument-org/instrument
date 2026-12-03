@@ -188,17 +188,17 @@ export function AppChip({
 }
 
 /**
- * The same chip ahead of the address of a page on an app's site: which app
- * the page is, and the press that opens its site card. `faded` for an app
- * that can't be used here yet, its icon gray and its name softer, and
- * `failed` adds a warning mark in the chip's own ink.
- */
-/**
  * Set on a site's app chip for a moment as an app added from the page's
  * strip lands in it, which flashes it once (`globals.css`).
  */
 export const SITE_APP_CHIP_ARRIVED = "data-arrived";
 
+/**
+ * The same chip ahead of the address of a page on an app's site: which app
+ * the page is, and the press that opens its site card. `faded` for an app
+ * that can't be used here yet, its icon gray and its name softer, and
+ * `failed` adds a warning mark in the chip's own ink.
+ */
 export function SiteAppChip({
   className,
   faded = false,

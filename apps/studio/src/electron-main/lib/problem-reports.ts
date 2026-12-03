@@ -90,7 +90,7 @@ export async function pendingProblemsAsShown(): Promise<PendingProblem[]> {
   if (pending.length === 0) {
     return pending;
   }
-  return redactPending(pending, (await signedInPeople()).people);
+  return redactPending(pending, await reportAccounts());
 }
 
 /**
@@ -99,14 +99,33 @@ export async function pendingProblemsAsShown(): Promise<PendingProblem[]> {
  * query, and Show details never shows it, so it is redacted as the log is.
  */
 export async function reportTitleAsSent(title: string): Promise<string> {
-  return reportRedactor({ people: (await signedInPeople()).people }).log(title);
+  return reportRedactor(await reportAccounts()).log(title);
+}
+
+/**
+ * Everyone signed in and the accounts the workspace's apps are signed in
+ * as, which every report takes out. `unknownAccount` while the Instrument
+ * account has not said who it is.
+ */
+export async function reportAccounts(): Promise<
+  Pick<ReportKnownValues, "accounts" | "people"> & { unknownAccount: boolean }
+> {
+  const [{ people, unknownAccount }, apps] = await Promise.all([
+    signedInPeople(),
+    appAccounts(),
+  ]);
+  return {
+    accounts: apps.names,
+    people: [...people, ...apps.people],
+    unknownAccount,
+  };
 }
 
 function redactPending(
   problems: readonly PendingProblem[],
-  people: ReportKnownValues["people"],
+  { accounts, people }: Pick<ReportKnownValues, "accounts" | "people">,
 ): PendingProblem[] {
-  const redactor = reportRedactor({ people });
+  const redactor = reportRedactor({ accounts, people });
   return problems.map((problem) => ({
     ...problem,
     details: redactor.log(problem.details),
@@ -244,14 +263,14 @@ export async function sendPendingAutomatically() {
   if (pending.length === 0) {
     return;
   }
-  const { people, unknownAccount } = await signedInPeople();
+  const { accounts, people, unknownAccount } = await reportAccounts();
   if (unknownAccount) {
     // Sent now, the report could still name the account; it waits in
     // Help, where it is redacted again once the account is known.
     log.info("Holding reports back until the account is known");
     return;
   }
-  for (const problem of redactPending(pending, people)) {
+  for (const problem of redactPending(pending, { accounts, people })) {
     try {
       await sendReport({
         automatic: true,
@@ -283,6 +302,7 @@ export async function sendPendingAutomatically() {
  * know, from the token the request carries.
  */
 export function describeProblem({
+  accounts,
   ended,
   found = [],
   lead,
@@ -290,6 +310,8 @@ export function describeProblem({
   surface,
   version = app.getVersion(),
 }: {
+  /** The accounts the workspace's apps are signed in as, when the caller has asked. */
+  accounts?: ReportKnownValues["accounts"];
   ended?: string;
   /** What the app found about the condition a report is about. */
   found?: string[];
@@ -310,7 +332,7 @@ export function describeProblem({
     ...found,
   ].join("\n");
   const tail = readLogLines(LOG_TAIL_BYTES).slice(-LOG_TAIL_LINES);
-  const redactor = reportRedactor({ people });
+  const redactor = reportRedactor({ accounts, people });
   const logLines =
     tail.length > 0
       ? ["Last log lines:", redactor.log(tail.join("\n"))].join("\n")
@@ -818,12 +840,12 @@ export async function describeFeedback(
   chatId: ChatId | undefined,
   onScreen?: OnScreen,
 ): Promise<FeedbackDescription> {
-  const apps = await appAccounts();
+  const { accounts, people } = await reportAccounts();
   const redactor = reportRedactor({
-    accounts: apps.names,
+    accounts,
     chatId,
     memories: await listMemories(memoryDir()),
-    people: [...(await signedInPeople()).people, ...apps.people],
+    people,
   });
   const chat = chatId
     ? await describeChatFeedback(chatId, redactor)

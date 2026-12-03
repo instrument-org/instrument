@@ -13,22 +13,31 @@ import { type EndedSession } from "./problem-reports";
 // Loaded fresh for each test, so its store opens in that test's folder.
 let reports: typeof import("./problem-reports");
 
-const { electronApp, preferences, publish, signedIn, stored, userData } =
-  vi.hoisted(() => ({
-    electronApp: { isPackaged: true },
-    preferences: { sendErrorReportsAutomatically: false },
-    publish: vi.fn(),
-    signedIn: {
-      later: [] as { email: string; name?: string }[],
-      now: [{ email: "sam.rivera@example.com", name: "Sam Rivera" }] as {
-        email: string;
-        name?: string;
-      }[],
-      unknownAccount: false,
-    },
-    stored: { events: [] as ExceptionEvent[] },
-    userData: { dir: "" },
-  }));
+const {
+  appAccounts,
+  electronApp,
+  preferences,
+  publish,
+  signedIn,
+  stored,
+  userData,
+} = vi.hoisted(() => ({
+  // The accounts the workspace's apps are signed in as; apps are not ready while it is empty.
+  appAccounts: [] as string[],
+  electronApp: { isPackaged: true },
+  preferences: { sendErrorReportsAutomatically: false },
+  publish: vi.fn(),
+  signedIn: {
+    later: [] as { email: string; name?: string }[],
+    now: [{ email: "sam.rivera@example.com", name: "Sam Rivera" }] as {
+      email: string;
+      name?: string;
+    }[],
+    unknownAccount: false,
+  },
+  stored: { events: [] as ExceptionEvent[] },
+  userData: { dir: "" },
+}));
 
 vi.mock("./exception-store", () => ({
   listExceptionEvents: () => stored.events,
@@ -41,12 +50,18 @@ vi.mock("@instrument-org/workspace/electron", () => ({
   chatIds: () => [],
   chatSessions: () => Promise.resolve([]),
   chatStartedWithApp: () => Promise.resolve(undefined),
+  listApps: () =>
+    Promise.resolve({
+      apps: appAccounts.map((account) => ({ manifest: { account } })),
+    }),
   listMemories: () => Promise.resolve([]),
   memoryDir: () => "/no-memory",
 }));
 
 // `now` is who is known without asking, `later` who asking adds.
-vi.mock("@/electron-main/lib/apps", () => ({ appsReady: () => false }));
+vi.mock("@/electron-main/lib/apps", () => ({
+  appsReady: () => appAccounts.length > 0,
+}));
 vi.mock("@/electron-main/lib/get-signed-in-user", () => ({
   knownSignedInPeople: () => signedIn.now,
   signedInPeople: () =>
@@ -140,6 +155,7 @@ describe("problem reports", () => {
     reports = await import("./problem-reports");
     electronApp.isPackaged = true;
     return () => {
+      appAccounts.length = 0;
       signedIn.later = [];
       signedIn.unknownAccount = false;
       preferences.sendErrorReportsAutomatically = false;
@@ -351,6 +367,27 @@ describe("problem reports", () => {
     expect(shown?.details).not.toContain("robin");
     expect(shown?.title).toBe(`Error: ${expected}`);
     expect(shown?.events?.[0]?.exceptions.at(-1)?.value).toBe(expected);
+  });
+
+  it("takes the accounts the apps are signed in as out of an error report", async () => {
+    appAccounts.push("ops@acme.example", "robin-handle");
+    const message = "Post as robin-handle for ops@acme.example failed";
+    ended({ crashRecord: crashEvent(THROW, message) });
+
+    const expected = "Post as [account] for [email] failed";
+    const [shown] = await reports.pendingProblemsAsShown();
+    expect(shown?.details).toContain(expected);
+    expect(shown?.title).toBe(`Error: ${expected}`);
+    expect(shown?.events?.[0]?.exceptions.at(-1)?.value).toBe(expected);
+    expect(await reports.reportTitleAsSent(message)).toBe(expected);
+    const { accounts, people } = await reports.reportAccounts();
+    const { details } = reports.describeProblem({
+      accounts,
+      lead: crashEvent(THROW, message),
+      people,
+      surface: "route-error",
+    });
+    expect(details).toContain(expected);
   });
 
   it("sends a waiting problem automatically as Help would show it", async () => {

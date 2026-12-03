@@ -9,6 +9,7 @@ import {
   feedbackReportInput,
   pendingProblemsAsShown,
   readFeedbackImages,
+  reportAccounts,
   reportTitleAsSent,
   sendReport,
 } from "@/electron-main/lib/problem-reports";
@@ -17,7 +18,6 @@ import { findExceptionEvent } from "@/electron-main/lib/exception-store";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
-import { signedInPeople } from "@/electron-main/lib/get-signed-in-user";
 import { describeCondition } from "@/electron-main/lib/notices";
 import {
   ConditionSchema,
@@ -93,11 +93,11 @@ const describe = base
     }),
   )
   .handler(async ({ input }) => {
-    const { people } = await signedInPeople();
+    const { accounts, people } = await reportAccounts();
     if (input.condition) {
       const { fingerprint, found } = describeCondition(input.condition);
       return {
-        ...describeProblem({ found, people, surface: input.surface }),
+        ...describeProblem({ accounts, found, people, surface: input.surface }),
         fingerprint,
       };
     }
@@ -105,7 +105,7 @@ const describe = base
       ? findExceptionEvent(input.exception)
       : undefined;
     return {
-      ...describeProblem({ lead, people, surface: input.surface }),
+      ...describeProblem({ accounts, lead, people, surface: input.surface }),
       fingerprint: lead ? `error:${lead.fingerprint}` : undefined,
     };
   });

@@ -111,6 +111,7 @@ import { BrowserIcon } from "@phosphor-icons/react/Browser";
 import { NewspaperIcon } from "@phosphor-icons/react/Newspaper";
 import { ArticleIcon } from "@phosphor-icons/react/Article";
 import { PenNibIcon } from "@phosphor-icons/react/PenNib";
+import { FeatherIcon } from "@phosphor-icons/react/Feather";
 import { QuotesIcon } from "@phosphor-icons/react/Quotes";
 import { TranslateIcon } from "@phosphor-icons/react/Translate";
 import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
@@ -370,6 +371,7 @@ const DRAWINGS = {
   newspaper: NewspaperIcon,
   article: ArticleIcon,
   "pen-nib": PenNibIcon,
+  feather: FeatherIcon,
   quotes: QuotesIcon,
   translate: TranslateIcon,
   microphone: MicrophoneIcon,

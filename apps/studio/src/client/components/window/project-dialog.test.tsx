@@ -65,7 +65,7 @@ beforeEach(() => {
 });
 
 function nameField() {
-  return screen.getByPlaceholderText("Name it");
+  return screen.getByPlaceholderText("Project name");
 }
 
 /** A dialog changing `project`, with its handlers to read back. */

@@ -384,6 +384,10 @@ export const PROJECT_ICON_GROUPS = [
         words: ["writing", "pen", "design", "copy"],
       },
       {
+        name: "feather",
+        words: ["feather", "quill", "writing", "journal", "poetry", "light"],
+      },
+      {
         name: "quotes",
         words: ["quotes", "writing", "quote"],
       },

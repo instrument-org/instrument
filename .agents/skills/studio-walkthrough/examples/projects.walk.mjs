@@ -38,7 +38,7 @@ async function take(act, app) {
   await act.hold(250);
   await act.click({ label: "house" });
   await act.hold(250);
-  await act.click({ placeholder: "Name it" });
+  await act.click({ placeholder: "Project name" });
   await act.type("Kitchen remodel");
   await act.hold(300);
   await act.click({ label: "Color #ebaf86" });

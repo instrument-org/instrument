@@ -13,10 +13,7 @@ import {
 import { Input } from "@/client/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/client/components/ui/radio-group";
 import { joinHostPath } from "@/client/components/window/host-path";
-import {
-  starterEmoji,
-  PROJECT_COLORS,
-} from "@/client/components/window/project-colors";
+import { PROJECT_COLORS } from "@/client/components/window/project-colors";
 import { ProjectMark } from "@/client/components/window/project-mark";
 import {
   ColorRow,
@@ -27,11 +24,15 @@ import { folderLabel } from "@/client/lib/path-utils";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
+import { PROJECT_COLOR_HEXES } from "@instrument-org/shared/project-marks";
 import { PROJECTS_FOLDER_NAME } from "@instrument-org/workspace/client";
 import { MinusCircleIcon } from "@phosphor-icons/react/MinusCircle";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { type ReactNode, useRef, useState } from "react";
+
+/** A new project starts as a feather on the pale green. */
+const NEW_PROJECT_COLOR = PROJECT_COLOR_HEXES["pale-green"];
 
 /** What the user chooses about a project: its name, its mark, its tint and its folders. */
 export interface ProjectChoice {
@@ -104,8 +105,6 @@ export function ProjectDialog(
         /** The name it starts with: what was typed where it was asked for. */
         name?: string;
         onCreate: (project: ProjectChoice) => Promise<unknown>;
-        /** The marks already in use, so a new project does not repeat one. */
-        taken?: readonly string[];
       }
     | {
         mode: "edit";
@@ -120,22 +119,18 @@ export function ProjectDialog(
 ) {
   const { onOpenChange, open, otherNames } = props;
   if (props.mode === "create") {
-    const { name = "", onCreate, taken = [] } = props;
+    const { name = "", onCreate } = props;
     return (
       <Dialog onOpenChange={onOpenChange} open={open}>
         <ProjectForm
           action="Create"
           description="Filing chats under a project makes them easier to find later."
           failure="Couldn’t create the project"
-          // Seeded from how many projects there already are, so opening the
-          // dialog twice in a row offers two different marks without the
-          // render being random.
           initial={{
-            color:
-              PROJECT_COLORS[taken.length % PROJECT_COLORS.length] ?? "#3b6ef6",
-            emoji: starterEmoji(taken, taken.length),
+            color: NEW_PROJECT_COLOR,
+            emoji: "",
             folders: [],
-            icon: "",
+            icon: "feather",
             name,
           }}
           onCommit={onCreate}
@@ -671,7 +666,9 @@ function ProjectForm({
       <DialogBody className="flex flex-col gap-5">
         <div className="flex items-start gap-3">
           <ProjectMarkPicker
+            color={color}
             context={name}
+            emoji={emoji || undefined}
             icon={icon || undefined}
             onEmoji={(picked) => {
               edit({ emoji: picked, icon: "" });
@@ -696,15 +693,15 @@ function ProjectForm({
                 project={{ color, emoji, icon, name }}
                 size="lg"
               />
-              <span className="absolute -right-1.5 -bottom-1.5 grid size-5 place-items-center rounded-full border bg-background text-muted-foreground shadow-xs">
-                <PencilSimpleIcon className="size-2.5" />
+              <span className="absolute -right-1.5 -bottom-1.5 grid size-5.5 place-items-center rounded-full border bg-background text-muted-foreground shadow-xs">
+                <PencilSimpleIcon className="size-3" />
               </span>
             </button>
           </ProjectMarkPicker>
           <div className="min-w-0 flex-1">
             <Input
               aria-label="Name"
-              className="h-11 text-base font-semibold md:text-base"
+              className="h-11 text-base font-semibold placeholder:text-muted-foreground/60 md:text-base"
               maxLength={PROJECT_NAME_MAX}
               onChange={(event) => {
                 edit({ name: event.target.value });
@@ -714,7 +711,7 @@ function ProjectForm({
                   commit();
                 }
               }}
-              placeholder="Name it"
+              placeholder="Project name"
               ref={nameField}
               value={name}
             />

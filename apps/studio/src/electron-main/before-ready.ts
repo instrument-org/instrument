@@ -8,7 +8,10 @@
 import "@/electron-main/thread-pool"; // Before anything starts the pool
 import "@/electron-main/setup-environment"; // This must be imported next
 import { is } from "@electron-toolkit/utils";
-import { APP_BUNDLE_ID, APP_PROTOCOL } from "@instrument-org/shared";
+import {
+  APP_PROTOCOL,
+  WINDOWS_APP_USER_MODEL_ID,
+} from "@instrument-org/shared";
 import { app, protocol } from "electron";
 
 import { catchHandOvers } from "./lib/launch-hand-overs";
@@ -60,7 +63,7 @@ if (gotTheLock) {
   // preview's its own, so the running app takes the same, before its first
   // window.
   if (process.platform === "win32" && app.isPackaged) {
-    app.setAppUserModelId(APP_BUNDLE_ID);
+    app.setAppUserModelId(WINDOWS_APP_USER_MODEL_ID);
   }
 
   registerCrashDiagnostics(app);

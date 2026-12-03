@@ -22,11 +22,11 @@ import { parseArgs } from "node:util";
 import semver from "semver";
 
 import {
-  APP_BUNDLE_ID,
   APP_FLAVOR,
   APP_PRODUCT_NAME,
   APP_VELOPACK_ID,
   VELOPACK_FEED_URL,
+  WINDOWS_APP_USER_MODEL_ID,
   WINDOWS_PUBLISHER_NAMES,
 } from "../../../packages/shared/src/constants.ts";
 import {
@@ -176,7 +176,7 @@ async function main() {
       // Toasts and taskbar grouping follow the shortcut's id, which has to
       // be the one the app gives itself (app.setAppUserModelId).
       "--aumid",
-      APP_BUNDLE_ID,
+      WINDOWS_APP_USER_MODEL_ID,
       // Where the NSIS installer put them.
       "--shortcuts",
       "Desktop,StartMenuRoot",

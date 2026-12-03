@@ -78,6 +78,12 @@ jobs:
           mkdir -p ~/.private_keys
           echo '${{ secrets.APPLE_API_KEY_DATA }}' > ~/.private_keys/AuthKey_${{ secrets.APPLE_API_KEY_ID }}.p8
 
+      # The profile is made for one App ID, and one made for another signs,
+      # notarizes and ships an app that will not launch.
+      - if: matrix.os == 'macos'
+        name: Check the provisioning profile fits the bundle id
+        run: node apps/studio/scripts/check-provisioning-profile.ts
+
       - if: matrix.os == 'macos'
         name: Build Mac (vite)
         run: pnpm turbo run build:vite --filter=@instrument-org/studio
@@ -392,9 +398,11 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      # One feed per channel for both Mac architectures, plus the
-      # `latest-x64-mac.yml` older Intel installs read. Fails, and so uploads
-      # nothing, when the legs' manifests do not pair up.
+      # One feed per channel for both Mac architectures, in artifacts/mac/
+      # with the zips and DMGs they name. The Mac feeds at the bucket's root,
+      # which every build with the earlier bundle identifier reads, are never
+      # written again. Fails, and so uploads nothing, when the legs'
+      # manifests do not pair up.
       - name: Merge the Mac update manifests
         run: node apps/studio/scripts/merge-mac-feeds.ts artifacts
 
@@ -602,7 +610,7 @@ jobs:
             *) channel=latest ;;
           esac
           mkdir release-assets
-          cp artifacts/*.dmg artifacts/*.AppImage artifacts/*.deb artifacts/*.rpm release-assets/
+          cp artifacts/mac/*.dmg artifacts/*.AppImage artifacts/*.deb artifacts/*.rpm release-assets/
           setup=(artifacts/velopack/*-"$channel"-Setup.exe)
           if [ ! -f "${setup[0]}" ]; then
             echo "::error::No Velopack Setup for the $channel channel in artifacts/velopack"

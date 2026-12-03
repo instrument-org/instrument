@@ -170,11 +170,11 @@ When asked to follow the release with What's new pictures or videos, the notes g
 ## Verify the feed
 
 ```bash
-curl -s https://releases.tryinstrument.com/beta-mac.yml | head -3
-curl -s https://releases.tryinstrument.com/latest-mac.yml | head -3
+curl -s https://releases.instrument.work/mac/beta-mac.yml | head -3
+curl -s https://releases.instrument.work/mac/latest-mac.yml | head -3
 ```
 
-The channel you cut shows the new version. Every other channel shows what it showed before, unless you cut a stable release.
+The channel you cut shows the new version. Every other channel shows what it showed before, unless you cut a stable release. The Mac feeds at the bucket's root (`https://releases.instrument.work/latest-mac.yml`) are what Mac builds from before 3.0 read, and stay at the last of those builds whatever you cut ([releasing.md](../../../docs/architecture/releasing.md#the-mac-feeds)).
 
 ## Reporting it
 

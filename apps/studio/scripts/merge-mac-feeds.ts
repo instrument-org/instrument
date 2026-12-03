@@ -8,11 +8,15 @@
  *
  *   node merge-mac-feeds.ts <dir>
  *
- * Rewrites `<dir>` in place: the merged feeds go in, the per-arch ones come
- * out. It also writes `latest-x64-mac.yml`, the x64 leg's own `latest` feed
- * as it was built, which every Intel install from before the shared feed is
- * pinned to. Fails when a channel has one leg's manifest and not the other's,
- * or the legs' versions differ, so the publish job uploads no feed at all.
+ * Rewrites `<dir>` in place: the merged feeds go into `<dir>/mac/`, the
+ * bucket folder the Mac app reads (`MAC_UPDATE_FEED_URL`), with every file
+ * they name and that file's blockmap, and the per-arch ones come out. Nothing
+ * Mac is left at `<dir>`'s top, so the feeds at the bucket's root, which every
+ * Mac build with the earlier bundle identifier reads (`latest-x64-mac.yml`
+ * among them, which Intel installs from before the shared feed are pinned
+ * to), stay at the last build those can install. Fails when a channel has one
+ * leg's manifest and not the other's, the legs' versions differ, or a file a
+ * feed names is missing, so the publish job uploads no feed at all.
  *
  * Dependency-free so the publish job runs it with Node alone: it reads YAML
  * through `yq`, which the Ubuntu runner image carries, and writes JSON, which
@@ -20,17 +24,35 @@
  * unquoted `releaseDate` would come back as a Date).
  */
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+
+import {
+  MAC_UPDATE_FEED_URL,
+  RELEASES_BUCKET_URL,
+} from "../../../packages/shared/src/constants.ts";
 
 type FeedFile = { url: string; [key: string]: unknown };
 type Feed = { files: FeedFile[]; version: string; [key: string]: unknown };
 type Arch = "arm64" | "x64";
 
 const PER_ARCH = /^(?<channel>.+)-mac\.(?<arch>arm64|x64)\.yml$/;
-/** The channel Intel installs from before the shared feed are pinned to. */
-const LEGACY_INTEL_FEED = "latest-x64-mac.yml";
+/** A Mac feed at a folder's top, which the bucket's root must not get again. */
+const MAC_FEED = /-mac\.ya?ml$/;
+
+/** The bucket folder the Mac feeds and their files go in: `mac`. */
+export const MAC_FEED_FOLDER = MAC_UPDATE_FEED_URL.slice(
+  RELEASES_BUCKET_URL.length + 1,
+);
 
 /** Whether `MacUpdater.filterFilesForArch` reads a file as the arm64 one. */
 const isArm64File = (file: FeedFile) => file.url.includes("arm64");
@@ -52,6 +74,11 @@ export function mergeMacFeed(channel: string, arm64: Feed, x64: Feed): Feed {
   }
   const files: FeedFile[] = [];
   for (const file of [...arm64.files, ...x64.files]) {
+    // Resolved against the feed's own folder, so the file has to move there
+    // with it.
+    if (file.url.includes("/")) {
+      throw new Error(`${channel}: ${file.url} is not a bare file name`);
+    }
     if (!files.some((kept) => kept.url === file.url)) files.push(file);
   }
   // The top-level `path`, `sha512` and `releaseDate` stay the arm64 leg's,
@@ -60,14 +87,14 @@ export function mergeMacFeed(channel: string, arm64: Feed, x64: Feed): Feed {
 }
 
 /**
- * The files to write, by name, for the per-arch manifests in `texts` (file
- * name to text; other names are ignored). Throws when the legs do not pair
- * up.
+ * The feeds to write into the Mac folder, by name, for the per-arch
+ * manifests in `texts` (file name to text; other names are ignored), and the
+ * files they name. Throws when the legs do not pair up.
  */
 export function mergeMacFeedFiles(
   texts: Record<string, string>,
   parse: (text: string) => Feed,
-): Record<string, string> {
+): { feeds: Record<string, string>; files: string[] } {
   const legs = new Map<string, Partial<Record<Arch, string>>>();
   for (const [name, text] of Object.entries(texts)) {
     const groups = PER_ARCH.exec(name)?.groups;
@@ -79,17 +106,18 @@ export function mergeMacFeedFiles(
     });
   }
   if (legs.size === 0) throw new Error("No Mac update manifests found");
-  const out: Record<string, string> = {};
+  const feeds: Record<string, string> = {};
+  const files = new Set<string>();
   for (const [channel, { arm64, x64 }] of legs) {
     if (arm64 === undefined || x64 === undefined) {
       const missing = arm64 === undefined ? "arm64" : "x64";
       throw new Error(`${channel}: the ${missing} leg wrote no manifest`);
     }
     const merged = mergeMacFeed(channel, parse(arm64), parse(x64));
-    out[`${channel}-mac.yml`] = `${JSON.stringify(merged, null, 2)}\n`;
-    if (channel === "latest") out[LEGACY_INTEL_FEED] = x64;
+    feeds[`${channel}-mac.yml`] = `${JSON.stringify(merged, null, 2)}\n`;
+    for (const file of merged.files) files.add(file.url);
   }
-  return out;
+  return { feeds, files: [...files] };
 }
 
 function parseWithYq(text: string): Feed {
@@ -118,10 +146,27 @@ if (
   const texts = Object.fromEntries(
     perArch.map((name) => [name, readFileSync(path.join(dir, name), "utf8")]),
   );
-  const out = mergeMacFeedFiles(texts, parseWithYq);
-  for (const [name, text] of Object.entries(out)) {
-    writeFileSync(path.join(dir, name), text);
-    console.log(`Wrote ${name}`);
+  const { feeds, files } = mergeMacFeedFiles(texts, parseWithYq);
+  const missing = files.filter((name) => !existsSync(path.join(dir, name)));
+  if (missing.length > 0) {
+    throw new Error(
+      `The Mac feeds name files no leg uploaded: ${missing.join(", ")}`,
+    );
+  }
+  const folder = path.join(dir, MAC_FEED_FOLDER);
+  mkdirSync(folder, { recursive: true });
+  for (const name of files.flatMap((file) => [file, `${file}.blockmap`])) {
+    if (existsSync(path.join(dir, name))) {
+      renameSync(path.join(dir, name), path.join(folder, name));
+    }
+  }
+  for (const [name, text] of Object.entries(feeds)) {
+    writeFileSync(path.join(folder, name), text);
+    console.log(`Wrote ${MAC_FEED_FOLDER}/${name}`);
   }
   for (const name of perArch) rmSync(path.join(dir, name));
+  const left = readdirSync(dir).filter((name) => MAC_FEED.test(name));
+  if (left.length > 0) {
+    throw new Error(`Mac feeds left at the bucket's root: ${left.join(", ")}`);
+  }
 }

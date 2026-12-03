@@ -12,6 +12,7 @@ import {
   NOTIFICATION_SOUNDS,
   PACKAGED_RESOURCES,
   SUPPORT_EMAIL,
+  WINDOWS_APP_USER_MODEL_ID,
   WINDOWS_PUBLISHER_NAMES,
 } from "@instrument-org/shared";
 import dotenv from "dotenv";
@@ -82,7 +83,12 @@ const macDocumentTypes = [
  */
 const config: Configuration = {
   afterPack: runAfterPack,
-  appId: APP_BUNDLE_ID,
+  // Each OS is packaged on its own runner, so the platform here is the one
+  // being packaged. Windows keeps the identifier its shortcuts and NSIS
+  // uninstall entry already carry (WINDOWS_APP_USER_MODEL_ID); Linux packages
+  // take nothing from it.
+  appId:
+    process.platform === "win32" ? WINDOWS_APP_USER_MODEL_ID : APP_BUNDLE_ID,
   appImage: {
     artifactName: "${productName}-${os}-${version}-${arch}.${ext}",
   },

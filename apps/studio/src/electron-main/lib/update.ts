@@ -10,6 +10,7 @@ import {
   APP_NAME_SLUG,
   APP_FLAVOR,
   APP_UPDATER_CACHE_DIR_NAME,
+  MAC_UPDATE_FEED_URL,
   RELEASES_BUCKET_URL,
   VELOPACK_FEED_URL,
 } from "@instrument-org/shared";
@@ -53,6 +54,13 @@ const TEST_UPDATE_FEED =
   APP_FLAVOR.kind === "preview"
     ? process.env.INSTRUMENT_TEST_UPDATE_FEED || undefined
     : undefined;
+// Where electron-updater reads its feeds: on a Mac, a folder of its own
+// (MAC_UPDATE_FEED_URL), which builds with the earlier bundle identifier
+// never read, since Squirrel.Mac refuses them an update with this one; on
+// Linux and in the NSIS install, the bucket's root.
+const ELECTRON_UPDATER_FEED =
+  TEST_UPDATE_FEED ??
+  (os.platform() === "darwin" ? MAC_UPDATE_FEED_URL : RELEASES_BUCKET_URL);
 // Where the Windows app reads its Velopack feed: a preview's test feed, a
 // test build's (set when it was built, never for a release), or the bucket's.
 const VELOPACK_FEED =
@@ -137,7 +145,7 @@ export function createStudioAppUpdater({
         channel: TEST_UPDATE_FEED ? undefined : getChannel(),
         provider: "generic",
         updaterCacheDirName: APP_UPDATER_CACHE_DIR_NAME,
-        url: TEST_UPDATE_FEED ?? RELEASES_BUCKET_URL,
+        url: ELECTRON_UPDATER_FEED,
       });
     },
     downloadUpdate: () => autoUpdater.downloadUpdate(),

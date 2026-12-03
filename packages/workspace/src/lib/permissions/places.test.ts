@@ -76,8 +76,8 @@ describe("the app-files place", () => {
           ],
           "updateCaches": [
             "Library/Caches/instrument-desktop-updater",
-            "Library/Caches/com.finalpoint.instrument.ShipIt",
-            "Library/Caches/com.finalpoint.instrument",
+            "Library/Caches/com.oldhabit.instrument.ShipIt",
+            "Library/Caches/com.oldhabit.instrument",
           ],
         },
         "linux": {

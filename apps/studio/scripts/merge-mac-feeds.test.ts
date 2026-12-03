@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
-import { mergeMacFeedFiles } from "./merge-mac-feeds";
+import { MAC_FEED_FOLDER, mergeMacFeedFiles } from "./merge-mac-feeds";
 
 const feed = (version: string, zip: string, dmg: string) => `version: ${version}
 files:
@@ -45,10 +45,10 @@ describe("mergeMacFeedFiles", () => {
       "beta-mac.x64.yml": x64("2.0.0-beta.120"),
       "latest-linux.yml": "version: 2.0.0-beta.120\n",
     });
-    expect(Object.keys(out)).toEqual(["alpha-mac.yml", "beta-mac.yml"]);
-    expect(out["alpha-mac.yml"]).toBe(out["beta-mac.yml"]);
+    expect(Object.keys(out.feeds)).toEqual(["alpha-mac.yml", "beta-mac.yml"]);
+    expect(out.feeds["alpha-mac.yml"]).toBe(out.feeds["beta-mac.yml"]);
     // Read back as YAML, as electron-updater does, with every type kept.
-    expect(parse(out["beta-mac.yml"] ?? "")).toMatchInlineSnapshot(`
+    expect(parse(out.feeds["beta-mac.yml"] ?? "")).toMatchInlineSnapshot(`
       {
         "files": [
           {
@@ -80,13 +80,22 @@ describe("mergeMacFeedFiles", () => {
     `);
   });
 
-  it("keeps the x64 leg's own latest feed for pinned Intel installs", () => {
+  it("names every file the feeds list, and no feed for pinned Intel installs", () => {
     const out = merge({
-      "latest-mac.arm64.yml": arm64("2.0.0"),
-      "latest-mac.x64.yml": x64("2.0.0"),
+      "latest-mac.arm64.yml": arm64("3.0.0"),
+      "latest-mac.x64.yml": x64("3.0.0"),
     });
-    expect(Object.keys(out)).toEqual(["latest-mac.yml", "latest-x64-mac.yml"]);
-    expect(out["latest-x64-mac.yml"]).toBe(x64("2.0.0"));
+    expect(Object.keys(out.feeds)).toEqual(["latest-mac.yml"]);
+    expect(out.files).toEqual([
+      "Instrument-3.0.0-arm64-mac.zip",
+      "Instrument-mac-3.0.0-arm64.dmg",
+      "Instrument-3.0.0-mac.zip",
+      "Instrument-mac-3.0.0-x64.dmg",
+    ]);
+  });
+
+  it("puts the feeds in the bucket's Mac folder", () => {
+    expect(MAC_FEED_FOLDER).toBe("mac");
   });
 
   it.each([
@@ -116,6 +125,18 @@ describe("mergeMacFeedFiles", () => {
         "beta-mac.x64.yml": arm64("2.0.0-beta.120"),
       },
       "beta: x64 leg file Instrument-2.0.0-beta.120-arm64-mac.zip reads as arm64",
+    ],
+    [
+      "a file is not a bare name",
+      {
+        "beta-mac.arm64.yml": arm64("2.0.0-beta.120"),
+        "beta-mac.x64.yml": feed(
+          "2.0.0-beta.120",
+          "x64/Instrument-2.0.0-beta.120-mac.zip",
+          "Instrument-mac-2.0.0-beta.120-x64.dmg",
+        ),
+      },
+      "beta: x64/Instrument-2.0.0-beta.120-mac.zip is not a bare file name",
     ],
     [
       "the arm64 leg's files do not read as arm64",

@@ -8,16 +8,17 @@
  *
  *   node release-channels.ts prune <dir> --version <v> [--base <url>]
  *
- * Deletes from `<dir>` every update feed (`*.yml`, `velopack/releases.*.json`)
- * whose live copy under `<base>` names a newer version than `<v>`, so the
- * publish job leaves that feed as it is. Dependency-free so the publish job
- * runs it with Node alone.
+ * Deletes from `<dir>` every update feed (`*.yml`, `mac/*.yml`,
+ * `velopack/releases.*.json`) whose live copy under `<base>` names a newer
+ * version than `<v>`, so the publish job leaves that feed as it is.
+ * Dependency-free so the publish job runs it with Node alone.
  */
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
 import { RELEASES_BUCKET_URL } from "../../../packages/shared/src/constants.ts";
+import { MAC_FEED_FOLDER } from "./merge-mac-feeds.ts";
 
 /** Semver precedence of two `x.y.z[-pre]` versions: negative when `a` is lower. */
 export function compareVersions(a: string, b: string): number {
@@ -112,14 +113,20 @@ export async function readFeedFile(base: string, name: string) {
   return response.text();
 }
 
+/** The feeds in `<dir>/<folder>` whose names `pattern` matches, by path. */
+function feedsIn(dir: string, folder: string, pattern: RegExp) {
+  return existsSync(path.join(dir, folder))
+    ? readdirSync(path.join(dir, folder))
+        .filter((name) => pattern.test(name))
+        .map((name) => `${folder}/${name}`)
+    : [];
+}
+
 async function prune(dir: string, version: string, base: string) {
   const feeds = [
     ...readdirSync(dir).filter((name) => name.endsWith(".yml")),
-    ...(existsSync(path.join(dir, "velopack"))
-      ? readdirSync(path.join(dir, "velopack"))
-          .filter((name) => /^releases\..+\.json$/.test(name))
-          .map((name) => `velopack/${name}`)
-      : []),
+    ...feedsIn(dir, MAC_FEED_FOLDER, /\.yml$/),
+    ...feedsIn(dir, "velopack", /^releases\..+\.json$/),
   ];
   for (const name of feeds) {
     const served = newerServed(version, await readFeedFile(base, name));

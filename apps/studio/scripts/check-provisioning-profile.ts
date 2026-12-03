@@ -1,0 +1,75 @@
+/**
+ * Fails when the provisioning profile a release embeds is not made for the
+ * App ID the build signs as, before anything is packaged.
+ *
+ *   node scripts/check-provisioning-profile.ts
+ *
+ * The profile grants the team-scoped entitlements in entitlements.mac.plist,
+ * among them `com.apple.application-identifier`, which has to be
+ * `<team>.<APP_BUNDLE_ID>`. One made for another App ID still signs and
+ * notarizes, and the app it ships is killed on exec
+ * (docs/findings/an-entitlement-that-notarizes-and-will-not-launch.md).
+ * verify-packaged-app.ts catches that after signing; this says which file is
+ * wrong before a leg spends its time packaging. macOS only: it decodes the
+ * profile with `security cms`.
+ */
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+
+import { APP_BUNDLE_ID } from "../../../packages/shared/src/constants.ts";
+
+const PROFILE = path.resolve(
+  import.meta.dirname,
+  "..",
+  "build",
+  "Instrument_Developer_ID.provisionprofile",
+);
+
+/** A string entry of a profile's Entitlements dictionary. */
+function entitlement(entitlements: unknown, key: string): string | undefined {
+  if (typeof entitlements !== "object" || entitlements === null) {
+    return undefined;
+  }
+  const value: unknown = Object.entries(entitlements).find(
+    ([name]) => name === key,
+  )?.[1];
+  return typeof value === "string" ? value : undefined;
+}
+
+/**
+ * Why a profile whose Entitlements are `entitlements` does not fit
+ * `bundleId`, or undefined when it does.
+ */
+export function profileMismatch(
+  entitlements: unknown,
+  bundleId: string,
+): string | undefined {
+  const appId = entitlement(entitlements, "com.apple.application-identifier");
+  const team = entitlement(entitlements, "com.apple.developer.team-identifier");
+  if (appId === undefined || team === undefined) {
+    return "it names no App ID and team";
+  }
+  const expected = `${team}.${bundleId}`;
+  return appId === expected
+    ? undefined
+    : `it is made for ${appId}, and this build signs as ${expected}`;
+}
+
+if (import.meta.main) {
+  const plist = execFileSync("security", ["cms", "-D", "-i", PROFILE]);
+  // The Entitlements alone: the rest of a profile holds dates and data,
+  // which JSON has no form for.
+  const json = execFileSync(
+    "plutil",
+    ["-extract", "Entitlements", "json", "-o", "-", "-"],
+    { encoding: "utf8", input: plist },
+  );
+  const mismatch = profileMismatch(JSON.parse(json), APP_BUNDLE_ID);
+  if (mismatch !== undefined) {
+    console.error(
+      `::error::${path.basename(PROFILE)} does not fit this build: ${mismatch}. Make a Developer ID provisioning profile for that App ID in the Apple Developer portal and commit it at apps/studio/build/${path.basename(PROFILE)}.`,
+    );
+    process.exit(1);
+  }
+  console.log(`${path.basename(PROFILE)} is made for ${APP_BUNDLE_ID}.`);
+}

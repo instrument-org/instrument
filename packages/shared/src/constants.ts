@@ -96,9 +96,22 @@ export function appProtocolOf(flavor: AppFlavor): string {
 export const APP_PROTOCOL = appProtocolOf(APP_FLAVOR);
 export const APP_EXECUTABLE = "instrument";
 export const APP_CLIENT_NAME_STUDIO = `${APP_NAME_SLUG}-studio`;
-// macOS/Windows application bundle identifier; the source of truth for
-// electron-builder `appId` and any OS deep links that target the app.
+// The macOS bundle identifier, which is also electron-builder's `appId` on
+// macOS and Linux and what LaunchServices and the Notifications settings
+// know the app by.
 export const APP_BUNDLE_ID =
+  APP_FLAVOR.kind === "preview"
+    ? `com.oldhabit.instrument.preview.${APP_FLAVOR.name}`
+    : "com.oldhabit.instrument";
+/**
+ * What Windows knows the app by: the AppUserModelID the app gives itself and
+ * its shortcuts carry, which toasts are matched by, and electron-builder's
+ * `appId` there, which the NSIS installer keys its uninstall entry on. It
+ * keeps the identifier from before the Mac's changed: the shortcuts an
+ * existing install made carry it, and an NSIS build with another would
+ * install beside the copy it updates.
+ */
+export const WINDOWS_APP_USER_MODEL_ID =
   APP_FLAVOR.kind === "preview"
     ? `com.finalpoint.instrument.preview.${APP_FLAVOR.name}`
     : "com.finalpoint.instrument";
@@ -149,6 +162,13 @@ export const GIT_AGENT_EMAIL = `agent@${LEGACY_APP_DOMAIN}`;
 export const GIT_AGENT_NAME = `${APP_NAME} Agent`;
 export const SETTINGS_FILE_NAME = `settings.json`;
 export const RELEASES_BUCKET_URL = `https://releases.${APP_DOMAIN}`;
+/**
+ * Where the Mac app reads its update feeds and zips. Every Mac build before
+ * the bundle identifier changed reads the bucket's root, and Squirrel.Mac
+ * refuses an update with another identifier, so those feeds stay at the last
+ * build with the old one and the builds after it read this folder alone.
+ */
+export const MAC_UPDATE_FEED_URL = `${RELEASES_BUCKET_URL}/mac`;
 /**
  * The release bucket's folder of What's new pictures and videos, on both
  * domains: release notes name the earlier one, which every build reads.

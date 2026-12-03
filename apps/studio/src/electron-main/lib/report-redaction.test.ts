@@ -305,6 +305,21 @@ describe("createReportRedactor", () => {
     );
   });
 
+  it("takes out an address in a URL's query, its first part in any case, and an app's account name", () => {
+    const redactor = createReportRedactor({
+      accounts: ["Riverbend"],
+      memories: [{ name: "bike-fit", text: "Samuel rides a 56 cm frame." }],
+      people: [{ email: "samuel@riverabikes.com" }],
+    });
+    expect(
+      redactor.text(
+        "authuser=samuel%40riverabikes.com; Ask Samuel; Samuel rides a 56 cm frame.; craft signed in as Riverbend",
+      ),
+    ).toMatchInlineSnapshot(
+      `"authuser=[email]; Ask [email name]; [memory-1 text]; craft signed in as [account]"`,
+    );
+  });
+
   it("takes out a computer's own name, but not a model name every computer has", () => {
     const redactor = createReportRedactor({
       computers: ["Sam’s MacBook Air", "DESKTOP-226IHOV", "MacBook Pro"],

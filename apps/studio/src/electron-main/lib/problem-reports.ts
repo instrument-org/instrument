@@ -359,7 +359,10 @@ type ReportRedactor = ReturnType<typeof createReportRedactor>;
 function reportRedactor({
   people = knownSignedInPeople(),
   ...extra
-}: Pick<ReportKnownValues, "chatId" | "memories" | "people">): ReportRedactor {
+}: Pick<
+  ReportKnownValues,
+  "accounts" | "chatId" | "memories" | "people"
+>): ReportRedactor {
   let login: string | undefined;
   try {
     login = os.userInfo().username;
@@ -813,10 +816,12 @@ function jsonBytes(value: unknown) {
 export async function describeFeedback(
   chatId: ChatId | undefined,
 ): Promise<FeedbackDescription> {
+  const apps = await appAccounts();
   const redactor = reportRedactor({
+    accounts: apps.names,
     chatId,
     memories: await listMemories(memoryDir()),
-    people: [...(await signedInPeople()).people, ...(await appAccounts())],
+    people: [...(await signedInPeople()).people, ...apps.people],
   });
   const chat = chatId
     ? await describeChatFeedback(chatId, redactor)
@@ -983,19 +988,30 @@ export function actionsFeedback(
 
 /**
  * The accounts the workspace's apps are signed in as, which the prompt
- * names, for the redactor to take out with the person's own.
+ * names, for the redactor to take out with the person's own: an address as
+ * one of `people`, any other account name (a handle, a workspace) in `names`.
  */
-async function appAccounts(): Promise<{ email: string; name?: string }[]> {
+async function appAccounts(): Promise<{
+  names: string[];
+  people: { email: string }[];
+}> {
+  const none = { names: [], people: [] };
   if (!appsReady()) {
-    return [];
+    return none;
   }
   try {
     const { apps } = await listApps();
-    return apps.flatMap(({ manifest }) =>
-      manifest.account?.includes("@") ? [{ email: manifest.account }] : [],
+    const accounts = apps.flatMap(({ manifest }) =>
+      manifest.account ? [manifest.account] : [],
     );
+    return {
+      names: accounts.filter((account) => !account.includes("@")),
+      people: accounts
+        .filter((account) => account.includes("@"))
+        .map((email) => ({ email })),
+    };
   } catch {
-    return [];
+    return none;
   }
 }
 

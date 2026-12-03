@@ -15,6 +15,8 @@ type ChatFile = { content: string; name: string };
  * the accounts signed in, the home folder and login, and their memories.
  */
 export type ReportKnownValues = {
+  /** Names the person's apps are signed in as that are not addresses. */
+  accounts?: readonly string[];
   /** The chat the report is about, whose own title stays. */
   chatId?: string;
   /** Every chat's id, `chatId`'s aside, each spelling out its chat's title. */
@@ -75,13 +77,15 @@ const escapeRegExp = (text: string) =>
 
 /**
  * Takes out of a report what is personal and no help with a bug, keeping its
- * shape: who the person is (name, email, home folder, login), what Instrument
+ * shape: who the person is (name, email, home folder, login, the accounts
+ * their apps are signed in as), what Instrument
  * remembers about them, other chats' titles, ids and messages, and any secret.
  * Everything else stays, tool output included, since a report that has lost
  * the bug is worse than none.
  *
- * Deterministic: each value is one the app knows, found as written, or a
- * secret found by its shape. A first name alone, a third party's name, or a
+ * Deterministic: each value is one the app knows, found as written (an
+ * address's username in any case), or a secret found by its shape. A first
+ * name alone, unless it is an address's username, a third party's name, or a
  * personal fact in the person's own words stays.
  */
 export function createReportRedactor(known: ReportKnownValues) {
@@ -91,6 +95,7 @@ export function createReportRedactor(known: ReportKnownValues) {
   let pattern: RegExp | undefined;
   let replacements = new Map<string, string>();
   let emails: RegExp | undefined;
+  let emailNames: RegExp | undefined;
 
   const memoryAlias = (name: string) => {
     let alias = memoryNames.get(name);
@@ -146,16 +151,8 @@ export function createReportRedactor(known: ReportKnownValues) {
     if (known.login) {
       add(known.login, "[login]", true);
     }
-    // What comes before an address's `@` is often a username, and shows up
-    // alone in a path or a handle once the address itself is taken out.
-    for (const person of people) {
-      const name = person.email.split("@")[0] ?? "";
-      if (
-        name.length >= MIN_ADDRESS_NAME &&
-        !ROLE_ADDRESS_NAMES.has(name.toLowerCase())
-      ) {
-        add(name, "[email name]", true);
-      }
+    for (const account of known.accounts ?? []) {
+      add(account, "[account]", true);
     }
     for (const computer of known.computers ?? []) {
       if (!MODEL_COMPUTER_NAME.test(computer.trim())) {
@@ -183,9 +180,34 @@ export function createReportRedactor(known: ReportKnownValues) {
     const addresses = [
       ...new Set(people.map((person) => person.email.toLowerCase())),
     ];
+    // An address as written, and as a URL's query writes it (`%40`).
+    const spellings = addresses.flatMap((address) => [
+      address,
+      address.replace("@", "%40"),
+    ]);
     emails =
-      addresses.length > 0
-        ? new RegExp(addresses.map(escapeRegExp).join("|"), "gi")
+      spellings.length > 0
+        ? new RegExp(spellings.map(escapeRegExp).join("|"), "gi")
+        : undefined;
+    // What comes before an address's `@` is often a username or a first
+    // name, and shows up alone, in any case, in a path, a handle or a
+    // sentence once the address itself is taken out.
+    const names = [
+      ...new Set(
+        addresses
+          .map((address) => address.split("@")[0] ?? "")
+          .filter(
+            (name) =>
+              name.length >= MIN_ADDRESS_NAME && !ROLE_ADDRESS_NAMES.has(name),
+          ),
+      ),
+    ].toSorted((a, b) => b.length - a.length);
+    emailNames =
+      names.length > 0
+        ? new RegExp(
+            `(?:(?<=%2F)|(?<![\\w-]))(?:${names.map(escapeRegExp).join("|")})(?![\\w-])`,
+            "gi",
+          )
         : undefined;
   };
   compile();
@@ -202,6 +224,11 @@ export function createReportRedactor(known: ReportKnownValues) {
         pattern,
         (match) => replacements.get(match) ?? match,
       );
+    }
+    // After the known values, so a memory's text that names the person is
+    // still found whole.
+    if (emailNames) {
+      out = out.replaceAll(emailNames, "[email name]");
     }
     return redactSecrets(out);
   };

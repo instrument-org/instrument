@@ -280,9 +280,9 @@ describe("guardGuestSecurity", () => {
     expect(signIns.list()).toHaveLength(1);
   });
 
-  it("refuses a bad certificate until Continue, then trusts it", () => {
+  it("refuses a bad certificate until Continue, then trusts it, answering after the emit", async () => {
     const { exceptions, guest } = setup();
-    const certificateError = () => {
+    const certificateError = async () => {
       const callback = vi.fn();
       guest.emit(
         "certificate-error",
@@ -293,11 +293,13 @@ describe("guardGuestSecurity", () => {
         callback,
         true,
       );
+      expect(callback).not.toHaveBeenCalled();
+      await new Promise(setImmediate);
       return callback;
     };
-    expect(certificateError()).toHaveBeenCalledWith(false);
+    expect(await certificateError()).toHaveBeenCalledExactlyOnceWith(false);
     exceptions.allowRefused(7, "https://self-signed.badssl.com/");
-    expect(certificateError()).toHaveBeenCalledWith(true);
+    expect(await certificateError()).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   const work = clientCertificate("Sam at Work", "sha256/W");

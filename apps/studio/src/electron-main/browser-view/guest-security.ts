@@ -300,9 +300,18 @@ export function guardGuestSecurity(
     "certificate-error",
     (event, url, _error, certificate, callback, isMainFrame) => {
       event.preventDefault();
-      callback(
-        exceptions.decide(guestId, url, certificate.fingerprint, isMainFrame),
+      const allow = exceptions.decide(
+        guestId,
+        url,
+        certificate.fingerprint,
+        isMainFrame,
       );
+      // Answered on a later turn: answering frees Chromium's request, and
+      // Electron then emits the same event on `app` with that request's URL,
+      // which crashes main natively (`App::AllowCertificateError`).
+      setImmediate(() => {
+        callback(allow);
+      });
     },
   );
   // Chromium sends the first certificate on its own unless this is

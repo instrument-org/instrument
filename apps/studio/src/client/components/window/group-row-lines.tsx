@@ -17,7 +17,15 @@ import { useAppsBySlug } from "./apps-by-slug";
 import { chatDotOf, ChatMarkIcon } from "./chat-mark";
 import { ProjectBadge, type ProjectMarkSpec } from "./project-mark";
 import { FadeTitle } from "./fade-title";
-import { MediaMarkIcon, mediaMarkOf, usePageMedia } from "./page-media-mark";
+import {
+  MediaMarkIcon,
+  mediaMarkOf,
+  soundOf,
+  usePageMedia,
+  useSetPagesMuted,
+} from "./page-media-mark";
+import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
+import { SpeakerSlashIcon } from "@phosphor-icons/react/SpeakerSlash";
 import { leadTabOf, type RowSides } from "./group-leads";
 import { RowActionBar } from "./row-action-bar";
 import { type RowAction } from "./row-shell";
@@ -103,17 +111,17 @@ export function GroupRowLines({
   const { chats } = useRowSources();
   const media = usePageMedia();
   const lead = leadTabOf(sides, held);
-  // What any of the group's pages plays, at the first line's end at rest.
-  const mediaMark = mediaMarkOf(
-    media,
-    sides.flatMap((side) =>
-      side.tabs.flatMap((tab) => {
-        const target =
-          tab.kind === "page" ? parseBrowserTargetId(tab.id) : null;
-        return target ? [target] : [];
-      }),
-    ),
+  const targets = sides.flatMap((side) =>
+    side.tabs.flatMap((tab) => {
+      const target = tab.kind === "page" ? parseBrowserTargetId(tab.id) : null;
+      return target ? [target] : [];
+    }),
   );
+  // What any of the group's pages plays, at the first line's end at rest;
+  // under the pointer, its speaker mutes or unmutes them all.
+  const mediaMark = mediaMarkOf(media, targets);
+  const sound = soundOf(media, targets);
+  const setPagesMuted = useSetPagesMuted();
   const leadLines = useRowLines(lead, chatTitles);
   const pinMotion = usePinMotion(pin?.isPinned ?? false);
   const lines: RowLines =
@@ -220,6 +228,24 @@ export function GroupRowLines({
         {close && (
           <RowActionBar
             actions={[
+              ...(sound
+                ? [
+                    {
+                      icon: sound.mutes ? (
+                        <SpeakerHighIcon />
+                      ) : (
+                        <SpeakerSlashIcon />
+                      ),
+                      id: "sound",
+                      label: sound.mutes
+                        ? "Mute Tab Group"
+                        : "Unmute Tab Group",
+                      run: () => {
+                        setPagesMuted(sound.targetIds, sound.mutes);
+                      },
+                    },
+                  ]
+                : []),
               ...(pin
                 ? [
                     {

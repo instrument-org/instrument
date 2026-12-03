@@ -37,6 +37,11 @@ export function listPageMedia(): PageMedia[] {
   });
 }
 
+/** Whether a contents is shown as making sound: it does, or stopped less than `SOUND_MARK_LINGER_MS` ago. */
+export function isSoundMarked(id: number) {
+  return sounding.has(id);
+}
+
 function soundOf(record: GuestRecord): PageMedia["sound"] {
   if (!sounding.has(record.id)) {
     return null;

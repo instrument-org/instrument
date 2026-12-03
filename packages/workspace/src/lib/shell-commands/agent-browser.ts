@@ -100,6 +100,13 @@ import {
 } from "./agent-browser-loading";
 import { cutScreenshotNote } from "./agent-browser-screenshot-cut";
 import { downloadInTab, downloadsFolderPath } from "./agent-browser-download";
+import {
+  jsonWithTabSound,
+  setTabSound,
+  soundCommandOf,
+  tabSoundNote,
+  withTabSound,
+} from "./agent-browser-sound";
 import { typedTextRuns } from "./agent-browser-typed-text";
 import { cappedWaitResult, capWait, uncappedWait } from "./agent-browser-wait";
 import {
@@ -445,6 +452,8 @@ const WORKSPACE_HELP_MANAGED = dedent`
     find role|text|label ...    Use semantic locators as an alternative to refs
     adblock [on|off]            Show or set ad and tracker blocking for this
                                 task's tabs (on by default)
+    mute | unmute [tab]         Mute or unmute a tab, the active one by default;
+                                tab list shows each tab's sound
 
   Ads and trackers are blocked in this browser. If a page looks broken --
   a missing button, an empty embed, a checkout or sign-in that never
@@ -1017,6 +1026,12 @@ export function classifyInvocation(
   if (subcommand === ADBLOCK_SUBCOMMAND) {
     return { kind: "adblock", mode: subArgs[1]?.value };
   }
+  if (hasNoWindow && (subcommand === "mute" || subcommand === "unmute")) {
+    return {
+      kind: "refuse",
+      stderr: `agent-browser: ${subcommand} works only in the app's tabs, and this browser has no window.\n`,
+    };
+  }
   if (subcommand === SKILLS_SUBCOMMAND) {
     return { kind: "skills", words: subArgs.slice(1).map((arg) => arg.value) };
   }
@@ -1324,6 +1339,39 @@ export function createAgentBrowserCommand({
       0,
       commandArgs.length - resolvedArgs.length,
     );
+    // A tab's sound is the window's, so `mute` and `unmute` never reach the
+    // CLI, which has neither.
+    const soundMuted = drivesChatTabs
+      ? soundCommandOf(resolvedArgs)
+      : undefined;
+    if (soundMuted !== undefined) {
+      const answer = await setTabSound({
+        args: resolvedArgs,
+        browser: workspaceConfig.browser,
+        chatId,
+        muted: soundMuted,
+        run: (runArgs) =>
+          runAgentBrowser({
+            ...spawnOptions,
+            args: [...connectionArgs, ...runArgs],
+            cancelSignal: ctx.signal,
+            input: undefined,
+          }).then(({ exitCode, stderr, stdout }) => ({
+            exitCode,
+            stderr,
+            stdout,
+          })),
+      });
+      const news = await tabSoundNote({
+        browser: workspaceConfig.browser,
+        chatId,
+      });
+      return {
+        exitCode: answer.exitCode ?? 1,
+        stderr: answer.stderr,
+        stdout: `${answer.stdout}${news ?? ""}`,
+      };
+    }
     // A tab named by the window's id, which `tab <id>` and `tab close <id>`
     // take only as agent-browser's own label for it.
     const tabIdIndex =
@@ -1672,6 +1720,12 @@ export function createAgentBrowserCommand({
         : undefined;
     if (tabOutput === "list-json") {
       stdout = jsonWithTabIds(stdout);
+      if (drivesChatTabs) {
+        stdout = await jsonWithTabSound(stdout, {
+          browser: workspaceConfig.browser,
+          chatId,
+        });
+      }
     } else if (tabOutput !== undefined) {
       const listed = await runAgentBrowser({
         ...spawnOptions,
@@ -1689,6 +1743,12 @@ export function createAgentBrowserCommand({
           tabOutput === "list"
             ? withTabIds(stdout, listed.stdout)
             : `${stdout}${stdout === "" || stdout.endsWith("\n") ? "" : "\n"}${newTabLine(listed.stdout, earlierTab)}`;
+      }
+      if (tabOutput === "list" && drivesChatTabs) {
+        stdout = await withTabSound(stdout, {
+          browser: workspaceConfig.browser,
+          chatId,
+        });
       }
     }
 
@@ -1726,6 +1786,7 @@ export function createAgentBrowserCommand({
             pageRefusedPickersNote({ sessionId }),
             await tabNewsNote({ chatId, sessionId }),
             await closedTabsNote({ chatId, sessionId }),
+            await tabSoundNote({ browser: workspaceConfig.browser, chatId }),
             ...(pageEffect(resolvedArgs) === "none"
               ? []
               : [

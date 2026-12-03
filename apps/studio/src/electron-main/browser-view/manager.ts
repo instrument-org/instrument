@@ -164,8 +164,17 @@ import {
   siteZoomKey,
   zoomPageForPerson,
 } from "./site-zoom";
-import { pageMediaChanged } from "./page-media";
 import { createPutAwaySound } from "./put-away-sound";
+import {
+  agentArrives,
+  allowSoundForPerson,
+  hasSoundNews,
+  setMutedByAgent,
+  setMutedByPerson,
+  soundState,
+  startMuted,
+  takeSoundNews,
+} from "./tab-sound";
 import { stopScreencast } from "./screencast";
 import {
   isSignInTab,
@@ -350,6 +359,12 @@ export interface BrowserViewManager {
   // Let a guest play sound, as a page the person opened from the window
   // does (every guest starts muted).
   allowSound: (targetId: BrowserTargetId) => void;
+  // Mute or unmute guests for the person, from a speaker they clicked: only
+  // they can unmute a page they muted (`tab-sound.ts`).
+  setSoundMutedByPerson: (
+    targetIds: readonly BrowserTargetId[],
+    muted: boolean,
+  ) => void;
   // The text of a guest's page as the person sees it, as a window reads it
   // for an agent; undefined for a guest that is not up or did not answer.
   readPageText: (targetId: BrowserTargetId) => Promise<string | undefined>;
@@ -854,13 +869,9 @@ function createBrowserViewManager(): BrowserViewManager {
       ...pageDialogsOf,
       mayPageGoTo: mayOpenFromPage,
     });
-    // Muted until a person uses the page: an agent drives it, often while
-    // nobody is looking, and its CDP clicks count as the user gesture a page
-    // needs to start sound. The first click, tap or key press of a person's
-    // in the tab lets it play sound for the rest of the tab's life, and so
-    // does a page the person opens from the window (`allowSound` in the
-    // renderer's `browser-pool.ts`).
-    guest.setAudioMuted(true);
+    // Muted until a person uses the page or an agent unmutes it on purpose
+    // (`tab-sound.ts`).
+    startMuted(guest);
     // Keep the guest's timers and animations running while the Studio window
     // is minimized or occluded (e.g. the agent works while the user is in
     // another app). It does not guarantee frames: a guest in a window covered
@@ -1191,9 +1202,8 @@ function createBrowserViewManager(): BrowserViewManager {
       ) {
         record.pressedAt = { at: Date.now(), x: input.x, y: input.y };
       }
-      if (byPerson && guest.isAudioMuted()) {
-        guest.setAudioMuted(false);
-        pageMediaChanged();
+      if (byPerson) {
+        allowSoundForPerson(guest);
       }
     });
 
@@ -1952,6 +1962,9 @@ function createBrowserViewManager(): BrowserViewManager {
     const driven = entries.get(targetId);
     if (driven && byAgent) {
       noteAgentCommand(driven);
+      if (driven.webContents && !driven.webContents.isDestroyed()) {
+        agentArrives(driven.webContents);
+      }
       driven.hasAgentInput ||= method.startsWith("Input.");
       await emulateFocus(driven);
       ensureDebuggerAttached(driven);
@@ -2064,8 +2077,9 @@ function createBrowserViewManager(): BrowserViewManager {
           (guest !== null &&
             guest !== undefined &&
             !guest.isDestroyed() &&
-            // Sound a person can hear: a page an agent opened stays muted
-            // until a person uses it, and its video would hold it forever.
+            // Sound a person can hear: a page an agent drives stays muted
+            // unless a person or the agent lets it play, and its video
+            // would hold it forever.
             ((guest.isCurrentlyAudible() && !guest.isAudioMuted()) ||
               isHeldForMedia(guests.get(guest.id)) ||
               guest.isDevToolsOpened() ||
@@ -2093,6 +2107,27 @@ function createBrowserViewManager(): BrowserViewManager {
       return { task, workspace: isBlocking() };
     },
     listTargets,
+    tabSound: (targetId, muted) => {
+      const guest = liveGuestOf(targetId);
+      if (!guest) {
+        return undefined;
+      }
+      return muted === undefined
+        ? { state: soundState(guest) }
+        : setMutedByAgent(guest, muted);
+    },
+    tabsWithSoundNews: () =>
+      [...entries].flatMap(([targetId, entry]) =>
+        entry.webContents &&
+        !entry.webContents.isDestroyed() &&
+        hasSoundNews(entry.webContents)
+          ? [targetId]
+          : [],
+      ),
+    takeTabSoundNews: (targetId) => {
+      const guest = liveGuestOf(targetId);
+      return guest ? takeSoundNews(guest) : [];
+    },
     loadPage: async (targetId, url) => {
       await sendToGuest(targetId, "Page.navigate", { url }, undefined, {
         byAgent: false,
@@ -2451,8 +2486,15 @@ function createBrowserViewManager(): BrowserViewManager {
     allowSound: (targetId) => {
       const guest = liveGuestOf(targetId);
       if (guest) {
-        guest.setAudioMuted(false);
-        pageMediaChanged();
+        allowSoundForPerson(guest);
+      }
+    },
+    setSoundMutedByPerson: (targetIds, muted) => {
+      for (const targetId of targetIds) {
+        const guest = liveGuestOf(targetId);
+        if (guest) {
+          setMutedByPerson(guest, muted);
+        }
       }
     },
     readPageText: async (targetId) => {

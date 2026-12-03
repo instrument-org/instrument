@@ -1105,6 +1105,18 @@ const turnOnAdBlocking = base
     adBlockingChanged();
   });
 
+/** Mutes or unmutes pages from a speaker the person clicked: a tab's, the address field's, or a tab group's. */
+const setPageSoundMuted = base
+  .input(
+    z.object({
+      muted: z.boolean(),
+      targetIds: z.array(BrowserTargetIdSchema),
+    }),
+  )
+  .handler(({ input }) => {
+    getBrowserViewManager().setSoundMutedByPerson(input.targetIds, input.muted);
+  });
+
 export const browser = {
   allowPageCapture,
   answerPageCapture,
@@ -1134,6 +1146,7 @@ export const browser = {
   rememberPageIcon,
   searchSuggestions,
   setEmulatedDevice,
+  setPageSoundMuted,
   syncFocus,
   syncGuestShown,
   zoomGuest,

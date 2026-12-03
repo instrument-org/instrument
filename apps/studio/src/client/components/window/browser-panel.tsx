@@ -117,6 +117,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { PageSoundButton } from "./page-media-mark";
 import { PageCaptureMark } from "@/client/components/window/page-capture-mark";
 import {
   PageHangCard,
@@ -919,6 +920,11 @@ export function BrowserPanel({
                 <LoadProgress stage={nav.loadStage} />
                 <InputGroupAddon align="inline-end" className="empty:hidden">
                   <PageCaptureMark targetId={targetId} />
+                  <PageSoundButton
+                    className="size-6"
+                    iconClassName="size-4"
+                    targetId={targetId}
+                  />
                 </InputGroupAddon>
                 <InputGroupAddon
                   align="inline-end"
@@ -957,6 +963,11 @@ export function BrowserPanel({
                 createPortal(
                   <>
                     <PageCaptureMark targetId={targetId} />
+                    <PageSoundButton
+                      className="size-6"
+                      iconClassName="size-4"
+                      targetId={targetId}
+                    />
                     {fieldZoom}
                     <LoadProgress stage={nav.loadStage} />
                   </>,

@@ -57,6 +57,7 @@ import * as signedIn from "./notes/signed-in-model-text";
 import * as skillChanges from "./notes/skill-changes-model-text";
 import * as stoppedToolCall from "./notes/stopped-tool-call-model-text";
 import * as systemNote from "./notes/system-note";
+import * as tabSound from "./notes/tab-sound-model-text";
 import * as taskEvent from "./notes/task-event-model-text";
 import * as undoneChanges from "./notes/undone-changes-model-text";
 import { DATA_PART_SAMPLES } from "../lib/transcript/developer-note-samples";
@@ -233,6 +234,7 @@ const MODULES = {
   skillChanges,
   stoppedToolCall,
   systemNote,
+  tabSound,
   taskCommand,
   summaryInstruction,
   taskEvent,
@@ -583,6 +585,26 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
           tool({ state: "input-available" }),
         ),
       ),
+      tabSoundMuted: tabSound.tabSoundSetModelText({
+        muted: true,
+        state: "muted",
+        tab: "tab_1",
+        title: "Late night focus",
+      }),
+      tabSoundUnmuted: tabSound.tabSoundSetModelText({
+        muted: false,
+        state: "silent",
+        tab: "tab_1",
+        title: "",
+      }),
+      tabSoundNews: (
+        ["mutedByPerson", "startedMuted", "unmutedByPerson"] as const
+      )
+        .map((news) => tabSound.tabSoundNewsModelText("tab_1", news))
+        .join("\n"),
+      tabSoundLabels: (["muted", "mutedByPerson", "playing", "silent"] as const)
+        .map((each) => String(tabSound.tabSoundLabel(each)))
+        .join(", "),
       humanCheckChallenge: humanCheck.humanCheckModelNote({
         host: "shop.example.com",
         reason: "challenge",

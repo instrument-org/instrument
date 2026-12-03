@@ -36,7 +36,12 @@ import { useTabPictures } from "./hover-pictures";
 import { useFileTabTitles } from "./file-tab-titles";
 import { usePageDialogTargets } from "./browser-page-dialog";
 import { CaptureTabIcon, usePageCaptures } from "./page-capture-mark";
-import { MediaMarkIcon, mediaMarkOf, usePageMedia } from "./page-media-mark";
+import {
+  MediaMarkIcon,
+  mediaMarkOf,
+  PageSoundButton,
+  usePageMedia,
+} from "./page-media-mark";
 import { usePageWaits } from "./page-wait";
 import { useProjectsById } from "./projects-by-id";
 import { agentIdOf } from "./tab-history";
@@ -327,13 +332,16 @@ export function PaneTabs({
             isWaiting: true,
           }
         : {}),
-      ...(mediaMark
+      ...(mediaMark && target !== undefined
         ? {
-            badge: (
-              <span className="grid size-4 shrink-0 place-items-center">
-                <MediaMarkIcon className="size-3.5" mark={mediaMark} />
-              </span>
-            ),
+            badge:
+              mediaMark === "pictureInPicture" ? (
+                <span className="grid size-4 shrink-0 place-items-center">
+                  <MediaMarkIcon className="size-3.5" mark={mediaMark} />
+                </span>
+              ) : (
+                <PageSoundButton className="size-4" targetId={target} />
+              ),
           }
         : {}),
       icon,

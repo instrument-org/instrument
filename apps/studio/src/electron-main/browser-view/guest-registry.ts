@@ -107,7 +107,7 @@ export interface GuestRecord {
    * When the contents last started or stopped making sound a person could
    * hear, by `Date.now()`, or 0 if never: once it stops, how long it has
    * been quiet. A muted page's sound is left out: nobody hears it, and a page
-   * is muted until a person uses it.
+   * is muted until a person uses it (`tab-sound.ts`).
    */
   soundChangedAt: number;
   readonly id: number;

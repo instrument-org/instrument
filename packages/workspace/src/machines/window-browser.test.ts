@@ -40,6 +40,9 @@ function makeBrowser() {
       return Promise.resolve();
     },
     contentBlocking: () => ({ task: true, workspace: true }),
+    tabSound: () => ({ state: "silent" }),
+    tabsWithSoundNews: () => [],
+    takeTabSoundNews: () => [],
     createTarget: () => Promise.resolve(),
     getTargetMeta: () => null,
     getTargetAddress: () => undefined,

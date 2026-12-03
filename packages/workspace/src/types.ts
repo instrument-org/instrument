@@ -60,6 +60,17 @@ export interface PageError {
   text: string;
 }
 
+/** A tab's sound as the agent is told it. */
+export interface TabSound {
+  /** Set when an agent's unmute was refused: the person muted the tab. */
+  refused?: true;
+  /** Heard, muted by the app or an agent, muted by the person, or making no sound. */
+  state: "muted" | "mutedByPerson" | "playing" | "silent";
+}
+
+/** A change to a tab's sound the agent driving it has not been told yet. */
+export type TabSoundNews = "mutedByPerson" | "startedMuted" | "unmutedByPerson";
+
 export interface BrowserConfig {
   closeTarget: (targetId: BrowserTargetId) => Promise<void>;
   createTarget: (
@@ -193,6 +204,18 @@ export interface BrowserConfig {
     targets: readonly BrowserTargetId[],
     blocking?: boolean,
   ) => { task: boolean; workspace: boolean };
+  /**
+   * A tab's sound, and with `muted` the agent muting or unmuting it
+   * (`agent-browser mute`/`unmute`). Undefined for a tab with no page up.
+   */
+  tabSound: (
+    targetId: BrowserTargetId,
+    muted?: boolean,
+  ) => TabSound | undefined;
+  /** The tabs whose sound changed in a way the agent has not been told, without taking it. */
+  tabsWithSoundNews: () => BrowserTargetId[];
+  /** What changed in a tab's sound that the agent has not been told, once. */
+  takeTabSoundNews: (targetId: BrowserTargetId) => TabSoundNews[];
   onTargetDestroyed: (
     targetId: BrowserTargetId,
     listener: () => void,

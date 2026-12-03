@@ -69,6 +69,9 @@ setWorkspaceConfig({
     createTarget: rejectBrowserTarget,
     discardTarget: () => Promise.resolve(),
     contentBlocking: () => ({ task: true, workspace: true }),
+    tabSound: () => ({ state: "silent" }),
+    tabsWithSoundNews: () => [],
+    takeTabSoundNews: () => [],
     getTargetMeta: () => null,
     getTargetAddress: (): string | undefined => {
       // No guest is ever live here, so there is no address to report.

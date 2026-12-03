@@ -34,6 +34,7 @@ Read this first. The guide after it is agent-browser's own, and where the two di
 - A call that ends on a page-changing command (\`open\`, \`click\`, \`press\`, \`select\`, \`check\`, a tab switch) comes back with the page's snapshot attached under \`Page after\`. Act on those refs instead of running \`snapshot -i\` again. After a \`click\`, \`press\`, \`select\` or \`check\` that stays on the same page, what the page announced in response (its alert or status text) comes attached too, also when you took the snapshot yourself. A step that loads another page attaches no message; read that page's text yourself when you need it.
 - Refs last for one page only: after a navigation, \`back\`, or a reload, an earlier ref is gone or can name a different element, so act on the refs under \`Page after\` or snapshot again.
 - Ads and trackers are blocked unless the user turned that off. When a page looks broken (a missing button, an empty embed, a sign-in that never loads), run \`agent-browser adblock off\`, reload, and retry; \`adblock on\` restores it.
+- Tabs are muted while you work in them, and \`tab list\` shows each tab's sound. Unmute one (\`agent-browser unmute [tab]\`) only when the user asked to hear something, such as music or a video to watch; mute or pause sound you started by accident. A tab the user muted stays muted: say so in your reply instead of retrying.
 
 ## Files
 

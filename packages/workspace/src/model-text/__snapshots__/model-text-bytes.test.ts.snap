@@ -13,6 +13,7 @@ Read this first. The guide after it is agent-browser's own, and where the two di
 - A call that ends on a page-changing command (\`open\`, \`click\`, \`press\`, \`select\`, \`check\`, a tab switch) comes back with the page's snapshot attached under \`Page after\`. Act on those refs instead of running \`snapshot -i\` again. After a \`click\`, \`press\`, \`select\` or \`check\` that stays on the same page, what the page announced in response (its alert or status text) comes attached too, also when you took the snapshot yourself. A step that loads another page attaches no message; read that page's text yourself when you need it.
 - Refs last for one page only: after a navigation, \`back\`, or a reload, an earlier ref is gone or can name a different element, so act on the refs under \`Page after\` or snapshot again.
 - Ads and trackers are blocked unless the user turned that off. When a page looks broken (a missing button, an empty embed, a sign-in that never loads), run \`agent-browser adblock off\`, reload, and retry; \`adblock on\` restores it.
+- Tabs are muted while you work in them, and \`tab list\` shows each tab's sound. Unmute one (\`agent-browser unmute [tab]\`) only when the user asked to hear something, such as music or a video to watch; mute or pause sound you started by accident. A tab the user muted stays muted: say so in your reply instead of retrying.
 
 ## Files
 
@@ -196,6 +197,7 @@ Read this first. The guide after it is agent-browser's own, and where the two di
 - A call that ends on a page-changing command (\`open\`, \`click\`, \`press\`, \`select\`, \`check\`, a tab switch) comes back with the page's snapshot attached under \`Page after\`. Act on those refs instead of running \`snapshot -i\` again. After a \`click\`, \`press\`, \`select\` or \`check\` that stays on the same page, what the page announced in response (its alert or status text) comes attached too, also when you took the snapshot yourself. A step that loads another page attaches no message; read that page's text yourself when you need it.
 - Refs last for one page only: after a navigation, \`back\`, or a reload, an earlier ref is gone or can name a different element, so act on the refs under \`Page after\` or snapshot again.
 - Ads and trackers are blocked unless the user turned that off. When a page looks broken (a missing button, an empty embed, a sign-in that never loads), run \`agent-browser adblock off\`, reload, and retry; \`adblock on\` restores it.
+- Tabs are muted while you work in them, and \`tab list\` shows each tab's sound. Unmute one (\`agent-browser unmute [tab]\`) only when the user asked to hear something, such as music or a video to watch; mute or pause sound you started by accident. A tab the user muted stays muted: say so in your reply instead of retrying.
 
 ## Files
 
@@ -1654,6 +1656,14 @@ You added the skill "pdf" to the workspace skills folder, so it is not in the sk
 </instrument-system-note>",
   "stoppedByAgent": "The conversation that started this task stopped this. Do not run it again unless it asks.",
   "stoppedByUser": "The user stopped this. Do not run it again unless they ask.",
+  "tabSoundLabels": "muted, muted by the user, playing, undefined",
+  "tabSoundMuted": "✓ Muted tab tab_1 (Late night focus).
+",
+  "tabSoundNews": "The user muted tab tab_1. Leave it muted; tell them in your reply if the work needs sound.
+Sound started in tab tab_1, muted. \`agent-browser unmute\` plays it aloud; do that only when the user asked for sound.
+The user unmuted tab tab_1. You can mute and unmute it again.",
+  "tabSoundUnmuted": "✓ Unmuted tab tab_1. It plays sound aloud once its page makes some.
+",
   "timeZoneRegion": "Central European Time",
   "unanswered": "This call was stopped before it returned: it never ran, or was interrupted while it ran.",
   "undoneBookmarks": "
@@ -2196,6 +2206,7 @@ Read this first. The guide after it is agent-browser's own, and where the two di
 - A call that ends on a page-changing command (\`open\`, \`click\`, \`press\`, \`select\`, \`check\`, a tab switch) comes back with the page's snapshot attached under \`Page after\`. Act on those refs instead of running \`snapshot -i\` again. After a \`click\`, \`press\`, \`select\` or \`check\` that stays on the same page, what the page announced in response (its alert or status text) comes attached too, also when you took the snapshot yourself. A step that loads another page attaches no message; read that page's text yourself when you need it.
 - Refs last for one page only: after a navigation, \`back\`, or a reload, an earlier ref is gone or can name a different element, so act on the refs under \`Page after\` or snapshot again.
 - Ads and trackers are blocked unless the user turned that off. When a page looks broken (a missing button, an empty embed, a sign-in that never loads), run \`agent-browser adblock off\`, reload, and retry; \`adblock on\` restores it.
+- Tabs are muted while you work in them, and \`tab list\` shows each tab's sound. Unmute one (\`agent-browser unmute [tab]\`) only when the user asked to hear something, such as music or a video to watch; mute or pause sound you started by accident. A tab the user muted stays muted: say so in your reply instead of retrying.
 
 ## Files
 
@@ -2415,6 +2426,13 @@ What is in progress and what remains to do next.
 exports[`the exported text constants > systemNote 1`] = `
 {
   "NOTE_TAG": "instrument-system-note",
+}
+`;
+
+exports[`the exported text constants > tabSound 1`] = `
+{
+  "TAB_SOUND_REFUSED_MODEL_TEXT": "✗ The person muted this tab. Only they can unmute it: ask them to click the speaker on the tab.
+",
 }
 `;
 

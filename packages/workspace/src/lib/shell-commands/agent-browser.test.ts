@@ -22,7 +22,12 @@ import {
   agentBrowserRuns,
   answerAgentBrowser,
 } from "../../test/helpers/agent-browser-runs";
-import { browserTargetOf } from "../../types";
+import {
+  browserTargetOf,
+  parseBrowserTargetId,
+  type TabSound,
+  type TabSoundNews,
+} from "../../types";
 import { agentBrowserSocketDir } from "../agent-browser";
 import { publisher } from "../../rpc/publisher";
 import { scriptStillRunningMessage } from "../running-page-script";
@@ -1074,6 +1079,146 @@ describe("agent-browser routing", () => {
     const result = await command.execute(args, commandCtx);
 
     expect(result.stdout).toBe(shown);
+  });
+
+  describe("sound", () => {
+    const JAR = "tab_01M5Q29YA0CTZ3NQY76Z3JQWBF";
+    const BOTTLE = "tab_01M5Q2CY3JB5G7KJVE1QA1HK0B";
+    const states = new Map<string, TabSound["state"]>();
+    const news = new Map<string, TabSoundNews[]>();
+    const set: [string, boolean][] = [];
+    let stopWindow = () => {};
+
+    beforeEach(async () => {
+      states.clear();
+      news.clear();
+      set.length = 0;
+      stopWindow = publisher.subscribe("window.tab", (ask) => {
+        publisher.publish("window.tabDone", {
+          id: ask.id,
+          requestId: ask.requestId,
+          pages: [
+            { id: JAR, title: "Jar", url: "https://example.com/jar" },
+            { id: BOTTLE, title: "Bottle", url: "https://example.com/bottle" },
+          ],
+        });
+      });
+      const config = getWorkspaceConfig();
+      setWorkspaceConfig({
+        ...config,
+        browser: {
+          ...config.browser,
+          tabSound: (targetId, muted) => {
+            const state = states.get(targetId) ?? "silent";
+            if (muted === undefined) {
+              return { state };
+            }
+            if (!muted && state === "mutedByPerson") {
+              return { refused: true, state };
+            }
+            set.push([targetId, muted]);
+            const next = muted
+              ? "muted"
+              : state === "muted"
+                ? "playing"
+                : state;
+            states.set(targetId, next);
+            return { state: next };
+          },
+          tabsWithSoundNews: () =>
+            [...news.keys()].flatMap((id) => {
+              const target = parseBrowserTargetId(id);
+              return target ? [target] : [];
+            }),
+          takeTabSoundNews: (targetId) => {
+            const taken = news.get(targetId) ?? [];
+            news.delete(targetId);
+            return taken;
+          },
+        },
+      });
+      await answerAgentBrowser((given) => ({
+        exitCode: 0,
+        stderr: "",
+        stdout: given.includes("--json")
+          ? JSON.stringify({
+              data: {
+                tabs: [
+                  { tabId: "t1", targetId: JAR },
+                  { active: true, tabId: "t2", targetId: BOTTLE },
+                ],
+              },
+              success: true,
+            })
+          : given.includes("list")
+            ? "  [t1] Jar - https://example.com/jar\n→ [t2] Bottle - https://example.com/bottle\n"
+            : "✓ Done\n",
+      }));
+    });
+
+    afterEach(() => {
+      stopWindow();
+    });
+
+    it("mutes the active tab, and unmutes one it names", async () => {
+      states.set(BOTTLE, "playing");
+      states.set(JAR, "muted");
+
+      const muted = await command.execute(["mute"], commandCtx);
+      const unmuted = await command.execute(["unmute", JAR], commandCtx);
+
+      expect(set).toEqual([
+        [BOTTLE, true],
+        [JAR, false],
+      ]);
+      expect(`${muted.stdout}${unmuted.stdout}`).toMatchInlineSnapshot(`
+        "✓ Muted tab tab_01M5Q2CY3JB5G7KJVE1QA1HK0B (Bottle).
+        ✓ Unmuted tab tab_01M5Q29YA0CTZ3NQY76Z3JQWBF (Jar). It is playing sound.
+        "
+      `);
+    });
+
+    it("refuses to unmute a tab the user muted", async () => {
+      states.set(BOTTLE, "mutedByPerson");
+
+      const result = await command.execute(["unmute"], commandCtx);
+
+      expect(result.exitCode).toBe(1);
+      expect(set).toEqual([]);
+      expect(result.stderr).toMatchInlineSnapshot(`
+        "✗ The person muted this tab. Only they can unmute it: ask them to click the speaker on the tab.
+        "
+      `);
+    });
+
+    it("says each tab's sound in the tab list", async () => {
+      states.set(JAR, "mutedByPerson");
+      states.set(BOTTLE, "playing");
+
+      const result = await command.execute(["tab", "list"], commandCtx);
+
+      expect(result.stdout).toMatchInlineSnapshot(`
+        "  [tab_01M5Q29YA0CTZ3NQY76Z3JQWBF] Jar - https://example.com/jar · sound: muted by the user
+        → [tab_01M5Q2CY3JB5G7KJVE1QA1HK0B] Bottle - https://example.com/bottle · sound: playing
+        "
+      `);
+    });
+
+    it("ends the next result with what changed in a tab's sound, once", async () => {
+      news.set(JAR, ["mutedByPerson"]);
+      news.set(BOTTLE, ["startedMuted"]);
+
+      const first = await command.execute(["click", "@e1"], commandCtx);
+      const second = await command.execute(["click", "@e1"], commandCtx);
+
+      expect(first.stdout).toMatchInlineSnapshot(`
+        "✓ Done
+        The user muted tab tab_01M5Q29YA0CTZ3NQY76Z3JQWBF. Leave it muted; tell them in your reply if the work needs sound.
+        Sound started in tab tab_01M5Q2CY3JB5G7KJVE1QA1HK0B, muted. \`agent-browser unmute\` plays it aloud; do that only when the user asked for sound.
+        "
+      `);
+      expect(second.stdout).not.toContain("sound");
+    });
   });
 
   it("names the tab `click --new-tab` opened and the one it left behind", async () => {

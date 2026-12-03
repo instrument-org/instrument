@@ -358,6 +358,8 @@ export {
   type HumanCheckReason,
   type PageError,
   type PageLayout,
+  type TabSound,
+  type TabSoundNews,
   type WindowCamera,
   type WindowMask,
   type BrowserTarget,

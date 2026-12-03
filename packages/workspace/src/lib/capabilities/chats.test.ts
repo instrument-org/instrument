@@ -902,6 +902,15 @@ describe("a chat filed under a project on a folder of the user's", () => {
     return Object.keys((await chatReach(own.chatId)).folders).includes(folder);
   }
 
+  /**
+   * The chat's shell as its bash tool makes it, mounting the folders the
+   * chat reaches: on Windows nothing outside them can be read.
+   */
+  async function shell() {
+    const { folders } = await chatReach(own.chatId);
+    return createLocalBashEnv({ ...own, folders, role: "chat" });
+  }
+
   it("reaches the folder outside the workspace, and keeps working once it is gone, mid-run included", async () => {
     const site = fs.mkdtempSync(path.join(os.tmpdir(), "chats-site-"));
     roots.push(site);
@@ -909,7 +918,7 @@ describe("a chat filed under a project on a folder of the user's", () => {
     const project = await createProject({ folder: site, name: "Site" });
     await one("instrument chats project site organizer");
 
-    const bash = await createLocalBashEnv({ ...own, role: "chat" });
+    const bash = await shell();
     const work = (await bash.exec("pwd")).stdout;
     const there = await bash.exec('cat "$INSTRUMENT_PROJECT/CLAUDE.md"');
     expect(there).toMatchObject({ exitCode: 0, stdout: "Run the tests.\n" });
@@ -931,7 +940,7 @@ describe("a chat filed under a project on a folder of the user's", () => {
     // And from the next call on: the shell starts where it did, with no
     // project folder, and the chat reaches nothing there.
     const next = await (
-      await createLocalBashEnv({ ...own, role: "chat" })
+      await shell()
     ).exec('pwd; echo "[$INSTRUMENT_PROJECT]"');
     expect(next).toMatchObject({ exitCode: 0, stdout: `${work}[]\n` });
     expect(await reached(site)).toBe(false);

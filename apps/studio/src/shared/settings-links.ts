@@ -25,13 +25,22 @@ export function settingsLinkSchemeOf(platform: string): string | undefined {
 }
 
 /**
- * Whether an address is a settings link on any system, so a reply written on
- * one computer reads the same on another. Whether this computer opens it is
+ * The platform whose settings a link opens, read from its scheme, or
+ * undefined for an address that is no settings link. A reply written on one
+ * computer reads the same on another; whether this computer opens it is
  * `openExternal`'s to decide.
  */
-export function isSettingsLink(href: string): boolean {
+export function settingsLinkPlatform(
+  href: string,
+): keyof typeof SETTINGS_LINK_SCHEMES | undefined {
   const scheme = URL.parse(href)?.protocol.toLowerCase();
-  return Object.values(SETTINGS_LINK_SCHEMES).some(
-    (settings) => settings === scheme,
-  );
+  if (scheme === SETTINGS_LINK_SCHEMES.darwin) {
+    return "darwin";
+  }
+  return scheme === SETTINGS_LINK_SCHEMES.win32 ? "win32" : undefined;
+}
+
+/** Whether an address is a settings link on any system. */
+export function isSettingsLink(href: string): boolean {
+  return settingsLinkPlatform(href) !== undefined;
 }

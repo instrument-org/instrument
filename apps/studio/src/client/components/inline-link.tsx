@@ -18,6 +18,8 @@ import { type TidyLink, tidyLink, titleLabel } from "@/client/lib/tidy-link";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { settingsPathOf } from "@/client/components/settings/settings-index";
+import { settingsLinkPlatform } from "@/shared/settings-links";
+import { osConventionsFor } from "@/shared/os-conventions";
 import { type InstrumentLink, instrumentLinkOf } from "@instrument-org/shared";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
@@ -26,6 +28,7 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react/EnvelopeSimple";
 import { FadersHorizontalIcon } from "@phosphor-icons/react/FadersHorizontal";
 import { FingerprintIcon } from "@phosphor-icons/react/Fingerprint";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
+import { GearSixIcon } from "@phosphor-icons/react/GearSix";
 import { KeyboardIcon } from "@phosphor-icons/react/Keyboard";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { atom, useAtomValue } from "jotai";
@@ -281,10 +284,68 @@ export function InlineLink({
     );
   }
 
+  const settingsPlatform = settingsLinkPlatform(href);
+  if (settingsPlatform) {
+    return (
+      <SystemSettingsLink
+        className={className}
+        href={href}
+        platform={settingsPlatform}
+      >
+        {children}
+      </SystemSettingsLink>
+    );
+  }
+
   return (
     <WebLink {...props} className={className} href={href}>
       {children}
     </WebLink>
+  );
+}
+
+/**
+ * A link that opens a page of the system's own settings, as a chip: what it
+ * opens is an app on the computer rather than a page, which a gear in front
+ * says, and the tooltip names the app by the system the link was written
+ * for, so a reply written on Windows reads the same on a Mac.
+ */
+function SystemSettingsLink({
+  children,
+  className,
+  href,
+  platform,
+}: {
+  children: ReactNode;
+  className?: string;
+  href: string;
+  platform: string;
+}) {
+  const gestures = useGesturesFor()(
+    { kind: "page", url: href },
+    { addReferral: false, isLink: true },
+  );
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <ChipButton
+          className={className}
+          data-href={href}
+          onActivate={gestures.opening(() => gestures.primary?.run()).onClick}
+          onAuxClick={gestures.onAuxClick}
+          onContextMenu={gestures.onContextMenu}
+        >
+          <ChipBody
+            icon={<GearSixIcon className={INLINE_CHIP_ICON_CLASS_NAME} />}
+          >
+            {children}
+          </ChipBody>
+        </ChipButton>
+      </TooltipTrigger>
+      <TooltipContent>
+        {osConventionsFor(platform).systemSettings}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 

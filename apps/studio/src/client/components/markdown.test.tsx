@@ -343,11 +343,9 @@ describe("Markdown links", () => {
     );
 
     expect(
-      screen.getByRole("link", { name: "Open Date & Time settings" }),
-    ).toHaveProperty(
-      "href",
-      "x-apple.systempreferences:com.apple.Date-Time-Settings.extension",
-    );
+      screen.getByRole("button", { name: "Open Date & Time settings" }).dataset
+        .href,
+    ).toBe("x-apple.systempreferences:com.apple.Date-Time-Settings.extension");
   });
 
   it("keeps a link to a settings page through the pass that sanitizes raw HTML", async () => {
@@ -362,8 +360,9 @@ describe("Markdown links", () => {
       { timeout: RAW_HTML_TIMEOUT },
     );
     expect(
-      screen.getByRole("link", { name: "Open Date & time settings" }),
-    ).toHaveProperty("href", "ms-settings:dateandtime");
+      screen.getByRole("button", { name: "Open Date & time settings" }).dataset
+        .href,
+    ).toBe("ms-settings:dateandtime");
   });
 
   it("leaves a link to another program's scheme as plain text", () => {

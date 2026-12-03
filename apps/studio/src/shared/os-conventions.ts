@@ -121,6 +121,8 @@ export interface OsConventions {
   showInFileManager: string;
   /** The computer in running text: "runs on this Mac". */
   thisComputer: string;
+  /** The app that holds the system's own settings. */
+  systemSettings: string;
   /** Where a deleted file waits, in running text: "Moved it to the Trash". */
   trash: string;
 }
@@ -169,6 +171,7 @@ export const OS_CONVENTIONS = {
     returnKey: "Enter",
     showInFileManager: "Show in File Manager",
     thisComputer: "this computer",
+    systemSettings: "Settings",
     trash: "Trash",
   },
   mac: {
@@ -207,6 +210,7 @@ export const OS_CONVENTIONS = {
     returnKey: "↩",
     showInFileManager: "Show in Finder",
     thisComputer: "this Mac",
+    systemSettings: "System Settings",
     trash: "Trash",
   },
   windows: {
@@ -249,6 +253,7 @@ export const OS_CONVENTIONS = {
     returnKey: "Enter",
     showInFileManager: "Show in File Explorer",
     thisComputer: "this PC",
+    systemSettings: "Settings",
     trash: "Recycle Bin",
   },
 } as const satisfies Record<Os, OsConventions>;

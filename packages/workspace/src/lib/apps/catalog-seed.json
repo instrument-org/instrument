@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-03T15:51:36.080Z",
-  "entriesHash": "ead67c6ddd9d27af",
+  "revision": "2026-12-03T18:41:23.222Z",
+  "entriesHash": "8cc6098e5d3de480",
   "entries": [
     {
       "slug": "17track",
@@ -169,12 +169,31 @@
       ]
     },
     {
+      "slug": "adobe-acrobat",
+      "name": "Adobe Acrobat",
+      "tagline": "PDFs, e-signatures, and shared files.",
+      "benefit": "find your PDFs and check what’s waiting for signature",
+      "description": "Adobe Acrobat on the web has the PDFs you’ve stored, shared, and sent for signature.",
+      "domain": "acrobat.adobe.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://acrobat.adobe.com/",
+      "category": "notes",
+      "aliases": ["acrobat", "adobe reader"],
+      "tier": "listed",
+      "rank": 11,
+      "examples": [
+        "Which agreements are still waiting for a signature?",
+        "Find the PDF I shared last week."
+      ]
+    },
+    {
       "slug": "adobe-express",
       "name": "Adobe Express",
       "tagline": "Graphic design and video projects.",
       "benefit": "find your designs and video projects",
       "description": "Adobe Express has the designs and videos you’ve made or saved in your projects.",
-      "domain": "new.express.adobe.com",
+      "domain": "express.adobe.com",
       "authMethods": [],
       "interfaces": [],
       "home": "https://new.express.adobe.com/",
@@ -221,6 +240,25 @@
       "examples": [
         "Which albums did I add photos to recently?",
         "Find my latest edited photos."
+      ]
+    },
+    {
+      "slug": "adobe-photoshop",
+      "name": "Adobe Photoshop",
+      "tagline": "Photo editing and cloud documents.",
+      "benefit": "find your Photoshop files",
+      "description": "Photoshop on the web opens the cloud documents you’ve saved from Photoshop on any device.",
+      "domain": "photoshop.adobe.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://photoshop.adobe.com/",
+      "category": "design",
+      "aliases": ["photoshop"],
+      "tier": "listed",
+      "rank": 22,
+      "examples": [
+        "Which Photoshop files did I work on this week?",
+        "Find my latest poster file."
       ]
     },
     {
@@ -1016,7 +1054,7 @@
       "home": "https://appstoreconnect.apple.com/apps",
       "category": "developer",
       "tier": "listed",
-      "rank": 25,
+      "rank": 105,
       "examples": [
         "Which of my apps are waiting for review?",
         "What’s the status of my latest submission?"
@@ -3565,6 +3603,25 @@
       ]
     },
     {
+      "slug": "cronometer",
+      "name": "Cronometer",
+      "tagline": "Food diary, nutrition, and health metrics.",
+      "benefit": "check your food diary and nutrition",
+      "description": "Cronometer has your food diary, nutrient totals, and the biometrics you log.",
+      "domain": "cronometer.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://cronometer.com/",
+      "signIn": "https://cronometer.com/login/",
+      "category": "life",
+      "tier": "listed",
+      "rank": 30,
+      "examples": [
+        "How much protein did I eat yesterday?",
+        "Which days this week did I hit my calorie target?"
+      ]
+    },
+    {
       "slug": "crossbeam",
       "name": "Crossbeam",
       "tagline": "Account overlaps with your partners, and the pipeline they feed.",
@@ -3720,6 +3777,25 @@
       "tier": "hidden"
     },
     {
+      "slug": "deezer",
+      "name": "Deezer",
+      "tagline": "Music streaming, playlists, and Flow.",
+      "benefit": "find your playlists and favorite tracks",
+      "description": "Deezer has your playlists, favorite tracks, albums, and the artists you follow.",
+      "domain": "deezer.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.deezer.com/",
+      "signIn": "https://www.deezer.com/login",
+      "category": "entertainment",
+      "tier": "listed",
+      "rank": 47,
+      "examples": [
+        "Which tracks did I add to my favorites this month?",
+        "What’s on my road trip playlist?"
+      ]
+    },
+    {
       "slug": "dell",
       "name": "Dell",
       "tagline": "Orders, devices, and support.",
@@ -3809,6 +3885,266 @@
       ],
       "home": "https://web.descript.com",
       "docsUrl": "https://help.descript.com/api-and-mcp/mcp-custom"
+    },
+    {
+      "slug": "firebase",
+      "name": "Firebase",
+      "tagline": "App backends, databases, and hosting.",
+      "benefit": "check your Firebase projects",
+      "description": "The Firebase console has your projects, their databases, sign-in users, hosting, and crash reports.",
+      "domain": "firebase.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://console.firebase.google.com/",
+      "category": "developer",
+      "tier": "listed",
+      "rank": 40,
+      "examples": [
+        "Which of my apps had new crashes this week?",
+        "When was my site last deployed?"
+      ]
+    },
+    {
+      "slug": "google-ads",
+      "name": "Google Ads",
+      "tagline": "Ad campaigns, budgets, and performance.",
+      "benefit": "check how your campaigns are doing",
+      "description": "Google Ads has your campaigns, budgets, and their clicks, costs, and conversions.",
+      "domain": "ads.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://ads.google.com/aw/overview",
+      "category": "marketing",
+      "tier": "listed",
+      "rank": 18,
+      "examples": [
+        "How much did my campaigns spend this week?",
+        "Which ad got the most clicks?"
+      ]
+    },
+    {
+      "slug": "google-analytics",
+      "name": "Google Analytics",
+      "tagline": "Website traffic and conversions.",
+      "benefit": "see how your site’s traffic is doing",
+      "description": "Google Analytics has your sites’ visitors, traffic sources, and conversions.",
+      "domain": "analytics.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://analytics.google.com/analytics/web/",
+      "category": "data",
+      "aliases": ["ga4"],
+      "tier": "listed",
+      "rank": 11,
+      "examples": [
+        "How many visitors did my site get last week?",
+        "Where is my traffic coming from?"
+      ]
+    },
+    {
+      "slug": "google-cloud",
+      "name": "Google Cloud",
+      "tagline": "Cloud projects, services, and billing.",
+      "benefit": "check your projects and what they cost",
+      "description": "The Google Cloud console has your projects, their running services, and billing.",
+      "domain": "cloud.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://console.cloud.google.com/",
+      "category": "developer",
+      "aliases": ["gcp", "google cloud platform"],
+      "tier": "listed",
+      "rank": 45,
+      "examples": [
+        "What did my projects cost this month?",
+        "Which services are running in my project?"
+      ]
+    },
+    {
+      "slug": "google-home",
+      "name": "Google Home",
+      "tagline": "Smart home devices and camera history.",
+      "benefit": "check your devices and camera events",
+      "description": "Google Home has your smart home devices, their status, and your Nest cameras’ event history.",
+      "domain": "home.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://home.google.com/",
+      "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fhome.google.com%2F",
+      "category": "home",
+      "aliases": ["nest"],
+      "tier": "listed",
+      "rank": 35,
+      "examples": [
+        "Did my front door camera see anyone today?",
+        "Which lights are on right now?"
+      ]
+    },
+    {
+      "slug": "google-keep",
+      "name": "Google Keep",
+      "tagline": "Notes, lists, and reminders.",
+      "benefit": "find your notes and lists",
+      "description": "Google Keep has your notes, checklists, labels, and reminders.",
+      "domain": "keep.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://keep.google.com/",
+      "category": "notes",
+      "tier": "listed",
+      "rank": 7,
+      "examples": [
+        "What’s on my grocery list?",
+        "Find the note with my Wi-Fi password."
+      ]
+    },
+    {
+      "slug": "google-maps",
+      "name": "Google Maps",
+      "tagline": "Saved places, lists, and directions.",
+      "benefit": "find your saved places and lists",
+      "description": "Google Maps has the places you’ve saved, your lists, and the places you’ve searched for in your Google account.",
+      "domain": "maps.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.google.com/maps",
+      "homePathOnly": true,
+      "category": "travel",
+      "tier": "listed",
+      "rank": 10,
+      "examples": [
+        "Which restaurants are on my Want to go list?",
+        "Find the coffee shop I saved last month."
+      ]
+    },
+    {
+      "slug": "google-search-console",
+      "name": "Google Search Console",
+      "tagline": "Search performance and indexing.",
+      "benefit": "see how your site shows up in Google search",
+      "description": "Google Search Console has your sites’ search clicks, top queries, and indexing problems.",
+      "domain": "search.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://search.google.com/search-console",
+      "homePathOnly": true,
+      "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fsearch.google.com%2Fsearch-console",
+      "category": "data",
+      "aliases": ["search console"],
+      "tier": "listed",
+      "rank": 12,
+      "examples": [
+        "Which queries brought the most clicks this month?",
+        "Which of my pages aren’t indexed?"
+      ]
+    },
+    {
+      "slug": "google-tasks",
+      "name": "Google Tasks",
+      "tagline": "To-dos and task lists.",
+      "benefit": "check your to-dos and due dates",
+      "description": "Google Tasks has your task lists, due dates, and the tasks you’ve made from Gmail and Calendar.",
+      "domain": "tasks.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://tasks.google.com/",
+      "category": "tasks",
+      "tier": "listed",
+      "rank": 20,
+      "examples": ["What’s due this week?", "Which tasks did I add from email?"]
+    },
+    {
+      "slug": "mailchimp",
+      "name": "Mailchimp",
+      "tagline": "Email campaigns and audiences.",
+      "benefit": "check your campaigns and audience",
+      "description": "Mailchimp has your email campaigns, audiences, and how each campaign performed.",
+      "domain": "mailchimp.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://admin.mailchimp.com/",
+      "category": "marketing",
+      "tier": "listed",
+      "rank": 17,
+      "examples": [
+        "How did my last campaign perform?",
+        "How many subscribers joined this month?"
+      ]
+    },
+    {
+      "slug": "messenger",
+      "name": "Messenger",
+      "tagline": "Facebook chats and group conversations.",
+      "benefit": "find messages and catch up on your chats",
+      "description": "Messenger has your Facebook chats, group conversations, and shared photos and links.",
+      "domain": "messenger.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.messenger.com/",
+      "category": "mail",
+      "aliases": ["facebook messenger"],
+      "tier": "listed",
+      "rank": 12,
+      "examples": [
+        "Which chats haven’t I answered?",
+        "Where did someone send me the address for Saturday?"
+      ]
+    },
+    {
+      "slug": "picsart",
+      "name": "Picsart",
+      "tagline": "Photo and video editing projects.",
+      "benefit": "find your edits and saved projects",
+      "description": "Picsart has the photos, videos, and designs you’ve edited and saved to your account.",
+      "domain": "picsart.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://picsart.com/create",
+      "category": "design",
+      "tier": "listed",
+      "rank": 23,
+      "examples": [
+        "Which projects did I edit this week?",
+        "Find the collage I made last month."
+      ]
+    },
+    {
+      "slug": "skool",
+      "name": "Skool",
+      "tagline": "Online communities and courses.",
+      "benefit": "catch up on your communities and courses",
+      "description": "Skool has the communities you belong to, their posts and events, and your progress in their courses.",
+      "domain": "skool.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.skool.com/",
+      "signIn": "https://www.skool.com/login",
+      "category": "social",
+      "tier": "listed",
+      "rank": 27,
+      "examples": [
+        "What’s new in my communities this week?",
+        "Which course lessons haven’t I finished?"
+      ]
+    },
+    {
+      "slug": "splitwise",
+      "name": "Splitwise",
+      "tagline": "Shared expenses and balances.",
+      "benefit": "see who owes what",
+      "description": "Splitwise has your groups, shared expenses, and what each friend owes or is owed.",
+      "domain": "splitwise.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.splitwise.com/",
+      "signIn": "https://secure.splitwise.com/login",
+      "category": "money",
+      "tier": "listed",
+      "rank": 42,
+      "examples": [
+        "Who still owes me money?",
+        "What did we spend on the beach trip?"
+      ]
     },
     {
       "slug": "tella",
@@ -6058,6 +6394,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://meet.google.com/",
+      "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmeet.google.com%2F",
       "category": "calendar",
       "tier": "listed",
       "rank": 13,
@@ -6100,7 +6437,7 @@
       "signIn": "https://accounts.google.com/ServiceLogin?service=androiddeveloper&continue=https%3A%2F%2Fplay.google.com%2Fconsole%2Fdeveloper%2F",
       "category": "developer",
       "tier": "listed",
-      "rank": 26,
+      "rank": 106,
       "examples": [
         "Which releases are in review?",
         "What version is live in production?"
@@ -7602,7 +7939,7 @@
     },
     {
       "slug": "kick",
-      "name": "KICK",
+      "name": "Kick",
       "tagline": "Live streams, followed channels, and creator analytics.",
       "benefit": "see who’s live and check your channel’s activity",
       "description": "KICK shows the channels you follow and gives creators a dashboard with stream activity and analytics.",
@@ -13329,7 +13666,7 @@
       "category": "developer",
       "aliases": ["tailnet"],
       "tier": "listed",
-      "rank": 22,
+      "rank": 110,
       "examples": [
         "Which devices are on my tailnet?",
         "Which devices haven’t connected recently?"
@@ -13654,6 +13991,25 @@
       ]
     },
     {
+      "slug": "the-storygraph",
+      "name": "The StoryGraph",
+      "tagline": "Reading tracker, stats, and to-read pile.",
+      "benefit": "see what you’re reading and what’s next",
+      "description": "The StoryGraph has the books you’re reading, your to-read pile, your reviews, and your reading stats.",
+      "domain": "thestorygraph.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.thestorygraph.com/",
+      "category": "entertainment",
+      "aliases": ["storygraph"],
+      "tier": "listed",
+      "rank": 61,
+      "examples": [
+        "How many books have I read this year?",
+        "What’s at the top of my to-read pile?"
+      ]
+    },
+    {
       "slug": "the-wall-street-journal",
       "name": "The Wall Street Journal",
       "tagline": "Articles, saved items, and subscription.",
@@ -13817,6 +14173,24 @@
       "docsUrl": "https://help.ticktick.com/articles/7438129581631995904"
     },
     {
+      "slug": "tidal",
+      "name": "TIDAL",
+      "tagline": "Music streaming, playlists, and your collection.",
+      "benefit": "find your playlists and saved music",
+      "description": "TIDAL has your playlists, saved albums and tracks, and the artists you follow.",
+      "domain": "tidal.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://listen.tidal.com/",
+      "category": "entertainment",
+      "tier": "listed",
+      "rank": 46,
+      "examples": [
+        "Which albums did I add to my collection recently?",
+        "What’s on my workout playlist?"
+      ]
+    },
+    {
       "slug": "tiktok",
       "name": "TikTok",
       "tagline": "Favorites, messages, and activity.",
@@ -13846,6 +14220,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.tiktok.com/tiktokstudio",
+      "homePathOnly": true,
       "category": "marketing",
       "tier": "listed",
       "rank": 23,

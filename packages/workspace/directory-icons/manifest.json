@@ -35,8 +35,14 @@
     "license": "trademark"
   },
   "adobe": {
+    "source": "svgl",
+    "path": "adobe.svg",
+    "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+    "license": "MIT"
+  },
+  "adobe-acrobat": {
     "source": "app-store",
-    "id": 1051937863,
+    "id": 469337564,
     "license": "trademark"
   },
   "adobe-express": {
@@ -52,6 +58,11 @@
   "adobe-lightroom": {
     "source": "app-store",
     "id": 878783582,
+    "license": "trademark"
+  },
+  "adobe-photoshop": {
+    "source": "app-store",
+    "id": 1457771281,
     "license": "trademark"
   },
   "adp": {
@@ -713,6 +724,11 @@
     "id": 626392754,
     "license": "trademark"
   },
+  "cronometer": {
+    "source": "app-store",
+    "id": 1145935738,
+    "license": "trademark"
+  },
   "crossbeam": {
     "source": "site",
     "url": "https://cdn.prod.website-files.com/66955639e4d4a6eebd7168b9/669c18d1da1ae90bdf183976_crossbeam_icon256.png",
@@ -743,6 +759,11 @@
     "path": "deepseek.svg",
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
+  },
+  "deezer": {
+    "source": "app-store",
+    "id": 292738169,
+    "license": "trademark"
   },
   "delta": {
     "source": "app-store",
@@ -1039,6 +1060,12 @@
     "id": 6761907341,
     "license": "trademark"
   },
+  "firebase": {
+    "source": "svgl",
+    "path": "firebase.svg",
+    "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+    "license": "MIT"
+  },
   "firecrawl": {
     "source": "svgl",
     "path": "firecrawl.svg",
@@ -1197,6 +1224,17 @@
     "id": 355833469,
     "license": "trademark"
   },
+  "google-ads": {
+    "source": "app-store",
+    "id": 1037457231,
+    "license": "trademark"
+  },
+  "google-analytics": {
+    "source": "svgl",
+    "path": "google-analytics.svg",
+    "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+    "license": "MIT"
+  },
   "google-calendar": {
     "source": "svgl",
     "path": "google-calendar.svg",
@@ -1207,6 +1245,12 @@
     "source": "app-store",
     "id": 1163852619,
     "license": "trademark"
+  },
+  "google-cloud": {
+    "source": "svgl",
+    "path": "google-cloud.svg",
+    "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+    "license": "MIT"
   },
   "google-docs": {
     "source": "dashboard-icons",
@@ -1226,6 +1270,22 @@
     "id": 6751294549,
     "license": "trademark"
   },
+  "google-home": {
+    "source": "app-store",
+    "id": 680819774,
+    "license": "trademark"
+  },
+  "google-keep": {
+    "source": "app-store",
+    "id": 1029207872,
+    "license": "trademark"
+  },
+  "google-maps": {
+    "source": "svgl",
+    "path": "googleMaps.svg",
+    "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+    "license": "MIT"
+  },
   "google-meet": {
     "source": "app-store",
     "id": 1096918571,
@@ -1241,6 +1301,13 @@
     "id": 1606772645,
     "license": "trademark"
   },
+  "google-search-console": {
+    "source": "dashboard-icons",
+    "path": "svg/google-search-console.svg",
+    "version": "a3b1928ca23eb004d33577c7473474aeb0d58bef",
+    "license": "Apache-2.0",
+    "override": "svgl has no Search Console mark"
+  },
   "google-sheets": {
     "source": "svgl",
     "path": "google-sheets.svg",
@@ -1252,6 +1319,11 @@
     "path": "google-slides.svg",
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
+  },
+  "google-tasks": {
+    "source": "app-store",
+    "id": 1353634006,
+    "license": "trademark"
   },
   "google-voice": {
     "source": "app-store",
@@ -1714,6 +1786,11 @@
     "id": 341036067,
     "license": "trademark"
   },
+  "mailchimp": {
+    "source": "app-store",
+    "id": 366794783,
+    "license": "trademark"
+  },
   "make": {
     "source": "thesvg",
     "path": "icons/make/default.svg",
@@ -1769,6 +1846,12 @@
     "source": "svgl",
     "path": "mermaid-logo-light.svg",
     "dark": "mermaid-logo-dark.svg",
+    "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+    "license": "MIT"
+  },
+  "messenger": {
+    "source": "svgl",
+    "path": "messenger.svg",
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
   },
@@ -2167,6 +2250,11 @@
   "petsmart": {
     "source": "app-store",
     "id": 1175467091,
+    "license": "trademark"
+  },
+  "picsart": {
+    "source": "app-store",
+    "id": 587366035,
     "license": "trademark"
   },
   "pinterest": {
@@ -2586,6 +2674,12 @@
     "id": 823443083,
     "license": "trademark"
   },
+  "skool": {
+    "source": "site",
+    "url": "https://assets.skool.com/skool/8d5e2d4df1b645148f07ae0d9df14c51.png",
+    "license": "trademark",
+    "override": "App Store art wears a seasonal hat"
+  },
   "slack": {
     "source": "svgl",
     "path": "slack.svg",
@@ -2640,6 +2734,11 @@
   "spectrum": {
     "source": "app-store",
     "id": 942608209,
+    "license": "trademark"
+  },
+  "splitwise": {
+    "source": "app-store",
+    "id": 458023433,
     "license": "trademark"
   },
   "sporcle": {
@@ -2871,6 +2970,11 @@
     "id": 284862083,
     "license": "trademark"
   },
+  "the-storygraph": {
+    "source": "app-store",
+    "id": 1570489264,
+    "license": "trademark"
+  },
   "the-wall-street-journal": {
     "source": "app-store",
     "id": 364387007,
@@ -2905,6 +3009,11 @@
   "ticktick": {
     "source": "app-store",
     "id": 626144601,
+    "license": "trademark"
+  },
+  "tidal": {
+    "source": "app-store",
+    "id": 913943275,
     "license": "trademark"
   },
   "tiktok": {

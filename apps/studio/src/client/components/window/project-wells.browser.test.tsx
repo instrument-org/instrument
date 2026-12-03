@@ -164,6 +164,35 @@ it("numbers the rows it shows, a folded well's head standing for the group last 
   await userEvent.keyboard("{/Control}");
 });
 
+it("lists the pinned groups under the wells, and numbers them there", async () => {
+  await withProjects([{ id: "travel" }]);
+  const initial = looseRows();
+  const first = await newIn(TRAVEL);
+  const second = await newIn(TRAVEL);
+  const row = document.querySelector(`[data-group-row="${first}"]`);
+  if (!row) {
+    throw new Error("the first group has no row");
+  }
+  await userEvent.click(page.elementLocator(row), { button: "right" });
+  await userEvent.click(page.getByRole("menuitem", { name: "Pin Tab Group" }));
+  await settled();
+
+  expect(rowsIn("travel")).toEqual([second]);
+  expect(looseRows()).toEqual([first, ...initial]);
+  const pinned = document.querySelector(`[data-group-row="${first}"]`);
+  expect(
+    pinned &&
+      document
+        .querySelector("[data-well='travel']")
+        ?.compareDocumentPosition(pinned),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(getDefaultStore().get(sidebarRowOrderAtom)).toEqual([
+    second,
+    first,
+    ...initial,
+  ]);
+});
+
 it("files nothing for a group dropped onto a folded well, which takes it and stays folded", async () => {
   await withProjects([{ folded: true, id: "travel" }]);
   runWindowCommand("newChat");
@@ -238,6 +267,10 @@ it("seeds a computer's wells on their first read from the projects whose chats m
     { id: "travel" },
   ]);
   await expect
-    .element(page.getByRole("button", { exact: true, name: "Garden" }))
+    .element(
+      page
+        .getByRole("navigation", { name: "Tab groups" })
+        .getByRole("button", { exact: true, name: "Garden" }),
+    )
     .toBeInTheDocument();
 });

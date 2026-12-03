@@ -40,7 +40,10 @@ export function ProjectMark({
     <span
       aria-hidden
       className={cn(
-        "inline-grid shrink-0 place-items-center leading-none project-tint select-none",
+        // Layout containment keeps the letter's baseline inside: set in a
+        // line, as a chip's icon is, the tile sits on its bottom edge as an
+        // icon does, wherever its letter or emoji sits.
+        "inline-grid shrink-0 place-items-center leading-none project-tint select-none [contain:layout]",
         box,
         className,
       )}
@@ -138,8 +141,15 @@ function ProjectFace({
   // By grapheme, so a name that starts with an emoji or an accented letter
   // gives one character rather than half of one.
   const [first] = new Intl.Segmenter().segment(project.name ?? "?");
+  // Trimmed to the capital's own height, so the tile centers the letter
+  // rather than the line box around it, whose ascender and leading sit it
+  // high or low by up to half a pixel depending on the size and the line
+  // height it inherits.
   return (
-    <span className="font-semibold uppercase" style={ink}>
+    <span
+      className="font-semibold uppercase [text-box:trim-both_cap_alphabetic]"
+      style={ink}
+    >
       {first?.segment ?? "?"}
     </span>
   );

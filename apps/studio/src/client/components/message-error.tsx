@@ -234,10 +234,14 @@ export function MessageError({
     : detail;
   // Unclassified, our sentence is only that something failed, so the
   // provider's own line is the one that says what; on a classified error ours
-  // already says it better.
+  // already says it better. A usage limit is the exception: one class covers a
+  // window that resets and a balance to top up, which only the provider's
+  // line tells apart.
   const providerLine =
     canReadProviderText &&
-    (classification === undefined || classification === "unknown")
+    (classification === undefined ||
+      classification === "unknown" ||
+      classification === "usage-limit")
       ? providerSentence(error)
       : undefined;
 

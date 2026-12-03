@@ -197,7 +197,7 @@ it("leaves the workspace's key folders and records where they are, and what is i
   ]) {
     await fs.mkdir(path.join(real, folder), { recursive: true });
   }
-  // The workspace named through a link, and Projects reached through another.
+  // The workspace named through a link, and Memory reached through it.
   await fs.symlink(real, path.join(dir, "linked"));
   workspace.folder = path.join(dir, "linked");
   const elsewhere = path.join(dir, "elsewhere");
@@ -216,7 +216,7 @@ it("leaves the workspace's key folders and records where they are, and what is i
       refusal(
         call(
           files.rename,
-          { name: "Subjects", path: path.join(real, "Projects") },
+          { name: "Subjects", path: path.join(real, "Memory") },
           options,
         ),
       ),
@@ -237,17 +237,17 @@ it("leaves the workspace's key folders and records where they are, and what is i
       refusal(
         call(
           files.moveInto,
-          { folder: elsewhere, paths: [path.join(real, "Projects")] },
+          { folder: elsewhere, paths: [path.join(real, "Memory")] },
           options,
         ),
       ),
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "PROTECTED: Instrument saves your projects in this folder, so you can’t rename or delete it.",
+      "PROTECTED: Instrument saves your memories in this folder, so you can’t rename or delete it.",
       "PROTECTED: Instrument saves your memories in this folder, so you can’t rename or delete it.",
       "PROTECTED: Instrument saves its own data in this folder, so you can’t rename or delete it.",
-      "PROTECTED: Instrument saves your projects in this folder, so you can’t rename or delete it.",
+      "PROTECTED: Instrument saves your memories in this folder, so you can’t rename or delete it.",
     ]
   `);
   expect((await fs.readdir(real)).toSorted()).toEqual([
@@ -275,22 +275,40 @@ it("leaves the workspace's key folders and records where they are, and what is i
   await call(files.undo, undefined, options);
 });
 
+it("lets the person rename the workspace's Projects/ like any folder of theirs", async () => {
+  workspace.folder = path.join(dir, "Instrument");
+  await fs.mkdir(path.join(workspace.folder, "Projects", "Garden"), {
+    recursive: true,
+  });
+
+  await call(
+    files.rename,
+    { name: "Old projects", path: path.join(workspace.folder, "Projects") },
+    options,
+  );
+
+  expect(await fs.readdir(workspace.folder)).toEqual(["Old projects"]);
+  // Taken back, so the journal the tests share is as this one found it.
+  await call(files.undo, undefined, options);
+  expect(await fs.readdir(workspace.folder)).toEqual(["Projects"]);
+});
+
 it("leaves a folder renamed into a key folder's name there when asked to undo", async () => {
   workspace.folder = path.join(dir, "Instrument");
   const old = path.join(workspace.folder, "Old");
   await fs.mkdir(old, { recursive: true });
   const { path: renamed } = await call(
     files.rename,
-    { name: "Projects", path: old },
+    { name: "Memory", path: old },
     options,
   );
   await expect(call(files.undo, undefined, options)).rejects.toMatchObject({
     code: "CANNOT_UNDO",
     message:
-      "Instrument saves your projects in this folder, so you can’t rename or delete it.",
+      "Instrument saves your memories in this folder, so you can’t rename or delete it.",
   });
-  expect(await fs.readdir(workspace.folder)).toEqual(["Projects"]);
-  expect(renamed).toBe(path.join(workspace.folder, "Projects"));
+  expect(await fs.readdir(workspace.folder)).toEqual(["Memory"]);
+  expect(renamed).toBe(path.join(workspace.folder, "Memory"));
   // Its entry is gone, so the next ⌘Z does not meet it again.
   await expect(call(files.undo, undefined, options)).rejects.toMatchObject({
     code: "NOTHING_TO_UNDO",

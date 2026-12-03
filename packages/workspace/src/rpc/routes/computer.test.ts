@@ -85,6 +85,35 @@ describe("workspace.computer.list", () => {
     ).toEqual(["notes.md"]);
   });
 
+  it("lists a project folder's AGENTS.md as any file, hidden from no one", async () => {
+    const project = path.join(tmpDir, "Projects", "Garden");
+    await fs.mkdir(project, { recursive: true });
+    await fs.writeFile(path.join(project, "AGENTS.md"), "");
+    await fs.writeFile(path.join(project, "seeds.csv"), "");
+
+    const listing = await call(
+      computer.list,
+      { id: chatId, path: project },
+      { context: createContext() },
+    );
+
+    expect(
+      listing.kind === "listing" &&
+        listing.entries.map(({ hidden, name }) => ({ hidden, name })),
+    ).toMatchInlineSnapshot(`
+      [
+        {
+          "hidden": undefined,
+          "name": "AGENTS.md",
+        },
+        {
+          "hidden": undefined,
+          "name": "seeds.csv",
+        },
+      ]
+    `);
+  });
+
   it("lists a package as a file by the Finder's name, and hides what it hides", async () => {
     const folder = path.join(tmpDir, "finder");
     await fs.mkdir(path.join(folder, "Calculator.app", "Contents"), {

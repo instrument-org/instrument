@@ -108,7 +108,7 @@ describe("keptInPlaceReason", () => {
         "Your computer needs this folder, so you can’t rename or delete it.",
         "This is your Instrument workspace, so you can’t rename or delete it.",
         undefined,
-        "Instrument saves your projects in this folder, so you can’t rename or delete it.",
+        undefined,
         "Instrument saves your memories in this folder, so you can’t rename or delete it.",
         "Instrument saves your files in this folder, so you can’t rename or delete it.",
         "Instrument saves its own data in this folder, so you can’t rename or delete it.",

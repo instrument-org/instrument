@@ -10,9 +10,10 @@ import { isProtectedFolder, normalized } from "./protected-folders";
 /**
  * What a folder is to Instrument: the workspace's own folder, a folder the
  * workspace is somewhere inside, one of the key folders at its top level
- * (`KEY_FOLDER_NAMES`), or its `.instrument`. Each is a folder the app runs
- * on, so Files leaves it where it is; what is inside the key folders is the
- * person's to change.
+ * (`KEY_FOLDER_NAMES`), or its `.instrument`. Each but `Projects/` is a
+ * folder the app runs on, so Files leaves it where it is; `Projects/` is
+ * only where a new project's folder is suggested, and what is inside the
+ * key folders is the person's to change.
  */
 export type InstrumentFolder =
   | { kind: "around" }
@@ -61,21 +62,32 @@ export function instrumentFolderOf(
   return key === undefined ? undefined : { kind: "key", name: key };
 }
 
+/**
+ * What the app saves in each key folder, as the person reads it; nothing for
+ * `Projects/`, which a project's folder can be anywhere apart from, so Files
+ * lets the person rename or delete it.
+ */
 const KEY_FOLDER_WORDS = {
   Files: "files",
   Memory: "memories",
   Skills: "skills",
-  Projects: "projects",
-} satisfies Record<KeyFolderName, string>;
+  Projects: undefined,
+} satisfies Record<KeyFolderName, string | undefined>;
 
-/** Why Files leaves one of Instrument's folders where it is, as the person reads it. */
-function instrumentFolderReason(folder: InstrumentFolder): string {
+/**
+ * Why Files leaves one of Instrument's folders where it is, as the person
+ * reads it; nothing for one Files lets them change.
+ */
+function instrumentFolderReason(folder: InstrumentFolder): string | undefined {
   switch (folder.kind) {
     case "around": {
       return "Your Instrument workspace is in this folder, so you can’t rename or delete it.";
     }
     case "key": {
-      return `Instrument saves your ${KEY_FOLDER_WORDS[folder.name]} in this folder, so you can’t rename or delete it.`;
+      const words = KEY_FOLDER_WORDS[folder.name];
+      return words === undefined
+        ? undefined
+        : `Instrument saves your ${words} in this folder, so you can’t rename or delete it.`;
     }
     case "private": {
       return "Instrument saves its own data in this folder, so you can’t rename or delete it.";

@@ -73,6 +73,9 @@ export async function printFile(
       // draws on them.
       backgroundThrottling: false,
       contextIsolation: true,
+      // Only the PDF viewer needs scripts; an SVG's own would run with the
+      // network open.
+      javascript: isPdf,
       nodeIntegration: false,
       plugins: isPdf,
       sandbox: true,

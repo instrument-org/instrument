@@ -350,6 +350,7 @@ async function convert(
   content: string,
   mime: string,
   format: FetchFormat,
+  pageUrl: string,
 ): Promise<string> {
   if (!isHtmlMime(mime) || format === "html") {
     return content;
@@ -357,10 +358,62 @@ async function convert(
   // Loaded with the first page converted rather than with the app.
   const { NodeHtmlMarkdown } = await import("node-html-markdown");
   try {
-    return NodeHtmlMarkdown.translate(content);
+    return NodeHtmlMarkdown.translate(withAbsoluteLinks(content, pageUrl));
   } catch {
     // Fall back to the raw HTML if conversion fails on malformed markup.
     return content;
+  }
+}
+
+const LINK_ATTRIBUTE =
+  /(\s(?:href|src)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+const BASE_HREF =
+  /<base\s[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
+
+/**
+ * The page with every relative `href` and `src` written out in full against
+ * its address (or its `<base href>`), so a link in the Markdown names the
+ * site's page rather than a path no reader can tell from a file on disk. A
+ * link to a place in the page itself (`#top`) stays as written.
+ */
+function withAbsoluteLinks(html: string, pageUrl: string): string {
+  const baseMatch = BASE_HREF.exec(html);
+  const declaredBase = baseMatch?.[1] ?? baseMatch?.[2] ?? baseMatch?.[3];
+  const base = absoluteUrl(declaredBase, pageUrl) ?? pageUrl;
+  return html.replaceAll(
+    LINK_ATTRIBUTE,
+    (
+      whole,
+      prefix: string,
+      double?: string,
+      single?: string,
+      bare?: string,
+    ) => {
+      const value = double ?? single ?? bare ?? "";
+      if (
+        value === "" ||
+        value.startsWith("#") ||
+        /^[a-z][a-z0-9+.-]*:/i.test(value)
+      ) {
+        return whole;
+      }
+      const resolved = absoluteUrl(value, base);
+      return resolved === undefined ? whole : `${prefix}"${resolved}"`;
+    },
+  );
+}
+
+function absoluteUrl(
+  href: string | undefined,
+  base: string,
+): string | undefined {
+  if (href === undefined) {
+    return undefined;
+  }
+  try {
+    return new URL(href.trim(), base).href;
+  } catch {
+    return undefined;
   }
 }
 
@@ -510,7 +563,7 @@ async function renderBody({
   maxCharacters: number;
 }): Promise<FetchTextualResult> {
   const mime = mimeType(contentType);
-  const converted = await convert(decoded, mime, format);
+  const converted = await convert(decoded, mime, format, finalUrl);
   const truncated = converted.length > maxCharacters;
   const title = isHtmlMime(mime) ? pageTitle(decoded) : undefined;
   return {
@@ -584,7 +637,7 @@ async function failureBody(response: Response): Promise<string | undefined> {
   }
   // Always via markdown, whatever the caller asked for: nobody wants a deny
   // page's raw markup, and the sentence that matters survives the conversion.
-  const text = (await convert(body.text, mime, "markdown"))
+  const text = (await convert(body.text, mime, "markdown", response.url))
     .replaceAll(/\s+/g, " ")
     .trim();
   if (text === "") {

@@ -454,3 +454,51 @@ describe("WebFetch addresses", () => {
     expect(fetchSpy).toHaveBeenCalledOnce();
   });
 });
+
+describe("WebFetch links", () => {
+  afterEach(() => {
+    clearCachedPages();
+    mockFs.restore();
+    vi.unstubAllGlobals();
+  });
+
+  async function markdownOf(html: string) {
+    mockFs({ [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () => new Response(html, { headers: { "Content-Type": "text/html" } }),
+      ),
+    );
+    const result = await runTool(WebFetch, {
+      input: { url: "https://93.184.216.34/help/billing/pricing" },
+      model,
+      partId: StoreId.newPartId(),
+      signal: AbortSignal.timeout(10_000),
+      chatId,
+    });
+    const output = result._unsafeUnwrap();
+    if (output.state !== "success") {
+      throw new Error(`Expected success, got ${output.state}`);
+    }
+    return output.text;
+  }
+
+  it("writes a page's relative links out against its address", async () => {
+    expect(
+      await markdownOf(
+        `<a href="/help">Help</a> <a href='overages'>Overages</a> <a href=../cancel>Cancel</a> <a href="//cdn.example.com/x">CDN</a> <img src="/logo.png" alt="Logo"> <a href="#plans">Plans</a> <a href="mailto:sales@example.com">Sales</a> <a href="https://example.com/a">Abs</a>`,
+      ),
+    ).toMatchInlineSnapshot(
+      `"[Help](https://93.184.216.34/help) [Overages](https://93.184.216.34/help/billing/overages) [Cancel](https://93.184.216.34/help/cancel) [CDN](https://cdn.example.com/x) ![Logo](https://93.184.216.34/logo.png) [Plans](#plans) [Sales](mailto:sales@example.com) [Abs](https://example.com/a)"`,
+    );
+  });
+
+  it("resolves against the page's base address when it names one", async () => {
+    expect(
+      await markdownOf(
+        `<head><base href="https://docs.example.com/v2/"></head><a href="guide">Guide</a>`,
+      ),
+    ).toMatchInlineSnapshot(`"[Guide](https://docs.example.com/v2/guide)"`);
+  });
+});

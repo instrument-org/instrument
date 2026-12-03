@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const createThumbnailFromPath = vi.fn();
+const createFromPath = vi.fn();
 const renderPicture = vi.fn();
 
 vi.mock("electron", () => ({
@@ -19,7 +20,7 @@ vi.mock("electron", () => ({
         size,
       ),
     createFromBuffer: (png: Buffer) => picture(png.toString()),
-    createFromPath: () => ({ isEmpty: () => true }),
+    createFromPath,
     createThumbnailFromPath,
   },
 }));
@@ -65,6 +66,8 @@ beforeEach(async () => {
   dir = path.join(root, "cache");
   await fs.writeFile(file, "# Notes");
   createThumbnailFromPath.mockReset();
+  createFromPath.mockReset();
+  createFromPath.mockReturnValue({ isEmpty: () => true });
   renderPicture.mockReset();
   vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
 });
@@ -108,7 +111,7 @@ describe("fileThumbnail", () => {
   });
 
   it("keeps a picture in its own shape", async () => {
-    const photo = path.join(root, "photo.jpg");
+    const photo = path.join(root, "photo.png");
     await fs.writeFile(photo, "");
     createThumbnailFromPath.mockResolvedValue(picture("photo"));
     const drawn = await fileThumbnail(photo, 512, { dir });
@@ -121,7 +124,7 @@ describe("fileThumbnail", () => {
   ] as const)(
     "keeps a picture that is opaque: %s as %s",
     async (opaque, format, bytes) => {
-      const photo = path.join(root, "photo.jpg");
+      const photo = path.join(root, "photo.png");
       await fs.writeFile(photo, "");
       createThumbnailFromPath.mockResolvedValue(
         picture("photo", SQUARE, opaque),
@@ -275,6 +278,17 @@ describe("fileThumbnail", () => {
     createThumbnailFromPath.mockResolvedValue(picture("system"));
     const drawn = await fileThumbnail(code, 512, { dir });
     expect(drawn?.bytes.toString()).toBe("system");
+  });
+
+  it("scales a JPEG itself where the system drew its stock icon", async () => {
+    const photo = path.join(root, "large.jpg");
+    await fs.writeFile(photo, "");
+    createThumbnailFromPath.mockResolvedValue(picture("stock icon"));
+    createFromPath.mockReturnValue(
+      picture("photo", { height: 2000, width: 4000 }, true),
+    );
+    const drawn = await fileThumbnail(photo, 1024, { dir });
+    expect(drawn?.bytes.toString()).toBe("jpeg photo 1024x512");
   });
 
   describe("a video", () => {

@@ -44,7 +44,8 @@ const log = createScopedLogger("FileThumbnails");
  * Quick Look answers some videos with the stock icon for their type rather
  * than a frame, and says nothing of it. A frame is opaque and the icon is
  * not, so a video whose picture shows through gets a frame from the bundled
- * ffmpeg instead.
+ * ffmpeg instead. It does the same with some large JPEGs, which are scaled
+ * here instead.
  */
 
 /** The sizes asked for, in px along the longer side: a row's, a tile's and a preview pane's. */
@@ -271,25 +272,31 @@ async function draw(
   if (process.platform === "darwin" || process.platform === "win32") {
     try {
       const drawn = await nativeImage.createThumbnailFromPath(hostPath, box);
-      if (
-        !deps.ffmpeg ||
-        isOpaque(drawn) ||
-        getFileType({ filename: path.basename(hostPath) }) !== "video"
-      ) {
+      const isVideo =
+        getFileType({ filename: path.basename(hostPath) }) === "video";
+      if (isOpaque(drawn) || (isVideo && !deps.ffmpeg)) {
         return drawn;
       }
-      // The system's stock icon for a video it drew no frame of. The frame
-      // is taken at the screen's scale, as the system draws.
-      const scale = Math.max(1, ...drawn.getScaleFactors());
-      const frame = await videoFrame(
-        hostPath,
-        {
-          height: Math.round(box.height * scale),
-          width: Math.round(box.width * scale),
-        },
-        deps.ffmpeg,
-      );
-      return frame ?? drawn;
+      if (isVideo && deps.ffmpeg) {
+        // The system's stock icon for a video it drew no frame of. The frame
+        // is taken at the screen's scale, as the system draws.
+        const scale = Math.max(1, ...drawn.getScaleFactors());
+        const frame = await videoFrame(
+          hostPath,
+          {
+            height: Math.round(box.height * scale),
+            width: Math.round(box.width * scale),
+          },
+          deps.ffmpeg,
+        );
+        return frame ?? drawn;
+      }
+      // A JPEG shows nothing through, so this is the system's stock icon for
+      // one it drew no picture of (a large one, at the largest size); it is
+      // scaled here instead.
+      if (!/\.jpe?g$/i.test(hostPath)) {
+        return drawn;
+      }
     } catch {
       // No system picture of it; a PNG or JPEG can still be scaled here.
     }

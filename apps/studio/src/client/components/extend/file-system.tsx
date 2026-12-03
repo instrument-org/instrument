@@ -2791,14 +2791,18 @@ export function FileSystem({
         : { direction: defaultSortDirection(key), key },
     );
   };
-  // The toolbar folds as the folder narrows, as the Finder's does: from 720px
-  // the four views, below it their menu, below 480px the views and sort fold
-  // into More, and below 320px the search field into a button (and the
-  // folder's name in a header of its own is dropped).
+  // The toolbar folds as the room it is drawn in narrows, as the Finder's
+  // does: from 720px the four views (520px in a host's row, which has no
+  // folder name beside them), below it their menu, below 480px the views and
+  // sort fold into More, and below 320px the search field into a button (and
+  // the folder's name in a header of its own is dropped). That room is the
+  // folder's own width, or the host's row when the controls are portalled
+  // there.
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const [headerLayout, setHeaderLayout] = React.useState<ToolbarLayout>("full");
+  const toolbarRoom = toolbarInto?.lead;
   React.useLayoutEffect(() => {
-    const root = rootRef.current;
+    const root = toolbarRoom ?? rootRef.current;
     if (!root || typeof ResizeObserver === "undefined") return;
     const applyWidth = (width: number | undefined) => {
       if (width === undefined) return;
@@ -2807,7 +2811,7 @@ export function FileSystem({
           ? "minimal"
           : width < 480
             ? "narrow"
-            : width < 720
+            : width < (toolbarRoom ? 520 : 720)
               ? "compact"
               : "full",
       );
@@ -2820,7 +2824,7 @@ export function FileSystem({
     applyWidth(root.clientWidth);
     observer.observe(root);
     return () => observer.disconnect();
-  }, []);
+  }, [toolbarRoom]);
   const requestedFoldersRef = React.useRef(new Set<string>());
   const [fetchingFolders, setFetchingFolders] = React.useState<Set<string>>(
     () => new Set(),

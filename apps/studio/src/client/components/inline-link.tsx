@@ -24,6 +24,7 @@ import { isOtherAppLink } from "@/shared/app-links";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { type InstrumentLink, instrumentLinkOf } from "@instrument-org/shared";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
+import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/EnvelopeSimple";
@@ -139,20 +140,34 @@ const INLINE_LINK_UNDERLINE_CLASS_NAME =
  * line with its icon; a longer one wraps, with the icon held to its first
  * word when the label is text, so a line never ends on an icon alone. Either
  * way it sets its own wrapping rather than taking it from around the chip.
+ *
+ * A chip that opens something outside the app (another app, the system's
+ * settings, a mail app) ends on an arrow, the mark software uses for a link
+ * that goes elsewhere: an app's own chip wears that app's icon whether it
+ * opens the app's page here or the app itself.
  */
 export function ChipBody({
   children,
   icon,
+  leavesApp = false,
 }: {
   children: ReactNode;
   icon: ReactNode;
+  leavesApp?: boolean;
 }) {
+  const arrow = leavesApp && (
+    <ArrowUpRightIcon
+      aria-hidden
+      className="ml-0.5 inline size-2.5 align-[-1px] text-muted-foreground"
+    />
+  );
   const slot = <span className={INLINE_CHIP_ICON_SLOT_CLASS_NAME}>{icon}</span>;
   if (labelLength(children) <= UNBROKEN_LABEL_MAX) {
     return (
       <span className="whitespace-nowrap">
         {slot}
         {children}
+        {arrow}
       </span>
     );
   }
@@ -162,6 +177,7 @@ export function ChipBody({
       <span className="whitespace-normal">
         {slot}
         {children}
+        {arrow}
       </span>
     );
   }
@@ -172,6 +188,7 @@ export function ChipBody({
         {first}
       </span>
       {rest}
+      {arrow}
     </span>
   );
 }
@@ -354,6 +371,7 @@ function OtherAppLink({
             <GenericAppIcon className={INLINE_CHIP_ICON_CLASS_NAME} />
           )
         }
+        leavesApp
       >
         {children}
       </ChipBody>
@@ -403,6 +421,7 @@ function SystemSettingsLink({
         >
           <ChipBody
             icon={<GearSixIcon className={INLINE_CHIP_ICON_CLASS_NAME} />}
+            leavesApp
           >
             {children}
           </ChipBody>
@@ -757,6 +776,7 @@ function MailLink({
     >
       <ChipBody
         icon={<EnvelopeSimpleIcon className={INLINE_CHIP_ICON_CLASS_NAME} />}
+        leavesApp
       >
         {children}
       </ChipBody>

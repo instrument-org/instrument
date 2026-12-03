@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { useCommandMenuRows } from "./command-menu";
-import { boxOpens } from "./new-tab-box";
+import { boxOpens, boxRows } from "./new-tab-box";
 import { NewTabPageList } from "./new-tab-page-list";
 import { Omnibar } from "./omnibar";
 
@@ -229,13 +229,10 @@ async function boxFor(words: string) {
   }
   const screen = await renderInBrowser(
     <NewTabPageList
-      lit={-1}
-      onGo={() => undefined}
-      onOpen={() => undefined}
-      opens={opens}
+      lit={0}
+      onRow={() => undefined}
       pages={HISTORY}
-      rows={[]}
-      search={undefined}
+      rows={boxRows({ hasChip: false, opens, pages: [], search: false })}
     />,
   );
   const lit = page.getByRole("option", { selected: true });

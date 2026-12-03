@@ -4,6 +4,7 @@ import {
 } from "@/client/components/extend/file-system";
 import { Favicon, PageFavicon } from "@/client/components/favicon";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
+import { Kbd } from "@/client/components/ui/kbd";
 import { shownTypedPath } from "@/client/lib/locate-typed-path";
 import {
   webSearchEngineName,
@@ -12,12 +13,12 @@ import {
 import { typedAddress } from "@/client/lib/typed-address";
 import { typedFileName } from "@/client/lib/typed-path";
 import { cn } from "@/client/lib/utils";
+import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 
 import { useAppsBySlug } from "./apps-by-slug";
-import { type BoxOpens } from "./new-tab-box";
+import { type BoxOpens, type BoxRow } from "./new-tab-box";
 import { type OfferedPage } from "./omnibar-match";
-import { type PageRow } from "./page-rows";
 import { pageRowText, ResultRow } from "./result-row";
 import { useShell } from "./shell-context";
 import {
@@ -28,43 +29,28 @@ import {
 } from "./typed-address-row";
 
 /**
- * The list under a new tab's box: first what Return opens, when it opens
- * something, then the pages one word finds, in the rows the address field
- * and the command menu list them in, and at its foot the line that says the
- * command key with Return searches the web. With no rows, the line stands
- * under the box alone. The one lit is the one the arrows moved to, or else
- * the row Return opens.
+ * The list under a new tab's box (`boxRows`): first what Return does from the
+ * box, opening what it holds or starting a chat, then starting a chat under
+ * an opening row, then the pages one word finds, in the rows the address
+ * field and the command menu list them in, and at its foot the line that
+ * searches the web. The one lit is what Return does: the row the arrows moved
+ * to, the search line while the command key is down, or else the first row.
  */
 export function NewTabPageList({
   className,
   lit,
-  onGo,
-  onOpen,
-  opens,
+  onRow,
   pages,
   rows,
-  search,
 }: {
   className?: string;
-  /** The row the arrows moved to; -1 is none. */
+  /** The index of the lit row in `rows`. */
   lit: number;
-  onGo: () => void;
-  onOpen: (row: PageRow) => void;
-  /** What Return opens from the box, the list's first row; none leaves it out. */
-  opens: BoxOpens | undefined;
+  onRow: (row: BoxRow) => void;
   /** The pages the window knows, for whether a typed site wears its icon. */
   pages: OfferedPage[];
-  rows: PageRow[];
-  /** The web search line at the list's foot; none leaves it out. */
-  search: SearchLine | undefined;
+  rows: BoxRow[];
 }) {
-  if (opens === undefined && rows.length === 0) {
-    return search === undefined ? null : (
-      <div className={className} data-slot="new-tab-pages">
-        <WebSearchLine {...search} />
-      </div>
-    );
-  }
   return (
     <div
       className={cn(
@@ -74,68 +60,105 @@ export function NewTabPageList({
       data-slot="new-tab-pages"
       role="listbox"
     >
-      {opens !== undefined && (
-        <GoRow isLit={lit === -1} onGo={onGo} opens={opens} pages={pages} />
-      )}
-      {rows.map((row, index) => (
-        <ResultRow
-          {...pageRowText(row)}
-          icon={
-            <PageFavicon
-              className="size-4"
-              favicon={row.page.favicon}
-              hasTooltip={false}
-              url={row.page.url}
-            />
+      {rows.map((row, index) => {
+        const isLit = index === lit;
+        const onOpen = () => {
+          onRow(row);
+        };
+        switch (row.kind) {
+          case "go": {
+            return (
+              <GoRow
+                isLit={isLit}
+                key="go"
+                onGo={onOpen}
+                opens={row.opens}
+                pages={pages}
+              />
+            );
           }
-          isLit={index === lit}
-          key={row.address}
-          onOpen={() => {
-            onOpen(row);
-          }}
-        />
-      ))}
-      {search !== undefined && (
-        <div className="-mx-1 mt-1 border-t border-foreground/6 px-1 pt-1">
-          <WebSearchLine {...search} />
-        </div>
-      )}
+          case "chat": {
+            return (
+              <ResultRow
+                icon={
+                  <span className="grid size-4 place-items-center rounded-full bg-brand-600 text-brand-foreground">
+                    <ArrowUpIcon className="size-2.5" weight="bold" />
+                  </span>
+                }
+                isLit={isLit}
+                key="chat"
+                name="Start a chat"
+                onOpen={onOpen}
+              />
+            );
+          }
+          case "page": {
+            return (
+              <ResultRow
+                {...pageRowText(row.row)}
+                icon={
+                  <PageFavicon
+                    className="size-4"
+                    favicon={row.row.page.favicon}
+                    hasTooltip={false}
+                    url={row.row.page.url}
+                  />
+                }
+                isLit={isLit}
+                key={row.row.address}
+                onOpen={onOpen}
+              />
+            );
+          }
+          case "search": {
+            return (
+              <div
+                className="-mx-1 mt-1 border-t border-foreground/6 px-1 pt-1"
+                key="search"
+              >
+                <WebSearchLine isLit={isLit} onSearch={onOpen} />
+              </div>
+            );
+          }
+        }
+      })}
     </div>
   );
 }
 
-type SearchLine = {
-  /** Whether the command key is down, so Return with it searches. */
-  isHeld: boolean;
-  onSearch: () => void;
-};
-
 /**
- * What the command key with Return does from the box, searching the web with
- * the engine Settings chose, as a button that does it too. Lit, with the
- * engine's icon, while the command key is down.
+ * Searching the web with the engine Settings chose, as the command key with
+ * Return does from the box. Lit, with the engine's icon and the Return key,
+ * while the arrows are on it or the command key is down.
  */
-function WebSearchLine({ isHeld, onSearch }: SearchLine) {
+function WebSearchLine({
+  isLit,
+  onSearch,
+}: {
+  isLit: boolean;
+  onSearch: () => void;
+}) {
   return (
     <button
+      aria-selected={isLit}
       className={cn(
         "flex h-7 w-max items-center gap-2 rounded-lg px-2.5 text-[13px]",
-        isHeld
+        isLit
           ? "bg-accent text-foreground"
           : "text-muted-foreground hover:bg-accent/50",
       )}
-      data-held={isHeld || undefined}
       data-slot="new-tab-search"
       onClick={onSearch}
       // The caret stays where the words are typed as the line is pressed.
       onPointerDown={(event) => {
         event.preventDefault();
       }}
+      role="option"
       tabIndex={-1}
       type="button"
     >
       <span className="grid size-4 place-items-center">
-        {isHeld ? (
+        {isLit ? (
           <Favicon
             className="size-4"
             hasTooltip={false}
@@ -146,7 +169,11 @@ function WebSearchLine({ isHeld, onSearch }: SearchLine) {
         )}
       </span>
       Search {webSearchEngineName()}
-      <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
+      {isLit ? (
+        <Kbd aria-hidden>↵</Kbd>
+      ) : (
+        <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
+      )}
     </button>
   );
 }

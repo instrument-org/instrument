@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import {
   boxOpens,
   boxPageRows,
+  boxRows,
   boxSearchWords,
+  holdsChip,
   siteToComplete,
 } from "./new-tab-box";
 
@@ -309,5 +311,83 @@ describe("what a new tab's box searches the web for", () => {
     ["a link among words", "read [this](https://example.com)", undefined],
   ])("%s: %j", (_what, words, search) => {
     expect(boxSearchWords(words)).toBe(search);
+  });
+});
+
+describe("the rows under a new tab's box", () => {
+  /** Each row top to bottom, as what Return does while it is lit. */
+  const rowsFor = (words: string) => {
+    const path = typedPathOf(words, "darwin");
+    const opens = boxOpens({ path, words });
+    return boxRows({
+      hasChip: holdsChip(words),
+      opens,
+      pages: boxPageRows({ pages: visited, path, words }),
+      search: boxSearchWords(words) !== undefined,
+    }).map((row) => {
+      switch (row.kind) {
+        case "chat": {
+          return "start a chat: sends";
+        }
+        case "go": {
+          return `go: ${returnDoes(words)}`;
+        }
+        case "page": {
+          return `page: opens ${row.row.page.url}`;
+        }
+        case "search": {
+          return "search the web";
+        }
+      }
+    });
+  };
+
+  it("lead with what Return does from the box, start a chat right under an address, and end with a search", () => {
+    const table = [
+      "",
+      "tomato soup recipe",
+      "simple",
+      "simple.wiki",
+      "simple.wikipedia",
+      "simple.wikipedia.org/wiki/Tomato",
+      "acme",
+      "~/Documents",
+      "read [this](https://example.com)",
+      "two\nlines",
+    ].map((words) => [JSON.stringify(words), ...rowsFor(words)].join("\n  "));
+    expect(`\n${table.join("\n")}\n`).toMatchInlineSnapshot(`
+      "
+      ""
+      "tomato soup recipe"
+        start a chat: sends
+        search the web
+      "simple"
+        start a chat: sends
+        search the web
+      "simple.wiki"
+        go: opens https://simple.wiki/
+        start a chat: sends
+        search the web
+      "simple.wikipedia"
+        start a chat: sends
+        search the web
+      "simple.wikipedia.org/wiki/Tomato"
+        go: opens https://simple.wikipedia.org/wiki/Tomato
+        start a chat: sends
+        search the web
+      "acme"
+        start a chat: sends
+        page: opens https://github.com/acme/app/pulls
+        page: opens https://github.com/acme/app/issues
+        search the web
+      "~/Documents"
+        go: opens path ~/Documents
+        start a chat: sends
+        search the web
+      "read [this](https://example.com)"
+        start a chat: sends
+      "two\\nlines"
+      "
+    `);
   });
 });

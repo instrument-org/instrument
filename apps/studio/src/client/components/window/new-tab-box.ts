@@ -142,11 +142,60 @@ export function boxSearchWords(words: string): string | undefined {
     search === "" ||
     search.includes("\n") ||
     /(?:^|\s)\/[\w:-]*$/.test(words) ||
-    search.includes("](")
+    holdsChip(search)
   ) {
     return undefined;
   }
   return search;
+}
+
+/** Whether a new tab's box's words hold a link or a mention, which are written as Markdown. */
+export function holdsChip(words: string): boolean {
+  return words.includes("](");
+}
+
+/** A row of the list under a new tab's box. */
+export type BoxRow =
+  /** Starts a chat with the words, as Send does. */
+  | { kind: "chat" }
+  /** Opens what the box holds (`boxOpens`). */
+  | { kind: "go"; opens: BoxOpens }
+  | { kind: "page"; row: PageRow }
+  /** Searches the web for the words (`boxSearchWords`). */
+  | { kind: "search" };
+
+/**
+ * The rows under a new tab's box, top to bottom: first what Return does from
+ * the box, opening what it holds or else starting a chat; starting a chat
+ * right under an opening row, so words that read as an address can still be
+ * sent; the pages; and searching the web last. None while the box has nothing
+ * a row is for: no words, or words on more than one line.
+ */
+export function boxRows({
+  hasChip,
+  opens,
+  pages,
+  search,
+}: {
+  /** Whether the words hold a link or a mention on one line, which leaves only the chat row. */
+  hasChip: boolean;
+  opens: BoxOpens | undefined;
+  pages: PageRow[];
+  /** Whether the words can be searched for. */
+  search: boolean;
+}): BoxRow[] {
+  if (opens === undefined && pages.length === 0 && !search && !hasChip) {
+    return [];
+  }
+  const rows: BoxRow[] = opens === undefined ? [] : [{ kind: "go", opens }];
+  rows.push({ kind: "chat" });
+  for (const row of pages) {
+    rows.push({ kind: "page", row });
+  }
+  if (search) {
+    rows.push({ kind: "search" });
+  }
+  return rows;
 }
 
 /**

@@ -79,7 +79,10 @@ import {
   boxOpens,
   type BoxOpens,
   boxPageRows,
+  type BoxRow,
+  boxRows,
   boxSearchWords,
+  holdsChip,
   siteToComplete,
 } from "./new-tab-box";
 import { NewTabPageList } from "./new-tab-page-list";
@@ -463,15 +466,26 @@ export function NewChatView({
     };
   }, [isSearchShown]);
   const isSearchHeld = isSearchShown && isCommandHeld;
-  const rowCount = pageRows.length;
-  // What Return opens, as the list's first row, lit while no other row is.
-  const goRow = groupTab === undefined || isListHidden ? undefined : opens;
-  const isListed = rowCount > 0 || goRow !== undefined || isSearchShown;
-  // The row the arrows moved to for these words. No row is lit until Down
-  // goes into the list; -1 is the box, where Return does what Send shows.
+  // Every row under the box, the first being what Return does from it.
+  const rows =
+    groupTab === undefined || isListHidden
+      ? []
+      : boxRows({
+          hasChip: isOneLine && holdsChip(words),
+          opens,
+          pages: pageRows,
+          search: isSearchShown,
+        });
+  const isListed = rows.length > 0;
+  // The row the arrows moved to for these words, the first until Down moves
+  // past it. The command key held lights the search line instead.
   const [litFor, setLitFor] = useState<{ index: number; words: string }>();
-  const lit =
-    litFor?.words === words && litFor.index < rowCount ? litFor.index : -1;
+  const arrowed =
+    litFor?.words === words && litFor.index < rows.length ? litFor.index : 0;
+  const lit = isSearchHeld
+    ? rows.findIndex((row) => row.kind === "search")
+    : arrowed;
+  const litRow = rows[lit];
   const light = (index: number) => {
     setLitFor({ index, words });
   };
@@ -552,10 +566,25 @@ export function NewChatView({
       groupTab?.showPage(webSearchUrl(searchWords));
     }
   };
-  const openLit = () => {
-    const row = pageRows[lit];
-    if (row) {
-      openRow(row);
+  /** What a row under the box does, as Return does it while the row is lit. */
+  const rowDoes = (row: BoxRow): (() => void) => {
+    switch (row.kind) {
+      case "chat": {
+        return () => inputRef.current?.send();
+      }
+      case "go": {
+        return () => {
+          go(row.opens);
+        };
+      }
+      case "page": {
+        return () => {
+          openRow(row.row);
+        };
+      }
+      case "search": {
+        return searchWeb;
+      }
     }
   };
   const places = {
@@ -709,25 +738,25 @@ export function NewChatView({
             !event.nativeEvent.isComposing;
           if (isListed && isPlain) {
             // Down and Up move the caret until it stands at the end of the
-            // words, where Down goes into the list.
+            // words, where Down goes past the first row.
             if (
               event.key === "ArrowDown" &&
-              (lit >= 0 || inputRef.current?.isCaretAtEnd())
+              (arrowed > 0 || inputRef.current?.isCaretAtEnd())
             ) {
               event.preventDefault();
               event.stopPropagation();
-              light(Math.min(lit + 1, rowCount - 1));
+              light(Math.min(arrowed + 1, rows.length - 1));
               return;
             }
-            if (event.key === "ArrowUp" && lit >= 0) {
+            if (event.key === "ArrowUp" && arrowed > 0) {
               event.preventDefault();
               event.stopPropagation();
-              light(lit - 1);
+              light(arrowed - 1);
               return;
             }
-            // A key that moves the caret is back in the box.
+            // A key that moves the caret is back on the first row.
             if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-              light(-1);
+              light(0);
             }
             if (event.key === "Escape") {
               event.preventDefault();
@@ -735,10 +764,13 @@ export function NewChatView({
               setListPutAway(true);
               return;
             }
-            if (event.key === "Enter" && lit >= 0) {
-              event.preventDefault();
-              event.stopPropagation();
-              openLit();
+            // Return on the chat row is the box's own, which sends.
+            if (event.key === "Enter" && litRow !== undefined) {
+              if (litRow.kind !== "chat") {
+                event.preventDefault();
+                event.stopPropagation();
+                rowDoes(litRow)();
+              }
               return;
             }
           }
@@ -785,17 +817,19 @@ export function NewChatView({
           besidePlus={projectButton}
           modelChoice={shell.defaultModelChoice}
           modelURI={shell.defaultModelURI}
-          goSearches={isSearchHeld}
+          // Send does what the lit row does, and with no list what Return
+          // does from the box.
+          goSearches={litRow?.kind === "search"}
           onGo={
-            isSearchHeld
-              ? searchWeb
-              : lit >= 0
-                ? openLit
-                : opens === undefined
-                  ? undefined
-                  : () => {
-                      go(opens);
-                    }
+            litRow !== undefined
+              ? litRow.kind === "chat"
+                ? undefined
+                : rowDoes(litRow)
+              : opens === undefined
+                ? undefined
+                : () => {
+                    go(opens);
+                  }
           }
           onChatDropped={(chat) => {
             const id = staging.draftId();
@@ -871,20 +905,11 @@ export function NewChatView({
               isCentered ? "top-full mt-2" : "bottom-full mb-2",
             )}
             lit={lit}
-            onGo={() => {
-              if (opens !== undefined) {
-                go(opens);
-              }
+            onRow={(row) => {
+              rowDoes(row)();
             }}
-            onOpen={openRow}
-            opens={goRow}
             pages={offered}
-            rows={pageRows}
-            search={
-              isSearchShown
-                ? { isHeld: isSearchHeld, onSearch: searchWeb }
-                : undefined
-            }
+            rows={rows}
           />
         )}
       </div>

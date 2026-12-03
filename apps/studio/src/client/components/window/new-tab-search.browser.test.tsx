@@ -36,7 +36,7 @@ function underBox() {
     ? []
     : [...list.querySelectorAll("button")].map(
         (each) =>
-          `${each.textContent}${each.dataset.held === undefined ? "" : " (lit)"}`,
+          `${each.textContent}${each.getAttribute("aria-selected") === "true" ? " (lit)" : ""}`,
       );
 }
 
@@ -50,6 +50,7 @@ it("shows a sentence once, with the search key under the box, and opens nothing 
   await newTabWith("compare zendesk and freshdesk pricing");
   expect(underBox()).toMatchInlineSnapshot(`
     [
+      "Start a chat↵ (lit)",
       "Search Google⌘↩",
     ]
   `);
@@ -65,6 +66,7 @@ it("searches the words with the engine Settings chose on the command key with Re
   await newTabWith("zendesk pricing");
   expect(underBox()).toMatchInlineSnapshot(`
     [
+      "Start a chat↵ (lit)",
       "Search DuckDuckGo⌘↩",
     ]
   `);
@@ -83,7 +85,8 @@ it("lights the line and turns Send to Search while the command key is down", asy
   await settled();
   expect(underBox()).toMatchInlineSnapshot(`
     [
-      "GSearch Google⌘↩ (lit)",
+      "Start a chat",
+      "GSearch Google↵ (lit)",
     ]
   `);
   await expect
@@ -93,6 +96,7 @@ it("lights the line and turns Send to Search while the command key is down", asy
   await settled();
   expect(underBox()).toMatchInlineSnapshot(`
     [
+      "Start a chat↵ (lit)",
       "Search Google⌘↩",
     ]
   `);
@@ -102,7 +106,8 @@ it("keeps an address's row first, which Return opens, with the line at the list'
   await newTabWith("zendesk.com/pricing");
   expect(underBox()).toMatchInlineSnapshot(`
     [
-      "Go to zendesk.com/pricing↵",
+      "Go to zendesk.com/pricing↵ (lit)",
+      "Start a chat",
       "Search Google⌘↩",
     ]
   `);
@@ -115,11 +120,65 @@ it("keeps an address's row first, which Return opens, with the line at the list'
   `);
 });
 
+it("sends an address as a message from the chat row Down lights under it", async () => {
+  await newTabWith("zendesk.com/pricing");
+  await userEvent.keyboard("{ArrowDown}");
+  await settled();
+  expect(underBox()).toMatchInlineSnapshot(`
+    [
+      "Go to zendesk.com/pricing",
+      "Start a chat↵ (lit)",
+      "Search Google⌘↩",
+    ]
+  `);
+  await expect
+    .element(page.getByRole("button", { exact: true, name: "Send" }))
+    .toBeInTheDocument();
+  await userEvent.keyboard("{Enter}");
+  await settled();
+  expect(addresses().every((address) => address.startsWith("/chats"))).toBe(
+    true,
+  );
+});
+
+it("searches on Return once Down reaches the search line, and Up goes back", async () => {
+  await newTabWith("zendesk.com/pricing");
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+  await settled();
+  expect(underBox()).toMatchInlineSnapshot(`
+    [
+      "Go to zendesk.com/pricing",
+      "Start a chat",
+      "GSearch Google↵ (lit)",
+    ]
+  `);
+  await expect
+    .element(page.getByRole("button", { exact: true, name: "Search" }))
+    .toBeInTheDocument();
+  await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+  await settled();
+  expect(underBox()).toMatchInlineSnapshot(`
+    [
+      "Go to zendesk.com/pricing↵ (lit)",
+      "Start a chat",
+      "Search Google⌘↩",
+    ]
+  `);
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+  await settled();
+  expect(addresses()).toMatchInlineSnapshot(`
+    [
+      "https://www.google.com/search?q=zendesk.com%2Fpricing",
+    ]
+  `);
+});
+
 it("keeps a path's row first, and searches the path on the command key with Return", async () => {
   await newTabWith("~/Documents/competitor-prices.csv");
   expect(underBox()).toMatchInlineSnapshot(`
     [
-      "sam/Documents/competitor-prices.csv↵",
+      "sam/Documents/competitor-prices.csv↵ (lit)",
+      "Start a chat",
       "Search Google⌘↩",
     ]
   `);

@@ -195,6 +195,8 @@ export interface PromptInputRef {
   /** Opens the folder chooser, the way the plus menu's "Work in a local folder" does. */
   pickFolder: () => void;
   restore: (draft: PromptInputDraft) => void;
+  /** Sends what the box holds, as Return in it does. */
+  send: () => void;
   /**
    * Draws back what a draft holds besides its words, for a box whose words
    * come from somewhere of their own: a chat's, which reads its reply from
@@ -870,87 +872,6 @@ export const PromptInput = ({
     onFolders?.([folderPath]);
   };
 
-  useImperativeHandle(ref, () => ({
-    appendQuote: (words) => {
-      promptEditorRef.current?.appendQuote(words);
-    },
-    clear: () => {
-      promptEditorRef.current?.clear();
-      setAttachedItems([]);
-    },
-    completeAhead: (rest) =>
-      promptEditorRef.current?.completeAhead(rest) ?? false,
-    focus: () => {
-      promptEditorRef.current?.focus();
-    },
-    focusEnd: () => {
-      promptEditorRef.current?.focus();
-      promptEditorRef.current?.moveCaretToEnd();
-    },
-    insertText: (text) => {
-      promptEditorRef.current?.insertText(text);
-    },
-    isCaretAtEnd: () => promptEditorRef.current?.isCaretAtEnd() ?? false,
-    isOneLine: () => promptEditorRef.current?.isOneLine() ?? true,
-    mergeItems: ({ added, gone, keep }) => {
-      const leaving = new Set(gone);
-      setAttachedItems((prev) => {
-        const kept = prev.filter(
-          (item) =>
-            !leaving.has(item.id) &&
-            !(
-              "path" in item &&
-              (leaving.has(item.path) || keep?.(item.path) === false)
-            ),
-        );
-        const held = new Set(
-          kept.flatMap((item) => ("path" in item ? [item.path] : [])),
-        );
-        const arriving = added.filter(
-          (item) => !("path" in item && held.has(item.path)),
-        );
-        return kept.length === prev.length && arriving.length === 0
-          ? prev
-          : [...kept, ...arriving];
-      });
-    },
-    openModelPicker: () => {
-      setPickerOpen(true);
-    },
-    pickFiles: () => {
-      fileInputRef.current?.click();
-    },
-    pickFolder: () => {
-      void handleFolderPick();
-    },
-    // Only into a composer the user left alone: a send can fail after they have
-    // started the next prompt, and their new words outrank the rejected ones.
-    restore: (draft) => {
-      if (
-        promptEditorRef.current?.getValue().trim() ||
-        attachedItems.length > 0
-      ) {
-        return;
-      }
-      promptEditorRef.current?.setValue(draft.prompt);
-      setAttachedItems(draft.items);
-    },
-    restoreItems: (items) => {
-      if (attachedItems.length > 0) {
-        return;
-      }
-      setAttachedItems(items);
-    },
-    snapshot: () => ({
-      items: attachedItems,
-      prompt: promptEditorRef.current?.getValue() ?? "",
-    }),
-    swapIn: (draft) => {
-      promptEditorRef.current?.setValue(draft.prompt);
-      setAttachedItems(draft.items);
-    },
-  }));
-
   const attachedFiles = attachedItems.filter((i) => i.type === "file");
   const attachedFolders = attachedItems.filter((i) => i.type === "folder");
 
@@ -1129,6 +1050,90 @@ export const PromptInput = ({
       }
     }
   };
+
+  useImperativeHandle(ref, () => ({
+    appendQuote: (words) => {
+      promptEditorRef.current?.appendQuote(words);
+    },
+    clear: () => {
+      promptEditorRef.current?.clear();
+      setAttachedItems([]);
+    },
+    completeAhead: (rest) =>
+      promptEditorRef.current?.completeAhead(rest) ?? false,
+    focus: () => {
+      promptEditorRef.current?.focus();
+    },
+    focusEnd: () => {
+      promptEditorRef.current?.focus();
+      promptEditorRef.current?.moveCaretToEnd();
+    },
+    insertText: (text) => {
+      promptEditorRef.current?.insertText(text);
+    },
+    isCaretAtEnd: () => promptEditorRef.current?.isCaretAtEnd() ?? false,
+    isOneLine: () => promptEditorRef.current?.isOneLine() ?? true,
+    mergeItems: ({ added, gone, keep }) => {
+      const leaving = new Set(gone);
+      setAttachedItems((prev) => {
+        const kept = prev.filter(
+          (item) =>
+            !leaving.has(item.id) &&
+            !(
+              "path" in item &&
+              (leaving.has(item.path) || keep?.(item.path) === false)
+            ),
+        );
+        const held = new Set(
+          kept.flatMap((item) => ("path" in item ? [item.path] : [])),
+        );
+        const arriving = added.filter(
+          (item) => !("path" in item && held.has(item.path)),
+        );
+        return kept.length === prev.length && arriving.length === 0
+          ? prev
+          : [...kept, ...arriving];
+      });
+    },
+    openModelPicker: () => {
+      setPickerOpen(true);
+    },
+    pickFiles: () => {
+      fileInputRef.current?.click();
+    },
+    pickFolder: () => {
+      void handleFolderPick();
+    },
+    // Only into a composer the user left alone: a send can fail after they have
+    // started the next prompt, and their new words outrank the rejected ones.
+    restore: (draft) => {
+      if (
+        promptEditorRef.current?.getValue().trim() ||
+        attachedItems.length > 0
+      ) {
+        return;
+      }
+      promptEditorRef.current?.setValue(draft.prompt);
+      setAttachedItems(draft.items);
+    },
+    restoreItems: (items) => {
+      if (attachedItems.length > 0) {
+        return;
+      }
+      setAttachedItems(items);
+    },
+    send: () => {
+      send();
+    },
+    snapshot: () => ({
+      items: attachedItems,
+      prompt: promptEditorRef.current?.getValue() ?? "",
+    }),
+    swapIn: (draft) => {
+      promptEditorRef.current?.setValue(draft.prompt);
+      setAttachedItems(draft.items);
+    },
+  }));
 
   // A long paste made an attachment goes back to being words in the
   // message, at the caret, the way the paste would have put it.

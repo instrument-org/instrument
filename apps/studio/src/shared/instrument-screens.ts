@@ -50,6 +50,12 @@ export const SCREENS = {
     href: "/files",
     title: "Files",
   },
+  projects: {
+    detail:
+      "Every project, newest chat first, to search, open, pin to the sidebar or make a new one.",
+    href: "/projects",
+    title: "Projects",
+  },
   about: {
     detail:
       "The version running, checking for updates, and the open source licenses.",

@@ -48,6 +48,8 @@ export type Screen =
   /** A tab a reply links by its id: the window brings it up, or says it closed. */
   | { kind: "windowTab"; name: string }
   | { kind: "namedScreen"; name: string }
+  /** Every project, as a page of its own. */
+  | { kind: "projects" }
   /** A project, by its id or its name: its details open over the window. */
   | { kind: "project"; name: string }
   /** Help, or one of the pages inside it (What's new, Keyboard shortcuts, About). */
@@ -90,6 +92,7 @@ export const SCREEN_ROUTES = {
   extensions: "/extensions",
   bookmarks: "/bookmarks",
   help: "/help/",
+  projects: "/projects",
   inbox: "/chats/",
   releaseNotes: "/release-notes",
   settings: "/settings/$section",
@@ -257,6 +260,9 @@ export function matchScreen(href: string): Screen {
   }
   if (at(SCREEN_ROUTES.bookmarks)) {
     return { kind: "bookmarks" };
+  }
+  if (at(SCREEN_ROUTES.projects)) {
+    return { kind: "projects" };
   }
   if (matchPath(SCREEN_ROUTES.debug, pathname, { under: true })) {
     return { kind: "debug", pathname };

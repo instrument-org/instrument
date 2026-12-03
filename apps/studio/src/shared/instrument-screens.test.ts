@@ -24,17 +24,21 @@ describe("built-in pages", () => {
     ["/activity", { name: "activity" }, "instrument://screen/activity"],
     ["/apps", { name: "apps" }, "instrument://screen/apps"],
     ["/files", { name: "files" }, "instrument://screen/files"],
+    ["/projects", { name: "projects" }, "instrument://screen/projects"],
   ])("%s is %j at %s", (href, screen, address) => {
     expect(screenOfHref(href)).toEqual(screen);
     expect(instrumentAddressOf(href)).toBe(address);
   });
 
-  it.each(["/settings/theme", "/memory/roofs", "/files/Users/x", "/chats/c"])(
-    "%s is no built-in page",
-    (href) => {
-      expect(screenOfHref(href)).toBeUndefined();
-    },
-  );
+  it.each([
+    "/settings/theme",
+    "/memory/roofs",
+    "/files/Users/x",
+    "/chats/c",
+    "/projects/travel",
+  ])("%s is no built-in page", (href) => {
+    expect(screenOfHref(href)).toBeUndefined();
+  });
 });
 
 describe("a task's address", () => {
@@ -65,6 +69,7 @@ it("offers every built-in page by name, each part of Settings with it", () => {
         "Chats: instrument://screen/chats",
         "Extensions: instrument://screen/extensions",
         "Files: instrument://screen/files",
+        "Projects: instrument://screen/projects",
         "About Instrument: instrument://screen/about",
         "Help: instrument://screen/help",
         "What's new: instrument://screen/release-notes",

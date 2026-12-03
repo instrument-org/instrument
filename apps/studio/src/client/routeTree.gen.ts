@@ -19,6 +19,7 @@ import { Route as AppChatListRouteImport } from './routes/_app/chat-list'
 import { Route as AppExtensionsRouteImport } from './routes/_app/extensions'
 import { Route as AppFilesRouteImport } from './routes/_app/files'
 import { Route as AppMemoryRouteImport } from './routes/_app/memory'
+import { Route as AppProjectsRouteImport } from './routes/_app/projects'
 import { Route as AppReleaseNotesRouteImport } from './routes/_app/release-notes'
 import { Route as AppSkillsRouteImport } from './routes/_app/skills'
 import { Route as DebugIndexRouteImport } from './routes/debug/index'
@@ -104,6 +105,11 @@ const AppFilesRoute = AppFilesRouteImport.update({
 const AppMemoryRoute = AppMemoryRouteImport.update({
   id: '/memory',
   path: '/memory',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppProjectsRoute = AppProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppReleaseNotesRoute = AppReleaseNotesRouteImport.update({
@@ -310,6 +316,7 @@ export interface FileRoutesByFullPath {
   '/extensions': typeof AppExtensionsRoute
   '/files': typeof AppFilesRoute
   '/memory': typeof AppMemoryRoute
+  '/projects': typeof AppProjectsRoute
   '/release-notes': typeof AppReleaseNotesRoute
   '/skills': typeof AppSkillsRoute
   '/debug/app-states': typeof DebugAppStatesRoute
@@ -357,6 +364,7 @@ export interface FileRoutesByTo {
   '/extensions': typeof AppExtensionsRoute
   '/files': typeof AppFilesRoute
   '/memory': typeof AppMemoryRoute
+  '/projects': typeof AppProjectsRoute
   '/release-notes': typeof AppReleaseNotesRoute
   '/skills': typeof AppSkillsRoute
   '/debug/app-states': typeof DebugAppStatesRoute
@@ -406,6 +414,7 @@ export interface FileRoutesById {
   '/_app/extensions': typeof AppExtensionsRoute
   '/_app/files': typeof AppFilesRoute
   '/_app/memory': typeof AppMemoryRoute
+  '/_app/projects': typeof AppProjectsRoute
   '/_app/release-notes': typeof AppReleaseNotesRoute
   '/_app/skills': typeof AppSkillsRoute
   '/debug/app-states': typeof DebugAppStatesRoute
@@ -456,6 +465,7 @@ export interface FileRouteTypes {
     | '/extensions'
     | '/files'
     | '/memory'
+    | '/projects'
     | '/release-notes'
     | '/skills'
     | '/debug/app-states'
@@ -503,6 +513,7 @@ export interface FileRouteTypes {
     | '/extensions'
     | '/files'
     | '/memory'
+    | '/projects'
     | '/release-notes'
     | '/skills'
     | '/debug/app-states'
@@ -551,6 +562,7 @@ export interface FileRouteTypes {
     | '/_app/extensions'
     | '/_app/files'
     | '/_app/memory'
+    | '/_app/projects'
     | '/_app/release-notes'
     | '/_app/skills'
     | '/debug/app-states'
@@ -666,6 +678,13 @@ declare module '@tanstack/react-router' {
       path: '/memory'
       fullPath: '/memory'
       preLoaderRoute: typeof AppMemoryRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/projects': {
+      id: '/_app/projects'
+      path: '/projects'
+      fullPath: '/projects'
+      preLoaderRoute: typeof AppProjectsRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/release-notes': {
@@ -938,6 +957,7 @@ interface AppRouteRouteChildren {
   AppExtensionsRoute: typeof AppExtensionsRoute
   AppFilesRoute: typeof AppFilesRoute
   AppMemoryRoute: typeof AppMemoryRoute
+  AppProjectsRoute: typeof AppProjectsRoute
   AppReleaseNotesRoute: typeof AppReleaseNotesRoute
   AppSkillsRoute: typeof AppSkillsRoute
   AppAppsSlugRoute: typeof AppAppsSlugRoute
@@ -961,6 +981,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppExtensionsRoute: AppExtensionsRoute,
   AppFilesRoute: AppFilesRoute,
   AppMemoryRoute: AppMemoryRoute,
+  AppProjectsRoute: AppProjectsRoute,
   AppReleaseNotesRoute: AppReleaseNotesRoute,
   AppSkillsRoute: AppSkillsRoute,
   AppAppsSlugRoute: AppAppsSlugRoute,

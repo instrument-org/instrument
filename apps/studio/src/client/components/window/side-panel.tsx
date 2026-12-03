@@ -122,10 +122,8 @@ import {
   emptyLineFor,
   searchPlaceholderFor,
   hasWords,
-  byNewestChat,
   matchesFilters,
   outsideFilters,
-  type Project,
   shortActivityLabel,
   withBookmarks,
 } from "./chats";
@@ -170,21 +168,13 @@ import { useGroupTab } from "./group-tab";
 import { useWindowTabs } from "./window-tabs";
 import { panelPickBeside } from "./beside-chat";
 import { useProjectShift } from "./use-project-shift";
-import { projectReadAs, projectWellsAtom } from "./project-wells";
-import { projectWellCommand } from "@/shared/project-wells";
-import { ProjectMark } from "./project-mark";
-import { ProjectMenu } from "./project-menu";
 import { NoSearchResults, SearchField } from "./search-field";
 import { useShell } from "./shell-context";
-import { useDeleteProject } from "./use-delete-project";
-import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { useMinuteClock } from "./use-minute-clock";
 import { chatHref, newChatHref } from "./window-href";
 
 /** How many chats the panel lists before All chats, newest first. */
 const RECENT_CHATS_SHOWN = 4;
-/** How many projects the panel lists before All projects, the one used last first. */
-const RECENT_PROJECTS_SHOWN = 5;
 /** How many files and folders the panel lists under Browse files. */
 const FILES_SHOWN = 4;
 /** How many loose bookmarks the panel lists before All bookmarks. */
@@ -551,11 +541,6 @@ export function SidePanel({
                 setView("chats");
               }}
             />
-            <ProjectsSection
-              onAll={() => {
-                setView("projects");
-              }}
-            />
             <FilesSection open={openScreen} />
             <BookmarksSection
               onAll={() => {
@@ -573,7 +558,6 @@ export function SidePanel({
           />
         )}
         {view === "chats" && <AllChats group={group} open={openScreen} />}
-        {view === "projects" && <AllProjects group={group} />}
         {view === "bookmarks" && (
           <PanelScroll>
             <BookmarkTree isBarOpenAtFirst open={open} />
@@ -1020,138 +1004,6 @@ function ChatsSection({
 }
 
 /**
- * The projects in use, the one whose chat moved last first and then the
- * newest made, a chat filed under a
- * folded-in second id counting for the project it is read as.
- */
-function useProjectsByUse(): Project[] {
-  const { projects } = useShell();
-  const chats = useQuery(chatListOptions()).data ?? [];
-  const read = chats.flatMap((chat) =>
-    chat.project === undefined
-      ? []
-      : [
-          {
-            lastUserMessageAt: chat.lastUserMessageAt,
-            project: projectReadAs(chat.project, projects),
-          },
-        ],
-  );
-  return byNewestChat(
-    projects.filter((project) => project.retired !== true),
-    read,
-  );
-}
-
-/** The projects used last, each opening its page, and the way to all of them. */
-function ProjectsSection({ onAll }: { onAll: () => void }) {
-  const projects = useProjectsByUse();
-  if (projects.length === 0) {
-    return null;
-  }
-  return (
-    <>
-      <Heading opens={{ onClick: onAll }}>Projects</Heading>
-      {projects.slice(0, RECENT_PROJECTS_SHOWN).map((project) => (
-        <ProjectRow key={project.id} project={project} />
-      ))}
-      {projects.length > RECENT_PROJECTS_SHOWN && (
-        <MoreRow label="All projects" onClick={onAll} />
-      )}
-    </>
-  );
-}
-
-/**
- * Every project in use, the one used last first, found by its name, then the
- * way to make another. A press opens a project's page; a right click pins it
- * to the sidebar or takes it out, edits it, or deletes it.
- */
-function AllProjects({ group }: { group: string }) {
-  const projects = useProjectsByUse();
-  const sidePanel = useSidePanel(group);
-  const shell = useShell();
-  const [search, setSearch] = useState("");
-  const found = projects.filter((project) => hasWords(search, [project.name]));
-  return (
-    <>
-      <div className="mb-1 flex shrink-0 items-center pl-1 [&_button]:[-webkit-app-region:no-drag]">
-        <SearchField
-          className="h-8 pl-7 text-[13px] [-webkit-app-region:no-drag] [&>svg]:left-2.5"
-          onChange={setSearch}
-          {...(sidePanel.isFloating && {
-            onEscapeEmpty: () => {
-              sidePanel.setOpen(false);
-            },
-          })}
-          placeholder="Search projects"
-          value={search}
-        />
-      </div>
-      <PanelScroll>
-        {found.length === 0 && search.trim() !== "" ? (
-          <NoSearchResults
-            className="items-start px-2 py-1.5 text-left text-[13px]"
-            onClear={() => {
-              setSearch("");
-            }}
-            words={search}
-          />
-        ) : (
-          found.map((project) => (
-            <ProjectRow key={project.id} project={project} />
-          ))
-        )}
-        <button
-          className={cn(ROW, "text-muted-foreground")}
-          onClick={shell.newProject}
-          type="button"
-        >
-          <PlusIcon className="size-4 shrink-0" />
-          New Project
-        </button>
-      </PanelScroll>
-    </>
-  );
-}
-
-/**
- * One project in the panel: its mark and its name. A press opens its page (`openProject`); a right click raises the
- * project's menu (`ProjectMenu`).
- */
-function ProjectRow({ project }: { project: Project }) {
-  const shell = useShell();
-  const [wells, changeWells] = useAtom(projectWellsAtom);
-  const deleteProject = useDeleteProject();
-  const isPinned = wells?.some((well) => well.id === project.id) === true;
-  const open = () => {
-    shell.openProject(project.id);
-  };
-  return (
-    <ProjectMenu
-      isPinned={isPinned}
-      onDelete={() => {
-        deleteProject(project);
-      }}
-      onEdit={() => {
-        openProjectDetails(project.id);
-      }}
-      onOpen={open}
-      onTogglePin={() => {
-        changeWells(
-          projectWellCommand(isPinned ? "unpin" : "pin", { id: project.id }),
-        );
-      }}
-    >
-      <button className={ROW} onClick={open} type="button">
-        <ProjectMark project={project} />
-        <span className="min-w-0 flex-1 truncate">{project.name}</span>
-      </button>
-    </ProjectMenu>
-  );
-}
-
-/**
  * Whether the pointer is over the panel's column. The column's ground moves
  * the window, and over it the page gets no pointer events, so `:hover` would
  * end in every gap between rows. The pointer counts as in from the moment it
@@ -1213,7 +1065,6 @@ const VIEW_TITLES = {
   apps: "Apps",
   bookmarks: "Bookmarks",
   chats: "Chats",
-  projects: "Projects",
 } satisfies Record<Exclude<SidePanelView, "home">, string>;
 
 /**

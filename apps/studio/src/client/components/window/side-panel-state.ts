@@ -65,12 +65,7 @@ export const sidePanelRoomChangedAtom = atom(
 );
 
 /** What a side panel shows: its sections, or one of them whole. */
-export type SidePanelView =
-  | "apps"
-  | "bookmarks"
-  | "chats"
-  | "home"
-  | "projects";
+export type SidePanelView = "apps" | "bookmarks" | "chats" | "home";
 
 const viewByGroupAtom = atom<Readonly<Partial<Record<string, SidePanelView>>>>(
   {},
@@ -237,18 +232,6 @@ export function useSidePanel(group: string | undefined) {
         return;
       }
       openChats({});
-    },
-    /**
-     * Shows every project in the group's panel, or puts the panel away when
-     * it shows them already.
-     */
-    showProjects: () => {
-      if ((isOpen || isFloating) && view === "projects") {
-        setOpen(false);
-        return;
-      }
-      setView("projects");
-      setOpen(true);
     },
   };
 }

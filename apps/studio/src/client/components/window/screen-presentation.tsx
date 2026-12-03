@@ -190,6 +190,7 @@ export function screenIdentity(
     case "bookmarks":
     case "browser":
     case "extensions":
+    case "projects":
     case "settings": {
       const name = SCREEN_OF_KIND[screen.kind];
       const show =
@@ -287,6 +288,7 @@ const SCREEN_OF_KIND = {
   bookmarks: "bookmarks",
   browser: "browser",
   extensions: "extensions",
+  projects: "projects",
   settings: "settings",
 } as const satisfies Partial<Record<Screen["kind"], ScreenName>>;
 

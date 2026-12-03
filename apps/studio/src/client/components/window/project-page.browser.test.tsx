@@ -131,8 +131,9 @@ function projectsHeading() {
     .getByRole("button", { exact: true, name: "Projects" });
 }
 
-function sidePanel() {
-  return page.getByRole("complementary", { name: "Side Panel" });
+/** The rows of the Projects page. */
+function projectRows() {
+  return page.getByRole("list", { name: "Projects" });
 }
 
 /** The tab up, in the group up. */
@@ -217,37 +218,35 @@ it("files the chat sent from the page under the project", async () => {
     .toBe("travel");
 });
 
-it("opens every project in the side panel from the Projects heading", async () => {
+it("opens the Projects page from the Projects heading, every project on it", async () => {
   await withProjects();
   await userEvent.click(projectsHeading());
   await settled();
 
-  const panel = sidePanel();
+  await expect.element(pageHeading("Projects")).toBeVisible();
+  const search = page.getByRole("textbox", { name: "Search projects" });
+  await expect.element(search).toBeVisible();
   await expect
-    .element(panel.getByRole("heading", { name: "Projects" }))
-    .toBeVisible();
-  await expect.element(panel.getByPlaceholder("Search projects")).toBeVisible();
-  await expect
-    .element(panel.getByRole("button", { name: /^Travel/ }))
+    .element(projectRows().getByRole("button", { name: /^Travel/ }))
     .toBeVisible();
   await expect
-    .element(panel.getByRole("button", { name: /^Garden/ }))
+    .element(projectRows().getByRole("button", { name: /^Garden/ }))
     .toBeVisible();
   await expect
-    .element(panel.getByRole("button", { name: "New Project" }))
+    .element(page.getByRole("button", { name: "New Project" }))
     .toBeVisible();
 
-  await userEvent.fill(panel.getByPlaceholder("Search projects"), "gar");
+  await userEvent.fill(search, "gar");
   await expect
-    .element(panel.getByRole("button", { name: /^Travel/ }))
+    .element(projectRows().getByRole("button", { name: /^Travel/ }))
     .not.toBeInTheDocument();
 });
 
-it("opens a project's page from its row in the side panel, and its page once only", async () => {
+it("opens a project's page from its row on the Projects page, and its page once only", async () => {
   await withProjects();
   await userEvent.click(projectsHeading());
   await settled();
-  const row = () => sidePanel().getByRole("button", { name: /^Garden/ });
+  const row = () => projectRows().getByRole("button", { name: /^Garden/ });
   await userEvent.click(row());
   await settled();
   expect(pageProject()).toBe("garden");
@@ -266,14 +265,16 @@ it("opens a project's page from its row in the side panel, and its page once onl
   expect(tabUp()?.id).toBe(opened);
 });
 
-it("pins a project from its menu in the side panel, which adds its well", async () => {
+it("pins a project from its menu on the Projects page, which adds its well", async () => {
   await withProjects();
   await userEvent.click(projectsHeading());
   await settled();
-  const panel = sidePanel();
-  await userEvent.click(panel.getByRole("button", { name: /^Garden/ }), {
-    button: "right",
-  });
+  await userEvent.click(
+    projectRows().getByRole("button", { name: /^Garden/ }),
+    {
+      button: "right",
+    },
+  );
   await userEvent.click(page.getByRole("menuitem", { name: "Pin to Sidebar" }));
   await settled();
 

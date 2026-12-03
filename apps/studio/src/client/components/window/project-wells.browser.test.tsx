@@ -274,3 +274,25 @@ it("seeds a computer's wells on their first read from the projects whose chats m
     )
     .toBeInTheDocument();
 });
+
+it("opens the Projects page from the heading, bringing up the tab already showing it", async () => {
+  await withProjects([{ id: "travel" }]);
+  const heading = page
+    .getByRole("navigation", { name: "Tab groups" })
+    .getByRole("button", { exact: true, name: "Projects" });
+  const pagesAt = () =>
+    getDefaultStore()
+      .get(windowTabsAtom)
+      .tabs.filter((tab) => tab.kind === "screen" && tab.href === "/projects");
+
+  await userEvent.click(heading);
+  await settled();
+  expect(pagesAt()).toHaveLength(1);
+
+  runWindowCommand("newChat");
+  await settled();
+  await userEvent.click(heading);
+  await settled();
+  expect(pagesAt()).toHaveLength(1);
+  expect(up()).toBe(pagesAt()[0]?.group);
+});

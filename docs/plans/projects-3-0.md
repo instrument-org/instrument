@@ -9,7 +9,7 @@ A project stops being a folder in the workspace's `Projects/` and becomes a reco
 - **Any folder.** Any folder can be a project. The app writes nothing into it except `AGENTS.md`, and only when the person asks for one. A new empty project gets a suggested folder at `Projects/<name>` in the Instrument folder, and a folder made there is never added on its own.
 - **Wells.** The projects pinned on this computer are wells in the sidebar, under a small "Projects" heading right below search, above the pinned groups. A well's name folds it. Its + opens the project's page as a new tab, whose row in the well reads New Tab.
 - **The project's page.** It is the new-tab view for that project, with the box first and focused. It shows the instructions, the files, and the chats, and sending turns the tab into the chat.
-- **The side panel.** The panel lists every project, with New Project at the end.
+- **The Projects page.** The sidebar's Projects heading opens a page of every project, newest chat first, with a search, New Project, and a pin on each row. The side panel lists no projects.
 - **Filing.**
   - A chat is filed under a project in three ways only: the project the prompt box shows when it is sent (the + page and the chip), the "Add to <project>" offer, and the crumb's picker.
   - Dragging a row or tab is layout and never files a chat.
@@ -101,7 +101,7 @@ Each stage lands on its own, with tests, checked with `pnpm check-and-test:ci` i
 6. **The project's page and the panel.**
    - + opens the page as a tab (New Tab row).
    - The page shows the instructions, files and chats, and offers Locate… when the folder is missing.
-   - The panel lists every project with New Project.
+   - The Projects page lists every project with New Project.
    - The crumb and ⌘K open the page.
 7. **Filing and badges.** The "Add to <project>" offer over the box, and the corner badge on loose rows and on the group's icon in the tab bar while the sidebar is closed.
 8. **Docs and a real run.**

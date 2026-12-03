@@ -148,6 +148,7 @@ export const PAGE_START_LINES = {
   extensions: "",
   files: "Home",
   help: "",
+  projects: "",
   "release-notes": "",
   settings: "General",
   shortcuts: "",

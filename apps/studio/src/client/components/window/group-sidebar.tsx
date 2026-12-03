@@ -69,7 +69,6 @@ import {
 } from "./project-wells";
 import { projectWellCommand } from "@/shared/project-wells";
 import { useDeleteProject } from "./use-delete-project";
-import { useSidePanel } from "./side-panel-state";
 import { NoticeToasts } from "@/client/components/help/notices";
 import { WhatsNewCard } from "./whats-new-card";
 import { projectColor } from "./project-colors";
@@ -189,7 +188,6 @@ export function GroupSidebar({
   };
 
   const { groupOwn, setGroupOwn } = useWindowTabs();
-  const sidePanel = useSidePanel(groupUp);
   const [wellsKept, changeWells] = useAtom(projectWellsAtom);
   const deleteProject = useDeleteProject();
   const { carried, press: pressWell } = useWellReorder((id, before) => {
@@ -422,11 +420,7 @@ export function GroupSidebar({
     <>
       <AnimatePresence>
         <ListItem key=":projects" {...moves} {...place(":projects")}>
-          <ProjectsHeading
-            hasWells={wells.length > 0}
-            onNew={onNewProject}
-            onShowAll={sidePanel.showProjects}
-          />
+          <ProjectsHeading hasWells={wells.length > 0} onNew={onNewProject} />
         </ListItem>
         {wells.map(wellItem)}
         {pinned.map((entry) => listItem(entry, "pinned"))}

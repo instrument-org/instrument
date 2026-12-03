@@ -1,4 +1,6 @@
+import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
+import { SCREENS } from "@/shared/instrument-screens";
 import { cn } from "@/client/lib/utils";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -15,20 +17,17 @@ import { useShowRightClickMenu } from "./right-click-menu";
 import { offsetIn } from "./sidebar-drop";
 
 /**
- * The small heading over the wells, whose press shows every project in the
- * side panel and whose + makes a project; a right click offers the same.
- * With no project pinned, an empty well outlined in dashes stands where
- * the wells would be.
+ * The small heading over the wells, whose press opens the Projects page,
+ * or brings up the tab already showing it, and whose + makes a project, as
+ * a right click does. With no project pinned, an empty well outlined in
+ * dashes stands where the wells would be.
  */
 export function ProjectsHeading({
   hasWells,
   onNew,
-  onShowAll,
 }: {
   hasWells: boolean;
   onNew: () => void;
-  /** Shows every project in the side panel, or puts it away when it shows them already. */
-  onShowAll: () => void;
 }) {
   const showMenu = useShowRightClickMenu();
   return (
@@ -43,7 +42,7 @@ export function ProjectsHeading({
         <h2 className="flex">
           <button
             className="-ml-1.5 flex h-6 items-center rounded-md px-1.5 text-xs font-medium text-muted-foreground outline-hidden hover:bg-foreground/5 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            onClick={onShowAll}
+            onClick={openProjectsPage}
             type="button"
           >
             Projects
@@ -85,6 +84,10 @@ export function ProjectsHeading({
       )}
     </section>
   );
+}
+
+function openProjectsPage() {
+  openBuiltInPage(SCREENS.projects.href);
 }
 
 /**

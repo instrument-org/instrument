@@ -155,6 +155,7 @@ const SCREEN_NAMES: Record<string, string> = {
   memory: "Memory",
   namedScreen: "Screen",
   newTab: "New tab",
+  projects: "Projects",
   help: "Help",
   setting: "Settings",
   site: "Browser",

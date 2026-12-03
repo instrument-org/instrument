@@ -605,6 +605,14 @@ export function useCommandMenuRows({
       },
     },
     {
+      icon: <ScreenMark name="projects" />,
+      id: "projects",
+      label: SCREENS.projects.title,
+      run: () => {
+        openBuiltInPage(SCREENS.projects.href);
+      },
+    },
+    {
       icon: <ScreenMark name="help" />,
       id: "help",
       label: "Help",
@@ -641,6 +649,7 @@ export function useCommandMenuRows({
     SCREENS.activity.href,
     SCREENS.bookmarks.href,
     SCREENS.apps.href,
+    SCREENS.projects.href,
     SCREENS.help.href,
     SCREENS["release-notes"].href,
     SCREENS.extensions.href,

@@ -5,9 +5,16 @@ import { actsIn, tabOfPage } from "../tab-activity";
 /**
  * What a page asked to put up on the user's screen in answer to an agent's
  * click, which the app refused: the file chooser of an upload control, the
- * print dialog, and the save, open and folder pickers.
+ * print dialog, the save, open and folder pickers, and a video's floating
+ * window.
  */
-export type PagePicker = "file" | "folder" | "open" | "print" | "save";
+export type PagePicker =
+  | "file"
+  | "folder"
+  | "open"
+  | "pictureInPicture"
+  | "print"
+  | "save";
 
 /** Per session, the pickers its pages were refused that it has not been told of, by tab. */
 const owed = new Map<StoreId.Session, Map<string, Set<PagePicker>>>();
@@ -61,6 +68,9 @@ function refusedPickerLine(tabId: string, picker: PagePicker): string {
     case "folder":
     case "open": {
       return `${opened} a system ${picker === "folder" ? "folder" : "file"} picker, which is not shown for your clicks, and the page was told it was canceled. Ask the user to pick it in the tab themselves.`;
+    }
+    case "pictureInPicture": {
+      return `${opened} a video in a floating window, which is not shown for your clicks, and the page was told it needs the user's own click. Ask the user to click the page's picture-in-picture button if they want it.`;
     }
     case "print": {
       return `${opened} the print dialog, which is not shown for your clicks. Save the page as a PDF with \`agent-browser pdf <path>\`.`;

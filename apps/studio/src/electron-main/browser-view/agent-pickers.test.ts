@@ -23,6 +23,9 @@ const PAGE_GLOBALS = `
   function showSaveFilePicker() { return "save picker"; }
   function showOpenFilePicker() { return "open picker"; }
   function showDirectoryPicker() { return "folder picker"; }
+  globalThis.HTMLVideoElement = class HTMLVideoElement {
+    requestPictureInPicture() { return "floating"; }
+  };
   globalThis.DOMException = class DOMException extends Error {
     constructor(message, name) { super(message); this.name = name; }
   };
@@ -199,12 +202,13 @@ function tab(before?: (method: string) => Promise<void> | void) {
   const pickers = (document: PageDocument) => {
     bindingCalls.length = 0;
     const answers = [
-      "print",
-      "showSaveFilePicker",
-      "showOpenFilePicker",
-      "showDirectoryPicker",
-    ].map((name) => {
-      const called = document.run(`${name}()`);
+      "print()",
+      "showSaveFilePicker()",
+      "showOpenFilePicker()",
+      "showDirectoryPicker()",
+      "new HTMLVideoElement().requestPictureInPicture()",
+    ].map((call) => {
+      const called = document.run(call);
       // A promise of the page's realm: the refusal's AbortError.
       if (called instanceof vm.runInContext("Promise", document.context)) {
         (called as Promise<unknown>).catch(() => undefined);
@@ -231,12 +235,17 @@ function tab(before?: (method: string) => Promise<void> | void) {
   };
 }
 
-const HELD = [undefined, "rejected", "rejected", "rejected"];
-const GIVEN_BACK = ["printed", "save picker", "open picker", "folder picker"];
-const ALL_REFUSED = ["print", "save", "open", "folder"].map((picker) => [
-  "tab_1",
-  picker,
-]);
+const HELD = [undefined, "rejected", "rejected", "rejected", "rejected"];
+const GIVEN_BACK = [
+  "printed",
+  "save picker",
+  "open picker",
+  "folder picker",
+  "floating",
+];
+const ALL_REFUSED = ["print", "save", "open", "folder", "pictureInPicture"].map(
+  (picker) => ["tab_1", picker],
+);
 
 beforeEach(() => {
   notePageRefusedPicker.mockClear();
@@ -324,7 +333,7 @@ describe("pickers held while an agent drives a tab", () => {
     const [top] = documents;
     const before = top.own();
     const source = top.run(
-      "[print, showSaveFilePicker].map((f) => [Function.prototype.toString.call(f), f.toString(), f.name, f.length])",
+      "[print, showSaveFilePicker, HTMLVideoElement.prototype.requestPictureInPicture].map((f) => [Function.prototype.toString.call(f), f.toString(), f.name, f.length])",
     );
 
     await holdPickersForAgent(entry);
@@ -332,7 +341,7 @@ describe("pickers held while an agent drives a tab", () => {
     expect(top.own()).toEqual(before);
     expect(
       top.run(
-        "[print, showSaveFilePicker].map((f) => [Function.prototype.toString.call(f), f.toString(), f.name, f.length])",
+        "[print, showSaveFilePicker, HTMLVideoElement.prototype.requestPictureInPicture].map((f) => [Function.prototype.toString.call(f), f.toString(), f.name, f.length])",
       ),
     ).toEqual(source);
     expect(

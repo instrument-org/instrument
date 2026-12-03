@@ -27,7 +27,8 @@ let refusedBinding = randomName();
 const CONTROL_EVENT = randomName();
 
 // The page's own pickers, wrapped so that while an agent drives the tab each
-// refuses as a person's Cancel would, and tells main which it was through the
+// refuses as a person's Cancel would (a floating video as a browser refuses
+// a page with no user gesture), and tells main which it was through the
 // binding, which it takes off the page's global into its own closure. Each
 // wrapper is a Proxy of the page's function, and `Function.prototype.toString`
 // answers for it as for that function, so the page sees its own functions.
@@ -62,6 +63,8 @@ const PAGE_FUNCTION = `function (controlEvent, binding) {
   wrap(globalThis, "showSaveFilePicker", refuse("save", canceled));
   wrap(globalThis, "showOpenFilePicker", refuse("open", canceled));
   wrap(globalThis, "showDirectoryPicker", refuse("folder", canceled));
+  const video = globalThis.HTMLVideoElement?.prototype;
+  if (video) wrap(video, "requestPictureInPicture", refuse("pictureInPicture", () => Promise.reject(new DOMException("Must be handling a user gesture if there isn't already an element in Picture-in-Picture.", "NotAllowedError"))));
   wrap(Function.prototype, "toString", (target, self, args) => apply(target, originals.get(self) ?? self, args));
   addEventListener(controlEvent, control);
   control(binding);
@@ -83,8 +86,9 @@ const holds = new WeakMap<BrowserEntry, PickerHold>();
 /**
  * Holds what a page would put up on the person's screen for a click while an
  * agent drives its tab: the file chooser of an upload control (intercepted
- * over the debugger, so Chromium never shows it), and the print dialog and
- * the save, open and folder pickers (wrapped in each of its documents). Each
+ * over the debugger, so Chromium never shows it), and the print dialog, the
+ * save, open and folder pickers, and a video's floating window (wrapped in
+ * each of its documents). Each
  * is refused and told to the session driving the tab
  * (`notePageRefusedPicker`), until the person's own input in the tab gives
  * them back (`releasePickersToPerson`). A tab already held is left as it is.
@@ -405,6 +409,7 @@ function isPagePicker(value: unknown): value is PagePicker {
     value === "file" ||
     value === "folder" ||
     value === "open" ||
+    value === "pictureInPicture" ||
     value === "print" ||
     value === "save"
   );

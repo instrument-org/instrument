@@ -190,10 +190,10 @@ export const APP_VELOPACK_ID =
 export const VELOPACK_FEED_URL = `${RELEASES_BUCKET_URL}/velopack`;
 /**
  * The subjects a Windows executable Instrument ships may be signed under. The
- * certificate has been issued in both casings, so a comparison folds case. Old
- * Habit Software, LLC is the company's next name: an installed build accepts an
- * update only from a publisher it already lists, so the name ships here before
- * any certificate carries it.
+ * certificate has been issued in both casings, so a comparison folds case.
+ * Finalpoint, LLC is the company's earlier name, which the certificate is
+ * issued under until it is reissued as Old Habit Software, LLC; an installed
+ * build accepts an update only from a publisher it already lists, so both stay.
  */
 export const WINDOWS_PUBLISHER_NAMES = [
   "Finalpoint, LLC",

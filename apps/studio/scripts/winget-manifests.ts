@@ -9,7 +9,7 @@
  *
  * Reads the published release from the GitHub API, which needs no token, takes
  * the Setup's SHA-256 from the digest GitHub keeps for each asset, and writes
- * `<out>/manifests/f/Finalpoint/Instrument/<version>/`, the folder
+ * `<out>/manifests/o/OldHabit/Instrument/<version>/`, the folder
  * `komac submit` and `wingetcreate submit` take.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -85,7 +85,7 @@ async function main() {
 
   const out = path.join(
     path.resolve(values.out ?? path.join(tmpdir(), "winget")),
-    "manifests/f/Finalpoint/Instrument",
+    "manifests/o/OldHabit/Instrument",
     version,
   );
   mkdirSync(out, { recursive: true });

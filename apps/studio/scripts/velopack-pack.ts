@@ -25,6 +25,7 @@ import {
   APP_FLAVOR,
   APP_PRODUCT_NAME,
   APP_VELOPACK_ID,
+  COMPANY_NAME,
   VELOPACK_FEED_URL,
   WINDOWS_APP_USER_MODEL_ID,
   WINDOWS_PUBLISHER_NAMES,
@@ -170,7 +171,7 @@ async function main() {
       "--packTitle",
       APP_PRODUCT_NAME,
       "--packAuthors",
-      "Finalpoint, LLC",
+      COMPANY_NAME,
       "--channel",
       channel,
       // Toasts and taskbar grouping follow the shortcut's id, which has to

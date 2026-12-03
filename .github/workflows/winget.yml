@@ -1,7 +1,7 @@
 name: Winget
 
 # Opens a pull request in microsoft/winget-pkgs adding a stable release's
-# Windows Setup to the Finalpoint.Instrument package. A stable release is a
+# Windows Setup to the OldHabit.Instrument package. A stable release is a
 # draft until someone publishes it, and its Setup is downloadable only then,
 # so this runs on publishing rather than in release.yml. `released` skips
 # prereleases; the tag check below keeps a beta or alpha out however it was
@@ -77,7 +77,7 @@ jobs:
           VERSION: ${{ steps.check.outputs.version }}
         run: |
           if [ -z "$KOMAC_FORK_OWNER" ]; then unset KOMAC_FORK_OWNER; fi
-          komac update Finalpoint.Instrument \
+          komac update OldHabit.Instrument \
             --version "$VERSION" \
             --urls "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/Instrument-win-$VERSION-x64-Setup.exe" \
             --release-notes-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" \

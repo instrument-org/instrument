@@ -20,7 +20,7 @@ describe("winget manifests", () => {
       values,
     );
     const manifest = parse(filled) as Record<string, unknown>;
-    expect(manifest.PackageIdentifier).toBe("Finalpoint.Instrument");
+    expect(manifest.PackageIdentifier).toBe("OldHabit.Instrument");
     expect(manifest.PackageVersion).toBe("2.1.0");
     expect(filled).not.toMatch(/\$[A-Z]/);
   });

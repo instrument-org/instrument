@@ -4,7 +4,7 @@
 # launching the app; there is no mode that shows progress alone. Velopack
 # writes the uninstall entry under HKCU, keyed by the package id (vpk
 # --packId), with --packTitle as its name and --packAuthors as its publisher.
-PackageIdentifier: Finalpoint.Instrument
+PackageIdentifier: OldHabit.Instrument
 PackageVersion: $VERSION
 InstallerType: exe
 Scope: user
@@ -20,7 +20,7 @@ UpgradeBehavior: install
 ProductCode: Instrument
 AppsAndFeaturesEntries:
   - DisplayName: Instrument
-    Publisher: Finalpoint, LLC
+    Publisher: Old Habit Software, LLC
     ProductCode: Instrument
 InstallationMetadata:
   DefaultInstallLocation: '%LocalAppData%\Instrument'

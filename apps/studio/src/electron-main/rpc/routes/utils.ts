@@ -18,6 +18,8 @@ import {
 } from "@/electron-main/lib/file-open-target";
 import { resolveDarwinTarget } from "@/electron-main/lib/file-open-target/resolve-darwin";
 import { openExternal } from "@/electron-main/lib/open-external";
+import { opensHeld } from "@/electron-main/lib/held-opens";
+import { isOtherAppLink } from "@/shared/app-links";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import { printFile as printFileOnDisk } from "@/electron-main/lib/print-file";
 import {
@@ -103,14 +105,27 @@ const sendTargets = base
   .handler(async () => ({ mail: await mailTarget() }));
 
 async function mailTarget() {
+  const target = await appForUrl("mailto:someone@example.com");
+  return target && { iconUrl: target.iconUrl, name: target.name };
+}
+
+/**
+ * The app the system hands `url` to, with its name and icon, or null when
+ * none on this computer opens it. On macOS it is found the way the default
+ * browser is for Open With, so the two read alike; elsewhere Electron asks
+ * the system, and Linux, which gives a name and no icon, answers null.
+ */
+async function appForUrl(
+  url: string,
+): Promise<null | { iconUrl: null | string; name: string }> {
   if (process.platform === "darwin") {
-    const resolved = await resolveDarwinTarget("mailto:someone@example.com");
+    const resolved = await resolveDarwinTarget(url);
     return resolved
       ? { iconUrl: resolved.iconUrl, name: resolved.appName }
       : null;
   }
   try {
-    const info = await app.getApplicationInfoForProtocol("mailto:");
+    const info = await app.getApplicationInfoForProtocol(url);
     return {
       iconUrl: await storeFileOpenNativeImage(info.icon),
       name: info.name,
@@ -119,6 +134,29 @@ async function mailTarget() {
     return null;
   }
 }
+
+/**
+ * The app a reply's link to another app opens (`slack://open`), for its chip
+ * to wear that app's name and icon; null when no app here opens it.
+ */
+const appForLink = base
+  .input(z.object({ url: z.string().refine(isOtherAppLink) }))
+  .output(SendTargetSchema.nullable())
+  .handler(({ input }) => appForUrl(input.url));
+
+/**
+ * Opens a reply's link to another app, from a click on its chip. Apart from
+ * `openExternalLink`, whose allowlist also guards what a page navigates to
+ * without a click.
+ */
+const openAppLink = base
+  .input(z.object({ url: z.string().refine(isOtherAppLink) }))
+  .output(z.undefined())
+  .handler(async ({ input }) => {
+    if (!opensHeld("external", input.url)) {
+      await shell.openExternal(input.url);
+    }
+  });
 
 /**
  * Hands text to the OS's share menu, drawn where the pointer is, so it goes to
@@ -756,6 +794,8 @@ export const utils = {
   fileOpenCandidates,
   fileOpenTarget,
   live,
+  appForLink,
+  openAppLink,
   openExternalLink,
   openFileWith,
   openFolder,

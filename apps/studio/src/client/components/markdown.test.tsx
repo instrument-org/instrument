@@ -93,6 +93,16 @@ vi.mock("@/client/rpc/client", async () => {
         },
       },
       utils: {
+        // Only Visual Studio Code is installed, and it has no icon to show.
+        appForLink: {
+          queryOptions: ({ input }: { input: { url: string } }) => ({
+            queryFn: () =>
+              input.url.startsWith("vscode:")
+                ? { iconUrl: null, name: "Visual Studio Code" }
+                : null,
+            queryKey: ["appForLink", input],
+          }),
+        },
         openExternalLink: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       },
       get workspace(): never {
@@ -365,13 +375,22 @@ describe("Markdown links", () => {
     ).toBe("ms-settings:dateandtime");
   });
 
-  it("leaves a link to another program's scheme as plain text", () => {
-    const { container } = renderMarkdown(
-      "Open [the project](vscode://file/Users/someone/project).",
-    );
+  it("draws a link to another app as a chip", async () => {
+    renderMarkdown("Open [the project](vscode://file/Users/someone/project).");
 
+    expect(
+      (await screen.findByRole("button", { name: "the project" })).dataset.href,
+    ).toBe("vscode://file/Users/someone/project");
+  });
+
+  it("leaves a link no app here opens as plain text", async () => {
+    const { container } = renderMarkdown("Open [the board](nothere://board).");
+
+    await waitFor(() => {
+      expect(screen.queryByRole("button")).toBeNull();
+    });
     expect(container.querySelector("a")).toBeNull();
-    expect(container.textContent).toContain("the project");
+    expect(container.textContent).toContain("the board");
   });
 
   // Where it goes is in the tooltip and the site's icon, so the sentence reads

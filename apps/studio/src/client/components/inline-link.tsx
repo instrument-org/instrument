@@ -17,8 +17,10 @@ import {
 import { type TidyLink, tidyLink, titleLabel } from "@/client/lib/tidy-link";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
+import { toast } from "@/client/lib/toast";
 import { settingsPathOf } from "@/client/components/settings/settings-index";
 import { settingsLinkPlatform } from "@/shared/settings-links";
+import { isOtherAppLink } from "@/shared/app-links";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { type InstrumentLink, instrumentLinkOf } from "@instrument-org/shared";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
@@ -297,10 +299,74 @@ export function InlineLink({
     );
   }
 
+  if (isOtherAppLink(href)) {
+    return (
+      <OtherAppLink className={className} href={href}>
+        {children}
+      </OtherAppLink>
+    );
+  }
+
   return (
     <WebLink {...props} className={className} href={href}>
       {children}
     </WebLink>
+  );
+}
+
+/**
+ * A link that opens another app by its own address (`slack://open`), as a
+ * chip wearing that app's icon, with its name in the tooltip: it opens an app
+ * rather than a page. The app is the one this computer hands the link to;
+ * where none does (an app not installed, a reply read on another computer)
+ * the label is plain text, as a link to nothing.
+ */
+function OtherAppLink({
+  children,
+  className,
+  href,
+}: {
+  children: ReactNode;
+  className?: string;
+  href: string;
+}) {
+  const { data: target, isPending } = useQuery(
+    rpcClient.utils.appForLink.queryOptions({
+      input: { url: href },
+      staleTime: Infinity,
+    }),
+  );
+  if (!isPending && !target) {
+    return <span className={className}>{children}</span>;
+  }
+  const open = () => {
+    rpcClient.utils.openAppLink.call({ url: href }).catch((error: unknown) => {
+      toast.error("Couldn’t open that link", { cause: error });
+    });
+  };
+  const chip = (
+    <ChipButton className={className} data-href={href} onActivate={open}>
+      <ChipBody
+        icon={
+          target?.iconUrl ? (
+            <img alt="" className="size-3 rounded-xs" src={target.iconUrl} />
+          ) : (
+            <GenericAppIcon className={INLINE_CHIP_ICON_CLASS_NAME} />
+          )
+        }
+      >
+        {children}
+      </ChipBody>
+    </ChipButton>
+  );
+  if (!target) {
+    return chip;
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{chip}</TooltipTrigger>
+      <TooltipContent>{target.name}</TooltipContent>
+    </Tooltip>
   );
 }
 

@@ -17,6 +17,7 @@ import { fileAddressOf } from "@/client/bookmarks/address";
 import { LinkRowItems } from "@/client/components/window/place-items";
 import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
+import { isOtherAppLink } from "@/shared/app-links";
 import { isSettingsLink, SETTINGS_LINK_SCHEMES } from "@/shared/settings-links";
 import {
   APP_NAME_SLUG,
@@ -991,7 +992,8 @@ const MarkdownLink = ({
 //
 // A settings link, which opens a pane of the system's own settings where the
 // person makes a change the agent cannot, is a scheme the default drops too,
-// and passes whole for `openExternal` to judge.
+// and passes whole for `openExternal` to judge. So does a link to another app
+// by its own address (`slack://open`), which its chip asks main about.
 //
 // A link into the app is the same scheme the default drops, passed through
 // whole for `InlineLink` to read: only an address that names something here
@@ -1018,7 +1020,7 @@ const markdownUrlTransform: UrlTransform = (url, key, node) => {
   if (key === "href" && outsideLinkOf(url)?.kind === "files") {
     return url;
   }
-  if (key === "href" && isSettingsLink(url)) {
+  if (key === "href" && (isSettingsLink(url) || isOtherAppLink(url))) {
     return url;
   }
   const fileLink = key === "href" ? fileLinkOf(url) : undefined;

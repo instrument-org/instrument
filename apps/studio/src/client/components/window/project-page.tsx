@@ -1,4 +1,3 @@
-import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { Button } from "@/client/components/ui/button";
 import { useScreenLink } from "@/client/hooks/use-screen-link";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
@@ -32,6 +31,7 @@ import { FileMark } from "./file-mark";
 import { FolderMark } from "./folder-mark";
 import { useGroupTab } from "./group-tab";
 import { joinHostPath } from "./host-path";
+import { pickFolder } from "./project-dialog";
 import { projectColor } from "./project-colors";
 import { ProjectMark } from "./project-mark";
 import { projectTint } from "./project-tint";
@@ -54,7 +54,7 @@ export function ProjectPageHead({ project }: { project: Project }) {
   const details = useProjectDetails(project.id);
   const [wells, changeWells] = useAtom(projectWellsAtom);
   const isPinned = wells?.some((well) => well.id === project.id) === true;
-  const folder = details?.missing === false ? details.folder : undefined;
+  const folder = details?.missing === true ? undefined : details?.folder;
   return (
     <div
       className="project-room-in flex w-full items-start gap-4 project-tint"
@@ -122,6 +122,7 @@ export function ProjectPageParts({
         <Instructions
           file={details.instructionsFile}
           folder={folder}
+          projectId={project.id}
           tabId={tabId}
           words={details.instructions}
         />
@@ -164,11 +165,13 @@ function usePageLink(tabId: string, href: string, title: string) {
 function Instructions({
   file,
   folder,
+  projectId,
   tabId,
   words,
 }: {
   file: string | undefined;
   folder: string;
+  projectId: string;
   tabId: string;
   words: string | undefined;
 }) {
@@ -178,11 +181,7 @@ function Instructions({
   const queryClient = useQueryClient();
   const create = async () => {
     const [error, made] = await safe(
-      rpcClient.files.addFile.call({
-        content: "",
-        folder,
-        name: PROJECT_FILE_NAME,
-      }),
+      rpcClient.workspace.projects.createInstructions.call({ projectId }),
     );
     if (error) {
       toast.error("Couldn’t create the instructions", { cause: error });
@@ -227,7 +226,7 @@ function Instructions({
 
 /**
  * Where a project's folder was, when it is gone from this computer or was
- * never here, with Edit Project… to put it right.
+ * never here, with Locate… to pick it.
  */
 function MissingFolder({
   details,
@@ -236,6 +235,23 @@ function MissingFolder({
   details: ProjectDetails;
   projectId: string;
 }) {
+  const queryClient = useQueryClient();
+  const locate = async () => {
+    const folder = await pickFolder("Locate");
+    if (folder === undefined) {
+      return;
+    }
+    const [error] = await safe(
+      rpcClient.workspace.projects.update.call({ folder, projectId }),
+    );
+    if (error) {
+      toast.error("Couldn’t use that folder", { cause: error });
+      return;
+    }
+    void queryClient.invalidateQueries({
+      queryKey: rpcClient.workspace.projects.key(),
+    });
+  };
   const shown = details.hints?.shownPath;
   const was =
     details.folder === undefined
@@ -262,12 +278,12 @@ function MissingFolder({
       </div>
       <Button
         onClick={() => {
-          openProjectDetails(projectId);
+          void locate();
         }}
         size="sm"
         variant="outline"
       >
-        Edit Project…
+        Locate…
       </Button>
     </section>
   );

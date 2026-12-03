@@ -218,7 +218,9 @@ function samePaths(a: ProjectFolder[], b: ProjectFolder[]) {
 }
 
 /** A folder from the system's own picker, or nothing when the person cancels. */
-async function pickFolder(buttonLabel: string): Promise<string | undefined> {
+export async function pickFolder(
+  buttonLabel: string,
+): Promise<string | undefined> {
   const picked = await rpcClient.utils.showFolderPicker
     .call({ buttonLabel })
     .catch((error: unknown) => {

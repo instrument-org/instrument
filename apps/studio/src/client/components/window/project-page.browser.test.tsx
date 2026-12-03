@@ -39,7 +39,6 @@ const TRAVEL_DETAILS: ProjectDetails = {
   ...TRAVEL,
   folder: TRAVEL_FOLDER,
   instructions: "Book refundable fares only.",
-  missing: false,
 };
 
 const TRAVEL_LISTING: ComputerListing = {
@@ -105,7 +104,6 @@ async function withProjects({
   const gardenDetails: ProjectDetails = {
     ...GARDEN,
     folder: "/Users/sam/Garden",
-    missing: false,
     ...garden,
   };
   sharedQueryClient.setQueryData(
@@ -346,7 +344,7 @@ it("offers Pin to Sidebar on the page of a project not pinned, which pins it", a
     .not.toBeInTheDocument();
 });
 
-it("says where a missing folder was, with Edit Project…, in place of the instructions and files", async () => {
+it("says where a missing folder was, with Locate…, in place of the instructions and files", async () => {
   await withProjects({
     garden: {
       folder: undefined,
@@ -365,7 +363,7 @@ it("says where a missing folder was, with Edit Project…, in place of the instr
     .toMatchTextContent("Folder not on this computer");
   await expect.element(folder).toMatchTextContent("It was at ~/Dropbox/Garden");
   await expect
-    .element(folder.getByRole("button", { name: "Edit Project…" }))
+    .element(folder.getByRole("button", { name: "Locate…" }))
     .toBeVisible();
   await expect
     .element(page.getByRole("region", { name: "Files" }))

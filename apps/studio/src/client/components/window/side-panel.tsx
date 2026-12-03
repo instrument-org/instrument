@@ -518,7 +518,7 @@ export function SidePanel({
   // draw no eye away from the page.
   return (
     <div
-      className="@container flex min-h-0 flex-1 flex-col opacity-85 grayscale transition-[filter,opacity] duration-200 has-focus-visible:opacity-100 has-focus-visible:grayscale-0 has-data-[state=open]:opacity-100 has-data-[state=open]:grayscale-0 data-pointer-in:opacity-100 data-pointer-in:grayscale-0"
+      className="@container flex min-h-0 flex-1 flex-col opacity-85 grayscale has-focus-visible:opacity-100 has-focus-visible:grayscale-0 has-data-[state=open]:opacity-100 has-data-[state=open]:grayscale-0 data-pointer-in:opacity-100 data-pointer-in:grayscale-0"
       data-pointer-in={pointer.isIn || isHeldOver || undefined}
       data-side-panel=""
       onPointerEnter={pointer.onPointerEnter}

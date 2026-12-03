@@ -24,7 +24,6 @@ import {
   setHomeFocus,
 } from "@/client/lib/keyboard-home";
 import { SIDE_MOTION } from "@/client/lib/motion";
-import { afterNextPaint } from "@/client/lib/tab-view-state";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { browserTargetOf } from "@instrument-org/workspace/client";
@@ -36,7 +35,6 @@ import {
   type CSSProperties,
   memo,
   type ReactNode,
-  useDeferredValue,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -350,35 +348,6 @@ function GroupSides({
       setSidesResizing(false);
     }
   }, [hasGutter, setSidesResizing]);
-  // The sides opening start to grow once they have been drawn at nothing: what a side shows takes a moment to put up, and a motion
-  // started before it was would be over by the first frame anyone sees.
-  const enteringNow =
-    motionSides.entering.size === 0 ? "" : String(motionSides.round);
-  // What a side opening shows is put up in a render that yields to the
-  // frames, an empty card standing in at the click, so the click's own frame
-  // draws only the row.
-  const filledRound = useDeferredValue(enteringNow);
-  const isFilled = filledRound === enteringNow;
-  const [started, setStarted] = useState({ for: "" });
-  useEffect(() => {
-    if (enteringNow === "" || !isFilled) {
-      return;
-    }
-    let isGone = false;
-    void afterNextPaint().then(() => {
-      if (!isGone) {
-        setStarted({ for: enteringNow });
-      }
-    });
-    return () => {
-      isGone = true;
-    };
-  }, [enteringNow, isFilled]);
-  const startedKeys = new Set(
-    started.for === enteringNow && enteringNow !== ""
-      ? [...motionSides.entering]
-      : [],
-  );
   /** How much of the row a side at `at` takes of two. */
   const growOf = (at: 0 | 1) => (at === 0 ? share : 1 - share);
   /** A side's width in two, as it stands once the row settles. */
@@ -454,26 +423,16 @@ function GroupSides({
             }
           }
           const isEntering = motionSides.entering.has(each.key);
-          const isStarted = startedKeys.has(each.key);
-          const isNeighborEntering =
-            neighbor !== undefined && motionSides.entering.has(neighbor.key);
           const basis = gap === undefined ? "0px" : `${WINDOW_CARD_GAP}px`;
-          // Where its place is going. A side opening waits at nothing for its
-          // first frame (`startedKeys`), and the side beside it waits whole
-          // with it, so the two always fill the row between them.
+          // Where its place is going. A side opening starts growing on the
+          // click's own frame, as an empty card: what it shows is put up once
+          // it has landed (below), so nothing heavy holds the motion back or
+          // takes its frames.
           let to: SidePlace;
           if (each.leaving) {
             to = { flexBasis: "0px", flexGrow: 0 };
           } else if (isEntering) {
-            to = isStarted
-              ? { flexBasis: basis, flexGrow: growOf(each.at) }
-              : { flexBasis: "0px", flexGrow: 0 };
-          } else if (
-            isNeighborEntering &&
-            neighbor &&
-            !startedKeys.has(neighbor.key)
-          ) {
-            to = { flexBasis: basis, flexGrow: 1 };
+            to = { flexBasis: basis, flexGrow: growOf(each.at) };
           } else {
             to = { flexBasis: basis, flexGrow: isTwo ? growOf(each.at) : 1 };
           }
@@ -491,16 +450,14 @@ function GroupSides({
               isMoving={isMovingSide}
               key={each.leaving ? `leaving:${each.key}` : `side:${each.key}`}
               onEnd={() => {
-                if (isMovingSide && (!isEntering || isStarted)) {
+                if (isMovingSide) {
                   motionSides.settle(each.key);
                 }
               }}
               opensFrom={each.at === 0 ? "start" : "end"}
               to={to}
             >
-              {each.leaving ||
-              each.side === undefined ||
-              (isEntering && !isFilled) ? (
+              {each.leaving || each.side === undefined || isEntering ? (
                 <div
                   className={cn("h-full shrink-0", WINDOW_CARD)}
                   data-side-empty=""
@@ -517,11 +474,7 @@ function GroupSides({
                   place={`${group}:${each.at}:${isTwo ? growOf(each.at) : 1}`}
                   side={each.side}
                   sideIndex={each.at}
-                  style={
-                    motionSides.entering.has(each.key)
-                      ? { flexShrink: 0, width }
-                      : { flex: "1 1 0px" }
-                  }
+                  style={{ flex: "1 1 0px" }}
                 />
               )}
             </SideMotion>

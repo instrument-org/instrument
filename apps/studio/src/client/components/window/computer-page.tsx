@@ -189,7 +189,7 @@ const PLACES_BOUNDS: RailBounds = {
 
 /** How the row's section over the places moves as they slide away and back. */
 const PLACES_MOTION_CLASSNAME =
-  "duration-[380ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
+  "duration-250 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
 
 /** A page's width over its height, the shape a document's picture is drawn in. */
 const PAGE_ASPECT = 0.78;

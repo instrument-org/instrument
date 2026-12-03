@@ -36,7 +36,7 @@ export const ITEM_IN: Transition = {
  * thing making room for another at its side.
  */
 export const SIDE_MOTION: Transition = {
-  duration: 0.38,
+  duration: 0.25,
   ease: [0.2, 0, 0, 1],
 };
 

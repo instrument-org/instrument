@@ -2263,8 +2263,8 @@ export namespace SessionMessageDataPart {
    * exact text, captured where it was added (`requestNote`), on the reply
    * that request produced. Every later request says it again just before
    * that reply, so what was sent stays sent; a developer reads it as what
-   * steered the step. A rollover notice is added again only when its text
-   * changes and a budget notice when its status does.
+   * steered the step. A rollover notice is added again only under a new
+   * boundary and a budget notice when its status changes.
    */
   const RequestNoteDataPartSchema = z.object({
     kind: z.enum([

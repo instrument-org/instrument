@@ -795,25 +795,35 @@ export async function prepareModelMessages({
   // The notices go after everything stored, and each stays where it was first
   // said: recorded on the reply this request produces, it is said again just
   // before that reply on every later request, so the prefix a provider caches
-  // and a thinking block is signed over never loses it. A notice is added
-  // again only when it says something the window's last one of its kind does
-  // not.
+  // and a thinking block is signed over never loses it.
   //
   // Any history narrower than what the task holds is one a boundary was placed
   // in, which is the same test whether the boundary was recorded a moment ago
   // in this call or on an earlier turn. A boundary naming a message this
   // session no longer has drops nothing, and correctly says nothing here.
-  if (nonContextMessages.length < allNonContextMessages.length) {
+  //
+  // Said once per boundary: the window holds only notes said after the
+  // boundary in force (`withRequestNotes`), so one already in it was said
+  // under this boundary and its summary. The notes it hands back are the
+  // ones there when the window began; the agent's later edits to them are
+  // its own and already in front of it, and every copy said stays in the
+  // window, so one per edit would fill it again.
+  if (
+    nonContextMessages.length < allNonContextMessages.length &&
+    lastSaid(orderedMessages, "rollover", sessionId) === undefined
+  ) {
     await makeHandoffNotesFolder(chatId);
-    const text = contextRolloverNotice(
-      await readHandoffNotes(chatId, sessionId),
-      agentHandoffNotesPath(chatId, sessionId),
-      rolloverSummary(allNonContextMessages, rolledOverAfterMessageId),
-      carried !== undefined,
+    preparedMessages.push(
+      requestNote(
+        "rollover",
+        contextRolloverNotice(
+          await readHandoffNotes(chatId, sessionId),
+          agentHandoffNotesPath(chatId, sessionId),
+          rolloverSummary(allNonContextMessages, rolledOverAfterMessageId),
+          carried !== undefined,
+        ),
+      ),
     );
-    if (lastSaid(orderedMessages, "rollover", sessionId)?.text !== text) {
-      preparedMessages.push(requestNote("rollover", text));
-    }
   }
 
   // Near the clearing step (the price step or the usable window, whichever is

@@ -9,9 +9,9 @@ import { neutralizeTags } from "../notes/system-note";
  * user message right in front of it asking for something else. What arrives in
  * the request costs neither.
  *
- * Derived per request and never persisted, so it tracks the file as the agent
- * rewrites it, and appended after the cache breakpoints so its contents cannot
- * move the cached prefix.
+ * Added once per boundary, after everything stored, and recorded on the reply
+ * it went out with, so every later request in the window says it again in
+ * place: the notes it hands back are the ones there when the window began.
  *
  * After a summarized rollover the summary is the record, so the agent is not
  * asked for notes: it was not running out of room, and an agent asked for

@@ -1322,6 +1322,24 @@ describe("prepareModelMessages", () => {
         ).toHaveLength(1);
       });
 
+      // The notice tells the agent to keep its notes current, and each copy
+      // stays in the window, so one per edit would fill it again.
+      it("says it once when the agent edits its notes after the cut", async () => {
+        await fillPast(4);
+        await answer(await prepare(smallWindowModel), "done");
+        await fs.writeFile(ownNotes(), "Renamed 4 of 12 photos.", "utf8");
+
+        await save(userMessage("and again"));
+        const later = await prepare(smallWindowModel);
+
+        expect(requestNotesIn(later)).toEqual([]);
+        expect(
+          modelTexts(later).filter((text) =>
+            text.includes("<context-rollover>"),
+          ),
+        ).toHaveLength(1);
+      });
+
       it("says nothing about a rollover in a session that never had one", async () => {
         await save(userMessage("First question"));
         await save(assistantMessageWithUsage("plenty of room", 100));

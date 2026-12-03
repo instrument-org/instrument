@@ -149,7 +149,6 @@ import {
 import { FileMark } from "./file-mark";
 import { type Place } from "./files-places";
 import { FolderMark } from "./folder-mark";
-import { joinHostPath } from "./host-path";
 import { useFolderRowsTarget } from "./favorites-drops";
 import { usePlaceInto } from "./place-into";
 import { PlaceItems } from "./place-items";
@@ -1298,25 +1297,34 @@ const FOLDERS_FIRST = ["Downloads", "Documents", "Desktop"];
 /**
  * Browse files, which opens the home folder, then the files the person
  * opened, newest first, with the folders people reach for filling the rows
- * the files leave, up to `FILES_SHOWN` rows.
+ * the files leave, up to `FILES_SHOWN` rows. The folders are where the system
+ * keeps them and only those that exist, as Files lists them, and wait for
+ * the files, so they don't show and then give way.
  * Only the folders' names are listed, which macOS asks nothing for.
  */
 function FilesSection({ open }: { open: OpenAddress }) {
-  const { files } = useRecentFiles();
+  const { files, isPending } = useRecentFiles();
+  const computer = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const now = useMinuteClock();
-  const home = window.api.homeDir;
   const browse = bookmarkClicks(folderHref("~"), open);
   const shown = files.slice(0, FILES_SHOWN);
-  const folders = FOLDERS_FIRST.slice(0, FILES_SHOWN - shown.length).map(
-    (name): Place => {
-      const path = joinHostPath(home, name);
-      return {
-        icon: <FolderMark path={path} size="large" />,
-        name,
-        path,
-      };
-    },
-  );
+  const known = computer.data?.favorites ?? [];
+  const folders = isPending
+    ? []
+    : FOLDERS_FIRST.flatMap(
+        (name) =>
+          known.find(
+            (place) => place.kind === "folder" && place.name === name,
+          ) ?? [],
+      )
+        .slice(0, FILES_SHOWN - shown.length)
+        .map(
+          (place): Place => ({
+            icon: <FolderMark path={place.path} size="large" />,
+            name: place.name,
+            path: place.path,
+          }),
+        );
   return (
     <>
       <Heading opens={browse}>Files</Heading>

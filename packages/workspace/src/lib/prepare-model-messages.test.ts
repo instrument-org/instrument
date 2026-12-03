@@ -1094,6 +1094,46 @@ describe("prepareModelMessages", () => {
           modelTexts(later).filter((text) => text.includes("<context-budget>")),
         ).toHaveLength(1);
       });
+
+      // The chat's notice names the chat's notes, which a task told only
+      // that one would write over.
+      it("gives a task forked after its chat's notice one naming its own notes", async () => {
+        const chatSessionId = sessionId;
+        await save(userMessage("First question"));
+        await save(assistantMessageWithUsage("getting full", 700));
+        const chatNotes = ownNotes();
+        const answered = assistantMessageWithUsage("noted", 720);
+        await save({
+          ...answered,
+          parts: [
+            ...answered.parts,
+            ...requestNotesIn(await prepare(smallWindowModel)).map((data) => ({
+              data,
+              metadata: partMetadata(answered.id),
+              type: "data-requestNote" as const,
+            })),
+          ],
+        });
+
+        sessionId = StoreId.newSessionId();
+        await ChatWrites.saveSession(
+          {
+            createdAt: new Date(),
+            forkedAtMessageId: answered.id,
+            id: sessionId,
+            parentId: chatSessionId,
+            title: "Task",
+          },
+          chatId,
+        );
+        await save(userMessage("Rename the photos."));
+
+        const notes = requestNotesIn(await prepare(smallWindowModel));
+
+        expect(notes.map(({ kind }) => kind)).toEqual(["budget"]);
+        expect(notes[0]?.text).toContain(shellPath(ownNotes()));
+        expect(notes[0]?.text).not.toContain(shellPath(chatNotes));
+      });
     });
 
     describe("a model whose provider reported its window", () => {

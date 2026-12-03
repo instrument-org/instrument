@@ -197,15 +197,23 @@ async function withRequestNotes({
   });
 }
 
-/** The last note of a kind the window says again, if any. */
+/**
+ * The last note of a kind the window says again to `sessionId`, if any. A
+ * task's window holds its chat's notes up to where it forked, which name the
+ * chat's notes file, so only the session's own count.
+ */
 function lastSaid(
   messages: readonly SessionMessage.WithParts[],
   kind: SessionMessageDataPart.RequestNoteDataPart["kind"],
+  sessionId: StoreId.Session,
 ): SessionMessageDataPart.RequestNoteDataPart | undefined {
   const part = messages
     .flatMap(({ parts }) => parts)
     .findLast(
-      (one) => one.type === "data-requestNote" && one.data.kind === kind,
+      (one) =>
+        one.type === "data-requestNote" &&
+        one.data.kind === kind &&
+        one.metadata.sessionId === sessionId,
     );
   return part?.type === "data-requestNote" ? part.data : undefined;
 }
@@ -803,7 +811,7 @@ export async function prepareModelMessages({
       rolloverSummary(allNonContextMessages, rolledOverAfterMessageId),
       carried !== undefined,
     );
-    if (lastSaid(orderedMessages, "rollover")?.text !== text) {
+    if (lastSaid(orderedMessages, "rollover", sessionId)?.text !== text) {
       preparedMessages.push(requestNote("rollover", text));
     }
   }
@@ -867,7 +875,7 @@ export async function prepareModelMessages({
 
   if (
     notice !== undefined &&
-    lastSaid(orderedMessages, "budget")?.status !== budget.status
+    lastSaid(orderedMessages, "budget", sessionId)?.status !== budget.status
   ) {
     await makeHandoffNotesFolder(chatId);
     preparedMessages.push(requestNote("budget", notice, budget.status));

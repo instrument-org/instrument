@@ -5,8 +5,10 @@
  */
 
 import {
+  PROJECT_COLOR_HEXES,
   PROJECT_COLORS,
   PROJECT_HUES,
+  type ProjectIconName,
 } from "@instrument-org/shared/project-marks";
 
 export { PROJECT_COLORS };
@@ -48,44 +50,54 @@ export function projectColor(project: {
 }
 
 /**
- * The marks a new project is offered, in the order they are drawn on. Chosen to
- * be things a person would actually file work under rather than whatever the
- * picker's first row happens to hold.
+ * The icons a new project is offered, in the order they are given out: the
+ * feather first, then things a person would actually file work under rather
+ * than whatever the picker's first row happens to hold.
  */
-const STARTER_EMOJI = [
-  "🛒",
-  "🔬",
-  "🧵",
-  "📓",
-  "🧾",
-  "✈️",
-  "🏠",
-  "📚",
-  "💼",
-  "🎧",
-  "🛠️",
-  "🎬",
-  "🍋",
-  "🌱",
-  "📸",
-  "🗺️",
-  "⚗️",
-  "🧮",
-  "🪴",
-  "🧭",
-  "🎯",
-  "📦",
-  "🗂️",
-  "💡",
-];
+const STARTER_ICONS = [
+  "feather",
+  "microscope",
+  "needle",
+  "notebook",
+  "receipt",
+  "airplane",
+  "house",
+  "books",
+  "briefcase",
+  "headphones",
+  "wrench",
+  "film-slate",
+  "orange-slice",
+  "plant",
+  "camera",
+  "map-trifold",
+  "flask",
+  "calculator",
+  "compass",
+  "target",
+  "package",
+  "folder-simple",
+  "lightbulb",
+] as const satisfies readonly ProjectIconName[];
 
 /**
- * A mark for a project about to be made: one of the starters, skipping any the
- * user already has, so a row of new projects does not come out as a line of the
- * same picture. Falls back to the whole set once they are all in use.
+ * An icon for a project about to be made: the first starter no project wears
+ * yet, so a row of new projects does not come out as a line of the same
+ * picture. Back to the feather once every starter is in use.
  */
-export function starterEmoji(taken: readonly string[], seed: number): string {
-  const free = STARTER_EMOJI.filter((emoji) => !taken.includes(emoji));
-  const from = free.length > 0 ? free : STARTER_EMOJI;
-  return from[Math.abs(seed) % from.length] ?? "🗂️";
+export function starterIcon(taken: readonly string[]): ProjectIconName {
+  return STARTER_ICONS.find((icon) => !taken.includes(icon)) ?? "feather";
+}
+
+/**
+ * A color for a project about to be made, stepped through the palette by how
+ * many projects wear an icon already, from the pale green, so new projects
+ * in a row come out in different colors as well as different icons.
+ */
+export function starterColor(taken: readonly string[]): string {
+  const start = PROJECT_COLORS.indexOf(PROJECT_COLOR_HEXES["pale-green"]);
+  return (
+    PROJECT_COLORS[(start + taken.length) % PROJECT_COLORS.length] ??
+    FALLBACK_COLOR
+  );
 }

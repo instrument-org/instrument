@@ -2407,7 +2407,7 @@ function WindowShell({
                 project.retired ? [] : [project.name],
               )}
               taken={projects.flatMap((project) =>
-                project.emoji ? [project.emoji] : [],
+                project.icon ? [project.icon] : [],
               )}
             />
           </WindowFrame>

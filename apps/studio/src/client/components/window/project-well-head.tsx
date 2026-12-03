@@ -17,8 +17,8 @@ import { offsetIn } from "./sidebar-drop";
 /**
  * The small heading over the wells, whose press shows every project in the
  * side panel and whose + makes a project; a right click offers the same.
- * With no project pinned, a dashed row under it says how one comes to be
- * there.
+ * With no project pinned, an empty well outlined in dashes stands where
+ * the wells would be.
  */
 export function ProjectsHeading({
   hasWells,
@@ -61,9 +61,27 @@ export function ProjectsHeading({
         </ToolbarTooltip>
       </div>
       {!hasWells && (
-        <p className="mx-0.5 mb-1 rounded-lg border border-dashed border-foreground/15 px-2.5 py-2 text-[13px] text-muted-foreground">
-          Pin a project to keep it here
-        </p>
+        <div className="relative mb-1 flex h-10 items-center gap-2 rounded-lg px-2.5 text-xs text-foreground/25">
+          {/* Drawn rather than a dashed border, whose dashes bunch up at
+              the corners: short round dashes that run evenly all the way
+              round, with the corners of a group row (`rounded-lg`). */}
+          <svg
+            aria-hidden
+            className="pointer-events-none absolute inset-0 size-full overflow-visible"
+          >
+            <rect
+              className="fill-none stroke-foreground/12"
+              rx="8"
+              strokeDasharray="3 4"
+              strokeLinecap="round"
+              style={{ height: "calc(100% - 1px)", width: "calc(100% - 1px)" }}
+              x="0.5"
+              y="0.5"
+            />
+          </svg>
+          <PushPinIcon className="size-3.75 shrink-0" />
+          No pinned projects
+        </div>
       )}
     </section>
   );
@@ -121,7 +139,7 @@ export function WellHead({
     >
       <div
         className={cn(
-          "group/well relative flex h-9 items-center rounded-lg pr-1 select-none",
+          "group/well relative flex h-8 items-center rounded-lg pr-1 select-none",
           isDropInto && DROP_TONE,
           chord !== undefined && "[&_[data-well-end]]:hidden",
         )}
@@ -130,7 +148,7 @@ export function WellHead({
       >
         <button
           aria-expanded={count > 0 ? !isFolded : undefined}
-          className="flex h-full min-w-0 flex-1 items-center gap-1.5 pl-1.5 text-left text-sm font-medium text-(--project-tint-ink) outline-hidden"
+          className="flex h-full min-w-0 flex-1 items-center gap-1.5 pl-1 text-left text-sm font-medium text-(--project-tint-ink) outline-hidden"
           onClick={() => {
             if (count === 0) {
               onNew();

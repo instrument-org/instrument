@@ -43,7 +43,7 @@ const DEEP = `/Users/me/${"a-folder-with-a-long-name/".repeat(8)}Garden`;
 
 function nameField() {
   const field = document.querySelector<HTMLInputElement>(
-    "[placeholder='Name it']",
+    "[placeholder='Project name']",
   );
   if (!field) {
     throw new Error("the dialog did not render its name field");

@@ -72,11 +72,14 @@ export function ColorRow({
  * The mark a project is known by, and the popover that changes it: an icon
  * from a curated set or any emoji, each with a search field, and icons
  * suggested for the name, so the mark that makes a project findable in a row of others
- * is chosen in one place. It opens on the kind of mark the project has.
+ * is chosen in one place. It opens on Emoji for a project marked with one,
+ * else on Icon.
  */
 export function ProjectMarkPicker({
   children,
+  color,
   context,
+  emoji,
   icon,
   onEmoji,
   onIcon,
@@ -85,8 +88,12 @@ export function ProjectMarkPicker({
 }: {
   /** The trigger: the mark as it stands. */
   children: ReactNode;
+  /** The project's color, which the icons are drawn in. */
+  color: string;
   /** The name being marked, which the picker suggests icons for. */
   context?: string;
+  /** The emoji the project wears now, if it wears one. */
+  emoji?: string;
   /** The icon the project wears now, if it wears one. */
   icon?: string;
   onEmoji: (emoji: string) => void;
@@ -103,7 +110,7 @@ export function ProjectMarkPicker({
         side="bottom"
         sideOffset={6}
       >
-        <Tabs className="gap-0" defaultValue={icon ? "icon" : "emoji"}>
+        <Tabs className="gap-0" defaultValue={emoji ? "emoji" : "icon"}>
           <div className="px-2 pt-2">
             <TabsList className="w-full">
               <TabsTrigger value="icon">Icon</TabsTrigger>
@@ -112,6 +119,7 @@ export function ProjectMarkPicker({
           </div>
           <TabsContent value="icon">
             <IconGrid
+              color={color}
               context={context}
               onPick={(picked) => {
                 onIcon(picked);
@@ -137,13 +145,16 @@ export function ProjectMarkPicker({
 /**
  * The curated icons, searchable by the words a person would guess. With no
  * query they sit in their groups under the ones that fit the name being
- * marked; a query replaces them with a flat list of matches.
+ * marked; a query replaces them with a flat list of matches. Each is drawn
+ * in the project's color, as the mark would wear it.
  */
 function IconGrid({
+  color,
   context,
   onPick,
   value,
 }: {
+  color: string;
   context?: string;
   onPick: (icon: string) => void;
   value?: string;
@@ -154,7 +165,7 @@ function IconGrid({
   const suggested = suggestProjectIcons(about);
   const matches = words ? searchProjectIcons(words) : [];
   return (
-    <div className="flex h-80 flex-col">
+    <div className="flex h-80 flex-col project-tint" style={projectTint(color)}>
       <div className="p-2 pb-1">
         <Input
           autoFocus
@@ -229,8 +240,8 @@ function IconCells({
           aria-label={name.replaceAll("-", " ")}
           aria-pressed={name === value}
           className={cn(
-            "grid size-8 place-items-center rounded-md text-foreground/80 hover:bg-accent hover:text-foreground",
-            name === value && "bg-accent text-foreground",
+            "grid size-8 place-items-center rounded-md text-(--project-tint-ink) hover:bg-accent",
+            name === value && "bg-accent",
           )}
           key={name}
           onClick={() => {

@@ -1021,13 +1021,10 @@ function ChatsSection({
 
 /**
  * The projects in use, the one whose chat moved last first and then the
- * newest made, each with when its chat moved last, a chat filed under a
+ * newest made, a chat filed under a
  * folded-in second id counting for the project it is read as.
  */
-function useProjectsByUse(): {
-  lastUsed: number | undefined;
-  project: Project;
-}[] {
+function useProjectsByUse(): Project[] {
   const { projects } = useShell();
   const chats = useQuery(chatListOptions()).data ?? [];
   const read = chats.flatMap((chat) =>
@@ -1040,17 +1037,10 @@ function useProjectsByUse(): {
           },
         ],
   );
-  const lastUsed = new Map<string, number>();
-  for (const chat of read) {
-    lastUsed.set(
-      chat.project,
-      Math.max(lastUsed.get(chat.project) ?? 0, chat.lastUserMessageAt),
-    );
-  }
   return byNewestChat(
     projects.filter((project) => project.retired !== true),
     read,
-  ).map((project) => ({ lastUsed: lastUsed.get(project.id), project }));
+  );
 }
 
 /** The projects used last, each opening its page, and the way to all of them. */
@@ -1062,8 +1052,8 @@ function ProjectsSection({ onAll }: { onAll: () => void }) {
   return (
     <>
       <Heading opens={{ onClick: onAll }}>Projects</Heading>
-      {projects.slice(0, RECENT_PROJECTS_SHOWN).map((entry) => (
-        <ProjectRow key={entry.project.id} {...entry} />
+      {projects.slice(0, RECENT_PROJECTS_SHOWN).map((project) => (
+        <ProjectRow key={project.id} project={project} />
       ))}
       {projects.length > RECENT_PROJECTS_SHOWN && (
         <MoreRow label="All projects" onClick={onAll} />
@@ -1082,9 +1072,7 @@ function AllProjects({ group }: { group: string }) {
   const sidePanel = useSidePanel(group);
   const shell = useShell();
   const [search, setSearch] = useState("");
-  const found = projects.filter(({ project }) =>
-    hasWords(search, [project.name]),
-  );
+  const found = projects.filter((project) => hasWords(search, [project.name]));
   return (
     <>
       <div className="mb-1 flex shrink-0 items-center pl-1 [&_button]:[-webkit-app-region:no-drag]">
@@ -1110,7 +1098,9 @@ function AllProjects({ group }: { group: string }) {
             words={search}
           />
         ) : (
-          found.map((entry) => <ProjectRow key={entry.project.id} {...entry} />)
+          found.map((project) => (
+            <ProjectRow key={project.id} project={project} />
+          ))
         )}
         <button
           className={cn(ROW, "text-muted-foreground")}
@@ -1126,19 +1116,11 @@ function AllProjects({ group }: { group: string }) {
 }
 
 /**
- * One project in the panel: its mark, its name and when its chat moved
- * last. A press opens its page (`openProject`); a right click raises the
+ * One project in the panel: its mark and its name. A press opens its page (`openProject`); a right click raises the
  * project's menu (`ProjectMenu`).
  */
-function ProjectRow({
-  lastUsed,
-  project,
-}: {
-  lastUsed: number | undefined;
-  project: Project;
-}) {
+function ProjectRow({ project }: { project: Project }) {
   const shell = useShell();
-  const now = useMinuteClock();
   const [wells, changeWells] = useAtom(projectWellsAtom);
   const deleteProject = useDeleteProject();
   const isPinned = wells?.some((well) => well.id === project.id) === true;
@@ -1164,11 +1146,6 @@ function ProjectRow({
       <button className={ROW} onClick={open} type="button">
         <ProjectMark project={project} />
         <span className="min-w-0 flex-1 truncate">{project.name}</span>
-        {lastUsed !== undefined && (
-          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
-            {shortActivityLabel(new Date(lastUsed), now)}
-          </span>
-        )}
       </button>
     </ProjectMenu>
   );

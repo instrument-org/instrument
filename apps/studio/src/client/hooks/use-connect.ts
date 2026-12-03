@@ -33,17 +33,23 @@ const failed = (error: unknown): ConnectResult => ({
 /**
  * While the website has the account (`on-web`), waits for it to come back:
  * with a plan or a trial, or sent back for a subscription the person
- * already pays for.
+ * already pays for. A wait that ran out with no plan reads as canceled, so
+ * the way in shows its choices again rather than going on without a plan.
  */
 async function finishOnWeb(signal: AbortSignal): Promise<ConnectResult> {
   const back = await rpcClient.auth.finishOnWeb
     .call(undefined, { signal })
-    .catch(() => "signed-in" as const);
+    .catch(failed);
+  if (typeof back !== "string") {
+    return back;
+  }
   return {
     outcome:
-      back === "use-subscription"
-        ? { kind: "ready", next: "subscriptions" }
-        : { kind: "ready" },
+      back === "gave-up"
+        ? { kind: "canceled" }
+        : back === "use-subscription"
+          ? { kind: "ready", next: "subscriptions" }
+          : { kind: "ready" },
   };
 }
 

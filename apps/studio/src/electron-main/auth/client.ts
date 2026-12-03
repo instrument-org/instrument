@@ -207,8 +207,11 @@ const WEB_WAIT_MS = 30 * 60 * 1000;
 /** How often it reads the account while it waits, within the API's limit. */
 const WEB_POLL_MS = 10_000;
 
-/** How a sign-up that went on to the website came back. */
-export type WebOutcome = "signed-in" | "use-subscription";
+/**
+ * How a sign-up that went on to the website came back: `gave-up` when the
+ * wait ran out with no plan or trial on the account.
+ */
+export type WebOutcome = "gave-up" | "signed-in" | "use-subscription";
 
 let webWait:
   | { finish: (outcome: WebOutcome) => void; finished: Promise<WebOutcome> }
@@ -218,8 +221,9 @@ let webWait:
  * Waits on the website after a sign-in it took over, or after the app sent
  * the person to its plans: ends once the account has a plan or a running trial (read every few seconds), once the website
  * sends the browser back for a subscription the person already pays for,
- * when the person gives up in the app, or after half an hour. Every ending
- * but the subscription is "signed-in": the account is signed in either way.
+ * when the person gives up in the app, or after half an hour. Half an hour
+ * with no plan is `gave-up`; every other ending but the subscription is
+ * "signed-in": the account is signed in either way.
  */
 function startWebWait() {
   webWait?.finish("signed-in");
@@ -239,7 +243,19 @@ function startWebWait() {
       .catch(() => {});
   }, WEB_POLL_MS);
   const timeout = setTimeout(() => {
-    wait.finish("signed-in");
+    clearInterval(poll);
+    void platformApiRpcClient.billing.status
+      .call()
+      .then(
+        (status) =>
+          status.subscription || status.trial.state === "active"
+            ? "signed-in"
+            : "gave-up",
+        () => "gave-up" as const,
+      )
+      .then((outcome) => {
+        wait.finish(outcome);
+      });
   }, WEB_WAIT_MS);
   const wait = {
     finish: (outcome: WebOutcome) => {

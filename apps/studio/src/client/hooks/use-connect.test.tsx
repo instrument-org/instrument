@@ -22,6 +22,7 @@ describe("useInstrumentConnect", () => {
   it.each([
     ["signed-in", { kind: "ready" }],
     ["use-subscription", { kind: "ready", next: "subscriptions" }],
+    ["gave-up", { kind: "canceled" }],
   ])("waits on the website, then answers %s as %o", async (back, expected) => {
     auth.signInSocial.call.mockResolvedValue("on-web");
     let finish!: (value: string) => void;

@@ -410,8 +410,6 @@ describe("instrument projects instructions", () => {
   it("writes the instructions to the AGENTS.md in the project's folder, recorded as a change", async () => {
     const kitchen = await createProject({ name: "Kitchen" });
     const folder = kitchen.folder ?? "";
-    fs.writeFileSync(path.join(folder, "CLAUDE.md"), "Metric units.\n");
-    expect((await project("Kitchen"))?.instructions).toBe("Metric units.");
 
     const { changes, results } =
       await turn(`instrument projects instructions Kitchen <<'EOF'
@@ -420,19 +418,38 @@ EOF`);
 
     expect(results[0]?.stdout.replaceAll(shellPath(folder), "<kitchen>"))
       .toMatchInlineSnapshot(`
-      "Wrote Kitchen's instructions to <kitchen>/AGENTS.md. Its CLAUDE.md is left as it was, and is no longer read for it.
+      "Wrote Kitchen's instructions to <kitchen>/AGENTS.md.
       "
     `);
     expect(fs.readFileSync(path.join(folder, "AGENTS.md"), "utf8")).toBe(
       "Vegetarian only.\n",
     );
-    expect(fs.readFileSync(path.join(folder, "CLAUDE.md"), "utf8")).toBe(
-      "Metric units.\n",
-    );
     expect((await project("Kitchen"))?.instructions).toBe("Vegetarian only.");
     expect(changes).toEqual([
       { change: "changed", kind: "project", name: "Kitchen" },
     ]);
+  });
+
+  it("writes them to the CLAUDE.md a folder has with no AGENTS.md", async () => {
+    const kitchen = await createProject({ name: "Kitchen" });
+    const folder = kitchen.folder ?? "";
+    fs.writeFileSync(path.join(folder, "CLAUDE.md"), "Metric units.\n");
+
+    const { results } =
+      await turn(`instrument projects instructions Kitchen <<'EOF'
+Vegetarian only.
+EOF`);
+
+    expect(results[0]?.stdout.replaceAll(shellPath(folder), "<kitchen>"))
+      .toMatchInlineSnapshot(`
+      "Wrote Kitchen's instructions to <kitchen>/CLAUDE.md.
+      "
+    `);
+    expect(fs.existsSync(path.join(folder, "AGENTS.md"))).toBe(false);
+    expect(fs.readFileSync(path.join(folder, "CLAUDE.md"), "utf8")).toBe(
+      "Vegetarian only.\n",
+    );
+    expect((await project("Kitchen"))?.instructions).toBe("Vegetarian only.");
   });
 
   it("writes nothing for a project whose folder is not on this computer", async () => {

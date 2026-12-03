@@ -583,21 +583,20 @@ export const projectsInstructions = defineCapability({
       );
     }
     const folder = found.folder ?? "";
-    const hadOwn = fs.existsSync(path.join(folder, PROJECT_FILE_NAME));
+    const had = [PROJECT_FILE_NAME, CLAUDE_FILE_NAME]
+      .map((name) => path.join(folder, name))
+      .find((each) => fs.existsSync(each));
     await updateProject(found.id, { instructions: text });
     recordSetupTouch({ existedBefore: true, kind: "project", name: found.id });
-    const file = shellPath(path.join(folder, PROJECT_FILE_NAME));
+    const file = shellPath(had ?? path.join(folder, PROJECT_FILE_NAME));
     if (!text.trim()) {
-      return hadOwn
-        ? `Removed ${found.name}'s instructions from ${file}.`
-        : `${found.name} had no ${PROJECT_FILE_NAME}; nothing changed.`;
+      return had === undefined
+        ? `${found.name} had no instructions file; nothing changed.`
+        : `Removed ${found.name}'s instructions from ${file}.`;
     }
-    const claude = path.join(folder, CLAUDE_FILE_NAME);
-    return !hadOwn && fs.existsSync(claude)
-      ? `Wrote ${found.name}'s instructions to ${file}. Its ${CLAUDE_FILE_NAME} is left as it was, and is no longer read for it.`
-      : `Wrote ${found.name}'s instructions to ${file}.`;
+    return `Wrote ${found.name}'s instructions to ${file}.`;
   },
-  summary: `Write a project's instructions, what every chat under it is told, to the ${PROJECT_FILE_NAME} in its folder, replacing what is there.`,
+  summary: `Write a project's instructions, what every chat under it is told, to the ${PROJECT_FILE_NAME} in its folder (its ${CLAUDE_FILE_NAME} where it has only that), replacing what is there.`,
   surfaces: {
     cli: {
       help: `The instructions go on stdin through a quoted heredoc so the shell leaves

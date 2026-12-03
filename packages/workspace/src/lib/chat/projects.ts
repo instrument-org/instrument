@@ -659,7 +659,7 @@ async function createProjectNow(
       },
     ]);
     if (instructions) {
-      await writeAgentsFile(folder, instructions);
+      await writeInstructionsFile(folder, instructions);
     }
     const { retired: _was, ...project } = existing;
     return {
@@ -719,7 +719,7 @@ async function createProjectNow(
     },
   ]);
   if (instructions) {
-    await writeAgentsFile(folder, instructions);
+    await writeInstructionsFile(folder, instructions);
   }
   return {
     folder,
@@ -767,14 +767,16 @@ async function instructionsFileIn(folder: string): Promise<string | undefined> {
 }
 
 /**
- * Writes `instructions` as the whole of a folder's `AGENTS.md`, or takes the
- * file away when they are empty.
+ * Writes `instructions` as the whole of the folder's instructions file, the
+ * one they are read from (`instructionsFileIn`), or a new `AGENTS.md` where
+ * it has neither, and takes that file away when they are empty.
  */
-async function writeAgentsFile(
+async function writeInstructionsFile(
   folder: string,
   instructions: string,
 ): Promise<void> {
-  const file = path.join(folder, PROJECT_FILE_NAME);
+  const file =
+    (await instructionsFileIn(folder)) ?? path.join(folder, PROJECT_FILE_NAME);
   const wanted = instructions.trim();
   if (wanted === "") {
     await fs.promises.rm(file, { force: true });
@@ -997,7 +999,7 @@ async function updateProjectNow(
     if (home !== undefined) {
       await fs.promises.mkdir(primary, { recursive: true });
     }
-    await writeAgentsFile(primary, change.instructions);
+    await writeInstructionsFile(primary, change.instructions);
   }
   return { head, id: projectId };
 }

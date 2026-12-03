@@ -1,16 +1,8 @@
-import {
-  folderOf,
-  joinHostPath,
-  segmentsOf,
-} from "@/client/components/window/host-path";
+import { folderOf, segmentsOf } from "@/client/components/window/host-path";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { folderHref } from "@/shared/computer-href";
+import { fileHref, folderHref } from "@/shared/computer-href";
 import { type FileRowWords } from "@/shared/link-menu";
-import {
-  PROJECT_FILE_NAME,
-  PROJECTS_FOLDER_NAME,
-} from "@instrument-org/workspace/client";
 import { safe } from "@orpc/client";
 import { toast } from "@/client/lib/toast";
 
@@ -80,6 +72,23 @@ export async function showInFolder(
 }
 
 /**
+ * Opens a file as Files opens one: in the app window, a tab of its own beside
+ * the tab up; elsewhere, with the application the computer would use for it.
+ */
+export async function openFileInApp(hostPath: string) {
+  if (hasFilesView() && openTabInWindow) {
+    openTabInWindow(fileHref(hostPath));
+    return;
+  }
+  const [error] = await safe(
+    rpcClient.utils.openPath.call({ filepath: hostPath }),
+  );
+  if (error) {
+    toast.error("Couldn’t open the file", { cause: error });
+  }
+}
+
+/**
  * What a control that shows a file or folder where it lives is called in this
  * window: Show in Files where the window has Files of its own, and the
  * system's file manager's name elsewhere.
@@ -97,30 +106,23 @@ export function openFolderLabel() {
   return hasFilesView() ? "Open" : osConventions().showInFileManager;
 }
 
-/** A project's own folder, `Projects/<Name>/` at the top of the workspace kept in `rootDir`. */
-export function projectFolderPath(rootDir: string, name: string) {
-  return joinHostPath(rootDir, PROJECTS_FOLDER_NAME, name);
-}
-
 /**
- * Opens Files at a project's own folder with its `AGENTS.md` selected, as
- * `showInFolder` shows any file, so its instructions are one look away.
+ * Shows a project's primary folder, as `showInFolder` shows any folder,
+ * saying so where the project has none on this computer.
  */
-export async function showProjectInFiles(project: { name: string }) {
-  const [error, location] = await safe(
-    rpcClient.workspace.storage.location.call(),
+export async function showProjectInFiles(project: { id: string }) {
+  const [error, found] = await safe(
+    rpcClient.workspace.projects.get.call({ projectId: project.id }),
   );
   if (error) {
     toast.error("Couldn’t find the project’s folder", { cause: error });
     return;
   }
-  await showInFolder(
-    joinHostPath(
-      projectFolderPath(location.rootDir, project.name),
-      PROJECT_FILE_NAME,
-    ),
-    { kind: "file" },
-  );
+  if (found?.folder === undefined || found.missing) {
+    toast("This project’s folder isn’t on this computer.");
+    return;
+  }
+  await showInFolder(found.folder, { kind: "folder" });
 }
 
 /**

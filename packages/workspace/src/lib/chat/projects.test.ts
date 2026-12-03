@@ -39,8 +39,11 @@ const roots: string[] = [];
 beforeEach(async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "projects-"));
   roots.push(root);
+  // A test that keeps the workspace apart from the Instrument folder sets
+  // `outputDir` itself; every other one finds `Projects/` in the workspace.
+  const { outputDir: _outputDir, ...config } = getWorkspaceConfig();
   setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+    ...config,
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, ".machine")),
@@ -422,6 +425,75 @@ describe("updateProject", () => {
     expect(fsSync.existsSync(projectsDir())).toBe(false);
   });
 
+  it("renames the folder it made in the Instrument folder's Projects/ when the workspace is kept elsewhere", async () => {
+    const instrument = await fs.mkdtemp(
+      path.join(os.tmpdir(), "projects-output-"),
+    );
+    roots.push(instrument);
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      outputDir: AbsolutePathSchema.parse(instrument),
+    });
+    const made = await createProject({ name: "Trips" });
+    const trips = path.join(instrument, "Projects", "Trips");
+    expect(made.folder).toBe(trips);
+    expect(await storeOf(made.id)).not.toHaveProperty("home");
+
+    await updateProject(made.id, { name: "Travel" });
+
+    const travel = path.join(instrument, "Projects", "Travel");
+    expect(fsSync.readdirSync(path.join(instrument, "Projects"))).toEqual([
+      "Travel",
+    ]);
+    expect(await storeOf(made.id)).toMatchObject({
+      hints: { folderName: "Travel" },
+      name: "Travel",
+    });
+    expect((await readProjectFolders()).get(made.id)).toEqual([travel]);
+  });
+
+  it("locates a project's folder: outside the workspace in this computer's list, inside it in the record", async () => {
+    const made = await createProject({ name: "Trips" });
+    const others = await fs.mkdtemp(path.join(os.tmpdir(), "projects-other-"));
+    const moved = await fs.mkdtemp(path.join(os.tmpdir(), "projects-moved-"));
+    roots.push(others, moved);
+    await updateProject(made.id, { folders: [{ path: others }] });
+    await fs.rm(path.join(projectsDir(), "Trips"), { recursive: true });
+
+    await updateProject(made.id, { folder: moved });
+
+    expect(await storeOf(made.id)).toEqual({
+      created: utcStamp(made.created),
+      hints: { folderName: path.basename(moved) },
+      name: "Trips",
+    });
+    expect((await readProjectFolders()).get(made.id)).toEqual([moved, others]);
+    expect((await listProjects())[0]).toMatchObject({
+      folder: moved,
+      folders: [{ path: others }],
+    });
+
+    const inside = path.join(getWorkspaceConfig().rootDir, "Trips here");
+    await fs.mkdir(inside);
+    await updateProject(made.id, { folder: inside });
+
+    expect(await storeOf(made.id)).toEqual({
+      created: utcStamp(made.created),
+      home: "Trips here",
+      name: "Trips",
+    });
+    expect((await readProjectFolders()).get(made.id)).toEqual([inside, others]);
+    // A renamed project keeps a folder the person located where it is.
+    await updateProject(made.id, { name: "Travel" });
+    expect(fsSync.existsSync(inside)).toBe(true);
+
+    await expect(
+      updateProject(made.id, { folder: path.join(moved, "none") }),
+    ).rejects.toThrow(
+      new ProjectNameError(`There is no folder at ${path.join(moved, "none")}`),
+    );
+  });
+
   it.each([
     [
       "a name another project has",
@@ -581,30 +653,21 @@ describe("project folders", () => {
     expect((await listProjects())[0]?.created).toEqual(made.created);
   });
 
-  it("keeps a key in the front matter it does not know, where it found it", async () => {
+  it("reads front matter it does not know, and writes instructions as the whole file", async () => {
     const made = await createProject({ emoji: "✈️", name: "Trips" });
     // Two keys another client wrote, which this build has never heard of.
     await fs.writeFile(
       path.join(projectsDir(), "Trips", PROJECT_FILE_NAME),
       `---\nsortsAfter: Home\nseen:\n  - phone\n---\n`,
     );
-
-    await updateProject(made.id, { instructions: "Aisle seats." });
-
-    expect(await projectFile("Trips")).toMatchInlineSnapshot(`
-      "---
-      sortsAfter: Home
-      seen:
-        - phone
-      ---
-
-      Aisle seats.
-      "
-    `);
     expect((await listProjects())[0]?.others).toEqual({
       seen: ["phone"],
       sortsAfter: "Home",
     });
+
+    await updateProject(made.id, { instructions: "Aisle seats." });
+
+    expect(await projectFile("Trips")).toBe("Aisle seats.\n");
   });
 
   it("keeps a project whose folder is gone, and its AGENTS.md when the folder comes back", async () => {
@@ -661,6 +724,7 @@ describe("project folders", () => {
     expect(await listProjects()).toEqual([
       {
         ...made,
+        hints: { folderName: path.basename(elsewhere) },
         instructions: "Run the tests.",
         instructionsFile: "CLAUDE.md",
       },

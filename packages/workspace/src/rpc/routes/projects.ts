@@ -3,8 +3,10 @@ import { z } from "zod";
 
 import {
   createProject,
+  createProjectInstructions,
   ListedProjectSchema,
   listProjects,
+  projectDetails,
   restoreProject,
   retireProject,
   PROJECT_NAME_MAX,
@@ -36,9 +38,8 @@ const ProjectNameSchema = z
 /**
  * A project as the menus, marks and filters name it, with the project a
  * retired copy of one is read as (`aliasOf`, `listProjects`). Its
- * instructions (up to 100k characters), the folders granted under it and the
- * front matter this build does not know are `get`'s, read where they are
- * shown.
+ * instructions, its folders and the front matter this build does not know
+ * are `get`'s, read where they are shown.
  */
 const ProjectSummarySchema = ListedProjectSchema.pick({
   about: true,
@@ -60,14 +61,23 @@ const listProjectsRoute = base
   .output(ProjectSummarySchema.array())
   .handler(() => listProjects());
 
-/** One project whole, as its details show it; null for an id no project has. */
+/**
+ * One project whole, as its details show it: with the file its instructions
+ * are in, where its folder has one, and `missing` where its primary folder
+ * is not on this computer. Null for an id no project has.
+ */
 const getProjectRoute = base
   .input(z.object({ projectId: z.string() }))
-  .output(ListedProjectSchema.nullable())
-  .handler(async ({ input }) => {
-    const projects = await listProjects();
-    return projects.find((project) => project.id === input.projectId) ?? null;
-  });
+  .output(
+    ListedProjectSchema.extend({
+      /** Its `AGENTS.md`, or its `CLAUDE.md` where it has none, by its path. */
+      instructionsPath: z.string().optional(),
+      missing: z.literal(true).optional(),
+    }).nullable(),
+  )
+  .handler(
+    async ({ input }) => (await projectDetails(input.projectId)) ?? null,
+  );
 
 /** A name a project's folder cannot take, or a change to one another device may have changed, said back as a bad request. */
 async function sayingRefusals<T>(run: () => Promise<T>): Promise<T> {
@@ -84,19 +94,20 @@ async function sayingRefusals<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The standing words for work under a project; an empty string is none. */
-const ProjectInstructionsSchema = z.string().max(100_000);
+/** A folder the person picked on this computer, by its absolute path. */
+const PickedFolderSchema = z.string().min(1);
 
 /**
- * Makes a project under a name, with its instructions and the folders granted
- * under it, or returns the one already called that as it is when given only
- * the name. A name in use given instructions or folders is a bad request.
+ * Makes a project under a name, on the folder the person picked or a new one
+ * in `Projects/`, with its other folders, or returns the one already called
+ * that as it is when given only the name. A name in use given a folder is a
+ * bad request. Nothing is written into a folder the person picked.
  */
 const createProjectRoute = base
   .input(
     ProjectMarkSchema.extend({
+      folder: PickedFolderSchema.optional(),
       folders: z.array(ProjectFolderSchema).optional(),
-      instructions: ProjectInstructionsSchema.optional(),
       name: ProjectNameSchema,
     }),
   )
@@ -107,8 +118,8 @@ const createProjectRoute = base
         ...(input.color ? { color: input.color } : {}),
         ...(input.emoji ? { emoji: input.emoji } : {}),
         ...(input.icon ? { icon: input.icon } : {}),
+        ...(input.folder ? { folder: input.folder } : {}),
         ...(input.folders ? { folders: input.folders } : {}),
-        ...(input.instructions ? { instructions: input.instructions } : {}),
         name: input.name,
       }),
     ),
@@ -116,14 +127,14 @@ const createProjectRoute = base
 
 /**
  * Changes what the user chose about a project: its name, which moves its
- * folder, its mark, its tint, its folders, and its instructions, which an
- * empty string takes away.
+ * folder only where the app made it in `Projects/`, its mark, its tint, its
+ * primary folder (Locate…) and its other folders.
  */
 const updateProjectRoute = base
   .input(
     ProjectMarkSchema.extend({
+      folder: PickedFolderSchema.optional(),
       folders: z.array(ProjectFolderSchema).optional(),
-      instructions: ProjectInstructionsSchema.optional(),
       name: ProjectNameSchema.optional(),
       projectId: z.string(),
     }),
@@ -134,14 +145,26 @@ const updateProjectRoute = base
         ...(input.color === undefined ? {} : { color: input.color }),
         ...(input.emoji === undefined ? {} : { emoji: input.emoji }),
         ...(input.icon === undefined ? {} : { icon: input.icon }),
+        ...(input.folder === undefined ? {} : { folder: input.folder }),
         ...(input.folders === undefined ? {} : { folders: input.folders }),
-        ...(input.instructions === undefined
-          ? {}
-          : { instructions: input.instructions }),
         ...(input.name === undefined ? {} : { name: input.name }),
       }),
     );
   });
+
+/**
+ * The file a project's instructions are in, made as an empty `AGENTS.md` in
+ * its folder where it has none, so the person can open it and write them.
+ * A project with no folder on this computer is a bad request.
+ */
+const createInstructionsRoute = base
+  .input(z.object({ projectId: z.string() }))
+  .output(z.object({ path: z.string() }))
+  .handler(async ({ input }) => ({
+    path: await sayingRefusals(() =>
+      createProjectInstructions(input.projectId),
+    ),
+  }));
 
 /** Takes a project out of the menus, leaving the chats that carry it alone. */
 const retireProjectRoute = base
@@ -204,6 +227,7 @@ const undoProjectChangesRoute = base
 
 export const projects = {
   create: createProjectRoute,
+  createInstructions: createInstructionsRoute,
   events: { changed: changedProjectsRoute },
   get: getProjectRoute,
   list: listProjectsRoute,

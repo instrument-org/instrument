@@ -87,7 +87,7 @@ import { keepEntryScrolls } from "@/client/lib/entry-scrolls";
 import { emptyTabsModel, type TabsModel } from "@/client/lib/tabs-model";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { type TabId, TabIdSchema } from "@/shared/tabs";
-import { spokenMessage, toast } from "@/client/lib/toast";
+import { toast } from "@/client/lib/toast";
 import { captureComponentError } from "@/client/lib/capture-exception";
 import { cn } from "@/client/lib/utils";
 import { keepListening } from "@/client/lib/keep-listening";
@@ -1377,15 +1377,9 @@ function WindowShell({
       shownAt: (group) => windowTabs.groupOwn[group]?.shownAt,
       wells: store.get(projectWellsAtom),
     }).order;
+  // A refusal is said in the New Project sheet, which stays open for it.
   const createProject = useMutation(
     rpcClient.workspace.projects.create.mutationOptions({
-      onError: (error) => {
-        // A name a project can't take comes back in words written for people.
-        toast.error("Couldn’t make the project", {
-          cause: error,
-          description: spokenMessage(error, ["BAD_REQUEST"]),
-        });
-      },
       onSuccess: () => void projectsQuery.refetch(),
     }),
   );
@@ -2348,7 +2342,7 @@ function WindowShell({
             <ProjectDialog
               mode="create"
               {...(newProject?.name ? { name: newProject.name } : {})}
-              onCreate={(project) => {
+              onCreate={async (project) => {
                 const forDraft = newProject?.draftId;
                 const filedOn =
                   forDraft === undefined &&
@@ -2356,29 +2350,26 @@ function WindowShell({
                   chatTitles.has(projectFor)
                     ? projectFor
                     : undefined;
-                createProject.mutate(project, {
-                  onSuccess: (created) => {
-                    if (forDraft !== undefined) {
-                      updateDraft({
-                        id: forDraft,
-                        update: (draft) => ({
-                          ...draft,
-                          projectId: created.id,
-                          projectSource: "chosen",
-                        }),
-                      });
-                    }
-                    if (filedOn) {
-                      setChatProject(filedOn, created.id);
-                    }
-                    if (newProject?.pins === true) {
-                      store.set(
-                        projectWellsAtom,
-                        projectWellCommand("pin", { id: created.id }),
-                      );
-                    }
-                  },
-                });
+                const created = await createProject.mutateAsync(project);
+                if (forDraft !== undefined) {
+                  updateDraft({
+                    id: forDraft,
+                    update: (draft) => ({
+                      ...draft,
+                      projectId: created.id,
+                      projectSource: "chosen",
+                    }),
+                  });
+                }
+                if (filedOn) {
+                  setChatProject(filedOn, created.id);
+                }
+                if (newProject?.pins === true) {
+                  store.set(
+                    projectWellsAtom,
+                    projectWellCommand("pin", { id: created.id }),
+                  );
+                }
               }}
               onOpenChange={(open) => {
                 if (!open) {

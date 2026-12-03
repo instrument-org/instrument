@@ -4,6 +4,7 @@ import path from "node:path";
 import { validateFolderName } from "../project-folder-name";
 import { runningPlace, type WorkspacePlace } from "../synced-store/held-stores";
 import { type SyncedStore } from "../synced-store/synced-store";
+import { rewriteFileSync } from "../rewrite-file";
 import { isSystemClutter } from "../system-clutter";
 import { utcStamp } from "../utc-stamp";
 import { readText } from "../workspace-files";
@@ -13,8 +14,8 @@ import {
   PROJECT_FILE_NAME,
   PROJECT_ID_FILE_NAME,
   PROJECTS_FOLDER_NAME,
+  renderInstructionsFile,
   toTheSecond,
-  writeInstructionsFile,
 } from "./project-file";
 import {
   type ProjectRecord,
@@ -421,4 +422,44 @@ function projectFolderName(raw: string): string {
       .replace(/[. ]+$/, ""),
   ).replace(/[. ]+$/, "");
   return validateFolderName(name, "Project").isOk() ? name : "Project";
+}
+
+/**
+ * Puts the instructions in a project folder's `AGENTS.md` as builds before
+ * 3.0 wrote them, keeping front matter of anyone else's as it is on disk at
+ * the moment of writing. Leaves the file alone where it already says them,
+ * and takes it away when the instructions are empty and nothing of anyone
+ * else's is in it. For the migrations alone.
+ */
+async function writeInstructionsFile(
+  folder: string,
+  instructions: string | undefined,
+): Promise<void> {
+  const file = path.join(folder, PROJECT_FILE_NAME);
+  const wanted = instructions?.trim() ?? "";
+  // Read off the main thread, which downloads a file a cloud service keeps by
+  // name only, so the write below does not wait on it.
+  const held = await readText(file).catch(() => undefined);
+  const onDisk =
+    held === undefined ? undefined : parseProjectFile(held, { at: new Date() });
+  if ((onDisk?.instructions ?? "") === wanted) {
+    return;
+  }
+  const next = renderInstructionsFile({
+    instructions: wanted,
+    others: onDisk?.others,
+  });
+  if (next === "") {
+    await fs.promises.rm(file, { force: true });
+    return;
+  }
+  rewriteFileSync(file, (current) =>
+    renderInstructionsFile({
+      instructions: wanted,
+      others:
+        current === undefined
+          ? undefined
+          : parseProjectFile(current, { at: new Date() }).others,
+    }),
+  );
 }

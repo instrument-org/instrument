@@ -69,39 +69,51 @@ function get(projectId: string) {
   return call(projects.get, { projectId }, { context: createContext() });
 }
 
-it("makes a project with its instructions and folders in one call", async () => {
+it("makes a project in a new folder in Projects/ with its other folders in one call", async () => {
   const created = await call(
     projects.create,
     {
       color: "#3b6ef6",
       emoji: "🌱",
       folders: [{ path: folder }],
-      instructions: "  Answer in metric.  ",
       name: "Garden",
     },
     { context: createContext() },
   );
 
   expect(await get(created.id)).toMatchObject({
+    folder: path.join(projectsDir(), "Garden"),
     folders: [{ path: folder }],
     id: created.id,
-    instructions: "Answer in metric.",
     name: "Garden",
   });
   const [listed] = await list();
   expect(listed).toMatchObject({ id: created.id, name: "Garden" });
-  expect(listed).not.toHaveProperty("instructions");
   expect(listed).not.toHaveProperty("folders");
-  expect(
-    fs.readFileSync(
-      path.join(projectsDir(), "Garden", PROJECT_FILE_NAME),
-      "utf8",
-    ),
-  ).toContain("Answer in metric.");
+  expect(fs.readdirSync(path.join(projectsDir(), "Garden"))).toEqual([]);
   expect((await readProjectFolders()).get(created.id)).toEqual([
     path.join(projectsDir(), "Garden"),
     folder,
   ]);
+});
+
+it("makes a project on a folder the person picked, writing nothing into it", async () => {
+  fs.writeFileSync(path.join(folder, "notes.txt"), "seeds");
+
+  const created = await call(
+    projects.create,
+    { folder, name: "Garden" },
+    { context: createContext() },
+  );
+
+  expect(await get(created.id)).toMatchObject({
+    folder,
+    hints: { folderName: path.basename(folder) },
+    name: "Garden",
+  });
+  expect(fs.readdirSync(folder)).toEqual(["notes.txt"]);
+  expect(fs.existsSync(projectsDir())).toBe(false);
+  expect((await readProjectFolders()).get(created.id)).toEqual([folder]);
 });
 
 it("leaves no project behind when its folders cannot be written", async () => {
@@ -109,7 +121,7 @@ it("leaves no project behind when its folders cannot be written", async () => {
   await expect(
     call(
       projects.create,
-      { folders: [{ path: folder }], instructions: "Notes", name: "Garden" },
+      { folders: [{ path: folder }], name: "Garden" },
       { context: createContext() },
     ),
   ).rejects.toThrow();
@@ -139,7 +151,7 @@ it("keeps a folder of the person's that stood where a failed project was made", 
 it("puts a retired project back as it was when its folders cannot be written", async () => {
   const first = await call(
     projects.create,
-    { instructions: "Old words", name: "Garden" },
+    { color: "#3b6ef6", name: "Garden" },
     { context: createContext() },
   );
   await call(
@@ -152,18 +164,14 @@ it("puts a retired project back as it was when its folders cannot be written", a
   await expect(
     call(
       projects.create,
-      {
-        folders: [{ path: folder }],
-        instructions: "New words",
-        name: "Garden",
-      },
+      { color: "#e5484d", folders: [{ path: folder }], name: "Garden" },
       { context: createContext() },
     ),
   ).rejects.toThrow();
 
   expect(await get(first.id)).toMatchObject({
+    color: "#3b6ef6",
     id: first.id,
-    instructions: "Old words",
     retired: true,
   });
 });
@@ -171,7 +179,7 @@ it("puts a retired project back as it was when its folders cannot be written", a
 it("returns a project in use under the name as it is, given only the name", async () => {
   const first = await call(
     projects.create,
-    { instructions: "Keep these", name: "Garden" },
+    { name: "Garden" },
     { context: createContext() },
   );
 
@@ -184,28 +192,140 @@ it("returns a project in use under the name as it is, given only the name", asyn
   expect(again.id).toBe(first.id);
 });
 
-it("refuses a name in use given instructions or folders, leaving that project alone", async () => {
+it("refuses a name in use given folders, leaving that project alone", async () => {
   const first = await call(
     projects.create,
-    { instructions: "Keep these", name: "Garden" },
+    { name: "Garden" },
     { context: createContext() },
   );
 
   await expect(
     call(
       projects.create,
-      {
-        folders: [{ path: folder }],
-        instructions: "Not these",
-        name: "garden",
-      },
+      { folders: [{ path: folder }], name: "garden" },
       { context: createContext() },
     ),
   ).rejects.toMatchObject({
     code: "BAD_REQUEST",
     message: "There is already a project called “Garden”",
   });
-  const kept = await get(first.id);
-  expect(kept?.instructions).toBe("Keep these");
-  expect(kept?.folders).toBeUndefined();
+  expect((await get(first.id))?.folders).toBeUndefined();
+});
+
+it("says a rename onto a folder Projects/ already has as a bad request", async () => {
+  const garden = await call(
+    projects.create,
+    { name: "Garden" },
+    { context: createContext() },
+  );
+  fs.mkdirSync(path.join(projectsDir(), "Yard"));
+
+  await expect(
+    call(
+      projects.update,
+      { name: "Yard", projectId: garden.id },
+      { context: createContext() },
+    ),
+  ).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+    message: "Projects already has a folder called “Yard”",
+  });
+  expect(await get(garden.id)).toMatchObject({
+    folder: path.join(projectsDir(), "Garden"),
+    name: "Garden",
+  });
+});
+
+it("says where a project's folder was when it is not on this computer, and locates it", async () => {
+  const site = path.join(folder, "site");
+  fs.mkdirSync(site);
+  const created = await call(
+    projects.create,
+    { folder: site, name: "Site" },
+    { context: createContext() },
+  );
+  fs.renameSync(site, path.join(folder, "site moved"));
+
+  expect(await get(created.id)).toMatchObject({
+    folder: site,
+    missing: true,
+  });
+
+  await call(
+    projects.update,
+    { folder: path.join(folder, "site moved"), projectId: created.id },
+    { context: createContext() },
+  );
+
+  const located = await get(created.id);
+  expect(located).toMatchObject({
+    folder: path.join(folder, "site moved"),
+    hints: { folderName: "site moved" },
+  });
+  expect(located).not.toHaveProperty("missing");
+  expect((await readProjectFolders()).get(created.id)).toEqual([
+    path.join(folder, "site moved"),
+  ]);
+});
+
+it("makes an empty AGENTS.md for a project's instructions, once, and leaves a CLAUDE.md as it is", async () => {
+  const created = await call(
+    projects.create,
+    { folder, name: "Site" },
+    { context: createContext() },
+  );
+  const agents = path.join(folder, PROJECT_FILE_NAME);
+
+  expect(await get(created.id)).not.toHaveProperty("instructionsPath");
+  const made = await call(
+    projects.createInstructions,
+    { projectId: created.id },
+    { context: createContext() },
+  );
+  expect(made).toEqual({ path: agents });
+  expect(fs.readFileSync(agents, "utf8")).toBe("");
+  expect(await get(created.id)).toMatchObject({ instructionsPath: agents });
+
+  fs.writeFileSync(agents, "Ship daily.\n");
+  await call(
+    projects.createInstructions,
+    { projectId: created.id },
+    { context: createContext() },
+  );
+  expect(fs.readFileSync(agents, "utf8")).toBe("Ship daily.\n");
+
+  fs.rmSync(agents);
+  const claude = path.join(folder, "CLAUDE.md");
+  fs.writeFileSync(claude, "Run the tests.\n");
+  expect(
+    await call(
+      projects.createInstructions,
+      { projectId: created.id },
+      { context: createContext() },
+    ),
+  ).toEqual({ path: claude });
+  expect(fs.existsSync(agents)).toBe(false);
+});
+
+it("refuses to make instructions for a project whose folder is not here", async () => {
+  const site = path.join(folder, "site");
+  fs.mkdirSync(site);
+  const created = await call(
+    projects.create,
+    { folder: site, name: "Site" },
+    { context: createContext() },
+  );
+  fs.rmSync(site, { recursive: true });
+
+  await expect(
+    call(
+      projects.createInstructions,
+      { projectId: created.id },
+      { context: createContext() },
+    ),
+  ).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+    message: "“Site” has no folder on this computer",
+  });
+  expect(fs.existsSync(site)).toBe(false);
 });

@@ -2,6 +2,7 @@ import { FolderRow } from "@/client/components/folder-row";
 import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -9,13 +10,8 @@ import {
   useCloseDialog,
 } from "@/client/components/ui/dialog";
 import { Input } from "@/client/components/ui/input";
-import {
-  DictationControls,
-  DictationReadout,
-  useCanDictate,
-  useDictatedText,
-} from "@/client/components/dictation-controls";
-import { isDictating } from "@/client/hooks/use-dictation";
+import { RadioGroup, RadioGroupItem } from "@/client/components/ui/radio-group";
+import { joinHostPath } from "@/client/components/window/host-path";
 import {
   starterEmoji,
   PROJECT_COLORS,
@@ -25,44 +21,32 @@ import {
   ColorRow,
   ProjectMarkPicker,
 } from "@/client/components/window/project-mark-picker";
+import { useOutputFolder } from "@/client/lib/output-folder";
 import { folderLabel } from "@/client/lib/path-utils";
-import { useWorkspaceFolder } from "@/client/lib/output-folder";
-import {
-  projectFolderPath,
-  showInFolder,
-  showInFolderLabel,
-  showProjectInFiles,
-} from "@/client/lib/show-in-files";
+import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
+import { spokenMessage, toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
-import { APP_NAME } from "@instrument-org/shared";
-import { PROJECT_FILE_NAME } from "@instrument-org/workspace/client";
-import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
+import { PROJECTS_FOLDER_NAME } from "@instrument-org/workspace/client";
 import { MinusCircleIcon } from "@phosphor-icons/react/MinusCircle";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { XIcon } from "@phosphor-icons/react/X";
-import { lazy, Suspense, useRef, useState } from "react";
-import { toast } from "@/client/lib/toast";
+import { type ReactNode, useRef, useState } from "react";
 
-// The Markdown editor (Milkdown, ProseMirror, CodeMirror, KaTeX) loads the
-// first time a project's details are opened, not with every window.
-const MarkdownValueEditor = lazy(() =>
-  import("@/client/components/markdown-editor/markdown-value-editor").then(
-    (module) => ({ default: module.MarkdownValueEditor }),
-  ),
-);
-
-/** What the user chooses about a project: its name, its mark, its tint, its instructions and its folders. */
+/** What the user chooses about a project: its name, its mark, its tint and its folders. */
 export interface ProjectChoice {
   color: string;
   /** Its mark when it is an emoji; empty when it is an icon. */
   emoji: string;
-  /** The user's folders the work under it uses, attached to each chat filed there. */
+  /**
+   * Its primary folder, by its path: one the person picked, or, unset, a new
+   * one in `Projects/` for a new project and the one it has for a project
+   * being changed.
+   */
+  folder?: string;
+  /** Its other folders on this computer, after its primary folder. */
   folders: ProjectFolder[];
   /** Its mark when it is a Phosphor icon, by name; empty when it is an emoji. */
   icon: string;
-  /** What every chat filed under it is given; empty takes them away. */
-  instructions: string;
   name: string;
 }
 
@@ -76,13 +60,36 @@ interface ProjectFolder {
   path: string;
 }
 
+/** A project being changed, as its details read it. */
+export interface EditedProject {
+  color?: string;
+  emoji?: string;
+  /** Its primary folder on this computer, there on disk or not. */
+  folder?: string;
+  folders?: ProjectFolder[];
+  /** Where its folder was, for a computer that has none for it. */
+  hints?: { folderName?: string; shownPath?: string };
+  icon?: string;
+  id: string;
+  /** The `AGENTS.md` or `CLAUDE.md` in its folder, where it has one. */
+  instructionsPath?: string;
+  /** Its primary folder is not on disk here. */
+  missing?: true;
+  name: string;
+}
+
 /**
- * A project's name, mark, tint, instructions and folders, the same fields
- * whether the project is being made or changed.
+ * A project's name, mark, tint and folders, the same fields whether the
+ * project is being made or changed.
  *
- * Making one (`create`) starts from a fresh mark.
- * Changing one (`edit`) starts from the project as it stands, hands back only
- * what changed, and offers deleting it at its foot.
+ * Making one (`create`) starts from a fresh mark and a new folder in
+ * `Projects/`, or a folder the person picks. Changing one (`edit`) starts
+ * from the project as it stands, hands back only what changed, offers its
+ * instructions as a file, and offers deleting it at its foot.
+ *
+ * Each commit is a promise: the sheet stays open until it settles, and a
+ * refusal (a name in use, a folder `Projects/` already has) is said in the
+ * sheet.
  */
 export function ProjectDialog(
   props: {
@@ -95,24 +102,18 @@ export function ProjectDialog(
         mode: "create";
         /** The name it starts with: what was typed where it was asked for. */
         name?: string;
-        onCreate: (project: ProjectChoice) => void;
+        onCreate: (project: ProjectChoice) => Promise<unknown>;
         /** The marks already in use, so a new project does not repeat one. */
         taken?: readonly string[];
       }
     | {
         mode: "edit";
-        onChange: (edits: Partial<ProjectChoice>) => void;
-        /** Asked for from the foot, past a confirmation; the dialog closes with it. */
+        onChange: (edits: Partial<ProjectChoice>) => Promise<unknown>;
+        /** Asked for from the foot; the dialog closes with it. */
         onDelete: () => void;
-        project: {
-          color?: string;
-          emoji?: string;
-          folders?: ProjectFolder[];
-          icon?: string;
-          id: string;
-          instructions?: string;
-          name: string;
-        };
+        /** Opens its instructions file, made empty first where it has none, once the dialog has closed. */
+        onInstructions: () => void;
+        project: EditedProject;
       }
   ),
 ) {
@@ -124,6 +125,7 @@ export function ProjectDialog(
         <ProjectForm
           action="Create"
           description="Filing chats under a project makes them easier to find later."
+          failure="Couldn’t create the project"
           // Seeded from how many projects there already are, so opening the
           // dialog twice in a row offers two different marks without the
           // render being random.
@@ -133,7 +135,6 @@ export function ProjectDialog(
             emoji: starterEmoji(taken, taken.length),
             folders: [],
             icon: "",
-            instructions: "",
             name,
           }}
           onCommit={onCreate}
@@ -145,57 +146,53 @@ export function ProjectDialog(
       </Dialog>
     );
   }
-  const { onChange, onDelete, project } = props;
+  const { onChange, onDelete, onInstructions, project } = props;
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       {/* Keyed by the project so opening a different one re-seeds the fields
         rather than showing the last project's name. */}
       <ProjectForm
         action="Save"
-        deleting={{ onDelete }}
         description="Changes apply to every chat filed under this project."
-        folderName={project.name}
+        editing={{ onDelete, onInstructions, project }}
+        failure="Couldn’t change the project"
         initial={{
           color: project.color ?? PROJECT_COLORS[8] ?? "#3b6ef6",
           emoji: project.emoji ?? "",
           folders: project.folders ?? [],
           icon: project.icon ?? "",
-          instructions: project.instructions ?? "",
           name: project.name,
         }}
         key={project.id}
-        onCommit={(chosen) => {
+        onCommit={(chosen) =>
           onChange({
             ...(chosen.color === project.color ? {} : { color: chosen.color }),
             ...(chosen.emoji === (project.emoji ?? "")
               ? {}
               : { emoji: chosen.emoji }),
+            ...(chosen.folder === undefined ? {} : { folder: chosen.folder }),
             ...(samePaths(chosen.folders, project.folders ?? [])
               ? {}
               : { folders: chosen.folders }),
             ...(chosen.icon === (project.icon ?? "")
               ? {}
               : { icon: chosen.icon }),
-            ...(chosen.instructions.trim() ===
-            (project.instructions ?? "").trim()
-              ? {}
-              : { instructions: chosen.instructions }),
             ...(chosen.name === project.name ? {} : { name: chosen.name }),
-          });
-        }}
+          })
+        }
         onOpenChange={onOpenChange}
         open={open}
         otherNames={otherNames}
-        title="Project details"
+        title="Edit project"
       />
     </Dialog>
   );
 }
 
 /**
- * Why a name cannot be a project's, said under the field, or nothing: a project's
- * name is its folder's, so it cannot hold what a folder name cannot, and no
- * two projects share one. The workspace checks the same again.
+ * Why a name cannot be a project's, said under the field, or nothing: a new
+ * project's folder may be named for it, so it cannot hold what a folder name
+ * cannot, and no two projects share one. The workspace checks the same again.
  */
 function nameProblem(name: string, otherNames: readonly string[]) {
   const trimmed = name.trim();
@@ -219,122 +216,322 @@ function samePaths(a: ProjectFolder[], b: ProjectFolder[]) {
   );
 }
 
+/** A folder from the system's own picker, or nothing when the person cancels. */
+async function pickFolder(buttonLabel: string): Promise<string | undefined> {
+  const picked = await rpcClient.utils.showFolderPicker
+    .call({ buttonLabel })
+    .catch((error: unknown) => {
+      toast.error("Couldn’t open the folder picker", { cause: error });
+      return null;
+    });
+  return picked?.path;
+}
+
+/** A section's small heading over what it shows. */
+function SectionHead({ children }: { children: ReactNode }) {
+  return (
+    <p className="pb-2 text-xs font-semibold text-muted-foreground">
+      {children}
+    </p>
+  );
+}
+
 /**
- * The folders the work under a project uses: each one's place, a way to take
- * it off, and a way to add another from the system's own picker. Every chat
- * filed under the project has them attached, so a task can be handed one.
+ * A new project's folder: a new one in `Projects/` in the Instrument folder,
+ * named for the project, or one already on the computer, which the app
+ * writes nothing into.
  */
-function ProjectFolders({
+function NewProjectFolder({
+  folder,
+  name,
+  onChange,
+}: {
+  /** The folder the person picked; unset for a new one. */
+  folder: string | undefined;
+  name: string;
+  onChange: (folder: string | undefined) => void;
+}) {
+  const outputFolder = useOutputFolder();
+  // Remembered past a switch back to a new folder, so switching again
+  // does not ask for it a second time.
+  const [picked, setPicked] = useState(folder);
+  const choose = async () => {
+    const path = await pickFolder("Choose");
+    if (path !== undefined) {
+      setPicked(path);
+      onChange(path);
+    }
+  };
+  const suggested =
+    outputFolder === undefined
+      ? undefined
+      : joinHostPath(outputFolder, PROJECTS_FOLDER_NAME, name.trim() || "…");
+  return (
+    <div className="min-w-0">
+      <SectionHead>Folder</SectionHead>
+      <RadioGroup
+        aria-label="Folder"
+        className="gap-2"
+        onValueChange={(value) => {
+          if (value === "new") {
+            onChange(undefined);
+          } else if (picked === undefined) {
+            void choose();
+          } else {
+            onChange(picked);
+          }
+        }}
+        value={folder === undefined ? "new" : "existing"}
+      >
+        <label className="flex min-w-0 cursor-default items-start gap-3 rounded-xl border p-3 has-data-[state=checked]:border-foreground/40">
+          <RadioGroupItem className="mt-0.5" value="new" />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-sm">New folder</span>
+            {suggested !== undefined && (
+              <span className="truncate text-xs text-muted-foreground">
+                {suggested}
+              </span>
+            )}
+          </span>
+        </label>
+        <label className="flex min-w-0 cursor-default items-start gap-3 rounded-xl border p-3 has-data-[state=checked]:border-foreground/40">
+          <RadioGroupItem className="mt-0.5" value="existing" />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-sm">Use an existing folder</span>
+            <span className="truncate text-xs text-muted-foreground">
+              {picked ??
+                "Its AGENTS.md, if it has one, becomes the instructions."}
+            </span>
+          </span>
+          <Button
+            onClick={(event) => {
+              // The button sits in the row's label, which would pick the
+              // row as well.
+              event.preventDefault();
+              void choose();
+            }}
+            size="sm"
+            variant="outline"
+          >
+            Choose…
+          </Button>
+        </label>
+      </RadioGroup>
+    </div>
+  );
+}
+
+/**
+ * A project's own folder on this computer, with the way into it once the
+ * dialog has closed; where it is not here, what is known of where it was,
+ * and Locate… to pick it.
+ */
+function OwnFolder({
+  folder,
+  hints,
+  located,
+  missing,
+  onLocate,
+}: {
+  folder: string | undefined;
+  hints: EditedProject["hints"];
+  /** A folder Locate… picked, which Save makes its own. */
+  located: string | undefined;
+  missing: boolean;
+  onLocate: (path: string) => void;
+}) {
+  const closeDialog = useCloseDialog();
+  const locate = async () => {
+    const path = await pickFolder("Locate");
+    if (path !== undefined) {
+      onLocate(path);
+    }
+  };
+  const shown = located ?? folder;
+  if (shown !== undefined && (located !== undefined || !missing)) {
+    const open = () => {
+      closeDialog(() => {
+        void showInFolder(shown, { kind: "folder" });
+      });
+    };
+    return (
+      <div className="min-w-0">
+        <SectionHead>Folder</SectionHead>
+        <div className="overflow-hidden rounded-xl border">
+          <FolderRow
+            className="gap-1 py-2 pr-2 pl-1"
+            end={
+              <Button onClick={open} size="sm" variant="ghost">
+                {showInFolderLabel()}
+              </Button>
+            }
+            onOpen={open}
+            path={shown}
+          />
+        </div>
+      </div>
+    );
+  }
+  const was =
+    hints?.shownPath === undefined ? hints?.folderName : `~/${hints.shownPath}`;
+  const where = folder ?? (was === undefined ? undefined : `Was at ${was}`);
+  return (
+    <div className="min-w-0">
+      <SectionHead>Folder</SectionHead>
+      <div className="flex min-w-0 items-center gap-3 rounded-xl border p-3">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-sm">
+            {missing ? "Folder not found" : "Not on this computer"}
+          </span>
+          {where !== undefined && (
+            <span className="truncate text-xs text-muted-foreground">
+              {where}
+            </span>
+          )}
+        </span>
+        <Button
+          onClick={() => {
+            void locate();
+          }}
+          size="sm"
+          variant="outline"
+        >
+          Locate…
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The project's instructions as a file in its folder: its `AGENTS.md` (or
+ * `CLAUDE.md`) opened in a tab of its own, or an empty `AGENTS.md` made and
+ * opened where it has neither.
+ */
+function InstructionsFile({
+  file,
+  onOpen,
+}: {
+  /** The file's name, where the folder has one. */
+  file: string | undefined;
+  onOpen: () => void;
+}) {
+  const closeDialog = useCloseDialog();
+  return (
+    <div className="min-w-0">
+      <SectionHead>Instructions</SectionHead>
+      <div className="flex min-w-0 items-center gap-3 rounded-xl border p-3">
+        <span className="min-w-0 flex-1 truncate text-sm">
+          {file === undefined ? (
+            <span className="text-muted-foreground">No instructions yet</span>
+          ) : (
+            <code className="font-mono text-xs">{file}</code>
+          )}
+        </span>
+        <Button
+          onClick={() => {
+            closeDialog(onOpen);
+          }}
+          size="sm"
+          variant="outline"
+        >
+          {file === undefined ? "Create instructions" : "Edit instructions"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The folders the work under a project uses besides its own: each one's
+ * place, a way to take it off, and a way to add another from the system's own
+ * picker. Every chat filed under the project reaches them.
+ */
+function OtherFolders({
   folders,
   onChange,
-  onOpenFolder,
 }: {
   folders: ProjectFolder[];
   onChange: (folders: ProjectFolder[]) => void;
-  /** Opens a folder in Files once the dialog has closed, so the tab shows. */
-  onOpenFolder: (path: string) => void;
 }) {
   const closeDialog = useCloseDialog();
   const remove = (folder: ProjectFolder) => {
     onChange(folders.filter((entry) => entry !== folder));
   };
   const add = async () => {
-    const picked = await rpcClient.utils.showFolderPicker
-      .call({ buttonLabel: "Add" })
-      .catch((error: unknown) => {
-        toast.error("Couldn’t open the folder picker", { cause: error });
-        return null;
-      });
-    if (picked && !folders.some((folder) => folder.path === picked.path)) {
-      onChange([...folders, { path: picked.path }]);
+    const path = await pickFolder("Add");
+    if (path !== undefined && !folders.some((folder) => folder.path === path)) {
+      onChange([...folders, { path }]);
     }
   };
   return (
     // min-w-0 so a long path truncates inside the dialog rather than
-    // widening the grid track it sits in.
+    // widening the column it sits in.
     <div className="min-w-0">
-      <div className="flex items-center justify-between pb-1">
-        <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-          Folders
-        </p>
-        <Button
-          className="text-muted-foreground"
-          onClick={() => {
-            void add();
-          }}
-          size="xs"
-          variant="ghost"
-        >
-          <PlusIcon className="size-3" />
-          Add folder
-        </Button>
-      </div>
-      {folders.length === 0 ? (
-        <p className="text-xs text-muted-foreground/70">No folders yet.</p>
-      ) : (
-        <ul className="-mx-2 grid grid-cols-1">
-          {folders.map((folder) => (
-            <li key={folder.path}>
-              <FolderRow
-                className="gap-1 rounded-md py-1.5 pr-1.5 pl-2 hover:bg-muted/50"
-                end={
-                  // Out of the way until the row is pointed at.
-                  <button
-                    aria-label={`Remove ${folderLabel(folder.path)}`}
-                    className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 group-hover/folder-row:opacity-100 hover:bg-foreground/5 hover:text-foreground focus-visible:opacity-100"
-                    onClick={() => {
-                      remove(folder);
-                    }}
-                    type="button"
-                  >
-                    <XIcon className="size-3" />
-                  </button>
-                }
-                menu={[
-                  {
-                    icon: <MinusCircleIcon className="size-4" />,
-                    label: "Remove",
-                    onSelect: () => {
-                      remove(folder);
-                    },
+      <SectionHead>Other folders</SectionHead>
+      <ul className="overflow-hidden rounded-xl border">
+        {folders.map((folder) => (
+          <li className="border-b" key={folder.path}>
+            <FolderRow
+              className="gap-1 py-1.5 pr-1.5 pl-1"
+              end={
+                <button
+                  aria-label={`Remove ${folderLabel(folder.path)}`}
+                  className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+                  onClick={() => {
+                    remove(folder);
+                  }}
+                  type="button"
+                >
+                  <MinusCircleIcon className="size-4" />
+                </button>
+              }
+              menu={[
+                {
+                  icon: <MinusCircleIcon className="size-4" />,
+                  label: "Remove",
+                  onSelect: () => {
+                    remove(folder);
                   },
-                ]}
-                onOpen={() => {
-                  closeDialog(() => {
-                    onOpenFolder(folder.path);
-                  });
-                }}
-                path={folder.path}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+                },
+              ]}
+              onOpen={() => {
+                closeDialog(() => {
+                  void showInFolder(folder.path, { kind: "folder" });
+                });
+              }}
+              path={folder.path}
+            />
+          </li>
+        ))}
+        <li>
+          <button
+            className="flex h-10 w-full items-center gap-2 px-3 text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+            onClick={() => {
+              void add();
+            }}
+            type="button"
+          >
+            <PlusIcon className="size-3.5" />
+            Add folder…
+          </button>
+        </li>
+      </ul>
     </div>
   );
 }
 
-/**
- * Deleting a project, at once: the tag goes, and the chats filed under it
- * keep everything else they have. The toast after it offers Undo.
- */
-function DeleteProjectButton({ onDelete }: { onDelete: () => void }) {
-  return (
-    <Button
-      className="text-destructive hover:text-destructive"
-      onClick={onDelete}
-      variant="ghost"
-    >
-      Delete project
-    </Button>
-  );
-}
-
 /** The form's fields and how it stands, as one value, so an opening starts all of it over. */
-type ProjectFormState = ProjectChoice & { isPicking: boolean };
+type ProjectFormState = ProjectChoice & {
+  /** What the last commit was refused with, said in the sheet. */
+  failed?: string;
+  isPicking: boolean;
+  /** A commit is in flight, or has gone through and the sheet is closing. */
+  isSaving: boolean;
+};
 
 function startForm(initial: ProjectChoice): ProjectFormState {
-  return { ...initial, isPicking: false };
+  return { ...initial, isPicking: false, isSaving: false };
 }
 
 /**
@@ -344,9 +541,9 @@ function startForm(initial: ProjectChoice): ProjectFormState {
  */
 function ProjectForm({
   action,
-  deleting,
   description,
-  folderName,
+  editing,
+  failure,
   initial,
   onCommit,
   onOpenChange,
@@ -355,81 +552,92 @@ function ProjectForm({
   title,
 }: {
   action: string;
-  /** Offered at the foot when the project exists to be deleted: what deleting does. */
-  deleting?: { onDelete: () => void };
   description: string;
-  /** The name the project's own folder has on disk, once it has one. */
-  folderName?: string;
+  /** The project being changed, with what its sheet offers besides its fields. */
+  editing?: {
+    onDelete: () => void;
+    onInstructions: () => void;
+    project: EditedProject;
+  };
+  /** What the sheet says when a commit fails for a reason it has no words for. */
+  failure: string;
   initial: ProjectChoice;
-  onCommit: (project: ProjectChoice) => void;
+  onCommit: (project: ProjectChoice) => Promise<unknown>;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   otherNames: readonly string[];
   title: string;
 }) {
   const [form, setForm] = useState(() => startForm(initial));
-  const { color, emoji, folders, icon, instructions, isPicking, name } = form;
+  const { color, emoji, failed, folder, folders, icon, isPicking, isSaving } =
+    form;
+  const { name } = form;
   const edit = (change: Partial<ProjectFormState>) => {
-    setForm((current) => ({ ...current, ...change }));
+    setForm((current) => ({ ...current, failed: undefined, ...change }));
   };
-  const instructionsDictation = useDictatedText({
-    onChange: (text) => {
-      edit({ instructions: text });
-    },
-    surface: "project-instructions",
-    value: instructions,
-  });
-  const canDictate = useCanDictate();
-  // Saving waits for dictated words, so the instructions keep them.
-  const isHolding = isDictating(instructionsDictation.phase);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
       setForm(startForm(initial));
-    } else {
-      // The form outlives the dialog, so a take still recording into the
-      // instructions is thrown away rather than left on with no controls.
-      instructionsDictation.cancel();
     }
   }
   const nameField = useRef<HTMLInputElement>(null);
-  const workspaceFolder = useWorkspaceFolder();
-  const projectFolder =
-    folderName !== undefined && workspaceFolder !== undefined
-      ? projectFolderPath(workspaceFolder, folderName)
-      : undefined;
 
-  // Judged only while open: the project it just made joins the names in use
-  // as the dialog animates out, and would be named as taken by itself.
-  const problem = open ? nameProblem(name, otherNames) : undefined;
+  // Judged only while open and not yet saved: the project it just made joins
+  // the names in use as the dialog animates out, and would be named as taken
+  // by itself.
+  const problem = open && !isSaving ? nameProblem(name, otherNames) : undefined;
   const commit = () => {
-    // A second Enter while the dialog closes would make the project again.
-    if (isHolding || !open) {
+    // A second Enter while the dialog saves or closes would make the
+    // project again.
+    if (isSaving || !open) {
       return;
     }
     const trimmed = name.trim();
     if (!trimmed || problem) {
       return;
     }
-    onCommit({ color, emoji, folders, icon, instructions, name: trimmed });
-    onOpenChange(false);
+    edit({ isSaving: true });
+    onCommit({
+      color,
+      emoji,
+      ...(folder === undefined ? {} : { folder }),
+      folders,
+      icon,
+      name: trimmed,
+    }).then(
+      () => {
+        onOpenChange(false);
+      },
+      (error: unknown) => {
+        setForm((current) => ({
+          ...current,
+          failed: spokenMessage(error, ["BAD_REQUEST"]) ?? failure,
+          isSaving: false,
+        }));
+      },
+    );
   };
 
   const isEdited =
     color !== initial.color ||
     emoji !== initial.emoji ||
+    folder !== initial.folder ||
     icon !== initial.icon ||
-    instructions !== initial.instructions ||
     name !== initial.name ||
     !samePaths(folders, initial.folders);
+  const project = editing?.project;
+  const instructionsFile =
+    project?.instructionsPath === undefined
+      ? undefined
+      : folderLabel(project.instructionsPath);
 
   return (
     <DialogContent
-      className="h-full gap-0 overflow-hidden p-0"
+      className="gap-5"
       edits={isEdited ? "unsaved" : undefined}
-      maxHeight="60rem"
-      maxWidth="80rem"
+      maxWidth="32rem"
       // The name is what the dialog is for, so the caret starts in it, with
       // the name selected so typing replaces it; the dialog would otherwise
       // put focus on the first control, which is the mark.
@@ -439,209 +647,147 @@ function ProjectForm({
         nameField.current?.select();
       }}
     >
-      <DialogTitle className="sr-only">{title}</DialogTitle>
-      {/* Side by side, each scrolling alone: the project down the left, its
-        instructions taking the rest, as wide as a page reads. Stacked when
-        the dialog is too narrow for both, which goes by its own width since
-        zoom and the window's size both decide it. */}
-      <div className="@container/project-dialog size-full min-h-0">
-        <div className="grid h-full min-h-0 grid-cols-1 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] @3xl/project-dialog:grid-cols-[22rem_minmax(0,1fr)] @3xl/project-dialog:grid-rows-1">
-          <div className="flex min-h-0 min-w-0 flex-col gap-5 overflow-y-auto border-b bg-muted/30 p-6 scroll-fade-none @3xl/project-dialog:border-r @3xl/project-dialog:border-b-0">
-            <ProjectMarkPicker
-              context={name}
-              icon={icon || undefined}
-              onEmoji={(picked) => {
-                edit({ emoji: picked, icon: "" });
-              }}
-              onIcon={(picked) => {
-                edit({ emoji: "", icon: picked });
-              }}
-              onOpenChange={(next) => {
-                edit({ isPicking: next });
-              }}
-              open={isPicking}
+      <DialogTitle className="text-base font-semibold">{title}</DialogTitle>
+      <DialogDescription className="sr-only">{description}</DialogDescription>
+      <DialogBody className="flex flex-col gap-5">
+        <div className="flex items-start gap-3">
+          <ProjectMarkPicker
+            context={name}
+            icon={icon || undefined}
+            onEmoji={(picked) => {
+              edit({ emoji: picked, icon: "" });
+            }}
+            onIcon={(picked) => {
+              edit({ emoji: "", icon: picked });
+            }}
+            onOpenChange={(next) => {
+              edit({ isPicking: next });
+            }}
+            open={isPicking}
+          >
+            <button
+              aria-label="Choose a mark"
+              className="group/mark relative w-fit shrink-0 rounded-xl"
+              type="button"
             >
-              <button
-                aria-label="Choose a mark"
-                className="group/mark relative w-fit shrink-0 rounded-2xl"
-                type="button"
-              >
-                <ProjectMark
-                  // A changed mark fades in where it stands.
-                  className="size-16 animate-in rounded-2xl text-[32px] duration-300 fade-in-0 zoom-in-90 group-hover/mark:opacity-80"
-                  key={icon || emoji}
-                  size="lg"
-                  project={{ color, emoji, icon, name }}
-                />
-                <span className="absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full border bg-background text-muted-foreground shadow-xs">
-                  <PencilSimpleIcon className="size-3" />
-                </span>
-              </button>
-            </ProjectMarkPicker>
-            <div>
-              <Input
-                aria-label="Name"
-                className="h-11 text-lg font-semibold md:text-lg"
-                maxLength={PROJECT_NAME_MAX}
-                onChange={(event) => {
-                  edit({ name: event.target.value });
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    commit();
-                  }
-                }}
-                placeholder="Name it"
-                ref={nameField}
-                value={name}
+              <ProjectMark
+                // A changed mark fades in where it stands.
+                className="size-11 animate-in rounded-xl text-[22px] duration-300 fade-in-0 zoom-in-90 group-hover/mark:opacity-80"
+                key={icon || emoji}
+                project={{ color, emoji, icon, name }}
+                size="lg"
               />
-              {problem && (
-                <p className="pt-2 text-xs text-destructive">{problem}</p>
-              )}
-              <DialogDescription className="pt-2 text-xs">
-                {description}
-              </DialogDescription>
-            </div>
-            <ColorRow
-              onPick={(next) => {
-                edit({ color: next });
+              <span className="absolute -right-1.5 -bottom-1.5 grid size-5 place-items-center rounded-full border bg-background text-muted-foreground shadow-xs">
+                <PencilSimpleIcon className="size-2.5" />
+              </span>
+            </button>
+          </ProjectMarkPicker>
+          <div className="min-w-0 flex-1">
+            <Input
+              aria-label="Name"
+              className="h-11 text-base font-semibold md:text-base"
+              maxLength={PROJECT_NAME_MAX}
+              onChange={(event) => {
+                edit({ name: event.target.value });
               }}
-              value={color}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  commit();
+                }
+              }}
+              placeholder="Name it"
+              ref={nameField}
+              value={name}
             />
-            <ProjectFolders
+            {(problem ?? failed) !== undefined && (
+              <p className="pt-2 text-xs text-destructive" role="alert">
+                {problem ?? failed}
+              </p>
+            )}
+          </div>
+        </div>
+        <div>
+          <SectionHead>Color</SectionHead>
+          <ColorRow
+            onPick={(next) => {
+              edit({ color: next });
+            }}
+            value={color}
+          />
+        </div>
+        {project === undefined ? (
+          <NewProjectFolder
+            folder={folder}
+            name={name}
+            onChange={(next) => {
+              // A folder of the person's names a nameless project.
+              const named =
+                name.trim() === "" && next !== undefined
+                  ? folderLabel(next).slice(0, PROJECT_NAME_MAX)
+                  : name;
+              edit({ folder: next, name: named });
+            }}
+          />
+        ) : (
+          <>
+            <OwnFolder
+              folder={project.folder}
+              hints={project.hints}
+              located={folder}
+              missing={project.missing === true}
+              onLocate={(next) => {
+                edit({ folder: next });
+              }}
+            />
+            {project.folder !== undefined &&
+              project.missing !== true &&
+              folder === undefined && (
+                <InstructionsFile
+                  file={instructionsFile}
+                  onOpen={editing?.onInstructions ?? (() => undefined)}
+                />
+              )}
+            <OtherFolders
               folders={folders}
               onChange={(next) => {
                 edit({ folders: next });
               }}
-              onOpenFolder={(path) => {
-                void showInFolder(path, { kind: "folder" });
-              }}
             />
-            {projectFolder !== undefined && (
-              <ProjectOwnFolder
-                onOpenInFiles={() => {
-                  void showProjectInFiles({ name: folderName ?? name });
-                }}
-                path={projectFolder}
-              />
-            )}
-            {deleting && (
-              <div className="mt-auto -ml-3 pt-2">
-                <DeleteProjectButton
-                  onDelete={() => {
-                    deleting.onDelete();
-                    onOpenChange(false);
-                  }}
-                />
-              </div>
-            )}
-          </div>
-          <div className="flex min-h-0 min-w-0 flex-col">
-            <div className="shrink-0 border-b py-4 pr-14 pl-8">
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-semibold" id="project-instructions">
-                  Instructions
-                </h3>
-                <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-                  {PROJECT_FILE_NAME}
-                </code>
-              </div>
-              <p className="pt-0.5 text-xs text-muted-foreground">
-                {name.trim()
-                  ? `Every chat in “${name.trim()}” starts with these.`
-                  : "Every chat in this project starts with these."}
-              </p>
-            </div>
-            <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-none">
-              <Suspense
-                fallback={
-                  <div className="mx-auto w-full max-w-2xl pt-6 pr-8 pb-24 pl-14" />
-                }
-              >
-                <MarkdownValueEditor
-                  className="mx-auto w-full max-w-2xl pt-6 pr-8 pb-24 pl-14"
-                  label="Instructions"
-                  onChange={(next) => {
-                    edit({ instructions: next });
-                  }}
-                  placeholder={`What ${APP_NAME} should know or do in every chat filed here`}
-                  value={instructions}
-                />
-              </Suspense>
-              {(canDictate || isHolding) && (
-                // At the pane's foot while the instructions are short.
-                <div className="pointer-events-none sticky bottom-3 mt-auto flex items-center justify-end gap-2 px-4 [&>*]:pointer-events-auto">
-                  <DictationReadout
-                    className="max-w-md rounded-full bg-background/95 px-3 py-1 shadow-xs"
-                    dictation={instructionsDictation}
-                  />
-                  <DictationControls
-                    className="rounded-full bg-background/95 p-0.5 shadow-xs"
-                    dictation={instructionsDictation}
-                    size="sm"
-                  />
-                </div>
-              )}
-            </div>
-            <DialogFooter className="shrink-0 border-t px-6 py-4">
-              <Button
-                onClick={() => {
-                  onOpenChange(false);
-                }}
-                variant="ghost"
-              >
-                Cancel
-              </Button>
-              <Button
-                disabled={!name.trim() || problem !== undefined || isHolding}
-                onClick={commit}
-              >
-                {action}
-              </Button>
-            </DialogFooter>
-          </div>
+          </>
+        )}
+      </DialogBody>
+      <DialogFooter className="items-center sm:justify-between">
+        <div>
+          {editing && (
+            <Button
+              className="-ml-3 text-destructive hover:text-destructive"
+              onClick={() => {
+                editing.onDelete();
+                onOpenChange(false);
+              }}
+              variant="ghost"
+            >
+              Delete project
+            </Button>
+          )}
         </div>
-      </div>
+        <div className="flex gap-2">
+          <Button
+            onClick={() => {
+              onOpenChange(false);
+            }}
+            variant="ghost"
+          >
+            Cancel
+          </Button>
+          <Button
+            disabled={!name.trim() || problem !== undefined || isSaving}
+            onClick={commit}
+          >
+            {action}
+          </Button>
+        </div>
+      </DialogFooter>
     </DialogContent>
-  );
-}
-
-/**
- * The project's own folder, where its instructions are kept as a file, with
- * the way into it in Files once the dialog has closed.
- */
-function ProjectOwnFolder({
-  onOpenInFiles,
-  path,
-}: {
-  onOpenInFiles: () => void;
-  path: string;
-}) {
-  const closeDialog = useCloseDialog();
-  const open = () => {
-    closeDialog(onOpenInFiles);
-  };
-  return (
-    <div className="min-w-0">
-      <p className="pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-        Project folder
-      </p>
-      <div className="overflow-hidden rounded-lg border bg-background">
-        <FolderRow
-          className="gap-1 py-2 pr-1.5 pl-1"
-          note="Its instructions are saved here, along with anything else you keep for it."
-          onOpen={open}
-          path={path}
-        />
-        <Button
-          className="w-full rounded-none border-t"
-          onClick={open}
-          variant="ghost"
-        >
-          {showInFolderLabel()}
-          <ArrowUpRightIcon className="size-3.5" />
-        </Button>
-      </div>
-    </div>
   );
 }

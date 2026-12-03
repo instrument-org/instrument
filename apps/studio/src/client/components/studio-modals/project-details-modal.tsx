@@ -1,5 +1,6 @@
 import { projectDetailsModalAtom } from "@/client/atoms/project-details-modal";
 import { ProjectDialog } from "@/client/components/window/project-dialog";
+import { openFileInApp } from "@/client/lib/show-in-files";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { useDeleteProject } from "@/client/components/window/use-delete-project";
@@ -19,7 +20,7 @@ export function ProjectDetailsModal() {
     rpcClient.workspace.projects.list.queryOptions(),
   );
   const projects = projectsQuery.data ?? [];
-  // The list leaves out instructions and folders, so the project being
+  // The list leaves out folders and instructions, so the project being
   // changed is read whole, only while its details are open.
   const projectQuery = useQuery(
     rpcClient.workspace.projects.get.queryOptions({
@@ -27,20 +28,25 @@ export function ProjectDetailsModal() {
     }),
   );
   const afterProjectChange = {
-    onError: (error: Error) => {
-      // A name a project can't take comes back in words written for people.
-      toast.error("Couldn’t change the project", {
-        cause: error,
-        description: spokenMessage(error, ["BAD_REQUEST"]),
-      });
-    },
     onSuccess: () =>
       void queryClient.invalidateQueries({
         queryKey: rpcClient.workspace.projects.key(),
       }),
   };
+  // A refusal is said in the sheet, which stays open for it.
   const updateProject = useMutation(
     rpcClient.workspace.projects.update.mutationOptions(afterProjectChange),
+  );
+  const createInstructions = useMutation(
+    rpcClient.workspace.projects.createInstructions.mutationOptions({
+      ...afterProjectChange,
+      onError: (error) => {
+        toast.error("Couldn’t create the instructions", {
+          cause: error,
+          description: spokenMessage(error, ["BAD_REQUEST"]),
+        });
+      },
+    }),
   );
   const deleteProject = useDeleteProject();
   // Read from the query on every render rather than kept, so a re-read
@@ -52,14 +58,27 @@ export function ProjectDetailsModal() {
   return (
     <ProjectDialog
       mode="edit"
-      onChange={(edits) => {
-        if (Object.keys(edits).length === 0) {
-          return;
+      onChange={async (edits) => {
+        if (Object.keys(edits).length > 0) {
+          await updateProject.mutateAsync({ ...edits, projectId: project.id });
         }
-        updateProject.mutate({ ...edits, projectId: project.id });
       }}
       onDelete={() => {
         deleteProject(project);
+      }}
+      onInstructions={() => {
+        if (project.instructionsPath !== undefined) {
+          void openFileInApp(project.instructionsPath);
+          return;
+        }
+        createInstructions.mutate(
+          { projectId: project.id },
+          {
+            onSuccess: ({ path }) => {
+              void openFileInApp(path);
+            },
+          },
+        );
       }}
       onOpenChange={(isOpen) => {
         if (!isOpen) {

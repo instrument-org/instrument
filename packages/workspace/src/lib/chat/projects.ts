@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
+import { CLAUDE_FILE_NAME } from "../../constants";
 import { type AbsolutePath, AbsolutePathSchema } from "../../schemas/paths";
 import { readInstructionsFile } from "../instructions-file";
 import { pathIsWithin } from "../path-is-within";
@@ -17,7 +18,6 @@ import {
   ProjectFileSchema,
   PROJECTS_FOLDER_NAME,
   toTheSecond,
-  writeInstructionsFile,
 } from "./project-file";
 import { readProjectFolders, setProjectFolders } from "./project-folders-file";
 import {
@@ -72,6 +72,16 @@ export const ListedProjectSchema = ProjectSchema.extend({
   folder: z.string().optional(),
   folders: z.array(ProjectFolderSchema).optional(),
   /**
+   * Where its primary folder was, from its record, shown on a computer
+   * that has no folder for it. Never opens anything.
+   */
+  hints: z
+    .object({
+      folderName: z.string().optional(),
+      shownPath: z.string().optional(),
+    })
+    .optional(),
+  /**
    * The file its instructions were read from where that is not `AGENTS.md`:
    * `CLAUDE.md`, in a folder with no `AGENTS.md`.
    */
@@ -87,10 +97,17 @@ export interface ProjectChange {
   /** Empty takes it away, leaving the color its name gives it. */
   color?: string;
   emoji?: string;
+  /**
+   * A folder on this computer to be its primary folder, by its absolute
+   * path, as Locate… picks one: kept in the workspace's record where it is in
+   * the workspace, and only in this computer's folder list otherwise.
+   */
+  folder?: string;
+  /** Its other folders on this computer, after its primary folder. */
   folders?: ProjectFolder[];
   /** A Phosphor icon's name; picking one takes the emoji away, as an emoji takes the icon. */
   icon?: string;
-  /** Empty takes them away. */
+  /** The whole of its `AGENTS.md`; empty takes the file away. */
   instructions?: string;
   name?: string;
   /** Out of the menus, or back in them. */
@@ -103,8 +120,8 @@ export class ProjectNameError extends Error {}
 /**
  * Makes a project and returns it, with its folder, its instructions and its
  * other folders on this computer. Its folder is `folder` where one is given, and
- * otherwise `Projects/<name>` in the workspace, made where it is not there
- * yet and taken as it is where it is.
+ * otherwise `Projects/<name>` in the Instrument folder (`projectsDir`), made
+ * where it is not there yet and taken as it is where it is.
  * A name in use returns that project as it is instead, and is refused with a
  * `ProjectNameError` when instructions or folders were given, which would
  * otherwise be dropped without a word; one retired under that name comes
@@ -346,6 +363,7 @@ async function listedProject(
     ...(others.length > 0
       ? { folders: others.map((each) => ({ path: each })) }
       : {}),
+    ...shownHints(record.hints),
     ...(record.icon ? { icon: record.icon } : {}),
     id,
     ...(file?.instructions ? { instructions: file.instructions } : {}),
@@ -384,6 +402,17 @@ async function readWords(folder: string): Promise<{
   } catch {
     return {};
   }
+}
+
+/** What a record's hints show of where its folder was; nothing where they show nothing. */
+function shownHints(
+  hints: ProjectRecord["hints"],
+): Pick<ListedProject, "hints"> {
+  const shown = {
+    ...(hints?.folderName ? { folderName: hints.folderName } : {}),
+    ...(hints?.shownPath ? { shownPath: hints.shownPath } : {}),
+  };
+  return Object.keys(shown).length > 0 ? { hints: shown } : {};
 }
 
 /** The ones in use in the order they were made, then the retired ones. */
@@ -426,17 +455,16 @@ export function projectName(raw: string): string {
 
 /**
  * Where a new project's folder goes when no other is given: `Projects/` at
- * the top level of the folder the person picked, named for the project.
+ * the top level of the Instrument folder, where finished work goes too
+ * (`outputDir`), named for the project. That is the folder the person picked
+ * for the workspace, or for a workspace kept in the app's own data, the
+ * Instrument folder in their home folder.
  */
 export function projectsDir(): AbsolutePath {
+  const { outputDir, rootDir } = getWorkspaceConfig();
   return AbsolutePathSchema.parse(
-    path.join(getWorkspaceConfig().rootDir, PROJECTS_FOLDER_NAME),
+    path.join(outputDir ?? rootDir, PROJECTS_FOLDER_NAME),
   );
-}
-
-/** The `home` of the folder a project named `name` gets in `Projects/`. */
-function defaultHome(name: string): string {
-  return `${PROJECTS_FOLDER_NAME}/${name}`;
 }
 
 /**
@@ -444,8 +472,9 @@ function defaultHome(name: string): string {
  * use already has, or one no folder can take, is refused with a
  * `ProjectNameError`. A new name moves the project's folder too when it is
  * the one the app made for it in `Projects/`, and is refused where
- * `Projects/` already has a folder of that name. Anything left out is left
- * alone. Its other folders are this computer's, in its machine folder.
+ * `Projects/` already has a folder of that name. A new primary folder that
+ * is not a folder on this computer is refused too. Anything left out is left
+ * alone. Its folders are this computer's, in its machine folder.
  */
 export async function updateProject(
   projectId: string,
@@ -460,6 +489,70 @@ export async function updateProject(
       ...change.folders.map((folder) => folder.path),
     ]);
   }
+}
+
+/**
+ * One project as its details show it: as listed, with whether its primary
+ * folder is missing here, and the file its instructions are in, by its path,
+ * even an empty one. Nothing for an id no project has.
+ */
+export async function projectDetails(projectId: string): Promise<
+  | (ListedProject & {
+      instructionsPath?: string;
+      missing?: true;
+    })
+  | undefined
+> {
+  const project = (await listProjects()).find((each) => each.id === projectId);
+  if (project === undefined) {
+    return undefined;
+  }
+  const here = project.folder !== undefined && (await isFolder(project.folder));
+  const file =
+    here && project.folder !== undefined
+      ? await instructionsFileIn(project.folder)
+      : undefined;
+  return {
+    ...project,
+    ...(file === undefined ? {} : { instructionsPath: file }),
+    ...(here ? {} : { missing: true }),
+  };
+}
+
+/**
+ * The file a project's instructions are in, by its path, made as an empty
+ * `AGENTS.md` in its primary folder where that folder has neither an
+ * `AGENTS.md` nor a `CLAUDE.md`. A file already there is left as it is. A
+ * project with no folder on this computer is refused with a
+ * `ProjectNameError`.
+ */
+export async function createProjectInstructions(
+  projectId: string,
+): Promise<string> {
+  const project = await projectDetails(projectId);
+  if (project === undefined) {
+    throw new ProjectNameError("That project is gone");
+  }
+  if (project.folder === undefined || project.missing) {
+    throw new ProjectNameError(
+      `“${project.name}” has no folder on this computer`,
+    );
+  }
+  if (project.instructionsPath !== undefined) {
+    return project.instructionsPath;
+  }
+  const file = path.join(project.folder, PROJECT_FILE_NAME);
+  // Never over a file made since the look above.
+  await fs.promises
+    .writeFile(file, "", { flag: "wx" })
+    .catch((error: unknown) => {
+      if (
+        !(error instanceof Error && "code" in error && error.code === "EEXIST")
+      ) {
+        throw error;
+      }
+    });
+  return file;
 }
 
 /** A name the person typed, or a `ProjectNameError` saying why a folder cannot take it. */
@@ -478,16 +571,24 @@ function checkedProjectName(raw: string): string {
 /**
  * What `createProjectNow` did: found a project in use under the name, brought a
  * retired one back (kept as it was, to put back), or made a new one, with its
- * primary folder, and whether this made that folder.
+ * primary folder, whether this made that folder, and whether it wrote the
+ * folder's `AGENTS.md`.
  */
 type MadeProject =
   | {
       folder: string;
       project: ListedProject;
-      retired: { project: ListedProject; record: ProjectRecord };
+      retired: { record: ProjectRecord };
+      wroteInstructions: boolean;
       was: "retired";
     }
-  | { madeFolder: boolean; folder: string; project: ListedProject; was: "new" }
+  | {
+      folder: string;
+      madeFolder: boolean;
+      project: ListedProject;
+      was: "new";
+      wroteInstructions: boolean;
+    }
   | { project: ListedProject; was: "in use" };
 
 async function createProjectNow(
@@ -543,6 +644,9 @@ async function createProjectNow(
         `“${existing.name}” has no folder on this computer`,
       );
     }
+    if (instructions) {
+      await refuseOverInstructions(folder, folder);
+    }
     const { retired: _retired, ...revived } = record;
     await writeProjectRecords(store, [
       {
@@ -555,7 +659,7 @@ async function createProjectNow(
       },
     ]);
     if (instructions) {
-      await writeInstructionsFile(folder, instructions);
+      await writeAgentsFile(folder, instructions);
     }
     const { retired: _was, ...project } = existing;
     return {
@@ -567,13 +671,14 @@ async function createProjectNow(
         ...markAfter(existing, { emoji, icon }),
         ...(instructions ? { instructions } : {}),
       },
-      retired: { project: existing, record },
+      retired: { record },
       was: "retired",
+      wroteInstructions: Boolean(instructions),
     };
   }
   const folder =
     given === undefined
-      ? path.join(rootDir, PROJECTS_FOLDER_NAME, wanted)
+      ? path.join(projectsDir(), wanted)
       : path.resolve(given);
   if (given !== undefined && !(await isFolder(folder))) {
     throw new Error(`There is no folder at ${folder}`);
@@ -581,10 +686,10 @@ async function createProjectNow(
   const madeFolder =
     given === undefined &&
     (await fs.promises.mkdir(folder, { recursive: true })) !== undefined;
-  const before = madeFolder ? {} : await readWords(folder);
-  if (instructions && before.instructions) {
-    throw new ProjectNameError(
-      `${given === undefined ? `${PROJECTS_FOLDER_NAME}/${wanted}` : folder} already has instructions in its ${before.file ?? PROJECT_FILE_NAME}`,
+  if (instructions && !madeFolder) {
+    await refuseOverInstructions(
+      folder,
+      given === undefined ? `${PROJECTS_FOLDER_NAME}/${wanted}` : folder,
     );
   }
   const home = homeOf(folder, rootDir);
@@ -614,9 +719,68 @@ async function createProjectNow(
     },
   ]);
   if (instructions) {
-    await writeInstructionsFile(folder, instructions);
+    await writeAgentsFile(folder, instructions);
   }
-  return { folder, madeFolder, project, was: "new" };
+  return {
+    folder,
+    madeFolder,
+    project,
+    was: "new",
+    wroteInstructions: Boolean(instructions),
+  };
+}
+
+/**
+ * Refuses, with a `ProjectNameError` naming the folder as `shown`, to write
+ * instructions into a folder that has an `AGENTS.md` or a `CLAUDE.md`
+ * already, which are the person's.
+ */
+async function refuseOverInstructions(
+  folder: string,
+  shown: string,
+): Promise<void> {
+  const file = await instructionsFileIn(folder);
+  if (file !== undefined) {
+    throw new ProjectNameError(
+      `${shown} already has instructions in its ${path.basename(file)}`,
+    );
+  }
+}
+
+/**
+ * The instructions file in a folder: its `AGENTS.md`, or its `CLAUDE.md`
+ * where it has none, by its path; nothing where it has neither.
+ */
+async function instructionsFileIn(folder: string): Promise<string | undefined> {
+  for (const name of [PROJECT_FILE_NAME, CLAUDE_FILE_NAME]) {
+    const file = path.join(folder, name);
+    if (
+      await fs.promises.stat(file).then(
+        () => true,
+        () => false,
+      )
+    ) {
+      return file;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Writes `instructions` as the whole of a folder's `AGENTS.md`, or takes the
+ * file away when they are empty.
+ */
+async function writeAgentsFile(
+  folder: string,
+  instructions: string,
+): Promise<void> {
+  const file = path.join(folder, PROJECT_FILE_NAME);
+  const wanted = instructions.trim();
+  if (wanted === "") {
+    await fs.promises.rm(file, { force: true });
+    return;
+  }
+  await fs.promises.writeFile(file, `${wanted}\n`);
 }
 
 /** Whether there is a folder at `folder`, following a link to one. */
@@ -681,35 +845,31 @@ function markAfter(
 }
 
 /**
- * Puts back what `createProjectNow` changed: a retired project as it was,
- * its instructions included, or a new one's record gone, with the `AGENTS.md` it wrote and its
- * folder where this made that folder and nothing else is in it. A folder
- * that was there before is never touched.
+ * Puts back what `createProjectNow` changed: a retired project as it was, or
+ * a new one's record gone, each without the `AGENTS.md` it wrote, and a new
+ * one's folder where this made that folder and nothing else is in it. A
+ * folder that was there before keeps everything but that file.
  */
 async function takeBackProject(
   store: SyncedStore,
   made: MadeProject,
 ): Promise<void> {
+  if (made.was === "in use") {
+    return;
+  }
+  if (made.wroteInstructions) {
+    await fs.promises.rm(path.join(made.folder, PROJECT_FILE_NAME), {
+      force: true,
+    });
+  }
   if (made.was === "retired") {
     await writeProjectRecords(store, [
       { id: made.project.id, record: made.retired.record },
     ]);
-    if (made.project.instructions !== made.retired.project.instructions) {
-      await writeInstructionsFile(
-        made.folder,
-        made.retired.project.instructions,
-      );
-    }
     return;
   }
-  if (made.was === "new") {
-    await store.apply([{ key: made.project.id, t: "del" }]);
-    if (!made.madeFolder) {
-      return;
-    }
-    await fs.promises.rm(path.join(made.folder, PROJECT_FILE_NAME), {
-      force: true,
-    });
+  await store.apply([{ key: made.project.id, t: "del" }]);
+  if (made.madeFolder) {
     try {
       await fs.promises.rmdir(made.folder);
     } catch {
@@ -749,7 +909,21 @@ async function updateProjectNow(
   // What the folder list here opens with, which a change to the other
   // folders keeps first.
   let head = folders[0] ?? primary;
-  let { home, name } = record;
+  let { hints, home, name } = record;
+  if (change.folder !== undefined) {
+    const located = path.resolve(change.folder);
+    if (!(await isFolder(located))) {
+      throw new ProjectNameError(`There is no folder at ${located}`);
+    }
+    primary = located;
+    head = located;
+    home = homeOf(located, rootDir);
+    hints = home === undefined ? hintsOf(located) : undefined;
+    await setProjectFolders(projectId, [
+      located,
+      ...folders.slice(1).filter((each) => each !== located),
+    ]);
+  }
   if (change.name !== undefined) {
     name = checkedProjectName(change.name);
     const projects = await namedProjects(store);
@@ -764,16 +938,25 @@ async function updateProjectNow(
         `There is already a project called “${clash.name}”`,
       );
     }
-    if (name !== record.name && home === defaultHome(record.name)) {
-      const moved = await moveDefaultFolder(rootDir, record.name, name);
-      if (moved) {
-        home = defaultHome(name);
-        primary = moved.to;
-        if (head === moved.from) {
-          head = moved.to;
-          if (folders.length > 0) {
-            await setProjectFolders(projectId, [moved.to, ...folders.slice(1)]);
-          }
+    const madeIn =
+      name === record.name || primary === undefined
+        ? undefined
+        : defaultFolderParent(primary, record.name, rootDir);
+    const moved =
+      madeIn === undefined
+        ? undefined
+        : await moveDefaultFolder(madeIn, record.name, name);
+    if (moved) {
+      primary = moved.to;
+      if (home === undefined) {
+        hints = hintsOf(moved.to);
+      } else {
+        home = homeOf(moved.to, rootDir);
+      }
+      if (head === moved.from) {
+        head = moved.to;
+        if (folders.length > 0) {
+          await setProjectFolders(projectId, [moved.to, ...folders.slice(1)]);
         }
       }
     }
@@ -783,6 +966,8 @@ async function updateProjectNow(
     about,
     color,
     emoji: _emoji,
+    hints: _hints,
+    home: _home,
     icon: _icon,
     retired: _retired,
     ...rest
@@ -798,6 +983,7 @@ async function updateProjectNow(
         ...(nextAbout ? { about: nextAbout } : {}),
         ...(nextColor ? { color: nextColor } : {}),
         ...markAfter(record, change),
+        ...(hints === undefined ? {} : { hints }),
         ...(home === undefined ? {} : { home }),
         name,
         ...(nextRetired ? { retired: true } : {}),
@@ -811,22 +997,39 @@ async function updateProjectNow(
     if (home !== undefined) {
       await fs.promises.mkdir(primary, { recursive: true });
     }
-    await writeInstructionsFile(primary, change.instructions.trim());
+    await writeAgentsFile(primary, change.instructions);
   }
   return { head, id: projectId };
 }
 
 /**
- * Renames the folder the app made for a project in `Projects/` along with
- * the project. Nothing where that folder is not on this computer, and a
- * `ProjectNameError` where `Projects/` has another folder by the new name.
+ * The folder a project's primary folder is in when the app made it there
+ * for the project: `Projects/` in the Instrument folder (`projectsDir`), or
+ * in the workspace, where builds before 3.0 made every project's folder,
+ * named for the project. Nothing for any other folder, which a rename
+ * leaves where it is.
+ */
+function defaultFolderParent(
+  primary: string,
+  name: string,
+  rootDir: string,
+): string | undefined {
+  return [projectsDir(), path.join(rootDir, PROJECTS_FOLDER_NAME)].find(
+    (parent) => primary === path.join(parent, name),
+  );
+}
+
+/**
+ * Renames the folder the app made for a project in `dir`, a `Projects/`,
+ * along with the project. Nothing where that folder is not on this
+ * computer, and a `ProjectNameError` where `dir` has another folder by the
+ * new name.
  */
 async function moveDefaultFolder(
-  rootDir: string,
+  dir: string,
   from: string,
   to: string,
 ): Promise<{ from: string; to: string } | undefined> {
-  const dir = path.join(rootDir, PROJECTS_FOLDER_NAME);
   const source = path.join(dir, from);
   const target = path.join(dir, to);
   const [was, taken] = await Promise.all([

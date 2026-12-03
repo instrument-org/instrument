@@ -44,8 +44,18 @@ const PAGE_SCRIPT = `(() => {
 
 const RELEASE_SCRIPT = `globalThis[Symbol.for("instrument.agentHoldsPickers")]?.release()`;
 
-/** A tab whose pickers are held for an agent, by the page script that wraps them in each new document. */
-const holds = new WeakMap<BrowserEntry, { scriptId: string | undefined }>();
+/**
+ * A tab's hold for an agent: the page script that wraps its pickers in each
+ * new document, and whether the person took them back while the hold was
+ * still being set up.
+ */
+interface PickerHold {
+  released: boolean;
+  scriptId: string | undefined;
+}
+
+/** A tab whose pickers are held for an agent. */
+const holds = new WeakMap<BrowserEntry, PickerHold>();
 
 /**
  * Holds what a page would put up on the person's screen for a click while an
@@ -61,7 +71,7 @@ export async function holdPickersForAgent(entry: BrowserEntry) {
   if (holds.has(entry) || !wc || wc.isDestroyed()) {
     return;
   }
-  const hold: { scriptId: string | undefined } = { scriptId: undefined };
+  const hold: PickerHold = { released: false, scriptId: undefined };
   holds.set(entry, hold);
   try {
     await send(wc, "Page.enable");
@@ -74,27 +84,49 @@ export async function holdPickersForAgent(entry: BrowserEntry) {
     hold.scriptId = added?.identifier;
     await send(wc, "Runtime.evaluate", { expression: PAGE_SCRIPT });
   } catch (error) {
-    // The next command tries again.
-    holds.delete(entry);
+    // The next command tries again, so nothing set up so far stays behind.
+    if (holds.get(entry) === hold) {
+      holds.delete(entry);
+    }
     log.warn(`Could not hold pickers targetId=${entry.targetId}`, error);
+    unhold(entry, hold);
+    return;
+  }
+  // The person's input came while the hold was being set up, whose last
+  // steps the release could not yet undo.
+  if (hold.released) {
+    unhold(entry, hold);
   }
 }
 
 /** Gives a tab's pickers back to the person, whose input in it just counted. */
 export function releasePickersToPerson(entry: BrowserEntry) {
   const hold = holds.get(entry);
-  const wc = entry.webContents;
   if (!hold) {
     return;
   }
   holds.delete(entry);
+  hold.released = true;
+  unhold(entry, hold);
+}
+
+/**
+ * Undoes what a hold set up in a tab, as far as it got. A newer hold already
+ * under way keeps the tab held, so only this hold's own page script goes.
+ */
+function unhold(entry: BrowserEntry, { scriptId }: PickerHold) {
+  const wc = entry.webContents;
   if (!wc || wc.isDestroyed() || !wc.debugger.isAttached()) {
     return;
   }
-  const { scriptId } = hold;
+  const newer = holds.has(entry);
   void Promise.all([
-    send(wc, "Page.setInterceptFileChooserDialog", { enabled: false }),
-    send(wc, "Runtime.evaluate", { expression: RELEASE_SCRIPT }),
+    newer
+      ? undefined
+      : send(wc, "Page.setInterceptFileChooserDialog", { enabled: false }),
+    newer
+      ? undefined
+      : send(wc, "Runtime.evaluate", { expression: RELEASE_SCRIPT }),
     scriptId === undefined
       ? undefined
       : send(wc, "Page.removeScriptToEvaluateOnNewDocument", {

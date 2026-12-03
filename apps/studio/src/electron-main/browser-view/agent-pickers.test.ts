@@ -16,13 +16,15 @@ vi.mock("@instrument-org/workspace/electron", () => ({
 }));
 vi.mock("./log", () => ({ log: { info: vi.fn(), warn: vi.fn() } }));
 
-// A tab's entry whose debugger records the commands main sends it.
-function tab() {
+// A tab's entry whose debugger records the commands main sends it, running
+// `before` ahead of answering each.
+function tab(before?: (method: string) => Promise<void> | void) {
   const sent: string[] = [];
   const webContents = {
     debugger: {
       isAttached: () => true,
       sendCommand: vi.fn(async (method: string, params?: object) => {
+        await before?.(method);
         sent.push(
           method === "Page.setInterceptFileChooserDialog"
             ? `${method} ${JSON.stringify(params)}`
@@ -73,6 +75,40 @@ describe("pickers held while an agent drives a tab", () => {
         "Runtime.evaluate",
       ]
     `);
+  });
+
+  it("leave no page script behind when holding fails partway", async () => {
+    const { entry, sent } = tab((method) => {
+      if (method === "Runtime.evaluate" && !sent.includes("Runtime.evaluate")) {
+        throw new Error("Execution context was destroyed");
+      }
+    });
+
+    await holdPickersForAgent(entry);
+
+    await vi.waitFor(() => {
+      expect(sent).toContain("Page.removeScriptToEvaluateOnNewDocument");
+    });
+    expect(sent).toContain(
+      'Page.setInterceptFileChooserDialog {"enabled":false}',
+    );
+  });
+
+  it("leave no page script behind when the person's input comes while holding", async () => {
+    let released = false;
+    const { entry, sent } = tab((method) => {
+      if (method === "Page.addScriptToEvaluateOnNewDocument" && !released) {
+        released = true;
+        releasePickersToPerson(entry);
+      }
+    });
+
+    await holdPickersForAgent(entry);
+
+    await vi.waitFor(() => {
+      expect(sent).toContain("Page.removeScriptToEvaluateOnNewDocument");
+    });
+    expect(sent.at(-1)).not.toBe("Runtime.evaluate");
   });
 
   it.each([

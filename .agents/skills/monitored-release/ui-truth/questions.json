@@ -21,7 +21,7 @@
   {
     "id": 2,
     "question": "How do I pin a tab group so it stays at the top of the sidebar?",
-    "answer": "Right-click the group's row in the sidebar and choose Pin Tab Group (or drag the row above the line among the pinned ones). It then sits above New.",
+    "answer": "Right-click the group's row in the sidebar and choose Pin Tab Group (or drag the row up among the pinned ones). It then sits at the top of the list, above the Projects heading and New.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/group-row-menu.tsx",
@@ -29,7 +29,7 @@
       },
       {
         "file": "apps/studio/src/client/components/window/group-sidebar.tsx",
-        "text": "pinned above the line"
+        "text": "pinned among the pinned rows"
       }
     ]
   },
@@ -272,18 +272,18 @@
   {
     "id": 19,
     "question": "How do I delete a project, and what happens to the chats in it?",
-    "answer": "Project row in the sidebar (⋯ on hover or right-click) › Project Details… › Delete project (or ask Instrument). It goes at once, and the toast's Undo (or ⌘Z) puts it back. Chats are kept, just no longer filed; the folder stays.",
+    "answer": "Right-click the project (its well's head in the sidebar, or its row under Projects in the side panel) › Delete Project, or Edit Project… › Delete project (or ask Instrument). It goes at once, and the toast's Undo puts it back. Its chats are kept, just no longer filed; its folder stays.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/project-menu.tsx",
-        "text": "Project Details…"
+        "text": "Delete Project"
       },
       {
         "file": "apps/studio/src/client/components/window/project-dialog.tsx",
         "text": "Delete project"
       },
       {
-        "file": "apps/studio/src/client/components/studio-modals/project-details-modal.tsx",
+        "file": "apps/studio/src/client/components/window/use-delete-project.ts",
         "text": "toastWithUndo(`Deleted “${project.name}”`"
       }
     ]
@@ -477,15 +477,19 @@
   {
     "id": 34,
     "question": "How do I see only one project's chats?",
-    "answer": "Press the project's name at the top of one of its chats (Show chats in <project>), which lists that project's chats in the side panel; or open the chat list (⇧⌘F) and pick the project in its selector (All projects).",
+    "answer": "Open the project's page, which lists its chats newest first (Show all for the rest): press the project's name at the top of one of its chats, the + on its well in the sidebar, its row under Projects in the side panel, right-click › Open Project Page, or find the project with ⌘K. The chat list in the side panel has no project filter.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/chat-crumb.tsx",
-        "text": "`Show chats in ${name}`"
+        "text": "`Open “${name}”`"
       },
       {
-        "file": "apps/studio/src/client/components/window/side-panel.tsx",
-        "text": "label: \"All projects\""
+        "file": "apps/studio/src/client/components/window/project-page.tsx",
+        "text": "<PartHeading>Chats</PartHeading>"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/project-menu.tsx",
+        "text": "Open Project Page"
       }
     ]
   },
@@ -624,6 +628,78 @@
       {
         "file": "apps/studio/src/client/components/window/apps-parts.ts",
         "text": "ready: \"Ready to set up\""
+      }
+    ]
+  },
+  {
+    "id": 45,
+    "question": "How do I keep a project in the sidebar?",
+    "answer": "Pin it: Pin to Sidebar on the project's page, or right-click the project under Projects in the side panel (press Projects in the sidebar) › Pin to Sidebar. It shows as a well under the pinned tab groups, listing the tab groups in that project and folding under its name; its pin button, or right-click › Unpin from Sidebar, takes it out. A project made with the + by the sidebar's Projects heading is pinned as it is made.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/project-page.tsx",
+        "text": "Pin to Sidebar"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/project-menu.tsx",
+        "text": "\"Unpin from Sidebar\" : \"Pin to Sidebar\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/project-well-head.tsx",
+        "text": "Pin a project to keep it here"
+      }
+    ]
+  },
+  {
+    "id": 46,
+    "question": "Can a project use a folder I already have, like my code folder?",
+    "answer": "Yes. New project › Folder › Use an existing folder › Choose…; Instrument writes nothing into it but an AGENTS.md when asked, and the folder's AGENTS.md, or its CLAUDE.md where it has none, is the project's instructions. A project can also reach more folders, under Other folders in Edit Project…. Asking Instrument does either.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/project-dialog.tsx",
+        "text": "Use an existing folder"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/project-dialog.tsx",
+        "text": "<SectionHead>Other folders</SectionHead>"
+      },
+      {
+        "file": "packages/workspace/src/lib/instructions-file.ts",
+        "text": "for (const name of [PROJECT_FILE_NAME, CLAUDE_FILE_NAME])"
+      }
+    ]
+  },
+  {
+    "id": 47,
+    "question": "My project says its folder wasn't found. How do I fix it?",
+    "answer": "Press Locate… where it says Folder not found, on the project's page or under Folder in Edit Project…, and pick where the folder is now. Folder not on this computer means it is on another of the user's computers; Locate… works there too.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/project-page.tsx",
+        "text": "\"Folder not found\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/project-page.tsx",
+        "text": "Locate…"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/project-dialog.tsx",
+        "text": "{missing ? \"Folder not found\" : \"Not on this computer\"}"
+      }
+    ]
+  },
+  {
+    "id": 48,
+    "question": "A bar over my chat's box asks to add this chat to a project. Why, and how do I make it go away?",
+    "answer": "The chat's tab group sits in that project's well in the sidebar while the chat is filed under another project or none. Add (Move for a chat in another project) files it there; the × turns that offer down for this chat on this computer, and sending a message leaves the chat where it is too.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/project-offer.tsx",
+        "text": "{verb} this chat to {project.name}?"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/project-offer.tsx",
+        "text": "aria-label=\"Dismiss\""
       }
     ]
   }

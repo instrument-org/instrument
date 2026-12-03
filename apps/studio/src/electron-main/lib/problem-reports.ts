@@ -20,6 +20,7 @@ import {
   MAX_REPORT_DETAILS,
   MAX_REPORT_EVENTS,
   MAX_REPORT_FILES,
+  type OnScreen,
   type PendingProblem,
   type ReportInput,
 } from "@/shared/problem-reports";
@@ -815,6 +816,7 @@ function jsonBytes(value: unknown) {
  */
 export async function describeFeedback(
   chatId: ChatId | undefined,
+  onScreen?: OnScreen,
 ): Promise<FeedbackDescription> {
   const apps = await appAccounts();
   const redactor = reportRedactor({
@@ -835,6 +837,7 @@ export async function describeFeedback(
         startedWith: chat?.startedWith,
         trimmed: chat?.chat?.trimmed,
       },
+      onScreen,
       redactor,
     ),
   };
@@ -1054,6 +1057,7 @@ function diagnosticsItem(
         startedWith: string | undefined;
         trimmed: ChatTrim | undefined;
       },
+  onScreen: OnScreen | undefined,
   redactor: ReportRedactor,
 ): FeedbackItem {
   const about = {
@@ -1067,6 +1071,7 @@ function diagnosticsItem(
       },
     }),
     locale: app.getLocale(),
+    ...(onScreen && { onScreen }),
     os: {
       arch: process.arch,
       platform: process.platform,

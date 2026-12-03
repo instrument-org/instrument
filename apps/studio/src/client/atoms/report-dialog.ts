@@ -3,6 +3,7 @@ import { type Capture } from "@/shared/captures";
 import {
   type Condition,
   type FeedbackTag,
+  type OnScreen,
   type ReportKind,
 } from "@/shared/problem-reports";
 import { type ExceptionEvent } from "@instrument-org/shared/exceptions";
@@ -98,6 +99,8 @@ export type FeedbackDraft = {
   note: string;
   /** Feedback about another chat asked for while this one waited, until the person keeps this one or starts that one. */
   offered: FeedbackRequest | undefined;
+  /** What the window showed as the dialog first opened, read once so a draft brought back from its bar still says where it started. */
+  onScreen: OnScreen | undefined;
   /** What each request that went in asked to hear once it is sent. */
   onSent: (() => void)[];
   /** Captures a request brought that are not attached yet. */
@@ -121,6 +124,7 @@ export function newFeedbackDraft(request: FeedbackRequest): FeedbackDraft {
     images: [],
     note: "",
     offered: undefined,
+    onScreen: undefined,
     onSent: request.onSent ? [request.onSent] : [],
     pendingCaptures: [...(request.captures ?? [])],
     pendingPictures: [...(request.pictures ?? [])],

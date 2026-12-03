@@ -22,6 +22,7 @@ import { describeCondition } from "@/electron-main/lib/notices";
 import {
   ConditionSchema,
   FeedbackItemSchema,
+  OnScreenSchema,
   ReportInputSchema,
 } from "@/shared/problem-reports";
 import { currentBuild } from "@/electron-main/lib/captures";
@@ -152,8 +153,13 @@ const send = base
  * it sends and their size.
  */
 const describeFeedbackRoute = base
-  .input(z.object({ chatId: ChatIdSchema.optional() }))
-  .handler(({ input }) => describeFeedback(input.chatId));
+  .input(
+    z.object({
+      chatId: ChatIdSchema.optional(),
+      onScreen: OnScreenSchema.optional(),
+    }),
+  )
+  .handler(({ input }) => describeFeedback(input.chatId, input.onScreen));
 
 /**
  * Sends feedback: the note and the items the dialog showed, as the

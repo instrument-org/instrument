@@ -101,6 +101,23 @@ export const ReportInputSchema = z.object({
 
 export type ReportInput = z.output<typeof ReportInputSchema>;
 
+/**
+ * What the window showed as feedback started: each side of the tab group on
+ * screen by the kind of tab it had up (`page`, `chat`, `file`,
+ * `settings/storage`), and which side had the keyboard when there were two.
+ * Kinds alone, never a name, site or path, which is why it goes with the
+ * diagnostics, the part every report carries.
+ */
+export const OnScreenSchema = z.object({
+  focused: z.enum(["left", "right"]).optional(),
+  sides: z
+    .array(z.string().regex(/^[a-z0-9-]{1,40}(\/[a-z0-9-]{1,40})?$/))
+    .min(1)
+    .max(2),
+});
+
+export type OnScreen = z.output<typeof OnScreenSchema>;
+
 /** A file of a feedback item: what it sends, and what the dialog calls it. */
 const FeedbackFileSchema = ReportFileSchema.extend({
   /** What the dialog names the file by; never sent. */

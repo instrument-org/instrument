@@ -74,6 +74,15 @@ import {
   ChatIdSchema,
 } from "@instrument-org/workspace/client";
 
+import { appTabsAtom } from "@/client/components/window/app-tabs";
+import { onScreenOf, screenKindOf } from "@/client/components/window/on-screen";
+import { matchScreen } from "@/client/components/window/window-href";
+import {
+  groupOnScreenAtom,
+  windowTabsAtom,
+} from "@/client/components/window/window-tabs";
+import { type OnScreen } from "@/shared/problem-reports";
+
 import { CapturePicker, NoteWithAttachments } from "./feedback-attachments";
 import { type ExceptionEvent } from "@instrument-org/shared/exceptions";
 import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
@@ -82,7 +91,7 @@ import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { MinusIcon } from "@phosphor-icons/react/Minus";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/X";
-import { useAtom } from "jotai";
+import { useAtom, useStore } from "jotai";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -331,6 +340,19 @@ export function FeedbackDialogContent({
   const pickerRef = useRef<HTMLInputElement>(null);
   const [pickingCaptures, setPickingCaptures] = useState(false);
   const chatId = draft.chatId ?? captureChat;
+  // What the window showed as feedback started, read before the dialog
+  // covers anything and kept with the draft, so a draft brought back from
+  // its bar elsewhere still says where it started.
+  const store = useStore();
+  const [onScreen] = useState(() => draft.onScreen ?? onScreenNow(store));
+  const keptOnScreen = useRef(false);
+  useEffect(() => {
+    if (keptOnScreen.current || draft.onScreen !== undefined || !onScreen) {
+      return;
+    }
+    keptOnScreen.current = true;
+    update({ onScreen });
+  });
   const isDeveloperMode = useDeveloperMode();
   const { data: build } = useQuery({
     ...rpcClient.captures.build.queryOptions(),
@@ -417,7 +439,7 @@ export function FeedbackDialogContent({
   // dialog shows is what Send sends.
   const described = useQuery({
     ...rpcClient.problems.describeFeedback.queryOptions({
-      input: { chatId },
+      input: { chatId, onScreen },
     }),
     gcTime: 0,
     staleTime: Infinity,
@@ -453,7 +475,7 @@ export function FeedbackDialogContent({
     }
     const gathered = await Promise.race([
       rpcClient.problems.describeFeedback
-        .call({ chatId })
+        .call({ chatId, onScreen })
         .catch(() => undefined),
       new Promise<undefined>((resolve) => {
         setTimeout(resolve, GATHER_WAIT_MS);
@@ -1302,4 +1324,20 @@ function LogLine({ content }: { content: string }) {
       )}
     </div>
   );
+}
+
+/**
+ * What the window shows now: the tab group on screen, or a screen that is a
+ * route of its own by its kind. None outside an app window.
+ */
+function onScreenNow(store: ReturnType<typeof useStore>): OnScreen | undefined {
+  const group = store.get(groupOnScreenAtom);
+  if (group !== undefined) {
+    return onScreenOf(store.get(windowTabsAtom), group);
+  }
+  const tabs = store.get(appTabsAtom);
+  const selected = tabs.tabs.find((tab) => tab.id === tabs.selectedId);
+  return selected
+    ? { sides: [screenKindOf(matchScreen(selected.pathname))] }
+    : undefined;
 }

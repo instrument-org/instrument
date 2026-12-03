@@ -1,5 +1,6 @@
 import {
   type BrowserTab,
+  NEW_TAB_HREF,
   newTabHrefOf,
   type WindowTab,
 } from "@/client/atoms/window";
@@ -30,6 +31,7 @@ import {
 } from "./tab-openers";
 import {
   matchScreen,
+  newChatHref,
   sameHref,
   showsSame,
   showsSameThing,
@@ -763,6 +765,20 @@ export function selectedTabIn(
  */
 export function isFreshTab(tab: WindowTab): boolean {
   return tab.kind === "screen" && sameHref(tab.href, newTabHrefOf(tab.group));
+}
+
+/**
+ * The address a new tab in a group opens at: the page of the project whose
+ * list in the sidebar the group is in, else a new chat.
+ */
+export function newTabHrefIn(
+  groups: WindowTabs["groups"],
+  group: string,
+): string {
+  const project = groups?.[group]?.project;
+  return project === undefined
+    ? NEW_TAB_HREF
+    : newChatHref(undefined, { project });
 }
 
 /**

@@ -17,6 +17,7 @@ import {
   closedSidesOf,
   closeSide,
   fileTabWalked,
+  newTabHrefIn,
   pageBecomesFile,
   closeTab,
   dropGroup,
@@ -1514,4 +1515,21 @@ describe("isTabNamed", () => {
       expect(isTabNamed(tab, id)).toBe(true);
     },
   );
+});
+
+describe("newTabHrefIn", () => {
+  it("opens a group's project's page where the group is in a project's list, else a new chat", () => {
+    const groups = { a: { project: "p1" }, b: { pinned: true as const } };
+    expect([
+      newTabHrefIn(groups, "a"),
+      newTabHrefIn(groups, "b"),
+      newTabHrefIn(undefined, "c"),
+    ]).toMatchInlineSnapshot(`
+      [
+        "/chats?project=p1",
+        "/chats",
+        "/chats",
+      ]
+    `);
+  });
 });

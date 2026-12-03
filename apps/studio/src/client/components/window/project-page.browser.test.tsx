@@ -412,8 +412,8 @@ it("titles a project's page by the project, with its mark, in the sidebar row, t
   ).not.toBeNull();
   expect(document.title).toBe("Travel");
 
-  // A second tab in the group puts up its strip, the page's tab named for
-  // the project and wearing its mark, the new tab plain.
+  // A second tab in the group puts up its strip; a new tab there is the
+  // project's page too, so both are named for the project and wear its mark.
   const pageTab = tabUp()?.id ?? "";
   runWindowCommand("newTab");
   await settled();
@@ -421,9 +421,10 @@ it("titles a project's page by the project, with its mark, in the sidebar row, t
     document.querySelector(`[data-tab-key="${id}"]`);
   await expect.poll(() => strip(pageTab)?.textContent).toContain("Travel");
   expect(strip(pageTab)?.querySelector(".project-tint")).not.toBeNull();
-  const plain = tabUp()?.id ?? "";
-  expect(strip(plain)?.textContent).toContain("New Tab");
-  expect(strip(plain)?.querySelector(".project-tint")).toBeNull();
+  const second = tabUp()?.id ?? "";
+  expect(second).not.toBe(pageTab);
+  expect(strip(second)?.textContent).toContain("Travel");
+  expect(strip(second)?.querySelector(".project-tint")).not.toBeNull();
 });
 
 /** The projects list as main sends it again, as after a change in another window. */

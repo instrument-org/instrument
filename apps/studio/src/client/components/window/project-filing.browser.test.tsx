@@ -72,17 +72,17 @@ it("files a new chat from a well's +, the project's page, which has no Project b
   expect((await typed("flights to lisbon"))?.projectId).toBe("travel");
 });
 
-it("files no chat for a new tab in a well's group, whose box shows none", async () => {
+it("files a new tab's chat in a well's group, the project's page", async () => {
   await withTravel();
   await userEvent.click(newInTravel());
   await settled();
   runWindowCommand("newTab");
   await settled();
   expect(upGroupProject()).toBe("travel");
-  await expect
-    .element(page.getByRole("button", { exact: true, name: "Project" }))
-    .toBeInTheDocument();
-  expect((await typed("hotels in porto"))?.projectId).toBeUndefined();
+  expect(
+    page.getByRole("button", { exact: true, name: "Project" }).query(),
+  ).toBeNull();
+  expect((await typed("hotels in porto"))?.projectId).toBe("travel");
 });
 
 it("files no chat for New from the keyboard, which lists its group loose", async () => {

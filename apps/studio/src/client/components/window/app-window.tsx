@@ -30,7 +30,6 @@ import {
 import { type Draft, holdsSomething, isOnItsWay } from "@/shared/drafts";
 import {
   type AppPlace,
-  NEW_TAB_HREF,
   type WindowTab,
   rowWidthAtom,
 } from "@/client/atoms/window";
@@ -154,6 +153,7 @@ import {
   isSplit,
   isNewChatTab,
   groupLayoutOf,
+  newTabHrefIn,
   isTabNamed,
   projectPageOf,
   reopenedTab,
@@ -1908,7 +1908,12 @@ function WindowShell({
         const other = layout.focused === 1 ? 0 : 1;
         const upThere = layout.sides[other]?.up;
         windowTabs.openIn(
-          { group, href: NEW_TAB_HREF, id: newScreenId(), kind: "screen" },
+          {
+            group,
+            href: newTabHrefIn(windowTabs.groupOwn, group),
+            id: newScreenId(),
+            kind: "screen",
+          },
           {
             from: { reason: "newTab" },
             group,

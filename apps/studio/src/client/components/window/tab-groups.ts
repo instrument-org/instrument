@@ -41,6 +41,7 @@ import {
   groupLayoutOf,
   groupsOfOneTab,
   isNewChatTab,
+  newTabHrefIn,
   projectPageOf,
   selectedTabIn,
   sideIndexOf,
@@ -1168,11 +1169,10 @@ export function useTabGroupActions() {
     const asked = askNew(emptyNewChatUp(store.get(windowTabsAtom), group)?.id, {
       opensTab: true,
     });
-    const tab = windowTabs.openScreen(NEW_TAB_HREF, {
-      from: { reason: "newTab" },
-      group,
-      select: true,
-    });
+    const tab = windowTabs.openScreen(
+      newTabHrefIn(store.get(windowTabsAtom).groups, group),
+      { from: { reason: "newTab" }, group, select: true },
+    );
     asked.made(tab);
     if (asked.glints) {
       glint(tab);

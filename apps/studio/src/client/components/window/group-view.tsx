@@ -3,7 +3,7 @@ import {
   sidebarWidthAtom,
   sidePanelWidthAtom,
 } from "@/client/atoms/tab-groups";
-import { NEW_TAB_HREF, type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/client/atoms/window";
 import { SCREEN_UP, sideShowingPage } from "@/client/lib/keyboard-place";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
@@ -70,7 +70,7 @@ import { useSideMotion } from "./side-motion";
 import { windowTabGroupsAtom } from "./open-groups";
 import { useTabGroupActions } from "./tab-groups";
 import { useGroupTabMoves } from "./tab-drag";
-import { type GroupLayout, type GroupSide } from "./tab-model";
+import { type GroupLayout, type GroupSide, newTabHrefIn } from "./tab-model";
 import { ShowSidePanelControl } from "./side-panel";
 import { sidesResizingAtom, useSidePanel } from "./side-panel-state";
 import {
@@ -922,7 +922,12 @@ function SideCard({
     onNewChatInSplit: () => {
       const upThere = layout.sides[otherSide]?.up;
       windowTabs.openIn(
-        { group, href: NEW_TAB_HREF, id: newScreenId(), kind: "screen" },
+        {
+          group,
+          href: newTabHrefIn(windowTabs.groupOwn, group),
+          id: newScreenId(),
+          kind: "screen",
+        },
         {
           from: { reason: "newTab" },
           group,
@@ -946,7 +951,7 @@ function SideCard({
       copyOf(tab, { after: tab.id, side: "same" });
     },
     onNew: () => {
-      windowTabs.openScreen(NEW_TAB_HREF, {
+      windowTabs.openScreen(newTabHrefIn(windowTabs.groupOwn, group), {
         from: { reason: "newTab" },
         group,
         select: true,
@@ -980,7 +985,7 @@ function SideCard({
     drawn.carriedKey !== undefined ||
     isLandedOn;
   const newTabHere = () => {
-    windowTabs.openScreen(NEW_TAB_HREF, {
+    windowTabs.openScreen(newTabHrefIn(windowTabs.groupOwn, group), {
       from: { reason: "newTab" },
       group,
       select: true,

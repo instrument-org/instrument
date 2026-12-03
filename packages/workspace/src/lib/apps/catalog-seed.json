@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-03T14:34:15.564Z",
-  "entriesHash": "80c4c8a4a04cd40c",
+  "revision": "2026-12-03T14:44:00.594Z",
+  "entriesHash": "8a60139c8aa4bc31",
   "entries": [
     {
       "slug": "17track",
@@ -589,6 +589,46 @@
         "What can I still return?"
       ],
       "signIn": "https://www.amazon.com/gp/sign-in.html"
+    },
+    {
+      "slug": "amazon-music",
+      "name": "Amazon Music",
+      "tagline": "Library, playlists, and recently played.",
+      "benefit": "find your playlists and saved music",
+      "description": "Amazon Music is Amazon's music and podcast streaming service. A signed-in person has a library of saved songs, albums and podcasts, playlists, and recently played. It signs in with the Amazon account. Reached on the web: the user signs in to music.amazon.com in Instrument's browser.",
+      "domain": "music.amazon.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://music.amazon.com",
+      "category": "entertainment",
+      "aliases": ["amazon music unlimited", "prime music"],
+      "tier": "listed",
+      "rank": 45,
+      "examples": [
+        "What's in my Amazon Music library?",
+        "Which playlists have I made?",
+        "What have I played lately?"
+      ]
+    },
+    {
+      "slug": "amazon-photos",
+      "name": "Amazon Photos",
+      "tagline": "Photos, videos, and albums.",
+      "benefit": "find your photos and sort them into albums",
+      "description": "Amazon Photos is Amazon's photo and video storage, included with Prime. A signed-in person has their photo and video library, albums, and shared Family Vault. It signs in with the Amazon account. Reached on the web: the user signs in to amazon.com/photos in Instrument's browser.",
+      "domain": "photos.amazon.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.amazon.com/photos",
+      "category": "files",
+      "aliases": ["prime photos", "amazon drive"],
+      "tier": "listed",
+      "rank": 12,
+      "examples": [
+        "What photos did I take last month?",
+        "What albums do I have?",
+        "How much storage am I using?"
+      ]
     },
     {
       "slug": "amc-theatres",
@@ -1337,6 +1377,25 @@
         "When is my next rental?",
         "What rentals have I had this year?",
         "What's my confirmation number?"
+      ]
+    },
+    {
+      "slug": "aws",
+      "name": "AWS",
+      "tagline": "Console, resources, and billing.",
+      "benefit": "check your resources and billing",
+      "description": "Amazon Web Services' Management Console: a signed-in person has their cloud resources by service and region, alarms, and the account's billing and cost reports. It signs in with an AWS account or IAM user, separate from an Amazon shopping account. Reached on the web: the user signs in to console.aws.amazon.com in Instrument's browser.",
+      "domain": "aws.amazon.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://console.aws.amazon.com",
+      "category": "developer",
+      "aliases": ["amazon web services", "aws console"],
+      "tier": "listed",
+      "examples": [
+        "What's my AWS bill this month?",
+        "Which EC2 instances are running?",
+        "Are any CloudWatch alarms firing?"
       ]
     },
     {

@@ -133,6 +133,16 @@
     "id": 297606951,
     "license": "trademark"
   },
+  "amazon-music": {
+    "source": "app-store",
+    "id": 510855668,
+    "license": "trademark"
+  },
+  "amazon-photos": {
+    "source": "app-store",
+    "id": 621574163,
+    "license": "trademark"
+  },
   "amc-theatres": {
     "source": "app-store",
     "id": 509199715,
@@ -241,6 +251,11 @@
   "avis": {
     "source": "app-store",
     "id": 308342527,
+    "license": "trademark"
+  },
+  "aws": {
+    "source": "app-store",
+    "id": 580990573,
     "license": "trademark"
   },
   "axiom": {

@@ -126,7 +126,8 @@ export const APP_DOMAIN = "instrument.work";
  * builds made before the move, and its web pages redirect to instrument.work.
  * The app reads it to accept links and media on it, to carry over what an
  * earlier build kept under it (sign-ins), and where an identity must not
- * change (mail, the OAuth client id, model providers' attribution).
+ * change (the agent's commit address, the OAuth client id, model providers'
+ * attribution).
  */
 export const LEGACY_APP_DOMAIN = "tryinstrument.com";
 export const APP_URL = `https://${APP_DOMAIN}`;
@@ -148,9 +149,8 @@ export const SANDBOX_OFF_URL = `${APP_REPO_URL}/blob/main/docs/architecture/nati
 // What the notice for web pages running without Chromium's sandbox links to.
 export const BROWSER_SANDBOX_OFF_URL = `${SANDBOX_OFF_URL}#when-web-pages-have-no-sandbox`;
 export const SUPPORT_URL = `https://${APP_DOMAIN}/support`;
-// Where customers ask for help, as the website names it. It stays on the
-// earlier domain, where the support inbox is set up.
-export const SUPPORT_EMAIL = `support@${LEGACY_APP_DOMAIN}`;
+// Where customers ask for help, as the website names it.
+export const SUPPORT_EMAIL = `support@${APP_DOMAIN}`;
 // The company that publishes the app, as its copyright line names it.
 export const COMPANY_NAME = "Old Habit Software, LLC";
 export const MANUAL_DOWNLOAD_URL = `${APP_URL}/download`;

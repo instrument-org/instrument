@@ -2,7 +2,12 @@ import { type WindowTab } from "@/client/atoms/window";
 import { renderWithProviders } from "@/tests/render";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { groupTitleOf, leadTabOf, useGroupLeadUpkeep } from "./group-leads";
+import {
+  groupTitleOf,
+  leadTabOf,
+  type RowSides,
+  useGroupLeadUpkeep,
+} from "./group-leads";
 import { type GroupOwn, groupLayoutOf } from "./tab-model";
 import { chatHref, newChatHref } from "./window-href";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
@@ -120,6 +125,74 @@ describe("the tab a group goes by", () => {
         ),
     ).toBe(CHAT_TAB);
   });
+
+  const PROJECT_PAGE: WindowTab = {
+    group: "a",
+    href: newChatHref(undefined, { project: "kitchen" }),
+    id: "project",
+    kind: "screen",
+  };
+  const EMPTY_TAB: WindowTab = {
+    group: "a",
+    href: newChatHref(),
+    id: "empty",
+    kind: "screen",
+  };
+
+  /** A side of these tabs, the first in front. */
+  const side = (up: WindowTab, ...rest: WindowTab[]) => ({
+    tabs: [up, ...rest],
+    up,
+  });
+  const FILE = tab("file", "a");
+
+  it.each<[string, RowSides, string | undefined, string]>([
+    ["a page, beside a new tab held", [side(NEW_TAB, PAGE)], "new", "page"],
+    [
+      "a page, beside a new tab in front",
+      [side(NEW_TAB, PAGE)],
+      undefined,
+      "page",
+    ],
+    [
+      "a page, beside a project's page held",
+      [side(PROJECT_PAGE, PAGE)],
+      "project",
+      "page",
+    ],
+    [
+      "a page, across from a new tab",
+      [side(NEW_TAB), side(PAGE)],
+      undefined,
+      "page",
+    ],
+    [
+      "the first tab that is not a new tab",
+      [side(EMPTY_TAB, NEW_TAB, PAGE, FILE)],
+      "new",
+      "page",
+    ],
+    [
+      "the new tab held, among new tabs",
+      [side(EMPTY_TAB, NEW_TAB, PROJECT_PAGE)],
+      "new",
+      "new",
+    ],
+    [
+      "the new tab in front, among new tabs",
+      [side(EMPTY_TAB, NEW_TAB)],
+      undefined,
+      "empty",
+    ],
+    [
+      "the tab in front, with no new tab and none held",
+      [side(FILE, PAGE)],
+      undefined,
+      "file",
+    ],
+  ])("is %s", (_case, sides, held, lead) => {
+    expect(leadTabOf(sides, held).id).toBe(lead);
+  });
 });
 
 describe("a group's name", () => {
@@ -132,6 +205,13 @@ describe("a group's name", () => {
       "Roofer quotes",
     ],
     ["the tab held for it", [PAGE, NEW_TAB], "new", "page", "Roofers near me"],
+    [
+      "its page's, with a new tab held and in front",
+      [PAGE, NEW_TAB],
+      "new",
+      "new",
+      "Roofers near me",
+    ],
     [
       "the tab up, with none held",
       [PAGE, NEW_TAB],

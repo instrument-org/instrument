@@ -25,7 +25,7 @@ export interface OpenGroupRow {
   isBlank: boolean;
   /** The tab it goes by (`leadTabOf`). */
   lead: WindowTab;
-  /** What it is found by: its row's title, or the words of a new chat not sent yet, which its row says under "New Tab". */
+  /** What it is found by: its row's title, or the words of a new chat not sent yet, which its row says in place of "New Tab" (a project's page, under the project's name). */
   name: string;
   sides: RowSides;
   /** Its row's title. */

@@ -140,6 +140,7 @@ type ListField =
 export const ROW_FACT_ANSWERS = {
   "dot.unread": "chat.unread",
   "dot.working": "chat.working",
+  isDraft: "group.drafts",
   "line.ask": ["chat.status", "chat.latest"],
   "line.draft": "group.drafts",
   "line.fail": ["chat.status", "mark.failed", "mark.stopped"],

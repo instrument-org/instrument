@@ -9,10 +9,12 @@ import {
   newTabLines,
   pageLines,
   placeLines,
+  quiet,
   type RowLines,
   tabsBesideLead,
   taskLines,
 } from "./row-lines";
+import { newChatHref } from "./window-href";
 
 /** The fields a row reads off a chat, as the chat list's tests stand in for one. */
 function chatWith(fields: Partial<Chat> & Pick<Chat, "title">): Chat {
@@ -162,22 +164,31 @@ describe("pageLines", () => {
 });
 
 describe("newTabLines", () => {
-  it.each([
-    [undefined, "", "quiet"],
-    ["  ", "", "quiet"],
-    ["Line up Intercom’s seats", "Line up Intercom’s seats", "draft"],
+  it.each<[string | undefined, string | undefined, RowLines]>([
+    [undefined, undefined, quiet("New Tab", "")],
+    ["  ", undefined, quiet("New Tab", "")],
+    [
+      "Line up Intercom’s seats",
+      undefined,
+      { ...quiet("Line up Intercom’s seats", ""), isDraft: true },
+    ],
     [
       "[Notion](instrument://app/notion) didn’t connect.",
-      "Notion didn’t connect.",
-      "draft",
+      undefined,
+      { ...quiet("Notion didn’t connect.", ""), isDraft: true },
     ],
-  ])("says what is typed in %j", (words, expectedLine, tone) => {
-    expect(newTabLines(words)).toMatchObject({
-      line: expectedLine,
-      title: "New Tab",
-      tone,
-    });
-  });
+    [undefined, "Kitchen", quiet("Kitchen", "")],
+    [
+      "Line up Intercom’s seats",
+      "Kitchen",
+      quiet("Kitchen", "Line up Intercom’s seats", "draft"),
+    ],
+  ])(
+    "says what is typed in %j, in a page of project %j",
+    (words, project, expected) => {
+      expect(newTabLines(words, project)).toEqual(expected);
+    },
+  );
 });
 
 describe("tabsBesideLead", () => {
@@ -220,13 +231,41 @@ describe("tabsBesideLead", () => {
   });
 
   it("keeps two tabs that are neither a page nor a file", () => {
-    const chats: WindowTab = { href: "/chats", id: "a", kind: "screen" };
+    const settings: WindowTab = { href: "/settings/", id: "a", kind: "screen" };
     expect(
       tabsBesideLead(
-        [chats, { href: "/chats", id: "b", kind: "screen" }],
-        chats,
+        [settings, { href: "/settings/", id: "b", kind: "screen" }],
+        settings,
       ),
     ).toHaveLength(1);
+  });
+
+  const newTab = (id: string, href = newChatHref()): WindowTab => ({
+    href,
+    id,
+    kind: "screen",
+  });
+
+  it.each<[string, WindowTab[], string[]]>([
+    [
+      "leaves out every new tab beside a new tab, a project's page and one written in among them",
+      [
+        newTab("a"),
+        newTab("b", newChatHref("01M7BVSPAMVP4SR3P07E7PFGCQ")),
+        newTab("c", newChatHref(undefined, { project: "kitchen" })),
+      ],
+      [],
+    ],
+    [
+      "keeps new tabs beside a page",
+      [page("a", "https://example.com/"), newTab("b"), newTab("c")],
+      ["b", "c"],
+    ],
+  ])("%s", (_case, tabs, beside) => {
+    const [first] = tabs;
+    expect(first && tabsBesideLead(tabs, first).map((tab) => tab.id)).toEqual(
+      beside,
+    );
   });
 });
 

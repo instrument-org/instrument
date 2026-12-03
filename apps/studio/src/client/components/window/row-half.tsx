@@ -49,7 +49,7 @@ import {
   taskLines,
 } from "./row-lines";
 import { screenIdentity } from "./screen-presentation";
-import { chatOfTab, draftOfTab } from "./tab-model";
+import { chatOfTab, draftOfTab, projectPageOf } from "./tab-model";
 import { tabTitle } from "./tab-title";
 import { useTaskTitles } from "./task-titles";
 import { locationCrumbs, tasksOfHref } from "./tab-location";
@@ -126,7 +126,10 @@ export function RowLinesView({
               "min-w-0 flex-1 text-[13px] leading-5",
               lines.strong
                 ? "font-semibold text-foreground"
-                : "font-medium text-foreground/85",
+                : cn(
+                    "font-medium",
+                    lines.isDraft ? TONE_INK.draft : "text-foreground/85",
+                  ),
             )}
           >
             {lines.title}
@@ -242,7 +245,7 @@ export function useRowLines(
       const draft = draftOfTab(tab);
       return newTabLines(
         drafts.find((each) => each.id === draft)?.words,
-        title,
+        projectPageOf(tab) === undefined ? undefined : title,
       );
     }
     case "file":

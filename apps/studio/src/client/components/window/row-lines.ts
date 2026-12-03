@@ -6,13 +6,16 @@ import { type ScreenName } from "@/shared/instrument-screens";
 import { type WindowTab } from "@/client/atoms/window";
 
 import { type Chat, draftTitle } from "./chats";
+import { isNewChatTab } from "./tab-model";
 import { matchScreen } from "./window-href";
 import { withoutWww } from "@instrument-org/shared";
 
 /**
  * The ink of a row's second line: `quiet` for where a tab is, `work` for a
  * chat or a task at work, `ask` for a chat's question, `news` for a reply not yet
- * read, `fail` for what went wrong, and `draft` for words typed in a new tab.
+ * read, `fail` for what went wrong, and `draft` for words typed in a
+ * project's page. A new tab's words take its title instead, in the same ink
+ * (`RowLines.isDraft`).
  */
 export type LineTone = "ask" | "draft" | "fail" | "news" | "quiet" | "work";
 
@@ -22,6 +25,8 @@ export type LineTone = "ask" | "draft" | "fail" | "news" | "quiet" | "work";
  * unread, whatever else the chat says.
  */
 export interface RowLines {
+  /** Whether the title is the words typed in a new tab, set in the `draft` tone's ink. */
+  isDraft?: boolean;
   line: string;
   strong: boolean;
   title: string;
@@ -119,20 +124,24 @@ export function pageLines(
 }
 
 /**
- * A new tab's two lines: New Tab (a project's page, the project's name),
- * over the words typed in it so far.
+ * A new tab's one line: New Tab, or in its place the words typed in it so
+ * far. A project's page has two, the project's name over the words typed in
+ * it.
  */
 export function newTabLines(
   words: string | undefined,
-  title = "New Tab",
+  project?: string,
 ): RowLines {
   if (words === undefined || words.trim() === "") {
-    return quiet(title, "");
+    return quiet(project ?? "New Tab", "");
+  }
+  if (project === undefined) {
+    return { ...quiet(draftTitle(words), ""), isDraft: true };
   }
   return {
     line: draftTitle(words),
     strong: false,
-    title,
+    title: project,
     tone: "draft",
   };
 }
@@ -195,9 +204,13 @@ export function siteOf(url: string | undefined): string {
 
 /**
  * What a tab stands on, where a second tab on the same thing adds nothing to
- * its group's row: a page's address, a file's path. Any other tab is itself.
+ * its group's row: a page's address, a file's path, and for every new tab (a
+ * project's page among them) the one new tab. Any other tab is itself.
  */
 function standsOn(tab: WindowTab): string {
+  if (isNewChatTab(tab)) {
+    return "newTab";
+  }
   if (tab.kind === "page") {
     return `page:${tab.url ?? tab.openedUrl ?? tab.id}`;
   }
@@ -210,7 +223,7 @@ function standsOn(tab: WindowTab): string {
 /**
  * The tabs of `tabs` a row marks after its lead tab's title: every one but
  * the lead and any other tab on the very thing the lead is on, so one file
- * open twice reads as that file alone.
+ * open twice reads as that file alone, and a group of new tabs as one.
  */
 export function tabsBesideLead(
   tabs: readonly WindowTab[],

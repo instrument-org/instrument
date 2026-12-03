@@ -53,10 +53,11 @@ interface MarkRun {
  * whichever side each is in. No mark stands under the lead tab's. The
  * lead tab is the group's first chat, else the left side's tab in front
  * when the group was last left (`leadTabOf`), so a group with a chat goes by
- * that chat wherever it sits. Tabs that wear the
+ * that chat wherever it sits, and a new tab leads only a group of new tabs.
+ * A new tab's title is the words typed in it, with nothing under it. Tabs that wear the
  * same mark (five pages of one site, three wireframes), wherever each sits,
  * are one mark and their count, standing where the first of them would, and a tab on the very thing the lead tab is
- * on (one file open twice) has none. Only the first few marks are drawn, so
+ * on (one file open twice, a second new tab) has none. Only the first few marks are drawn, so
  * a group of many tabs still shows its title. A chat that is not the lead
  * has no line to say it is at work, so its mark wears the working pulse.
  * A group with a name (`GroupOwn.name`) shows it on the second line as a
@@ -128,6 +129,7 @@ export function GroupRowLines({
     name === undefined
       ? leadLines
       : {
+          isDraft: leadLines.isDraft,
           line: name,
           strong: leadLines.strong,
           title: leadLines.title,
@@ -220,7 +222,10 @@ export function GroupRowLines({
             "min-w-0 flex-1 text-[13px] leading-5",
             lines.strong
               ? "font-semibold text-foreground"
-              : "font-medium text-foreground/85",
+              : cn(
+                  "font-medium",
+                  lines.isDraft ? TONE_INK.draft : "text-foreground/85",
+                ),
           )}
         >
           <FuzzyHighlight ranges={titleRanges} text={lines.title} />

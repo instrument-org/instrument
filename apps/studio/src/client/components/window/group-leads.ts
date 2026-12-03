@@ -2,7 +2,7 @@ import { type WindowTab } from "@/client/atoms/window";
 import { useLayoutEffect, useRef } from "react";
 
 import { type ScreenNames } from "./screen-presentation";
-import { chatOfTab, type GroupLayout } from "./tab-model";
+import { chatOfTab, type GroupLayout, isNewChatTab } from "./tab-model";
 import { tabTitle } from "./tab-title";
 import { useWindowTabs } from "./window-tabs";
 
@@ -22,17 +22,22 @@ export function rowSidesOf(layout: GroupLayout): RowSides | undefined {
 /**
  * The tab a group goes by: its first chat, else the tab held for it
  * (`useGroupLeadUpkeep`), else, with none held or that one since closed, the
- * left side's front tab.
+ * left side's front tab. A new tab (a project's page among them) leads only
+ * a group of new tabs: beside any other tab it is passed over for the first
+ * tab that is not one.
  */
 export function leadTabOf(
   sides: RowSides,
   held: string | undefined,
 ): WindowTab {
+  const tabs = sides.flatMap((side) => side.tabs);
+  const canLead = tabs.every(isNewChatTab)
+    ? () => true
+    : (tab: WindowTab) => !isNewChatTab(tab);
   return (
-    sides
-      .flatMap((side) => side.tabs)
-      .find((tab) => chatOfTab(tab) !== undefined) ??
-    sides[0].tabs.find((tab) => tab.id === held) ??
+    tabs.find((tab) => chatOfTab(tab) !== undefined) ??
+    sides[0].tabs.find((tab) => tab.id === held && canLead(tab)) ??
+    [sides[0].up, ...tabs].find(canLead) ??
     sides[0].up
   );
 }
@@ -55,7 +60,8 @@ export function groupTitleOf(
  * Holds the tab each group the window lists goes by where it has no chat
  * (`GroupOwn.lead`): the left side's front tab when the group was last left,
  * or when a window first listed it. Kept while the group is up, so picking
- * another tab in it does not rename it.
+ * another tab in it does not rename it. A new tab held beside other tabs is
+ * passed over (`leadTabOf`).
  */
 export function useGroupLeadUpkeep(
   groupUp: string | undefined,

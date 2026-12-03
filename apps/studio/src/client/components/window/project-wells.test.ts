@@ -15,6 +15,7 @@ import {
   rowBadge,
   seededWellIds,
   sidebarRows,
+  unpinnedWellsAfter,
 } from "./project-wells";
 import { type TabGroup } from "./tab-groups";
 
@@ -167,17 +168,26 @@ describe("the sidebar's rows", () => {
     group("gone", { project: "gone" }),
   ];
   const shown: Record<string, number> = { t1: 1, t2: 2 };
-  const rows = (wells: null | ProjectWell[], groupUp?: string) => {
+  const rows = (
+    wells: null | ProjectWell[],
+    groupUp?: string,
+    unpinnedWells: ProjectWell[] = [],
+  ) => {
     const made = sidebarRows({
       groupUp,
       open,
       projects: PROJECTS,
       shownAt: (each) => shown[each],
+      unpinnedWells,
       wells,
     });
     const ids = (entries: TabGroup[]) => entries.map((entry) => entry.group);
     return {
-      loose: ids(made.loose),
+      loose: made.loose.map((item) =>
+        item.kind === "group"
+          ? item.entry.group
+          : `${item.well.project.id}: ${ids(item.well.shown).join(" ")}`,
+      ),
       order: made.order,
       pinned: ids(made.pinned),
       wells: made.wells.map((well) => ({
@@ -244,6 +254,77 @@ describe("the sidebar's rows", () => {
     expect(rows([{ folded: true, id: "plans" }]).order).toEqual(
       rows(null).order,
     );
+  });
+
+  it("puts an unpinned well's groups together under New, where its first group is listed", () => {
+    expect(rows([{ id: "garden" }], undefined, [{ id: "travel" }])).toEqual({
+      loose: ["travel: t1 t2", "loose", "retired", "gone"],
+      order: ["g1", "pin", "t1", "t2", "loose", "retired", "gone"],
+      pinned: ["pin"],
+      wells: [
+        {
+          groups: ["g1"],
+          id: "garden",
+          shown: ["g1"],
+          standsFor: undefined,
+        },
+      ],
+    });
+  });
+
+  it("counts a folded unpinned well once, and draws one for a project pinned again as its well", () => {
+    expect(
+      rows(null, undefined, [{ folded: true, id: "travel" }]),
+    ).toMatchObject({
+      loose: ["travel: ", "loose", "g1", "retired", "gone"],
+      order: ["pin", "t2", "loose", "g1", "retired", "gone"],
+    });
+    expect(
+      rows([{ id: "travel" }], undefined, [{ id: "travel" }]).loose,
+    ).toEqual(["loose", "g1", "retired", "gone"]);
+  });
+});
+
+describe("a window's unpinned wells", () => {
+  const open = [
+    group("loose"),
+    group("t1", { project: "travel" }),
+    group("g1", { project: "garden" }),
+    group("t2", { project: "travel-2" }),
+    group("pin", { pinned: true, project: "plans" }),
+  ];
+  const after = (
+    was: ProjectWell[],
+    now: ProjectWell[],
+    kept: ProjectWell[] = [],
+    groups: TabGroup[] = open,
+  ) => unpinnedWellsAfter({ kept, now, open: groups, projects: PROJECTS, was });
+
+  it("keeps one for a project unpinned with groups here, which go to the top", () => {
+    expect(
+      after([{ id: "travel" }, { id: "garden" }], [{ id: "garden" }]),
+    ).toEqual({
+      toTop: ["t1", "t2"],
+      wells: [{ id: "travel" }],
+    });
+  });
+
+  it("keeps none for a project unpinned with no group here, or only a pinned one", () => {
+    expect(after([{ id: "plans" }], [])).toEqual({ toTop: [], wells: [] });
+  });
+
+  it("lets one go once the project is pinned again or its last group here closes", () => {
+    const kept = [{ folded: true, id: "travel" }];
+    expect(after([], [{ id: "travel" }], kept).wells).toEqual([]);
+    expect(
+      after([], [], kept, [group("loose"), group("g1", { project: "garden" })])
+        .wells,
+    ).toEqual([]);
+  });
+
+  it("answers the very list kept when nothing changes", () => {
+    const kept = [{ folded: true, id: "travel" }];
+    expect(after([], [], kept).wells).toBe(kept);
   });
 });
 

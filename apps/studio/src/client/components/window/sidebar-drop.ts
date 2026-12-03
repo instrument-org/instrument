@@ -152,7 +152,8 @@ function isSameSection(a: Section, b: Section): boolean {
 /**
  * One thing a tab picks among: a group's row, a well's head (the place a
  * folded well takes in), or a mark that parts two sections: the last
- * well's bottom edge (`end`), which takes no room, and New.
+ * well's bottom edge or an unpinned well's (`end`, naming its last group),
+ * which takes no room, and New.
  */
 interface Mark {
   element: HTMLElement;
@@ -325,6 +326,27 @@ export function sidebarDropAt(
         section: "pinned",
       });
     }
+    // Each unpinned well's bottom edge parts it from the loose rows after
+    // it, and a tab let go past it lands after its last group.
+    for (const well of items.filter(
+      (each) => keyOf(each)?.startsWith("unpinned:") === true,
+    )) {
+      const next = rows.findIndex(
+        (each) =>
+          !well.contains(each.element) &&
+          (well.compareDocumentPosition(each.element) &
+            Node.DOCUMENT_POSITION_FOLLOWING) !==
+            0,
+      );
+      const lastGroup = well.querySelector<HTMLElement>("[data-unpinned-well]")
+        ?.dataset.lastGroup;
+      rows.splice(next === -1 ? rows.length : next, 0, {
+        element: well,
+        ...(lastGroup === undefined ? {} : { group: lastGroup }),
+        kind: "end",
+        section: "loose",
+      });
+    }
     const pick = (carry.pick ?? gapAt)(
       at,
       rows.map((each) => ({
@@ -352,7 +374,8 @@ export function sidebarDropAt(
       prev === undefined || prev.kind === "end"
         ? (next?.section ?? "loose")
         : prev.section;
-    const after = prev?.kind === "group" ? prev.group : undefined;
+    const after =
+      prev?.kind === "group" || prev?.kind === "end" ? prev.group : undefined;
     // The row under the line when it is in the line's section; past the
     // section's end the line hangs under the row above it.
     const under =

@@ -1,6 +1,6 @@
 # Plan: projects 3.0
 
-Status: done. Neil's questions below are still open, and the build takes the first option in each. Whether a second computer's projects fold cleanly is [a follow-up](../follow-ups/projects-mixed-version-duplicates.md).
+Status: done. Neil's question on unpinning below is settled (the third option); the one on pinned groups is still open, and the build takes its first option. Whether a second computer's projects fold cleanly is [a follow-up](../follow-ups/projects-mixed-version-duplicates.md).
 
 A project stops being a folder in the workspace's `Projects/` and becomes a record the app keeps, over any folder the person picks. In the sidebar, the projects pinned on this computer are wells of their open tab groups. The decision and what it rests on are in [projects are records over any folder](../decisions/2026-12-02-projects-are-records-over-any-folder.md).
 
@@ -113,12 +113,12 @@ Stages 1 and 2 change stored data and what the agent reaches. Read them against 
 
 ## Waiting on Neil
 
-These touch stage 5 only. Until he answers, the build takes the first option in each.
+These touch stage 5 only. Until he answers, the build takes the first option of the one still open.
 
-- **Unpinning a well with open groups:**
+- **Unpinning a well with open groups:** decided, the third.
   1. its groups stay as loose badged rows;
   2. they close after a confirmation that names any running chat;
-  3. the well stays dashed until they close.
+  3. the well stays dashed until they close. It drops under New, where its groups go to the top of the loose rows, keeps them together in each window that has them open, and its unfilled pin pins it again ([windows.md](../architecture/windows.md)).
 - **Pinned groups:** always above the wells, or allowed among them.
 
 ## Not in 3.0

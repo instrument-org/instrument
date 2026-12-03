@@ -138,7 +138,7 @@ Each entry is the plan's title and the opening of its status.
 - [Oxlint / oxfmt migration](oxlint-oxfmt-migration.md): Completed.
 - [A tabbed pane the agent can open into](pane-tabs-and-the-show-command.md): Landed.
 - [Pnpm 10 -> 11 migration](pnpm-11-migration.md): Completed.
-- [Projects 3.0](projects-3-0.md): Neil's questions below are still open, and the build takes the first option in each.
+- [Projects 3.0](projects-3-0.md): Neil's question on unpinning below is settled (the third option);
 - [Radix upgrade, and whether to move to Base UI](radix-upgrade-and-base-ui-migration.md): Phase 0 landed (`fa27ad0e2` took the July 2026 Radix releases, `894c2cdd6` the 2026-10-05 ones, `a00b6fa98` the 2026-10-12 ones);
 - [Real host paths, held to the Permissions rules](real-host-paths.md): Completed.
 - [One change feed for records](record-change-feed.md): Completed.

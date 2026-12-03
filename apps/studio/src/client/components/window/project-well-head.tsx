@@ -95,23 +95,26 @@ function openProjectsPage() {
  * and its name, whose press folds the well or opens it again, and, folded,
  * how many groups are in it and a dot when one of them waits on the person. A well with no
  * groups has nothing to fold, so its name opens the project's page as its
- * + does. Its pin takes it out of the sidebar. A right click raises the
- * project's menu (`ProjectMenu`). Ringed while a tab or a group held
- * over it would land in it. Pressed and dragged, it moves among the wells
- * (`useWellReorder`).
+ * + does. Its pin takes it out of the sidebar, and on the well of a
+ * project unpinned while its groups are open (`isPinned` false), unfilled,
+ * pins it again. A right click raises the project's menu (`ProjectMenu`).
+ * Ringed while a tab or a group held over it would land in it. Pressed and
+ * dragged, it moves among the wells, or an unpinned one among the rows
+ * under New (`useWellReorder`).
  */
 export function WellHead({
   chord,
   count,
   isDropInto,
   isFolded,
+  isPinned,
   isWaiting,
   onDelete,
   onEdit,
   onFold,
   onNew,
   onPress,
-  onUnpin,
+  onTogglePin,
   project,
 }: {
   /** The group chord's number its head stands for while folded, shown while that modifier is held. */
@@ -120,6 +123,7 @@ export function WellHead({
   count: number;
   isDropInto: boolean;
   isFolded: boolean;
+  isPinned: boolean;
   isWaiting: boolean;
   onDelete: () => void;
   onEdit: () => void;
@@ -128,17 +132,17 @@ export function WellHead({
   onNew: () => void;
   /** A press that may become a drag of the well. */
   onPress: (event: ReactPointerEvent<HTMLElement>) => void;
-  onUnpin: () => void;
+  onTogglePin: () => void;
   project: Project;
 }) {
   const name = `“${project.name}”`;
   return (
     <ProjectMenu
-      isPinned
+      isPinned={isPinned}
       onDelete={onDelete}
       onEdit={onEdit}
       onOpen={onNew}
-      onTogglePin={onUnpin}
+      onTogglePin={onTogglePin}
     >
       <div
         className={cn(
@@ -204,14 +208,29 @@ export function WellHead({
               <PlusIcon className="size-3.5" weight="bold" />
             </button>
           </ToolbarTooltip>
-          <ToolbarTooltip label="Unpin from Sidebar">
+          <ToolbarTooltip
+            label={isPinned ? "Unpin from Sidebar" : "Pin to Sidebar"}
+          >
             <button
-              aria-label={`Unpin ${name} from Sidebar`}
-              className="grid size-6 place-items-center rounded-md text-(--project-tint-ink)/80 hover:bg-foreground/5"
-              onClick={onUnpin}
+              aria-label={
+                isPinned
+                  ? `Unpin ${name} from Sidebar`
+                  : `Pin ${name} to Sidebar`
+              }
+              className={cn(
+                "grid size-6 place-items-center rounded-md hover:bg-foreground/5",
+                isPinned
+                  ? "text-(--project-tint-ink)/80"
+                  : "text-(--project-tint-ink)/50 hover:text-(--project-tint-ink)/80",
+              )}
+              onClick={onTogglePin}
               type="button"
             >
-              <PushPinIcon className="size-3.5" weight="fill" />
+              {isPinned ? (
+                <PushPinIcon className="size-3.5" weight="fill" />
+              ) : (
+                <PushPinIcon className="size-3.5" />
+              )}
             </button>
           </ToolbarTooltip>
         </span>
@@ -234,31 +253,52 @@ interface WellLanding {
   line: number;
 }
 
-/** Where a well carried to a point on screen lands among the wells of `list`. */
-function wellLandingAt(list: HTMLElement, y: number): WellLanding | undefined {
-  const wells = [...list.querySelectorAll<HTMLElement>("[data-well]")];
-  const last = wells.at(-1);
+/**
+ * What a well's head is carried among: the pinned wells, each named by its
+ * project (`data-well`), or the rows under New, each named by its first
+ * group (`data-loose-item`).
+ */
+type Among = "loose" | "wells";
+
+/** Where a well carried to a point on screen lands among what it is carried among in `list`. */
+function wellLandingAt(
+  list: HTMLElement,
+  y: number,
+  among: Among,
+): WellLanding | undefined {
+  const things = [
+    ...list.querySelectorAll<HTMLElement>(
+      among === "wells" ? "[data-well]" : "[data-loose-item]",
+    ),
+  ];
+  const last = things.at(-1);
   if (!last) {
     return undefined;
   }
-  const next = wells.find((each) => {
+  const next = things.find((each) => {
     const { bottom, top } = each.getBoundingClientRect();
     return y < (top + bottom) / 2;
   });
   return next
-    ? { before: next.dataset.well, line: offsetIn(list, next) - 3 }
+    ? {
+        before: among === "wells" ? next.dataset.well : next.dataset.looseItem,
+        line: offsetIn(list, next) - 3,
+      }
     : { before: undefined, line: offsetIn(list, last) + last.offsetHeight + 3 };
 }
 
 /**
- * A well's head pressed and carried up or down the list, which moves the
- * well among the wells alone: never above the first well or below the
- * last, and never out of the sidebar. The line between the wells it
- * would land between shows while it is carried; letting go moves it there
- * (`onMove`), and the press that ends a carry folds nothing.
+ * A well's head pressed and carried up or down the list, which moves a
+ * pinned well among the wells alone, or an unpinned one among the rows
+ * under New (`among`): never past the first or the last, and never out of
+ * the sidebar. The line between the two it would land between shows while
+ * it is carried; letting go moves it there (`onMove`, in front of the well
+ * or the first group named, or to the end), and the press that ends a
+ * carry folds nothing.
  */
 export function useWellReorder(
   onMove: (id: string, before: string | undefined) => void,
+  among: Among = "wells",
 ) {
   const [carried, setCarried] = useState<
     { id: string; landing: undefined | WellLanding } | undefined
@@ -281,7 +321,7 @@ export function useWellReorder(
         return;
       }
       isCarried = true;
-      landing = wellLandingAt(list, moved.clientY);
+      landing = wellLandingAt(list, moved.clientY, among);
       setCarried({ id, landing });
     };
     const end = (ended: PointerEvent) => {

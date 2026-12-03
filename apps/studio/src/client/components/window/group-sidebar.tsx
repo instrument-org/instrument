@@ -65,9 +65,12 @@ import {
   projectWellsAtom,
   rowBadge,
   sidebarRows,
+  unpinnedWellsAtom,
   type WellRows,
 } from "./project-wells";
 import { projectWellCommand } from "@/shared/project-wells";
+import { type SidebarPlace } from "@/shared/tabs";
+import { tabGroupListCommand } from "./tab-group-list-ops";
 import { useDeleteProject } from "./use-delete-project";
 import { NoticeToasts } from "@/client/components/help/notices";
 import { WhatsNewCard } from "./whats-new-card";
@@ -140,13 +143,16 @@ export function sidebarBounds(width: number): RailBounds {
  * the Projects heading and the wells of the projects pinned on this
  * computer (`project-wells.ts`), each with this window's groups in it, the
  * pinned groups, a plain line, New, and the loose groups under it, newest
- * first; at its foot, the account, History and Help. A row dragged within
+ * first, among them the dashed well of a project unpinned while this window
+ * had groups in it, until its last group closes; at its foot, the account,
+ * History and Help. A row dragged within
  * the list lands where it is let go, in a well, pinned among the pinned
  * rows, or loose under New, which moves its row and files no chat; one dragged out goes
  * to a window of its own or to another window's list (`pressGroupRow`). A
  * tab or files held over it light the row they would join, or stand as the
  * row they would make in a room between rows (`StandingRow`). A well's head
- * folds it, and is carried to move it among the wells.
+ * folds it, and is carried to move it among the wells, or an unpinned
+ * well's among the rows under New.
  */
 export function GroupSidebar({
   chatTitles,
@@ -189,6 +195,8 @@ export function GroupSidebar({
 
   const { groupOwn, setGroupOwn } = useWindowTabs();
   const [wellsKept, changeWells] = useAtom(projectWellsAtom);
+  const [unpinnedKept, setUnpinnedKept] = useAtom(unpinnedWellsAtom);
+  const listGroup = useSetAtom(windowTabGroupsAtom);
   const deleteProject = useDeleteProject();
   const { carried, press: pressWell } = useWellReorder((id, before) => {
     changeWells(
@@ -207,8 +215,47 @@ export function GroupSidebar({
     open,
     projects,
     shownAt: (group) => groupOwn[group]?.shownAt,
+    unpinnedWells: unpinnedKept,
     wells: wellsKept,
   });
+  // An unpinned well carried among the rows under New moves its groups
+  // there together, in their order, in front of the first group of the row
+  // or well it is let go above, or after the last.
+  const { carried: carriedLoose, press: pressLoose } = useWellReorder(
+    (id, before) => {
+      const moving = loose.find(
+        (item) => item.kind === "well" && item.well.project.id === id,
+      );
+      if (moving?.kind !== "well") {
+        return;
+      }
+      const groups = moving.well.groups.map((entry) => entry.group);
+      if (before !== undefined && groups.includes(before)) {
+        return;
+      }
+      const last = loose
+        .flatMap((item) =>
+          item.kind === "group"
+            ? [item.entry.group]
+            : item.well.groups.map((entry) => entry.group),
+        )
+        .filter((group) => !groups.includes(group))
+        .at(-1);
+      let at: SidebarPlace =
+        before !== undefined
+          ? { before }
+          : last === undefined
+            ? {}
+            : { after: last };
+      for (const group of groups) {
+        listGroup(tabGroupListCommand("listGroup", { group, place: at }));
+        if (before === undefined) {
+          at = { after: group };
+        }
+      }
+    },
+    "loose",
+  );
   const arriving = useArrivals(useAtomValue(windowTabGroupsAtom) ?? NO_GROUPS);
   const drop = useAtomValue(sidebarDropAtom);
   const navRef = useRef<HTMLElement>(null);
@@ -223,10 +270,18 @@ export function GroupSidebar({
         `${well.project.id}:${well.folded === true ? "folded" : "open"}`,
     ),
     ...pinned.map((entry) => entry.group),
+    ...loose.flatMap((item) =>
+      item.kind === "well"
+        ? [`${item.well.project.id}:${item.well.folded ? "folded" : "open"}`]
+        : [],
+    ),
   ].join("\n");
   const glides = usePinGlide(
     pinnedKey,
-    lifted !== undefined || drop !== undefined || carried !== undefined,
+    lifted !== undefined ||
+      drop !== undefined ||
+      carried !== undefined ||
+      carriedLoose !== undefined,
   );
   const moves = { glides, pinnedKey };
   // The rows the list shows, in its order, which a row's menu closes around,
@@ -235,7 +290,9 @@ export function GroupSidebar({
   const shownRows = [
     ...wells.flatMap((well) => well.shown),
     ...pinned,
-    ...loose,
+    ...loose.flatMap((item) =>
+      item.kind === "group" ? [item.entry] : item.well.shown,
+    ),
   ];
   const orderKey = order.join("\n");
   const setRowOrder = useSetAtom(sidebarRowOrderAtom);
@@ -314,7 +371,15 @@ export function GroupSidebar({
     ...pinned.map((entry) => `row:${entry.group}`),
     ":divider",
     ":new",
-    ...loose.map((entry) => `row:${entry.group}`),
+    ...loose.flatMap((item) =>
+      item.kind === "group"
+        ? [`row:${item.entry.group}`]
+        : [
+            `unpinned:${item.well.project.id}`,
+            `head:${item.well.project.id}`,
+            ...item.well.shown.map((entry) => `row:${entry.group}`),
+          ],
+    ),
   ];
   const roomAt = room?.before === undefined ? -1 : items.indexOf(room.before);
   const shiftOf = (item: string) =>
@@ -333,6 +398,9 @@ export function GroupSidebar({
     options?: { isInMovedWell: boolean; well: string },
   ) => (
     <SidebarRow
+      {...(section === "rest" && options === undefined
+        ? { loose: entry.group }
+        : {})}
       badge={rowBadge(entry, options?.well, projects)}
       chatTitles={chatTitles}
       chord={groupNumbers?.get(entry.group)}
@@ -351,30 +419,65 @@ export function GroupSidebar({
       {...place(`row:${entry.group}`, options)}
     />
   );
-  const wellItem = (well: WellRows) => {
+  // A pinned well, or one under New for a project unpinned while this
+  // window had groups in it, which is dashed and lighter, its pin unfilled.
+  const wellItem = (well: WellRows, isPinned: boolean) => {
     const { id } = well.project;
-    const isMoved = shiftOf(`well:${id}`) !== 0;
+    const item = isPinned ? `well:${id}` : `unpinned:${id}`;
+    const isMoved = shiftOf(item) !== 0;
     const stretch =
       room && !isMoved && room.place.project === id && room.gap > 0
         ? room.gap
         : 0;
     return (
-      <ListItem key={`well:${id}`} {...moves} {...place(`well:${id}`)}>
+      <ListItem
+        // One key either way, so a well unpinned glides down to its place.
+        key={`well:${id}`}
+        {...(isPinned ? {} : { loose: well.groups[0]?.group })}
+        {...moves}
+        {...place(item)}
+      >
         <div
           className={cn(
             "relative flex flex-col gap-0.5 rounded-xl p-1 project-tint",
-            carried?.id === id && "opacity-50",
+            (isPinned ? carried : carriedLoose)?.id === id && "opacity-50",
           )}
+          data-last-group={isPinned ? undefined : well.groups.at(-1)?.group}
           data-project={id}
-          data-well={id}
+          data-unpinned-well={isPinned ? undefined : id}
+          data-well={isPinned ? id : undefined}
           style={projectTint(projectColor(well.project))}
         >
           {/* The well's ground, which stretches under a room opened in it. */}
           <div
             aria-hidden
-            className="absolute inset-x-0 top-0 rounded-xl bg-(--project-tint-surface)/40 dark:bg-(--project-tint-surface)/20"
+            className={cn(
+              "absolute inset-x-0 top-0 rounded-xl",
+              isPinned
+                ? "bg-(--project-tint-surface)/40 dark:bg-(--project-tint-surface)/20"
+                : "bg-(--project-tint-surface)/20 dark:bg-(--project-tint-surface)/10",
+            )}
             style={{ bottom: -stretch }}
-          />
+          >
+            {!isPinned && (
+              // Drawn rather than a dashed border, whose dashes bunch up at
+              // the corners, as the empty well under Projects is.
+              <svg className="pointer-events-none absolute inset-0 size-full overflow-visible">
+                <rect
+                  className="fill-none stroke-(--project-tint-edge)"
+                  rx="12"
+                  strokeDasharray="4 3"
+                  strokeLinecap="round"
+                  style={{
+                    height: "calc(100% - 1px)",
+                    width: "calc(100% - 1px)",
+                  }}
+                  x="0.5"
+                  y="0.5"
+                />
+              </svg>
+            )}
+          </div>
           <div
             className="relative"
             data-drop-item={`head:${id}`}
@@ -390,6 +493,7 @@ export function GroupSidebar({
               count={well.groups.length}
               isDropInto={drop?.kind === "well" && drop.project === id}
               isFolded={well.folded}
+              isPinned={isPinned}
               isWaiting={well.groups.some(
                 (entry) => entry.kind === "chat" && isAsking(entry.chat),
               )}
@@ -405,16 +509,30 @@ export function GroupSidebar({
                     ? groupUp
                     : undefined,
                 );
-                changeWells(projectWellCommand("fold", { folded, id }));
+                if (isPinned) {
+                  changeWells(projectWellCommand("fold", { folded, id }));
+                } else {
+                  setUnpinnedKept(
+                    unpinnedKept.map((each) =>
+                      each.id === id ? { ...each, folded } : each,
+                    ),
+                  );
+                }
               }}
               onNew={() => {
                 onNew(id);
               }}
               onPress={(event) => {
-                pressWell(id, event);
+                if (isPinned) {
+                  pressWell(id, event);
+                } else {
+                  pressLoose(id, event);
+                }
               }}
-              onUnpin={() => {
-                changeWells(projectWellCommand("unpin", { id }));
+              onTogglePin={() => {
+                changeWells(
+                  projectWellCommand(isPinned ? "unpin" : "pin", { id }),
+                );
               }}
               project={well.project}
             />
@@ -434,7 +552,7 @@ export function GroupSidebar({
         <ListItem key=":projects" {...moves} {...place(":projects")}>
           <ProjectsHeading hasWells={wells.length > 0} onNew={onNewProject} />
         </ListItem>
-        {wells.map(wellItem)}
+        {wells.map((well) => wellItem(well, true))}
         {pinned.map((entry) => listItem(entry, "pinned"))}
         <ListItem isInstant key=":divider" {...moves} {...place(":divider")}>
           <div className="mx-2.5 my-1.5 h-px bg-border" />
@@ -442,7 +560,11 @@ export function GroupSidebar({
         <ListItem key=":new" {...moves} {...place(":new")}>
           <NewRow onNew={newHere} />
         </ListItem>
-        {loose.map((entry) => listItem(entry, "rest"))}
+        {loose.map((item) =>
+          item.kind === "group"
+            ? listItem(item.entry, "rest")
+            : wellItem(item.well, false),
+        )}
       </AnimatePresence>
       {/* A room at the list's end takes up space for a whole group. */}
       {room && room.before === undefined && room.gap > 0 && (
@@ -484,6 +606,9 @@ export function GroupSidebar({
             {body}
             {room?.gap === 0 && <ListDropLine top={room.top} />}
             {carried?.landing && <ListDropLine top={carried.landing.line} />}
+            {carriedLoose?.landing && (
+              <ListDropLine top={carriedLoose.landing.line} />
+            )}
           </GroupList>
         </div>
         <WhatsNewCard />
@@ -604,6 +729,7 @@ function SidebarRowView({
   isLifted,
   isUp,
   item,
+  loose,
   menu,
   menuFor,
   onClose,
@@ -623,6 +749,8 @@ function SidebarRowView({
   isLifted: boolean;
   isUp: boolean;
   item: string;
+  /** Its group, for a row under New, which an unpinned well is carried among. */
+  loose?: string;
   menu: GroupRowMenuActions;
   /** The menu the list would make for a group now. */
   menuFor: (group: string) => GroupRowMenuActions | undefined;
@@ -640,6 +768,7 @@ function SidebarRowView({
       isArriving={isArriving}
       isLifted={isLifted}
       item={item}
+      {...(loose === undefined ? {} : { loose })}
       pinnedKey={pinnedKey}
       section={section}
       {...(shift === undefined ? {} : { shift })}
@@ -753,6 +882,7 @@ function ListItem({
   isInstant = false,
   isLifted = false,
   item,
+  loose,
   pinnedKey,
   section,
   shift = 0,
@@ -766,6 +896,11 @@ function ListItem({
   isInstant?: boolean;
   isLifted?: boolean;
   item: string;
+  /**
+   * The first group of a thing under New, a row or an unpinned well, which
+   * an unpinned well carried there lands in front of (`useWellReorder`).
+   */
+  loose?: string | undefined;
   /** The wells and the pinned groups in order, whose change is what it glides on. */
   pinnedKey: string;
   section?: "pinned" | "rest";
@@ -789,6 +924,7 @@ function ListItem({
       data-drop-section={section}
       data-leaving={isPresent ? undefined : ""}
       data-lifted={isLifted ? "" : undefined}
+      data-loose-item={loose}
       exit={{ height: 0, opacity: 0, overflow: "hidden" }}
       inert={!isPresent}
       layout="position"

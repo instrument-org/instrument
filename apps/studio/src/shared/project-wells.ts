@@ -9,6 +9,15 @@ import { z } from "zod";
 export const PROJECT_WELLS_KEY = "project-wells.v1";
 
 /**
+ * The key, in the `window` kept file, of the wells this window keeps for
+ * projects unpinned while it had groups in them, by the same shape as a
+ * pinned well (`ProjectWell`). A window writes its own; each entry goes once
+ * the project is pinned again or the window has no group left in it. A
+ * build that does not know the key shows those groups loose.
+ */
+export const UNPINNED_WELLS_KEY = "unpinned-wells.v1";
+
+/**
  * One well: the project it shows, by id, and whether its rows are folded
  * under its head. Fields a newer build adds are kept as they are.
  */

@@ -199,9 +199,11 @@ import { UpgradeIntro } from "@/client/components/upgrade-intro/upgrade-intro";
 import { groupTitleOf, useGroupLeadUpkeep } from "./group-leads";
 import { GroupSidebar, sidebarBounds } from "./group-sidebar";
 import {
+  KeepUnpinnedWells,
   projectWellsAtom,
   SeedProjectWells,
   sidebarRows,
+  unpinnedWellsAtom,
 } from "./project-wells";
 import { projectWellCommand } from "@/shared/project-wells";
 import { WindowCorner } from "./inbox-toggle";
@@ -1376,6 +1378,7 @@ function WindowShell({
       open: groupList.open,
       projects,
       shownAt: (group) => windowTabs.groupOwn[group]?.shownAt,
+      unpinnedWells: store.get(unpinnedWellsAtom),
       wells: store.get(projectWellsAtom),
     }).order;
   // A refusal is said in the New Project sheet, which stays open for it.
@@ -2341,6 +2344,10 @@ function WindowShell({
             )}
             <KeptComposerReads />
             <SeedProjectWells projects={projectsQuery.data} />
+            <KeepUnpinnedWells
+              open={groupList.open}
+              projects={projectsQuery.data}
+            />
             <UpgradeIntro groupUp={groupUp} />
             <BookmarkAllTabs
               pages={() =>

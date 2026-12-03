@@ -1,4 +1,4 @@
-import { mainKeptAtom } from "@/client/lib/kept-state";
+import { keptAtom, mainKeptAtom } from "@/client/lib/kept-state";
 import {
   applyProjectWellCommand,
   keptProjectWellsOf,
@@ -7,14 +7,17 @@ import {
   type ProjectWellCommand,
   projectWellCommand,
   SEEDED_WELLS,
+  UNPINNED_WELLS_KEY,
 } from "@/shared/project-wells";
 import { useQuery } from "@tanstack/react-query";
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { isEqual } from "radashi";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { chatListOptions } from "./chat-list-query";
 import { byNewestChat, type Project } from "./chats";
+import { windowTabGroupsAtom } from "./open-groups";
+import { tabGroupListCommand } from "./tab-group-list-ops";
 import { isPinnedGroup, type TabGroup } from "./tab-groups";
 
 const projectWells = mainKeptAtom<
@@ -37,6 +40,18 @@ export const projectWellsAtom = projectWells.atom;
 
 /** The wells set whole, as a test starts from them: nothing a window does. */
 export const seedProjectWellsAtom = projectWells.seed;
+
+/**
+ * The wells this window keeps for projects unpinned while it had groups in
+ * them (`UNPINNED_WELLS_KEY`), in no order of their own: each stands under
+ * New where its first group is listed.
+ */
+export const unpinnedWellsAtom = keptAtom<readonly ProjectWell[]>(
+  "window",
+  UNPINNED_WELLS_KEY,
+  [],
+  (value, initial) => keptProjectWellsOf(value) ?? initial,
+);
 
 /**
  * The project a chat or a group filed under `id` is read as: the project a
@@ -160,10 +175,20 @@ export interface WellRows {
 }
 
 /**
+ * One thing under New: a group's row, or the well of a project unpinned
+ * while this window had groups in it (`unpinnedWellsAtom`).
+ */
+export type LooseItem =
+  | { entry: TabGroup; kind: "group" }
+  | { kind: "well"; well: WellRows };
+
+/**
  * The sidebar's rows: the wells on top, each with this window's unpinned
  * groups listed in its project (read through `projectReadAs`); the pinned
- * groups under them; and the loose groups under New, whose project is
- * none, not in use, or not pinned here. A folded well shows the group up,
+ * groups under them; and under New the loose groups, whose project is
+ * none, not in use, or not pinned here, the groups of a project this window
+ * keeps an unpinned well for (`unpinnedWells`) together in that well, which
+ * stands where its first group is listed. A folded well shows the group up,
  * when it is one of its own, unless it was up as the well was folded
  * (`foldedAway`). `order` is the groups by the rows that
  * stand for them, as the group chords count them: a folded well counts once,
@@ -176,6 +201,7 @@ export function sidebarRows({
   open,
   projects,
   shownAt,
+  unpinnedWells = [],
   wells,
 }: {
   /**
@@ -188,9 +214,11 @@ export function sidebarRows({
   projects: readonly Project[];
   /** When a group was last up, by its own record (`shownAt`). */
   shownAt: (group: string) => number | undefined;
+  /** The unpinned wells this window keeps. */
+  unpinnedWells?: readonly ProjectWell[];
   wells: null | readonly ProjectWell[];
 }): {
-  loose: TabGroup[];
+  loose: LooseItem[];
   order: string[];
   pinned: TabGroup[];
   wells: WellRows[];
@@ -200,24 +228,30 @@ export function sidebarRows({
       project.retired === true ? [] : [[project.id, project] as const],
     ),
   );
-  const shownWells = (wells ?? []).flatMap((well, index, all) => {
-    const id = projectReadAs(well.id, projects);
-    const project = live.get(id);
-    const isFirst =
-      all.findIndex((each) => projectReadAs(each.id, projects) === id) ===
-      index;
-    return project && isFirst
-      ? [{ folded: well.folded === true, project }]
-      : [];
-  });
+  /** The wells of `kept` whose project is in use, each project once. */
+  const inUse = (kept: readonly ProjectWell[]) =>
+    kept.flatMap((well, index, all) => {
+      const id = projectReadAs(well.id, projects);
+      const project = live.get(id);
+      const isFirst =
+        all.findIndex((each) => projectReadAs(each.id, projects) === id) ===
+        index;
+      return project && isFirst
+        ? [{ folded: well.folded === true, project }]
+        : [];
+    });
+  const shownWells = inUse(wells ?? []);
   const pinned = open.filter((entry) => isPinnedGroup(entry));
   const unpinned = open.filter((entry) => !isPinnedGroup(entry));
   const wellOf = (entry: TabGroup) =>
     entry.project === undefined
       ? undefined
       : projectReadAs(entry.project, projects);
-  const wellRows = shownWells.map(({ folded, project }): WellRows => {
-    const groups = unpinned.filter((entry) => wellOf(entry) === project.id);
+  const rowsOf = (
+    { folded, project }: { folded: boolean; project: Project },
+    from: readonly TabGroup[],
+  ): WellRows => {
+    const groups = from.filter((entry) => wellOf(entry) === project.id);
     const up = groups.find(
       (entry) => entry.group === groupUp && entry.group !== foldedAway,
     );
@@ -236,19 +270,141 @@ export function sidebarRows({
       shown: folded ? (up ? [up] : []) : groups,
       standsFor: folded && !up ? lastShown?.group : undefined,
     };
-  });
+  };
+  const wellRows = shownWells.map((well) => rowsOf(well, unpinned));
   const inWells = new Set(
     wellRows.flatMap((well) => well.groups.map((entry) => entry.group)),
   );
-  const loose = unpinned.filter((entry) => !inWells.has(entry.group));
-  const order = [
-    ...wellRows.flatMap((well) =>
-      well.standsFor === undefined
-        ? well.shown.map((entry) => entry.group)
-        : [well.standsFor],
+  const rest = unpinned.filter((entry) => !inWells.has(entry.group));
+  const pinnedHere = new Set(shownWells.map((well) => well.project.id));
+  const keptHere = new Map(
+    inUse(unpinnedWells).flatMap((well) =>
+      pinnedHere.has(well.project.id) ? [] : [[well.project.id, well] as const],
     ),
+  );
+  const placed = new Set<string>();
+  const loose = rest.flatMap((entry): LooseItem[] => {
+    const id = wellOf(entry);
+    const kept = id === undefined ? undefined : keptHere.get(id);
+    if (id === undefined || kept === undefined) {
+      return [{ entry, kind: "group" }];
+    }
+    if (placed.has(id)) {
+      return [];
+    }
+    placed.add(id);
+    return [{ kind: "well", well: rowsOf(kept, rest) }];
+  });
+  const counted = (well: WellRows) =>
+    well.standsFor === undefined
+      ? well.shown.map((entry) => entry.group)
+      : [well.standsFor];
+  const order = [
+    ...wellRows.flatMap(counted),
     ...pinned.map((entry) => entry.group),
-    ...loose.map((entry) => entry.group),
+    ...loose.flatMap((item) =>
+      item.kind === "group" ? [item.entry.group] : counted(item.well),
+    ),
   ];
   return { loose, order, pinned, wells: wellRows };
+}
+
+/**
+ * The unpinned wells a window keeps after the pinned wells go from `was` to
+ * `now`: a project unpinned while the window has groups in it (read through
+ * `projectReadAs`) gets one, open; one pinned again, no longer in use, or
+ * with no group left in the window goes. `toTop` is the groups of the
+ * projects just unpinned, in the window's order, which go to the top of the
+ * rows under New, nearest where the well was. `wells` is `kept` itself when
+ * nothing changes.
+ */
+export function unpinnedWellsAfter({
+  kept,
+  now,
+  open,
+  projects,
+  was,
+}: {
+  kept: readonly ProjectWell[];
+  now: null | readonly ProjectWell[];
+  open: readonly TabGroup[];
+  projects: readonly Project[];
+  was: null | readonly ProjectWell[];
+}): { toTop: string[]; wells: readonly ProjectWell[] } {
+  const readAs = (id: string) => projectReadAs(id, projects);
+  const pinnedNow = new Set((now ?? []).map((well) => readAs(well.id)));
+  const hasGroups = (id: string) =>
+    open.some(
+      (entry) =>
+        !isPinnedGroup(entry) &&
+        entry.project !== undefined &&
+        readAs(entry.project) === id,
+    );
+  const isKept = (id: string) =>
+    !pinnedNow.has(id) &&
+    liveProject(id, projects) !== undefined &&
+    hasGroups(id);
+  const unpinned = [
+    ...new Set(
+      (was ?? [])
+        .map((well) => readAs(well.id))
+        .filter(
+          (id) => isKept(id) && !kept.some((well) => readAs(well.id) === id),
+        ),
+    ),
+  ];
+  const wells: readonly ProjectWell[] = [
+    ...unpinned.map((id) => ({ id })),
+    ...kept.filter((well) => isKept(readAs(well.id))),
+  ];
+  return {
+    toTop: open.flatMap((entry) =>
+      entry.project !== undefined &&
+      !isPinnedGroup(entry) &&
+      unpinned.includes(readAs(entry.project))
+        ? [entry.group]
+        : [],
+    ),
+    wells: isEqual(wells, kept) ? kept : wells,
+  };
+}
+
+/**
+ * Keeps this window's unpinned wells (`unpinnedWellsAfter`) as the pinned
+ * wells and its groups change, whichever window unpinned the project, and
+ * moves the groups of a project just unpinned to the top of the rows under
+ * New. Waits for the projects, without which no well reads as in use.
+ * Draws nothing.
+ */
+export function KeepUnpinnedWells({
+  open,
+  projects,
+}: {
+  open: readonly TabGroup[];
+  projects: readonly Project[] | undefined;
+}) {
+  const wells = useAtomValue(projectWellsAtom);
+  const [kept, setKept] = useAtom(unpinnedWellsAtom);
+  const list = useSetAtom(windowTabGroupsAtom);
+  const was = useRef(wells);
+  useEffect(() => {
+    if (projects === undefined) {
+      return;
+    }
+    const after = unpinnedWellsAfter({
+      kept,
+      now: wells,
+      open,
+      projects,
+      was: was.current,
+    });
+    was.current = wells;
+    for (const group of after.toTop.toReversed()) {
+      list(tabGroupListCommand("listGroup", { group, place: {} }));
+    }
+    if (after.wells !== kept) {
+      setKept(after.wells);
+    }
+  }, [kept, list, open, projects, setKept, wells]);
+  return null;
 }

@@ -12,7 +12,11 @@ import { page, userEvent } from "vitest/browser";
 import { chatListOptions } from "./chat-list-query";
 import { type Chat, type Project } from "./chats";
 import { groupChordLabel, sidebarRowOrderAtom } from "./held-chord-hints";
-import { projectWellsAtom, seedProjectWellsAtom } from "./project-wells";
+import {
+  projectWellsAtom,
+  seedProjectWellsAtom,
+  unpinnedWellsAtom,
+} from "./project-wells";
 import { runWindowCommand } from "./use-window-commands";
 import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 
@@ -63,8 +67,41 @@ function rowsIn(well: string) {
 /** The groups whose rows stand loose, outside every well. */
 function looseRows() {
   return [...document.querySelectorAll<HTMLElement>("[data-group-row]")]
-    .filter((row) => row.closest("[data-well]") === null)
+    .filter(
+      (row) =>
+        row.closest("[data-well]") === null &&
+        row.closest("[data-unpinned-well]") === null,
+    )
     .map((row) => row.dataset.groupRow);
+}
+
+/** The groups whose rows the well of an unpinned project shows, by key. */
+function rowsInUnpinned(well: string) {
+  return [
+    ...document.querySelectorAll<HTMLElement>(
+      `[data-unpinned-well="${well}"] [data-group-row]`,
+    ),
+  ].map((row) => row.dataset.groupRow);
+}
+
+/** What the list shows under New, in order: each row's group, or an unpinned well's project. */
+function underNew() {
+  const items = [
+    ...document.querySelectorAll<HTMLElement>(
+      "[data-group-list] > [data-drop-item]",
+    ),
+  ];
+  const at = items.findIndex((item) => item.dataset.dropItem === ":new");
+  return items
+    .slice(at + 1)
+    .map((item) => item.dataset.dropItem?.replace(/^(row|unpinned):/, ""));
+}
+
+async function unpinTravel() {
+  await userEvent.click(
+    page.getByRole("button", { name: "Unpin “Travel” from Sidebar" }),
+  );
+  await settled();
 }
 
 /** The name on Travel's well, which folds it, and not a row of Travel's page, which is named for it too. */
@@ -237,19 +274,116 @@ it("files nothing for a group dropped onto a folded well, which takes it and sta
   ).toBeUndefined();
 });
 
-it("leaves a well's groups loose when it is unpinned", async () => {
+it("keeps an unpinned well's groups together, dashed, at the top under New, until its last group closes", async () => {
   await withProjects([{ id: "travel" }]);
   const initial = looseRows();
-  const trip = await newIn(TRAVEL);
+  const first = await newIn(TRAVEL);
+  const second = await newIn(TRAVEL);
+  runWindowCommand("newChat");
+  await settled();
+  const loose = up();
+
+  await unpinTravel();
+  expect(getDefaultStore().get(projectWellsAtom)).toEqual([]);
+  expect(getDefaultStore().get(unpinnedWellsAtom)).toEqual([{ id: "travel" }]);
+  expect(document.querySelector("[data-well]")).toBeNull();
+  expect(underNew()).toEqual(["travel", loose, ...initial]);
+  expect(rowsInUnpinned("travel")).toEqual([second, first]);
+  expect(projectOf(first)).toBe("travel");
+  expect(
+    document.querySelector(
+      "[data-unpinned-well='travel'] rect[stroke-dasharray]",
+    ),
+  ).not.toBeNull();
+  await expect
+    .element(page.getByRole("button", { name: "Pin “Travel” to Sidebar" }))
+    .toBeVisible();
 
   await userEvent.click(
-    page.getByRole("button", { name: "Unpin “Travel” from Sidebar" }),
+    page.elementLocator(
+      document.querySelector(`[data-group-row="${second}"]`) ?? document.body,
+    ),
+  );
+  runWindowCommand("closeGroup");
+  await settled();
+  expect(rowsInUnpinned("travel")).toEqual([first]);
+  await userEvent.click(
+    page.elementLocator(
+      document.querySelector(`[data-group-row="${first}"]`) ?? document.body,
+    ),
+  );
+  runWindowCommand("closeGroup");
+  await settled();
+  expect(document.querySelector("[data-unpinned-well]")).toBeNull();
+  expect(getDefaultStore().get(unpinnedWellsAtom)).toEqual([]);
+  expect(underNew()).toEqual([loose, ...initial]);
+});
+
+it("pins an unpinned well again from its head, back among the wells", async () => {
+  await withProjects([{ id: "garden" }, { id: "travel" }]);
+  const trip = await newIn(TRAVEL);
+  await unpinTravel();
+
+  await userEvent.click(
+    page.getByRole("button", { name: "Pin “Travel” to Sidebar" }),
   );
   await settled();
+  expect(getDefaultStore().get(projectWellsAtom)).toEqual([
+    { id: "garden" },
+    { id: "travel" },
+  ]);
+  expect(rowsIn("travel")).toEqual([trip]);
+  expect(document.querySelector("[data-unpinned-well]")).toBeNull();
+  expect(getDefaultStore().get(unpinnedWellsAtom)).toEqual([]);
+});
 
+it("puts a new group of an unpinned project in its well", async () => {
+  await withProjects([{ id: "travel" }]);
+  const trip = await newIn(TRAVEL);
+  await unpinTravel();
+
+  const made = await newIn(TRAVEL);
+  expect(rowsInUnpinned("travel")).toEqual([made, trip]);
+});
+
+it("numbers an unpinned well's rows in its place under New, and folds it to one", async () => {
+  await withProjects([{ id: "travel" }]);
+  const initial = looseRows();
+  const first = await newIn(TRAVEL);
+  const second = await newIn(TRAVEL);
+  runWindowCommand("newChat");
+  await settled();
+  const loose = up();
+  await unpinTravel();
+  expect(getDefaultStore().get(sidebarRowOrderAtom)).toEqual([
+    second,
+    first,
+    loose,
+    ...initial,
+  ]);
+
+  await userEvent.click(travelHead());
+  await settled();
+  expect(getDefaultStore().get(unpinnedWellsAtom)).toEqual([
+    { folded: true, id: "travel" },
+  ]);
+  expect(rowsInUnpinned("travel")).toEqual([]);
+  expect(getDefaultStore().get(sidebarRowOrderAtom)).toEqual([
+    second,
+    loose,
+    ...initial,
+  ]);
+});
+
+it("takes a well with no groups out of the sidebar when it is unpinned", async () => {
+  await withProjects([{ id: "travel" }]);
+  const initial = looseRows();
+
+  await unpinTravel();
   expect(getDefaultStore().get(projectWellsAtom)).toEqual([]);
-  expect(looseRows()).toEqual([trip, ...initial]);
-  expect(projectOf(trip)).toBe("travel");
+  expect(document.querySelector("[data-unpinned-well]")).toBeNull();
+  expect(getDefaultStore().get(unpinnedWellsAtom)).toEqual([]);
+  expect(looseRows()).toEqual(initial);
 });
 
 it("seeds a computer's wells on their first read from the projects whose chats moved last", async () => {

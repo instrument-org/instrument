@@ -240,7 +240,10 @@ export function ChooseAI({
             onBack={() => {
               setPage(waitedFrom);
             }}
-            onConnect={connect}
+            onConnect={(provider) => {
+              // Signed in already, Google's retry is the website's plans.
+              connect(provider, provider === "instrument" && signedIn);
+            }}
             onContinue={() => {
               noteConnection({ kind: "sign-in", provider: page.provider });
               onDone();
@@ -248,6 +251,7 @@ export function ChooseAI({
             onKey={openKey}
             outcome={page.outcome}
             provider={page.provider}
+            signedIn={signedIn}
           />
         );
       }
@@ -519,6 +523,7 @@ function OutcomePage({
   onKey,
   outcome,
   provider,
+  signedIn,
 }: {
   flows: Record<ConnectProvider, ConnectFlow<void>>;
   offerCopy: OfferCopy;
@@ -529,6 +534,8 @@ function OutcomePage({
   onKey: () => void;
   outcome: ConnectOutcome;
   provider: ConnectProvider;
+  /** Signed in to Instrument, so Google's retry is the website's plans. */
+  signedIn: boolean;
 }) {
   const copy = connectPageCopy(outcome, provider);
   const isOutOfUsage = outcome.kind === "out-of-usage";
@@ -537,7 +544,9 @@ function OutcomePage({
       ? `I’ve upgraded. Try ${CONNECT_NAMES[provider]} again`
       : outcome.kind === "out-of-usage" || outcome.kind === "sign-up-refused"
         ? undefined
-        : `Try ${provider === "instrument" ? "Google" : CONNECT_NAMES[provider]} again`;
+        : provider === "instrument" && signedIn
+          ? "See plans again"
+          : `Try ${provider === "instrument" ? "Google" : CONNECT_NAMES[provider]} again`;
   return (
     <SetupPage
       align="center"

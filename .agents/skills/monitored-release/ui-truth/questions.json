@@ -417,7 +417,7 @@
     "answer": "Yes: Settings › Providers, the ⋯ on the ChatGPT account › Disable (Enable brings it back).",
     "readOff": [
       {
-        "file": "apps/studio/src/client/components/settings/chatgpt-account-card.tsx",
+        "file": "apps/studio/src/client/components/settings/plan-accounts-card.tsx",
         "text": "<DisableItem"
       },
       {
@@ -755,6 +755,21 @@
       {
         "file": "apps/studio/src/client/components/window/project-dialog.tsx",
         "text": "\"Create instructions\" : \"Edit instructions\""
+      }
+    ]
+  },
+  {
+    "id": 50,
+    "question": "Can I use two Claude accounts in Instrument, like a work one and a personal one?",
+    "answer": "Yes: Settings › Providers, the ⋯ on the Claude account › Add another account, which signs in to the next one. Each account then has its own line, named by its email, with its own ⋯ (Disable, Sign out…); a chat runs on the account whose model it uses.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/settings/plan-accounts-card.tsx",
+        "text": "Add another account"
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/claude-account-card.tsx",
+        "text": "<PlanAccountsCard"
       }
     ]
   }

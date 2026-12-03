@@ -21,6 +21,7 @@ import {
   withChatAttached,
   withDraftLinks,
 } from "@/client/components/window/draft-links";
+import { ProjectOffer } from "@/client/components/window/project-offer";
 import { ShellContext } from "@/client/components/window/shell-context";
 import { useStagedAskActions } from "@/client/components/window/staged-asks";
 import { projectCommand } from "@/client/lib/app-commands";
@@ -1555,6 +1556,7 @@ export function ChatConversation({
                 <ArchivedFoot chatId={id} />
               ) : (
                 <>
+                  <ProjectOffer chatId={id} />
                   {draftKey.scope === "chat" && (
                     <RepliesWaiting
                       chatId={draftKey.chatId}

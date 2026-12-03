@@ -15,6 +15,7 @@ import { type ReactNode, useState } from "react";
 
 import { useAppsBySlug } from "./apps-by-slug";
 import { chatDotOf, ChatMarkIcon } from "./chat-mark";
+import { ProjectBadge, type ProjectMarkSpec } from "./project-mark";
 import { FadeTitle } from "./fade-title";
 import { MediaMarkIcon, mediaMarkOf, usePageMedia } from "./page-media-mark";
 import { leadTabOf, type RowSides } from "./group-leads";
@@ -63,6 +64,7 @@ interface MarkRun {
  * it shows.
  */
 export function GroupRowLines({
+  badge,
   chatTitles,
   close,
   end,
@@ -75,6 +77,8 @@ export function GroupRowLines({
   sides,
   titleRanges = null,
 }: {
+  /** A project the lead tab's mark wears in its corner (`ProjectBadge`). */
+  badge?: ProjectMarkSpec | undefined;
   chatTitles: Map<ChatId, string>;
   close?: Pick<RowAction, "chord" | "label" | "run"> | undefined;
   /** What stands at the first line's end. */
@@ -197,7 +201,11 @@ export function GroupRowLines({
     >
       <div className="flex h-5 min-w-0 items-center gap-2">
         <span className="grid w-4 shrink-0 place-items-center text-foreground/65">
-          {markOf(lead)}
+          {badge === undefined ? (
+            markOf(lead)
+          ) : (
+            <ProjectBadge project={badge}>{markOf(lead)}</ProjectBadge>
+          )}
         </span>
         <FadeTitle
           className={cn(

@@ -107,6 +107,26 @@ export function SeedProjectWells({
   return null;
 }
 
+/**
+ * The project a group's row wears as a corner badge: the one its chat is
+ * filed under, read through `projectReadAs`, when that is a project in use
+ * and not the one whose well the row sits in (`well`; none for a pinned or
+ * loose row).
+ */
+export function rowBadge(
+  entry: TabGroup,
+  well: string | undefined,
+  projects: readonly Project[],
+): Project | undefined {
+  if (entry.kind !== "chat" || entry.chat.project === undefined) {
+    return undefined;
+  }
+  const id = projectReadAs(entry.chat.project, projects);
+  return id === well
+    ? undefined
+    : projects.find((project) => project.id === id && project.retired !== true);
+}
+
 /** One well as the sidebar draws it. */
 export interface WellRows {
   folded: boolean;

@@ -51,6 +51,7 @@ import { FeedbackButton } from "./feedback-button";
 import { GroupItem } from "./group-item";
 import { isKeptScreen, keptScreensAtom, withoutClosed } from "./kept-screens";
 import { GroupNameChip } from "./group-name-chip";
+import { GroupProjectMark } from "./group-project-mark";
 import { SidebarToggle } from "./inbox-toggle";
 import { usePageHost } from "./page-hosts";
 import { PaneTabs, type SplitMenuActions, stripKeyOf } from "./pane-tabs";
@@ -1125,6 +1126,7 @@ function SideCard({
             isFirst ? (
               <>
                 <SidebarToggle />
+                <GroupProjectMark group={group} />
                 {/* A split has no one strip the name belongs to. */}
                 {layout.sides.length === 1 && <GroupNameChip group={group} />}
               </>

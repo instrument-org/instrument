@@ -10,7 +10,12 @@ import {
 } from "@/shared/project-wells";
 
 import { type Project } from "./chats";
-import { projectReadAs, seededWellIds, sidebarRows } from "./project-wells";
+import {
+  projectReadAs,
+  rowBadge,
+  seededWellIds,
+  sidebarRows,
+} from "./project-wells";
 import { type TabGroup } from "./tab-groups";
 
 const project = (id: string, more: Partial<Project> = {}): Project => ({
@@ -239,5 +244,52 @@ describe("the sidebar's rows", () => {
     expect(rows([{ folded: true, id: "plans" }]).order).toEqual(
       rows(null).order,
     );
+  });
+});
+
+describe("rowBadge", () => {
+  const chatIn = (filed?: string): TabGroup => ({
+    // Only the project of the chat is read.
+    chat: (filed === undefined ? {} : { project: filed }) as Extract<
+      TabGroup,
+      { kind: "chat" }
+    >["chat"],
+    group: "g",
+    kind: "chat",
+    pinned: false,
+    title: "g",
+  });
+
+  it.each([
+    [
+      "a loose chat filed under a project",
+      chatIn("garden"),
+      undefined,
+      "garden",
+    ],
+    ["a chat in its own project's well", chatIn("garden"), "garden", undefined],
+    ["a chat in another project's well", chatIn("garden"), "travel", "garden"],
+    [
+      "a chat under a folded-in id in its well",
+      chatIn("travel-2"),
+      "travel",
+      undefined,
+    ],
+    [
+      "a loose chat under a folded-in id",
+      chatIn("travel-2"),
+      undefined,
+      "travel",
+    ],
+    ["a chat under a deleted project", chatIn("old"), undefined, undefined],
+    ["a chat with no project", chatIn(), undefined, undefined],
+    [
+      "a group of pages",
+      group("pages", { project: "garden" }),
+      undefined,
+      undefined,
+    ],
+  ])("badges %s", (_, entry, well, badge) => {
+    expect(rowBadge(entry, well, PROJECTS)?.id).toBe(badge);
   });
 });

@@ -2,6 +2,7 @@ import { projectColor } from "@/client/components/window/project-colors";
 import { projectIcon } from "@/client/components/window/project-icons";
 import { projectTint } from "@/client/components/window/project-tint";
 import { cn } from "@/client/lib/utils";
+import { type ReactNode } from "react";
 
 /** What a project is marked with, whatever the user has and has not chosen. */
 export interface ProjectMarkSpec {
@@ -53,6 +54,51 @@ export function ProjectMark({
       }}
     >
       <ProjectFace plain={plain} project={project} />
+    </span>
+  );
+}
+
+/** How far a corner badge reaches past the mark's right and bottom edges, in px. */
+const BADGE_PAST = 4;
+/** A corner badge's side, in px. */
+const BADGE_SIZE = 10;
+/** The gap cut around a corner badge, so it reads on any row color. */
+const BADGE_GAP = 1.5;
+
+/**
+ * A row's mark wearing a project's mark as a small badge over its lower
+ * right corner, for a chat filed under a project its place in the sidebar
+ * does not show. The badge cuts its outline out of the mark rather than
+ * painting a ring in the row's color, so it sits right on a row at rest,
+ * under the pointer or up.
+ */
+export function ProjectBadge({
+  children,
+  project,
+}: {
+  children: ReactNode;
+  project: ProjectMarkSpec;
+}) {
+  const cut = `${BADGE_SIZE - BADGE_PAST + BADGE_GAP}px`;
+  return (
+    <span className="relative flex shrink-0">
+      <span
+        className="flex"
+        style={{
+          maskComposite: "exclude",
+          maskImage: "linear-gradient(#000 0 0), linear-gradient(#000 0 0)",
+          maskPosition: "0 0, 100% 100%",
+          maskRepeat: "no-repeat",
+          maskSize: `100% 100%, ${cut} ${cut}`,
+        }}
+      >
+        {children}
+      </span>
+      <ProjectMark
+        className="absolute -right-1 -bottom-1 size-2.5 rounded-[2px] text-[6px]"
+        project={project}
+        size="sm"
+      />
     </span>
   );
 }

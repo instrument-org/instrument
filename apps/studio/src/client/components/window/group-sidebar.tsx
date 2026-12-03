@@ -59,8 +59,14 @@ import { HelpButton } from "./help-button";
 import { sidebarTopInset } from "./inbox-toggle";
 import { isAsking } from "./chat-mark";
 import { type Project } from "./chats";
+import { type ProjectMarkSpec } from "./project-mark";
 import { ProjectsHeading, useWellReorder, WellHead } from "./project-well-head";
-import { projectWellsAtom, sidebarRows, type WellRows } from "./project-wells";
+import {
+  projectWellsAtom,
+  rowBadge,
+  sidebarRows,
+  type WellRows,
+} from "./project-wells";
 import { projectWellCommand } from "@/shared/project-wells";
 import { useDeleteProject } from "./use-delete-project";
 import { useSidePanel } from "./side-panel-state";
@@ -319,9 +325,10 @@ export function GroupSidebar({
   const listItem = (
     entry: TabGroup,
     section: "pinned" | "rest",
-    options?: { isInMovedWell: boolean },
+    options?: { isInMovedWell: boolean; well: string },
   ) => (
     <SidebarRow
+      badge={rowBadge(entry, options?.well, projects)}
       chatTitles={chatTitles}
       chord={groupNumbers?.get(entry.group)}
       entry={entry}
@@ -404,7 +411,7 @@ export function GroupSidebar({
           </div>
           <AnimatePresence initial={false}>
             {well.shown.map((entry) =>
-              listItem(entry, "rest", { isInMovedWell: isMoved }),
+              listItem(entry, "rest", { isInMovedWell: isMoved, well: id }),
             )}
           </AnimatePresence>
         </div>
@@ -581,6 +588,7 @@ type SidebarRowProps = Parameters<typeof SidebarRowView>[0];
 const SidebarRow = memo(SidebarRowView, isSameRow);
 
 function SidebarRowView({
+  badge,
   chatTitles,
   chord,
   entry,
@@ -599,6 +607,7 @@ function SidebarRowView({
   shift,
   snaps,
 }: {
+  badge: Project | undefined;
   chatTitles: Map<ChatId, string>;
   chord: number | undefined;
   entry: TabGroup;
@@ -631,6 +640,7 @@ function SidebarRowView({
       snaps={snaps}
     >
       <GroupRow
+        badge={badge}
         chatTitles={chatTitles}
         chord={chord}
         entry={entry}
@@ -886,6 +896,7 @@ function NewRow({ onNew }: { onNew: () => void }) {
  * other tone. A right click raises its menu (`GroupRowMenu`).
  */
 export function GroupRow({
+  badge,
   chatTitles,
   chord,
   entry,
@@ -898,6 +909,8 @@ export function GroupRow({
   onPress,
   onShow,
 }: {
+  /** A project its lead mark wears in its corner (`rowBadge`). */
+  badge?: ProjectMarkSpec | undefined;
   chatTitles: Map<ChatId, string>;
   /** The group chord's number that picks it, shown at its end while that modifier is held. */
   chord?: number | undefined;
@@ -943,6 +956,7 @@ export function GroupRow({
   };
   const inner = sides ? (
     <GroupRowLines
+      badge={badge}
       chatTitles={chatTitles}
       close={close}
       end={

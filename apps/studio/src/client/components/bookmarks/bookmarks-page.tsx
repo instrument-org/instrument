@@ -529,40 +529,15 @@ export function BookmarksPage({
     >
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 @min-[640px]/activity:px-6">
         <h1 className="mr-1 text-base font-semibold">Bookmarks</h1>
-        {picked.length > 1 ? (
-          <div className="flex h-9 min-w-0 flex-1 items-center gap-3 rounded-lg bg-foreground/6 px-3 text-sm">
-            <span className="font-medium">{`${picked.length.toString()} selected`}</span>
-            <span className="flex-1" />
-            <Button
-              onClick={() => {
-                setSelection(NOTHING_SELECTED);
-              }}
-              size="sm"
-              variant="ghost"
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={() => {
-                remove(picked);
-              }}
-              size="sm"
-              variant="destructive"
-            >
-              Delete
-            </Button>
-          </div>
-        ) : (
-          <div className="flex w-64 max-w-full">
-            <SearchField
-              chord="findInPage"
-              inputRef={searchRef}
-              onChange={onSearch}
-              placeholder="Search bookmarks"
-              value={q}
-            />
-          </div>
-        )}
+        <div className="flex w-64 max-w-full">
+          <SearchField
+            chord="findInPage"
+            inputRef={searchRef}
+            onChange={onSearch}
+            placeholder="Search bookmarks"
+            value={q}
+          />
+        </div>
         <span className="flex-1" />
         <PageMenu
           isSearch={isSearch}

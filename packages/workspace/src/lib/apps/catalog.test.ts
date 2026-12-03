@@ -486,9 +486,11 @@ describe("an entry only its web app's path matches", () => {
   it("leaves out authMethods, so builds that can't read it skip it", () => {
     const pathOnly = seed.entries.filter((entry) => "homePathOnly" in entry);
     expect(pathOnly.length).toBeGreaterThan(0);
-    for (const entry of pathOnly) {
-      expect(entry, entry.slug).not.toHaveProperty("authMethods");
-    }
+    expect(
+      pathOnly
+        .filter((entry) => "authMethods" in entry)
+        .map((entry) => entry.slug),
+    ).toEqual([]);
   });
 });
 

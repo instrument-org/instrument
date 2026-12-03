@@ -169,6 +169,30 @@ describe("createProject", () => {
 
     expect(made.id).not.toBe(folderProjectId("Taxes"));
   });
+
+  it("gives a project over a folder outside Projects/ an id its folder's name does not decide", async () => {
+    // Two computers each making a project over a folder called Docs, before
+    // either sees the other's, must not make one record of the two.
+    const clients = await fs.mkdtemp(path.join(os.tmpdir(), "projects-a-"));
+    const personal = await fs.mkdtemp(path.join(os.tmpdir(), "projects-b-"));
+    roots.push(clients, personal);
+    await fs.mkdir(path.join(clients, "Docs"));
+    await fs.mkdir(path.join(personal, "Docs"));
+
+    const client = await createProject({
+      folder: path.join(clients, "Docs"),
+      name: "Client files",
+    });
+    await (await projectsStore()).apply([{ key: client.id, t: "del" }]);
+    const own = await createProject({
+      folder: path.join(personal, "Docs"),
+      name: "Personal files",
+    });
+
+    expect(client.id).toMatch(/^prj_[0-9A-HJKMNP-TV-Z]{26}$/);
+    expect(client.id).not.toBe(folderProjectId("Docs"));
+    expect(own.id).not.toBe(client.id);
+  });
 });
 
 describe("listProjects", () => {

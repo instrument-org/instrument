@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { ulid } from "ulid";
 import { z } from "zod";
 
 import { CLAUDE_FILE_NAME } from "../../constants";
@@ -228,9 +229,9 @@ export async function isProject(projectId: string): Promise<boolean> {
 }
 
 /**
- * The id a new project takes: drawn from its folder's name, so a build
- * before 3.0, which gave a folder in `Projects/` with no `.instrument-project`
- * the same one, agrees on it.
+ * The id drawn from a folder's name in the workspace's `Projects/`: the one a
+ * build before 3.0 gave a folder there with no `.instrument-project`, so a
+ * new project there and that build agree on it.
  */
 export function folderProjectId(name: string): string {
   const digest = createHash("sha256").update(name.toLowerCase()).digest();
@@ -251,6 +252,24 @@ export function unusedFolderId(
     id = folderProjectId(`${name}\n${n}`);
   }
   return id;
+}
+
+/**
+ * The id a new project over `folder` takes: the one its name gives
+ * (`unusedFolderId`) where the folder is `Projects/<name>` in the workspace,
+ * which a build before 3.0 lists as a project, and otherwise one of its own,
+ * so two computers making a project over same-named folders elsewhere before
+ * either sees the other's never make one record of the two.
+ */
+function newProjectId(
+  folder: string,
+  rootDir: string,
+  taken: ReadonlySet<string>,
+): string {
+  const name = path.basename(folder);
+  return homeOf(folder, rootDir) === `${PROJECTS_FOLDER_NAME}/${name}`
+    ? unusedFolderId(name, taken)
+    : `${PROJECT_ID_PREFIX}${ulid()}`;
 }
 
 /**
@@ -715,7 +734,7 @@ async function createProjectNow(
     folder,
     // An id with a record belonged to a project of its own, retired or
     // deleted, so a new one of the same name does not take its chats.
-    id: unusedFolderId(path.basename(folder), new Set(records.keys())),
+    id: newProjectId(folder, rootDir, new Set(records.keys())),
     ...(instructions ? { instructions } : {}),
     name: wanted,
   };

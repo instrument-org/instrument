@@ -33,7 +33,7 @@ A project stops being a folder in the workspace's `Projects/` and becomes a reco
 
 - **`home`** is a path relative to the workspace (`Projects/Kitchen remodel`), set only for a folder inside the workspace. Another computer resolves it without asking.
 - **`hints`** are `{ folderName?, shownPath?, rootCommit?, remote? }`. They offer a match on another computer or after a move, and are shown as "was at ~/Dropbox/Reno". They never grant or open anything. `shownPath` is relative to the home folder and is display text only.
-- **Ids.** A new project takes `unusedFolderId(basename(folder))`, the id a 2.x build gives the same folder, so a build that hasn't upgraded agrees with an upgraded one on a project made in `Projects/`.
+- **Ids.** A new project over `Projects/<name>` in the workspace takes `unusedFolderId(basename(folder))`, the id a 2.x build gives the same folder, so a build that hasn't upgraded agrees with an upgraded one on a project made there. A project over any other folder takes an id of its own, since a folder's name says nothing about which project it is.
 - **Retired is deleted.** Delete Project sets `retired: true` and never deletes the key: chats, drafts and groups keep the id. A retired project reads as no project for filing, the crumb, the badge and the agent's instructions. Its name and mark stay readable for history.
 - **Names** are unique among live projects. The agent addresses projects by name.
 - **A folder may back several projects.**

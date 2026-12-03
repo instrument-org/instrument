@@ -36,8 +36,8 @@ const chatStates = [
   },
   {
     title: "Chat running",
-    note: "While a turn runs, its newest step shimmers at the transcript's end and the group's row breathes.",
-    body: appWindow({ sidebar: sidebar({ groups: [{ ...GROUPS[0], working: true }, GROUPS[1]], up: 0 }), body: chatSide({ body: pricing(1), working: "Reading plans on zendesk.com" }) }),
+    note: "While a turn runs, its latest step shimmers in the transcript and on the sidebar row’s second line.",
+    body: appWindow({ sidebar: sidebar({ groups: [{ ...GROUPS[0], line: ROWS[0].step, working: true }, GROUPS[1]], up: 0 }), body: chatSide({ body: pricing(1), working: "Reading plans on zendesk.com" }) }),
   },
   {
     title: "Chat asking",

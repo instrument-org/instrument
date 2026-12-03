@@ -27,7 +27,7 @@ The shared scenario is the chat "Help desk pricing against competitors" (`PRICIN
 | `mac.js` | Outside the window: the Mac and the web |
 | `pieces.js` | `win`, `card` and `composer` in Studio's look, for a part of frames only (below) |
 
-Tabs, rows and holds are small objects. A tab is `{ chats: true, title }` (a chat), `{ site }` (a `SITES` key), `{ file }` (a `FILES` key), `{ folder: name }`, `{ browser: true }`, `{ apps: true }`, `{ newtab: true }`, `{ notes: true }` or `{ title, icon }`, with `agent: true` on one a task is driving. A chat row (`ROWS`, the side panel's Chats) is `{ title, preview, unread, project, time, day, holds }`, a hold `{ file }`, `{ site }` or `{ app }`. A group row (`GROUPS`, the sidebar) is `{ title, line, tab, more, working, unread, ask }`.
+Tabs, rows and holds are small objects. A tab is `{ chats: true, title }` (a chat), `{ site }` (a `SITES` key), `{ file }` (a `FILES` key), `{ folder: name }`, `{ browser: true }`, `{ apps: true }`, `{ newtab: true }`, `{ notes: true }` or `{ title, icon }`, with `agent: true` on one a task is driving. A chat row (`ROWS`, the side panel's Chats) is `{ title, preview, unread, project, time, day, holds }`, a hold `{ file }`, `{ site }` or `{ app }`. A group row (`GROUPS`, the sidebar) is `{ title, line, name, tab, more, working, unread, ask }`.
 
 ## The window (`window.js`)
 
@@ -37,7 +37,7 @@ Measured 2026-11-29 off the snapshot library's tab-group states. No bar and no r
 | --- | --- |
 | `appWindow({ sidebar, body, sides, panel, over, dark })` | The whole window at 1280x800: `sidebar` (`sidebar()`, or `false` for hidden), `body` (one side's inside, in one card) or `sides` (one card each; `[html, { w }]` fixes a width), `panel` (`sidePanel()`), `over` on a layer over everything |
 | `sidebar({ projects, groups, up, hover, pinned, open, before, after, user, help, foot })` | The 320px sidebar: Search ⌘K, Projects, a line, New ⌘N, the window's tab groups (`pinned` of them first, above a line), and at its foot the person (Settings when `user` is `""`), History and Help, with no bell; `help: { dot }` puts Help's dot on (`"problem"` red). `before`/`after` put a proposal's rows around the groups |
-| `groupRow(g, { up, hover })` | One tab group's row: its first tab's mark and title, the latest line under it, the other tabs' marks at the line's end, Pin and × under the pointer (`hover`). `g` is `{ title, line, tab, more, working, unread, ask, pinned }`; the group up is a white card, a pinned one wears its pin |
+| `groupRow(g, { up, hover })` | One tab group's row: its first tab's mark and title, the latest line under it, the other tabs' marks at the line's end, Pin and × under the pointer (`hover`). `g` is `{ title, line, name, tab, more, working, unread, ask, pinned }`; the group up is a white card, a pinned one wears its pin. A working lead chat shimmers its line. A group name replaces that line with a chip and moves the pulse onto the lead chat icon. Secondary chat tabs in `more` accept `working`, `unread`, `ask`, and `visible`. |
 | `sidebarProject(p)`, `softKey(k)`, `avatar(name, { size, tint })` | A project's tinted row, a ⌘ key chip, a person's initial mark |
 | `sideCard(inner, { w, ring })` | One side's card, rounded 10px |
 | `sidePanel({ body, back, chats, files, bookmarks })`, `panelChats({ rows, project, search })` | The 264px side panel: Apps, Chats, Files (four places, then All files), Bookmarks (`bookmarks: false` hides it); and its Chats drill-in |

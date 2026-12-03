@@ -24,30 +24,53 @@ const softKey = (k) =>
 const avatar = (name = "Sam", { size = "size-6", tint = "#5b8a72" } = {}) =>
   `<span class="grid ${size} shrink-0 place-items-center rounded-md text-[11px] font-semibold text-white" style="background:${tint}">${name[0]}</span>`;
 
+/** A still of the shimmer on a lead chat's latest step. */
+const groupWorkLine = (line) =>
+  `<span class="bg-[linear-gradient(105deg,var(--muted-foreground)_20%,var(--foreground)_45%,var(--muted-foreground)_70%)] bg-clip-text text-transparent">${line || "Working"}</span>`;
+
+const groupChatMark = (icon, { ask, unread, working }, { showWork, visible }) => {
+  const mark = ask ? `<span class="relative grid size-3.5 shrink-0 place-items-center" data-chat-asks><i class="ph ph-chat-circle text-[14px]"></i><span class="absolute text-[8px] leading-none font-bold">?</span></span>` : icon;
+  const dot = showWork && working && !ask ? "working" : unread && !visible ? "unread" : "";
+  return dot
+    ? `<span class="relative flex shrink-0"><span class="flex mask-[radial-gradient(circle_5.5px_at_100%_2px,transparent_5px,black)]">${mark}</span><span data-chat-mark="${dot}" class="absolute -top-0.5 -right-1 size-2 rounded-full bg-brand-500 ${dot === "working" ? "motion-safe:animate-pulse" : ""}"></span></span>`
+    : mark;
+};
+
 /**
  * One tab group's row in the sidebar (tab-group-row): its first tab's mark and title on
  * the first line, the chat's latest line (or the page's host) on the second, and the
  * marks of the other tabs in it at the second line's end. The group up is a white card.
  * Under the pointer (`hover`) the row shows Pin and the × that closes the group at the
  * first line's end; a pinned row shows its pin there instead, at rest too, and no ×.
- * `g` is `{ title, line, tab, more, working, unread, ask, pinned }`: `tab` a tab object
+ * `g` is `{ title, line, name, tab, more, working, unread, ask, pinned }`: `tab` a tab object
  * for the mark (a chat when left out), `more` tab objects for the trailing marks.
  */
 const groupRow = (g, { up = false, hover = false } = {}) => {
-  const mark = g.tab ? tabMark(g.tab, "size-4 text-[8px]") : `<i class="ph ph-chat-circle text-[15px]"></i>`;
-  const tail = (g.more ?? []).map((t) => tabMark(t, "size-3.5 text-[7px]")).join("");
+  const leadIcon = g.tab ? tabMark(g.tab, "size-4 text-[8px]") : `<i class="ph ph-chat-circle text-[15px]"></i>`;
+  const leadChat = !g.tab || g.tab.chats;
+  const named = g.name !== undefined;
+  const mark = leadChat
+    ? groupChatMark(leadIcon, g, { showWork: named, visible: up && (g.tab?.visible ?? true) })
+    : leadIcon;
+  const tail = (g.more ?? []).map((t) => {
+    const icon = tabMark(t, "size-3.5 text-[7px]");
+    return t.chats ? groupChatMark(icon, t, { showWork: true, visible: up && t.visible }) : icon;
+  }).join("");
+  const line = named
+    ? `<span class="min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70">${g.name}</span>`
+    : `<span class="min-w-0 flex-1 overflow-hidden whitespace-nowrap ${fadeEnd} ${g.ask ? "text-foreground" : "text-muted-foreground"}">${g.working && !g.ask ? groupWorkLine(g.line) : (g.line || (g.ask ? "Needs you" : ""))}</span>`;
   const action = (icon) => `<span class="-my-0.5 grid size-6 shrink-0 place-items-center text-foreground/45"><i class="ph ph-${icon} text-[15px]"></i></span>`;
   const actions = g.pinned ? action("push-pin") : hover ? action("push-pin") + action("x") : "";
   return `
   <div class="relative flex shrink-0 flex-col rounded-lg px-2.5 py-1.5 ${up ? "bg-[light-dark(var(--color-card),#282524)] shadow-xs ring-1 ring-black/[0.04]" : hover ? "bg-foreground/5" : ""}">
     <div class="flex h-5 min-w-0 items-center gap-2">
-      <span class="relative grid w-4 shrink-0 place-items-center text-foreground/65">${mark}${g.unread ? `<span class="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-brand-600"></span>` : ""}</span>
+      <span class="grid w-4 shrink-0 place-items-center text-foreground/65">${mark}</span>
       <span class="min-w-0 flex-1 overflow-hidden text-[13px] leading-5 whitespace-nowrap ${fadeEnd} ${g.unread ? "font-semibold text-foreground" : "font-medium text-foreground/85"}">${g.title}</span>
-      ${g.working ? workingMark : ""}${actions ? `<span class="flex shrink-0 items-center">${actions}</span>` : ""}
+      ${actions ? `<span class="flex shrink-0 items-center">${actions}</span>` : ""}
     </div>
     ${
-      g.line || tail
-        ? `<div class="flex h-5 min-w-0 items-center gap-2 pl-6 text-[12px] leading-5"><span class="min-w-0 flex-1 overflow-hidden whitespace-nowrap ${fadeEnd} ${g.ask ? "font-medium text-warning-700" : "text-muted-foreground"}">${g.line ?? ""}</span>${tail ? `<span class="flex shrink-0 items-center gap-1">${tail}</span>` : ""}</div>`
+      named || g.line || g.working || g.ask || tail
+        ? `<div class="flex h-5 min-w-0 items-center gap-2 pl-6 text-[12px] leading-5">${line}${tail ? `<span class="ml-auto flex shrink-0 items-center gap-1">${tail}</span>` : ""}</div>`
         : ""
     }
   </div>`;

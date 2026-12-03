@@ -13,7 +13,10 @@ import {
 import { Input } from "@/client/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/client/components/ui/radio-group";
 import { joinHostPath } from "@/client/components/window/host-path";
-import { PROJECT_COLORS } from "@/client/components/window/project-colors";
+import {
+  PROJECT_COLORS,
+  starterIcon,
+} from "@/client/components/window/project-colors";
 import { ProjectMark } from "@/client/components/window/project-mark";
 import {
   ColorRow,
@@ -31,7 +34,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { type ReactNode, useRef, useState } from "react";
 
-/** A new project starts as a feather on the pale green. */
+/** A new project starts on the pale green, wearing a starter icon (`starterIcon`). */
 const NEW_PROJECT_COLOR = PROJECT_COLOR_HEXES["pale-green"];
 
 /** What the user chooses about a project: its name, its mark, its tint and its folders. */
@@ -105,6 +108,8 @@ export function ProjectDialog(
         /** The name it starts with: what was typed where it was asked for. */
         name?: string;
         onCreate: (project: ProjectChoice) => Promise<unknown>;
+        /** The icons projects already wear, so a new project does not repeat one. */
+        taken?: readonly string[];
       }
     | {
         mode: "edit";
@@ -119,7 +124,7 @@ export function ProjectDialog(
 ) {
   const { onOpenChange, open, otherNames } = props;
   if (props.mode === "create") {
-    const { name = "", onCreate } = props;
+    const { name = "", onCreate, taken = [] } = props;
     return (
       <Dialog onOpenChange={onOpenChange} open={open}>
         <ProjectForm
@@ -130,7 +135,7 @@ export function ProjectDialog(
             color: NEW_PROJECT_COLOR,
             emoji: "",
             folders: [],
-            icon: "feather",
+            icon: starterIcon(taken),
             name,
           }}
           onCommit={onCreate}

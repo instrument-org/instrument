@@ -7,6 +7,7 @@
 import {
   PROJECT_COLORS,
   PROJECT_HUES,
+  type ProjectIconName,
 } from "@instrument-org/shared/project-marks";
 
 export { PROJECT_COLORS };
@@ -45,4 +46,44 @@ export function projectColor(project: {
   // ones beside it, and the pale row is chosen rather than fallen back on.
   const deep = PROJECT_COLORS.slice(PROJECT_HUES);
   return deep[sum % deep.length] ?? FALLBACK_COLOR;
+}
+
+/**
+ * The icons a new project is offered, in the order they are given out: the
+ * feather first, then things a person would actually file work under rather
+ * than whatever the picker's first row happens to hold.
+ */
+const STARTER_ICONS = [
+  "feather",
+  "microscope",
+  "needle",
+  "notebook",
+  "receipt",
+  "airplane",
+  "house",
+  "books",
+  "briefcase",
+  "headphones",
+  "wrench",
+  "film-slate",
+  "orange-slice",
+  "plant",
+  "camera",
+  "map-trifold",
+  "flask",
+  "calculator",
+  "compass",
+  "target",
+  "package",
+  "folder-simple",
+  "lightbulb",
+] as const satisfies readonly ProjectIconName[];
+
+/**
+ * An icon for a project about to be made: the first starter no project wears
+ * yet, so a row of new projects does not come out as a line of the same
+ * picture. Back to the feather once every starter is in use.
+ */
+export function starterIcon(taken: readonly string[]): ProjectIconName {
+  return STARTER_ICONS.find((icon) => !taken.includes(icon)) ?? "feather";
 }

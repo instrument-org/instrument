@@ -2406,6 +2406,9 @@ function WindowShell({
               otherNames={projects.flatMap((project) =>
                 project.retired ? [] : [project.name],
               )}
+              taken={projects.flatMap((project) =>
+                project.icon ? [project.icon] : [],
+              )}
             />
           </WindowFrame>
           {/* Quick Look for what a message or the reply box asks to see large. */}

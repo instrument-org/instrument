@@ -25,6 +25,7 @@ Principles are edited in place, like architecture: when one is refined, fix the 
 | [Permissions are folders and apps](permissions-are-folders-and-apps.md) | Two kinds of grant, nothing finer, and never Full Disk Access |
 | [Describe the world, don't ban the behavior](describe-the-world-not-ban-the-behavior.md) | Steer the agent with what is true, not with prohibitions |
 | [Give the agent a knob, not a proxy](give-the-agent-a-knob.md) | One plain default plus an agent-facing control |
+| [Let the agent set what one click undoes](let-the-agent-set-what-one-click-undoes.md) | A tab's sound, zoom and ad blocking are the agent's to set, and the person's own choice wins |
 | [Ask the agent with a required choice, not an optional flag](ask-with-a-required-choice.md) | Agents skip optional parameters; require the choice and name its outcomes |
 | [Load-bearing behavior lives in the harness](load-bearing-behavior-lives-in-the-harness.md) | Fix what the product depends on in code, not in the prompt |
 | [Decision models are sugar, never the hinge](decision-models-are-sugar.md) | Judgment a feature needs comes from the chat's own model |

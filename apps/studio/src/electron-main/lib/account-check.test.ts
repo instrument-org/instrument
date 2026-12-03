@@ -119,7 +119,23 @@ describe("checkAccount", () => {
     });
   });
 
-  it("answers Claude out of usage from its windows, until the last full one resets", async () => {
+  it("answers Claude ready at a full window when its request goes through", async () => {
+    // Usage comes in whole percents, so 100 can still have room.
+    mocks.claudeUsage.mockResolvedValue({
+      windows: [
+        { label: "Weekly", resetsAt: "2026-10-24T09:00:00Z", used: 100 },
+      ],
+    });
+    await expect(checkAccount({ provider: "claude" })).resolves.toEqual({
+      kind: "ready",
+      plan: "max",
+    });
+    expect(mocks.checkAccountWithRequest).toHaveBeenCalledOnce();
+    expect(mocks.claudeUsage).not.toHaveBeenCalled();
+  });
+
+  it("answers a refused Claude request out of usage until the last full window resets", async () => {
+    mocks.checkAccountWithRequest.mockResolvedValue({ state: "out-of-usage" });
     mocks.claudeUsage.mockResolvedValue({
       windows: [
         { label: "5-hour", resetsAt: "2026-10-21T15:40:00Z", used: 100 },
@@ -131,18 +147,17 @@ describe("checkAccount", () => {
       kind: "out-of-usage",
       resetsAt: "2026-10-24T09:00:00Z",
     });
-    expect(mocks.checkAccountWithRequest).not.toHaveBeenCalled();
   });
 
-  it("checks Claude with a request when its usage can't be read", async () => {
+  it("answers a refused Claude request out of usage when its usage can't be read", async () => {
+    mocks.checkAccountWithRequest.mockResolvedValue({ state: "out-of-usage" });
     mocks.claudeUsage.mockRejectedValue(new Error("no usage"));
     await expect(checkAccount({ provider: "claude" })).resolves.toEqual({
-      kind: "ready",
-      plan: "max",
+      kind: "out-of-usage",
     });
   });
 
-  it("checks the Claude account named, with its own plan and usage", async () => {
+  it("checks the Claude account named, with its own plan", async () => {
     mocks.claudeStatus.mockResolvedValue({
       accounts: [
         { id: "claude", kind: "signed-in", plan: "max" },
@@ -153,7 +168,6 @@ describe("checkAccount", () => {
     await expect(
       checkAccount({ accountId: "claude-2", provider: "claude" }),
     ).resolves.toEqual({ kind: "ready", plan: "pro" });
-    expect(mocks.claudeUsage).toHaveBeenCalledWith("claude-2");
     await expect(
       checkAccount({ accountId: "claude-gone", provider: "claude" }),
     ).resolves.toEqual({ kind: "signed-out" });

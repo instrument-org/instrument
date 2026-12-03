@@ -184,10 +184,11 @@ async function checkChatGPT({ accountId, signal }: Parameters<Check>[0]) {
 }
 
 /**
- * Claude Code says without a request whether it is signed in to a plan and
- * how much of each usage window is spent; a full window answers
- * `out-of-usage` until the last full one resets. Otherwise one short request
- * settles it.
+ * Claude Code says without a request whether it is signed in to a plan, and
+ * one short request settles whether it can be used now. Usage windows never
+ * decide it: they come as whole percents, so 100 can still have room, and
+ * extra usage lets a plan go past a full one. A refusal that names no reset
+ * takes the time the last full window resets.
  */
 async function checkClaude({ accountId, signal }: Parameters<Check>[0]) {
   const status = await untilAborted(
@@ -209,31 +210,13 @@ async function checkClaude({ accountId, signal }: Parameters<Check>[0]) {
   if (account.kind === "not-a-plan") {
     return { kind: "no-plan" } as const;
   }
-  // Usage is a shortcut; the request below answers without it.
-  const usage = await untilAborted(
-    claudeAccountUsage(account.id),
-    signal,
-  ).catch(() => {
-    signal.throwIfAborted();
-    return null;
-  });
-  const spent = usage?.windows.filter((window) => window.used >= 100) ?? [];
-  if (spent.length > 0) {
-    // Usable again only once every full window resets.
-    const resetsAt = spent
-      .map((window) => window.resetsAt)
-      .filter((at) => at !== undefined)
-      .toSorted()
-      .at(-1);
-    return { kind: "out-of-usage", ...(resetsAt && { resetsAt }) } as const;
-  }
   const config = getAIProviderConfigs().find(
     (candidate) => candidate.id === account.id,
   );
   if (!config) {
     return { kind: "signed-out" } as const;
   }
-  return withPlan(
+  const outcome = withPlan(
     await checkWithModel(
       config.id,
       signal,
@@ -242,6 +225,23 @@ async function checkClaude({ accountId, signal }: Parameters<Check>[0]) {
     ),
     account.plan,
   );
+  if (outcome.kind !== "out-of-usage" || outcome.resetsAt !== undefined) {
+    return outcome;
+  }
+  const usage = await untilAborted(
+    claudeAccountUsage(account.id),
+    signal,
+  ).catch(() => {
+    signal.throwIfAborted();
+    return null;
+  });
+  const resetsAt = usage?.windows
+    .filter((window) => window.used >= 100)
+    .map((window) => window.resetsAt)
+    .filter((at) => at !== undefined)
+    .toSorted()
+    .at(-1);
+  return { ...outcome, ...(resetsAt && { resetsAt }) };
 }
 
 /**

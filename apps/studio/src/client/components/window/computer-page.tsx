@@ -187,10 +187,6 @@ const PLACES_BOUNDS: RailBounds = {
   min: 140,
 };
 
-/** How the row's section over the places moves as they slide away and back. */
-const PLACES_MOTION_CLASSNAME =
-  "duration-250 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
-
 /** A page's width over its height, the shape a document's picture is drawn in. */
 const PAGE_ASPECT = 0.78;
 
@@ -226,14 +222,6 @@ export interface FolderOnScreen {
    */
   walked: string;
 }
-
-/**
- * The column edge where the row crosses it: a divider as tall as the
- * controls rather than a line through the row, so the controls line up with
- * the column they act on without the row being cut into cells.
- */
-const EDGE_DIVIDER_CLASSNAME =
-  "relative after:absolute after:top-1/2 after:right-0 after:h-5 after:w-px after:-translate-y-1/2 after:bg-border after:transition-opacity";
 
 /**
  * This Mac, browsed the way the Finder browses it: a sidebar of the places a
@@ -311,7 +299,6 @@ export function ComputerPage({
   const { bookmarkOf } = useBookmarkActions();
   const keptPaths = useAtomValue(keptPathsAtom);
   const [rowTools, setRowTools] = useState<HTMLElement | null>(null);
-  const placesWidth = useAtomValue(finderPlacesWidthAtom);
   const { resolvedTheme } = useTheme();
   const queryClient = useQueryClient();
   // Held above the browser, which is rebuilt on every opening, so the column
@@ -2293,40 +2280,16 @@ export function ComputerPage({
       }}
     >
       {/* In a tab of the window's own the folder's controls go in a section
-          of the row's own, after a space as wide as the places beside the
-          folder, so they start where the folder does. */}
+          of the row's own, at its right edge. */}
       {rowLead && toolsInRow
         ? createPortal(
             <div
               // The section takes the row, for the folder's controls to
               // sit at its right edge.
               data-fills-row
-              className="-ml-1.5 flex h-11 min-w-0 flex-1 items-center gap-1.5 pl-1.5"
-            >
-              <div
-                // Drawn anew as the tab's width moves the places over
-                // the folder or beside it, so the width that follows
-                // lands at once rather than sliding, the way the
-                // places do.
-                key={isNarrow ? "narrow" : "wide"}
-                className={cn(
-                  "flex h-11 shrink-0 items-center transition-[width]",
-                  EDGE_DIVIDER_CLASSNAME,
-                  PLACES_MOTION_CLASSNAME,
-                  placesVisible && !isNarrow
-                    ? "after:opacity-100"
-                    : "after:opacity-0",
-                )}
-                style={{
-                  // Less the section's own inset, so its edge is the places'.
-                  width: placesVisible && !isNarrow ? placesWidth - 6 : 0,
-                }}
-              />
-              <div
-                className="flex min-w-0 flex-1 items-center"
-                ref={setRowTools}
-              />
-            </div>,
+              className="flex h-11 min-w-0 flex-1 items-center"
+              ref={setRowTools}
+            />,
             rowLead,
           )
         : null}

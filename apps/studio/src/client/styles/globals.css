@@ -136,6 +136,14 @@ img:not([draggable="true"]) {
   content: var(--prompt-placeholder);
   pointer-events: none;
 }
+
+/* A line ending in a chip gets ProseMirror's trailing `<br>`, which would put
+   the placeholder after it on a second line. */
+.prompt-editor[data-only-tokens]
+  > p:only-child
+  > br.ProseMirror-trailingBreak:last-child {
+  display: none;
+}
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));

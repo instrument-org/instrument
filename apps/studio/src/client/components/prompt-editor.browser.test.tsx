@@ -11,6 +11,8 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 
+import { renderInBrowser } from "@/tests/render-browser";
+
 import { PromptEditor, type PromptEditorRef } from "./prompt-editor";
 
 vi.mock("@/client/components/window/projects-by-id", () => ({
@@ -366,6 +368,78 @@ describe("PromptEditor in a browser", () => {
       expect(rows()).toEqual([]);
     });
   });
+
+  // ProseMirror ends a line whose last node is a chip with a `<br>`, and the
+  // placeholder drawn after the chips would follow it onto a second line.
+  it.each([
+    {
+      name: "a project",
+      pick: "@rea",
+      value: "[Reading](instrument://project/prj_read)",
+    },
+    {
+      name: "an app",
+      pick: "@gma",
+      value: "[Gmail](instrument://app/gmail)",
+    },
+  ])(
+    "keeps the placeholder on the line after $name's chip on Backspace",
+    async ({ pick, value }) => {
+      const onChange = vi.fn();
+      function Host() {
+        const [bounds, setBounds] = useState<HTMLDivElement | null>(null);
+        return (
+          <div
+            ref={setBounds}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              height: 200,
+              width: 400,
+            }}
+          >
+            <PromptEditor
+              {...editorProps}
+              apps={[{ name: "Gmail", slug: "gmail" }]}
+              autoFocus
+              bounds={bounds}
+              defaultValue=""
+              onChange={onChange}
+              placeholder="Ask anything"
+              projects={[{ id: "prj_read", name: "Reading" }]}
+            />
+          </div>
+        );
+      }
+      // An app chip looks its app up, which takes a query client.
+      await renderInBrowser(<Host />);
+      const box = () => page.getByLabelText("Ask anything");
+      const line = () => box().element().querySelector("p");
+      await userEvent.click(box());
+      await userEvent.keyboard(pick);
+      await vi.waitFor(() => {
+        expect(
+          document.querySelectorAll('[data-slot="popover-content"] button'),
+        ).toHaveLength(1);
+      });
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => {
+        expect(box().element().hasAttribute("data-only-tokens")).toBe(true);
+      });
+      const oneLine = line()?.getBoundingClientRect().height ?? 0;
+      await userEvent.keyboard("{Backspace}");
+      expect(box().element().hasAttribute("data-only-tokens")).toBe(true);
+      expect(
+        line()?.querySelector("[data-href], [contenteditable=false]"),
+      ).not.toBeNull();
+      expect(line()?.getBoundingClientRect().height).toBe(oneLine);
+      expect(onChange).toHaveBeenLastCalledWith(value);
+      // The caret is still just after the chip.
+      await userEvent.keyboard("x");
+      expect(onChange).toHaveBeenLastCalledWith(`${value}x`);
+      expect(line()?.getBoundingClientRect().height).toBe(oneLine);
+    },
+  );
 
   it("closes the slash menu on Escape until the next edit", async () => {
     renderEditor("", [], [command("feedback")]);

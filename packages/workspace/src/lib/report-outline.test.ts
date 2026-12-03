@@ -224,6 +224,28 @@ describe("outlineSessionLog", () => {
     },
   );
 
+  it("sends what an edit writes to a script, and what it replaced as its length", () => {
+    expect(
+      outlineRecord(
+        part({
+          input: {
+            filePath: "app.py",
+            newString: "print(2)",
+            oldString: "print(1)",
+          },
+          state: "input-available",
+          toolCallId: "call_1",
+          type: "tool-edit_file",
+        }),
+        emptySources(),
+      ),
+    ).toHaveProperty("part.input", {
+      filePath: "app.py",
+      newString: "print(2)",
+      oldString: "<8 chars>",
+    });
+  });
+
   it("keeps a layout's ids, kinds and changes, and each tab's address as its host", () => {
     expect(
       outlineRecord(

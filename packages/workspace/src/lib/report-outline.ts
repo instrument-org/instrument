@@ -666,7 +666,7 @@ const TOOLS: Record<string, ToolRule> = {
     file: true,
     input: ["filePath"],
     output: ["filePath"],
-    script: ["newString", "oldString"],
+    script: ["newString"],
   },
   "tool-load_skill": { input: ["name"], output: ["skillName"] },
   "tool-read_file": {

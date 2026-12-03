@@ -714,6 +714,21 @@ describe("outlineCommand", () => {
       `agent-browser eval '${"y".repeat(90)}'`,
     ],
     [`python read.py '${"z".repeat(90)}'`, "python read.py '<90 chars>'"],
+    ["bash <<'SH'\necho hi\nSH", "bash <<'SH'\necho hi\nSH"],
+    [`bash -e -c '${"b".repeat(90)}'`, `bash -e -c '${"b".repeat(90)}'`],
+    [`node -e '${"n".repeat(90)}'`, `node -e '${"n".repeat(90)}'`],
+    // What a script file reads on stdin, or after its own -c/-e, is data.
+    [
+      "python3 process.py <<'EOF'\nAlex Rivera\nEOF",
+      "python3 process.py <<'EOF'\n<11 chars>\nEOF",
+    ],
+    [`node tool.js -e '${"p".repeat(90)}'`, "node tool.js -e '<90 chars>'"],
+    // ruby's -c checks syntax of the file that follows.
+    [`ruby -c '${"r".repeat(90)}'`, "ruby -c '<90 chars>'"],
+    [
+      "python3 -m json.tool <<'EOF'\n{\"a\": 1}\nEOF",
+      "python3 -m json.tool <<'EOF'\n<8 chars>\nEOF",
+    ],
     [
       "rg -n -A12 'Your cart' page.txt | head -3",
       "rg -n -A12 'Your cart' page.txt | head -3",

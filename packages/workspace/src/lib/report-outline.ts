@@ -287,27 +287,32 @@ type Carried = {
   long: string[];
 };
 
-/** Programs that run a script handed to them on stdin or after `-c`/`-e`. */
-const INTERPRETERS = new Set([
-  "bash",
-  "bun",
-  "deno",
-  "node",
-  "osascript",
-  "perl",
-  "php",
-  "python",
-  "python3",
-  "ruby",
-  "sh",
-  "zsh",
+/**
+ * Programs that run a script handed to them on stdin, by the option that
+ * runs the word after it as a script (`deno eval` is a subcommand).
+ */
+const INTERPRETERS = new Map([
+  ["bash", "-c"],
+  ["bun", "-e"],
+  ["deno", "eval"],
+  ["node", "-e"],
+  ["osascript", "-e"],
+  ["perl", "-e"],
+  ["php", "-r"],
+  ["python", "-c"],
+  ["python3", "-c"],
+  ["ruby", "-e"],
+  ["sh", "-c"],
+  ["zsh", "-c"],
 ]);
 
 /**
  * What of a command is a script the agent wrote, which a report sends as
  * written: whether its heredoc is one (`python - <<'PY'`), and the word an
- * interpreter runs after `-c` or `-e`, or a page runs after
- * `agent-browser eval`.
+ * interpreter runs after its own `-c` or `-e`, or a page runs after
+ * `agent-browser eval`. Only the interpreter's options before a script
+ * file count, so `python3 process.py <<'EOF'` and `node tool.js -e x`
+ * carry data.
  */
 function scriptOf(command: SimpleCommandNode): {
   code: string | undefined;
@@ -318,11 +323,26 @@ function scriptOf(command: SimpleCommandNode): {
   if (program === "agent-browser" && words[1] === "eval") {
     return { code: words[2], stdin: false };
   }
-  if (!INTERPRETERS.has(program)) {
+  const codeOption = INTERPRETERS.get(program);
+  if (!codeOption) {
     return { code: undefined, stdin: false };
   }
-  const flag = words.findIndex((word) => word === "-c" || word === "-e");
-  return { code: flag > 0 ? words[flag + 1] : undefined, stdin: true };
+  for (const [index, word] of words.entries()) {
+    if (index === 0 || (program === "deno" && word === "run")) {
+      continue;
+    }
+    if (word === codeOption) {
+      return { code: words[index + 1], stdin: false };
+    }
+    if (word === "-") {
+      return { code: undefined, stdin: true };
+    }
+    if (!word.startsWith("-")) {
+      // A script file, whose stdin and arguments are its data.
+      return { code: undefined, stdin: false };
+    }
+  }
+  return { code: undefined, stdin: true };
 }
 
 /** A node of the tree the walk reads untyped, by the type the parser gave it. */

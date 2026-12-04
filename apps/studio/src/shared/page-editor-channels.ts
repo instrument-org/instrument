@@ -13,14 +13,6 @@ export const PAGE_EDITOR_BOOT_CHANNEL = "page-editor:boot";
 export const PAGE_EDITOR_CHANNEL = "page-editor";
 
 /**
- * A thumb button pressed over a page, from the guest to the window that
- * embeds it: `"back"` or `"forward"`. The window walks the tab the page is
- * in, the way its row's arrows do, rather than letting the guest step
- * through its own history alone.
- */
-export const PAGE_THUMB_CHANNEL = "page-thumb";
-
-/**
  * An Escape a local page had no use for, from the guest to the window that
  * embeds it: `"escape"`, pressed alone, outside anything typed in, not
  * answered by the page's own scripts, and with nothing of the page's open.

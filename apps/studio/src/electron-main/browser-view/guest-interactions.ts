@@ -49,15 +49,42 @@ export interface GuestLinkPlaces {
   step: (direction: "back" | "forward") => void;
 }
 
-/** Wire user input the agent-browser guest needs to be usable directly: a
- * right-click context menu. Thumb buttons over the page are the window's: see
- * `handThumbsToWindow` in the page's preload. */
+/** Wire user input the agent-browser guest needs to be usable directly: the
+ * mouse's thumb buttons and a right-click context menu. */
 export function attachGuestInteractions(
   guest: WebContents,
   places: GuestLinkPlaces,
 ) {
+  handThumbsToWindow(guest, places);
   guest.on("context-menu", (_event, params) => {
     Menu.buildFromTemplate(contextMenuTemplate(guest, params, places)).popup();
+  });
+}
+
+/**
+ * On a Mac the thumb buttons reach a page as mouse events, and Chromium steps
+ * the guest's own history on the release unless the page consumes it; the
+ * window decides instead, since back from a page's first entry is the tab's
+ * back. Taken here, before any frame of the page sees the press, so a press
+ * over a frame from another site (a video player a search result embeds)
+ * steps the tab as one over the page itself does. Elsewhere the buttons
+ * arrive through the main process as the window's app-command.
+ */
+function handThumbsToWindow(guest: WebContents, places: GuestLinkPlaces) {
+  if (process.platform !== "darwin") {
+    return;
+  }
+  guest.on("before-mouse-event", (event, mouse) => {
+    // Electron's types list only the three main buttons; at runtime a thumb
+    // press names its own.
+    const button: string | undefined = mouse.button;
+    if (button !== "back" && button !== "forward") {
+      return;
+    }
+    event.preventDefault();
+    if (mouse.type === "mouseUp") {
+      places.step(button);
+    }
   });
 }
 

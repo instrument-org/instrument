@@ -592,3 +592,47 @@ describe("the guest context menu", () => {
     expect(labels).not.toContain("Copy Image");
   });
 });
+
+describe("thumb buttons", () => {
+  // A press anywhere in the page, a frame from another site included, comes
+  // through the page's one `before-mouse-event`.
+  function press(button: string) {
+    const handlers = new Map<string, (...args: unknown[]) => void>();
+    const guest = {
+      on: (event: string, handler: (...args: unknown[]) => void) => {
+        handlers.set(event, handler);
+      },
+    } as unknown as WebContents;
+    const step = vi.fn();
+    attachGuestInteractions(guest, { mayOpen: () => true, step });
+    const prevented = ["mouseDown", "mouseUp"].map((type) => {
+      const preventDefault = vi.fn();
+      handlers.get("before-mouse-event")?.(
+        { preventDefault },
+        { button, type },
+      );
+      return preventDefault.mock.calls.length > 0;
+    });
+    return { prevented, steps: step.mock.calls };
+  }
+
+  it.each(["back", "forward"])(
+    "steps the tab %s on the release and keeps the press from the page",
+    (button) => {
+      setPlatform("darwin");
+      expect(press(button)).toEqual({
+        prevented: [true, true],
+        steps: [[button]],
+      });
+    },
+  );
+
+  it("leaves the main buttons to the page", () => {
+    setPlatform("darwin");
+    expect(press("left")).toEqual({ prevented: [false, false], steps: [] });
+  });
+
+  it("leaves thumbs to the window's app-command off a Mac", () => {
+    expect(press("back")).toEqual({ prevented: [false, false], steps: [] });
+  });
+});

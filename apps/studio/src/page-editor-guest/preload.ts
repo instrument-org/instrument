@@ -10,13 +10,11 @@ import {
   PAGE_EDITOR_CHANNEL,
   PAGE_LEAVING_CHANNEL,
   PAGE_PICTURE_IN_PICTURE_CHANNEL,
-  PAGE_THUMB_CHANNEL,
 } from "@/shared/page-editor-channels";
 import { type PageEditorGuestMessage } from "@/shared/page-editor-messages";
 /**
- * The preload of every browser guest. On every page it hands the mouse's
- * thumb buttons to the window, and on a local page an Escape it had no use
- * for. Otherwise it does nothing unless the guest is showing a page's file
+ * The preload of every browser guest. On a local page it hands the window an
+ * Escape the page had no use for. Otherwise it does nothing unless the guest is showing a page's file
  * being edited in place, and on a site it does not even
  * ask: the question is one synchronous message to the main process, made
  * before the page's first script so the editor can watch the page build
@@ -95,36 +93,6 @@ function boot() {
 }
 
 /**
- * On a Mac the thumb buttons reach a page as mouse events, and Chromium steps
- * the guest's own history on the release unless the page consumes it; the
- * window decides instead, since back from a page's first entry is the tab's
- * back. Taken on the way down, before the page's own listeners, and on every
- * phase of the press, so neither Chromium nor a handler under the pointer
- * acts on it. Elsewhere the buttons arrive through the main process.
- */
-function handThumbsToWindow() {
-  if (process.platform !== "darwin") {
-    return;
-  }
-  window.addEventListener("mousedown", swallow, { capture: true });
-  window.addEventListener("auxclick", swallow, { capture: true });
-  window.addEventListener(
-    "mouseup",
-    (event) => {
-      if (!isThumb(event)) {
-        return;
-      }
-      swallow(event);
-      ipcRenderer.sendToHost(
-        PAGE_THUMB_CHANNEL,
-        event.button === 3 ? "back" : "forward",
-      );
-    },
-    { capture: true },
-  );
-}
-
-/**
  * On a local page, hands the window an Escape the page had no use for:
  * pressed alone and fresh rather than held, outside anything typed in, not
  * answered by the page's own scripts, and with nothing of the page's open.
@@ -183,22 +151,9 @@ function isTyping(target: EventTarget | null) {
   );
 }
 
-/** Whether a press is one of the mouse's thumb buttons, back or forward. */
-function isThumb(event: MouseEvent) {
-  return event.button === 3 || event.button === 4;
-}
-
 /** A message to the window, on the channel the page's scripts cannot reach. */
 function send(message: PageEditorGuestMessage) {
   ipcRenderer.sendToHost(PAGE_EDITOR_CHANNEL, message);
-}
-
-/** Keeps a thumb press from the page and from Chromium's own history step. */
-function swallow(event: MouseEvent) {
-  if (isThumb(event)) {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  }
 }
 
 /** The DOM events between the page's world and this one: what the page captures, and the window's Stop, Pause and picked devices. */
@@ -565,7 +520,6 @@ function reportPictureInPicture() {
   document.addEventListener("leavepictureinpicture", tell, { capture: true });
 }
 
-handThumbsToWindow();
 handKeysToWindow();
 reportCapture();
 reportEdits();

@@ -40,10 +40,7 @@ import {
   AGENT_PAGE_LAYOUT_WIDTH,
   AGENT_PAGE_MIN_ZOOM,
 } from "@instrument-org/shared";
-import {
-  PAGE_EDGE_CHANNEL,
-  PAGE_THUMB_CHANNEL,
-} from "@/shared/page-editor-channels";
+import { PAGE_EDGE_CHANNEL } from "@/shared/page-editor-channels";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { safe } from "@orpc/client";
 import { sleep } from "radashi";
@@ -1110,26 +1107,20 @@ function ensureWebview(
   webview.addEventListener("blur", () => {
     void rpcClient.browser.syncFocus.call({ focused: false, targetId });
   });
-  // A thumb button pressed over the page, which steps it as a history chord
-  // pressed in it does; and an Escape it had no use for, for whoever shows
-  // it.
+  // An Escape the page had no use for, for whoever shows it.
   webview.addEventListener("ipc-message", (event) => {
     // The guest's message, as Electron's `<webview>` fires it.
     const { args, channel } = event as Event & {
       args?: unknown[];
       channel?: string;
     };
-    if (channel === PAGE_EDGE_CHANNEL) {
-      const [edge] = args ?? [];
-      if (edge === "escape") {
-        edgeHandlers.get(targetId)?.(edge);
-      }
+    if (channel !== PAGE_EDGE_CHANNEL) {
       return;
     }
-    if (channel !== PAGE_THUMB_CHANNEL) {
-      return;
+    const [edge] = args ?? [];
+    if (edge === "escape") {
+      edgeHandlers.get(targetId)?.(edge);
     }
-    stepPage(targetId, args?.[0] === "forward" ? "forward" : "back");
   });
 
   // The agent's zoom is given again on each new document, as a document from

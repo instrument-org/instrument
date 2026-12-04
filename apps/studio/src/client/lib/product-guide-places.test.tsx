@@ -689,8 +689,10 @@ function pageMenu(params: Partial<ContextMenuParams>): Offer[][] {
     // Only what building the menu reads of the page is here.
     const guest = {
       navigationHistory: { canGoBack: () => true, canGoForward: () => true },
-      on: (_event: string, handler: typeof raise) => {
-        raise = handler;
+      on: (event: string, handler: typeof raise) => {
+        if (event === "context-menu") {
+          raise = handler;
+        }
       },
     } as unknown as WebContents;
     attachGuestInteractions(guest, {

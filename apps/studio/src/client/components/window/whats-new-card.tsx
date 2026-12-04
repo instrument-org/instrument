@@ -47,7 +47,7 @@ export function WhatsNewCard() {
           aria-label="Close"
           className={
             media
-              ? "absolute top-3.5 right-3.5 z-10 grid size-5 place-items-center rounded-md bg-white/80 text-foreground/60 hover:text-foreground"
+              ? "absolute top-3.5 right-3.5 z-10 grid size-5 place-items-center rounded-md bg-popover/80 text-foreground/60 hover:text-foreground"
               : "absolute top-2.5 right-2.5 grid size-5 place-items-center rounded-md text-foreground/60 hover:bg-foreground/5 hover:text-foreground"
           }
           onClick={close}

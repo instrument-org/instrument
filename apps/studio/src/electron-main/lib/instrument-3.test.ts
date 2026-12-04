@@ -116,6 +116,23 @@ describe("instrument 3", () => {
     },
   );
 
+  it.each([
+    [undefined, "https://instrument.work/download"],
+    ["beta", "https://instrument.work/download?channel=beta"],
+    ["alpha", "https://instrument.work/download?channel=alpha"],
+  ])(
+    "offers the download page of the channel the updater reads (%s)",
+    async (chosen, downloadUrl) => {
+      prefs.releaseChannel = chosen;
+      const instrument3 = await load();
+      fetchMock.mockResolvedValueOnce(new Response(macFeed("3.0.0")));
+
+      await instrument3.checkInstrument3Feed();
+
+      expect(instrument3.instrument3Release()?.downloadUrl).toBe(downloadUrl);
+    },
+  );
+
   it("shows nothing until the feed lists 3.x, then offers the download once per launch", async () => {
     const instrument3 = await load();
 

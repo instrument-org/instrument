@@ -28,6 +28,19 @@ export const INSTRUMENT_3_MAC_FEED_URL = "https://releases.instrument.work/mac";
 export const INSTRUMENT_3_DOWNLOAD_URL = "https://instrument.work/download";
 
 /**
+ * The download page for `channel`. The page hands out the stable build unless
+ * `channel` names another, so a beta or alpha build is sent to its own.
+ */
+export function instrument3DownloadUrl(channel: string): string {
+  if (channel === "latest") {
+    return INSTRUMENT_3_DOWNLOAD_URL;
+  }
+  const url = new URL(INSTRUMENT_3_DOWNLOAD_URL);
+  url.searchParams.set("channel", channel);
+  return url.href;
+}
+
+/**
  * The service's notice that says the same to every Mac build before 3.0. A
  * build that reads the feed itself leaves it out of the bell, so the person
  * is asked once, by the pill, and only once 3.0 is out.
@@ -140,8 +153,9 @@ function updaterChannel(): string {
  * as they are; a 3.x release, once seen, stays for the launch.
  */
 export async function checkInstrument3Feed(): Promise<void> {
+  const channel = updaterChannel();
   const url = instrument3FeedUrl(
-    updaterChannel(),
+    channel,
     TEST_FEED_URL ?? INSTRUMENT_3_MAC_FEED_URL,
   );
   try {
@@ -159,7 +173,7 @@ export async function checkInstrument3Feed(): Promise<void> {
       return;
     }
     log.info(`Instrument ${version} is out; offering the download`);
-    release = { downloadUrl: INSTRUMENT_3_DOWNLOAD_URL, version };
+    release = { downloadUrl: instrument3DownloadUrl(channel), version };
     publisher.publish("notices.updated", null);
   } catch (error) {
     log.info(`Couldn't read ${url}`, error);

@@ -177,7 +177,7 @@ it("opens the fallback when the install failed, and quits to download", async ()
   ).toMatchInlineSnapshot(`"Can't update"`);
   const card = await screen.findByRole("dialog");
   expect(card.textContent).toMatchInlineSnapshot(
-    `"Couldn’t install the new InstrumentInstrument will quit and open the download page. Once it downloads, drag Instrument into Applications and click Replace.InstrumentInstrumentApplicationsQuit and download"`,
+    `"Couldn’t install the new InstrumentInstrument will quit and open the download page. Drag Instrument into Applications and click Replace.Quit and download"`,
   );
   // The card leaves focus where the person was working.
   expect(card.contains(document.activeElement)).toBe(false);

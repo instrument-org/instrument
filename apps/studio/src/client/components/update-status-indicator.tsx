@@ -1,6 +1,4 @@
 import { openSettings } from "@/client/atoms/settings-modal";
-import diskImageBackgroundSrc from "@/client/assets/updates/disk-image-background.jpg";
-import { BrandMark } from "@/client/components/brand-mark";
 import { Button } from "@/client/components/ui/button";
 import {
   Popover,
@@ -33,7 +31,6 @@ import { APP_NAME } from "@instrument-org/shared";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
-import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
@@ -785,10 +782,9 @@ function Instrument3FallbackCard({ children }: { children: ReactNode }) {
             </div>
           </div>
           <p className="text-[13px] leading-5 text-muted-foreground">
-            {APP_NAME} will quit and open the download page. Once it downloads,
-            drag {APP_NAME} into Applications and click Replace.
+            {APP_NAME} will quit and open the download page. Drag {APP_NAME}{" "}
+            into Applications and click Replace.
           </p>
-          <DiskImagePicture />
           <div className="flex items-center justify-end gap-2">
             <Button
               onClick={() => {
@@ -804,63 +800,5 @@ function Instrument3FallbackCard({ children }: { children: ReactNode }) {
         </div>
       </PopoverContent>
     </Popover>
-  );
-}
-
-/**
- * The disk image's window at 46% of its real 660 by 432 points
- * (`electron-builder/dmg-layout.ts`), with its background art
- * (`build/background.png`), and the app being dragged onto Applications.
- */
-function DiskImagePicture() {
-  return (
-    <div
-      aria-hidden
-      className="relative mx-auto h-50 w-76 overflow-hidden rounded-lg ring-1 ring-black/10"
-    >
-      <div className="flex h-108 w-165 origin-top-left scale-[0.46] flex-col bg-white text-black">
-        <div className="flex h-8 shrink-0 items-center gap-2 bg-gray-200 px-3">
-          <span className="size-3 rounded-full bg-[#ff5f57]" />
-          <span className="size-3 rounded-full bg-[#febc2e]" />
-          <span className="size-3 rounded-full bg-[#28c840]" />
-          <span className="flex-1 pr-16 text-center text-[13px] font-semibold">
-            {APP_NAME}
-          </span>
-        </div>
-        <div
-          className="relative flex-1 bg-cover bg-top"
-          style={{ backgroundImage: `url(${diskImageBackgroundSrc})` }}
-        >
-          <div className="absolute top-34 left-34 flex flex-col items-center gap-1">
-            <BrandMark className="size-32 p-3" />
-            <span className="text-[13px]">{APP_NAME}</span>
-          </div>
-          <div className="absolute top-34 left-109 flex flex-col items-center gap-1">
-            <span className="rounded-xl bg-black/15">
-              <FolderSimpleIcon
-                className="size-32 text-[#62b4f0]"
-                weight="fill"
-              />
-            </span>
-            <span className="text-[13px]">Applications</span>
-          </div>
-          <BrandMark className="absolute top-37.5 left-105 size-32 p-3 opacity-60" />
-        </div>
-      </div>
-      <svg
-        className="pointer-events-none absolute top-28 left-55.5"
-        height="30"
-        viewBox="0 0 12 19"
-        width="22"
-      >
-        <path
-          d="M0.5 0.5 L0.5 15.5 L4.2 12 L6.8 18 L9.3 17 L6.8 11.2 L11.5 11.2 Z"
-          fill="black"
-          stroke="white"
-          strokeLinejoin="round"
-          strokeWidth="1"
-        />
-      </svg>
-    </div>
   );
 }

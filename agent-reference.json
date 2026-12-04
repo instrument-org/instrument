@@ -71,9 +71,30 @@
         }
       }
     },
-    "ardia": {
-      "source": "github:ardia-browser/ardia",
-      "description": "Ardia: an open-source Mac browser on real Chromium with an Arc-style sidebar. Shows how a browser product handles importing from other browsers (bookmarks, history, sessions, cookies), profiles, a bookmarks bar, and macOS permission prompts."
+    "browsers": {
+      "description": "Open-source browsers whose source shows how a shipping browser handles the address bar and its suggestions, search engines, bookmarks, history, tab groups and import. Chromium forks change Chromium through patch files, so read a patch for the change and Chromium itself for the code around it.",
+      "references": {
+        "ardia": {
+          "source": "github:ardia-browser/ardia",
+          "description": "Ardia: an open-source Mac browser on real Chromium with an Arc-style sidebar. Shows how a browser product handles importing from other browsers (bookmarks, history, sessions, cookies), profiles, a bookmarks bar, and macOS permission prompts."
+        },
+        "helium": {
+          "source": "github:imputnet/helium",
+          "description": "Helium: imputnet's privacy-first Chromium browser, built on ungoogled-chromium as a series of patch files (patches/series lists their order). patches/helium/core is behavior (omnibox suggestions, search engines in core/search, importers from Arc and Zen, tab freezing), patches/helium/ui the toolbar, location bar, omnibox and tab strip, patches/helium/settings its settings pages. The macOS, Linux and Windows packaging repositories (imputnet/helium-macos and siblings) only build and sign it."
+        },
+        "brave-core": {
+          "source": "github:brave/brave-core",
+          "description": "Brave's browser code on top of Chromium, desktop, Android and iOS in one repository. chromium_src/ overrides Chromium files by including them with macros and patches/ holds the rest as diffs; components/omnibox/browser has Brave's autocomplete providers (history, bookmarks, Brave Search), components/search_engines its prepopulated engines, browser/ui/views its vertical tabs, sidebar, location bar and omnibox, ios/brave-ios the separate Swift iOS app."
+        },
+        "browseros": {
+          "source": "github:browseros-ai/BrowserOS",
+          "description": "BrowserOS: a Chromium browser built for AI agents to drive a person's logged-in sessions, from browseros-ai. packages/browseros is the browser, Chromium patches in chromium_patches/ mirroring Chromium's tree (chrome/browser/browseros holds the new code); packages/browseros-agent is the TypeScript agent side, its apps/server the local server and the tools it gives agents."
+        },
+        "zen": {
+          "source": "github:zen-browser/desktop",
+          "description": "Zen: a Firefox-based browser with Arc-style spaces, pinned tabs, folders and split view. src/zen holds Zen's own code (spaces, tabs, folders, split-view, urlbar for its address bar providers, sessionstore); the rest of src/ is patches to Firefox files, and configs/dumps/search-config-v2.json only edits Firefox's own search engine list."
+        }
+      }
     },
     "document-viewers": {
       "description": "The document viewers apps/studio embeds, one package per format. They publish under the @extend-ai npm scope from repositories in the extend-hq GitHub org, so neither name leads to the other.",

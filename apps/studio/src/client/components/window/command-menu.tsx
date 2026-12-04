@@ -1129,6 +1129,10 @@ export function useCommandMenuRows({
     ),
   );
 
+  const recentChats = byLastUserMessage(
+    chats.filter((chat) => !chat.archived && !openChats.has(chat.id)),
+  ).slice(0, RECENT_CHATS_SHOWN);
+
   const sections: {
     /** Set apart from the sections over it by a line, in place of a heading. */
     divided?: boolean;
@@ -1147,15 +1151,10 @@ export function useCommandMenuRows({
           },
           {
             // In the chat list's order, less the ones the groups over them
-            // have a tab on. All chats under them is the way to the rest.
+            // have a tab on. All chats under them is the way to the rest;
+            // alone, it is set apart by a line rather than headed.
             items: [
-              ...byLastUserMessage(
-                chats.filter(
-                  (chat) => !chat.archived && !openChats.has(chat.id),
-                ),
-              )
-                .slice(0, RECENT_CHATS_SHOWN)
-                .map((chat) => chatItem(chat, null)),
+              ...recentChats.map((chat) => chatItem(chat, null)),
               {
                 icon: <ScreenMark name="chats" />,
                 id: "all-chats",
@@ -1167,7 +1166,8 @@ export function useCommandMenuRows({
                 type: "item" as const,
               },
             ],
-            label: "Recent chats",
+            divided: recentChats.length === 0,
+            label: recentChats.length > 0 ? "Recent chats" : "",
           },
           {
             items: frontActions
@@ -1472,12 +1472,12 @@ export function useCommandMenuRows({
 
   const rows: Row[] = sections
     .filter((section) => section.items.length > 0)
-    .flatMap((section): Row[] => [
+    .flatMap((section, index): Row[] => [
       // A section with no name has no heading, and nothing else sets it
-      // apart from the rows over it.
+      // apart from the rows over it; the first has no rows over it.
       ...(section.label !== ""
         ? [{ label: section.label, type: "header" as const }]
-        : section.divided
+        : section.divided && index > 0
           ? [{ type: "divider" as const }]
           : []),
       ...section.items.map((item) => ({

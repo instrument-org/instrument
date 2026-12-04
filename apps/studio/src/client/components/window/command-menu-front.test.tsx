@@ -318,7 +318,6 @@ describe("the command menu's actions for the tab in front", () => {
     await screen.findByText("# This page");
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Recent chats",
         "All chats",
         "# This page",
         "Add to Bookmarks",
@@ -346,7 +345,6 @@ describe("the command menu's actions for the tab in front", () => {
     await screen.findByText("# This file");
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Recent chats",
         "All chats",
         "# This file",
         "Add to Bookmarks",
@@ -368,7 +366,6 @@ describe("the command menu's actions for the tab in front", () => {
 
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Recent chats",
         "All chats",
         "# This tab",
         "New Tab in Split",
@@ -565,10 +562,10 @@ describe("the command menu's tab groups", () => {
       [
         "# Currently open",
         "Suite plans",
-        "# Recent chats",
         "All chats",
         "# This tab",
         "New Tab in Split",
+        "New Tab Group",
       ]
     `);
   });
@@ -591,8 +588,7 @@ describe("the command menu's tab groups", () => {
 
     await screen.findByRole("button", { name: "Suite plans" });
     const rows = listed();
-    expect(rows.slice(0, rows.indexOf("# Recent chats")))
-      .toMatchInlineSnapshot(`
+    expect(rows.slice(0, rows.indexOf("All chats"))).toMatchInlineSnapshot(`
         [
           "# Currently open",
           "Suite plans",

@@ -277,14 +277,13 @@ describe("folders and bookmarks in the command menu", () => {
 });
 
 describe("the command menu with nothing typed", () => {
-  it("lists All chats under Recent chats, then a few commands", async () => {
+  it("lists All chats with no heading when no other chat is recent, then a few commands", async () => {
     renderWithProviders(<MenuRows words="" />);
 
     await screen.findByRole("button", { name: "All chats" });
     expect(screen.getAllByRole("listitem").map((item) => item.textContent))
       .toMatchInlineSnapshot(`
         [
-          "Recent chats",
           "All chats",
           "New Tab Group",
           "New Tab",

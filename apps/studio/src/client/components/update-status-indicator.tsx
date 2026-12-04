@@ -1,5 +1,8 @@
 import { openSettings } from "@/client/atoms/settings-modal";
+import diskImageBackgroundSrc from "@/client/assets/updates/disk-image-background.jpg";
+import { BrandMark } from "@/client/components/brand-mark";
 import { Button } from "@/client/components/ui/button";
+import { Progress } from "@/client/components/ui/progress";
 import {
   Popover,
   PopoverContent,
@@ -30,8 +33,10 @@ import { rpcClient } from "@/client/rpc/client";
 import { type Notice } from "@/shared/notices";
 import { APP_NAME } from "@instrument-org/shared";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
+import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/DownloadSimple";
+import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
@@ -53,6 +58,11 @@ const PROGRESS_ICON_CLASS_NAME = "size-3";
 const MUTED_TRIGGER_CLASS_NAME =
   "border-black/5 bg-background text-muted-foreground hover:bg-muted dark:border-white/10";
 
+/** Where the install of the new Instrument stands (`instrument-3-install.ts`). */
+type Instrument3Install =
+  | { total: number; transferred: number; type: "downloading" }
+  | { type: "failed" | "installing" | "offered" };
+
 type UpdateStatusBadgeState =
   | {
       type: "cant-update";
@@ -66,8 +76,8 @@ type UpdateStatusBadgeState =
       type: "downloading";
     }
   | {
+      install: Instrument3Install;
       type: "get-3";
-      version: string;
     }
   | {
       type: "checking";
@@ -101,11 +111,13 @@ const BADGE_META = {
     label: "Checking",
     manualOnly: true,
   },
-  // 3.0 is out on a Mac, and this build can't update to it by itself.
+  // 3.0 is out on a Mac, and this build can't update to it by itself. While
+  // it downloads and installs, the pill looks like the updater's own
+  // (`get3Look`).
   "get-3": {
     className:
       "border-transparent bg-brand-600 text-brand-foreground hover:bg-brand-700",
-    label: "Get 3.0",
+    label: `Get the new ${APP_NAME}`,
     manualOnly: false,
   },
   downloaded: {
@@ -235,7 +247,7 @@ export function UpdateStatusIndicator() {
     (onItsWay
       ? null
       : instrument3
-        ? { type: "get-3", version: instrument3.version }
+        ? { install: instrument3.install, type: "get-3" }
         : stuckBuild
           ? { type: "cant-update" }
           : null);
@@ -330,7 +342,18 @@ function getAriaLabel(state: UpdateStatusBadgeState) {
       return "Downloading update";
     }
     case "get-3": {
-      return `${APP_NAME} ${majorMinor(state.version)} is available`;
+      switch (state.install.type) {
+        case "downloading": {
+          return `Downloading the new ${APP_NAME}`;
+        }
+        case "installing": {
+          return `Installing the new ${APP_NAME}`;
+        }
+        case "failed":
+        case "offered": {
+          return `A new version of ${APP_NAME} is available`;
+        }
+      }
     }
     case "error": {
       return state.message
@@ -435,6 +458,17 @@ function renderTriggerIcon(state: UpdateStatusBadgeState) {
   }
 
   if (state.type === "get-3") {
+    if (state.install.type === "downloading") {
+      return (
+        <CircularProgressIcon
+          progress={downloadPercent(state.install)}
+          sizeClassName={PROGRESS_ICON_CLASS_NAME}
+        />
+      );
+    }
+    if (state.install.type === "installing") {
+      return <Spinner className="size-3" delay={0} />;
+    }
     return <DownloadSimpleIcon className={ICON_CLASS_NAME} weight="bold" />;
   }
 
@@ -450,7 +484,9 @@ function UpdateStatusBadge({
       aria-label={getAriaLabel(state)}
       className={cn(
         "inline-flex h-5 shrink-0 items-center justify-center gap-1 rounded-full border px-1.5 text-xs leading-none font-semibold whitespace-nowrap shadow-xs [-webkit-app-region:no-drag]",
-        BADGE_META[state.type].className,
+        state.type === "get-3"
+          ? get3Look(state.install).className
+          : BADGE_META[state.type].className,
       )}
       type="button"
       {...props}
@@ -460,7 +496,7 @@ function UpdateStatusBadge({
       </span>
       <span>
         {state.type === "get-3"
-          ? `Get ${majorMinor(state.version)}`
+          ? get3Look(state.install).label
           : BADGE_META[state.type].label}
       </span>
     </button>
@@ -718,47 +754,55 @@ function CantUpdateCard({
   );
 }
 
-/** `3.0` for 3.0.2: the version people call a release by. */
-function majorMinor(version: string) {
-  return version.split(".").slice(0, 2).join(".");
+/** How the Get the new Instrument pill looks while the install runs. */
+function get3Look(install: Instrument3Install) {
+  switch (install.type) {
+    case "downloading": {
+      return { className: MUTED_TRIGGER_CLASS_NAME, label: "Downloading" };
+    }
+    case "installing": {
+      return BADGE_META.installing;
+    }
+    case "failed":
+    case "offered": {
+      return BADGE_META["get-3"];
+    }
+  }
+}
+
+function downloadPercent({
+  total,
+  transferred,
+}: {
+  total: number;
+  transferred: number;
+}) {
+  return total ? Math.round((transferred / total) * 100) : 0;
+}
+
+function megabytes(bytes: number) {
+  return `${Math.round(bytes / 1_000_000).toString()} MB`;
 }
 
 // How long after the pill shows that its card opens by itself, so it opens
 // under the pill once the pill has slid into place.
 const INSTRUMENT_3_CARD_DELAY_MS = 1000;
 
-// The steps to replace this build with 3.0 by hand, said the way the Mac says
-// them. The card shows only on macOS.
-const INSTRUMENT_3_STEPS = [
-  "Open the downloaded file.",
-  `Quit ${APP_NAME}.`,
-  `Drag ${APP_NAME} into Applications and click Replace.`,
-  `Open ${APP_NAME}.`,
-  // oxlint-disable-next-line studio/no-os-words -- the 3.0 card shows only on macOS
-  "If your Mac asks for your login password, enter it and click Always Allow.",
-];
-
-/** macOS ties what it lets the app do to the bundle ID 3.0 changed. */
-const INSTRUMENT_3_PERMISSIONS =
-  // oxlint-disable-next-line studio/no-os-words -- the 3.0 card shows only on macOS
-  "Your Mac may ask you again to allow notifications and access to folders.";
-
 /**
- * What the Get 3.0 pill opens: why this build can't update to 3.0, the
- * download, and the steps to install it by hand. It opens by itself once per
- * launch, in the first window to have focus, without taking focus from what
- * the person is doing. Download leaves it open, so the steps are still there
- * when the person comes back from the browser.
+ * What the Get the new Instrument pill opens: Install, then the download's
+ * progress, then the install, and when this build can't install it, a quit
+ * that opens the download page. It opens by itself once per launch, in the
+ * first window to have focus, without taking focus from what the person is
+ * doing.
  */
 function Instrument3Card({
   children,
   release,
 }: {
   children: ReactNode;
-  release: { downloadUrl: string; version: string };
+  release: { install: Instrument3Install };
 }) {
   const [open, setOpen] = useState(false);
-  const openExternalLink = useOpenExternalLink();
   const focused = useSyncExternalStore(subscribeToWindowFocus, () =>
     document.hasFocus(),
   );
@@ -785,7 +829,6 @@ function Instrument3Card({
       clearTimeout(timeout);
     };
   }, [asked, focused]);
-  const version = majorMinor(release.version);
   return (
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
@@ -796,47 +839,210 @@ function Instrument3Card({
           event.preventDefault();
         }}
       >
-        <div className="flex flex-col gap-3">
-          <div className="flex items-start gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-500/15 text-brand-text">
-              <DownloadSimpleIcon className="size-4.5" weight="bold" />
-            </span>
-            <div className="min-w-0 pt-2 text-sm font-semibold">
-              {APP_NAME} {version} is available
-            </div>
-          </div>
+        <Instrument3CardBody
+          install={release.install}
+          onNotNow={() => {
+            setOpen(false);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function Instrument3CardBody({
+  install,
+  onNotNow,
+}: {
+  install: Instrument3Install;
+  onNotNow: () => void;
+}) {
+  switch (install.type) {
+    case "offered": {
+      return (
+        <Instrument3CardLayout
+          buttons={
+            <>
+              <Button onClick={onNotNow} size="sm" variant="outline">
+                Not now
+              </Button>
+              <Button
+                onClick={() => {
+                  void rpcClient.notices.installInstrument3.call();
+                }}
+                size="sm"
+                variant="brand"
+              >
+                Install
+              </Button>
+            </>
+          }
+          title={`There’s a new version of ${APP_NAME}`}
+        >
           <p className="text-[13px] leading-5 text-muted-foreground">
-            This version can’t update itself to {version}, so download it and
-            replace this one. Your chats, projects and settings stay.{" "}
-            {INSTRUMENT_3_PERMISSIONS}
+            {APP_NAME} will download it, install it and restart. Your chats and
+            projects stay as they are.
           </p>
-          <ol className="flex list-decimal flex-col gap-1 pl-5 text-[13px] leading-5">
-            {INSTRUMENT_3_STEPS.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
-          <div className="flex items-center justify-end gap-2">
+        </Instrument3CardLayout>
+      );
+    }
+    case "downloading": {
+      return (
+        <Instrument3CardLayout
+          buttons={
             <Button
               onClick={() => {
-                setOpen(false);
+                void rpcClient.notices.cancelInstrument3.call();
               }}
               size="sm"
               variant="outline"
             >
-              Not now
+              Cancel
             </Button>
+          }
+          title={`Downloading the new ${APP_NAME}`}
+        >
+          <div className="flex flex-col gap-2">
+            <Progress className="h-1.5" value={downloadPercent(install)} />
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {install.total
+                ? `${megabytes(install.transferred)} of ${megabytes(install.total)}`
+                : megabytes(install.transferred)}
+            </span>
+          </div>
+        </Instrument3CardLayout>
+      );
+    }
+    case "installing": {
+      return (
+        <Instrument3CardLayout title={`Installing the new ${APP_NAME}`}>
+          <p className="text-[13px] leading-5 text-muted-foreground">
+            {APP_NAME} will restart in a moment.
+          </p>
+        </Instrument3CardLayout>
+      );
+    }
+    case "failed": {
+      return (
+        <Instrument3CardLayout
+          buttons={
             <Button
               onClick={() => {
-                openExternalLink(release.downloadUrl);
+                void rpcClient.notices.quitAndDownloadInstrument3.call();
               }}
               size="sm"
               variant="brand"
             >
-              Download
+              Quit and download
+              <ArrowUpRightIcon className="size-3.5" weight="bold" />
             </Button>
-          </div>
+          }
+          title={`Couldn’t install the new ${APP_NAME}`}
+          warning
+        >
+          <p className="text-[13px] leading-5 text-muted-foreground">
+            {APP_NAME} will quit and open the download page. Once it downloads,
+            drag {APP_NAME} into Applications and click Replace.
+          </p>
+          <DiskImagePicture />
+        </Instrument3CardLayout>
+      );
+    }
+  }
+}
+
+function Instrument3CardLayout({
+  buttons,
+  children,
+  title,
+  warning = false,
+}: {
+  buttons?: ReactNode;
+  children: ReactNode;
+  title: string;
+  warning?: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-start gap-3">
+        <span
+          className={cn(
+            "grid size-9 shrink-0 place-items-center rounded-xl",
+            warning
+              ? "bg-warning-500/15 text-warning-700 dark:text-warning-300"
+              : "bg-brand-500/15 text-brand-text",
+          )}
+        >
+          {warning ? (
+            <WarningCircleIcon className="size-4.5" weight="bold" />
+          ) : (
+            <DownloadSimpleIcon className="size-4.5" weight="bold" />
+          )}
+        </span>
+        <div className="min-w-0 pt-2 text-sm font-semibold">{title}</div>
+      </div>
+      {children}
+      {buttons && (
+        <div className="flex items-center justify-end gap-2">{buttons}</div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The disk image's window at 46% of its real 660 by 432 points
+ * (`electron-builder/dmg-layout.ts`), with its background art
+ * (`build/background.png`), and the app being dragged onto Applications.
+ */
+function DiskImagePicture() {
+  return (
+    <div
+      aria-hidden
+      className="relative mx-auto h-50 w-76 overflow-hidden rounded-lg ring-1 ring-black/10"
+    >
+      <div className="flex h-108 w-165 origin-top-left scale-[0.46] flex-col bg-white text-black">
+        <div className="flex h-8 shrink-0 items-center gap-2 bg-gray-200 px-3">
+          <span className="size-3 rounded-full bg-[#ff5f57]" />
+          <span className="size-3 rounded-full bg-[#febc2e]" />
+          <span className="size-3 rounded-full bg-[#28c840]" />
+          <span className="flex-1 pr-16 text-center text-[13px] font-semibold">
+            {APP_NAME}
+          </span>
         </div>
-      </PopoverContent>
-    </Popover>
+        <div
+          className="relative flex-1 bg-cover bg-top"
+          style={{ backgroundImage: `url(${diskImageBackgroundSrc})` }}
+        >
+          <div className="absolute top-34 left-34 flex flex-col items-center gap-1">
+            <BrandMark className="size-32 p-3" />
+            <span className="text-[13px]">{APP_NAME}</span>
+          </div>
+          <div className="absolute top-34 left-109 flex flex-col items-center gap-1">
+            <span className="rounded-xl bg-black/15">
+              <FolderSimpleIcon
+                className="size-32 text-[#62b4f0]"
+                weight="fill"
+              />
+            </span>
+            <span className="text-[13px]">Applications</span>
+          </div>
+          <BrandMark className="absolute top-37.5 left-105 size-32 p-3 opacity-60" />
+        </div>
+      </div>
+      <svg
+        className="pointer-events-none absolute top-28 left-55.5"
+        height="30"
+        viewBox="0 0 12 19"
+        width="22"
+      >
+        <path
+          d="M0.5 0.5 L0.5 15.5 L4.2 12 L6.8 18 L9.3 17 L6.8 11.2 L11.5 11.2 Z"
+          fill="black"
+          stroke="white"
+          strokeLinejoin="round"
+          strokeWidth="1"
+        />
+      </svg>
+    </div>
   );
 }

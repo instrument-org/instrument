@@ -755,6 +755,25 @@ describe("showing a staged update", () => {
     expect(lastReady(h.published)).toBe(true);
   });
 
+  it("marks an update asked for only once the person checked for it", async () => {
+    const lastAsked = (published: AppUpdaterStatus[]) =>
+      published.findLast((status) => status.type === "downloaded")?.asked;
+    const h = createHarness({ installsUnattended: true, now: () => clock });
+    h.events().available(updateInfo(STAGED));
+    h.events().downloaded(updateInfo(STAGED));
+    clock = READY_QUIET_MS;
+    h.respondWith(STAGED);
+    await h.updater.checkForUpdates();
+    expect(lastAsked(h.published)).toBe(false);
+
+    await h.updater.checkForUpdates({ notify: true });
+    expect(lastAsked(h.published)).toBe(true);
+
+    // A background poll after that keeps it asked for.
+    await h.updater.checkForUpdates();
+    expect(lastAsked(h.published)).toBe(true);
+  });
+
   it("shows an update the automatic restart gave up on", () => {
     const h = createHarness({ installsUnattended: true, now: () => clock });
     h.events().available(updateInfo(STAGED));

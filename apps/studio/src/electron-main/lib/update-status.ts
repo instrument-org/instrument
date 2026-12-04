@@ -71,6 +71,9 @@ interface AppUpdaterStatusWithUpdateInfo extends BaseAppUpdaterStatus {
 }
 
 interface BaseAppUpdaterStatus {
+  // On `downloaded`: the person checked for or installed this update, so it
+  // shows in the sidebar's top row even where it installs by itself.
+  asked?: boolean;
   notifyUser: boolean;
 }
 
@@ -181,7 +184,11 @@ export function isSameStatus(
   if (a === b) {
     return true;
   }
-  if (a.type !== b.type || a.notifyUser !== b.notifyUser) {
+  if (
+    a.type !== b.type ||
+    a.notifyUser !== b.notifyUser ||
+    a.asked !== b.asked
+  ) {
     return false;
   }
   // Progress, messages, and install notices vary within a single type, so only

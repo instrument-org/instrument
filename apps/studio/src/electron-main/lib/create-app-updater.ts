@@ -168,6 +168,9 @@ export function createAppUpdater({
   // ahead of `READY_QUIET_MS`: the person asked (a check or an install of
   // their own), or the automatic restart gave up on it.
   let readyShown = false;
+  // Whether the person checked for or installed the staged update, so it
+  // shows in the sidebar's top row (`asked` on `downloaded`).
+  let readyAsked = false;
   // Set by the `failed` handler when an install attempt reports an error.
   // electron-updater catches a missing installer or a failed launch, emits
   // `error`, and returns normally instead of throwing, so this is the only
@@ -219,6 +222,7 @@ export function createAppUpdater({
   const showsReady = () => {
     if (notify) {
       readyShown = true;
+      readyAsked = true;
     }
     return (
       !installsUnattended ||
@@ -231,7 +235,7 @@ export function createAppUpdater({
     const settled = resolveStatus({ next, phase });
     const resolved =
       settled.type === "downloaded"
-        ? { ...settled, notifyUser: showsReady() }
+        ? { ...settled, notifyUser: showsReady(), asked: readyAsked }
         : settled;
     if (status && isSameStatus(status, resolved)) {
       return;
@@ -469,6 +473,7 @@ export function createAppUpdater({
         phase.staged = null;
         stagedSince = undefined;
         readyShown = false;
+        readyAsked = false;
         setStatus({
           notifyUser,
           type: "not-available",
@@ -590,6 +595,7 @@ export function createAppUpdater({
         phase.staged = null;
         stagedSince = undefined;
         readyShown = false;
+        readyAsked = false;
       }
       return reportInstallFailure(
         error instanceof Error ? error.message : String(error),

@@ -96,9 +96,10 @@ const BADGE_META = {
     label: "Checking",
     manualOnly: true,
   },
-  // Only for an update that can't install by itself (a Linux package): one
-  // that can is the ?'s dot and Help's card instead, once it has waited a
-  // day or the person asked (`showsReady` in create-app-updater.ts).
+  // For an update that can't install by itself (a Linux package), or one the
+  // person checked for: one that installs by itself and came unasked is the
+  // ?'s dot and Help's card instead, once it has waited a day (`showsReady`
+  // in create-app-updater.ts).
   downloaded: {
     className:
       "border-transparent bg-brand-600 text-brand-foreground hover:bg-brand-700",
@@ -198,8 +199,8 @@ export function UpdateStatusIndicator() {
 
   // Hidden when: no badge for this status; a silent background poll of a
   // manual-only status; the auto-dismissed manual "up to date" pill; or a
-  // ready update that installs by itself, which the ?'s dot and Help's card
-  // say instead.
+  // ready update that installs by itself and nobody checked for, which the
+  // ?'s dot and Help's card say instead.
   const statusBadge: null | UpdateStatusBadgeState = showsAsRestarting(
     restarting,
     updateState?.type,
@@ -209,7 +210,11 @@ export function UpdateStatusIndicator() {
         badgeState &&
         !(BADGE_META[badgeState.type].manualOnly && !updateState.notifyUser) &&
         !(dismissedNotAvailable && isManualNotAvailable) &&
-        !(badgeState.type === "downloaded" && installsUnattended)
+        !(
+          badgeState.type === "downloaded" &&
+          installsUnattended &&
+          !updateState.asked
+        )
       ? badgeState
       : null;
   // A stuck build shows only while the updater isn't on its way to a newer

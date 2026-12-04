@@ -1,3 +1,4 @@
+import { FieldKeys } from "@/client/components/field-keys";
 import { noResultsFor } from "@/client/lib/no-results";
 import {
   MiddleTruncate,
@@ -4123,7 +4124,7 @@ function FileSystemSearchField({
     <div
       className={cn(
         TOOLBAR_CONTROL_CLASSNAME,
-        "relative flex min-w-0 flex-1 items-center gap-1 overflow-hidden pl-2 text-sm text-foreground transition-shadow outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 focus-within:ring-offset-background",
+        "group/field relative flex min-w-0 flex-1 items-center gap-1 overflow-hidden pl-2 text-sm text-foreground transition-shadow outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 focus-within:ring-offset-background",
         // Room for the clear button only while it is there.
         isSearched ? "pr-6" : "pr-2",
       )}
@@ -4209,6 +4210,11 @@ function FileSystemSearchField({
         type="text"
         value={value}
       />
+      {/* In line rather than over the field, so a long placeholder ends
+          before the keys. */}
+      {isSearched ? null : (
+        <FieldKeys className="static shrink-0 translate-y-0" />
+      )}
       {isSearched ? (
         <button
           aria-label="Clear search"

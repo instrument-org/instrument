@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -90,22 +90,22 @@ function resolveApp(explicit: string | undefined): string {
   );
 }
 
-// The single executable in Contents/MacOS, rather than a name: the product
-// name varies by build flavor, and Info.plist is binary in a packaged app, so
-// reading it would mean shelling out for something the directory answers.
+// Read the launch executable from the bundle, which can also contain helpers.
 function resolveBinary(appPath: string): string {
-  const macos = path.join(appPath, "Contents", "MacOS");
-  const entries = fs.existsSync(macos) ? fs.readdirSync(macos) : [];
-  const [binary, ...rest] = entries;
-  if (binary == null) {
-    throw new Error(`No executable in ${macos}`);
-  }
-  if (rest.length > 0) {
-    throw new Error(
-      `Expected one executable in ${macos}, found ${entries.join(", ")}`,
-    );
-  }
-  return path.join(macos, binary);
+  const contents = path.join(appPath, "Contents");
+  const binary = execFileSync(
+    "/usr/bin/plutil",
+    [
+      "-extract",
+      "CFBundleExecutable",
+      "raw",
+      "-expect",
+      "string",
+      path.join(contents, "Info.plist"),
+    ],
+    { encoding: "utf8" },
+  ).trim();
+  return path.join(contents, "MacOS", binary);
 }
 
 main();

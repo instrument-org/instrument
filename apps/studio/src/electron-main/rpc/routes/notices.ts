@@ -11,6 +11,12 @@ import {
   claimInstrument3Card,
   instrument3Release,
 } from "@/electron-main/lib/instrument-3";
+import {
+  cancelInstrument3Download,
+  installInstrument3,
+  instrument3InstallState,
+  quitAndDownloadInstrument3,
+} from "@/electron-main/lib/instrument-3-install";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { z } from "zod";
@@ -36,12 +42,19 @@ const live = {
     });
   }),
   // The 3.x release this Mac build can't update to by itself, once its feed
-  // lists one, which the Update pill offers to download; null until then.
+  // lists one, with where its install stands, which the Update pill offers
+  // to install; null until then.
   instrument3: base.handler(async function* ({ signal }) {
     const changes = publisher.subscribe("notices.updated", { signal });
+    const install = publisher.subscribe("instrument3.install", { signal });
     yield* liveRead({
-      changes: [changes],
-      read: () => instrument3Release(),
+      changes: [changes, install],
+      read: () => {
+        const release = instrument3Release();
+        return release
+          ? { ...release, install: instrument3InstallState() }
+          : null;
+      },
     });
   }),
   // The accounts signed out without the person asking, so the composer can
@@ -72,8 +85,31 @@ const claimToast = base
 /** Whether the window may open the 3.0 card by itself; yes, once per launch. */
 const claimInstrument3 = base.handler(() => claimInstrument3Card());
 
+/**
+ * Downloads, checks and installs the new Instrument, then quits into it.
+ * Answers once the install has started; the live read reports the rest.
+ */
+const installInstrument3Route = base.handler(({ context }) => {
+  void installInstrument3({
+    updaterStatus: context.appUpdater.getStatus()?.type,
+  });
+});
+
+/** Stops the download of the new Instrument. */
+const cancelInstrument3 = base.handler(() => {
+  cancelInstrument3Download();
+});
+
+/** Quits and opens the new Instrument's download page. */
+const quitAndDownloadInstrument3Route = base.handler(() =>
+  quitAndDownloadInstrument3(),
+);
+
 export const notices = {
+  cancelInstrument3,
   claimInstrument3,
+  installInstrument3: installInstrument3Route,
+  quitAndDownloadInstrument3: quitAndDownloadInstrument3Route,
   claimToast,
   dismiss,
   live,

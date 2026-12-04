@@ -148,16 +148,21 @@ function updaterChannel(): string {
   return getMachinePreferences().get("releaseChannel") || "latest";
 }
 
+/** The feed for the channel the updater reads. */
+export function channelFeedUrl(): string {
+  return instrument3FeedUrl(
+    updaterChannel(),
+    TEST_FEED_URL ?? INSTRUMENT_3_MAC_FEED_URL,
+  );
+}
+
 /**
  * Reads the feed once. A feed that is missing or can't be read leaves things
  * as they are; a 3.x release, once seen, stays for the launch.
  */
 export async function checkInstrument3Feed(): Promise<void> {
   const channel = updaterChannel();
-  const url = instrument3FeedUrl(
-    channel,
-    TEST_FEED_URL ?? INSTRUMENT_3_MAC_FEED_URL,
-  );
+  const url = channelFeedUrl();
   try {
     const response = await fetch(url, {
       cache: "no-store",

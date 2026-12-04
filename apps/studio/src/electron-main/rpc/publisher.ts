@@ -12,6 +12,9 @@ interface PublisherEvents {
   // The notices from us changed: a fetch brought new ones, or one was seen,
   // dismissed or toasted.
   "notices.updated": null;
+  // The install of the new Instrument over this Mac build moved along: a
+  // download began, progressed or ended, or the install started or failed.
+  "instrument3.install": null;
   // The problems from earlier sessions waiting in the bell changed: one was
   // found at start, sent, or dismissed.
   "problems.updated": null;

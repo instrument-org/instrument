@@ -32,10 +32,13 @@ export type PageRow = {
  * scheme or `www` alone.
  */
 export function pageRows({
+  keep,
   leaveOut,
   pages,
   words,
 }: {
+  /** A page listed past the limit too: the one picked for these words before. */
+  keep?: string | undefined;
   /** The address of a page something else already offers. */
   leaveOut?: string | undefined;
   pages: OfferedPage[];
@@ -78,7 +81,10 @@ export function pageRows({
       rows.push(row);
     }
   }
-  return rows.slice(0, MOST_PAGES_LISTED);
+  const kept = rows
+    .slice(MOST_PAGES_LISTED)
+    .find((row) => row.page.url === keep);
+  return [...rows.slice(0, MOST_PAGES_LISTED), ...(kept ? [kept] : [])];
 }
 
 /** Several words' highlight ranges as one, in order, with those that overlap joined. */

@@ -781,15 +781,21 @@ function useOmnibarRows({
   if (words === "") {
     return { completion: "", rows: [] };
   }
+  // What was picked for these letters before, which each kind lists even
+  // past its own limit.
+  const learned = rememberedPick(picks, words, now.getTime());
+  const isLearned = (id: string) => id === learned;
   // The places kept as bookmarks that the words name, which come before
   // anything but what Enter does with them.
   const lastVisits = new Map(offered.map((page) => [page.url, page.at]));
-  const markRows = matchBookmarks(words, bookmarks)
-    .slice(0, PER_KIND_SHOWN)
-    .map((bookmark) => ({
-      ...bookmarkRow(bookmark, { openAddress }),
-      ending: visitTime(lastVisits.get(bookmark.url)),
-    }));
+  const markRows = shownWith(
+    matchBookmarks(words, bookmarks),
+    PER_KIND_SHOWN,
+    (bookmark) => isLearned(`bookmark:${bookmark.id}`),
+  ).map((bookmark) => ({
+    ...bookmarkRow(bookmark, { openAddress }),
+    ending: visitTime(lastVisits.get(bookmark.url)),
+  }));
   const isBookmarked = (url: string) =>
     bookmarks.some((bookmark) => sameAddress(bookmark.url, url));
 
@@ -944,25 +950,28 @@ function useOmnibarRows({
   // Earlier searches the words start, read from their results pages, which
   // list here as those searches rather than as pages.
   const searchedRows = wantsSuggestions
-    ? pastSearches(whole, offered)
-        .slice(0, PER_KIND_SHOWN)
-        .map(
-          ({ at, searched }): OmniRow => ({
-            ending: visitTime(at),
-            fill: searched,
-            icon: <ClockCounterClockwiseIcon className="size-4" />,
-            id: `searched:${searched}`,
-            name: searched,
-            run: () => {
-              open.openSite(webSearchUrl(searched));
-            },
-          }),
-        )
+    ? shownWith(pastSearches(whole, offered), PER_KIND_SHOWN, ({ searched }) =>
+        isLearned(`searched:${searched}`),
+      ).map(
+        ({ at, searched }): OmniRow => ({
+          ending: visitTime(at),
+          fill: searched,
+          icon: <ClockCounterClockwiseIcon className="size-4" />,
+          id: `searched:${searched}`,
+          name: searched,
+          run: () => {
+            open.openSite(webSearchUrl(searched));
+          },
+        }),
+      )
     : [];
   const searchedNames = new Set(
     searchedRows.map((row) => row.name.toLowerCase()),
   );
   const foundRows = pageRows({
+    keep: learned?.startsWith("page:")
+      ? learned.slice("page:".length)
+      : undefined,
     leaveOut: site && (known?.url ?? site.url),
     pages: offered.filter((page) => searchedWordsOf(page.url) === undefined),
     words,
@@ -1055,40 +1064,42 @@ function useOmnibarRows({
         )
     : [];
   const suggestionRows = wantsSuggestions
-    ? (suggestions.data?.searches ?? [])
-        .filter(
+    ? shownWith(
+        (suggestions.data?.searches ?? []).filter(
           (suggestion) =>
             suggestion.toLowerCase() !== whole.toLowerCase() &&
             !searchedNames.has(suggestion.toLowerCase()),
-        )
-        .slice(0, PER_KIND_SHOWN)
-        .map((suggestion): OmniRow => {
-          // What the engine suggests is a search unless it is plainly an
-          // address.
-          const suggested = typedAddress(suggestion);
-          const suggestedSite =
-            suggested?.kind === "page" && !suggested.doubt
-              ? suggested
-              : undefined;
-          return {
-            fill: suggestion,
-            icon: suggestedSite ? (
-              siteIcon(suggestedSite.url)
-            ) : (
-              <MagnifyingGlassIcon className="size-4" />
-            ),
-            id: `suggestion:${suggestion}`,
-            name: suggestion,
-            run: () => {
-              open.openSite(suggestedSite?.url ?? webSearchUrl(suggestion));
-            },
-          };
-        })
+        ),
+        PER_KIND_SHOWN,
+        (suggestion) => isLearned(`suggestion:${suggestion}`),
+      ).map((suggestion): OmniRow => {
+        // What the engine suggests is a search unless it is plainly an
+        // address.
+        const suggested = typedAddress(suggestion);
+        const suggestedSite =
+          suggested?.kind === "page" && !suggested.doubt
+            ? suggested
+            : undefined;
+        return {
+          fill: suggestion,
+          icon: suggestedSite ? (
+            siteIcon(suggestedSite.url)
+          ) : (
+            <MagnifyingGlassIcon className="size-4" />
+          ),
+          id: `suggestion:${suggestion}`,
+          name: suggestion,
+          run: () => {
+            open.openSite(suggestedSite?.url ?? webSearchUrl(suggestion));
+          },
+        };
+      })
     : [];
   // The app's own places the words name, under the web's rows.
   const appRows = appPlaceRows(words, {
     chatTitles: shell?.chatTitles,
     isBookmarked,
+    isLearned,
     lastTalkedOf,
     openAddress,
     endingOfChat,
@@ -1111,7 +1122,6 @@ function useOmnibarRows({
   ];
   // What was picked for these letters before lists right under the first
   // row, wherever it was and however full the list, and never takes Enter.
-  const learned = rememberedPick(picks, words, now.getTime());
   const learnedAt = rows.findIndex((row) => row.id === learned);
   if (learnedAt > 1) {
     rows.splice(1, 0, ...rows.splice(learnedAt, 1));
@@ -1132,6 +1142,7 @@ function appPlaceRows(
     chatTitles,
     endingOfChat,
     isBookmarked,
+    isLearned,
     lastTalkedOf,
     openAddress,
     projectOfChat,
@@ -1140,6 +1151,8 @@ function appPlaceRows(
     /** What a chat's row ends with: the day it was last talked in. */
     endingOfChat: (id: string) => ReactNode;
     isBookmarked: (address: string) => boolean;
+    /** Whether a row is the one picked for these words before, listed past the limits. */
+    isLearned: (id: string) => boolean;
     /** When a chat was last talked in, which orders the chats. */
     lastTalkedOf: (id: string) => string | number | undefined;
     openAddress: (address: string) => void;
@@ -1215,9 +1228,26 @@ function appPlaceRows(
       ),
     );
   return [
-    ...unique(builtInRows, (row) => row.id).slice(0, PER_KIND_SHOWN),
-    ...chatRows.slice(0, CHATS_SHOWN),
+    ...shownWith(
+      unique(builtInRows, (row) => row.id),
+      PER_KIND_SHOWN,
+      (row) => isLearned(row.id),
+    ),
+    ...shownWith(chatRows, CHATS_SHOWN, (row) => isLearned(row.id)),
   ];
+}
+
+/**
+ * The first `limit` of a kind's rows, and after them the one picked for the
+ * words before when the limit would leave it out.
+ */
+function shownWith<T>(
+  items: readonly T[],
+  limit: number,
+  isLearned: (item: T) => boolean,
+): T[] {
+  const kept = items.slice(limit).find(isLearned);
+  return [...items.slice(0, limit), ...(kept === undefined ? [] : [kept])];
 }
 
 /**

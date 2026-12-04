@@ -607,6 +607,43 @@ describe("the web's rows and the app's", () => {
     `);
   });
 
+  it("lists what was picked for the letters before past its kind's own limit", async () => {
+    seedHistory();
+    answers.set("browser.searchSuggestions", {
+      searches: [
+        "weather today",
+        "weather radar",
+        "weather map",
+        "weather alerts",
+      ],
+      sites: [],
+    });
+    answers.set("history.fieldPicks", [
+      {
+        at: Date.now() - 60 * 60 * 1000,
+        picked: "suggestion:weather alerts",
+        typed: "weather",
+      },
+    ]);
+    await renderInBrowser(
+      <ShellContext value={shell}>
+        <Omnibar location={{ kind: "newTab" }} />
+      </ShellContext>,
+    );
+
+    await userEvent.fill(page.getByRole("combobox"), "weather");
+
+    await expect
+      .element(page.getByRole("option", { name: "weather alerts" }))
+      .toBeVisible();
+    expect(shown().slice(0, 2)).toMatchInlineSnapshot(`
+      [
+        "Search the web for “weather”↵",
+        "weather alerts",
+      ]
+    `);
+  });
+
   it("lists what was picked for the letters before second, which Return leaves", async () => {
     seedHistory();
     answers.set("browser.searchSuggestions", {

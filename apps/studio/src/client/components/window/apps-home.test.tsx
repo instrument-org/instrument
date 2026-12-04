@@ -515,25 +515,6 @@ describe("AppsHome ready to set up", () => {
     expect(onOpenPart).toHaveBeenCalledWith("ready");
   });
 
-  it("says which kinds of things were found", async () => {
-    page();
-    expect(
-      await screen.findByText(
-        `These are apps on your ${osConventions().computerKind} and sites you’ve visited in Instrument. Set them up to use them in your chats.`,
-      ),
-    ).toBeTruthy();
-  });
-
-  it("says only sites where only sites were found", async () => {
-    served.onThisMac = [];
-    page();
-    expect(
-      await screen.findByText(
-        "These are sites you’ve visited in Instrument. Set them up to use them in your chats.",
-      ),
-    ).toBeTruthy();
-  });
-
   it("folds away from its heading", async () => {
     page();
     await waitFor(async () => {

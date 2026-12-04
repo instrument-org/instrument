@@ -5,6 +5,7 @@ import { RelativeTime } from "@/client/components/relative-time";
 import {
   noteHttpsByDefault,
   noteTypedPage,
+  removeFromHistory,
 } from "@/client/hooks/use-browser-history";
 import {
   type AddressTarget,
@@ -418,12 +419,17 @@ export function Omnibar({
     ? missedRows(notice.outcome, notice.typed, missedOpeners)
     : found;
   const { completion } = shownRows;
+  // Rows taken off history go at once, ahead of history saying so.
+  const [removedIds, setRemovedIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const listed = shownRows.rows.filter((row) => !removedIds.has(row.id));
   const rows =
     looking === typed.trim()
-      ? shownRows.rows.map((row) =>
+      ? listed.map((row) =>
           row.id === "path" ? { ...row, detail: "Looking…" } : row,
         )
-      : shownRows.rows;
+      : listed;
   const current = Math.min(highlight, Math.max(0, rows.length - 1));
   // Nothing is listed until something is typed: a new tab's page already
   // shows the bookmarks and recent pages, and a page's field holds its
@@ -443,6 +449,17 @@ export function Omnibar({
     }
   }, [completion, picked, query]);
 
+  const remove = (row: OmniRow | undefined) => {
+    if (!row?.remove) {
+      return;
+    }
+    row.remove();
+    setRemovedIds((ids) => new Set([...ids, row.id]));
+    send({
+      index: Math.min(current, Math.max(0, rows.length - 2)),
+      type: "highlight",
+    });
+  };
   const run = (row: OmniRow | undefined, { here = false } = {}) => {
     if (!row) {
       return;
@@ -540,6 +557,15 @@ export function Omnibar({
               send({ index: Math.max(0, current - 1), type: "highlight" });
               break;
             }
+            case "Backspace":
+            case "Delete": {
+              // Shift-Delete takes the lit row off history, as in Chrome.
+              if (event.shiftKey && isListShown && rows[current]?.remove) {
+                event.preventDefault();
+                remove(rows[current]);
+              }
+              break;
+            }
             case "Enter": {
               event.preventDefault();
               if (typed.trim() !== "") {
@@ -617,6 +643,7 @@ export function Omnibar({
           notice={
             notice ? missedPathNotice(notice.outcome, notice.shown) : undefined
           }
+          onRemove={remove}
           onRun={run}
           rows={rows}
         />
@@ -940,7 +967,15 @@ function useOmnibarRows({
       open.openSite(row.page.url);
     };
     const openTab = openTabOf(row.page.url);
+    const isVisited = row.page.at !== undefined;
     return {
+      ...(isVisited && !isBookmarked(row.page.url)
+        ? {
+            remove: () => {
+              removeFromHistory(row.page.url);
+            },
+          }
+        : {}),
       detail: openTab ? openTab.group : where,
       detailRanges: openTab ? null : (whereRanges ?? null),
       ending: openTab ? <SwitchToTabMark /> : visitTime(row.page.at),

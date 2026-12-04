@@ -16,6 +16,10 @@ const listings = vi.hoisted(() => new Map<string, unknown>());
 const answers = vi.hoisted(() => new Map<string, unknown>());
 /** The tabs the field brought up, by id. */
 const shownTabs = vi.hoisted(() => vi.fn((_id: string) => true));
+/** The procedures called outright, by path, with their input. */
+const calls = vi.hoisted(() =>
+  vi.fn((_path: string, _input: unknown) => undefined),
+);
 
 vi.mock("@/client/rpc/client", () => {
   const pending = () => new Promise(() => undefined);
@@ -44,10 +48,12 @@ vi.mock("@/client/rpc/client", () => {
     );
   const procedure = (path: string[]): unknown =>
     new Proxy(() => undefined, {
-      apply: (_target, _this, args: unknown[]) =>
-        path.join(".") === "workspace.computer.live.list.call"
+      apply: (_target, _this, args: unknown[]) => {
+        calls(path.join("."), args[0]);
+        return path.join(".") === "workspace.computer.live.list.call"
           ? follow(args[0])
-          : pending(),
+          : pending();
+      },
       get(_target, key) {
         if (key === "queryKey") {
           return (options?: { input?: unknown }) => [...path, options?.input];
@@ -98,6 +104,7 @@ afterEach(() => {
   listings.clear();
   answers.clear();
   shownTabs.mockClear();
+  calls.mockClear();
   installWindowStubs();
 });
 
@@ -481,5 +488,63 @@ describe("a page open in another tab", () => {
     await userEvent.fill(field, "pricing interc");
     await userEvent.keyboard("{ArrowDown}{Shift>}{Enter}{/Shift}");
     expect(shownTabs).not.toHaveBeenCalled();
+  });
+});
+
+// A page visited can be taken off history from its row, which goes at once;
+// a bookmark's row has no X.
+describe("a page in history", () => {
+  it("goes on Shift-Delete or its X, and a bookmark stays", async () => {
+    answers.set("history.live.recent", [
+      {
+        at: Date.now() - 60 * 60 * 1000,
+        title: "Suite plans · Zendesk",
+        url: "https://www.zendesk.com/pricing",
+      },
+      {
+        at: Date.now() - 2 * 60 * 60 * 1000,
+        title: "Zendesk help center",
+        url: "https://support.zendesk.com/hc",
+      },
+      {
+        at: Date.now() - 3 * 60 * 60 * 1000,
+        title: "Weather Radar",
+        url: "https://radar.example.com/",
+      },
+    ]);
+    await renderInBrowser(<Omnibar location={{ kind: "newTab" }} />);
+    const field = page.getByRole("combobox");
+    const remove = page.getByRole("button", { name: "Remove from History" });
+    const help = page.getByRole("option", { name: /Zendesk help center/ });
+    const plans = page.getByRole("option", { name: /Suite plans/ });
+
+    // The X shows on the row the arrows are on, which Shift-Delete takes off.
+    await userEvent.fill(field, "zendesk");
+    await expect.element(help).toBeVisible();
+    await expect.element(remove).not.toBeInTheDocument();
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    await expect.element(help).toHaveAttribute("aria-selected", "true");
+    expect(remove.elements()).toHaveLength(1);
+
+    const removed = () =>
+      calls.mock.calls
+        .filter(([path]) => path === "history.remove.call")
+        .map(([, input]) => input);
+    await userEvent.keyboard("{Shift>}{Delete}{/Shift}");
+    await expect.element(help).not.toBeInTheDocument();
+    await expect.element(field).toHaveValue("https://www.zendesk.com/pricing");
+    expect(removed()).toEqual([{ url: "https://support.zendesk.com/hc" }]);
+
+    // The arrows land on the row above, whose X takes it off too.
+    await expect.element(plans).toHaveAttribute("aria-selected", "true");
+    await remove.click();
+    await expect.element(plans).not.toBeInTheDocument();
+    expect(removed()).toHaveLength(2);
+
+    await userEvent.fill(field, "weather");
+    await expect
+      .element(page.getByRole("option", { name: /Weather Radar/ }))
+      .toBeVisible();
+    await expect.element(remove).not.toBeInTheDocument();
   });
 });

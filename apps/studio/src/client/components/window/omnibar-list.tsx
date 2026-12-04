@@ -1,4 +1,6 @@
+import { cn } from "@/client/lib/utils";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
+import { XIcon } from "@phosphor-icons/react/X";
 import { type ReactNode } from "react";
 
 import { ResultRow } from "./result-row";
@@ -11,6 +13,12 @@ export interface OmniRow {
   detailRanges?: null | number[];
   /** What the row ends with: when it was last visited or talked in. */
   ending?: ReactNode;
+  /**
+   * Takes what the row stands for off the person's history, where it can be:
+   * a page visited and not kept as a bookmark. An X in place of `ending`
+   * under the pointer or the arrows, and Shift-Delete, do it.
+   */
+  remove?: () => void;
   /**
    * What Shift-Return does in place of `run`: a page open in another tab
    * loads here, in the field's own tab.
@@ -55,6 +63,7 @@ export function OmniList({
   current,
   id,
   notice,
+  onRemove,
   onRun,
   rows,
 }: {
@@ -62,6 +71,7 @@ export function OmniList({
   id: string;
   /** What is said over the rows: why a path typed led nowhere. */
   notice?: ReactNode;
+  onRemove: (row: OmniRow) => void;
   onRun: (row: OmniRow) => void;
   rows: OmniRow[];
 }) {
@@ -83,22 +93,60 @@ export function OmniList({
       {notice ? (
         <p className="px-2.5 py-2 text-sm text-muted-foreground">{notice}</p>
       ) : null}
-      {rows.map((row, index) => (
-        <ResultRow
-          icon={row.icon}
-          id={`${id}-${index}`}
-          isLit={index === current}
-          key={row.id}
-          name={row.name}
-          nameRanges={row.nameRanges ?? null}
-          onOpen={() => {
-            onRun(row);
-          }}
-          ending={row.ending}
-          where={row.detail}
-          whereRanges={row.detailRanges ?? null}
-        />
-      ))}
+      {rows.map((row, index) => {
+        const isLit = index === current;
+        return (
+          <div className="group/row relative" key={row.id}>
+            <ResultRow
+              icon={row.icon}
+              id={`${id}-${index}`}
+              isLit={isLit}
+              name={row.name}
+              nameRanges={row.nameRanges ?? null}
+              onOpen={() => {
+                onRun(row);
+              }}
+              ending={
+                row.remove ? (
+                  // The X takes the ending's place, which keeps its room.
+                  <span
+                    className={cn(
+                      "flex shrink-0",
+                      isLit ? "invisible" : "group-hover/row:invisible",
+                    )}
+                  >
+                    {row.ending}
+                  </span>
+                ) : (
+                  row.ending
+                )
+              }
+              where={row.detail}
+              whereRanges={row.detailRanges ?? null}
+            />
+            {row.remove ? (
+              <button
+                aria-label="Remove from History"
+                className={cn(
+                  "absolute top-1/2 right-2 size-5 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-foreground/8 hover:text-foreground",
+                  isLit ? "grid" : "hidden group-hover/row:grid",
+                )}
+                onClick={() => {
+                  onRemove(row);
+                }}
+                // The caret stays in the field, as for a row.
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                }}
+                tabIndex={-1}
+                type="button"
+              >
+                <XIcon className="size-3.5" />
+              </button>
+            ) : null}
+          </div>
+        );
+      })}
     </div>
   );
 }

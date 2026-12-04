@@ -4,6 +4,7 @@ import {
   addressCompletion,
   bareAddress,
   byCompletionRank,
+  directoryApp,
   isSearchWords,
   hostPathOf,
   matchEntries,
@@ -269,5 +270,47 @@ describe("pastSearches", () => {
     expect(
       pastSearches(words, visited).map(({ searched }) => searched),
     ).toEqual(found);
+  });
+});
+
+describe("directoryApp", () => {
+  const apps = [
+    { domain: "hubspot.com", name: "HubSpot", rank: 6, tier: "featured" },
+    { domain: "hubstaff.com", name: "Hubstaff", rank: 300, tier: "listed" },
+    { domain: "paypal.com", name: "PayPal", rank: 20, tier: "listed" },
+    {
+      aliases: ["google mail"],
+      domain: "gmail.com",
+      name: "Gmail",
+      rank: 2,
+      tier: "featured",
+    },
+    { domain: "secret.example", name: "Secret", tier: "hidden" },
+  ] as const;
+  const found = (typed: string, whole = false) =>
+    directoryApp(typed, apps, { whole })?.name;
+
+  it.each([
+    ["hu", undefined],
+    ["hub", "HubSpot"],
+    ["hubsta", "Hubstaff"],
+    ["Google", "Gmail"],
+    ["gmail.c", "Gmail"],
+    ["www.payp", "PayPal"],
+    ["secret", undefined],
+    ["hub spot", undefined],
+    ["paypal.com/x", undefined],
+  ])("finds %s as %s", (typed, name) => {
+    expect(found(typed)).toBe(name);
+  });
+
+  it.each([
+    ["hubs", undefined],
+    ["hubspot", "HubSpot"],
+    ["HubSpot", "HubSpot"],
+    ["googlemail", "Gmail"],
+    ["paypal.com", undefined],
+  ])("finds %s by a whole name as %s", (typed, name) => {
+    expect(found(typed, true)).toBe(name);
   });
 });

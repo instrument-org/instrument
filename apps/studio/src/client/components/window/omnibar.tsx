@@ -24,6 +24,7 @@ import { useWindow } from "@/client/components/window/context";
 import {
   addressCompletion,
   bareAddress,
+  directoryApp,
   isSearchWords,
   matchEntries,
   pastSearches,
@@ -82,6 +83,7 @@ import {
   displayHostPath,
   expandHomePath,
   isInstrumentAddress,
+  withoutWww,
 } from "@instrument-org/shared";
 import { WINDOW_ID } from "@instrument-org/workspace/client";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
@@ -106,6 +108,7 @@ import {
 } from "react";
 
 import { AddressMark, AppMark } from "./app-chip";
+import { AppIcon } from "./app-icon";
 import { useAppsBySlug } from "./apps-by-slug";
 import {
   isKnownSite,
@@ -645,6 +648,9 @@ function useOmnibarRows({
   const words = typed.trim();
   const shell = use(ShellContext);
   const appsBySlug = useAppsBySlug();
+  const directory = useQuery(
+    rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
+  ).data;
   const isDeveloperMode = useDeveloperMode();
 
   const { completable, offered } = useFieldPages({ enabled: isEditing });
@@ -919,14 +925,46 @@ function useOmnibarRows({
       },
     };
   });
-  // A site the engine names as a place to go, listed under the first row
-  // and never written into the field: it is somewhere the person may not
-  // have been. One a row above already opens is left out.
+  // A site the app directory or the engine names as a place to go, listed
+  // under the first row and never written into the field: it is somewhere
+  // the person may not have been. The directory's comes first, and one a row
+  // above already opens is left out.
   const listedSites = new Set(
     [known?.url ?? site?.url, ...foundRows.map((row) => row.fill)]
       .filter((url) => url !== undefined)
       .map((url) => siteOf(url)),
   );
+  const inDirectory = site ? undefined : directoryApp(words, directory ?? []);
+  const directoryRows =
+    inDirectory && !listedSites.has(withoutWww(inDirectory.domain))
+      ? [
+          {
+            detail: inDirectory.name,
+            fill: `https://${inDirectory.domain}/`,
+            icon: (
+              <AppIcon
+                icon={inDirectory.icon}
+                name={inDirectory.name}
+                // The icon service is asked only for a site already visited.
+                site={
+                  visitedHosts.has(iconHostOf(`https://${inDirectory.domain}`))
+                    ? `https://${inDirectory.domain}`
+                    : undefined
+                }
+                size="sm"
+              />
+            ),
+            id: `directory:${inDirectory.slug}`,
+            name: withoutWww(inDirectory.domain),
+            run: () => {
+              open.openSite(`https://${inDirectory.domain}/`);
+            },
+          } satisfies OmniRow,
+        ]
+      : [];
+  if (inDirectory) {
+    listedSites.add(withoutWww(inDirectory.domain));
+  }
   const engineSiteRows = wantsSuggestions
     ? (suggestions.data?.sites ?? [])
         .filter((suggested) => !listedSites.has(siteOf(suggested.url)))
@@ -987,6 +1025,7 @@ function useOmnibarRows({
     completion,
     rows: [
       first,
+      ...directoryRows,
       ...engineSiteRows,
       // A name whose ending no site has.
       ...(site?.doubt === "host" ? [searchRow] : []),

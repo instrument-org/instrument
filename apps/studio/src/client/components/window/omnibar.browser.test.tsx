@@ -373,4 +373,47 @@ describe("a site the engine names", () => {
     `);
     await expect.element(field).toHaveValue("githu");
   });
+
+  // The directory's own entry stands for the site, so the engine's row for
+  // the same site is left out.
+  it("lists the app directory's site in its place", async () => {
+    answers.set("apps.live.catalogMarks", [
+      {
+        domain: "hubspot.com",
+        name: "HubSpot",
+        rank: 6,
+        slug: "hubspot",
+        tier: "featured",
+      },
+    ]);
+    answers.set("browser.searchSuggestions", {
+      searches: ["hubspot", "hubspot login"],
+      sites: [{ title: "HubSpot", url: "https://www.hubspot.com/" }],
+    });
+    await renderInBrowser(<Omnibar location={{ kind: "newTab" }} />);
+    const field = page.getByRole("combobox");
+
+    await userEvent.fill(field, "hubs");
+
+    await expect
+      .element(page.getByRole("option", { name: /hubspot\.com/ }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("option", { name: "hubspot login" }))
+      .toBeVisible();
+    expect(
+      page
+        .getByRole("option")
+        .elements()
+        .map((row) => row.textContent),
+    ).toMatchInlineSnapshot(`
+      [
+        "Search the web for “hubs”↵",
+        "Hhubspot.comHubSpot",
+        "hubspot",
+        "hubspot login",
+      ]
+    `);
+    await expect.element(field).toHaveValue("hubs");
+  });
 });

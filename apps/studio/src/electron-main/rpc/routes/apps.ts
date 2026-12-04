@@ -473,20 +473,27 @@ const live = {
   }),
   /**
    * `catalog` with only what a screen draws a service by (its name, site,
-   * home and icon), for the window's shell, which names apps everywhere and
-   * reads none of the rest. A tenth of the whole directory's size.
+   * home and icon) and what the address field finds it by (its other names,
+   * how much it is used and whether it is hidden), for the window's shell,
+   * which names apps everywhere and reads none of the rest. A tenth of the
+   * whole directory's size.
    */
   catalogMarks: base.handler(async function* ({ signal }) {
     yield* liveRead({
       changes: [appCatalogChanges(signal)],
       read: async () =>
-        (await readCatalog()).map(({ domain, home, icon, name, slug }) => ({
-          domain,
-          ...(home === undefined ? {} : { home }),
-          ...(icon === undefined ? {} : { icon }),
-          name,
-          slug,
-        })),
+        (await readCatalog()).map(
+          ({ aliases, domain, home, icon, name, rank, slug, tier }) => ({
+            ...(aliases === undefined ? {} : { aliases }),
+            domain,
+            ...(home === undefined ? {} : { home }),
+            ...(icon === undefined ? {} : { icon }),
+            name,
+            ...(rank === undefined ? {} : { rank }),
+            slug,
+            tier,
+          }),
+        ),
     });
   }),
 };

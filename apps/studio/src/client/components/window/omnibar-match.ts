@@ -294,6 +294,52 @@ export function matchEntries<T extends ListedEntry>(
   return [...leading, ...containing];
 }
 
+/** A service in the app directory, as the address field finds it. */
+export interface DirectoryApp {
+  aliases?: readonly string[] | undefined;
+  domain: string;
+  name: string;
+  /** Lower is used more. */
+  rank?: number | undefined;
+  tier: "featured" | "hidden" | "listed";
+}
+
+/**
+ * The directory's service that one typed word is the start of, by its name,
+ * another name or its domain, from three letters on: the one used most when
+ * several are. A hidden service, words with a space, and words that are an
+ * address already find none. `whole` finds one only by its name or another
+ * name in full, for a box whose words are more likely a message.
+ */
+export function directoryApp<T extends DirectoryApp>(
+  typed: string,
+  apps: readonly T[],
+  { whole = false }: { whole?: boolean } = {},
+): T | undefined {
+  const word = typed
+    .trim()
+    .toLowerCase()
+    .replace(/^www\./, "");
+  if (word.length < 3 || /[\s/:\\]/.test(word)) {
+    return undefined;
+  }
+  const squeezed = (name: string) =>
+    name.toLowerCase().replace(/[\s.\-_']/g, "");
+  const names = (app: T) => [app.name, ...(app.aliases ?? [])].map(squeezed);
+  const fits = (app: T) =>
+    whole
+      ? names(app).includes(squeezed(word))
+      : names(app).some((name) => name.startsWith(word)) ||
+        withoutWww(app.domain.toLowerCase()).startsWith(word);
+  return apps
+    .filter((app) => app.tier !== "hidden" && fits(app))
+    .sort(
+      (a, b) =>
+        (a.rank ?? Number.POSITIVE_INFINITY) -
+          (b.rank ?? Number.POSITIVE_INFINITY) || a.name.length - b.name.length,
+    )[0];
+}
+
 /** `.` and `..` walked out of a path, never above its root. */
 function resolveDots(path: string): string {
   if (!/(?:^|[\\/])\.\.?(?:[\\/]|$)/.test(path)) {

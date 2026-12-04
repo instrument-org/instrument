@@ -56,7 +56,8 @@ type LeftOpenTab = {
  * Which tabs are missing is settled when the chat comes up, or when a send
  * records the group again: a tab the person closes while reading the chat
  * does not bring the line back, and the line goes once its tabs are open
- * beside the chat again.
+ * beside the chat again, or as soon as Reopen or Reopen All is pressed, so
+ * a page that opens at another address does not keep it up.
  */
 export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
   const { data } = useQuery(
@@ -98,6 +99,8 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
     addresses: Set<string>;
     at: number;
   }>();
+  // When the record the person last pressed Reopen or Reopen All on was made.
+  const [reopenedAt, setReopenedAt] = useState<number>();
   if (data && missing?.at !== data.at.getTime()) {
     setMissing({
       addresses: new Set(
@@ -106,7 +109,13 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
       at: data.at.getTime(),
     });
   }
-  if (!data || !missing || isTabRecorded || (!openPage && !openFile)) {
+  if (
+    !data ||
+    !missing ||
+    isTabRecorded ||
+    reopenedAt === data.at.getTime() ||
+    (!openPage && !openFile)
+  ) {
     return null;
   }
   const away = data.tabs.filter(
@@ -137,6 +146,11 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
     tabs.forEach((tab, index) => {
       open(tab, { gesture: index === 0 ? "newTab" : "background" });
     });
+  };
+  // Reopen and Reopen All take the line away with them.
+  const reopenCounted = () => {
+    setReopenedAt(data.at.getTime());
+    reopen(counted);
   };
   const when = dayOf(data.at);
   const rows = (tabs: readonly LeftOpenTab[]) =>
@@ -195,11 +209,7 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
             </DropdownMenuSub>
           )}
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onSelect={() => {
-              reopen(counted);
-            }}
-          >
+          <DropdownMenuItem onSelect={reopenCounted}>
             Reopen All
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -226,9 +236,7 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
       </span>
       <button
         className="h-7 shrink-0 rounded-md px-1.5 font-medium text-foreground/75 outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={() => {
-          reopen(counted);
-        }}
+        onClick={reopenCounted}
         type="button"
       >
         Reopen

@@ -36,6 +36,10 @@ export const WorkspaceStateSchema = z.object({
   // same letters are typed again. The habits of this computer's keyboard,
   // so they stay here.
   searchPicks: pickLogSchema.catch([]),
+  // What the person picked for what they typed in the address field, which
+  // the field lists under its first row when the same letters come again.
+  // Apart from `searchPicks`, so a pick in one leaves the other's alone.
+  fieldPicks: pickLogSchema.catch([]),
   /**
    * The steps of setup answered for this workspace, and when it finished
    * (`lib/setup-state.ts`). Here rather than in the workspace, so it is there
@@ -145,5 +149,18 @@ export function noteSearchPick(pick: { picked: string; typed: string }): void {
   getWorkspaceState().set(
     "searchPicks",
     addPick(readSearchPicks(), { ...pick, at: Date.now() }),
+  );
+}
+
+/** What the person picked for what they typed in the address field, oldest first. */
+export function readFieldPicks(): PickLog {
+  return getWorkspaceState().get("fieldPicks");
+}
+
+/** Remembers what the person picked in the address field for what they typed, as of now. */
+export function noteFieldPick(pick: { picked: string; typed: string }): void {
+  getWorkspaceState().set(
+    "fieldPicks",
+    addPick(readFieldPicks(), { ...pick, at: Date.now() }),
   );
 }

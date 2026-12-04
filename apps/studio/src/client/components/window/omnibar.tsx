@@ -1,4 +1,6 @@
 import { useDebouncedValue } from "@/client/hooks/use-debounced-value";
+import { useSearchPicks } from "@/client/hooks/use-search-picks";
+import { type PickLog, rememberedPick } from "@/shared/remembered-picks";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { PageFavicon } from "@/client/components/favicon";
 import { RelativeTime } from "@/client/components/relative-time";
@@ -407,10 +409,14 @@ export function Omnibar({
     }
   };
 
+  // What was picked here before for these words, which lists under the
+  // first row.
+  const picks = useSearchPicks({ enabled: isEditing, of: "field" });
   const found = useOmnibarRows({
     canComplete,
     isEditing,
     open: { openAddress, openFolder, openPath, openSite, showTab, visit },
+    picks: picks.log,
     typed,
   });
   // Steady, as the rows a missed path offers are built while rendering and
@@ -466,6 +472,9 @@ export function Omnibar({
   const run = (row: OmniRow | undefined, { here = false } = {}) => {
     if (!row) {
       return;
+    }
+    if (!notice) {
+      picks.note(typed.trim(), row.id);
     }
     (here && row.runHere ? row.runHere : row.run)();
     if (!row.leavesItself) {
@@ -664,6 +673,7 @@ function useOmnibarRows({
   canComplete,
   isEditing,
   open,
+  picks,
   typed,
 }: {
   canComplete: boolean;
@@ -679,6 +689,8 @@ function useOmnibarRows({
     showTab: ((id: string) => boolean) | undefined;
     visit: (href: string) => void;
   };
+  /** What was picked in the field for what was typed (`useSearchPicks`). */
+  picks: PickLog;
   typed: string;
 }): { completion: string; rows: OmniRow[] } {
   const home = window.api.homeDir;
@@ -1085,21 +1097,26 @@ function useOmnibarRows({
   // The web first, as a browser lists it: what Enter does and a site to go
   // to, then bookmarks, pages visited, searches made and the engine's
   // searches, and the app's own places last, so a full list leaves those out.
-  return {
-    completion,
-    rows: [
-      first,
-      ...directoryRows,
-      ...engineSiteRows,
-      // A name whose ending no site has.
-      ...(site?.doubt === "host" ? [searchRow] : []),
-      ...markRows,
-      ...foundRows,
-      ...searchedRows,
-      ...suggestionRows,
-      ...appRows,
-    ].slice(0, ROWS_SHOWN),
-  };
+  const rows = [
+    first,
+    ...directoryRows,
+    ...engineSiteRows,
+    // A name whose ending no site has.
+    ...(site?.doubt === "host" ? [searchRow] : []),
+    ...markRows,
+    ...foundRows,
+    ...searchedRows,
+    ...suggestionRows,
+    ...appRows,
+  ];
+  // What was picked for these letters before lists right under the first
+  // row, wherever it was and however full the list, and never takes Enter.
+  const learned = rememberedPick(picks, words, now.getTime());
+  const learnedAt = rows.findIndex((row) => row.id === learned);
+  if (learnedAt > 1) {
+    rows.splice(1, 0, ...rows.splice(learnedAt, 1));
+  }
+  return { completion, rows: rows.slice(0, ROWS_SHOWN) };
 }
 
 /**

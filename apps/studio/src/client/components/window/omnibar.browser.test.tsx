@@ -607,6 +607,59 @@ describe("the web's rows and the app's", () => {
     `);
   });
 
+  it("lists what was picked for the letters before second, which Return leaves", async () => {
+    seedHistory();
+    answers.set("browser.searchSuggestions", {
+      searches: ["weather today", "weather radar", "weather map"],
+      sites: [],
+    });
+    answers.set("history.fieldPicks", [
+      { at: Date.now() - 60 * 60 * 1000, picked: "place:c2", typed: "weath" },
+    ]);
+    await renderInBrowser(
+      <ShellContext value={shell}>
+        <Omnibar location={{ kind: "newTab" }} />
+      </ShellContext>,
+    );
+    const field = page.getByRole("combobox");
+
+    await userEvent.fill(field, "weather");
+
+    await expect
+      .element(page.getByRole("option", { name: /Weather app idea/ }))
+      .toBeVisible();
+    expect(shown()).toMatchInlineSnapshot(`
+      [
+        "Search the web for “weather”↵",
+        "Weather app idea",
+        "EWeather Radarradar.example.com",
+        "W10-day forecast · Weather Undergroundwunderground.com/forecast1 hour ago",
+        "weather tomorrow2 hours ago",
+        "weather today",
+        "weather radar",
+        "weather map",
+      ]
+    `);
+    await expect
+      .element(page.getByRole("option").first())
+      .toHaveAttribute("aria-selected", "true");
+
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
+    expect(
+      calls.mock.calls.filter(
+        ([path]) => path === "history.noteFieldPicked.call",
+      ),
+    ).toEqual([
+      [
+        "history.noteFieldPicked.call",
+        {
+          picked: "page:https://www.wunderground.com/forecast",
+          typed: "weather",
+        },
+      ],
+    ]);
+  });
+
   it("leaves the app's places out of a full list", async () => {
     seedHistory();
     answers.set("browser.searchSuggestions", {

@@ -8,7 +8,9 @@ import {
   touchesPage,
 } from "@/electron-main/browser-view/history-store";
 import {
+  noteFieldPick,
   noteSearchPick,
+  readFieldPicks,
   readSearchPicks,
 } from "@/electron-main/stores/workspace/state";
 import {
@@ -144,6 +146,19 @@ const noteSearchPicked = base
     noteSearchPick(input);
   });
 
+/**
+ * What the person picked for what they typed in the address field, oldest
+ * first, for the field to list under its first row again.
+ */
+const fieldPicks = base.output(pickLogSchema).handler(() => readFieldPicks());
+
+/** The person ran a row of the address field after typing words: `picked` is the row's id. */
+const noteFieldPicked = base
+  .input(z.object({ picked: z.string(), typed: z.string() }))
+  .handler(({ input }) => {
+    noteFieldPick(input);
+  });
+
 const OpenedFileSchema = z.object({
   /** When the person last opened it, epoch ms. */
   at: z.number(),
@@ -243,7 +258,9 @@ const live = {
 
 export const history = {
   clear,
+  fieldPicks,
   live,
+  noteFieldPicked,
   noteFileOpened,
   noteHttpsByDefault,
   noteSearchPicked,

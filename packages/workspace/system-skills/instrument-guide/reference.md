@@ -31,9 +31,9 @@ The microphone you dictate into, the language you speak, and dictation’s sound
 Who you’re logged in to Instrument as, your plan and its usage limits, and billing.
 
 - **Instrument account** (`account`): Who you’re logged in to Instrument as. On it: Log out (`log-out`).
-- **Plan** (`plan`): Your free trial or subscription, and changing your plan. On it: Manage plan (`change-plan`).
+- **Plan** (`plan`): Your free trial or subscription, and changing your plan. On it: Manage plan (`change-plan`), Payment method and invoices (`billing-portal`), Manage billing (`manage-billing`).
 - **Manage plan** (`change-plan`): Switch to another plan, or change your card or find invoices.
-- **Payment method and invoices** (`billing-portal`): Your card and invoices, and canceling your subscription, in Stripe. On it: Manage billing (`manage-billing`).
+- **Payment method and invoices** (`billing-portal`): Your card and invoices, and canceling your subscription, in Stripe.
 - **Manage billing** (`manage-billing`): Your card, invoices, and subscription, in Stripe.
 
 ### Providers (`providers`)

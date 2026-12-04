@@ -121,7 +121,7 @@ function TabGroupsIntro({
           <div className="relative h-75 pt-2">
             <div className="absolute inset-0 bg-linear-to-b from-setup-ground-top to-popover to-80%" />
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_70%_at_50%_0%,var(--color-setup-glow)_0%,transparent_74%)]" />
-            <div className="absolute inset-0 [mask-image:radial-gradient(ellipse_75%_80%_at_50%_0%,#000_15%,transparent_100%)] [background-image:linear-gradient(to_right,var(--color-vignette-edge)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-vignette-edge)_1px,transparent_1px)] bg-size-[28px_28px]" />
+            <div className="absolute inset-0 [background-image:linear-gradient(to_right,var(--color-vignette-edge)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-vignette-edge)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_75%_80%_at_50%_0%,#000_15%,transparent_100%)] bg-size-[28px_28px]" />
             <div className="relative flex h-full items-center justify-center">
               <TabGroupWindowPicture />
             </div>

@@ -181,10 +181,8 @@ export function HoldMarks({
         // The fade is a fixed width past a padding of the same width, so a
         // line that fits ends before the fade and only what runs past the
         // edge is faded.
-        // The vertical padding keeps a count's tag, past the mark's bottom
-        // edge, inside the clip.
         !wrap &&
-          "-my-1.25 min-w-0 flex-nowrap overflow-hidden mask-r-from-[calc(100%-1.5rem)] py-1.25 pr-6",
+          "min-w-0 flex-nowrap overflow-hidden mask-r-from-[calc(100%-1.5rem)] pr-6",
         className,
       )}
       data-slot="holds"

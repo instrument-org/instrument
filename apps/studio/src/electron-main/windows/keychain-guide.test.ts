@@ -4,11 +4,7 @@ vi.mock("electron", () => ({}));
 
 const { keychainGuidePage } = await import("./keychain-guide");
 
-const LOOK = {
-  appIcon: "data:image/png;base64,AAAA",
-  productName: "Instrument",
-  serifFont: "",
-};
+const LOOK = { serifFont: "" };
 
 /** The page's words and links, without its markup. */
 function textOf(html: string) {
@@ -24,7 +20,7 @@ function textOf(html: string) {
 }
 
 describe("keychainGuidePage", () => {
-  it("shows the prompt's picture and Continue before the prompt", () => {
+  it("says to click Always Allow, with Continue, before the prompt", () => {
     expect(textOf(keychainGuidePage("before", LOOK))).toMatchInlineSnapshot(`
       {
         "links": [
@@ -32,22 +28,22 @@ describe("keychainGuidePage", () => {
         ],
         "words": [
           "Let Instrument use your saved sign-ins",
-          "Your Mac will ask for the password you use to unlock it. Type it, then click Always Allow.",
-          "Instrument wants to use your confidential information stored in “Instrument Safe Storage” in your keychain.",
-          "To allow this, enter the “login” keychain password.",
-          "Password:",
-          "?",
-          "Always Allow",
-          "Deny",
-          "Allow",
+          "Your Mac will ask for your password next. Type it, then click Always Allow.",
           "Continue",
         ],
       }
     `);
   });
 
-  it("drops Continue while the prompt is up", () => {
-    expect(textOf(keychainGuidePage("asking", LOOK)).links).toEqual([]);
+  it("drops Continue and keeps the line while the prompt is up", () => {
+    expect(textOf(keychainGuidePage("asking", LOOK))).toMatchInlineSnapshot(`
+      {
+        "links": [],
+        "words": [
+          "Type the password you use to unlock your Mac, then click Always Allow.",
+        ],
+      }
+    `);
   });
 
   it("offers to ask again after a Deny", () => {
@@ -58,26 +54,12 @@ describe("keychainGuidePage", () => {
           "keychain-guide:start",
         ],
         "words": [
-          "Instrument can’t use your saved sign-ins yet",
-          "You clicked Deny, so your Mac kept them locked. Click Ask again, then Always Allow, to get these back:",
-          "Your Instrument account",
-          "Apps you connected, like Gmail or Slack",
-          "API keys and AI accounts you added",
-          "Websites you were signed into in Instrument are now signed out. You’ll need to sign in to them again.",
+          "Instrument can’t use your saved sign-ins",
+          "You’ll stay signed out until you allow it. Click Ask again, then Always Allow.",
           "Ask again",
           "Start without them",
-          "If you start without them, Instrument asks again the next time it opens.",
         ],
       }
     `);
-  });
-
-  it("names the item as the prompt does, by the app's product name", () => {
-    expect(
-      keychainGuidePage("before", {
-        ...LOOK,
-        productName: "Instrument Preview (a<b)",
-      }),
-    ).toContain("“Instrument Preview (a&lt;b) Safe Storage”");
   });
 });

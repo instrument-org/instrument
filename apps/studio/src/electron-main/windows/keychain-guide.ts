@@ -1,5 +1,5 @@
 import { APP_NAME } from "@instrument-org/shared";
-import { app, BrowserWindow, nativeImage, nativeTheme } from "electron";
+import { app, BrowserWindow, nativeTheme } from "electron";
 import fs from "node:fs";
 
 /**
@@ -28,27 +28,20 @@ export type KeychainGuideView = "asking" | "before" | "denied";
 
 type Action = "ask-again" | "continue" | "start";
 
-/** The pictures and fonts the page draws with, as data URLs, and the name the prompt gives. */
+/** The font the page sets its titles in, as a data URL. */
 export type KeychainGuideLook = {
-  appIcon: string;
-  productName: string;
   serifFont: string;
 };
 
 // The guide comes up on a Mac only, so its lines name the Mac.
 const BEFORE_LINE =
   // oxlint-disable-next-line studio/no-os-words -- shown on a Mac only
-  "Your Mac will ask for the password you use to unlock it. Type it, then click Always Allow.";
-const DENIED_LINE =
+  "Your Mac will ask for your password next. Type it, then click Always Allow.";
+const ASKING_LINE =
   // oxlint-disable-next-line studio/no-os-words -- shown on a Mac only
-  "You clicked Deny, so your Mac kept them locked. Click Ask again, then Always Allow, to get these back:";
-
-/** What the person gets back with Always Allow, as the denied view lists it. */
-const COMES_BACK = [
-  `Your ${APP_NAME} account`,
-  "Apps you connected, like Gmail or Slack",
-  "API keys and AI accounts you added",
-];
+  "Type the password you use to unlock your Mac, then click Always Allow.";
+const DENIED_LINE =
+  "You’ll stay signed out until you allow it. Click Ask again, then Always Allow.";
 
 /**
  * Shows the guide and returns once the launch can go on: safeStorage was
@@ -155,11 +148,8 @@ export async function guideKeychainPrompt({
 }
 
 async function readLook(): Promise<KeychainGuideLook> {
-  const [icon, font] = await Promise.all([
-    import("../../../resources/icon.png?asset"),
-    import("@fontsource/roboto-serif/files/roboto-serif-latin-400-normal.woff2?asset"),
-  ]);
-  const image = nativeImage.createFromPath(icon.default);
+  const font =
+    await import("@fontsource/roboto-serif/files/roboto-serif-latin-400-normal.woff2?asset");
   let serifFont = "";
   try {
     // oxlint-disable-next-line studio/no-sync-content-read -- a small font in the app's own resources, read once
@@ -167,42 +157,7 @@ async function readLook(): Promise<KeychainGuideLook> {
   } catch {
     // The page sets its titles in the system's serif.
   }
-  return {
-    appIcon: image.isEmpty()
-      ? ""
-      : image.resize({ height: 48, width: 48 }).toDataURL(),
-    productName: app.getName(),
-    serifFont,
-  };
-}
-
-function escapeHtml(text: string) {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
-
-/** Phosphor's lock, regular weight. */
-const LOCK_PATH =
-  "M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Z";
-const lock = (size: number) =>
-  `<svg width="${size.toString()}" height="${size.toString()}" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="${LOCK_PATH}"/></svg>`;
-
-/** The Mac's arrow pointer, its tip at the top left. */
-const POINTER = `<svg class="pointer" width="22" height="30" viewBox="0 0 12 19" aria-hidden="true"><path d="M0.5 0.5 L0.5 15.5 L4.2 12 L6.8 18 L9.3 17 L6.8 11.2 L11.5 11.2 Z" fill="black" stroke="white" stroke-width="1" stroke-linejoin="round"/></svg>`;
-
-/** A picture of the Mac's keychain prompt, the pointer on Always Allow and the other buttons dimmed. */
-function promptPicture({ appIcon, productName }: KeychainGuideLook) {
-  const name = escapeHtml(productName);
-  return `<div class="prompt" aria-hidden="true">
-<div class="prompt-head"><span class="prompt-lock">${lock(56)}${appIcon ? `<img src="${appIcon}" alt="">` : ""}</span>
-<div class="prompt-text"><p class="prompt-title">${name} wants to use your confidential information stored in “${name} Safe Storage” in your keychain.</p>
-<p>To allow this, enter the “login” keychain password.</p>
-<div class="prompt-field"><span>Password:</span><span class="field"></span></div></div></div>
-<div class="prompt-keys"><span class="key round dim">?</span><span class="key always">Always Allow${POINTER}</span><span class="gap"></span><span class="key dim">Deny</span><span class="key dim">Allow</span></div>
-</div>`;
+  return { serifFont };
 }
 
 /** One view of the guide, as a page with no script and nothing loaded from outside. */
@@ -214,20 +169,22 @@ export function keychainGuidePage(
     `<a class="button ${kind}" href="${ACTION_SCHEME}${action}">${label}</a>`;
   const content =
     view === "denied"
-      ? `<section class="center">
-<h1>${APP_NAME} can’t use your saved sign-ins yet</h1>
+      ? `<section>
+<h1>${APP_NAME} can’t use your saved sign-ins</h1>
 <p class="sub">${DENIED_LINE}</p>
-<ul>${COMES_BACK.map((line) => `<li>${lock(16)}${line}</li>`).join("")}</ul>
-<p class="note">Websites you were signed into in ${APP_NAME} are now signed out. You’ll need to sign in to them again.</p>
-<div class="stack">${button("ask-again", "Ask again", "brand")}${button("start", "Start without them", "outline")}
-<p class="sub small">If you start without them, ${APP_NAME} asks again the next time it opens.</p></div>
+<div class="stack">${button("ask-again", "Ask again", "brand")}${button("start", "Start without them", "outline")}</div>
 </section>`
-      : `<section>
+      : view === "before"
+        ? `<section>
 <h1>Let ${APP_NAME} use your saved sign-ins</h1>
 <p class="sub">${BEFORE_LINE}</p>
-${promptPicture(look)}
 </section>
-<footer>${view === "before" ? button("continue", "Continue", "brand") : ""}</footer>`;
+<footer>${button("continue", "Continue", "brand")}</footer>`
+        : // The Mac's prompt comes up over the top of the window, so the line
+          // sits below where it lands.
+          `<section class="below-prompt">
+<p class="sub">${ASKING_LINE}</p>
+</section>`;
   return `<!doctype html>
 <html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">
@@ -242,32 +199,12 @@ main { display: flex; flex-direction: column; }
 section { display: flex; flex-direction: column; align-items: center; padding: 40px 56px 28px; text-align: center; }
 h1 { margin: 0; font: 400 28px/36px "Roboto Serif", ui-serif, Georgia, serif; text-wrap: balance; }
 .sub { margin: 12px 0 0; max-width: 460px; color: var(--muted); font-size: 15px; text-wrap: pretty; }
-.sub.small { margin: 0; font-size: 14px; }
-ul { list-style: none; margin: 24px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; text-align: left; }
-li { display: flex; align-items: center; gap: 8px; }
-li svg { color: var(--muted); flex: none; }
-.note { margin: 16px 0 12px; max-width: 460px; }
-.stack { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.stack { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 24px; }
+.below-prompt { padding-top: 300px; }
 footer { display: flex; justify-content: flex-end; padding: 14px 20px; border-top: 1px solid var(--line); min-height: 32px; }
 a.button { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; height: 32px; padding: 0 16px; border-radius: 8px; font-weight: 500; text-decoration: none; cursor: default; box-sizing: border-box; }
 a.button.brand { background: var(--brand); color: var(--brand-fg); }
 a.button.outline { color: var(--fg); border: 1px solid var(--line); }
-.prompt { margin-top: 32px; width: 372px; box-sizing: border-box; padding: 16px; border-radius: 24px; background: #f6f1ee; color: #000; text-align: left; box-shadow: 0 20px 40px rgb(0 0 0 / 18%), 0 0 0 1px rgb(0 0 0 / 6%); color-scheme: light; }
-.prompt-head { display: flex; gap: 14px; }
-.prompt-lock { position: relative; flex: none; width: 56px; height: 56px; color: #e2a21c; }
-.prompt-lock img { position: absolute; right: -4px; bottom: -4px; width: 26px; height: 26px; }
-.prompt-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
-.prompt-text p { margin: 0; font-size: 11px; line-height: 15px; }
-.prompt-text p.prompt-title { font-size: 13px; line-height: 16px; font-weight: 600; }
-.prompt-field { display: flex; align-items: center; gap: 8px; font-size: 12px; }
-.prompt-field .field { flex: 1; height: 22px; box-sizing: border-box; border-radius: 6px; border: 3px solid #7ea6e8; background: #fff; }
-.prompt-keys { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
-.key { display: inline-flex; align-items: center; justify-content: center; height: 26px; padding: 0 12px; border-radius: 13px; background: rgb(0 0 0 / 7%); font-size: 12px; font-weight: 500; }
-.key.round { width: 26px; padding: 0; }
-.key.always { position: relative; width: 88px; margin-left: 32px; padding: 0; }
-.pointer { position: absolute; top: 16px; left: 56px; }
-.key.dim { opacity: 0.35; }
-.gap { flex: 1; }
 </style></head>
 <body><main>
 ${content}

@@ -7,6 +7,10 @@ import {
   signedOutAccounts,
   stuckBuildNotice,
 } from "@/electron-main/lib/notices";
+import {
+  claimInstrument3Card,
+  instrument3Release,
+} from "@/electron-main/lib/instrument-3";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { z } from "zod";
@@ -29,6 +33,15 @@ const live = {
     yield* liveRead({
       changes: [changes],
       read: () => stuckBuildNotice() ?? null,
+    });
+  }),
+  // The 3.x release this Mac build can't update to by itself, once its feed
+  // lists one, which the Update pill offers to download; null until then.
+  instrument3: base.handler(async function* ({ signal }) {
+    const changes = publisher.subscribe("notices.updated", { signal });
+    yield* liveRead({
+      changes: [changes],
+      read: () => instrument3Release(),
     });
   }),
   // The accounts signed out without the person asking, so the composer can
@@ -56,7 +69,11 @@ const claimToast = base
   .input(z.object({ id: z.string() }))
   .handler(({ input }) => claimNoticeToast(input.id));
 
+/** Whether the window may open the 3.0 card by itself; yes, once per launch. */
+const claimInstrument3 = base.handler(() => claimInstrument3Card());
+
 export const notices = {
+  claimInstrument3,
   claimToast,
   dismiss,
   live,

@@ -47,6 +47,8 @@ declare namespace NodeJS {
       IDLE_RESTART_FAST: string | undefined;
       /** Dev only: stage a made-up update and install it by restarting the same build. */
       IDLE_RESTART_SIMULATE: string | undefined;
+      /** Test seam, development runs only: the folder of Mac feeds the 3.0 check reads (`instrument-3.ts`). */
+      INSTRUMENT_3_FEED_URL: string | undefined;
       /** Test seam, preview builds only: the update feed a preview checks, which turns its updater on. */
       INSTRUMENT_TEST_UPDATE_FEED: string | undefined;
       /** Test seam, set when a Windows build is made, never for a release: the Velopack feed it reads. */

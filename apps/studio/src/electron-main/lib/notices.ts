@@ -32,6 +32,10 @@ import { app } from "electron";
 import path from "node:path";
 
 import { createScopedLogger } from "./electron-logger";
+import {
+  readsInstrument3Feed,
+  SERVICE_INSTRUMENT_3_NOTICE_ID,
+} from "./instrument-3";
 
 const log = createScopedLogger("Notices");
 
@@ -149,8 +153,14 @@ export function startNotices() {
 /** The notices the bell shows: not dismissed and not past their end. */
 export function listNotices(now = Date.now()): BellNotice[] {
   const { installFailed, marks, notices, updated } = getNoticesStore().store;
+  // A Mac build that reads 3.0's feed offers it from the Update pill once it
+  // is out (`instrument-3.ts`), so the service's notice saying the same stays
+  // out of the bell.
+  const readsFeed = readsInstrument3Feed();
   const all: Omit<BellNotice, "seen">[] = notices.filter(
-    (notice) => !notice.id.startsWith(STUCK_BUILD_PREFIX),
+    (notice) =>
+      !notice.id.startsWith(STUCK_BUILD_PREFIX) &&
+      !(readsFeed && notice.id === SERVICE_INSTRUMENT_3_NOTICE_ID),
   );
   // Only while it's still the build running, so a later downgrade or a
   // simulated bump in development doesn't leave it behind.

@@ -8,8 +8,9 @@ import {
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { env, prefs, sandbox, userData, workspace } = vi.hoisted(() => ({
+const { env, instrument3, prefs, sandbox, userData, workspace } = vi.hoisted(() => ({
   env: { version: "2.0.0-beta.58" },
+  instrument3: { readsFeed: false },
   workspace: { defaultModelURI: undefined as string | undefined },
   sandbox: { browser: false, off: undefined as string | undefined },
   prefs: {
@@ -32,6 +33,10 @@ vi.mock("@instrument-org/workspace/electron", () => ({
 }));
 vi.mock("./chromium-sandbox", () => ({
   chromiumSandboxOff: () => sandbox.browser,
+}));
+vi.mock("./instrument-3", () => ({
+  readsInstrument3Feed: () => instrument3.readsFeed,
+  SERVICE_INSTRUMENT_3_NOTICE_ID: "download-instrument-3",
 }));
 vi.mock("@/electron-main/rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
@@ -103,6 +108,7 @@ describe("notices", () => {
     prefs.runAnyway = false;
     sandbox.off = undefined;
     sandbox.browser = false;
+    instrument3.readsFeed = false;
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     vi.stubEnv("MAIN_VITE_APP_API_BASE_URL", "https://api.example");
@@ -203,6 +209,26 @@ describe("notices", () => {
 
     expect(notices.listNotices().map((n) => n.id)).toEqual(["other"]);
     expect(notices.stuckBuildNotice()?.id).toBe("stuck-build-2.0.0-beta.58");
+  });
+
+  it.each([
+    ["leaves the service's 3.0 notice to the Update pill on a Mac that reads the feed", true, ["other"]],
+    ["keeps the service's 3.0 notice where the feed isn't read", false, ["download-instrument-3", "other"]],
+  ])("%s", async (_case, readsFeed, listed) => {
+    instrument3.readsFeed = readsFeed;
+    const notices = await load();
+    answer([
+      notice({
+        id: "download-instrument-3",
+        publishedAt: "2026-12-03T00:00:00.000Z",
+        severity: "important",
+      }),
+      notice({ id: "other" }),
+    ]);
+    await notices.fetchNotices();
+
+    expect(notices.listNotices().map((n) => n.id)).toEqual(listed);
+    expect(notices.claimNoticeToast("download-instrument-3")).toBe(!readsFeed);
   });
 
   it("marks notices seen once the bell is opened", async () => {

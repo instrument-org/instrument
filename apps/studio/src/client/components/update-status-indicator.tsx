@@ -13,6 +13,7 @@ import {
 } from "@/client/components/ui/hover-card";
 import { Spinner } from "@/client/components/ui/spinner";
 import { useAppTabs } from "@/client/components/window/app-tabs";
+import { subscribeToWindowFocus } from "@/client/components/window/notifications-bell";
 import { useNow } from "@/client/components/window/use-now";
 import {
   formatAbsoluteTime,
@@ -30,6 +31,7 @@ import { type Notice } from "@/shared/notices";
 import { APP_NAME } from "@instrument-org/shared";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
+import { DownloadSimpleIcon } from "@phosphor-icons/react/DownloadSimple";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
@@ -39,6 +41,7 @@ import {
   type ReactNode,
   useEffect,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { toast } from "@/client/lib/toast";
 
@@ -61,6 +64,10 @@ type UpdateStatusBadgeState =
   | {
       progress: number;
       type: "downloading";
+    }
+  | {
+      type: "get-3";
+      version: string;
     }
   | {
       type: "checking";
@@ -93,6 +100,13 @@ const BADGE_META = {
     className: MUTED_TRIGGER_CLASS_NAME,
     label: "Checking",
     manualOnly: true,
+  },
+  // 3.0 is out on a Mac, and this build can't update to it by itself.
+  "get-3": {
+    className:
+      "border-transparent bg-brand-600 text-brand-foreground hover:bg-brand-700",
+    label: "Get 3.0",
+    manualOnly: false,
   },
   downloaded: {
     className:
@@ -135,6 +149,9 @@ export function UpdateStatusIndicator() {
   );
   const { data: stuckBuild } = useQuery(
     rpcClient.notices.live.stuckBuild.experimental_liveOptions(),
+  );
+  const { data: instrument3 } = useQuery(
+    rpcClient.notices.live.instrument3.experimental_liveOptions(),
   );
   const { restart, restarting } = useRestartToUpdate(updateState?.type);
   // A manual "up to date" result auto-hides after a beat so it's transient
@@ -203,9 +220,10 @@ export function UpdateStatusIndicator() {
         !(dismissedNotAvailable && isManualNotAvailable)
       ? badgeState
       : null;
-  // A stuck build shows only while the updater isn't on its way to a newer
-  // one: a download, even one nobody sees, or a build ready to install means
-  // it may yet land by itself.
+  // 3.0 and a stuck build show only while the updater isn't on its way to a
+  // newer build: a download, even one nobody sees, or a build ready to install
+  // means it may yet land by itself. 3.0 comes first, since a build stuck
+  // behind it gets there only by the download it offers.
   const onItsWay =
     restarting ||
     (!!updateState &&
@@ -213,7 +231,14 @@ export function UpdateStatusIndicator() {
         updateState.type,
       ));
   const visibleBadge: null | UpdateStatusBadgeState =
-    statusBadge ?? (stuckBuild && !onItsWay ? { type: "cant-update" } : null);
+    statusBadge ??
+    (onItsWay
+      ? null
+      : instrument3
+        ? { type: "get-3", version: instrument3.version }
+        : stuckBuild
+          ? { type: "cant-update" }
+          : null);
 
   return (
     <AnimatePresence initial={false} mode="wait">
@@ -226,7 +251,11 @@ export function UpdateStatusIndicator() {
           key={visibleBadge.type}
           transition={{ duration: 0.28, ease: "easeOut" }}
         >
-          {visibleBadge.type === "cant-update" && stuckBuild ? (
+          {visibleBadge.type === "get-3" && instrument3 ? (
+            <Instrument3Card release={instrument3}>
+              <UpdateStatusBadge state={visibleBadge} />
+            </Instrument3Card>
+          ) : visibleBadge.type === "cant-update" && stuckBuild ? (
             <CantUpdateCard notice={stuckBuild}>
               <UpdateStatusBadge state={visibleBadge} />
             </CantUpdateCard>
@@ -299,6 +328,9 @@ function getAriaLabel(state: UpdateStatusBadgeState) {
     }
     case "downloading": {
       return "Downloading update";
+    }
+    case "get-3": {
+      return `${APP_NAME} ${majorMinor(state.version)} is available`;
     }
     case "error": {
       return state.message
@@ -402,6 +434,10 @@ function renderTriggerIcon(state: UpdateStatusBadgeState) {
     return <CheckCircleIcon className={ICON_CLASS_NAME} weight="fill" />;
   }
 
+  if (state.type === "get-3") {
+    return <DownloadSimpleIcon className={ICON_CLASS_NAME} weight="bold" />;
+  }
+
   return <ArrowsClockwiseIcon className={ICON_CLASS_NAME} weight="bold" />;
 }
 
@@ -422,7 +458,11 @@ function UpdateStatusBadge({
       <span className="flex size-3.5 shrink-0 items-center justify-center">
         {renderTriggerIcon(state)}
       </span>
-      <span>{BADGE_META[state.type].label}</span>
+      <span>
+        {state.type === "get-3"
+          ? `Get ${majorMinor(state.version)}`
+          : BADGE_META[state.type].label}
+      </span>
     </button>
   );
 }
@@ -671,6 +711,123 @@ function CantUpdateCard({
                 {notice.action?.label ?? "Download"}
               </Button>
             )}
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** `3.0` for 3.0.2: the version people call a release by. */
+function majorMinor(version: string) {
+  return version.split(".").slice(0, 2).join(".");
+}
+
+// How long after the pill shows that its card opens by itself, so it opens
+// under the pill once the pill has slid into place.
+const INSTRUMENT_3_CARD_DELAY_MS = 1000;
+
+// The steps to replace this build with 3.0 by hand, said the way the Mac says
+// them. The card shows only on macOS.
+const INSTRUMENT_3_STEPS = [
+  "Open the downloaded file.",
+  `Quit ${APP_NAME}.`,
+  `Drag ${APP_NAME} into Applications and click Replace.`,
+  `Open ${APP_NAME}.`,
+  // oxlint-disable-next-line studio/no-os-words -- the 3.0 card shows only on macOS
+  "If your Mac asks for your login password, enter it and click Always Allow.",
+];
+
+/**
+ * What the Get 3.0 pill opens: why this build can't update to 3.0, the
+ * download, and the steps to install it by hand. It opens by itself once per
+ * launch, in the first window to have focus, without taking focus from what
+ * the person is doing. Download leaves it open, so the steps are still there
+ * when the person comes back from the browser.
+ */
+function Instrument3Card({
+  children,
+  release,
+}: {
+  children: ReactNode;
+  release: { downloadUrl: string; version: string };
+}) {
+  const [open, setOpen] = useState(false);
+  const openExternalLink = useOpenExternalLink();
+  const focused = useSyncExternalStore(subscribeToWindowFocus, () =>
+    document.hasFocus(),
+  );
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    // A card opened while the window is behind another app is never seen.
+    if (!focused || asked) {
+      return;
+    }
+    const timeout = setTimeout(() => {
+      setAsked(true);
+      void rpcClient.notices.claimInstrument3
+        .call()
+        .then((granted) => {
+          if (granted) {
+            setOpen(true);
+          }
+        })
+        .catch(() => {
+          // The pill is still there to open it.
+        });
+    }, INSTRUMENT_3_CARD_DELAY_MS);
+    return () => {
+      clearTimeout(timeout);
+    };
+  }, [asked, focused]);
+  const version = majorMinor(release.version);
+  return (
+    <Popover onOpenChange={setOpen} open={open}>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="w-85 p-4"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+        }}
+      >
+        <div className="flex flex-col gap-3">
+          <div className="flex items-start gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-500/15 text-brand-text">
+              <DownloadSimpleIcon className="size-4.5" weight="bold" />
+            </span>
+            <div className="min-w-0 pt-2 text-sm font-semibold">
+              {APP_NAME} {version} is available
+            </div>
+          </div>
+          <p className="text-[13px] leading-5 text-muted-foreground">
+            This version can’t update itself to {version}, so download it and
+            replace this one. Your chats, projects and settings stay.
+          </p>
+          <ol className="flex list-decimal flex-col gap-1 pl-5 text-[13px] leading-5">
+            {INSTRUMENT_3_STEPS.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              onClick={() => {
+                setOpen(false);
+              }}
+              size="sm"
+              variant="outline"
+            >
+              Not now
+            </Button>
+            <Button
+              onClick={() => {
+                openExternalLink(release.downloadUrl);
+              }}
+              size="sm"
+              variant="brand"
+            >
+              Download
+            </Button>
           </div>
         </div>
       </PopoverContent>

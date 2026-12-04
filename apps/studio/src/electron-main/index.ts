@@ -106,6 +106,7 @@ import { logGpuStatus } from "./lib/gpu-status";
 import { handleBootFailure } from "./lib/handle-boot-failure";
 import { startAppCatalog } from "./lib/app-catalog";
 import { startNotices } from "./lib/notices";
+import { startInstrument3Check } from "./lib/instrument-3";
 import { sendPendingAutomatically } from "./lib/problem-reports";
 import { registerCrashDiagnostics } from "./lib/register-crash-diagnostics";
 import {
@@ -528,6 +529,9 @@ async function bootstrapPrimaryInstance() {
 
   // Notices from us for this build and account, for the bell.
   startNotices();
+
+  // On a Mac, 3.0 once it is out, which this build can't update to by itself.
+  startInstrument3Check();
 
   // The app directory as we serve it now, in place of the one built in.
   startAppCatalog();

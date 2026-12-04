@@ -141,12 +141,10 @@ export function SiteInfo({
         site={app.site}
       />
     ) : offer !== undefined ? (
-      <SiteAppChip
-        faded
-        icon={offer.icon}
-        name={offer.name}
-        site={offer.site}
-      />
+      // Until the service is added, the chip wears the page's own favicon:
+      // the directory's mark would put a service's look on a page the
+      // directory only guessed belongs to it.
+      <SiteAppChip faded name={offer.name} site={parsed.origin} />
     ) : connection === "insecure" || connection === "certificate" ? (
       <button
         className={cn(
@@ -557,7 +555,12 @@ function ServiceBox({
   return (
     <div className="mx-3 mb-2 rounded-lg border border-border p-2.5">
       <div className="flex items-center gap-2.5">
-        <AppIcon className="size-6.5" icon={icon} name={name} site={site} />
+        <AppIcon
+          className="size-6.5 p-0.5"
+          icon={icon}
+          name={name}
+          site={site}
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{name}</p>
           <p className="truncate text-xs text-muted-foreground">{status}</p>

@@ -45,6 +45,23 @@ const liveNotifications = new Set<Notification>();
 
 const chatNotifications = createChatNotifications();
 
+/**
+ * Chats whose running turn a phone's draft started, until the chat settles.
+ * The person sent it away from this computer and reads the reply there, so
+ * its settling tells of a card this computer has to answer and nothing else.
+ */
+const turnsFromPhone = new Set<ChatId>();
+
+/** Notes that a phone's draft is starting the chat's turn. */
+export function markTurnFromPhone(id: ChatId) {
+  turnsFromPhone.add(id);
+}
+
+/** Takes back the note for a phone's draft whose send failed. */
+export function unmarkTurnFromPhone(id: ChatId) {
+  turnsFromPhone.delete(id);
+}
+
 type Chat = NonNullable<
   InferRouterOutputs<typeof workspaceRouter>["chats"]["byId"]
 >;
@@ -198,6 +215,7 @@ export function startAgentCompletionNotifications({
     sessionId: StoreId.Session;
   }) {
     const { id, sessionId } = settle;
+    const fromPhone = turnsFromPhone.delete(id);
     // Whether the app is in front is asked last, once the reads below are
     // done: on Windows the answer costs a process start.
     if (
@@ -226,6 +244,9 @@ export function startAgentCompletionNotifications({
         .warn("Failed to read agent response for notification", error);
     }
     const asks = await asksOf(id);
+    if (fromPhone && cardToAnswer(asks) === undefined) {
+      return;
+    }
     const card = folderCardToAnswer(asks, offered);
     // A chat's turn that said nothing (a task steered, a note read) is not
     // a reply, and the user was not waiting on it, unless it left a folder

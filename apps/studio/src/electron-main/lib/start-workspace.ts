@@ -24,7 +24,11 @@ import { getDefaultModelURI } from "../stores/workspace/preferences";
 import { getAppWindow, listChatFromPhone } from "../windows/app-window";
 import { startTabGroupsFile } from "../windows/tab-groups-file";
 import { revealChat } from "../windows/reveal-chat";
-import { startAgentCompletionNotifications } from "./agent-completion-notifications";
+import {
+  markTurnFromPhone,
+  startAgentCompletionNotifications,
+  unmarkTurnFromPhone,
+} from "./agent-completion-notifications";
 import { timeBootStep, timeBootStepSync } from "./boot-timing";
 import { createWorkspaceActor } from "./create-workspace-actor";
 import { startDeviceStatus } from "./device-status";
@@ -113,19 +117,25 @@ export function startWorkspace(): Promise<void> {
           if (!modelURI) {
             throw new Error("No model is chosen to send with");
           }
-          await call(
-            workspaceRouter.message.create,
-            {
-              ...(asks ? { asks } : {}),
-              fromDraft: draftId,
-              id: chatId,
-              modelURI,
-              prompt: words,
-              ...(projectId ? { project: projectId } : {}),
-              ...(viewing ? { viewing } : {}),
-            },
-            { context },
-          );
+          markTurnFromPhone(chatId);
+          try {
+            await call(
+              workspaceRouter.message.create,
+              {
+                ...(asks ? { asks } : {}),
+                fromDraft: draftId,
+                id: chatId,
+                modelURI,
+                prompt: words,
+                ...(projectId ? { project: projectId } : {}),
+                ...(viewing ? { viewing } : {}),
+              },
+              { context },
+            );
+          } catch (error) {
+            unmarkTurnFromPhone(chatId);
+            throw error;
+          }
         },
         showChat: listChatFromPhone,
         startChat: async (words) => {

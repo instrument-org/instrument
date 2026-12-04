@@ -22,6 +22,7 @@ import {
   orderAfter,
   siblingsIn,
   ordersAt,
+  renumberOps,
 } from "@/shared/bookmarks";
 import {
   type GroupTabLanding,
@@ -514,11 +515,11 @@ function useKeepBookmark() {
     const moving = new Set(what.map((each) => each.id));
     const all = siblingsIn(state, folder, root);
     const there = all.filter((each) => !moving.has(each.id));
-    const orders = ordersAt(there, landing.index, what.length, all);
+    const { orders, others } = ordersAt(there, landing.index, what.length, all);
     const into =
       folder !== undefined ? { folder } : root === undefined ? {} : { root };
-    void apply(
-      what.map((each, index): BookmarkOp => {
+    void apply([
+      ...what.map((each, index): BookmarkOp => {
         const order = orders[index] ?? orderAfter(all);
         if (keptIds.has(each.id)) {
           return { id: each.id, order, type: "move", ...into };
@@ -532,7 +533,8 @@ function useKeepBookmark() {
         };
         return { bookmark, type: "add" };
       }),
-    );
+      ...renumberOps(state, others, into),
+    ]);
   };
 }
 

@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -13,8 +14,10 @@ import {
   keyOfPlace,
   orderAfter,
   orderOnBar,
+  ordersAt,
   OTHER_ROOT,
   placeOfKey,
+  renumberOps,
   rootItems,
   rootOf,
   siblingsIn,
@@ -270,6 +273,103 @@ describe("orders", () => {
     expect(
       inOrder([page("b", 1), page("a", 1), page("c", 0)]).map((b) => b.id),
     ).toEqual(["c", "a", "b"]);
+  });
+
+  /** What a drag does: the drop's orders from the place less what moves, as moves there. */
+  const drop = (state: Bookmarks, ids: readonly string[], index: number) => {
+    const all = siblingsIn(state, undefined);
+    const there = all.filter((each) => !ids.includes(each.id));
+    const { orders, others } = ordersAt(there, index, ids.length, all);
+    const after = applyBookmarkOps(state, [
+      ...ids.map((id, at) => ({
+        id,
+        order: orders[at] ?? 0,
+        type: "move" as const,
+      })),
+      ...renumberOps(state, others, {}),
+    ]);
+    return {
+      got: siblingsIn(after, undefined).map((each) => each.id),
+      wanted: [
+        ...there.slice(0, index).map((each) => each.id),
+        ...ids,
+        ...there.slice(index).map((each) => each.id),
+      ],
+    };
+  };
+
+  it("drops between two that share an order, as two devices adding at once leave them", () => {
+    const state = of(
+      [
+        page("docs", 0),
+        page("flights", -1),
+        page("recipe", -1),
+        page("away", -1, "unread"),
+      ],
+      [],
+    );
+    const { got, wanted } = drop(state, ["docs"], 2);
+    expect(got).toEqual(wanted);
+    const renumbered = ordersAt(
+      siblingsIn(state, undefined).filter((each) => each.id !== "docs"),
+      2,
+      1,
+      [],
+    );
+    // One filed in a folder not read yet keeps its folder.
+    expect(
+      renumberOps(state, renumbered.others, {}).map(
+        (op) => op.type === "move" && op.id,
+      ),
+    ).not.toContain("away");
+  });
+
+  it("drops any selection at any index where it was dropped, ties and spent gaps included", () => {
+    const order = fc.oneof(
+      fc.integer({ max: 3, min: 0 }),
+      fc.integer({ max: 60, min: 40 }).map((bits) => 1 + 2 ** -bits),
+    );
+    fc.assert(
+      fc.property(
+        fc.array(order, { maxLength: 8, minLength: 1 }),
+        fc.array(fc.boolean(), { maxLength: 8, minLength: 8 }),
+        fc.nat(),
+        (orders, picked, at) => {
+          const state = of(
+            orders.map((each, index) => page(`b${index}`, each)),
+            [],
+          );
+          const ids = orders
+            .map((_, index) => `b${index}`)
+            .filter((_, index) => picked[index]);
+          const index = at % (orders.length - ids.length + 1);
+          const { got, wanted } = drop(state, ids, index);
+          expect(got).toEqual(wanted);
+        },
+      ),
+      { numRuns: 2000 },
+    );
+  });
+
+  it("moves only what was dropped where its neighbors leave room", () => {
+    fc.assert(
+      fc.property(
+        fc.uniqueArray(fc.integer({ max: 20, min: -20 }), {
+          maxLength: 8,
+          minLength: 1,
+        }),
+        fc.nat(),
+        fc.integer({ max: 4, min: 1 }),
+        (orders, at, count) => {
+          const there = inOrder(
+            orders.map((order, index) => ({ id: `b${index}`, order })),
+          );
+          expect(
+            ordersAt(there, at % (there.length + 1), count, there).others,
+          ).toEqual([]);
+        },
+      ),
+    );
   });
 });
 

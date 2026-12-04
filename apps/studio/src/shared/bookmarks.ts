@@ -314,13 +314,19 @@ export function orderBefore(items: readonly { order: number }[]): number {
   return items.reduce((first, item) => Math.min(first, item.order - 1), 0);
 }
 
-/** The orders that sort some bookmarks, in turn, at a place among others, evenly between its neighbors. */
+/**
+ * The orders that sort some bookmarks, in turn, at a place among others,
+ * evenly between its neighbors. Where the neighbors leave no room between
+ * them (two that share an order, or a gap halved past what a number tells
+ * apart), the place is numbered again in its new order, and `others` are
+ * the ones already there whose order that changes (`renumberOps`).
+ */
 export function ordersAt(
-  there: readonly { order: number }[],
+  there: readonly { id: string; order: number }[],
   index: number,
   count: number,
   all: readonly { order: number }[],
-): number[] {
+): { orders: number[]; others: { id: string; order: number }[] } {
   const before = there[index - 1];
   const after = there[index];
   const from = before
@@ -330,7 +336,60 @@ export function ordersAt(
       : orderAfter(all) - 1;
   const to = after ? after.order : from + count + 1;
   const step = (to - from) / (count + 1);
-  return Array.from({ length: count }, (_, at) => from + step * (at + 1));
+  const orders = Array.from(
+    { length: count },
+    (_, at) => from + step * (at + 1),
+  );
+  const sorted = [
+    ...(before ? [before.order] : []),
+    ...orders,
+    ...(after ? [after.order] : []),
+  ];
+  if (
+    sorted.every((order, at) => at === 0 || (sorted[at - 1] ?? order) < order)
+  ) {
+    return { orders, others: [] };
+  }
+  return {
+    orders: Array.from({ length: count }, (_, at) => index + at),
+    others: there
+      .map((each, at) => ({
+        id: each.id,
+        order: at < index ? at : at + count,
+        was: each.order,
+      }))
+      .filter(({ order, was }) => order !== was)
+      .map(({ id, order }) => ({ id, order })),
+  };
+}
+
+/**
+ * The moves that give what is already at `place` the orders `ordersAt`
+ * numbered it again with. One filed in a folder not there (another
+ * device's, not read yet) is left as it is, since a move would file it
+ * where it shows.
+ */
+export function renumberOps(
+  state: Bookmarks,
+  others: readonly { id: string; order: number }[],
+  place: BookmarkPlace,
+): BookmarkOp[] {
+  const filed = new Map(
+    [...state.bookmarks, ...state.folders].map((each) => [
+      each.id,
+      each.folder,
+    ]),
+  );
+  return others
+    .filter(({ id }) => filed.get(id) === place.folder)
+    .map(({ id, order }) => ({
+      id,
+      order,
+      type: "move",
+      ...(place.folder === undefined
+        ? rootField(place.root)
+        : { folder: place.folder }),
+    }));
 }
 
 /**

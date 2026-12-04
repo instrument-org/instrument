@@ -10,7 +10,7 @@ import {
   bookmarkEvents,
   bookmarkTree,
   type ChromeBookmark,
-  createOp,
+  createOps,
   moveOps,
   opensInApp,
   recentBookmarks,
@@ -160,7 +160,7 @@ describe("searchBookmarks and recentBookmarks", () => {
   });
 });
 
-describe("createOp", () => {
+describe("createOps", () => {
   it("puts a bookmark where it asks, as the parent it names lists it", () => {
     const cases = {
       "end of a folder": { index: 2, parentId: "work" },
@@ -173,7 +173,7 @@ describe("createOp", () => {
       Object.fromEntries(
         Object.entries(cases).map(([name, details]) => {
           const lines = after(
-            createOp(
+            ...createOps(
               STATE,
               { ...details, title: "New", url: "https://new.example.com/" },
               "new",
@@ -211,16 +211,18 @@ describe("createOp", () => {
   });
 
   it("makes a folder where no address is given", () => {
-    expect(createOp(STATE, { parentId: "1", title: "Later" }, "later"))
+    expect(createOps(STATE, { parentId: "1", title: "Later" }, "later"))
       .toMatchInlineSnapshot(`
-        {
-          "folder": {
-            "id": "later",
-            "order": 3,
-            "title": "Later",
+        [
+          {
+            "folder": {
+              "id": "later",
+              "order": 3,
+              "title": "Later",
+            },
+            "type": "addFolder",
           },
-          "type": "addFolder",
-        }
+        ]
       `);
   });
 
@@ -231,7 +233,7 @@ describe("createOp", () => {
     [{ index: 3, parentId: "work" }, "Index out of bounds."],
     [{ url: "not a url" }, "Invalid URL."],
   ])("refuses %j", (details, error) => {
-    expect(() => createOp(STATE, details, "new")).toThrow(error);
+    expect(() => createOps(STATE, details, "new")).toThrow(error);
   });
 });
 

@@ -12,6 +12,7 @@ import {
   orderAfter,
   orderBefore,
   ordersAt,
+  renumberOps,
   OTHER_ROOT,
   OTHER_ROOT_TITLE,
   parentOf,
@@ -320,14 +321,19 @@ function moveOps(
   ) {
     return { ops: [] };
   }
-  const orders = ordersAt(others, index, moved.length, others);
+  const renumbered = ordersAt(others, index, moved.length, others);
   return {
-    ops: moved.map((id, each) => ({
-      id,
-      order: orders[each] ?? 0,
-      type: "move",
-      ...place,
-    })),
+    ops: [
+      ...moved.map(
+        (id, each): BookmarkOp => ({
+          id,
+          order: renumbered.orders[each] ?? 0,
+          type: "move",
+          ...place,
+        }),
+      ),
+      ...renumberOps(state, renumbered.others, place),
+    ],
   };
 }
 

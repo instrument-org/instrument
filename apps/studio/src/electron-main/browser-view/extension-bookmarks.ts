@@ -5,6 +5,7 @@ import {
   type Bookmarks,
   isWithin,
   ordersAt,
+  renumberOps,
   OTHER_ROOT,
   OTHER_ROOT_TITLE,
   rootItems,
@@ -252,24 +253,30 @@ export const CreateDetailsSchema = z.object({
 });
 
 /**
- * The op that makes what `create` asks for under `id`: a bookmark where it
+ * The ops that make what `create` asks for under `id`: a bookmark where it
  * has an address and a folder where it has none, in All Bookmarks unless it
  * names a parent, at its `index` or after everything there.
  */
-export function createOp(
+export function createOps(
   state: Bookmarks,
   details: z.output<typeof CreateDetailsSchema>,
   id: string,
-): BookmarkOp {
+): BookmarkOp[] {
   const place = placeOfParent(state, details.parentId ?? CHROME_OTHER_ID);
   const there = siblingsOf(state, place);
   const index = checkedIndex(details.index, there.length);
-  const [order = 0] = ordersAt(there, index, 1, there);
+  const {
+    orders: [order = 0],
+    others,
+  } = ordersAt(there, index, 1, there);
   const url = checkedUrl(details.url);
   const title = details.title ?? "";
-  return url === undefined
-    ? { folder: { id, order, title, ...place }, type: "addFolder" }
-    : { bookmark: { id, order, title, url, ...place }, type: "add" };
+  return [
+    url === undefined
+      ? { folder: { id, order, title, ...place }, type: "addFolder" }
+      : { bookmark: { id, order, title, url, ...place }, type: "add" },
+    ...renumberOps(state, others, place),
+  ];
 }
 
 /** What `chrome.bookmarks.move` takes. */
@@ -311,8 +318,14 @@ export function moveOps(
     }
   }
   const there = all.filter((each) => each.id !== id);
-  const [order = 0] = ordersAt(there, index, 1, there);
-  return [{ id, order, type: "move", ...place }];
+  const {
+    orders: [order = 0],
+    others,
+  } = ordersAt(there, index, 1, there);
+  return [
+    { id, order, type: "move", ...place },
+    ...renumberOps(state, others, place),
+  ];
 }
 
 /** What `chrome.bookmarks.update` takes. */

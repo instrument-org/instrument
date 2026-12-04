@@ -12,6 +12,7 @@ import {
   OTHER_ROOT,
   orderAfter,
   ordersAt,
+  renumberOps,
   parentOf,
   placeOf,
   placeOfFolder,
@@ -348,7 +349,7 @@ export function pasteOps(
   place: Place,
   newId: () => string = () => crypto.randomUUID(),
 ): BookmarkOp[] {
-  const orders = ordersFor(state, place, clip.length, []);
+  const { orders, others } = ordersFor(state, place, clip.length, []);
   const opsOf = (
     item: ClipItem,
     order: number,
@@ -379,7 +380,10 @@ export function pasteOps(
       ),
     ];
   };
-  return clip.flatMap((item, index) => opsOf(item, orders[index] ?? 0, place));
+  return [
+    ...clip.flatMap((item, index) => opsOf(item, orders[index] ?? 0, place)),
+    ...renumberOps(state, others, filedAt(place)),
+  ];
 }
 
 /**
@@ -400,22 +404,27 @@ export function moveOps(
   const { bookmarks, folders } = topmostPicked(state, new Set(ids));
   const kept = new Set([...bookmarks, ...folders].map((each) => each.id));
   const moving = ids.filter((id) => kept.has(id));
-  const orders = ordersFor(state, place, moving.length, moving);
-  return moving.map((id, index) => ({
-    id,
-    order: orders[index] ?? 0,
-    type: "move",
-    ...filedAt(place),
-  }));
+  const { orders, others } = ordersFor(state, place, moving.length, moving);
+  return [
+    ...moving.map(
+      (id, index): BookmarkOp => ({
+        id,
+        order: orders[index] ?? 0,
+        type: "move",
+        ...filedAt(place),
+      }),
+    ),
+    ...renumberOps(state, others, filedAt(place)),
+  ];
 }
 
-/** The orders that sort `count` items, in turn, before `place.before` among what is there, less what moves. */
+/** The orders that sort `count` items, in turn, before `place.before` among what is there, less what moves (`ordersAt`). */
 function ordersFor(
   state: Bookmarks,
   place: Place,
   count: number,
   moving: readonly string[],
-): number[] {
+): ReturnType<typeof ordersAt> {
   const all = siblingsIn(state, place.folder, place.root);
   const there = all.filter((each) => !moving.includes(each.id));
   const at =
@@ -423,7 +432,13 @@ function ordersFor(
       ? there.length
       : there.findIndex((each) => each.id === place.before);
   return at === -1
-    ? Array.from({ length: count }, (_, index) => orderAfter(all) + index)
+    ? {
+        orders: Array.from(
+          { length: count },
+          (_, index) => orderAfter(all) + index,
+        ),
+        others: [],
+      }
     : ordersAt(there, at, count, all);
 }
 

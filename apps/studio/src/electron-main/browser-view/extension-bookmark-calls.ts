@@ -15,7 +15,7 @@ import {
   bookmarkTree,
   CreateDetailsSchema,
   type DatedBookmarks,
-  createOp,
+  createOps,
   foundNode,
   MoveDestinationSchema,
   moveOps,
@@ -149,9 +149,9 @@ export function answerBookmarkCalls(
   answer("create", async (_event, details) => {
     const { bookmarks } = await tree();
     const id = randomUUID();
-    await applyBookmarkOpsFromMain([
-      createOp(bookmarks, CreateDetailsSchema.parse(details ?? {}), id),
-    ]);
+    await applyBookmarkOpsFromMain(
+      createOps(bookmarks, CreateDetailsSchema.parse(details ?? {}), id),
+    );
     return withoutChildren(foundNode((await tree()).tree, id));
   });
 

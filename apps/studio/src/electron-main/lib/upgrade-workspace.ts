@@ -4,6 +4,7 @@ import {
 } from "@/electron-main/lib/notices";
 import {
   adoptProjectFolders,
+  restoreProjectNames,
   type ChatRecordsSplit,
   convertChatSettingsFiles,
   convertProjectsToProjectFiles,
@@ -344,8 +345,9 @@ function adoptedProjectFolders(): boolean {
 /**
  * Give every project a name and its folder in its record, list its folders
  * on this computer, and take each `.instrument-project` away, once per
- * computer and again while a folder still has one. A failure must not block
- * boot, and the next launch tries again.
+ * computer and again while a folder still has one; then give back the name
+ * of any project a build before 3.0 wrote over since. A failure must not
+ * block boot, and the next launch tries again.
  */
 async function adoptProjects(deviceId: DeviceId, rootDir: string) {
   try {
@@ -356,6 +358,19 @@ async function adoptProjects(deviceId: DeviceId, rootDir: string) {
     logDone("Projects", adopted.done);
     for (const each of adopted.left) {
       logger.warn(`Projects: left ${each.where} as it was: ${each.reason}`);
+    }
+  } catch (error) {
+    captureServerException(error);
+  }
+  try {
+    const { restored } = await restoreProjectNames({
+      device: deviceId,
+      rootDir,
+    });
+    if (restored.length > 0) {
+      logger.info(
+        `Projects: gave back the name a build before 3.0 wrote over to ${restored.join(", ")}`,
+      );
     }
   } catch (error) {
     captureServerException(error);

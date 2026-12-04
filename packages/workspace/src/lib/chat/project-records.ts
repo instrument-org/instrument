@@ -94,12 +94,18 @@ export function projectsStore(place?: WorkspacePlace): Promise<SyncedStore> {
 export function projectRecords(store: SyncedStore): Map<string, ProjectRecord> {
   const records = new Map<string, ProjectRecord>();
   for (const [id, value] of store.entries()) {
-    const parsed = ProjectRecordSchema.safeParse(value);
-    if (parsed.success) {
-      records.set(id, parsed.data);
+    const record = parseProjectRecord(value);
+    if (record) {
+      records.set(id, record);
     }
   }
   return records;
+}
+
+/** A stored value as a project's record; nothing for one this build cannot read. */
+export function parseProjectRecord(value: unknown): ProjectRecord | undefined {
+  const parsed = ProjectRecordSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /**

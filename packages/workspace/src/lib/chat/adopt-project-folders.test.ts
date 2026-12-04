@@ -21,6 +21,7 @@ import {
   writeProjectRecords,
 } from "./project-records";
 import { folderProjectId, listProjects, projectsDir } from "./projects";
+import { restoreProjectNames } from "./restore-project-names";
 
 let root: string;
 /** This computer's machine folder, and another computer's. */
@@ -379,5 +380,57 @@ describe("adoptProjectFolders", () => {
       [cooking.id, "Kitchen", undefined],
       [second, "Kitchen", true],
     ]);
+  });
+
+  // A computer still on 2.0.11 writes a project's whole record on any edit,
+  // with only the fields it knows, so an edit there after this computer
+  // adopted the project takes its name and folder away.
+  it("gives a project its name and folder back after a build before 3.0 edits it", async () => {
+    const kitchen = await made2x("Kitchen");
+    await adoptProjectFolders(here());
+    const { created } = (await records()).get(kitchen.id) ?? {};
+    const other = await projectsStore(there().place);
+    await other.apply([
+      { key: kitchen.id, t: "set", value: { color: "#c0392b", created } },
+    ]);
+    await records();
+    expect(await listProjects()).toEqual([]);
+    // Adopting again finds no marker, so does not bring it back.
+    await adoptProjectFolders(here());
+    expect(await listProjects()).toEqual([]);
+
+    expect(await restoreProjectNames(here().place)).toEqual({
+      restored: [kitchen.id],
+    });
+
+    expect((await records()).get(kitchen.id)).toEqual({
+      color: "#c0392b",
+      created,
+      home: "Projects/Kitchen",
+      madeFolder: true,
+      name: "Kitchen",
+    });
+    expect((await listProjects()).map(({ name }) => name)).toEqual(["Kitchen"]);
+    expect(await restoreProjectNames(here().place)).toEqual({ restored: [] });
+  });
+
+  it("leaves a second id read as another project, which never had a name", async () => {
+    const cooking = await made2x("Cooking");
+    const second = folderProjectId("Kitchen");
+    await writeProjectRecords(await projectsStore(), [
+      {
+        id: second,
+        record: {
+          created: "2026-06-02T00:00:00.000Z",
+          legacyId: cooking.id,
+          retired: true,
+        },
+      },
+    ]);
+    await adoptProjectFolders(here());
+
+    expect(await restoreProjectNames(here().place)).toEqual({ restored: [] });
+    expect((await records()).get(second)).toMatchObject({ retired: true });
+    expect((await records()).get(second)?.name).toBeUndefined();
   });
 });

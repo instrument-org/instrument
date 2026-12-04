@@ -178,6 +178,7 @@ export {
   moveProjectFolders,
 } from "./lib/permissions/move-project-folders";
 export { adoptProjectFolders } from "./lib/chat/adopt-project-folders";
+export { restoreProjectNames } from "./lib/chat/restore-project-names";
 export { projectFoldersAdopted } from "./lib/chat/project-folders-file";
 export { attachChats } from "./lib/chat/attach";
 export { listProjects } from "./lib/chat/projects";

@@ -42,7 +42,6 @@ export const SETTING_ANSWERS = {
   "add-provider": SIGN_IN,
   "always-open": PERMISSION,
   "api-server": DEVELOPER,
-  "billing-portal": SIGN_IN,
   "broken-folders": NO_SWITCH,
   "chatgpt-account": SIGN_IN,
   "claude-account": SIGN_IN,

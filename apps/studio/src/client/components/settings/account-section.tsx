@@ -132,7 +132,6 @@ function PlanGroup({ status }: { status: Status }) {
               </Button>
             </Row>
             <Row
-              {...settingAnchor("billing-portal")}
               data-billing-row="billing"
               detail="Your card and invoices, in Stripe"
               title="Payment method and invoices"

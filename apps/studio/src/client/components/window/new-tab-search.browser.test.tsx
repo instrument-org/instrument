@@ -66,7 +66,7 @@ it("shows a sentence once, with the search key under the box, and opens nothing 
   await newTabWith("compare zendesk and freshdesk pricing");
   expect(underBox()).toMatchInlineSnapshot(`
     [
-      "Start a chat↵ (lit)",
+      "Start a chat↩ (lit)",
       "Search Google⌘↩",
     ]
   `);
@@ -82,7 +82,7 @@ it("searches the words with the engine Settings chose on the command key with Re
   await newTabWith("zendesk pricing");
   expect(underBox()).toMatchInlineSnapshot(`
     [
-      "Start a chat↵ (lit)",
+      "Start a chat↩ (lit)",
       "Search DuckDuckGo⌘↩",
     ]
   `);
@@ -102,7 +102,7 @@ it("lights the line and turns Send to Search while the command key is down", asy
   expect(underBox()).toMatchInlineSnapshot(`
     [
       "Start a chat",
-      "GSearch Google↵ (lit)",
+      "GSearch Google↩ (lit)",
     ]
   `);
   await expect
@@ -112,7 +112,7 @@ it("lights the line and turns Send to Search while the command key is down", asy
   await settled();
   expect(underBox()).toMatchInlineSnapshot(`
     [
-      "Start a chat↵ (lit)",
+      "Start a chat↩ (lit)",
       "Search Google⌘↩",
     ]
   `);
@@ -122,7 +122,7 @@ it("keeps an address's row first, which Return opens, with the line at the list'
   await newTabWith("zendesk.com/pricing");
   expect(underBox()).toMatchInlineSnapshot(`
     [
-      "Go to zendesk.com/pricing↵ (lit)",
+      "Go to zendesk.com/pricing↩ (lit)",
       "Start a chat",
       "Search Google⌘↩",
     ]
@@ -143,7 +143,7 @@ it("sends an address as a message from the chat row Down lights under it", async
   expect(underBox()).toMatchInlineSnapshot(`
     [
       "Go to zendesk.com/pricing",
-      "Start a chat↵ (lit)",
+      "Start a chat↩ (lit)",
       "Search Google⌘↩",
     ]
   `);
@@ -165,7 +165,7 @@ it("searches on Return once Down reaches the search line, and Up goes back", asy
     [
       "Go to zendesk.com/pricing",
       "Start a chat",
-      "GSearch Google↵ (lit)",
+      "GSearch Google↩ (lit)",
     ]
   `);
   await expect
@@ -175,7 +175,7 @@ it("searches on Return once Down reaches the search line, and Up goes back", asy
   await settled();
   expect(underBox()).toMatchInlineSnapshot(`
     [
-      "Go to zendesk.com/pricing↵ (lit)",
+      "Go to zendesk.com/pricing↩ (lit)",
       "Start a chat",
       "Search Google⌘↩",
     ]
@@ -193,7 +193,7 @@ it("keeps a path's row first, and searches the path on the command key with Retu
   await newTabWith("~/Documents/competitor-prices.csv");
   expect(underBox()).toMatchInlineSnapshot(`
     [
-      "sam/Documents/competitor-prices.csv↵ (lit)",
+      "sam/Documents/competitor-prices.csv↩ (lit)",
       "Start a chat",
       "Search Google⌘↩",
     ]
@@ -213,7 +213,7 @@ it("lists the site of a service its whole name names, under Start a chat", async
   await newTabWith("gma", { directory: true });
   expect(underBox()).toMatchInlineSnapshot(`
     [
-      "Start a chat↵ (lit)",
+      "Start a chat↩ (lit)",
       "Search Google⌘↩",
     ]
   `);
@@ -221,7 +221,7 @@ it("lists the site of a service its whole name names, under Start a chat", async
   await settled();
   expect(underBox()).toMatchInlineSnapshot(`
     [
-      "Start a chat↵ (lit)",
+      "Start a chat↩ (lit)",
       "GGmailmail.google.com",
       "Search Google⌘↩",
     ]

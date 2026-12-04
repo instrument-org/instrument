@@ -1,6 +1,6 @@
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
 import { Kbd } from "@/client/components/ui/kbd";
-import { cn } from "@/client/lib/utils";
+import { cn, osConventions } from "@/client/lib/utils";
 import { type MouseEvent, type ReactNode } from "react";
 
 import { type PageRow } from "./page-rows";
@@ -73,7 +73,7 @@ export function ResultRow({
         ) : null}
       </span>
       {ending}
-      {isLit && <Kbd aria-hidden>↵</Kbd>}
+      {isLit && <Kbd aria-hidden>{osConventions().returnKey}</Kbd>}
     </div>
   );
 }

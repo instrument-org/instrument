@@ -165,7 +165,7 @@ describe("words the field searches the web for", () => {
 
     await expect
       .element(page.getByRole("option", { selected: true }))
-      .toMatchTextContent(new RegExp(`^Search the web for “${words}”↵$`));
+      .toMatchTextContent(new RegExp(`^Search the web for “${words}”↩$`));
   });
 
   it("is offered after a path with nothing at it", async () => {
@@ -175,7 +175,7 @@ describe("words the field searches the web for", () => {
 
     await expect
       .element(page.getByRole("option", { selected: true }))
-      .toMatchTextContent(/^Search the web for “\/nowhere\/x”↵$/);
+      .toMatchTextContent(/^Search the web for “\/nowhere\/x”↩$/);
   });
 });
 
@@ -284,7 +284,7 @@ describe("words typed over any place", () => {
     await userEvent.fill(page.getByRole("combobox"), "settings");
     await expect
       .element(page.getByRole("option", { selected: true }))
-      .toMatchTextContent(/^Search the web for “settings”↵$/);
+      .toMatchTextContent(/^Search the web for “settings”↩$/);
     await expect
       .element(page.getByRole("option", { name: "Settings", exact: true }))
       .not.toBeInTheDocument();
@@ -346,7 +346,7 @@ describe("words searched before", () => {
         .map((row) => row.textContent),
     ).toMatchInlineSnapshot(`
       [
-        "Search the web for “rust”↵",
+        "Search the web for “rust”↩",
         "rust lifetimes2 days ago",
         "learn rust",
       ]
@@ -382,7 +382,7 @@ describe("a site the engine names", () => {
         .map((row) => row.textContent),
     ).toMatchInlineSnapshot(`
       [
-        "Search the web for “githu”↵",
+        "Search the web for “githu”↩",
         "How people build software · GitHubgithub.com",
         "github",
         "github login",
@@ -426,7 +426,7 @@ describe("a site the engine names", () => {
         .map((row) => row.textContent),
     ).toMatchInlineSnapshot(`
       [
-        "Search the web for “hubs”↵",
+        "Search the web for “hubs”↩",
         "Hhubspot.comHubSpot",
         "hubspot",
         "hubspot login",
@@ -489,7 +489,7 @@ describe("a page open in another tab", () => {
         .map((each) => each.textContent),
     ).toMatchInlineSnapshot(`
       [
-        "Search the web for “pricing interc”↵",
+        "Search the web for “pricing interc”↩",
         "IPricing · IntercomSwitch to tab",
       ]
     `);
@@ -515,13 +515,13 @@ describe("a page open in another tab", () => {
   it("opens it in a new tab on ⌘Return and a new window on Shift-Return, saying so while the key is held", async () => {
     const { field, row } = await typeToRow();
     await userEvent.keyboard("{ArrowDown}{Meta>}");
-    await expect.element(row).toMatchTextContent(/Open in New Tab↵$/);
+    await expect.element(row).toMatchTextContent(/Open in New Tab↩$/);
     await userEvent.keyboard("{Enter}{/Meta}");
     expect(openedPages).toHaveBeenLastCalledWith(URL, { gesture: "newTab" });
 
     await userEvent.fill(field, "pricing interc");
     await userEvent.keyboard("{ArrowDown}{Shift>}");
-    await expect.element(row).toMatchTextContent(/Open in New Window↵$/);
+    await expect.element(row).toMatchTextContent(/Open in New Window↩$/);
     await userEvent.keyboard("{Enter}{/Shift}");
     expect(openedPages).toHaveBeenLastCalledWith(URL, { gesture: "window" });
 
@@ -642,7 +642,7 @@ describe("the web's rows", () => {
       .toBeVisible();
     expect(shown()).toMatchInlineSnapshot(`
       [
-        "Search the web for “weather”↵",
+        "Search the web for “weather”↩",
         "EWeather Radarradar.example.com",
         "W10-day forecast · Weather Undergroundwunderground.com/forecast1 hour ago",
         "weather tomorrow2 hours ago",
@@ -681,7 +681,7 @@ describe("the web's rows", () => {
       .toBeVisible();
     expect(shown().slice(0, 2)).toMatchInlineSnapshot(`
       [
-        "Search the web for “weather”↵",
+        "Search the web for “weather”↩",
         "weather alerts",
       ]
     `);
@@ -714,7 +714,7 @@ describe("the web's rows", () => {
       .toBeVisible();
     expect(shown()).toMatchInlineSnapshot(`
       [
-        "Search the web for “weather”↵",
+        "Search the web for “weather”↩",
         "weather map",
         "EWeather Radarradar.example.com",
         "W10-day forecast · Weather Undergroundwunderground.com/forecast1 hour ago",

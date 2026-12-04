@@ -12,7 +12,7 @@ import {
 } from "@/client/lib/resolve-url-or-search";
 import { typedAddress } from "@/client/lib/typed-address";
 import { typedFileName } from "@/client/lib/typed-path";
-import { cn } from "@/client/lib/utils";
+import { cn, osConventions } from "@/client/lib/utils";
 import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 
@@ -184,7 +184,7 @@ function WebSearchLine({
     <button
       aria-selected={isLit}
       className={cn(
-        "flex h-7 w-max items-center gap-2 rounded-lg px-2.5 text-[13px]",
+        "flex h-7 w-full items-center gap-2 rounded-lg px-2.5 text-[13px]",
         isLit
           ? "bg-accent text-foreground"
           : "text-muted-foreground hover:bg-accent/50",
@@ -210,9 +210,9 @@ function WebSearchLine({
           <MagnifyingGlassIcon className="size-3.5" />
         )}
       </span>
-      Search {webSearchEngineName()}
+      <span className="flex-1 text-left">Search {webSearchEngineName()}</span>
       {isLit ? (
-        <Kbd aria-hidden>↵</Kbd>
+        <Kbd aria-hidden>{osConventions().returnKey}</Kbd>
       ) : (
         <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
       )}

@@ -199,7 +199,7 @@ async function fieldFor(words: string) {
   await settled(() => picked.element().parentElement?.innerHTML ?? "");
   const row = picked.element();
   // The row less the key it is marked with.
-  const said = `“${row.textContent.replace(/↵$/, "")}” (${asksForIcon(row)})`;
+  const said = `“${row.textContent.replace(/↩$/, "")}” (${asksForIcon(row)})`;
   const search =
     page
       .getByRole("option")
@@ -245,7 +245,7 @@ async function boxFor(words: string) {
   const lit = page.getByRole("option", { selected: true });
   await expect.element(lit).toBeInTheDocument();
   const row = lit.element();
-  const said = `“${row.textContent.replace(/↵$/, "")}” (${asksForIcon(row)})`;
+  const said = `“${row.textContent.replace(/↩$/, "")}” (${asksForIcon(row)})`;
   await screen.unmount();
   return `${said}; Return: ${did}`;
 }

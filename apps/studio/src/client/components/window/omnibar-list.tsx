@@ -1,3 +1,4 @@
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { type ReactNode } from "react";
 
 import { ResultRow } from "./result-row";
@@ -10,6 +11,11 @@ export interface OmniRow {
   detailRanges?: null | number[];
   /** What the row ends with: when it was last visited or talked in. */
   ending?: ReactNode;
+  /**
+   * What Shift-Return does in place of `run`: a page open in another tab
+   * loads here, in the field's own tab.
+   */
+  runHere?: () => void;
   /**
    * What the field says while the row is picked with the arrows, and what Tab
    * writes into it to go on typing from there: a page's address, a folder's
@@ -28,6 +34,16 @@ export interface OmniRow {
   name: string;
   nameRanges?: null | number[];
   run: () => void;
+}
+
+/** The end of a row whose page is open in another tab, which the row goes to. */
+export function SwitchToTabMark() {
+  return (
+    <span className="flex shrink-0 items-center gap-1 rounded-md bg-foreground/6 px-2 py-0.5 text-xs text-foreground/80">
+      <ArrowSquareOutIcon className="size-3" />
+      Switch to tab
+    </span>
+  );
 }
 
 /**

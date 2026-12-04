@@ -85,7 +85,7 @@ import {
   isInstrumentAddress,
   withoutWww,
 } from "@instrument-org/shared";
-import { WINDOW_ID } from "@instrument-org/workspace/client";
+import { type ChatId, WINDOW_ID } from "@instrument-org/workspace/client";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { CodeIcon } from "@phosphor-icons/react/Code";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
@@ -116,7 +116,9 @@ import {
   typedAddressLabel,
   typedAddressName,
 } from "./typed-address-row";
-import { OmniList, type OmniRow } from "./omnibar-list";
+import { OmniList, type OmniRow, SwitchToTabMark } from "./omnibar-list";
+import { useOpenGroupRows } from "./open-group-rows";
+import { useWindowTabs } from "./window-tabs";
 import { useFieldPages } from "./known-pages";
 import { pageRows } from "./page-rows";
 import { pageRowText } from "./result-row";
@@ -126,6 +128,9 @@ import { bookmarkName } from "./bookmark-edits";
 
 /** Rows of each kind past the one Enter takes: three, as the command menu lists. */
 const PER_KIND_SHOWN = 3;
+
+/** No chat titles, for a field outside a window's shell. */
+const NO_CHAT_TITLES = new Map<ChatId, string>();
 /** A folder's names a path reaches, which read as the folder's listing rather than a kind of result. */
 const ENTRIES_SHOWN = 8;
 
@@ -198,7 +203,7 @@ export function Omnibar({
   /** Whether an empty field takes the caret as it arrives; false where something beside it has the caret first. */
   takesCaret?: boolean;
 }) {
-  const { openPage, openScreen } = useWindow();
+  const { openPage, openScreen, showTab } = useWindow();
   const isDeveloperMode = useDeveloperMode();
   const router = useRouter();
   const routerLocation = useRouterState({
@@ -401,7 +406,7 @@ export function Omnibar({
   const found = useOmnibarRows({
     canComplete,
     isEditing,
-    open: { openAddress, openFolder, openPath, openSite, visit },
+    open: { openAddress, openFolder, openPath, openSite, showTab, visit },
     typed,
   });
   // Steady, as the rows a missed path offers are built while rendering and
@@ -438,11 +443,11 @@ export function Omnibar({
     }
   }, [completion, picked, query]);
 
-  const run = (row: OmniRow | undefined) => {
+  const run = (row: OmniRow | undefined, { here = false } = {}) => {
     if (!row) {
       return;
     }
-    row.run();
+    (here && row.runHere ? row.runHere : row.run)();
     if (!row.leavesItself) {
       leave();
     }
@@ -547,7 +552,7 @@ export function Omnibar({
                 if (typedPath) {
                   void openPath(typedPath);
                 } else {
-                  run(rows[current]);
+                  run(rows[current], { here: event.shiftKey });
                 }
                 break;
               }
@@ -640,6 +645,8 @@ function useOmnibarRows({
     openFolder: (host: string) => void;
     openPath: (path: TypedPath) => Promise<void>;
     openSite: (url: string) => void;
+    /** Brings a tab up in its group, false when it is not open (`WindowContextValue`). */
+    showTab: ((id: string) => boolean) | undefined;
     visit: (href: string) => void;
   };
   typed: string;
@@ -648,6 +655,24 @@ function useOmnibarRows({
   const words = typed.trim();
   const shell = use(ShellContext);
   const appsBySlug = useAppsBySlug();
+  // The pages open in this window's other tabs, which a row for one of them
+  // goes to, and the name of the group each is in, as ⌘K lists them.
+  const { active: frontTab, allTabs } = useWindowTabs();
+  const groupRows = useOpenGroupRows({
+    chatTitles: shell?.chatTitles ?? NO_CHAT_TITLES,
+    enabled: isEditing,
+  });
+  const openTabOf = (url: string) => {
+    const tab = allTabs.find(
+      (each) =>
+        each.kind === "page" &&
+        each.id !== frontTab?.id &&
+        each.url !== undefined &&
+        sameAddress(each.url, url),
+    );
+    const group = groupRows.find((row) => row.entry.group === tab?.group);
+    return tab && { group: group?.name, id: tab.id };
+  };
   const directory = useQuery(
     rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
   ).data;
@@ -911,18 +936,25 @@ function useOmnibarRows({
     words,
   }).map((row): OmniRow => {
     const { name, nameRanges, where, whereRanges } = pageRowText(row);
+    const visitHere = () => {
+      open.openSite(row.page.url);
+    };
+    const openTab = openTabOf(row.page.url);
     return {
-      detail: where,
-      detailRanges: whereRanges ?? null,
-      ending: visitTime(row.page.at),
+      detail: openTab ? openTab.group : where,
+      detailRanges: openTab ? null : (whereRanges ?? null),
+      ending: openTab ? <SwitchToTabMark /> : visitTime(row.page.at),
       fill: row.page.url,
       icon: <PageFavicon favicon={row.page.favicon} url={row.page.url} />,
       id: `page:${row.page.url}`,
       name,
       nameRanges,
       run: () => {
-        open.openSite(row.page.url);
+        if (!openTab || !open.showTab?.(openTab.id)) {
+          visitHere();
+        }
       },
+      ...(openTab ? { runHere: visitHere } : {}),
     };
   });
   // A site the app directory or the engine names as a place to go, listed

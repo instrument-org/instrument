@@ -3,13 +3,19 @@ import { installWindowStubs } from "@/tests/window-stubs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { useSetAtom } from "jotai";
+import { useEffect } from "react";
+
 import { Omnibar } from "./omnibar";
 import { editField } from "./omnibar-field";
+import { seedWindowTabsAtom } from "./window-tabs";
 
 /** What each folder's listing answers, by its path; every other query stays pending. */
 const listings = vi.hoisted(() => new Map<string, unknown>());
 /** What other queries answer, by their procedure's path. */
 const answers = vi.hoisted(() => new Map<string, unknown>());
+/** The tabs the field brought up, by id. */
+const shownTabs = vi.hoisted(() => vi.fn((_id: string) => true));
 
 vi.mock("@/client/rpc/client", () => {
   const pending = () => new Promise(() => undefined);
@@ -85,12 +91,13 @@ vi.mock("@/client/bookmarks/store", async (importOriginal) => {
 
 vi.mock("./context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./context")>()),
-  useWindow: () => ({ openPage: () => undefined }),
+  useWindow: () => ({ openPage: () => undefined, showTab: shownTabs }),
 }));
 
 afterEach(() => {
   listings.clear();
   answers.clear();
+  shownTabs.mockClear();
   installWindowStubs();
 });
 
@@ -415,5 +422,64 @@ describe("a site the engine names", () => {
       ]
     `);
     await expect.element(field).toHaveValue("hubs");
+  });
+});
+
+// A page open in another tab is that tab: its row goes there, and
+// Shift-Return loads it in the field's own tab.
+describe("a page open in another tab", () => {
+  function WithTabs() {
+    const seed = useSetAtom(seedWindowTabsAtom);
+    useEffect(() => {
+      seed({
+        activeByGroup: { other: "intercom" },
+        groups: { other: { name: "Competitors" } },
+        tabs: [
+          {
+            group: "other",
+            id: "intercom",
+            kind: "page",
+            openedAt: 1,
+            url: "https://www.intercom.com/pricing",
+          },
+        ],
+      });
+    }, [seed]);
+    return <Omnibar location={{ kind: "page", url: "https://zendesk.com/" }} />;
+  }
+
+  it("switches to its tab, or loads here on Shift-Return", async () => {
+    answers.set("history.live.recent", [
+      {
+        at: Date.now() - 60 * 60 * 1000,
+        title: "Pricing · Intercom",
+        url: "https://www.intercom.com/pricing",
+      },
+    ]);
+    await renderInBrowser(<WithTabs />);
+    const field = page.getByRole("combobox");
+    const row = page.getByRole("option", { name: /Pricing · Intercom/ });
+
+    await userEvent.fill(field, "pricing interc");
+    await expect.element(row).toMatchTextContent(/Switch to tab$/);
+    expect(
+      page
+        .getByRole("option")
+        .elements()
+        .map((each) => each.textContent),
+    ).toMatchInlineSnapshot(`
+      [
+        "Search the web for “pricing interc”↵",
+        "IPricing · IntercomSwitch to tab",
+      ]
+    `);
+
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(shownTabs).toHaveBeenCalledWith("intercom");
+
+    shownTabs.mockClear();
+    await userEvent.fill(field, "pricing interc");
+    await userEvent.keyboard("{ArrowDown}{Shift>}{Enter}{/Shift}");
+    expect(shownTabs).not.toHaveBeenCalled();
   });
 });

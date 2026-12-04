@@ -788,6 +788,25 @@ const reloadPageForCapture = base
   });
 
 /**
+ * The whole text of a tab's page as the person sees it, frames it embeds
+ * included, for an agent's read; nothing for a page that is not up or did
+ * not answer.
+ */
+const readPageText = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) => getBrowserViewManager().readPageText(input.targetId));
+
+/**
+ * What is selected in a tab's page and the control its cursor is in,
+ * whichever frame they are in, for a message sent beside it.
+ */
+const readPageWords = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) =>
+    getBrowserViewManager().readPageWords(input.targetId),
+  );
+
+/**
  * Allow on a page that asked for the microphone or camera with no click to
  * go on: its site may have them in that tab, and the page loads again.
  */
@@ -1144,6 +1163,8 @@ export const browser = {
   page,
   pageMarks,
   popup,
+  readPageText,
+  readPageWords,
   rememberPageIcon,
   searchSuggestions,
   setEmulatedDevice,

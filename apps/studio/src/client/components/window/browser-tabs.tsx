@@ -31,7 +31,6 @@ import {
   AGENT_PAGE_LAYOUT_WIDTH,
   isPageEditAddress,
 } from "@instrument-org/shared";
-import { pageTextOf, READ_PAGE_TEXT } from "@instrument-org/shared/page-text";
 import {
   type BrowserTargetId,
   type ChatId,
@@ -50,6 +49,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { safe } from "@orpc/client";
 import { z } from "zod";
 
 import { AskTray } from "./ask-tray";
@@ -192,56 +192,6 @@ interface PageContext {
   title: string;
   url: string;
 }
-
-/** How much of what is selected goes with a message. */
-const SELECTION_MAX = 2000;
-
-const PageWordsSchema = z.object({
-  focus: z.string(),
-  selection: z.string(),
-});
-
-/**
- * Runs in the page: what is selected and where the cursor is. The focused
- * control is described by what any page says about itself (its role or tag,
- * its label or placeholder, and the words around the caret when it holds
- * text), never by knowing the site.
- */
-const READ_PAGE_WORDS = `(() => {
-  const fold = (words) => String(words ?? "").replace(/\\s+/g, " ").trim();
-  const describeFocus = () => {
-    const el = document.activeElement;
-    if (!el || el === document.body || el === document.documentElement) return "";
-    const kind =
-      el.getAttribute("role") ||
-      (el.isContentEditable ? "editor" : el.tagName.toLowerCase());
-    const label = fold(
-      el.getAttribute("aria-label") ||
-        el.getAttribute("placeholder") ||
-        el.getAttribute("title") ||
-        el.getAttribute("name") ||
-        (el.labels && el.labels[0] && el.labels[0].innerText) ||
-        "",
-    );
-    let around = "";
-    const selection = window.getSelection();
-    if (el.isContentEditable && selection && selection.rangeCount > 0) {
-      const range = selection.getRangeAt(0);
-      const block = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
-      around = fold(block && block.innerText).slice(0, 160);
-    } else if ("value" in el && typeof el.value === "string") {
-      around = fold(el.value).slice(0, 160);
-    }
-    return (
-      "the " + kind + (label ? ' "' + label.slice(0, 80) + '"' : "") +
-      (around ? ", at the line \u201C" + around + "\u201D" : ", which is empty")
-    );
-  };
-  return {
-    focus: describeFocus(),
-    selection: String(window.getSelection() ?? ""),
-  };
-})()`;
 
 /** Where a page opens: in a tab's place, in a named group, or beside the tab up. */
 interface PageTabPlace {
@@ -821,38 +771,24 @@ export function BrowserTabs({
         if (!guest) {
           return base;
         }
-        let raw: unknown;
-        try {
-          raw = await guest.run(READ_PAGE_WORDS);
-        } catch {
-          // A page mid-navigation, or one that blocks scripts: its address and
-          // title still say what the user was looking at.
-          return base;
-        }
-        const words = PageWordsSchema.safeParse(raw);
-        if (!words.success) {
-          return base;
-        }
-        const selection = words.data.selection.trim().slice(0, SELECTION_MAX);
-        const { focus } = words.data;
-        return {
-          ...base,
-          ...(focus ? { focus } : {}),
-          ...(selection ? { selection } : {}),
-        };
+        // Undefined for a page mid-navigation, or one that blocks scripts:
+        // its address and title still say what the user was looking at.
+        const [, words] = await safe(
+          rpcClient.browser.readPageWords.call({
+            targetId: targetOf(current),
+          }),
+        );
+        return { ...base, ...words };
       },
       readPageText: async (tabId) => {
         const tab = latest.current.tabs.find((entry) => entry.id === tabId);
-        const guest = tab ? getGuest(targetOf(tab)) : undefined;
-        if (!guest) {
+        if (!tab || !getGuest(targetOf(tab))) {
           return;
         }
-        try {
-          const raw: unknown = await guest.run(READ_PAGE_TEXT);
-          return pageTextOf(raw);
-        } catch {
-          return;
-        }
+        const [, text] = await safe(
+          rpcClient.browser.readPageText.call({ targetId: targetOf(tab) }),
+        );
+        return text;
       },
       restore: (tabId) => {
         const tab = latest.current.allTabs.find(

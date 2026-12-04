@@ -75,11 +75,48 @@ const PageTextSchema = z.object({
  * Nothing when the page answered with something else.
  */
 export function pageTextOf(raw: unknown): string | undefined {
-  const parsed = PageTextSchema.safeParse(raw);
-  if (!parsed.success) {
+  return pageTextOfFrames([{ origin: "", raw }]);
+}
+
+/** What `READ_PAGE_TEXT` returned in one frame of a page, and the origin of that frame. */
+export interface FrameText {
+  origin: string;
+  raw: unknown;
+}
+
+/**
+ * `pageTextOf` for a page read frame by frame, the page's own frame first:
+ * each frame below it with text adds that text after the page's under a line
+ * naming its site, and its fields to the page's, marked the same way, so a
+ * mail body or a form a page embeds reads as part of the page. Nothing when
+ * the page's own frame answered with something else; a frame below it that
+ * did is left out.
+ */
+export function pageTextOfFrames(
+  frames: readonly FrameText[],
+): string | undefined {
+  const [page, ...below] = frames.map((frame) => ({
+    ...frame,
+    read: PageTextSchema.safeParse(frame.raw),
+  }));
+  if (!page?.read.success) {
     return undefined;
   }
-  const { fields, text } = parsed.data;
+  let { text } = page.read.data;
+  const fields = [...page.read.data.fields];
+  for (const frame of below) {
+    if (!frame.read.success) {
+      continue;
+    }
+    const where = `in a frame from ${URL.parse(frame.origin)?.host || frame.origin}`;
+    const own = frame.read.data.text.trim();
+    if (own) {
+      text += `\n\n[${where}]\n${own}`;
+    }
+    fields.push(
+      ...frame.read.data.fields.map((field) => `${field} (${where})`),
+    );
+  }
   const block =
     fields.length === 0
       ? ""

@@ -8,7 +8,10 @@
 // Checks, in order: a click in the frame is the person using the tab, read
 // from the `person input` line main logs for the first press after a quiet
 // spell (so the check waits out that spell first, about 5s); and a thumb
-// button over the frame steps the tab back and forward. Returns each check's
+// button over the frame steps the tab back and forward; and, on a second
+// page whose frame shows a paragraph, a selection in the frame and the
+// frame's text reach what the window reads of the page for a message and for
+// an agent (`browser.readPageWords`, `browser.readPageText`). Returns each check's
 // outcome and fails when any is wrong. Reads the development log, so it runs
 // against a development instance only.
 const http = await import("node:http");
@@ -33,6 +36,10 @@ const server = http.createServer((request, response) => {
       <a href="http://localhost:${port}/start.html">To the start</a>
       <iframe src="http://127.0.0.1:${port}/frame.html"></iframe>`,
     "/frame.html": `<title>Frame</title><body style="margin:0"><textarea aria-label="Reply" style="width:100vw;height:100vh;border:0;background:#fdd"></textarea></body>`,
+    "/reading.html": `<title>Reading page</title><style>body{margin:0}iframe{position:fixed;top:20vh;left:0;width:100vw;height:80vh;border:0}</style>
+      <p>Inbox</p>
+      <iframe src="http://127.0.0.1:${port}/body.html"></iframe>`,
+    "/body.html": `<title>Body</title><body style="margin:0;display:grid;place-items:center;height:100vh"><p style="font:32px sans-serif;margin:0">The launch moves to Tuesday.</p></body>`,
   };
   const body = pages[request.url];
   response.writeHead(body ? 200 : 404, { "content-type": "text/html" });
@@ -87,6 +94,30 @@ try {
   await page().click(undefined, { button: "forward" });
   const forward = await urlBecomes("page.html");
   check("forward over the frame", String(forward).includes("page.html"), forward);
+
+  // A selection in the frame and the frame's text, as the window reads them.
+  await goto("/browser", { newTab: true });
+  await omnibar.go(`http://localhost:${port}/reading.html`);
+  await page().see("Inbox");
+  const targetId = await js(`(() => {
+    const view = [...document.querySelectorAll("webview")].find((each) => { try { return each.getURL().includes("reading.html"); } catch { return false; } });
+    // The partition is "persist:browser-route:" and the encoded target id (shared/browser.ts).
+    const partition = view?.getAttribute("partition") ?? "";
+    return partition.startsWith("persist:browser-route:") ? decodeURIComponent(partition.slice("persist:browser-route:".length)) : null;
+  })()`);
+  // The middle of the page is the frame's paragraph; three clicks select it.
+  await page().click(undefined, { count: 3 });
+  const words = await until(async () => {
+    const read = await rpc("browser.readPageWords", { targetId });
+    return read?.selection ? read : null;
+  }, { timeout: 3000 }).catch(() => rpc("browser.readPageWords", { targetId }));
+  check("a selection in the frame reaches a message", String(words?.selection).includes("Tuesday"), words);
+  const text = await rpc("browser.readPageText", { targetId });
+  check(
+    "the frame's text reaches an agent's read",
+    String(text).includes(`[in a frame from 127.0.0.1:${port}]\nThe launch moves to Tuesday.`),
+    text,
+  );
 } finally {
   server.close();
 }

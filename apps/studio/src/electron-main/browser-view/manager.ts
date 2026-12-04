@@ -1,6 +1,9 @@
 import path from "node:path";
 import { AGENT_PAGE_LAYOUT_WIDTH } from "@instrument-org/shared";
-import { pageTextOf, READ_PAGE_TEXT } from "@instrument-org/shared/page-text";
+import {
+  pageTextOfFrames,
+  READ_PAGE_TEXT,
+} from "@instrument-org/shared/page-text";
 import {
   historyStandingOn,
   wholeHistory,
@@ -29,6 +32,11 @@ import {
   StoreId,
 } from "@instrument-org/workspace/electron";
 import {
+  type PageWords,
+  pageWordsOfFrames,
+  READ_PAGE_WORDS,
+} from "@/shared/page-words";
+import {
   BrowserWindow,
   type BrowserWindowConstructorOptions,
   type InputEvent,
@@ -55,6 +63,7 @@ import {
   takesRefusedPicker,
 } from "./agent-pickers";
 import { type DeviceEmulation, setDeviceEmulation } from "./device-emulation";
+import { readEveryFrame } from "./frame-reads";
 import { sendCommand } from "./dispatch-command";
 import { captureDownloadWillBeginGuid, holdsDownloadEvent } from "./downloads";
 import {
@@ -366,9 +375,14 @@ export interface BrowserViewManager {
     targetIds: readonly BrowserTargetId[],
     muted: boolean,
   ) => void;
-  // The text of a guest's page as the person sees it, as a window reads it
-  // for an agent; undefined for a guest that is not up or did not answer.
+  // The text of a guest's page as the person sees it, frames it embeds
+  // included, as a window reads it for an agent; undefined for a guest that
+  // is not up or did not answer.
   readPageText: (targetId: BrowserTargetId) => Promise<string | undefined>;
+  // What is selected in a guest's page and the control its cursor is in,
+  // in whichever frame they are, for a message sent beside it; undefined
+  // for a guest that is not up or did not answer.
+  readPageWords: (targetId: BrowserTargetId) => Promise<PageWords | undefined>;
   // Which pages the tabs keep only as a step of a tab's history, every
   // window's; one of them making sound is closed (`put-away-sound.ts`).
   setGuestsPutAway: (targetIds: readonly BrowserTargetId[]) => void;
@@ -2526,7 +2540,18 @@ function createBrowserViewManager(): BrowserViewManager {
         return undefined;
       }
       try {
-        return pageTextOf(await guest.executeJavaScript(READ_PAGE_TEXT));
+        return pageTextOfFrames(await readEveryFrame(guest, READ_PAGE_TEXT));
+      } catch {
+        return undefined;
+      }
+    },
+    readPageWords: async (targetId) => {
+      const guest = liveGuestOf(targetId);
+      if (!guest) {
+        return undefined;
+      }
+      try {
+        return pageWordsOfFrames(await readEveryFrame(guest, READ_PAGE_WORDS));
       } catch {
         return undefined;
       }

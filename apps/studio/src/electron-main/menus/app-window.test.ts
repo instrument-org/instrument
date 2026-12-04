@@ -11,12 +11,14 @@ const inFront = vi.hoisted(() => ({
 const quit = vi.hoisted(() => vi.fn<() => void>());
 vi.mock("electron", () => ({
   app: { quit },
-  BrowserWindow: {
-    fromWebContents: () => ({
+  BrowserWindow: class {
+    static fromWebContents = () => ({
       isDestroyed: () => false,
       webContents: { id: 1 },
-    }),
-    getFocusedWindow: () => inFront.window,
+    });
+    static getFocusedWindow = () => inFront.window;
+    isDestroyed = () => false;
+    webContents = { id: 1 };
   },
   nativeImage: { createMenuSymbol: () => ({}) },
 }));
@@ -436,17 +438,28 @@ describe("a tab chord sent to a page", () => {
       true,
       null,
     ],
+    ["Cmd+,", press(",", "Comma", "meta"), false, "openSettings"],
+    [
+      "Cmd+, in full screen, the page's first",
+      press(",", "Comma", "meta"),
+      true,
+      null,
+    ],
     ["Cmd+B, not a tab chord", press("b", "KeyB", "meta"), false, null],
+    [
+      "Shift+Cmd+R, a Developer chord, the page's first",
+      press("R", "KeyR", "meta", "shift"),
+      false,
+      null,
+    ],
   ])("%s", async (_name, input, pageFullScreen, ran) => {
     Object.defineProperty(process, "platform", { value: "darwin" });
     vi.resetModules();
     const { runGuestChordAheadOfPage } = await import("./app-window");
+    const { BrowserWindow } = await import("electron");
     publish.mockClear();
-    // A stand-in with only what a command to the window reads.
-    const window = {
-      isDestroyed: () => false,
-      webContents: { id: 1 },
-    } as unknown as Parameters<typeof runGuestChordAheadOfPage>[0];
+    // The mock's stand-in, with only what a command to the window reads.
+    const window = new BrowserWindow();
     const label = runGuestChordAheadOfPage(
       window,
       { ...input, type: "keyDown" } as Input,

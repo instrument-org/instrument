@@ -12,6 +12,20 @@
 /** Electron-shaped accelerator, or one per platform where the chords differ. */
 export type ShortcutAccelerator = string | { darwin: string; default: string };
 
+/**
+ * Who answers a chord pressed while a web page has the keyboard. `page`: the
+ * page first, and the menu what it leaves, as Chrome leaves ⌘B to an editor.
+ * `app`: the app ahead of the page, except a page in full screen, which is
+ * offered it first. `app-always`: the app, full screen too. `app-passes-on`:
+ * the app, which can hand it on to the page (the Command Menu).
+ */
+export type PageChordOwner = "app" | "app-always" | "app-passes-on" | "page";
+
+/** A chord's owner in a page, or one per platform where they differ. */
+export type InPage =
+  | PageChordOwner
+  | { darwin: PageChordOwner; default: PageChordOwner };
+
 export interface ShortcutDescriptor {
   /** The chord the menu shows. */
   accelerator: ShortcutAccelerator;
@@ -20,6 +34,7 @@ export interface ShortcutDescriptor {
    * chords are only bound there.
    */
   group: "Developer" | "General";
+  inPage: InPage;
   label: string;
 }
 
@@ -29,22 +44,26 @@ export const SHORTCUTS = {
   captureWindow: {
     accelerator: "CmdOrCtrl+Shift+2",
     group: "Developer",
+    inPage: "page",
     label: "Capture Window",
   },
   reloadApp: {
     accelerator: "CmdOrCtrl+Shift+R",
     group: "Developer",
+    inPage: "page",
     label: "Reload App",
   },
   settings: {
     accelerator: "CmdOrCtrl+,",
     group: "General",
+    inPage: "app",
     label: "Settings…",
   },
   // Notion's chord for switching between light and dark.
   toggleTheme: {
     accelerator: "CmdOrCtrl+Shift+L",
     group: "Developer",
+    inPage: "page",
     label: "Toggle Theme",
   },
 } satisfies Record<string, ShortcutDescriptor>;
@@ -61,6 +80,16 @@ export const SHORTCUT_ENTRIES: {
   // `Object.entries` widens the keys to `string`; they are this table's ids.
   id: id as ShortcutId,
 }));
+
+export function resolveInPage(
+  inPage: InPage,
+  { isMac }: { isMac: boolean },
+): PageChordOwner {
+  if (typeof inPage === "string") {
+    return inPage;
+  }
+  return isMac ? inPage.darwin : inPage.default;
+}
 
 export function resolveAccelerator(
   accelerator: ShortcutAccelerator,

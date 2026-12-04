@@ -1,4 +1,4 @@
-import { type ShortcutAccelerator } from "@/shared/shortcuts";
+import { type InPage, type ShortcutAccelerator } from "@/shared/shortcuts";
 
 /**
  * The app window's chords, one table for the menu that draws them, the key
@@ -10,8 +10,16 @@ import { type ShortcutAccelerator } from "@/shared/shortcuts";
  */
 export interface WindowShortcut {
   accelerator: ShortcutAccelerator;
+  /** Who answers it in a page; a second chord (`WINDOW_SHORTCUT_ALIASES`) goes with its command. */
+  inPage: InPage;
   label: string;
 }
+
+/**
+ * The app first on a Mac, where these are Option and Command chords; the
+ * page first elsewhere, where Alt+Shift and an arrow move a line in editors.
+ */
+const APP_ON_MAC = { darwin: "app", default: "page" } as const;
 
 /**
  * Down and up the sidebar's tab groups: Option and Command with the arrow on
@@ -46,100 +54,179 @@ const historyChord = (bracket: "[" | "]", arrow: "Left" | "Right") => ({
 });
 
 export const WINDOW_SHORTCUTS = {
-  back: { accelerator: historyChord("[", "Left"), label: "Back" },
+  back: {
+    accelerator: historyChord("[", "Left"),
+    inPage: "page",
+    label: "Back",
+  },
   // Every tab of the group on screen, into a new folder: Chrome's own key.
   bookmarkAllTabs: {
     accelerator: "Shift+CmdOrCtrl+D",
+    inPage: "page",
     label: "Bookmark All Tabs…",
   },
   // A browser's own key for the star at the end of its address field.
-  bookmarkTab: { accelerator: "CmdOrCtrl+D", label: "Bookmark This Tab…" },
+  bookmarkTab: {
+    accelerator: "CmdOrCtrl+D",
+    inPage: "page",
+    label: "Bookmark This Tab…",
+  },
   // The side with the keyboard closed whole, where the group has two: Close
   // Tab's chord with Option on a Mac, the system's Close All, and with
   // Alt+Shift elsewhere, beside New Tab in Split's.
   closeSplit: {
     accelerator: { darwin: "Alt+CmdOrCtrl+W", default: "Alt+Shift+W" },
+    inPage: APP_ON_MAC,
     label: "Close Split",
   },
   // A tab group is this app's window: ⌘N makes one, so the chord a browser
   // closes its window with closes one.
-  closeGroup: { accelerator: "Shift+CmdOrCtrl+W", label: "Close Tab Group" },
-  closeTab: { accelerator: "CmdOrCtrl+W", label: "Close Tab" },
+  closeGroup: {
+    accelerator: "Shift+CmdOrCtrl+W",
+    inPage: "app",
+    label: "Close Tab Group",
+  },
+  closeTab: { accelerator: "CmdOrCtrl+W", inPage: "app", label: "Close Tab" },
   // The system's file manager's own key: Get Info's on a Mac, and Properties'
   // in File Explorer, GNOME's Files and Dolphin.
   fileInfo: {
     accelerator: { darwin: "CmdOrCtrl+I", default: "Alt+Enter" },
+    inPage: "page",
     label: "Info",
   },
-  commandMenu: { accelerator: "CmdOrCtrl+K", label: "Command Menu" },
-  editPage: { accelerator: "CmdOrCtrl+E", label: "Edit Page" },
+  commandMenu: {
+    accelerator: "CmdOrCtrl+K",
+    inPage: "app-passes-on",
+    label: "Command Menu",
+  },
+  editPage: { accelerator: "CmdOrCtrl+E", inPage: "page", label: "Edit Page" },
   // The search of the surface the keyboard is in: a chat, a file, a page.
-  findInPage: { accelerator: "CmdOrCtrl+F", label: "Find" },
-  findNext: { accelerator: "CmdOrCtrl+G", label: "Find Next" },
-  findPrevious: { accelerator: "Shift+CmdOrCtrl+G", label: "Find Previous" },
+  findInPage: { accelerator: "CmdOrCtrl+F", inPage: "page", label: "Find" },
+  findNext: { accelerator: "CmdOrCtrl+G", inPage: "page", label: "Find Next" },
+  findPrevious: {
+    accelerator: "Shift+CmdOrCtrl+G",
+    inPage: "page",
+    label: "Find Previous",
+  },
   // The keyboard to a side of the tab group on screen, which a press on it
   // gives too.
-  focusLeftSide: { accelerator: sideChord("Left"), label: "Focus Left Side" },
+  focusLeftSide: {
+    accelerator: sideChord("Left"),
+    inPage: APP_ON_MAC,
+    label: "Focus Left Side",
+  },
   focusRightSide: {
     accelerator: sideChord("Right"),
+    inPage: APP_ON_MAC,
     label: "Focus Right Side",
   },
-  forward: { accelerator: historyChord("]", "Right"), label: "Forward" },
-  newChat: { accelerator: "CmdOrCtrl+N", label: "New Tab Group" },
-  newTab: { accelerator: "CmdOrCtrl+T", label: "New Tab" },
+  forward: {
+    accelerator: historyChord("]", "Right"),
+    inPage: "page",
+    label: "Forward",
+  },
+  newChat: {
+    accelerator: "CmdOrCtrl+N",
+    inPage: "app",
+    label: "New Tab Group",
+  },
+  newTab: { accelerator: "CmdOrCtrl+T", inPage: "app", label: "New Tab" },
   // A new tab on the other side of the group on screen, made where it has
   // one side: Chrome's split chord, Option and Command and N on a Mac, and
   // Alt+Shift+N elsewhere, beside the side chords.
   newTabInSplit: {
     accelerator: { darwin: "Alt+CmdOrCtrl+N", default: "Alt+Shift+N" },
+    inPage: APP_ON_MAC,
     label: "New Tab in Split",
   },
-  nextChat: { accelerator: chatChord("Down"), label: "Next Tab Group" },
-  nextTab: { accelerator: "Ctrl+Tab", label: "Show Next Tab" },
-  previousChat: { accelerator: chatChord("Up"), label: "Previous Tab Group" },
-  previousTab: { accelerator: "Ctrl+Shift+Tab", label: "Show Previous Tab" },
+  nextChat: {
+    accelerator: chatChord("Down"),
+    inPage: APP_ON_MAC,
+    label: "Next Tab Group",
+  },
+  nextTab: {
+    accelerator: "Ctrl+Tab",
+    inPage: "app-always",
+    label: "Show Next Tab",
+  },
+  previousChat: {
+    accelerator: chatChord("Up"),
+    inPage: APP_ON_MAC,
+    label: "Previous Tab Group",
+  },
+  previousTab: {
+    accelerator: "Ctrl+Shift+Tab",
+    inPage: "app-always",
+    label: "Show Previous Tab",
+  },
   // Slack's and Google Docs' key for their shortcut list; a code editor's
   // Toggle Comment too (`CODE_EDITOR_SHORTCUTS`).
   openShortcutGuide: {
     accelerator: "CmdOrCtrl+/",
+    inPage: "page",
     label: "Keyboard Shortcuts",
   },
-  printPage: { accelerator: "CmdOrCtrl+P", label: "Print…" },
+  printPage: { accelerator: "CmdOrCtrl+P", inPage: "page", label: "Print…" },
   // A browser's own key for it, in the menu alone, so a text editor's ⌘S
   // is the editor's (`SAVE_PAGE_CHORDS`).
-  savePage: { accelerator: "CmdOrCtrl+S", label: "Save Page As…" },
-  reloadPage: { accelerator: "CmdOrCtrl+R", label: "Reload Page" },
-  reopenTab: { accelerator: "Shift+CmdOrCtrl+T", label: "Reopen Closed Tab" },
-  search: { accelerator: "CmdOrCtrl+L", label: "Open Location…" },
+  savePage: {
+    accelerator: "CmdOrCtrl+S",
+    inPage: "page",
+    label: "Save Page As…",
+  },
+  reloadPage: {
+    accelerator: "CmdOrCtrl+R",
+    inPage: "page",
+    label: "Reload Page",
+  },
+  reopenTab: {
+    accelerator: "Shift+CmdOrCtrl+T",
+    inPage: "app",
+    label: "Reopen Closed Tab",
+  },
+  search: {
+    accelerator: "CmdOrCtrl+L",
+    inPage: "page",
+    label: "Open Location…",
+  },
   // Find with Shift, as a code editor searches every file: the side panel's
   // search over every chat, where Find is the one chat on screen.
   searchChats: {
     accelerator: "Shift+CmdOrCtrl+F",
+    inPage: "page",
     label: "Search Chats",
   },
   // The Bookmarks page: Chrome's Bookmark Manager key, Option and Command
   // and B on a Mac, and Ctrl+Shift+O elsewhere.
   showBookmarks: {
     accelerator: { darwin: "Alt+CmdOrCtrl+B", default: "Ctrl+Shift+O" },
+    inPage: "page",
     label: "Bookmark Manager",
   },
   // Show All History's key: ⌘Y in Safari and Chrome on a Mac, and Ctrl+H in
   // browsers elsewhere.
   showActivity: {
     accelerator: { darwin: "CmdOrCtrl+Y", default: "Ctrl+H" },
+    inPage: "page",
     label: "Show History",
   },
-  toggleSidebar: { accelerator: "CmdOrCtrl+B", label: "Toggle Sidebar" },
+  toggleSidebar: {
+    accelerator: "CmdOrCtrl+B",
+    inPage: "page",
+    label: "Toggle Sidebar",
+  },
   // Chrome's key for a page's source, in a tab of its own; in the menu
   // alone, so a text editor's Ctrl+U stays the editor's (`SOURCE_CHORDS`).
   viewSource: {
     accelerator: { darwin: "Alt+CmdOrCtrl+U", default: "Ctrl+U" },
+    inPage: "page",
     label: "View Page Source",
   },
   // The right-hand twin of the sidebar's chord, with Shift: a browser's key
   // for its bookmarks bar, which the side panel's favorites stand in for.
   toggleSidePanel: {
     accelerator: "Shift+CmdOrCtrl+B",
+    inPage: "page",
     label: "Toggle Side Panel",
   },
 } as const satisfies Record<string, WindowShortcut>;
@@ -205,11 +292,16 @@ export const WINDOW_SHORTCUT_ALIASES: {
  * read their keys from here, and the shortcut guide lists them.
  */
 export const WINDOW_MENU_SHORTCUTS = {
-  actualSize: { accelerator: "CmdOrCtrl+0", label: "Actual Size" },
+  actualSize: {
+    accelerator: "CmdOrCtrl+0",
+    inPage: "page",
+    label: "Actual Size",
+  },
   // Close Tab Group's chord with Control on a Mac, since that one takes
   // Shift+Cmd+W; elsewhere the system's own Alt+F4.
   closeWindow: {
     accelerator: { darwin: "Control+Shift+Command+W", default: "Alt+F4" },
+    inPage: "app",
     label: "Close Window",
   },
   // Stands for nine chords, one per sidebar row, which the menu spells out
@@ -218,32 +310,57 @@ export const WINDOW_MENU_SHORTCUTS = {
   // someone who turned those shortcuts on.
   groupByPlace: {
     accelerator: { darwin: "Control+1…9", default: "Alt+1…9" },
+    inPage: "app",
     label: "Tab Group 1 to 9",
   },
-  lastTab: { accelerator: "CmdOrCtrl+9", label: "Last Tab" },
+  lastTab: {
+    accelerator: "CmdOrCtrl+9",
+    inPage: "app-always",
+    label: "Last Tab",
+  },
   // Cmd+N is a new tab group, so a window takes Shift, as it does in a
   // code editor and in Notion.
-  newWindow: { accelerator: "Shift+CmdOrCtrl+N", label: "New Window" },
+  newWindow: {
+    accelerator: "Shift+CmdOrCtrl+N",
+    inPage: "app",
+    label: "New Window",
+  },
   // No chord on Windows, as Electron's quit role leaves it: Alt+F4 is how an
   // app closes there, and Ctrl+Q sits beside Ctrl+W and Tab.
-  quit: { accelerator: "CmdOrCtrl+Q", label: "Quit", noChordOnWindows: true },
+  quit: {
+    accelerator: "CmdOrCtrl+Q",
+    inPage: "app-always",
+    label: "Quit",
+    noChordOnWindows: true,
+  },
   // Stands for eight chords, one per tab, which the menu spells out itself;
   // written the way the guide reads it.
-  tabByPlace: { accelerator: "CmdOrCtrl+1…8", label: "Tab 1 to 8" },
+  tabByPlace: {
+    accelerator: "CmdOrCtrl+1…8",
+    inPage: "app-always",
+    label: "Tab 1 to 8",
+  },
   toggleFullScreen: {
     accelerator: { darwin: "Control+Command+F", default: "F11" },
+    inPage: "page",
     label: "Toggle Full Screen",
   },
   // Ctrl+= off the Mac, the key pressed there, where the plus sign takes
   // Shift; the Mac writes the chord as ⌘+.
   zoomIn: {
     accelerator: { darwin: "CmdOrCtrl+Plus", default: "CmdOrCtrl+=" },
+    inPage: "page",
     label: "Zoom In",
   },
-  zoomOut: { accelerator: "CmdOrCtrl+-", label: "Zoom Out" },
+  zoomOut: { accelerator: "CmdOrCtrl+-", inPage: "page", label: "Zoom Out" },
 } as const satisfies Record<
   string,
-  { accelerator: ShortcutAccelerator; label: string; noChordOnWindows?: true }
+  {
+    accelerator: ShortcutAccelerator;
+    inPage: InPage;
+    label: string;
+    noChordOnWindows?: true;
+  }
 >;
 
 export type WindowMenuShortcutId = keyof typeof WINDOW_MENU_SHORTCUTS;

@@ -10,6 +10,7 @@ import {
 } from "@/electron-main/stores/workspace/preferences";
 import {
   resolveAccelerator,
+  resolveInPage,
   SHORTCUT_ENTRIES,
   type ShortcutAccelerator,
   type ShortcutDescriptor,
@@ -19,6 +20,7 @@ import {
 import {
   type BaseWindow,
   BrowserWindow,
+  type Input,
   type MenuItemConstructorOptions,
   nativeTheme,
   type WebContents,
@@ -127,6 +129,36 @@ export function bindShortcutAccelerators(
       focusedWindow: BrowserWindow.fromWebContents(webContents) ?? undefined,
     });
   });
+}
+
+/**
+ * Runs a chord a page with the keyboard was sent ahead of the page, when its
+ * row's `inPage` takes it from pages: the menu would answer only the keys the
+ * page left unhandled. Returns the chord's label when one was taken.
+ */
+export function runShortcutAheadOfPage(
+  window: BrowserWindow,
+  input: Input,
+  { pageFullScreen }: { pageFullScreen: boolean },
+): string | undefined {
+  const pressed = SHORTCUT_ENTRIES.find(({ descriptor }) => {
+    const inPage = resolveInPage(descriptor.inPage, { isMac: IS_MAC });
+    return (
+      (inPage === "app-always" || (inPage === "app" && !pageFullScreen)) &&
+      matchesAccelerator(
+        input,
+        resolveMenuAccelerator(descriptor.accelerator),
+        {
+          isMac: IS_MAC,
+        },
+      )
+    );
+  });
+  if (!pressed) {
+    return undefined;
+  }
+  SHORTCUT_ACTIONS[pressed.id]({ focusedWindow: window });
+  return pressed.descriptor.label;
 }
 
 /** Projects one table entry into a native menu item. */

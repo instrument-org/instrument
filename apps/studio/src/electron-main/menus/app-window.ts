@@ -1,5 +1,6 @@
 import { isSetupUp } from "@/electron-main/lib/setup-state";
 import { matchesAccelerator } from "@/electron-main/menus/match-accelerator";
+import { runShortcutAheadOfPage } from "@/electron-main/menus/shortcuts";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import {
   isDeveloperMode,
@@ -8,7 +9,11 @@ import {
 } from "@/electron-main/stores/workspace/preferences";
 import { CODE_EDITOR_FOCUS_CHANNEL } from "@/shared/constants";
 import { OS_CONVENTIONS, osOf } from "@/shared/os-conventions";
-import { resolveAccelerator } from "@/shared/shortcuts";
+import {
+  type PageChordOwner,
+  resolveAccelerator,
+  resolveInPage,
+} from "@/shared/shortcuts";
 import {
   CODE_EDITOR_SHORTCUTS,
   WINDOW_MENU_SHORTCUTS,
@@ -47,6 +52,8 @@ interface WindowChord {
   accelerator: string;
   /** The shared table's row, for a chord that has one. */
   id?: WindowShortcutId;
+  /** Who answers it pressed in a page, from its table row. */
+  inPage: PageChordOwner;
   label: string;
   /** Answered by the window the chord was pressed in. */
   run: (window: BrowserWindow) => void;
@@ -107,10 +114,11 @@ function chord(
   id: WindowShortcutId,
   run: (window: BrowserWindow) => void = command(id),
 ): WindowChord {
-  const { accelerator, label } = WINDOW_SHORTCUTS[id];
+  const { accelerator, inPage, label } = WINDOW_SHORTCUTS[id];
   return {
     accelerator: resolveAccelerator(accelerator, { isMac: IS_MAC }),
     id,
+    inPage: resolveInPage(inPage, { isMac: IS_MAC }),
     label,
     run,
     symbol: CHORD_SYMBOLS[id],
@@ -225,6 +233,9 @@ const GROUP_SWITCH_CHORDS: WindowChord[] = Array.from(
   { length: 9 },
   (_, index) => ({
     accelerator: IS_MAC ? `Control+${index + 1}` : `Alt+${index + 1}`,
+    inPage: resolveInPage(WINDOW_MENU_SHORTCUTS.groupByPlace.inPage, {
+      isMac: IS_MAC,
+    }),
     label: `Tab Group ${index + 1}`,
     run: (window: BrowserWindow) => {
       commandWindow(window, { index: index + 1, type: "selectGroup" });
@@ -245,8 +256,14 @@ const TAB_SWITCH_CHORDS: WindowChord[] = [
   chord("previousTab"),
   ...Array.from({ length: 9 }, (_, index) => ({
     ...(index === 8
-      ? WINDOW_MENU_SHORTCUTS.lastTab
-      : { accelerator: `CmdOrCtrl+${index + 1}`, label: `Tab ${index + 1}` }),
+      ? resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.lastTab)
+      : {
+          accelerator: `CmdOrCtrl+${index + 1}`,
+          inPage: resolveInPage(WINDOW_MENU_SHORTCUTS.tabByPlace.inPage, {
+            isMac: IS_MAC,
+          }),
+          label: `Tab ${index + 1}`,
+        }),
     run: (window: BrowserWindow) => {
       commandWindow(window, { index: index + 1, type: "selectTab" });
     },
@@ -394,31 +411,21 @@ export function bindAppWindowChords(webContents: WebContents) {
   });
 }
 
-const GUEST_TAB_SWITCH_CHORDS = [
-  ...TAB_SWITCH_CHORDS,
-  ...TAB_SWITCH_ALIAS_CHORDS,
-];
-
-/**
- * The chords Chrome keeps from pages besides switching tabs: a new window
- * (here a new tab group), a new tab, closing a tab or a window (here a tab
- * group), and reopening one. Chrome hands these to a page in full screen
- * first, where Escape, which no page can keep, is the way out.
- */
-const GUEST_TAB_CHORDS = [chord("newChat"), ...TAB_CHORDS, ...TAB_ALIAS_CHORDS];
-
 /** What the menu's File rows do with windows, from the menu built last, for New Window pressed in a page. */
 let latestWindowActions: undefined | WindowMenuActions;
 
 /**
- * The chords for getting around the app, which no page has a use for: a tab
- * group by place, the next or previous one, the sides of a split, a new
- * window and closing one. On a Mac only for the group and side chords, whose
- * Alt+Shift and an arrow elsewhere are editors' keys (moving a line).
+ * Every chord the window answers, for a page with the keyboard to be checked
+ * against: each is taken from the page or left to it by its table row's
+ * `inPage`, so no list here decides it.
  */
-const GUEST_APP_CHORDS: WindowChord[] = [
-  ...GROUP_SWITCH_CHORDS,
-  ...(IS_MAC ? [...CHAT_CHORDS, ...SIDE_CHORDS] : []),
+const GUEST_CHORDS: WindowChord[] = [
+  ...WINDOW_CHORDS,
+  ...SAVE_PAGE_CHORDS,
+  ...SOURCE_CHORDS,
+  ...FILE_INFO_CHORDS,
+  ...BOOKMARK_TAB_CHORDS,
+  ...HISTORY_ALIAS_CHORDS,
   {
     ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.newWindow),
     run: () => {
@@ -431,11 +438,8 @@ const GUEST_APP_CHORDS: WindowChord[] = [
       window.close();
     },
   },
-];
-
-/** Quit, which Chrome keeps from a page in full screen too. */
-const GUEST_QUIT_CHORDS: WindowChord[] =
-  process.platform === "win32" && WINDOW_MENU_SHORTCUTS.quit.noChordOnWindows
+  ...(process.platform === "win32" &&
+  WINDOW_MENU_SHORTCUTS.quit.noChordOnWindows
     ? []
     : [
         {
@@ -444,15 +448,17 @@ const GUEST_QUIT_CHORDS: WindowChord[] =
             app.quit();
           },
         },
-      ];
+      ]),
+];
 
 /**
- * Runs a chord a page with the keyboard was sent, ahead of the page, as
- * Chrome keeps its tab and window chords from pages. The menu would answer
- * only the keys the page left unhandled, and a page parked off screen hands
- * none on. A page in full screen is offered all but the tab switches and
- * Quit first, and the menu answers what it leaves. Returns the chord's label
- * when one was taken.
+ * Runs a chord a page with the keyboard was sent, ahead of the page, when its
+ * table row's `inPage` takes it from pages, as Chrome keeps its tab and window
+ * chords; the app menu's own rows are checked the same way
+ * (`runShortcutAheadOfPage`). The menu would answer only the keys the page
+ * left unhandled, and a page parked off screen hands none on. A page in full
+ * screen is offered every `app` chord first, and the menu answers what it
+ * leaves. Returns the chord's label when one was taken.
  */
 export function runGuestChordAheadOfPage(
   window: BrowserWindow,
@@ -462,15 +468,13 @@ export function runGuestChordAheadOfPage(
   if (input.type !== "keyDown" || isSetupUp()) {
     return undefined;
   }
-  const pressed = [
-    ...GUEST_TAB_SWITCH_CHORDS,
-    ...GUEST_QUIT_CHORDS,
-    ...(pageFullScreen ? [] : [...GUEST_TAB_CHORDS, ...GUEST_APP_CHORDS]),
-  ].find(({ accelerator }) =>
-    matchesAccelerator(input, accelerator, { isMac: IS_MAC }),
+  const pressed = GUEST_CHORDS.find(
+    ({ accelerator, inPage }) =>
+      (inPage === "app-always" || (inPage === "app" && !pageFullScreen)) &&
+      matchesAccelerator(input, accelerator, { isMac: IS_MAC }),
   );
   if (!pressed) {
-    return undefined;
+    return runShortcutAheadOfPage(window, input, { pageFullScreen });
   }
   // A held Close Tab closes once, as in the window (`bindAppWindowChords`).
   if (!(input.isAutoRepeat && pressed.id === "closeTab")) {
@@ -753,10 +757,12 @@ export function createAppWindowMenu(
 
 function resolvedMenuShortcut({
   accelerator,
+  inPage,
   label,
 }: (typeof WINDOW_MENU_SHORTCUTS)[keyof typeof WINDOW_MENU_SHORTCUTS]) {
   return {
     accelerator: resolveAccelerator(accelerator, { isMac: IS_MAC }),
+    inPage: resolveInPage(inPage, { isMac: IS_MAC }),
     label,
   };
 }

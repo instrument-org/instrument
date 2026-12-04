@@ -738,6 +738,11 @@ const INSTRUMENT_3_STEPS = [
   "If your Mac asks for your login password, enter it and click Always Allow.",
 ];
 
+/** macOS ties what it lets the app do to the bundle ID 3.0 changed. */
+const INSTRUMENT_3_PERMISSIONS =
+  // oxlint-disable-next-line studio/no-os-words -- the 3.0 card shows only on macOS
+  "Your Mac may ask you again to allow notifications and access to folders.";
+
 /**
  * What the Get 3.0 pill opens: why this build can't update to 3.0, the
  * download, and the steps to install it by hand. It opens by itself once per
@@ -802,7 +807,8 @@ function Instrument3Card({
           </div>
           <p className="text-[13px] leading-5 text-muted-foreground">
             This version can’t update itself to {version}, so download it and
-            replace this one. Your chats, projects and settings stay.
+            replace this one. Your chats, projects and settings stay.{" "}
+            {INSTRUMENT_3_PERMISSIONS}
           </p>
           <ol className="flex list-decimal flex-col gap-1 pl-5 text-[13px] leading-5">
             {INSTRUMENT_3_STEPS.map((step) => (

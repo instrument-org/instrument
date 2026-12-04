@@ -123,7 +123,7 @@ it("opens the card by itself when the launch's turn is granted, and keeps it ope
 
   const card = await screen.findByRole("dialog", {}, { timeout: 3000 });
   expect(card.textContent).toBe(
-    "Instrument 3.0 is availableThis version can’t update itself to 3.0, so download it and replace this one. Your chats, projects and settings stay.Open the downloaded file.Quit Instrument.Drag Instrument into Applications and click Replace.Open Instrument.If your Mac asks for your login password, enter it and click Always Allow.Not nowDownload",
+    "Instrument 3.0 is availableThis version can’t update itself to 3.0, so download it and replace this one. Your chats, projects and settings stay. Your Mac may ask you again to allow notifications and access to folders.Open the downloaded file.Quit Instrument.Drag Instrument into Applications and click Replace.Open Instrument.If your Mac asks for your login password, enter it and click Always Allow.Not nowDownload",
   );
   // The card leaves focus where the person was working.
   expect(card.contains(document.activeElement)).toBe(false);

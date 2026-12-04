@@ -52,7 +52,7 @@ export function AddProviderDialog({
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent className="transition-none" maxWidth="32rem">
-        <DialogTitle className="sr-only">Add provider</DialogTitle>
+        <DialogTitle className="sr-only">Add an AI provider</DialogTitle>
         <DialogDescription className="sr-only">
           Select a provider to add for AI model usage.
         </DialogDescription>

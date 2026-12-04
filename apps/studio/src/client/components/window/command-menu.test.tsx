@@ -82,7 +82,7 @@ function setPlatform(platform: NodeJS.Platform) {
 const SETTINGS_TITLES = [
   "General",
   "Account",
-  "Providers",
+  "AI providers",
   "Apps",
   "Permissions",
   "Storage",
@@ -145,7 +145,7 @@ describe("Settings tabs in the command menu in developer mode", () => {
         "History Settings",
         "Developer",
         "Permissions",
-        "Providers",
+        "AI providers",
         "Storage",
       ].sort(),
     );

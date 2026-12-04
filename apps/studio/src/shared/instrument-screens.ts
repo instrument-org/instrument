@@ -113,7 +113,7 @@ export const SETTINGS_SECTIONS = {
   general: "General",
   dictation: "Dictation",
   account: "Account",
-  providers: "Providers",
+  providers: "AI providers",
   apps: "Apps",
   memory: "Memory",
   skills: "Skills",

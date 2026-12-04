@@ -245,7 +245,7 @@ describe("ModelPicker in a browser", () => {
     const tree = await openPicker(autoModel);
     expect(await tree()).toMatchInlineSnapshot(`
       "- combobox "Search models" [expanded]
-      - navigation "Providers":
+      - navigation "AI providers":
         - button "Instrument models (has the chosen model)":
           - img
           - text: Instrument models (has the chosen model)
@@ -308,7 +308,7 @@ describe("ModelPicker in a browser", () => {
       const tree = await openPicker(autoModel, { models: ourLineup() });
       expect(await tree()).toMatchInlineSnapshot(`
         "- combobox "Search models" [expanded]
-        - navigation "Providers":
+        - navigation "AI providers":
           - button "Instrument models (has the chosen model)":
             - img
             - text: Instrument models (has the chosen model)
@@ -332,7 +332,7 @@ describe("ModelPicker in a browser", () => {
       const tree = await openPicker(autoModel, { models: ourLineup() });
       expect(await tree()).toMatchInlineSnapshot(`
         "- combobox "Search models" [expanded]
-        - navigation "Providers":
+        - navigation "AI providers":
           - button "Instrument models (has the chosen model)":
             - img
             - text: Instrument models (has the chosen model)
@@ -370,7 +370,7 @@ describe("ModelPicker in a browser", () => {
     const tree = await openPicker(autoModel, { models: lineup });
     expect(await tree()).toMatchInlineSnapshot(`
       "- combobox "Search models" [expanded]
-      - navigation "Providers":
+      - navigation "AI providers":
         - button "Instrument models (has the chosen model)":
           - img
           - text: Instrument models (has the chosen model)
@@ -407,7 +407,7 @@ describe("ModelPicker in a browser", () => {
     const tree = await openPicker(autoModel, { models: lineup });
     expect(await tree()).toMatchInlineSnapshot(`
       "- combobox "Search models" [expanded]
-      - navigation "Providers":
+      - navigation "AI providers":
         - button "Instrument models (has the chosen model)":
           - img
           - text: Instrument models (has the chosen model)
@@ -425,7 +425,7 @@ describe("ModelPicker in a browser", () => {
     const tree = await openPicker(sonnet);
     expect(await tree()).toMatchInlineSnapshot(`
       "- combobox "Search models" [expanded]
-      - navigation "Providers":
+      - navigation "AI providers":
         - button "Instrument models":
           - img
           - text: Instrument models
@@ -491,7 +491,7 @@ describe("ModelPicker in a browser", () => {
 
     await userEvent.hover(
       page
-        .getByRole("navigation", { name: "Providers" })
+        .getByRole("navigation", { name: "AI providers" })
         .getByRole("button")
         .first(),
     );

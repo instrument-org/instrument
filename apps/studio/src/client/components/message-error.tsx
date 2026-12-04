@@ -672,7 +672,7 @@ function errorActions({
       ]
     : [];
   const providerSettings = {
-    label: "Open provider settings",
+    label: "Edit AI providers",
     onClick: () => {
       openSettings({ tab: "Providers" });
     },

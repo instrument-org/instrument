@@ -36,11 +36,11 @@ Who you’re logged in to Instrument as, your plan and its usage limits, and bil
 - **Payment method and invoices** (`billing-portal`): Your card and invoices, and canceling your subscription, in Stripe.
 - **Manage billing** (`manage-billing`): Your card, invoices, and subscription, in Stripe.
 
-### Providers (`providers`)
+### AI providers (`providers`)
 
 The AI models Instrument can use: your ChatGPT, Claude or Grok plan, or a provider you add with your own key.
 
-- **Add provider** (`add-provider`): Use a model with your own key.
+- **Add an AI provider** (`add-provider`): Use a model with your own key.
 - **ChatGPT account** (`chatgpt-account`): Use your ChatGPT Plus or Pro plan.
 - **Claude account** (`claude-account`): Use your Claude plan.
 - **Grok account** (`grok-account`): Use your eligible Grok or X subscription here.

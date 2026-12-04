@@ -491,8 +491,8 @@ describe("MessageError", () => {
         ),
       ).toMatchInlineSnapshot(`
         {
-          "api key": "Open provider settings, Try again, Change model",
-          "auth": "Open provider settings, Try again, Change model",
+          "api key": "Edit AI providers, Try again, Change model",
+          "auth": "Edit AI providers, Try again, Change model",
           "content policy": "Change model, Try again",
           "context overflow": "Try again, Change model",
           "disk full": "Try again",
@@ -504,7 +504,7 @@ describe("MessageError", () => {
           "unclassified": "Try again, Change model",
           "unknown": "Try again, Change model",
           "unsendable content": "Try again, Change model",
-          "usage limit": "Change model, Try again, Open provider settings",
+          "usage limit": "Change model, Try again, Edit AI providers",
         }
       `);
     });

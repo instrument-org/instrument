@@ -115,7 +115,7 @@ describe("matchSettings", () => {
       {
         "dark": [],
         "pro": [
-          "Add provider",
+          "Add an AI provider",
           "Grok account",
           "Claude account",
           "ChatGPT account",
@@ -179,7 +179,7 @@ describe("settingsTargetOf", () => {
         "provider:openai-1": {
           "kind": "row",
           "mark": "provider:openai-1",
-          "path": "Settings › Providers",
+          "path": "Settings › AI providers",
           "tab": "Providers",
         },
         "release-notes": {

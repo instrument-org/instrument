@@ -513,7 +513,7 @@ function PickerPanel({
       <div className="flex min-h-0 flex-1">
         <div className="flex w-50 shrink-0 flex-col border-r bg-muted/40">
           <nav
-            aria-label="Providers"
+            aria-label="AI providers"
             className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto scroll-fade-y p-2"
           >
             {rail.map((entry) => (
@@ -1112,7 +1112,7 @@ function FailedConnection({
           size="sm"
           variant="outline"
         >
-          {isOurs ? "Check account" : "Edit providers"}
+          {isOurs ? "Check account" : "Edit AI providers"}
         </Button>
       </div>
     </EmptyMessage>

@@ -194,7 +194,7 @@ export const SETTINGS_INDEX = [
     detail: "Use a model with your own key.",
     id: "add-provider",
     tab: "Providers",
-    title: "Add provider",
+    title: "Add an AI provider",
   },
   {
     detail: "Use your ChatGPT Plus or Pro plan.",

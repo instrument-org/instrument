@@ -286,11 +286,11 @@ describe("a part of Settings", () => {
     shell.chats = [];
     renderWithProviders(<MenuRows words="providers" />);
 
-    await screen.findByRole("button", { name: "Providers" });
+    await screen.findByRole("button", { name: "AI providers" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Top result",
-        "Providers",
+        "# Pages",
+        "AI providers",
         "Search the web for “providers”",
       ]
     `);

@@ -138,6 +138,7 @@ describe("fetchModel", () => {
           table[key] = id;
         }),
         table,
+        unavailable: () => new Set<string>(),
       };
     };
 

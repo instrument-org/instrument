@@ -77,8 +77,12 @@ const getWorkspaceState = (): Store<WorkspaceState> => {
   return STORE;
 };
 
-/** This computer's model routes for the workspace, as `fetchModel` and the models list read them. */
-export const workspaceModelRoutes: ModelRoutes = {
+/**
+ * This computer's model routes for the workspace, as `fetchModel` and the
+ * models list read them, but for `unavailable`, which `create-workspace-actor`
+ * adds from the provider configs so this store stays out of the startup bundle.
+ */
+export const workspaceModelRoutes: Omit<ModelRoutes, "unavailable"> = {
   read: () => getWorkspaceState().get("modelRoutes"),
   remember(key, providerConfigId) {
     const routes = getWorkspaceState().get("modelRoutes");

@@ -32,7 +32,10 @@ import {
 } from "@/electron-main/stores/workspace/preferences";
 import { refreshExpiredTokens } from "@/electron-main/lib/chatgpt-account";
 import { refreshExpiredGrokTokens } from "@/electron-main/lib/grok-account";
-import { getAIProviderConfigs } from "@/electron-main/lib/get-ai-provider-configs";
+import {
+  getAIProviderConfigs,
+  unavailableProviderConfigIds,
+} from "@/electron-main/lib/get-ai-provider-configs";
 import { writeDeviceStatusClosed } from "@/electron-main/lib/device-status";
 import { getSignedInUser } from "@/electron-main/lib/get-signed-in-user";
 import {
@@ -234,7 +237,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         videos: app.getPath("videos"),
       },
       modelCache: diskModelCache,
-      modelRoutes: workspaceModelRoutes,
+      modelRoutes: {
+        ...workspaceModelRoutes,
+        unavailable: unavailableProviderConfigIds,
+      },
       nodeExecEnv: {
         // Required to allow Electron to operate as a node process
         // See https://www.electronjs.org/docs/latest/api/environment-variables

@@ -70,6 +70,17 @@ describe("routeModel", () => {
       name: "1. its own connection outranks a remembered route",
     },
     {
+      expected: { kind: "none" },
+      input: {
+        connections: [connection("work", "claude-account")],
+        models: [model(HAIKU, "claude-account", "work")],
+        routes: NO_ROUTES,
+        unavailable: new Set(["personal"]),
+        uri: uriOf(HAIKU, "claude-account", "personal"),
+      },
+      name: "1. none for its own connection turned off or signed out, though another of the kind lists the model",
+    },
+    {
       expected: { kind: "remembered", uri: uriOf(HAIKU, "anthropic", "b") },
       input: {
         connections: [

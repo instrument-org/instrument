@@ -112,6 +112,8 @@ export interface ModelsHere {
   connections?: readonly ModelConnection[];
   models?: readonly AIGatewayModel.Type[];
   routes?: ModelRouteTable;
+  /** The connections turned off or signed out without the person asking, by id, which a route never leaves. */
+  unavailable?: ReadonlySet<string>;
 }
 
 /**
@@ -122,13 +124,13 @@ export interface ModelsHere {
  * from the send, which routes in the main process the same way.
  */
 export function reachModel(
-  { connections = [], models = [], routes = {} }: ModelsHere = {},
+  { connections = [], models = [], routes = {}, unavailable }: ModelsHere = {},
   uri: AIGatewayModelURI.Type | undefined,
 ): { model?: AIGatewayModel.Type; uri?: AIGatewayModelURI.Type } {
   if (!uri) {
     return {};
   }
-  const route = routeModel({ connections, models, routes, uri });
+  const route = routeModel({ connections, models, routes, unavailable, uri });
   const reached = route.kind === "none" ? uri : route.uri;
   return {
     model: models.find((entry) => entry.uri === reached),
@@ -170,7 +172,15 @@ export function readModelStatus({
   }
 
   const auto = models.find((model) => model.providerId === OUR_MODELS.text.id);
-  const { model } = reachModel({ connections, models, routes }, modelURI);
+  const { model } = reachModel(
+    {
+      connections,
+      models,
+      routes,
+      unavailable: new Set([...(disabled ?? []), ...(signedOut ?? [])]),
+    },
+    modelURI,
+  );
 
   if (model) {
     if (model.restricted) {

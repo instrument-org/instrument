@@ -505,9 +505,20 @@ export const PromptInput = ({
   // The projects in use, for an @ to name.
   const composerProjects: ComposerProject[] = [...useProjectsById().values()];
 
+  const { data: disabledProviders } = useQuery(
+    rpcClient.providerConfig.live.disabled.experimental_liveOptions(),
+  );
+  const { data: signedOutAccounts } = useQuery(
+    rpcClient.notices.live.signedOut.experimental_liveOptions(),
+  );
+  const disabled = new Set(disabledProviders);
+  const signedOut = new Set(signedOutAccounts?.map((account) => account.id));
   // The chosen model as this computer reaches it. The send still names the
   // URI as stored, and the main process routes it the same way.
-  const reached = reachModel(modelsData, modelURI);
+  const reached = reachModel(
+    { ...modelsData, unavailable: new Set([...disabled, ...signedOut]) },
+    modelURI,
+  );
   const selectedModel = reached.model;
   const readModelChoice = readChoice(selectedModel, modelChoice);
   // A model's choices go with it: another starts on its defaults.
@@ -524,16 +535,10 @@ export const PromptInput = ({
   // policy change, a withdrawn model or a newer release can change underneath
   // the user without anything here being touched.
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
-  const { data: disabledProviders } = useQuery(
-    rpcClient.providerConfig.live.disabled.experimental_liveOptions(),
-  );
   const providerSwitch = useProviderSwitch();
-  const { data: signedOutAccounts } = useQuery(
-    rpcClient.notices.live.signedOut.experimental_liveOptions(),
-  );
   const modelStatus = readModelStatus({
     connections: modelsData?.connections,
-    disabled: new Set(disabledProviders),
+    disabled,
     dismissedOffers: new Set(dismissedOffers),
     errors: modelsErrors,
     isError: modelsIsError,
@@ -544,7 +549,7 @@ export const PromptInput = ({
       [...providerMetadataMap].map(([type, metadata]) => [type, metadata.name]),
     ),
     routes: modelsData?.routes,
-    signedOut: new Set(signedOutAccounts?.map((account) => account.id)),
+    signedOut,
   });
   const signInAgain = useSignInAgain();
   const notice = noticeFor(modelStatus);

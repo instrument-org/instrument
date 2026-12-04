@@ -3,6 +3,7 @@ import { chatGPTAccountProviderConfigs } from "@/electron-main/lib/chatgpt-accou
 import { claudeAccountProviderConfigs } from "@/electron-main/lib/claude-account";
 import { grokAccountProviderConfigs } from "@/electron-main/lib/grok-account";
 import { getToken } from "@/electron-main/platform-api/utils";
+import { getNoticesStore } from "@/electron-main/stores/machine/notices";
 import {
   getDisabledProviderConfigIds,
   getProviderConfigsStore,
@@ -18,6 +19,18 @@ import { OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 export function getAIProviderConfigs(): AIGatewayProviderConfig.Type[] {
   const disabled = getDisabledProviderConfigIds();
   return getAllAIProviderConfigs().filter(({ id }) => !disabled.has(id));
+}
+
+/**
+ * The connections this computer has that no model path reaches just now, by
+ * id: the ones turned off in Settings and the accounts signed out without the
+ * person asking. A chat on one stays on it (`routeModel`).
+ */
+export function unavailableProviderConfigIds(): ReadonlySet<string> {
+  return new Set<string>([
+    ...getDisabledProviderConfigIds(),
+    ...Object.keys(getNoticesStore().store.signedOut),
+  ]);
 }
 
 // Helper to get stored configs and add our config if the user is logged in,

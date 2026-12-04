@@ -104,6 +104,7 @@ async function routedURI({
 }): Promise<AIGatewayModelURI.Type> {
   const connections = configs.map(({ id, type }) => ({ id, type }));
   const routes = modelRoutes.read();
+  const unavailable = modelRoutes.unavailable();
   const provider =
     AIGatewayModelURI.parse(modelURI).getOrNull()?.params.provider;
   const sameKind = configs.filter((c) => c.type === provider);
@@ -114,6 +115,7 @@ async function routedURI({
     connections,
     models: cached,
     routes,
+    unavailable,
     uri: modelURI,
   });
   const uncached = sameKind.filter((c) => !modelCache.read(c.cacheIdentifier));
@@ -130,6 +132,7 @@ async function routedURI({
         ...fetched.flatMap((result) => result.getOrNull() ?? []),
       ],
       routes,
+      unavailable,
       uri: modelURI,
     });
   }

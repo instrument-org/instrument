@@ -18,11 +18,14 @@ export type ModelRouteTable = Readonly<Record<string, string>>;
 export interface ModelRoutes {
   read(): ModelRouteTable;
   remember(key: string, providerConfigId: string): void;
+  /** {@link routeModel}'s `unavailable`, read at each send. */
+  unavailable(): ReadonlySet<string>;
 }
 
 export const noopModelRoutes: ModelRoutes = {
   read: () => ({}),
   remember: () => undefined,
+  unavailable: () => new Set(),
 };
 
 /** One of this computer's connections, in the order they were added. */
@@ -59,7 +62,10 @@ export type ModelRoute =
  * provider kinds and never consults anything but its inputs, so the composer
  * and the send, given the same inputs, always agree:
  *
- * 1. the URI's own connection, when this computer has it;
+ * 1. the URI's own connection, when this computer has it, and none when
+ *    it is one of this computer's `unavailable` ones, so a chat on an
+ *    account turned off or signed out never sends through another account
+ *    of the same kind;
  * 2. the connection this computer remembered for the model and its kind;
  * 3. the first connection of the same kind, in the order added, that lists
  *    the model, preferring one that does not restrict it;
@@ -72,11 +78,14 @@ export function routeModel({
   connections,
   models,
   routes,
+  unavailable,
   uri,
 }: {
   connections: readonly ModelConnection[];
   models: readonly AIGatewayModel.Type[];
   routes: ModelRouteTable;
+  /** This computer's connections that are turned off or signed out without the person asking, by id. */
+  unavailable?: ReadonlySet<string>;
   uri: string;
 }): ModelRoute {
   const parsed = AIGatewayModelURI.parse(uri);
@@ -86,6 +95,9 @@ export function routeModel({
   const { author, canonicalId, params } = parsed.value;
   if (connections.some((c) => c.id === params.providerConfigId)) {
     return { kind: "exact", uri: AIGatewayModelURI.Schema.parse(uri) };
+  }
+  if (unavailable?.has(params.providerConfigId)) {
+    return { kind: "none" };
   }
 
   const sameKind = connections.filter((c) => c.type === params.provider);

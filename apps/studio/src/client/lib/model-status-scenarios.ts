@@ -161,6 +161,22 @@ const claudeAccountURI = model({
   provider: "claude-account",
 }).uri;
 
+/** The same model on a second Claude account, the work one. */
+const opusAtWork = model({
+  canonicalId: "claude-opus-4.5",
+  config: "claude-account-work",
+  name: "Claude Opus 4.5",
+  provider: "claude-account",
+});
+
+// This computer with only the work Claude account usable.
+const workAccountHere = [
+  {
+    id: AIProviderConfigIdSchema.parse("claude-account-work"),
+    type: "claude-account" as const,
+  },
+];
+
 export const modelStatusScenarios = {
   loading: { dismissedOffers: none, isLoading: true, models: listed },
   fine: { dismissedOffers: none, models: listed, modelURI: sonnet55.uri },
@@ -207,6 +223,22 @@ export const modelStatusScenarios = {
     models: listed,
     modelURI: claudeAccountURI,
     providerNames: new Map([["claude-account", "Claude account"]]),
+    signedOut: new Set(["claude-account"]),
+  },
+  "Claude account turned off, another Claude account lists the model": {
+    connections: workAccountHere,
+    disabled: new Set(["claude-account"]),
+    dismissedOffers: none,
+    models: [...listed, opusAtWork],
+    modelURI: claudeAccountURI,
+    providerNames: new Map([["claude-account", "Claude"]]),
+  },
+  "Claude account signed out, another Claude account lists the model": {
+    connections: workAccountHere,
+    dismissedOffers: none,
+    models: [...listed, opusAtWork],
+    modelURI: claudeAccountURI,
+    providerNames: new Map([["claude-account", "Claude"]]),
     signedOut: new Set(["claude-account"]),
   },
   "Claude account disconnected": {

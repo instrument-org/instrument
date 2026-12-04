@@ -10,7 +10,8 @@ import { ProjectsPage } from "./projects-page";
 import { ShellContext, type WindowShell } from "./shell-context";
 
 const listed = vi.hoisted(() => ({ chats: [] as unknown[] }));
-vi.mock("./chat-list-query", () => ({
+vi.mock("./chat-list-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./chat-list-query")>()),
   chatListOptions: () => ({
     queryFn: () => listed.chats,
     queryKey: ["chat-list"],

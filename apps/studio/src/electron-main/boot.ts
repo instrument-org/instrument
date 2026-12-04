@@ -18,12 +18,14 @@ if (process.platform === "win32") {
 }
 
 // On a packaged Mac build, the keychain's Safe Storage item is put back from
-// a stash a 2.x build's handoff left, before anything of the app loads that
-// could read it.
-if (process.platform === "darwin" && app.isPackaged) {
-  const { checkKeychainAtLaunch } = await import("./lib/keychain-check");
-  await checkKeychainAtLaunch();
-}
+// a stash a 2.x build's handoff left, and checked for whether reading it
+// asks, before anything of the app loads that could read it.
+const keychain =
+  process.platform === "darwin" && app.isPackaged
+    ? await import("./lib/keychain-check").then(({ checkKeychainAtLaunch }) =>
+        checkKeychainAtLaunch(),
+      )
+    : undefined;
 
 // Awaited at the top level, since Electron holds `ready` until it is done:
 // what has to happen before `ready` happens there.
@@ -41,7 +43,15 @@ if (gotTheLock) {
       // Keychain key and each make one, the second replacing the first, so
       // what the first encrypted can't be read on the next launch. Asking
       // safeStorage first makes the one key before any cookie is read.
-      if (process.platform === "darwin" && app.isPackaged) {
+      // Where that read would ask, the keychain guide comes first and has
+      // it ask.
+      if (keychain?.item === "asks") {
+        const { guideKeychainPrompt } =
+          await import("./windows/keychain-guide");
+        await guideKeychainPrompt({
+          readKeychain: () => safeStorage.isEncryptionAvailable(),
+        });
+      } else if (process.platform === "darwin" && app.isPackaged) {
         safeStorage.isEncryptionAvailable();
       }
       try {

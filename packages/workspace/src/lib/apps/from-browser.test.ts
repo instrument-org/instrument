@@ -293,6 +293,8 @@ describe("catalogEntryOfferedAt", () => {
     ["https://express.adobe.com/", "adobe-express"],
     ["https://www.google.com/maps/place/Example", "google-maps"],
     ["https://www.google.com/search?q=maps", undefined],
+    ["https://www.meta.com/orders/", "meta-quest"],
+    ["https://ai.meta.com/muse/", undefined],
     [
       "https://search.google.com/search-console/performance",
       "google-search-console",

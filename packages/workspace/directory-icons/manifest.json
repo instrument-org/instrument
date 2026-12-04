@@ -2035,6 +2035,11 @@
     "url": "https://motherduck.com/apple-touch-icon.png",
     "license": "trademark"
   },
+  "muse": {
+    "source": "app-store",
+    "id": 6760173601,
+    "license": "trademark"
+  },
   "musescore": {
     "source": "app-store",
     "id": 835731296,

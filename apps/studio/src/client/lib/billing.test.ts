@@ -14,6 +14,7 @@ import {
   nextStepFor,
   NOTE_DISMISSED_FOR_MS,
   offersTrial,
+  ourModelsIncludedLine,
   refusalNotice,
   stopLineText,
   usageWarning,
@@ -675,6 +676,14 @@ describe("usageWarning", () => {
     );
   });
 
+  it("says a trial's window as the trial's", () => {
+    const { windows } = onPlan([81, 93, 10]);
+    const warning = usageWarning({ ...trialActive, windows });
+    expect(warning && usageWarningText(warning, NOW)).toMatchInlineSnapshot(
+      `"You’ve used 93% of your free trial for this week. It resets at 3:41 PM."`,
+    );
+  });
+
   it("leaves a full window to the refusal notice", () => {
     expect(usageWarning(onPlan([100, 50, 10]))).toBeUndefined();
   });
@@ -757,6 +766,24 @@ describe("autoIncludedLine", () => {
         "Included with your plan",
         undefined,
         undefined,
+      ]
+    `);
+  });
+});
+
+describe("ourModelsIncludedLine", () => {
+  it("names the trial or the plan, and words true of both before the status is read", () => {
+    expect([
+      ourModelsIncludedLine(trialActive),
+      ourModelsIncludedLine(onPlan()),
+      ourModelsIncludedLine(onFree()),
+      ourModelsIncludedLine(undefined),
+    ]).toMatchInlineSnapshot(`
+      [
+        "Your free trial includes all of these.",
+        "Your plan includes all of these.",
+        undefined,
+        "All of these are included.",
       ]
     `);
   });

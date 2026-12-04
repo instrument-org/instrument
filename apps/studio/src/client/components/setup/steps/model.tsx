@@ -1,3 +1,5 @@
+import { useBillingStatus } from "@/client/hooks/use-billing-status";
+import { ourModelsIncludedLine } from "@/client/lib/billing";
 import { noResultsFor } from "@/client/lib/no-results";
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { ModelMakerIcon } from "@/client/components/model-maker-icon";
@@ -145,10 +147,14 @@ export function useMainModelChoice(connection?: LastConnection) {
 
   const connections = connectionsOf(models);
   const [only] = connections;
+  const { data: billing } = useBillingStatus();
+  const included = ourModelsIncludedLine(billing);
   const subtitle = current
     ? `Pick another to switch. ${LATER}`
     : connections.length === 1 && only?.isOurs
-      ? `Your plan includes all of these. ${LATER}`
+      ? included
+        ? `${included} ${LATER}`
+        : LATER
       : connections.length === 1 && only
         ? `${only.name} is connected${isShort ? "" : `, with ${String(models.length)} models ready`}. ${LATER}`
         : LATER;

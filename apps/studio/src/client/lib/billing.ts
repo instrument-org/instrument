@@ -645,6 +645,8 @@ export type UsageWarning =
       /** The window's words after "for": "this week". */
       period: string;
       resetsAt?: Date;
+      /** The account's tier, so a trial's window is said as the trial's. */
+      tier: string;
     };
 
 export function usageWarning(
@@ -683,6 +685,7 @@ export function usageWarning(
     percent: Math.floor(fullest.percentUsed),
     period: fullest.period,
     ...(fullest.resetsAt && { resetsAt: new Date(fullest.resetsAt) }),
+    tier: status.account.tier,
   };
 }
 
@@ -696,7 +699,8 @@ export function usageWarningText(warning: UsageWarning, now: Date) {
   const resets = warning.resetsAt
     ? ` It resets ${describeWhen(warning.resetsAt, now)}.`
     : "";
-  return `You’ve used ${warning.percent}% of your plan for ${warning.period}.${resets}`;
+  const of = warning.tier === "trial" ? "your free trial" : "your plan";
+  return `You’ve used ${warning.percent}% of ${of} for ${warning.period}.${resets}`;
 }
 
 /** A hosted feature `billing.status` reports on. */
@@ -806,6 +810,25 @@ export function autoIncludedLine(status: Status | undefined) {
   return status?.account.tier === "trial"
     ? "Included with your free trial"
     : "Included with your plan";
+}
+
+/**
+ * What setup's model step says of Instrument's models: that the free trial
+ * or the plan includes them, in words true of either before the status is
+ * read, and nothing for an account with neither.
+ */
+export function ourModelsIncludedLine(status: Status | undefined) {
+  if (status === undefined) {
+    return "All of these are included.";
+  }
+  switch (status.account.tier) {
+    case "trial":
+      return "Your free trial includes all of these.";
+    case "paid":
+      return "Your plan includes all of these.";
+    default:
+      return undefined;
+  }
 }
 
 /** How long a dismissed note about something Instrument offers stays away. */

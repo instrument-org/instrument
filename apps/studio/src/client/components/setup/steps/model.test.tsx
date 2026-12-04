@@ -44,6 +44,35 @@ const state = vi.hoisted(() => ({
 // the preferences store does once Continue writes it.
 vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
+    auth: {
+      live: {
+        hasToken: {
+          experimental_liveOptions: () => ({
+            queryFn: () => false,
+            queryKey: ["hasToken"],
+          }),
+        },
+      },
+    },
+    billing: {
+      status: {
+        queryOptions: (options: object) => ({
+          ...options,
+          queryFn: () => null,
+          queryKey: ["billing"],
+        }),
+      },
+    },
+    utils: {
+      events: {
+        windowFocusChanged: {
+          experimental_liveOptions: () => ({
+            queryFn: () => null,
+            queryKey: ["focus"],
+          }),
+        },
+      },
+    },
     gateway: {
       models: {
         live: {

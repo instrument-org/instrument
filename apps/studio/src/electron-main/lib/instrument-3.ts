@@ -12,7 +12,7 @@
  */
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { APP_FLAVOR } from "@instrument-org/shared";
+import { APP_BUNDLE_ID } from "@instrument-org/shared";
 import { app } from "electron";
 import ms from "ms";
 import semver from "semver";
@@ -33,6 +33,9 @@ export const INSTRUMENT_3_DOWNLOAD_URL = "https://instrument.work/download";
  * is asked once, by the pill, and only once 3.0 is out.
  */
 export const SERVICE_INSTRUMENT_3_NOTICE_ID = "download-instrument-3";
+
+/** The Mac bundle identifier 3.0 changed, which Squirrel.Mac holds this build to. */
+const IDENTIFIER_BEFORE_3 = "com.finalpoint.instrument";
 
 const CHECK_INTERVAL_MS = ms("1 hour");
 const CHECK_TIMEOUT_MS = ms("15 seconds");
@@ -97,14 +100,15 @@ export function instrument3Version(
 }
 
 /**
- * Whether this build reads 3.0's feed: a Mac build with the 2.x bundle
- * identifier, shipped or in development with the test feed. A preview has an
- * identifier of its own and updates from its own feed.
+ * Whether this build reads 3.0's feed: a Mac build with the identifier from
+ * before 3.0, shipped or in development with the test feed. A preview has an
+ * identifier of its own and updates from its own feed, and a build with 3.0's
+ * identifier updates from that feed by itself.
  */
 export function readsInstrument3Feed(): boolean {
   return (
     process.platform === "darwin" &&
-    APP_FLAVOR.kind !== "preview" &&
+    APP_BUNDLE_ID === IDENTIFIER_BEFORE_3 &&
     (app.isPackaged || TEST_FEED_URL !== undefined)
   );
 }

@@ -86,6 +86,21 @@ describe("instrument 3", () => {
   });
 
   it.each([
+    ["darwin", true],
+    ["win32", false],
+    ["linux", false],
+  ])("reads the feed on %s: %s", async (platform, reads) => {
+    const original = process.platform;
+    Object.defineProperty(process, "platform", { value: platform });
+    try {
+      const { readsInstrument3Feed } = await load();
+      expect(readsInstrument3Feed()).toBe(reads);
+    } finally {
+      Object.defineProperty(process, "platform", { value: original });
+    }
+  });
+
+  it.each([
     [undefined, "https://releases.instrument.work/mac/latest-mac.yml"],
     ["beta", "https://releases.instrument.work/mac/beta-mac.yml"],
   ])(

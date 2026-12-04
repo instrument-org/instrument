@@ -155,7 +155,7 @@ describe("createMcpOAuthProvider", () => {
             openAuthorization.mock.calls[0]?.[0].searchParams.get("client_id"),
           ).toBe(
             offered
-              ? "https://tryinstrument.com/oauth/client-metadata.json"
+              ? "https://instrument.work/oauth/client-metadata.json"
               : "registered",
           );
         }

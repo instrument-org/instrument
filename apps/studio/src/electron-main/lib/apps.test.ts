@@ -295,13 +295,13 @@ describe("signInRefusalOf", () => {
 
 describe("appOAuthRelayUrl", () => {
   it.each([
-    ["https://api.instrument.work", "https://api.tryinstrument.com"],
+    ["https://api.instrument.work", "https://api.instrument.work"],
     [
       "https://staging.api.instrument.work",
-      "https://staging.api.tryinstrument.com",
+      "https://staging.api.instrument.work",
     ],
-    ["https://api.tryinstrument.com", "https://api.tryinstrument.com"],
-    ["http://localhost:49100", "https://staging.api.tryinstrument.com"],
+    ["https://api.tryinstrument.com", "https://api.instrument.work"],
+    ["http://localhost:49100", "https://staging.api.instrument.work"],
   ])("relays a sign-in for %s through %s", (api, relay) => {
     mocks.api = api;
     expect([appOAuthRelayUrl("linear"), appOAuthTokenUrl("linear")]).toEqual([

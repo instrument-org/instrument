@@ -16,8 +16,8 @@ import {
 } from "@/electron-main/stores/workspace/app-oauth";
 import { settleSignIn } from "@/electron-main/browser-view/history-intents";
 import { settleConnection } from "@/electron-main/lib/app-connection";
-import { LEGACY_APP_DOMAIN, PORTS } from "@instrument-org/shared";
-import { legacyPlatformApiOriginOf } from "@/shared/platform-api-server";
+import { APP_DOMAIN, PORTS } from "@instrument-org/shared";
+import { platformApiOriginFromLegacy } from "@/shared/platform-api-server";
 import {
   cancelMcpOAuth,
   catalogEntryForApp,
@@ -94,14 +94,15 @@ export function appOAuthRedirectUrl(): string {
   return `http://127.0.0.1:${getAuthServerPort() ?? DEFAULT_PORT}${AUTH_CALLBACK_PATHS.app}`;
 }
 
-const STAGING_API_BASE_URL = `https://staging.api.${LEGACY_APP_DOMAIN}`;
+const STAGING_API_BASE_URL = `https://staging.api.${APP_DOMAIN}`;
 
 /**
  * Where a vendor sends back a sign-in made with Instrument's own client for
  * `service`: our API's relay, which passes the browser on to the loopback
  * port the state names. The vendor takes only the https addresses registered
- * with it, which are on the earlier domain, so production and staging relay
- * there, and an API running on this machine borrows staging's relay.
+ * with it, so production and staging relay on the current domain, an API
+ * named by its earlier domain's address relays on the current one, and an
+ * API running on this machine borrows staging's relay.
  */
 export function appOAuthRelayUrl(service: string): string {
   return `${relayApiBase()}/oauth/${service}/callback`;
@@ -121,7 +122,7 @@ function relayApiBase(): string {
   if (api?.protocol !== "https:") {
     return STAGING_API_BASE_URL;
   }
-  return legacyPlatformApiOriginOf(api.origin) ?? api.origin;
+  return platformApiOriginFromLegacy(api.origin) ?? api.origin;
 }
 
 /**

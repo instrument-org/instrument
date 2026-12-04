@@ -2,6 +2,7 @@
 import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
 import { ariaSnapshot } from "@/tests/aria-snapshot";
+import { commandMenuOpenAtom } from "@/client/atoms/command-menu";
 import { draftsAtom } from "@/client/drafts/store";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { rpcClient } from "@/client/rpc/client";
@@ -221,7 +222,9 @@ it("numbers the rows it shows, a folded well's head standing for the group last 
 it("lists the pinned groups under the wells, and numbers them there", async () => {
   await withProjects([{ id: "travel" }]);
   const initial = looseRows();
-  const first = await newIn(TRAVEL);
+  runWindowCommand("newChat");
+  await settled();
+  const first = up();
   const second = await newIn(TRAVEL);
   const row = document.querySelector(`[data-group-row="${first}"]`);
   if (!row) {
@@ -290,6 +293,72 @@ it("heads the pinned groups with Pinned while there are any, under the Projects 
   );
   await settled();
   await expect.element(pinnedHeading).not.toBeInTheDocument();
+});
+
+it("offers a project's group the project's pin in place of its own, from its menu and its row", async () => {
+  await withProjects([{ id: "travel" }]);
+  const trip = await newIn(TRAVEL);
+  const rowOf = () =>
+    page.elementLocator(
+      document.querySelector(`[data-group-row="${trip}"]`) ?? document.body,
+    );
+  const menuItems = async () => {
+    await userEvent.click(rowOf(), { button: "right" });
+    await expect
+      .element(page.getByRole("menuitem", { name: "Open in New Window" }))
+      .toBeVisible();
+    const names = [...document.querySelectorAll("[role=menuitem]")].map(
+      (item) => item.textContent,
+    );
+    await userEvent.keyboard("{Escape}");
+    return names.filter((name) => /pin/i.test(name ?? ""));
+  };
+
+  // In the pinned well: the project's unpin in the menu, and no pin on the
+  // row, whose well's head has it.
+  expect(await menuItems()).toEqual(["Unpin Project from Sidebar"]);
+  await userEvent.hover(rowOf());
+  expect(
+    document.querySelector(
+      `[data-group-row="${trip}"] [aria-label="Pin Tab Group"], [data-group-row="${trip}"] [aria-label="Pin Project to Sidebar"]`,
+    ),
+  ).toBeNull();
+
+  await userEvent.click(rowOf(), { button: "right" });
+  await userEvent.click(
+    page.getByRole("menuitem", { name: "Unpin Project from Sidebar" }),
+  );
+  await settled();
+  expect(getDefaultStore().get(projectWellsAtom)).toEqual([]);
+  expect(rowsInUnpinned("travel")).toEqual([trip]);
+
+  // In the dashed well: the project's pin, in the menu and on the row.
+  expect(await menuItems()).toEqual(["Pin Project to Sidebar"]);
+  await userEvent.hover(rowOf());
+  await userEvent.click(
+    page
+      .elementLocator(
+        document.querySelector(`[data-group-row="${trip}"]`) ?? document.body,
+      )
+      .getByRole("button", { name: "Pin Project to Sidebar" }),
+  );
+  await settled();
+  expect(getDefaultStore().get(projectWellsAtom)).toEqual([{ id: "travel" }]);
+  expect(rowsIn("travel")).toEqual([trip]);
+  expect(projectOf(trip)).toBe("travel");
+
+  // ⌘K offers the same for the group up.
+  expect(up()).toBe(trip);
+  getDefaultStore().set(commandMenuOpenAtom, true);
+  await userEvent.fill(page.getByRole("combobox"), "pin");
+  await expect
+    .element(page.getByRole("option", { name: /Unpin Project from Sidebar/ }))
+    .toBeVisible();
+  expect(
+    page.getByRole("option", { name: /Pin Tab Group/ }).elements(),
+  ).toHaveLength(0);
+  getDefaultStore().set(commandMenuOpenAtom, false);
+  await settled();
 });
 
 it("files nothing for a group dropped onto a folded well, which takes it and stays folded", async () => {

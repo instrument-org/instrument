@@ -43,7 +43,12 @@ import { type Chat } from "./chats";
 import { useShell } from "./shell-context";
 import { type TabAction } from "./tab-actions";
 import { useGroupTabMoves } from "./tab-drag";
-import { projectReadAs, projectWellsAtom } from "./project-wells";
+import {
+  groupPinOf,
+  liveProject,
+  projectReadAs,
+  projectWellsAtom,
+} from "./project-wells";
 import { otherGroups, useOpenGroups, useTabGroupActions } from "./tab-groups";
 import { chatOfTab, sideIndexOf } from "./tab-model";
 import { runWindowCommand } from "./use-window-commands";
@@ -387,21 +392,24 @@ export function useMenuCommands({
   // The groups the sidebar's Close Other Tab Groups closes from this group's
   // row.
   const others = entry === undefined ? [] : otherGroups(entry.group, open);
-  // The project the group's chat is filed under, else the one its row is
-  // in, which the sidebar pins as a well or unpins.
-  const filedUnder =
-    entry?.kind === "chat" ? entry.chat.project : entry?.project;
-  const groupProject = projects.find(
-    (each) =>
-      filedUnder !== undefined &&
-      each.id === projectReadAs(filedUnder, projects) &&
-      each.retired !== true,
-  );
-  const isProjectPinned =
-    groupProject !== undefined &&
-    wells?.some(
-      (well) => projectReadAs(well.id, projects) === groupProject.id,
-    ) === true;
+  // A group of a project offers the project's pin in place of its own
+  // (`groupPinOf`); any other group its own, and the project its chat is
+  // filed under, which the sidebar pins as a well or unpins.
+  const pin =
+    entry === undefined ? undefined : groupPinOf(entry, projects, wells);
+  const filedUnder = entry?.kind === "chat" ? entry.chat.project : undefined;
+  const filedProject =
+    filedUnder === undefined ? undefined : liveProject(filedUnder, projects);
+  const pinProject =
+    pin?.kind === "project"
+      ? pin
+      : filedProject && {
+          isPinned:
+            wells?.some(
+              (well) => projectReadAs(well.id, projects) === filedProject.id,
+            ) === true,
+          project: filedProject,
+        };
   const groupCommands =
     group === undefined || entry === undefined
       ? []
@@ -443,27 +451,31 @@ export function useMenuCommands({
             ) : (
               <PushPinIcon className={ICON} />
             ),
-            isOnePage
+            isOnePage || pin?.kind === "project"
               ? undefined
               : () => {
                   groupActions.pin(group, !entry.pinned);
                 },
           ),
-          groupProject &&
+          pinProject &&
             action(
               "pin-project",
-              isProjectPinned
-                ? `Unpin “${groupProject.name}” from Sidebar`
-                : `Pin “${groupProject.name}” to Sidebar`,
-              isProjectPinned ? (
+              pin?.kind === "project"
+                ? pinProject.isPinned
+                  ? "Unpin Project from Sidebar"
+                  : "Pin Project to Sidebar"
+                : pinProject.isPinned
+                  ? `Unpin “${pinProject.project.name}” from Sidebar`
+                  : `Pin “${pinProject.project.name}” to Sidebar`,
+              pinProject.isPinned ? (
                 <PushPinSlashIcon className={ICON} />
               ) : (
                 <PushPinIcon className={ICON} />
               ),
               () => {
                 changeWells(
-                  projectWellCommand(isProjectPinned ? "unpin" : "pin", {
-                    id: groupProject.id,
+                  projectWellCommand(pinProject.isPinned ? "unpin" : "pin", {
+                    id: pinProject.project.id,
                   }),
                 );
               },

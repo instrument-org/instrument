@@ -62,6 +62,7 @@ import { type Project } from "./chats";
 import { type ProjectMarkSpec } from "./project-mark";
 import { ProjectsHeading, useWellReorder, WellHead } from "./project-well-head";
 import {
+  groupPinOf,
   projectWellsAtom,
   rowBadge,
   sidebarRows,
@@ -325,6 +326,7 @@ export function GroupSidebar({
     };
     const at = shownRows.findIndex((each) => each.group === entry.group);
     const others = otherGroups(entry.group, open);
+    const pin = groupPinOf(entry, projects, wellsKept);
     return {
       isPinned: entry.pinned,
       onClose: () => {
@@ -348,8 +350,19 @@ export function GroupSidebar({
         setGroupOwn(entry.group, { name });
       },
       onTogglePin: () => {
-        onPin(entry.group, !entry.pinned);
+        if (pin.kind === "project") {
+          changeWells(
+            projectWellCommand(pin.isPinned ? "unpin" : "pin", {
+              id: pin.project.id,
+            }),
+          );
+        } else {
+          onPin(entry.group, !entry.pinned);
+        }
       },
+      ...(pin.kind === "project"
+        ? { projectPin: { isPinned: pin.isPinned } }
+        : {}),
     };
   };
 
@@ -692,6 +705,7 @@ function steadyMenu(
     onNewWindow: () => latest(group)?.onNewWindow(),
     onName: (name) => latest(group)?.onName(name),
     onTogglePin: () => latest(group)?.onTogglePin(),
+    ...(menu.projectPin === undefined ? {} : { projectPin: menu.projectPin }),
   };
 }
 
@@ -699,6 +713,7 @@ function steadyMenu(
 function offersOf(menu: GroupRowMenuActions): string {
   return [
     menu.isPinned,
+    menu.projectPin?.isPinned,
     menu.onCloseAbove !== undefined,
     menu.onCloseBelow !== undefined,
     menu.onCloseOthers !== undefined,
@@ -1162,10 +1177,18 @@ export function GroupRow({
         ) : undefined
       }
       pin={
-        menu && {
-          isPinned: menu.isPinned,
-          run: menu.onTogglePin,
-        }
+        // A group of a project pins the project, which a row in its pinned
+        // well offers only in its menu, the well's head having the pin.
+        menu &&
+        (menu.projectPin
+          ? menu.projectPin.isPinned
+            ? undefined
+            : {
+                isPinned: false,
+                label: "Pin Project to Sidebar",
+                run: menu.onTogglePin,
+              }
+          : { isPinned: menu.isPinned, run: menu.onTogglePin })
       }
       sides={sides}
       well={well}

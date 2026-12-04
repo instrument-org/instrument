@@ -90,6 +90,35 @@ export function liveProject(
 }
 
 /**
+ * Whose pin a group offers, in its row's menu, its row and ⌘K: a group
+ * that belongs to a project in use (made in it, or listed in its well,
+ * pinned or dashed) offers that project's, pinned to the sidebar as a well
+ * or not (`wells`); any other, and a group pinned on its own, its own.
+ */
+export function groupPinOf(
+  entry: TabGroup,
+  projects: readonly Project[],
+  wells: null | readonly ProjectWell[],
+):
+  | { isPinned: boolean; kind: "group" }
+  | { isPinned: boolean; kind: "project"; project: Project } {
+  const project =
+    entry.pinned || entry.project === undefined
+      ? undefined
+      : liveProject(entry.project, projects);
+  if (project === undefined) {
+    return { isPinned: entry.pinned, kind: "group" };
+  }
+  return {
+    isPinned:
+      wells?.some((well) => projectReadAs(well.id, projects) === project.id) ===
+      true,
+    kind: "project",
+    project,
+  };
+}
+
+/**
  * The projects a computer starts with pinned: the `SEEDED_WELLS` in use
  * whose chats moved most recently, a chat filed under a folded-in second id
  * counting for the project it is read as, then the newest made.

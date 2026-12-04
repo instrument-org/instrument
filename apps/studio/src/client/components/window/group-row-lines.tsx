@@ -109,8 +109,8 @@ export function GroupRowLines({
   name?: string | undefined;
   /** The field the person names the group in, shown in place of the second line while they do. */
   nameField?: ReactNode;
-  /** Whether the group is pinned, and what pins or unpins it. */
-  pin?: { isPinned: boolean; run: () => void } | undefined;
+  /** Whether the group is pinned, what pins or unpins it, and what its button is called where that is not the group's own pin. */
+  pin?: { isPinned: boolean; label?: string; run: () => void } | undefined;
   sides: RowSides;
   /** What a search matched in the title. */
   titleRanges?: null | number[];
@@ -280,7 +280,9 @@ export function GroupRowLines({
                         />
                       ),
                       id: "pin",
-                      label: pin.isPinned ? "Unpin Tab Group" : "Pin Tab Group",
+                      label:
+                        pin.label ??
+                        (pin.isPinned ? "Unpin Tab Group" : "Pin Tab Group"),
                       run: pin.run,
                     },
                   ]

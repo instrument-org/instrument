@@ -35,8 +35,14 @@ export interface GroupRowMenuActions {
   /** A copy of the group just below it, with its tabs, up in the window. */
   onDuplicate: () => void;
   onNewWindow: () => void;
-  /** Pins the group, or takes its pin off. */
+  /** Pins the group, or takes its pin off; for a group of a project (`projectPin`), the project. */
   onTogglePin: () => void;
+  /**
+   * For a group that belongs to a project (`groupPinOf`), whether the
+   * project is pinned to the sidebar, whose pin the menu offers in place of
+   * the group's.
+   */
+  projectPin?: { isPinned: boolean } | undefined;
   /** Gives the group a name, or takes its name off where none is given. */
   onName: (name: string | undefined) => void;
 }
@@ -44,7 +50,7 @@ export interface GroupRowMenuActions {
 /**
  * A tab group row's menu, which acts on the group as a whole whatever its
  * tabs show: Open in New Window and Duplicate Tab Group; pinning and naming
- * it; and
+ * it, or for a group of a project, pinning the project to the sidebar; and
  * closing the group, or the groups around it, as a
  * tab's menu closes tabs. What acts on one chat in the group is in that
  * chat's tab menu. Not modal, as the chat row's is not, so the click that
@@ -87,12 +93,18 @@ export function GroupRowMenu({
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem onSelect={menu.onTogglePin}>
-          {menu.isPinned ? (
+          {(menu.projectPin?.isPinned ?? menu.isPinned) ? (
             <PushPinSlashIcon className="size-3.5" />
           ) : (
             <PushPinIcon className="size-3.5" />
           )}
-          {menu.isPinned ? "Unpin Tab Group" : "Pin Tab Group"}
+          {menu.projectPin
+            ? menu.projectPin.isPinned
+              ? "Unpin Project from Sidebar"
+              : "Pin Project to Sidebar"
+            : menu.isPinned
+              ? "Unpin Tab Group"
+              : "Pin Tab Group"}
         </ContextMenuItem>
         {naming && (
           <ContextMenuItem

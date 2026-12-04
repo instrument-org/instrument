@@ -17,6 +17,7 @@ import {
 } from "@/client/hooks/use-open-target";
 import { PlaceItems } from "./place-items";
 import { withoutPathQuotes } from "@/client/lib/path-text";
+import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { cn } from "@/client/lib/utils";
 import { type ChatId } from "@instrument-org/workspace/client";
@@ -516,16 +517,17 @@ function isBusy(chat: Chat) {
 /**
  * The dot in the row's gutter: green while the chat has something not yet
  * seen. A one-line row has no line to say the chat is at work, so there the
- * dot pulses for that too.
+ * dot pulses for that too. It springs in as the chat turns unread.
  */
 function RowDot({ chat, density }: { chat: Chat; density: RowDensity }) {
   const shown = chatDotOf(chat, { isWorkShown: density === "one" });
+  const { dotRef } = useDotArrival(shown === "unread");
   if (!shown) {
     return null;
   }
   return (
     <span className="absolute top-4.5 left-1.5 flex size-1.5">
-      <ChatMarkDot className="static size-1.5" mark={shown} />
+      <ChatMarkDot className="static size-1.5" mark={shown} ref={dotRef} />
     </span>
   );
 }

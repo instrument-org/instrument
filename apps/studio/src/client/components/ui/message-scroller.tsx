@@ -1,4 +1,5 @@
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
+import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { cn } from "@/client/lib/utils";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import * as React from "react";
@@ -224,6 +225,8 @@ function MessageScrollerButton({
   const owner = useScrollOwner();
   const scrollable = useMessageScrollerScrollable();
   const isActive = direction === "start" ? scrollable.start : scrollable.end;
+  // Springs in the dot for something new below as it arrives.
+  const { dotRef } = useDotArrival(waiting);
   return (
     <Button
       className={cn(
@@ -280,7 +283,10 @@ function MessageScrollerButton({
             />
           ) : null}
           {waiting ? (
-            <span className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-foreground/70 ring-2 ring-background" />
+            <span
+              className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-foreground/70 ring-2 ring-background"
+              ref={dotRef}
+            />
           ) : null}
           <span className="sr-only">
             {direction === "end" ? "Scroll to latest" : "Scroll to start"}

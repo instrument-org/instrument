@@ -2,6 +2,7 @@ import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { Button } from "@/client/components/ui/button";
+import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { useSidebarAlert } from "@/client/hooks/use-sidebar-alert";
 import { toast } from "@/client/lib/toast";
 import { cn, isMacOS } from "@/client/lib/utils";
@@ -24,6 +25,12 @@ const ALERT_DOT = {
   warning: "bg-warning-500",
 } as const;
 
+const ALERT_HALO = {
+  new: "border-brand-600",
+  problem: "border-destructive",
+  warning: "border-warning-500",
+} as const;
+
 /**
  * Puts the sidebar of tab groups away and brings it back. While it is away
  * the button carries one dot for what waits in it (a pill in its top row, the
@@ -32,6 +39,9 @@ const ALERT_DOT = {
 function InboxToggle() {
   const [isOpen, setOpen] = useAtom(sidebarOpenAtom);
   const alert = useSidebarAlert();
+  // Keyed to the alert itself, so the sidebar going away shows a waiting
+  // dot still; only one that arrives while it is away springs in.
+  const { dotRef, haloRef } = useDotArrival(alert !== null);
   const label = isOpen ? "Hide the sidebar" : "Show the sidebar";
   return (
     <ToolbarTooltip chord="toggleSidebar" label={label}>
@@ -46,13 +56,23 @@ function InboxToggle() {
       >
         <SidebarSimpleIcon className="size-4" />
         {!isOpen && alert && (
-          <span
-            className={cn(
-              // Ringed in the strip's own ground, which is the card's.
-              "absolute top-1 right-1 size-2 rounded-full ring-2 ring-background",
-              ALERT_DOT[alert],
-            )}
-          />
+          <>
+            <span
+              className={cn(
+                "pointer-events-none absolute top-1 right-1 size-2 rounded-full border-[1.5px] opacity-0",
+                ALERT_HALO[alert],
+              )}
+              ref={haloRef}
+            />
+            <span
+              className={cn(
+                // Ringed in the strip's own ground, which is the card's.
+                "absolute top-1 right-1 size-2 rounded-full ring-2 ring-background",
+                ALERT_DOT[alert],
+              )}
+              ref={dotRef}
+            />
+          </>
         )}
       </Button>
     </ToolbarTooltip>

@@ -1,6 +1,7 @@
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { SCREENS } from "@/shared/instrument-screens";
+import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { cn } from "@/client/lib/utils";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
@@ -148,6 +149,9 @@ export function WellHead({
   project: Project;
 }) {
   const name = `“${project.name}”`;
+  // Keyed to the waiting alone, so folding the well shows a waiting dot
+  // still; only a chat that starts waiting while it is folded springs one in.
+  const { dotRef } = useDotArrival(isWaiting);
   return (
     <ProjectMenu
       isPinned={isPinned}
@@ -205,6 +209,7 @@ export function WellHead({
             <span
               aria-label="Waiting on you"
               className="size-1.5 shrink-0 rounded-full bg-primary"
+              ref={dotRef}
               role="img"
             />
           )}

@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { Omnibar } from "./omnibar";
 import { editField } from "./omnibar-field";
 import { seedWindowTabsAtom } from "./window-tabs";
+import { ShellContext, type WindowShell } from "./shell-context";
 
 /** What each folder's listing answers, by its path; every other query stays pending. */
 const listings = vi.hoisted(() => new Map<string, unknown>());
@@ -546,5 +547,94 @@ describe("a page in history", () => {
       .element(page.getByRole("option", { name: /Weather Radar/ }))
       .toBeVisible();
     await expect.element(remove).not.toBeInTheDocument();
+  });
+});
+
+// The web's rows come first, as a browser lists them, and the app's own
+// places after them, two chats at most, in a list of eight.
+describe("the web's rows and the app's", () => {
+  // The shell, as far as the field reads it.
+  const shell = {
+    chatTitles: new Map([
+      ["c1", "Weather station wiring"],
+      ["c2", "Weather app idea"],
+      ["c3", "Weather for the trip"],
+    ]),
+    projects: [],
+  } as unknown as WindowShell;
+  const seedHistory = () => {
+    answers.set("history.live.recent", [
+      {
+        at: Date.now() - 60 * 60 * 1000,
+        title: "10-day forecast · Weather Underground",
+        url: "https://www.wunderground.com/forecast",
+      },
+      {
+        at: Date.now() - 2 * 60 * 60 * 1000,
+        title: "weather tomorrow - Google Search",
+        url: "https://www.google.com/search?q=weather+tomorrow",
+      },
+    ]);
+  };
+  const shown = () =>
+    page
+      .getByRole("option")
+      .elements()
+      .map((row) => row.textContent);
+
+  it("lists bookmarks, pages, searches, then two chats", async () => {
+    seedHistory();
+    await renderInBrowser(
+      <ShellContext value={shell}>
+        <Omnibar location={{ kind: "newTab" }} />
+      </ShellContext>,
+    );
+
+    await userEvent.fill(page.getByRole("combobox"), "weather");
+
+    await expect
+      .element(page.getByRole("option", { name: /Weather app idea/ }))
+      .toBeVisible();
+    expect(shown()).toMatchInlineSnapshot(`
+      [
+        "Search the web for “weather”↵",
+        "EWeather Radarradar.example.com",
+        "W10-day forecast · Weather Undergroundwunderground.com/forecast1 hour ago",
+        "weather tomorrow2 hours ago",
+        "Weather station wiring",
+        "Weather app idea",
+      ]
+    `);
+  });
+
+  it("leaves the app's places out of a full list", async () => {
+    seedHistory();
+    answers.set("browser.searchSuggestions", {
+      searches: ["weather today", "weather radar", "weather map"],
+      sites: [],
+    });
+    await renderInBrowser(
+      <ShellContext value={shell}>
+        <Omnibar location={{ kind: "newTab" }} />
+      </ShellContext>,
+    );
+
+    await userEvent.fill(page.getByRole("combobox"), "weather");
+
+    await expect
+      .element(page.getByRole("option", { name: "weather map" }))
+      .toBeVisible();
+    expect(shown()).toMatchInlineSnapshot(`
+      [
+        "Search the web for “weather”↵",
+        "EWeather Radarradar.example.com",
+        "W10-day forecast · Weather Undergroundwunderground.com/forecast1 hour ago",
+        "weather tomorrow2 hours ago",
+        "weather today",
+        "weather radar",
+        "weather map",
+        "Weather station wiring",
+      ]
+    `);
   });
 });

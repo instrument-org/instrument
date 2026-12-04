@@ -129,6 +129,10 @@ import { bookmarkName } from "./bookmark-edits";
 
 /** Rows of each kind past the one Enter takes: three, as the command menu lists. */
 const PER_KIND_SHOWN = 3;
+/** Chats listed under the web's rows, the newest talked in. */
+const CHATS_SHOWN = 2;
+/** Rows listed in all, the one Enter takes among them. */
+const ROWS_SHOWN = 8;
 
 /** No chat titles, for a field outside a window's shell. */
 const NO_CHAT_TITLES = new Map<ChatId, string>();
@@ -763,6 +767,8 @@ function useOmnibarRows({
   };
   // A chat's row ends with the day it was last talked in, as the chat list's.
   const now = useMinuteClock();
+  const lastTalkedOf = (id: string) =>
+    chats?.find((each) => each.id === id)?.lastUserMessageAt;
   const endingOfChat = (id: string) => {
     const chat = chats?.find((each) => each.id === id);
     return chat === undefined ? undefined : (
@@ -1080,14 +1086,18 @@ function useOmnibarRows({
           };
         })
     : [];
-  // The app's own places the words name, under what Enter does.
+  // The app's own places the words name, under the web's rows.
   const appRows = appPlaceRows(words, {
     chatTitles: shell?.chatTitles,
     isBookmarked,
+    lastTalkedOf,
     openAddress,
     endingOfChat,
     projectOfChat,
   });
+  // The web first, as a browser lists it: what Enter does and a site to go
+  // to, then bookmarks, pages visited, searches made and the engine's
+  // searches, and the app's own places last, so a full list leaves those out.
   return {
     completion,
     rows: [
@@ -1097,19 +1107,19 @@ function useOmnibarRows({
       // A name whose ending no site has.
       ...(site?.doubt === "host" ? [searchRow] : []),
       ...markRows,
-      ...searchedRows,
-      ...appRows,
       ...foundRows,
+      ...searchedRows,
       ...suggestionRows,
-    ],
+      ...appRows,
+    ].slice(0, ROWS_SHOWN),
   };
 }
 
 /**
  * The app's own places whose names start with the words, or a word of them
  * does: a built-in page (Files and each part of Settings among them), and a
- * chat by its title, each but those kept as bookmarks, which have rows of
- * their own. Two letters at least, so a single letter typed on the way to a
+ * chat by its title, the newest talked in first, each but those kept as
+ * bookmarks, which have rows of their own. Two letters at least, so a single letter typed on the way to a
  * site's address offers none.
  */
 function appPlaceRows(
@@ -1118,6 +1128,7 @@ function appPlaceRows(
     chatTitles,
     endingOfChat,
     isBookmarked,
+    lastTalkedOf,
     openAddress,
     projectOfChat,
   }: {
@@ -1125,6 +1136,8 @@ function appPlaceRows(
     /** What a chat's row ends with: the day it was last talked in. */
     endingOfChat: (id: string) => ReactNode;
     isBookmarked: (address: string) => boolean;
+    /** When a chat was last talked in, which orders the chats. */
+    lastTalkedOf: (id: string) => string | number | undefined;
     openAddress: (address: string) => void;
     /** The name of the project a chat is filed under, which its row says. */
     projectOfChat: (id: string) => string | undefined;
@@ -1180,8 +1193,13 @@ function appPlaceRows(
         <AppMark app={page.name} className="size-4" />,
       ),
     );
+  const lastTalked = (id: string) => {
+    const at = lastTalkedOf(id);
+    return at === undefined ? 0 : new Date(at).getTime();
+  };
   const chatRows = [...(chatTitles ?? [])]
     .filter(([id, title]) => named(title) && !isBookmarked(chatAddressOf(id)))
+    .toSorted(([a], [b]) => lastTalked(b) - lastTalked(a))
     .map(([id, title]) =>
       place(
         id,
@@ -1194,7 +1212,7 @@ function appPlaceRows(
     );
   return [
     ...unique(builtInRows, (row) => row.id).slice(0, PER_KIND_SHOWN),
-    ...chatRows.slice(0, PER_KIND_SHOWN),
+    ...chatRows.slice(0, CHATS_SHOWN),
   ];
 }
 

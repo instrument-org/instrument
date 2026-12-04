@@ -527,7 +527,7 @@
   {
     "id": 36,
     "question": "Instrument just updated. Where do I see what changed?",
-    "answer": "The What's new card at the sidebar's foot after an update: See what's new opens the What's new page. The page is also reached from Settings › Version and updates › What's new.",
+    "answer": "What's new on the Help page (the ? at the sidebar's foot) lists each version. After an update whose notes have a picture, a card at the sidebar's foot shows that feature, and See what's new opens the What's new page. The page is also reached from Settings › Version and updates › What's new.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/whats-new-card.tsx",

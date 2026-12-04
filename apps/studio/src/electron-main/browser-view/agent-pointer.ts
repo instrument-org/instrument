@@ -5,6 +5,7 @@ import {
   isPageWork,
 } from "@instrument-org/workspace/electron";
 import { getAppZoom } from "@/electron-main/stores/workspace/window-state";
+import { osConventionsFor } from "@/shared/os-conventions";
 import { noop } from "radashi";
 
 import type { BrowserEntry } from "./entry";
@@ -16,7 +17,9 @@ import { emulationScaleOf } from "./device-emulation";
  * person watching the tab sees where it moves, clicks, types and scrolls. It
  * comes in when an agent starts working in the page, stays at the last place
  * it acted for as long as an agent with a turn running has driven the tab,
- * drifting a little while the agent thinks, and goes once none has.
+ * floating while the agent thinks, and goes once none has. It rings what it
+ * presses, draws a caret where the agent's typing goes, and names the
+ * shortcuts it presses.
  *
  * It is drawn the way a browser extension's content script draws over a page:
  * from a world of its own, so the page's scripts cannot reach its state, into
@@ -55,6 +58,7 @@ type Act =
   | ({ kind: "move" | "press" | "release" } & Point)
   | ({ kind: "restore" } & Point)
   | ({ kind: "scroll"; dy: number } & Partial<Point>)
+  | { kind: "key"; words: string }
   | { kind: "here" | "hide" | "leave" | "size" | "type" | "unhide" };
 
 type Queued = { act: Act; done: () => void };
@@ -137,6 +141,8 @@ function actOf(
   }
   const p = (params ?? {}) as {
     deltaY?: unknown;
+    key?: unknown;
+    modifiers?: unknown;
     type?: unknown;
     x?: unknown;
     y?: unknown;
@@ -173,13 +179,71 @@ function actOf(
     }
   }
   if (
-    method === "Input.insertText" ||
-    (method === "Input.dispatchKeyEvent" &&
-      (p.type === "keyDown" || p.type === "rawKeyDown"))
+    method === "Input.dispatchKeyEvent" &&
+    (p.type === "keyDown" || p.type === "rawKeyDown")
   ) {
+    const words = keyWords(p.key, p.modifiers, process.platform);
+    return words ? { kind: "key", words } : { kind: "type" };
+  }
+  if (method === "Input.insertText") {
     return { kind: "type" };
   }
   return { kind: "here" };
+}
+
+/** CDP's `modifiers` bits, in the order a shortcut writes them. */
+const MODIFIER_BITS = [
+  [2, "control"],
+  [1, "alt"],
+  [8, "shift"],
+  [4, "command"],
+] as const;
+const ALT_CONTROL_META = 1 | 2 | 4;
+
+const KEY_NAMES: Record<string, string> = {
+  " ": "Space",
+  ArrowDown: "↓",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  ArrowUp: "↑",
+  Escape: "Esc",
+};
+
+/**
+ * What the pointer's tag shows for a key the agent presses: the shortcut as
+ * the system the app runs on writes it (⌘A on a Mac, Ctrl+A elsewhere), or a
+ * named key such as Return or Tab. Undefined for a key that only types its
+ * character, which the tag calls typing, and for a modifier pressed on its
+ * own, which leads the key that names the shortcut.
+ */
+export function keyWords(
+  key: unknown,
+  modifiers: unknown,
+  platform: string,
+): string | undefined {
+  if (
+    typeof key !== "string" ||
+    !key ||
+    ["Alt", "Control", "Meta", "Shift"].includes(key)
+  ) {
+    return undefined;
+  }
+  const bits = typeof modifiers === "number" ? modifiers : 0;
+  const named = key.length > 1 || key === " ";
+  if (!named && !(bits & ALT_CONTROL_META)) {
+    return undefined;
+  }
+  const os = osConventionsFor(platform);
+  const name =
+    key === "Enter"
+      ? os.returnKey
+      : (KEY_NAMES[key] ?? (named ? key : key.toUpperCase()));
+  return [
+    ...MODIFIER_BITS.filter(([bit]) => bits & bit).map(
+      ([, modifier]) => os.modifierKeys[modifier],
+    ),
+    name,
+  ].join(os.keyJoiner);
 }
 
 /** Marks the pointer showing and starts asking whether an agent at work still drives the tab. */
@@ -410,9 +474,33 @@ const POINTER_SOURCE = String.raw`function (config) {
   const TAG_Y = 12.4;
   // How long a verb stays on the tag after the act it names.
   const VERB_MS = 1400;
-  // How long the pointer waits after the agent's last act before it idles.
-  const IDLE_AFTER_MS = 1800;
+  // While the agent thinks, the dart sways, bobs and tilts on one slow loop
+  // whose clock never resets, as Cua Driver's cursor does. It is exactly still
+  // from each act until FLOAT_HOLD_MS after it, so the act lands on its
+  // point, then eases back in. Lengths are in the pointer's px, tilt in deg.
+  const FLOAT_MS = 4000;
+  const SWAY = 1.65;
+  const BOB = 1.95;
+  const LIFT = 1.65;
+  const TILT = 2.5;
+  const FLOAT_HOLD_MS = 500;
+  const FLOAT_IN_MS = 800;
+  const FLOAT_OUT_MS = 200;
+  // On its way the dart turns its tip toward where it is going, at most this
+  // far (less in a drag), and is upright again as it lands.
+  const LEAN_DEG = 30;
+  const LEAN_DRAG_DEG = 15;
+  // The direction from the dart's body to its tip, which points up and left.
+  const TIP_AXIS = Math.atan2(-1, -1);
+  // How long after typing or a key the caret keeps finding where the page
+  // put the text, which it does once the input reaches it.
+  const CARET_FOLLOW_MS = 400;
+  // What a press rings when it lands in one, rather than the bare element.
+  const PRESSABLE = "a[href], button, input, select, textarea, label, summary, [contenteditable=''], [contenteditable='true'], [role='button'], [role='link'], [role='tab'], [role='menuitem'], [role='option'], [role='checkbox'], [role='radio'], [role='switch']";
+  // The field styles the caret's measuring copy of an input takes.
+  const MIRRORED = ["box-sizing", "width", "height", "padding-top", "padding-right", "padding-bottom", "padding-left", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width", "border-style", "font-family", "font-size", "font-weight", "font-style", "font-stretch", "font-variant", "font-feature-settings", "letter-spacing", "word-spacing", "line-height", "text-indent", "text-transform", "text-align", "tab-size", "direction"];
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const smooth = (e0, e1, v) => {
     const t = clamp((v - e0) / (e1 - e0), 0, 1);
     return t * t * (3 - 2 * t);
@@ -469,8 +557,42 @@ const POINTER_SOURCE = String.raw`function (config) {
     "box-sizing": "border-box",
     opacity: "0",
   });
+  // The ring drawn around what a press lands in.
+  const outline = document.createElement("div");
+  set(outline, {
+    position: "absolute",
+    left: "0",
+    top: "0",
+    "box-sizing": "border-box",
+    "border-style": "solid",
+    "border-color": COLOR,
+    "box-shadow": "0 0 0 3px " + COLOR + "2e, 0 0 10px " + COLOR + "40",
+    opacity: "0",
+  });
+  // The agent's own caret, where its typing goes, in the page's px.
+  const caret = document.createElement("div");
+  set(caret, {
+    position: "absolute",
+    left: "0",
+    top: "0",
+    width: "2px",
+    height: "0",
+    "border-radius": "1px",
+    "background-color": COLOR,
+    opacity: "0",
+  });
+  // A hidden copy of a text field's text up to its caret, which says where
+  // the caret is, since a field's text has no range to measure.
+  const mirror = document.createElement("div");
+  set(mirror, {
+    position: "absolute",
+    left: "0",
+    top: "0",
+    visibility: "hidden",
+    overflow: "hidden",
+  });
   // The body sits on the point and fades; the pose turns and scales the dart
-  // about its tip; the breath swells it while the agent thinks.
+  // about its tip.
   const body = document.createElement("div");
   set(body, {
     position: "absolute",
@@ -486,8 +608,6 @@ const POINTER_SOURCE = String.raw`function (config) {
   set(sized, { position: "absolute", left: "0", top: "0", "transform-origin": "0 0" });
   const pose = document.createElement("div");
   set(pose, { position: "absolute", left: "0", top: "0", "transform-origin": "0 0" });
-  const breath = document.createElement("div");
-  set(breath, { "transform-origin": "0 0" });
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("width", "26");
   svg.setAttribute("height", "26");
@@ -505,8 +625,7 @@ const POINTER_SOURCE = String.raw`function (config) {
   dart.setAttribute("stroke-width", "1.5");
   dart.setAttribute("stroke-linejoin", "round");
   svg.append(dart);
-  breath.append(svg);
-  pose.append(breath);
+  pose.append(svg);
   // Every inherited property is set, since the shadow tree inherits the
   // page's text styles through the host.
   const tag = document.createElement("div");
@@ -538,7 +657,7 @@ const POINTER_SOURCE = String.raw`function (config) {
   });
   sized.append(pose, tag);
   body.append(sized);
-  root.append(ring, body);
+  root.append(mirror, outline, caret, ring, body);
   document.documentElement.append(host);
 
   const s = {
@@ -547,11 +666,9 @@ const POINTER_SOURCE = String.raw`function (config) {
     x: 0,
     y: 0,
     prevX: 0,
-    // The point the agent last acted at, which the idle drift circles.
-    anchor: null,
+    prevY: 0,
     flight: null,
     side: 1,
-    lean: 0,
     size: 1,
     scale: 1,
     scaleV: 0,
@@ -560,8 +677,13 @@ const POINTER_SOURCE = String.raw`function (config) {
     nudgeV: 0,
     raf: 0,
     last: 0,
-    idle: 0,
-    breathing: null,
+    // The float's strength, 0 to 1, and when and from what it last settled.
+    float: 0,
+    settledAt: 0,
+    settledFrom: 0,
+    caretOn: false,
+    caretUntil: 0,
+    blink: null,
     words: "",
     verb: 0,
     tagW: 0,
@@ -606,11 +728,19 @@ const POINTER_SOURCE = String.raw`function (config) {
     tag.style.top = (below ? -s.tagH - 4 : TAG_Y) + "px";
   };
 
+  // The float stops for an act and eases back in after it.
+  const settle = (from) => {
+    s.settledAt = performance.now();
+    s.settledFrom = from;
+  };
+  const floats = () => s.shown && !s.leaving && !still();
+
   const frame = (now) => {
     s.raf = 0;
     const dt = s.last ? Math.min(50, now - s.last) : 16;
     s.last = now;
     const f = s.flight;
+    const into = f ? now - f.start : 0;
     if (f) {
       const u = clamp((now - f.start) / f.dur, 0, 1);
       const m = smoother(Math.min(1, u / f.mainEnds));
@@ -626,13 +756,57 @@ const POINTER_SOURCE = String.raw`function (config) {
         s.x = f.x1;
         s.y = f.y1;
         s.flight = null;
+        settle(0);
         f.resolve();
       }
     }
-    // The dart leans into its travel and rights itself as it lands.
-    const vx = (s.x - s.prevX) / s.size / dt;
+    const vx = (s.x - s.prevX) / dt;
+    const vy = (s.y - s.prevY) / dt;
     s.prevX = s.x;
-    s.lean += (9 * Math.tanh(vx / 1.8) - s.lean) * (1 - Math.exp(-dt / 70));
+    s.prevY = s.y;
+    // The tip turns toward the travel, easing in and out so the dart is
+    // upright as it sets off and as it lands. The chord fixes which way a
+    // half turn goes, so a path that wobbles never flips it.
+    let turn = 0;
+    if (f && into < f.dur && f.far >= 40 && !still()) {
+      const ins = smooth(0, Math.min(150, f.dur / 2), into);
+      const outs = smooth(0, Math.min(250, f.dur / 2), f.dur - into);
+      const travel = Math.hypot(vx, vy) > 0.02 * s.size ? Math.atan2(vy, vx) : f.chord;
+      const aim = wrap(f.chord - TIP_AXIS) + wrap(travel - f.chord);
+      const cap = s.pressed ? LEAN_DRAG_DEG : LEAN_DEG;
+      turn = cap * Math.tanh(aim / (cap * Math.PI / 180)) * ins * outs;
+    }
+    // The float: full mid-glide on a long one, none at either end of it, and
+    // at rest it eases out from what it was, holds still, then eases in.
+    let float = 0;
+    if (floats()) {
+      if (f && into < f.dur) {
+        const ins = smooth(0, Math.min(250, f.dur / 2), into);
+        const outs = smooth(0, Math.min(350, f.dur / 2), f.dur - into);
+        float = Math.min(1, f.float * (1 - ins) * outs + (f.far < 30 ? 0 : ins * outs));
+      } else {
+        const held = now - s.settledAt;
+        float = Math.max(
+          s.settledFrom * (1 - smooth(0, FLOAT_OUT_MS, held)),
+          smooth(FLOAT_HOLD_MS, FLOAT_HOLD_MS + FLOAT_IN_MS, held),
+        );
+      }
+    }
+    s.float = float;
+    const phase = ((now % FLOAT_MS) / FLOAT_MS) * Math.PI * 2;
+    const fx = SWAY * Math.sin(phase) * float * s.size;
+    const fy = (BOB * Math.cos(phase) - LIFT) * float * s.size;
+    const tilt = TILT * Math.cos(phase) * float;
+    if (s.caretOn) {
+      if (now < s.caretUntil) {
+        placeCaret();
+      } else if (!s.blink && !still()) {
+        s.blink = caret.animate(
+          [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }],
+          { duration: 1060, iterations: Infinity },
+        );
+      }
+    }
     // Springs: the press squeezes the dart and lets it bounce back; a scroll
     // nudges it the way the page went.
     const t = dt / 1000;
@@ -641,14 +815,17 @@ const POINTER_SOURCE = String.raw`function (config) {
     s.scale += s.scaleV * t;
     s.nudgeV += (-300 * s.nudge - 21 * s.nudgeV) * t;
     s.nudge += s.nudgeV * t;
-    body.style.transform = "translate(" + s.x + "px, " + (s.y + s.nudge * s.size) + "px)";
-    pose.style.transform = "rotate(" + s.lean + "deg) scale(" + s.scale + ")";
+    body.style.transform = "translate(" + (s.x + fx) + "px, " + (s.y + fy + s.nudge * s.size) + "px)";
+    pose.style.transform = "rotate(" + (turn + tilt) + "deg) scale(" + s.scale + ")";
     placeTag();
+    // A floating pointer draws every frame until it leaves; a page that is
+    // not on screen draws none.
     const settled =
       !s.flight &&
+      !floats() &&
+      !(s.caretOn && now < s.caretUntil) &&
       Math.abs(s.scale - target) < 0.002 &&
       Math.abs(s.scaleV) < 0.02 &&
-      Math.abs(s.lean) < 0.05 &&
       Math.abs(s.nudge) < 0.1 &&
       Math.abs(s.nudgeV) < 0.1;
     if (settled) {
@@ -668,11 +845,11 @@ const POINTER_SOURCE = String.raw`function (config) {
     if (s.shown) wake();
   };
 
-  // Glides from where the dart is to a point on a curve that bows to one side,
-  // alternating, in a time that grows with the distance as a hand's does,
-  // overshooting a little and settling back. Resolves on arrival. The time,
-  // the bow and the overshoot go by the distance in the pointer's px.
-  const fly = (x, y, idle) =>
+  // Glides from where the dart is to a point on a curve that swoops to one
+  // side, alternating, in a time that grows with the distance as a hand's
+  // does, overshooting a little and settling back. Resolves on arrival. The
+  // time, the swoop and the overshoot go by the distance in the pointer's px.
+  const fly = (x, y) =>
     new Promise((resolve) => {
       if (s.flight) s.flight.resolve();
       const dx = x - s.x;
@@ -683,16 +860,17 @@ const POINTER_SOURCE = String.raw`function (config) {
         s.flight = null;
         s.x = x;
         s.y = y;
+        settle(0);
         wake();
         resolve();
         return;
       }
-      const dur = idle ? 1000 + Math.random() * 500 : clamp(80 + 70 * Math.log2(far / 24 + 1), 140, 380);
+      const dur = clamp(80 + 70 * Math.log2(far / 24 + 1), 140, 380);
       s.side = -s.side;
       const nx = -dy / d;
       const ny = dx / d;
-      const bow = (idle ? 0.3 : 1) * Math.min(0.1 * far, 30) * smooth(30, 160, far) * s.side * s.size;
-      const over = idle ? 0 : Math.min(0.03 * far, 4) * s.size;
+      const bow = Math.min(0.16 * far, 80) * smooth(30, 160, far) * s.side * s.size;
+      const over = Math.min(0.03 * far, 4) * s.size;
       const ox = x + (dx / d) * over;
       const oy = y + (dy / d) * over;
       const flight = {
@@ -708,6 +886,9 @@ const POINTER_SOURCE = String.raw`function (config) {
         y1: y,
         start: performance.now(),
         dur,
+        far,
+        chord: Math.atan2(dy, dx),
+        float: s.float,
         mainEnds: over > 0 ? 0.8 : 1,
         fixStarts: 0.66,
         resolve,
@@ -717,35 +898,6 @@ const POINTER_SOURCE = String.raw`function (config) {
       setTimeout(resolve, dur + 150);
       wake();
     });
-
-  const stopIdle = () => {
-    clearTimeout(s.idle);
-    if (s.breathing) {
-      s.breathing.cancel();
-      s.breathing = null;
-    }
-  };
-  // While the agent thinks, the dart breathes and wanders a few pixels around
-  // the last place it acted, so it reads as waiting rather than gone.
-  const idleStep = () => {
-    if (!s.shown) return;
-    if (!s.flight && !s.pressed && s.anchor && !still()) {
-      if (!s.breathing) {
-        s.breathing = breath.animate(
-          [{ transform: "scale(1)" }, { transform: "scale(1.05)" }],
-          { duration: 1500, direction: "alternate", iterations: Infinity, easing: "ease-in-out" },
-        );
-      }
-      const angle = Math.random() * Math.PI * 2;
-      const reach = (4 + Math.random() * 8) * s.size;
-      void fly(s.anchor.x + Math.cos(angle) * reach, s.anchor.y + Math.sin(angle) * reach, true);
-    }
-    s.idle = setTimeout(idleStep, 2400 + Math.random() * 1800);
-  };
-  const acting = () => {
-    stopIdle();
-    s.idle = setTimeout(idleStep, IDLE_AFTER_MS);
-  };
 
   const center = () => ({
     x: Math.round((document.documentElement.clientWidth || innerWidth) / 2),
@@ -761,8 +913,8 @@ const POINTER_SOURCE = String.raw`function (config) {
     s.leaving = false;
     s.flight = null;
     s.x = s.prevX = point.x;
-    s.y = point.y;
-    s.anchor = { x: point.x, y: point.y };
+    s.y = s.prevY = point.y;
+    settle(0);
     body.style.transition = "opacity 160ms ease-out";
     body.style.opacity = "1";
     if (pop && !still()) {
@@ -770,15 +922,14 @@ const POINTER_SOURCE = String.raw`function (config) {
       s.scaleV = 0;
     }
     wake();
-    acting();
   };
   const leave = () => {
     if (!s.shown) return;
     s.shown = false;
     s.leaving = true;
     s.pressed = false;
-    stopIdle();
     clearTimeout(s.verb);
+    hideCaret();
     body.style.transition = "opacity 260ms ease-in";
     body.style.opacity = "0";
     wake();
@@ -804,9 +955,60 @@ const POINTER_SOURCE = String.raw`function (config) {
     );
   };
 
-  // Where typing goes: the focused field, through open shadow roots. Null
+  // What a press at a point lands in: the control it is part of, through the
+  // page's open shadow roots, or the outermost of the elements around it
+  // that show a hand. Null for a press on the page's text or background, and
+  // for one so large a ring would only frame the page.
+  const pressed = (x, y) => {
+    let element = document.elementFromPoint(x, y);
+    while (element && element.shadowRoot) {
+      const inner = element.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === element) break;
+      element = inner;
+    }
+    if (!element || element === document.body || element === document.documentElement) {
+      return null;
+    }
+    let hit = element.closest(PRESSABLE);
+    if (!hit && getComputedStyle(element).cursor === "pointer") {
+      hit = element;
+      while (hit.parentElement && getComputedStyle(hit.parentElement).cursor === "pointer") {
+        hit = hit.parentElement;
+      }
+    }
+    if (!hit) return null;
+    const r = hit.getBoundingClientRect();
+    const view = (document.documentElement.clientWidth || innerWidth) * (document.documentElement.clientHeight || innerHeight);
+    if (r.width < 4 || r.height < 4 || r.width * r.height > view / 4) return null;
+    return { r, radius: parseFloat(getComputedStyle(hit).borderTopLeftRadius) || 0 };
+  };
+  // Rings what a press lands in, popping in and fading after about a second.
+  const ringPressed = (x, y) => {
+    const hit = pressed(x, y);
+    if (!hit) return;
+    const pad = 4 * s.size;
+    set(outline, {
+      left: hit.r.left - pad + "px",
+      top: hit.r.top - pad + "px",
+      width: hit.r.width + pad * 2 + "px",
+      height: hit.r.height + pad * 2 + "px",
+      "border-width": 2 * s.size + "px",
+      "border-radius": hit.radius + pad + "px",
+    });
+    outline.animate(
+      [
+        { opacity: 0, transform: still() ? "none" : "scale(1.04)" },
+        { opacity: 1, transform: "none", offset: 0.15 },
+        { opacity: 1, transform: "none", offset: 0.75 },
+        { opacity: 0, transform: "none" },
+      ],
+      { duration: 1200, easing: "ease-out" },
+    );
+  };
+
+  // Where typing goes: the focused element, through open shadow roots. Null
   // when nothing but the page itself has focus.
-  const focused = () => {
+  const focusedElement = () => {
     let element = document.activeElement;
     while (element && element.shadowRoot && element.shadowRoot.activeElement) {
       element = element.shadowRoot.activeElement;
@@ -814,9 +1016,120 @@ const POINTER_SOURCE = String.raw`function (config) {
     if (!element || element === document.body || element === document.documentElement) {
       return null;
     }
+    return element;
+  };
+
+  // Where the caret of a text field is, read off a copy of its text up to
+  // the caret laid out in the field's own styles.
+  const fieldCaret = (field, r) => {
+    let at;
+    try {
+      at = field.selectionEnd;
+    } catch {
+      return null;
+    }
+    if (typeof at !== "number") return null;
+    const style = getComputedStyle(field);
+    for (const name of MIRRORED) mirror.style.setProperty(name, style.getPropertyValue(name));
+    const area = field.tagName === "TEXTAREA";
+    set(mirror, { "white-space": area ? "pre-wrap" : "pre", "overflow-wrap": area ? "break-word" : "normal" });
+    const value = field.type === "password" ? "•".repeat(field.value.length) : field.value;
+    mirror.textContent = value.slice(0, at);
+    const mark = document.createElement("span");
+    mark.textContent = value.slice(at) || ".";
+    mirror.append(mark);
+    const m = mirror.getBoundingClientRect();
+    const k = mark.getBoundingClientRect();
+    mirror.textContent = "";
+    const size = parseFloat(style.fontSize) || 13;
+    const h = Math.min(parseFloat(style.lineHeight) || size * 1.2, size * 1.3);
+    return {
+      x: r.left + (k.left - m.left) - field.scrollLeft,
+      // A one-line field centers its line.
+      y: area ? r.top + (k.top - m.top) - field.scrollTop + (k.height - h) / 2 : r.top + (r.height - h) / 2,
+      h,
+    };
+  };
+  // Where the caret of editable content is: the end of the page's selection.
+  const editableCaret = (element) => {
+    const selection = getSelection();
+    if (!selection || !selection.rangeCount) return null;
+    const range = selection.getRangeAt(0).cloneRange();
+    if (!element.contains(range.endContainer)) return null;
+    range.collapse(false);
+    const rect = range.getClientRects()[0];
+    if (rect) return { x: rect.left, y: rect.top, h: rect.height };
+    // An empty line has no box of its own; its block says where it is.
+    const node = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
+    if (!node) return null;
+    const box = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    const size = parseFloat(style.fontSize) || 13;
+    return {
+      x: box.left + (parseFloat(style.paddingLeft) || 0),
+      y: box.top + (parseFloat(style.paddingTop) || 0),
+      h: Math.min(parseFloat(style.lineHeight) || size * 1.2, size * 1.3),
+    };
+  };
+  // Puts the agent's caret where the focused field's is, or takes it away
+  // when there is none, or it is scrolled out of its field.
+  const placeCaret = () => {
+    const element = focusedElement();
+    if (!element) return hideCaret();
     const r = element.getBoundingClientRect();
-    if (!r.width && !r.height) return null;
-    return r;
+    const field = element.tagName === "INPUT" || element.tagName === "TEXTAREA";
+    const at = field ? fieldCaret(element, r) : element.isContentEditable ? editableCaret(element) : null;
+    if (!at || at.x < r.left - 1 || at.x > r.right + 1 || at.y + at.h < r.top || at.y > r.bottom) {
+      return hideCaret();
+    }
+    set(caret, {
+      left: at.x - s.size + "px",
+      top: at.y + "px",
+      width: 2 * s.size + "px",
+      height: at.h + "px",
+      opacity: "1",
+    });
+  };
+  const followCaret = () => {
+    s.caretOn = true;
+    s.caretUntil = performance.now() + CARET_FOLLOW_MS;
+    if (s.blink) {
+      s.blink.cancel();
+      s.blink = null;
+    }
+    wake();
+  };
+  const hideCaret = () => {
+    s.caretOn = false;
+    if (s.blink) {
+      s.blink.cancel();
+      s.blink = null;
+    }
+    caret.style.opacity = "0";
+  };
+  // A page that scrolls takes the field, and so the caret, with it.
+  addEventListener("scroll", () => {
+    if (s.caretOn) placeCaret();
+  }, { capture: true, passive: true });
+
+  // Typing and keys both go where the focus is: the dart glides into the
+  // field if it is not on it, taps once per key, and the caret follows.
+  const typed = (words) => {
+    const element = focusedElement();
+    const r = element ? element.getBoundingClientRect() : null;
+    const box = r && (r.width || r.height) ? r : null;
+    if (!s.shown || s.leaving) show(box ? { x: box.left + 16 * s.size, y: box.top + box.height / 2 } : center(), true);
+    verb(words);
+    if (box && !(s.x >= box.left && s.x <= box.right && s.y >= box.top && s.y <= box.bottom)) {
+      const x = box.left + Math.min(box.width / 2, Math.max(14 * s.size, box.width * 0.15));
+      const y = box.top + Math.min(box.height / 2, 18 * s.size);
+      void fly(x, y);
+    } else {
+      settle(s.float);
+    }
+    s.scaleV -= 1.4;
+    followCaret();
+    wake();
   };
 
   const api = {
@@ -835,28 +1148,27 @@ const POINTER_SOURCE = String.raw`function (config) {
           // A pointer the agent never placed comes in mid-page and glides
           // to its first point, rather than appearing on it from nowhere.
           if (!s.shown || s.leaving) show(center(), true);
-          s.anchor = { x: act.x, y: act.y };
           if (s.pressed) verb("Dragging");
-          acting();
-          return fly(act.x, act.y, false);
+          return fly(act.x, act.y);
         case "press":
           if (!s.shown || s.leaving) show(act, true);
           s.pressed = true;
-          s.anchor = { x: act.x, y: act.y };
           // A press away from the move before it, as one re-aimed into a
           // wrapped link's first line, takes the dart with it.
-          if (Math.hypot(act.x - s.x, act.y - s.y) > 3 * s.size) void fly(act.x, act.y, false);
+          if (Math.hypot(act.x - s.x, act.y - s.y) > 3 * s.size) void fly(act.x, act.y);
+          else settle(s.float);
           raise();
           pulse(act.x, act.y);
+          ringPressed(act.x, act.y);
+          // The press may move the focus; the caret comes back with typing.
+          hideCaret();
           verb("Clicking");
-          acting();
           wake();
           return;
         case "release":
           if (!s.shown || s.leaving) show(act, false);
           s.pressed = false;
           raise();
-          acting();
           wake();
           return;
         case "scroll": {
@@ -864,31 +1176,18 @@ const POINTER_SOURCE = String.raw`function (config) {
           const at = typeof act.x === "number" ? act : null;
           if (!s.shown || s.leaving) show(at || center(), true);
           verb("Scrolling");
-          if (at && Math.hypot(at.x - s.x, at.y - s.y) > 40 * s.size) {
-            s.anchor = { x: at.x, y: at.y };
-            void fly(at.x, at.y, false);
-          }
+          if (at && Math.hypot(at.x - s.x, at.y - s.y) > 40 * s.size) void fly(at.x, at.y);
+          else settle(s.float);
           s.nudgeV += Math.sign(act.dy) * 160;
-          acting();
           wake();
           return;
         }
-        case "type": {
-          const r = focused();
-          if (!s.shown || s.leaving) show(r ? { x: r.left + 16 * s.size, y: r.top + r.height / 2 } : center(), true);
-          verb("Typing");
-          if (r && !(s.x >= r.left && s.x <= r.right && s.y >= r.top && s.y <= r.bottom)) {
-            const x = r.left + Math.min(r.width / 2, Math.max(14 * s.size, r.width * 0.15));
-            const y = r.top + Math.min(r.height / 2, 18 * s.size);
-            s.anchor = { x, y };
-            void fly(x, y, false);
-          }
-          // A tap per key.
-          s.scaleV -= 1.4;
-          acting();
-          wake();
+        case "type":
+          typed("Typing");
           return;
-        }
+        case "key":
+          typed(act.words);
+          return;
         case "leave":
           leave();
           return;

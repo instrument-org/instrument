@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   carryAgentPointer,
+  keyWords,
   pointerSize,
   showAgentCommand,
   withoutAgentPointer,
@@ -21,6 +22,12 @@ vi.mock("@instrument-org/workspace/electron", async (original) => ({
   ...(await original<object>()),
   isDrivenByWorkingAgent: () => Promise.resolve(driven.value),
 }));
+
+/** CDP's `modifiers` bits. */
+const ALT = 1;
+const CONTROL = 2;
+const META = 4;
+const SHIFT = 8;
 
 const appZoom = vi.hoisted(() => ({ value: 1 }));
 vi.mock("@/electron-main/stores/workspace/window-state", () => ({
@@ -201,6 +208,28 @@ describe("showAgentCommand", () => {
     `);
   });
 
+  it("names a shortcut or a named key the agent presses, and calls a typed character typing", async () => {
+    const guest = makeGuest();
+    const press = (key: string, modifiers?: number) =>
+      showAgentCommand(
+        guest.entry,
+        "Input.dispatchKeyEvent",
+        { key, modifiers, type: "keyDown" },
+        undefined,
+      );
+    void press("a", META);
+    await guest.answer();
+    void press("a", SHIFT);
+    await guest.answer();
+    void press("Enter");
+    await guest.answer();
+    expect(guest.acts()).toEqual([
+      { kind: "key", words: keyWords("a", META, process.platform) },
+      { kind: "type" },
+      { kind: "key", words: keyWords("Enter", 0, process.platform) },
+    ]);
+  });
+
   it("scrolls in place for a wheel at the page's corner, which has no point of its own", async () => {
     const guest = makeGuest();
     void mouse(guest.entry, "mouseMoved", 30, 40);
@@ -233,6 +262,38 @@ describe("showAgentCommand", () => {
     await guest.answer();
     expect(guest.acts().at(-1)).toEqual({ kind: "leave" });
   });
+});
+
+describe("keyWords", () => {
+  it.each([
+    ["a", META, "⌘A", "Win+A"],
+    ["a", CONTROL | SHIFT, "⌃⇧A", "Ctrl+Shift+A"],
+    ["Enter", 0, "↩", "Enter"],
+    ["Tab", SHIFT, "⇧Tab", "Shift+Tab"],
+    ["ArrowLeft", ALT, "⌥←", "Alt+←"],
+    [" ", 0, "Space", "Space"],
+  ])(
+    "%s with modifiers %i reads %s on a Mac and %s elsewhere",
+    (key, modifiers, mac, other) => {
+      expect([
+        keyWords(key, modifiers, "darwin"),
+        keyWords(key, modifiers, "win32"),
+      ]).toEqual([mac, other]);
+    },
+  );
+
+  it.each([
+    ["a", 0],
+    ["A", SHIFT],
+    ["Meta", META],
+    ["Shift", SHIFT],
+    [undefined, 0],
+  ])(
+    "has no words for %s with modifiers %i, which types or leads a shortcut",
+    (key, modifiers) => {
+      expect(keyWords(key, modifiers, "darwin")).toBeUndefined();
+    },
+  );
 });
 
 describe("pointerSize", () => {

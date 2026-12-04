@@ -53,6 +53,7 @@ import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { selectAtom } from "jotai/utils";
 import {
   type ReactNode,
+  use,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -76,6 +77,7 @@ import { useShell } from "./shell-context";
 import { useGroupTab } from "./group-tab";
 import { useFieldPages } from "./known-pages";
 import {
+  boxApp,
   boxOpens,
   type BoxOpens,
   boxPageRows,
@@ -86,6 +88,8 @@ import {
   siteToComplete,
 } from "./new-tab-box";
 import { NewTabPageList } from "./new-tab-page-list";
+import { WindowContext } from "./context";
+import { useOpenPageTab } from "./open-page-tab";
 import { type PageRow } from "./page-rows";
 import { useComposerAsks } from "./staged-asks";
 import { glintingNewChatTabsAtom, useWindowTabs } from "./window-tabs";
@@ -466,12 +470,29 @@ export function NewChatView({
     };
   }, [isSearchShown]);
   const isSearchHeld = isSearchShown && isCommandHeld;
+  // The app directory's service the words name, whose site a row opens.
+  const directory = useQuery({
+    ...rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
+    enabled: groupTab !== undefined,
+  }).data;
+  const app =
+    groupTab === undefined || isListHidden
+      ? undefined
+      : boxApp({ apps: directory ?? [], path: typedPath, words });
+  // The pages open in this window's other tabs, which their rows switch to.
+  const showTab = use(WindowContext)?.showTab;
+  const openTabOf = useOpenPageTab({
+    chatTitles: shell.chatTitles,
+    enabled: groupTab !== undefined && words !== "",
+  });
   // Every row under the box, the first being what Return does from it.
   const rows =
     groupTab === undefined || isListHidden
       ? []
       : boxRows({
+          app,
           hasChip: isOneLine && holdsChip(words),
+          openTabOf,
           opens,
           pages: pageRows,
           search: isSearchShown,
@@ -577,9 +598,16 @@ export function NewChatView({
           go(row.opens);
         };
       }
+      case "app": {
+        return () => {
+          openAddress(`https://${row.app.domain}/`);
+        };
+      }
       case "page": {
         return () => {
-          openRow(row.row);
+          if (!row.openTab || !showTab?.(row.openTab.id)) {
+            openRow(row.row);
+          }
         };
       }
       case "search": {

@@ -2,6 +2,7 @@ import { typedPathOf } from "@/client/lib/typed-path";
 import { describe, expect, it } from "vitest";
 
 import {
+  boxApp,
   boxOpens,
   boxPageRows,
   boxRows,
@@ -28,6 +29,29 @@ const visited = [
     title: "Hacker News",
     url: "https://news.ycombinator.com/",
     visitCount: 1,
+  },
+];
+
+/** The app directory's services, as far as the box reads them. */
+const directory = [
+  {
+    aliases: ["google mail"],
+    domain: "mail.google.com",
+    name: "Gmail",
+    slug: "gmail",
+    tier: "featured" as const,
+  },
+  {
+    domain: "github.com",
+    name: "GitHub",
+    slug: "github",
+    tier: "featured" as const,
+  },
+  {
+    domain: "news.ycombinator.com",
+    name: "Hacker News",
+    slug: "hacker-news",
+    tier: "listed" as const,
   },
 ];
 
@@ -320,7 +344,13 @@ describe("the rows under a new tab's box", () => {
     const path = typedPathOf(words, "darwin");
     const opens = boxOpens({ path, words });
     return boxRows({
+      app: boxApp({ apps: directory, path, words }),
       hasChip: holdsChip(words),
+      // Issues is open in a tab of the window's Work group.
+      openTabOf: (url) =>
+        url === "https://github.com/acme/app/issues"
+          ? { group: "Work", id: "issues" }
+          : undefined,
       opens,
       pages: boxPageRows({ pages: visited, path, words }),
       search: boxSearchWords(words) !== undefined,
@@ -332,8 +362,13 @@ describe("the rows under a new tab's box", () => {
         case "go": {
           return `go: ${returnDoes(words)}`;
         }
+        case "app": {
+          return `app: opens ${row.app.domain}`;
+        }
         case "page": {
-          return `page: opens ${row.row.page.url}`;
+          return row.openTab
+            ? `page: switches to ${row.openTab.id} in ${row.openTab.group}`
+            : `page: opens ${row.row.page.url}`;
         }
         case "search": {
           return "search the web";
@@ -351,6 +386,11 @@ describe("the rows under a new tab's box", () => {
       "simple.wikipedia",
       "simple.wikipedia.org/wiki/Tomato",
       "acme",
+      "gmail",
+      "googlemail",
+      "gma",
+      "github",
+      "hackernews",
       "~/Documents",
       "read [this](https://example.com)",
       "two\nlines",
@@ -378,7 +418,27 @@ describe("the rows under a new tab's box", () => {
       "acme"
         start a chat: sends
         page: opens https://github.com/acme/app/pulls
-        page: opens https://github.com/acme/app/issues
+        page: switches to issues in Work
+        search the web
+      "gmail"
+        start a chat: sends
+        app: opens mail.google.com
+        search the web
+      "googlemail"
+        start a chat: sends
+        app: opens mail.google.com
+        search the web
+      "gma"
+        start a chat: sends
+        search the web
+      "github"
+        start a chat: sends
+        page: opens https://github.com/acme/app/pulls
+        page: switches to issues in Work
+        search the web
+      "hackernews"
+        start a chat: sends
+        app: opens news.ycombinator.com
         search the web
       "~/Documents"
         go: opens path ~/Documents

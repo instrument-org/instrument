@@ -16,7 +16,11 @@ import { cn } from "@/client/lib/utils";
 import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 
+import { withoutWww } from "@instrument-org/shared";
+
+import { AppIcon } from "./app-icon";
 import { useAppsBySlug } from "./apps-by-slug";
+import { SwitchToTabMark } from "./omnibar-list";
 import { type BoxOpens, type BoxRow } from "./new-tab-box";
 import { type OfferedPage } from "./omnibar-match";
 import { pageRowText, ResultRow } from "./result-row";
@@ -31,7 +35,8 @@ import {
 /**
  * The list under a new tab's box (`boxRows`): first what Return does from the
  * box, opening what it holds or starting a chat, then starting a chat under
- * an opening row, then the pages one word finds, in the rows the address
+ * an opening row, then the site of the service the word names and the pages
+ * one word finds, in the rows the address
  * field and the command menu list them in, and at its foot the line that
  * searches the web. The one lit is what Return does: the row the arrows moved
  * to, the search line while the command key is down, or else the first row.
@@ -92,10 +97,32 @@ export function NewTabPageList({
               />
             );
           }
-          case "page": {
+          case "app": {
             return (
               <ResultRow
-                {...pageRowText(row.row)}
+                icon={
+                  <AppIcon icon={row.app.icon} name={row.app.name} size="sm" />
+                }
+                isLit={isLit}
+                key="app"
+                name={row.app.name}
+                onOpen={onOpen}
+                where={withoutWww(row.app.domain)}
+              />
+            );
+          }
+          case "page": {
+            const text = pageRowText(row.row);
+            return (
+              <ResultRow
+                {...text}
+                {...(row.openTab
+                  ? {
+                      ending: <SwitchToTabMark />,
+                      where: row.openTab.group,
+                      whereRanges: null,
+                    }
+                  : {})}
                 icon={
                   <PageFavicon
                     className="size-4"

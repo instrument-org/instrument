@@ -2,14 +2,30 @@
 import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
 import { setSearchEngine } from "@/client/lib/resolve-url-or-search";
+import { sharedQueryClient } from "@/client/lib/tab-router";
+import { rpcClient } from "@/client/rpc/client";
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { runWindowCommand } from "./use-window-commands";
 
 /** A new tab up in a group, with its box holding the words typed. */
-async function newTabWith(words: string) {
+async function newTabWith(words: string, { directory = false } = {}) {
   await renderAppWindow();
+  if (directory) {
+    sharedQueryClient.setQueryData(
+      rpcClient.apps.live.catalogMarks.experimental_liveOptions().queryKey,
+      [
+        {
+          aliases: ["google mail"],
+          domain: "mail.google.com",
+          name: "Gmail",
+          slug: "gmail",
+          tier: "featured",
+        },
+      ],
+    );
+  }
   runWindowCommand("newChat");
   await settled();
   const box = page.getByRole("textbox");
@@ -187,6 +203,34 @@ it("keeps a path's row first, and searches the path on the command key with Retu
   expect(addresses()).toMatchInlineSnapshot(`
     [
       "https://www.google.com/search?q=~%2FDocuments%2Fcompetitor-prices.csv",
+    ]
+  `);
+});
+
+// A service's whole name lists its site under Start a chat, which Return
+// still does; Down and Return open the site.
+it("lists the site of a service its whole name names, under Start a chat", async () => {
+  await newTabWith("gma", { directory: true });
+  expect(underBox()).toMatchInlineSnapshot(`
+    [
+      "Start a chat↵ (lit)",
+      "Search Google⌘↩",
+    ]
+  `);
+  await userEvent.keyboard("il");
+  await settled();
+  expect(underBox()).toMatchInlineSnapshot(`
+    [
+      "Start a chat↵ (lit)",
+      "GGmailmail.google.com",
+      "Search Google⌘↩",
+    ]
+  `);
+  await userEvent.keyboard("{ArrowDown}{Enter}");
+  await settled();
+  expect(addresses()).toMatchInlineSnapshot(`
+    [
+      "https://mail.google.com/",
     ]
   `);
 });

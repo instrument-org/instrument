@@ -118,8 +118,7 @@ import {
   typedAddressName,
 } from "./typed-address-row";
 import { OmniList, type OmniRow, SwitchToTabMark } from "./omnibar-list";
-import { useOpenGroupRows } from "./open-group-rows";
-import { useWindowTabs } from "./window-tabs";
+import { useOpenPageTab } from "./open-page-tab";
 import { useFieldPages } from "./known-pages";
 import { pageRows } from "./page-rows";
 import { pageRowText } from "./result-row";
@@ -687,23 +686,11 @@ function useOmnibarRows({
   const shell = use(ShellContext);
   const appsBySlug = useAppsBySlug();
   // The pages open in this window's other tabs, which a row for one of them
-  // goes to, and the name of the group each is in, as ⌘K lists them.
-  const { active: frontTab, allTabs } = useWindowTabs();
-  const groupRows = useOpenGroupRows({
+  // goes to.
+  const openTabOf = useOpenPageTab({
     chatTitles: shell?.chatTitles ?? NO_CHAT_TITLES,
     enabled: isEditing,
   });
-  const openTabOf = (url: string) => {
-    const tab = allTabs.find(
-      (each) =>
-        each.kind === "page" &&
-        each.id !== frontTab?.id &&
-        each.url !== undefined &&
-        sameAddress(each.url, url),
-    );
-    const group = groupRows.find((row) => row.entry.group === tab?.group);
-    return tab && { group: group?.name, id: tab.id };
-  };
   const directory = useQuery(
     rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
   ).data;

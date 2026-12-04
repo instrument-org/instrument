@@ -6,9 +6,13 @@ import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
 import {
   addressCompletion,
   bareAddress,
+  type DirectoryApp,
+  directoryApp,
   type KnownPage,
   type OfferedPage,
+  siteOf,
 } from "./omnibar-match";
+import { type OpenPageTab } from "./open-page-tab";
 import { type PageRow, pageRows } from "./page-rows";
 
 /** What Return opens from a new tab's box, in place of sending its words. */
@@ -129,6 +133,32 @@ export function boxPageRows({
     : pageRows({ leaveOut: completedSite, pages, words });
 }
 
+/** A service in the app directory whose site a row under a new tab's box opens. */
+export interface BoxApp extends DirectoryApp {
+  /** The directory's mark for the service. */
+  icon?: string | undefined;
+  slug: string;
+}
+
+/**
+ * The app directory's service a new tab's box names, while it holds one word
+ * that is the service's whole name or one it goes by (`directoryApp`): "gmail",
+ * never "gma", since a word on its way to a message is not a site to open.
+ */
+export function boxApp<T extends BoxApp>({
+  apps,
+  path,
+  words,
+}: {
+  apps: readonly T[];
+  path: TypedPath | undefined;
+  words: string;
+}): T | undefined {
+  return path !== undefined || /\s/.test(words) || !offersToOpen(words, path)
+    ? undefined
+    : directoryApp(words, apps, { whole: true });
+}
+
 /**
  * The words the command key with Return searches the web for from a new
  * tab's box, an address and a place on the computer included, while the box
@@ -160,7 +190,10 @@ export type BoxRow =
   | { kind: "chat" }
   /** Opens what the box holds (`boxOpens`). */
   | { kind: "go"; opens: BoxOpens }
-  | { kind: "page"; row: PageRow }
+  /** Opens the site of the service the words name (`boxApp`). */
+  | { app: BoxApp; kind: "app" }
+  /** Opens a page, or switches to the tab it is open in. */
+  | { kind: "page"; openTab?: OpenPageTab | undefined; row: PageRow }
   /** Searches the web for the words (`boxSearchWords`). */
   | { kind: "search" };
 
@@ -168,29 +201,56 @@ export type BoxRow =
  * The rows under a new tab's box, top to bottom: first what Return does from
  * the box, opening what it holds or else starting a chat; starting a chat
  * right under an opening row, so words that read as an address can still be
- * sent; the pages; and searching the web last. None while the box has nothing
- * a row is for: no words, or words on more than one line.
+ * sent; the site of the service the words name, unless a row above or a page
+ * opens that site; the pages, each open in another tab switching to it; and
+ * searching the web last. None while the box has nothing a row is for: no
+ * words, or words on more than one line.
  */
 export function boxRows({
+  app,
   hasChip,
+  openTabOf,
   opens,
   pages,
   search,
 }: {
+  app?: BoxApp | undefined;
   /** Whether the words hold a link or a mention on one line, which leaves only the chat row. */
   hasChip: boolean;
+  /** The tab of this window a page is open in (`useOpenPageTab`). */
+  openTabOf?: (url: string) => OpenPageTab | undefined;
   opens: BoxOpens | undefined;
   pages: PageRow[];
   /** Whether the words can be searched for. */
   search: boolean;
 }): BoxRow[] {
-  if (opens === undefined && pages.length === 0 && !search && !hasChip) {
+  if (
+    opens === undefined &&
+    app === undefined &&
+    pages.length === 0 &&
+    !search &&
+    !hasChip
+  ) {
     return [];
   }
   const rows: BoxRow[] = opens === undefined ? [] : [{ kind: "go", opens }];
   rows.push({ kind: "chat" });
+  const listedSites = new Set(
+    [
+      opens?.kind === "site" ? opens.url : undefined,
+      opens?.kind === "address" && opens.address.kind === "page"
+        ? opens.address.url
+        : undefined,
+      ...pages.map((row) => row.page.url),
+    ]
+      .filter((url) => url !== undefined)
+      .map((url) => siteOf(url)),
+  );
+  if (app && !listedSites.has(siteOf(`https://${app.domain}/`))) {
+    rows.push({ app, kind: "app" });
+  }
   for (const row of pages) {
-    rows.push({ kind: "page", row });
+    rows.push({ kind: "page", openTab: openTabOf?.(row.page.url), row });
   }
   if (search) {
     rows.push({ kind: "search" });

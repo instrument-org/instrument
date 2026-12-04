@@ -53,7 +53,8 @@ const siteInfoGlyph = `<span class="-ml-1.5 grid size-6 shrink-0 place-items-cen
  * walks (the place last), with `fold` folding the crumbs before that index into their
  * marks alone. `focus` selects the whole address; `typed` draws words being typed with
  * the caret after them (its menu is omniMenu). `chat` false leaves Chat out, `star`
- * true fills the star, `openWith` a mark (HTML) for the Mac app it opens in, and `end`
+ * true fills the star, `openWith` a mark (HTML) for the Mac app a file or folder opens in
+ * (a page has none: its ⋮ menu names the browser), and `end`
  * replaces everything at the field's end. `chip` (a mark and a word, HTML) draws an
  * app page's chip alone, as Apps, Bookmarks and What's new show theirs. A page leads
  * with its site information: the sliders, or with `app` (a mark and the app's name,
@@ -64,7 +65,7 @@ const addressField = (t, { url, chip, app, crumbs, fold = 0, focus = false, type
   const isPage = Boolean(t?.site || url);
   const tail =
     end ??
-    `${chat ? chatChip : ""}${openWith ?? (isPage ? `<span class="grid size-5.5 shrink-0 place-items-center"><span class="size-3 rounded-full bg-[conic-gradient(#1e88e5,#64b5f6,#1e88e5)]"></span></span>` : `<span class="grid size-5.5 shrink-0 place-items-center"><i class="ph ph-finder-logo text-[14px] text-[#1e88e5]"></i></span>`)}${starButton(star)}`;
+    `${chat ? chatChip : ""}${openWith ?? (isPage ? "" : `<span class="grid size-5.5 shrink-0 place-items-center"><i class="ph ph-finder-logo text-[14px] text-[#1e88e5]"></i></span>`)}${starButton(star)}`;
   if (typed)
     return `<div class="${box}"><span class="min-w-0 truncate text-foreground">${typed}</span><span class="-ml-2 h-3.5 w-px shrink-0 bg-foreground"></span><span class="flex-1"></span>${tail}</div>`;
   if (chip)

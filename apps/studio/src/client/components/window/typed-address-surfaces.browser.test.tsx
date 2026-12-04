@@ -126,7 +126,12 @@ function Menu({ words }: { words: string }) {
       {rows.map((row) =>
         row.type === "item" ? (
           <li key={row.id}>
-            <button onClick={row.run} type="button">
+            <button
+              onClick={() => {
+                row.run();
+              }}
+              type="button"
+            >
               {row.icon}
               {[row.label, row.detail].filter(Boolean).join(" · ")}
             </button>
@@ -229,8 +234,10 @@ async function boxFor(words: string) {
   }
   const screen = await renderInBrowser(
     <NewTabPageList
+      isSwitchKeyed={false}
       lit={0}
       onRow={() => undefined}
+      onSwitch={() => undefined}
       pages={HISTORY}
       rows={boxRows({ hasChip: false, opens, pages: [], search: false })}
     />,

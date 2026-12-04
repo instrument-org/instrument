@@ -130,7 +130,12 @@ function MenuRows({ words }: { words: string }) {
           <li key={`header-${index}`}>{`# ${row.label}`}</li>
         ) : row.type === "item" ? (
           <li key={row.id}>
-            <button onClick={row.run} type="button">
+            <button
+              onClick={() => {
+                row.run();
+              }}
+              type="button"
+            >
               {row.label}
             </button>
           </li>
@@ -421,6 +426,6 @@ describe("a chat's row in the command menu", () => {
     fireEvent.click(await screen.findByRole("button", { name: FARMERS.title }));
 
     expect(shell.showGroup).not.toHaveBeenCalled();
-    expect(openScreen.mock.calls).toEqual([[chatHref(FARMERS.id)]]);
+    expect(openScreen.mock.calls).toEqual([[chatHref(FARMERS.id), "here"]]);
   });
 });

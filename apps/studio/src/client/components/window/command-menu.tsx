@@ -126,7 +126,6 @@ import {
 } from "@/client/components/window/typed-address-row";
 import { rpcClient } from "@/client/rpc/client";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
-import { showInFolder } from "@/client/lib/show-in-files";
 import { isProvidedSource, skillSourceLabel } from "@/client/lib/skill-source";
 import { WindowContext } from "@/client/components/window/context";
 import { SHORTCUTS, type ShortcutAccelerator } from "@/shared/shortcuts";
@@ -169,6 +168,17 @@ import {
 import { displayHostPath } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
 import { showChatsInPanel } from "@/client/components/window/chats-ask";
+import { fileUrlOf } from "@/client/lib/file-url";
+import { type PickPlace } from "@/client/components/window/open-ask";
+import { useOpenPageTab } from "@/client/components/window/open-page-tab";
+import {
+  pickPlaceOf,
+  useHeldPickPlace,
+} from "@/client/components/window/pick-keys";
+import {
+  PickPlaceLabel,
+  SwitchToTabButton,
+} from "@/client/components/window/switch-to-tab";
 
 /**
  * Rows per kind past which a search stops listing, the same three the
@@ -241,8 +251,22 @@ type Item = {
    * when nothing is there.
    */
   leavesItself?: true;
+  /**
+   * Whether the row is somewhere to go (a page, a file, a folder, a chat
+   * not open in a tab, an address, a search), which a held key opens where
+   * it asks (`PickPlace`). Any other row does what it does whatever is
+   * held: a command what its menu item does.
+   */
+  navigates?: true;
   ranges: null | number[];
-  run: () => void;
+  /** Opens the row: in place, or where a held key asks for a row that `navigates`. */
+  run: (place?: PickPlace) => void;
+  /**
+   * Goes to the other tab of this window that the row's page or file is
+   * open in, which its Switch to tab button does; `run` still opens it in
+   * place.
+   */
+  switchTo?: () => void;
   type: "item";
 };
 
@@ -295,9 +319,11 @@ export function useCommandMenuRows({
   /** Closes the tab groups named, asking first when that stops a chat in them. */
   closeGroups: (groups: string[], keep?: string) => void;
   /** Wraps a row's action: the dialog gets out of the way first. */
-  done: (run: () => void) => () => void;
-  openPage: (url: string) => void;
-  openScreen: (href: string) => void;
+  done: (run: (place?: PickPlace) => void) => (place?: PickPlace) => void;
+  /** Opens a page where a pick goes (`PickPlace`). */
+  openPage: (url: string, place?: PickPlace) => void;
+  /** Opens a screen of the app's own where a pick goes (`PickPlace`). */
+  openScreen: (href: string, place?: PickPlace) => void;
   /** Brings a tab of this window up with the keyboard, its group on screen. */
   showTab: (tab: WindowTab) => void;
   words: string;
@@ -330,8 +356,26 @@ export function useCommandMenuRows({
   const { bookmarkPages, chats, chatTitles, recentPages } = sources;
   const picks = useSearchPicks({ enabled: active });
   const showChatGroup = useShowChatGroup();
-  const { select: selectTab } = useWindowTabs();
+  const { allTabs, select: selectTab } = useWindowTabs();
   const now = useMinuteClock();
+  // The pages and files open in this window's other tabs, whose rows end
+  // with Switch to tab.
+  const openTabOf = useOpenPageTab({ chatTitles, enabled: active });
+
+  /** The group named by the row of a page or file open in another tab, and its Switch to tab button (`useOpenPageTab`). */
+  const switchToOf = (url: string): Pick<Item, "detail" | "switchTo"> => {
+    const openTab = openTabOf(url);
+    const tab = allTabs.find((each) => each.id === openTab?.id);
+    if (openTab === undefined || tab === undefined) {
+      return {};
+    }
+    return {
+      detail: openTab.group,
+      switchTo: () => {
+        showTab(tab);
+      },
+    };
+  };
 
   const preferences = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
@@ -764,7 +808,7 @@ export function useCommandMenuRows({
   // says so and is where it is undone; a file to its own view; a path with
   // nothing at it to a tab at it that says it can't find it, unless the
   // words may as well be a search.
-  const openTypedPath = async () => {
+  const openTypedPath = async (place?: PickPlace) => {
     if (!typedPath) {
       return;
     }
@@ -791,6 +835,7 @@ export function useCommandMenuRows({
           : located.kind === "file"
             ? fileHref(located.path)
             : folderHref(located.path),
+        place,
       );
     })();
   };
@@ -798,9 +843,10 @@ export function useCommandMenuRows({
     icon: <MagnifyingGlassIcon />,
     id: "web-search",
     label: webSearchLabel(words),
+    navigates: true,
     ranges: null,
-    run: () => {
-      openPage(webSearchUrl(words));
+    run: (place) => {
+      openPage(webSearchUrl(words), place);
     },
     type: "item",
   };
@@ -819,9 +865,10 @@ export function useCommandMenuRows({
       icon: <ClockCounterClockwiseIcon />,
       id: `searched:${searched}`,
       label: searched,
+      navigates: true,
       ranges: null,
-      run: () => {
-        openPage(webSearchUrl(searched));
+      run: (place) => {
+        openPage(webSearchUrl(searched), place);
       },
       type: "item",
     }));
@@ -843,9 +890,10 @@ export function useCommandMenuRows({
                         icon: <FileSystemFolderGlyph className="h-3 w-auto" />,
                         id: "nearest-folder",
                         label: displayHostPath(nearest, window.api.homeDir),
+                        navigates: true as const,
                         ranges: null,
-                        run: () => {
-                          openScreen(folderHref(nearest));
+                        run: (place?: PickPlace) => {
+                          openScreen(folderHref(nearest), place);
                         },
                         type: "item" as const,
                       },
@@ -873,9 +921,10 @@ export function useCommandMenuRows({
                   id: "open-path",
                   label: shownTypedPath(typedPath),
                   leavesItself: true,
+                  navigates: true,
                   ranges: null,
-                  run: () => {
-                    void openTypedPath();
+                  run: (place) => {
+                    void openTypedPath(place);
                   },
                   type: "item",
                 },
@@ -934,14 +983,16 @@ export function useCommandMenuRows({
           also: { atBest: MATCH_STEPS.inside, name: skill.name },
           id: `skill:${skill.id}`,
           name: skill.title,
+          // Its folder, as Settings' row opens it.
           value: (ranges) => ({
             detail: skillSourceLabel(skill.source),
             icon: <CubeIcon />,
             id: `skill:${skill.id}`,
             label: skill.title,
+            navigates: true,
             ranges,
-            run: () => {
-              void showInFolder(skill.path, { kind: "folder" });
+            run: (place) => {
+              openScreen(folderHref(skill.path), place);
             },
             type: "item",
           }),
@@ -1025,12 +1076,21 @@ export function useCommandMenuRows({
               ...each.entry,
               value: () => {
                 const item = each.entry.value(rangesOf(each, kindWords));
+                const { switchTo } = item;
                 return {
                   ...item,
-                  run: () => {
+                  run: (place) => {
                     picks.note(words, item.id);
-                    item.run();
+                    item.run(place);
                   },
+                  ...(switchTo
+                    ? {
+                        switchTo: () => {
+                          picks.note(words, item.id);
+                          switchTo();
+                        },
+                      }
+                    : {}),
                 };
               },
             },
@@ -1148,10 +1208,11 @@ export function useCommandMenuRows({
                       label: typedAddressLabel(
                         typedAddressName(address, { appsBySlug, chatTitles }),
                       ),
+                      navigates: true as const,
                       ranges: null,
                       // A page loads in a tab, and one of the app's own
                       // opens the screen it names.
-                      run: () => {
+                      run: (place?: PickPlace) => {
                         if (address.kind === "page" && address.httpsByDefault) {
                           noteHttpsByDefault(address.url);
                         }
@@ -1162,9 +1223,11 @@ export function useCommandMenuRows({
                           undefined,
                           {
                             openPage: (url) => {
-                              openPage(url);
+                              openPage(url, place);
                             },
-                            openScreen,
+                            openScreen: (href) => {
+                              openScreen(href, place);
+                            },
                           },
                         );
                       },
@@ -1196,15 +1259,16 @@ export function useCommandMenuRows({
       ),
       id: `app:${slug}`,
       label: app.name,
+      navigates: true,
       ranges,
       // Its website where it has one, its page in Instrument otherwise.
-      run: () => {
+      run: (place) => {
         const record = installed.data?.apps.find((each) => each.slug === slug);
         const website = record && websiteOfApp(record);
         if (website === undefined) {
-          openScreen(`${APPS_HREF}/${slug}`);
+          openScreen(`${APPS_HREF}/${slug}`, place);
         } else {
-          openPage(website);
+          openPage(website, place);
         }
       },
       type: "item",
@@ -1232,9 +1296,10 @@ export function useCommandMenuRows({
           icon: <FolderMark path={thing.folder.path} />,
           id: `folder:${thing.folder.path}`,
           label: thing.folder.name,
+          navigates: true,
           ranges,
-          run: () => {
-            openScreen(folderHref(thing.folder.path));
+          run: (place) => {
+            openScreen(folderHref(thing.folder.path), place);
           },
           type: "item",
         };
@@ -1251,7 +1316,8 @@ export function useCommandMenuRows({
     }
   }
 
-  // A page's row ends with how long ago it was last visited.
+  // A page's row ends with how long ago it was last visited, and one open in
+  // another tab with Switch to tab, naming its group.
   function pageItem(
     page: {
       at?: number | undefined;
@@ -1274,11 +1340,13 @@ export function useCommandMenuRows({
       icon: <PageFavicon favicon={page.favicon} url={page.url} />,
       id: `page:${page.url}`,
       label: page.title || bareAddress(page.url),
+      navigates: true,
       ranges,
-      run: () => {
-        openPage(page.url);
+      run: (place) => {
+        openPage(page.url, place);
       },
       type: "item",
+      ...switchToOf(page.url),
     };
   }
 
@@ -1292,21 +1360,26 @@ export function useCommandMenuRows({
       id: `file:${file.path}`,
       isFileName: true,
       label: file.name,
+      navigates: true,
       ranges,
-      run: () => {
-        openScreen(fileHref(file.path));
+      run: (place) => {
+        openScreen(fileHref(file.path), place);
       },
       type: "item",
+      ...switchToOf(fileUrlOf(file.path)),
     };
   }
 
   // A chat's row is the address field's: the mark and dot of its tab, its
   // title, then the project it is filed under, ending with the marks of what
   // it holds and its day, as the chat list has them. It brings up the tab
-  // group the chat is in, open or closed, and a chat in neither opens as a
-  // screen.
+  // group the chat is in, open or closed, whatever key is held for one open
+  // in a tab; a chat in neither opens where any pick goes.
   function chatItem(chat: Chat, ranges: null | number[]): Item {
     const project = shell.projects.find((each) => each.id === chat.project);
+    const isOpen = allTabs.some(
+      (tab) => tab.group !== undefined && chatOfTab(tab) === chat.id,
+    );
     return {
       detail: project?.name ?? (chat.archived ? "Archived" : undefined),
       dot: chatDotOf(chat),
@@ -1314,11 +1387,13 @@ export function useCommandMenuRows({
       icon: isAsking(chat) ? <ChatAskIcon /> : <ChatCircleIcon />,
       id: `chat:${chat.id}`,
       label: chat.title,
+      ...(isOpen ? {} : { navigates: true as const }),
       ranges,
-      run: () => {
-        if (!showChatGroup(chat.id)) {
-          openScreen(`${CHATS_HREF}/${chat.id}`);
+      run: (place = "here") => {
+        if ((place === "here" || isOpen) && showChatGroup(chat.id)) {
+          return;
         }
+        openScreen(`${CHATS_HREF}/${chat.id}`, place);
       },
       type: "item",
     };
@@ -1408,6 +1483,7 @@ export function useCommandMenuRows({
       ...section.items.map((item) => ({
         ...item,
         run: item.leavesItself ? item.run : done(item.run),
+        ...(item.switchTo ? { switchTo: done(item.switchTo) } : {}),
       })),
     ]);
 
@@ -1420,12 +1496,34 @@ export function useCommandMenuRows({
   return { isBang, rows, selection, words };
 }
 
+/**
+ * Runs a row where the keys held say (`PickPlace`): a row that `navigates`
+ * where a held key asks, any other in its own way. On its Switch to tab
+ * button (`isSwitch`), in place is that other tab.
+ */
+function runItem(
+  item: Item | undefined,
+  place: PickPlace,
+  { isSwitch = false }: { isSwitch?: boolean } = {},
+) {
+  if (item === undefined) {
+    return;
+  }
+  if (isSwitch && place === "here" && item.switchTo) {
+    item.switchTo();
+    return;
+  }
+  item.run(item.navigates ? place : "here");
+}
+
 /** The row Return runs, and what the field and the list do to move it. */
 interface Selection {
   /** The row Return runs: the one picked for these words, else the first. */
   id: string | undefined;
   /** Whether the pick came from a key, which the list scrolls to follow. */
   isKeyed: boolean;
+  /** Whether Tab has moved the keyboard onto the picked row's Switch to tab button, which Return then presses. */
+  isSwitchKeyed: boolean;
   /** The field's keys: the arrows move the pick, Return runs it. */
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
   /** The pointer moving over a row picks it; a move to where it already was does not. */
@@ -1442,7 +1540,9 @@ interface Selection {
  * the pick where it is. Before anything is typed, the first row is the
  * first that is not where the person already is. Return pressed
  * before the rows have caught up with the words waits for them, so it runs
- * a row for what was typed rather than for the letters before it.
+ * a row for what was typed rather than for the letters before it. Return
+ * runs the row where the keys held say (`pickPlaceOf`), and Tab moves onto
+ * the row's Switch to tab button and Shift-Tab back off it.
  */
 function useSelection({
   active,
@@ -1463,8 +1563,14 @@ function useSelection({
     isKeyed: boolean;
     words: string;
   }>();
-  // The words Return was pressed for before the rows had caught up.
-  const returnFor = useRef<string>(undefined);
+  // The words Return was pressed for before the rows had caught up, and
+  // where the keys held then said to open the row.
+  const returnFor = useRef<{ place: PickPlace; words: string }>(undefined);
+  // The row whose Switch to tab button Tab moved onto, for these words.
+  const [switchKeyed, setSwitchKeyed] = useState<{
+    id: string;
+    words: string;
+  }>();
   // Where the pointer last moved to on the list, across searches.
   const pointer = useRef<{ x: number; y: number }>(undefined);
   // An opening forgets the last one's pick and pointer: the list comes up
@@ -1489,13 +1595,20 @@ function useSelection({
   const id =
     picked?.words === words && ids.includes(picked.id) ? picked.id : first;
 
-  const runPicked = () => {
-    items.find((item) => item.id === id)?.run();
+  const pickedItem = items.find((item) => item.id === id);
+  const isSwitchKeyed =
+    pickedItem?.switchTo !== undefined &&
+    switchKeyed !== undefined &&
+    switchKeyed.id === id &&
+    switchKeyed.words === words;
+  const runPicked = (place: PickPlace) => {
+    runItem(pickedItem, place, { isSwitch: isSwitchKeyed });
   };
   const runWaiting = useEffectEvent(() => {
-    if (returnFor.current === words) {
+    if (returnFor.current?.words === words) {
+      const { place } = returnFor.current;
       returnFor.current = undefined;
-      runPicked();
+      runPicked(place);
     }
   });
   useEffect(() => {
@@ -1510,17 +1623,29 @@ function useSelection({
   return {
     id,
     isKeyed: id !== undefined && id === picked?.id && picked.isKeyed,
+    isSwitchKeyed,
     onKeyDown: (event) => {
       if (event.nativeEvent.isComposing) {
         return;
       }
       if (event.key === "Enter") {
         event.preventDefault();
+        const place = pickPlaceOf(event);
         if (words === typed) {
-          runPicked();
+          runPicked(place);
         } else {
-          returnFor.current = typed;
+          returnFor.current = { place, words: typed };
         }
+        return;
+      }
+      if (
+        event.key === "Tab" &&
+        id !== undefined &&
+        pickedItem?.switchTo &&
+        event.shiftKey === isSwitchKeyed
+      ) {
+        event.preventDefault();
+        setSwitchKeyed(event.shiftKey ? undefined : { id, words });
         return;
       }
       const by = step(event);
@@ -1538,6 +1663,7 @@ function useSelection({
       const nextId = ids[next];
       if (nextId !== undefined) {
         setPicked({ id: nextId, isKeyed: true, words });
+        setSwitchKeyed(undefined);
       }
     },
     onPointerMove: (rowId, event) => {
@@ -1550,6 +1676,7 @@ function useSelection({
         return;
       }
       setPicked({ id: rowId, isKeyed: false, words });
+      setSwitchKeyed(undefined);
     },
   };
 }
@@ -1619,6 +1746,7 @@ function CommandMenuField({
  */
 function CommandMenuList({
   className,
+  held,
   isBang,
   itemClassName,
   listId,
@@ -1627,6 +1755,8 @@ function CommandMenuList({
   words,
 }: {
   className: string;
+  /** Where a pick made now would go by the keys held (`useHeldPickPlace`). */
+  held: PickPlace;
   isBang: boolean;
   /** The rows' padding, which the dialog sets a touch roomier than the page. */
   itemClassName: string;
@@ -1650,6 +1780,7 @@ function CommandMenuList({
         // A list of its own per search: a fresh scroller starts at the top,
         // where the first row is picked.
         <ResultRows
+          held={held}
           itemClassName={itemClassName}
           key={words}
           listId={listId}
@@ -1725,12 +1856,16 @@ export function CommandMenu({
 }: {
   /** Closes the tab groups named, asking first when that stops a chat in them. */
   closeGroups: (groups: string[], keep?: string) => void;
-  openPage: (url: string) => void;
-  openScreen: (href: string) => void;
+  /** Opens a page where a pick goes (`PickPlace`). */
+  openPage: (url: string, place: PickPlace) => void;
+  /** Opens a screen of the app's own where a pick goes (`PickPlace`). */
+  openScreen: (href: string, place: PickPlace) => void;
   /** Brings a tab of this window up with the keyboard, its group on screen. */
   showTab: (tab: WindowTab) => void;
 }) {
   const [open, setOpen] = useAtom(commandMenuOpenAtom);
+  // Where a pick made now would go by the keys held, which the picked row says.
+  const held = useHeldPickPlace(open);
   const page = useAtomValue(commandMenuPageAtom);
   const [search, setSearch] = useState("");
   const listId = useId();
@@ -1754,12 +1889,16 @@ export function CommandMenu({
     active: open,
     closeGroups,
     // A row's action, run once the menu is out of the way.
-    done: (run) => () => {
+    done: (run) => (place) => {
       close();
-      run();
+      run(place);
     },
-    openPage,
-    openScreen,
+    openPage: (url, place = "here") => {
+      openPage(url, place);
+    },
+    openScreen: (href, place = "here") => {
+      openScreen(href, place);
+    },
     showTab,
     words: search.trim(),
   });
@@ -1804,6 +1943,7 @@ export function CommandMenu({
           />
           <CommandMenuList
             className="max-h-[min(28rem,calc(100vh/var(--content-zoom)-120px))]"
+            held={held}
             isBang={isBang}
             itemClassName="py-2"
             listId={listId}
@@ -1831,11 +1971,14 @@ export function CommandMenu({
  * thousands of chats keeps the menu a normal height and a quick render.
  */
 function ResultRows({
+  held,
   itemClassName,
   listId,
   rows,
   selection,
 }: {
+  /** Where a pick made now would go by the keys held, which the picked row that `navigates` says. */
+  held: PickPlace;
   itemClassName: string;
   listId: string;
   rows: Row[];
@@ -1889,6 +2032,7 @@ function ResultRows({
           if (!row) {
             return null;
           }
+          const isPicked = row.type === "item" && row.id === selection.id;
           return (
             <div
               className="absolute top-0 left-0 w-full"
@@ -1918,7 +2062,9 @@ function ResultRows({
                   )}
                   data-selected={row.id === selection.id}
                   id={`${listId}-${virtualItem.index}`}
-                  onClick={row.run}
+                  onClick={(event) => {
+                    runItem(row, pickPlaceOf(event));
+                  }}
                   onMouseMove={(event) => {
                     selection.onPointerMove(row.id, event);
                   }}
@@ -1968,7 +2114,20 @@ function ResultRows({
                         }
                         where={row.detail}
                       />
-                      {row.ending}
+                      {isPicked && held !== "here" && row.navigates ? (
+                        <PickPlaceLabel place={held} />
+                      ) : row.switchTo ? (
+                        <SwitchToTabButton
+                          isKeyed={isPicked && selection.isSwitchKeyed}
+                          onPress={(event) => {
+                            runItem(row, pickPlaceOf(event), {
+                              isSwitch: true,
+                            });
+                          }}
+                        />
+                      ) : (
+                        row.ending
+                      )}
                       {row.chord === undefined ? null : (
                         <CommandShortcut>
                           {formatAcceleratorText(row.chord)}

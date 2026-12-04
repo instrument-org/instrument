@@ -170,10 +170,8 @@ import {
 } from "./tab-model";
 import { closedTabsOf } from "./closed-entry";
 import { PINNED_GROUP_CLOSE_MS, pinnedGroupCloses } from "./pinned-group-close";
-import {
-  bringForwardShowing,
-  setBuiltInPageGroupOpener,
-} from "./built-in-pages";
+import { setBuiltInPageGroupOpener } from "./built-in-pages";
+import { pickAskOf } from "./open-ask";
 import {
   sidebarRowOrderAtom,
   tabAtChord,
@@ -2334,18 +2332,15 @@ function WindowShell({
                   ) : null;
                 })}
               </div>
-              {/* A pick opens in a new tab, or in a blank one up, so it never
-                takes the place of what the person was on; a screen the group
-                already shows comes forward. */}
+              {/* A pick goes where the person is, in place of the tab up, or
+                beside it when that is a chat (`pickAskOf`). */}
               <CommandMenu
                 closeGroups={askToCloseGroups}
-                openPage={(url) => {
-                  openPage(url, { gesture: "browserPage" });
+                openPage={(url, picked) => {
+                  openPage(url, pickAskOf(picked));
                 }}
-                openScreen={(href) => {
-                  if (!bringForwardShowing(windowTabs, href)) {
-                    openScreen(href, { gesture: "browserPage" });
-                  }
+                openScreen={(href, picked) => {
+                  openScreen(href, pickAskOf(picked));
                 }}
                 showTab={(tab) => {
                   if (tab.group !== undefined) {

@@ -192,7 +192,7 @@ export type BoxRow =
   | { kind: "go"; opens: BoxOpens }
   /** Opens the site of the service the words name (`boxApp`). */
   | { app: BoxApp; kind: "app" }
-  /** Opens a page, or switches to the tab it is open in. */
+  /** Opens a page here, naming the tab it is open in, whose Switch to tab button goes there. */
   | { kind: "page"; openTab?: OpenPageTab | undefined; row: PageRow }
   /** Searches the web for the words (`boxSearchWords`). */
   | { kind: "search" };
@@ -202,7 +202,7 @@ export type BoxRow =
  * the box, opening what it holds or else starting a chat; starting a chat
  * right under an opening row, so words that read as an address can still be
  * sent; the site of the service the words name, unless a row above or a page
- * opens that site; the pages, each open in another tab switching to it; and
+ * opens that site; the pages, each open in another tab naming it; and
  * searching the web last. None while the box has nothing a row is for: no
  * words, or words on more than one line.
  */

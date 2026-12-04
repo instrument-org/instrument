@@ -17,6 +17,8 @@ const listings = vi.hoisted(() => new Map<string, unknown>());
 const answers = vi.hoisted(() => new Map<string, unknown>());
 /** The tabs the field brought up, by id. */
 const shownTabs = vi.hoisted(() => vi.fn((_id: string) => true));
+/** The pages the field opened through the window, with where it asked. */
+const openedPages = vi.hoisted(() => vi.fn());
 /** The procedures called outright, by path, with their input. */
 const calls = vi.hoisted(() =>
   vi.fn((_path: string, _input: unknown) => undefined),
@@ -98,13 +100,14 @@ vi.mock("@/client/bookmarks/store", async (importOriginal) => {
 
 vi.mock("./context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./context")>()),
-  useWindow: () => ({ openPage: () => undefined, showTab: shownTabs }),
+  useWindow: () => ({ openPage: openedPages, showTab: shownTabs }),
 }));
 
 afterEach(() => {
   listings.clear();
   answers.clear();
   shownTabs.mockClear();
+  openedPages.mockClear();
   calls.mockClear();
   installWindowStubs();
 });
@@ -433,9 +436,14 @@ describe("a site the engine names", () => {
   });
 });
 
-// A page open in another tab is that tab: its row goes there, and
-// Shift-Return loads it in the field's own tab.
+// A page open in another tab is listed as itself: Return or a click on its
+// row loads it in the field's own tab, and its Switch to tab button, pressed
+// or reached with Tab, goes to that tab. The command key with Return opens
+// it in a new tab and Shift-Return in a new window, which the lit row says
+// while the key is held.
 describe("a page open in another tab", () => {
+  const URL = "https://www.intercom.com/pricing";
+
   function WithTabs() {
     const seed = useSetAtom(seedWindowTabsAtom);
     useEffect(() => {
@@ -448,7 +456,7 @@ describe("a page open in another tab", () => {
             id: "intercom",
             kind: "page",
             openedAt: 1,
-            url: "https://www.intercom.com/pricing",
+            url: URL,
           },
         ],
       });
@@ -456,20 +464,24 @@ describe("a page open in another tab", () => {
     return <Omnibar location={{ kind: "page", url: "https://zendesk.com/" }} />;
   }
 
-  it("switches to its tab, or loads here on Shift-Return", async () => {
+  async function typeToRow() {
     answers.set("history.live.recent", [
       {
         at: Date.now() - 60 * 60 * 1000,
         title: "Pricing · Intercom",
-        url: "https://www.intercom.com/pricing",
+        url: URL,
       },
     ]);
     await renderInBrowser(<WithTabs />);
     const field = page.getByRole("combobox");
-    const row = page.getByRole("option", { name: /Pricing · Intercom/ });
-
     await userEvent.fill(field, "pricing interc");
+    const row = page.getByRole("option", { name: /Pricing · Intercom/ });
     await expect.element(row).toMatchTextContent(/Switch to tab$/);
+    return { field, row };
+  }
+
+  it("loads it here on Return, and goes to its tab from Switch to tab", async () => {
+    const { field } = await typeToRow();
     expect(
       page
         .getByRole("option")
@@ -483,11 +495,40 @@ describe("a page open in another tab", () => {
     `);
 
     await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(openedPages.mock.calls).toEqual([[URL]]);
+    expect(shownTabs).not.toHaveBeenCalled();
+
+    await userEvent.fill(field, "pricing interc");
+    await userEvent.keyboard("{ArrowDown}{Tab}");
+    await expect
+      .element(page.getByRole("button", { name: "Switch to tab" }))
+      .toHaveAttribute("data-keyed", "true");
+    await userEvent.keyboard("{Enter}");
     expect(shownTabs).toHaveBeenCalledWith("intercom");
 
     shownTabs.mockClear();
     await userEvent.fill(field, "pricing interc");
-    await userEvent.keyboard("{ArrowDown}{Shift>}{Enter}{/Shift}");
+    await userEvent.click(page.getByRole("button", { name: "Switch to tab" }));
+    expect(shownTabs).toHaveBeenCalledWith("intercom");
+  });
+
+  it("opens it in a new tab on ⌘Return and a new window on Shift-Return, saying so while the key is held", async () => {
+    const { field, row } = await typeToRow();
+    await userEvent.keyboard("{ArrowDown}{Meta>}");
+    await expect.element(row).toMatchTextContent(/Open in New Tab↵$/);
+    await userEvent.keyboard("{Enter}{/Meta}");
+    expect(openedPages).toHaveBeenLastCalledWith(URL, { gesture: "newTab" });
+
+    await userEvent.fill(field, "pricing interc");
+    await userEvent.keyboard("{ArrowDown}{Shift>}");
+    await expect.element(row).toMatchTextContent(/Open in New Window↵$/);
+    await userEvent.keyboard("{Enter}{/Shift}");
+    expect(openedPages).toHaveBeenLastCalledWith(URL, { gesture: "window" });
+
+    // Shift-Return on its Switch to tab button is a new window too.
+    await userEvent.fill(field, "pricing interc");
+    await userEvent.keyboard("{ArrowDown}{Tab}{Shift>}{Enter}{/Shift}");
+    expect(openedPages).toHaveBeenLastCalledWith(URL, { gesture: "window" });
     expect(shownTabs).not.toHaveBeenCalled();
   });
 });

@@ -112,7 +112,7 @@ export type ScreenPlacement =
 
 /**
  * Where a screen opens (a chat, a memory, a skill and a chat's tasks are
- * placed before this): the window's tab up for an app not asked for in a tab of its own, and for any screen no
+ * placed before this): the window's tab up for an app not asked for in a tab of its own nor picked, and for any screen no
  * group's tab stands on (the release notes); asked for in a new tab, right
  * after the tab up in the group on screen, or a window tab of its own with
  * no group on screen; into a group other than the one on screen, waiting there;
@@ -129,19 +129,17 @@ export function screenPlacementOf(
   const into = ask.from?.kind === "group" ? ask.from.group : undefined;
   const ownTab = asksOwnTab(ask);
   // An app comes up where it already is, unless asked for in a tab of its
-  // own, and takes the place of a blank New Tab up.
+  // own or picked, and takes the place of a blank New Tab up.
+  const isApp = matchScreen(href).kind === "app" && ask.from?.kind !== "pick";
   if (
-    matchScreen(href).kind === "app" &&
+    isApp &&
     !newTab &&
     groupOnScreen !== undefined &&
     up?.givesPlace === true
   ) {
     return { kind: "group-navigate" };
   }
-  if (
-    !isGroupScreenHref(href) ||
-    (matchScreen(href).kind === "app" && !newTab)
-  ) {
+  if (!isGroupScreenHref(href) || (isApp && !newTab)) {
     return { kind: "window-navigate" };
   }
   if (newTab) {
@@ -226,7 +224,7 @@ export type ChatPlacement =
   | { after: string; behind: boolean; group: string; kind: "after" }
   /** Right after the tab up in the group on screen. */
   | { behind: boolean; kind: "group-new-tab" }
-  /** In the place of the blank New Tab up in the group on screen. */
+  /** In the place of the tab up in the group on screen: a pick, or a blank New Tab. */
   | { kind: "in-place" }
   /** The place a menu's Open in Split, New Tab Group or New Window picked. */
   | { into: "group" | "split" | "window"; kind: "menu" }
@@ -237,8 +235,9 @@ export type ChatPlacement =
  * Where a chat opened from inside the window goes: a tab, never a group of
  * its own unless a menu asked for one or the window has no group up. From
  * the chat it was clicked in (`place`, from a chat's `OpenFrom`) by the
- * person's gesture, else in place of a blank New Tab up for a plain click,
- * else right after the tab up, in front unless asked to wait behind.
+ * person's gesture, else in place of the tab up for a pick (`OpenFrom`
+ * `pick`) or of a blank New Tab up for a plain click, else right after the
+ * tab up, in front unless asked to wait behind.
  */
 export function chatPlacementOf(
   asked: OpenAsk,
@@ -258,7 +257,8 @@ export function chatPlacementOf(
   if (groupOnScreen === undefined) {
     return { kind: "own-group" };
   }
-  return up?.givesPlace === true && gestureOf(asked) === "click"
+  return asked.from?.kind === "pick" ||
+    (up?.givesPlace === true && gestureOf(asked) === "click")
     ? { kind: "in-place" }
     : { behind, kind: "group-new-tab" };
 }

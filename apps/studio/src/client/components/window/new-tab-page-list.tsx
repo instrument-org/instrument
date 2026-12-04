@@ -20,10 +20,10 @@ import { withoutWww } from "@instrument-org/shared";
 
 import { AppIcon } from "./app-icon";
 import { useAppsBySlug } from "./apps-by-slug";
-import { SwitchToTabMark } from "./omnibar-list";
 import { type BoxOpens, type BoxRow } from "./new-tab-box";
 import { type OfferedPage } from "./omnibar-match";
 import { pageRowText, ResultRow } from "./result-row";
+import { SwitchToTabButton } from "./switch-to-tab";
 import { useShell } from "./shell-context";
 import {
   isKnownSite,
@@ -40,18 +40,26 @@ import {
  * field and the command menu list them in, and at its foot the line that
  * searches the web. The one lit is what Return does: the row the arrows moved
  * to, the search line while the command key is down, or else the first row.
+ * A page open in another tab ends with Switch to tab, which goes there,
+ * while its row opens it in this tab.
  */
 export function NewTabPageList({
   className,
+  isSwitchKeyed,
   lit,
   onRow,
+  onSwitch,
   pages,
   rows,
 }: {
   className?: string;
+  /** Whether Tab has moved the keyboard onto the lit row's Switch to tab button. */
+  isSwitchKeyed: boolean;
   /** The index of the lit row in `rows`. */
   lit: number;
   onRow: (row: BoxRow) => void;
+  /** A press on a page row's Switch to tab button. */
+  onSwitch: (row: BoxRow) => void;
   /** The pages the window knows, for whether a typed site wears its icon. */
   pages: OfferedPage[];
   rows: BoxRow[];
@@ -118,7 +126,14 @@ export function NewTabPageList({
                 {...text}
                 {...(row.openTab
                   ? {
-                      ending: <SwitchToTabMark />,
+                      ending: (
+                        <SwitchToTabButton
+                          isKeyed={isLit && isSwitchKeyed}
+                          onPress={() => {
+                            onSwitch(row);
+                          }}
+                        />
+                      ),
                       where: row.openTab.group,
                       whereRanges: null,
                     }

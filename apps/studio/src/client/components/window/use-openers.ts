@@ -246,6 +246,8 @@ export function useOpeners({
    * tab it was asked from (`tab`), else the chat's tab the person last sent
    * from (`chatTab`), whatever the gesture, which `openBesideChat` reads.
    * One asked beside a group's tab (`besideTab`) opens beside that tab. A
+   * pick over a chat's tab (`pick`) that is no chat goes across from it, in
+   * place of the tab up there (`replaces`); any other pick stays in place. A
    * plain click in any other tab (`tab`, `isPlainClick`) is placed by what that
    * tab shows; a list's (`replaceAcross`) takes the place of what its last
    * one opened across while that is up there (`replaces`, `listOpened`).
@@ -267,8 +269,28 @@ export function useOpeners({
     const fromTab = fromTabOf(options);
     const asking = windowTabs.allTabs.find((tab) => tab.id === fromTab);
     const chat = fromChatOf(options);
+    const { from } = options;
+    if (from?.kind === "pick") {
+      const picked =
+        from.tab === undefined
+          ? active
+          : windowTabs.allTabs.find((tab) => tab.id === from.tab);
+      if (
+        opens === "chat" ||
+        picked?.group === undefined ||
+        !isChatTab(picked)
+      ) {
+        return undefined;
+      }
+      const across = windowTabs.besideOf(picked.id);
+      return {
+        after: picked.id,
+        group: picked.group,
+        isBeside: true,
+        ...(across === undefined ? {} : { replaces: across.id }),
+      };
+    }
     if (chat === undefined) {
-      const { from } = options;
       const beside =
         from?.kind === "besideTab"
           ? windowTabs.allTabs.find((tab) => tab.id === from.tab)
@@ -802,9 +824,11 @@ export function useOpeners({
         // A file opened from a Finder takes the Finder's place in its tab,
         // the way a folder does, and back returns to the folder, unless
         // another tab of the group already shows it. A built-in page already
-        // open comes forward at the part asked for.
+        // open comes forward at the part asked for. A pick goes there in
+        // place whatever else shows it.
         if (
           options.from?.kind === "app" ||
+          options.from?.kind === "pick" ||
           !bringForwardShowing(windowTabs, href)
         ) {
           startOver(asked);

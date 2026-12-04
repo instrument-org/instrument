@@ -18,7 +18,7 @@ import { closeTabGroup } from "@/client/lib/tabs-model";
 import { appTabsAtom, seedAppTabsAtom, useAppTabs } from "./app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { seedWindowTabGroupsAtom, windowTabGroupsAtom } from "./open-groups";
-import { type OpenAsk } from "./open-ask";
+import { type OpenAsk, pickAskOf } from "./open-ask";
 import { openLinkAddress } from "./open-link-address";
 import { useOpeners } from "./use-openers";
 import { taskHref } from "./tab-location";
@@ -2169,5 +2169,150 @@ describe("a list's plain clicks", () => {
       });
     });
     expect(sideTabs(result, 0)).toEqual(["/activity", FIRST, LEFT_PAGE]);
+  });
+});
+
+// A pick in ⌘K, the address field or a new tab's box goes where the person
+// is, as a bookmark's click does in a browser: in place of the tab up, a
+// copy open elsewhere or not. Over a chat, anything but a chat goes across
+// from it so the chat stays on screen, in place of what is up there; a chat
+// takes the chat's place. A held key asks for a new tab or a new window.
+describe("a pick", () => {
+  const PICKED_CHAT = ChatIdSchema.parse("2026-12-04-pick");
+  const OTHER_CHAT = ChatIdSchema.parse("2026-12-04-other");
+  const FILE = fileHref("/Users/mac-user/notes.md");
+  const FOLDER = "/files?path=&root=~";
+  const NEW_GROUP = "group_new";
+
+  /** Each side's tabs, its up tab starred and the one with the keyboard marked. */
+  function sidesOf(result: ReturnType<typeof windowOnTwoSides>["result"]) {
+    const layout = result.current.windowTabs.layoutOf(GROUP);
+    return layout.sides.map((side, index) =>
+      [
+        ...side.tabs.map(
+          (tab) =>
+            `${tab.kind === "screen" ? tab.href : tab.id}${tab.id === side.up ? "*" : ""}`,
+        ),
+        ...(layout.focused === index ? ["(keyboard)"] : []),
+      ].join(" "),
+    );
+  }
+
+  function pickFrom(
+    standing: Parameters<typeof windowOnTwoSides>[0],
+    href: string,
+    ask: OpenAsk = pickAskOf("here"),
+  ) {
+    spies.newGroup.mockImplementation((fill) => {
+      fill(NEW_GROUP);
+      return NEW_GROUP;
+    });
+    const { result } = windowOnTwoSides(standing);
+    act(() => {
+      result.current.openers.openScreen(href, ask);
+    });
+    return sidesOf(result);
+  }
+
+  const chatUp = {
+    href: chatHref(PICKED_CHAT),
+    id: CHAT_TAB,
+    kind: "screen" as const,
+  };
+
+  it("goes in place of the tab up, a file however many tabs show it", () => {
+    const { result } = windowOnTwoSides({
+      isSplit: false,
+      up: { href: "/activity", id: CHAT_TAB, kind: "screen" },
+    });
+    act(() => {
+      result.current.windowTabs.openIn(
+        { group: GROUP, href: FILE, id: "tab_file", kind: "screen" },
+        { group: GROUP },
+      );
+    });
+    act(() => {
+      result.current.openers.openScreen(FILE, pickAskOf("here"));
+    });
+    expect(sidesOf(result)).toMatchInlineSnapshot(`
+      [
+        "/files?file=%2FUsers%2Fmac-user%2Fnotes.md&path=&root=~* tab_left /files?file=%2FUsers%2Fmac-user%2Fnotes.md&path=&root=~ (keyboard)",
+      ]
+    `);
+  });
+
+  it("opens beside a chat alone, and in place of the other side's tab up in a split", () => {
+    expect({
+      alone: pickFrom({ isSplit: false, up: chatUp }, FOLDER),
+      split: pickFrom({ up: chatUp }, FOLDER),
+    }).toMatchInlineSnapshot(`
+      {
+        "alone": [
+          "/chats/2026-12-04-pick* tab_left",
+          "/files?path=&root=~* (keyboard)",
+        ],
+        "split": [
+          "/chats/2026-12-04-pick* tab_left",
+          "/files?path=&root=~* tab_right_behind (keyboard)",
+        ],
+      }
+    `);
+  });
+
+  it("takes a chat's place with a chat, flipping between chats", () => {
+    expect(pickFrom({ isSplit: false, up: chatUp }, chatHref(OTHER_CHAT)))
+      .toMatchInlineSnapshot(`
+      [
+        "/chats/2026-12-04-other* tab_left (keyboard)",
+      ]
+    `);
+  });
+
+  it("goes in place of the side without the keyboard when both sides are chats", () => {
+    const { result } = windowOnTwoSides({ up: chatUp });
+    act(() => {
+      result.current.windowTabs.openIn(
+        {
+          group: GROUP,
+          href: chatHref(OTHER_CHAT),
+          id: "tab_other_chat",
+          kind: "screen",
+        },
+        { after: RIGHT_UP, group: GROUP, select: true, side: 1 },
+      );
+    });
+    act(() => {
+      result.current.windowTabs.select(CHAT_TAB);
+    });
+    act(() => {
+      result.current.openers.openScreen(FOLDER, pickAskOf("here"));
+    });
+    expect(sidesOf(result)).toMatchInlineSnapshot(`
+      [
+        "/chats/2026-12-04-pick* tab_left",
+        "tab_right_up /files?path=&root=~* tab_right_behind (keyboard)",
+      ]
+    `);
+  });
+
+  it("opens a new tab after the tab up on ⌘Return and a new window on Shift-Return, from a chat too", () => {
+    expect({
+      newTab: pickFrom({ up: chatUp }, FOLDER, pickAskOf("newTab")),
+      newWindow: pickFrom({ up: chatUp }, FOLDER, pickAskOf("newWindow")),
+    }).toMatchInlineSnapshot(`
+      {
+        "newTab": [
+          "/chats/2026-12-04-pick /files?path=&root=~* tab_left (keyboard)",
+          "tab_right_up* tab_right_behind",
+        ],
+        "newWindow": [
+          "/chats/2026-12-04-pick* tab_left (keyboard)",
+          "tab_right_up* tab_right_behind",
+        ],
+      }
+    `);
+    expect(spies.showGroup).toHaveBeenLastCalledWith(NEW_GROUP, {
+      newWindow: true,
+    });
   });
 });

@@ -27,6 +27,9 @@ const shown = vi.hoisted(() => vi.fn());
 /** The group the menu brought up, and the tab it picked there. */
 const went = vi.hoisted(() => ({ select: vi.fn(), showGroup: vi.fn() }));
 
+/** The screens a row opened, with where the pick went. */
+const openScreen = vi.hoisted(() => vi.fn());
+
 /** Groups this window lists past the two every test has. */
 const moreGroups = vi.hoisted((): { names: string[] } => ({ names: [] }));
 
@@ -181,7 +184,7 @@ function MenuRows({ words }: { words: string }) {
     closeGroups: () => undefined,
     done: (run) => run,
     openPage: () => undefined,
-    openScreen: () => undefined,
+    openScreen,
     showTab: shown,
     words,
   });
@@ -192,9 +195,19 @@ function MenuRows({ words }: { words: string }) {
           <li key={`header-${index}`}>{`# ${row.label}`}</li>
         ) : row.type === "item" ? (
           <li key={row.id}>
-            <button onClick={row.run} type="button">
+            <button
+              onClick={() => {
+                row.run();
+              }}
+              type="button"
+            >
               {[row.label, row.detail].filter(Boolean).join(" · ")}
             </button>
+            {row.switchTo && (
+              <button onClick={row.switchTo} type="button">
+                Switch to tab
+              </button>
+            )}
           </li>
         ) : null,
       )}
@@ -211,6 +224,7 @@ afterEach(() => {
   front.all = [];
   opened.files = [];
   shown.mockClear();
+  openScreen.mockClear();
   went.select.mockClear();
   went.showGroup.mockClear();
   installWindowStubs();
@@ -432,14 +446,51 @@ describe("the command menu's open tabs", () => {
     `);
   });
 
-  it("leaves out a file in front, however lately it was opened", async () => {
+  it("lists a file in front as itself, with no tab to switch to", async () => {
     front.tab = FILE_TAB;
     front.all = [CHAT_TAB, PAGE_TAB, FILE_TAB];
     opened.files = ["/Users/sam/Instrument/quotes.csv", "/Users/sam/quotes.md"];
     renderWithProviders(<MenuRows words="quotes" />);
 
     await screen.findByRole("button", { name: /quotes\.md/ });
-    expect(screen.queryByRole("button", { name: /quotes\.csv/ })).toBeNull();
+    expect(listed()).toMatchInlineSnapshot(`
+      [
+        "# Top result",
+        "quotes.md · sam",
+        "# Files",
+        "quotes.csv · Instrument",
+        "Search the web for “quotes”",
+      ]
+    `);
+  });
+
+  // A page or file open in another tab is listed as itself: its row opens
+  // it in place, and its Switch to tab button goes to that tab.
+  it("lists a file open in another tab as itself, ending with Switch to tab", async () => {
+    front.tab = CHAT_TAB;
+    front.all = [CHAT_TAB, PAGE_TAB, FILE_TAB];
+    opened.files = ["/Users/sam/Instrument/quotes.csv"];
+    renderWithProviders(<MenuRows words="quotes" />);
+
+    const row = await screen.findByRole("button", {
+      name: "quotes.csv · Suite plans",
+    });
+    expect(listed()).toMatchInlineSnapshot(`
+      [
+        "# Top result",
+        "quotes.csv · Suite plansSwitch to tab",
+        "Search the web for “quotes”",
+      ]
+    `);
+
+    fireEvent.click(row);
+    expect(openScreen.mock.calls).toEqual([
+      [fileHref("/Users/sam/Instrument/quotes.csv"), undefined],
+    ]);
+    expect(shown).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch to tab" }));
+    expect(shown).toHaveBeenCalledWith(FILE_TAB);
   });
 
   it("leaves out the tab in front and a new tab nobody has written in", async () => {

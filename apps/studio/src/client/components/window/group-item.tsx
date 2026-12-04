@@ -36,7 +36,12 @@ import { useAppsBySlug } from "./apps-by-slug";
 import { BookmarksBar } from "./bookmarks-bar";
 import { type PageChromeSlots } from "./browser-tabs";
 import { useWindow, WindowContext, type WindowContextValue } from "./context";
-import { askedFromTab, asksOwnPlace, type OpenAsk } from "./open-ask";
+import {
+  askedFromTab,
+  asksOwnPlace,
+  type OpenAsk,
+  pickAskOf,
+} from "./open-ask";
 import { ScreenToolsRow, useRowSlots } from "./row-slots";
 import { PlanSignInBar } from "./plan-sign-in";
 import { SiteSignInBar } from "./site-sign-in";
@@ -559,15 +564,13 @@ export function GroupItem({
       <TabLocationRow
         address={addressOfTab(up)}
         location={location}
-        // The chat stays: what the field names opens beside it, as what a
-        // click in it names does.
+        // The chat stays: what the field names is picked over it, which
+        // goes across from it (`pickAskOf`), and a chat in its place.
         onSite={(url) => {
-          appWindow.openPage(url, { from: { kind: "besideTab", tab: up.id } });
+          appWindow.openPage(url, pickAskOf("here", up.id));
         }}
         onVisit={(href) => {
-          appWindow.openScreen(href, {
-            from: { kind: "besideTab", tab: up.id },
-          });
+          appWindow.openScreen(href, pickAskOf("here", up.id));
         }}
       />
     </AskedField>

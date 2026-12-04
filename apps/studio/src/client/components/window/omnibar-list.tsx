@@ -1,9 +1,10 @@
 import { cn } from "@/client/lib/utils";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { XIcon } from "@phosphor-icons/react/X";
-import { type ReactNode } from "react";
+import { type MouseEvent, type ReactNode } from "react";
 
+import { type OpenAsk, type PickPlace } from "./open-ask";
 import { ResultRow } from "./result-row";
+import { PickPlaceLabel, SwitchToTabButton } from "./switch-to-tab";
 
 /** One row under the address field: what the words in it could mean. */
 export interface OmniRow {
@@ -20,10 +21,16 @@ export interface OmniRow {
    */
   remove?: () => void;
   /**
-   * What Shift-Return does in place of `run`: a page open in another tab
-   * loads here, in the field's own tab.
+   * Opens what the row stands for where a held key asks (`pickAskOf`): a new
+   * tab with the command key, a window of its own with Shift. A row with
+   * none opens in place whatever is held.
    */
-  runHere?: () => void;
+  openWith?: (ask: OpenAsk) => void;
+  /**
+   * Goes to the other tab of this window that the row's page is open in,
+   * which its Switch to tab button does; `run` still opens it in place.
+   */
+  switchTo?: () => void;
   /**
    * What the field says while the row is picked with the arrows, and what Tab
    * writes into it to go on typing from there: a page's address, a folder's
@@ -44,35 +51,36 @@ export interface OmniRow {
   run: () => void;
 }
 
-/** The end of a row whose page is open in another tab, which the row goes to. */
-export function SwitchToTabMark() {
-  return (
-    <span className="flex shrink-0 items-center gap-1 rounded-md bg-foreground/6 px-2 py-0.5 text-xs text-foreground/80">
-      <ArrowSquareOutIcon className="size-3" />
-      Switch to tab
-    </span>
-  );
-}
-
 /**
  * The rows under the address field, the one the arrows are on lit. A press
  * on a row must not take the caret first: the box would blur, the list
- * would go, and the click would land on nothing.
+ * would go, and the click would land on nothing. While a held key sends a
+ * pick elsewhere (`held`), the lit row that can go there says where.
  */
 export function OmniList({
   current,
+  held,
   id,
+  isSwitchKeyed,
   notice,
   onRemove,
   onRun,
+  onSwitch,
   rows,
 }: {
   current: number;
+  /** Where a pick made now would go by the keys held (`useHeldPickPlace`). */
+  held: PickPlace;
   id: string;
+  /** Whether Tab has moved the keyboard onto the lit row's Switch to tab button. */
+  isSwitchKeyed: boolean;
   /** What is said over the rows: why a path typed led nowhere. */
   notice?: ReactNode;
   onRemove: (row: OmniRow) => void;
-  onRun: (row: OmniRow) => void;
+  /** A press on a row, whose held keys say where it opens. */
+  onRun: (row: OmniRow, event: MouseEvent) => void;
+  /** A press on a row's Switch to tab button. */
+  onSwitch: (row: OmniRow, event: MouseEvent) => void;
   rows: OmniRow[];
 }) {
   if (rows.length === 0 && !notice) {
@@ -95,6 +103,19 @@ export function OmniList({
       ) : null}
       {rows.map((row, index) => {
         const isLit = index === current;
+        const ending =
+          isLit && held !== "here" && row.openWith ? (
+            <PickPlaceLabel place={held} />
+          ) : row.switchTo ? (
+            <SwitchToTabButton
+              isKeyed={isLit && isSwitchKeyed}
+              onPress={(event) => {
+                onSwitch(row, event);
+              }}
+            />
+          ) : (
+            row.ending
+          );
         return (
           <div className="group/row relative" key={row.id}>
             <ResultRow
@@ -103,8 +124,8 @@ export function OmniList({
               isLit={isLit}
               name={row.name}
               nameRanges={row.nameRanges ?? null}
-              onOpen={() => {
-                onRun(row);
+              onOpen={(event) => {
+                onRun(row, event);
               }}
               ending={
                 row.remove ? (
@@ -115,10 +136,10 @@ export function OmniList({
                       isLit ? "invisible" : "group-hover/row:invisible",
                     )}
                   >
-                    {row.ending}
+                    {ending}
                   </span>
                 ) : (
-                  row.ending
+                  ending
                 )
               }
               where={row.detail}

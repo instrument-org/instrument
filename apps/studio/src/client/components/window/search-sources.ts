@@ -57,7 +57,9 @@ type NamedOf<Kind extends SearchThing["kind"]> = Named<
  * in, the one its group goes by, and a chat's, which the chat's own row goes
  * to, the chats but the ones a group goes by, the projects, the
  * Files sidebar's folders, the files opened lately, and the bookmarks and
- * pages visited, but the ones an open tab is on. Pinned is what the person marked: a bookmarked chat, a pinned group
+ * pages visited. A tab on a page or file one of those rows lists is left to
+ * that row, which says the tab is open (Switch to tab), so the page or file
+ * is listed once as itself. Pinned is what the person marked: a bookmarked chat, a pinned group
  * and its tabs, a folder in the sidebar's Favorites, a bookmark. Use is how
  * lately and how often each was opened (`usageOf`). Read off the disk and
  * history only while `enabled`.
@@ -88,11 +90,29 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
   const filesByPath = new Map(recentFiles.map((file) => [file.path, file]));
   const bookmarkedUrls = new Set(bookmarkPages.map((page) => page.url));
   const bookmarkedChats = useAtomValue(bookmarkedChatsAtom);
-  // A tab showing a page or a file is as pinned and as used as what it
-  // shows, and stands for it: the page or file has no row of its own while
-  // a tab listed here shows it.
-  const shownUrls = new Set<string>();
-  const shownPaths = new Set<string>();
+  // Bookmarks, then the pages visited. A file or a chat kept as a bookmark
+  // that the files or the chats already list is left to that row.
+  const listedFiles = new Set(recentFiles.map((file) => file.path));
+  const listedChats = new Set<string>(chats.map((chat) => chat.id));
+  const listedPages = [
+    ...bookmarkPages
+      .filter((page) => {
+        const target = targetOfAddress(page.url);
+        const link = instrumentLinkOf(page.url);
+        return !(
+          (target?.kind === "path" && listedFiles.has(target.path)) ||
+          (link?.kind === "chat" && listedChats.has(link.name))
+        );
+      })
+      .map((page) => ({ isPinned: true, page })),
+    // A results page is listed as the search it made, under Web.
+    ...recentPages
+      .filter((page) => searchedWordsOf(page.url) === undefined)
+      .map((page) => ({ isPinned: false, page })),
+  ];
+  // The pages and files with rows of their own, which stand for a tab on
+  // one of them.
+  const listedUrls = new Set(listedPages.map(({ page }) => page.url));
   // What a tab shows, and how it is pinned and used for it.
   const standingOf = (tab: WindowTab) => {
     const url = tab.kind === "page" ? tab.url : undefined;
@@ -119,15 +139,14 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
       return [];
     }
     const standing = standingOf(tab);
-    if (standing.url !== undefined) {
-      shownUrls.add(standing.url);
-    }
-    if (standing.path !== undefined) {
-      shownPaths.add(standing.path);
-    }
-    // The group's row goes to the tab it goes by, and the one in front has
-    // nowhere to go to.
-    if (tab.id === row.lead.id || tab.id === frontTab?.id) {
+    // The group's row goes to the tab it goes by, the one in front has
+    // nowhere to go to, and a page's or file's own row goes to its tab.
+    if (
+      tab.id === row.lead.id ||
+      tab.id === frontTab?.id ||
+      (standing.url !== undefined && listedUrls.has(standing.url)) ||
+      (standing.path !== undefined && listedFiles.has(standing.path))
+    ) {
       return [];
     }
     return [
@@ -237,55 +256,32 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
     }),
   );
 
-  const files: NamedOf<"file">[] = recentFiles
-    .filter((file) => !shownPaths.has(file.path))
-    .map((file) => ({
-      id: `file:${file.path}`,
-      name: file.name,
-      pinned: keptPaths.has(file.path),
-      use: usageOf({ at: file.openedAt, count: file.openCount }, now),
-      value: { file, kind: "file", where: folderNameOf(file.path) },
-    }));
+  const files: NamedOf<"file">[] = recentFiles.map((file) => ({
+    id: `file:${file.path}`,
+    name: file.name,
+    pinned: keptPaths.has(file.path),
+    use: usageOf({ at: file.openedAt, count: file.openCount }, now),
+    value: { file, kind: "file", where: folderNameOf(file.path) },
+  }));
 
-  // Bookmarks, then the pages visited. A file or a chat kept as a bookmark
-  // that the files or the chats already list is left to that row.
-  const listedFiles = new Set(recentFiles.map((file) => file.path));
-  const listedChats = new Set<string>(chats.map((chat) => chat.id));
-  const pages: NamedOf<"page">[] = [
-    ...bookmarkPages
-      .filter((page) => {
-        const target = targetOfAddress(page.url);
-        const link = instrumentLinkOf(page.url);
-        return !(
-          (target?.kind === "path" && listedFiles.has(target.path)) ||
-          (link?.kind === "chat" && listedChats.has(link.name))
-        );
-      })
-      .map((page) => ({ isPinned: true, page })),
-    // A results page is listed as the search it made, under Web.
-    ...recentPages
-      .filter((page) => searchedWordsOf(page.url) === undefined)
-      .map((page) => ({ isPinned: false, page })),
-  ]
-    .filter(({ page }) => !shownUrls.has(page.url))
-    .map(({ isPinned, page }) => {
-      const visits = visitsByUrl.get(page.url);
-      return {
-        also: { name: bareAddress(page.url) },
-        id: `page:${page.url}`,
-        name: page.title || bareAddress(page.url),
-        pinned: isPinned,
-        use:
-          visits === undefined
-            ? 0
-            : usageOf({ at: visits.at, count: visits.visitCount }, now),
-        value: {
-          kind: "page",
-          page,
-          where: page.title ? whereOfAddress(page.url) : undefined,
-        },
-      };
-    });
+  const pages: NamedOf<"page">[] = listedPages.map(({ isPinned, page }) => {
+    const visits = visitsByUrl.get(page.url);
+    return {
+      also: { name: bareAddress(page.url) },
+      id: `page:${page.url}`,
+      name: page.title || bareAddress(page.url),
+      pinned: isPinned,
+      use:
+        visits === undefined
+          ? 0
+          : usageOf({ at: visits.at, count: visits.visitCount }, now),
+      value: {
+        kind: "page",
+        page,
+        where: page.title ? whereOfAddress(page.url) : undefined,
+      },
+    };
+  });
 
   return {
     bookmarkPages,

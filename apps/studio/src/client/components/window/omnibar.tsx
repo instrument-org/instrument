@@ -14,7 +14,7 @@ import {
   sameAddress,
   targetOfAddress,
 } from "@/client/bookmarks/address";
-import { hrefOfTarget } from "@/client/bookmarks/open-address";
+import { hrefOfTarget, openAddressBy } from "@/client/bookmarks/open-address";
 import { bookmarksAtom } from "@/client/bookmarks/store";
 import {
   FileSystemFolderGlyph,
@@ -74,6 +74,7 @@ import { type Bookmark, inOrder } from "@/shared/bookmarks";
 import {
   COMPUTER_ROOT,
   fileHref,
+  folderHref,
   missingPathHref,
 } from "@/shared/computer-href";
 import {
@@ -119,8 +120,11 @@ import {
   typedAddressLabel,
   typedAddressName,
 } from "./typed-address-row";
-import { OmniList, type OmniRow, SwitchToTabMark } from "./omnibar-list";
+import { OmniList, type OmniRow } from "./omnibar-list";
+import { type OpenAsk, type PickPlace, pickAskOf } from "./open-ask";
 import { useOpenPageTab } from "./open-page-tab";
+import { pickPlaceOf, useHeldPickPlace } from "./pick-keys";
+import { useWindowTabs } from "./window-tabs";
 import { useFieldPages } from "./known-pages";
 import { pageRows } from "./page-rows";
 import { pageRowText } from "./result-row";
@@ -210,6 +214,7 @@ export function Omnibar({
   takesCaret?: boolean;
 }) {
   const { openPage, openScreen, showTab } = useWindow();
+  const windowTabs = useWindowTabs();
   const isDeveloperMode = useDeveloperMode();
   const router = useRouter();
   const routerLocation = useRouterState({
@@ -412,10 +417,42 @@ export function Omnibar({
   // What was picked here before for these words, which lists under the
   // first row.
   const picks = useSearchPicks({ enabled: isEditing, of: "field" });
+  /** Opens an address where a held key asks (`pickAskOf`), the app's own included. */
+  const openAddressWith = (address: string, ask: OpenAsk) => {
+    onSent?.();
+    openAddressBy(address, ask, {
+      openPage: (url, asked) => {
+        noteTypedPage(url);
+        openPage(url, asked);
+      },
+      openScreen: (href, asked) => {
+        openScreen(href, asked);
+      },
+    });
+  };
+  /** Brings up the tab of this window a chat is open in, false where it has none. */
+  const showChat = (chat: ChatId) => {
+    const tab = windowTabs.chatTab(chat);
+    return tab !== undefined && (showTab?.(tab.id) ?? false);
+  };
   const found = useOmnibarRows({
     canComplete,
     isEditing,
-    open: { openAddress, openFolder, openPath, openSite, showTab, visit },
+    open: {
+      isChatOpen: (chat) => windowTabs.chatTab(chat) !== undefined,
+      openAddress,
+      openAddressWith,
+      openFolder,
+      openPath,
+      openScreenWith: (href, ask) => {
+        onSent?.();
+        openScreen(href, ask);
+      },
+      openSite,
+      showChat,
+      showTab,
+      visit,
+    },
     picks: picks.log,
     typed,
   });
@@ -469,18 +506,50 @@ export function Omnibar({
       type: "highlight",
     });
   };
-  const run = (row: OmniRow | undefined, { here = false } = {}) => {
+  /**
+   * Opens a row where the keys held say (`PickPlace`): in place, or where a
+   * held key asks for a row that can go there. On its Switch to tab button
+   * (`isSwitch`), in place is that other tab.
+   */
+  const run = (
+    row: OmniRow | undefined,
+    goesTo: PickPlace,
+    { isSwitch = false } = {},
+  ) => {
     if (!row) {
       return;
     }
     if (!notice) {
       picks.note(typed.trim(), row.id);
     }
-    (here && row.runHere ? row.runHere : row.run)();
+    if (goesTo !== "here" && row.openWith) {
+      row.openWith(pickAskOf(goesTo));
+      leave();
+      return;
+    }
+    if (isSwitch && row.switchTo) {
+      row.switchTo();
+      leave();
+      return;
+    }
+    row.run();
     if (!row.leavesItself) {
       leave();
     }
   };
+  // Where a pick made now would go by the keys held, which the lit row says.
+  const held = useHeldPickPlace(isListShown);
+  // The row whose Switch to tab button Tab moved the keyboard onto, while
+  // it stays lit for the same words.
+  const [switchKeyed, setSwitchKeyed] = useState<{
+    id: string;
+    typed: string;
+  }>();
+  const isSwitchKeyed =
+    switchKeyed !== undefined &&
+    switchKeyed.typed === typed &&
+    rows[current]?.id === switchKeyed.id &&
+    rows[current]?.switchTo !== undefined;
   /** The words as the field shows them become the words typed, and the field goes on from there. */
   const takeShown = (words: string) => {
     send({ query: words, type: "take" });
@@ -550,6 +619,7 @@ export function Omnibar({
           switch (event.key) {
             case "ArrowDown": {
               event.preventDefault();
+              setSwitchKeyed(undefined);
               send({
                 index: Math.max(0, Math.min(rows.length - 1, current + 1)),
                 type: "highlight",
@@ -566,6 +636,7 @@ export function Omnibar({
             }
             case "ArrowUp": {
               event.preventDefault();
+              setSwitchKeyed(undefined);
               send({ index: Math.max(0, current - 1), type: "highlight" });
               break;
             }
@@ -590,7 +661,9 @@ export function Omnibar({
                 if (typedPath) {
                   void openPath(typedPath);
                 } else {
-                  run(rows[current], { here: event.shiftKey });
+                  run(rows[current], pickPlaceOf(event), {
+                    isSwitch: isSwitchKeyed,
+                  });
                 }
                 break;
               }
@@ -628,6 +701,18 @@ export function Omnibar({
               break;
             }
             case "Tab": {
+              // Onto the lit row's Switch to tab button and back off it, as
+              // in Chrome, so Return presses it.
+              const lit = rows[current];
+              if (isListShown && lit?.switchTo && !event.altKey) {
+                if (event.shiftKey === isSwitchKeyed) {
+                  event.preventDefault();
+                  setSwitchKeyed(
+                    event.shiftKey ? undefined : { id: lit.id, typed },
+                  );
+                  break;
+                }
+              }
               // Takes what the field shows, to go on typing from it: a
               // folder's path, ready for a name in it.
               const fill = rows[current]?.fill;
@@ -651,12 +736,19 @@ export function Omnibar({
       {isListShown ? (
         <OmniList
           current={current}
+          held={held}
           id={listId}
+          isSwitchKeyed={isSwitchKeyed}
           notice={
             notice ? missedPathNotice(notice.outcome, notice.shown) : undefined
           }
           onRemove={remove}
-          onRun={run}
+          onRun={(row, event) => {
+            run(row, pickPlaceOf(event));
+          }}
+          onSwitch={(row, event) => {
+            run(row, pickPlaceOf(event), { isSwitch: true });
+          }}
           rows={rows}
         />
       ) : null}
@@ -680,11 +772,19 @@ function useOmnibarRows({
   /** Whether the field is being typed in, the only time the rows are read. */
   isEditing: boolean;
   open: {
+    /** Whether a chat is open in a tab of this window, where its row goes. */
+    isChatOpen: (chat: ChatId) => boolean;
     /** Opens any address, the app's own included. */
     openAddress: (address: string) => void;
+    /** Opens any address where a held key asks (`pickAskOf`). */
+    openAddressWith: (address: string, ask: OpenAsk) => void;
+    /** Opens a screen of the app's own where a held key asks (`pickAskOf`). */
+    openScreenWith: (href: string, ask: OpenAsk) => void;
     openFolder: (host: string) => void;
     openPath: (path: TypedPath) => Promise<void>;
     openSite: (url: string) => void;
+    /** Brings up the tab a chat is open in, false where it has none. */
+    showChat: (chat: ChatId) => boolean;
     /** Brings a tab up in its group, false when it is not open (`WindowContextValue`). */
     showTab: ((id: string) => boolean) | undefined;
     visit: (href: string) => void;
@@ -697,8 +797,8 @@ function useOmnibarRows({
   const words = typed.trim();
   const shell = use(ShellContext);
   const appsBySlug = useAppsBySlug();
-  // The pages open in this window's other tabs, which a row for one of them
-  // goes to.
+  // The pages open in this window's other tabs, whose rows end with Switch
+  // to tab.
   const openTabOf = useOpenPageTab({
     chatTitles: shell?.chatTitles ?? NO_CHAT_TITLES,
     enabled: isEditing,
@@ -777,7 +877,11 @@ function useOmnibarRows({
     );
   };
 
-  const { openAddress } = open;
+  const { openAddress, openAddressWith } = open;
+  /** What a row opening `address` does with a held key (`OmniRow.openWith`). */
+  const withKeys = (address: string) => (ask: OpenAsk) => {
+    openAddressWith(address, ask);
+  };
   if (words === "") {
     return { completion: "", rows: [] };
   }
@@ -794,6 +898,7 @@ function useOmnibarRows({
     (bookmark) => isLearned(`bookmark:${bookmark.id}`),
   ).map((bookmark) => ({
     ...bookmarkRow(bookmark, { openAddress }),
+    openWith: withKeys(bookmark.url),
     ending: visitTime(lastVisits.get(bookmark.url)),
   }));
   const isBookmarked = (url: string) =>
@@ -804,6 +909,7 @@ function useOmnibarRows({
     icon: <MagnifyingGlassIcon className="size-4" />,
     id: "search",
     name: webSearchLabel(searched),
+    openWith: withKeys(webSearchUrl(searched)),
     run: () => {
       open.openSite(webSearchUrl(searched));
     },
@@ -828,6 +934,7 @@ function useOmnibarRows({
           ),
           id: "address",
           leavesItself: true,
+          openWith: withKeys(words),
           name: isDebug
             ? words
             : typedAddressLabel(
@@ -879,6 +986,14 @@ function useOmnibarRows({
         ),
       id: `entry:${entry.path}`,
       name: entry.name,
+      openWith: (ask) => {
+        open.openScreenWith(
+          entry.kind === "folder"
+            ? folderHref(entry.path)
+            : fileHref(entry.path),
+          ask,
+        );
+      },
       run: () => {
         if (entry.kind === "folder") {
           open.openFolder(entry.path);
@@ -937,6 +1052,7 @@ function useOmnibarRows({
         ),
         id: "site",
         name: typedAddressLabel(site.shown),
+        openWith: withKeys(known?.url ?? site.url),
         run: () => {
           // A page the window knows opens at the address it was at, the
           // one the field finished the words as.
@@ -959,6 +1075,7 @@ function useOmnibarRows({
           icon: <ClockCounterClockwiseIcon className="size-4" />,
           id: `searched:${searched}`,
           name: searched,
+          openWith: withKeys(webSearchUrl(searched)),
           run: () => {
             open.openSite(webSearchUrl(searched));
           },
@@ -983,7 +1100,8 @@ function useOmnibarRows({
     const openTab = openTabOf(row.page.url);
     const isVisited = row.page.at !== undefined;
     return {
-      ...(isVisited && !isBookmarked(row.page.url)
+      // A page open in another tab keeps its row's end for Switch to tab.
+      ...(isVisited && !openTab && !isBookmarked(row.page.url)
         ? {
             remove: () => {
               removeFromHistory(row.page.url);
@@ -992,18 +1110,23 @@ function useOmnibarRows({
         : {}),
       detail: openTab ? openTab.group : where,
       detailRanges: openTab ? null : (whereRanges ?? null),
-      ending: openTab ? <SwitchToTabMark /> : visitTime(row.page.at),
+      ending: visitTime(row.page.at),
       fill: row.page.url,
       icon: <PageFavicon favicon={row.page.favicon} url={row.page.url} />,
       id: `page:${row.page.url}`,
       name,
       nameRanges,
-      run: () => {
-        if (!openTab || !open.showTab?.(openTab.id)) {
-          visitHere();
-        }
-      },
-      ...(openTab ? { runHere: visitHere } : {}),
+      openWith: withKeys(row.page.url),
+      run: visitHere,
+      ...(openTab
+        ? {
+            switchTo: () => {
+              if (!open.showTab?.(openTab.id)) {
+                visitHere();
+              }
+            },
+          }
+        : {}),
     };
   });
   // A site the app directory or the engine names as a place to go, listed
@@ -1037,6 +1160,7 @@ function useOmnibarRows({
             ),
             id: `directory:${inDirectory.slug}`,
             name: withoutWww(inDirectory.domain),
+            openWith: withKeys(`https://${inDirectory.domain}/`),
             run: () => {
               open.openSite(`https://${inDirectory.domain}/`);
             },
@@ -1057,6 +1181,7 @@ function useOmnibarRows({
             icon: siteIcon(suggested.url),
             id: `engine-site:${suggested.url}`,
             name: suggested.title || shownAddress(suggested.url),
+            openWith: withKeys(suggested.url),
             run: () => {
               open.openSite(suggested.url);
             },
@@ -1089,6 +1214,7 @@ function useOmnibarRows({
           ),
           id: `suggestion:${suggestion}`,
           name: suggestion,
+          openWith: withKeys(suggestedSite?.url ?? webSearchUrl(suggestion)),
           run: () => {
             open.openSite(suggestedSite?.url ?? webSearchUrl(suggestion));
           },
@@ -1099,11 +1225,14 @@ function useOmnibarRows({
   const appRows = appPlaceRows(words, {
     chatTitles: shell?.chatTitles,
     isBookmarked,
+    isChatOpen: open.isChatOpen,
     isLearned,
     lastTalkedOf,
     openAddress,
+    openAddressWith,
     endingOfChat,
     projectOfChat,
+    showChat: open.showChat,
   });
   // The web first, as a browser lists it: what Enter does and a site to go
   // to, then bookmarks, pages visited, searches made and the engine's
@@ -1134,7 +1263,8 @@ function useOmnibarRows({
  * does: a built-in page (Files and each part of Settings among them), and a
  * chat by its title, the newest talked in first, each but those kept as
  * bookmarks, which have rows of their own. Two letters at least, so a single letter typed on the way to a
- * site's address offers none.
+ * site's address offers none. A chat open in a tab goes to that tab, as
+ * its row in ⌘K does, whatever key is held.
  */
 function appPlaceRows(
   words: string,
@@ -1142,15 +1272,21 @@ function appPlaceRows(
     chatTitles,
     endingOfChat,
     isBookmarked,
+    isChatOpen,
     isLearned,
     lastTalkedOf,
     openAddress,
+    openAddressWith,
     projectOfChat,
+    showChat,
   }: {
-    chatTitles: ReadonlyMap<string, string> | undefined;
+    chatTitles: ReadonlyMap<ChatId, string> | undefined;
     /** What a chat's row ends with: the day it was last talked in. */
     endingOfChat: (id: string) => ReactNode;
     isBookmarked: (address: string) => boolean;
+    isChatOpen: (chat: ChatId) => boolean;
+    openAddressWith: (address: string, ask: OpenAsk) => void;
+    showChat: (chat: ChatId) => boolean;
     /** Whether a row is the one picked for these words before, listed past the limits. */
     isLearned: (id: string) => boolean;
     /** When a chat was last talked in, which orders the chats. */
@@ -1217,15 +1353,29 @@ function appPlaceRows(
   const chatRows = [...(chatTitles ?? [])]
     .filter(([id, title]) => named(title) && !isBookmarked(chatAddressOf(id)))
     .toSorted(([a], [b]) => lastTalked(b) - lastTalked(a))
-    .map(([id, title]) =>
-      place(
-        id,
-        title,
-        chatAddressOf(id),
-        <AppMark app="chat" className="size-4" />,
-        projectOfChat(id),
-        endingOfChat(id),
-      ),
+    .map(
+      ([id, title]): OmniRow => ({
+        ...place(
+          id,
+          title,
+          chatAddressOf(id),
+          <AppMark app="chat" className="size-4" />,
+          projectOfChat(id),
+          endingOfChat(id),
+        ),
+        ...(isChatOpen(id)
+          ? {}
+          : {
+              openWith: (ask: OpenAsk) => {
+                openAddressWith(chatAddressOf(id), ask);
+              },
+            }),
+        run: () => {
+          if (!showChat(id)) {
+            openAddress(chatAddressOf(id));
+          }
+        },
+      }),
     );
   return [
     ...shownWith(

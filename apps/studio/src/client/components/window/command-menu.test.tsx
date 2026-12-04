@@ -170,7 +170,12 @@ function MenuRows({ words }: { words: string }) {
           <li key={`header-${index}`}>{row.label}</li>
         ) : row.type === "item" ? (
           <li key={row.id}>
-            <button onClick={row.run} type="button">
+            <button
+              onClick={() => {
+                row.run();
+              }}
+              type="button"
+            >
               {row.label}
             </button>
           </li>
@@ -326,7 +331,12 @@ describe("built-in pages in the command menu", () => {
         (each) => each.type === "item" && each.label === label,
       );
       return row?.type === "item" ? (
-        <button onClick={row.run} type="button">
+        <button
+          onClick={() => {
+            row.run();
+          }}
+          type="button"
+        >
           {row.label}
         </button>
       ) : null;

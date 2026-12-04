@@ -479,7 +479,8 @@ export function NewChatView({
     groupTab === undefined || isListHidden
       ? undefined
       : boxApp({ apps: directory ?? [], path: typedPath, words });
-  // The pages open in this window's other tabs, which their rows switch to.
+  // The pages open in this window's other tabs, whose rows end with Switch
+  // to tab.
   const showTab = use(WindowContext)?.showTab;
   const openTabOf = useOpenPageTab({
     chatTitles: shell.chatTitles,
@@ -509,6 +510,27 @@ export function NewChatView({
   const litRow = rows[lit];
   const light = (index: number) => {
     setLitFor({ index, words });
+    setSwitchKeyed(undefined);
+  };
+  // The lit row whose Switch to tab button Tab moved the keyboard onto, for
+  // these words.
+  const [switchKeyed, setSwitchKeyed] = useState<{
+    index: number;
+    words: string;
+  }>();
+  const isSwitchKeyed =
+    switchKeyed?.index === lit &&
+    switchKeyed.words === words &&
+    litRow?.kind === "page" &&
+    litRow.openTab !== undefined;
+  /** Goes to the tab a page row's page is open in, or opens it here where that tab is gone. */
+  const switchTo = (row: BoxRow) => {
+    if (row.kind !== "page") {
+      return;
+    }
+    if (!row.openTab || !showTab?.(row.openTab.id)) {
+      openRow(row.row);
+    }
   };
   /**
    * The words taken out of the box as they open a place, with the draft they
@@ -605,9 +627,7 @@ export function NewChatView({
       }
       case "page": {
         return () => {
-          if (!row.openTab || !showTab?.(row.openTab.id)) {
-            openRow(row.row);
-          }
+          openRow(row.row);
         };
       }
       case "search": {
@@ -797,10 +817,41 @@ export function NewChatView({
               if (litRow.kind !== "chat") {
                 event.preventDefault();
                 event.stopPropagation();
-                rowDoes(litRow)();
+                if (isSwitchKeyed) {
+                  switchTo(litRow);
+                } else {
+                  rowDoes(litRow)();
+                }
               }
               return;
             }
+            // Onto the lit row's Switch to tab button, as in Chrome, so
+            // Return presses it.
+            if (
+              event.key === "Tab" &&
+              !isSwitchKeyed &&
+              litRow?.kind === "page" &&
+              litRow.openTab !== undefined
+            ) {
+              event.preventDefault();
+              event.stopPropagation();
+              setSwitchKeyed({ index: lit, words });
+              return;
+            }
+          }
+          // Shift-Tab back off the Switch to tab button.
+          if (
+            isSwitchKeyed &&
+            event.key === "Tab" &&
+            event.shiftKey &&
+            !event.altKey &&
+            !event.metaKey &&
+            !event.ctrlKey
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+            setSwitchKeyed(undefined);
+            return;
           }
           if (
             opens !== undefined &&
@@ -932,10 +983,12 @@ export function NewChatView({
               "absolute inset-x-3",
               isCentered ? "top-full mt-2" : "bottom-full mb-2",
             )}
+            isSwitchKeyed={isSwitchKeyed}
             lit={lit}
             onRow={(row) => {
               rowDoes(row)();
             }}
+            onSwitch={switchTo}
             pages={offered}
             rows={rows}
           />

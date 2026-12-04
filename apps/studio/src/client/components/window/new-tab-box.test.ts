@@ -367,7 +367,7 @@ describe("the rows under a new tab's box", () => {
         }
         case "page": {
           return row.openTab
-            ? `page: switches to ${row.openTab.id} in ${row.openTab.group}`
+            ? `page: opens ${row.row.page.url}, Switch to tab ${row.openTab.id} in ${row.openTab.group}`
             : `page: opens ${row.row.page.url}`;
         }
         case "search": {
@@ -418,7 +418,7 @@ describe("the rows under a new tab's box", () => {
       "acme"
         start a chat: sends
         page: opens https://github.com/acme/app/pulls
-        page: switches to issues in Work
+        page: opens https://github.com/acme/app/issues, Switch to tab issues in Work
         search the web
       "gmail"
         start a chat: sends
@@ -434,7 +434,7 @@ describe("the rows under a new tab's box", () => {
       "github"
         start a chat: sends
         page: opens https://github.com/acme/app/pulls
-        page: switches to issues in Work
+        page: opens https://github.com/acme/app/issues, Switch to tab issues in Work
         search the web
       "hackernews"
         start a chat: sends

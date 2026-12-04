@@ -43,7 +43,33 @@ type OpenFrom =
   /** A group's tab, by its id, which it opens beside as a click in a chat opens what it names (`openBesideChat`). */
   | { kind: "besideTab"; tab: string }
   /** A group's tab, by its id: a click in it is placed by what it shows (`clickPlaceOf`), and Open in Split opens across from it. */
-  | { kind: "tab"; tab: string };
+  | { kind: "tab"; tab: string }
+  /**
+   * A pick in ⌘K, the address field or a new tab's box, made over the tab
+   * `tab` names or else the tab up: in that tab's place, as a click on a
+   * bookmark goes in a browser. A pick over a chat that is no chat goes
+   * across from the chat instead, in place of the tab up there
+   * (`openBesideChat`), so the chat stays on screen.
+   */
+  | { kind: "pick"; tab?: string };
+
+/**
+ * Where a pick in ⌘K, the address field or a new tab's box goes, by the
+ * keys held as it is made: in place (`pick`), a new tab right after the tab
+ * up, or a window of its own.
+ */
+export type PickPlace = "here" | "newTab" | "newWindow";
+
+/** The open a pick asks for (`PickPlace`), made over the tab `tab` names or else the tab up. */
+export function pickAskOf(place: PickPlace, tab?: string): OpenAsk {
+  if (place === "newTab") {
+    return { gesture: "newTab" };
+  }
+  if (place === "newWindow") {
+    return { gesture: "window" };
+  }
+  return { from: { kind: "pick", ...(tab === undefined ? {} : { tab }) } };
+}
 
 /** Where in a file its page opens, as a link named it: a PDF's page (`#page=4`), or a query and fragment (`?frame=2`). */
 export interface FileAt {

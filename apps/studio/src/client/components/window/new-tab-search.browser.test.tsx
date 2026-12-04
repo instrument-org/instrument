@@ -50,7 +50,7 @@ function underBox() {
   const list = document.querySelector('[data-slot="new-tab-pages"]');
   return list === null
     ? []
-    : [...list.querySelectorAll("button")].map(
+    : [...list.querySelectorAll('[role="option"]')].map(
         (each) =>
           `${each.textContent}${each.getAttribute("aria-selected") === "true" ? " (lit)" : ""}`,
       );

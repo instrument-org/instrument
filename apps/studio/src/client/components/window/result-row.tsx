@@ -1,7 +1,7 @@
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
 import { Kbd } from "@/client/components/ui/kbd";
 import { cn } from "@/client/lib/utils";
-import { type ReactNode } from "react";
+import { type MouseEvent, type ReactNode } from "react";
 
 import { type PageRow } from "./page-rows";
 
@@ -9,7 +9,8 @@ import { type PageRow } from "./page-rows";
  * A row of what typed words could open, under the address field and under a
  * new tab's box: its mark, its name, cut short first, and where it lives in
  * muted words, each with what the words matched in bold, and what it ends
- * with, such as when it was last visited. The lit row is
+ * with, such as when it was last visited, or a button of its own (Switch
+ * to tab), which is why the row is no button itself. The lit row is
  * marked with the key that opens it; the pointer only tints a row, so Return
  * never opens one it happens to be over.
  */
@@ -30,15 +31,16 @@ export function ResultRow({
   isLit: boolean;
   name: string;
   nameRanges?: null | number[];
-  onOpen: () => void;
+  /** A press on the row, whose held keys say where it opens (`pickPlaceOf`). */
+  onOpen: (event: MouseEvent) => void;
   where?: string | undefined;
   whereRanges?: null | number[];
 }) {
   return (
-    <button
+    <div
       aria-selected={isLit}
       className={cn(
-        "flex h-9 w-full shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-sm",
+        "flex h-9 w-full shrink-0 cursor-default items-center gap-2.5 rounded-lg px-2.5 text-left text-sm",
         isLit ? "bg-accent" : "hover:bg-accent/50",
       )}
       id={id}
@@ -56,7 +58,6 @@ export function ResultRow({
       }}
       role="option"
       tabIndex={-1}
-      type="button"
     >
       <span className="grid size-4 shrink-0 place-items-center text-muted-foreground">
         {icon}
@@ -73,7 +74,7 @@ export function ResultRow({
       </span>
       {ending}
       {isLit && <Kbd aria-hidden>↵</Kbd>}
-    </button>
+    </div>
   );
 }
 

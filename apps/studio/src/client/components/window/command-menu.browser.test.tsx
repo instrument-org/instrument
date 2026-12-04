@@ -117,7 +117,55 @@ describe("the row Return runs after a paste", () => {
       .element(page.getByRole("option", { selected: true }))
       .toMatchTextContent("example.org");
     await userEvent.keyboard("{Enter}");
-    expect(opened.page).toHaveBeenLastCalledWith("https://example.org/");
+    expect(opened.page).toHaveBeenLastCalledWith(
+      "https://example.org/",
+      "here",
+    );
+  });
+});
+
+// A pick goes in place, as the address field's does; the command key with
+// Return opens it in a new tab and Shift-Return in a new window, which the
+// picked row says while the key is held. A command does what its menu item
+// does whatever is held.
+describe("a key held over the row picked", () => {
+  it("opens an address in a new tab or a new window, saying so first", async () => {
+    await renderMenu();
+    const field = page.getByRole("combobox");
+    const picked = page.getByRole("option", { selected: true });
+
+    await userEvent.fill(field, "example.org");
+    await expect.element(picked).toMatchTextContent("example.org");
+    await userEvent.keyboard("{Meta>}");
+    await expect.element(picked).toMatchTextContent(/Open in New Tab$/);
+    await userEvent.keyboard("{Enter}{/Meta}");
+    expect(opened.page).toHaveBeenLastCalledWith(
+      "https://example.org/",
+      "newTab",
+    );
+  });
+
+  it("opens one in a new window on Shift-Return", async () => {
+    await renderMenu();
+    const picked = page.getByRole("option", { selected: true });
+    await userEvent.fill(page.getByRole("combobox"), "example.org");
+    await userEvent.keyboard("{Shift>}");
+    await expect.element(picked).toMatchTextContent(/Open in New Window$/);
+    await userEvent.keyboard("{Enter}{/Shift}");
+    expect(opened.page).toHaveBeenLastCalledWith(
+      "https://example.org/",
+      "newWindow",
+    );
+  });
+
+  it("says nothing over a command", async () => {
+    await renderMenu();
+    await userEvent.fill(page.getByRole("combobox"), "new tab group");
+    const picked = page.getByRole("option", { selected: true });
+    await expect.element(picked).toMatchTextContent(/^New Tab Group/);
+    await userEvent.keyboard("{Meta>}");
+    await expect.element(picked).not.toMatchTextContent(/Open in/);
+    await userEvent.keyboard("{/Meta}");
   });
 });
 
@@ -129,7 +177,10 @@ describe("the row Return runs while typing", () => {
 
     // Return straight after the last letter, before the rows can follow.
     await userEvent.type(field, "example.com{Enter}");
-    expect(opened.page).toHaveBeenLastCalledWith("https://example.com/");
+    expect(opened.page).toHaveBeenLastCalledWith(
+      "https://example.com/",
+      "here",
+    );
   });
 
   it("stays on the first row when the rows change under a resting pointer", async () => {

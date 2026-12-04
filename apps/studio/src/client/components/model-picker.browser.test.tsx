@@ -185,15 +185,15 @@ describe("ModelPicker in a browser", () => {
       />,
     );
     const trigger = page.getByRole("combobox", { name: "Model" });
-    await expect.element(trigger).toHaveTextContent("Add a model");
+    await expect.element(trigger).toHaveTextContent("Add a provider");
     await userEvent.click(trigger);
 
-    await expect.element(page.getByText("No models yet")).toBeVisible();
+    await expect.element(page.getByText("No AI provider yet")).toBeVisible();
     expect(document.querySelector("[data-slot=command]")).toBeNull();
     await userEvent.click(page.getByRole("button", { name: "Add a provider" }));
     expect(onAddProvider).toHaveBeenCalledOnce();
     await expect
-      .element(page.getByText("No models yet"))
+      .element(page.getByText("No AI provider yet"))
       .not.toBeInTheDocument();
   });
 

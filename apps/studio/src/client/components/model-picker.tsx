@@ -250,7 +250,7 @@ export function ModelPicker({
             ) : isEmpty ? (
               <span className="flex items-center gap-1.5 text-xs leading-4 font-medium">
                 <InfoIcon className="size-4 shrink-0" />
-                Add a model
+                Add a provider
               </span>
             ) : (
               <span className="text-xs leading-4 font-medium opacity-50">
@@ -1224,7 +1224,7 @@ function NoModelsYet({ onAddProvider }: { onAddProvider: () => void }) {
         <AIProviderIcon className="size-7" colored type="chatgpt-account" />
         <AIProviderIcon className="size-7" colored type="claude-account" />
       </div>
-      <p className="text-base font-medium">No models yet</p>
+      <p className="text-base font-medium">No AI provider yet</p>
       <p className="text-sm text-muted-foreground">
         Log in to {APP_NAME} for a free trial, or use the ChatGPT, Claude or
         Grok plan you already pay for.

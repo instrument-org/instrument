@@ -431,7 +431,7 @@ export function noticeFor(status: ModelStatus): ModelNotice | null {
       return {
         action: ADD_PROVIDER,
         dismissible: false,
-        text: "No models yet",
+        text: "No AI provider yet",
         tone: "offer",
       };
     }

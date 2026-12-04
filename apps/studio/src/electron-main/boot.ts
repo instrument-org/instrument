@@ -16,6 +16,13 @@ if (process.platform === "win32") {
   answerVelopackLaunch();
 }
 
+// A handoff of the keychain's Safe Storage item to 3.0 that didn't finish
+// left its password in a stash item; it goes back before anything reads it.
+if (process.platform === "darwin" && app.isPackaged) {
+  const { restoreKeychainItemAtLaunch } = await import("./lib/keychain-handoff");
+  restoreKeychainItemAtLaunch();
+}
+
 // Awaited at the top level, so the app registers its schemes before `ready`.
 await import("./index");
 

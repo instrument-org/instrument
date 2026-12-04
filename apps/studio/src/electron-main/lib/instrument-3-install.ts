@@ -4,9 +4,10 @@
  * new Instrument card downloads the zip the `mac/` feed lists for this Mac,
  * checks its sha512 against the feed, unpacks it with `ditto`, and checks the
  * app it holds: a valid, notarized signature from the team that signed this
- * build, 3.0's identifier, and the feed's version. Then this app quits, and a
- * detached script it started first swaps the bundles once this process has
- * exited and opens the new app.
+ * build, 3.0's identifier, and the feed's version. A helper then lets the
+ * new app read this build's Safe Storage keychain item (keychain-handoff.ts).
+ * Then this app quits, and a detached script it started first swaps the
+ * bundles once this process has exited and opens the new app.
  *
  * An app the script couldn't replace (outside an Applications folder, in a
  * folder this user can't write, or run translocated) never downloads: the
@@ -30,6 +31,7 @@ import { parse as parseYaml } from "yaml";
 
 import { createScopedLogger } from "./electron-logger";
 import { channelFeedUrl, instrument3Release } from "./instrument-3";
+import { handOverKeychainItem, INSTALL_LOG_NAME } from "./keychain-handoff";
 
 const log = createScopedLogger("Instrument3Install");
 
@@ -364,11 +366,28 @@ mv "$backup" "$trash" || log "left the old app at $backup"
 }
 
 /**
- * Runs once the new app is verified and before this one quits: the place for
- * a step that has to happen while this build still runs, such as letting the
- * new app read the "Instrument Safe Storage" keychain item. It does nothing.
+ * Lets the verified new app read the Safe Storage keychain item, which has to
+ * happen while this build still runs, and says whether the install can go
+ * on. A failed handoff only logs: the new app's first-launch guide covers the
+ * keychain prompt. The install stops only while the helper's stash is left,
+ * so the new app never starts with the item missing.
  */
-async function handOverKeychainItem(_newApp: string): Promise<void> {}
+async function handOverKeychain(newApp: string): Promise<boolean> {
+  const { outcome, output, restore, settled } = await handOverKeychainItem({
+    newApp,
+  });
+  const restored = restore
+    ? `; restore: ${restore.outcome}\n${restore.output}`
+    : "";
+  // oxlint-disable-next-line studio/no-os-words -- a log line from a Mac-only install
+  const message = `Keychain handoff to ${newApp}: ${outcome}\n${output}${restored}`;
+  if (outcome === "handed-over" || outcome === "nothing-to-hand-over") {
+    log.info(message);
+  } else {
+    log.warn(message);
+  }
+  return settled;
+}
 
 /**
  * Downloads `zip` to `file`, reporting progress, and rejects when its sha512
@@ -568,7 +587,11 @@ async function quitToInstall(ready: {
     fail("it isn't running from an app bundle");
     return;
   }
-  await handOverKeychainItem(ready.app);
+  if (!(await handOverKeychain(ready.app))) {
+    // oxlint-disable-next-line studio/no-os-words -- a log line from a Mac-only install
+    fail("the keychain handoff left its stash");
+    return;
+  }
   if (!(await requestQuitApproval())) {
     log.info("Quit declined; the new Instrument stays ready to install");
     setState({ type: "offered" });
@@ -580,7 +603,7 @@ async function quitToInstall(ready: {
       `${path.basename(bundle, ".app")} ${app.getVersion()}.app`,
     ),
     bundle,
-    logFile: path.join(app.getPath("userData"), "instrument-3-install.log"),
+    logFile: path.join(app.getPath("userData"), INSTALL_LOG_NAME),
     newApp: ready.app,
     pid: process.pid,
     trash: path.join(

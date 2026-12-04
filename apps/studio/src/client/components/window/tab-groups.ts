@@ -7,6 +7,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { walkedToPlace } from "@/shared/computer-href";
 import { type Draft, holdsSomething, isOnItsWay } from "@/shared/drafts";
 import { keptTabGroupsOf, TAB_GROUPS_KEY } from "@/shared/kept-state";
+import { SCREENS } from "@/shared/instrument-screens";
 import { asksMoreThan } from "@/shared/tab-identity";
 import { neighborAt, type SidebarPlace } from "@/shared/tabs";
 import { type ChatId, StoreId } from "@instrument-org/workspace/client";
@@ -41,8 +42,11 @@ import {
   groupLayoutOf,
   groupsOfOneTab,
   isNewChatTab,
+  isProjectsTab,
   newTabHrefIn,
   projectPageOf,
+  projectsGroupIn,
+  projectsGroupUpkeep,
   selectedTabIn,
   sideIndexOf,
   tabShowing,
@@ -1157,9 +1161,18 @@ export function useTabGroupActions() {
   /**
    * A new chat in a group, up at once with the keyboard: at the end of the
    * side with the keyboard, as a browser's new tab is. In a new group when
-   * none is up. Opened over an empty new chat, its composer glints.
+   * none is up, or when the group only ever shows one page
+   * (`GroupOwn.showsOnly`), as New makes one. Opened over an empty new
+   * chat, its composer glints.
    */
   const newTab = (group = groupUp()) => {
+    if (
+      group !== undefined &&
+      store.get(windowTabsAtom).groups?.[group]?.showsOnly !== undefined
+    ) {
+      openNew();
+      return;
+    }
     if (group === undefined) {
       const asked = askNew(undefined, { opensTab: true });
       const made = make();
@@ -1179,6 +1192,80 @@ export function useTabGroupActions() {
     }
   };
 
+  /**
+   * Brings up the group the sidebar's Projects row stands for
+   * (`projectsGroupIn`), one per window: the one this window has, else a
+   * group that is nothing but the Projects page, which becomes it, else a
+   * new one. Closing it goes back to the group up now, as Back from its page
+   * does (`GroupReturn`).
+   */
+  const showProjects = () => {
+    const state = store.get(windowTabsAtom);
+    const listed = store.get(windowTabGroupsAtom) ?? [];
+    const up = groupUp();
+    const found =
+      projectsGroupIn(state, listed) ??
+      groupsOfOneTab(state, listed).find((group) => {
+        const own = state.groups?.[group];
+        return (
+          own?.pinned !== true &&
+          own?.project === undefined &&
+          tabsIn(state, group).every(isProjectsTab)
+        );
+      });
+    if (found === undefined) {
+      const made = make({
+        href: SCREENS.projects.href,
+        project: null,
+        returns: "untilUnrelated",
+      });
+      windowTabs.setGroupOwn(made, { showsOnly: "projects" });
+      return;
+    }
+    if (state.groups?.[found]?.showsOnly === undefined) {
+      windowTabs.setGroupOwn(found, { showsOnly: "projects" });
+    }
+    if (found !== up) {
+      setReturn(found, "untilUnrelated");
+    }
+    show(found);
+  };
+
+  /**
+   * Keeps this window's Projects group to its one page
+   * (`projectsGroupUpkeep`): every other tab that came into it, by a +, a
+   * split, a drop, a link or an agent, goes to a group of its own, up when
+   * the Projects group was, and a group that stops being it is listed as any
+   * other.
+   */
+  const keepProjectsGroup = () => {
+    const state = store.get(windowTabsAtom);
+    const { group, lets, strays } = projectsGroupUpkeep(
+      state,
+      store.get(windowTabGroupsAtom) ?? [],
+    );
+    for (const each of lets) {
+      windowTabs.setGroupOwn(each, { showsOnly: undefined });
+    }
+    if (group === undefined || strays.length === 0) {
+      return;
+    }
+    const isUp = groupUp() === group;
+    const made = make({
+      fill: (into) => {
+        for (const tab of strays) {
+          moveTab(tab.id, into);
+        }
+      },
+      isShownHere: isUp,
+      project: null,
+      ...(isUp ? { returns: "untilUnrelated" as const } : {}),
+    });
+    if (!isUp) {
+      listHere(made);
+    }
+  };
+
   /** Whether a group has tabs, read now. */
   const hasTabs = (group: string) =>
     store.get(windowTabsAtom).tabs.some((tab) => tab.group === group);
@@ -1191,6 +1278,7 @@ export function useTabGroupActions() {
     groupUp,
     hasTabs,
     keepPinned,
+    keepProjectsGroup,
     letGo,
     listChat,
     make,
@@ -1208,6 +1296,7 @@ export function useTabGroupActions() {
     revealChat,
     show,
     showHere,
+    showProjects,
     revealDraft,
     showOrMake,
   };
@@ -1245,6 +1334,26 @@ const listedWithNoTabsAtom = atom((get) => {
   const state = get(windowTabsAtom);
   return (get(windowTabGroupsAtom) ?? [])
     .filter((group) => tabsIn(state, group).length === 0)
+    .join("\n");
+});
+
+/**
+ * The groups this window lists that only ever show the Projects page, with
+ * their tabs' ids and addresses, as one key, which changes as a tab comes
+ * into one, leaves it or moves on.
+ */
+const projectsGroupTabsAtom = atom((get) => {
+  const state = get(windowTabsAtom);
+  return (get(windowTabGroupsAtom) ?? [])
+    .filter((group) => state.groups?.[group]?.showsOnly !== undefined)
+    .map((group) =>
+      [
+        group,
+        ...tabsIn(state, group).map(
+          (tab) => `${tab.id}@${tab.kind === "screen" ? tab.href : ""}`,
+        ),
+      ].join(" "),
+    )
     .join("\n");
 });
 
@@ -1403,6 +1512,18 @@ export function useTabGroupUpkeep(href: string, open: readonly TabGroup[]) {
       leaveEmptied();
     }
   }, [emptied]);
+
+  // A tab that came into the Projects group from anywhere, which goes to a
+  // group of its own.
+  const projectsGroupTabs = useAtomValue(projectsGroupTabsAtom);
+  const keepProjects = useEffectEvent(() => {
+    groups.keepProjectsGroup();
+  });
+  useEffect(() => {
+    if (projectsGroupTabs !== "") {
+      keepProjects();
+    }
+  }, [projectsGroupTabs]);
 
   const isDeduped = useRef(false);
   useEffect(() => {

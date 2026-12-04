@@ -435,24 +435,49 @@ it("seeds a computer's wells on their first read from the projects whose chats m
     .toBeInTheDocument();
 });
 
-it("opens the Projects page from the heading, bringing up the tab already showing it", async () => {
+it("keeps the Projects page in one group of its own, the Projects row lit while it is up and closing back to the group before", async () => {
   await withProjects([{ id: "travel" }]);
-  const heading = page
+  const row = page
     .getByRole("navigation", { name: "Tab groups" })
     .getByRole("button", { exact: true, name: "Projects" });
+  const isLit = () => row.element().closest("[data-up]") !== null;
   const pagesAt = () =>
     getDefaultStore()
       .get(windowTabsAtom)
       .tabs.filter((tab) => tab.kind === "screen" && tab.href === "/projects");
+  const before = up();
 
-  await userEvent.click(heading);
+  await userEvent.click(row);
   await settled();
-  expect(pagesAt()).toHaveLength(1);
+  const projects = up();
+  expect(pagesAt().map((tab) => tab.group)).toEqual([projects]);
+  expect(projects).not.toBe(before);
+  expect(isLit()).toBe(true);
+  // The row is the group's: it stands nowhere else in the list.
+  expect(looseRows()).not.toContain(projects);
 
-  runWindowCommand("newChat");
+  // Closing its one tab goes back to the group it was opened from.
+  runWindowCommand("closeTab");
   await settled();
-  await userEvent.click(heading);
+  expect(up()).toBe(before);
+  expect(isLit()).toBe(false);
+  expect(pagesAt()).toEqual([]);
+
+  // A new tab asked for in it opens a group of its own, and the row brings
+  // back the one Projects group, which closes back to that group.
+  await userEvent.click(row);
   await settled();
+  const again = up();
+  runWindowCommand("newTab");
+  await settled();
+  const fresh = up();
+  expect(fresh).not.toBe(again);
+  expect(pagesAt().map((tab) => tab.group)).toEqual([again]);
+  await userEvent.click(row);
+  await settled();
+  expect(up()).toBe(again);
   expect(pagesAt()).toHaveLength(1);
-  expect(up()).toBe(pagesAt()[0]?.group);
+  runWindowCommand("closeTab");
+  await settled();
+  expect(up()).toBe(fresh);
 });

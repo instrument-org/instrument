@@ -61,7 +61,8 @@ export function setBuiltInPageGroupOpener(open: (href: string) => void) {
  * Opens the built-in pages asked for from anywhere in the window
  * (`openBuiltInPage`, `openSettings`): the tab of the group up already
  * showing the page comes forward, at the part asked for, and otherwise the
- * page comes up as a tab group of its own, as ⌘N makes one, or in a group
+ * page comes up as a tab group of its own (the Projects page always, as the
+ * Projects row's group), as ⌘N makes one, or in a group
  * that is only a tab showing it (`setBuiltInPageGroupOpener`). Settings with no part
  * named opens at General.
  */
@@ -76,7 +77,10 @@ export function BuiltInPageOpener() {
       showChatsInPanel(chats);
       return;
     }
-    if (!appWindow || bringForwardShowing(windowTabs, href)) {
+    // The Projects page comes up only in the group the sidebar's Projects
+    // row stands for, never as a tab of another.
+    const isProjects = matchScreen(href).kind === "projects";
+    if (!appWindow || (!isProjects && bringForwardShowing(windowTabs, href))) {
       return;
     }
     if (openAsGroup) {

@@ -271,9 +271,11 @@ function GroupSides({
     },
     [setSidesResizing],
   );
+  // A group that only ever shows one page takes nothing dropped on it.
+  const takesDrops = windowTabs.groupOwn[group]?.showsOnly === undefined;
   useSidePagesTarget({
     group,
-    isOn: useIsActiveTab(),
+    isOn: useIsActiveTab() && takesDrops,
     layout,
     scroller: () => scrollerRef.current,
   });
@@ -708,7 +710,8 @@ function SideCard({
     cardRef.current?.querySelector<HTMLElement>("[data-group-tabs]");
   useStripTarget({
     group,
-    isOn: isActive,
+    // A group that only ever shows one page takes nothing dropped on it.
+    isOn: isActive && windowTabs.groupOwn[group]?.showsOnly === undefined,
     page: () =>
       cardRef.current?.querySelector(`[data-side-page="${sideIndex}"]`),
     side: sideIndex,

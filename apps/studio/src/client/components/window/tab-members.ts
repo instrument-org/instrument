@@ -8,7 +8,7 @@ import { type GroupOwn, groupLayoutOf, type WindowTabs } from "./tab-model";
  * file under its own id, in the shape the agent reads a group in. Its
  * sides, each its tabs in strip order and the one up, which side has the
  * keyboard, and its own pin, project, share, lead tab, group word, side
- * panel and when it last came up. A tab keeps neither its
+ * panel, when it last came up and the one page it only ever shows. A tab keeps neither its
  * group nor its side, which the member says. Whoever keeps the tabs splits
  * them into members to write and joins the members to read, the main
  * process and a window alike.
@@ -116,6 +116,9 @@ export function joinTabGroups(members: Map<string, unknown>): WindowTabs {
         ? {}
         : { share: member.share }),
       ...(member.shownAt === undefined ? {} : { shownAt: member.shownAt }),
+      ...(member.showsOnly === undefined
+        ? {}
+        : { showsOnly: member.showsOnly }),
       ...(member.sidePanel === undefined
         ? {}
         : { sidePanel: member.sidePanel }),

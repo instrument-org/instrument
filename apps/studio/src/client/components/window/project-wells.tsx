@@ -193,13 +193,15 @@ export type LooseItem =
  * (`foldedAway`). `order` is the groups by the rows that
  * stand for them, as the group chords count them: a folded well counts once,
  * for the group up in it or the one its head stands for, and not at all
- * when it has none.
+ * when it has none. The group the Projects row stands for
+ * (`projectsGroup`) has no row among them.
  */
 export function sidebarRows({
   foldedAway,
   groupUp,
-  open,
+  open: listed,
   projects,
+  projectsGroup,
   shownAt,
   unpinnedWells = [],
   wells,
@@ -212,6 +214,8 @@ export function sidebarRows({
   groupUp: string | undefined;
   open: readonly TabGroup[];
   projects: readonly Project[];
+  /** The group the Projects row stands for (`projectsGroupIn`). */
+  projectsGroup?: string | undefined;
   /** When a group was last up, by its own record (`shownAt`). */
   shownAt: (group: string) => number | undefined;
   /** The unpinned wells this window keeps. */
@@ -223,6 +227,7 @@ export function sidebarRows({
   pinned: TabGroup[];
   wells: WellRows[];
 } {
+  const open = listed.filter((entry) => entry.group !== projectsGroup);
   const live = new Map(
     projects.flatMap((project) =>
       project.retired === true ? [] : [[project.id, project] as const],

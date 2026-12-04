@@ -60,6 +60,7 @@ import {
   upsAmong,
   type WindowTabs,
   markSignIn,
+  projectsGroupUpkeep,
 } from "./tab-model";
 import { closedGroupTabOf } from "./closed-entry";
 import { stepOf, stepStackOf } from "./tab-steps";
@@ -1531,5 +1532,72 @@ describe("newTabHrefIn", () => {
         "/chats",
       ]
     `);
+  });
+});
+
+describe("projectsGroupUpkeep", () => {
+  const marked = (state: WindowTabs, ...groups: string[]): WindowTabs => ({
+    ...state,
+    groups: Object.fromEntries(
+      groups.map((group) => [group, { showsOnly: "projects" as const }]),
+    ),
+  });
+  const ids = (result: ReturnType<typeof projectsGroupUpkeep>) => ({
+    ...result,
+    strays: result.strays.map((tab) => tab.id),
+  });
+
+  it("sends every tab but its first Projects page to a group of its own", () => {
+    const state = marked(
+      windowOf([
+        screenTab("p", "/projects", "g"),
+        screenTab("n", "/chats", "g"),
+        pageTab("w", "https://example.com", "g"),
+        screenTab("q", "/projects", "g"),
+      ]),
+      "g",
+    );
+    expect(ids(projectsGroupUpkeep(state, ["g"]))).toEqual({
+      group: "g",
+      lets: [],
+      strays: ["n", "w", "q"],
+    });
+  });
+
+  it("lets go of every Projects group after the first, and one left with no Projects page", () => {
+    const state = marked(
+      windowOf([
+        screenTab("p", "/projects", "g"),
+        screenTab("q", "/projects", "h"),
+      ]),
+      "g",
+      "h",
+    );
+    expect(ids(projectsGroupUpkeep(state, ["g", "h"]))).toEqual({
+      group: "g",
+      lets: ["h"],
+      strays: [],
+    });
+    const walked = marked(windowOf([screenTab("p", "/files", "g")]), "g");
+    expect(ids(projectsGroupUpkeep(walked, ["g"]))).toEqual({
+      group: undefined,
+      lets: ["g"],
+      strays: [],
+    });
+  });
+
+  it("leaves a group the window does not list", () => {
+    const state = marked(
+      windowOf([
+        screenTab("p", "/projects", "g"),
+        screenTab("n", "/chats", "g"),
+      ]),
+      "g",
+    );
+    expect(ids(projectsGroupUpkeep(state, []))).toEqual({
+      group: undefined,
+      lets: [],
+      strays: [],
+    });
   });
 });

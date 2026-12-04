@@ -162,6 +162,7 @@ import {
   groupLayoutOf,
   newTabHrefIn,
   isTabNamed,
+  projectsGroupIn,
   reopenedTab,
   selectedTabIn,
   sideIndexOf,
@@ -1381,6 +1382,10 @@ function WindowShell({
       groupUp,
       open: groupList.open,
       projects,
+      projectsGroup: projectsGroupIn(
+        { groups: windowTabs.groupOwn },
+        store.get(windowTabGroupsAtom) ?? [],
+      ),
       shownAt: (group) => windowTabs.groupOwn[group]?.shownAt,
       unpinnedWells: store.get(unpinnedWellsAtom),
       wells: store.get(projectWellsAtom),
@@ -1576,8 +1581,13 @@ function WindowShell({
   // tab or a side to is theirs, so the page opens apart from it. It goes
   // back to the group it was opened from, as Back or closing it. Settings
   // asked for with no part named opens at General and leaves a tab of it
-  // where it stands.
+  // where it stands. The Projects page is only ever the group the sidebar's
+  // Projects row stands for (`showProjects`).
   const openBuiltInApart = useEffectEvent((href: string) => {
+    if (matchScreen(href).kind === "projects") {
+      groups.showProjects();
+      return;
+    }
     const opensAt = href === "/settings" ? SCREENS.settings.href : href;
     const tab = groups.bringUp(href, { alone: true });
     if (tab !== undefined) {
@@ -1902,10 +1912,15 @@ function WindowShell({
       },
       // A new tab on the other side of the group on screen, after the tab
       // up there, with the keyboard, as its tabs' menus' New Tab in Split;
-      // where the group has one side, it becomes the right side.
+      // where the group has one side, it becomes the right side. A group
+      // that only ever shows one page has no split: New opens a group.
       newTabInSplit: () => {
         const group = windowTabs.groupOnScreen;
         if (group === undefined) {
+          return;
+        }
+        if (windowTabs.groupOwn[group]?.showsOnly !== undefined) {
+          groups.openNew();
           return;
         }
         const layout = windowTabs.layoutOf(group);

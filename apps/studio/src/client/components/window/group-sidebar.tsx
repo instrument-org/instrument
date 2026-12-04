@@ -71,6 +71,7 @@ import {
 import { projectWellCommand } from "@/shared/project-wells";
 import { type SidebarPlace } from "@/shared/tabs";
 import { tabGroupListCommand } from "./tab-group-list-ops";
+import { projectsGroupIn } from "./tab-model";
 import { useDeleteProject } from "./use-delete-project";
 import { NoticeToasts } from "@/client/components/help/notices";
 import { WhatsNewCard } from "./whats-new-card";
@@ -140,7 +141,8 @@ export function sidebarBounds(width: number): RailBounds {
 /**
  * The sidebar of tab groups down the window's left: the window's own row at
  * its top (past the traffic lights, the update pill at its end), search,
- * the Projects heading and the wells of the projects pinned on this
+ * the Projects row (the row of the group that only ever shows the Projects
+ * page, lit while it is up) and the wells of the projects pinned on this
  * computer (`project-wells.ts`), each with this window's groups in it, the
  * pinned groups, a plain line, New, and the loose groups under it, newest
  * first, among them the dashed well of a project unpinned while this window
@@ -209,11 +211,14 @@ export function GroupSidebar({
   if (foldedAway !== undefined && foldedAway !== groupUp) {
     setFoldedAway(undefined);
   }
+  const listed = useAtomValue(windowTabGroupsAtom) ?? NO_GROUPS;
+  const projectsGroup = projectsGroupIn({ groups: groupOwn }, listed);
   const { loose, order, pinned, wells } = sidebarRows({
     foldedAway,
     groupUp,
     open,
     projects,
+    projectsGroup,
     shownAt: (group) => groupOwn[group]?.shownAt,
     unpinnedWells: unpinnedKept,
     wells: wellsKept,
@@ -256,7 +261,7 @@ export function GroupSidebar({
     },
     "loose",
   );
-  const arriving = useArrivals(useAtomValue(windowTabGroupsAtom) ?? NO_GROUPS);
+  const arriving = useArrivals(listed);
   const drop = useAtomValue(sidebarDropAtom);
   const navRef = useRef<HTMLElement>(null);
   useSidebarTarget(() => navRef.current);
@@ -551,7 +556,11 @@ export function GroupSidebar({
     <>
       <AnimatePresence>
         <ListItem key=":projects" {...moves} {...place(":projects")}>
-          <ProjectsHeading hasWells={wells.length > 0} onNew={onNewProject} />
+          <ProjectsHeading
+            hasWells={wells.length > 0}
+            isUp={projectsGroup !== undefined && projectsGroup === groupUp}
+            onNew={onNewProject}
+          />
         </ListItem>
         {wells.map((well) => wellItem(well, true))}
         {pinned.map((entry) => listItem(entry, "pinned"))}

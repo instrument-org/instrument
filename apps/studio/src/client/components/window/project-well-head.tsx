@@ -17,23 +17,31 @@ import { useShowRightClickMenu } from "./right-click-menu";
 import { offsetIn } from "./sidebar-drop";
 
 /**
- * The small heading over the wells, whose press opens the Projects page,
- * or brings up the tab already showing it, and whose + makes a project, as
- * a right click does. With no project pinned, an empty well outlined in
- * dashes stands where the wells would be.
+ * The Projects row, the heading over the wells: the row of the group that
+ * only ever shows the Projects page, lit while that group is up, whose
+ * press brings it up or opens it (`showProjects`), and whose + makes a
+ * project, as a right click does. With no project pinned, an empty well
+ * outlined in dashes stands where the wells would be.
  */
 export function ProjectsHeading({
   hasWells,
+  isUp,
   onNew,
 }: {
   hasWells: boolean;
+  /** Whether the Projects group is the one on screen. */
+  isUp: boolean;
   onNew: () => void;
 }) {
   const showMenu = useShowRightClickMenu();
   return (
     <section aria-label="Projects" className="pt-1">
       <div
-        className="group/heading flex h-7 items-center justify-between pr-1 pl-2.5"
+        className={cn(
+          "group/heading flex h-7 items-center justify-between rounded-lg pr-1 pl-2.5",
+          isUp && "bg-card shadow-xs ring-1 ring-black/[0.04]",
+        )}
+        data-up={isUp ? "" : undefined}
         onContextMenu={(event) => {
           event.preventDefault();
           showMenu(event, [{ label: "New Project…", run: onNew }]);
@@ -41,7 +49,12 @@ export function ProjectsHeading({
       >
         <h2 className="flex">
           <button
-            className="-ml-1.5 flex h-6 items-center rounded-md px-1.5 text-xs font-medium text-muted-foreground outline-hidden hover:bg-foreground/5 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className={cn(
+              "-ml-1.5 flex h-6 items-center rounded-md px-1.5 text-xs font-medium outline-hidden hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              isUp
+                ? "text-foreground"
+                : "text-muted-foreground hover:bg-foreground/5",
+            )}
             onClick={openProjectsPage}
             type="button"
           >

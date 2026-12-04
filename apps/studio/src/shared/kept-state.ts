@@ -194,6 +194,7 @@ export const TabGroupMemberSchema = z.object({
   project: z.string().optional(),
   share: z.number().optional(),
   shownAt: z.number().optional(),
+  showsOnly: z.literal("projects").optional().catch(undefined),
   sidePanel: z.boolean().optional().catch(undefined),
   sides: z
     .array(

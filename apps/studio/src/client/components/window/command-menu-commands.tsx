@@ -218,6 +218,10 @@ export function useMenuCommands({
   const groupTabCount =
     layout?.sides.reduce((count, each) => count + each.tabs.length, 0) ?? 1;
   const isSplit = layout?.sides.length === 2;
+  // The Projects group, which only ever shows its one page, has no split,
+  // no pin and no copy.
+  const isOnePage =
+    group !== undefined && windowTabs.groupOwn[group]?.showsOnly !== undefined;
   const otherSide: 0 | 1 = sideIndex === 1 ? 0 : 1;
   const closing = (closed: readonly WindowTab[]) =>
     closed.length === 0
@@ -245,7 +249,7 @@ export function useMenuCommands({
     "new-tab-in-split",
     "New Tab in Split",
     <SquareSplitHorizontalIcon className={ICON} />,
-    isSplit
+    isSplit || isOnePage
       ? undefined
       : () => {
           runWindowCommand("newTabInSplit");
@@ -439,9 +443,11 @@ export function useMenuCommands({
             ) : (
               <PushPinIcon className={ICON} />
             ),
-            () => {
-              groupActions.pin(group, !entry.pinned);
-            },
+            isOnePage
+              ? undefined
+              : () => {
+                  groupActions.pin(group, !entry.pinned);
+                },
           ),
           groupProject &&
             action(
@@ -466,9 +472,11 @@ export function useMenuCommands({
             "duplicate-tab-group",
             "Duplicate Tab Group",
             <DuplicateIcon className={ICON} />,
-            () => {
-              groupActions.duplicate(entry);
-            },
+            isOnePage
+              ? undefined
+              : () => {
+                  groupActions.duplicate(entry);
+                },
           ),
           action(
             "move-tab-group-to-new-window",

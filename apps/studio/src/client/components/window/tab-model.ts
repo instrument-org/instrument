@@ -64,7 +64,7 @@ export interface WindowTabs {
   tabs: WindowTab[];
 }
 
-/** What a group keeps of its own: its pin, the project it is listed in, the name it was given, how its two sides are sized (`sideShare`), whether its side panel was opened or closed, and when it last came up. */
+/** What a group keeps of its own: its pin, the project it is listed in, the name it was given, how its two sides are sized (`sideShare`), whether its side panel was opened or closed, when it last came up, and the one page it only ever shows. */
 export interface GroupOwn {
   /** The side sized as a chat while the group has two, set as it gets them (`withChatSides`). */
   chatSide?: 0 | 1;
@@ -85,6 +85,11 @@ export interface GroupOwn {
   sidePanel?: boolean;
   /** When a window last came to stand on it, in ms, which the agent's list says. */
   shownAt?: number;
+  /**
+   * The one page it only ever shows: the Projects page, for the group the
+   * sidebar's Projects row stands for (`projectsGroupIn`), one per window.
+   */
+  showsOnly?: "projects";
 }
 
 /** A group's own record with one field changed, a field left empty taken off. */
@@ -102,6 +107,7 @@ export function withGroupOwn(
     ...(merged.project === undefined ? {} : { project: merged.project }),
     ...(merged.share === undefined ? {} : { share: merged.share }),
     ...(merged.shownAt === undefined ? {} : { shownAt: merged.shownAt }),
+    ...(merged.showsOnly === undefined ? {} : { showsOnly: merged.showsOnly }),
     ...(merged.sidePanel === undefined ? {} : { sidePanel: merged.sidePanel }),
   };
   const { [group]: _was, ...others } = state.groups ?? {};
@@ -845,6 +851,50 @@ export function blankProjectPageGroup(
     }
     return tabsIn(state, tab.group).length === 1 && !isWritten(tab);
   })?.group;
+}
+
+/** Whether a tab is the Projects page. */
+export function isProjectsTab(tab: WindowTab): boolean {
+  return tab.kind === "screen" && matchScreen(tab.href).kind === "projects";
+}
+
+/**
+ * The group of `listed` the sidebar's Projects row stands for: the first
+ * that only ever shows the Projects page (`GroupOwn.showsOnly`).
+ */
+export function projectsGroupIn(
+  state: Pick<WindowTabs, "groups">,
+  listed: readonly string[],
+): string | undefined {
+  return listed.find(
+    (group) => state.groups?.[group]?.showsOnly === "projects",
+  );
+}
+
+/**
+ * What keeps the Projects groups of `listed` to their one page: each tab in
+ * the Projects group but its first Projects page, which goes to a group of
+ * its own (`strays`), and the groups that stop being one (`lets`): every
+ * one after the first, and one whose tabs show no Projects page.
+ */
+export function projectsGroupUpkeep(
+  state: WindowTabs,
+  listed: readonly string[],
+): { group: string | undefined; lets: string[]; strays: WindowTab[] } {
+  const marked = listed.filter(
+    (group) => state.groups?.[group]?.showsOnly === "projects",
+  );
+  const [first, ...after] = marked;
+  const tabs = tabsIn(state, first);
+  const page = tabs.find(isProjectsTab);
+  if (first === undefined || page === undefined) {
+    return { group: undefined, lets: marked, strays: [] };
+  }
+  return {
+    group: first,
+    lets: after,
+    strays: tabs.filter((tab) => tab.id !== page.id),
+  };
 }
 
 /** The draft a new chat's tab writes into, once its address names one. */

@@ -223,7 +223,7 @@ export function configureGuestSession(profileDir: string): Session {
           `screen share ${allowed ? "may ask" : "refused"} guest=${wc.id} role=${record?.role ?? "none"} shown=${String(asked.shown)} windowFocused=${String(asked.windowFocused)} inputAgoMs=${record?.userInputAt ? Date.now() - record.userInputAt : "never"}`,
         );
         if (allowed) {
-          letAskToShareScreen(wc);
+          letAskToShareScreen(wc, originOf(details.requestingUrl));
         }
         callback(allowed);
         return;

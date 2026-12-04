@@ -13,12 +13,17 @@ import {
 } from "@/shared/page-editor-channels";
 import { type PageEditorGuestMessage } from "@/shared/page-editor-messages";
 /**
- * The preload of every browser guest. On a local page it hands the window an
- * Escape the page had no use for. Otherwise it does nothing unless the guest is showing a page's file
- * being edited in place, and on a site it does not even
- * ask: the question is one synchronous message to the main process, made
- * before the page's first script so the editor can watch the page build
- * itself (see `editor/observer.ts`).
+ * The preload of every browser guest, run in each frame of its page, frames
+ * from other sites included. What it reports of a page (capture, a floating
+ * video, entries, a `prompt`) it reports from every frame, since an embedded
+ * player, call or editor does the same as the page; what belongs to the page
+ * as a whole (where it is going, Escape, the editor) runs in the main frame
+ * alone (`isMainFrame`). On a local page it hands the window an Escape the
+ * page had no use for. Otherwise it does nothing unless the guest is showing
+ * a page's file being edited in place, and on a site it does not even ask:
+ * the question is one synchronous message to the main process, made before
+ * the page's first script so the editor can watch the page build itself (see
+ * `editor/observer.ts`).
  *
  * The editor runs here, in the preload's isolated world: it reads and
  * changes the page's DOM, and the page's scripts cannot see it, call it, or
@@ -29,6 +34,9 @@ import { contextBridge, ipcRenderer, webFrame } from "electron";
 import { type PageEditorBoot, type PageEditorBridge } from "./bridge";
 import { installObserver } from "./editor/observer";
 import { watchEntries } from "./entries";
+
+/** Whether this frame is the page's own, not one embedded in it. */
+const isMainFrame = window === window.top;
 
 /** The world this preload runs in, which Electron's context isolation keeps apart from the page's. */
 const ISOLATED_WORLD = 999;
@@ -409,11 +417,12 @@ function watchCaptureInPage(names: {
  * Stands in for the page's `prompt`, which Electron refuses outright, with
  * one synchronous question to main, which the tab shows over its page and an
  * agent at work in it can answer (`alert` and `confirm` reach main without
- * the page's help). Also tells main where the page is going as each
- * navigation starts, which main needs when the page's `beforeunload` holds
- * the navigation up, since Electron says only that one was held. The page's
- * `navigate` events reach a listener here as well as its own; its steps
- * through history ask first, so only those are replaced in its world.
+ * the page's help). In the main frame it also tells main where the page is
+ * going as each navigation starts, which main needs when the page's
+ * `beforeunload` holds the navigation up, since Electron says only that one
+ * was held. The page's `navigate` events reach a listener here as well as its
+ * own; its steps through history ask first, so only those are replaced in its
+ * world.
  */
 function handDialogsToWindow() {
   const prompt = (message: string, defaultValue: string) => {
@@ -434,11 +443,14 @@ function handDialogsToWindow() {
   };
   try {
     contextBridge.executeInMainWorld({
-      args: [prompt, leaving],
+      args: [prompt, isMainFrame ? leaving : null],
       func: replaceDialogsInPage,
     });
   } catch {
     // A page with no main world to run in has no script to ask anything.
+  }
+  if (!isMainFrame) {
+    return;
   }
   window.navigation.addEventListener("navigate", (event) => {
     if (event.hashChange) {
@@ -459,7 +471,7 @@ function handDialogsToWindow() {
 /** Runs in the page's world, so everything it uses is its own. */
 function replaceDialogsInPage(
   ask: (message: string, defaultValue: string) => unknown,
-  leaving: (url: string, kind: string, steps: number) => void,
+  leaving: ((url: string, kind: string, steps: number) => void) | null,
 ) {
   const text = (value: unknown) =>
     // oxlint-disable-next-line no-base-to-string -- the page's message is whatever it passed, made text the way the browser's own dialog makes it
@@ -468,6 +480,9 @@ function replaceDialogsInPage(
     const answer = ask(text(message), text(defaultValue));
     return typeof answer === "string" ? answer : null;
   };
+  if (!leaving) {
+    return;
+  }
   // A traverse asks the page whether to leave before it fires `navigate`,
   // so the page's own steps through history say where they go as they ask.
   const history = window.history;
@@ -489,9 +504,9 @@ function replaceDialogsInPage(
 }
 
 /**
- * Tells main that something was entered into the page (`watchEntries`). Main
- * keeps such a page from being unloaded out of sight, since what was entered
- * would be lost.
+ * Tells main that something was entered into the page or a frame of it
+ * (`watchEntries`). Main keeps such a page from being unloaded out of sight,
+ * since what was entered would be lost.
  */
 function reportEdits() {
   if (/^(?:about|chrome|devtools):$/.test(location.protocol)) {
@@ -503,11 +518,11 @@ function reportEdits() {
 }
 
 /**
- * Tells main when a video of the page goes into or out of its own floating
- * window, which no Electron event says. The page's `enterpictureinpicture`
+ * Tells main when a video of the frame goes into or out of its own floating
+ * window, which no Electron event says. The frame's `enterpictureinpicture`
  * and `leavepictureinpicture` reach the document on the way down, so a
- * listener here hears a video anywhere in the page's own tree; one inside a
- * shadow root or a frame below the main one is not heard.
+ * listener here hears a video anywhere in the frame's own tree; one inside a
+ * shadow root is not heard.
  */
 function reportPictureInPicture() {
   const tell = () => {
@@ -520,9 +535,11 @@ function reportPictureInPicture() {
   document.addEventListener("leavepictureinpicture", tell, { capture: true });
 }
 
-handKeysToWindow();
 reportCapture();
 reportEdits();
 reportPictureInPicture();
 handDialogsToWindow();
-boot();
+if (isMainFrame) {
+  handKeysToWindow();
+  boot();
+}

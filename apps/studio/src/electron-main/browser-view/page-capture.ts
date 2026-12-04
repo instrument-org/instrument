@@ -22,6 +22,7 @@ import {
   systemPreferences,
   type WebContents,
   webContents as allWebContents,
+  webFrameMain,
 } from "electron";
 
 import { guests } from "./guest-registry";
@@ -33,13 +34,15 @@ type MediaType = "audio" | "video";
 /**
  * Where each tab's page stands with the microphone and camera, by its guest:
  * the origin let have them in that guest, the ask waiting on the person, what
- * the page is using now (as its preload reports from the page's own tracks)
- * and whether that is paused, and what it was refused and why. A frame below
- * the main one has no preload to report its tracks, so what such a frame was
- * let have (`frames`) counts as in use until the tab loads another document
- * or the person stops it. What the page shares of a screen or window, which
- * its preload reports the same way, counts only once the page was let ask to
- * share in that guest (`shareAsked`). Main reads it to keep a page in a call
+ * the page is using now (as the preload of each of its frames reports from
+ * that frame's own tracks) and whether that is paused, and what it was
+ * refused and why. What a frame below the main one was let have (`frames`)
+ * also counts as in use until the tab loads another document or the person
+ * stops it, whatever its preload reports, so Stop and Pause, which reach only
+ * frames whose preload hears them, are never trusted to have ended it. What
+ * the page shares of a screen or window, which its frames' preloads report
+ * the same way, counts only once the frame's origin was let ask to share in
+ * that guest (`shareAsked`). Main reads it to keep a page in a call
  * or a share from sleeping, closing or restarting under the person, and the
  * window draws it at the omnibar's end and on the tab.
  */
@@ -54,13 +57,27 @@ interface PageCapture {
   blocked: CaptureDevices | null;
   /** What a frame below the main one was let have, which it may be using. */
   frames: CaptureDevices;
+  /** The origin let have the devices this visit: the page's, or a frame's in it. */
   granted: string;
+  /** The page's origin when `granted` was let have them, which the grant lasts while the tab stays on. */
+  grantedOn: string;
   paused: boolean;
-  refused: (CaptureDevices & { origin: string }) | null;
-  /** The origin let ask to share a screen or window in this guest. */
+  /** What was refused for want of a click, the origin that asked (the page's or a frame's), and the page's origin then (`on`). */
+  refused: (CaptureDevices & { on: string; origin: string }) | null;
+  /** What each frame's preload last reported, by its frame tree node id. */
+  reports: Map<number, FrameCapture>;
+  /** The origin let ask to share a screen or window in this guest: the page's, or a frame's in it. */
   shareAsked: string;
+  /** What the page's frames are sharing together, from `reports`. */
   sharing: GuestCapture["sharing"];
   system: GuestCapture["system"];
+  /** What the page's frames are using together, from `reports`. */
+  using: CaptureDevices;
+}
+
+/** What one frame's preload says it is capturing. */
+interface FrameCapture {
+  sharing: GuestCapture["sharing"];
   using: CaptureDevices;
 }
 
@@ -78,8 +95,8 @@ const devicesOf = (types: Iterable<MediaType>): CaptureDevices => {
 };
 
 /**
- * What a page is using or may be: what its preload reports of the main
- * frame's tracks, and what a frame below it was let have.
+ * What a page is using or may be: what its frames' preloads report of their
+ * tracks, and what a frame below the main one was let have.
  */
 const usingOf = (state: PageCapture): CaptureDevices => ({
   audio: state.using.audio || state.frames.audio,
@@ -104,8 +121,10 @@ function stateOf(contents: WebContents): PageCapture {
       blocked: null,
       frames: NONE,
       granted: "",
+      grantedOn: "",
       paused: false,
       refused: null,
+      reports: new Map(),
       shareAsked: "",
       sharing: null,
       system: null,
@@ -129,6 +148,7 @@ function stateOf(contents: WebContents): PageCapture {
         return;
       }
       settleAsk(page, false);
+      page.reports.clear();
       page.using = NONE;
       page.frames = NONE;
       page.paused = false;
@@ -137,13 +157,61 @@ function stateOf(contents: WebContents): PageCapture {
       page.system = null;
       page.sharing = null;
       page.shareAsked = "";
-      if (page.granted !== originOf(url)) {
+      if (page.grantedOn !== originOf(url)) {
         page.granted = "";
+        page.grantedOn = "";
       }
       changed();
     });
+    // A frame below the main one that loads a new document ends what its
+    // last one captured.
+    contents.on(
+      "did-frame-navigate",
+      (_event, _url, _code, _status, isMainFrame, processId, routingId) => {
+        const page = pages.get(id);
+        const frame = webFrameMain.fromId(processId, routingId);
+        if (
+          isMainFrame ||
+          !page ||
+          !frame ||
+          !page.reports.delete(frame.frameTreeNodeId)
+        ) {
+          return;
+        }
+        combineReports(page);
+        changed();
+      },
+    );
   }
   return state;
+}
+
+/** What the page captures, from what each of its frames last reported. */
+function combineReports(state: PageCapture) {
+  const all = [...state.reports.values()];
+  state.using = {
+    audio: all.some((each) => each.using.audio),
+    video: all.some((each) => each.using.video),
+  };
+  state.sharing = all.some((each) => each.sharing === "screen")
+    ? "screen"
+    : all.some((each) => each.sharing === "window")
+      ? "window"
+      : null;
+}
+
+/** Sends to the preload of each frame of the page, or only of those on `origin`. */
+function sendToFrames(
+  contents: WebContents,
+  channel: string,
+  args: unknown[] = [],
+  origin?: string,
+) {
+  for (const frame of contents.mainFrame.framesInSubtree) {
+    if (origin === undefined || frame.origin === origin) {
+      frame.send(channel, ...args);
+    }
+  }
 }
 
 /** A URL's origin, or "" for one that has none to compare. */
@@ -177,18 +245,23 @@ export function grantedTo(contents: WebContents, origin: string): boolean {
 }
 
 /**
- * Hands the page's preload the devices picked for its site, before the
- * request it is for is answered, so the page's own wrapper can swap a
- * default device for the picked one as the stream arrives.
+ * Hands the preload of each frame on the asking origin the devices picked
+ * for that site, before the request it is for is answered, so the frame's
+ * own wrapper can swap a default device for the picked one as the stream
+ * arrives. A frame on another origin is not told the devices' names.
  */
 function sendDevices(contents: WebContents, origin: string) {
   const site = siteOf(origin);
-  contents.send(
+  sendToFrames(
+    contents,
     PAGE_CAPTURE_DEVICES_CHANNEL,
-    JSON.stringify({
-      audio: site.audioDevice ?? "",
-      video: site.videoDevice ?? "",
-    }),
+    [
+      JSON.stringify({
+        audio: site.audioDevice ?? "",
+        video: site.videoDevice ?? "",
+      }),
+    ],
+    origin,
   );
 }
 
@@ -216,6 +289,7 @@ function grant(
         state.system = refused;
       } else {
         state.granted = origin;
+        state.grantedOn = originOf(contents.getURL());
         state.refused = null;
         state.blocked = null;
         state.system = null;
@@ -304,7 +378,11 @@ export function handleMediaRequest(
   // popup has none.
   if (record?.role === "webview" && origin) {
     const state = stateOf(contents);
-    const devices = { ...devicesOf(types), origin };
+    const devices = {
+      ...devicesOf(types),
+      on: originOf(contents.getURL()),
+      origin,
+    };
     if (decision === "blocked") {
       state.blocked = devicesOf(types);
     } else {
@@ -426,11 +504,11 @@ export function anyPageCapturing() {
 }
 
 /**
- * The guest's page was let ask to share a screen or window, so what its
- * preload then reports sharing counts.
+ * The guest's page, or the frame of it on `origin`, was let ask to share a
+ * screen or window, so what its preload then reports sharing counts.
  */
-export function letAskToShareScreen(contents: WebContents) {
-  stateOf(contents).shareAsked = originOf(contents.getURL());
+export function letAskToShareScreen(contents: WebContents, origin: string) {
+  stateOf(contents).shareAsked = origin;
 }
 
 /** Every tab's page with something to show about the microphone or camera. */
@@ -509,7 +587,7 @@ export function stopCapture(targetId: BrowserTargetId) {
     log.info(`media stopped by reload guest=${contents.id}`);
     return;
   }
-  contents.send(PAGE_CAPTURE_STOP_CHANNEL);
+  sendToFrames(contents, PAGE_CAPTURE_STOP_CHANNEL);
   log.info(`media stopped guest=${contents.id}`);
 }
 
@@ -524,7 +602,7 @@ export function stopScreenShare(targetId: BrowserTargetId) {
     return;
   }
   stateOf(contents).shareAsked = "";
-  contents.send(PAGE_CAPTURE_STOP_CHANNEL, "screen");
+  sendToFrames(contents, PAGE_CAPTURE_STOP_CHANNEL, ["screen"]);
   log.info(`screen share stopped guest=${contents.id}`);
 }
 
@@ -543,24 +621,25 @@ export function pauseCapture(targetId: BrowserTargetId, paused: boolean) {
     return;
   }
   stateOf(contents).paused = paused;
-  contents.send(PAGE_CAPTURE_PAUSE_CHANNEL, paused);
+  sendToFrames(contents, PAGE_CAPTURE_PAUSE_CHANNEL, [paused]);
   log.info(`media paused=${String(paused)} guest=${contents.id}`);
   changed();
 }
 
 /**
  * The person allowed what the page asked for without a click: the grant is
- * the page's origin's for this visit, and the page loads again to ask for it
- * once more.
+ * the asking origin's (the page's, or a frame's in it) for this visit, and
+ * the page loads again to ask for it once more.
  */
 export function allowCapture(targetId: BrowserTargetId) {
   const contents = contentsOf(targetId);
   const refused = contents ? pages.get(contents.id)?.refused : null;
-  if (!contents || !refused || refused.origin !== originOf(contents.getURL())) {
+  if (!contents || !refused || refused.on !== originOf(contents.getURL())) {
     return;
   }
   const state = stateOf(contents);
   state.granted = refused.origin;
+  state.grantedOn = refused.on;
   state.refused = null;
   changed();
   log.info(`media allowed from the omnibar guest=${contents.id}`);
@@ -623,7 +702,11 @@ export function listenForPageCapture() {
       : all.includes("window")
         ? "window"
         : null;
-    const origin = originOf(contents.getURL());
+    const frame = event.senderFrame;
+    if (!frame) {
+      return;
+    }
+    const origin = originOf(frame.url);
     if (
       ((using.audio || using.video) && !grantedTo(contents, origin)) ||
       (sharing && (!origin || pages.get(contents.id)?.shareAsked !== origin))
@@ -631,20 +714,21 @@ export function listenForPageCapture() {
       return;
     }
     const state = stateOf(contents);
+    const before = { sharing: state.sharing, using: state.using };
+    state.reports.set(frame.frameTreeNodeId, { sharing, using });
+    combineReports(state);
     if (
-      state.using.audio === using.audio &&
-      state.using.video === using.video &&
-      state.sharing === sharing
+      state.using.audio === before.using.audio &&
+      state.using.video === before.using.video &&
+      state.sharing === before.sharing
     ) {
       return;
     }
-    state.using = using;
-    state.sharing = sharing;
-    if (!using.audio && !using.video) {
+    if (!state.using.audio && !state.using.video) {
       state.paused = false;
     }
     log.info(
-      `media using guest=${contents.id} audio=${String(using.audio)} video=${String(using.video)} sharing=${sharing ?? "none"}`,
+      `media using guest=${contents.id} frame=${frame.frameTreeNodeId} audio=${String(state.using.audio)} video=${String(state.using.video)} sharing=${state.sharing ?? "none"}`,
     );
     changed();
   });

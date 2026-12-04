@@ -139,11 +139,13 @@ describe("a page saying something was entered", () => {
     expect(record.edited).toBe(true);
   });
 
-  it("leaves out a frame below the main one, and what is no tab's guest", () => {
+  it("marks a page when a frame below the main one says so", () => {
     const framed = guest("webview");
     say(framed.contents, { frameTreeNodeId: 7 });
-    expect(framed.record.edited).toBe(false);
+    expect(framed.record.edited).toBe(true);
+  });
 
+  it("leaves out what is no tab's guest", () => {
     const popup = guest("popup");
     say(popup.contents);
     expect(popup.record.edited).toBe(false);

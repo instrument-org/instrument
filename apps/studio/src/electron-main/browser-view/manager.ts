@@ -31,6 +31,7 @@ import {
 import {
   BrowserWindow,
   type BrowserWindowConstructorOptions,
+  type InputEvent,
   type NavigationEntry,
   type WebContents,
   WebContentsView,
@@ -1026,10 +1027,62 @@ function createBrowserViewManager(): BrowserViewManager {
     guest.on("focus", () => {
       focusGuard.onGuestFocus(targetId);
     });
+    // A click, tap, key or scroll of the person's in the page, from any of
+    // its frames. `input-event` hears only the main frame's, so presses and
+    // keys are taken from `before-mouse-event` and `before-input-event`,
+    // which hear every frame's: a press on a frame from another site (a video
+    // player a search result embeds) uses the tab as one on the page does.
+    // Touches, which neither of those hears, come from `input-event`.
+    const notePersonInput = (type: InputEvent["type"]) => {
+      const record = guests.get(guest.id);
+      if (record && type === "mouseWheel") {
+        record.wasScrolled = true;
+      }
+      const countedBefore = record?.userInputAt ?? 0;
+      const byPerson = noteUserInput(
+        record,
+        type,
+        focusGuard.isGuarded(targetId),
+      );
+      const usedEntry = byPerson ? entries.get(targetId) : undefined;
+      if (usedEntry) {
+        releasePickersToPerson(usedEntry);
+      }
+      // What started each run of input counted as the person's, which an
+      // agent is told of as the user using its tab: a key or click that
+      // reached the guest while no agent command held it, as a test harness
+      // driving the app window can send, counts too.
+      if (byPerson && Date.now() - countedBefore > USER_INPUT_WINDOW_MS) {
+        const host = hostOf(targetId);
+        const window =
+          host && !host.isDestroyed()
+            ? BrowserWindow.fromWebContents(host)
+            : null;
+        log.info(
+          `person input targetId=${targetId} type=${type} windowFocused=${String(window?.isFocused() ?? false)}`,
+        );
+      }
+      if (isPersonUse(type, focusGuard.isGuarded(targetId))) {
+        notePersonUsedTab(targetId, () => keptOpenerOfTab(targetId));
+      }
+      if (byPerson && type === "mouseDown") {
+        // A press takes the page's keyboard even where the window fires no
+        // focus for it, its element already being the focused one.
+        focusGuard.personTookGuest(targetId);
+        publisher.publish("browser.page-pressed", { targetId });
+      }
+      if (byPerson) {
+        allowSoundForPerson(guest);
+      }
+    };
+    guest.on("before-mouse-event", (_event, mouse) => {
+      notePersonInput(mouse.type);
+    });
     // A character typed while a frame below the main one has the keyboard.
     // Heard before the key is dispatched, since a frame in a process of its
     // own raises no `input-event` here.
     guest.on("before-input-event", (event, input) => {
+      notePersonInput(input.type === "keyDown" ? "keyDown" : "keyUp");
       const record = guests.get(guest.id);
       if (
         record &&
@@ -1083,10 +1136,6 @@ function createBrowserViewManager(): BrowserViewManager {
       tellPointer();
     });
     guest.on("input-event", (_event, input) => {
-      const record = guests.get(guest.id);
-      if (record && input.type === "mouseWheel") {
-        record.wasScrolled = true;
-      }
       if (
         input.type === "mouseMove" &&
         "x" in input &&
@@ -1097,30 +1146,10 @@ function createBrowserViewManager(): BrowserViewManager {
         pointer = { x: input.x, y: input.y };
         tellPointer();
       }
-      const countedBefore = record?.userInputAt ?? 0;
-      const byPerson = noteUserInput(
-        record,
-        input.type,
-        focusGuard.isGuarded(targetId),
-      );
-      const usedEntry = byPerson ? entries.get(targetId) : undefined;
-      if (usedEntry) {
-        releasePickersToPerson(usedEntry);
+      if (input.type.startsWith("touch") || input.type.startsWith("gesture")) {
+        notePersonInput(input.type);
       }
-      // What started each run of input counted as the person's, which an
-      // agent is told of as the user using its tab: a key or click that
-      // reached the guest while no agent command held it, as a test harness
-      // driving the app window can send, counts too.
-      if (byPerson && Date.now() - countedBefore > USER_INPUT_WINDOW_MS) {
-        const host = hostOf(targetId);
-        const window =
-          host && !host.isDestroyed()
-            ? BrowserWindow.fromWebContents(host)
-            : null;
-        log.info(
-          `person input targetId=${targetId} type=${input.type} windowFocused=${String(window?.isFocused() ?? false)}`,
-        );
-      }
+      const byPerson = !focusGuard.isGuarded(targetId);
       // No slot shows a parked page, so a key of the person's reaching one
       // was meant for something on screen: the keyboard was taken from them.
       // A page just parked keeps the keyboard while the pool waits to see
@@ -1182,15 +1211,7 @@ function createBrowserViewManager(): BrowserViewManager {
           },
         });
       }
-      if (isPersonUse(input.type, focusGuard.isGuarded(targetId))) {
-        notePersonUsedTab(targetId, () => keptOpenerOfTab(targetId));
-      }
-      if (byPerson && input.type === "mouseDown") {
-        // A press takes the page's keyboard even where the window fires no
-        // focus for it, its element already being the focused one.
-        focusGuard.personTookGuest(targetId);
-        publisher.publish("browser.page-pressed", { targetId });
-      }
+      const record = guests.get(guest.id);
       if (
         record &&
         byPerson &&
@@ -1201,9 +1222,6 @@ function createBrowserViewManager(): BrowserViewManager {
         typeof input.y === "number"
       ) {
         record.pressedAt = { at: Date.now(), x: input.x, y: input.y };
-      }
-      if (byPerson) {
-        allowSoundForPerson(guest);
       }
     });
 
@@ -1565,9 +1583,14 @@ function createBrowserViewManager(): BrowserViewManager {
       if (isDrivenInstance()) {
         webPreferences.backgroundThrottling = false;
       }
-      // Every guest's preload. On a file being edited in place it hands the
-      // editor to the guest's isolated world; see page-editor/sessions.ts.
+      // Every guest's preload, in every frame of the page, frames from other
+      // sites included: what it reports of a page (capture, a floating video,
+      // entries) happens in an embedded player or call as often as in the
+      // page itself. Each of its jobs says which frames it runs in. On a file
+      // being edited in place it hands the editor to the guest's isolated
+      // world; see page-editor/sessions.ts.
       webPreferences.preload = pageEditorPreloadPath();
+      webPreferences.nodeIntegrationInSubFrames = true;
 
       // Electron loads the element's address as it attaches, over whatever
       // history the guest is given then; without one it loads nothing.

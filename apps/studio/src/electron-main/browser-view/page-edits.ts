@@ -66,18 +66,13 @@ export function isEdited(contents: WebContents | null | undefined) {
 }
 
 /**
- * Takes what a guest's preload says was entered into its page's main
- * document, typed there or put back by the browser as the page came back.
+ * Takes what a guest's preload says was entered into its page or a frame of
+ * it, typed, pasted or put back by the browser as the page came back.
  */
 export function listenForPageEdits() {
   ipcMain.on(PAGE_EDIT_CHANNEL, (event) => {
-    const contents = event.sender;
-    const record = guests.get(contents.id);
-    if (
-      !record ||
-      record.edited ||
-      event.senderFrame?.frameTreeNodeId !== contents.mainFrame.frameTreeNodeId
-    ) {
+    const record = guests.get(event.sender.id);
+    if (!record || record.edited) {
       return;
     }
     const targetId = record.entry?.targetId;

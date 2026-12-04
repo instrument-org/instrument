@@ -151,6 +151,7 @@ export function servePageDialogs({
     PAGE_LEAVING_CHANNEL,
     (event, url: unknown, kind: unknown, steps: unknown) => {
       if (
+        event.senderFrame === event.sender.mainFrame &&
         typeof url === "string" &&
         (kind === "push" ||
           kind === "reload" ||

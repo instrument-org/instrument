@@ -53,9 +53,19 @@ describe("a page saying its video floats", () => {
     expect(record.pictureInPicture).toBe(false);
   });
 
-  it("leaves out a frame below the main one and anything but true", () => {
+  it("marks the page while a frame's video floats, until that frame says it stopped", () => {
     const { contents, record } = guest();
-    say(contents, true, { frameTreeNodeId: 7 });
+    const frame = { frameTreeNodeId: 7 };
+    say(contents, true, frame);
+    expect(record.pictureInPicture).toBe(true);
+    say(contents, false);
+    expect(record.pictureInPicture).toBe(true);
+    say(contents, false, frame);
+    expect(record.pictureInPicture).toBe(false);
+  });
+
+  it("takes nothing but true as floating", () => {
+    const { contents, record } = guest();
     say(contents, "true");
     expect(record.pictureInPicture).toBe(false);
   });

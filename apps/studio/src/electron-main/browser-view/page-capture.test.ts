@@ -20,6 +20,7 @@ vi.mock("electron", () => ({
   },
   systemPreferences: {},
   webContents: { fromId: (id: number) => mocks.contents.get(id) },
+  webFrameMain: { fromId: () => undefined },
 }));
 vi.mock("@/electron-main/rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
@@ -38,6 +39,7 @@ vi.mock("./guest-registry", () => ({
 vi.mock("./log", () => ({ log: { info: vi.fn() } }));
 
 const {
+  allowCapture,
   answerAsk,
   anyPageCapturing,
   handleMediaRequest,
@@ -49,15 +51,26 @@ const {
   stopCapture,
   stopScreenShare,
 } = await import("./page-capture");
-const { PAGE_CAPTURE_CHANNEL, PAGE_CAPTURE_STOP_CHANNEL } =
-  await import("@/shared/page-editor-channels");
+const {
+  PAGE_CAPTURE_CHANNEL,
+  PAGE_CAPTURE_DEVICES_CHANNEL,
+  PAGE_CAPTURE_STOP_CHANNEL,
+} = await import("@/shared/page-editor-channels");
 
 const PAGE = "https://page.example.com";
 const WIDGET = "https://meet.example.com";
 
 let nextId = 1;
 
-/** A tab's guest a person is looking at and just clicked in, at `PAGE`. */
+/** A frame of a guest's page, with its preload's channel. */
+interface Frame {
+  frameTreeNodeId: number;
+  origin: string;
+  send: ReturnType<typeof vi.fn>;
+  url: string;
+}
+
+/** A tab's guest a person is looking at and just clicked in, at `PAGE`, with a frame from `WIDGET` embedded in it. */
 function guest() {
   const id = nextId++;
   // Cast: the id is a plain string in a test.
@@ -66,15 +79,29 @@ function guest() {
   const listen = (name: string, handler: (...args: unknown[]) => void) => {
     handlers.set(name, handler);
   };
+  const send = vi.fn();
+  const main: Frame = {
+    frameTreeNodeId: 1,
+    origin: PAGE,
+    send,
+    url: `${PAGE}/room`,
+  };
+  const widget: Frame = {
+    frameTreeNodeId: 2,
+    origin: WIDGET,
+    send: vi.fn(),
+    url: `${WIDGET}/embed`,
+  };
   const fake = {
     getURL: () => `${PAGE}/room`,
+    mainFrame: { ...main, framesInSubtree: [main, widget] },
     hostWebContents: { isDestroyed: () => false },
     id,
     isDestroyed: () => false,
     on: listen,
     once: listen,
     reload: vi.fn(),
-    send: vi.fn(),
+    send,
   };
   mocks.contents.set(id, fake);
   mocks.records.set(id, {
@@ -88,6 +115,7 @@ function guest() {
     emit: (name: string, ...args: unknown[]) => handlers.get(name)?.(...args),
     fake,
     targetId,
+    widget,
   };
 }
 
@@ -101,8 +129,12 @@ function request(
   });
 }
 
-function report(contents: WebContents, kinds: string) {
-  mocks.ipc.get(PAGE_CAPTURE_CHANNEL)?.({ sender: contents }, kinds);
+/** What the preload of one frame reports, the page's own unless another is named. */
+function report(contents: WebContents, kinds: string, frame?: Frame) {
+  mocks.ipc.get(PAGE_CAPTURE_CHANNEL)?.(
+    { sender: contents, senderFrame: frame ?? contents.mainFrame },
+    kinds,
+  );
 }
 
 const captureOf = (targetId: BrowserTargetId) =>
@@ -301,7 +333,7 @@ describe("a page sharing a screen", () => {
 
   it("counts a share once the page was let ask, apart from its devices", () => {
     const { contents, emit, targetId } = guest();
-    letAskToShareScreen(contents);
+    letAskToShareScreen(contents, PAGE);
 
     report(contents, "window");
 
@@ -319,7 +351,7 @@ describe("a page sharing a screen", () => {
 
   it("stops only the share through the preload, and forgets the ask", () => {
     const { contents, fake, targetId } = guest();
-    letAskToShareScreen(contents);
+    letAskToShareScreen(contents, PAGE);
     report(contents, "screen");
 
     stopScreenShare(targetId);
@@ -332,7 +364,7 @@ describe("a page sharing a screen", () => {
 
   it("forgets the share and the ask on a new document", () => {
     const { contents, emit } = guest();
-    letAskToShareScreen(contents);
+    letAskToShareScreen(contents, PAGE);
     report(contents, "screen");
 
     emit("did-navigate", {}, `${PAGE}/next`);
@@ -340,5 +372,87 @@ describe("a page sharing a screen", () => {
     expect(isCapturing(contents)).toBe(false);
     report(contents, "screen");
     expect(isCapturing(contents)).toBe(false);
+  });
+});
+
+describe("a frame from another site sharing a screen", () => {
+  beforeEach(() => {
+    mocks.sites = {};
+    listenForPageCapture();
+  });
+
+  it("counts the frame's share once its own origin was let ask", () => {
+    const { contents, widget } = guest();
+
+    letAskToShareScreen(contents, PAGE);
+    report(contents, "screen", widget);
+    expect(isCapturing(contents)).toBe(false);
+
+    letAskToShareScreen(contents, WIDGET);
+    report(contents, "screen", widget);
+    expect(isCapturing(contents)).toBe(true);
+  });
+
+  it("keeps the frame's share when the page reports nothing of its own", () => {
+    const { contents, emit, widget } = guest();
+    letAskToShareScreen(contents, WIDGET);
+    report(contents, "screen", widget);
+
+    report(contents, "");
+
+    expect(isCapturing(contents)).toBe(true);
+    emit("did-navigate", {}, `${PAGE}/left`);
+  });
+
+  it("stops the share in the frame", () => {
+    const { contents, targetId, widget } = guest();
+    letAskToShareScreen(contents, WIDGET);
+    report(contents, "screen", widget);
+
+    stopScreenShare(targetId);
+
+    expect(widget.send).toHaveBeenCalledWith(
+      PAGE_CAPTURE_STOP_CHANNEL,
+      "screen",
+    );
+  });
+});
+
+describe("a frame from another site refused the camera", () => {
+  beforeEach(() => {
+    mocks.sites = {};
+    listenForPageCapture();
+  });
+
+  it("is let have it from the omnibar, through the reload that asks again", async () => {
+    const { contents, emit, fake, targetId, widget } = guest();
+    // No click in the tab, so the frame's ask is refused with a mark.
+    mocks.records.set(contents.id, {
+      entry: { shown: true, targetId },
+      role: "webview",
+      userInputAt: 0,
+    });
+    const asked = {
+      isMainFrame: false,
+      mediaTypes: ["video" as const],
+      securityOrigin: `${WIDGET}/`,
+    };
+    expect(await request(contents, asked)).toBe(false);
+    expect(captureOf(targetId)?.refused).toEqual({ audio: false, video: true });
+
+    allowCapture(targetId);
+    expect(fake.reload).toHaveBeenCalled();
+    emit("did-navigate", {}, `${PAGE}/room`);
+
+    expect(await request(contents, asked)).toBe(true);
+    expect(widget.send).toHaveBeenCalledWith(
+      PAGE_CAPTURE_DEVICES_CHANNEL,
+      expect.any(String),
+    );
+    expect(fake.send).not.toHaveBeenCalledWith(
+      PAGE_CAPTURE_DEVICES_CHANNEL,
+      expect.any(String),
+    );
+    emit("did-navigate", {}, `${PAGE}/left`);
   });
 });

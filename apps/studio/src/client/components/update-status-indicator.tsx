@@ -55,9 +55,9 @@ const MUTED_TRIGGER_CLASS_NAME =
   "border-black/5 bg-background text-muted-foreground hover:bg-muted dark:border-white/10";
 
 /** Where the install of the new Instrument stands (`instrument-3-install.ts`). */
-type Instrument3Install =
-  | { total: number; transferred: number; type: "downloading" }
-  | { type: "failed" | "installing" | "offered" };
+type Instrument3Install = {
+  type: "failed" | "installing" | "offered" | "ready";
+};
 
 type UpdateStatusBadgeState =
   | {
@@ -218,8 +218,9 @@ export function UpdateStatusIndicator() {
       : null;
   // 3.0 and a stuck build show only while the updater isn't on its way to a
   // newer build: a download, even one nobody sees, or a build ready to install
-  // means it may yet land by itself. 3.0 comes first, since a build stuck
-  // behind it gets there only by the download it offers.
+  // means it may yet land by itself. 3.0 comes first, even while it
+  // downloads in the background and shows nothing, since a build stuck
+  // behind it gets there only by that download.
   const onItsWay =
     restarting ||
     (!!updateState &&
@@ -729,20 +730,23 @@ function CantUpdateCard({
   );
 }
 
-/** The updater's state the new Instrument's install shows as. */
+/**
+ * The updater's state the new Instrument's install shows as, or null while
+ * it downloads in the background.
+ */
 function instrument3Badge({
   install,
   version,
 }: {
   install: Instrument3Install;
   version: string;
-}): UpdateStatusBadgeState {
+}): null | UpdateStatusBadgeState {
   switch (install.type) {
     case "offered": {
-      return { type: "downloaded", version };
+      return null;
     }
-    case "downloading": {
-      return { progress: downloadPercent(install), type: "downloading" };
+    case "ready": {
+      return { type: "downloaded", version };
     }
     case "installing": {
       return { type: "installing" };
@@ -751,16 +755,6 @@ function instrument3Badge({
       return { type: "cant-update" };
     }
   }
-}
-
-function downloadPercent({
-  total,
-  transferred,
-}: {
-  total: number;
-  transferred: number;
-}) {
-  return total ? Math.round((transferred / total) * 100) : 0;
 }
 
 /**

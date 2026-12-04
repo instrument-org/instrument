@@ -18,7 +18,6 @@ const live = vi.hoisted(() => ({
 }));
 
 const spies = vi.hoisted(() => ({
-  claimInstrument3: vi.fn(),
   installInstrument3: vi.fn(),
   quitAndDownloadInstrument3: vi.fn(),
   openExternalLink: vi.fn(),
@@ -47,7 +46,6 @@ vi.mock("@/client/rpc/client", () => {
   return {
     rpcClient: {
       notices: {
-        claimInstrument3: { call: spies.claimInstrument3 },
         installInstrument3: { call: spies.installInstrument3 },
         quitAndDownloadInstrument3: {
           call: spies.quitAndDownloadInstrument3,
@@ -76,7 +74,7 @@ vi.mock("@/client/rpc/client", () => {
 
 const RELEASE = {
   downloadUrl: "https://instrument.work/download",
-  install: { type: "offered" },
+  install: { type: "ready" },
   version: "3.0.1",
 };
 
@@ -94,7 +92,6 @@ beforeEach(() => {
   live.instrument3 = null;
   live.stuckBuild = null;
   live.status = { notifyUser: false, type: "not-available" };
-  spies.claimInstrument3.mockReset();
   spies.installInstrument3.mockReset().mockResolvedValue(undefined);
   spies.quitAndDownloadInstrument3.mockReset().mockResolvedValue(undefined);
   spies.openExternalLink.mockReset();
@@ -123,7 +120,13 @@ it("offers 3.0 as a normal update in place of Can't update", async () => {
   ).toMatchInlineSnapshot(
     `"Version 3.0.1 is readyWhat's newRestart to update"`,
   );
-  expect(spies.claimInstrument3).not.toHaveBeenCalled();
+});
+
+it("shows nothing, not even Can't update, while 3.0 downloads in the background", () => {
+  live.instrument3 = { ...RELEASE, install: { type: "offered" } };
+  live.stuckBuild = STUCK;
+  renderWithProviders(<UpdateStatusIndicator />);
+  expect(screen.queryByRole("button")).toBeNull();
 });
 
 it.each(["pill", "Restart to update"])(
@@ -157,18 +160,12 @@ it("leaves an update ready to install in front of 3.0", () => {
   );
 });
 
-it.each([
-  [
-    "downloading",
-    { total: 268_000_000, transferred: 142_000_000, type: "downloading" },
-    "Downloading update",
-    "Updating",
-  ],
-  ["installing", { type: "installing" }, "Restarting to update", "Restarting"],
-])("shows the install %s as an update does", (_case, install, name, pill) => {
-  live.instrument3 = { ...RELEASE, install };
+it("shows the install as an update's restart", () => {
+  live.instrument3 = { ...RELEASE, install: { type: "installing" } };
   renderWithProviders(<UpdateStatusIndicator />);
-  expect(screen.getByRole("button", { name }).textContent).toBe(pill);
+  expect(
+    screen.getByRole("button", { name: "Restarting to update" }).textContent,
+  ).toBe("Restarting");
 });
 
 it("opens the fallback when the install failed, and quits to download", async () => {

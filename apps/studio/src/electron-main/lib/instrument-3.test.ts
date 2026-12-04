@@ -19,7 +19,7 @@ vi.mock("./electron-logger", () => ({
 
 const fetchMock = vi.fn<typeof fetch>();
 
-/** A fresh copy of the module, so nothing is found and the card is unspent. */
+/** A fresh copy of the module, so nothing is found. */
 async function load() {
   vi.resetModules();
   return import("./instrument-3");
@@ -133,7 +133,7 @@ describe("instrument 3", () => {
     },
   );
 
-  it("shows nothing until the feed lists 3.x, then offers the download once per launch", async () => {
+  it("shows nothing until the feed lists 3.x, then offers it", async () => {
     const instrument3 = await load();
 
     fetchMock.mockResolvedValueOnce(new Response("", { status: 404 }));
@@ -141,7 +141,6 @@ describe("instrument 3", () => {
     fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
     await instrument3.checkInstrument3Feed();
     expect(instrument3.instrument3Release()).toBeNull();
-    expect(instrument3.claimInstrument3Card()).toBe(false);
     expect(publish).not.toHaveBeenCalled();
 
     fetchMock.mockResolvedValueOnce(new Response(macFeed("3.0.0")));
@@ -151,7 +150,5 @@ describe("instrument 3", () => {
       version: "3.0.0",
     });
     expect(publish).toHaveBeenCalledExactlyOnceWith("notices.updated", null);
-    expect(instrument3.claimInstrument3Card()).toBe(true);
-    expect(instrument3.claimInstrument3Card()).toBe(false);
   });
 });

@@ -4,8 +4,9 @@
  * requirement, which names the identifier. So no 2.x Mac build can update
  * itself to 3.0, and 3.0's Mac feeds are in the releases bucket's `mac/`
  * folder on instrument.work, which no 2.x updater reads. This build reads that
- * folder's feed for its channel, and once it lists a 3.x release, the Update
- * pill's slot offers the download with the steps to install it by hand.
+ * folder's feed for its channel, and once it lists a 3.x release,
+ * `instrument-3-install.ts` readies it in the background and the Update pill
+ * offers it as a normal update.
  *
  * Before 3.0 is published the feed is missing or lists nothing newer, and
  * nothing shows.
@@ -50,7 +51,6 @@ export const SERVICE_INSTRUMENT_3_NOTICE_ID = "download-instrument-3";
 /** The Mac bundle identifier 3.0 changed, which Squirrel.Mac holds this build to. */
 const IDENTIFIER_BEFORE_3 = "com.finalpoint.instrument";
 
-const CHECK_INTERVAL_MS = ms("1 hour");
 const CHECK_TIMEOUT_MS = ms("15 seconds");
 
 /**
@@ -65,7 +65,6 @@ const TEST_FEED_URL = app.isPackaged
 export type Instrument3Release = { downloadUrl: string; version: string };
 
 let release: Instrument3Release | undefined;
-let cardOpenedThisLaunch = false;
 
 /** The feed for `channel` in a folder of Mac feeds. */
 export function instrument3FeedUrl(
@@ -131,18 +130,6 @@ export function instrument3Release(): Instrument3Release | null {
   return release ?? null;
 }
 
-/**
- * Whether the window may open the 3.0 card by itself: once per launch, in
- * whichever window asks first.
- */
-export function claimInstrument3Card(): boolean {
-  if (!release || cardOpenedThisLaunch) {
-    return false;
-  }
-  cardOpenedThisLaunch = true;
-  return true;
-}
-
 /** The channel the updater reads, so the feed matches what it would offer. */
 function updaterChannel(): string {
   return getMachinePreferences().get("releaseChannel") || "latest";
@@ -183,19 +170,4 @@ export async function checkInstrument3Feed(): Promise<void> {
   } catch (error) {
     log.info(`Couldn't read ${url}`, error);
   }
-}
-
-/** Reads the feed at launch and every hour until it lists a 3.x release. */
-export function startInstrument3Check() {
-  if (!readsInstrument3Feed()) {
-    return;
-  }
-  const check = () => {
-    void checkInstrument3Feed().then(() => {
-      if (!release) {
-        setTimeout(check, CHECK_INTERVAL_MS);
-      }
-    });
-  };
-  check();
 }

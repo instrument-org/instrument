@@ -2,27 +2,56 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { env, publish, requestQuitApproval } = vi.hoisted(() => ({
-  env: { inApplications: true },
+const {
+  env,
+  execFile,
+  handOverKeychainItem,
+  netFetch,
+  publish,
+  quit,
+  requestQuitApproval,
+  spawn,
+} = vi.hoisted(() => ({
+  env: { inApplications: true, temp: "" },
+  execFile: vi.fn(),
+  handOverKeychainItem: vi.fn(),
+  netFetch: vi.fn<(url: string, init: RequestInit) => Promise<Response>>(),
   publish: vi.fn(),
+  quit: vi.fn(),
   requestQuitApproval: vi.fn<() => Promise<boolean>>(),
+  spawn: vi.fn(() => ({ unref: vi.fn() })),
 }));
 
 vi.mock("electron", () => ({
   app: {
-    getPath: () => os.tmpdir(),
+    getPath: () => env.temp || os.tmpdir(),
     getVersion: () => "2.0.12",
     isInApplicationsFolder: () => env.inApplications,
     isPackaged: true,
-    quit: vi.fn(),
+    quit,
     runningUnderARM64Translation: false,
   },
-  net: { fetch: vi.fn() },
+  net: { fetch: netFetch },
 }));
-vi.mock("@/electron-main/stores/machine/preferences", () => ({
-  getMachinePreferences: () => ({ get: () => undefined }),
+vi.mock("node:child_process", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:child_process")>()),
+  execFile,
+  spawn,
+}));
+vi.mock("./instrument-3", () => ({
+  channelFeedUrl: () => "https://releases.instrument.work/mac/latest-mac.yml",
+  checkInstrument3Feed: vi.fn(),
+  instrument3Release: () => ({
+    downloadUrl: "https://instrument.work/download",
+    version: "3.0.0",
+  }),
+  readsInstrument3Feed: () => true,
+}));
+vi.mock("./keychain-handoff", () => ({
+  handOverKeychainItem,
+  INSTALL_LOG_NAME: "instrument-3-install.log",
 }));
 vi.mock("@/electron-main/rpc/publisher", () => ({ publisher: { publish } }));
 vi.mock("@/electron-main/lib/quit", () => ({ requestQuitApproval }));
@@ -37,10 +66,8 @@ const {
   appBundleOf,
   downloadZip,
   feedZip,
-  installInstrument3,
   installLocationProblem,
   installScript,
-  instrument3InstallState,
   macArch,
   requirementProblem,
   teamIdentifier,
@@ -352,11 +379,10 @@ describe("downloadZip", () => {
 
   const download = (expected: string) => {
     work = fs.mkdtempSync(path.join(os.tmpdir(), "instrument-3-test-"));
-    const progress: number[] = [];
+    const file = path.join(work, "app.zip");
     const promise = downloadZip({
       fetchImpl: async () => new Response(body),
-      file: path.join(work, "app.zip"),
-      onProgress: (transferred) => progress.push(transferred),
+      file,
       signal: new AbortController().signal,
       zip: {
         sha512: expected,
@@ -365,13 +391,13 @@ describe("downloadZip", () => {
         version: "3.0.0",
       },
     });
-    return { progress, promise };
+    return { file, promise };
   };
 
-  it("keeps a zip whose sha512 is the feed's, reporting progress", async () => {
-    const { progress, promise } = download(sha512);
+  it("keeps a zip whose sha512 is the feed's", async () => {
+    const { file, promise } = download(sha512);
     await promise;
-    expect(progress.at(-1)).toBe(body.length);
+    expect(fs.readFileSync(file)).toEqual(body);
   });
 
   it("refuses one whose sha512 isn't", async () => {
@@ -381,15 +407,184 @@ describe("downloadZip", () => {
   });
 });
 
-describe("installInstrument3", () => {
+describe("background download and install", () => {
+  const zipBody = Buffer.from("the new app's zip");
+  const feed = JSON.stringify({
+    files: ["arm64", "x64"].map((arch) => ({
+      sha512: createHash("sha512").update(zipBody).digest("base64"),
+      url: `Instrument-mac-3.0.0-${arch}.zip`,
+    })),
+    version: "3.0.0",
+  });
+  const realExecPath = process.execPath;
+  let root = "";
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "instrument-3-flow-"));
+    env.temp = path.join(root, "temp");
+    env.inApplications = true;
+    const bundle = path.join(root, "Applications", "Instrument.app");
+    fs.mkdirSync(path.join(bundle, "Contents", "MacOS"), { recursive: true });
+    fs.mkdirSync(env.temp);
+    process.execPath = path.join(bundle, "Contents", "MacOS", "Instrument");
+    netFetch.mockReset().mockImplementation(async (url) =>
+      url.endsWith(".zip") ? new Response(zipBody) : new Response(feed),
+    );
+    // ditto unpacks an app; codesign, spctl and plutil answer as for a
+    // signed 3.0.0 from this build's team.
+    execFile
+      .mockReset()
+      .mockImplementation(
+        (
+          file: string,
+          args: string[],
+          _options: unknown,
+          callback: (error: Error | null, out?: object) => void,
+        ) => {
+          const key = `${path.basename(file)} ${args[0] ?? ""}`;
+          if (key === "ditto -x") {
+            fs.mkdirSync(path.join(args[3] ?? "", "Instrument.app"), {
+              recursive: true,
+            });
+          }
+          const stdout =
+            key === "codesign -d"
+              ? 'designated => identifier "com.oldhabit.instrument" and anchor apple generic and certificate leaf[subject.OU] = ABCDE12345\n'
+              : key === "plutil -extract"
+                ? "3.0.0\n"
+                : "";
+          const stderr =
+            key === "codesign -dv" ? "TeamIdentifier=ABCDE12345\n" : "";
+          callback(null, { stderr, stdout });
+        },
+      );
+    handOverKeychainItem.mockReset().mockResolvedValue({
+      outcome: "handed-over",
+      output: "result: handed-over",
+      settled: true,
+    });
+    requestQuitApproval.mockReset().mockResolvedValue(true);
+    publish.mockReset();
+    quit.mockReset();
+    spawn.mockClear();
+    return () => {
+      process.execPath = realExecPath;
+      fs.rmSync(root, { force: true, recursive: true });
+    };
+  });
+
+  /** A fresh copy of the module, with nothing downloaded. */
+  async function load() {
+    vi.resetModules();
+    return import("./instrument-3-install");
+  }
+
+  /** The new app the background download unpacked, once it is ready. */
+  function unpackedApp() {
+    const [work] = fs.readdirSync(env.temp);
+    return path.join(env.temp, work ?? "", "unpacked", "Instrument.app");
+  }
+
+  it("readies the new app in the background, then hands over the keychain and quits into it", async () => {
+    const install = await load();
+    await install.prepareInstrument3();
+    expect(install.instrument3InstallState()).toEqual({ type: "ready" });
+    expect(netFetch.mock.calls.map(([url]) => url)).toEqual([
+      "https://releases.instrument.work/mac/latest-mac.yml",
+      expect.stringMatching(
+        /^https:\/\/releases\.instrument\.work\/mac\/Instrument-mac-3\.0\.0-(arm64|x64)\.zip$/,
+      ),
+    ]);
+    expect(handOverKeychainItem).not.toHaveBeenCalled();
+    expect(quit).not.toHaveBeenCalled();
+
+    await install.installInstrument3({ updaterStatus: "not-available" });
+    expect(handOverKeychainItem).toHaveBeenCalledExactlyOnceWith({
+      newApp: unpackedApp(),
+    });
+    expect(spawn).toHaveBeenCalledOnce();
+    expect(quit).toHaveBeenCalledOnce();
+    expect(install.instrument3InstallState()).toEqual({ type: "installing" });
+    // The install downloads nothing more.
+    expect(netFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the release offered when the download fails, and readies it on the next try", async () => {
+    const install = await load();
+    netFetch.mockRejectedValueOnce(new TypeError("fetch failed"));
+    await install.prepareInstrument3();
+    expect(install.instrument3InstallState()).toEqual({ type: "offered" });
+    expect(publish).not.toHaveBeenCalled();
+    expect(fs.readdirSync(env.temp)).toEqual([]);
+
+    await install.prepareInstrument3();
+    expect(install.instrument3InstallState()).toEqual({ type: "ready" });
+  });
+
+  it("keeps the release offered when the new app fails its checks", async () => {
+    const install = await load();
+    const answer = execFile.getMockImplementation();
+    execFile.mockImplementation((file: string, args: string[], ...rest) => {
+      if (path.basename(file) === "spctl") {
+        const callback = rest.at(-1) as (error: Error) => void;
+        callback(new Error("rejected"));
+        return;
+      }
+      answer?.(file, args, ...rest);
+    });
+    await install.prepareInstrument3();
+    expect(install.instrument3InstallState()).toEqual({ type: "offered" });
+    expect(fs.readdirSync(env.temp)).toEqual([]);
+  });
+
   it("goes straight to the fallback when the app can't be replaced where it is, before downloading", async () => {
     env.inApplications = false;
-    const { net } = await import("electron");
-    await installInstrument3({ updaterStatus: "not-available" });
-    expect(instrument3InstallState()).toEqual({ type: "failed" });
-    expect(net.fetch).not.toHaveBeenCalled();
+    const install = await load();
+    await install.prepareInstrument3();
+    expect(install.instrument3InstallState()).toEqual({ type: "failed" });
+    expect(netFetch).not.toHaveBeenCalled();
     expect(publish).toHaveBeenCalledWith("instrument3.install", null);
   });
+
+  it("does nothing on Restart to update before the new app is ready", async () => {
+    const install = await load();
+    await install.installInstrument3({ updaterStatus: "not-available" });
+    expect(install.instrument3InstallState()).toEqual({ type: "offered" });
+    expect(netFetch).not.toHaveBeenCalled();
+    expect(quit).not.toHaveBeenCalled();
+  });
+
+  it("stays ready when the person declines the quit", async () => {
+    const install = await load();
+    await install.prepareInstrument3();
+    requestQuitApproval.mockResolvedValueOnce(false);
+    await install.installInstrument3({ updaterStatus: "not-available" });
+    expect(install.instrument3InstallState()).toEqual({ type: "ready" });
+    expect(spawn).not.toHaveBeenCalled();
+    expect(quit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a 2.x update is staged", "downloaded", undefined],
+    [
+      "the keychain handoff leaves its stash",
+      "not-available",
+      { outcome: "failed", output: "result: failed", settled: false },
+    ],
+  ])(
+    "falls back without quitting when %s",
+    async (_case, updaterStatus, handoff) => {
+      const install = await load();
+      await install.prepareInstrument3();
+      if (handoff) {
+        handOverKeychainItem.mockResolvedValueOnce(handoff);
+      }
+      await install.installInstrument3({ updaterStatus });
+      expect(install.instrument3InstallState()).toEqual({ type: "failed" });
+      expect(spawn).not.toHaveBeenCalled();
+      expect(quit).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("installScript", () => {

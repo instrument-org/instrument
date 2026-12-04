@@ -144,7 +144,7 @@ export function sidebarBounds(width: number): RailBounds {
  * the Projects row (the row of the group that only ever shows the Projects
  * page, lit while it is up) and the wells of the projects pinned on this
  * computer (`project-wells.ts`), each with this window's groups in it, the
- * pinned groups, a plain line, New, and the loose groups under it, newest
+ * pinned groups under a Pinned heading while there are any, a plain line, New, and the loose groups under it, newest
  * first, among them the dashed well of a project unpinned while this window
  * had groups in it, until its last group closes; at its foot, the account,
  * History and Help. A row dragged within
@@ -373,6 +373,7 @@ export function GroupSidebar({
       `head:${well.project.id}`,
       ...well.shown.map((entry) => `row:${entry.group}`),
     ]),
+    ...(pinned.length > 0 ? [":pinned"] : []),
     ...pinned.map((entry) => `row:${entry.group}`),
     ":divider",
     ":new",
@@ -563,6 +564,13 @@ export function GroupSidebar({
           />
         </ListItem>
         {wells.map((well) => wellItem(well, true))}
+        {pinned.length > 0 && (
+          <ListItem key=":pinned" {...moves} {...place(":pinned")}>
+            <h2 className="flex h-7 items-center pt-1 pl-2.5 text-xs font-medium text-muted-foreground">
+              Pinned
+            </h2>
+          </ListItem>
+        )}
         {pinned.map((entry) => listItem(entry, "pinned"))}
         <ListItem isInstant key=":divider" {...moves} {...place(":divider")}>
           <div className="mx-2.5 my-1.5 h-px bg-border" />

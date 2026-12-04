@@ -1,6 +1,7 @@
 // First: React reads the counter's hook as it loads.
 import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
+import { ariaSnapshot } from "@/tests/aria-snapshot";
 import { draftsAtom } from "@/client/drafts/store";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { rpcClient } from "@/client/rpc/client";
@@ -244,6 +245,51 @@ it("lists the pinned groups under the wells, and numbers them there", async () =
     first,
     ...initial,
   ]);
+});
+
+it("heads the pinned groups with Pinned while there are any, under the Projects row and its wells", async () => {
+  await withProjects([{ id: "travel" }]);
+  await newIn(TRAVEL);
+  const list = () =>
+    ariaSnapshot(
+      page.elementLocator(
+        document.querySelector("[data-group-list]") ?? document.body,
+      ),
+    );
+  const pinnedHeading = page.getByRole("heading", {
+    exact: true,
+    name: "Pinned",
+  });
+  await expect.element(pinnedHeading).not.toBeInTheDocument();
+
+  const row = document.querySelector(`[data-group-row="${looseRows()[0]}"]`);
+  if (!row) {
+    throw new Error("no loose row");
+  }
+  await userEvent.click(page.elementLocator(row), { button: "right" });
+  await userEvent.click(page.getByRole("menuitem", { name: "Pin Tab Group" }));
+  await settled();
+
+  expect(await list()).toMatchInlineSnapshot(`
+    "- region "Projects":
+      - heading "Projects" [level=2]:
+        - button "Projects"
+      - button "New project"
+    - button "Travel" [expanded]
+    - button "New chat in “Travel”"
+    - button "Unpin “Travel” from Sidebar"
+    - button "Travel tab group": New Tab
+    - heading "Pinned" [level=2]
+    - button "New Tab tab group": New Tab
+    - button "New ⌘N""
+  `);
+
+  await userEvent.click(page.elementLocator(row), { button: "right" });
+  await userEvent.click(
+    page.getByRole("menuitem", { name: "Unpin Tab Group" }),
+  );
+  await settled();
+  await expect.element(pinnedHeading).not.toBeInTheDocument();
 });
 
 it("files nothing for a group dropped onto a folded well, which takes it and stays folded", async () => {

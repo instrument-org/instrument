@@ -368,6 +368,35 @@ describe("a list with wells", () => {
     );
   });
 
+  it("lands what is held over the Pinned heading among the pinned rows, never among the wells", () => {
+    // The heading over chat-a: Garden's well ends at 166, the heading
+    // stands at 168-196 and chat-a at 198-250.
+    const heading = document.createElement("div");
+    heading.dataset.dropItem = ":pinned";
+    heading.style.cssText = "height: 28px; flex-shrink: 0;";
+    document.querySelector('[data-drop-item="row:chat-a"]')?.before(heading);
+
+    expect(sidebarDropAt(...at(185), TAB).drop).toMatchObject({
+      kind: "between",
+      place: { before: "chat-a", pinned: true, project: null },
+    });
+    expect(
+      sidebarDropAt(...at(185), { carries: "group", gap: 54 }).drop,
+    ).toMatchObject({
+      before: "row:chat-a",
+      kind: "between",
+      place: { before: "chat-a", pinned: true, project: null },
+      top: 198,
+    });
+    // Between the two wells, a group lands in the first, unpinned.
+    expect(
+      sidebarDropAt(...at(124), { carries: "group", gap: 54 }).drop,
+    ).toMatchObject({
+      kind: "between",
+      place: { after: "t1", pinned: false, project: "travel" },
+    });
+  });
+
   it("lands a tab rested on a folded well's head in that well", () => {
     expect(sidebarDropAt(...at(144), { ...TAB, pick: rested }).drop).toEqual({
       kind: "well",

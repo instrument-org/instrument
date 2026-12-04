@@ -56,6 +56,7 @@ import {
 } from "@/electron-main/browser-view/content-blocking";
 import { guests } from "@/electron-main/browser-view/guest-registry";
 import { suggestSearches } from "@/electron-main/browser-view/search-engine";
+import { SearchSuggestionsSchema } from "@/shared/search-engines";
 import { siteIconDeps } from "@/electron-main/lib/app-protocol";
 import { rememberPageIcon as keepPageIcon } from "@/electron-main/lib/site-icons";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
@@ -875,11 +876,11 @@ const pageMarks = base.handler(() => ({
  */
 const searchSuggestions = base
   .input(z.object({ query: z.string().min(1).max(200) }))
-  .output(z.array(z.string()))
+  .output(SearchSuggestionsSchema)
   .handler(({ input, signal }) => {
     const preferences = getWorkspacePreferences();
     if (!preferences.get("suggestSearches")) {
-      return [];
+      return { searches: [], sites: [] };
     }
     return suggestSearches(configureGuestSession(getBrowserSessionDir()), {
       engine: preferences.get("searchEngine"),

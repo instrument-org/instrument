@@ -1,12 +1,27 @@
 import { type Session } from "electron";
-import { SEARCH_ENGINES, type SearchEngineId } from "@/shared/search-engines";
+import {
+  SEARCH_ENGINES,
+  type SearchEngineId,
+  type SearchSuggestions,
+} from "@/shared/search-engines";
 import { z } from "zod";
 
-/** The engine's answer: the words asked about, then what it would finish them as. */
+/**
+ * The engine's answer: the words asked about, then what it would finish them
+ * as. Google's goes on with a title for each, an empty list, and what kind
+ * each is (`google:suggesttype`), a site to go to being `NAVIGATION`.
+ */
 const SuggestionsSchema = z.tuple(
   [z.string(), z.array(z.string())],
   z.unknown(),
 );
+const GoogleDetailsSchema = z.tuple([
+  z.string(),
+  z.array(z.string()),
+  z.array(z.string()),
+  z.unknown(),
+  z.object({ "google:suggesttype": z.array(z.string()) }),
+]);
 
 /** How long the engine has to answer before the field goes without. */
 const TIMEOUT_MS = 3000;
@@ -56,9 +71,10 @@ export async function suggestSearches(
     query: string;
     signal?: AbortSignal | undefined;
   },
-): Promise<string[]> {
+): Promise<SearchSuggestions> {
+  const none = { searches: [], sites: [] };
   if (query.length > MAX_SUGGESTED_LENGTH) {
-    return [];
+    return none;
   }
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   try {
@@ -70,11 +86,35 @@ export async function suggestSearches(
       },
     );
     if (!response.ok) {
-      return [];
+      return none;
     }
-    const body = SuggestionsSchema.safeParse(await response.json());
-    return body.success ? body.data[1] : [];
+    return suggestionsOf(await response.json());
   } catch {
-    return [];
+    return none;
   }
+}
+
+/**
+ * The searches and the sites in an engine's answer. Only Google names sites;
+ * one it names is left out of the searches, and one with no `http` address
+ * is no site.
+ */
+export function suggestionsOf(body: unknown): SearchSuggestions {
+  const detailed = GoogleDetailsSchema.safeParse(body);
+  if (detailed.success) {
+    const [, words, titles, , details] = detailed.data;
+    const kinds = details["google:suggesttype"];
+    const searches: string[] = [];
+    const sites: SearchSuggestions["sites"] = [];
+    words.forEach((word, index) => {
+      if (kinds[index] !== "NAVIGATION") {
+        searches.push(word);
+      } else if (/^https?:\/\//i.test(word) && URL.canParse(word)) {
+        sites.push({ title: titles[index] ?? "", url: word });
+      }
+    });
+    return { searches, sites };
+  }
+  const plain = SuggestionsSchema.safeParse(body);
+  return { searches: plain.success ? plain.data[1] : [], sites: [] };
 }

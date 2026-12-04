@@ -13,9 +13,21 @@ export type SearchEngineId = z.output<typeof SearchEngineIdSchema>;
 export const DEFAULT_SEARCH_ENGINE: SearchEngineId = "google";
 
 /**
+ * What the engine would finish typed words as: searches, and the sites it
+ * names as places to go, each with its title.
+ */
+export const SearchSuggestionsSchema = z.object({
+  searches: z.array(z.string()),
+  sites: z.array(z.object({ title: z.string(), url: z.string() })),
+});
+
+export type SearchSuggestions = z.output<typeof SearchSuggestionsSchema>;
+
+/**
  * The engines words typed into the address field can be searched with, in the
  * order they are offered. `suggest` is where each says what it would finish
- * the words as, in the OpenSearch format: the words, then a list.
+ * the words as, in the OpenSearch format: the words, then a list. Google's
+ * adds each one's kind, which names the sites it would go to.
  */
 export const SEARCH_ENGINES: Record<
   SearchEngineId,
@@ -29,8 +41,9 @@ export const SEARCH_ENGINES: Record<
     name: "Google",
     results: "https://www.google.com/search?q=",
     suggest: ({ locale, query }) =>
-      // `firefox` is the OpenSearch format; `chrome` answers in another.
-      `https://www.google.com/complete/search?${new URLSearchParams({ client: "firefox", hl: locale, oe: "utf-8", q: query }).toString()}`,
+      // Desktop Chrome's own client: the OpenSearch format with each
+      // suggestion's kind after it, sites among them (`search-engine.ts`).
+      `https://www.google.com/complete/search?${new URLSearchParams({ client: "chrome-omni", hl: locale, oe: "utf-8", q: query }).toString()}`,
   },
   duckduckgo: {
     name: "DuckDuckGo",

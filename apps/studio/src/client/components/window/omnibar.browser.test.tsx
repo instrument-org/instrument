@@ -335,3 +335,42 @@ describe("words searched before", () => {
     `);
   });
 });
+
+// A site the engine names lists under the search, which Return keeps, and is
+// never written into the field.
+describe("a site the engine names", () => {
+  it("lists second, with its title and address", async () => {
+    answers.set("browser.searchSuggestions", {
+      searches: ["github", "github login", "github desktop", "github copilot"],
+      sites: [
+        {
+          title: "How people build software · GitHub",
+          url: "https://github.com/",
+        },
+      ],
+    });
+    await renderInBrowser(<Omnibar location={{ kind: "newTab" }} />);
+    const field = page.getByRole("combobox");
+
+    await userEvent.fill(field, "githu");
+
+    await expect
+      .element(page.getByRole("option", { name: /GitHub/ }))
+      .toBeVisible();
+    expect(
+      page
+        .getByRole("option")
+        .elements()
+        .map((row) => row.textContent),
+    ).toMatchInlineSnapshot(`
+      [
+        "Search the web for “githu”↵",
+        "How people build software · GitHubgithub.com",
+        "github",
+        "github login",
+        "github desktop",
+      ]
+    `);
+    await expect.element(field).toHaveValue("githu");
+  });
+});

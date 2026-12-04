@@ -1,6 +1,48 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { contactGoogle, suggestSearches } from "./search-engine";
+import { contactGoogle, suggestionsOf, suggestSearches } from "./search-engine";
+
+/** Google's answer for "githu" to desktop Chrome's client, as recorded on 2026-12-04. */
+const GOOGLE_GITHU = [
+  "githu",
+  [
+    "github",
+    "https://github.com/",
+    "github login",
+    "github desktop",
+    "github copilot",
+    "github status",
+    "github pages",
+    "github cli",
+  ],
+  ["", "How people build software · GitHub", "", "", "", "", "", ""],
+  [],
+  {
+    "google:suggestsubtypes": [
+      [512, 433, 131],
+      null,
+      [512, 433],
+      [512, 433],
+      [512, 433],
+      [512, 433],
+      [512, 433],
+      [512, 433],
+    ],
+    "google:suggesttype": [
+      "QUERY",
+      "NAVIGATION",
+      "QUERY",
+      "QUERY",
+      "QUERY",
+      "QUERY",
+      "QUERY",
+      "QUERY",
+    ],
+    "google:suggestrelevance": [1250, 1150, 601, 600, 553, 552, 551, 550],
+    "google:clientdata": { tlw: false, bpc: false },
+    "google:verbatimrelevance": 851,
+  },
+];
 
 function answering(body: unknown, init?: ResponseInit) {
   return { fetch: vi.fn(() => Promise.resolve(Response.json(body, init))) };
@@ -14,9 +56,12 @@ describe("suggestSearches", () => {
       locale: "en-US",
       query: "egg",
     });
-    expect(suggestions).toEqual(["eggs benedict", "egg salad"]);
+    expect(suggestions).toEqual({
+      searches: ["eggs benedict", "egg salad"],
+      sites: [],
+    });
     expect(session.fetch).toHaveBeenCalledWith(
-      "https://www.google.com/complete/search?client=firefox&hl=en-US&oe=utf-8&q=egg",
+      "https://www.google.com/complete/search?client=chrome-omni&hl=en-US&oe=utf-8&q=egg",
       expect.objectContaining({ credentials: "omit" }),
     );
   });
@@ -53,7 +98,49 @@ describe("suggestSearches", () => {
         locale: "en-US",
         query: "egg",
       }),
-    ).resolves.toEqual([]);
+    ).resolves.toEqual({ searches: [], sites: [] });
+  });
+});
+
+describe("suggestionsOf", () => {
+  it("reads the sites Google names out of its searches", () => {
+    expect(suggestionsOf(GOOGLE_GITHU)).toMatchInlineSnapshot(`
+      {
+        "searches": [
+          "github",
+          "github login",
+          "github desktop",
+          "github copilot",
+          "github status",
+          "github pages",
+          "github cli",
+        ],
+        "sites": [
+          {
+            "title": "How people build software · GitHub",
+            "url": "https://github.com/",
+          },
+        ],
+      }
+    `);
+  });
+
+  it("reads another engine's list as searches alone", () => {
+    expect(suggestionsOf(["githu", ["github", "https://github.com/"]])).toEqual(
+      { searches: ["github", "https://github.com/"], sites: [] },
+    );
+  });
+
+  it("takes no site without a web address", () => {
+    expect(
+      suggestionsOf([
+        "x",
+        ["javascript:alert(1)", "x"],
+        ["Bad", ""],
+        [],
+        { "google:suggesttype": ["NAVIGATION", "QUERY"] },
+      ]),
+    ).toEqual({ searches: ["x"], sites: [] });
   });
 });
 

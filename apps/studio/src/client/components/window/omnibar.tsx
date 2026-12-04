@@ -28,6 +28,8 @@ import {
   matchEntries,
   pastSearches,
   pathQuery,
+  shownAddress,
+  siteOf,
 } from "@/client/components/window/omnibar-match";
 import {
   initialOmnibarField,
@@ -917,8 +919,33 @@ function useOmnibarRows({
       },
     };
   });
+  // A site the engine names as a place to go, listed under the first row
+  // and never written into the field: it is somewhere the person may not
+  // have been. One a row above already opens is left out.
+  const listedSites = new Set(
+    [known?.url ?? site?.url, ...foundRows.map((row) => row.fill)]
+      .filter((url) => url !== undefined)
+      .map((url) => siteOf(url)),
+  );
+  const engineSiteRows = wantsSuggestions
+    ? (suggestions.data?.sites ?? [])
+        .filter((suggested) => !listedSites.has(siteOf(suggested.url)))
+        .slice(0, 1)
+        .map(
+          (suggested): OmniRow => ({
+            detail: shownAddress(suggested.url),
+            fill: suggested.url,
+            icon: siteIcon(suggested.url),
+            id: `engine-site:${suggested.url}`,
+            name: suggested.title || shownAddress(suggested.url),
+            run: () => {
+              open.openSite(suggested.url);
+            },
+          }),
+        )
+    : [];
   const suggestionRows = wantsSuggestions
-    ? (suggestions.data ?? [])
+    ? (suggestions.data?.searches ?? [])
         .filter(
           (suggestion) =>
             suggestion.toLowerCase() !== whole.toLowerCase() &&
@@ -960,6 +987,7 @@ function useOmnibarRows({
     completion,
     rows: [
       first,
+      ...engineSiteRows,
       // A name whose ending no site has.
       ...(site?.doubt === "host" ? [searchRow] : []),
       ...markRows,

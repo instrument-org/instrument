@@ -26,8 +26,8 @@ export interface GroupRowMenuActions {
   onClose: () => void;
   /**
    * Closes the groups listed above this one, below it, or every other, as a
-   * tab's menu closes the tabs around it, pinned ones left open; none where
-   * there is nothing to close.
+   * tab's menu closes the tabs around it, within the list the row sits in
+   * (`groupsAround`); none where there is nothing to close.
    */
   onCloseAbove: (() => void) | undefined;
   onCloseBelow: (() => void) | undefined;
@@ -51,8 +51,8 @@ export interface GroupRowMenuActions {
  * A tab group row's menu, which acts on the group as a whole whatever its
  * tabs show: Open in New Window and Duplicate Tab Group; pinning and naming
  * it, or for a group of a project, pinning the project to the sidebar; and
- * closing the group, or the groups around it, as a
- * tab's menu closes tabs. What acts on one chat in the group is in that
+ * closing the group, or the groups around it in its own list, as a tab's
+ * menu closes tabs. What acts on one chat in the group is in that
  * chat's tab menu. Not modal, as the chat row's is not, so the click that
  * puts it away lands on what it was meant for.
  */

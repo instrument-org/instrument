@@ -63,6 +63,7 @@ import { type ProjectMarkSpec } from "./project-mark";
 import { ProjectsHeading, useWellReorder, WellHead } from "./project-well-head";
 import {
   groupPinOf,
+  groupsAround,
   projectWellsAtom,
   rowBadge,
   sidebarRows,
@@ -106,7 +107,7 @@ import {
   sidebarDropAtom,
 } from "./sidebar-drop";
 import { windowTabGroupsAtom } from "./open-groups";
-import { isPinnedGroup, otherGroups, type TabGroup } from "./tab-groups";
+import { type TabGroup } from "./tab-groups";
 import {
   useGroupLayout,
   useGroupLead,
@@ -290,9 +291,7 @@ export function GroupSidebar({
       carriedLoose !== undefined,
   );
   const moves = { glides, pinnedKey };
-  // The rows the list shows, in its order, which a row's menu closes around,
-  // and the groups the chords pick by place, a folded well's head standing
-  // for one.
+  // The rows the list shows, whose menus it answers for.
   const shownRows = [
     ...wells.flatMap((well) => well.shown),
     ...pinned,
@@ -313,33 +312,22 @@ export function GroupSidebar({
       ? groupChordNumbers(order)
       : undefined;
   const menuOf = (entry: TabGroup): GroupRowMenuActions => {
-    // Pinned rows stay open, as a browser's pinned tabs do.
-    const closing = (around: TabGroup[]) => {
-      const groups = around.flatMap((each) =>
-        isPinnedGroup(each) ? [] : [each.group],
-      );
-      return groups.length === 0
+    const closing = (groups: string[]) =>
+      groups.length === 0
         ? undefined
         : () => {
             onCloseAll(groups, entry.group);
           };
-    };
-    const at = shownRows.findIndex((each) => each.group === entry.group);
-    const others = otherGroups(entry.group, open);
+    const around = groupsAround(entry.group, { loose, wells });
     const pin = groupPinOf(entry, projects, wellsKept);
     return {
       isPinned: entry.pinned,
       onClose: () => {
         onClose(entry.group);
       },
-      onCloseAbove: at === -1 ? undefined : closing(shownRows.slice(0, at)),
-      onCloseBelow: at === -1 ? undefined : closing(shownRows.slice(at + 1)),
-      onCloseOthers:
-        others.length === 0
-          ? undefined
-          : () => {
-              onCloseAll(others, entry.group);
-            },
+      onCloseAbove: closing(around.above),
+      onCloseBelow: closing(around.below),
+      onCloseOthers: closing(around.others),
       onDuplicate: () => {
         onDuplicate(entry);
       },

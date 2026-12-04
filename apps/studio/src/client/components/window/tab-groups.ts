@@ -141,20 +141,6 @@ export function isWorthKeeping(draft: Draft): boolean {
   );
 }
 
-/**
- * The groups Close Other Tab Groups closes around `group`: every other one
- * the window has open, but the pinned ones, which stay open as a browser's
- * pinned tabs do.
- */
-export function otherGroups(
-  group: string,
-  open: readonly TabGroup[],
-): string[] {
-  return open.flatMap((entry) =>
-    entry.group === group || isPinnedGroup(entry) ? [] : [entry.group],
-  );
-}
-
 /** One open group, as its row lists it (see `TabGroup`). */
 function openEntry(
   group: string,

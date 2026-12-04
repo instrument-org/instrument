@@ -11,6 +11,7 @@ import {
 
 import { type Project } from "./chats";
 import {
+  groupsAround,
   projectReadAs,
   rowBadge,
   seededWellIds,
@@ -282,6 +283,63 @@ describe("the sidebar's rows", () => {
     expect(
       rows([{ id: "travel" }], undefined, [{ id: "travel" }]).loose,
     ).toEqual(["loose", "g1", "retired", "gone"]);
+  });
+});
+
+// Close Other Tab Groups, Above and Below, from the sidebar's row and ⌘K.
+describe("the groups a row's menu closes around it", () => {
+  const open = [
+    group("pin", { pinned: true }),
+    group("t1", { project: "travel" }),
+    group("loose"),
+    group("g1", { project: "garden" }),
+    group("t2", { project: "travel" }),
+    group("retired", { project: "old" }),
+    group("gone"),
+    group("g2", { project: "garden" }),
+  ];
+  const around = (at: string, travel: ProjectWell = { id: "travel" }) =>
+    groupsAround(
+      at,
+      sidebarRows({
+        groupUp: "t1",
+        open,
+        projects: PROJECTS,
+        shownAt: () => undefined,
+        unpinnedWells: [{ id: "garden" }],
+        wells: [travel],
+      }),
+    );
+
+  it.each([
+    ["a pinned well's row, within its well", "t1", [], ["t2"], ["t2"]],
+    [
+      "a loose row, past every well",
+      "loose",
+      [],
+      ["retired", "gone"],
+      ["retired", "gone"],
+    ],
+    [
+      "a loose row between others",
+      "retired",
+      ["loose"],
+      ["gone"],
+      ["loose", "gone"],
+    ],
+    ["an unpinned well's row, within its well", "g2", ["g1"], [], ["g1"]],
+    ["a pinned row, none", "pin", [], [], []],
+    ["a group with no row, none", "missing", [], [], []],
+  ])("closes around %s", (_case, at, above, below, others) => {
+    expect(around(at)).toEqual({ above, below, others });
+  });
+
+  it("closes a folded well's hidden rows as others, never above or below", () => {
+    expect(around("t1", { folded: true, id: "travel" })).toEqual({
+      above: [],
+      below: [],
+      others: ["t2"],
+    });
   });
 });
 

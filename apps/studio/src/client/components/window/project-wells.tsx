@@ -344,6 +344,41 @@ export function sidebarRows({
 }
 
 /**
+ * The groups a row's Close Other Tab Groups, Close Tab Groups Above and
+ * Close Tab Groups Below close: only the rows of the list `group` sits in,
+ * a well's for a row in a well and the loose groups' for a loose one, so
+ * closing from one list leaves every other list as it was. Other counts
+ * the rows a folded well keeps out of sight; Above and Below only rows
+ * shown. A pinned row, and a group with no row, close none around them,
+ * as the pinned ones stay open.
+ */
+export function groupsAround(
+  group: string,
+  { loose, wells }: { loose: readonly LooseItem[]; wells: readonly WellRows[] },
+): { above: string[]; below: string[]; others: string[] } {
+  const ids = (entries: readonly TabGroup[]) =>
+    entries.map((entry) => entry.group);
+  const well = [
+    ...wells,
+    ...loose.flatMap((item) => (item.kind === "well" ? [item.well] : [])),
+  ].find((each) => each.groups.some((entry) => entry.group === group));
+  const looseGroups = loose.flatMap((item) =>
+    item.kind === "group" ? [item.entry.group] : [],
+  );
+  const all = well === undefined ? looseGroups : ids(well.groups);
+  const shown = well === undefined ? looseGroups : ids(well.shown);
+  const at = shown.indexOf(group);
+  if (!all.includes(group)) {
+    return { above: [], below: [], others: [] };
+  }
+  return {
+    above: at === -1 ? [] : shown.slice(0, at),
+    below: at === -1 ? [] : shown.slice(at + 1),
+    others: all.filter((each) => each !== group),
+  };
+}
+
+/**
  * The unpinned wells a window keeps after the pinned wells go from `was` to
  * `now`: a project unpinned while the window has groups in it (read through
  * `projectReadAs`) gets one, open; one pinned again, no longer in use, or

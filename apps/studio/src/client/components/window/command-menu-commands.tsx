@@ -36,7 +36,7 @@ import { XIcon } from "@phosphor-icons/react/X";
 import { XSquareIcon } from "@phosphor-icons/react/XSquare";
 import { projectWellCommand } from "@/shared/project-wells";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 
 import { copying, writePath } from "./chat-copy-menu";
 import { type Chat } from "./chats";
@@ -45,12 +45,15 @@ import { type TabAction } from "./tab-actions";
 import { useGroupTabMoves } from "./tab-drag";
 import {
   groupPinOf,
+  groupsAround,
   liveProject,
   projectReadAs,
   projectWellsAtom,
+  sidebarRows,
+  unpinnedWellsAtom,
 } from "./project-wells";
-import { otherGroups, useOpenGroups, useTabGroupActions } from "./tab-groups";
-import { chatOfTab, sideIndexOf } from "./tab-model";
+import { useOpenGroups, useTabGroupActions } from "./tab-groups";
+import { chatOfTab, projectsGroupIn, sideIndexOf } from "./tab-model";
 import { runWindowCommand } from "./use-window-commands";
 import { useWindowTabs } from "./window-tabs";
 
@@ -94,6 +97,7 @@ export function useMenuCommands({
     useQuery(rpcClient.workspace.projects.list.queryOptions()).data ?? [];
   const [isSidebarOpen, setSidebarOpen] = useAtom(sidebarOpenAtom);
   const [wells, changeWells] = useAtom(projectWellsAtom);
+  const unpinnedWells = useAtomValue(unpinnedWellsAtom);
   const sidePanel = useSidePanel(tab?.group);
   const preferences = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
@@ -390,8 +394,25 @@ export function useMenuCommands({
   ]);
   const entry = open.find((each) => each.group === group);
   // The groups the sidebar's Close Other Tab Groups closes from this group's
-  // row.
-  const others = entry === undefined ? [] : otherGroups(entry.group, open);
+  // row, which never reach past the list the row sits in.
+  const others =
+    entry === undefined
+      ? []
+      : groupsAround(
+          entry.group,
+          sidebarRows({
+            groupUp: undefined,
+            open,
+            projects,
+            projectsGroup: projectsGroupIn(
+              { groups: windowTabs.groupOwn },
+              open.map((each) => each.group),
+            ),
+            shownAt: () => undefined,
+            unpinnedWells,
+            wells,
+          }),
+        ).others;
   // A group of a project offers the project's pin in place of its own
   // (`groupPinOf`); any other group its own, and the project its chat is
   // filed under, which the sidebar pins as a well or unpins.

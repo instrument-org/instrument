@@ -15,7 +15,6 @@ import {
   glintsForNew,
   groupLists,
   isWorthKeeping,
-  otherGroups,
   upkeptList,
 } from "./tab-groups";
 import { listedWith, listedWithout } from "./tab-group-list-ops";
@@ -190,66 +189,6 @@ describe("the tab groups another window has open", () => {
         },
       ).map((each) => each.id),
     ).toEqual([PARIS]);
-  });
-});
-
-describe("the groups around a group", () => {
-  const LISBON = ChatIdSchema.parse("2026-11-10-lisbon");
-  const PARIS = ChatIdSchema.parse("2026-11-10-paris");
-  const chat = (id: Chat["id"], project?: string): Chat => ({
-    archived: false,
-    firstAsk: "",
-    holds: { apps: [], files: [], sites: [] },
-    id,
-    lastUserMessageAt: 1,
-    sessionId: StoreId.newSessionId(),
-    starred: false,
-    status: "idle",
-    title: id,
-    titleByApp: true,
-    unread: false,
-    unreadByUser: false,
-    working: false,
-    ...(project === undefined ? {} : { project }),
-  });
-  const tab = (group: string, id: string, href: string): WindowTab => ({
-    group,
-    href,
-    id,
-    kind: "screen",
-  });
-  const { open } = groupLists({
-    chats: [chat(PARIS, "travel"), chat(LISBON)],
-    drafts: [],
-    elsewhere: [],
-    listed: ["made", "filed", "root", "mixed", "gone", "old"],
-    state: {
-      activeByGroup: {},
-      groups: {
-        gone: { project: "deleted" },
-        made: { project: "travel" },
-        old: { project: "retired" },
-      },
-      tabs: [
-        tab("made", "t1", "/files"),
-        tab("filed", "t2", chatHref(PARIS)),
-        tab("root", "t3", newChatHref()),
-        tab("mixed", "t4", chatHref(LISBON)),
-        tab("mixed", "t5", chatHref(PARIS)),
-        tab("gone", "t6", newChatHref()),
-        tab("old", "t7", newChatHref()),
-      ],
-    },
-  });
-  // Close Other Tab Groups, from the sidebar's row and from ⌘K alike.
-  it.each([
-    ["filed", ["made", "mixed", "gone", "old"]],
-    ["root", ["made", "filed", "mixed", "gone", "old"]],
-  ])("closes the others around %s, the pinned staying", (group, others) => {
-    const pinned = open.map((entry) =>
-      entry.group === "root" ? { ...entry, pinned: true } : entry,
-    );
-    expect(otherGroups(group, pinned)).toEqual(others);
   });
 });
 

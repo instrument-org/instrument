@@ -2,6 +2,7 @@ import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { SCREENS } from "@/shared/instrument-screens";
 import { cn } from "@/client/lib/utils";
+import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
@@ -38,8 +39,10 @@ export function ProjectsHeading({
     <section aria-label="Projects" className="pt-1">
       <div
         className={cn(
-          "group/heading flex h-7 items-center justify-between rounded-lg pr-1 pl-2.5",
-          isUp && "bg-card shadow-xs ring-1 ring-black/[0.04]",
+          "group/heading flex h-9 items-center rounded-lg pr-1.5",
+          isUp
+            ? "bg-card text-foreground shadow-xs ring-1 ring-black/[0.04]"
+            : "text-foreground/70 hover:bg-foreground/5 hover:text-foreground",
         )}
         data-up={isUp ? "" : undefined}
         onContextMenu={(event) => {
@@ -47,17 +50,13 @@ export function ProjectsHeading({
           showMenu(event, [{ label: "New Project…", run: onNew }]);
         }}
       >
-        <h2 className="flex">
+        <h2 className="flex min-w-0 flex-1 self-stretch">
           <button
-            className={cn(
-              "-ml-1.5 flex h-6 items-center rounded-md px-1.5 text-xs font-medium outline-hidden hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              isUp
-                ? "text-foreground"
-                : "text-muted-foreground hover:bg-foreground/5",
-            )}
+            className="flex flex-1 items-center gap-2 rounded-lg pl-2.5 text-[13px] font-medium outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50"
             onClick={openProjectsPage}
             type="button"
           >
+            <CardsThreeIcon className="size-4" />
             Projects
           </button>
         </h2>

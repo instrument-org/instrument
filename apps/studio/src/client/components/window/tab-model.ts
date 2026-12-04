@@ -828,6 +828,25 @@ export function projectPageOf(tab: WindowTab): string | undefined {
   return screen.kind === "inbox" ? screen.project : undefined;
 }
 
+/**
+ * The group that is nothing but a project's page nobody has written in:
+ * where opening the project comes back to rather than making another. A
+ * group with anything else in it, or a page with words or files in its box
+ * (`isWritten`), is the person's work, and the project opens a group of its own.
+ */
+export function blankProjectPageGroup(
+  state: WindowTabs,
+  projectId: string,
+  isWritten: (tab: WindowTab) => boolean,
+): string | undefined {
+  return state.tabs.find((tab) => {
+    if (tab.group === undefined || projectPageOf(tab) !== projectId) {
+      return false;
+    }
+    return tabsIn(state, tab.group).length === 1 && !isWritten(tab);
+  })?.group;
+}
+
 /** The draft a new chat's tab writes into, once its address names one. */
 export function draftOfTab(tab: WindowTab): string | undefined {
   if (tab.kind !== "screen") {

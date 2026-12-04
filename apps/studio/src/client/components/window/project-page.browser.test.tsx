@@ -9,6 +9,7 @@ import {
   pickedNewChatProject,
 } from "@/client/drafts/new-chat-box";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
+import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
 import {
@@ -24,7 +25,7 @@ import { page, userEvent } from "vitest/browser";
 import { chatListOptions } from "./chat-list-query";
 import { type Chat, type Project } from "./chats";
 import { projectWellsAtom, seedProjectWellsAtom } from "./project-wells";
-import { projectPageOf, selectedTabIn } from "./tab-model";
+import { chatOfTab, projectPageOf, selectedTabIn } from "./tab-model";
 import { runWindowCommand } from "./use-window-commands";
 import { appTabsAtom } from "./app-tabs";
 import { closedGroupTabOf } from "./closed-entry";
@@ -701,6 +702,63 @@ it("opens the project's page from Command K", async () => {
   await settled();
   expect(pageProject()).toBe("garden");
   await expect.element(pageHeading("Garden")).toBeVisible();
+});
+
+/** Travel picked from Command K. */
+async function travelFromCommandK() {
+  getDefaultStore().set(commandMenuOpenAtom, true);
+  await settled();
+  await userEvent.keyboard("travel project");
+  await expect
+    .element(page.getByRole("option", { name: /Travel/ }).first())
+    .toBeVisible();
+  await userEvent.keyboard("{Enter}");
+  await settled();
+}
+
+it("opens a project from Command K in a group of its own, coming back only to one that is its page alone and untouched", async () => {
+  await withProjects();
+  await userEvent.click(
+    page.getByRole("button", { name: "New chat in “Travel”" }),
+  );
+  await settled();
+  const working = getDefaultStore().get(groupOnScreenAtom);
+  const first = tabUp()?.id ?? "";
+  // A new tab in a group in the well is the project's page, and the first
+  // page has gone on to a chat, so the group is a chat with a page beside it.
+  runWindowCommand("newTab");
+  await settled();
+  getGroupTabRouter(first)?.history.push(`/chats/${LISBON.id}`);
+  await settled();
+  expect(
+    getDefaultStore()
+      .get(windowTabsAtom)
+      .tabs.filter((tab) => tab.group === working)
+      .map(chatOfTab),
+  ).toEqual([LISBON.id, undefined]);
+  expect(pageProject()).toBe("travel");
+  const besideChat = tabUp()?.id;
+
+  await travelFromCommandK();
+  const opened = getDefaultStore().get(groupOnScreenAtom);
+  expect(opened).not.toBe(working);
+  expect(tabUp()?.id).not.toBe(besideChat);
+  expect(pageProject()).toBe("travel");
+  const lone = tabUp()?.id;
+
+  // A group that is only the page, untouched, comes back.
+  runWindowCommand("newChat");
+  await settled();
+  await travelFromCommandK();
+  expect(getDefaultStore().get(groupOnScreenAtom)).toBe(opened);
+  expect(tabUp()?.id).toBe(lone);
+
+  // Written in, it is the person's work, and the project opens anew.
+  await typed("Window seats");
+  await travelFromCommandK();
+  expect(getDefaultStore().get(groupOnScreenAtom)).not.toBe(opened);
+  expect(tabUp()?.id).not.toBe(lone);
+  expect(pageProject()).toBe("travel");
 });
 
 it("opens the project's page from the crumb over a chat filed under it", async () => {

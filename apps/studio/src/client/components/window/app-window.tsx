@@ -25,8 +25,10 @@ import {
 import {
   closingNewChat,
   newChatBoxesAtom,
+  newChatWordsKey,
   settleMadeDraft,
 } from "@/client/drafts/new-chat-box";
+import { hasWaitingWords } from "@/client/drafts/settle-words";
 import { type Draft, holdsSomething, isOnItsWay } from "@/shared/drafts";
 import {
   type AppPlace,
@@ -147,6 +149,7 @@ import {
   chatOfTab,
   agentCloseKeeps,
   draftOfTab,
+  blankProjectPageGroup,
   isBlankNewTab,
   isChatTab,
   isHomeTab,
@@ -155,7 +158,6 @@ import {
   groupLayoutOf,
   newTabHrefIn,
   isTabNamed,
-  projectPageOf,
   reopenedTab,
   selectedTabIn,
   sideIndexOf,
@@ -2123,19 +2125,28 @@ function WindowShell({
     onNewProject: (chatId, name) => {
       setNewProject({ chatId, ...(name ? { name } : {}) });
     },
-    // A page of the project's already open comes up, as an open chat does;
-    // else the page opens as a new tab, in its well where it has one.
-    // A new tab that only picked the project is not its page.
+    // A group that is only the project's page, untouched, comes up; else the
+    // page opens as a new group in the project's well. A project page among
+    // a group's chats, as a new tab there opens, is that group's work.
     openProject: (projectId) => {
-      const open = windowTabs.allTabs.find(
-        (tab) => tab.group !== undefined && projectPageOf(tab) === projectId,
+      const boxes = store.get(newChatBoxesAtom);
+      const open = blankProjectPageGroup(
+        store.get(windowTabsAtom),
+        projectId,
+        (tab) => {
+          if (hasWaitingWords(newChatWordsKey(tab.id))) {
+            return true;
+          }
+          const id = draftOfTab(tab) ?? boxes[tab.id]?.draftId;
+          const draft = drafts.find((each) => each.id === id);
+          return draft !== undefined && holdsSomething(draft);
+        },
       );
-      if (open?.group === undefined) {
+      if (open === undefined) {
         groups.openNew(projectId);
         return;
       }
-      windowTabs.select(open.id);
-      groups.show(open.group);
+      groups.show(open);
     },
     openTabGroupCopy,
     openProjectInFiles: (project) => {

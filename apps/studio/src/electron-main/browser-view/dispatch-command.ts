@@ -514,8 +514,9 @@ async function forwardToDebugger({
     !(await guestHoldsKeyboardFocus(entry))
   ) {
     // Sent to the guest itself, typing leaves the window's focus where it is,
-    // so the person keeps typing where they were. What that cannot carry (a
-    // chord, IME, a field in a frame of its own) takes focus as below.
+    // so the person keeps typing where they were. What that cannot carry (IME,
+    // a key beyond US layout, a field in a frame with no session of its own)
+    // takes focus as below.
     if (byAgent) {
       await showAgentCommand(entry, method, params, frameSession);
       pointerShown = true;
@@ -530,7 +531,12 @@ async function forwardToDebugger({
     if (typeof typed === "object") {
       session = typed.frameSession;
     } else {
-      log.info(`typing ${method} takes focus targetId=${targetId}: ${typed}`);
+      // Cast: params crosses the string-keyed bridge from agent-browser.
+      const { key, modifiers } = (params ??
+        {}) as Protocol.Input.DispatchKeyEventRequest;
+      log.info(
+        `typing ${method} takes focus targetId=${targetId}: ${typed}${key === undefined ? "" : ` key=${JSON.stringify(key)} modifiers=${modifiers ?? 0}`}`,
+      );
       // The agent's commands arrive as separate tool calls seconds apart, and
       // host focus is handed back once a target goes quiet, so a guest the agent
       // clicked will normally have lost focus again by the time the keystrokes

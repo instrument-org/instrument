@@ -1901,6 +1901,24 @@ describe("typing without focus", () => {
     }
   });
 
+  it("sends any other chord to the page without asking for focus", async () => {
+    const { entries, requestGuestFocus, sendInputEvent, wcSendCommand } =
+      makeUnfocusedEntry();
+
+    await dispatch({
+      entries,
+      method: "Input.dispatchKeyEvent",
+      params: { code: "Enter", key: "Enter", modifiers: 2, type: "keyDown" },
+      requestGuestFocus,
+    });
+
+    expect(sendInputEvent.mock.calls).toEqual([
+      [{ keyCode: "Enter", modifiers: ["control"], type: "keyDown" }],
+    ]);
+    expect(requestGuestFocus).not.toHaveBeenCalled();
+    expect(wcSendCommand).not.toHaveBeenCalled();
+  });
+
   it.each<[string, { seen?: number; where?: string }, string, object]>([
     [
       "a cross-origin frame the page does not name",
@@ -1921,10 +1939,10 @@ describe("typing without focus", () => {
       { text: "hello" },
     ],
     [
-      "a Control chord",
+      "a key beyond US layout",
       {},
       "Input.dispatchKeyEvent",
-      { code: "KeyB", key: "b", modifiers: 2, type: "keyDown" },
+      { code: "KeyE", key: "é", text: "é", type: "keyDown" },
     ],
     [
       "IME composition",

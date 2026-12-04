@@ -105,20 +105,7 @@ describe("electronKeyEvents", () => {
   });
 
   it.each([
-    ["darwin", "Meta+b", press("b", "KeyB", undefined, 4)[0]],
-    [
-      "darwin",
-      "Meta+Backspace",
-      press("Backspace", "Backspace", undefined, 4)[0],
-    ],
-    [
-      "darwin",
-      "Alt+ArrowLeft",
-      press("ArrowLeft", "ArrowLeft", undefined, 1)[0],
-    ],
     ["darwin", "Meta+a typing its letter", press("a", "KeyA", "a", 4)[0]],
-    ["linux", "Control+a", press("a", "KeyA", undefined, 2)[0]],
-    ["win32", "Control+z", press("z", "KeyZ", undefined, 2)[0]],
     [
       "darwin",
       "an event with editing commands",
@@ -131,12 +118,52 @@ describe("electronKeyEvents", () => {
     expect(electronKeyEvents(params)).toBeUndefined();
   });
 
+  it.each(["darwin", "linux", "win32"])(
+    "carries every chord to the page on %s, as a key that types nothing",
+    (platform) => {
+      setPlatform(platform);
+      const chords: Record<string, ReturnType<typeof press>> = {
+        "Alt+ArrowLeft": press("ArrowLeft", "ArrowLeft", undefined, 1),
+        "Control+ArrowLeft": press("ArrowLeft", "ArrowLeft", undefined, 2),
+        "Control+Backspace": press("Backspace", "Backspace", undefined, 2),
+        "Control+Enter": press("Enter", "Enter", undefined, 2),
+        "Meta+Enter": press("Enter", "Enter", undefined, 4),
+        "Meta+b": press("b", "KeyB", undefined, 4),
+        "Meta+w": press("w", "KeyW", undefined, 4),
+        "Shift+Alt+ArrowRight": press("ArrowRight", "ArrowRight", undefined, 9),
+      };
+      expect(
+        Object.fromEntries(
+          Object.entries(chords).map(([name, [down, up]]) => [
+            name,
+            `${shown(electronKeyEvents(down))} | ${shown(electronKeyEvents(up))}`,
+          ]),
+        ),
+      ).toMatchInlineSnapshot(`
+        {
+          "Alt+ArrowLeft": "keyDown:"Left"+alt | keyUp:"Left"+alt",
+          "Control+ArrowLeft": "keyDown:"Left"+control | keyUp:"Left"+control",
+          "Control+Backspace": "keyDown:"Backspace"+control | keyUp:"Backspace"+control",
+          "Control+Enter": "keyDown:"Enter"+control | keyUp:"Enter"+control",
+          "Meta+Enter": "keyDown:"Enter"+meta | keyUp:"Enter"+meta",
+          "Meta+b": "keyDown:"b"+meta | keyUp:"b"+meta",
+          "Meta+w": "keyDown:"w"+meta | keyUp:"w"+meta",
+          "Shift+Alt+ArrowRight": "keyDown:"Right"+shift+alt | keyUp:"Right"+shift+alt",
+        }
+      `);
+    },
+  );
+
   it("carries the chords whose editing command the page runs itself, on macOS", () => {
     setPlatform("darwin");
     const chords: Record<string, ReturnType<typeof press>> = {
       "Control+a": press("a", "KeyA", undefined, 2),
+      "Meta+ArrowLeft": press("ArrowLeft", "ArrowLeft", undefined, 4),
+      "Meta+ArrowUp": press("ArrowUp", "ArrowUp", undefined, 4),
+      "Meta+Backspace": press("Backspace", "Backspace", undefined, 4),
       "Meta+a": press("a", "KeyA", undefined, 4),
       "Meta+z": press("z", "KeyZ", undefined, 4),
+      "Shift+Meta+ArrowRight": press("ArrowRight", "ArrowRight", undefined, 12),
       "Shift+Meta+z": press("z", "KeyZ", undefined, 12),
     };
     expect(
@@ -149,8 +176,12 @@ describe("electronKeyEvents", () => {
     ).toMatchInlineSnapshot(`
       {
         "Control+a": "selectAll: keyDown:"a"+control | keyUp:"a"+control",
+        "Meta+ArrowLeft": "moveToLeftEndOfLine: keyDown:"Left"+meta | keyUp:"Left"+meta",
+        "Meta+ArrowUp": "moveToBeginningOfDocument: keyDown:"Up"+meta | keyUp:"Up"+meta",
+        "Meta+Backspace": "deleteToBeginningOfLine: keyDown:"Backspace"+meta | keyUp:"Backspace"+meta",
         "Meta+a": "selectAll: keyDown:"a"+meta | keyUp:"a"+meta",
         "Meta+z": "undo: keyDown:"z"+meta | keyUp:"z"+meta",
+        "Shift+Meta+ArrowRight": "moveToRightEndOfLineAndModifySelection: keyDown:"Right"+shift+meta | keyUp:"Right"+shift+meta",
         "Shift+Meta+z": "redo: keyDown:"z"+shift+meta | keyUp:"z"+shift+meta",
       }
     `);

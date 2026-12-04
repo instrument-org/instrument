@@ -12,15 +12,26 @@
  * Called as `(mode, last, grace, limit, command)`: `mode` is "text" or "key",
  * `last` the key's last DOM event (`lastKeyEvent`), `grace` how long a keydown
  * waits for the keypress it may bring, `limit` how long `handled()` waits at
- * most, `command` an editing command (`selectAll`, `undo`, `redo`) the key runs
- * as its default action, in the document typing goes to, unless the page
- * prevents its keydown; "" for none. Armed,
+ * most, `command` a macOS editing command (`selectAll`, `moveToLeftEndOfLine`,
+ * `deleteToBeginningOfLine`) the key runs as its default action, in the
+ * document typing goes to, unless the page prevents its keydown; "" for none.
+ * A move or a selection change runs as `Selection.modify`, which moves the
+ * caret in a text field as well as in editable content, and a delete extends
+ * the selection to the line's start and deletes it; the rest run as
+ * `document.execCommand`. Armed,
  * it leaves `globalThis.__instrumentTyping` with `seen()` (the trusted events
  * fired since, and stops listening), `handled()` (resolves with the event that
  * ended the key, or "timeout") and `stop()`.
  */
 export const ARM_SOURCE = `(mode, last, grace, limit, command) => {
   const TEXT_TYPES = ["", "email", "number", "password", "search", "tel", "text", "url"];
+  const MOVES = {
+    moveToBeginningOfDocument: ["backward", "documentboundary"],
+    moveToEndOfDocument: ["forward", "documentboundary"],
+    moveToLeftEndOfLine: ["left", "lineboundary"],
+    moveToRightEndOfLine: ["right", "lineboundary"],
+  };
+  const EXTENDS = "AndModifySelection";
   let doc = document;
   let el = doc.activeElement;
   for (;;) {
@@ -50,9 +61,22 @@ export const ARM_SOURCE = `(mode, last, grace, limit, command) => {
     finished = true;
     // Answered after the task the event is in, so its default action has run.
     setTimeout(() => {
-      if (command && keydown && !keydown.defaultPrevented) doc.execCommand(command);
+      if (command && keydown && !keydown.defaultPrevented) runCommand(command);
       settle(how);
     }, 0);
+  };
+  const runCommand = (name) => {
+    const selection = win.getSelection();
+    const extend = name.endsWith(EXTENDS);
+    const move = MOVES[extend ? name.slice(0, -EXTENDS.length) : name];
+    if (move && selection) {
+      selection.modify(extend ? "extend" : "move", move[0], move[1]);
+    } else if (name === "deleteToBeginningOfLine") {
+      if (selection && selection.isCollapsed) selection.modify("extend", "backward", "lineboundary");
+      doc.execCommand("delete");
+    } else {
+      doc.execCommand(name);
+    }
   };
   const on = (event) => {
     if (!event.isTrusted) return;

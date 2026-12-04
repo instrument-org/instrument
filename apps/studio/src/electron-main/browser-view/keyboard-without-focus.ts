@@ -62,7 +62,7 @@ const SHIFT = 8;
  * (a media key, a character beyond US layout) keeps the focus-taking path,
  * which sends the event exactly as it came. The modifiers on their own are
  * carried, since agent-browser presses and releases each around every chord
- * (`press Shift+Enter`, `press Meta+a`).
+ * (`press Shift+Enter`, `press Meta+a`), and so is every chord of these.
  */
 const NAMED_KEYS: Record<string, { char?: string; keyCode: string }> = {
   " ": { char: " ", keyCode: "Space" },
@@ -97,13 +97,28 @@ const PRINTABLE_ASCII = /^[\x21-\x7e]$/u;
 const MODIFIER_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
 
 /**
- * The editing commands a page's own document runs (`document.execCommand`),
- * which is what lets a chord that stands for one go without focus: the key goes
- * to the guest's widget, and the command runs where typing goes unless the page
- * handles the key itself. Electron's own `webContents.selectAll()` and `undo()`
- * act on the window's focus, the person's field, rather than the guest.
+ * The macOS editing commands the arm script runs in the page's own document
+ * (`ARM_SOURCE`), for the Command chords the guest's widget does nothing with:
+ * those macOS resolves through its menus and key bindings, which
+ * `sendInputEvent` never reaches. The key goes to the guest's widget, and the
+ * command runs where typing goes unless the page handles the key itself.
+ * Electron's own `webContents.selectAll()` and `undo()` act on the window's
+ * focus, the person's field, rather than the guest.
  */
-const IN_PAGE_COMMANDS = new Set(["redo", "selectAll", "undo"]);
+const IN_PAGE_COMMANDS = new Set([
+  "deleteToBeginningOfLine",
+  "moveToBeginningOfDocument",
+  "moveToBeginningOfDocumentAndModifySelection",
+  "moveToEndOfDocument",
+  "moveToEndOfDocumentAndModifySelection",
+  "moveToLeftEndOfLine",
+  "moveToLeftEndOfLineAndModifySelection",
+  "moveToRightEndOfLine",
+  "moveToRightEndOfLineAndModifySelection",
+  "redo",
+  "selectAll",
+  "undo",
+]);
 
 /**
  * The editing command a chord runs in the page when it goes without focus, or
@@ -123,11 +138,12 @@ export function inPageEditingCommand(
 
 /**
  * The Electron input events that carry one CDP key event to a guest without
- * its focus, or undefined when there is no faithful translation: a chord with
- * Control, Alt or Meta other than one that runs an editing command in the page
- * (other editing commands and menus ride on those, and macOS needs the
- * `commands` field only CDP has), an event carrying its own `commands`, a key
- * outside the table, or text the key would not type.
+ * its focus, or undefined when there is no faithful translation: an event
+ * carrying its own `commands`, a key outside the table, or text the key would
+ * not type. A chord with Control, Alt or Meta goes to the guest's widget as it
+ * would from a keyboard, where the page's own handlers and the renderer's key
+ * bindings (Option word moves on macOS, Control ones elsewhere) act on it; the
+ * window's menus and Studio's own shortcuts never see it.
  */
 export function electronKeyEvents(
   params: Protocol.Input.DispatchKeyEventRequest,
@@ -139,9 +155,6 @@ export function electronKeyEvents(
   const chord =
     (bits & (ALT | CONTROL | META)) !== 0 &&
     !MODIFIER_KEYS.has(params.key ?? "");
-  if (chord && inPageEditingCommand(params) === undefined) {
-    return undefined;
-  }
   const named = params.key === undefined ? undefined : NAMED_KEYS[params.key];
   const key =
     named ??
@@ -167,7 +180,7 @@ export function electronKeyEvents(
     modifiers.push("meta");
   }
   const text = params.text ?? "";
-  // A chord types nothing; its command runs in the page instead.
+  // A chord types nothing; what it does, the page or its key bindings do.
   if (text !== "" && (chord || text !== key.char)) {
     return undefined;
   }

@@ -268,6 +268,45 @@ describe("an editing command the key runs", () => {
     expect(field.value).toBe("old");
   });
 
+  it.each([
+    ["moveToLeftEndOfLine", "11..11"],
+    ["moveToRightEndOfLine", "22..22"],
+    ["moveToBeginningOfDocument", "0..0"],
+    ["moveToEndOfDocument", "22..22"],
+    ["moveToLeftEndOfLineAndModifySelection", "11..13"],
+    ["moveToEndOfDocumentAndModifySelection", "13..22"],
+    ["deleteToBeginningOfLine", "11..11 alpha beta|mma delta"],
+  ])("runs %s in a text field", async (command, after) => {
+    document.body.innerHTML = `<textarea cols="80">alpha beta\ngamma delta</textarea>`;
+    const field = focus("textarea") as HTMLTextAreaElement;
+    field.setSelectionRange(13, 13);
+    armRunning(command);
+
+    await userEvent.keyboard("{Shift}");
+
+    await expect(typing().handled()).resolves.toBe("keydown");
+    const value =
+      field.value === "alpha beta\ngamma delta"
+        ? ""
+        : ` ${field.value.replace("\n", "|")}`;
+    expect(`${field.selectionStart}..${field.selectionEnd}${value}`).toBe(
+      after,
+    );
+  });
+
+  it("moves to the line's start in editable content", async () => {
+    document.body.innerHTML = `<div contenteditable>alpha beta gamma</div>`;
+    const div = focus("div");
+    const text = div.firstChild!;
+    getSelection()!.collapse(text, 8);
+    armRunning("moveToLeftEndOfLine");
+
+    await userEvent.keyboard("{Shift}");
+
+    await expect(typing().handled()).resolves.toBe("keydown");
+    expect(getSelection()!.anchorOffset).toBe(0);
+  });
+
   it("runs nothing for a key that never reaches the page", async () => {
     document.body.innerHTML = `<textarea>old text</textarea>`;
     const field = textarea();

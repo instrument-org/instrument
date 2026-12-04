@@ -278,7 +278,7 @@ describe("words typed over any place", () => {
       .toMatchTextContent(/example\.net\/a/);
   });
 
-  // A page of the app's own by name is a row under the search.
+  // A page of the app's own by name is no row: the field lists the web's.
   it.each(places)("search the web from %s", async (_, location) => {
     await renderInBrowser(<Omnibar location={location} />);
     await userEvent.fill(page.getByRole("combobox"), "settings");
@@ -287,7 +287,7 @@ describe("words typed over any place", () => {
       .toMatchTextContent(/^Search the web for “settings”↵$/);
     await expect
       .element(page.getByRole("option", { name: "Settings", exact: true }))
-      .toBeInTheDocument();
+      .not.toBeInTheDocument();
   });
 });
 
@@ -591,9 +591,9 @@ describe("a page in history", () => {
   });
 });
 
-// The web's rows come first, as a browser lists them, and the app's own
-// places after them, two chats at most, in a list of eight.
-describe("the web's rows and the app's", () => {
+// The field lists the web's rows, as a browser's does, in a list of eight;
+// chats by title are the command menu's.
+describe("the web's rows", () => {
   // The shell, as far as the field reads it.
   const shell = {
     chatTitles: new Map([
@@ -623,8 +623,12 @@ describe("the web's rows and the app's", () => {
       .elements()
       .map((row) => row.textContent);
 
-  it("lists bookmarks, pages, searches, then two chats", async () => {
+  it("lists bookmarks, pages and searches, and no chats", async () => {
     seedHistory();
+    // A chat picked here by an earlier build matches no row.
+    answers.set("history.fieldPicks", [
+      { at: Date.now() - 60 * 60 * 1000, picked: "place:c2", typed: "weath" },
+    ]);
     await renderInBrowser(
       <ShellContext value={shell}>
         <Omnibar location={{ kind: "newTab" }} />
@@ -634,7 +638,7 @@ describe("the web's rows and the app's", () => {
     await userEvent.fill(page.getByRole("combobox"), "weather");
 
     await expect
-      .element(page.getByRole("option", { name: /Weather app idea/ }))
+      .element(page.getByRole("option", { name: /weather tomorrow/ }))
       .toBeVisible();
     expect(shown()).toMatchInlineSnapshot(`
       [
@@ -642,8 +646,6 @@ describe("the web's rows and the app's", () => {
         "EWeather Radarradar.example.com",
         "W10-day forecast · Weather Undergroundwunderground.com/forecast1 hour ago",
         "weather tomorrow2 hours ago",
-        "Weather station wiring",
-        "Weather app idea",
       ]
     `);
   });
@@ -692,7 +694,11 @@ describe("the web's rows and the app's", () => {
       sites: [],
     });
     answers.set("history.fieldPicks", [
-      { at: Date.now() - 60 * 60 * 1000, picked: "place:c2", typed: "weath" },
+      {
+        at: Date.now() - 60 * 60 * 1000,
+        picked: "suggestion:weather map",
+        typed: "weath",
+      },
     ]);
     await renderInBrowser(
       <ShellContext value={shell}>
@@ -704,18 +710,17 @@ describe("the web's rows and the app's", () => {
     await userEvent.fill(field, "weather");
 
     await expect
-      .element(page.getByRole("option", { name: /Weather app idea/ }))
+      .element(page.getByRole("option", { name: "weather map" }))
       .toBeVisible();
     expect(shown()).toMatchInlineSnapshot(`
       [
         "Search the web for “weather”↵",
-        "Weather app idea",
+        "weather map",
         "EWeather Radarradar.example.com",
         "W10-day forecast · Weather Undergroundwunderground.com/forecast1 hour ago",
         "weather tomorrow2 hours ago",
         "weather today",
         "weather radar",
-        "weather map",
       ]
     `);
     await expect
@@ -736,36 +741,5 @@ describe("the web's rows and the app's", () => {
         },
       ],
     ]);
-  });
-
-  it("leaves the app's places out of a full list", async () => {
-    seedHistory();
-    answers.set("browser.searchSuggestions", {
-      searches: ["weather today", "weather radar", "weather map"],
-      sites: [],
-    });
-    await renderInBrowser(
-      <ShellContext value={shell}>
-        <Omnibar location={{ kind: "newTab" }} />
-      </ShellContext>,
-    );
-
-    await userEvent.fill(page.getByRole("combobox"), "weather");
-
-    await expect
-      .element(page.getByRole("option", { name: "weather map" }))
-      .toBeVisible();
-    expect(shown()).toMatchInlineSnapshot(`
-      [
-        "Search the web for “weather”↵",
-        "EWeather Radarradar.example.com",
-        "W10-day forecast · Weather Undergroundwunderground.com/forecast1 hour ago",
-        "weather tomorrow2 hours ago",
-        "weather today",
-        "weather radar",
-        "weather map",
-        "Weather station wiring",
-      ]
-    `);
   });
 });

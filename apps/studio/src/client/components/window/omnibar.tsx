@@ -21,7 +21,6 @@ import {
   FileTypeIcon,
 } from "@/client/components/extend/file-system";
 import { RECENTS_ROOT } from "@/client/components/window/computer-page";
-import { activityLabel } from "@/client/components/window/chats";
 import { useMinuteClock } from "@/client/components/window/use-minute-clock";
 import { useWindow } from "@/client/components/window/context";
 import {
@@ -78,12 +77,6 @@ import {
   missingPathHref,
 } from "@/shared/computer-href";
 import {
-  type BuiltInPage,
-  builtInPages,
-  SETTINGS_SECTIONS,
-} from "@/shared/instrument-screens";
-import {
-  chatAddressOf,
   displayHostPath,
   expandHomePath,
   isInstrumentAddress,
@@ -98,7 +91,6 @@ import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
 import ms from "ms";
-import { unique } from "radashi";
 import {
   type ReactNode,
   use,
@@ -111,7 +103,7 @@ import {
   useState,
 } from "react";
 
-import { AddressMark, AppMark } from "./app-chip";
+import { AddressMark } from "./app-chip";
 import { AppIcon } from "./app-icon";
 import { useAppsBySlug } from "./apps-by-slug";
 import {
@@ -124,18 +116,14 @@ import { OmniList, type OmniRow } from "./omnibar-list";
 import { type OpenAsk, type PickPlace, pickAskOf } from "./open-ask";
 import { useOpenPageTab } from "./open-page-tab";
 import { pickPlaceOf, useHeldPickPlace } from "./pick-keys";
-import { useWindowTabs } from "./window-tabs";
 import { useFieldPages } from "./known-pages";
 import { pageRows } from "./page-rows";
 import { pageRowText } from "./result-row";
 import { whereOfAddress } from "./row-text";
-import { chatListOptions } from "./chat-list-query";
 import { bookmarkName } from "./bookmark-edits";
 
 /** Rows of each kind past the one Enter takes: three, as the command menu lists. */
 const PER_KIND_SHOWN = 3;
-/** Chats listed under the web's rows, the newest talked in. */
-const CHATS_SHOWN = 2;
 /** Rows listed in all, the one Enter takes among them. */
 const ROWS_SHOWN = 8;
 
@@ -170,11 +158,12 @@ const PROMPT = "Search or enter address";
  * The first row is always what Enter does with the words in the field, and it
  * is what the field says: an address a browser would open, a path, or a
  * search. The rows under it are other things the words could mean (bookmarks,
- * the app's own pages and chats by name, pages the window knows, the engine's
- * suggestions, a folder's names), and the arrows pick one without the field
- * forgetting what was typed. The field finishes an address or a path's name
- * ahead of the caret, from where the browser has been or what the folder
- * holds, the way a browser's address bar does.
+ * pages the window knows, searches made, the engine's suggestions, a folder's
+ * names), and the arrows pick one without the field forgetting what was
+ * typed. The field finishes an address or a path's name ahead of the caret,
+ * from where the browser has been or what the folder holds, the way a
+ * browser's address bar does. The app's own pages and chats by name are the
+ * command menu's.
  */
 export function Omnibar({
   hint,
@@ -214,7 +203,6 @@ export function Omnibar({
   takesCaret?: boolean;
 }) {
   const { openPage, openScreen, showTab } = useWindow();
-  const windowTabs = useWindowTabs();
   const isDeveloperMode = useDeveloperMode();
   const router = useRouter();
   const routerLocation = useRouterState({
@@ -430,16 +418,10 @@ export function Omnibar({
       },
     });
   };
-  /** Brings up the tab of this window a chat is open in, false where it has none. */
-  const showChat = (chat: ChatId) => {
-    const tab = windowTabs.chatTab(chat);
-    return tab !== undefined && (showTab?.(tab.id) ?? false);
-  };
   const found = useOmnibarRows({
     canComplete,
     isEditing,
     open: {
-      isChatOpen: (chat) => windowTabs.chatTab(chat) !== undefined,
       openAddress,
       openAddressWith,
       openFolder,
@@ -449,7 +431,6 @@ export function Omnibar({
         openScreen(href, ask);
       },
       openSite,
-      showChat,
       showTab,
       visit,
     },
@@ -772,8 +753,6 @@ function useOmnibarRows({
   /** Whether the field is being typed in, the only time the rows are read. */
   isEditing: boolean;
   open: {
-    /** Whether a chat is open in a tab of this window, where its row goes. */
-    isChatOpen: (chat: ChatId) => boolean;
     /** Opens any address, the app's own included. */
     openAddress: (address: string) => void;
     /** Opens any address where a held key asks (`pickAskOf`). */
@@ -783,8 +762,6 @@ function useOmnibarRows({
     openFolder: (host: string) => void;
     openPath: (path: TypedPath) => Promise<void>;
     openSite: (url: string) => void;
-    /** Brings up the tab a chat is open in, false where it has none. */
-    showChat: (chat: ChatId) => boolean;
     /** Brings a tab up in its group, false when it is not open (`WindowContextValue`). */
     showTab: ((id: string) => boolean) | undefined;
     visit: (href: string) => void;
@@ -852,31 +829,7 @@ function useOmnibarRows({
     ),
   );
 
-  // A chat's row says the project it is filed under.
-  const chats = useQuery({
-    ...chatListOptions(),
-    enabled: isEditing,
-  }).data;
-  const projectNames = new Map(
-    (shell?.projects ?? []).map((project) => [project.id, project.name]),
-  );
-  const projectOfChat = (id: string) => {
-    const project = chats?.find((chat) => chat.id === id)?.project;
-    return project === undefined ? undefined : projectNames.get(project);
-  };
-  // A chat's row ends with the day it was last talked in, as the chat list's.
   const now = useMinuteClock();
-  const lastTalkedOf = (id: string) =>
-    chats?.find((each) => each.id === id)?.lastUserMessageAt;
-  const endingOfChat = (id: string) => {
-    const chat = chats?.find((each) => each.id === id);
-    return chat === undefined ? undefined : (
-      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-        {activityLabel(new Date(chat.lastUserMessageAt), now)}
-      </span>
-    );
-  };
-
   const { openAddress, openAddressWith } = open;
   /** What a row opening `address` does with a held key (`OmniRow.openWith`). */
   const withKeys = (address: string) => (ask: OpenAsk) => {
@@ -1221,22 +1174,8 @@ function useOmnibarRows({
         };
       })
     : [];
-  // The app's own places the words name, under the web's rows.
-  const appRows = appPlaceRows(words, {
-    chatTitles: shell?.chatTitles,
-    isBookmarked,
-    isChatOpen: open.isChatOpen,
-    isLearned,
-    lastTalkedOf,
-    openAddress,
-    openAddressWith,
-    endingOfChat,
-    projectOfChat,
-    showChat: open.showChat,
-  });
-  // The web first, as a browser lists it: what Enter does and a site to go
-  // to, then bookmarks, pages visited, searches made and the engine's
-  // searches, and the app's own places last, so a full list leaves those out.
+  // As a browser lists it: what Enter does and a site to go to, then
+  // bookmarks, pages visited, searches made and the engine's searches.
   const rows = [
     first,
     ...directoryRows,
@@ -1247,7 +1186,6 @@ function useOmnibarRows({
     ...foundRows,
     ...searchedRows,
     ...suggestionRows,
-    ...appRows,
   ];
   // What was picked for these letters before lists right under the first
   // row, wherever it was and however full the list, and never takes Enter.
@@ -1256,135 +1194,6 @@ function useOmnibarRows({
     rows.splice(1, 0, ...rows.splice(learnedAt, 1));
   }
   return { completion, rows: rows.slice(0, ROWS_SHOWN) };
-}
-
-/**
- * The app's own places whose names start with the words, or a word of them
- * does: a built-in page (Files and each part of Settings among them), and a
- * chat by its title, the newest talked in first, each but those kept as
- * bookmarks, which have rows of their own. Two letters at least, so a single letter typed on the way to a
- * site's address offers none. A chat open in a tab goes to that tab, as
- * its row in ⌘K does, whatever key is held.
- */
-function appPlaceRows(
-  words: string,
-  {
-    chatTitles,
-    endingOfChat,
-    isBookmarked,
-    isChatOpen,
-    isLearned,
-    lastTalkedOf,
-    openAddress,
-    openAddressWith,
-    projectOfChat,
-    showChat,
-  }: {
-    chatTitles: ReadonlyMap<ChatId, string> | undefined;
-    /** What a chat's row ends with: the day it was last talked in. */
-    endingOfChat: (id: string) => ReactNode;
-    isBookmarked: (address: string) => boolean;
-    isChatOpen: (chat: ChatId) => boolean;
-    openAddressWith: (address: string, ask: OpenAsk) => void;
-    showChat: (chat: ChatId) => boolean;
-    /** Whether a row is the one picked for these words before, listed past the limits. */
-    isLearned: (id: string) => boolean;
-    /** When a chat was last talked in, which orders the chats. */
-    lastTalkedOf: (id: string) => string | number | undefined;
-    openAddress: (address: string) => void;
-    /** The name of the project a chat is filed under, which its row says. */
-    projectOfChat: (id: string) => string | undefined;
-  },
-): OmniRow[] {
-  const lower = words.toLowerCase();
-  if (lower.length < 2) {
-    return [];
-  }
-  const named = (name: string) => {
-    const lowered = name.toLowerCase();
-    return (
-      lowered.startsWith(lower) ||
-      lowered.split(/[\s\-_./]+/).some((word) => word.startsWith(lower))
-    );
-  };
-  const place = (
-    id: string,
-    name: string,
-    address: string,
-    icon: ReactNode,
-    detail?: string,
-    ending?: ReactNode,
-  ): OmniRow => ({
-    detail,
-    ending,
-    icon,
-    id: `place:${id}`,
-    name,
-    run: () => {
-      openAddress(address);
-    },
-  });
-  // A part of Settings by its own name, or by Settings' and then its own.
-  const pageNamed = (page: BuiltInPage) => {
-    if (page.part === undefined) {
-      return named(page.title);
-    }
-    const part = SETTINGS_SECTIONS[page.part];
-    return (
-      named(part) ||
-      (lower.startsWith("settings ") &&
-        `settings ${part.toLowerCase()}`.startsWith(lower))
-    );
-  };
-  const builtInRows = builtInPages()
-    .filter((page) => pageNamed(page) && !isBookmarked(page.address))
-    .map((page) =>
-      place(
-        page.part === undefined ? page.name : `${page.name}/${page.part}`,
-        page.title,
-        page.address,
-        <AppMark app={page.name} className="size-4" />,
-      ),
-    );
-  const lastTalked = (id: string) => {
-    const at = lastTalkedOf(id);
-    return at === undefined ? 0 : new Date(at).getTime();
-  };
-  const chatRows = [...(chatTitles ?? [])]
-    .filter(([id, title]) => named(title) && !isBookmarked(chatAddressOf(id)))
-    .toSorted(([a], [b]) => lastTalked(b) - lastTalked(a))
-    .map(
-      ([id, title]): OmniRow => ({
-        ...place(
-          id,
-          title,
-          chatAddressOf(id),
-          <AppMark app="chat" className="size-4" />,
-          projectOfChat(id),
-          endingOfChat(id),
-        ),
-        ...(isChatOpen(id)
-          ? {}
-          : {
-              openWith: (ask: OpenAsk) => {
-                openAddressWith(chatAddressOf(id), ask);
-              },
-            }),
-        run: () => {
-          if (!showChat(id)) {
-            openAddress(chatAddressOf(id));
-          }
-        },
-      }),
-    );
-  return [
-    ...shownWith(
-      unique(builtInRows, (row) => row.id),
-      PER_KIND_SHOWN,
-      (row) => isLearned(row.id),
-    ),
-    ...shownWith(chatRows, CHATS_SHOWN, (row) => isLearned(row.id)),
-  ];
 }
 
 /**

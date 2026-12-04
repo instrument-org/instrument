@@ -1,11 +1,7 @@
 import { instrumentLinkOf } from "@instrument-org/shared";
 import { describe, expect, it } from "vitest";
 
-import {
-  builtInPages,
-  instrumentAddressOf,
-  screenOfHref,
-} from "./instrument-screens";
+import { instrumentAddressOf, screenOfHref } from "./instrument-screens";
 
 describe("built-in pages", () => {
   it.each([
@@ -56,36 +52,4 @@ describe("a task's address", () => {
       "instrument://task/ses_01J9TASK",
     );
   });
-});
-
-it("offers every built-in page by name, each part of Settings with it", () => {
-  expect(builtInPages().map(({ address, title }) => `${title}: ${address}`))
-    .toMatchInlineSnapshot(`
-      [
-        "History: instrument://screen/activity",
-        "Apps: instrument://screen/apps",
-        "Bookmarks: instrument://screen/bookmarks",
-        "Browser: instrument://screen/browser",
-        "Chats: instrument://screen/chats",
-        "Extensions: instrument://screen/extensions",
-        "Files: instrument://screen/files",
-        "Projects: instrument://screen/projects",
-        "About Instrument: instrument://screen/about",
-        "Help: instrument://screen/help",
-        "What's new: instrument://screen/release-notes",
-        "Settings: instrument://settings/general",
-        "Settings › Dictation: instrument://settings/dictation",
-        "Settings › Account: instrument://settings/account",
-        "Settings › Providers: instrument://settings/providers",
-        "Settings › Apps: instrument://settings/apps",
-        "Settings › Memory: instrument://settings/memory",
-        "Settings › Skills: instrument://settings/skills",
-        "Settings › Permissions: instrument://settings/permissions",
-        "Settings › History: instrument://settings/activity",
-        "Settings › Storage: instrument://settings/storage",
-        "Settings › Support: instrument://settings/support",
-        "Settings › About: instrument://settings/about",
-        "Keyboard shortcuts: instrument://screen/shortcuts",
-      ]
-    `);
 });

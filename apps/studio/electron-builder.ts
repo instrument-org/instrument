@@ -9,6 +9,7 @@ import {
   APP_UPDATER_CACHE_DIR_NAME,
   COMPANY_NAME,
   MAC_BRIDGE_FILES,
+  MAC_KEYCHAIN_HANDOFF,
   PACKAGED_RESOURCES,
   SUPPORT_EMAIL,
   WINDOWS_PUBLISHER_NAMES,
@@ -25,6 +26,7 @@ import {
   macFileAssociations,
   writeWindowsInstallerScript,
 } from "./electron-builder/file-associations";
+import { signMacApp } from "./electron-builder/mac-sign";
 
 if (process.env.CI !== "true") {
   dotenv.config({
@@ -326,6 +328,15 @@ const config: Configuration = {
         to: `${PACKAGED_RESOURCES.bin}/${MAC_BRIDGE_FILES.seatbelt}`,
       },
     ],
+    // The keychain handoff helper a 2.x build runs before it installs 3.0,
+    // beside the app's executable, where `mac.sign` gives it the app's own
+    // identifier (electron-builder/mac-sign.ts).
+    extraFiles: [
+      {
+        from: `native/mac-helper/.build/bridge/${MAC_KEYCHAIN_HANDOFF}`,
+        to: `MacOS/${MAC_KEYCHAIN_HANDOFF}`,
+      },
+    ],
     extendInfo: {
       // A preview claims no document types: installing one must not change
       // what opens a file on the machine it is tried on.
@@ -369,6 +380,7 @@ const config: Configuration = {
     provisioningProfile: isPreview
       ? undefined
       : "build/Instrument_Developer_ID.provisionprofile",
+    sign: signMacApp,
     target: ["dmg", "zip"],
   },
   npmRebuild: true,

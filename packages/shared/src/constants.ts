@@ -182,6 +182,13 @@ export const MAC_BRIDGE_FILES = {
   module: "instrument-mac.node",
   seatbelt: "instrument-seatbelt",
 } as const;
+/**
+ * The helper a 2.x Mac build runs before it installs 3.0, which lets 3.0 read
+ * the keychain's Safe Storage item (native/mac-helper/keychain-handoff). It
+ * sits beside the app's executable in `Contents/MacOS`, signed with the app's
+ * own identifier.
+ */
+export const MAC_KEYCHAIN_HANDOFF = "instrument-keychain-handoff";
 export const PRIVATE_FOLDER_NAME = `.instrument`;
 
 /**

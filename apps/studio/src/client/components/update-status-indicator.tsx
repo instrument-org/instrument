@@ -2,7 +2,6 @@ import { openSettings } from "@/client/atoms/settings-modal";
 import diskImageBackgroundSrc from "@/client/assets/updates/disk-image-background.jpg";
 import { BrandMark } from "@/client/components/brand-mark";
 import { Button } from "@/client/components/ui/button";
-import { Progress } from "@/client/components/ui/progress";
 import {
   Popover,
   PopoverContent,
@@ -16,7 +15,6 @@ import {
 } from "@/client/components/ui/hover-card";
 import { Spinner } from "@/client/components/ui/spinner";
 import { useAppTabs } from "@/client/components/window/app-tabs";
-import { subscribeToWindowFocus } from "@/client/components/window/notifications-bell";
 import { useNow } from "@/client/components/window/use-now";
 import {
   formatAbsoluteTime,
@@ -35,7 +33,6 @@ import { APP_NAME } from "@instrument-org/shared";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
-import { DownloadSimpleIcon } from "@phosphor-icons/react/DownloadSimple";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -46,7 +43,6 @@ import {
   type ReactNode,
   useEffect,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { toast } from "@/client/lib/toast";
 
@@ -76,10 +72,6 @@ type UpdateStatusBadgeState =
       type: "downloading";
     }
   | {
-      install: Instrument3Install;
-      type: "get-3";
-    }
-  | {
       type: "checking";
     }
   | {
@@ -99,7 +91,8 @@ type UpdateStatusBadgeState =
 // union so adding a state is one entry and the compiler enforces completeness.
 const BADGE_META = {
   // The service says a newer version has been out a week and this build is
-  // still behind, and nothing here is on its way to it.
+  // still behind, and nothing here is on its way to it; or the new Instrument
+  // couldn't install in place.
   "cant-update": {
     className:
       "border-warning-500/25 bg-background text-warning-700 hover:bg-warning-500/10 dark:border-warning-500/35 dark:text-warning-300",
@@ -110,15 +103,6 @@ const BADGE_META = {
     className: MUTED_TRIGGER_CLASS_NAME,
     label: "Checking",
     manualOnly: true,
-  },
-  // 3.0 is out on a Mac, and this build can't update to it by itself. While
-  // it downloads and installs, the pill looks like the updater's own
-  // (`get3Look`).
-  "get-3": {
-    className:
-      "border-transparent bg-brand-600 text-brand-foreground hover:bg-brand-700",
-    label: `Get the new ${APP_NAME}`,
-    manualOnly: false,
   },
   downloaded: {
     className:
@@ -247,10 +231,17 @@ export function UpdateStatusIndicator() {
     (onItsWay
       ? null
       : instrument3
-        ? { install: instrument3.install, type: "get-3" }
+        ? instrument3Badge(instrument3)
         : stuckBuild
           ? { type: "cant-update" }
           : null);
+  // The new Instrument's install shows as the updater's own states, so the
+  // pill and card read as a normal update; only its failure has a card of
+  // its own.
+  const showsInstrument3 = !statusBadge && !onItsWay && !!instrument3;
+  const installInstrument3 = () => {
+    void rpcClient.notices.installInstrument3.call();
+  };
 
   return (
     <AnimatePresence initial={false} mode="wait">
@@ -263,23 +254,30 @@ export function UpdateStatusIndicator() {
           key={visibleBadge.type}
           transition={{ duration: 0.28, ease: "easeOut" }}
         >
-          {visibleBadge.type === "get-3" && instrument3 ? (
-            <Instrument3Card release={instrument3}>
+          {visibleBadge.type === "cant-update" && showsInstrument3 ? (
+            <Instrument3FallbackCard>
               <UpdateStatusBadge state={visibleBadge} />
-            </Instrument3Card>
+            </Instrument3FallbackCard>
           ) : visibleBadge.type === "cant-update" && stuckBuild ? (
             <CantUpdateCard notice={stuckBuild}>
               <UpdateStatusBadge state={visibleBadge} />
             </CantUpdateCard>
           ) : visibleBadge.type === "downloaded" ? (
             <UpdateReadyCard
-              onRestart={handleClick}
+              installedByUpdater={!showsInstrument3}
+              onRestart={showsInstrument3 ? installInstrument3 : handleClick}
               version={visibleBadge.version}
             >
-              <UpdateStatusBadge onClick={handleClick} state={visibleBadge} />
+              <UpdateStatusBadge
+                onClick={showsInstrument3 ? installInstrument3 : handleClick}
+                state={visibleBadge}
+              />
             </UpdateReadyCard>
           ) : (
-            <UpdateStatusBadge onClick={handleClick} state={visibleBadge} />
+            <UpdateStatusBadge
+              onClick={showsInstrument3 ? undefined : handleClick}
+              state={visibleBadge}
+            />
           )}
         </motion.div>
       )}
@@ -340,20 +338,6 @@ function getAriaLabel(state: UpdateStatusBadgeState) {
     }
     case "downloading": {
       return "Downloading update";
-    }
-    case "get-3": {
-      switch (state.install.type) {
-        case "downloading": {
-          return `Downloading the new ${APP_NAME}`;
-        }
-        case "installing": {
-          return `Installing the new ${APP_NAME}`;
-        }
-        case "failed":
-        case "offered": {
-          return `A new version of ${APP_NAME} is available`;
-        }
-      }
     }
     case "error": {
       return state.message
@@ -457,21 +441,6 @@ function renderTriggerIcon(state: UpdateStatusBadgeState) {
     return <CheckCircleIcon className={ICON_CLASS_NAME} weight="fill" />;
   }
 
-  if (state.type === "get-3") {
-    if (state.install.type === "downloading") {
-      return (
-        <CircularProgressIcon
-          progress={downloadPercent(state.install)}
-          sizeClassName={PROGRESS_ICON_CLASS_NAME}
-        />
-      );
-    }
-    if (state.install.type === "installing") {
-      return <Spinner className="size-3" delay={0} />;
-    }
-    return <DownloadSimpleIcon className={ICON_CLASS_NAME} weight="bold" />;
-  }
-
   return <ArrowsClockwiseIcon className={ICON_CLASS_NAME} weight="bold" />;
 }
 
@@ -484,9 +453,7 @@ function UpdateStatusBadge({
       aria-label={getAriaLabel(state)}
       className={cn(
         "inline-flex h-5 shrink-0 items-center justify-center gap-1 rounded-full border px-1.5 text-xs leading-none font-semibold whitespace-nowrap shadow-xs [-webkit-app-region:no-drag]",
-        state.type === "get-3"
-          ? get3Look(state.install).className
-          : BADGE_META[state.type].className,
+        BADGE_META[state.type].className,
       )}
       type="button"
       {...props}
@@ -494,11 +461,7 @@ function UpdateStatusBadge({
       <span className="flex size-3.5 shrink-0 items-center justify-center">
         {renderTriggerIcon(state)}
       </span>
-      <span>
-        {state.type === "get-3"
-          ? get3Look(state.install).label
-          : BADGE_META[state.type].label}
-      </span>
+      <span>{BADGE_META[state.type].label}</span>
     </button>
   );
 }
@@ -568,10 +531,12 @@ function toastInstallFailure(cause: unknown) {
  */
 function UpdateReadyCard({
   children,
+  installedByUpdater,
   onRestart,
   version,
 }: {
   children: ReactNode;
+  installedByUpdater: boolean;
   onRestart: () => void;
   version: string | undefined;
 }) {
@@ -602,16 +567,26 @@ function UpdateReadyCard({
         {children}
       </HoverCardTrigger>
       <HoverCardContent align="end" className="w-85 p-4">
-        <UpdateReadyCardBody onRestart={onRestart} version={version} />
+        <UpdateReadyCardBody
+          installedByUpdater={installedByUpdater}
+          onRestart={onRestart}
+          version={version}
+        />
       </HoverCardContent>
     </HoverCard>
   );
 }
 
+/**
+ * `installedByUpdater` is false for the new Instrument, which the updater's
+ * password prompt and unattended install don't apply to.
+ */
 function UpdateReadyCardBody({
+  installedByUpdater,
   onRestart,
   version,
 }: {
+  installedByUpdater: boolean;
   onRestart: () => void;
   version: string | undefined;
 }) {
@@ -619,8 +594,8 @@ function UpdateReadyCardBody({
   const { data: notes, isPending } = useQuery(notesQuery(version));
   const appTabs = useAppTabs();
   const now = useNow();
-  const asksForPassword = useInstallAsksForPassword();
-  const installsUnattended = useInstallsUnattended();
+  const asksForPassword = useInstallAsksForPassword() && installedByUpdater;
+  const installsUnattended = useInstallsUnattended() && installedByUpdater;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-start gap-3">
@@ -754,18 +729,26 @@ function CantUpdateCard({
   );
 }
 
-/** How the Get the new Instrument pill looks while the install runs. */
-function get3Look(install: Instrument3Install) {
+/** The updater's state the new Instrument's install shows as. */
+function instrument3Badge({
+  install,
+  version,
+}: {
+  install: Instrument3Install;
+  version: string;
+}): UpdateStatusBadgeState {
   switch (install.type) {
+    case "offered": {
+      return { type: "downloaded", version };
+    }
     case "downloading": {
-      return { className: MUTED_TRIGGER_CLASS_NAME, label: "Downloading" };
+      return { progress: downloadPercent(install), type: "downloading" };
     }
     case "installing": {
-      return BADGE_META.installing;
+      return { type: "installing" };
     }
-    case "failed":
-    case "offered": {
-      return BADGE_META["get-3"];
+    case "failed": {
+      return { type: "cant-update" };
     }
   }
 }
@@ -780,55 +763,14 @@ function downloadPercent({
   return total ? Math.round((transferred / total) * 100) : 0;
 }
 
-function megabytes(bytes: number) {
-  return `${Math.round(bytes / 1_000_000).toString()} MB`;
-}
-
-// How long after the pill shows that its card opens by itself, so it opens
-// under the pill once the pill has slid into place.
-const INSTRUMENT_3_CARD_DELAY_MS = 1000;
-
 /**
- * What the Get the new Instrument pill opens: Install, then the download's
- * progress, then the install, and when this build can't install it, a quit
- * that opens the download page. It opens by itself once per launch, in the
- * first window to have focus, without taking focus from what the person is
- * doing.
+ * What the Can't update pill opens when the new Instrument couldn't install
+ * in place: a quit that opens the download page, and how to replace the app
+ * by hand. It opens by itself in the window that has focus as the pill
+ * shows, without taking focus.
  */
-function Instrument3Card({
-  children,
-  release,
-}: {
-  children: ReactNode;
-  release: { install: Instrument3Install };
-}) {
-  const [open, setOpen] = useState(false);
-  const focused = useSyncExternalStore(subscribeToWindowFocus, () =>
-    document.hasFocus(),
-  );
-  const [asked, setAsked] = useState(false);
-  useEffect(() => {
-    // A card opened while the window is behind another app is never seen.
-    if (!focused || asked) {
-      return;
-    }
-    const timeout = setTimeout(() => {
-      setAsked(true);
-      void rpcClient.notices.claimInstrument3
-        .call()
-        .then((granted) => {
-          if (granted) {
-            setOpen(true);
-          }
-        })
-        .catch(() => {
-          // The pill is still there to open it.
-        });
-    }, INSTRUMENT_3_CARD_DELAY_MS);
-    return () => {
-      clearTimeout(timeout);
-    };
-  }, [asked, focused]);
+function Instrument3FallbackCard({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(() => document.hasFocus());
   return (
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
@@ -839,93 +781,21 @@ function Instrument3Card({
           event.preventDefault();
         }}
       >
-        <Instrument3CardBody
-          install={release.install}
-          onNotNow={() => {
-            setOpen(false);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function Instrument3CardBody({
-  install,
-  onNotNow,
-}: {
-  install: Instrument3Install;
-  onNotNow: () => void;
-}) {
-  switch (install.type) {
-    case "offered": {
-      return (
-        <Instrument3CardLayout
-          buttons={
-            <>
-              <Button onClick={onNotNow} size="sm" variant="outline">
-                Not now
-              </Button>
-              <Button
-                onClick={() => {
-                  void rpcClient.notices.installInstrument3.call();
-                }}
-                size="sm"
-                variant="brand"
-              >
-                Install
-              </Button>
-            </>
-          }
-          title={`There’s a new version of ${APP_NAME}`}
-        >
-          <p className="text-[13px] leading-5 text-muted-foreground">
-            {APP_NAME} will download it, install it and restart. Your chats and
-            projects stay as they are.
-          </p>
-        </Instrument3CardLayout>
-      );
-    }
-    case "downloading": {
-      return (
-        <Instrument3CardLayout
-          buttons={
-            <Button
-              onClick={() => {
-                void rpcClient.notices.cancelInstrument3.call();
-              }}
-              size="sm"
-              variant="outline"
-            >
-              Cancel
-            </Button>
-          }
-          title={`Downloading the new ${APP_NAME}`}
-        >
-          <div className="flex flex-col gap-2">
-            <Progress className="h-1.5" value={downloadPercent(install)} />
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {install.total
-                ? `${megabytes(install.transferred)} of ${megabytes(install.total)}`
-                : megabytes(install.transferred)}
+        <div className="flex flex-col gap-3">
+          <div className="flex items-start gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-warning-500/15 text-warning-700 dark:text-warning-300">
+              <WarningCircleIcon className="size-4.5" weight="bold" />
             </span>
+            <div className="min-w-0 pt-2 text-sm font-semibold">
+              Couldn’t install the new {APP_NAME}
+            </div>
           </div>
-        </Instrument3CardLayout>
-      );
-    }
-    case "installing": {
-      return (
-        <Instrument3CardLayout title={`Installing the new ${APP_NAME}`}>
           <p className="text-[13px] leading-5 text-muted-foreground">
-            {APP_NAME} will restart in a moment.
+            {APP_NAME} will quit and open the download page. Once it downloads,
+            drag {APP_NAME} into Applications and click Replace.
           </p>
-        </Instrument3CardLayout>
-      );
-    }
-    case "failed": {
-      return (
-        <Instrument3CardLayout
-          buttons={
+          <DiskImagePicture />
+          <div className="flex items-center justify-end gap-2">
             <Button
               onClick={() => {
                 void rpcClient.notices.quitAndDownloadInstrument3.call();
@@ -936,56 +806,10 @@ function Instrument3CardBody({
               Quit and download
               <ArrowUpRightIcon className="size-3.5" weight="bold" />
             </Button>
-          }
-          title={`Couldn’t install the new ${APP_NAME}`}
-          warning
-        >
-          <p className="text-[13px] leading-5 text-muted-foreground">
-            {APP_NAME} will quit and open the download page. Once it downloads,
-            drag {APP_NAME} into Applications and click Replace.
-          </p>
-          <DiskImagePicture />
-        </Instrument3CardLayout>
-      );
-    }
-  }
-}
-
-function Instrument3CardLayout({
-  buttons,
-  children,
-  title,
-  warning = false,
-}: {
-  buttons?: ReactNode;
-  children: ReactNode;
-  title: string;
-  warning?: boolean;
-}) {
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-start gap-3">
-        <span
-          className={cn(
-            "grid size-9 shrink-0 place-items-center rounded-xl",
-            warning
-              ? "bg-warning-500/15 text-warning-700 dark:text-warning-300"
-              : "bg-brand-500/15 text-brand-text",
-          )}
-        >
-          {warning ? (
-            <WarningCircleIcon className="size-4.5" weight="bold" />
-          ) : (
-            <DownloadSimpleIcon className="size-4.5" weight="bold" />
-          )}
-        </span>
-        <div className="min-w-0 pt-2 text-sm font-semibold">{title}</div>
-      </div>
-      {children}
-      {buttons && (
-        <div className="flex items-center justify-end gap-2">{buttons}</div>
-      )}
-    </div>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 

@@ -270,7 +270,7 @@ export function showNoticeToast(notice: BellNotice, onAction: () => void) {
   );
 }
 
-export function subscribeToWindowFocus(onChange: () => void) {
+function subscribeToWindowFocus(onChange: () => void) {
   window.addEventListener("focus", onChange);
   window.addEventListener("blur", onChange);
   return () => {

@@ -166,13 +166,14 @@ export const SETTINGS_INDEX = [
     detail:
       "Your card and invoices, and canceling your subscription, in Stripe",
     id: "billing-portal",
+    mark: "plan",
     tab: "Account",
     title: "Payment method and invoices",
   },
   {
     detail: "Your card, invoices, and subscription, in Stripe",
     id: "manage-billing",
-    mark: "billing-portal",
+    mark: "plan",
     tab: "Account",
     title: "Manage billing",
   },

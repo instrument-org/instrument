@@ -184,6 +184,23 @@ describe("SyncedFold", () => {
     expect(reader.add(a.file, new Uint8Array())).toEqual(new Set());
     expect(reader.add(a.file, a.bytes)).toEqual(new Set());
   });
+
+  it("reads a file again from its start when it comes back longer with other lines", () => {
+    const lost = new Device(DEVICE_A);
+    lost.write([{ key: "old", t: "set", value: "o".repeat(40) }], T0);
+    const reader = new SyncedFold();
+    reader.add(lost.file, lost.bytes);
+    // The device lost its file and wrote a new one, from seq 0 again.
+    const again = new Device(DEVICE_A);
+    again.write(
+      ["a", "b", "c"].map((key) => ({ key, t: "set" as const, value: key })),
+      T0 + 1000,
+    );
+    expect(again.bytes.length).toBeGreaterThan(lost.bytes.length);
+    expect(reader.add(again.file, again.bytes)).toEqual(
+      new Set(["a", "b", "c"]),
+    );
+  });
 });
 
 /**

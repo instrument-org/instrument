@@ -1,4 +1,5 @@
 import { compare, type Place } from "../records/fold";
+import { tailHash } from "../records/record-writer";
 import {
   readSyncedLines,
   type SyncedRecord,
@@ -9,13 +10,17 @@ import {
  * Folding a synced store's files, every device's and every conflict copy of
  * one, into the newest record of each key (`syncedPlace`). A file is given
  * whole each time it is read, as far as it has arrived; a line is folded
- * once however many files and reads it arrives in, and a file that comes
- * back shorter (evicted, replaced) is read again from its start. The fold
+ * once however many files and reads it arrives in, and a file whose bytes
+ * no longer begin with what was read of it (evicted, replaced, lost and
+ * written again) is read again from its start. The fold
  * comes to the same keys whatever order the files and their bytes arrive in.
  */
 export class SyncedFold {
-  /** How far each file was read, by the name it was given under. */
-  readonly #read = new Map<string, number>();
+  /**
+   * How far each file was read, by the name it was given under, and the
+   * tail hash of what was read (`tailHash`).
+   */
+  readonly #read = new Map<string, { size: number; tail: string }>();
   readonly #newest = new Map<string, { place: Place; record: SyncedRecord }>();
   /** Every line folded so far, by its place, so a copy of one folds once. */
   readonly #seen = new Set<string>();
@@ -26,14 +31,21 @@ export class SyncedFold {
    */
   add(file: string, bytes: Uint8Array): Set<string> {
     const changed = new Set<string>();
-    const from = this.#read.get(file) ?? 0;
-    const start = bytes.length < from ? 0 : from;
+    const read = this.#read.get(file);
+    const start =
+      read === undefined ||
+      bytes.length < read.size ||
+      tailHash(bytes.subarray(0, read.size)) !== read.tail
+        ? 0
+        : read.size;
     const whole = bytes.lastIndexOf(0x0a) + 1;
+    this.#read.set(file, {
+      size: whole,
+      tail: tailHash(bytes.subarray(0, whole)),
+    });
     if (whole <= start) {
-      this.#read.set(file, start);
       return changed;
     }
-    this.#read.set(file, whole);
     for (const { line, record } of readSyncedLines(
       bytes.subarray(start, whole),
     )) {

@@ -6,6 +6,7 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { StoreId } from "../schemas/store-id";
 import { browserTargetOf } from "../types";
 import { runtimeLayout } from "./runtime-dir";
+import { shellPath } from "./shell-path";
 import {
   guideForHost,
   resetSiteGuidesForTest,
@@ -99,7 +100,7 @@ describe("siteGuideNote", () => {
     const { note, page } = driven();
     page.address = "https://www.amazon.com/s?k=bird+bath";
 
-    expect((await note())?.replace(sitesDir(), "<sites>"))
+    expect((await note())?.replace(shellPath(sitesDir()), "<sites>"))
       .toMatchInlineSnapshot(`
       "There is a guide to amazon.com at \`<sites>/amazon/SKILL.md\`: read it before going further on the site, and the files it names when your task needs them.
       "

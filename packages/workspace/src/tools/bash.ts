@@ -23,6 +23,7 @@ import {
 import { ampersandUse } from "../lib/background-ampersand";
 import { disksAfterFailure } from "../lib/chat-disk-space";
 import { connectionDropLine } from "../model-text/notes/connection-drop-line";
+import { UNSHOWN_REFUSALS_LEAD } from "../model-text/notes/unshown-refusals-model-text";
 import { diskSpaceLine } from "../model-text/notes/disk-space-model-text";
 import { ConnectionDropSchema } from "../schemas/connection-drop";
 import { DiskSpaceSchema } from "../schemas/disk-space";
@@ -290,6 +291,11 @@ const bashOutputSchema = z.object({
    * wrote it; for the session log, never the model, which reads `output`.
    */
   stderr: z.string().optional(),
+  /**
+   * Refusals the app's rules gave the call's commands that its output does
+   * not show, as after `2>/dev/null` or a pipe.
+   */
+  unshownRefusals: z.array(z.string()).optional(),
   /**
    * The call's agent-browser commands that failed where its output does not
    * show their error, and how many more failed past those.
@@ -737,6 +743,9 @@ const bashCapability = defineCapability({
         }
 
         const browserFailures = browserFollowUp.takeFailures(outcome.output);
+        const unshownRefusals = [
+          ...new Set(commandRuns.rows().flatMap((row) => row.refused ?? [])),
+        ].filter((refusal) => !outcome.output.includes(refusal));
         const [pageAfter, tabPlace] = await Promise.all([
           browserFollowUp.take(signal),
           browserFollowUp.takePlace(signal),
@@ -797,6 +806,7 @@ const bashCapability = defineCapability({
           ...(pageAfter ? { pageAfter } : {}),
           ...ran(),
           ...(outcome.exitCode !== 0 && stderr ? { stderr } : {}),
+          ...(unshownRefusals.length > 0 ? { unshownRefusals } : {}),
           ...(screenshot ? { screenshot } : {}),
           spillFilePath,
           ...(tabPlace ? { tabPlace } : {}),
@@ -952,6 +962,9 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
     const exitLine = `Exit code: ${output.exitCode ?? "unknown"}`;
     const failures = output.browserFailures;
     const failuresSection = [
+      ...(output.unshownRefusals
+        ? ["", UNSHOWN_REFUSALS_LEAD, ...output.unshownRefusals]
+        : []),
       ...(failures
         ? [
             "",

@@ -23,6 +23,7 @@ import {
   type WorkspaceFsLayout,
   hostPathOf,
 } from "../workspace-fs-layout";
+import { recordRefusals } from "./command-runs";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
 import { runNative } from "./pipe-stage";
 import { resolveCommandContext, subprocessStdin } from "./utils";
@@ -138,8 +139,10 @@ export function createRgCommand({
       resolvePath: (arg) => ctx.fs.resolvePath(ctx.cwd, arg),
     });
     if ("error" in bridged) {
+      recordRefusals(bridged.refusals ?? []);
       return { exitCode: 2, stderr: `${bridged.error}\n`, stdout: "" };
     }
+    recordRefusals(bridged.leftOut);
 
     const stdin = subprocessStdin(ctx.stdin);
     const searched = withAppDataLeftOut(
@@ -242,7 +245,9 @@ function bridgePathArgs(
     hostCwd,
     resolvePath,
   }: { hostCwd: string; resolvePath: (arg: string) => string },
-): { args: string[]; leftOut: string[] } | { error: string } {
+):
+  | { args: string[]; leftOut: string[] }
+  | { error: string; refusals?: string[] } {
   const roots = [layout.chat, ...otherFolders(layout)].map(
     (folder) => folder.shellRoot,
   );
@@ -280,7 +285,7 @@ function bridgePathArgs(
       if (refusal) {
         const error = `${RG_COMMAND.name}: ${arg}: Permission denied\n${refusal}`;
         if (!skippable.has(at)) {
-          return { error };
+          return { error, refusals: [error] };
         }
         leftOut.push(error);
         refused.push(at);
@@ -293,7 +298,7 @@ function bridgePathArgs(
     if (refusal) {
       const error = `${RG_COMMAND.name}: ${arg}: Permission denied\n${refusal}`;
       if (!skippable.has(at)) {
-        return { error };
+        return { error, refusals: [error] };
       }
       leftOut.push(error);
       refused.push(at);
@@ -313,7 +318,7 @@ function bridgePathArgs(
       existsSync(hostPathOf(resolvePath(operand))),
     )
   ) {
-    return { error: leftOut.join("\n") };
+    return { error: leftOut.join("\n"), refusals: leftOut };
   }
   return { args: bridged, leftOut };
 }

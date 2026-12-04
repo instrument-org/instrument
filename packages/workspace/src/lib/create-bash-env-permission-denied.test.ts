@@ -17,6 +17,7 @@ import { createTsxBashWorker } from "../test/helpers/tsx-bash-worker";
 import { createRemoteBash, setBashWorkerFactory } from "./bash-worker/client";
 import { type BashEnvOptions, createLocalBashEnv } from "./create-bash-env";
 import { updatePermissionSettings } from "./permissions/rules";
+import { CommandRuns, withCommandRuns } from "./shell-commands/command-runs";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 
@@ -205,6 +206,29 @@ describe.each(Object.entries(shells))(
       expect(hidden.stdout).toContain("note.txt");
       expect(hidden.stdout).not.toContain("asked.txt");
       expect(hidden.exitCode).toBe(2);
+    });
+
+    it("rg keeps its refusal on the call's record when stderr is thrown away", async () => {
+      const search = "rg -l secret";
+      const bash = await shell();
+      const open = `${shown(docs)}/open`;
+      await bash.exec(`mkdir -p ${open}; echo secret > ${open}/note.txt`);
+
+      const asks = `${shown(docs)}/asks`;
+      const runs = new CommandRuns();
+      const result = await withCommandRuns(runs, () =>
+        bash.exec(
+          `${search} ${open} ${asks} 2>/dev/null | head -5; ${search} ${asks} 2>/dev/null; true`,
+        ),
+      );
+      expect(result).toMatchObject({ exitCode: 0, stderr: "" });
+      expect(result.stdout).toContain("note.txt");
+      const refused = new Set(runs.rows().flatMap((row) => row.refused ?? []));
+      expect([...refused]).toEqual([
+        expect.stringMatching(
+          new RegExp(`^rg: ${asks}: Permission denied\n.*ask_permission`),
+        ),
+      ]);
     });
 
     it("rg refuses rather than walking the working folder with no path left", async () => {

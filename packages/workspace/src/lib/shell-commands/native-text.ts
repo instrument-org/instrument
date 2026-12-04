@@ -34,7 +34,7 @@ import {
   shellPathOfHostSpelling,
   type WorkspaceFsLayout,
 } from "../workspace-fs-layout";
-import { recordBuiltinAnswered } from "./command-runs";
+import { recordBuiltinAnswered, recordRefusals } from "./command-runs";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
 import { runNative } from "./pipe-stage";
 import { tarProgramArgs, tarWrites, tarWritesStdout } from "./tar-args";
@@ -982,6 +982,7 @@ export function createNativeTextCommand(
       listing === undefined
         ? operandRefusals(route, operands, layout, resolvePath)
         : [];
+    recordRefusals(refusals.map(({ message }) => message));
     let leftOut = "";
     if (refusals.length > 0) {
       const lines = refusals.map(({ message }) => `${message}\n`).join("");

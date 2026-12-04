@@ -230,6 +230,28 @@ describe("BashTool toModelOutput", () => {
     `);
   });
 
+  it("names refused paths the output does not show", () => {
+    expect(
+      renderedText({
+        commands: ["rg", "mdfind", "head"],
+        output: "",
+        unshownRefusals: [
+          'rg: ~/Desktop: Permission denied\n"~/Desktop" needs the person\'s yes. If the work needs it, ask for "~/Desktop" with ask_permission.',
+        ],
+      }),
+    ).toMatchInlineSnapshot(`
+      "Exit code: 0
+
+      The command produced no output on stdout or stderr.
+
+      Not read, though the output does not show it, so this call says nothing about what is there:
+      rg: ~/Desktop: Permission denied
+      "~/Desktop" needs the person's yes. If the work needs it, ask for "~/Desktop" with ask_permission.
+
+      Duration: 0 ms"
+    `);
+  });
+
   it("names browser commands that failed where the output does not show it", () => {
     expect({
       quiet: renderedText({

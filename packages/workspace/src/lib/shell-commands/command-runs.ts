@@ -49,6 +49,12 @@ export const CommandRunSchema = z.object({
    * shell applies a redirect such as `2>/dev/null`. Never its stdout.
    */
   stderr: z.string().optional(),
+  /**
+   * Each refusal the app's rules gave the row's runs for a path the command
+   * named, as the command wrote it to stderr. Kept whatever a redirect or a
+   * pipe then did with that stderr.
+   */
+  refused: z.array(z.string()).optional(),
 });
 
 export type CommandRun = z.output<typeof CommandRunSchema>;
@@ -63,6 +69,9 @@ export const MAX_COMMAND_RUN_ROWS = 64;
 
 /** The status of a producer its reader stopped early (`pipe-stage.ts`), which is not a failure. */
 const CUT_OFF_STATUS = 141;
+
+/** The most refusals one row keeps. */
+const MAX_REFUSALS = 8;
 
 /** The most of a failed run's stderr a record keeps: its end, where the error is. */
 const KEPT_STDERR = 500;
@@ -118,6 +127,15 @@ export class CommandRuns {
     }
   }
 
+  /** The app's rules refused a recorded row's run what `refusals` say. */
+  recordRefusals(run: RunKey, refusals: readonly string[]): void {
+    const row = this.local.get(keyOf(run));
+    if (!row) {
+      return;
+    }
+    row.refused = withRefusals(row.refused, refusals);
+  }
+
   /** The bash worker's rows for this call, replacing what it reported before. */
   setRemote(rows: CommandRun[]): void {
     this.remote = rows;
@@ -135,12 +153,22 @@ export class CommandRuns {
           seen.exitCode = row.exitCode;
           seen.stderr = row.stderr;
         }
+        if (row.refused) {
+          seen.refused = withRefusals(seen.refused, row.refused);
+        }
       } else if (merged.size < MAX_COMMAND_RUN_ROWS) {
         merged.set(key, { ...row });
       }
     }
     return [...merged.values()];
   }
+}
+
+function withRefusals(
+  kept: readonly string[] | undefined,
+  refusals: readonly string[],
+): string[] {
+  return [...new Set([...(kept ?? []), ...refusals])].slice(0, MAX_REFUSALS);
 }
 
 const runsStorage = new AsyncLocalStorage<CommandRuns>();
@@ -164,6 +192,8 @@ interface Dispatch {
   name: string;
   /** The row its end belongs to: the last it recorded. */
   run?: RunKey;
+  /** What the app's rules refused it, filed on its row when it ends. */
+  refused?: string[];
   source: CommandRun["source"];
 }
 
@@ -190,7 +220,13 @@ export async function runDispatched(
     }
     return dispatch.run;
   };
+  const fileRefusals = () => {
+    if (dispatch.refused) {
+      runs?.recordRefusals(row(), dispatch.refused);
+    }
+  };
   const ended = (result: ExecResult) => {
+    fileRefusals();
     if (result.exitCode !== 0 && result.exitCode !== CUT_OFF_STATUS) {
       runs?.recordFailure(row(), result.exitCode, keptStderr(result.stderr));
     }
@@ -200,6 +236,7 @@ export async function runDispatched(
   try {
     result = await dispatchStorage.run(dispatch, run);
   } catch (error) {
+    fileRefusals();
     // The shell turns what a command throws into a status of 1.
     runs?.recordFailure(
       row(),
@@ -219,6 +256,18 @@ export async function runDispatched(
         },
       }
     : ended(result);
+}
+
+/**
+ * The app's rules refused the running command a path it named, each refusal
+ * as the command writes it to stderr.
+ */
+export function recordRefusals(refusals: readonly string[]): void {
+  const dispatch = dispatchStorage.getStore();
+  if (!dispatch || refusals.length === 0) {
+    return;
+  }
+  dispatch.refused = [...(dispatch.refused ?? []), ...refusals];
 }
 
 /** A process started for the running command, held as `sandbox` says. */

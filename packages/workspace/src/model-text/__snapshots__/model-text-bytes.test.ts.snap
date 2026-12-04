@@ -2458,6 +2458,12 @@ Before your first tool call, tell the user in a sentence what you are doing. If 
 }
 `;
 
+exports[`the exported text constants > unshownRefusals 1`] = `
+{
+  "UNSHOWN_REFUSALS_LEAD": "Not read, though the output does not show it, so this call says nothing about what is there:",
+}
+`;
+
 exports[`the exported text constants > viewContext 1`] = `{}`;
 
 exports[`the exported text constants > windowCommand 1`] = `

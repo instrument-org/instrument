@@ -14,7 +14,9 @@ export interface WindowContextValue {
   /**
    * Opens a draft of a new chat with the line already in it, to be read and
    * sent by the person; inside a chat, sends the line there. Asked from a
-   * group's tab (`from`), the draft opens beside that tab, as a click in a
+   * group's tab (`from`) with a chat or a new chat up beside it, the line
+   * goes on the end of that box instead, which takes the caret; with
+   * anything else beside, the draft opens beside that tab, as a click in a
    * chat opens what it names (`openBesideChat`).
    */
   ask: (prompt: string, options?: { from?: string }) => void;

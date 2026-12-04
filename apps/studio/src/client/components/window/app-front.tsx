@@ -110,12 +110,12 @@ export function AppFront({
   slug: string;
 }) {
   const { ask: askWindow, browser, openPage, openScreen } = useWindow();
-  // A line asked here opens its draft beside the app's page in its group.
+  // A line asked here goes to the box beside the app's page in its group,
+  // or opens its draft there.
   const groupTab = useGroupTab();
   const groupTabId = groupTab?.id;
   // Beside a chat or a new chat, that chat's own box is the place to ask,
-  // and a line goes to a draft beside it; beside anything else the page has
-  // its own box.
+  // and a line goes into it; beside anything else the page has its own box.
   const windowTabs = useWindowTabs();
   const beside =
     groupTabId === undefined ? undefined : windowTabs.besideOf(groupTabId);
@@ -467,33 +467,29 @@ export function AppFront({
             lines={examples}
             onPick={(example) => {
               const box = boxRef.current;
-              // The box's own chip goes with the line, with the account
-              // picked on it.
-              const chip = splitAppMentions(box?.snapshot().prompt ?? "").find(
+              const token = appMentionToken(
+                boxAccounts
+                  ? accountMention({
+                      accounts: boxAccounts,
+                      name,
+                      pick: { kind: "all" },
+                    })
+                  : { name, slug },
+              );
+              if (!box) {
+                ask(`${token}: ${example}`);
+                return;
+              }
+              // The line goes on the end of what the box has, after its
+              // own chip, with the account picked on it; with the chip
+              // taken out, the app's goes in with the line.
+              const hasChip = splitAppMentions(box.snapshot().prompt).some(
                 (segment) =>
                   segment.type === "app" &&
                   accounts.some((each) => each.slug === segment.app.slug),
               );
-              const token = appMentionToken(
-                chip?.type === "app"
-                  ? chip.app
-                  : boxAccounts
-                    ? accountMention({
-                        accounts: boxAccounts,
-                        name,
-                        pick: { kind: "all" },
-                      })
-                    : { name, slug },
-              );
-              if (box) {
-                box.swapIn({
-                  items: box.snapshot().items,
-                  prompt: `${token} ${example}`,
-                });
-                box.focusEnd();
-              } else {
-                ask(`${token}: ${example}`);
-              }
+              box.focusEnd();
+              box.insertText(hasChip ? example : `${token} ${example}`);
             }}
           />
         )}

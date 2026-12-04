@@ -37,6 +37,10 @@ import {
 } from "@/client/atoms/window";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { zoomAtom } from "@/client/atoms/zoom";
+import {
+  appendToPromptAtom,
+  promptDraftRefAtom,
+} from "@/client/atoms/prompt-value";
 import { AppErrorFallback } from "@/client/components/app-error-fallback";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { WithDeveloperStrip } from "@/client/components/developer-strip/developer-strip-slot";
@@ -185,7 +189,7 @@ import { screenActionOf, useRecordScreen } from "./screen-action";
 import { layoutReadOf } from "./group-awareness";
 import { contextReaders } from "./send-context";
 import { type WindowShell as Shell, ShellContext } from "./shell-context";
-import { useStagedAskActions } from "./staged-asks";
+import { composerBeside, useStagedAskActions } from "./staged-asks";
 import { tabSurfaceAtom } from "./tab-surface";
 import { useDrafts } from "./use-drafts";
 import { useOpeners } from "./use-openers";
@@ -2040,11 +2044,22 @@ function WindowShell({
       | "showTab"
     >
   >({
-    // No session: a line a button hands over at the top level opens a
-    // draft with the line in it rather than a chat, so the person reads
-    // what is about to be asked, adds to it, and sends it themselves.
+    // No session: a line a button hands over at the top level goes into a
+    // box rather than a chat, so the person reads what is about to be
+    // asked, adds to it, and sends it themselves. Beside a chat or a new
+    // chat, it goes on the end of that box, which takes the caret; else a
+    // draft opens with the line in it.
     ask: (prompt, { from } = {}) => {
-      draftWith(prompt, showDraftFrom(from));
+      const box =
+        from === undefined
+          ? undefined
+          : composerBeside(store.get(windowTabsAtom), from);
+      if (box === undefined) {
+        draftWith(prompt, showDraftFrom(from));
+        return;
+      }
+      store.get(promptDraftRefAtom(box))?.moveCaretToEnd();
+      store.set(appendToPromptAtom, { key: box, update: prompt });
     },
     // With no chat beside the file, a new draft takes what was marked.
     moveAsksToDraft: (askIds, { from } = {}) => {

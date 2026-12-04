@@ -1,4 +1,7 @@
-import { promptDraftRefAtom } from "@/client/atoms/prompt-value";
+import {
+  type PromptDraftKey,
+  promptDraftRefAtom,
+} from "@/client/atoms/prompt-value";
 // Asks staged on files in this window: the places the person marked for
 // Instrument, held in memory until a composer sends them, with the hooks each
 // surface uses to stage, list, move and reveal them.
@@ -18,7 +21,13 @@ import { groupOnScreenAtom, useTabsAtom } from "./window-tabs";
 
 import { WindowContext } from "./context";
 import { segmentsOf } from "./host-path";
-import { chatUpIn } from "./tab-model";
+import {
+  besideOf,
+  chatOfTab,
+  chatUpIn,
+  isNewChatTab,
+  type WindowTabs,
+} from "./tab-model";
 
 /** The composer a staged ask was moved into: a chat's, or a draft's. */
 export type AskDestination =
@@ -280,4 +289,26 @@ function useChatBeside(): ChatId | undefined {
   const group = useAtomValue(groupOnScreenAtom);
   const state = useAtomValue(useTabsAtom());
   return group === undefined ? undefined : chatUpIn(state, group);
+}
+
+/**
+ * The box up across from a group's tab, which a line a button on that tab
+ * hands over goes into: a chat's reply box, or a new chat's. None beside
+ * anything else, or in a group of one side.
+ */
+export function composerBeside(
+  state: WindowTabs,
+  tabId: string,
+): PromptDraftKey | undefined {
+  const beside = besideOf(state, tabId);
+  if (beside === undefined) {
+    return undefined;
+  }
+  const chatId = chatOfTab(beside);
+  if (chatId !== undefined) {
+    return { chatId, scope: "chat" };
+  }
+  return isNewChatTab(beside)
+    ? { scope: "newChat", tabId: beside.id }
+    : undefined;
 }

@@ -1,12 +1,16 @@
 import { draftsAtom, resetDrafts } from "@/client/drafts/store";
+import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { createStore } from "jotai";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
   type AskDestination,
+  composerBeside,
   type StagedAsk,
   stagedAsksAtom,
 } from "./staged-asks";
+import { type WindowTabs } from "./tab-model";
+import { chatHref, newChatHref } from "./window-href";
 
 afterEach(() => {
   resetDrafts();
@@ -89,5 +93,38 @@ describe("asks moved into a new chat's draft", () => {
 
     expect(draftAsks()).toBeUndefined();
     expect(store.get(stagedAsksAtom)).toEqual([ask("a", 1)]);
+  });
+});
+
+describe("the box beside a page", () => {
+  const ROOFER = ChatIdSchema.parse("2026-10-01-roofer");
+  const GROUP = "group:one";
+  /** A group with the page `p` on the left and `beside` up on the right. */
+  const split = (beside: string): WindowTabs => ({
+    activeByGroup: { [GROUP]: "p" },
+    besideByGroup: { [GROUP]: "b" },
+    tabs: [
+      { group: GROUP, href: "/apps/gmail", id: "p", kind: "screen" },
+      { group: GROUP, href: beside, id: "b", kind: "screen", side: 1 },
+    ],
+  });
+
+  it.each([
+    ["a chat's reply box", chatHref(ROOFER), { chatId: ROOFER, scope: "chat" }],
+    ["a new chat's box", newChatHref("d1"), { scope: "newChat", tabId: "b" }],
+    ["none beside a page", "/files", undefined],
+  ])("is %s", (_case, beside, box) => {
+    expect(composerBeside(split(beside), "p")).toEqual(box);
+  });
+
+  it("is none in a group of one side", () => {
+    const one: WindowTabs = {
+      activeByGroup: { [GROUP]: "p" },
+      tabs: [
+        { group: GROUP, href: "/apps/gmail", id: "p", kind: "screen" },
+        { group: GROUP, href: chatHref(ROOFER), id: "c", kind: "screen" },
+      ],
+    };
+    expect(composerBeside(one, "p")).toBeUndefined();
   });
 });

@@ -408,8 +408,9 @@ function SkillMenu({ rows, skill }: { rows: OpenDestination[]; skill: Skill }) {
 }
 
 /**
- * Opens a draft with the words in it, beside the tab Settings is in, or
- * `undefined` outside the app window, where there is no draft to open.
+ * Hands the words to the box beside the tab Settings is in, or to a draft
+ * opened there, or `undefined` outside the app window, where there is no
+ * draft to open.
  */
 function useAsk() {
   const appWindow = useContext(WindowContext);

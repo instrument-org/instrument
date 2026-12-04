@@ -528,7 +528,7 @@ function FromChat({ chatId, title }: { chatId: ChatId; title: string }) {
  */
 function ImportPage() {
   const appWindow = useContext(WindowContext);
-  // An import's draft opens beside the tab Settings is in.
+  // An import's line goes beside the tab Settings is in.
   const from = useGroupTab()?.id;
   const { data: sources } = useQuery(
     rpcClient.workspace.memory.sources.queryOptions(),

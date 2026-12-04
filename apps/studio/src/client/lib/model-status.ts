@@ -360,7 +360,7 @@ export interface ModelNotice {
   /** Said under the sentence where there is room, as in a toast. */
   detail?: string;
   text: string;
-  /** An offer is quiet; everything else is a problem the user has to act on to send. */
+  /** An offer is quiet; everything else is a problem the user has to act on to send. Having no model yet is an offer: nothing went wrong. */
   tone: "offer" | "problem";
 }
 
@@ -431,8 +431,8 @@ export function noticeFor(status: ModelStatus): ModelNotice | null {
       return {
         action: ADD_PROVIDER,
         dismissible: false,
-        text: "No models available",
-        tone: "problem",
+        text: "No models yet",
+        tone: "offer",
       };
     }
   }

@@ -67,7 +67,7 @@ describe("readModelStatus and noticeFor", () => {
           "status": "none-chosen",
         },
         "nothing listed": {
-          "notice": "[problem] No models available → Add a provider",
+          "notice": "[offer] No models yet → Add a provider",
           "status": "no-models",
         },
         "provider removed, same model elsewhere": {

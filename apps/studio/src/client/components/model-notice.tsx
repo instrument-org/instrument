@@ -1,13 +1,14 @@
 import { ReplyNote, ReplyNoteButton } from "@/client/components/reply-note";
 import { type ModelAction, type ModelNotice } from "@/client/lib/model-status";
 import { ArrowCircleUpIcon } from "@phosphor-icons/react/ArrowCircleUp";
+import { PlusCircleIcon } from "@phosphor-icons/react/PlusCircle";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 
 /**
  * The note that says what is going on with the chosen model, docked over the
- * reply box like every other note there. An offer of a newer release is quiet
- * and can be set aside; a problem is the app's yellow and goes only when it is
- * fixed.
+ * reply box like every other note there. An offer (a newer release, or a first
+ * provider to add) is quiet, and a newer release can be set aside; a problem
+ * is the app's yellow and goes only when it is fixed.
  *
  * Its first button does the thing (switches, retries) rather than opening something
  * that does, so the note that reports a problem is also the way out of it.
@@ -53,7 +54,13 @@ export function ModelNoticeRow({
       }
       className={className}
       data-slot="model-notice"
-      icon={isOffer ? ArrowCircleUpIcon : WarningIcon}
+      icon={
+        isOffer
+          ? notice.action?.kind === "add-provider"
+            ? PlusCircleIcon
+            : ArrowCircleUpIcon
+          : WarningIcon
+      }
       iconClassName={isOffer ? "text-brand-700 dark:text-brand-300" : undefined}
       nudge={nudge}
       onDismiss={notice.dismissible ? onDismiss : undefined}

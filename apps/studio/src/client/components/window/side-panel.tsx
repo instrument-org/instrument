@@ -910,7 +910,7 @@ function AddAppRow({ openAppsPage }: { openAppsPage: OpenAddress }) {
 
 /**
  * A chat picked from the panel: the group it is open in comes up, with its
- * panel open, or a group closed with it comes back; else it opens in this tab.
+ * panel open; else it opens in this tab.
  */
 function useOpenChat(group: string, open: OpenAddress) {
   const windowTabs = useWindowTabs();

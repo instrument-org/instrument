@@ -36,8 +36,8 @@ const RECENT_CHATS_SHOWN = 12;
  * Chats at the bookmarks bar's start, ahead of Files: a press shows every
  * chat in the side panel, and the caret beside
  * it lists the chats talked to last, newest first, each in the chat list's
- * one-line row. A pick brings up the tab group that chat is in, open or
- * closed (`useShowChatGroup`), and a chat in neither opens in this tab.
+ * one-line row. A pick brings up the open tab group that chat is in
+ * (`useShowChatGroup`), and a chat in none opens in this tab.
  * Chats and each row drag as a bookmark to where they go
  * (`pressShortcut`), the menu getting out of the way.
  */

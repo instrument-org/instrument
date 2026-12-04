@@ -1372,9 +1372,9 @@ export function useCommandMenuRows({
 
   // A chat's row is the address field's: the mark and dot of its tab, its
   // title, then the project it is filed under, ending with the marks of what
-  // it holds and its day, as the chat list has them. It brings up the tab
-  // group the chat is in, open or closed, whatever key is held for one open
-  // in a tab; a chat in neither opens where any pick goes.
+  // it holds and its day, as the chat list has them. It brings up the open
+  // tab group the chat is in, whatever key is held for one open in a tab; a
+  // chat in none opens where any pick goes.
   function chatItem(chat: Chat, ranges: null | number[]): Item {
     const project = shell.projects.find((each) => each.id === chat.project);
     const isOpen = allTabs.some(

@@ -1,4 +1,3 @@
-import { TabIdSchema } from "@/shared/tabs";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,21 +5,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useShowChatGroup } from "./chat-group";
 
 const CHAT = ChatIdSchema.parse("chat-roofer");
-const CLOSED = TabIdSchema.parse("closed-1");
 
 const window = vi.hoisted(() => ({
   /** The group on screen. */
   front: "group-new" as string | undefined,
   /** The group the chat's tab is open in, if it is open. */
   openIn: undefined as string | undefined,
-  /** Whether this window closed a group with the chat in it. */
-  wasClosed: false,
 }));
-const reopenClosed = vi.hoisted(() => vi.fn());
 const showGroup = vi.hoisted(() => vi.fn());
 
 vi.mock("./shell-context", () => ({
-  useShell: () => ({ reopenClosed, showGroup }),
+  useShell: () => ({ showGroup }),
 }));
 vi.mock("./window-tabs", () => ({
   useWindowTabs: () => ({
@@ -32,15 +27,10 @@ vi.mock("./window-tabs", () => ({
     select: () => undefined,
   }),
 }));
-vi.mock("./closed-groups", () => ({
-  closedGroupOfChat: () => (window.wasClosed ? { id: CLOSED } : undefined),
-}));
 
 beforeEach(() => {
   window.front = "group-new";
   window.openIn = undefined;
-  window.wasClosed = false;
-  reopenClosed.mockClear();
   showGroup.mockClear();
 });
 
@@ -56,13 +46,6 @@ describe("bringing up a chat's tab group", () => {
     });
   });
 
-  it("names it for a closed group coming back", () => {
-    window.wasClosed = true;
-    const { result } = renderHook(() => useShowChatGroup());
-    expect(result.current(CHAT)).toBe(true);
-    expect(reopenClosed).toHaveBeenCalledWith(CLOSED, { from: "group-new" });
-  });
-
   it("takes the group a caller names over the one on screen", () => {
     window.openIn = "group-roofer";
     const { result } = renderHook(() => useShowChatGroup());
@@ -72,10 +55,9 @@ describe("bringing up a chat's tab group", () => {
     });
   });
 
-  it("does nothing for a chat in no group, open or closed", () => {
+  it("does nothing for a chat in no open group", () => {
     const { result } = renderHook(() => useShowChatGroup());
     expect(result.current(CHAT)).toBe(false);
     expect(showGroup).not.toHaveBeenCalled();
-    expect(reopenClosed).not.toHaveBeenCalled();
   });
 });

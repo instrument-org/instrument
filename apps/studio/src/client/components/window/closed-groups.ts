@@ -1,8 +1,7 @@
 import { type WindowTab } from "@/client/atoms/window";
 import { type TabId, type TabsModel } from "@/shared/tabs";
-import { type ChatId } from "@instrument-org/workspace/client";
 
-import { chatOfTab, closedSidesOf, isFreshTab, isHomeTab } from "./tab-model";
+import { closedSidesOf, isFreshTab, isHomeTab } from "./tab-model";
 import { closedSideOf, closedTabGroupOf } from "./closed-entry";
 import { matchScreen, type Screen } from "./window-href";
 
@@ -66,18 +65,6 @@ export function closedGroupsOf(
       ? [{ closedAt: entry.closedAt, id: entry.id, sides: [lead, ...rest] }]
       : [];
   });
-}
-
-/** The tab group closed last with a tab on a chat, off the window's closed list. */
-export function closedGroupOfChat(
-  recentlyClosed: TabsModel["recentlyClosed"],
-  chat: ChatId,
-): ClosedGroup | undefined {
-  return closedGroupsOf(recentlyClosed).find((group) =>
-    group.sides.some((side) =>
-      side.tabs.some((tab) => chatOfTab(tab) === chat),
-    ),
-  );
 }
 
 /**

@@ -3741,6 +3741,7 @@ export function FileSystem({
       kinds={searchKinds}
       offeredKinds={offeredKinds}
       onExpandedChange={setIsSearchExpanded}
+      onFocusListing={focusListing}
       onKindsChange={setSearchKinds}
       onLeave={focusListing}
       onValueChange={changeSearch}
@@ -4045,6 +4046,7 @@ function FileSystemSearchField({
   kinds,
   offeredKinds,
   onExpandedChange,
+  onFocusListing,
   onKindsChange,
   onLeave,
   onValueChange,
@@ -4063,6 +4065,8 @@ function FileSystemSearchField({
   /** The kinds the folder has, each with a row of it for its icon, offered under the field while it has no words. */
   offeredKinds: ReadonlyArray<{ kind: string; sample: FileSystemEntry }>;
   onExpandedChange: (isExpanded: boolean) => void;
+  /** ↓ in a searched field with nothing offered: the keyboard goes to the results. */
+  onFocusListing: () => void;
   onKindsChange: (kinds: readonly string[]) => void;
   /** Escape in the empty field: the keyboard goes back to the listing. */
   onLeave: () => void;
@@ -4075,7 +4079,7 @@ function FileSystemSearchField({
   }, [inputRef, isExpanded]);
   // Offered while the field is open and empty: the kinds not yet picked.
   // Shown on opening, put away by a pick so the rows it narrowed show, and
-  // brought back by ↓.
+  // brought back by ↓ once nothing is searched; searched, ↓ goes to the rows.
   const [isOffering, setIsOffering] = React.useState(true);
   if (!isExpanded && !isOffering) setIsOffering(true);
   // Typed, the kinds a word of whose name starts with what is typed, as the
@@ -4159,7 +4163,7 @@ function FileSystemSearchField({
         className="h-full w-0 min-w-12 flex-1 rounded-[inherit] bg-transparent text-ellipsis outline-none placeholder:text-muted-foreground"
         onChange={(event) => onValueChange(event.target.value)}
         onKeyDown={(event) => {
-          if (!isOffering && value === "" && event.key === "ArrowDown") {
+          if (!isOffering && !isSearched && event.key === "ArrowDown") {
             event.preventDefault();
             setIsOffering(true);
             return;
@@ -4174,6 +4178,11 @@ function FileSystemSearchField({
             setHighlight(
               highlighted <= 0 ? suggestions.length - 1 : highlighted - 1,
             );
+            return;
+          }
+          if (isSearched && event.key === "ArrowDown") {
+            event.preventDefault();
+            onFocusListing();
             return;
           }
           const picked = suggestions[highlighted];

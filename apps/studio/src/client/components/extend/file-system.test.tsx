@@ -1982,6 +1982,15 @@ describe("FileSystem's List", () => {
 
     fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
     expect(screen.getByRole("button", { name: "Search: HTML" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Search: HTML" }));
+    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "ArrowDown" });
+    await vi.waitFor(() => {
+      expect(
+        document.activeElement instanceof HTMLElement &&
+          document.activeElement.dataset.fileSystemItem,
+      ).toBe("a.html");
+    });
   });
 
   it("jumps to a title by its first letters", () => {

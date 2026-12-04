@@ -27,6 +27,7 @@ import { network } from "./network";
 import { notices } from "./notices";
 import { pageEditor } from "./page-editor";
 import { planSignIn } from "./plan-sign-in";
+import { signInLink } from "./sign-in-link";
 import { preferences } from "./preferences";
 import { problems } from "./problems";
 import { providerConfig } from "./provider-config";
@@ -72,6 +73,7 @@ export const router = {
   providerConfig,
   releases,
   setup,
+  signInLink,
   updates,
   upgradeIntros,
   user,

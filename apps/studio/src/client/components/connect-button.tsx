@@ -2,6 +2,10 @@ import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { BrowserHandoffButton } from "@/client/components/browser-handoff-button";
 import { ClaudeSignInCode } from "@/client/components/claude-sign-in-code";
 import {
+  PASTE_SIGN_IN_LINK,
+  useCopySignInLink,
+} from "@/client/components/copy-sign-in-link";
+import {
   useChatGPTConnect,
   useClaudeConnect,
   useGrokConnect,
@@ -112,6 +116,8 @@ function GrokConnectButton(props: Props) {
     <ConnectButtonView
       {...props}
       flow={flow}
+      // The page the link opens asks for the code too.
+      keepsWaitingLine={flow.userCode !== undefined}
       provider="grok"
       waitingLine={grokWaitingLine(flow.userCode)}
     />
@@ -124,6 +130,7 @@ function ConnectButtonView({
   className,
   flow,
   icon,
+  keepsWaitingLine = false,
   label,
   onResult,
   onWaitingChange,
@@ -134,6 +141,8 @@ function ConnectButtonView({
   below?: ReactNode;
   flow: ConnectFlow<void>;
   icon?: ReactNode;
+  /** Keeps the waiting line once the link is copied, for one that says what the page asks for. */
+  keepsWaitingLine?: boolean;
   label?: string;
   provider: ConnectProvider;
   waitingLine: ReactNode;
@@ -143,6 +152,11 @@ function ConnectButtonView({
     onWaitingChange?.(waiting);
   }, [onWaitingChange, waiting]);
 
+  // Claude's sign-in has its own way to finish elsewhere, under the button.
+  const signInLink = useCopySignInLink(
+    provider === "claude" ? undefined : provider,
+    flow.phase === "signing-in",
+  );
   const name = CONNECT_NAMES[provider];
   const answer = flow.outcome && connectLine(flow.outcome, provider);
   return (
@@ -172,9 +186,12 @@ function ConnectButtonView({
         {flow.phase === "checking"
           ? `Checking your ${name} plan`
           : waiting
-            ? waitingLine
+            ? signInLink.copied && !keepsWaitingLine
+              ? PASTE_SIGN_IN_LINK
+              : waitingLine
             : (answer ?? caption)}
       </div>
+      {signInLink.link}
       {below}
     </div>
   );

@@ -3,6 +3,7 @@ import { getAuthServerPort } from "@/electron-main/auth/state";
 import { platformApiRpcClient } from "@/electron-main/platform-api/client";
 import { getUserDataDir } from "@/electron-main/lib/get-workspace-folder";
 import { openExternal } from "@/electron-main/lib/open-external";
+import { rememberSignInLink } from "@/electron-main/lib/sign-in-links";
 import { setDefaultModel } from "@/electron-main/lib/set-default-model";
 import {
   keysDirOf,
@@ -134,6 +135,7 @@ export async function signInSocial(): Promise<
       "code_challenge",
       createHash("sha256").update(codeVerifier).digest("base64url"),
     );
+    rememberSignInLink("instrument", url.toString());
     await openExternal(url.toString());
 
     const params = await received;

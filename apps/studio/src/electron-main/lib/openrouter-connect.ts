@@ -1,5 +1,6 @@
 import { createLoopbackSignIn } from "@/electron-main/auth/loopback-sign-in";
 import { AUTH_CALLBACK_PATHS } from "@/electron-main/auth/routes";
+import { rememberSignInLink } from "@/electron-main/lib/sign-in-links";
 import { APP_NAME } from "@instrument-org/shared";
 import { shell } from "electron";
 import { createHash, randomBytes } from "node:crypto";
@@ -79,6 +80,7 @@ export function connectOpenRouter({
       keyLabel ? `${APP_NAME} (${keyLabel})` : APP_NAME,
     );
     url.searchParams.set("state", state);
+    rememberSignInLink("openrouter", url.toString());
     void shell.openExternal(url.toString());
 
     return runConnect({ received, save, verifier });

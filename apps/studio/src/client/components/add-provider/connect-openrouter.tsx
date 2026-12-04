@@ -1,5 +1,9 @@
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { BrowserHandoffButton } from "@/client/components/browser-handoff-button";
+import {
+  PASTE_SIGN_IN_LINK,
+  useCopySignInLink,
+} from "@/client/components/copy-sign-in-link";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { InfoIcon } from "@phosphor-icons/react/Info";
@@ -27,6 +31,7 @@ export function ConnectOpenRouter({
   // Counts presses, so a connect that settles after a newer one started
   // leaves the button to the newer one.
   const attempts = useRef(0);
+  const signInLink = useCopySignInLink("openrouter", waiting);
   const connect = useMutation(
     rpcClient.providerConfig.connectOpenRouter.mutationOptions(),
   );
@@ -96,9 +101,12 @@ export function ConnectOpenRouter({
       </BrowserHandoffButton>
       <p className="-mt-1 text-center text-xs text-muted-foreground">
         {waiting
-          ? "Finish connecting OpenRouter in your browser"
+          ? signInLink.copied
+            ? PASTE_SIGN_IN_LINK
+            : "Finish connecting OpenRouter in your browser"
           : `OpenRouter will open in your browser so you can create a key for ${APP_NAME}.`}
       </p>
+      {signInLink.link}
     </div>
   );
 }

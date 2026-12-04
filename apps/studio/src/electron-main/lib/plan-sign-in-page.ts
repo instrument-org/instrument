@@ -1,3 +1,4 @@
+import { rememberSignInLink } from "@/electron-main/lib/sign-in-links";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { type ConnectProvider } from "@/shared/connect-outcome";
 import { clipboard, shell } from "electron";
@@ -29,6 +30,7 @@ export async function openPlanSignInPage({
   provider: Exclude<ConnectProvider, "instrument">;
   url: string;
 }) {
+  rememberSignInLink(provider, url);
   if (opensIn === "app") {
     publisher.publish("plan-sign-in.page", { provider, url });
     return;

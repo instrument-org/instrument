@@ -1,6 +1,5 @@
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
-import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { SystemFolderIcon } from "@/client/components/icons/folder-glyph";
 import {
   DropdownMenu,
@@ -13,6 +12,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { Button } from "@/client/components/ui/button";
 import { rpcClient } from "@/client/rpc/client";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
@@ -21,10 +21,8 @@ import { use, useState } from "react";
 
 import { FileTypeIcon } from "../extend/file-system";
 import { PageFavicon } from "../favicon";
-import { useAppsBySlug } from "../window/apps-by-slug";
 import { describedTab } from "../window/group-awareness";
 import { useGroupTab } from "../window/group-tab";
-import { HoldMarks } from "../window/hold-marks";
 import { nameOf } from "../window/host-path";
 import { type OpenAsk } from "../window/open-ask";
 import { useWindowTabs } from "../window/window-tabs";
@@ -42,9 +40,8 @@ type LeftOpenTab = {
 
 /**
  * The tabs the chat had open beside it when the person last sent from it,
- * as one muted line under its last reply: how many and from when, their
- * marks as the side panel's chat row draws them, and Reopen. The line opens
- * a menu with a row per tab.
+ * as one line under its last reply: a mark for each, how many and from when,
+ * and a Reopen button. The marks and count open a menu with a row per tab.
  *
  * Counted are the tabs the person opened and every tab that was up on its
  * side at a send; the pages Instrument opened behind those, which the person never had in
@@ -69,7 +66,6 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
   const openFile = use(FileOpenContext);
   const groupTab = useGroupTab();
   const windowTabs = useWindowTabs();
-  const appsBySlug = useAppsBySlug();
   const groupTabs =
     groupTab?.group === undefined
       ? []
@@ -169,19 +165,23 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
       </DropdownMenuItem>
     ));
   return (
-    <div className="-mt-1 flex h-7 items-center gap-1.5 text-[13px] text-muted-foreground">
+    <div className="-mt-1 flex h-7 items-center gap-3 text-[13px]">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
-            className="-ml-1.5 flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted/60 data-[state=open]:text-foreground"
+            className="group -ml-1.5 flex h-7 min-w-0 items-center gap-2.5 rounded-lg pr-2 pl-1.5 text-foreground outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted/60"
             type="button"
           >
-            <TabGroupIcon className="size-3.5" />
-            <span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              {marksOf(counted).map((tab) => (
+                <TabIcon key={tab.address} tab={tab} />
+              ))}
+            </span>
+            <span className="truncate">
               {counted.length === 1 ? "1 tab" : `${counted.length} tabs`} from{" "}
               {when}
             </span>
-            <CaretDownIcon className="size-3" />
+            <CaretDownIcon className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[state=open]:opacity-100" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-96">
@@ -214,33 +214,9 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <HoldMarks
-        appsBySlug={appsBySlug}
-        chatId={chatId}
-        holds={{
-          apps: [],
-          files: counted
-            .filter((tab) => tab.kind !== "website")
-            .map((tab) =>
-              tab.kind === "folder" && !tab.address.endsWith("/")
-                ? `${tab.address}/`
-                : tab.address,
-            ),
-          sites: counted
-            .filter((tab) => tab.kind === "website")
-            .map((tab) => hostOf(tab.address)),
-        }}
-      />
-      <span aria-hidden className="px-0.5 text-muted-foreground/50">
-        ·
-      </span>
-      <button
-        className="h-7 shrink-0 rounded-md px-1.5 font-medium text-foreground/75 outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={reopenCounted}
-        type="button"
-      >
+      <Button onClick={reopenCounted} size="xs" variant="brand">
         Reopen
-      </button>
+      </Button>
     </div>
   );
 }
@@ -257,6 +233,32 @@ function TabIcon({ tab }: { tab: LeftOpenTab }) {
   return (
     <FileTypeIcon className="size-4 shrink-0" fileName={nameOf(tab.address)} />
   );
+}
+
+/** How many marks the line shows before its count stands for the rest. */
+const MARKS_SHOWN = 5;
+
+/**
+ * The tabs the line marks, one per icon: a site, folders, a kind of file,
+ * so two pages of one site show one mark, up to MARKS_SHOWN.
+ */
+function marksOf(tabs: readonly LeftOpenTab[]): LeftOpenTab[] {
+  const seen = new Set<string>();
+  return tabs
+    .filter((tab) => {
+      const key =
+        tab.kind === "website"
+          ? hostOf(tab.address)
+          : tab.kind === "folder"
+            ? "folder"
+            : (nameOf(tab.address).split(".").pop() ?? "");
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    })
+    .slice(0, MARKS_SHOWN);
 }
 
 /** A tab by the title it had, else by its file's or folder's name. */

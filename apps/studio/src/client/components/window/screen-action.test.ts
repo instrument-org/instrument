@@ -24,7 +24,7 @@ describe("screenActionOf", () => {
     [
       "a part of Settings",
       { href: "/settings/providers" },
-      { kind: "screen", name: "Settings › Providers" },
+      { kind: "screen", name: "Settings › AI providers" },
     ],
     [
       "Settings' own page",

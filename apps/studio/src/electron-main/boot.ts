@@ -17,6 +17,14 @@ if (process.platform === "win32") {
   answerVelopackLaunch();
 }
 
+// On a packaged Mac build, the keychain's Safe Storage item is put back from
+// a stash a 2.x build's handoff left, before anything of the app loads that
+// could read it.
+if (process.platform === "darwin" && app.isPackaged) {
+  const { checkKeychainAtLaunch } = await import("./lib/keychain-check");
+  await checkKeychainAtLaunch();
+}
+
 // Awaited at the top level, since Electron holds `ready` until it is done:
 // what has to happen before `ready` happens there.
 const { gotTheLock, handleBootFailure, showEarlyWindow } =

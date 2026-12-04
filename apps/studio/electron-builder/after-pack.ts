@@ -2,6 +2,7 @@
 // binaries, verify the packaged ones, then write their licenses. Each hook is a
 // pure function; this module is the only place that touches `AfterPackContext`.
 
+import { MAC_KEYCHAIN_CHECK } from "@instrument-org/shared";
 import { type AfterPackContext, Arch } from "electron-builder";
 import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
@@ -251,6 +252,21 @@ function verifyPackagedMacBridge(context: AfterPackContext) {
     }),
   });
   console.log(`afterPack: verified ${seatbelt} (${size} bytes)`);
+  const keychainCheck = path.join(
+    context.appOutDir,
+    `${context.packager.appInfo.productFilename}.app`,
+    "Contents",
+    "MacOS",
+    MAC_KEYCHAIN_CHECK,
+  );
+  if (!existsSync(keychainCheck)) {
+    throw new Error(
+      `Could not locate ${MAC_KEYCHAIN_CHECK} at ${keychainCheck}. Run \`pnpm build:mac-helper\` before packaging; without it a launch after a 2.x handoff that stopped partway loses the keychain's Safe Storage item, and the keychain guide never comes up.`,
+    );
+  }
+  console.log(
+    `afterPack: verified ${keychainCheck} (${statSync(keychainCheck).size} bytes)`,
+  );
 }
 
 /**

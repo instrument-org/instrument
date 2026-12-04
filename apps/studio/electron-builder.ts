@@ -9,6 +9,7 @@ import {
   APP_UPDATER_CACHE_DIR_NAME,
   COMPANY_NAME,
   MAC_BRIDGE_FILES,
+  MAC_KEYCHAIN_CHECK,
   NOTIFICATION_SOUNDS,
   PACKAGED_RESOURCES,
   SUPPORT_EMAIL,
@@ -27,6 +28,7 @@ import {
   macFileAssociations,
   writeWindowsInstallerScript,
 } from "./electron-builder/file-associations";
+import { signMacApp } from "./electron-builder/mac-sign";
 
 if (process.env.CI !== "true") {
   dotenv.config({
@@ -358,6 +360,15 @@ const config: Configuration = {
         to: file,
       })),
     ],
+    // The keychain check helper the app runs at launch, beside the app's
+    // executable, where `mac.sign` gives it the app's own identifier
+    // (electron-builder/mac-sign.ts).
+    extraFiles: [
+      {
+        from: `native/mac-helper/.build/bridge/${MAC_KEYCHAIN_CHECK}`,
+        to: `MacOS/${MAC_KEYCHAIN_CHECK}`,
+      },
+    ],
     extendInfo: {
       // A preview claims no document types: installing one must not change
       // what opens a file on the machine it is tried on.
@@ -403,6 +414,7 @@ const config: Configuration = {
     provisioningProfile: isPreview
       ? undefined
       : "build/Instrument_Developer_ID.provisionprofile",
+    sign: signMacApp,
     target: ["dmg", "zip"],
   },
   npmRebuild: true,

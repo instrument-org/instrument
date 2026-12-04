@@ -11,7 +11,12 @@
 //   app itself, like notification permission, and for what the file browser
 //   asks of every folder it lists (Objective-C over Node-API,
 //   native/mac-helper/addon). Node-API is ABI-stable, so it is built once
-//   against Node's headers and loads in any Electron.
+//   against Node's headers and loads in any Electron;
+// - instrument-keychain-check, which the app runs at launch to put the
+//   keychain's Safe Storage item back from a 2.x handoff's stash and to see
+//   whether reading it asks (native/mac-helper/keychain-check), copied into
+//   `Contents/MacOS` by `mac.extraFiles` and signed by
+//   electron-builder/mac-sign.ts.
 //
 // macOS only: both reach frameworks that exist nowhere else, and the
 // toolchain is a Mac's. Runs before every package build (see
@@ -23,8 +28,9 @@
 // system, which a Mac with only the Command Line Tools does not have.
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 const helperDir = path.resolve(import.meta.dirname, "../native/mac-helper");
@@ -107,4 +113,36 @@ if (target !== "darwin" || process.platform !== "darwin") {
     ],
     { stdio: "inherit" },
   );
+  // swiftc builds one architecture at a time with the Command Line Tools
+  // alone; lipo joins them. The legacy keychain calls it makes (SecAccess has
+  // no replacement) are deprecated, and each would print a warning.
+  const checkParts = mkdtempSync(path.join(tmpdir(), "keychain-check-"));
+  const slices = archs.map((arch) => {
+    const slice = path.join(checkParts, arch);
+    execFileSync(
+      "swiftc",
+      [
+        "-O",
+        "-suppress-warnings",
+        "-target",
+        `${arch}-apple-macos13.0`,
+        path.join(helperDir, "keychain-check/instrument-keychain-check.swift"),
+        "-o",
+        slice,
+      ],
+      { stdio: "inherit" },
+    );
+    return slice;
+  });
+  execFileSync(
+    "lipo",
+    [
+      "-create",
+      ...slices,
+      "-output",
+      path.join(outDir, "instrument-keychain-check"),
+    ],
+    { stdio: "inherit" },
+  );
+  rmSync(checkParts, { force: true, recursive: true });
 }

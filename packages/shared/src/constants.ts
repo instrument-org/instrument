@@ -237,6 +237,14 @@ export const MAC_BRIDGE_FILES = {
   module: "instrument-mac.node",
   seatbelt: "instrument-seatbelt",
 } as const;
+/**
+ * The helper a Mac build runs at launch, before anything reads the
+ * keychain's Safe Storage item: it puts the item back from the stash a 2.x
+ * build's handoff left, and says whether this app can read the item without
+ * the keychain asking (native/mac-helper/keychain-check). It sits beside the
+ * app's executable in `Contents/MacOS`, signed with the app's own identifier.
+ */
+export const MAC_KEYCHAIN_CHECK = "instrument-keychain-check";
 export const PRIVATE_FOLDER_NAME = `.instrument`;
 
 /**

@@ -156,11 +156,11 @@ export const SETTINGS_INDEX = [
     title: "Plan",
   },
   {
-    detail: "Switch to another plan.",
+    detail: "Switch to another plan, or change your card or find invoices.",
     id: "change-plan",
     mark: "plan",
     tab: "Account",
-    title: "Change plan",
+    title: "Manage plan",
   },
   {
     detail:

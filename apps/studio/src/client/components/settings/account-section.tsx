@@ -13,7 +13,6 @@ import {
   describeDate,
   describeDay,
   describeWhen,
-  formatPriceInWords,
   freeAllowancePause,
   type HostedFeature,
   offersTrial,
@@ -33,8 +32,9 @@ import { type ReactNode } from "react";
 type Status = RPCOutput["billing"]["status"];
 
 /**
- * Settings > Account: who is logged in, then the plan and how it is paid,
- * then how much of its limits is used, as percentages and reset times.
+ * Settings > Account: who is logged in, then one card with the plan's name
+ * over how much of its limits is used, as percentages and reset times. It
+ * shows no price, and a date only when the plan is about to end or change.
  * Choosing, changing, keeping and paying for the plan all happen on the
  * website: the plans for an account with none, the account's page for one
  * with a subscription. A ChatGPT or Claude account is a provider, so it
@@ -90,12 +90,7 @@ function PlanAndLimits() {
     );
   }
 
-  return (
-    <div className="space-y-4">
-      <PlanGroup status={status} />
-      <UsageGroup status={status} />
-    </div>
-  );
+  return <PlanGroup status={status} />;
 }
 
 function PlanGroup({ status }: { status: Status }) {
@@ -156,11 +151,7 @@ function PlanGroup({ status }: { status: Status }) {
   // so it has nothing to change or pay for here.
   if (subscription || account.tier === "paid") {
     const endsAt = subscriptionEndsAt(status);
-    const renewsAt = subscription?.currentPeriodEnd
-      ? new Date(subscription.currentPeriodEnd)
-      : undefined;
     const name = account.planName ?? plan?.name;
-    const price = plan ? formatPriceInWords(plan.price) : "";
     const paymentFailed = account.state === "payment-failed";
     const paymentDue = paymentFailed || account.paymentDue === true;
     return (
@@ -193,37 +184,18 @@ function PlanGroup({ status }: { status: Status }) {
                     ? `Ends ${describeDate(endsAt, now)}`
                     : change
                       ? `Switches to ${change.name} on ${describeDate(change.at, now)}. You keep ${name ?? "this plan"} until then.`
-                      : renewsAt
-                        ? `Renews ${describeDate(renewsAt, now)}`
-                        : undefined
+                      : undefined
               }
-              title={
-                name
-                  ? [name, price].filter(Boolean).join(" · ")
-                  : subscription
-                    ? "Your subscription"
-                    : "Your plan"
-              }
+              title={name ?? (subscription ? "Your subscription" : "Your plan")}
             >
               {/* A plan changes only once it's paid up, so the card comes first. */}
               {!subscription || paymentDue ? null : (
                 <Button onClick={openAccount} size="sm">
-                  {endsAt || change ? "Keep my plan" : "Change plan"}
+                  {endsAt || change ? "Keep my plan" : "Manage plan"}
                 </Button>
               )}
             </Row>
-            {subscription && (
-              <Row
-                {...settingAnchor("billing-portal")}
-                data-billing-row="billing"
-                detail="Your card and invoices, in Stripe"
-                title="Payment method and invoices"
-              >
-                <Button onClick={openAccount} size="sm">
-                  Manage billing
-                </Button>
-              </Row>
-            )}
+            <UsageMeters status={status} />
           </Card>
         </StateArrival>
       </SettingsSection>
@@ -302,6 +274,10 @@ function PlanGroup({ status }: { status: Status }) {
               !freePause && actions
             )}
           </Row>
+          <UsageMeters
+            endShown={Boolean(isTrial && trialEndsAt)}
+            status={status}
+          />
         </Card>
       </StateArrival>
     </SettingsSection>
@@ -325,7 +301,17 @@ function listFeatures(features: HostedFeature[]) {
   }).format(features.map((feature) => FEATURE_WORDS[feature]));
 }
 
-function UsageGroup({ status }: { status: Status }) {
+/**
+ * How much of the plan's limits is used, under the plan in its card.
+ * `endShown` is whether the plan's row already says when the trial ends.
+ */
+function UsageMeters({
+  endShown = false,
+  status,
+}: {
+  endShown?: boolean;
+  status: Status;
+}) {
   const now = new Date();
   if (status.account.tier === "trial") {
     if (status.trial.state !== "active") {
@@ -335,19 +321,19 @@ function UsageGroup({ status }: { status: Status }) {
       ? new Date(status.trial.endsAt)
       : undefined;
     return (
-      <SettingsSection title="Usage limits">
-        <Card className="gap-0 px-4 py-2">
-          <Meter
-            detail={
-              endsAt
+      <div className="px-4 py-2">
+        <Meter
+          detail={
+            endShown
+              ? "Ends sooner if it’s used up"
+              : endsAt
                 ? `Ends ${describeDay(endsAt)}, or when it’s used up`
                 : "Ends when it’s used up"
-            }
-            label="Free trial"
-            percent={status.trial.percentUsed ?? 0}
-          />
-        </Card>
-      </SettingsSection>
+          }
+          label="Free trial"
+          percent={status.trial.percentUsed ?? 0}
+        />
+      </div>
     );
   }
   // The free allowance's window is said in Plan, only once it is spent.
@@ -355,22 +341,20 @@ function UsageGroup({ status }: { status: Status }) {
     return null;
   }
   return (
-    <SettingsSection title="Usage limits">
-      <Card className="gap-0 px-4 py-2">
-        {status.windows.map((window) => (
-          <Meter
-            detail={
-              window.resetsAt
-                ? `Resets ${describeWhen(new Date(window.resetsAt), now)}`
-                : "Starts with your next message"
-            }
-            key={window.key}
-            label={window.label}
-            percent={window.percentUsed}
-          />
-        ))}
-      </Card>
-    </SettingsSection>
+    <div className="px-4 py-2">
+      {status.windows.map((window) => (
+        <Meter
+          detail={
+            window.resetsAt
+              ? `Resets ${describeWhen(new Date(window.resetsAt), now)}`
+              : "Starts with your next message"
+          }
+          key={window.key}
+          label={window.label}
+          percent={window.percentUsed}
+        />
+      ))}
+    </div>
   );
 }
 

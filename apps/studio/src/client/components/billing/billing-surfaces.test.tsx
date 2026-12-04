@@ -385,14 +385,7 @@ beforeEach(() => {
 describe("Settings > Account", () => {
   it.each([
     {
-      expected: [
-        "Dana Ortiz",
-        "Log out",
-        "Basic · $10 a month",
-        "Change plan",
-        "Manage billing",
-        "30% used",
-      ],
+      expected: ["Dana Ortiz", "Log out", "Basic", "Manage plan", "30% used"],
       name: "on a plan",
       status: onBasic(),
     },
@@ -412,7 +405,12 @@ describe("Settings > Account", () => {
       status: onFree(undefined, { next: CHOOSE_PLAN, outcome: "trial-ended" }),
     },
     {
-      expected: ["Free trial", "Choose a plan", "45% used"],
+      expected: [
+        "Free trial",
+        "Choose a plan",
+        "45% used",
+        "Ends sooner if it’s used up",
+      ],
       name: "on the trial",
       status: onTrial(45),
     },
@@ -429,6 +427,19 @@ describe("Settings > Account", () => {
     }
   });
 
+  it("shows a plan's name and usage with no price, renewal date or second billing button", async () => {
+    platform.status = onBasic();
+    renderWithProviders(<AccountSection />);
+
+    expect(await screen.findByText("Basic")).toBeDefined();
+    expect(screen.queryByText(/\$/)).toBeNull();
+    expect(screen.queryByText(/Renews/)).toBeNull();
+    expect(screen.queryByText("Manage billing")).toBeNull();
+    expect(screen.queryByText("Usage limits")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Manage plan" }));
+    expect(openWebsite).toHaveBeenCalledWith({ page: "account" });
+  });
+
   it("says when a scheduled downgrade starts, and keeps the plan on the website", async () => {
     platform.status = onProSwitchingToBasic();
     renderWithProviders(<AccountSection />);
@@ -438,8 +449,8 @@ describe("Settings > Account", () => {
         `Switches to Basic on ${periodEnd}. You keep Pro until then.`,
       ),
     ).toBeDefined();
-    expect(screen.getByText(/Pro · \$40 a month/)).toBeDefined();
-    expect(screen.queryByText("Change plan")).toBeNull();
+    expect(screen.getByText("Pro")).toBeDefined();
+    expect(screen.queryByText("Manage plan")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Keep my plan" }));
     expect(openWebsite).toHaveBeenCalledWith({ page: "account" });
@@ -501,7 +512,7 @@ describe("Settings > Account", () => {
     platform.status = paymentFailed();
     renderWithProviders(<AccountSection />);
 
-    expect(await screen.findByText(/Basic · \$10 a month/)).toBeDefined();
+    expect(await screen.findByText("Basic")).toBeDefined();
   });
 
   it("offers no plan change while a payment is owed", async () => {
@@ -509,7 +520,7 @@ describe("Settings > Account", () => {
     renderWithProviders(<AccountSection />);
 
     await screen.findByText("Update card");
-    expect(screen.queryByText("Change plan")).toBeNull();
+    expect(screen.queryByText("Manage plan")).toBeNull();
   });
 
   it("offers nothing to buy on a paid subscription whose access was revoked", async () => {
@@ -517,7 +528,7 @@ describe("Settings > Account", () => {
     renderWithProviders(<AccountSection />);
 
     await screen.findByText("Instrument isn’t available on this account");
-    expect(screen.queryByText("Change plan")).toBeNull();
+    expect(screen.queryByText("Manage plan")).toBeNull();
     expect(screen.queryByText("Choose a plan")).toBeNull();
     expect(screen.queryByText("Keep my plan")).toBeNull();
   });
@@ -533,7 +544,7 @@ describe("Settings > Account", () => {
       await screen.findByText(/Update your card to keep your plan/),
     ).toBeDefined();
     // The platform changes a plan only once it's paid up.
-    expect(screen.queryByRole("button", { name: "Change plan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Manage plan" })).toBeNull();
   });
 
   it("names a plan someone else pays for, with nothing to buy or manage", async () => {
@@ -547,7 +558,7 @@ describe("Settings > Account", () => {
 
     expect(await screen.findByText("Team")).toBeDefined();
     expect(screen.queryByText("No plan")).toBeNull();
-    expect(screen.queryByText("Manage billing")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Manage plan" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Choose a plan" })).toBeNull();
   });
 

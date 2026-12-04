@@ -41,21 +41,12 @@ function formatAmount(price: OfferPlan["price"]) {
   }).format(price.unitAmount / 100);
 }
 
-/** `$10 a month`, the way Settings says what a plan costs. */
-export function formatPriceInWords(price: OfferPlan["price"]) {
-  const amount = formatAmount(price);
-  if (!amount) {
-    return "";
-  }
-  return price?.interval ? `${amount} a ${price.interval}` : amount;
-}
-
 /** Whether Instrument's models would run for the account now, as the platform says. */
 function isActive(status: Status | undefined) {
   return status?.account.state === "active";
 }
 
-/** The offered plan a subscription pays for, for its price. */
+/** The offered plan a subscription pays for, for its name. */
 export function subscribedPlan(
   status: Status | undefined,
   offer: Offer | undefined,

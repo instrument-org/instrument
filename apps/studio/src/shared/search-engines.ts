@@ -41,9 +41,9 @@ export const SEARCH_ENGINES: Record<
     name: "Google",
     results: "https://www.google.com/search?q=",
     suggest: ({ locale, query }) =>
-      // Desktop Chrome's own client: the OpenSearch format with each
+      // Chromium's client: the OpenSearch format with each
       // suggestion's kind after it, sites among them (`search-engine.ts`).
-      `https://www.google.com/complete/search?${new URLSearchParams({ client: "chrome-omni", hl: locale, oe: "utf-8", q: query }).toString()}`,
+      `https://www.google.com/complete/search?${new URLSearchParams({ client: "chrome", hl: locale, oe: "utf-8", q: query }).toString()}`,
   },
   duckduckgo: {
     name: "DuckDuckGo",

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { contactGoogle, suggestionsOf, suggestSearches } from "./search-engine";
 
-/** Google's answer for "githu" to desktop Chrome's client, as recorded on 2026-12-04. */
+/** Google's answer for "githu" to Chromium's client, as recorded on 2026-12-04. */
 const GOOGLE_GITHU = [
   "githu",
   [
@@ -61,7 +61,7 @@ describe("suggestSearches", () => {
       sites: [],
     });
     expect(session.fetch).toHaveBeenCalledWith(
-      "https://www.google.com/complete/search?client=chrome-omni&hl=en-US&oe=utf-8&q=egg",
+      "https://www.google.com/complete/search?client=chrome&hl=en-US&oe=utf-8&q=egg",
       expect.objectContaining({ credentials: "omit" }),
     );
   });

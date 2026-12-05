@@ -880,6 +880,7 @@ export function NewChatView({
           autoFocus={takesCaret}
           commands={commands}
           onMenuOpenChange={setBoxMenuOpen}
+          opensAddresses={groupTab !== undefined}
           // The first project named on a new tab files the chat; one named
           // after the chat has a project, or on a project's page, only goes
           // with the message.

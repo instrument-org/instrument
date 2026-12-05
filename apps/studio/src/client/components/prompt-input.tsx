@@ -300,6 +300,8 @@ interface PromptInputProps {
     modelURI: AIGatewayModelURI.Type;
     prompt: string;
   }) => void;
+  /** Return can open an address or a path the box holds, as a new tab's box does. */
+  opensAddresses?: boolean;
   placeholder?: string;
   /**
    * A chat's places, for its plus to open beside it (the web, the computer)
@@ -362,6 +364,7 @@ export const PromptInput = ({
   onModelChange,
   onModelChoiceChange,
   onSubmit,
+  opensAddresses,
   overlay,
   placeholder,
   places,
@@ -1507,6 +1510,7 @@ export const PromptInput = ({
             onPaste={handlePaste}
             onShowQuote={onShowQuote}
             onSubmit={send}
+            opensAddresses={opensAddresses}
             placeholder={placeholder}
             ref={promptEditorRef}
             skills={userInvocableSkills}

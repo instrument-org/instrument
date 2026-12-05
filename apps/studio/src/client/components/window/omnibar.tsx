@@ -65,6 +65,7 @@ import {
   webSearchLabel,
   webSearchUrl,
 } from "@/client/lib/resolve-url-or-search";
+import { pastedAddressInField } from "@/client/lib/pasted-address";
 import { typedAddress } from "@/client/lib/typed-address";
 import { cn } from "@/client/lib/utils";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
@@ -592,6 +593,16 @@ export function Omnibar({
           // The place, selected whole, so typing replaces it the way it does
           // in a browser's address bar.
           event.currentTarget.select();
+        }}
+        onPaste={(event) => {
+          const address = pastedAddressInField(
+            event.currentTarget,
+            event.clipboardData.getData("text/plain"),
+          );
+          if (address !== undefined) {
+            event.preventDefault();
+            send({ canComplete: false, query: address, type: "input" });
+          }
         }}
         onPointerDown={() => {
           send({ type: "edit" });

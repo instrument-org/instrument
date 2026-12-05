@@ -151,30 +151,6 @@ export function linkSelectionToPasted(
 }
 
 /**
- * An address a terminal broke across lines as it was copied, joined back
- * into one: the first line is an address with a scheme and `//`, and every
- * line after it is indented, has no space inside it, and starts no address
- * of its own. Undefined for anything else, so a list of addresses one to a
- * line, or an address with words under it, pastes as it was.
- */
-export function joinedWrappedAddress(text: string): string | undefined {
-  const [first = "", ...rest] = text.trim().split(/\r?\n/);
-  if (
-    rest.length === 0 ||
-    !/^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(first.trimEnd()) ||
-    !rest.every(
-      (line) =>
-        /^[ \t]+\S+\s*$/.test(line) &&
-        !/^\s*[a-z][a-z0-9+.-]*:\/\//i.test(line),
-    )
-  ) {
-    return undefined;
-  }
-  const joined = [first, ...rest].map((line) => line.trim()).join("");
-  return URL.canParse(joined) ? joined : undefined;
-}
-
-/**
  * Plain text copied from a page or a document, with the words that were
  * links there written as Markdown links, so they paste as linked words.
  *

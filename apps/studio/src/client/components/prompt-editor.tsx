@@ -8,6 +8,10 @@ import {
 } from "@/client/components/app-mention";
 import { setComposeFocus } from "@/client/lib/type-to-compose";
 import { setOwnUndo } from "@/client/lib/undo-toast";
+import {
+  joinedWrappedAddress,
+  pastedAddress,
+} from "@/client/lib/pasted-address";
 import { MenuGroupHeader } from "@/client/components/composer-add-menu";
 import { SkillMentionByName } from "@/client/components/skill-mention";
 import {
@@ -77,7 +81,6 @@ import {
   linkAtCaret,
   linkAtPos,
   linkRect,
-  joinedWrappedAddress,
   linkSelectionToPasted,
   type PromptLink,
   promptLinksKey,
@@ -142,6 +145,15 @@ const editorAttributes = (placeholder?: string) => (state: EditorState) => ({
     : {}),
   role: "textbox",
 });
+
+/** Whether a paste puts in all the box holds: nothing but the selection is in it. */
+function fillsBox({ doc, selection }: EditorState): boolean {
+  return (
+    doc.textBetween(0, selection.from, "\n", "\uFFFC").trim() === "" &&
+    doc.textBetween(selection.to, doc.content.size, "\n", "\uFFFC").trim() ===
+      ""
+  );
+}
 
 /** Whether a prompt is one line of chips and nothing typed beside them. */
 function holdsOnlyTokens(doc: ProseMirrorNode): boolean {
@@ -413,6 +425,7 @@ export function PromptEditor({
   onShowQuote,
   onUpFromEmpty,
   onSubmit,
+  opensAddresses = false,
   placeholder,
   projects = [],
   ref,
@@ -457,6 +470,8 @@ export function PromptEditor({
   onSubmit: () => void;
   /** Up in the box while it is empty, when no menu of its own takes it. */
   onUpFromEmpty?: () => void;
+  /** Return can open an address or a path the box holds, as a new tab's box does. */
+  opensAddresses?: boolean;
   placeholder?: string;
   /** The projects an @ can name, each becoming a chip in the words. */
   projects?: ComposerProject[];
@@ -469,6 +484,7 @@ export function PromptEditor({
   // The view below is built once, so its callbacks read the props as they
   // stand through these rather than as the build captured them.
   const currentSkills = useEffectEvent(() => skills);
+  const isAddressBox = useEffectEvent(() => opensAddresses);
   const currentEntries = useEffectEvent(
     (range: { atStart: boolean; query: string; trigger: "/" | "@" }) =>
       menuEntries({ apps, commands, projects, skills }, range),
@@ -743,9 +759,13 @@ export function PromptEditor({
         if (!copied) {
           return false;
         }
-        // An address a terminal wrapped onto several lines pastes whole, so
-        // a box that opens addresses sees one.
-        const joined = joinedWrappedAddress(copied);
+        // An address a terminal wrapped onto several lines pastes whole. A
+        // box that opens addresses, filled by the paste, also takes off what
+        // the copy carried around one (`pastedAddress`).
+        const joined =
+          isAddressBox() && fillsBox(editorView.state)
+            ? pastedAddress(copied)
+            : joinedWrappedAddress(copied);
         const text = joined ?? copied;
         // An address pasted over selected words links them.
         const linked = linkSelectionToPasted(editorView.state, text);

@@ -2,7 +2,6 @@ import { EditorState, TextSelection } from "prosemirror-state";
 import { describe, expect, it } from "vitest";
 
 import {
-  joinedWrappedAddress,
   linkAtCaret,
   linkSelectionToPasted,
   promptLinksKey,
@@ -230,35 +229,5 @@ describe("lists in the prompt", () => {
     let state = box("- ");
     state = state.apply(state.tr.insertText("- "));
     expect(promptTextFromDoc(state.doc)).toBe("- - ");
-  });
-});
-
-describe("joinedWrappedAddress", () => {
-  it.each([
-    [
-      "an app link a terminal wrapped and indented",
-      "  instrument://files?path=~%2Fnotes.md&group=Release%20re\n  lease\n",
-      "instrument://files?path=~%2Fnotes.md&group=Release%20release",
-    ],
-    [
-      "a web address over three lines",
-      "https://example.com/a/very/\n  long/path\n  ?q=1",
-      "https://example.com/a/very/long/path?q=1",
-    ],
-    ["one line", "https://example.com/", undefined],
-    [
-      "addresses one to a line",
-      "https://example.com/\n  https://example.org/",
-      undefined,
-    ],
-    [
-      "a line that is not indented",
-      "https://example.com/\nthoughts?",
-      undefined,
-    ],
-    ["words under the address", "https://example.com/\n  see this", undefined],
-    ["words that start no address", "look at\n  this", undefined],
-  ])("%s", (_name, text, joined) => {
-    expect(joinedWrappedAddress(text)).toBe(joined);
   });
 });

@@ -1,3 +1,4 @@
+import { pastedAddressInField } from "@/client/lib/pasted-address";
 import { noResultsFor } from "@/client/lib/no-results";
 import { SystemThemeIcon } from "@/client/components/icons/system-theme-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
@@ -1729,6 +1730,16 @@ function CommandMenuField({
           onValueChange(event.currentTarget.value);
         }}
         onKeyDown={selection.onKeyDown}
+        onPaste={(event) => {
+          const address = pastedAddressInField(
+            event.currentTarget,
+            event.clipboardData.getData("text/plain"),
+          );
+          if (address !== undefined) {
+            event.preventDefault();
+            onValueChange(address);
+          }
+        }}
         placeholder={placeholder}
         ref={ref}
         role="combobox"

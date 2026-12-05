@@ -5,12 +5,13 @@
 // numbers are comparable between the two on one computer.
 //
 //   node browser-feel.mjs run --cdp <port> --label chrome --open [--rounds 5] [--out chrome.json]
-//   node browser-feel.mjs run --cdp <port> --label instrument   # then open the printed address in a tab
+//   node browser-feel.mjs run --cdp <port> --label instrument --take   # the web page the app has up
 //   node browser-feel.mjs report chrome.json instrument.json
 //
 // `run` serves its own test pages on 127.0.0.1 and waits for a tab showing
-// its start page: `--open` makes one (Chrome), and without it the caller
-// opens the address in the app (`omnibar.go`). Everything after that is the
+// its start page: `--open` makes one (Chrome), `--take` uses the web page the
+// app already shows, and with neither the caller opens the address in the app
+// (`omnibar.go`). Everything after that is the
 // page's own navigation, input sent as the browser's own events, and timings
 // the page takes of itself.
 //
@@ -188,9 +189,17 @@ async function connect(webSocketUrl) {
   return { close: () => socket.close(), evaluate, next, send };
 }
 
-async function findTab(cdpPort, { open }) {
+async function findTab(cdpPort, { open, take }) {
   const base = `http://127.0.0.1:${cdpPort}`;
   const start = `${ORIGIN}/start`;
+  if (take) {
+    const targets = await (await fetch(`${base}/json/list`)).json();
+    const page = targets.find((target) => target.type === "webview");
+    if (!page) {
+      throw new Error("The app shows no web page to take.");
+    }
+    return page.webSocketDebuggerUrl;
+  }
   if (open) {
     await fetch(`${base}/json/new?${encodeURIComponent(start)}`, {
       method: "PUT",
@@ -295,6 +304,19 @@ async function type(tab, keys = 40) {
       requestAnimationFrame(() => window.__shown.push(Date.now()));
     });
   })()`);
+  // A click in the box, so the keys go to this page whatever had the keyboard.
+  const at = await tab.evaluate(`(() => {
+    const box = document.getElementById("box").getBoundingClientRect();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  })()`);
+  for (const press of ["mousePressed", "mouseReleased"]) {
+    await tab.send("Input.dispatchMouseEvent", {
+      ...at,
+      button: "left",
+      clickCount: 1,
+      type: press,
+    });
+  }
   const sent = [];
   for (let index = 0; index < keys; index += 1) {
     const key = { code: "KeyA", key: "a", windowsVirtualKeyCode: 65 };
@@ -341,9 +363,9 @@ async function back(tab, first, second) {
   return { back: null, kept: null };
 }
 
-async function run({ cdp, label, open, out, rounds, sites }) {
+async function run({ cdp, label, open, out, rounds, sites, take }) {
   const server = await serve();
-  const tab = await connect(await findTab(cdp, { open }));
+  const tab = await connect(await findTab(cdp, { open, take }));
   await tab.send("Page.enable");
   await tab.send("Page.addScriptToEvaluateOnNewDocument", {
     source: `performance.setResourceTimingBufferSize(2000);
@@ -443,6 +465,7 @@ const { positionals, values } = parseArgs({
     label: { type: "string" },
     "no-sites": { type: "boolean" },
     open: { type: "boolean" },
+    take: { type: "boolean" },
     out: { type: "string" },
     rounds: { default: "5", type: "string" },
   },
@@ -456,6 +479,7 @@ if (command === "run" && values.cdp && values.label) {
     out: values.out,
     rounds: Number(values.rounds),
     sites: values["no-sites"] ? [] : SITES,
+    take: values.take === true,
   });
 } else if (command === "report" && files.length > 0) {
   console.log(
@@ -463,7 +487,7 @@ if (command === "run" && values.cdp && values.label) {
   );
 } else {
   console.error(
-    "browser-feel.mjs run --cdp <port> --label <name> [--open] [--rounds 5] [--no-sites] [--out file.json]\nbrowser-feel.mjs report <file.json>...",
+    "browser-feel.mjs run --cdp <port> --label <name> [--open | --take] [--rounds 5] [--no-sites] [--out file.json]\nbrowser-feel.mjs report <file.json>...",
   );
   process.exit(1);
 }

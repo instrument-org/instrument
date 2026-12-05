@@ -27,8 +27,10 @@ import { SIDE_MOTION } from "@/client/lib/motion";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { browserTargetOf } from "@instrument-org/workspace/client";
+import { emulatedDevicesAtom } from "@/client/lib/emulated-devices";
+import { useQueryClient } from "@tanstack/react-query";
 import { noop } from "radashi";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { motion, useReducedMotion } from "motion/react";
 import {
   type ComponentProps,
@@ -43,7 +45,9 @@ import {
   useState,
 } from "react";
 
-import { type PageChromeSlots } from "./browser-tabs";
+import { type PageChromeSlots, withAgentLayoutWidth } from "./browser-tabs";
+import { isPageAsking, pagesToSwap, selectPressedTab } from "./page-press";
+import { tabCarryViewAtom } from "./tab-carry-view";
 import { useWindow } from "./context";
 import { FeedbackButton } from "./feedback-button";
 import { GroupItem } from "./group-item";
@@ -70,7 +74,12 @@ import { useSideMotion } from "./side-motion";
 import { windowTabGroupsAtom } from "./open-groups";
 import { useTabGroupActions } from "./tab-groups";
 import { useGroupTabMoves } from "./tab-drag";
-import { type GroupLayout, type GroupSide, newTabHrefIn } from "./tab-model";
+import {
+  type GroupLayout,
+  type GroupSide,
+  newTabHrefIn,
+  selectedTabIn,
+} from "./tab-model";
 import { ShowSidePanelControl } from "./side-panel";
 import { sidesResizingAtom, useSidePanel } from "./side-panel-state";
 import {
@@ -93,6 +102,7 @@ import {
   newScreenId,
   useGroupLayout,
   useWindowTabs,
+  windowTabsAtom,
 } from "./window-tabs";
 import {
   heldHintAtom,
@@ -689,6 +699,9 @@ function SideCard({
   const moves = useGroupTabMoves();
   const listedGroups = useAtomValue(windowTabGroupsAtom);
   const isActive = useIsActiveTab();
+  // Read at a press, live, rather than drawn from.
+  const store = useStore();
+  const queries = useQueryClient();
   // While the tab chord's modifier is held, each tab wears the keys that
   // pick it, numbered across both sides as the chords count them.
   const heldHint = useAtomValue(heldHintAtom);
@@ -979,8 +992,33 @@ function SideCard({
         side: sideIndex,
       });
     },
+    // A page tab's page comes up from the press, ahead of the render, where
+    // the press is from the page up on the side the window's page slot is
+    // in (`page-press.ts`).
     onSelect: (id) => {
-      windowTabs.select(id);
+      const arriving = tabs.find((each) => each.id === id);
+      const target = browserTargetOf(id);
+      selectPressedTab({
+        isUp: () =>
+          selectedTabIn(store.get(windowTabsAtom), store.get(groupOnScreenAtom))
+            ?.id === id,
+        layoutWidth: arriving && withAgentLayoutWidth(arriving).layoutWidth,
+        leavingScreen:
+          cardRef.current?.querySelector<HTMLElement>(
+            `[${SCREEN_UP}] > :first-child`,
+          ) ?? null,
+        select: () => {
+          windowTabs.select(id);
+        },
+        swap: pagesToSwap({
+          arriving,
+          isAsking: isPageAsking(queries, target),
+          isBeneath: store.get(tabCarryViewAtom).kind === "beneath",
+          isEmulated: store.get(emulatedDevicesAtom)[target] !== undefined,
+          isSideUp: isUp && isOnScreen && isActive && hasKeyboard,
+          leaving: up,
+        }),
+      });
     },
     onTabPress: (key, event) => {
       const tab = tabs.find((each) => stripKeyOf(each) === key);

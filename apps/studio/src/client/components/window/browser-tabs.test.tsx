@@ -45,6 +45,7 @@ vi.mock("@/client/lib/browser-pool", () => ({
   }),
   hasGuestTraversal: (target: string) => pool.stepping.has(target),
   setPagePanes: () => {},
+  settlePress: () => {},
   takeGuestTraversal: (target: string) => pool.stepping.delete(target),
 }));
 

@@ -17,6 +17,7 @@ import {
   type GuestHandle,
   hasGuestTraversal,
   setPagePanes,
+  settlePress,
   takeGuestTraversal,
   takeSpareId,
 } from "@/client/lib/browser-pool";
@@ -46,6 +47,7 @@ import {
   type Ref,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -330,6 +332,13 @@ export function BrowserTabs({
   // The page the group on screen has up, when what it has up is a page.
   const up = windowTabs.active;
   const active = up?.kind === "page" ? up : undefined;
+  // A page a tab's press put up ahead of this render is settled by the
+  // render that shows what the tabs say, after the panel's slot has said
+  // where its page goes (`settlePress`).
+  const shownTarget = active && browserTargetOf(active.id);
+  useLayoutEffect(() => {
+    settlePress(shownTarget);
+  });
 
   // The strip as it is at any moment, for the handle below and the listeners,
   // both of which are made once and read it when called.
@@ -933,7 +942,7 @@ export function BrowserTabs({
 // The desktop width for a page an agent opened to work in. A page it opened
 // to show the person lays out at the side's own width, as the person's own
 // pages do, and so does a file: an HTML file is made to fit any width.
-function withAgentLayoutWidth(
+export function withAgentLayoutWidth(
   tab: Pick<WindowTab, "openedBy" | "shownToPerson"> & Pick<BrowserTab, "url">,
 ) {
   return tab.openedBy === undefined ||

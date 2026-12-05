@@ -12,11 +12,14 @@ import {
 } from "vitest";
 
 import {
+  canShowInPlaceOf,
   getAttachedTargetsSnapshot,
   getGuest,
   initBrowserPool,
   setPagePanes,
   setPaintHost,
+  settlePress,
+  showInPlaceOf,
   showOverSlot,
 } from "./browser-pool";
 import {
@@ -924,5 +927,165 @@ describe("the keyboard between the window and a page", () => {
       await wait(250);
       expect(document.activeElement).toBe(guest());
     });
+  });
+});
+
+// After the case that brings the guest to dom-ready: a press puts up only a
+// guest ready to be driven.
+describe("a page put up on a tab's press", () => {
+  const leavingSlot = Symbol("leaving page's slot");
+  const arrivingSlot = Symbol("arriving page's slot");
+  const leavingGuest = () =>
+    [...document.querySelectorAll<HTMLElement>("webview")].find(
+      (each) => each.getAttribute("partition")?.includes(behind) === true,
+    );
+  const looks = (guest: Element | null | undefined) => {
+    const { style } = guest?.parentElement ?? {};
+    return `${style?.left} ${style?.opacity}`;
+  };
+  const shown = () => ({
+    arriving: looks(element()),
+    leaving: looks(leavingGuest()),
+  });
+  let isUp = true;
+  const onSettled = vi.fn();
+  const press = () =>
+    showInPlaceOf(target, behind, {
+      isUp: () => isUp,
+      layoutWidth: undefined,
+      onSettled,
+    });
+
+  beforeAll(() => {
+    leavingGuest()?.dispatchEvent(
+      Object.assign(new Event("did-navigate"), { url: "https://example.org/" }),
+    );
+  });
+  beforeEach(() => {
+    isUp = true;
+    onSettled.mockClear();
+    showOverSlot(behind, inlineBounds, leavingSlot);
+  });
+  afterEach(() => {
+    settlePress(isUp ? target : behind);
+    setPaintHost(behind, leavingSlot);
+    setPaintHost(target, arrivingSlot);
+  });
+
+  it("stands over the page up's slot at once, and stays as the render's slots take over", () => {
+    expect(press()).toBe(true);
+    expect(shown()).toMatchInlineSnapshot(`
+      {
+        "arriving": "700px 1",
+        "leaving": "0px 0.001",
+      }
+    `);
+    // The leaving page's slot measuring again before the render keeps it parked.
+    showOverSlot(behind, inlineBounds, leavingSlot);
+    expect(shown().leaving).toBe("0px 0.001");
+
+    // The render: the leaving panel lets go, the arriving one measures.
+    setPaintHost(behind, leavingSlot);
+    showOverSlot(target, inlineBounds, arrivingSlot);
+    settlePress(target);
+    expect(onSettled).toHaveBeenCalledOnce();
+    expect(shown().arriving).toBe("700px 1");
+
+    // The press left no claim behind: the slot letting go parks the page.
+    setPaintHost(target, arrivingSlot);
+    expect(shown().arriving).toBe("0px 0.001");
+  });
+
+  it("waits for a render that has caught up with the tabs", () => {
+    press();
+    // A render still showing the leaving page while the tabs have the
+    // arriving one up.
+    settlePress(behind);
+    expect(onSettled).not.toHaveBeenCalled();
+    expect(shown().arriving).toBe("700px 1");
+  });
+
+  it("puts the leaving page back when the tabs did not switch after all", () => {
+    press();
+    isUp = false;
+    settlePress(behind);
+    expect(onSettled).toHaveBeenCalledOnce();
+    expect(shown()).toMatchInlineSnapshot(`
+      {
+        "arriving": "0px 0.001",
+        "leaving": "700px 1",
+      }
+    `);
+  });
+
+  it("puts up nothing while a press waits on its render", () => {
+    press();
+    expect(canShowInPlaceOf(target, behind)).toBe(false);
+  });
+
+  it.each([
+    {
+      case: "the page up is not shown",
+      setUp: () => {
+        setPaintHost(behind, leavingSlot);
+      },
+    },
+    {
+      case: "the page up is shown above the pane",
+      setUp: () => {
+        showOverSlot(behind, popOutBounds, popOut, null, 41);
+      },
+      tearDown: () => {
+        setPaintHost(behind, popOut);
+      },
+    },
+    {
+      case: "the page up is cut by what it is seen through",
+      setUp: () => {
+        showOverSlot(behind, inlineBounds, leavingSlot, null, 0, "0", {
+          ...inlineBounds,
+          width: 300,
+        });
+      },
+    },
+    {
+      case: "the page up is viewed as a device",
+      setUp: () => {
+        showOverSlot(behind, inlineBounds, leavingSlot, {
+          height: 600,
+          width: 400,
+        });
+      },
+    },
+    {
+      case: "the pressed page is shown elsewhere",
+      setUp: () => {
+        showOverSlot(target, popOutBounds, popOut, null, 41);
+      },
+      tearDown: () => {
+        setPaintHost(target, popOut);
+      },
+    },
+    {
+      case: "the pressed page's load failed",
+      setUp: () => {
+        element()?.dispatchEvent(
+          Object.assign(new Event("did-fail-load"), {
+            errorCode: -105,
+            isMainFrame: true,
+          }),
+        );
+      },
+      tearDown: () => {
+        element()?.dispatchEvent(new Event("did-start-loading"));
+      },
+    },
+  ])("leaves it to the render when $case", ({ setUp, tearDown }) => {
+    setUp();
+    expect(press()).toBe(false);
+    expect(onSettled).not.toHaveBeenCalled();
+    tearDown?.();
+    showOverSlot(behind, inlineBounds, leavingSlot);
+    expect(canShowInPlaceOf(target, behind)).toBe(true);
   });
 });

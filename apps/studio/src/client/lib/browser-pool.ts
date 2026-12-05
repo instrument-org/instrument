@@ -705,6 +705,7 @@ export function initBrowserPool(): () => void {
       pool.get(targetId)?.webview.dispatchEvent(new Event("zoom-set"));
     },
   });
+  followLoadFailures(signal);
   const stopPopups = initPopupPool();
   const stopGuestStates = window.api.onGuestState?.(noteGuestState);
 
@@ -888,6 +889,11 @@ export function showOverSlot(
     renderedSize,
     since: claims.get(owner)?.since ?? nextClaimOrder++,
   });
+  // A slot of the window's own showing the page a tab's press put up takes
+  // it from there (`showInPlaceOf`).
+  if (owner !== PRESS_OWNER) {
+    claims.delete(PRESS_OWNER);
+  }
   placeGuest(targetId);
 }
 
@@ -1651,7 +1657,10 @@ function placeGuest(targetId: BrowserTargetId) {
     return;
   }
   let winner: [symbol, SlotClaim] | undefined;
-  for (const entry of slotClaims.get(targetId) ?? []) {
+  // A page a tab's press took the place of stays parked until the render
+  // that switches tabs, however its slot still asks (`showInPlaceOf`).
+  const claims = pressed?.leaving === targetId ? [] : slotClaims.get(targetId);
+  for (const entry of claims ?? []) {
     const [, claim] = entry;
     if (
       !winner ||
@@ -1867,4 +1876,201 @@ function reportShown(pooled: PooledWebview, shown: boolean) {
 
 function reportRasterBudget() {
   void rpcClient.browser.syncRasterBudget.call(maxRasterSize());
+}
+
+/**
+ * Guests whose page the browser panel covers with a notice of its own: a
+ * main-frame load that failed, or a page that arrived as an HTTP error,
+ * which the panel may find empty. Followed here from the guests' own events,
+ * on their way down to the element, since the panel hears them only while it
+ * shows the page and a tab's press is ahead of the panel.
+ */
+const coveredLoads = new WeakSet<EventTarget>();
+
+function followLoadFailures(signal: AbortSignal) {
+  const options = { capture: true, signal };
+  document.addEventListener(
+    "did-fail-load",
+    (event) => {
+      // The failure's own fields, as Electron's `<webview>` fires them.
+      const { errorCode, isMainFrame } = event as Event &
+        GuestEventMap["did-fail-load"];
+      // An aborted load (-3) is one a newer navigation took over.
+      if (isMainFrame && errorCode !== -3 && event.target) {
+        coveredLoads.add(event.target);
+      }
+    },
+    options,
+  );
+  document.addEventListener(
+    "did-navigate",
+    (event) => {
+      // The response's status, as Electron's `<webview>` fires it.
+      const { httpResponseCode } = event as Event &
+        GuestEventMap["did-navigate"];
+      if (!event.target) {
+        return;
+      }
+      if (httpResponseCode >= 400) {
+        coveredLoads.add(event.target);
+      } else {
+        coveredLoads.delete(event.target);
+      }
+    },
+    options,
+  );
+  for (const type of ["did-navigate-in-page", "did-start-loading"]) {
+    document.addEventListener(
+      type,
+      (event) => {
+        if (event.target) {
+          coveredLoads.delete(event.target);
+        }
+      },
+      options,
+    );
+  }
+}
+
+/**
+ * The claim a tab's press makes on the page it puts up, until the render
+ * that switches tabs has the page's own slot say where it goes.
+ */
+const PRESS_OWNER = Symbol("tab-press");
+
+/**
+ * The page a tab's press put up over the slot of the page up, ahead of the
+ * render that switches tabs, and the page it took the place of, which stays
+ * parked until that render (`placeGuest`). One at a time.
+ */
+let pressed:
+  | {
+      arriving: BrowserTargetId;
+      /** Whether the window's tabs have `arriving` up. */
+      isUp: () => boolean;
+      leaving: BrowserTargetId;
+      onSettled: () => void;
+    }
+  | undefined;
+
+/**
+ * Whether `arriving` can stand over the slot `leaving` is shown in, exactly
+ * as that slot shows a page, before the render that will put it there: it
+ * is awake and painted with a page of its own, no slot already asks for it,
+ * no notice covers it, and `leaving` stands in the window's own layer, cut
+ * by nothing around its slot and unscaled. Anything else waits for the render.
+ */
+export function canShowInPlaceOf(
+  arriving: BrowserTargetId,
+  leaving: BrowserTargetId,
+): boolean {
+  if (
+    pressed ||
+    arriving === leaving ||
+    isPopupTarget(arriving) ||
+    isPopupTarget(leaving) ||
+    document.fullscreenElement !== null
+  ) {
+    return false;
+  }
+  const coming = pool.get(arriving);
+  if (
+    !coming?.handle ||
+    coming.asleep ||
+    coming.blankStart ||
+    coveredLoads.has(coming.webview) ||
+    slotClaims.has(arriving)
+  ) {
+    return false;
+  }
+  const claim = shownClaim(leaving);
+  return (
+    claim !== undefined &&
+    claim.layer === 0 &&
+    (claim.clip === undefined || clipInset(claim.bounds, claim.clip) === "") &&
+    !claim.renderedSize
+  );
+}
+
+/**
+ * Puts `arriving` over the slot `leaving` is shown in and parks `leaving`,
+ * on a tab's press, so the page asked for is up in the next frame rather
+ * than after the render that switches tabs. The render's own slots then
+ * find each page where they want it: the arriving page's slot takes over
+ * the press's claim (`showOverSlot`), and the leaving page stays parked
+ * whatever its slot asks until `settlePress` hears the render. Returns
+ * whether it did; false, with nothing changed, wherever `canShowInPlaceOf`
+ * says no.
+ */
+export function showInPlaceOf(
+  arriving: BrowserTargetId,
+  leaving: BrowserTargetId,
+  {
+    isUp,
+    layoutWidth,
+    onSettled,
+  }: {
+    /** Whether the window's tabs have `arriving` up, read at each render until it settles. */
+    isUp: () => boolean;
+    /** The arriving page's slot's own (see showOverSlot). */
+    layoutWidth: number | undefined;
+    /** Called once a render has settled the press, or undone it. */
+    onSettled: () => void;
+  },
+): boolean {
+  const claim = shownClaim(leaving);
+  if (!claim || !canShowInPlaceOf(arriving, leaving)) {
+    return false;
+  }
+  pressed = { arriving, isUp, leaving, onSettled };
+  showOverSlot(
+    arriving,
+    claim.bounds,
+    PRESS_OWNER,
+    null,
+    0,
+    claim.bottomRadius,
+    claim.clip,
+    layoutWidth,
+  );
+  placeGuest(leaving);
+  return true;
+}
+
+/**
+ * Settles a press `showInPlaceOf` acted on, once a render shows what the
+ * window's tabs say (`shown`, the page up, against `isUp`): the press's
+ * claim goes, so the arriving page stays only where its own slot asks for
+ * it, and the leaving page goes back to its slot's asking. When the render
+ * switched tabs both are already where the slots put them and nothing moves;
+ * when it did not (the tab moved off before the render, or another came up),
+ * this puts back what the render shows. A render that has not caught up
+ * with the tabs settles nothing; the one that does follows.
+ */
+export function settlePress(shown: BrowserTargetId | undefined) {
+  if (!pressed) {
+    return;
+  }
+  const { arriving, isUp, leaving, onSettled } = pressed;
+  if (isUp() !== (shown === arriving)) {
+    return;
+  }
+  pressed = undefined;
+  const claims = slotClaims.get(arriving);
+  if (claims?.delete(PRESS_OWNER)) {
+    if (claims.size === 0) {
+      slotClaims.delete(arriving);
+    }
+    placeGuest(arriving);
+  }
+  if (slotClaims.has(leaving)) {
+    placeGuest(leaving);
+  }
+  onSettled();
+}
+
+/** The claim of the slot showing a page, when one does. */
+function shownClaim(targetId: BrowserTargetId): SlotClaim | undefined {
+  const owner = paintOwners.get(targetId);
+  return owner === undefined ? undefined : slotClaims.get(targetId)?.get(owner);
 }

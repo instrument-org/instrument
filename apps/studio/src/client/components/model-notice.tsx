@@ -1,7 +1,7 @@
 import { ReplyNote, ReplyNoteButton } from "@/client/components/reply-note";
 import { type ModelAction, type ModelNotice } from "@/client/lib/model-status";
 import { ArrowCircleUpIcon } from "@phosphor-icons/react/ArrowCircleUp";
-import { PlusCircleIcon } from "@phosphor-icons/react/PlusCircle";
+import { CpuIcon } from "@phosphor-icons/react/Cpu";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 
 /**
@@ -57,7 +57,7 @@ export function ModelNoticeRow({
       icon={
         isOffer
           ? notice.action?.kind === "add-provider"
-            ? PlusCircleIcon
+            ? CpuIcon
             : ArrowCircleUpIcon
           : WarningIcon
       }

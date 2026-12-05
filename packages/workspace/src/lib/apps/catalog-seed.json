@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-04T20:06:12.427Z",
-  "entriesHash": "1d9a0d658cf5bfe8",
+  "revision": "2026-12-05T13:56:50.501Z",
+  "entriesHash": "872213209809ede3",
   "entries": [
     {
       "slug": "17track",
@@ -145,6 +145,7 @@
       ],
       "category": "marketing",
       "tier": "listed",
+      "rank": 800,
       "examples": ["How did my last campaign do?", "Who signed up this week?"],
       "docsUrl": "https://github.com/ActiveCampaign/activecampaign-plugin"
     },
@@ -556,6 +557,7 @@
       "home": "https://dashboard.algolia.com",
       "category": "developer",
       "tier": "listed",
+      "rank": 800,
       "registryName": "io.github.algolia/algolia-productivity",
       "examples": [
         "What are people searching for most?",
@@ -1541,6 +1543,7 @@
       "category": "developer",
       "aliases": ["amazon web services", "aws console"],
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What's my AWS bill this month?",
         "Which EC2 instances are running?",
@@ -1572,6 +1575,7 @@
       "home": "https://app.axiom.co",
       "category": "developer",
       "tier": "listed",
+      "rank": 800,
       "registryName": "co.axiom/mcp",
       "examples": [
         "What errors came in over the last hour?",
@@ -1780,6 +1784,7 @@
       ],
       "category": "tasks",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What’s assigned to me?",
         "What changed in my projects today?",
@@ -1894,6 +1899,7 @@
       ],
       "category": "marketing",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "How did my last issue do?",
         "Which of my issues got the most opens?",
@@ -2228,7 +2234,8 @@
       ],
       "home": "https://brightdata.com/cp",
       "category": "research",
-      "tier": "listed"
+      "tier": "listed",
+      "rank": 800
     },
     {
       "slug": "british-airways",
@@ -2276,7 +2283,8 @@
       ],
       "home": "https://www.browserbase.com/overview",
       "category": "research",
-      "tier": "listed"
+      "tier": "listed",
+      "rank": 800
     },
     {
       "slug": "buffalo-wild-wings",
@@ -2321,6 +2329,7 @@
       ],
       "category": "marketing",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What’s scheduled this week?",
         "Which posts did best last month?"
@@ -2352,6 +2361,7 @@
       ],
       "category": "developer",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "Why did my last build fail?",
         "Which pipelines are failing right now?",
@@ -2402,6 +2412,7 @@
       ],
       "category": "calendar",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "Who booked time with me this week?",
         "What event types do I have?"
@@ -2521,6 +2532,7 @@
       "macBundleIds": ["io.capacities.app"],
       "category": "notes",
       "tier": "listed",
+      "rank": 800,
       "examples": ["What did I write in my daily notes this week?"],
       "home": "https://app.capacities.io",
       "docsUrl": "https://docs.capacities.io/developer/model-context-protocol"
@@ -2985,6 +2997,7 @@
       ],
       "category": "calendar",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "Summarize my last meeting",
         "What action items do I have open?",
@@ -3268,6 +3281,7 @@
       "home": "https://dash.cloudflare.com",
       "category": "developer",
       "tier": "listed",
+      "rank": 800,
       "registryName": "com.cloudflare.mcp/mcp",
       "examples": [
         "How much traffic did my sites get today?",
@@ -3350,6 +3364,7 @@
       ],
       "category": "notes",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What docs did I edit this week?",
         "Summarize my most recent doc"
@@ -3520,7 +3535,8 @@
       ],
       "home": "https://dashboard.convex.dev",
       "category": "developer",
-      "tier": "listed"
+      "tier": "listed",
+      "rank": 800
     },
     {
       "slug": "copilot-money",
@@ -3886,6 +3902,7 @@
       "macBundleIds": ["com.linguee.DeepLCopyTranslator"],
       "category": "ai",
       "tier": "listed",
+      "rank": 23,
       "home": "https://www.deepl.com/translator",
       "docsUrl": "https://developers.deepl.com/docs/mcp"
     },
@@ -3905,7 +3922,8 @@
       "home": "https://chat.deepseek.com",
       "category": "ai",
       "aliases": [],
-      "tier": "listed"
+      "tier": "listed",
+      "rank": 14
     },
     {
       "slug": "deepwiki",
@@ -4027,6 +4045,7 @@
       "macBundleIds": ["com.descript.beachcube"],
       "category": "design",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What projects do I have?",
         "How long is my latest recording?",
@@ -4643,6 +4662,7 @@
       ],
       "category": "design",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "Find my recording about onboarding",
         "Summarize the transcript of my last video",
@@ -4873,6 +4893,7 @@
       ],
       "category": "files",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "Who viewed my documents this week?",
         "Which pages did people spend the most time on?",
@@ -5031,6 +5052,7 @@
       "macBundleIds": ["com.jgraph.drawio.desktop"],
       "category": "design",
       "tier": "listed",
+      "rank": 800,
       "registryName": "io.draw/mcp",
       "home": "https://app.diagrams.net"
     },
@@ -5383,6 +5405,7 @@
       "macBundleIds": ["com.evernote.Evernote"],
       "category": "notes",
       "tier": "listed",
+      "rank": 800,
       "examples": ["What did I save this week?"],
       "home": "https://www.evernote.com/client/web",
       "docsUrl": "https://dev.evernote.com/mcp/faq"
@@ -5509,6 +5532,7 @@
       ],
       "category": "money",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What have I spent this month?",
         "Which reports are waiting on approval?",
@@ -5611,7 +5635,8 @@
       ],
       "home": "https://fal.ai/dashboard",
       "category": "design",
-      "tier": "listed"
+      "tier": "listed",
+      "rank": 800
     },
     {
       "slug": "familysearch",
@@ -5695,6 +5720,7 @@
       "macBundleIds": ["com.fastmail.mac.Fastmail"],
       "category": "mail",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What’s unread today?",
         "What needs a reply from me?",
@@ -6136,6 +6162,7 @@
       "macBundleIds": ["com.framer.electron"],
       "category": "stores",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What’s on my home page?",
         "Which changes aren’t published yet?"
@@ -6550,6 +6577,7 @@
       ],
       "category": "developer",
       "tier": "listed",
+      "rank": 800,
       "registryName": "io.globalping/mcp"
     },
     {
@@ -7062,6 +7090,7 @@
       "home": "https://grafana.com/orgs",
       "category": "developer",
       "tier": "listed",
+      "rank": 800,
       "registryName": "io.github.grafana/mcp-grafana",
       "examples": [
         "Which alerts are firing right now?",
@@ -7312,6 +7341,7 @@
       ],
       "category": "life",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "Which habits are left today?",
         "Which habits did I keep up this week?",
@@ -7385,6 +7415,7 @@
       "home": "https://dashboard.heroku.com",
       "category": "developer",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What apps do I have running?",
         "Show me the logs from my latest deploy",
@@ -8491,6 +8522,7 @@
       ],
       "category": "marketing",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "How did my last broadcast do?",
         "Which broadcasts got the most clicks?",
@@ -8636,6 +8668,7 @@
       "macBundleIds": ["ai.krisp.krispMac"],
       "category": "calendar",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "Summarize my last meeting",
         "What action items came up this week?",
@@ -9153,7 +9186,7 @@
       "home": "https://manus.im",
       "category": "ai",
       "tier": "listed",
-      "rank": 12,
+      "rank": 16,
       "examples": [
         "What tasks have I run lately?",
         "What files did my tasks produce?",
@@ -9407,7 +9440,8 @@
       "home": "https://www.meta.ai",
       "category": "ai",
       "aliases": ["llama"],
-      "tier": "listed"
+      "tier": "listed",
+      "rank": 10
     },
     {
       "slug": "meta-business-suite",
@@ -9471,6 +9505,7 @@
       ],
       "category": "marketing",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "How did my posts do this week?",
         "What’s scheduled?",
@@ -9551,7 +9586,7 @@
       "category": "ai",
       "aliases": ["mj"],
       "tier": "listed",
-      "rank": 10,
+      "rank": 18,
       "examples": [
         "What images did I make this week?",
         "Which images have I liked?",
@@ -9730,6 +9765,7 @@
       ],
       "category": "money",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What did I spend this month?",
         "Am I over budget anywhere?",
@@ -9853,7 +9889,8 @@
       "home": "https://muse.ai",
       "category": "ai",
       "aliases": ["muse from meta"],
-      "tier": "listed"
+      "tier": "listed",
+      "rank": 11
     },
     {
       "slug": "musescore",
@@ -10363,7 +10400,7 @@
       "category": "ai",
       "aliases": ["notebook lm", "google notebooklm"],
       "tier": "listed",
-      "rank": 11,
+      "rank": 13,
       "examples": [
         "What notebooks do I have?",
         "Which sources are in my latest notebook?",
@@ -10574,6 +10611,7 @@
       ],
       "category": "life",
       "tier": "listed",
+      "rank": 800,
       "registryName": "org.openweathermap/agents"
     },
     {
@@ -10747,6 +10785,7 @@
       "home": "https://dashboard.oxylabs.io",
       "category": "research",
       "tier": "listed",
+      "rank": 800,
       "registryName": "io.oxylabs/oxylabs-mcp"
     },
     {
@@ -10794,6 +10833,7 @@
       "home": "https://vendors.paddle.com",
       "category": "money",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "How many new subscriptions did I get this month?",
         "When is my next payout?",
@@ -10981,6 +11021,7 @@
       "home": "https://paper.design",
       "category": "design",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What fonts and colors does this design use?",
         "What could be clearer in the design I have open?"
@@ -11194,6 +11235,7 @@
       "home": "https://members.onepeloton.com",
       "category": "life",
       "tier": "listed",
+      "rank": 800,
       "examples": ["Find a 20-minute low-impact ride"]
     },
     {
@@ -11213,7 +11255,8 @@
       "home": "https://www.perplexity.ai",
       "category": "ai",
       "aliases": ["pplx"],
-      "tier": "listed"
+      "tier": "listed",
+      "rank": 12
     },
     {
       "slug": "petsmart",
@@ -11376,6 +11419,7 @@
       ],
       "category": "money",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What did I spend this month?",
         "Am I over budget anywhere?",
@@ -11601,6 +11645,7 @@
       "home": "https://console.prisma.io",
       "category": "developer",
       "tier": "listed",
+      "rank": 800,
       "registryName": "io.prisma/mcp",
       "examples": [
         "Describe my database schema",
@@ -11865,6 +11910,7 @@
       "macBundleIds": ["io.raindrop.mac", "io.raindrop.macapp"],
       "category": "files",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What did I bookmark this week?",
         "Find bookmarks I saved last month",
@@ -12001,6 +12047,7 @@
       ],
       "category": "notes",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What did I highlight this week?",
         "Which books have I highlighted most?",
@@ -12206,6 +12253,7 @@
       ],
       "category": "design",
       "tier": "listed",
+      "rank": 800,
       "examples": ["What have I run lately?"]
     },
     {
@@ -12233,6 +12281,7 @@
       "macBundleIds": ["com.electron.replit"],
       "category": "developer",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What apps do I have?",
         "Which of my apps aren’t published?"
@@ -12380,6 +12429,7 @@
       "macBundleIds": ["com.roam-research.desktop-app"],
       "category": "notes",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What did I write this week?",
         "What’s still open on this week’s pages?"
@@ -12763,6 +12813,7 @@
       ],
       "category": "developer",
       "tier": "listed",
+      "rank": 800,
       "examples": ["Which open findings across my projects matter most?"]
     },
     {
@@ -13161,6 +13212,7 @@
       ],
       "category": "travel",
       "tier": "listed",
+      "rank": 800,
       "registryName": "com.skiplagged/mcp",
       "home": "https://skiplagged.com"
     },
@@ -13355,6 +13407,7 @@
       "macBundleIds": ["com.sonos.macController2"],
       "category": "life",
       "tier": "listed",
+      "rank": 800,
       "examples": ["What’s playing right now?"],
       "docsUrl": "https://tech-blog.sonos.com/posts/sonos-27mcp/"
     },
@@ -13573,6 +13626,7 @@
       "home": "https://account.squarespace.com",
       "category": "stores",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "How many people visited my site this month?",
         "When does my domain renew?"
@@ -13963,6 +14017,7 @@
       "home": "https://mail.superhuman.com",
       "category": "mail",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What’s still unread from this morning?",
         "What needs a reply from me?",
@@ -13994,6 +14049,7 @@
       "home": "https://team.supermetrics.com",
       "category": "marketing",
       "tier": "listed",
+      "rank": 800,
       "registryName": "com.supermetrics/supermetrics",
       "examples": [
         "Which ad campaign did best last month?",
@@ -14206,6 +14262,7 @@
       "macBundleIds": ["inc.tana.desktop"],
       "category": "notes",
       "tier": "listed",
+      "rank": 800,
       "examples": ["What did I note this week?", "What’s in my inbox?"],
       "home": "https://home.tana.inc",
       "docsUrl": "https://tana.inc/learn/features/mcp"
@@ -14730,6 +14787,7 @@
       "macBundleIds": ["com.TickTick.task.mac"],
       "category": "tasks",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What’s due today?",
         "What’s overdue?",
@@ -14818,6 +14876,7 @@
       ],
       "category": "money",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "What did I spend on groceries this month?",
         "Which transactions have no category?",
@@ -14869,6 +14928,7 @@
       ],
       "category": "calendar",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "Summarize my last meeting",
         "What action items came up this week?"
@@ -15481,6 +15541,7 @@
       ],
       "category": "sales",
       "tier": "listed",
+      "rank": 800,
       "examples": ["What messages are waiting on me?"],
       "docsUrl": "https://www.upwork.com/ai/mcp"
     },
@@ -15862,6 +15923,7 @@
       },
       "category": "developer",
       "tier": "listed",
+      "rank": 800,
       "examples": [
         "How much did I code today?",
         "Which project took most of my time this week?",
@@ -16173,6 +16235,7 @@
       ],
       "category": "files",
       "tier": "listed",
+      "rank": 800,
       "docsUrl": "https://wetransfer.com/mcp"
     },
     {
@@ -16358,6 +16421,7 @@
       ],
       "category": "stores",
       "tier": "listed",
+      "rank": 800,
       "examples": ["What are my latest posts?", "Which drafts are unfinished?"],
       "aliases": ["wordpress"],
       "home": "https://wordpress.com/home",
@@ -16449,7 +16513,8 @@
       "home": "https://x.com",
       "category": "social",
       "aliases": ["twitter"],
-      "tier": "listed"
+      "tier": "listed",
+      "rank": 800
     },
     {
       "slug": "xbox",

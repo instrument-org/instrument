@@ -1,0 +1,95 @@
+import {
+  APP_CATEGORY_IDS,
+  directoryByUse,
+} from "@instrument-org/shared/app-directory";
+import { describe, expect, it } from "vitest";
+
+import { getAppCatalog } from "./catalog";
+
+describe("the Apps page's categories", () => {
+  // The page shows each category's first nine. A new row that passes a
+  // well-known one pushes it out of view, which this snapshot shows in review.
+  it("show these nine first", () => {
+    const listed = directoryByUse(getAppCatalog());
+    expect(
+      Object.fromEntries(
+        APP_CATEGORY_IDS.map((category) => [
+          category,
+          listed
+            .filter((entry) => entry.category === category)
+            .slice(0, 9)
+            .map((entry) => entry.name)
+            .join(", "),
+        ]),
+      ),
+    ).toMatchInlineSnapshot(`
+      {
+        "ai": "ChatGPT, Gemini, Claude, Grok, Microsoft Copilot, Meta AI, Muse, Perplexity, NotebookLM",
+        "automation": "Zapier, Make, IFTTT",
+        "calendar": "Google Calendar, Calendly, Zoom, Google Meet, Granola, Webex, Apple Calendar, Fathom, Fireflies",
+        "cars": "CarGurus, Autotrader, Cars.com, CarMax, Carvana, Ford, Toyota, Tesla, Chevrolet",
+        "data": "Google Sheets, Airtable, SurveyMonkey, Google Analytics, Google Search Console, Typeform, Jotform, Amplitude, PostHog",
+        "design": "Canva, Figma, Adobe, CapCut, Tinkercad, Vimeo, Miro, Adobe Photoshop, Picsart",
+        "developer": "Supabase, Vercel, Sentry, Firebase, Google Cloud, Postman, Netlify, Hugging Face, GitHub",
+        "entertainment": "YouTube, Netflix, Prime Video, Hulu, Disney+, HBO Max, Peacock, Paramount+, Apple TV",
+        "files": "Google Drive, OneDrive, Dropbox, iCloud, Google Photos, Amazon Photos, Flickr, Box, Apple Photos",
+        "food": "DoorDash, Uber Eats, Grubhub, Shipt, Kroger, Publix, Safeway, Albertsons, ALDI",
+        "games": "Roblox, Steam, Minecraft, Xbox, PlayStation, Nintendo, Epic Games, EA, Battle.net",
+        "home": "Verizon, AT&T, T-Mobile, Xfinity, Spectrum, Cox, DIRECTV, Consumer Cellular, Mint Mobile",
+        "life": "AARP, Ancestry, FamilySearch, Find a Grave, Evite, Paperless Post, Partiful, Luma, SignUpGenius",
+        "mail": "Gmail, Slack, Outlook, Yahoo, AOL Mail, Messenger, Proton, Intercom, TextNow",
+        "marketing": "YouTube Studio, Meta Ads Manager, Meta Business Suite, Mailchimp, Google Ads, TikTok Studio, Klaviyo, Ahrefs, Similarweb",
+        "money": "Chase, Bank of America, Stripe, Wells Fargo, Capital One, Citi, U.S. Bank, PNC Bank, Truist",
+        "notes": "Notion, Google Docs, Google Slides, Apple Notes, Google Keep, Docusign, Adobe Acrobat, Grammarly, Overleaf",
+        "research": "Consensus, Firecrawl, Scite, Dovetail, Apify, Wolfram, Bright Data, Browserbase, Oxylabs",
+        "sales": "HubSpot, Fiverr, Apollo.io, ZoomInfo, Clay, Close, Attio, Crossbeam, Greenhouse",
+        "shopping": "Amazon, Walmart, Target, eBay, Costco, Etsy, Temu, Shein, Sam's Club",
+        "social": "Facebook, Instagram, TikTok, Reddit, LinkedIn, Pinterest, Snapchat, Discord, Threads",
+        "stores": "Pirate Ship, Shopify, Webflow, Kajabi, Wix, Sanity, Shippo, Framer, Squarespace",
+        "tasks": "Asana, monday.com, Trello, Apple Reminders, Todoist, Linear, Google Tasks, ClickUp, Atlassian",
+        "travel": "Airbnb, Google Maps, Booking.com, Waze, Expedia, Tripadvisor, KAYAK, Vrbo, Hotels.com",
+      }
+    `);
+  });
+});
+
+describe("the directory's sites", () => {
+  // An entry reached only through its Mac app names its vendor's domain
+  // without claiming the site.
+  const sites = getAppCatalog().filter(
+    (entry) =>
+      entry.home !== undefined ||
+      !entry.interfaces.every(({ format }) => format === "mac-app"),
+  );
+  const withoutWww = (host: string) => host.replace(/^www\./, "");
+
+  it("give no two entries the same domain", () => {
+    const byDomain = Map.groupBy(
+      sites.filter((entry) => !entry.homePathOnly),
+      (entry) => withoutWww(entry.domain),
+    );
+    expect(
+      [...byDomain]
+        .filter(([, entries]) => entries.length > 1)
+        .map(
+          ([domain, entries]) =>
+            `${domain}: ${entries.map(({ slug }) => slug).join(", ")}`,
+        ),
+    ).toEqual([]);
+  });
+
+  it("give no two entries the same web app", () => {
+    const byHome = Map.groupBy(sites, (entry) => {
+      const home = new URL(entry.home ?? `https://${entry.domain}`);
+      return `${withoutWww(home.host)}${home.pathname.replace(/\/$/, "")}`;
+    });
+    expect(
+      [...byHome]
+        .filter(([, entries]) => entries.length > 1)
+        .map(
+          ([home, entries]) =>
+            `${home}: ${entries.map(({ slug }) => slug).join(", ")}`,
+        ),
+    ).toEqual([]);
+  });
+});

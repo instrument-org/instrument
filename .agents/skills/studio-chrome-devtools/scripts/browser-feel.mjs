@@ -378,6 +378,8 @@ async function run({ cdp, label, open, out, rounds, sites }) {
   }
   await load(tab, `${ORIGIN}/start`);
   tab.close();
+  // A browser keeps its connections to the test pages open.
+  server.closeAllConnections();
   server.close();
   const record = { label, results, userAgent, viewport };
   if (out) {

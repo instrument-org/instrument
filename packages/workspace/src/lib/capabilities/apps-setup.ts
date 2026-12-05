@@ -1,7 +1,10 @@
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME } from "@instrument-org/shared";
 import { findSecrets } from "@instrument-org/shared/secrets";
-import { APP_CATEGORIES } from "@instrument-org/shared/app-directory";
+import {
+  APP_CATEGORIES,
+  directoryByUse,
+} from "@instrument-org/shared/app-directory";
 import ms from "ms";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { z } from "zod";
@@ -214,38 +217,80 @@ async function runCatalog(
   // the alphabet from "consensus" to "slack". So a listing nobody narrowed is
   // one line each, which fits, and a word brings back the detail.
   if (query === "") {
-    const groups = APP_CATEGORIES.flatMap(({ id, label }) => {
-      const inCategory = entries.filter((entry) => entry.category === id);
-      if (inCategory.length === 0) {
-        return [];
-      }
-      // A website's line would say only that it is a website, and there are
-      // hundreds: they go by id on one line, which keeps the listing whole.
-      const websites = inCategory.filter(isWebsiteEntry);
-      const lines = inCategory
-        .filter((entry) => !isWebsiteEntry(entry))
-        .map(summarizeCatalogEntry);
-      if (websites.length > 0) {
-        lines.push(
-          `  ${WEBSITES_LABEL} ${websites.map((entry) => entry.slug).join(", ")}`,
-        );
-      }
-      return [`${label}\n${lines.join("\n")}`];
-    });
+    return ok(listByCategory(entries));
+  }
+  // A category's word lists that category whole, as the Apps page's "All"
+  // does, rather than everything whose tagline mentions the word.
+  const category = categoryNamed(query);
+  if (category !== undefined) {
+    const inCategory = directoryByUse(
+      entries.filter((entry) => entry.category === category.id),
+    );
     return ok(
-      `${entries.length} services, by category, most used first; websites the user signs in to come last in each, by id. \`${APP_COMMAND.name} catalog <words>\` for what one is, how it is reached, and the line that sets it up.\n\n${groups.join("\n\n")}\n`,
+      `${category.label}: ${inCategory.length} services, most used first.\n\n${describeMatches(inCategory, `in ${category.label}`, describe)}`,
     );
   }
+  return ok(describeMatches(entries, `match "${query}"`, describe));
+}
+
+/**
+ * How many websites a category names in the listing before pointing at the
+ * rest, as many as the Apps page shows before its "All".
+ */
+const WEBSITES_NAMED = 9;
+
+/** The category a query names by its id or its label, if it names one. */
+function categoryNamed(query: string) {
+  const word = query.toLowerCase();
+  return APP_CATEGORIES.find(
+    ({ id, label }) => id === word || label.toLowerCase() === word,
+  );
+}
+
+/** The detail on the first few matches and a line for each of the rest. */
+function describeMatches(
+  entries: AppCatalogEntry[],
+  // What the rest are, after their count: `match "data"`, `in Travel`.
+  rest: string,
+  describe: (entry: AppCatalogEntry) => string,
+) {
   const detailed = entries
     .slice(0, CATALOG_DETAIL_LIMIT)
     .map(describe)
     .join("\n\n");
-  const rest = entries.slice(CATALOG_DETAIL_LIMIT);
+  const others = entries.slice(CATALOG_DETAIL_LIMIT);
   const more =
-    rest.length === 0
+    others.length === 0
       ? ""
-      : `\n\n${rest.length} more match "${query}":\n${rest.map(summarizeCatalogEntry).join("\n")}`;
-  return ok(`${detailed}${more}\n`);
+      : `\n\n${others.length} more ${rest}:\n${others.map(summarizeCatalogEntry).join("\n")}`;
+  return `${detailed}${more}\n`;
+}
+
+/** The directory nobody narrowed: each category's services, a line each. */
+function listByCategory(entries: AppCatalogEntry[]) {
+  const groups = APP_CATEGORIES.flatMap(({ id, label }) => {
+    const inCategory = entries.filter((entry) => entry.category === id);
+    if (inCategory.length === 0) {
+      return [];
+    }
+    // A website's line would say only that it is a website, and there are
+    // hundreds, more with every row added: the most used go by id on one
+    // line, and the category's word lists the rest, so the listing stays
+    // the same size however many websites the directory grows to.
+    const websites = inCategory.filter(isWebsiteEntry);
+    const lines = inCategory
+      .filter((entry) => !isWebsiteEntry(entry))
+      .map(summarizeCatalogEntry);
+    if (websites.length > 0) {
+      const named = websites.slice(0, WEBSITES_NAMED).map(({ slug }) => slug);
+      const more = websites.length - named.length;
+      lines.push(
+        `  ${WEBSITES_LABEL} ${named.join(", ")}${more > 0 ? `, and ${more} more: \`${APP_COMMAND.name} catalog ${id}\`` : ""}`,
+      );
+    }
+    return [`${label}\n${lines.join("\n")}`];
+  });
+  return `${entries.length} services, by category, most used first; websites the user signs in to come last in each, the most used by id. \`${APP_COMMAND.name} catalog <words>\` for what one is, how it is reached, and the line that sets it up; \`${APP_COMMAND.name} catalog <category>\` for every service in one.\n\n${groups.join("\n\n")}\n`;
 }
 
 async function runDisconnect(slug: string) {
@@ -935,7 +980,7 @@ export const appsCatalog = defineCapability({
     "The directory: services it knows, each with its endpoints (an MCP server to prefer, an API base) and how each is reached (a sign-in, a key).",
   surfaces: {
     cli: {
-      help: "Words filter by name, domain, or category, the services they name first. With\nno words, the whole directory one line each; add a word for the detail.",
+      help: "Words filter by name, domain, or category, the services they name first; a\ncategory's id or name lists that category whole. With no words, every category,\none line a service and its most used websites by id; add a word for the detail.",
       positional: ["query"],
       rest: true,
       words: ["app", "catalog"],

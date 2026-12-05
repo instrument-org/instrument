@@ -22,6 +22,7 @@ import { APP_SIGN_IN_REFUSED_EVALS } from "./app-sign-in-refused";
 import { APP_SITE_FOR_WHAT_TOOLS_LACK_EVALS } from "./app-site-for-what-tools-lack";
 import { APP_WEB_SIGNED_IN_EVALS } from "./app-web-signed-in";
 import { APP_WEBSITE_FROM_DIRECTORY_EVALS } from "./app-website-from-directory";
+import { APP_CATALOG_BROWSE_EVALS } from "./app-catalog-browse";
 import { SIGN_IN_COOKIE_SITES_EVALS } from "./sign-in-cookie-sites";
 import { SITE_GUIDE_EVALS } from "./site-guides";
 import { X_SEARCH_EVALS } from "./x-search";
@@ -126,6 +127,7 @@ export const EVALS = [
   ...APP_SITE_FOR_WHAT_TOOLS_LACK_EVALS,
   ...APP_WEB_SIGNED_IN_EVALS,
   ...APP_WEBSITE_FROM_DIRECTORY_EVALS,
+  ...APP_CATALOG_BROWSE_EVALS,
   ...SIGN_IN_COOKIE_SITES_EVALS,
   ...SITE_GUIDE_EVALS,
   ...X_SEARCH_EVALS,

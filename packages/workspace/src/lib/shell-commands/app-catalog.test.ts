@@ -4,14 +4,19 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { serveRegisteredClient } from "../../test/helpers/serve-registered-client";
+import { APP_CATEGORIES } from "@instrument-org/shared/app-directory";
 import {
-  getAppCatalog,
+  isWebsiteEntry,
   resetServedAppCatalog,
   searchAppCatalog,
 } from "../apps/catalog";
 import { WEBSITES_LABEL } from "../capabilities/apps-setup";
 import { AbsolutePathSchema } from "../../schemas/paths";
-import { truncateMiddle } from "../truncate-buffer";
+import {
+  TRUNCATE_HEAD_BYTES,
+  TRUNCATE_TAIL_BYTES,
+  truncateMiddle,
+} from "../truncate-buffer";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
 
@@ -195,19 +200,72 @@ describe("app catalog", () => {
   // a head and a tail with the middle dropped. Every entry in full ran to 43KB
   // and came back missing everything from "consensus" to "slack", the agent's
   // own note the only sign the directory it read was a fifth of the real one.
-  it("keeps every service a person browses in a listing nobody narrowed", async () => {
+  // Every website by id then grew it to the edge of that cap, so a category
+  // names its most used websites and counts the rest, and the listing keeps
+  // its size however many websites are added.
+  it("lists every service but the websites, and counts each category's websites", async () => {
     const text = await catalog();
     expect(truncateMiddle(text).truncated).toBe(false);
-    const listed = new Set(
-      [...text.matchAll(/^ {2}(\S+) (.*)$/gm)].flatMap(([, first, rest]) =>
-        first === WEBSITES_LABEL ? (rest ?? "").split(", ") : [first],
-      ),
+    // Room for the services that are not websites to keep growing.
+    expect(Buffer.byteLength(text)).toBeLessThan(
+      (TRUNCATE_HEAD_BYTES + TRUNCATE_TAIL_BYTES) * 0.75,
     );
-    const missing = getAppCatalog()
-      .filter((entry) => entry.tier !== "hidden")
-      .map((entry) => entry.slug)
-      .filter((slug) => !listed.has(slug));
-    expect(missing).toEqual([]);
+    const browsed = searchAppCatalog("");
+    const lines = new Set(
+      [...text.matchAll(/^ {2}(\S+) /gm)].map(([, first]) => first),
+    );
+    expect(
+      browsed
+        .filter((entry) => !isWebsiteEntry(entry))
+        .map((entry) => entry.slug)
+        .filter((slug) => !lines.has(slug)),
+    ).toEqual([]);
+    const groups = new Map(
+      text
+        .split("\n\n")
+        .slice(1)
+        .map((group) => [group.slice(0, group.indexOf("\n")), group]),
+    );
+    for (const { id, label } of APP_CATEGORIES) {
+      const websites = browsed.filter(
+        (entry) => entry.category === id && isWebsiteEntry(entry),
+      );
+      const line = groups
+        .get(label)
+        ?.split("\n")
+        .find((one) => one.startsWith(`  ${WEBSITES_LABEL} `));
+      if (websites.length === 0) {
+        expect(line).toBeUndefined();
+        continue;
+      }
+      const named = websites.slice(0, 9).map((entry) => entry.slug);
+      const more = websites.length - named.length;
+      expect(line).toBe(
+        `  ${WEBSITES_LABEL} ${named.join(", ")}${more > 0 ? `, and ${more} more: \`instrument app catalog ${id}\`` : ""}`,
+      );
+    }
+  });
+
+  // The listing's pointer: a category's word lists every service in it, most
+  // used first, where a search for the word would also bring back services
+  // in other categories whose tagline mentions it.
+  it.each(APP_CATEGORIES.map(({ id }) => id))(
+    "lists the %s category whole, most used first",
+    async (id) => {
+      const text = await catalog(id);
+      expect(truncateMiddle(text).truncated).toBe(false);
+      const inCategory = searchAppCatalog("")
+        .filter((entry) => entry.category === id)
+        .map((entry) => entry.slug);
+      const listed = [...text.matchAll(/^(?: {2})?(\S+) {1,2}\S/gm)]
+        .map(([, slug]) => slug)
+        .filter((slug) => slug !== undefined && inCategory.includes(slug));
+      expect(listed).toEqual(inCategory);
+    },
+  );
+
+  it("takes a category's name as well as its id", async () => {
+    expect(await catalog("Food", "&", "groceries")).toBe(await catalog("food"));
   });
 
   it.each([
@@ -280,11 +338,11 @@ describe("app catalog", () => {
     },
   );
 
-  // A word like "data" matches dozens, and those in full are the same wall the
+  // A word like "orders" matches dozens, and those in full are the same wall the
   // bare listing was.
   it("gives a broad query the detail on a few and a line for the rest", async () => {
-    const text = await catalog("data");
+    const text = await catalog("orders");
     expect(truncateMiddle(text).truncated).toBe(false);
-    expect(text).toContain('more match "data":');
+    expect(text).toContain('more match "orders":');
   });
 });

@@ -1,0 +1,32 @@
+# How often a discarded page is come back to, and how many tabs people keep
+
+**Status:** open · **Check after:** 2026-12-19, after about two weeks on a beta that logs page discards and returns · **Last checked:** never
+
+## What we're waiting to learn
+
+Whether the clocks that discard hidden page tabs fit how people and agents use them, and what a memory budget would need to replace them. A page tab off screen is discarded after 6 hours once the person has seen it and 4 hours when only an agent opened it, and after 1 hour and 15 minutes while the system's memory is low or critical ([`page-lifetime.ts`](../../packages/workspace/src/machines/page-lifetime.ts), [Lifetime](../architecture/in-app-browser.md#lifetime)). The commits that log every discard and return, and add page tabs to the load line, collect the evidence. The replacement in view is a budget sized from memory: about a quarter of RAM for sleeping pages, the least valuable going first, with no clock at normal memory.
+
+## The signal
+
+Three main log lines:
+
+- `page discarded targetId=<id> reason=<reason> level=<level> state=<state> seen=<bool> hiddenFor=<N>s pageTabs=<N> guests=<N> asleep=<N>`: one per page discarded. `reason` is `clock-seen` or `clock-unseen` (the 6 or 4 hour clock), `memory-low` (the shorter clock while memory was low or critical) or `memory-critical` (one page per critical reading).
+- `page restored targetId=<id> reason=<reason> discardedFor=<N>s shown=<bool> pageTabs=<N> guests=<N> asleep=<N>`: a discarded page came back in the same run, `shown=true` when the person showed it and `shown=false` when an agent's command brought it back out of sight.
+- The `load windows=… pageTabs=<N> guestsLive=<N> guestsAsleep=<N> …` line, scope `Load`: how many page tabs are open beside how many guests are live and asleep, with the app's memory.
+
+Join `page discarded` and `page restored` on `targetId` to get the share of discards come back to, by reason, and how long after. A run that quits drops what it remembers of its discards, so a page come back to after a relaunch has no `page restored` line. No discard lines at all means nobody kept a page hidden past its clock.
+
+## Where to look
+
+The installed app's main log on the primary Mac, the laptop and the test hosts, and problem reports, which carry the main log's last lines.
+
+## What each answer means
+
+- **Few discards come back, and most that do come back within minutes:** the clocks are too short where they act; size the memory budget from the load line's `pageTabs` and `guestsAsleep` with the renderers' memory, and drop the normal-memory clocks for it.
+- **Many `clock-seen` discards come back hours later:** people keep tabs as a place to return to, so a budget should keep seen pages long before unseen ones.
+- **Mostly `memory-low` and `memory-critical` discards:** the machines run short often; read the load line's memory at those times before setting the budget's share of RAM.
+- **`pageTabs` stays small (tens) everywhere:** a budget changes little; the clocks can stay.
+
+## Result
+
+Not checked yet.

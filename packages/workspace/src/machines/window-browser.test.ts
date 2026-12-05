@@ -14,6 +14,8 @@ import { MEMORY_PROTECTION_MS, type MemoryLevel } from "./page-lifetime";
 import {
   AGENT_PROTECTION_MS,
   DISCARD_CHECK_MS,
+  LOW_MEMORY_SEEN_TAB_DISCARD_MS,
+  LOW_MEMORY_UNSEEN_TAB_DISCARD_MS,
   MEMORY_RECHECK_MS,
   SEEN_TAB_DISCARD_MS,
   DRIVEN_SLEEP_AFTER_MS,
@@ -463,6 +465,7 @@ describe("memory pressure", () => {
     let level: MemoryLevel = "normal";
     const { browser, closed, edited } = makeBrowser();
     browser.memoryLevel = () => Promise.resolve(level);
+    browser.pageTabCount = () => 7;
     // Main refuses this one page sleep, as it does a page in full screen.
     const awake = tab();
     const sleepGuest = browser.sleepGuest;
@@ -507,7 +510,7 @@ describe("memory pressure", () => {
     await pass(ms("5 minutes"));
     expect(closedNames()).toEqual([]);
 
-    // Low closes nothing, as in Chromium.
+    // Low closes nothing yet: no page has been out of sight its low memory clock.
     level = "low";
     await pass(DISCARD_CHECK_MS + MEMORY_RECHECK_MS * 3);
     expect(closedNames()).toEqual([]);
@@ -545,10 +548,96 @@ describe("memory pressure", () => {
       [
         "memory pressure normal -> low",
         "memory pressure low -> critical",
-        "page closed for memory page=oldest level=critical state=asleep hiddenFor=1580s",
-        "page closed for memory page=older level=critical state=asleep hiddenFor=985s",
-        "page closed for memory page=awake level=critical state=hidden hiddenFor=640s",
+        "page discarded page=oldest reason=memory-critical level=critical state=asleep seen=true hiddenFor=1580s pageTabs=7 guests=4 asleep=2",
+        "page discarded page=older reason=memory-critical level=critical state=asleep seen=true hiddenFor=985s pageTabs=7 guests=3 asleep=1",
+        "page restored page=oldest reason=memory-critical discardedFor=20s shown=true pageTabs=7 guests=3 asleep=1",
+        "page discarded page=awake reason=memory-critical level=critical state=hidden seen=true hiddenFor=640s pageTabs=7 guests=3 asleep=2",
         "memory pressure critical -> normal",
+      ]
+    `);
+    actor.stop();
+  });
+
+  it("discards pages on the shorter clocks while memory is low, and logs each discard and return", async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "info").mockImplementation((line: string) => {
+      lines.push(line);
+    });
+    let level: MemoryLevel = "normal";
+    const { browser, closed, edited } = makeBrowser();
+    browser.memoryLevel = () => Promise.resolve(level);
+    browser.pageTabCount = () => 5;
+    const actor = createActor(windowBrowserLogic, {
+      input: {
+        browser,
+        isDrivenByWorkingAgent: () => Promise.resolve(false),
+        now: () => clock,
+      },
+    }).start();
+    const send = (
+      type: "acquireVisible" | "registerTarget" | "releaseVisible",
+      targetId: BrowserTargetId,
+    ) => {
+      actor.send({ type, value: { targetId } });
+    };
+    const names = new Map<BrowserTargetId, string>();
+    const named = (name: string) => {
+      const page = tab();
+      names.set(page, name);
+      return page;
+    };
+    const closedNames = () => closed.map((page) => names.get(page));
+
+    const seen = named("seen");
+    send("acquireVisible", seen);
+    send("registerTarget", seen);
+    send("releaseVisible", seen);
+    const unseen = named("unseen");
+    send("registerTarget", unseen);
+    const typedIn = named("typed in");
+    send("registerTarget", typedIn);
+    edited.add(typedIn);
+
+    // At normal memory both clocks are hours long.
+    await pass(LOW_MEMORY_SEEN_TAB_DISCARD_MS + DISCARD_CHECK_MS);
+    expect(closedNames()).toEqual([]);
+
+    // Low memory brings in the shorter clocks as soon as it is read.
+    level = "low";
+    await pass(DISCARD_CHECK_MS + 1);
+    expect(closedNames()).toEqual(["seen", "unseen"]);
+
+    // Shown again, a page comes back with a fresh guest.
+    send("acquireVisible", seen);
+    send("registerTarget", seen);
+    send("releaseVisible", seen);
+    level = "normal";
+    await pass(LOW_MEMORY_SEEN_TAB_DISCARD_MS + DISCARD_CHECK_MS);
+    expect(closedNames()).toEqual(["seen", "unseen"]);
+
+    // An agent brings back the other, out of sight; its clock is 4 h.
+    send("registerTarget", unseen);
+    await pass(UNSEEN_TAB_DISCARD_MS - LOW_MEMORY_UNSEEN_TAB_DISCARD_MS);
+    expect(closedNames()).toEqual(["seen", "unseen"]);
+    await pass(LOW_MEMORY_UNSEEN_TAB_DISCARD_MS);
+    expect(closedNames()).toEqual(["seen", "unseen", "unseen"]);
+
+    expect(
+      lines.map((line) =>
+        line.replace(
+          /targetId=(\S+)/,
+          (_, id: BrowserTargetId) => `page=${names.get(id)}`,
+        ),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "memory pressure normal -> low",
+        "page discarded page=seen reason=memory-low level=low state=asleep seen=true hiddenFor=3720s pageTabs=5 guests=2 asleep=2",
+        "page discarded page=unseen reason=memory-low level=low state=asleep seen=false hiddenFor=3720s pageTabs=5 guests=1 asleep=1",
+        "page restored page=seen reason=memory-low discardedFor=0s shown=true pageTabs=5 guests=1 asleep=1",
+        "memory pressure low -> normal",
+        "page restored page=unseen reason=memory-low discardedFor=3660s shown=false pageTabs=5 guests=2 asleep=2",
+        "page discarded page=unseen reason=clock-unseen level=normal state=asleep seen=false hiddenFor=14400s pageTabs=5 guests=2 asleep=2",
       ]
     `);
     actor.stop();

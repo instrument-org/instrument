@@ -51,6 +51,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [How often and how long the main thread stalls in real use](main-thread-stalls.md): open · Check after: 2026-12-10, after a week on a beta that leaves held time out of stalls and says what each was doing · Last checked: 2026-11-28
 - [What a second computer shows of a chat whose task waits on a card](multi-computer-sync-audit.md): open (cards resolved, see Result) · Check after: when using one workspace from more than one computer is taken on · Last checked: 2026-10-30
 - [Whether a first send can leave its tab on New Tab](new-tab-stays-after-first-send.md): open · Check after: 2026-12-19 · Last checked: 2026-11-28
+- [How often a discarded page is come back to, and how many tabs people keep](page-discards-and-returns.md): open · Check after: 2026-12-19, after about two weeks on a beta that logs page discards and returns · Last checked: never
 - [Whether a page off screen still takes the keyboard](page-keyboard-and-tab-chords.md): open · Check after: 2026-12-04
 - [Whether page links without a link token can stop opening](page-links-without-a-token.md): open · Check after: 2026-12-13, 30 days after the pages worker began giving every new page a link token, plus a day for its bucket's lifecycle rule · Last ch...
 - [Whether a second computer's projects fold cleanly after 3.0](projects-mixed-version-duplicates.md): open · Check after: 2026-12-16, or once a workspace synced across two computers has run 3.0 on both for a week · Last checked: never

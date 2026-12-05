@@ -166,6 +166,12 @@ export interface BrowserConfig {
    * close on their clocks alone.
    */
   memoryLevel?: () => Promise<MemoryLevel>;
+  /**
+   * How many page tabs are kept across every group and window, a discarded
+   * page's included, for the lines logged as pages are discarded and come
+   * back. Unset where there are no tabs, as in tests.
+   */
+  pageTabCount?: () => number;
   /** Whether the guest is asleep (`sleepGuest`), until a command or the window showing it wakes it. */
   isGuestAsleep: (targetId: BrowserTargetId) => boolean;
   /**

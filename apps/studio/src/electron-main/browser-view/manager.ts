@@ -157,7 +157,7 @@ import {
   notePersonEdit,
   typedIntoFrame,
 } from "./page-edits";
-import { countGuestsWith, noteLoad } from "../lib/load-note";
+import { countGuestsWith, noteLoad, pageTabCount } from "../lib/load-note";
 import { pageKeyOfInput } from "./page-key";
 import {
   openPopupAgentOverlay,
@@ -2164,6 +2164,7 @@ function createBrowserViewManager(): BrowserViewManager {
     guestCost: (targetId) => guestCost(entries, targetId),
     isGuestAsleep: (targetId) => entries.get(targetId)?.asleep ?? false,
     memoryLevel: readMemoryLevel,
+    pageTabCount,
     isGuestEdited: (targetId) => isEdited(liveGuestOf(targetId)),
     personInputAt: (targetId) => {
       const guestId = entries.get(targetId)?.webContents?.id;

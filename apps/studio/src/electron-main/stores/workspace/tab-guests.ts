@@ -10,6 +10,7 @@ import {
 } from "@instrument-org/workspace/electron";
 
 import { logger } from "../../lib/electron-logger";
+import { countPageTabsWith, noteLoad } from "../../lib/load-note";
 import { everyKeptTabs, onTabGroupsKept } from "./kept-state";
 import { tabMembersIn } from "./tab-service";
 
@@ -47,6 +48,21 @@ export function keptTabIds(
     }
   }
   return { steps, up };
+}
+
+/** How many page tabs are kept anywhere, a discarded page's included and not the steps of a tab's history. */
+function keptPageTabCount(
+  kept: readonly { file: KeptFile; keys: Record<string, unknown> }[],
+) {
+  const pages = new Set<string>();
+  for (const { file, keys } of kept) {
+    for (const tab of joinTabGroups(new Map(tabMembersIn(file, keys))).tabs) {
+      if (tab.kind === "page") {
+        pages.add(tab.id);
+      }
+    }
+  }
+  return pages.size;
 }
 
 /** What following the tabs remembers between runs. */
@@ -135,7 +151,9 @@ export function followTabsWithGuests() {
     manager.setGuestsPutAway(
       [...live].filter((target) => steps.has(target) && !up.has(target)),
     );
+    noteLoad();
   };
+  countPageTabsWith(() => keptPageTabCount(everyKeptTabs()));
   const schedule = () => {
     if (isWaiting) {
       return;

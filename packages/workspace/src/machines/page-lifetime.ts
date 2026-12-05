@@ -4,11 +4,17 @@ import ms from "ms";
 // functions: no timers, no Electron. `windowBrowserLogic` owns the timers,
 // asks main for the facts, and carries out what these return.
 
-/** How long a tab the person has looked at keeps its page once off screen. */
-export const SEEN_TAB_DISCARD_MS = ms("1 hour");
+/** How long a tab the person has looked at keeps its page once off screen, while memory is normal. */
+export const SEEN_TAB_DISCARD_MS = ms("6 hours");
 
-/** How long a tab only an agent opened, and nobody has looked at, keeps its page. */
-export const UNSEEN_TAB_DISCARD_MS = ms("15 minutes");
+/** How long a tab only an agent opened, and nobody has looked at, keeps its page while memory is normal. */
+export const UNSEEN_TAB_DISCARD_MS = ms("4 hours");
+
+/** How long a tab the person has looked at keeps its page once off screen while memory is low or critical. */
+export const LOW_MEMORY_SEEN_TAB_DISCARD_MS = ms("1 hour");
+
+/** How long a tab only an agent opened, and nobody has looked at, keeps its page while memory is low or critical. */
+export const LOW_MEMORY_UNSEEN_TAB_DISCARD_MS = ms("15 minutes");
 
 /** How long an agent's last command keeps a tab's page, whatever its clock says. */
 export const AGENT_PROTECTION_MS = ms("10 minutes");
@@ -73,8 +79,8 @@ export type PageEvent =
   | { facts: PageFacts; level: MemoryLevel; type: "memory" }
   /** A slot shows it: a closed page loads its address again, a sleeping one wakes. */
   | { type: "shown" }
-  /** Time passed. */
-  | { facts: PageFacts; type: "tick" };
+  /** Time passed, at the last memory level read. */
+  | { facts: PageFacts; level: MemoryLevel; type: "tick" };
 
 /**
  * Whether nothing may close the page: an agent sent it a command in the last
@@ -90,9 +96,20 @@ function isProtected(facts: PageFacts): boolean {
   );
 }
 
-/** How long a page out of sight keeps its guest: longer once the person has seen it. */
-function clockMs(facts: PageFacts): number {
-  return facts.seen ? SEEN_TAB_DISCARD_MS : UNSEEN_TAB_DISCARD_MS;
+/**
+ * How long a page out of sight keeps its guest: longer once the person has
+ * seen it, and shorter while memory is low or critical.
+ */
+export function clockMs(
+  facts: Pick<PageFacts, "seen">,
+  level: MemoryLevel,
+): number {
+  if (level === "normal") {
+    return facts.seen ? SEEN_TAB_DISCARD_MS : UNSEEN_TAB_DISCARD_MS;
+  }
+  return facts.seen
+    ? LOW_MEMORY_SEEN_TAB_DISCARD_MS
+    : LOW_MEMORY_UNSEEN_TAB_DISCARD_MS;
 }
 
 /** How long an agent leaves the page without a command before it may sleep. */
@@ -120,7 +137,10 @@ export function nextPageState(state: PageState, event: PageEvent): PageState {
         return state;
       }
       const { facts } = event;
-      if (facts.hiddenForMs >= clockMs(facts) && !isProtected(facts)) {
+      if (
+        facts.hiddenForMs >= clockMs(facts, event.level) &&
+        !isProtected(facts)
+      ) {
         return "closed";
       }
       if (
@@ -134,8 +154,10 @@ export function nextPageState(state: PageState, event: PageEvent): PageState {
       return state;
     }
     case "memory": {
-      // As Chromium on desktop: only critical memory closes a page, and only
-      // one left long enough ago that it is unlikely to be shown again soon.
+      // As Chromium on desktop: a critical reading closes a page whatever its
+      // clock, and only one left long enough ago that it is unlikely to be
+      // shown again soon. Low memory acts through the shorter clocks a tick
+      // reads (`clockMs`).
       if (
         event.level !== "critical" ||
         (state !== "hidden" && state !== "asleep") ||
@@ -169,8 +191,12 @@ export function pagesToClose<
  * or its clock runs out, and every `SLEEP_RECHECK_MS` while what keeps it
  * is something no event announces.
  */
-export function nextLookInMs(state: PageState, facts: PageFacts): number {
-  const clockLeft = clockMs(facts) - facts.hiddenForMs;
+export function nextLookInMs(
+  state: PageState,
+  facts: PageFacts,
+  level: MemoryLevel,
+): number {
+  const clockLeft = clockMs(facts, level) - facts.hiddenForMs;
   return Math.min(
     state === "hidden" ? sleepLookInMs(facts) : SLEEP_RECHECK_MS,
     clockLeft > 0 ? clockLeft : Number.POSITIVE_INFINITY,

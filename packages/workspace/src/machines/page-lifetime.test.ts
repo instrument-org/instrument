@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   AGENT_PROTECTION_MS,
   DRIVEN_SLEEP_AFTER_MS,
+  LOW_MEMORY_SEEN_TAB_DISCARD_MS,
+  LOW_MEMORY_UNSEEN_TAB_DISCARD_MS,
   type MemoryLevel,
   nextLookInMs,
   nextPageState,
@@ -31,8 +33,12 @@ const quiet: PageFacts = {
 const shown = { type: "shown" } as const;
 const hidden = { type: "hidden" } as const;
 const agentCommand = { type: "agentCommand" } as const;
-const tick = (facts: Partial<PageFacts> = {}): PageEvent => ({
+const tick = (
+  facts: Partial<PageFacts> = {},
+  level: MemoryLevel = "normal",
+): PageEvent => ({
   facts: { ...quiet, ...facts },
+  level,
   type: "tick",
 });
 /** A memory reading for a page out of sight 20 minutes, unless `facts` say otherwise. */
@@ -45,7 +51,7 @@ const memory = (
   type: "memory",
 });
 
-/** Seen and out of sight for an hour: past its clock, so only a protection keeps it. */
+/** Seen and out of sight for a day: past its clock, so only a protection keeps it. */
 const pastClock = { hiddenForMs: SEEN_TAB_DISCARD_MS, seen: true };
 
 describe("nextPageState", () => {
@@ -72,10 +78,19 @@ describe("nextPageState", () => {
     ["a drawn page never sleeps or closes on a tick", "drawn", tick(pastClock), "drawn"],
 
     // Closing on the clock.
-    ["a seen page closes after 1 h out of sight", "asleep", tick(pastClock), "closed"],
-    ["a seen page stays before 1 h out of sight", "asleep", tick({ hiddenForMs: SEEN_TAB_DISCARD_MS - 1, seen: true }), "asleep"],
-    ["a page only an agent saw closes after 15 min out of sight", "asleep", tick({ hiddenForMs: UNSEEN_TAB_DISCARD_MS }), "closed"],
-    ["a page only an agent saw stays before 15 min out of sight", "asleep", tick({ hiddenForMs: UNSEEN_TAB_DISCARD_MS - 1 }), "asleep"],
+    ["a seen page closes after 6 h out of sight", "asleep", tick(pastClock), "closed"],
+    ["a seen page stays before 6 h out of sight", "asleep", tick({ hiddenForMs: SEEN_TAB_DISCARD_MS - 1, seen: true }), "asleep"],
+    ["a page only an agent saw closes after 4 h out of sight", "asleep", tick({ hiddenForMs: UNSEEN_TAB_DISCARD_MS }), "closed"],
+    ["a page only an agent saw stays before 4 h out of sight", "asleep", tick({ hiddenForMs: UNSEEN_TAB_DISCARD_MS - 1 }), "asleep"],
+    ["at low memory a seen page closes after 1 h out of sight", "asleep", tick({ hiddenForMs: LOW_MEMORY_SEEN_TAB_DISCARD_MS, seen: true }, "low"), "closed"],
+    ["at low memory a seen page stays before 1 h out of sight", "asleep", tick({ hiddenForMs: LOW_MEMORY_SEEN_TAB_DISCARD_MS - 1, seen: true }, "low"), "asleep"],
+    ["at low memory a page only an agent saw closes after 15 min out of sight", "hidden", tick({ hiddenForMs: LOW_MEMORY_UNSEEN_TAB_DISCARD_MS }, "low"), "closed"],
+    ["at low memory a page only an agent saw stays before 15 min out of sight", "asleep", tick({ hiddenForMs: LOW_MEMORY_UNSEEN_TAB_DISCARD_MS - 1 }, "low"), "asleep"],
+    ["at critical memory a seen page closes after 1 h out of sight", "asleep", tick({ hiddenForMs: LOW_MEMORY_SEEN_TAB_DISCARD_MS, seen: true }, "critical"), "closed"],
+    ["at low memory a page an agent sent a command in the last 10 min stays past its clock", "asleep", tick({ agentQuietForMs: AGENT_PROTECTION_MS - 1, hiddenForMs: LOW_MEMORY_UNSEEN_TAB_DISCARD_MS }, "low"), "asleep"],
+    ["at low memory a page a working agent drives stays past its clock", "hidden", tick({ agentQuietForMs: ms("1 minute"), drivenByWorkingAgent: true, hiddenForMs: LOW_MEMORY_UNSEEN_TAB_DISCARD_MS }, "low"), "hidden"],
+    ["at low memory a busy page stays past its clock", "hidden", tick({ busy: true, hiddenForMs: LOW_MEMORY_UNSEEN_TAB_DISCARD_MS }, "low"), "hidden"],
+    ["at low memory a page holding typed text stays past its clock, asleep", "asleep", tick({ edited: true, hiddenForMs: LOW_MEMORY_UNSEEN_TAB_DISCARD_MS }, "low"), "asleep"],
     ["a page past its clock closes awake as well as asleep", "hidden", tick(pastClock), "closed"],
     ["a page an agent sent a command in the last 10 min stays past its clock", "asleep", tick({ ...pastClock, agentQuietForMs: AGENT_PROTECTION_MS - 1 }), "asleep"],
     ["a page an agent last sent a command 10 min ago closes past its clock", "asleep", tick({ ...pastClock, agentQuietForMs: AGENT_PROTECTION_MS }), "closed"],
@@ -86,7 +101,7 @@ describe("nextPageState", () => {
 
     // Memory.
     ["normal memory closes nothing", "asleep", memory("normal"), "asleep"],
-    ["low memory closes nothing", "asleep", memory("low"), "asleep"],
+    ["a low reading closes nothing past the clocks", "asleep", memory("low"), "asleep"],
     ["critical memory closes a hidden page that is awake", "hidden", memory("critical"), "closed"],
     ["critical memory closes a sleeping page", "asleep", memory("critical"), "closed"],
     ["memory never closes a drawn page", "drawn", memory("critical"), "drawn"],
@@ -121,7 +136,11 @@ describe("pagesToClose", () => {
 
   it.each<{ level: MemoryLevel; order: string[]; rule: string }>([
     { level: "normal", order: [], rule: "normal memory closes nothing" },
-    { level: "low", order: [], rule: "low memory closes nothing" },
+    {
+      level: "low",
+      order: [],
+      rule: "a low reading closes nothing past the clocks",
+    },
     {
       level: "critical",
       order: ["awake 20 min", "asleep 10 min"],
@@ -134,7 +153,7 @@ describe("pagesToClose", () => {
 
 describe("nextLookInMs", () => {
   // prettier-ignore
-  const waits: [rule: string, state: PageState, facts: Partial<PageFacts>, wait: number][] = [
+  const waits: [rule: string, state: PageState, facts: Partial<PageFacts>, wait: number, level?: MemoryLevel][] = [
     ["a page just hidden is looked at once it could sleep", "hidden", { hiddenForMs: ms("2 seconds") }, SLEEP_AFTER_MS - ms("2 seconds")],
     ["a page just sent a command is looked at once it has been quiet 5 s", "hidden", { agentQuietForMs: ms("1 second"), hiddenForMs: ms("1 minute") }, SLEEP_AFTER_MS - ms("1 second")],
     ["a busy page is looked at every 10 s", "hidden", { busy: true, hiddenForMs: ms("1 minute") }, SLEEP_RECHECK_MS],
@@ -142,9 +161,10 @@ describe("nextLookInMs", () => {
     ["a driven page is looked at when its agent's 2 min of quiet end", "hidden", { agentQuietForMs: DRIVEN_SLEEP_AFTER_MS - ms("3 seconds"), drivenByWorkingAgent: true, hiddenForMs: ms("1 minute") }, ms("3 seconds")],
     ["a sleeping page is looked at every 10 s", "asleep", { hiddenForMs: ms("1 minute") }, SLEEP_RECHECK_MS],
     ["a sleeping page is looked at the moment its clock runs out", "asleep", { hiddenForMs: SEEN_TAB_DISCARD_MS - ms("4 seconds"), seen: true }, ms("4 seconds")],
+    ["a sleeping page is looked at the moment its low memory clock runs out", "asleep", { hiddenForMs: LOW_MEMORY_UNSEEN_TAB_DISCARD_MS - ms("4 seconds") }, ms("4 seconds"), "low"],
   ];
 
-  it.each(waits)("%s", (_rule, state, facts, wait) => {
-    expect(nextLookInMs(state, { ...quiet, ...facts })).toBe(wait);
+  it.each(waits)("%s", (_rule, state, facts, wait, level = "normal") => {
+    expect(nextLookInMs(state, { ...quiet, ...facts }, level)).toBe(wait);
   });
 });

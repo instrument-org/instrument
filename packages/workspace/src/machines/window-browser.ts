@@ -9,6 +9,7 @@ import {
 import { type BrowserConfig, type BrowserTargetId } from "../types";
 import {
   AGENT_PROTECTION_MS,
+  clockMs,
   type MemoryLevel,
   nextLookInMs,
   nextPageState,
@@ -16,14 +17,14 @@ import {
   type PageFacts,
   type PageState,
   pagesToClose,
-  SEEN_TAB_DISCARD_MS,
   SLEEP_AFTER_MS,
-  UNSEEN_TAB_DISCARD_MS,
 } from "./page-lifetime";
 
 export {
   AGENT_PROTECTION_MS,
   DRIVEN_SLEEP_AFTER_MS,
+  LOW_MEMORY_SEEN_TAB_DISCARD_MS,
+  LOW_MEMORY_UNSEEN_TAB_DISCARD_MS,
   SEEN_TAB_DISCARD_MS,
   SLEEP_AFTER_MS,
   SLEEP_RECHECK_MS,
@@ -38,6 +39,20 @@ export const DISCARD_CHECK_MS = ms("1 minute");
 
 /** How often the memory level is read while it is not normal; each critical reading closes one page. */
 export const MEMORY_RECHECK_MS = ms("5 seconds");
+
+/** How many discarded pages are remembered, for the line logged when one comes back. */
+const DISCARDS_KEPT = 1000;
+
+/**
+ * Why a page was discarded: its clock ran out at normal memory, seen or
+ * never seen; the shorter clock of low or critical memory ran out; or a
+ * critical reading closed it.
+ */
+type DiscardReason =
+  | "clock-seen"
+  | "clock-unseen"
+  | "memory-critical"
+  | "memory-low";
 
 /** What the running window browser knows of a tab's page: whether it is drawn, and how long it has left. */
 export interface TabLifetime {
@@ -80,6 +95,16 @@ export interface WindowBrowserInput {
 interface Guest {
   /** Being closed; not looked at again. */
   discarding: boolean;
+  /** Why it is being closed and what was true of it then, once `discarding`. */
+  discard:
+    | undefined
+    | {
+        hiddenForMs: number;
+        level: MemoryLevel;
+        reason: DiscardReason;
+        seen: boolean;
+        state: PageState;
+      };
   /** When its page last left the screen, or null while drawn. */
   hiddenSince: null | number;
   /** The next look at it, waiting for when its state might change. */
@@ -102,8 +127,10 @@ interface Guest {
  * sleep or its clock runs out, so the seconds are real, and is looked at
  * every few seconds while something no event announces keeps it as it is.
  * Where main can read the system's memory level (`BrowserConfig.memoryLevel`),
- * it is read each minute, and every few seconds while it is not normal, and
- * each critical reading closes the first page `pagesToClose` names.
+ * it is read each minute, and every few seconds while it is not normal: a
+ * low or critical level shortens every page's clock, and each critical
+ * reading also closes the first page `pagesToClose` names. Each discard, and
+ * each discarded page that comes back, is logged with the page counts.
  *
  * Opening and closing tabs is not this actor's: a guest is made when a tab
  * is opened or shown and destroyed when its tab closes, and this only follows
@@ -122,6 +149,12 @@ export const windowBrowserLogic = fromCallback<
   // and coming back (a crash, a reload), and the guest that returns is
   // still on screen.
   const leases = new Map<BrowserTargetId, number>();
+  // Pages discarded this run, by when and why, until each comes back.
+  const discarded = new Map<
+    BrowserTargetId,
+    { at: number; reason: DiscardReason }
+  >();
+  let memory: MemoryLevel = "normal";
 
   const isDrawn = (targetId: BrowserTargetId) =>
     (leases.get(targetId) ?? 0) > 0;
@@ -200,6 +233,38 @@ export const windowBrowserLogic = fromCallback<
     );
   };
 
+  /** How many page tabs main keeps, and how many guests are live and asleep, as `key=value` words. */
+  const describeCounts = () => {
+    const pageTabs = browser.pageTabCount?.();
+    const asleep = [...guests.keys()].filter((targetId) =>
+      browser.isGuestAsleep(targetId),
+    ).length;
+    return sift([
+      pageTabs === undefined ? undefined : `pageTabs=${pageTabs}`,
+      `guests=${guests.size}`,
+      `asleep=${asleep}`,
+    ]).join(" ");
+  };
+
+  const seconds = (durationMs: number) => `${Math.round(durationMs / 1000)}s`;
+
+  /** Logs a guest discarded once it has gone, and remembers it until it comes back. */
+  const noteDiscarded = (targetId: BrowserTargetId, guest: Guest) => {
+    const { discard } = guest;
+    if (!discard) {
+      return;
+    }
+    console.info(
+      `page discarded targetId=${targetId} reason=${discard.reason} level=${discard.level} state=${discard.state} seen=${String(discard.seen)} hiddenFor=${seconds(discard.hiddenForMs)} ${describeCounts()}`,
+    );
+    discarded.delete(targetId);
+    discarded.set(targetId, { at: now(), reason: discard.reason });
+    const [oldest] = discarded.keys();
+    if (discarded.size > DISCARDS_KEPT && oldest !== undefined) {
+      discarded.delete(oldest);
+    }
+  };
+
   /** Carries out a transition the rules returned for a page out of sight. */
   const enter = (
     targetId: BrowserTargetId,
@@ -225,10 +290,30 @@ export const windowBrowserLogic = fromCallback<
     if (!page) {
       return;
     }
-    const to = nextPageState(page.state, { facts: page.facts, type: "tick" });
+    const level = memory;
+    const to = nextPageState(page.state, {
+      facts: page.facts,
+      level,
+      type: "tick",
+    });
+    if (to === "closed") {
+      const { facts } = page;
+      guest.discard = {
+        hiddenForMs: facts.hiddenForMs,
+        level,
+        reason:
+          facts.hiddenForMs < clockMs(facts, "normal")
+            ? "memory-low"
+            : facts.seen
+              ? "clock-seen"
+              : "clock-unseen",
+        seen: facts.seen,
+        state: page.state,
+      };
+    }
     enter(targetId, guest, page.state, to);
     if (to !== "closed") {
-      scheduleLook(targetId, guest, nextLookInMs(to, page.facts));
+      scheduleLook(targetId, guest, nextLookInMs(to, page.facts, level));
     }
   };
 
@@ -263,7 +348,15 @@ export const windowBrowserLogic = fromCallback<
       return;
     }
     const drawn = isDrawn(targetId);
+    const wasDiscarded = discarded.get(targetId);
+    if (wasDiscarded) {
+      discarded.delete(targetId);
+      console.info(
+        `page restored targetId=${targetId} reason=${wasDiscarded.reason} discardedFor=${seconds(now() - wasDiscarded.at)} shown=${String(drawn)} ${describeCounts()}`,
+      );
+    }
     const guest: Guest = {
+      discard: undefined,
       discarding: false,
       hiddenSince: drawn ? null : now(),
       lookTimer: undefined,
@@ -277,6 +370,7 @@ export const windowBrowserLogic = fromCallback<
       if (guests.get(targetId) === guest) {
         guests.delete(targetId);
       }
+      noteDiscarded(targetId, guest);
     });
     if (guests.get(targetId) === guest && guest.hiddenSince !== null) {
       scheduleLook(targetId, guest, 0);
@@ -292,7 +386,6 @@ export const windowBrowserLogic = fromCallback<
     }
   });
 
-  let memory: MemoryLevel = "normal";
   let memoryTimer: ReturnType<typeof setTimeout> | undefined;
   let readFailed = false;
 
@@ -306,9 +399,13 @@ export const windowBrowserLogic = fromCallback<
     if (!first || !isCurrent(first.targetId, first.guest, first.hiddenSince)) {
       return;
     }
-    console.info(
-      `page closed for memory targetId=${first.targetId} level=${level} state=${first.state} hiddenFor=${Math.round(first.facts.hiddenForMs / 1000)}s`,
-    );
+    first.guest.discard = {
+      hiddenForMs: first.facts.hiddenForMs,
+      level,
+      reason: "memory-critical",
+      seen: first.facts.seen,
+      state: first.state,
+    };
     enter(first.targetId, first.guest, first.state, "closed");
   };
 
@@ -338,6 +435,12 @@ export const windowBrowserLogic = fromCallback<
     if (level !== memory) {
       console.info(`memory pressure ${memory} -> ${level}`);
       memory = level;
+      // Each page's clock is read again at once against the level's.
+      for (const [targetId, guest] of guests) {
+        if (guest.hiddenSince !== null && !guest.discarding) {
+          scheduleLook(targetId, guest, 0);
+        }
+      }
     }
     if (level !== "normal") {
       await closeForMemory(level);
@@ -362,7 +465,7 @@ export const windowBrowserLogic = fromCallback<
       return { drawn: true, hiddenForMs: null, unloadsInMs: null };
     }
     const hiddenForMs = now() - guest.hiddenSince;
-    const clock = guest.seen ? SEEN_TAB_DISCARD_MS : UNSEEN_TAB_DISCARD_MS;
+    const clock = clockMs(guest, memory);
     const agentAt = lastBrowserAgentActivity(targetId);
     const protectedFor =
       agentAt === undefined ? 0 : AGENT_PROTECTION_MS - (Date.now() - agentAt);

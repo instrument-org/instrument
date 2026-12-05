@@ -21,6 +21,7 @@ const drawnByWindow = new Map<
 >();
 
 let countGuests: () => GuestCounts = () => ({ asleep: 0, live: 0, shown: 0 });
+let countPageTabs: () => number = () => 0;
 let timer: NodeJS.Timeout | undefined;
 let lastAt = 0;
 let lastLine = "";
@@ -30,6 +31,16 @@ let afterStall = false;
 /** Where the guest counts come from: the browser view manager, once it is made. */
 export function countGuestsWith(count: () => GuestCounts) {
   countGuests = count;
+}
+
+/** Where the page tab count comes from: the tabs main keeps, once it follows them. */
+export function countPageTabsWith(count: () => number) {
+  countPageTabs = count;
+}
+
+/** How many page tabs are kept across every group and window, a discarded page's included. */
+export function pageTabCount() {
+  return countPageTabs();
 }
 
 /** A window's renderer saying how many groups it draws and how many screens it keeps. */
@@ -43,7 +54,7 @@ export function noteDrawn(
 
 /**
  * Logs what the windows draw and keep alive (groups drawn, screens kept,
- * guest pages live and asleep, files watched) and the memory the app's
+ * page tabs, guest pages live and asleep, files watched) and the memory the app's
  * processes use (`describeMemory`), once the counts settle after a change, a
  * minute apart at most, and only when the counts differ from the last line's.
  */
@@ -186,5 +197,5 @@ function loadLine() {
     keptScreens += drawn.keptScreens;
   }
   const guests = countGuests();
-  return `load windows=${String(drawnByWindow.size)} drawnGroups=${String(drawnGroups)} keptScreens=${String(keptScreens)} guestsLive=${String(guests.live)} guestsAsleep=${String(guests.asleep)} guestsShown=${String(guests.shown)} fileWatches=${String(liveFileWatches())}`;
+  return `load windows=${String(drawnByWindow.size)} drawnGroups=${String(drawnGroups)} keptScreens=${String(keptScreens)} pageTabs=${String(countPageTabs())} guestsLive=${String(guests.live)} guestsAsleep=${String(guests.asleep)} guestsShown=${String(guests.shown)} fileWatches=${String(liveFileWatches())}`;
 }

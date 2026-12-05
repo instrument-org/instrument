@@ -92,4 +92,60 @@ describe("the directory's sites", () => {
         ),
     ).toEqual([]);
   });
+
+  // A row that claims a company's whole domain takes every page on it that no
+  // other row's web app names, as Meta Quest on meta.com once took Meta's.
+  // These rows are what their domain's front page is, or the account every
+  // product on it signs in to, and the others sit on hosts of their own.
+  const OWNS_ITS_DOMAIN: Record<string, string> = {
+    adobe: "the Adobe account every Adobe product signs in to",
+    amazon: "Amazon's store is amazon.com's front page",
+    facebook: "Facebook is facebook.com's front page",
+    gap: "Gap's store is gap.com's front page",
+    // Its web app is a path, but builds before homePathOnly would skip the
+    // row, and Sheets and Slides match by their own paths first.
+    "google-docs": "Google Docs is docs.google.com's main product",
+    tiktok: "TikTok is tiktok.com's front page",
+    youtube: "YouTube is youtube.com's front page",
+  };
+
+  it("leave a domain other rows' products share to those products", () => {
+    const hostsOf = (entry: (typeof sites)[number]) => [
+      withoutWww(entry.domain),
+      withoutWww(new URL(entry.home ?? `https://${entry.domain}`).host),
+    ];
+    expect(
+      sites
+        .filter(
+          (entry) => !entry.homePathOnly && !(entry.slug in OWNS_ITS_DOMAIN),
+        )
+        .flatMap((entry) => {
+          const domain = withoutWww(entry.domain);
+          const sharing = sites.filter(
+            (other) =>
+              other !== entry &&
+              hostsOf(other).some(
+                (host) => host === domain || host.endsWith(`.${domain}`),
+              ),
+          );
+          return sharing.length === 0
+            ? []
+            : [`${entry.slug}: ${sharing.map(({ slug }) => slug).join(", ")}`];
+        }),
+    ).toEqual([]);
+  });
+});
+
+describe("services past passes missed", () => {
+  // Each was missing from the directory once. Append any later pass misses.
+  const MISSED = ["Google Maps", "Google Voice", "Monarch", "Muse"];
+
+  it("are all listed", () => {
+    const names = new Set(
+      getAppCatalog()
+        .filter((entry) => entry.tier !== "hidden")
+        .map((entry) => entry.name),
+    );
+    expect(MISSED.filter((name) => !names.has(name))).toEqual([]);
+  });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { StoreId } from "../../schemas/store-id";
 import { viewContextModelNote } from "./view-context-model-text";
 
 describe("viewContextModelNote", () => {
@@ -134,6 +135,44 @@ describe("viewContextModelNote", () => {
       "
       <instrument-system-note>
       Your card was up, on question 2 of 4, "Which team size should I compare prices at?" (1. 10 agents; 2. 25 agents; 3. 50 agents). A number or a choice's words in this message answer that question.
+      </instrument-system-note>"
+    `);
+  });
+
+  it("hands over a card the user edited in place, as it now reads", () => {
+    expect(
+      viewContextModelNote({
+        editedMessages: [
+          {
+            body: "Hi Marcy,\n\nCould someone come by Thursday?\n\nCasey",
+            card: {
+              fence: 0,
+              partId: StoreId.PartSchema.parse(
+                "prt_01JF8Z9Q4M7N2X3V5B6C7D8E9F",
+              ),
+            },
+            kind: "email",
+            subject: "Dishwasher still broken",
+            to: "Marcy <marcy@example.com>",
+          },
+        ],
+        screen: "conversation",
+        tabs: [],
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      The user edited your email card (prt_01JF8Z9Q4M7N2X3V5B6C7D8E9F:0) in place and hasn't sent it. It now reads:
+      To: Marcy <marcy@example.com>
+      Subject: Dishwasher still broken
+
+      Hi Marcy,
+
+      Could someone come by Thursday?
+
+      Casey
+
+      Revise from this version and keep their changes.
       </instrument-system-note>"
     `);
   });

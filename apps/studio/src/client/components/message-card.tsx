@@ -47,10 +47,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns/format";
 import { isSameDay } from "date-fns/isSameDay";
 import { isSameYear } from "date-fns/isSameYear";
-import { type ReactNode, useContext, useState } from "react";
+import { useAtom } from "jotai";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useContext,
+  useState,
+} from "react";
 
 import { MarkdownChatContext } from "./markdown-chat-context";
-import { MessageCardSendsContext } from "./message-card-sends";
+import {
+  messageCardEditsAtom,
+  messageCardKey,
+  MessageCardSendsContext,
+} from "./message-card-sends";
 import { messageKindOf } from "./message-kind";
 import {
   type EditStretch,
@@ -84,10 +94,13 @@ const GMAIL_HOME = "https://mail.google.com/";
  * press again.
  */
 function MessageActions({
+  fence,
   getMessage,
   kind,
   sender,
 }: {
+  /** The card's place among its reply's message fences, where Send asks the agent. */
+  fence: number | undefined;
   getMessage: () => MessageDraft;
   kind: MessageKind;
   sender?: MessageDraft["sender"];
@@ -118,10 +131,6 @@ function MessageActions({
   }
 
   const message = getMessage();
-  const fence =
-    part && sends && isAgentSendable(message)
-      ? messageFenceOf(part.text, message.body)
-      : undefined;
   if (kind !== "email" && fence === undefined) {
     return (
       <>
@@ -321,6 +330,11 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * the user picks; in a chat's own reply, Send asks the chat's agent to send
  * it. One the agent sends itself only shows the words and copies.
  *
+ * In a chat's own reply, until it is sent, the person edits the subject and
+ * body in place, and every way out takes the card as edited. An edit is the
+ * window's alone (`messageCardEditsAtom`); once Send is pressed, the card
+ * shows what Send took, from the person's message that carries it.
+ *
  * A message that is a new version of earlier text (`edit`) switches between
  * the two, Revised first. Revised shows the new words tinted, while the card
  * is pointed at or always where nothing points, each saying what it replaced;
@@ -339,17 +353,75 @@ export function MessageCard({
   message: MessageDraft;
 }) {
   const [isOriginal, setIsOriginal] = useState(false);
+  const part = useContext(ReplyPartContext);
+  const sends = useContext(MessageCardSendsContext);
+  const { chatId } = useContext(MarkdownChatContext);
+  const [edits, setEdits] = useAtom(messageCardEditsAtom);
   const showsOriginal = edit !== undefined && isOriginal;
+  // The card is named by the words the agent wrote, whatever it shows now.
+  const fence =
+    part && sends && isAgentSendable(revised)
+      ? messageFenceOf(part.text, revised.body)
+      : undefined;
+  const card =
+    part && fence !== undefined
+      ? { fence, partId: part.metadata.id }
+      : undefined;
+  const key = card && messageCardKey(card);
+  // Once Send is pressed, the card shows what it sent.
+  const lastSend = card && sends?.lastSend(card);
+  const base: MessageDraft = lastSend
+    ? { ...revised, body: lastSend.body, subject: lastSend.subject }
+    : revised;
+  const edited = key === undefined ? undefined : edits.get(key);
+  const isEdited =
+    edited !== undefined &&
+    (edited.body !== base.body || edited.subject !== base.subject);
+  const current: MessageDraft = isEdited
+    ? { ...base, body: edited.body, subject: edited.subject }
+    : base;
   const message: MessageDraft = showsOriginal
     ? {
         ...revised,
         body: edit.original.body,
         subject: edit.original.subject,
       }
-    : revised;
-  const stretches = showsOriginal ? undefined : edit?.stretches;
+    : current;
+  const showsRevised =
+    current.body === revised.body && current.subject === revised.subject;
+  const stretches =
+    showsOriginal || !showsRevised ? undefined : edit?.stretches;
   const kind = messageKindOf(message.kind);
-  const settled = !isStreaming && message.body !== "";
+  // From the agent's words, so a body the person empties keeps its actions.
+  const settled = !isStreaming && revised.body !== "";
+  const editable =
+    settled &&
+    !showsOriginal &&
+    card !== undefined &&
+    chatId !== undefined &&
+    isAgentSendable(revised) &&
+    !messageSentAt(part?.metadata ?? {}, card.fence);
+  const setEdited = (next: { body: string; subject?: string }) => {
+    if (key === undefined || !card || !chatId || !isAgentSendable(revised)) {
+      return;
+    }
+    setEdits((all) => {
+      const updated = new Map(all);
+      if (next.body === base.body && next.subject === base.subject) {
+        updated.delete(key);
+      } else {
+        updated.set(key, {
+          body: next.body,
+          card,
+          chatId,
+          kind: revised.kind,
+          ...(next.subject !== undefined && { subject: next.subject }),
+          ...(revised.to !== undefined && { to: revised.to }),
+        });
+      }
+      return updated;
+    });
+  };
 
   return (
     <div
@@ -388,21 +460,47 @@ export function MessageCard({
           </button>
         )}
       </div>
-      {message.subject && (
-        <div className="border-b border-border px-1.5 py-1">
-          <CopyablePart label="Copy subject" value={message.subject}>
-            <p className="text-sm">
-              <span className="mr-1 text-muted-foreground">Subject</span>{" "}
-              <span className="font-semibold">
-                <WithPlaceholders text={message.subject} />
-              </span>
-            </p>
-          </CopyablePart>
-        </div>
-      )}
+      {/* An emptied subject stays a field to type into while it can be edited. */}
+      {message.subject !== undefined &&
+        (message.subject !== "" || (editable && base.subject)) && (
+          <div className="border-b border-border px-1.5 py-1">
+            <CopyablePart label="Copy subject" value={message.subject}>
+              <p className="flex items-baseline text-sm">
+                <span className="mr-1 shrink-0 text-muted-foreground">
+                  Subject
+                </span>{" "}
+                <EditableText
+                  className="min-w-0 flex-1 font-semibold"
+                  editable={editable}
+                  label="Subject"
+                  onChange={(subject) => {
+                    setEdited({ body: current.body, subject });
+                  }}
+                  value={message.subject}
+                >
+                  <WithPlaceholders text={message.subject} />
+                </EditableText>
+              </p>
+            </CopyablePart>
+          </div>
+        )}
       <div className="px-1.5 py-1.5">
         <CopyablePart label="Copy body" value={message.body}>
-          <p className="text-sm/[1.55] whitespace-pre-wrap">
+          <EditableText
+            className="text-sm/[1.55] whitespace-pre-wrap"
+            editable={editable}
+            label="Body"
+            multiline
+            onChange={(body) => {
+              setEdited({
+                body,
+                ...(current.subject !== undefined && {
+                  subject: current.subject,
+                }),
+              });
+            }}
+            value={message.body}
+          >
             {stretches ? (
               <EditedBody stretches={stretches} />
             ) : message.body ? (
@@ -410,7 +508,7 @@ export function MessageCard({
             ) : (
               " "
             )}
-          </p>
+          </EditableText>
         </CopyablePart>
       </div>
       {settled && (
@@ -433,12 +531,32 @@ export function MessageCard({
               </TabsList>
             </Tabs>
           )}
+          {editable && isEdited && (
+            <span className="mr-auto flex items-center gap-1 text-xs text-muted-foreground">
+              Edited
+              <Button
+                onClick={() => {
+                  setEdited({
+                    body: base.body,
+                    ...(base.subject !== undefined && {
+                      subject: base.subject,
+                    }),
+                  });
+                }}
+                size="xs"
+                variant="ghost"
+              >
+                Revert
+              </Button>
+            </span>
+          )}
           {showsOriginal ? (
             <CopyWholeButton getMessage={() => message} label="Copy original" />
           ) : message.kind === "prompt" ? (
             <PromptActions message={message} />
           ) : (
             <MessageActions
+              fence={fence}
               getMessage={() => message}
               kind={message.kind}
               sender={message.sender}
@@ -726,6 +844,103 @@ function CopyableAddress({ address }: { address: string }) {
       <TooltipContent>{copied ? "Copied" : "Copy address"}</TooltipContent>
     </Tooltip>
   );
+}
+
+/**
+ * Text of a card the person can edit in place: shown as written until
+ * clicked, then a field with the caret where the click landed, back to text
+ * when it loses focus or on Escape. Not editable, it is only the text.
+ */
+function EditableText({
+  children,
+  className,
+  editable,
+  label,
+  multiline = false,
+  onChange,
+  value,
+}: {
+  children: ReactNode;
+  className: string;
+  editable: boolean;
+  label: string;
+  multiline?: boolean;
+  onChange: (value: string) => void;
+  value: string;
+}) {
+  // Where the caret goes as editing starts, or nothing while not editing.
+  const [caret, setCaret] = useState<number>();
+  // A line sits in a paragraph with its label, so it is phrasing content.
+  const Text = multiline ? "p" : "span";
+  if (!editable) {
+    return <Text className={className}>{children}</Text>;
+  }
+  if (caret !== undefined) {
+    const field = {
+      "aria-label": label,
+      className: cn(
+        className,
+        "block w-full resize-none bg-transparent p-0 outline-none field-sizing-content",
+      ),
+      onBlur: () => {
+        setCaret(undefined);
+      },
+      onChange: (event: { currentTarget: { value: string } }) => {
+        onChange(event.currentTarget.value);
+      },
+      onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          event.currentTarget.blur();
+        }
+      },
+      ref: (element: HTMLInputElement | HTMLTextAreaElement | null) => {
+        if (element && document.activeElement !== element) {
+          element.focus();
+          element.setSelectionRange(caret, caret);
+        }
+      },
+      value,
+    };
+    return multiline ? <textarea {...field} /> : <input {...field} />;
+  }
+  const View = multiline ? "div" : "span";
+  return (
+    <View
+      aria-label={`Edit ${label.toLowerCase()}`}
+      className={cn(className, "cursor-text")}
+      onClick={(event) => {
+        // A drag that selects words is for copying them.
+        if (!window.getSelection()?.isCollapsed) {
+          return;
+        }
+        setCaret(caretAt(event.currentTarget, event.clientX, event.clientY));
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          setCaret(value.length);
+        }
+      }}
+      role="button"
+      tabIndex={0}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** How far into an element's text a point is, or its end where the point misses it. */
+function caretAt(element: HTMLElement, x: number, y: number): number {
+  const end = element.textContent.length;
+  const at = document.caretPositionFromPoint(x, y);
+  if (!at || !element.contains(at.offsetNode)) {
+    return end;
+  }
+  const range = document.createRange();
+  range.setStart(element, 0);
+  range.setEnd(at.offsetNode, at.offset);
+  return Math.min(range.toString().length, end);
 }
 
 /**

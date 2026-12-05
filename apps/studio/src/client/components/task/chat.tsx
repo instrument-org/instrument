@@ -133,7 +133,11 @@ import {
   MessageKeys,
   type MessageKeysHandle,
 } from "../transcript/message-keys";
-import { MessageCardSendsContext, messageCardKey } from "../message-card-sends";
+import {
+  messageCardEditsAtom,
+  MessageCardSendsContext,
+  messageCardKey,
+} from "../message-card-sends";
 import { LeftOpenLine } from "../transcript/left-open-line";
 import { NextStepsContext } from "../transcript/next-steps";
 import { StoppedContext } from "../transcript/stopped-line";
@@ -919,17 +923,32 @@ export function ChatConversation({
 
   /**
    * What goes with a message as on screen, with the question up on the card
-   * over the box, which the message may answer by a choice's number. With
-   * nothing else said, the conversation is what was in view.
+   * over the box, which the message may answer by a choice's number, and the
+   * chat's message cards the person edited and has not sent. With nothing
+   * else said, the conversation is what was in view.
    */
-  const withQuestionOnScreen = (
+  const withCardsOnScreen = (
     viewing: SessionMessageDataPart.ViewContextDataPart | undefined,
   ) => {
     const question = questionDock.questionOnScreen();
-    if (question === undefined) {
+    // An edit Send already took is in the message that sent it.
+    const editedMessages = [...store.get(messageCardEditsAtom).values()]
+      .filter((edited) => {
+        const sent = lastSends.get(messageCardKey(edited.card));
+        return (
+          edited.chatId === id &&
+          (sent?.body !== edited.body || sent.subject !== edited.subject)
+        );
+      })
+      .map(({ chatId: _, ...edited }) => edited);
+    if (question === undefined && editedMessages.length === 0) {
       return viewing;
     }
-    return { ...(viewing ?? { screen: "conversation" as const }), question };
+    return {
+      ...(viewing ?? { screen: "conversation" as const }),
+      ...(question && { question }),
+      ...(editedMessages.length > 0 && { editedMessages }),
+    };
   };
 
   // Shown for the reply the chat rests on: a message on its way, or the
@@ -988,7 +1007,7 @@ export function ChatConversation({
             prompt,
             sessionId: selectedSessionId,
             ...(suggestions && { suggestions }),
-            viewing: withQuestionOnScreen(viewing),
+            viewing: withCardsOnScreen(viewing),
           },
           { onError: failed },
         );
@@ -1028,6 +1047,18 @@ export function ChatConversation({
         { type: "data-messageSend" }
       > => part.type === "data-messageSend",
     )?.data.card;
+  // What the person pressed Send on, by card, the newest of each.
+  const lastSends = new Map(
+    messages.flatMap((message) =>
+      message.role === "user"
+        ? message.parts.flatMap((part) =>
+            part.type === "data-messageSend"
+              ? [[messageCardKey(part.data.card), part.data] as const]
+              : [],
+          )
+        : [],
+    ),
+  );
   // Through the send too, so the turn does not read as finished between its
   // message being stored and its session starting.
   const isTranscriptRunning =
@@ -1049,6 +1080,8 @@ export function ChatConversation({
                   pressedCard.after === messages.length))
             );
           },
+          lastSend: (card: { fence: number; partId: string }) =>
+            lastSends.get(messageCardKey(card)),
           send: (messageSend: SessionMessageDataPart.MessageSendDataPart) => {
             const sent = sendNextStep(SEND_THIS[messageSend.kind], {
               messageSend,
@@ -1399,7 +1432,7 @@ export function ChatConversation({
                 ...(nextSteps.length > 0 && {
                   suggestions: { lines: [...nextSteps] },
                 }),
-                viewing: withDraftLinks(withQuestionOnScreen(viewing), links, {
+                viewing: withDraftLinks(withCardsOnScreen(viewing), links, {
                   chatTitle: (chat) => shell?.chatTitles.get(chat),
                   screen: "conversation",
                 }),

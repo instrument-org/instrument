@@ -1859,6 +1859,25 @@ export namespace SessionMessageDataPart {
         selected: z.array(z.string()).default([]),
       })
       .optional(),
+    /**
+     * Message cards in the agent's replies that the person edited in place
+     * and has not sent, each by its reply part and its place among that
+     * part's message fences, as it now reads.
+     */
+    editedMessages: z
+      .array(
+        z.object({
+          body: z.string(),
+          card: z.object({
+            fence: z.number().int().nonnegative(),
+            partId: StoreId.PartSchema,
+          }),
+          kind: MessageSendDataPartSchema.shape.kind,
+          subject: z.string().optional(),
+          to: z.string().optional(),
+        }),
+      )
+      .optional(),
     page: ViewedPageSchema.optional(),
     /**
      * The question on show on the chat's card over the reply box, which the

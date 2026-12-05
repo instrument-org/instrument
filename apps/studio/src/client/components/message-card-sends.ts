@@ -1,4 +1,8 @@
-import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
+import {
+  type ChatId,
+  type SessionMessageDataPart,
+} from "@instrument-org/workspace/client";
+import { atom } from "jotai";
 import { createContext } from "react";
 
 /**
@@ -12,6 +16,11 @@ export const MessageCardSendsContext = createContext<
   | undefined
   | {
       isSending: (card: { fence: number; partId: string }) => boolean;
+      /** What the person last pressed Send on for a card, which it shows from then on. */
+      lastSend: (card: {
+        fence: number;
+        partId: string;
+      }) => SessionMessageDataPart.MessageSendDataPart | undefined;
       send: (messageSend: SessionMessageDataPart.MessageSendDataPart) => void;
     }
 >(undefined);
@@ -26,3 +35,18 @@ export function messageCardKey({
 }): string {
   return `${partId}:${String(fence)}`;
 }
+
+type EditedMessage = NonNullable<
+  SessionMessageDataPart.ViewContextDataPart["editedMessages"]
+>[number];
+
+/**
+ * Message cards the person edited in place and has not sent, by
+ * {@link messageCardKey}, each with its chat. Kept for the window's life
+ * alone: Send stores what it sends in the person's message, and an edit
+ * left unsent is lost on quit. A message sent in the chat carries the
+ * chat's edited cards, so the agent revises from them.
+ */
+export const messageCardEditsAtom = atom<
+  ReadonlyMap<string, EditedMessage & { chatId: ChatId }>
+>(new Map());

@@ -1,6 +1,7 @@
 import { ariaSnapshot } from "@/tests/aria-snapshot";
 import { renderInBrowser } from "@/tests/render-browser";
 import {
+  type SessionMessageDataPart,
   type SessionMessagePart,
   StoreId,
   ChatIdSchema,
@@ -214,7 +215,11 @@ describe("a Slack message card in a chat's own reply", () => {
 
   test("Send asks the chat to send it in Slack", async () => {
     const part = textPart(SLACK);
-    const value = { isSending: vi.fn(() => false), send: vi.fn() };
+    const value = {
+      isSending: vi.fn(() => false),
+      lastSend: vi.fn(() => undefined),
+      send: vi.fn(),
+    };
     const screen = await renderInBrowser(
       <div style={{ width: 560 }}>
         <MessageCardSendsContext value={value}>
@@ -244,7 +249,11 @@ describe("a Slack message card in a chat's own reply", () => {
     const screen = await renderInBrowser(
       <div style={{ width: 560 }}>
         <MessageCardSendsContext
-          value={{ isSending: vi.fn(() => false), send: vi.fn() }}
+          value={{
+            isSending: vi.fn(() => false),
+            lastSend: vi.fn(() => undefined),
+            send: vi.fn(),
+          }}
         >
           <AssistantMessage
             chatId={chatId}
@@ -275,9 +284,89 @@ describe("a Slack message card in a chat's own reply", () => {
 });
 
 describe("an email card in a chat's own reply", () => {
-  function sends(isSending = false) {
-    return { isSending: vi.fn(() => isSending), send: vi.fn() };
+  function sends(
+    isSending = false,
+    lastSend?: SessionMessageDataPart.MessageSendDataPart,
+  ) {
+    return {
+      isSending: vi.fn(() => isSending),
+      lastSend: vi.fn(() => lastSend),
+      send: vi.fn(),
+    };
   }
+
+  test("an edit in place goes out on Send, and Revert takes it back", async () => {
+    const part = textPart(EMAIL);
+    const value = sends();
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={value}>
+          <AssistantMessage part={part} chatId={chatId} />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit body" }));
+    await userEvent.fill(
+      screen.getByRole("textbox", { name: "Body" }),
+      "Hi Marcy,\n\nCould someone come by Thursday?\n\nCasey",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Edit subject" }));
+    await userEvent.fill(
+      screen.getByRole("textbox", { name: "Subject" }),
+      "Dishwasher",
+    );
+    await expect
+      .element(screen.getByRole("button", { name: "Revert" }))
+      .toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { exact: true, name: "Send" }),
+    );
+    expect(value.send).toHaveBeenCalledWith({
+      body: "Hi Marcy,\n\nCould someone come by Thursday?\n\nCasey",
+      card: {
+        fence: 0,
+        messageId: part.metadata.messageId,
+        partId: part.metadata.id,
+      },
+      kind: "email",
+      subject: "Dishwasher",
+      to: "Marcy <marcy@example.com>",
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Revert" }));
+    await expect
+      .element(screen.getByText("Dishwasher still broken"))
+      .toBeVisible();
+    expect(screen.getByRole("button", { name: "Revert" }).all()).toEqual([]);
+  });
+
+  test("once Send is pressed, it shows what Send took", async () => {
+    const part = textPart(EMAIL);
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext
+          value={sends(false, {
+            body: "Hi Marcy, does Thursday work?",
+            card: {
+              fence: 0,
+              messageId: part.metadata.messageId,
+              partId: part.metadata.id,
+            },
+            kind: "email",
+            subject: "Dishwasher",
+          })}
+        >
+          <AssistantMessage part={part} chatId={chatId} />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await expect
+      .element(screen.getByText("Hi Marcy, does Thursday work?"))
+      .toBeVisible();
+    expect(screen.getByRole("button", { name: "Revert" }).all()).toEqual([]);
+  });
 
   test("Send asks the chat to send it, and the caret has the ways out", async () => {
     const part = textPart(EMAIL);

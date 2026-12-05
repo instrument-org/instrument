@@ -17,6 +17,7 @@ import {
   appsGuide,
   appsIcon,
   appsNew,
+  appsRename,
   appsSetup,
   appsTest,
 } from "./apps-setup";
@@ -92,7 +93,7 @@ import {
 export const CAPABILITIES: readonly Capability[] = [
   activityList,
   // In the order `instrument app help` lists them: setting an app up, using
-  // it, then its guide, icon and account.
+  // it, then its guide, icon, name and account.
   appsCatalog,
   appsNew,
   appsTest,
@@ -105,6 +106,7 @@ export const CAPABILITIES: readonly Capability[] = [
   appsGuide,
   appsSetup,
   appsIcon,
+  appsRename,
   appsAccount,
   appsSite,
   appsDisconnect,

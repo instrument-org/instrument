@@ -246,6 +246,14 @@ const APP = {
   status: "connected",
   type: "mcp",
 } as ComponentProps<typeof AppMenuButton>["app"];
+// A site the directory doesn't list, added from its site card: named by the user, so renamable.
+const SITE_APP = {
+  hasCredential: false,
+  name: "<app>",
+  slug: "site",
+  status: "connected",
+  type: "web",
+} as ComponentProps<typeof AppMenuButton>["app"];
 
 rpc.answers["apps.live.catalog"] = [
   { name: "<app>", slug: "app" },
@@ -1302,6 +1310,13 @@ const SECTIONS: {
         "⋯ by the app's name on its page",
         () => {
           show(<AppMenuButton app={APP} name="<app>" onInspect={none} />);
+          return menuOf(/^More for/);
+        },
+      ],
+      [
+        "⋯ by the name of a site the user added, on its page",
+        () => {
+          show(<AppMenuButton app={SITE_APP} name="<app>" />);
           return menuOf(/^More for/);
         },
       ],

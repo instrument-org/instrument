@@ -1058,3 +1058,70 @@ describe("app account", () => {
     });
   });
 });
+
+describe("app rename", () => {
+  it("renames an app the directory doesn't have, keeping its connection", async () => {
+    await app(
+      "new",
+      "ycombinator",
+      "--name",
+      "Ycombinator",
+      "--web",
+      "https://news.ycombinator.com",
+    );
+    const before = await appOf("ycombinator");
+
+    const renamed = await app("rename", "ycombinator", "Hacker", "News");
+    const after = await appOf("ycombinator");
+
+    expect(renamed.stdout).toMatchInlineSnapshot(`
+      "ycombinator is Hacker News wherever it appears now.
+      "
+    `);
+    expect(after.name).toBe("Hacker News");
+    expect(after.manifestHash).toBe(before.manifestHash);
+    expect((await app("list")).stdout).toContain("ycombinator  Hacker News");
+  });
+
+  it.each([
+    {
+      args: ["gmail-work", "My mail"],
+      refusal:
+        "gmail-work is Gmail from the app directory, which keeps the directory's name.",
+      setUp: ["--name", "Gmail", "--web", "https://mail.google.com/mail/u/1/"],
+      slug: "gmail-work",
+      what: "an app from the directory",
+    },
+    {
+      args: ["own-site", "taken"],
+      refusal: "Another app is already called “taken”.",
+      setUp: ["--name", "Own site", "--web", "https://own.example"],
+      slug: "own-site",
+      what: "a name another app has",
+    },
+    {
+      args: ["own-site", "   "],
+      refusal: "rename takes the app and its new name.",
+      setUp: ["--name", "Own site", "--web", "https://own.example"],
+      slug: "own-site",
+      what: "an empty name",
+    },
+  ])("refuses $what", async ({ args, refusal, setUp, slug }) => {
+    await app(
+      "new",
+      "taken",
+      "--name",
+      "Taken",
+      "--web",
+      "https://taken.example",
+    );
+    await app("new", slug, ...setUp);
+    const before = (await appOf(slug)).name;
+
+    const renamed = await app("rename", ...args);
+
+    expect(renamed.exitCode).not.toBe(0);
+    expect(renamed.stderr).toContain(refusal);
+    expect((await appOf(slug)).name).toBe(before);
+  });
+});

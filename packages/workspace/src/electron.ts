@@ -131,12 +131,15 @@ export {
   AccountNameRefused,
   addAppToWorkspace,
   addServicesToSetUp,
+  APP_NAME_MAX_LENGTH,
+  AppRenameRefused,
   dropServiceToSetUp,
   listApps,
   listServicesToSetUp,
   loadApp,
   readAppGuide,
   removeApp,
+  renameApp,
 } from "./lib/apps/store";
 export { shownAppName } from "./lib/apps/app-file";
 export { grokPlanSignedInHere, grokPlanSwitchedOnHere } from "./lib/apps/x-app";

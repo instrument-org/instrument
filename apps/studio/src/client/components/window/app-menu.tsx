@@ -133,8 +133,8 @@ export function AppContextMenu({
 
 /**
  * An app's own menu, authored once for both menu packages: `items` renders
- * the rows under either, and `dialog` is the dialogs they open (naming the
- * account, and the question before Remove, which takes the app's sign-in
+ * the rows under either, and `dialog` is the dialogs they open (renaming the
+ * app, naming the account, and the question before Remove, which takes the app's sign-in
  * for good), mounted beside the menu so they outlive the menu closing.
  */
 function useAppMenu({
@@ -153,11 +153,12 @@ function useAppMenu({
   );
   const { connect, isConnecting } = useConnectFromDirectory();
   const [isNaming, setIsNaming] = useState(false);
+  const [isRenaming, setIsRenaming] = useState(false);
   const [isConfirmingRemove, setConfirmingRemove] = useState(false);
   // Asked for in the menu, opened once the menu has let go of the
   // keyboard: a closing menu keeps it while it fades out, so the dialog's
   // field opened any sooner lost it at once.
-  const wantsDialog = useRef<"name" | "remove" | null>(null);
+  const wantsDialog = useRef<"name" | "remove" | "rename" | null>(null);
   const onCloseAutoFocus = (event: Event) => {
     const wanted = wantsDialog.current;
     if (wanted !== null) {
@@ -165,6 +166,8 @@ function useAppMenu({
       event.preventDefault();
       if (wanted === "name") {
         setIsNaming(true);
+      } else if (wanted === "rename") {
+        setIsRenaming(true);
       } else {
         setConfirmingRemove(true);
       }
@@ -177,11 +180,21 @@ function useAppMenu({
   const isMacApp = app.type === "mcp-local" && app.bundled;
   const isBrowsable =
     isConnected && (app.type === "mcp" || app.type === "mcp-local");
+  // An app the directory names (Gmail) keeps the directory's name; one the
+  // person or the agent added and named can take another.
+  const canRename = app.service === undefined;
 
   const setAccount = useMutation(
     rpcClient.apps.setAccount.mutationOptions({
       onError: (error) => {
         toast.error("Couldn’t name the account", { cause: error });
+      },
+    }),
+  );
+  const rename = useMutation(
+    rpcClient.apps.rename.mutationOptions({
+      onError: (error) => {
+        toast.error(`Couldn’t rename ${name}`, { cause: error });
       },
     }),
   );
@@ -237,7 +250,17 @@ function useAppMenu({
         </Item>
       ),
     ];
-    const accounts = [
+    const names = [
+      scope === "account" || !canRename ? null : (
+        <Item
+          key="rename"
+          onSelect={() => {
+            wantsDialog.current = "rename";
+          }}
+        >
+          Rename App…
+        </Item>
+      ),
       scope === "page" || isMacApp ? null : (
         <Item
           key="name"
@@ -285,7 +308,7 @@ function useAppMenu({
     ];
     // A line goes only between groups that show something, so a menu with
     // nothing above Disconnect opens on it.
-    return [check, accounts, leave]
+    return [check, names, leave]
       .map((group) => group.filter((item) => item !== null))
       .filter((group) => group.length > 0)
       .map((group, index) => (
@@ -309,6 +332,17 @@ function useAppMenu({
           }
         }}
         open={isNaming}
+      />
+      <AppNameDialog
+        initial={app.name}
+        onOpenChange={setIsRenaming}
+        onSave={(renamed) => {
+          setIsRenaming(false);
+          if (renamed !== "" && renamed !== app.name) {
+            rename.mutate({ name: renamed, slug });
+          }
+        }}
+        open={isRenaming}
       />
       <AlertDialog onOpenChange={setConfirmingRemove} open={isConfirmingRemove}>
         <AlertDialogContent>
@@ -421,6 +455,81 @@ function AccountForm({
           Cancel
         </Button>
         <Button type="submit">Save</Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+/** Gives an app the person added another name. */
+function AppNameDialog({
+  initial,
+  onOpenChange,
+  onSave,
+  open,
+}: {
+  initial: string;
+  onOpenChange: (open: boolean) => void;
+  onSave: (name: string) => void;
+  open: boolean;
+}) {
+  return (
+    <Dialog onOpenChange={onOpenChange} open={open}>
+      <DialogContent maxWidth="26rem">
+        {/* Mounted only while open, so the field starts from the saved name each time. */}
+        {open ? (
+          <AppNameForm
+            initial={initial}
+            onCancel={() => {
+              onOpenChange(false);
+            }}
+            onSave={onSave}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AppNameForm({
+  initial,
+  onCancel,
+  onSave,
+}: {
+  initial: string;
+  onCancel: () => void;
+  onSave: (name: string) => void;
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <form
+      className="contents"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(value.trim());
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>Rename app</DialogTitle>
+      </DialogHeader>
+      <Input
+        aria-label="App name"
+        autoFocus
+        maxLength={120}
+        onChange={(event) => {
+          setValue(event.target.value);
+        }}
+        onFocus={(event) => {
+          event.currentTarget.select();
+        }}
+        value={value}
+      />
+      <DialogFooter>
+        <Button onClick={onCancel} type="button" variant="ghost">
+          Cancel
+        </Button>
+        <Button disabled={value.trim() === ""} type="submit">
+          Save
+        </Button>
       </DialogFooter>
     </form>
   );

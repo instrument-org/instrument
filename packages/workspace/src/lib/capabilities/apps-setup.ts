@@ -41,12 +41,14 @@ import { appKeySlots } from "../apps/keys";
 import { credentialOrigin } from "../apps/origin-bound";
 import {
   AccountNameRefused,
+  AppRenameRefused,
   guidePlaceholdersLeft,
   guideSkeleton,
   listApps,
   loadApp,
   readAppGuide,
   readAppSetup,
+  renameApp,
   writeApp,
   writeAppGuide,
   writeAppSetup,
@@ -76,7 +78,7 @@ import {
 
 /**
  * The words that set an app up: the directory, writing it, testing it
- * until it connects, its setup, guide, icon and account, and taking its key
+ * until it connects, its setup, guide, icon, name and account, and taking its key
  * away. On the command line only: a script calls connected apps, and
  * setting one up is the agent's own step, with its output in front of it.
  */
@@ -320,6 +322,17 @@ async function runIcon(
   return ok(
     `${app.slug} is drawn with ${source} now, everywhere it appears.\n`,
   );
+}
+
+async function runRename(slug: string, name: string) {
+  const app = await requireApp(slug, { connected: false });
+  const named = await renameApp(app.slug, name).catch((error: unknown) => {
+    throw error instanceof AppRenameRefused
+      ? new CapabilityFailure(error.message, "refused")
+      : error;
+  });
+  await appChanged(app.slug);
+  return ok(`${app.slug} is ${named} wherever it appears now.\n`);
 }
 
 async function runSite(slug: string, state: "signed-in" | "signed-out") {
@@ -1109,6 +1122,28 @@ export const appsIcon = defineCapability({
       help: "For a service whose site has no good one, a local app that drives no Mac app,\nor when the user asks. A task can draw one; set it from the chat's folder.",
       positional: ["app", "file"],
       words: ["app", "icon"],
+    },
+  },
+  text: (said) => said,
+  where: CHATS,
+});
+
+export const appsRename = defineCapability({
+  input: z.object({
+    app: AppField,
+    name: z.string({ error: "rename takes the app and its new name." }),
+  }),
+  name: "apps.rename",
+  output: Said,
+  run: ({ app, name }) => runRename(app, name),
+  summary:
+    "Give an app another name, shown wherever it appears. An app from the directory keeps the directory's name.",
+  surfaces: {
+    cli: {
+      help: "",
+      positional: ["app", "name"],
+      rest: true,
+      words: ["app", "rename"],
     },
   },
   text: (said) => said,

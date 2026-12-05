@@ -59,6 +59,8 @@ import {
   isMcpManifest,
   addAppToWorkspace,
   addServicesToSetUp,
+  APP_NAME_MAX_LENGTH,
+  AppRenameRefused,
   dropServiceToSetUp,
   listApps,
   listMcpTools,
@@ -68,6 +70,7 @@ import {
   pendingMcpOAuthSlug,
   removeApp,
   removeLocalServer,
+  renameApp,
   catalogSignInKind,
   catalogWayIn,
   connectedElsewhere,
@@ -1476,6 +1479,23 @@ const setAccount = base
     await appChanged(input.slug);
   });
 
+/** The person giving an app they added another name: refused for one the directory names. */
+const rename = base
+  .input(
+    z.object({
+      name: z.string().trim().min(1).max(APP_NAME_MAX_LENGTH),
+      slug: AppSlugSchema,
+    }),
+  )
+  .handler(async ({ input }) => {
+    await renameApp(input.slug, input.name).catch((error: unknown) => {
+      throw error instanceof AppRenameRefused
+        ? new ORPCError("BAD_REQUEST", { message: error.message })
+        : error;
+    });
+    await appChanged(input.slug);
+  });
+
 /**
  * "Not now" on the card. A row asking for X's Grok plan turns the plan down
  * on the cards waiting on it, and leaves the app's own connection, which
@@ -1594,6 +1614,7 @@ export const apps = {
   readyToSetUpClosed,
   read,
   remove,
+  rename,
   setAccount,
   replaceCredential,
   setCredential,

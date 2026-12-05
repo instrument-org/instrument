@@ -545,6 +545,69 @@ export async function setAppAccount(
 /** A name `setAppAccount` turns down, with the words saying why. */
 export class AccountNameRefused extends Error {}
 
+/** A rename `renameApp` turns down, with the words saying why. */
+export class AppRenameRefused extends Error {}
+
+/** The longest name an app can be given. */
+export const APP_NAME_MAX_LENGTH = 120;
+
+/**
+ * Gives an app another name, keeping everything else about it: its slug,
+ * setup, guide, account and connection. Only an app the directory has no
+ * entry for can be renamed; one it has (Gmail) keeps the directory's name,
+ * and its accounts are told apart by their names (`setAppAccount`). Refuses
+ * an empty name and one another app already has. Answers the name written.
+ */
+export async function renameApp(slug: AppSlug, raw: string): Promise<string> {
+  const name = raw
+    // eslint-disable-next-line no-control-regex
+    .replaceAll(/[\u0000-\u001F\u007F]/g, " ")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+  if (name === "") {
+    throw new AppRenameRefused("An app’s name can’t be empty.");
+  }
+  if (name.length > APP_NAME_MAX_LENGTH) {
+    throw new AppRenameRefused(
+      `An app’s name can be at most ${APP_NAME_MAX_LENGTH.toString()} characters.`,
+    );
+  }
+  const app = await requireApp(slug);
+  const entry = catalogEntryForApp(slug, app.manifest);
+  if (entry !== undefined) {
+    throw new AppRenameRefused(
+      `${slug} is ${entry.name} from the app directory, which keeps the directory's name. Two apps of one service are told apart by their accounts: \`${APP_COMMAND.name} account ${slug} '<account>'\`.`,
+    );
+  }
+  const workspace = await appsStore();
+  const local = await localAppsStore();
+  const others = [workspace, local].flatMap((store) =>
+    [...store.entries(APP_PREFIX)].flatMap(([key, value]) =>
+      key === appKey(slug) ? [] : [appValueOf(value)?.name ?? ""],
+    ),
+  );
+  if (others.some((other) => other.toLowerCase() === name.toLowerCase())) {
+    throw new AppRenameRefused(`Another app is already called “${name}”.`);
+  }
+  await writeApps(
+    (store) => {
+      const value = appValueOf(store.get(appKey(slug)));
+      if (!value) {
+        throw new Error(`No app is "${slug}", so there is nothing to rename.`);
+      }
+      return {
+        ops:
+          value.name === name
+            ? []
+            : [{ key: appKey(slug), t: "set", value: { ...value, name } }],
+        result: undefined,
+      };
+    },
+    await storeHolding(slug),
+  );
+  return name;
+}
+
 /**
  * Why a name can't be an account's where the directory's address for one
  * account takes only a certain kind of name, or nothing where it can.

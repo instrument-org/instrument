@@ -194,7 +194,10 @@ async function findTab(cdpPort, { open, take }) {
   const start = `${ORIGIN}/start`;
   if (take) {
     const targets = await (await fetch(`${base}/json/list`)).json();
-    const guest = targets.find((target) => target.type === "webview");
+    const guests = targets.filter((target) => target.type === "webview");
+    // The page of an earlier run rather than one an agent opened for itself.
+    const guest =
+      guests.find((target) => target.url.startsWith(ORIGIN)) ?? guests[0];
     if (!guest) {
       throw new Error("The app shows no web page to take.");
     }

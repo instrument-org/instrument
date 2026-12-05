@@ -2,6 +2,7 @@ import {
   APP_CATEGORY_IDS,
   directoryByUse,
 } from "@instrument-org/shared/app-directory";
+import { group } from "radashi";
 import { describe, expect, it } from "vitest";
 
 import { getAppCatalog } from "./catalog";
@@ -63,33 +64,32 @@ describe("the directory's sites", () => {
   );
   const withoutWww = (host: string) => host.replace(/^www\./, "");
 
-  it("give no two entries the same domain", () => {
-    const byDomain = Map.groupBy(
-      sites.filter((entry) => !entry.homePathOnly),
-      (entry) => withoutWww(entry.domain),
+  /** Each key more than one of the entries has, with the entries that have it. */
+  const sharedKeys = (
+    entries: typeof sites,
+    keyOf: (entry: (typeof sites)[number]) => string,
+  ) =>
+    Object.entries(group(entries, keyOf)).flatMap(([key, having = []]) =>
+      having.length > 1
+        ? [`${key}: ${having.map(({ slug }) => slug).join(", ")}`]
+        : [],
     );
+
+  it("give no two entries the same domain", () => {
     expect(
-      [...byDomain]
-        .filter(([, entries]) => entries.length > 1)
-        .map(
-          ([domain, entries]) =>
-            `${domain}: ${entries.map(({ slug }) => slug).join(", ")}`,
-        ),
+      sharedKeys(
+        sites.filter((entry) => !entry.homePathOnly),
+        (entry) => withoutWww(entry.domain),
+      ),
     ).toEqual([]);
   });
 
   it("give no two entries the same web app", () => {
-    const byHome = Map.groupBy(sites, (entry) => {
-      const home = new URL(entry.home ?? `https://${entry.domain}`);
-      return `${withoutWww(home.host)}${home.pathname.replace(/\/$/, "")}`;
-    });
     expect(
-      [...byHome]
-        .filter(([, entries]) => entries.length > 1)
-        .map(
-          ([home, entries]) =>
-            `${home}: ${entries.map(({ slug }) => slug).join(", ")}`,
-        ),
+      sharedKeys(sites, (entry) => {
+        const home = new URL(entry.home ?? `https://${entry.domain}`);
+        return `${withoutWww(home.host)}${home.pathname.replace(/\/$/, "")}`;
+      }),
     ).toEqual([]);
   });
 

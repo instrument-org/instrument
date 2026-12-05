@@ -26,6 +26,9 @@ vi.mock("electron", () => ({
 }));
 
 vi.mock("./rendered-pictures", () => ({ renderPicture }));
+vi.mock("./electron-logger", () => ({
+  createScopedLogger: () => ({ info: vi.fn(), warn: vi.fn() }),
+}));
 
 const { fileThumbnail, pruneThumbnails } = await import("./file-thumbnails");
 

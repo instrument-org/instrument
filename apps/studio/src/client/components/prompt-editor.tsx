@@ -77,6 +77,7 @@ import {
   linkAtCaret,
   linkAtPos,
   linkRect,
+  joinedWrappedAddress,
   linkSelectionToPasted,
   type PromptLink,
   promptLinksKey,
@@ -736,12 +737,16 @@ export function PromptEditor({
           editorView.dispatch(dropped);
         }
         const clipboardData = event.clipboardData;
-        const text =
+        const copied =
           clipboardData?.getData("text/plain") ||
           clipboardData?.getData("Text");
-        if (!text) {
+        if (!copied) {
           return false;
         }
+        // An address a terminal wrapped onto several lines pastes whole, so
+        // a box that opens addresses sees one.
+        const joined = joinedWrappedAddress(copied);
+        const text = joined ?? copied;
         // An address pasted over selected words links them.
         const linked = linkSelectionToPasted(editorView.state, text);
         if (linked) {
@@ -749,7 +754,7 @@ export function PromptEditor({
           return true;
         }
         // Words copied from a page or a document keep the links they had.
-        const html = clipboardData?.getData("text/html");
+        const html = joined ? "" : clipboardData?.getData("text/html");
         pasteInto(
           editorView,
           html ? withCopiedLinks(text, html) : text,

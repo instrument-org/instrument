@@ -23,7 +23,11 @@ import {
   WINDOWS_SANDBOX_OFF_COPY,
 } from "@/shared/sandbox-off";
 import { modelNameFromURI, readModelURI } from "@instrument-org/ai-gateway";
-import { APP_NAME, BROWSER_SANDBOX_OFF_URL } from "@instrument-org/shared";
+import {
+  APP_FLAVOR,
+  APP_NAME,
+  BROWSER_SANDBOX_OFF_URL,
+} from "@instrument-org/shared";
 import {
   diskSizeText,
   type DiskSpace,
@@ -130,6 +134,21 @@ function usageParams(
   };
 }
 
+function noticesTestSource() {
+  const source = process.env.INSTRUMENT_NOTICES_TEST_SOURCE;
+  if (source === "smoke-test" || source === "manual-test") {
+    return source;
+  }
+  switch (APP_FLAVOR.kind) {
+    case "development":
+      return "dev";
+    case "preview":
+      return "preview";
+    case "release":
+      return undefined;
+  }
+}
+
 /**
  * Asks the reports service for this build's notices and keeps the answer.
  * A 304 keeps what's there; a failure is logged and the last answer stays,
@@ -144,11 +163,14 @@ export function fetchNotices(): Promise<void> {
     url.searchParams.set("arch", process.arch);
     url.searchParams.set("channel", currentChannel());
     const today = new Date().toISOString().slice(0, 10);
-    for (const [name, value] of Object.entries(
-      usageParams(store.store, today),
-    )) {
+    const testSource = noticesTestSource();
+    const params = testSource
+      ? { test_source: testSource }
+      : usageParams(store.store, today);
+    for (const [name, value] of Object.entries(params)) {
       url.searchParams.set(name, value);
     }
+    const counted = testSource ? {} : { countedDay: today };
     try {
       const response = await fetch(url, {
         headers: {
@@ -157,7 +179,7 @@ export function fetchNotices(): Promise<void> {
         },
       });
       if (response.status === 304) {
-        store.set({ countedDay: today, fetchedAt: Date.now() });
+        store.set({ ...counted, fetchedAt: Date.now() });
         return;
       }
       if (!response.ok) {
@@ -173,7 +195,7 @@ export function fetchNotices(): Promise<void> {
       const etag = response.headers.get("etag");
       store.set({
         ...(etag ? { etag } : {}),
-        countedDay: today,
+        ...counted,
         fetchedAt: Date.now(),
         notices,
         pollAfter: body.pollAfter,

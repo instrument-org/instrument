@@ -174,6 +174,19 @@ describe("notices", () => {
       expect(usage(1)).toEqual({});
     });
 
+    it.each(["smoke-test", "manual-test"])(
+      "labels a %s launch without usage flags",
+      async (source) => {
+        vi.stubEnv("INSTRUMENT_NOTICES_TEST_SOURCE", source);
+        const notices = await load();
+        answer([notice()]);
+        await notices.fetchNotices();
+
+        expect(usage(0)).toEqual({ test_source: source });
+        expect(notices.listNotices()).toHaveLength(1);
+      },
+    );
+
     it.each([
       ["the next day, same week", "2026-12-02", "2026-12-03", {}],
       ["a new week", "2026-12-02", "2026-12-07", { weekly: "1" }],

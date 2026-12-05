@@ -32,6 +32,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 const SERVER_PORT = 48911;
 const ORIGIN = `http://127.0.0.1:${SERVER_PORT}`;
 const MANY_FILES = 300;
+/** How long a command waits for the browser's answer before the run fails. */
+const ANSWER_MS = 20_000;
 const SITES = [
   "https://en.wikipedia.org/wiki/Web_browser",
   "https://www.theverge.com/",
@@ -139,8 +141,20 @@ async function connect(webSocketUrl) {
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
       nextId += 1;
-      waiting.set(nextId, { method, reject, resolve });
-      socket.send(JSON.stringify({ id: nextId, method, params }));
+      const id = nextId;
+      const timer = setTimeout(() => {
+        waiting.delete(id);
+        reject(new Error(`${method}: no answer in ${ANSWER_MS / 1000} s`));
+      }, ANSWER_MS);
+      waiting.set(id, {
+        method,
+        reject,
+        resolve: (result) => {
+          clearTimeout(timer);
+          resolve(result);
+        },
+      });
+      socket.send(JSON.stringify({ id, method, params }));
     });
   /** Resolves with the next event of that name, or null after `timeout` ms. */
   const next = (method, timeout) =>
@@ -214,10 +228,18 @@ const READ_LOAD = `new Promise((resolve) => {
 
 async function load(tab, url, { reload = false, timeout = 30_000 } = {}) {
   const loaded = tab.next("Page.loadEventFired", timeout);
-  await (reload
-    ? tab.send("Page.reload", { ignoreCache: true })
-    : tab.send("Page.navigate", { url }));
+  if (reload) {
+    // The page reloads itself with the cache off: `Page.reload` sent to a
+    // `<webview>` over the app's debugging port reloads the app's window.
+    await tab.send("Network.setCacheDisabled", { cacheDisabled: true });
+    await tab.evaluate("void setTimeout(() => location.reload())");
+  } else {
+    await tab.send("Page.navigate", { url });
+  }
   const fired = await loaded;
+  if (reload) {
+    await tab.send("Network.setCacheDisabled", { cacheDisabled: false });
+  }
   await sleep(fired ? 700 : 0);
   return { ...(await tab.evaluate(READ_LOAD)), timedOut: fired === null };
 }

@@ -7971,5 +7971,16 @@
     "evidenceKind": "fetched",
     "note": "Developer page says v2.0 comes early 2027. The web app's routes were read from its main bundle (session-transfer, healthcheck), so a lazy-loaded web account is unlikely but not ruled out.",
     "date": "2026-12-05"
+  },
+  {
+    "lead": "Keeper Password Manager",
+    "domain": "keepersecurity.com",
+    "verdict": "held:refuses-instrument-browser",
+    "webSignIn": null,
+    "webCanDo": "Chrome extension bfogiafebfohielmmehodmfbbebbbpei installs and keeps its worker up, but its popup never leaves a spinner reading \"missing ksjsui string\", so it can't be signed in to or fill.",
+    "evidence": ["docs/findings/password-manager-extensions.md"],
+    "evidenceKind": "fetched",
+    "note": "List it again once its popup loads in Instrument's browser.",
+    "date": "2026-12-05"
   }
 ]

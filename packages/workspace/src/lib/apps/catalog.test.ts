@@ -623,7 +623,6 @@ describe("a service added as a Chrome extension", () => {
         "bitwarden nngceckbapebfimnlniiiahkandclblb desktop",
         "lastpass hdokiejnpimakedhajhdlcegeplioahd",
         "dashlane fdjamakpfbbddfjaooikfcpapjohcfmg",
-        "keeper bfogiafebfohielmmehodmfbbebbbpei",
         "nordpass eiaeiblijfjekdanodkjadfinkhbfgcd",
         "proton-pass ghmbeldphafepmbegfdlkpapadhbakde desktop",
         "enpass kmcfomidfpdkfieipokbalgegidffkal desktop",

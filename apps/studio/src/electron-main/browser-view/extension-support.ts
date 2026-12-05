@@ -83,6 +83,9 @@ const KNOWN_NOT_TO_WORK: Record<string, string> = {
   gighmmpiobklfepjocnamgkkbiglidom: AD_BLOCKER_LINE, // AdBlock
   mlomiejdfkolichcflejclcbmpeaniij: AD_BLOCKER_LINE, // Ghostery
   pkehgijcmpdhfbdbbnkijodmdjhbjlgp: AD_BLOCKER_LINE, // Privacy Badger
+  // Its popup never finishes loading (docs/findings/password-manager-extensions.md).
+  bfogiafebfohielmmehodmfbbebbbpei:
+    "Keeper doesn’t finish loading in Instrument, so it can’t fill passwords yet.",
 };
 
 /**

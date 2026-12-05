@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-05T14:14:13.840Z",
-  "entriesHash": "329cf80b40503876",
+  "revision": "2026-12-05T14:27:02.106Z",
+  "entriesHash": "b2c67f7a4c1f0a00",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -22204,23 +22204,6 @@
       "category": "passwords",
       "tier": "listed",
       "rank": 13
-    },
-    {
-      "slug": "keeper",
-      "name": "Keeper",
-      "tagline": "A password vault, filled on any site.",
-      "description": "Keeper's password manager: logins, passkeys and files kept in its vault and filled on sign-in pages. Added as its Chrome extension in Instrument's browser and signed in to there.",
-      "domain": "keepersecurity.com",
-      "interfaces": [
-        {
-          "format": "extension",
-          "name": "Chrome extension",
-          "storeId": "bfogiafebfohielmmehodmfbbebbbpei"
-        }
-      ],
-      "category": "passwords",
-      "tier": "listed",
-      "rank": 14
     },
     {
       "slug": "nordpass",

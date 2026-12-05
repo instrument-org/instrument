@@ -11,6 +11,7 @@ import { signInsDueAtom } from "./use-connect-from-directory";
 const served = vi.hoisted(() => ({
   apps: [] as unknown[],
   catalog: [] as unknown[],
+  extensions: [] as unknown[],
   mutations: [] as [string, unknown][],
 }));
 
@@ -20,6 +21,8 @@ vi.mock("@/client/rpc/client", () => {
   const answers: Record<string, () => unknown> = {
     "apps.live.catalog": () => served.catalog,
     "apps.live.list": () => ({ apps: served.apps, invalid: [], toSetUp: [] }),
+    "browserExtensions.live.list": () => served.extensions,
+    "apps.live.catalogMarks": () => served.catalog,
   };
   const at = (path: string[]): unknown =>
     new Proxy(() => {}, {
@@ -310,5 +313,207 @@ describe("a service not yet connected", () => {
     ).toBeTruthy();
     expect(screen.getByText("Things to ask")).toBeTruthy();
     expect(screen.getByText("What did my team send me today?")).toBeTruthy();
+  });
+});
+
+describe("a service added as a Chrome extension", () => {
+  const STORE_ID = "aeblfdkhhhdcdjpifhhbdiojplfjncoa";
+  const extension = {
+    connection: null,
+    description: "",
+    desktopApp: {
+      help: "https://support.1password.com/additional-browsers/",
+      name: "1Password",
+    },
+    enabled: true,
+    icon: null,
+    id: STORE_ID,
+    name: "1Password – Password Manager",
+    notWorking: null,
+    pinned: true,
+    unsupported: [],
+    update: null,
+    version: "8.12.48",
+    withoutDesktopApp: false,
+  };
+
+  function setUpPasswords(extensions: unknown[]) {
+    const set = setUp([]);
+    served.extensions = extensions;
+    served.catalog = [
+      {
+        authMethods: [],
+        category: "passwords",
+        description: "",
+        domain: "1password.com",
+        examples: ["Never offered"],
+        extension: { desktopApp: true, storeId: STORE_ID },
+        interfaces: [
+          {
+            desktopApp: true,
+            format: "extension",
+            name: "Chrome extension",
+            storeId: STORE_ID,
+          },
+        ],
+        name: "1Password",
+        slug: "1password",
+        tagline: "Passwords, passkeys and cards, filled on any site.",
+        tier: "listed",
+      },
+    ];
+    return set;
+  }
+
+  /** What the page says and offers, in order: its lines (a card's or a row's under its title) and its buttons. */
+  function pageWords(container: HTMLElement) {
+    return [...container.querySelectorAll("h1, p, p + div, button")]
+      .map((element) =>
+        element.tagName === "BUTTON"
+          ? `[${element.getAttribute("aria-label") ?? element.textContent}]`
+          : element.textContent,
+      )
+      .filter(Boolean);
+  }
+
+  const STATES: [string, unknown[]][] = [
+    ["not added", []],
+    [
+      "added, its desktop app refusing this browser",
+      [{ ...extension, connection: "refused" }],
+    ],
+    [
+      "added and its desktop app connected",
+      [{ ...extension, connection: "connected" }],
+    ],
+    [
+      "used without its desktop app",
+      [{ ...extension, connection: "refused", withoutDesktopApp: true }],
+    ],
+    [
+      "added with no desktop app",
+      [{ ...extension, connection: null, desktopApp: null }],
+    ],
+    ["turned off", [{ ...extension, desktopApp: null, enabled: false }]],
+  ];
+
+  /** The page as one state of the extension draws it, with no box or requests. */
+  async function drawn(extensions: unknown[]) {
+    const { onToApps, wrap } = setUpPasswords(extensions);
+    const { container, unmount } = renderWithProviders(
+      wrap(
+        <AppFront onToApps={onToApps} reportsScreen={false} slug="1password" />,
+      ),
+    );
+    await screen.findByText("Chats can’t open your vault.");
+    const words = pageWords(container);
+    unmount();
+    return words;
+  }
+
+  it.each(STATES)("draws no box or requests when %s", async (_, extensions) => {
+    const words = await drawn(extensions);
+    expect(words).not.toContain("Never offered");
+    expect(words).not.toContain("Things to ask");
+  });
+
+  it("says where the extension stands in each state", async () => {
+    const pages: Record<string, unknown> = {};
+    for (const [state, extensions] of STATES) {
+      pages[state] = await drawn(extensions);
+    }
+    expect(pages).toMatchInlineSnapshot(`
+      {
+        "added and its desktop app connected": [
+          "1Password",
+          "Passwords, passkeys and cards, filled on any site.",
+          "Browser extension · 1password.com",
+          "[Open 1Password]",
+          "1Password",
+          "Fills passwords in this browser",
+          "[More for 1Password]",
+          "Chats can’t open your vault.",
+        ],
+        "added with no desktop app": [
+          "1Password",
+          "Passwords, passkeys and cards, filled on any site.",
+          "Browser extension · 1password.com",
+          "1Password",
+          "Fills passwords in this browser",
+          "[More for 1Password]",
+          "Chats can’t open your vault.",
+        ],
+        "added, its desktop app refusing this browser": [
+          "1Password",
+          "Passwords, passkeys and cards, filled on any site.",
+          "Browser extension · 1password.com",
+          "Connect the 1Password app",
+          "Fill passwords from the 1Password app without signing in again.",
+          "[Use without the app]",
+          "[Connect]",
+          "Chats can’t open your vault.",
+        ],
+        "not added": [
+          "1Password",
+          "Passwords, passkeys and cards, filled on any site.",
+          "Browser extension · 1password.com",
+          "Add 1Password to this browser",
+          "Fill your passwords on any site in Instrument’s browser.",
+          "[Add extension]",
+          "Chats can’t open your vault.",
+        ],
+        "turned off": [
+          "1Password",
+          "Passwords, passkeys and cards, filled on any site.",
+          "Browser extension · 1password.com",
+          "1Password",
+          "Turned off",
+          "[More for 1Password]",
+          "Chats can’t open your vault.",
+        ],
+        "used without its desktop app": [
+          "1Password",
+          "Passwords, passkeys and cards, filled on any site.",
+          "Browser extension · 1password.com",
+          "[Open 1Password]",
+          "1Password",
+          "Fills passwords in this browser",
+          "[More for 1Password]",
+          "Chats can’t open your vault.",
+        ],
+      }
+    `);
+  });
+
+  it("opens the extension's store page in a new tab", async () => {
+    const { onToApps, openPage, wrap } = setUpPasswords([]);
+    renderWithProviders(
+      wrap(
+        <AppFront onToApps={onToApps} reportsScreen={false} slug="1password" />,
+      ),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add extension" }),
+    );
+    expect(openPage).toHaveBeenCalledWith(
+      `https://chromewebstore.google.com/detail/${STORE_ID}`,
+      { gesture: "newTab" },
+    );
+  });
+
+  it("connects the desktop app and waits on it", async () => {
+    const { onToApps, wrap } = setUpPasswords([
+      { ...extension, connection: "refused" },
+    ]);
+    renderWithProviders(
+      wrap(
+        <AppFront onToApps={onToApps} reportsScreen={false} slug="1password" />,
+      ),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    expect(await screen.findByText("Finish in 1Password")).toBeTruthy();
+    expect(served.mutations).toEqual([
+      ["browserExtensions.openDesktopApp", { id: STORE_ID }],
+    ]);
   });
 });

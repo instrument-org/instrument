@@ -141,6 +141,15 @@ describe("catalogEntriesFromBrowser", () => {
       { host: "calendar.search.example", slug: "search-calendar" },
     ]);
   });
+
+  it("names no password manager by its site, since it is used as its extension", () => {
+    expect(
+      catalogEntriesFromBrowser([
+        { address: "https://my.1password.com/home", at: 1 },
+        { address: "https://www.bitwarden.com/", at: 2 },
+      ]),
+    ).toEqual([]);
+  });
 });
 
 /** A hosted server signed in to, or with `auth`, wanting that instead. */
@@ -305,6 +314,9 @@ describe("catalogEntryOfferedAt", () => {
     ["https://app.slack.com/client", "slack"],
     ["https://www.costco.com/OrderStatusCmd", "costco"],
     ["https://www.chase.com/personal/credit-cards", "chase"],
+    // A password manager is added as its extension, never on its site.
+    ["https://my.1password.com/", undefined],
+    ["https://vault.bitwarden.com/", undefined],
   ])("in the shipped directory, offers %s as %s", (address, slug) => {
     expect(catalogEntryOfferedAt(address)?.slug).toBe(slug);
   });

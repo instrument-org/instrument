@@ -1,5 +1,6 @@
 import {
   type AppCatalogEntry,
+  catalogEntryExtension,
   catalogEntryLocalServer,
   catalogEntryMacApp,
   catalogEntryMcpEndpoint,
@@ -12,6 +13,7 @@ export type CatalogWayIn =
   | { auth: string; endpoint: string; kind: "api"; test?: string }
   | { auth?: string; endpoint: string; kind: "mcp" }
   | { bundleId: string; kind: "mac-app"; name: string }
+  | { desktopApp: boolean; kind: "extension"; storeId: string }
   | { kind: "web"; signIn?: string; url: string }
   | { kind: "local"; package: string; runtime: "node" | "python" };
 
@@ -46,9 +48,14 @@ function catalogKeyPlacement(auth: string | undefined): string | undefined {
  * none of those (every way in wants a sign-in client of the user's own,
  * which the card cannot make) is set up as a web app at its home, rather than
  * handed a set-up line of placeholders that no --auth the command takes can
- * fill.
+ * fill. A service added as a Chrome extension is reached only through it,
+ * by the person, and nothing is set up for it.
  */
 export function catalogWayIn(entry: AppCatalogEntry): CatalogWayIn {
+  const extension = catalogEntryExtension(entry);
+  if (extension) {
+    return { kind: "extension", ...extension };
+  }
   const mcp = catalogEntryMcpEndpoint(entry);
   const mcpSurface = entry.interfaces.find(
     (candidate) => candidate.endpoint === mcp,

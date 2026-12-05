@@ -6,7 +6,11 @@ import {
   WEB_ACCOUNT_NOT_NAMED,
 } from "../../model-text/commands/app-command";
 import { getWorkspaceConfig } from "../workspace-config";
-import { getAppCatalog, isWebsiteEntry } from "./catalog";
+import {
+  catalogEntryExtension,
+  getAppCatalog,
+  isWebsiteEntry,
+} from "./catalog";
 import {
   type AppConnection,
   describeConnection,
@@ -44,10 +48,14 @@ export async function buildAppsContextText(): Promise<string> {
       app.manifest.type === "web" && accountUnnamed(app, connections[app.slug]),
   );
   // Websites are counted, since naming hundreds of them in every chat buys
-  // one lookup each.
+  // one lookup each. A password manager goes unnamed: it is the user's
+  // extension in the browser, with nothing for a chat to set up.
   const catalog = getAppCatalog();
   const known = catalog
-    .filter((entry) => !isWebsiteEntry(entry))
+    .filter(
+      (entry) =>
+        !isWebsiteEntry(entry) && catalogEntryExtension(entry) === undefined,
+    )
     .map((entry) => entry.slug)
     .join(", ");
   const websites = catalog.filter(isWebsiteEntry).length;

@@ -44,7 +44,12 @@ import {
   AppInspector,
   type InspectorReading,
 } from "@/client/components/window/app-inspector";
+import { useExtensionActions } from "@/client/components/window/browser-extensions";
 import { ConnectControls } from "@/client/components/window/connect-controls";
+import {
+  ExtensionAppSetUp,
+  useExtensionApp,
+} from "@/client/components/window/extension-app";
 import { useWindow } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import {
@@ -180,6 +185,13 @@ export function AppFront({
   // beside the first (gmail-2) shares with it.
   const service = app?.service ?? serviceOf ?? slug;
   const entry = catalog.data?.find((candidate) => candidate.slug === service);
+  // Added as a Chrome extension (a password manager): what the page stands
+  // on is the extension in this browser, not an app of the workspace.
+  const extensionWay = app === undefined ? entry?.extension : undefined;
+  const extensionApp = useExtensionApp(extensionWay?.storeId ?? "");
+  const extensionActions = useExtensionActions();
+  const addedExtension =
+    extensionApp.kind === "added" ? extensionApp.extension : undefined;
   const otherAccounts = accounts.filter((other) => other.slug !== slug);
   // Drawn as every other surface draws the app, the chip and the tab included.
   const drawn = useAppsBySlug().get(slug);
@@ -285,6 +297,9 @@ export function AppFront({
   // Not connected yet: the card that connects it is what the page offers,
   // with no box to ask it.
   const isSettingUp = !(isConnected || isOnAiSite || isRow || xApp);
+  // A chat has nothing to ask a password manager, so its page has no box
+  // and no requests, set up or not.
+  const isAskable = extensionWay === undefined;
   // Two accounts or more, past any still being added: each row opens its
   // own, the head opens none, and the box names which the chat may use.
   const added =
@@ -329,14 +344,31 @@ export function AppFront({
             <p className="truncate text-[13px] leading-5 text-muted-foreground">
               {macApp !== undefined
                 ? ""
-                : (domain ?? (app ? app.endpoint : ""))}
+                : extensionWay !== undefined && entry !== undefined
+                  ? `Browser extension · ${entry.domain}`
+                  : (domain ?? (app ? app.endpoint : ""))}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {/* The site is a site whether or not the app is connected, so
               the way to it is always here, except for an AI, whose sign-in
               is the way there. */}
-            {isSeveral ? null : macApp !== undefined ||
+            {/* An extension's site is not where it is used: Open is its
+              desktop app, where it has one this browser can reach. */}
+            {extensionWay !== undefined ? (
+              addedExtension?.desktopApp ? (
+                <Button
+                  className="text-foreground"
+                  onClick={() => {
+                    extensionActions.openDesktopApp(addedExtension);
+                  }}
+                  size="sm"
+                  variant="outline"
+                >
+                  Open {addedExtension.desktopApp.name}
+                </Button>
+              ) : null
+            ) : isSeveral ? null : macApp !== undefined ||
               (home && browser && (isConnected || !isOnAiSite)) ? (
               <Button
                 className="text-foreground"
@@ -379,13 +411,19 @@ export function AppFront({
           />
         ) : null}
 
-        {isSettingUp ? (
+        {extensionWay !== undefined ? (
+          <ExtensionAppSetUp
+            name={name}
+            standing={extensionApp}
+            storeId={extensionWay.storeId}
+          />
+        ) : isSettingUp ? (
           <AppSetUp app={app} entry={entry} name={name} slug={slug} />
         ) : null}
 
         {/* What it is good for, before it is connected and there is a box to
           ask it. */}
-        {isSettingUp && examples.length > 0 ? (
+        {isSettingUp && isAskable && examples.length > 0 ? (
           <div className="mt-8">
             <PageSection title="Things to ask">
               <ul className="flex flex-col gap-1.5 pt-2">
@@ -458,7 +496,7 @@ export function AppFront({
 
         {/* The lines are for a first ask of a connected app: once the app
           has chats, they are what to come back to. */}
-        {recentChats.length > 0 ? (
+        {!isAskable ? null : recentChats.length > 0 ? (
           <div className="mt-8">
             <AppRecentChats chats={recentChats} onOpen={openScreen} />
           </div>

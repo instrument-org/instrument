@@ -58,6 +58,7 @@ const SHARED: AppCategory[] = ["mail", "calendar", "notes"];
 const PERSONAL: AppCategory[] = [
   "ai",
   "files",
+  "passwords",
   "money",
   "shopping",
   "travel",

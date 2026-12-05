@@ -690,12 +690,18 @@ const connectBannerFailed = base
 
 /** A directory entry with the icon it is drawn with. */
 async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
+  const way = catalogWayIn(entry);
   return {
     ...entry,
+    // The Chrome extension its page adds, for a service reached only
+    // through one.
+    ...(way.kind === "extension" && {
+      extension: { desktopApp: way.desktopApp, storeId: way.storeId },
+    }),
     icon: await catalogIconFor(entry),
     // How Connect on the service's page will sign in, so its card names
     // the step it starts before anything is set up.
-    signInKind: catalogSignInKind(catalogWayIn(entry)),
+    signInKind: catalogSignInKind(way),
   };
 }
 

@@ -22,6 +22,7 @@ import { ForkKnifeIcon } from "@phosphor-icons/react/ForkKnife";
 import { GameControllerIcon } from "@phosphor-icons/react/GameController";
 import { HandshakeIcon } from "@phosphor-icons/react/Handshake";
 import { HouseIcon } from "@phosphor-icons/react/House";
+import { KeyIcon } from "@phosphor-icons/react/Key";
 import { LightningIcon } from "@phosphor-icons/react/Lightning";
 import { MegaphoneIcon } from "@phosphor-icons/react/Megaphone";
 import { NotePencilIcon } from "@phosphor-icons/react/NotePencil";
@@ -361,6 +362,7 @@ const CATEGORY_LOOK: Record<
   marketing: { color: "#ca8a04", Glyph: MegaphoneIcon },
   money: { color: "#059669", Glyph: BankIcon },
   notes: { color: "#d97706", Glyph: NotePencilIcon },
+  passwords: { color: "#1d4ed8", Glyph: KeyIcon },
   research: { color: "#b45309", Glyph: BooksIcon },
   sales: { color: "#ea580c", Glyph: HandshakeIcon },
   shopping: { color: "#db2777", Glyph: ShoppingBagIcon },

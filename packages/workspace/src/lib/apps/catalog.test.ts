@@ -589,3 +589,91 @@ describe("applyServedAppCatalog", () => {
     expect(getAppCatalog()).toHaveLength(seed.entries.length);
   });
 });
+
+describe("a service added as a Chrome extension", () => {
+  afterEach(resetServedAppCatalog);
+
+  const extensionRows = seed.entries.filter((entry) =>
+    entry.interfaces.some((surface) => surface.format === "extension"),
+  );
+
+  it.each(extensionRows.map((entry) => [entry.slug, entry] as const))(
+    "%s is reached only through its extension",
+    (_slug, raw) => {
+      const entry = getAppCatalog().find(({ slug }) => slug === raw.slug);
+      expect(entry && catalogWayIn(entry)).toEqual({
+        desktopApp: expect.any(Boolean),
+        kind: "extension",
+        storeId: expect.stringMatching(/^[a-p]{32}$/),
+      });
+    },
+  );
+
+  it("lists the password managers, marking the ones whose desktop app pairs", () => {
+    expect(
+      getAppCatalog().flatMap((entry) => {
+        const way = catalogWayIn(entry);
+        return way.kind === "extension"
+          ? [`${entry.slug} ${way.storeId}${way.desktopApp ? " desktop" : ""}`]
+          : [];
+      }),
+    ).toMatchInlineSnapshot(`
+      [
+        "1password aeblfdkhhhdcdjpifhhbdiojplfjncoa desktop",
+        "bitwarden nngceckbapebfimnlniiiahkandclblb desktop",
+        "lastpass hdokiejnpimakedhajhdlcegeplioahd",
+        "dashlane fdjamakpfbbddfjaooikfcpapjohcfmg",
+        "keeper bfogiafebfohielmmehodmfbbebbbpei",
+        "nordpass eiaeiblijfjekdanodkjadfinkhbfgcd",
+        "proton-pass ghmbeldphafepmbegfdlkpapadhbakde desktop",
+        "enpass kmcfomidfpdkfieipokbalgegidffkal desktop",
+      ]
+    `);
+  });
+
+  // An older build reads `format: "extension"` as any other interface and
+  // would set the service up as a website, so these rows sit in a category
+  // older builds do not know, which makes them drop the row.
+  it("keeps every such row in Passwords, which older builds drop", () => {
+    expect(new Set(extensionRows.map((entry) => entry.category))).toEqual(
+      new Set(["passwords"]),
+    );
+  });
+
+  it("reads a served row's store id and desktop app", () => {
+    const later = new Date(
+      Date.parse(builtInAppCatalogRevision()) + 1000,
+    ).toISOString();
+    expect(
+      applyServedAppCatalog({
+        entries: [
+          {
+            category: "passwords",
+            description: "",
+            domain: "example.com",
+            interfaces: [
+              {
+                desktopApp: true,
+                format: "extension",
+                name: "Chrome extension",
+                storeId: "abcdefghijklmnopabcdefghijklmnop",
+              },
+            ],
+            name: "Example Pass",
+            slug: "example-pass",
+            tagline: "",
+            tier: "listed",
+          },
+        ],
+        entriesHash: "",
+        revision: later,
+      }),
+    ).toBe("used");
+    const [entry] = getAppCatalog();
+    expect(entry && catalogWayIn(entry)).toEqual({
+      desktopApp: true,
+      kind: "extension",
+      storeId: "abcdefghijklmnopabcdefghijklmnop",
+    });
+  });
+});

@@ -1,5 +1,6 @@
 import {
   type AppCatalogEntry,
+  catalogEntryExtension,
   catalogEntryFinder,
   getAppCatalog,
 } from "./catalog";
@@ -65,7 +66,7 @@ function entryAboveFinder(
  * service's where `catalogEntryAt` finds one (its web app, or the one entry
  * on its host), or else where it sits under one entry's own host. A site
  * many services share (`google.com`) answers none of them, a service reached
- * only through a Mac app has no site to be used on, and the directory's
+ * only through a Mac app or a Chrome extension has no site to be used on, and the directory's
  * hidden entries (documentation servers and the like) are left out, as its
  * listing leaves them.
  */
@@ -74,7 +75,10 @@ export function catalogEntriesFromBrowser(
   catalog: readonly AppCatalogEntry[] = getAppCatalog(),
 ): { host: string; slug: string }[] {
   const entries = catalog.filter(
-    (entry) => entry.tier !== "hidden" && !isMacAppOnly(entry),
+    (entry) =>
+      entry.tier !== "hidden" &&
+      !isMacAppOnly(entry) &&
+      catalogEntryExtension(entry) === undefined,
   );
   // The directory is read once, so a page costs a lookup by its host.
   const entryAt = catalogEntryFinder(entries);

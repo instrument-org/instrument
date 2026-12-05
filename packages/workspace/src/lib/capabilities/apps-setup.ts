@@ -103,7 +103,7 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
         ? // A sign-in with Instrument's own client is a sign-in like any other.
           ` (${surface.auth === "oauth-client" ? "oauth" : surface.auth})`
         : "";
-    return `    ${surface.format.padEnd(9)} ${surface.endpoint ?? surface.package ?? surface.name}${auth}`;
+    return `    ${surface.format.padEnd(9)} ${surface.endpoint ?? surface.package ?? (surface.storeId ? `${surface.storeId} on the Chrome Web Store${surface.desktopApp ? ", pairs with its desktop app" : ""}` : surface.name)}${auth}`;
   });
   const methods =
     entry.authMethods.length === 0
@@ -119,23 +119,25 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
     way.kind === "mac-app" ? bundledMacAppHere(way.bundleId) : undefined;
   const start = `${APP_COMMAND.name} new ${entry.slug} --name '${entry.name}'`;
   const howTo =
-    way.kind === "mcp"
-      ? `${start} --mcp ${way.endpoint}${way.auth ? ` --auth ${way.auth}` : ""}`
-      : way.kind === "local"
-        ? `${start} --local ${way.package} --runtime ${way.runtime}`
-        : way.kind === "api"
-          ? `${start} --api ${way.endpoint} --auth ${way.auth} --test ${way.test ?? "<a cheap GET, such as /me>"}`
-          : way.kind === "mac-app"
-            ? macApp === undefined
-              ? entry.family === "apple"
-                ? `none: ${APP_NAME} has no way into ${way.name} in this build, so tell the user that rather than looking for another way in.`
-                : `${start} --web ${entry.home ?? `https://${entry.domain}`}  (${APP_NAME} has no way into ${way.name} in this build, so ${entry.name} is worked on its site)`
-              : entry.family === "apple"
-                ? `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which reads every account added there.`
-                : `through ${macApp.name} on this Mac when its account is added there, which is \`${APP_COMMAND.name} catalog ${macApp.server}\`; otherwise \`${start} --web ${entry.home ?? `https://${entry.domain}`}\`.`
-            : isXApp({ type: "web", url: way.url })
-              ? `${start} --web ${way.url}  (on the web, with ${APP_NAME}'s own X tools for search and threads, which run on the user's Grok plan; the rest of X is worked on its site in a tab)`
-              : `${start} --web ${way.url}  (on the web: no other way in works from here yet, so the user signs in on the site in ${APP_NAME}'s browser and it is worked in a tab)`;
+    way.kind === "extension"
+      ? `none: ${entry.name} is a Chrome extension the user adds to ${APP_NAME}'s browser from its page in Apps, and it fills passwords there for the user. Nothing is set up for a chat, and its own pages are refused to you.`
+      : way.kind === "mcp"
+        ? `${start} --mcp ${way.endpoint}${way.auth ? ` --auth ${way.auth}` : ""}`
+        : way.kind === "local"
+          ? `${start} --local ${way.package} --runtime ${way.runtime}`
+          : way.kind === "api"
+            ? `${start} --api ${way.endpoint} --auth ${way.auth} --test ${way.test ?? "<a cheap GET, such as /me>"}`
+            : way.kind === "mac-app"
+              ? macApp === undefined
+                ? entry.family === "apple"
+                  ? `none: ${APP_NAME} has no way into ${way.name} in this build, so tell the user that rather than looking for another way in.`
+                  : `${start} --web ${entry.home ?? `https://${entry.domain}`}  (${APP_NAME} has no way into ${way.name} in this build, so ${entry.name} is worked on its site)`
+                : entry.family === "apple"
+                  ? `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which reads every account added there.`
+                  : `through ${macApp.name} on this Mac when its account is added there, which is \`${APP_COMMAND.name} catalog ${macApp.server}\`; otherwise \`${start} --web ${entry.home ?? `https://${entry.domain}`}\`.`
+              : isXApp({ type: "web", url: way.url })
+                ? `${start} --web ${way.url}  (on the web, with ${APP_NAME}'s own X tools for search and threads, which run on the user's Grok plan; the rest of X is worked on its site in a tab)`
+                : `${start} --web ${way.url}  (on the web: no other way in works from here yet, so the user signs in on the site in ${APP_NAME}'s browser and it is worked in a tab)`;
   const keySurface =
     way.kind === "mcp" || way.kind === "api"
       ? entry.interfaces.find((surface) => surface.endpoint === way.endpoint)
@@ -150,10 +152,12 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
     // A website has no key or client to ask about: its sign-in is the site's own.
     isWebsiteEntry(entry)
       ? `  sign-in: on ${entry.domain}, in ${APP_NAME}'s browser`
-      : `  auth: ${methods}`,
+      : way.kind === "extension"
+        ? `  sign-in: in the extension, by the user`
+        : `  auth: ${methods}`,
     ...(entry.docsUrl ? [`  docs: ${entry.docsUrl}`] : []),
     // A task sets nothing up, so it is given no line it cannot run.
-    `  set up: ${role === "chat" ? howTo : "by the chat, named in your needs fence"}`,
+    `  set up: ${role === "chat" || way.kind === "extension" ? howTo : "by the chat, named in your needs fence"}`,
     ...(entry.addAccount && role === "chat"
       ? [
           `  another account: on the web, \`${APP_COMMAND.name} new ${entry.slug}-2 --name '${entry.name}' --web ${entry.home ?? `https://${entry.domain}`}\` beside the one already here; its card opens ${entry.name}'s page for adding an account.`,
@@ -914,7 +918,9 @@ function summarizeCatalogEntry(entry: AppCatalogEntry): string {
             : "api:key"
           : way.kind === "mac-app"
             ? "mac-app"
-            : "web";
+            : way.kind === "extension"
+              ? "extension"
+              : "web";
   return `  ${entry.slug.padEnd(17)} ${label.padEnd(9)} ${entry.tagline}`;
 }
 

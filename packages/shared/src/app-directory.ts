@@ -17,6 +17,7 @@ export const APP_CATEGORIES = [
   { id: "calendar", label: "Calendar & meetings" },
   { id: "notes", label: "Notes & docs" },
   { id: "files", label: "Files" },
+  { id: "passwords", label: "Passwords" },
   { id: "tasks", label: "Tasks & projects" },
   { id: "design", label: "Design & creative" },
   { id: "sales", label: "Sales & customers" },

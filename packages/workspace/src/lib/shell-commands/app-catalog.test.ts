@@ -99,6 +99,20 @@ describe("app catalog", () => {
     }
   });
 
+  // A password manager is the user's extension in the browser: no line
+  // sets it up, and the entry says where the user adds it.
+  it("hands a password manager no set-up line", async () => {
+    const text = await catalog("1password");
+    expect(text.split("\n\n")[0]).toMatchInlineSnapshot(`
+      "1password  1Password  1password.com
+        Passwords, passkeys and cards, filled on any site.
+          extension aeblfdkhhhdcdjpifhhbdiojplfjncoa on the Chrome Web Store, pairs with its desktop app
+        sign-in: in the extension, by the user
+        set up: none: 1Password is a Chrome extension the user adds to Instrument's browser from its page in Apps, and it fills passwords there for the user. Nothing is set up for a chat, and its own pages are refused to you.
+      "
+    `);
+  });
+
   it("names the MCP server as the way in when a service has one", async () => {
     const text = await catalog("linear");
     expect(text).toContain(

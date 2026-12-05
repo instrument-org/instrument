@@ -104,7 +104,8 @@ const AppCatalogEntrySchema = z.object({
   /**
    * The ways in, tried in the order `instrument app catalog` describes: a hosted MCP
    * server, one that runs here, an API a key opens, the Mac's own app, and
-   * last the web app at `home`.
+   * last the web app at `home`. A Chrome extension comes before all of
+   * them, since an entry that lists one is reached only through it.
    */
   interfaces: z.array(
     z.object({
@@ -162,7 +163,21 @@ const AppCatalogEntrySchema = z.object({
        * `tokenExchange: "api"`.
        */
       authorizationEndpoint: z.string().optional(),
+      /**
+       * For a service whose way in is its Chrome extension in the window's
+       * browser (`format: "extension"`), that the vendor's desktop app
+       * pairs with the extension and unlocks it, over native messaging or a
+       * local socket. Said only: whether the app takes this browser is
+       * asked of the app once the extension runs.
+       */
+      desktopApp: z.literal(true).optional(),
       endpoint: z.string().optional(),
+      /**
+       * How the service is reached. A format a build does not know still
+       * reads, so a new one ships in rows of a category older builds do not
+       * know, which they drop: `extension`, a password manager added from
+       * the Chrome Web Store, came with Passwords.
+       */
       format: z.string(),
       /**
        * For a key or token, the page where the account holder makes one. A
@@ -179,6 +194,11 @@ const AppCatalogEntrySchema = z.object({
       /** For a server that runs on this machine, what to install. */
       package: z.string().optional(),
       runtime: z.enum(["node", "python"]).optional(),
+      /** For a Chrome extension, its id on the Chrome Web Store, which is the id the browser runs it under. */
+      storeId: z
+        .string()
+        .regex(/^[a-p]{32}$/)
+        .optional(),
     }),
   ),
   /**
@@ -660,6 +680,23 @@ export function catalogEntryMacApp(
   );
   return surface?.bundleId
     ? { bundleId: surface.bundleId, name: surface.name }
+    : undefined;
+}
+
+/**
+ * The Chrome extension an entry is added as when that is its way in: a
+ * password manager, which fills passwords in the window's browser and which
+ * no chat sets up. Its store id is the id the browser runs it under, so
+ * whether the person has it is whether the browser runs that extension.
+ */
+export function catalogEntryExtension(
+  entry: AppCatalogEntry,
+): undefined | { desktopApp: boolean; storeId: string } {
+  const surface = entry.interfaces.find(
+    (candidate) => candidate.format === "extension" && candidate.storeId,
+  );
+  return surface?.storeId
+    ? { desktopApp: surface.desktopApp === true, storeId: surface.storeId }
     : undefined;
 }
 

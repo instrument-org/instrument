@@ -610,9 +610,14 @@ function ExtensionRow({
 
 /**
  * What a right-click on an extension's button offers, as Chrome's does: its
- * name to its store page, pin or unpin, turn off, Remove, and Manage Extensions.
+ * name to its store page, pin or unpin, turn off (or on, for one an app
+ * page shows while it is off), Remove, and Manage Extensions.
  */
-function ButtonMenuItems({ extension }: { extension: BrowserExtension }) {
+export function ButtonMenuItems({
+  extension,
+}: {
+  extension: BrowserExtension;
+}) {
   const actions = useExtensionActions();
   return (
     <>
@@ -639,11 +644,11 @@ function ButtonMenuItems({ extension }: { extension: BrowserExtension }) {
       </DropdownMenuItem>
       <DropdownMenuItem
         onSelect={() => {
-          actions.setEnabled(extension, false);
+          actions.setEnabled(extension, !extension.enabled);
         }}
       >
         <PowerIcon className="size-4" />
-        Turn off
+        {extension.enabled ? "Turn off" : "Turn on"}
       </DropdownMenuItem>
       <DropdownMenuItem
         onSelect={() => {

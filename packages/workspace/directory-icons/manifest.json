@@ -9,6 +9,11 @@
     "id": 1004956012,
     "license": "trademark"
   },
+  "1password": {
+    "source": "app-store",
+    "id": 1511601750,
+    "license": "trademark"
+  },
   "aaa": {
     "source": "app-store",
     "id": 310730297,
@@ -501,6 +506,11 @@
     "path": "icons/bitly/default.svg",
     "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
     "license": "CC0-1.0"
+  },
+  "bitwarden": {
+    "source": "app-store",
+    "id": 1137397744,
+    "license": "trademark"
   },
   "bjs-wholesale-club": {
     "source": "app-store",
@@ -1084,6 +1094,11 @@
     "id": 1359480496,
     "license": "trademark"
   },
+  "dashlane": {
+    "source": "app-store",
+    "id": 517914548,
+    "license": "trademark"
+  },
   "daves-hot-chicken": {
     "source": "app-store",
     "id": 1668228991,
@@ -1358,6 +1373,11 @@
   "empower": {
     "source": "app-store",
     "id": 1001257338,
+    "license": "trademark"
+  },
+  "enpass": {
+    "source": "app-store",
+    "id": 455566716,
     "license": "trademark"
   },
   "enterprise-rent-a-car": {
@@ -2374,6 +2394,11 @@
     "id": 305204535,
     "license": "trademark"
   },
+  "keeper": {
+    "source": "app-store",
+    "id": 287170072,
+    "license": "trademark"
+  },
   "keybank": {
     "source": "app-store",
     "id": 510717503,
@@ -2482,6 +2507,11 @@
   "lands-end": {
     "source": "site",
     "url": "https://www.landsend.com/lighthouse-180x180.png",
+    "license": "trademark"
+  },
+  "lastpass": {
+    "source": "app-store",
+    "id": 324613447,
     "license": "trademark"
   },
   "lego": {
@@ -2993,6 +3023,11 @@
     "id": 407814405,
     "license": "trademark"
   },
+  "nordpass": {
+    "source": "app-store",
+    "id": 1486322860,
+    "license": "trademark"
+  },
   "nordstrom": {
     "source": "app-store",
     "id": 474349412,
@@ -3481,6 +3516,11 @@
   "proton": {
     "source": "app-store",
     "id": 979659905,
+    "license": "trademark"
+  },
+  "proton-pass": {
+    "source": "app-store",
+    "id": 6443490629,
     "license": "trademark"
   },
   "psa": {

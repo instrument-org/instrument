@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-05T14:05:03.653Z",
-  "entriesHash": "915386e99c049d75",
+  "revision": "2026-12-05T14:14:13.840Z",
+  "entriesHash": "329cf80b40503876",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -22134,6 +22134,146 @@
         "Which matches were recommended today?",
         "When does my subscription renew?"
       ]
+    },
+    {
+      "slug": "1password",
+      "name": "1Password",
+      "tagline": "Passwords, passkeys and cards, filled on any site.",
+      "description": "1Password's password manager: logins, passkeys, cards and notes kept in its vault and filled on sign-in pages. Added as its Chrome extension in Instrument's browser; the 1Password app unlocks it once it takes the browser.",
+      "domain": "1password.com",
+      "interfaces": [
+        {
+          "format": "extension",
+          "name": "Chrome extension",
+          "storeId": "aeblfdkhhhdcdjpifhhbdiojplfjncoa",
+          "desktopApp": true
+        }
+      ],
+      "category": "passwords",
+      "tier": "listed",
+      "rank": 10
+    },
+    {
+      "slug": "bitwarden",
+      "name": "Bitwarden",
+      "tagline": "Open source passwords, filled on any site.",
+      "description": "Bitwarden's open source password manager: logins, passkeys, cards and notes, filled on sign-in pages. Added as its Chrome extension in Instrument's browser and signed in to there; its desktop app can unlock it.",
+      "domain": "bitwarden.com",
+      "interfaces": [
+        {
+          "format": "extension",
+          "name": "Chrome extension",
+          "storeId": "nngceckbapebfimnlniiiahkandclblb",
+          "desktopApp": true
+        }
+      ],
+      "category": "passwords",
+      "tier": "listed",
+      "rank": 11
+    },
+    {
+      "slug": "lastpass",
+      "name": "LastPass",
+      "tagline": "Passwords and logins, filled on any site.",
+      "description": "LastPass's password manager: logins, cards and notes kept in its vault and filled on sign-in pages. Added as its Chrome extension in Instrument's browser and signed in to there.",
+      "domain": "lastpass.com",
+      "interfaces": [
+        {
+          "format": "extension",
+          "name": "Chrome extension",
+          "storeId": "hdokiejnpimakedhajhdlcegeplioahd"
+        }
+      ],
+      "category": "passwords",
+      "tier": "listed",
+      "rank": 12
+    },
+    {
+      "slug": "dashlane",
+      "name": "Dashlane",
+      "tagline": "Passwords and passkeys, filled on any site.",
+      "description": "Dashlane's password manager: logins, passkeys and payment details filled on sign-in and checkout pages. Added as its Chrome extension in Instrument's browser and signed in to there.",
+      "domain": "dashlane.com",
+      "interfaces": [
+        {
+          "format": "extension",
+          "name": "Chrome extension",
+          "storeId": "fdjamakpfbbddfjaooikfcpapjohcfmg"
+        }
+      ],
+      "category": "passwords",
+      "tier": "listed",
+      "rank": 13
+    },
+    {
+      "slug": "keeper",
+      "name": "Keeper",
+      "tagline": "A password vault, filled on any site.",
+      "description": "Keeper's password manager: logins, passkeys and files kept in its vault and filled on sign-in pages. Added as its Chrome extension in Instrument's browser and signed in to there.",
+      "domain": "keepersecurity.com",
+      "interfaces": [
+        {
+          "format": "extension",
+          "name": "Chrome extension",
+          "storeId": "bfogiafebfohielmmehodmfbbebbbpei"
+        }
+      ],
+      "category": "passwords",
+      "tier": "listed",
+      "rank": 14
+    },
+    {
+      "slug": "nordpass",
+      "name": "NordPass",
+      "tagline": "Passwords and passkeys, filled on any site.",
+      "description": "NordPass's password manager, from the makers of NordVPN: logins, passkeys and cards filled on sign-in pages. Added as its Chrome extension in Instrument's browser and signed in to there.",
+      "domain": "nordpass.com",
+      "interfaces": [
+        {
+          "format": "extension",
+          "name": "Chrome extension",
+          "storeId": "eiaeiblijfjekdanodkjadfinkhbfgcd"
+        }
+      ],
+      "category": "passwords",
+      "tier": "listed",
+      "rank": 15
+    },
+    {
+      "slug": "proton-pass",
+      "name": "Proton Pass",
+      "tagline": "Passwords and email aliases, filled on any site.",
+      "description": "Proton's password manager: logins, passkeys and hide-my-email aliases, end-to-end encrypted and filled on sign-in pages. Added as its Chrome extension in Instrument's browser and signed in to there; its desktop app can unlock it.",
+      "domain": "pass.proton.me",
+      "interfaces": [
+        {
+          "format": "extension",
+          "name": "Chrome extension",
+          "storeId": "ghmbeldphafepmbegfdlkpapadhbakde",
+          "desktopApp": true
+        }
+      ],
+      "category": "passwords",
+      "tier": "listed",
+      "rank": 16
+    },
+    {
+      "slug": "enpass",
+      "name": "Enpass",
+      "tagline": "Passwords kept on your own devices.",
+      "description": "Enpass's password manager, whose vault stays on the person's devices or their own cloud storage. Added as its Chrome extension in Instrument's browser, which fills from the Enpass app on this computer.",
+      "domain": "enpass.io",
+      "interfaces": [
+        {
+          "format": "extension",
+          "name": "Chrome extension",
+          "storeId": "kmcfomidfpdkfieipokbalgegidffkal",
+          "desktopApp": true
+        }
+      ],
+      "category": "passwords",
+      "tier": "listed",
+      "rank": 17
     }
   ]
 }

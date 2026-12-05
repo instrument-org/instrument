@@ -1,0 +1,77 @@
+# How the app directory decides what to list
+
+The app directory is the list of services Instrument knows by name: the Apps page, a search for a service, and what a chat is told it can work in. This page is the whole set of rules for what gets a listing, what is left out and why, and how a listing is checked. It is public on purpose, so anyone can see why a service is or isn't there.
+
+The directory's rows are in [`catalog-seed.json`](../../packages/workspace/src/lib/apps/catalog-seed.json), described by `AppCatalogEntrySchema` in [`catalog.ts`](../../packages/workspace/src/lib/apps/catalog.ts). The API serves the copy on `main`, so a row added here reaches every app within minutes.
+
+## What a listing means
+
+A listing says that a person who uses the service can have Instrument's chats work in their own account there. It is not an endorsement, a partnership or a ranking of quality, and nobody pays for one or for its place. Service names and icons belong to their owners and are shown only to identify the service.
+
+## What gets listed
+
+A service is listed when all three hold:
+
+1. **A person has their own account there.** Something of theirs lives in it: messages, orders, files, a library, bookings, history. A site that only offers the same thing to everyone needs no listing, since a chat can already read any public page.
+2. **Instrument can reach that account.** At least one of: an MCP server or API the vendor publishes; the service's own app on the Mac; a web version the person signs in to in Instrument's browser and can do real things on (not only billing or settings); or a browser extension that runs in Instrument's browser.
+3. **People really use it.** It appears in a public measure of use: the Chrome UX Report's US site ranks, App Store top charts in the US, the Claude connector directory or Zapier's app popularity. Being small is not a reason to leave a service out once it passes the first two tests.
+
+## What is left out, and why
+
+Each rule names a kind of service, never a company. A service is left out when it falls under one, whatever its popularity.
+
+| Left out | Why |
+| --- | --- |
+| Accounts that live only in a phone app | No web sign-in, Mac app or API means nothing for a chat to work in. This is the rule most App Store apps fall under, so it is checked on the service's own site, never assumed from its name. |
+| Services whose main purpose is sexual content or hookups | Not what a general assistant should be steering people to. Dating services for any orientation are judged by what they are, not by who they serve. |
+| AI companion chat | A chat about a chat with a character gives the person nothing a listing helps with. |
+| Gambling, sports betting and prediction markets | Money is staked on outcomes; an agent placing bets is a risk with no upside worth the listing. |
+| Children's products and graded school work | The account holder is a child or the work is graded; neither should be done by an agent. |
+| Partisan and religious organizations | A listing would read as taking a side. |
+| Tools only a business signs in to | The directory is for a person's own accounts. A business tool with a personal use (a CRM a freelancer uses) is listed. |
+| Health portals, insurers and government services | Held until each has a category of its own, with rules suited to records that sensitive. |
+| Sites that refuse Instrument's browser | A listing that can't work is worse than none. Recorded with the reason, and listed once the site works. |
+
+## Listed, but never featured
+
+Services that move money (banks, cards, brokerages, crypto) or hold health records are listed, so a person can find them, and are never featured on the Apps page. Featuring is reserved for services where a chat's mistake costs little.
+
+## How a row is written
+
+- From the service's own pages: its sign-in page, its help center and what a signed-in person sees. Never copied from a list's description, and never from memory.
+- A row claims only the product's own address. A product on a company's subdomain gets that host; a product sharing a company's domain with others is limited to its own path (`homePathOnly`), so the directory never names a page as a service it isn't.
+- Its suggested questions are about the person's own data there ("Which orders arrive this week?").
+- Its icon is the service's own, from its App Store listing or its site, recorded with its source in [`directory-icons/manifest.json`](../../packages/workspace/directory-icons/manifest.json).
+
+## Order
+
+The Apps page shows each category's first nine services and names its first three on the category's card. Featured services come first, then the rest by `rank`, then unranked ones by name. A website's rank is its place in its category, set by hand in the order a US household would expect. A new row starts unranked, at the end of its category, and gets a rank only when it belongs ahead of a listed service, so adding rows never pushes a well-known service out of view.
+
+## Where candidates come from
+
+| Source | What it finds |
+| --- | --- |
+| Openly licensed lists of sites with accounts (2fa.directory, JustDeleteMe, Apple's password-manager-resources, Station, Ferdium), ranked by the Chrome UX Report | Established websites |
+| App Store top charts, US, every genre, free and grossing, iPhone and Mac | App-first and new services, AI above all |
+| The official MCP Registry and the Claude connector directory | Services with a server for agents |
+| Reports from people using the app, and services a chat looked for and didn't find | What the lists miss |
+
+A chart pass compares the charts with the directory by the seller's domain, never by name alone, since names collide ("Copilot" is three products).
+
+## Every lead gets a verdict
+
+Every candidate a pass turns up is recorded in the ledger, `directory-leads.json` in the workspace package, with one verdict:
+
+- `added`: the slug it became.
+- `covered-by:<slug>`: an existing row's account already covers it (an alias may be added).
+- `excluded:<rule>`: one of the rules above, with the page that showed it.
+- `held:<reason>`: waiting on something named, such as a category or a fix.
+
+Each verdict cites the page that settled it and the date. A pass is done only when every lead it found has a verdict, and the next pass reads the ledger first, so a lead already decided is looked up, not decided again from memory. A lead that was left out stays in the ledger, so a later reader can check the reason and overturn it.
+
+## Checks a pass runs
+
+- Before a row goes in: its sign-in page and a help page saying what works signed in, both fetched.
+- Before a lead is excluded as phone-only: the service's site checked for a web sign-in.
+- A test fails when two rows claim the same host, or when a row claims a whole company domain that other listed products share.
+- A test keeps a list of services past passes missed and fails if any is missing again.

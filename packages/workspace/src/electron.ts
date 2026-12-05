@@ -17,6 +17,7 @@ export {
 } from "./lib/actions/schema";
 export { ActivityFilterSchema } from "./lib/activity/schema";
 export { noteConnection } from "./lib/connection-drops";
+export { recordChanges } from "./lib/record-changes";
 export {
   activityCsv,
   clearOwnActivity,

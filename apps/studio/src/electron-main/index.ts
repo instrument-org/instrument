@@ -75,7 +75,10 @@ import {
 } from "@/shared/dev-instance-colors";
 import { optimizer } from "@electron-toolkit/utils";
 import { APP_NAME, APP_FLAVOR, APP_PROTOCOL } from "@instrument-org/shared";
-import { closeAgentBrowserSessionsOfEndedApps } from "@instrument-org/workspace/electron";
+import {
+  closeAgentBrowserSessionsOfEndedApps,
+  recordChanges,
+} from "@instrument-org/workspace/electron";
 import {
   BrowserWindow,
   app,
@@ -138,6 +141,7 @@ import {
   noteAppInFront,
   watchMainThreadStalls,
 } from "./lib/main-thread-stalls";
+import { watchMainThreadDelay } from "./lib/main-thread-delay";
 import { watchProcessCpu } from "./lib/process-cpu";
 
 /**
@@ -475,14 +479,30 @@ async function bootstrapPrimaryInstance() {
     onTick: freezeWatchdog.beat,
     stackOf: freezeWatchdog.stackOf,
   });
-  noteAppInFront(BrowserWindow.getFocusedWindow() !== null);
+  const delay = watchMainThreadDelay();
+  void (async () => {
+    const transcriptChanges = recordChanges(undefined, {
+      keep: (change) => change.kind === "messages",
+      live: true,
+    });
+    for await (const _changes of transcriptChanges) {
+      delay.noteAgentWork();
+    }
+  })();
+  const noteInFront = (isFront: boolean) => {
+    noteAppInFront(isFront);
+    // A development build is driven off screen, where no window of it ever
+    // has the keyboard.
+    delay.setInFront(isFront || !app.isPackaged);
+  };
+  noteInFront(BrowserWindow.getFocusedWindow() !== null);
   app.on("browser-window-focus", () => {
-    noteAppInFront(true);
+    noteInFront(true);
   });
   app.on("browser-window-blur", () => {
     // After the focus moving to another of the app's windows lands.
     setTimeout(() => {
-      noteAppInFront(BrowserWindow.getFocusedWindow() !== null);
+      noteInFront(BrowserWindow.getFocusedWindow() !== null);
     });
   });
   if (!app.isPackaged || APP_FLAVOR.kind === "preview") {

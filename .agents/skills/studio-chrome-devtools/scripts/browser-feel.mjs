@@ -19,7 +19,7 @@
 //               paint (lcp) and the load event, and how many requests it made
 //   many        the same for a local page of 300 small uncached files, where
 //               the cost of each request shows and the network does not
-//   scroll      frames the page drew during a 6000 px wheel scroll: how many
+//   scroll      frames the page drew during 120 wheel turns of 50 px: how many
 //               took over 1.5 frames (late), and the longest
 //   type        ms from a key sent to the frame that shows it, per key
 //   back        ms from Back to the earlier page drawn again, and whether the
@@ -255,13 +255,19 @@ async function scroll(tab) {
   await sleep(300);
   await tab.evaluate(`window.__frames.length = 0`);
   const began = performance.now();
-  await tab.send("Input.synthesizeScrollGesture", {
-    gestureSourceType: "mouse",
-    speed: 2000,
-    x: 300,
-    y: 300,
-    yDistance: -6000,
-  });
+  // Wheel turns one at a time, a frame apart: `Input.synthesizeScrollGesture`
+  // answers for a `<webview>` and scrolls nothing.
+  for (let turn = 0; turn < 120; turn += 1) {
+    await tab.send("Input.dispatchMouseEvent", {
+      deltaX: 0,
+      deltaY: 50,
+      type: "mouseWheel",
+      x: 300,
+      y: 300,
+    });
+    await sleep(16);
+  }
+  await sleep(200);
   const took = performance.now() - began;
   const { frames, scrolled } = await tab.evaluate(
     `({ frames: window.__frames.slice(), scrolled: Math.round(scrollY) })`,

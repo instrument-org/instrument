@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import {
   createSpareGuests,
+  keepsSparePage,
   SPARE_DELAY_MS,
   SPARE_MEMORY_CHECK_MS,
 } from "./spare-guests";
@@ -13,6 +14,17 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
+it.each([
+  [undefined, true],
+  ["true", false],
+  ["1", true],
+])("keeps spares with DISABLE_SPARE_PAGE_GUEST=%s: %s", (value, kept) => {
+  vi.stubEnv("DISABLE_SPARE_PAGE_GUEST", value);
+
+  expect(keepsSparePage()).toBe(kept);
 });
 
 /** Spares kept for windows named by a word, each spare named for its window and its turn. */

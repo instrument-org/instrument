@@ -12,7 +12,6 @@ describe("the feature flags in a workspace's preferences", () => {
   ])("keeps what it can read from %s", (_, features) => {
     expect(WorkspacePreferencesSchema.parse({ features }).features).toEqual({
       context_ring: true,
-      spare_page_guest: false,
     });
   });
 
@@ -20,13 +19,12 @@ describe("the feature flags in a workspace's preferences", () => {
     expect(
       WorkspacePreferencesSchema.parse({ features: { context_ring: "yes" } })
         .features,
-    ).toEqual({ context_ring: false, spare_page_guest: false });
+    ).toEqual({ context_ring: false });
   });
 
   it("starts with every flag off", () => {
     expect(WorkspacePreferencesSchema.parse({}).features).toEqual({
       context_ring: false,
-      spare_page_guest: false,
     });
   });
 });

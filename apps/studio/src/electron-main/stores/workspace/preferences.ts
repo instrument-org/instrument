@@ -171,18 +171,6 @@ export function keepsHistory(): boolean {
   }
 }
 
-/**
- * Whether each window keeps a spare page guest started for its next tab, the
- * `spare_page_guest` feature; off before a workspace is open.
- */
-export function keepsSparePage(): boolean {
-  try {
-    return getWorkspacePreferences().get("features").spare_page_guest;
-  } catch {
-    return false;
-  }
-}
-
 /** Whether the bookmarks bar is shown, as the workspace's preferences say. */
 export function showsBookmarksBar(): boolean {
   return getWorkspacePreferences().get("showBookmarksBar");

@@ -58,9 +58,14 @@ vi.mock(
   async (importOriginal) => ({
     ...(await importOriginal()),
     keepsHistory: () => true,
-    keepsSparePage: () => spareKeeping.on,
   }),
 );
+// Off here but in the tests of the spare itself, so no other test's window
+// starts one.
+vi.mock(import("./spare-guests"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  keepsSparePage: () => spareKeeping.on,
+}));
 // Whether windows keep a spare guest, and the memory level main reads.
 const spareKeeping = vi.hoisted(() => ({
   memory: "normal" as "critical" | "low" | "normal",
@@ -653,7 +658,7 @@ describe("getBrowserViewManager", () => {
       const listed = async () =>
         (await manager.browser.listTargets()).map((target) => target.id);
 
-      it("starts none while the feature is off", async () => {
+      it("starts none while switched off", async () => {
         spareKeeping.on = false;
         windowWithPage(1201);
         await vi.advanceTimersByTimeAsync(SPARE_DELAY_MS * 2);

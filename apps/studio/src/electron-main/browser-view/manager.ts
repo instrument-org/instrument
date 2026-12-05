@@ -12,10 +12,7 @@ import { createKeptHistories } from "@/electron-main/browser-view/kept-histories
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
-import {
-  keepsHistory,
-  keepsSparePage,
-} from "@/electron-main/stores/workspace/preferences";
+import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
 import { targetIdFromSidePanelPartition } from "@/shared/browser-extensions";
 import {
   type BrowserGuestTarget,
@@ -151,7 +148,7 @@ import {
   takePageDialogs,
 } from "./page-dialogs";
 import { readMemoryLevel } from "./memory-level";
-import { createSpareGuests } from "./spare-guests";
+import { createSpareGuests, keepsSparePage } from "./spare-guests";
 import { isWatchedInput, pageHangs } from "./page-hangs";
 import { isCapturing } from "./page-capture";
 import {

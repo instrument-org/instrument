@@ -6,6 +6,15 @@ export const SPARE_DELAY_MS = 4000;
 export const SPARE_MEMORY_CHECK_MS = 30_000;
 
 /**
+ * Whether windows keep a spare at all: always, unless the app was launched
+ * with `DISABLE_SPARE_PAGE_GUEST=true`, which rules a spare out when a page
+ * misbehaves.
+ */
+export function keepsSparePage(): boolean {
+  return process.env.DISABLE_SPARE_PAGE_GUEST !== "true";
+}
+
+/**
  * The spare guest each window keeps started for its next page tab, and when
  * one is started. None is at launch: a window's first spare starts a few
  * seconds after a page of its comes up, and the next a few seconds after a

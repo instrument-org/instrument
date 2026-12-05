@@ -42,6 +42,7 @@ describe("the Apps page's categories", () => {
         "marketing": "YouTube Studio, Meta Ads Manager, Meta Business Suite, Mailchimp, Google Ads, TikTok Studio, Klaviyo, Ahrefs, Similarweb",
         "money": "Chase, Bank of America, Stripe, Wells Fargo, Capital One, Citi, U.S. Bank, PNC Bank, Truist",
         "notes": "Notion, Google Docs, Google Slides, Apple Notes, Google Keep, Docusign, Adobe Acrobat, Grammarly, OneNote",
+        "passwords": "1Password, Bitwarden, LastPass, Dashlane, Keeper, NordPass, Proton Pass, Enpass",
         "research": "Consensus, Firecrawl, Scite, Dovetail, Apify, Wolfram, Bright Data, Browserbase, Oxylabs",
         "sales": "HubSpot, Fiverr, Apollo.io, ZoomInfo, Clay, Close, Attio, Crossbeam, Greenhouse",
         "shopping": "Amazon, Walmart, Target, eBay, Costco, Etsy, Temu, Shein, Sam's Club",
@@ -57,10 +58,12 @@ describe("the Apps page's categories", () => {
 describe("the directory's sites", () => {
   // An entry reached only through its Mac app names its vendor's domain
   // without claiming the site.
+  // An extension row claims no page: it gets no site card or banner on its site.
   const sites = getAppCatalog().filter(
     (entry) =>
-      entry.home !== undefined ||
-      !entry.interfaces.every(({ format }) => format === "mac-app"),
+      !entry.interfaces.some(({ format }) => format === "extension") &&
+      (entry.home !== undefined ||
+        !entry.interfaces.every(({ format }) => format === "mac-app")),
   );
   const withoutWww = (host: string) => host.replace(/^www\./, "");
 

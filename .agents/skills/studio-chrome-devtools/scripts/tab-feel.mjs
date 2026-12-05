@@ -58,7 +58,8 @@
 // (true; false leaves the screencast off and `shown` out), `label` ("normal")
 // for the record, `out` (a file for the record), `memoryLevelFile`, `only`
 // (the actions to run, by the names the table gives them, with no resize),
-// `trace` (a folder).
+// `openGapMs` (0; a wait before each page tab is opened, for a window's spare
+// guest to be standing), `trace` (a folder).
 //
 // With `trace`, each action is run under the CPU profiler, which slows it,
 // and the folder gets `readings-<tabs>.json`: every reading with a
@@ -975,6 +976,7 @@ export default async (app, args = {}) => {
       const up = colorOf(upTab(group).address);
       opens += 1;
       const url = pageUrl((up + 3) % COLORS.length, opens);
+      await new Promise((resolve) => setTimeout(resolve, args.openGapMs ?? 0));
       await press("Meta+t");
       await until(
         "a new tab",

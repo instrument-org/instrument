@@ -308,6 +308,12 @@ describe("an email card in a chat's own reply", () => {
       to: "Marcy <marcy@example.com>",
     });
 
+    // The caret joins Send flush, with no rounded corner where they meet.
+    const caret = screen
+      .getByRole("button", { name: "More ways to send" })
+      .element();
+    expect(getComputedStyle(caret).borderTopLeftRadius).toBe("0px");
+
     await userEvent.click(
       screen.getByRole("button", { name: "More ways to send" }),
     );

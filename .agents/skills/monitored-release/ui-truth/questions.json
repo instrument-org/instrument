@@ -21,15 +21,15 @@
   {
     "id": 2,
     "question": "How do I pin a tab group so it stays at the top of the sidebar?",
-    "answer": "Right-click the group's row in the sidebar and choose Pin Tab Group (or drag the row among the pinned ones). It then sits with the pinned groups, under the Projects heading and the pinned projects and above New.",
+    "answer": "Right-click the group's row in the sidebar and choose Pin Tab Group (or drag the row among the pinned ones). It then sits under the Pinned heading, below the Projects row and the pinned projects and above New.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/group-row-menu.tsx",
-        "text": "\"Unpin Tab Group\" : \"Pin Tab Group\""
+        "text": "? \"Unpin Tab Group\""
       },
       {
         "file": "apps/studio/src/client/components/window/group-sidebar.tsx",
-        "text": "pinned groups, a plain line, New"
+        "text": "pinned groups under a Pinned heading while there are any, a plain line, New"
       }
     ]
   },
@@ -63,7 +63,7 @@
       },
       {
         "file": "apps/studio/src/client/components/window/group-row-menu.tsx",
-        "text": "\"Unpin Tab Group\" : \"Pin Tab Group\""
+        "text": "? \"Unpin Tab Group\""
       }
     ]
   },
@@ -620,7 +620,7 @@
   {
     "id": 43,
     "question": "How do I add a website I use, like my bank or Costco, to my apps?",
-    "answer": "On the site, the bar over the page offers to add it (Add, or Not now), once per site; after Add the bar folds into the app chip at the start of the address field and a toast says it was added, with Undo. The site card at the start of the address field has Connect too, and the Apps page's search takes any service. Suggest apps in Settings turns the bar off.",
+    "answer": "On the site, the bar over the page offers to add it (Add, or Not now), once per site; after Add the bar folds into the app chip at the start of the address field and a toast says it was added, with Undo. The site card at the start of the address field has Add too, for any site, listed in the app directory or not, and the Apps page's search takes any service. Suggest apps in Settings turns the bar off.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/connect-banner.tsx",
@@ -633,6 +633,10 @@
       {
         "file": "apps/studio/src/client/components/window/connect-banner.tsx",
         "text": "added to your apps"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/site-info.tsx",
+        "text": "to your apps so chats can work in it while you"
       }
     ]
   },
@@ -674,7 +678,7 @@
       },
       {
         "file": "apps/studio/src/client/components/window/group-sidebar.tsx",
-        "text": "the Projects heading and the wells of the projects pinned on this"
+        "text": "the wells of the projects pinned on this"
       }
     ]
   },

@@ -138,6 +138,21 @@ function readyFromHeading(from: ReadyFrom): string {
   }
 }
 
+/** The line under Ready to set up, naming what was found. */
+function readyLine(ready: ReadyService<unknown>[]): string {
+  const onComputer = ready.some((service) => service.from === "computer");
+  const inBrowser = ready.some((service) => service.from === "browser");
+  const apps = `apps on your ${osConventions().computerKind}`;
+  const sites = `sites you’ve visited in ${APP_NAME}`;
+  const found =
+    onComputer && inBrowser
+      ? `${apps} and ${sites}`
+      : onComputer
+        ? apps
+        : sites;
+  return `These are ${found}. Set them up to use them in your chats.`;
+}
+
 /**
  * The Apps place's new tab. Its first page is the apps this workspace
  * reaches on one line, the services found here that are ready to set up on
@@ -1211,6 +1226,9 @@ function ReadyCard({
       </div>
       {isOpen ? (
         <>
+          <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">
+            {readyLine(ready)}
+          </p>
           <div className="mt-2">
             <RowColumns
               columns={columns}

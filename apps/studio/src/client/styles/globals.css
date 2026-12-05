@@ -3544,9 +3544,23 @@ span[data-unbroken] > * {
    cell as its title, then each value beside its column's name, under 35rem.
    One label column for the whole block, so every record's values start at
    the same edge, and every label and value set from the start, a figure
-   column's alignment included. The pick's inset comes out of that column,
-   so the column takes the inset on top of its 45%. */
+   column's alignment included.
+
+   The pick's tint reaches past that edge on both sides rather than taking
+   room inside it, so the pick's title, labels and values line up with every
+   other record's and the prose around them. The frame clips what goes past
+   its padding, so it takes the tint's reach as padding and gives it back as
+   margin: the records stay where they were and nothing scrolls. In rem, so
+   the frame and the row, at different sizes, agree on it. */
 @container (width < 35rem) {
+  .markdown-table-frame:has(> table[data-stack="options"]) {
+    --pick-reach: 0.625rem;
+
+    width: calc(100% + 2 * var(--pick-reach));
+    margin-inline: calc(-1 * var(--pick-reach));
+    padding-inline: var(--pick-reach);
+  }
+
   .markdown-table-frame > table[data-stack="options"] {
     display: block;
     width: calc(100% - 2 * var(--table-bleed));
@@ -3559,7 +3573,7 @@ span[data-unbroken] > * {
 
     & tbody {
       display: grid;
-      grid-template-columns: fit-content(calc(45% + 0.875em)) minmax(0, 1fr);
+      grid-template-columns: fit-content(45%) minmax(0, 1fr);
       column-gap: 1em;
     }
 
@@ -3604,7 +3618,8 @@ span[data-unbroken] > * {
 
     & tr[data-picked] {
       margin-block: 0.25em;
-      padding-inline: 0.875em;
+      margin-inline: calc(-1 * var(--pick-reach));
+      padding-inline: var(--pick-reach);
       border-bottom-color: transparent;
       border-radius: 0.75em;
       background-color: var(--pick-tint);

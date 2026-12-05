@@ -300,6 +300,20 @@ Build in a worktree of your own, since a build replaces the `out/` every dev ins
 
 It prints, per mark, each build's median, quartiles and range in ms from spawning Electron, and the paired difference of launches taken side by side, with how many pairs B won. The marks: `main entry` (the main bundle starts), `app ready`, `bootstrapPrimaryInstance`, `restoreAppWindows`, a window's `on screen` (when it comes up, or would, since the launch holds it off screen), `ready-to-show` (its first layout), `first render` and `chat list read` from its page, and `first contentful paint`. A new `logBootMark` shows up on its own. The paired quartiles of an A/A run on a busy machine sit within about 20 ms, so a paired difference inside that is noise; `--json <file>` keeps every launch's readings. A build without a preview name would register the installed app's link scheme with the system, so the script refuses one. It measures timings only: counts are what a check can gate on, never these.
 
+## Measuring a web page against Chrome
+
+How a page feels in the in-app browser is timed from what a person does in it, and against Chrome on the same computer: `browser-feel.mjs` drives one tab of either over its debugging port, on test pages it serves itself and three sites.
+
+```bash
+FEEL=$(dirname $DRIVE)/browser-feel.mjs
+node $FEEL run --cdp $(node $DRIVE port $F) --label instrument --out instrument.json &   # waits for the tab
+node $DRIVE run $F -e 'await omnibar.go("http://127.0.0.1:48911/start")'
+node $FEEL run --cdp <chrome's port> --label chrome --open --out chrome.json
+node $FEEL report chrome.json instrument.json
+```
+
+Start Chrome with `--remote-debugging-port`, a `--user-data-dir` of its own and a `--window-size` whose page matches the app's (the report's first lines give each page's size), and run the two one after the other with the other one quit. It reports medians over its rounds: first paint and load for a local page of 300 uncached files and for each site, frames drawn late during a wheel scroll, the wait from a key to the frame that shows it, and Back with whether the browser kept the page. The main log's `Main thread delay` line for the same minutes says how late the main thread ran. A development build's numbers are the browser's; its window's own are slower than a packaged build's.
+
 ## States a dev build otherwise cannot reach
 
 Both have a control on the App states debug page (`/debug/app-states`):
@@ -320,6 +334,7 @@ The words handle these, so they matter for a module or a single command:
 - `element.click()` from an evaluated script misses handlers on an ancestor and every Radix menu, popover and select (they open on `pointerdown`), and returns normally either way. Use real input.
 - Keys sent over CDP never reach `before-input-event` or the menu bar, so Cmd+T, Cmd+W and the other main-process chords do nothing that way. `press` sends them through the window (`webContents.sendInputEvent`) and falls back to the menu item the chord belongs to.
 - Mouse events sent to the app's page do not reach a `<webview>` guest; `page()` drives the guest on its own CDP target.
+- On a guest's own CDP target, `Page.reload` reloads the app's window, which makes every guest anew and leaves the session answering nothing, and `Input.synthesizeScrollGesture` answers and scrolls nothing. Reload from the page (`location.reload()`) and scroll with `Input.dispatchMouseEvent` wheel turns.
 - A native menu or dialog (a context menu, the folder picker, a message box, a download's Save As) is held in main for a driven instance, and `menu(…)` and `dialog` answer it. A link, file or folder the app would open outside itself (system browser, Finder, another app) is kept rather than opened, and `opened()` and `state()` show it.
 - A drag from a file row, a link or anything else `draggable` is the system's, not the page's: it follows the real pointer, so on the person's Mac it takes over their mouse until the instance quits. `drag()` refuses one; `dropFiles()` stands in for a drop from Finder, and a real one is for the macOS test host, with `drag(thing, { systemDrag: true })`.
 - A side with one tab draws no tab strip, so `tab(name)` finds nothing there; `tab()` still means the tab up.

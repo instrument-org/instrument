@@ -64,6 +64,9 @@
 // and the folder gets `readings-<tabs>.json`: every reading with a
 // `timeline` of its inputs, each guest's restyles and each picture of the
 // pane, in ms from the input, and the name of its `.cpuprofile` beside it.
+// A page that loads in the action adds its own marks to the timeline: its
+// navigation's start, request and response, its load, its first two
+// animation frames and its size.
 //
 // The window keeps the tab groups of a run until the next run closes them.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -132,7 +135,19 @@ function serve() {
     response.end(`<!doctype html><meta charset="utf-8"><title>tab-feel ${request.url}</title>
 <body style="margin:0;background:rgb(${COLORS[color].join(",")});font:16px system-ui"><p style="margin:16px">${request.url}</p>
 <script>
-window.__feel = { paint: null, resizes: 0 };
+window.__feel = { paint: null, resizes: 0, marks: [] };
+{
+  const skew = Date.now() - (performance.timeOrigin + performance.now());
+  const mark = (what, at = performance.now()) => window.__feel.marks.push({ at: performance.timeOrigin + at + skew, what });
+  mark("navigation start", 0);
+  mark("script runs, " + document.visibilityState);
+  document.addEventListener("visibilitychange", () => mark("visibility " + document.visibilityState));
+  requestAnimationFrame((time) => { mark("first animation frame"); requestAnimationFrame(() => mark("second animation frame")); });
+  addEventListener("DOMContentLoaded", () => mark("DOMContentLoaded"));
+  addEventListener("load", () => { mark("load"); const [n] = performance.getEntriesByType("navigation"); for (const key of ["fetchStart", "requestStart", "responseStart", "responseEnd"]) mark(key, n[key]); });
+  addEventListener("resize", () => mark("resize " + innerWidth + "x" + innerHeight));
+  mark("size " + innerWidth + "x" + innerHeight);
+}
 addEventListener("resize", () => { window.__feel.resizes += 1; });
 new PerformanceObserver((list) => {
   for (const entry of list.getEntries()) {
@@ -618,6 +633,14 @@ export default async (app, args = {}) => {
       }
       reading.shown ??= null;
     }
+    let marks = [];
+    if (args.trace && hit !== undefined && hit >= epoch(acted.at) - 5) {
+      marks =
+        (await feel(
+          "the page's marks",
+          `inPage(${JSON.stringify(target())}, "window.__feel?.marks ?? []")`,
+        )) ?? [];
+    }
     if (args.trace) {
       const side = (tab) =>
         tab === target() ? "asked" : tab === before?.tab ? "left" : "other";
@@ -632,9 +655,18 @@ export default async (app, args = {}) => {
           .filter((event) => event.at >= acted.at)
           .map((event) => ({
             at: event.at - acted.at,
-            what: `${side(event.tab)} ${event.kind} shown=${event.shown} opacity=${event.opacity} visibility=${event.visibility}`,
+            what: `${side(event.tab)} ${event.kind} ${event.url ?? `shown=${event.shown} opacity=${event.opacity} visibility=${event.visibility}`}`,
           })),
       ];
+      lines.push(
+        ...marks.map((mark) => ({
+          at: mark.at - epoch(acted.at),
+          what: `page: ${mark.what}`,
+        })),
+      );
+      if (hit !== undefined) {
+        lines.push({ at: hit - epoch(acted.at), what: "request reaches the server" });
+      }
       if (shown) {
         const middle = {
           x: (shown.box.x + shown.box.width / 2) / size.width,

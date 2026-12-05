@@ -5,7 +5,7 @@ import {
   serviceManifestFields,
 } from "./catalog";
 import { appChanged } from "./changed";
-import { recordConnection } from "./connection";
+import { readConnection, recordConnection } from "./connection";
 import { isEqual } from "radashi";
 import {
   type AppManifest,
@@ -242,4 +242,64 @@ function nextFreeSlug(base: string, taken: Set<string>): string {
       return slug;
     }
   }
+}
+
+/**
+ * Sets a site the directory does not list up as a web app at its origin,
+ * named `name`, for Add on the site's own card: the same kind of app the
+ * agent's `instrument app new --web` writes, waiting on a sign-in as one the
+ * directory sets up on its site does. A web app already set up at that
+ * origin is taken up again rather than joined by a second, and one the
+ * person said no to waits on a sign-in again. The slug comes from the name,
+ * clear of every slug the directory uses, so the app never reads as one of
+ * its services.
+ */
+export async function setUpSite({
+  name,
+  url,
+}: {
+  name: string;
+  url: string;
+}): Promise<{ slug: AppSlug }> {
+  const { origin } = new URL(url);
+  const { apps: present, invalid } = await listApps();
+  const already = present.find(
+    (app) =>
+      app.manifest.type === "web" &&
+      URL.parse(app.manifest.url)?.origin === origin,
+  );
+  if (already) {
+    if ((await readConnection(already.slug))?.status === "declined") {
+      await recordConnection(already.slug, { status: "needs-sign-in" });
+      await appChanged(already.slug);
+    }
+    return { slug: already.slug };
+  }
+  const manifest = AppManifestSchema.parse({ type: "web", url: origin });
+  const taken = new Set([
+    ...present.map((app) => String(app.slug)),
+    ...invalid.map((app) => app.slug),
+    ...getAppCatalog().map((entry) => entry.slug),
+  ]);
+  const slug = AppSlugSchema.parse(nextFreeSlug(siteSlugBase(name), taken));
+  await writeApp({
+    guide: guideSkeleton(manifest, undefined, slug),
+    manifest,
+    name,
+    slug,
+  });
+  await recordConnection(slug, { status: "needs-sign-in" });
+  await appChanged(slug);
+  return { slug };
+}
+
+/** A slug from an app's name: lowercase letters and digits with hyphens between, or `site` for a name with none. */
+function siteSlugBase(name: string): string {
+  const slug = name
+    .normalize("NFKD")
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .slice(0, 48)
+    .replaceAll(/^-+|-+$/g, "");
+  return slug === "" ? "site" : slug;
 }

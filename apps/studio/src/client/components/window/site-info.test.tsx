@@ -6,10 +6,12 @@ import { SiteInfo } from "./site-info";
 
 const { mocks } = vi.hoisted(() => ({
   mocks: {
+    addSite: vi.fn<(input: object) => Promise<unknown>>(),
     markWebSignedIn: vi.fn<(input: object) => Promise<unknown>>(),
     ownApps: vi.fn<() => unknown[]>(),
     service: vi.fn<() => Promise<unknown>>(),
     setUp: vi.fn<(input: object) => Promise<unknown>>(),
+    siteName: vi.fn<() => Promise<unknown>>(),
     standing: vi.fn<() => string | undefined>(),
     startPlan: vi.fn(),
   },
@@ -26,6 +28,7 @@ vi.mock("@/client/rpc/client", () => {
   return {
     rpcClient: {
       apps: {
+        addSite: { mutationOptions: mutation(mocks.addSite) },
         live: {
           list: { experimental_liveOptions: () => query("apps", { apps: [] }) },
         },
@@ -40,6 +43,12 @@ vi.mock("@/client/rpc/client", () => {
           }),
         },
         setUp: { mutationOptions: mutation(mocks.setUp) },
+        siteNameAt: {
+          queryOptions: () => ({
+            queryFn: mocks.siteName,
+            queryKey: ["siteNameAt"],
+          }),
+        },
       },
       browser: {
         live: {
@@ -333,5 +342,70 @@ describe("a website's site card", () => {
     fireEvent.click(chip);
     const card = await screen.findByRole("dialog");
     expect(within(card).getByText(line)).toBeTruthy();
+  });
+});
+
+describe("the card of a site the directory doesn't list", () => {
+  beforeEach(() => {
+    for (const mock of Object.values(mocks)) {
+      mock.mockReset();
+    }
+    mocks.service.mockResolvedValue(null);
+    mocks.siteName.mockResolvedValue("G2");
+    mocks.standing.mockReturnValue(undefined);
+    mocks.ownApps.mockReturnValue([]);
+  });
+
+  it("offers to add the site under its own name, in one press", async () => {
+    mocks.addSite.mockReturnValue(new Promise(() => undefined));
+    const card = await openCard(
+      "https://www.g2.com/categories/crm",
+      "View site information",
+    );
+    const box = (await within(card).findByText("G2")).closest(".border");
+    expect(box?.textContent).toMatchInlineSnapshot(
+      `"G2Not addedAddAdd G2 to your apps so chats can work in it while you’re signed in."`,
+    );
+    fireEvent.click(within(card).getByRole("button", { name: "Add" }));
+    await waitFor(() => {
+      expect(mocks.addSite).toHaveBeenCalledWith(
+        { name: "G2", url: "https://www.g2.com/categories/crm" },
+        expect.anything(),
+      );
+    });
+    expect(within(card).getByRole("button", { name: "Add" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("shows the added app's box with Manage once it is added", async () => {
+    mocks.ownApps.mockReturnValue([
+      {
+        name: "G2",
+        record: {
+          name: "G2",
+          slug: "g2",
+          status: "needs-sign-in",
+          type: "web",
+        },
+        site: "https://g2.com",
+        sites: ["https://g2.com", "https://www.g2.com"],
+        slug: "g2",
+      },
+    ]);
+    const card = await openCard("https://www.g2.com/", "G2");
+    expect(within(card).getByText("Added")).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "Manage" })).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Add" })).toBeNull();
+  });
+
+  it("offers nothing on a page sent over plain http", async () => {
+    const card = await openCard("http://www.g2.com/", "Not secure");
+    await waitFor(() => {
+      expect(mocks.service).toHaveBeenCalled();
+    });
+    expect(within(card).queryByRole("button", { name: "Add" })).toBeNull();
+    expect(mocks.siteName).not.toHaveBeenCalled();
   });
 });

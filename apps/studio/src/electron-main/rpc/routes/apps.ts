@@ -73,6 +73,7 @@ import {
   connectedElsewhere,
   setUpAgainIfUnreachable,
   setUpFromDirectory,
+  setUpSite,
   askMacosForBundledApp,
   bundledMacApp,
   readConnection,
@@ -117,6 +118,8 @@ import {
   settleSignIn,
 } from "@/electron-main/browser-view/history-intents";
 import { usedInBrowser } from "@/electron-main/browser-view/browser-sites";
+import { readSiteNames } from "@/electron-main/browser-view/site-names";
+import { siteAppName } from "@/electron-main/lib/site-app-name";
 import {
   finishSignInCookies,
   startSignInCookies,
@@ -631,6 +634,41 @@ const serviceAt = base
       site: `https://${entry.domain}`,
       slug: entry.slug,
     };
+  });
+
+/**
+ * What Add on the card of a site the directory doesn't list names its app
+ * (`siteAppName`): the site's own name, read from the page open at the
+ * address, else its domain's.
+ */
+const siteNameAt = base
+  .input(z.object({ url: z.url({ protocol: /^https$/ }) }))
+  .output(z.string())
+  .handler(async ({ input }) =>
+    siteAppName({
+      host: new URL(input.url).hostname,
+      ...(await readSiteNames(input.url)),
+    }),
+  );
+
+/**
+ * Add on the card of a site the directory doesn't list: a web app at the
+ * site's origin under the name the card shows, put in the workspace's apps
+ * at once, as the directory's Add does, waiting on nothing.
+ */
+const addSite = base
+  .input(
+    z.object({
+      name: z.string().trim().min(1).max(120),
+      url: z.url({ protocol: /^https$/ }),
+    }),
+  )
+  .output(z.object({ slug: z.string() }))
+  .handler(async ({ input }) => {
+    const { slug } = await setUpSite(input);
+    await addAppToWorkspace(slug);
+    await appChanged(slug);
+    return { slug };
   });
 
 /** The banner offering to add an app showed on a host, so it doesn't show there again unless the host is forgotten. */
@@ -1535,6 +1573,7 @@ const test = base
   });
 
 export const apps = {
+  addSite,
   addToSetUp,
   allow,
   cancelOAuth,
@@ -1559,6 +1598,7 @@ export const apps = {
   replaceCredential,
   setCredential,
   setUp,
+  siteNameAt,
   startOAuth,
   startUpdate,
   startWebSignIn,

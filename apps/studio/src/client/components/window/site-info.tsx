@@ -56,7 +56,7 @@ type Page = "certificate" | "connection" | "main";
 /**
  * The control at the start of a page's address field and the card it opens
  * about the site, where a browser keeps its page info: the app the site
- * belongs to, the connection and its certificate, the site's cookies, and
+ * belongs to, or Add for one, the connection and its certificate, the site's cookies, and
  * the camera and microphone once the site has asked for them. An app the
  * person added wears its chip, gray while it can't be used here; a site the
  * directory knows wears the same chip gray; plain http and a certificate let
@@ -109,6 +109,14 @@ export function SiteInfo({
     return null;
   }
   const offer = app === undefined ? (service ?? undefined) : undefined;
+  // A site the directory doesn't list gets the same Add, for a web app of
+  // its own, once the directory has answered and only over a connection a
+  // web app can be set up on.
+  const isUnlistedSite =
+    app === undefined &&
+    service === null &&
+    parsed.protocol === "https:" &&
+    connection === "secure";
   // An AI service's site connects two things, each on its own: the website
   // and the plan chats here run on.
   const plan = service == null ? undefined : planOfApp(service);
@@ -212,6 +220,9 @@ export function SiteInfo({
                     />
                   ))}
                   {offer !== undefined && <OfferBox offer={offer} />}
+                  {isUnlistedSite && (
+                    <SiteOfferBox origin={parsed.origin} url={url} />
+                  )}
                 </>
               )}
               <ConnectionWarning connection={connection} host={parsed.host} />
@@ -531,6 +542,47 @@ function OfferBox({ offer }: { offer: Service }) {
       status="Not added"
     >
       <Button disabled={busy} onClick={add} size="sm" variant="brand">
+        Add
+      </Button>
+    </ServiceBox>
+  );
+}
+
+/**
+ * A site the directory doesn't list: the offer's box, named and drawn from
+ * the site itself, whose Add makes the site a web app in the person's apps
+ * by the press. Once added, the app's own box takes its place.
+ */
+function SiteOfferBox({ origin, url }: { origin: string; url: string }) {
+  const { data: name } = useQuery(
+    rpcClient.apps.siteNameAt.queryOptions({ input: { url } }),
+  );
+  const add = useMutation(
+    rpcClient.apps.addSite.mutationOptions({
+      onError: (error) => {
+        toast.error(`Couldn’t add ${name ?? "this site"}`, { cause: error });
+      },
+    }),
+  );
+  if (name === undefined) {
+    return null;
+  }
+  return (
+    <ServiceBox
+      icon={undefined}
+      line={`Add ${name} to your apps so chats can work in it while you’re signed in.`}
+      name={name}
+      site={origin}
+      status="Not added"
+    >
+      <Button
+        disabled={add.isPending || add.isSuccess}
+        onClick={() => {
+          add.mutate({ name, url });
+        }}
+        size="sm"
+        variant="brand"
+      >
         Add
       </Button>
     </ServiceBox>

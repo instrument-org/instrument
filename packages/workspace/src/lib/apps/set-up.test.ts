@@ -13,7 +13,11 @@ import seed from "./catalog-seed.json";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { createMemoryAppsConfig } from "./memory-config";
-import { setUpAgainIfUnreachable, setUpFromDirectory } from "./set-up";
+import {
+  setUpAgainIfUnreachable,
+  setUpFromDirectory,
+  setUpSite,
+} from "./set-up";
 import { recordConnection } from "./connection";
 import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
@@ -214,5 +218,59 @@ describe("setUpFromDirectory", () => {
     "no-such-service",
   ])("hands %s to the agent", async (slug) => {
     expect(await setUpFromDirectory({ slug })).toEqual({ kind: "agent" });
+  });
+});
+
+describe("setUpSite", () => {
+  it("writes a web app at the page's origin, named, waiting on a sign-in", async () => {
+    expect(
+      await setUpSite({ name: "G2", url: "https://www.g2.com/categories/crm" }),
+    ).toEqual({ slug: "g2" });
+    const app = (await loadApp("g2"))._unsafeUnwrap();
+    expect({ manifest: app.manifest, name: app.name }).toMatchInlineSnapshot(`
+      {
+        "manifest": {
+          "type": "web",
+          "url": "https://www.g2.com",
+        },
+        "name": "G2",
+      }
+    `);
+    expect(
+      (await getWorkspaceConfig().apps.connections.get("g2"))?.status,
+    ).toBe("needs-sign-in");
+  });
+
+  it.each([
+    { name: "The Verge", slug: "the-verge" },
+    { name: "Café Olé!", slug: "cafe-ole" },
+    { name: "日本", slug: "site" },
+    // The directory's own slug would make the app read as its service.
+    { name: "Linear", slug: "linear-2" },
+  ])("slugs $name as $slug", async ({ name, slug }) => {
+    expect(await setUpSite({ name, url: "https://example.com/" })).toEqual({
+      slug,
+    });
+  });
+
+  it("numbers a slug another app has", async () => {
+    await setUpSite({ name: "Acme", url: "https://acme.example/" });
+
+    expect(
+      await setUpSite({ name: "Acme", url: "https://shop.acme.example/" }),
+    ).toEqual({ slug: "acme-2" });
+  });
+
+  it("takes up a web app already at the origin rather than adding another", async () => {
+    await setUpSite({ name: "Acme", url: "https://acme.example/" });
+    await recordConnection("acme", { status: "declined" });
+
+    expect(
+      await setUpSite({ name: "Other", url: "https://acme.example/pricing" }),
+    ).toEqual({ slug: "acme" });
+    expect((await loadApp("acme"))._unsafeUnwrap().name).toBe("Acme");
+    expect(
+      (await getWorkspaceConfig().apps.connections.get("acme"))?.status,
+    ).toBe("needs-sign-in");
   });
 });

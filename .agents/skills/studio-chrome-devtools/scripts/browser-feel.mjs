@@ -51,10 +51,10 @@ const filler = (count) =>
 function serve() {
   const server = http.createServer((request, response) => {
     const url = new URL(request.url ?? "/", ORIGIN);
-    const send = (type, body) => {
+    const send = (contentType, body) => {
       response.writeHead(200, {
         "cache-control": "no-store",
-        "content-type": type,
+        "content-type": contentType,
       });
       response.end(body);
     };

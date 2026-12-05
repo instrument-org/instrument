@@ -194,11 +194,11 @@ async function findTab(cdpPort, { open, take }) {
   const start = `${ORIGIN}/start`;
   if (take) {
     const targets = await (await fetch(`${base}/json/list`)).json();
-    const page = targets.find((target) => target.type === "webview");
-    if (!page) {
+    const guest = targets.find((target) => target.type === "webview");
+    if (!guest) {
       throw new Error("The app shows no web page to take.");
     }
-    return page.webSocketDebuggerUrl;
+    return guest.webSocketDebuggerUrl;
   }
   if (open) {
     await fetch(`${base}/json/new?${encodeURIComponent(start)}`, {

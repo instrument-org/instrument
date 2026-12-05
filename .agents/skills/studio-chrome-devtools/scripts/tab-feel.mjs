@@ -1044,12 +1044,12 @@ export default async (app, args = {}) => {
     say(`${count} tabs: open a page tab`);
     results["open a page tab"] = await openReadings(quick);
     say(`${count} tabs: resize`);
-    const resizes = {
-      "drag the sidebar's edge": await dragSidebar(),
-      "resize the window": await resizeWindow(size).finally(() =>
-        rpc("debug.drive.resize", size).catch(() => {}),
-      ),
-    };
+    const resizes = { "drag the sidebar's edge": await dragSidebar() };
+    try {
+      resizes["resize the window"] = await resizeWindow(size);
+    } finally {
+      await rpc("debug.drive.resize", size).catch(() => {});
+    }
     return { acts: { ...acts }, resizes, results, shape };
   };
 

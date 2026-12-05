@@ -12,7 +12,10 @@ import { createKeptHistories } from "@/electron-main/browser-view/kept-histories
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
-import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
+import {
+  keepsHistory,
+  keepsSparePage,
+} from "@/electron-main/stores/workspace/preferences";
 import { targetIdFromSidePanelPartition } from "@/shared/browser-extensions";
 import {
   type BrowserGuestTarget,
@@ -148,6 +151,7 @@ import {
   takePageDialogs,
 } from "./page-dialogs";
 import { readMemoryLevel } from "./memory-level";
+import { createSpareGuests } from "./spare-guests";
 import { isWatchedInput, pageHangs } from "./page-hangs";
 import { isCapturing } from "./page-capture";
 import {
@@ -244,6 +248,11 @@ const LEFT_PAGE_STATE_MS = 150;
 // (`SLOT_MOVE_SETTLE_MS` in `page-keyboard.ts`), and its report of the park
 // arrives a moment before the keyboard leaves.
 const PARKED_KEYBOARD_SETTLE_MS = 1000;
+// How long a spare the window took for a tab waits on that tab's open before
+// it is closed as one whose tab never came.
+const SPARE_TAKEN_WAIT_MS = 10_000;
+// How long a spare has stood, its guest up, before what it costs is logged.
+const SPARE_COST_AFTER_MS = 30_000;
 
 export interface BrowserViewManager {
   // Register the `<webview>` attach lifecycle on a window's webContents.
@@ -346,6 +355,9 @@ export interface BrowserViewManager {
   // Record whether a slot in the window shows a guest or the pool parks it,
   // as the renderer pool reports each change.
   setGuestShown: (targetId: BrowserTargetId, shown: boolean) => void;
+  // A window took its spare guest for a tab it is opening, as its pool
+  // reports: the spare is closed unless that tab's open reaches main soon.
+  spareTaken: (targetId: BrowserTargetId) => void;
   // Keep a guest's history, standing on its page at `url`, for the guest that
   // comes back there as `as`. With `leaving` the guest's own is then cleared.
   keepHistoryFor: (input: {
@@ -554,7 +566,9 @@ function createBrowserViewManager(): BrowserViewManager {
       save(targetId, history);
     }
     for (const entry of entries.values()) {
-      save(entry.targetId, historyOfGuest(entry.targetId) ?? entry.returnTo);
+      if (!entry.spare) {
+        save(entry.targetId, historyOfGuest(entry.targetId) ?? entry.returnTo);
+      }
     }
     return [...saved];
   };
@@ -1316,16 +1330,20 @@ function createBrowserViewManager(): BrowserViewManager {
     };
     // A popup has no host page of its own to find its window by.
     const popupWindow = adopted ? windowOfHost() : null;
-    entry.disposers.add(
-      popupWindow
-        ? registerPopupTab(guest, popupWindow)
-        : registerExtensionTab(guest, targetId),
-    );
+    // A spare is no tab until one takes it, which is when the extensions
+    // hear of it (`claimSpare`).
+    if (!entry.spare) {
+      entry.disposers.add(
+        popupWindow
+          ? registerPopupTab(guest, popupWindow)
+          : registerExtensionTab(guest, targetId),
+      );
+    }
     // A tab shown before its guest came is the active one in its window, and
     // the one a person is looking at when that window is in front, or when
     // there is none yet: a tab in a window in the background never takes
     // over as the one an extension's new tab opens beside.
-    if (entry.shown) {
+    if (entry.shown && !entry.spare) {
       const window = windowOfHost();
       if (window?.isFocused()) {
         selectExtensionTab(guest);
@@ -1508,6 +1526,7 @@ function createBrowserViewManager(): BrowserViewManager {
       spareChecks.delete(host.id);
       hiddenHosts.delete(host.id);
       forgetRasterBudget(host.id);
+      spares.hostGone(host.id);
       if (frontHost === host) {
         const hosts = [...liveHosts].filter((each) => !isSpareHost(each.id));
         frontHost =
@@ -1517,8 +1536,11 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       // A guest not yet mounted goes to a window that can mount it; one that
       // was is gone with its window, and comes back when its tab is shown.
+      // A spare was its window's alone, and goes with it either way.
       for (const entry of entries.values()) {
-        if (entry.hostId === host.id && !hasGuest(entry)) {
+        if (entry.hostId === host.id && entry.spare) {
+          destroyEntry(entries, entry.targetId);
+        } else if (entry.hostId === host.id && !hasGuest(entry)) {
           entry.hostId = null;
         }
       }
@@ -1860,6 +1882,68 @@ function createBrowserViewManager(): BrowserViewManager {
     }
   }
 
+  // The spare each window keeps started for its next page tab.
+  const spares = createSpareGuests<number, BrowserTargetId, AbsolutePath>({
+    close: (targetId) => {
+      void browser.closeTarget(targetId);
+    },
+    isOn: keepsSparePage,
+    mayHost: (hostId) =>
+      [...liveHosts].some((host) => host.id === hostId) &&
+      !isSpareHost(hostId) &&
+      !hiddenHosts.has(hostId),
+    memoryLevel: readMemoryLevel,
+    start: startSpare,
+  });
+
+  /**
+   * Starts a window's spare: a guest like any tab's, mounted by the window's
+   * pool and left on its blank document, under an id minted here that the
+   * window's next page tab opens under (`takeSpareId` in `browser-pool.ts`).
+   * What its process costs is logged once it has stood a while.
+   */
+  function startSpare(hostId: number, partitionDir: AbsolutePath) {
+    const targetId = BrowserTargetIdSchema.parse(StoreId.newTabId());
+    const entry = createEntry({ hostId, partitionDir, spare: true, targetId });
+    entries.set(targetId, entry);
+    entry.destructionListeners.add(() => {
+      spares.left(targetId);
+    });
+    log.info(`spare guest started targetId=${targetId} hostId=${hostId}`);
+    notifyEntriesChanged();
+    waitForAttach(entry).then(() => {
+      setTimeout(() => {
+        if (entries.get(targetId) !== entry || !entry.spare) {
+          return;
+        }
+        const cost = guestCost(entries, targetId);
+        log.info(
+          `spare guest idle targetId=${targetId} pid=${entry.webContents?.getOSProcessId() ?? "none"} memoryMB=${cost ? (cost.memoryBytes / (1024 * 1024)).toFixed(1) : "unread"} cpuPercent=${cost ? cost.cpuPercent.toFixed(1) : "unread"}`,
+        );
+      }, SPARE_COST_AFTER_MS);
+    }, noop);
+    return targetId;
+  }
+
+  // A tab opened under a spare's id: the guest is that tab's from here, told
+  // to the extensions as any tab's is as it attaches, and its window starts
+  // another spare.
+  function claimSpare(entry: BrowserEntry) {
+    entry.spare = false;
+    const guest = entry.webContents;
+    if (guest && !guest.isDestroyed()) {
+      entry.disposers.add(registerExtensionTab(guest, entry.targetId));
+      if (entry.shown) {
+        selectExtensionTab(guest);
+      }
+    }
+    log.info(
+      `spare guest claimed targetId=${entry.targetId} attached=${String(hasGuest(entry))}`,
+    );
+    spares.left(entry.targetId);
+    notifyEntriesChanged();
+  }
+
   function createTarget(
     targetId: BrowserTargetId,
     partitionDir: AbsolutePath,
@@ -1868,6 +1952,9 @@ function createBrowserViewManager(): BrowserViewManager {
   ): Promise<void> {
     const existing = entries.get(targetId);
     if (existing) {
+      if (existing.spare) {
+        claimSpare(existing);
+      }
       const hostId = hostIdOf(existing);
       if (
         host?.take !== undefined &&
@@ -1901,8 +1988,11 @@ function createBrowserViewManager(): BrowserViewManager {
       targetId,
     });
     entries.set(targetId, entry);
-    if (hostIdOf(entry) === null) {
+    const hostId = hostIdOf(entry);
+    if (hostId === null) {
       openHost?.();
+    } else {
+      spares.keepReady(hostId, partitionDir);
     }
     // Publishing the new desired set makes the renderer pool mount a guest
     // `<webview>` for this target; it attaches via will/did-attach-webview,
@@ -1943,7 +2033,8 @@ function createBrowserViewManager(): BrowserViewManager {
     for (const [targetId, entry] of entries) {
       const wc = entry.webContents;
       // electron/electron#50249: webContents is undefined after destruction in Electron 41+
-      if (!wc || wc.isDestroyed()) {
+      // A spare is no one's page yet.
+      if (!wc || wc.isDestroyed() || entry.spare) {
         continue;
       }
 
@@ -2171,6 +2262,7 @@ function createBrowserViewManager(): BrowserViewManager {
     },
     tabsWithSoundNews: () =>
       [...entries].flatMap(([targetId, entry]) =>
+        !entry.spare &&
         entry.webContents &&
         !entry.webContents.isDestroyed() &&
         hasSoundNews(entry.webContents)
@@ -2374,10 +2466,11 @@ function createBrowserViewManager(): BrowserViewManager {
           id: entry.targetId,
           navigated: entry.navigated,
           popup: entry.popupView !== null,
+          ...(entry.spare ? { spare: true as const } : {}),
         })),
     getTargetsElsewhere: (webContentsId) =>
       [...entries.values()]
-        .filter((entry) => hostIdOf(entry) !== webContentsId)
+        .filter((entry) => !entry.spare && hostIdOf(entry) !== webContentsId)
         .map((entry) => ({
           canTake: canTakeParked(entry, webContentsId),
           isInUse: !isOnHiddenHost(entry) && isInUse(entry),
@@ -2389,12 +2482,14 @@ function createBrowserViewManager(): BrowserViewManager {
         return entry !== undefined && isUsed(entry);
       }),
     askBeforeClosingPages: async (closing) => {
-      const asked = [...entries.values()].filter((entry) =>
-        closing === "all"
-          ? true
-          : "hostId" in closing
-            ? hostIdOf(entry) === closing.hostId
-            : closing.targetIds.includes(entry.targetId),
+      const asked = [...entries.values()].filter(
+        (entry) =>
+          !entry.spare &&
+          (closing === "all"
+            ? true
+            : "hostId" in closing
+              ? hostIdOf(entry) === closing.hostId
+              : closing.targetIds.includes(entry.targetId)),
       );
       for (const entry of asked) {
         const guest = entry.webContents;
@@ -2473,6 +2568,8 @@ function createBrowserViewManager(): BrowserViewManager {
         if (
           hostIdOf(entry) === fromWebContentsId &&
           hasGuest(entry) &&
+          // A spare is its window's alone, and goes with it.
+          !entry.spare &&
           !staying.includes(targetId)
         ) {
           if (entry.popupView) {
@@ -2534,7 +2631,9 @@ function createBrowserViewManager(): BrowserViewManager {
         }
         if (shown) {
           void wakeGuest(entry, notifyEntriesChanged);
-          if (entry.webContents) {
+          // A spare a window shows ahead of its tab's open reaching main is
+          // told to the extensions as that open claims it.
+          if (entry.webContents && !entry.spare) {
             selectExtensionTab(entry.webContents);
           }
         }
@@ -2543,6 +2642,20 @@ function createBrowserViewManager(): BrowserViewManager {
           notifyEntriesChanged();
         }
       }
+    },
+    spareTaken: (targetId) => {
+      const entry = entries.get(targetId);
+      if (!entry?.spare) {
+        return;
+      }
+      setTimeout(() => {
+        if (entries.get(targetId) === entry && entry.spare) {
+          log.info(
+            `spare guest closed, its tab never came targetId=${targetId}`,
+          );
+          void browser.closeTarget(targetId);
+        }
+      }, SPARE_TAKEN_WAIT_MS);
     },
     allowSound: (targetId) => {
       const guest = liveGuestOf(targetId);

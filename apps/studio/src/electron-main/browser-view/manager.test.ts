@@ -9,8 +9,10 @@ import { type WebContents } from "electron";
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { registerExtensionTab } from "./extensions";
 import { getBrowserViewManager } from "./manager";
 import { askBeforeClosingPage, pageMayAskToLeave } from "./page-dialogs";
+import { SPARE_DELAY_MS } from "./spare-guests";
 
 vi.mock("electron", () => ({
   BrowserWindow: { fromWebContents: () => null },
@@ -32,7 +34,7 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
 vi.mock("./guest-session", () => ({ configureGuestSession: vi.fn() }));
 vi.mock("./session-cookies", () => ({ forgetSessionCookies: vi.fn() }));
 vi.mock("./extensions", () => ({
-  registerExtensionTab: () => () => {},
+  registerExtensionTab: vi.fn(() => () => {}),
   registerPopupTab: () => () => {},
   activateExtensionTab: vi.fn(),
   selectExtensionTab: vi.fn(),
@@ -56,8 +58,17 @@ vi.mock(
   async (importOriginal) => ({
     ...(await importOriginal()),
     keepsHistory: () => true,
+    keepsSparePage: () => spareKeeping.on,
   }),
 );
+// Whether windows keep a spare guest, and the memory level main reads.
+const spareKeeping = vi.hoisted(() => ({
+  memory: "normal" as "critical" | "low" | "normal",
+  on: false,
+}));
+vi.mock("./memory-level", () => ({
+  readMemoryLevel: () => Promise.resolve(spareKeeping.memory),
+}));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -614,6 +625,190 @@ describe("getBrowserViewManager", () => {
       // have it shown there instead.
       expect(manager.isHostOf(501, targetId)).toBe(false);
       expect(manager.isHostOf(502, targetId)).toBe(true);
+    });
+
+    describe("keeping a spare guest for the next page tab", () => {
+      beforeEach(() => {
+        spareKeeping.on = true;
+        spareKeeping.memory = "normal";
+        vi.mocked(registerExtensionTab).mockClear();
+      });
+      afterEach(() => {
+        spareKeeping.on = false;
+      });
+
+      const manager = getBrowserViewManager();
+      /** A window with one page up, as a spare starts only once it has one. */
+      const windowWithPage = (hostId: number) => {
+        const host = hostWith(hostId);
+        const page = browserTargetOf(StoreId.newTabId());
+        void manager.browser
+          .createTarget(page, partition, { webContentsId: hostId })
+          .catch(() => undefined);
+        attachGuest(host, page, hostId * 10);
+        return { host, page };
+      };
+      const spareOf = (hostId: number) =>
+        manager.getTargets(hostId).find((target) => target.spare)?.id;
+      const listed = async () =>
+        (await manager.browser.listTargets()).map((target) => target.id);
+
+      it("starts none while the feature is off", async () => {
+        spareKeeping.on = false;
+        windowWithPage(1201);
+        await vi.advanceTimersByTimeAsync(SPARE_DELAY_MS * 2);
+
+        expect(spareOf(1201)).toBeUndefined();
+        expect(vi.getTimerCount()).toBe(
+          // The page's own attach deadline.
+          1,
+        );
+      });
+
+      it("starts one a while after a window's page comes up, and none for a spare window", async () => {
+        const { page } = windowWithPage(1211);
+        const spareWindow = Object.assign(new EventEmitter(), { id: 1212 });
+        manager.bindHost(spareWindow as unknown as WebContents, {
+          isSpare: () => true,
+        });
+        void manager.browser
+          .createTarget(browserTargetOf(StoreId.newTabId()), partition, {
+            webContentsId: 1212,
+          })
+          .catch(() => undefined);
+        expect(spareOf(1211)).toBeUndefined();
+
+        await vi.advanceTimersByTimeAsync(SPARE_DELAY_MS);
+
+        const id = spareOf(1211);
+        expect(id).toBeDefined();
+        expect(id).not.toBe(page);
+        expect(spareOf(1212)).toBeUndefined();
+      });
+
+      it("keeps a spare out of what lists the person's pages until a tab opens under its id", async () => {
+        const { host } = windowWithPage(1221);
+        hostWith(1222);
+        await vi.advanceTimersByTimeAsync(SPARE_DELAY_MS);
+        const id = spareOf(1221);
+        if (id === undefined) {
+          throw new Error("no spare started");
+        }
+        attachGuest(host, id, 12211);
+        const seen = async () => ({
+          askedBeforeClosing: vi
+            .mocked(pageMayAskToLeave)
+            .mock.calls.some(([guest]) => guest.id === 12211),
+          elsewhere: manager
+            .getTargetsElsewhere(1222)
+            .some((target) => target.targetId === id),
+          extensionTab: vi
+            .mocked(registerExtensionTab)
+            .mock.calls.some(([, targetId]) => targetId === id),
+          listed: (await listed()).includes(id),
+          spare: spareOf(1221) === id,
+        });
+
+        vi.mocked(pageMayAskToLeave).mockClear();
+        await manager.askBeforeClosingPages({ hostId: 1221 });
+        manager.handOffGuestsOf(1221, 1222, []);
+        // Handing the window's pages on left the spare where it was.
+        expect(idsIn(1221)).toContain(id);
+        expect(await seen()).toMatchInlineSnapshot(`
+          {
+            "askedBeforeClosing": false,
+            "elsewhere": false,
+            "extensionTab": false,
+            "listed": false,
+            "spare": true,
+          }
+        `);
+
+        // The tab the window opened under the spare's id reaches main.
+        await manager.browser.createTarget(id, partition, {
+          webContentsId: 1221,
+        });
+        vi.mocked(pageMayAskToLeave).mockClear();
+        await manager.askBeforeClosingPages({ hostId: 1221 });
+        expect(await seen()).toMatchInlineSnapshot(`
+          {
+            "askedBeforeClosing": true,
+            "elsewhere": true,
+            "extensionTab": true,
+            "listed": true,
+            "spare": false,
+          }
+        `);
+      });
+
+      it("starts the next spare a while after a tab took the last", async () => {
+        const { host } = windowWithPage(1231);
+        await vi.advanceTimersByTimeAsync(SPARE_DELAY_MS);
+        const first = spareOf(1231);
+        if (first === undefined) {
+          throw new Error("no spare started");
+        }
+        attachGuest(host, first, 12311);
+
+        await manager.browser.createTarget(first, partition, {
+          webContentsId: 1231,
+        });
+        expect(spareOf(1231)).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(SPARE_DELAY_MS);
+
+        const next = spareOf(1231);
+        expect(next).toBeDefined();
+        expect(next).not.toBe(first);
+        expect(idsIn(1231)).toContain(first);
+      });
+
+      it("closes a spare the window took whose tab never came, and keeps one whose tab did", async () => {
+        const { host } = windowWithPage(1241);
+        await vi.advanceTimersByTimeAsync(SPARE_DELAY_MS);
+        const lost = spareOf(1241);
+        if (lost === undefined) {
+          throw new Error("no spare started");
+        }
+        attachGuest(host, lost, 12411);
+        manager.spareTaken(lost);
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(idsIn(1241)).not.toContain(lost);
+
+        await vi.advanceTimersByTimeAsync(SPARE_DELAY_MS);
+        const kept = spareOf(1241);
+        if (kept === undefined) {
+          throw new Error("no spare started after the lost one");
+        }
+        attachGuest(host, kept, 12412);
+        manager.spareTaken(kept);
+        await manager.browser.createTarget(kept, partition, {
+          webContentsId: 1241,
+        });
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(idsIn(1241)).toContain(kept);
+      });
+
+      it("starts none while memory is short", async () => {
+        spareKeeping.memory = "low";
+        windowWithPage(1251);
+        await vi.advanceTimersByTimeAsync(SPARE_DELAY_MS);
+
+        expect(spareOf(1251)).toBeUndefined();
+      });
+
+      it("lets a window's spare go with it", async () => {
+        const { host } = windowWithPage(1261);
+        hostWith(1262);
+        await vi.advanceTimersByTimeAsync(SPARE_DELAY_MS);
+        const id = spareOf(1261);
+        expect(id).toBeDefined();
+
+        host.emit("destroyed");
+        await vi.advanceTimersByTimeAsync(SPARE_DELAY_MS);
+
+        expect(idsIn(1262)).not.toContain(id);
+        expect(spareOf(1262)).toBeUndefined();
+      });
     });
 
     it("brings a tab back on the next launch with the pages behind and ahead, and their state", async () => {

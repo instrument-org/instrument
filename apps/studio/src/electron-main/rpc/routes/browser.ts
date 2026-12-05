@@ -404,6 +404,15 @@ const syncGuestShown = base
     }
   });
 
+// A window's pool took its spare guest for a tab it is opening.
+const spareTaken = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ context, input }) => {
+    if (isForHost(context.webContentsId, input.targetId)) {
+      getBrowserViewManager().spareTaken(input.targetId);
+    }
+  });
+
 // A guest the agent's side zoomed on its own, back on its site's zoom.
 const rejoinSiteZoom = base
   .input(z.object({ targetId: BrowserTargetIdSchema }))
@@ -1180,6 +1189,7 @@ export const browser = {
   setPageSoundMuted,
   syncFocus,
   syncGuestShown,
+  spareTaken,
   zoomGuest,
   zoomGuestAlone,
   rejoinSiteZoom,

@@ -18,6 +18,7 @@ import {
   hasGuestTraversal,
   setPagePanes,
   takeGuestTraversal,
+  takeSpareId,
 } from "@/client/lib/browser-pool";
 import { siteIconChanged } from "@/client/lib/favicon-url";
 import { flushFileWrites } from "@/client/lib/file-flush";
@@ -236,7 +237,11 @@ function openTab(
     side,
   }: PageTabPlace = {},
 ) {
-  const id = returnAs ?? given ?? StoreId.newTabId();
+  const id =
+    returnAs ??
+    given ??
+    (isLoaded ? undefined : takeSpareId({ loads: !!url })) ??
+    StoreId.newTabId();
   const page = {
     id,
     openedAt: Date.now(),

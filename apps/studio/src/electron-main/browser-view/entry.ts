@@ -171,6 +171,10 @@ export interface BrowserEntry {
   // Main cannot see the pool's slots, and a parked guest is still laid out
   // and painted, so nothing on the guest itself says which it is.
   shown: boolean;
+  // Whether the guest is a spare, started ahead in a window under the id its
+  // next page tab takes (`spare-guests.ts`). It is no tab's page until a tab
+  // opens under that id, so nothing that lists the person's pages counts it.
+  spare: boolean;
   // When the pool last parked it, 0 before it ever was.
   parkedAt: number;
   // Stable, externally-meaningful target id: the id of the tab it is drawn in.
@@ -205,11 +209,13 @@ export function createEntry({
   hostId = null,
   partitionDir,
   returnTo = null,
+  spare = false,
   targetId,
 }: {
   hostId?: null | number;
   partitionDir: AbsolutePath;
   returnTo?: BrowserEntry["returnTo"];
+  spare?: boolean;
   targetId: BrowserTargetId;
 }): BrowserEntry {
   return {
@@ -245,6 +251,7 @@ export function createEntry({
     screencastInterval: null,
     screencastSessionId: 0,
     shown: false,
+    spare,
     targetId,
     webContents: null,
   };

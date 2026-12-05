@@ -208,7 +208,12 @@ export async function reloadOpenTabsFor(extension: {
   let reloaded = 0;
   for (const record of guests.records()) {
     const { contents, entry } = record;
-    if (record.role !== "webview" || !entry || contents.isDestroyed()) {
+    if (
+      record.role !== "webview" ||
+      !entry ||
+      entry.spare ||
+      contents.isDestroyed()
+    ) {
       continue;
     }
     const reason =

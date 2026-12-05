@@ -6,6 +6,7 @@ import { atom } from "jotai";
 
 const defaultFeatures: Features = {
   context_ring: false,
+  spare_page_guest: false,
 };
 
 async function listen(

@@ -49,6 +49,9 @@ export interface BrowserGuestTarget {
   // Whether the target is a page's popup, drawn in a view main places over
   // the tab's slot (`placePopup`), so the pool mounts no `<webview>` for it.
   popup: boolean;
+  // Set on a spare guest (BrowserEntry.spare): started ahead under the id the
+  // window's next page tab takes, and no tab's until one does.
+  spare?: true;
 }
 
 /**

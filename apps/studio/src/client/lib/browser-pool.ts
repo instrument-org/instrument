@@ -142,6 +142,9 @@ interface PooledWebview {
   // pane's size (`paneSizeOf`).
   lastVisibleBounds: Bounds | null;
   shownAbovePane: boolean;
+  // Whether main started the guest ahead as the window's spare and no tab
+  // has taken it yet (`takeSpareId`).
+  spare: boolean;
   targetId: BrowserTargetId;
   webview: WebviewElement;
 }
@@ -425,6 +428,41 @@ export function hasGuestTraversal(targetId: BrowserTargetId): boolean {
 /** Whether the guest's latest navigation was a step `goGuest` made, which this answers once. */
 export function takeGuestTraversal(targetId: BrowserTargetId): boolean {
   return traversals.delete(targetId);
+}
+
+/**
+ * The id of the window's spare guest, for a page tab about to open to open
+ * under: the guest main started ahead (`spare-guests.ts` in main) is then
+ * that tab's, with none to start. Undefined while no spare is up, where the
+ * tab mints an id and main starts its guest. `loads` says the tab opens at
+ * an address, which keeps the guest out of sight in its slot until that page
+ * commits, as a new guest is, rather than showing its blank document.
+ */
+export function takeSpareId({
+  loads,
+}: {
+  loads: boolean;
+}): BrowserTargetId | undefined {
+  for (const pooled of pool.values()) {
+    // Up on both sides, its blank document loaded: a load of it ending
+    // after this would bring the guest into sight early.
+    if (
+      pooled.spare &&
+      !pooled.blankStart &&
+      attachedTargets.has(pooled.targetId)
+    ) {
+      pooled.spare = false;
+      pooled.blankStart = loads;
+      rpcClient.browser.spareTaken
+        .call({ targetId: pooled.targetId })
+        .catch(() => {
+          // Main only uses this to close a spare whose tab never opens;
+          // unheard, the tab's own open still makes the spare its page.
+        });
+      return pooled.targetId;
+    }
+  }
+  return undefined;
 }
 
 /** A target's guest, once it is ready to be driven; null until then and once it is gone. */
@@ -1135,6 +1173,7 @@ function disposeWebview(targetId: BrowserTargetId) {
 function ensureWebview(
   targetId: BrowserTargetId,
   generation: number,
+  spare: boolean,
 ): PooledWebview {
   const existing = pool.get(targetId);
   if (existing) {
@@ -1269,6 +1308,7 @@ function ensureWebview(
     lastReportedSurface: null,
     lastVisibleBounds: null,
     shownAbovePane: false,
+    spare,
     targetId,
     webview,
   };
@@ -1720,7 +1760,16 @@ function reconcile(all: BrowserGuestTarget[]) {
     if (isRemade) {
       disposeWebview(target.id);
     }
-    const kept = ensureWebview(target.id, target.generation);
+    const kept = ensureWebview(
+      target.id,
+      target.generation,
+      target.spare === true,
+    );
+    // Main's word that a tab has it; a spare taken here stays taken while
+    // main has yet to hear of its tab.
+    if (!target.spare) {
+      kept.spare = false;
+    }
     if (hadKeyboard) {
       takeKeyboardOnArrival(target.id);
     }

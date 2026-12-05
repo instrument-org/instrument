@@ -26,7 +26,7 @@ export function pageMediaChanged() {
 export function listPageMedia(): PageMedia[] {
   return [...guests.records()].flatMap((record) => {
     const targetId = record.entry?.targetId;
-    if (!targetId || record.contents.isDestroyed()) {
+    if (!targetId || record.entry?.spare || record.contents.isDestroyed()) {
       return [];
     }
     const sound = soundOf(record);

@@ -64,7 +64,10 @@ export function guestCost(
     return null;
   }
   const sharedWith = [...entries.values()]
-    .filter((entry) => entry.targetId !== targetId && pidOf(entry) === pid)
+    .filter(
+      (entry) =>
+        entry.targetId !== targetId && !entry.spare && pidOf(entry) === pid,
+    )
     .map((entry) => entry.targetId);
   return { ...cost, sharedWith };
 }

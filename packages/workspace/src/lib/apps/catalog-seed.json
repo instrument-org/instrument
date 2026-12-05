@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-05T14:27:02.106Z",
-  "entriesHash": "b2c67f7a4c1f0a00",
+  "revision": "2026-12-05T17:52:49.193Z",
+  "entriesHash": "ecb706cb5a96e834",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -11615,7 +11615,11 @@
         "What documents have I written lately?",
         "How was my writing this week?",
         "When does my subscription renew?"
-      ]
+      ],
+      "browserExtension": {
+        "description": "Get writing suggestions as you type on any site.",
+        "storeId": "kbfnbcaeplbcioakkpcpgfkobkghlhen"
+      }
     },
     {
       "slug": "granola",
@@ -16437,7 +16441,11 @@
         "How much cash back do I have?",
         "When is my next payout?",
         "Which purchases are still pending?"
-      ]
+      ],
+      "browserExtension": {
+        "description": "Get cash back offers while you shop.",
+        "storeId": "chhjbpecpncaggjpdakmflnfcopglcmi"
+      }
     },
     {
       "slug": "ramp",

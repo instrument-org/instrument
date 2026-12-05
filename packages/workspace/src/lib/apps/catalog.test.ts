@@ -11,6 +11,7 @@ import {
   catalogInterfaceLacksClient,
   catalogRelayedSignIn,
   getAppCatalog,
+  isWebsiteEntry,
   resetServedAppCatalog,
   applyServedAppCatalog,
   searchAppCatalogByMeaning,
@@ -672,6 +673,85 @@ describe("a service added as a Chrome extension", () => {
     expect(entry && catalogWayIn(entry)).toEqual({
       desktopApp: true,
       kind: "extension",
+      storeId: "abcdefghijklmnopabcdefghijklmnop",
+    });
+  });
+});
+
+describe("a service offering its Chrome extension beside its way in", () => {
+  afterEach(resetServedAppCatalog);
+
+  const offering = () =>
+    getAppCatalog().filter((entry) => entry.browserExtension !== undefined);
+
+  it("lists the rows that offer one, each still reached its own way", () => {
+    expect(
+      offering().map(
+        (entry) =>
+          `${entry.slug} ${entry.browserExtension?.storeId} ${catalogWayIn(entry).kind}${isWebsiteEntry(entry) ? " website" : ""}`,
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "grammarly kbfnbcaeplbcioakkpcpgfkobkghlhen web website",
+        "rakuten chhjbpecpncaggjpdakmflnfcopglcmi web website",
+      ]
+    `);
+  });
+
+  // Builds before `format: "extension"` count a row with any interface as
+  // no website, and later ones reach a row with that interface only
+  // through it: the extension stays out of `interfaces` so neither changes.
+  it("keeps the extension out of the row's interfaces", () => {
+    for (const entry of offering()) {
+      expect(
+        entry.interfaces.some(({ format }) => format === "extension"),
+      ).toBe(false);
+    }
+  });
+
+  it("reads a served row's extension and drops one with a bad store id", () => {
+    const later = new Date(
+      Date.parse(builtInAppCatalogRevision()) + 1000,
+    ).toISOString();
+    const row = {
+      category: "notes",
+      description: "",
+      domain: "example.com",
+      interfaces: [],
+      name: "Example Writer",
+      slug: "example-writer",
+      tagline: "",
+      tier: "listed",
+    };
+    expect(
+      applyServedAppCatalog({
+        entries: [
+          {
+            ...row,
+            browserExtension: {
+              description: "Get suggestions as you type.",
+              storeId: "abcdefghijklmnopabcdefghijklmnop",
+            },
+          },
+          {
+            ...row,
+            browserExtension: { description: "", storeId: "not-an-id" },
+            slug: "example-bad",
+          },
+        ],
+        entriesHash: "",
+        revision: later,
+      }),
+    ).toBe("used");
+    const entries = getAppCatalog();
+    expect(entries.map(({ slug }) => slug)).toEqual(["example-writer"]);
+    const [entry] = entries;
+    expect(entry && catalogWayIn(entry)).toEqual({
+      kind: "web",
+      url: "https://example.com",
+    });
+    expect(entry?.browserExtension).toEqual({
+      description: "Get suggestions as you type.",
       storeId: "abcdefghijklmnopabcdefghijklmnop",
     });
   });

@@ -517,3 +517,127 @@ describe("a service added as a Chrome extension", () => {
     ]);
   });
 });
+
+describe("a service offering its Chrome extension beside its way in", () => {
+  const STORE_ID = "kbfnbcaeplbcioakkpcpgfkobkghlhen";
+  const extension = {
+    connection: null,
+    description: "",
+    desktopApp: null,
+    enabled: true,
+    icon: null,
+    id: STORE_ID,
+    name: "Grammarly: AI Writing Assistant",
+    notWorking: null,
+    pinned: true,
+    unsupported: [],
+    update: null,
+    version: "14.1353.0",
+    withoutDesktopApp: false,
+  };
+  const grammarly = {
+    ...gmail,
+    account: undefined,
+    endpoint: "https://www.grammarly.com",
+    home: "https://www.grammarly.com",
+    name: "Grammarly",
+    service: "grammarly",
+    signIn: "https://www.grammarly.com/signin",
+    slug: "grammarly",
+  };
+
+  function setUpWriting(apps: unknown[], extensions: unknown[]) {
+    const set = setUp(apps);
+    served.extensions = extensions;
+    served.catalog = [
+      {
+        authMethods: [],
+        browserExtension: {
+          description: "Get writing suggestions as you type on any site.",
+          storeId: STORE_ID,
+        },
+        category: "notes",
+        description: "",
+        domain: "grammarly.com",
+        examples: ["How was my writing this week?"],
+        home: "https://www.grammarly.com",
+        interfaces: [],
+        name: "Grammarly",
+        signInKind: "web",
+        slug: "grammarly",
+        tagline: "Documents, suggestions, and writing stats.",
+        tier: "listed",
+      },
+    ];
+    return set;
+  }
+
+  /** The page's text, and the extension's section as its lines and buttons. */
+  async function section(apps: unknown[], extensions: unknown[]) {
+    const { onToApps, wrap } = setUpWriting(apps, extensions);
+    const { container, unmount } = renderWithProviders(
+      wrap(
+        <AppFront onToApps={onToApps} reportsScreen={false} slug="grammarly" />,
+      ),
+    );
+    const head = await screen.findByText("Browser extension");
+    const words = [
+      ...(head.closest("section")?.querySelectorAll("p, p + div, button") ??
+        []),
+    ].map((element) =>
+      element.tagName === "BUTTON"
+        ? `[${element.getAttribute("aria-label") ?? element.textContent}]`
+        : element.textContent,
+    );
+    const page = container.textContent;
+    unmount();
+    return { page, words };
+  }
+
+  it("keeps the sign-in card and requests, and adds the extension's row", async () => {
+    const { page, words } = await section([], []);
+    expect(page).toContain("Connect Grammarly");
+    expect(page).toContain("Things to ask");
+    expect(page).not.toContain("vault");
+    expect(words).toMatchInlineSnapshot(`
+      [
+        "Grammarly extension",
+        "Get writing suggestions as you type on any site.",
+        "[Add extension]",
+      ]
+    `);
+  });
+
+  it.each([
+    ["added", [extension], "Added to this browser"],
+    ["turned off", [{ ...extension, enabled: false }], "Turned off"],
+  ])("says the extension is %s, with its menu", async (_, extensions, line) => {
+    expect((await section([], extensions)).words).toEqual([
+      "Grammarly extension",
+      line,
+      `[More for ${extension.name}]`,
+    ]);
+  });
+
+  it("offers the extension on the page of a connected app too", async () => {
+    const { page, words } = await section([grammarly], []);
+    expect(page).not.toContain("Connect Grammarly");
+    expect(words).toContain("[Add extension]");
+  });
+
+  it("opens the extension's store page in a new tab", async () => {
+    const { onToApps, openPage, wrap } = setUpWriting([], []);
+    renderWithProviders(
+      wrap(
+        <AppFront onToApps={onToApps} reportsScreen={false} slug="grammarly" />,
+      ),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add extension" }),
+    );
+    expect(openPage).toHaveBeenCalledWith(
+      `https://chromewebstore.google.com/detail/${STORE_ID}`,
+      { gesture: "newTab" },
+    );
+  });
+});

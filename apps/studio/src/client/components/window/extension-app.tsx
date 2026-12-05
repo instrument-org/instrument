@@ -17,6 +17,7 @@ import {
   useBrowserExtensions,
   useExtensionActions,
 } from "@/client/components/window/browser-extensions";
+import { PageSection } from "@/client/components/window/page-section";
 import { useWindowTabs } from "@/client/components/window/window-tabs";
 import { isLinux, isMacOS } from "@/client/lib/utils";
 import {
@@ -166,6 +167,96 @@ export function ExtensionAppSetUp({
         Chats can’t open your vault.
       </p>
     </>
+  );
+}
+
+/**
+ * A service's Chrome extension offered beside its way in, under the page's
+ * own card: one row for the step it waits on (adding it from the store,
+ * finishing there), or once it runs, the extension with its own menu. A
+ * desktop app refusing this browser gets its card, as on an extension's own
+ * page.
+ */
+export function ExtensionSection({
+  description,
+  name,
+  standing,
+  storeId,
+}: {
+  description: string;
+  name: string;
+  standing: ExtensionAppStanding;
+  storeId: string;
+}) {
+  const actions = useExtensionActions();
+  const windowTabs = useWindowTabs();
+  if (standing.kind === "connect") {
+    return <ConnectDesktopAppCard extension={standing.extension} />;
+  }
+  return (
+    <div className="mt-8">
+      <PageSection title="Browser extension">
+        {standing.kind === "added" && standing.extension.notWorking ? (
+          <NotWorkingNote className="mt-2">
+            {standing.extension.notWorking}
+          </NotWorkingNote>
+        ) : null}
+        <div className="mt-2 rounded-2xl border border-border bg-card">
+          {standing.kind === "add" ? (
+            <AccountRow
+              end={
+                <Button
+                  className="text-foreground"
+                  onClick={() => {
+                    actions.openStore(chromeWebStorePageOf(storeId));
+                  }}
+                  size="sm"
+                  variant="outline"
+                >
+                  Add extension
+                </Button>
+              }
+              line={description}
+              title={`${name} extension`}
+            />
+          ) : standing.kind === "store" ? (
+            <AccountRow
+              end={
+                <>
+                  <WaitingMark />
+                  <Button
+                    className="ml-1.5 text-foreground"
+                    onClick={() => {
+                      windowTabs.select(standing.tab);
+                    }}
+                    size="sm"
+                    variant="outline"
+                  >
+                    Open store
+                  </Button>
+                </>
+              }
+              line="Press the install button in the tab that opened."
+              title="Finish in the Chrome Web Store"
+            />
+          ) : (
+            <AccountRow
+              end={
+                <RowMenu label={`More for ${standing.extension.name}`}>
+                  <ButtonMenuItems extension={standing.extension} />
+                </RowMenu>
+              }
+              line={
+                standing.extension.enabled
+                  ? "Added to this browser"
+                  : "Turned off"
+              }
+              title={`${name} extension`}
+            />
+          )}
+        </div>
+      </PageSection>
+    </div>
   );
 }
 

@@ -153,3 +153,16 @@ describe("services past passes missed", () => {
     expect(MISSED.filter((name) => !names.has(name))).toEqual([]);
   });
 });
+
+describe("the directory's Chrome extensions", () => {
+  // The browser runs an extension under its store id, so two rows naming
+  // one would both show it as theirs.
+  it("are each one row's", () => {
+    const ids = getAppCatalog().flatMap((entry) => [
+      ...(entry.browserExtension ? [entry.browserExtension.storeId] : []),
+      ...entry.interfaces.flatMap(({ storeId }) => (storeId ? [storeId] : [])),
+    ]);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});

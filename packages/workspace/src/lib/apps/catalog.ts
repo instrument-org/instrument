@@ -54,6 +54,22 @@ const AppCatalogEntrySchema = z.object({
    * says it.
    */
   benefit: z.string().optional(),
+  /**
+   * The service's Chrome extension, offered on its page beside its way in
+   * for the person to add to the window's browser; chats are reached as
+   * the interfaces say. Its own field rather than an interface: builds
+   * before `format: "extension"` count an entry with any interface as no
+   * website, and later ones reach an entry with that interface only
+   * through it, while every build drops a field it does not know.
+   */
+  browserExtension: z
+    .object({
+      /** What the extension does for the person, in a sentence its card shows. */
+      description: z.string(),
+      /** Its id on the Chrome Web Store, which is the id the browser runs it under. */
+      storeId: z.string().regex(/^[a-p]{32}$/),
+    })
+    .optional(),
   category: z.literal(APP_CATEGORY_IDS),
   description: z.string(),
   docsUrl: z.string().optional(),
@@ -105,7 +121,8 @@ const AppCatalogEntrySchema = z.object({
    * The ways in, tried in the order `instrument app catalog` describes: a hosted MCP
    * server, one that runs here, an API a key opens, the Mac's own app, and
    * last the web app at `home`. A Chrome extension comes before all of
-   * them, since an entry that lists one is reached only through it.
+   * them, since an entry that lists one is reached only through it; one
+   * offered beside another way in is `browserExtension`.
    */
   interfaces: z.array(
     z.object({

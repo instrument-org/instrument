@@ -48,6 +48,7 @@ import { useExtensionActions } from "@/client/components/window/browser-extensio
 import { ConnectControls } from "@/client/components/window/connect-controls";
 import {
   ExtensionAppSetUp,
+  ExtensionSection,
   useExtensionApp,
 } from "@/client/components/window/extension-app";
 import { useWindow } from "@/client/components/window/context";
@@ -192,6 +193,11 @@ export function AppFront({
   const extensionActions = useExtensionActions();
   const addedExtension =
     extensionApp.kind === "added" ? extensionApp.extension : undefined;
+  // A Chrome extension offered beside the way in (writing suggestions,
+  // cash back): the page keeps its card and box, and adds a row for it.
+  const browserExtension =
+    extensionWay === undefined ? entry?.browserExtension : undefined;
+  const browserExtensionApp = useExtensionApp(browserExtension?.storeId ?? "");
   const otherAccounts = accounts.filter((other) => other.slug !== slug);
   // Drawn as every other surface draws the app, the chip and the tab included.
   const drawn = useAppsBySlug().get(slug);
@@ -529,6 +535,15 @@ export function AppFront({
               box.focusEnd();
               box.insertText(hasChip ? example : `${token} ${example}`);
             }}
+          />
+        )}
+
+        {browserExtension === undefined ? null : (
+          <ExtensionSection
+            description={browserExtension.description}
+            name={name}
+            standing={browserExtensionApp}
+            storeId={browserExtension.storeId}
           />
         )}
 

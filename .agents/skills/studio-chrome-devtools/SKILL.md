@@ -87,7 +87,7 @@ A script is statements with every word in scope, `args` for `--args`, and a `ret
 - `expect(value, message)`: fails the run with the screen when value is falsy
 - `windows()`: the app's windows, newest first; window(n) is the n-th's own words
 - `seed.file(relativePath, content)`: writes a file into the workspace folder; seed.chat(prompt) makes a chat with model.replies' next answer
-- `model.replies([...])`: a stand-in model for the run that answers each agent turn with the next reply (text, or { tool, input }), set as the default model; returns what it was asked
+- `model.replies([...], { paceMs })`: a stand-in model for the run that answers each agent turn with the next reply (text, or { tool, input }), set as the default model; returns what it was asked. With paceMs a reply streams a piece at a time, that far apart
 - `js(expression)`: evaluates in the app window's page and returns its JSON value
 <!-- words:end -->
 
@@ -314,6 +314,35 @@ node $FEEL report chrome.json instrument.json
 
 Start Chrome with `--remote-debugging-port`, a `--user-data-dir` of its own and a `--window-size` whose page matches the app's (the report's first lines give each page's size), and run the two one after the other with the other one quit. It reports medians over its rounds: first paint and load for a local page of 300 uncached files and for each site, frames drawn late during a wheel scroll, the wait from a key to the frame that shows it, and Back with whether the browser kept the page. The main log's `Main thread delay` line for the same minutes says how late the main thread ran. A development build's numbers are the browser's; its window's own are slower than a packaged build's.
 
+## Measuring tabs with pages
+
+What a person feels moving between many tabs that show web pages is timed from their input to the frame that shows the result: `tab-feel.mjs` opens 5, then 20, then 50 local page tabs across tab groups in a running instance and times a switch to a page tab and to a tab group whose page is awake (parked under 5 s), asleep or discarded, and a new page tab opened at an address, then drags the sidebar's edge and resizes the window with a page up.
+
+```bash
+node $DRIVE boot --purpose "tab feel" --clean-room tab-feel
+node $DRIVE run $(dirname $DRIVE)/tab-feel.mjs --allow-reload --quiet --clean-room tab-feel --args '{"out":"normal.json"}'
+node $DRIVE stop --clean-room tab-feel
+taskpolicy -c background node $DRIVE boot --purpose "tab feel" --clean-room tab-feel   # a slower computer's stand-in
+node $DRIVE run $(dirname $DRIVE)/tab-feel.mjs --quiet --clean-room tab-feel --args '{"label":"background","counts":false,"out":"background.json"}'
+node $(dirname $DRIVE)/tab-feel.mjs report normal.json background.json
+```
+
+Every time is in ms from the input event's own timestamp, as median (worst): `handler` (the window's main thread taking the input), `placed` (the pool putting the guest over its slot, which is all the app's own work), `mount` (a new guest's element), `request` (the page's request reaching the local server, so the app's setup shows apart from the network), `navigate`, `paint` (the page's own first contentful paint) and `shown`. `shown` is the one a person sees: each test page is one flat color, and it is the first screencast picture of the window whose pane has the page's color, so it holds whether the guest was parked, asleep or gone, to one frame. `blank` is how long before it the pane showed neither the page left nor the page asked for. A parked guest is painted while hidden, so nothing in the page can say when it came into sight; that is why `shown` is read from the window's pictures.
+
+A page is discarded by ending its guest (`workspace.browser.close`), which leaves the tab to load its address again when shown, without the history a real discard keeps. `memoryLevelFile` takes the app's own path: boot with `INSTRUMENT_MEMORY_LEVEL_FILE=<file>`, pass the same file, and the run waits the 10 minutes a page is protected for before a critical level may close it.
+
+The resize rows count, over every frame, how often the guest's box was not its slot's box and by how many px, and how often the page up and the parked pages were resized. A second pass under the perf probe (`counts`, which needs `--allow-reload`) gives commits, fibers, RPC messages and guest restyles per action, the numbers to compare across computers. Timings on a fast Mac understate a laptop: the `taskpolicy -c background` boot keeps the app's every process on the efficiency cores, which is the pair to read them against. `tabs`, `rounds` and `slowRounds` shorten a run, and `pictures: false` turns the screencast off to see what it costs.
+
+## Checking for flicker
+
+`flicker.mjs` reads every frame the window draws during an action (a CDP screencast at half size; `burst`'s pictures are 50 ms apart and would miss a flash of a frame or two) and reports what flickered: a region that left a look it had held and was back at it within 400 ms, and an area that dropped to the window's bare background between two looks. It opens a new tab, opens a chat in a new tab, switches tabs, opens and switches tab groups, and streams a long Markdown reply from the stand-in model, paced a few words at a time.
+
+```bash
+node $DRIVE run $(dirname $DRIVE)/flicker.mjs --quiet --clean-room flicker --args '{"out":"<folder>"}'
+```
+
+Per action it gives the frames read, the frames with flicker, the largest area, the frames with a bare area, and each finding with the box around it and three pictures in `out`: the frame before, its worst frame and the frame after. `only` names the actions to run. It detects only: a mark meant to pulse once and settle reads as a finding, and the pictures tell which it is.
+
 ## States a dev build otherwise cannot reach
 
 Both have a control on the App states debug page (`/debug/app-states`):
@@ -339,6 +368,10 @@ The words handle these, so they matter for a module or a single command:
 - A drag from a file row, a link or anything else `draggable` is the system's, not the page's: it follows the real pointer, so on the person's Mac it takes over their mouse until the instance quits. `drag()` refuses one; `dropFiles()` stands in for a drop from Finder, and a real one is for the macOS test host, with `drag(thing, { systemDrag: true })`.
 - A side with one tab draws no tab strip, so `tab(name)` finds nothing there; `tab()` still means the tab up.
 - `use-stick-to-bottom` releases auto-follow on `wheel`, so assigning `scrollTop` is overridden immediately.
+- A mouse move sent over CDP while a button is held is lost once it lands on a `<webview>` guest, where a real drag holds the pointer: drag an edge beside a page away from the page, a few px a frame, so the pointer stays on the edge.
+- A window held off screen takes a new size about once a second and draws no frame between, so nothing about a window resize's frames can be read there.
+- `data-tab-key` in a tab strip is not the tab's id as `look()` gives it; a strip lists its tabs in the group's order, so find one by its place.
+- A script that leaves an observer in the window (`window.__x ??= …`) meets its own older version on the next run after an edit: give it a `stop()` and replace it.
 - After a main-process edit, stop and boot again: a booted instance keeps main at the bytes it started with (`--hot` for one that should reload).
 
 ## Checking the words

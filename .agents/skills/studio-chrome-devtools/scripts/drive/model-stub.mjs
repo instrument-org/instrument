@@ -68,8 +68,12 @@ export function streamOf(reply, id = "stand-in") {
   return parts.join("");
 }
 
-/** Starts the server. `close()` ends it; `requests` lists what it was asked. */
-export async function startModelStub(replies = []) {
+/**
+ * Starts the server. `close()` ends it; `requests` lists what it was asked.
+ * With `paceMs`, a turn's reply arrives a piece at a time that far apart, as
+ * a model's does; without, in one write.
+ */
+export async function startModelStub(replies = [], { paceMs = 0 } = {}) {
   const queue = [...replies];
   const requests = [];
   const server = createServer((request, response) => {
@@ -133,6 +137,19 @@ export async function startModelStub(replies = []) {
           "cache-control": "no-cache",
           "content-type": "text/event-stream",
         });
+        if (paceMs > 0 && isTurn) {
+          const pieces = streamOf(reply).split(/(?<=\n\n)/);
+          const timer = setInterval(() => {
+            const piece = pieces.shift();
+            if (piece === undefined || response.destroyed) {
+              clearInterval(timer);
+              response.end();
+              return;
+            }
+            response.write(piece);
+          }, paceMs);
+          return;
+        }
         response.end(streamOf(reply));
         return;
       }

@@ -91,7 +91,7 @@ const colorOf = (url) => {
 };
 
 /** Fails by name when `promise` has not settled in `ms`. */
-function answer(name, promise, ms = ANSWER_MS) {
+export function answer(name, promise, ms = ANSWER_MS) {
   let timer;
   return Promise.race([
     promise,
@@ -306,7 +306,7 @@ const IN_WINDOW = `(() => {
 })()`;
 
 /** A PNG's pixels, for the 8-bit RGB and RGBA pictures a screencast sends. */
-function decodePng(base64) {
+export function decodePng(base64) {
   const png = Buffer.from(base64, "base64");
   const width = png.readUInt32BE(16);
   const height = png.readUInt32BE(20);

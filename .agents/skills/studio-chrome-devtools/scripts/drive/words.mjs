@@ -1608,11 +1608,11 @@ export function createWords(app, config = {}) {
   };
 
   /**
-   * @word model.replies([...]): a stand-in model for the run that answers each agent turn with the next reply (text, or { tool, input }), set as the default model; returns what it was asked
+   * @word model.replies([...], { paceMs }): a stand-in model for the run that answers each agent turn with the next reply (text, or { tool, input }), set as the default model; returns what it was asked. With paceMs a reply streams a piece at a time, that far apart
    */
   const model = {
-    async replies(replies) {
-      const stub = await startModelStub(replies);
+    async replies(replies, options) {
+      const stub = await startModelStub(replies, options);
       stubs.push(stub);
       const name = "Studio drive stand-in";
       const configs = await rpc("providerConfig.list", {});

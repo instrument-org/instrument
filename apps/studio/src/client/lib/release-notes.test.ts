@@ -93,8 +93,32 @@ describe("planPage", () => {
   });
 
   it.each([
-    ["a since past the list", "2.0.0-beta.50"],
+    [
+      "a since past the list",
+      "1.4.0",
+      ["3.0.2", "3.0.1", "3.0.0", "2.0.13", "2.0.11"],
+    ],
+    ["an unpublished since", "2.0.12", ["3.0.2", "3.0.1", "3.0.0", "2.0.13"]],
+    [
+      "a beta left for a stable build",
+      "3.0.0-beta.1",
+      ["3.0.2", "3.0.1", "3.0.0"],
+    ],
+  ])("counts every newer release for %s", (_, since, full) => {
+    const stable = ["3.0.2", "3.0.1", "3.0.0", "2.0.13", "2.0.11"].map((v) =>
+      release(v),
+    );
+    const page = planPage(stable, {
+      current: "3.0.2",
+      since,
+      staged: undefined,
+    });
+    expect([page.fresh, page.full.map((r) => r.version)]).toEqual([true, full]);
+  });
+
+  it.each([
     ["a since newer than the running build", "2.0.0-beta.116"],
+    ["a since that isn't a version", "dev"],
   ])("marks nothing new for %s", (_, since) => {
     const page = plan({ current: "2.0.0-beta.115", since, staged: undefined });
     expect([page.fresh, page.full]).toEqual([false, ["115"]]);
@@ -357,6 +381,37 @@ describe("updateCardOf", () => {
       line: "You’re on 2.0.10 now.",
       title: "Instrument restarted to finish updating",
     });
+  });
+
+  it("prefers a video to a picture from a newer release", () => {
+    const picture = NOTES(READY, {
+      zoom: `<!-- ![Zoom into pictures](${MEDIA}/zoom.jpg) -->`,
+    });
+    const video = NOTES(READY, {
+      find: `<!-- [![Find in chats](${MEDIA}/find.jpg)](${MEDIA}/find.mp4) -->`,
+    });
+    const content = updateCardOf({
+      from: "2.0.8",
+      now: PUBLISHED + 60_000,
+      releases: [release("2.0.10", picture), release("2.0.9", video)],
+      restarted: false,
+      to: "2.0.10",
+    });
+    expect(content?.media?.video).toBe(`${MEDIA}/find.mp4`);
+  });
+
+  it("keeps the video when the app restarted to finish updating", () => {
+    expect(card(NOTES(READY, { zoom: ZOOM }), { restarted: true }))
+      .toMatchInlineSnapshot(`
+      {
+        "line": "Instrument restarted to finish updating. Click a large picture to zoom in where you clicked.",
+        "media": {
+          "poster": "https://releases.tryinstrument.com/whats-new/2.0.10/zoom.jpg",
+          "video": "https://releases.tryinstrument.com/whats-new/2.0.10/zoom.mp4",
+        },
+        "title": "Zoom into pictures",
+      }
+    `);
   });
 
   it("shows nothing when the release notes didn't load", () => {

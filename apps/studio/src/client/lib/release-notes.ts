@@ -1,5 +1,6 @@
 import { type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME, WHATS_NEW_MEDIA_URLS } from "@instrument-org/shared";
+import semver from "semver";
 
 export type Release = RPCOutput["releases"]["list"]["releases"][number];
 
@@ -7,7 +8,9 @@ export type Release = RPCOutput["releases"]["list"]["releases"][number];
  * Which releases the page shows in full and which folded, from the newest
  * first list. Opened after an update (`since`), every version between the one
  * left and the one running is in full, set apart from the rest; otherwise only the
- * running one is. Newer releases than that sit above it folded, except one
+ * running one is. A version left that the list doesn't have (a beta left for
+ * a stable build, a tag never published, one older than the list goes back)
+ * counts every listed release newer than it. Newer releases than that sit above it folded, except one
  * already downloaded, which the page leads with on its own.
  */
 export function planPage(
@@ -28,7 +31,7 @@ export function planPage(
       : releases.findIndex((release) => release.version === version);
   // A build with no release of its own, a dev run's, reads as the newest.
   const at = Math.max(indexOf(current), 0);
-  const left = indexOf(since);
+  const left = leftIndex(releases, since);
   const fresh = left > at + 1;
   const end = fresh ? left : at + 1;
   return {
@@ -41,6 +44,20 @@ export function planPage(
       .filter((release) => release.version !== staged),
     staged: releases.find((release) => release.version === staged),
   };
+}
+
+/**
+ * Where the version an update left sits in the list: its own index, the index
+ * of the first release older than it, or the list's length when every listed
+ * release is newer. -1 without one, or for one that isn't a version.
+ */
+function leftIndex(releases: Release[], since: string | undefined) {
+  if (since === undefined || !semver.valid(since)) return -1;
+  const at = releases.findIndex(
+    (release) =>
+      semver.valid(release.version) && semver.lte(release.version, since),
+  );
+  return at === -1 ? releases.length : at;
 }
 
 /**
@@ -194,11 +211,12 @@ export type UpdateCardContent = {
 
 /**
  * The What's new card for an update from `from` to `to`, from the releases
- * between them, newest first: the first feature that has a picture or video,
- * with its own line. A restart the person may have watched happen says why,
- * so it doesn't read as a crash. Null when no feature has a picture, and
- * while a release's media is on its way, so the card comes up once with its
- * picture.
+ * between them, newest first: the first feature that has a video, else the
+ * first with a picture, with its own line. A restart the person may have
+ * watched happen says why ahead of that line, so it doesn't read as a crash,
+ * and says it alone when there is no feature to show. Otherwise null when no
+ * feature has a picture, and while a release's media is on its way, so the
+ * card comes up once with its picture.
  */
 export function updateCardOf({
   from,
@@ -213,24 +231,28 @@ export function updateCardOf({
   restarted: boolean;
   to: string;
 }): null | UpdateCardContent {
-  if (restarted) {
-    const label = versionLabel(to).replace(/^Version /, "");
-    return {
-      line: `You’re on ${label} now.`,
-      media: undefined,
-      title: `${APP_NAME} restarted to finish updating`,
-    };
-  }
   const between = releases
     ? planPage(releases, { current: to, since: from, staged: undefined }).full
     : [];
   const whatsNew = between.map((release) => whatsNewOf(release, now));
-  if (whatsNew.some((each) => each?.waiting)) {
-    return null;
+  const waiting = whatsNew.some((each) => each?.waiting);
+  const features = whatsNew.flatMap((each) => each?.features ?? []);
+  const lead = waiting
+    ? undefined
+    : (features.find((feature) => feature.media?.video) ??
+      features.find((feature) => feature.media));
+  if (restarted) {
+    const why = `${APP_NAME} restarted to finish updating`;
+    if (lead) {
+      return {
+        line: `${why}. ${lead.line}`,
+        media: lead.media,
+        title: lead.title,
+      };
+    }
+    const label = versionLabel(to).replace(/^Version /, "");
+    return { line: `You’re on ${label} now.`, media: undefined, title: why };
   }
-  const lead = whatsNew
-    .flatMap((each) => each?.features ?? [])
-    .find((feature) => feature.media);
   return lead
     ? { line: lead.line, media: lead.media, title: lead.title }
     : null;

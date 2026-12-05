@@ -189,7 +189,7 @@ import { layoutReadOf } from "./group-awareness";
 import { contextReaders } from "./send-context";
 import { type WindowShell as Shell, ShellContext } from "./shell-context";
 import { composerBeside, useStagedAskActions } from "./staged-asks";
-import { tabSurfaceAtom } from "./tab-surface";
+import { pageStageAtom, tabSurfaceAtom } from "./tab-surface";
 import { useDrafts } from "./use-drafts";
 import { useOpeners } from "./use-openers";
 import { CommandMenu } from "./command-menu";
@@ -912,11 +912,7 @@ function WindowShell({
   // so a page and its edit session never remount as tabs are switched.
   const surfaces = useAtomValue(tabSurfaceAtom);
   const pageSlot = surfaces[appTabs.model.selectedId ?? ""]?.slot ?? null;
-  const [stage] = useState(() => {
-    const element = document.createElement("div");
-    element.className = "relative h-full min-h-0";
-    return element;
-  });
+  const stage = useAtomValue(pageStageAtom);
   const holderRef = useRef<HTMLDivElement>(null);
   const pageHost = pageSlot?.host ?? null;
   useLayoutEffect(() => {

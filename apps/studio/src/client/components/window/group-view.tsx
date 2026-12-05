@@ -84,7 +84,7 @@ import {
   SIDE_WIDTH_MIN,
   sideShare,
 } from "./side-widths";
-import { useTabSurface } from "./tab-surface";
+import { pageStageAtom, useTabSurface } from "./tab-surface";
 import { WINDOW_CARD, WINDOW_CARD_GAP } from "./window-frame";
 import {
   groupOnScreenAtom,
@@ -735,6 +735,24 @@ function SideCard({
     .toSorted((a, b) => (a.id < b.id ? -1 : 1));
 
   const [pageHost, setPageHost] = useState<HTMLDivElement | null>(null);
+  // The window's page goes from one tab's element to the next's as the
+  // next's is attached, in the commit that swaps the tabs: the window moves
+  // it only once this side has said the new element, three commits on, and
+  // the pane would show no page until then.
+  const stage = useAtomValue(pageStageAtom);
+  const lastPageHost = useRef<HTMLDivElement>(null);
+  const takePageHost = (element: HTMLDivElement | null) => {
+    if (element) {
+      if (
+        lastPageHost.current !== element &&
+        stage.parentElement === lastPageHost.current
+      ) {
+        element.append(stage);
+      }
+      lastPageHost.current = element;
+    }
+    setPageHost(element);
+  };
   const [pageChrome, setPageChrome] = useState<PageChromeSlots>();
   const isPage = up?.kind === "page" && pageHost !== null;
   useTabSurface(
@@ -1169,7 +1187,7 @@ function SideCard({
                   hasKeyboard={hasKeyboard && isTabUp}
                   isShown={isTabUp}
                   onPageChrome={isTabUp ? setPageChrome : noop}
-                  onPageHost={isTabUp ? setPageHost : noop}
+                  onPageHost={isTabUp ? takePageHost : noop}
                   up={tab}
                 />
               </PaneTopContext>

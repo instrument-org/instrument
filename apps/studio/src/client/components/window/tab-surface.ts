@@ -77,6 +77,17 @@ export function surfaceLocation(
 /** Every tab's surface, by the tab's id; a tab with nothing to say is not named. In memory only, with the elements. */
 export const tabSurfaceAtom = atom<Readonly<Record<string, TabSurface>>>({});
 
+/**
+ * The element the window's page is drawn in for the window's whole life,
+ * moved from one tab's host to the next's, so a page and its edit session
+ * never remount as tabs are switched.
+ */
+export const pageStageAtom = atom(() => {
+  const element = document.createElement("div");
+  element.className = "relative h-full min-h-0";
+  return element;
+});
+
 type Surfaces = Readonly<Record<string, TabSurface>>;
 /** Each fact as said, for a screen saying it. */
 type Facts = Required<TabSurface>;

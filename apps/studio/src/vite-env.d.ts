@@ -52,6 +52,8 @@ declare namespace NodeJS {
       IDLE_RESTART_SIMULATE: string | undefined;
       /** Test seam, preview builds only: the update feed a preview checks, which turns its updater on. */
       INSTRUMENT_TEST_UPDATE_FEED: string | undefined;
+      /** Test seam: `smoke-test` or `manual-test`, sent with a test launch's notices fetch. */
+      INSTRUMENT_NOTICES_TEST_SOURCE: string | undefined;
       /** Test seam, set when a Windows build is made, never for a release: the Velopack feed it reads. */
       INSTRUMENT_VELOPACK_FEED_URL: string | undefined;
       /** scripts/billing-e2e.ts: the internal repo's apps/api checkout. */

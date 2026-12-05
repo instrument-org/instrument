@@ -142,6 +142,19 @@ export function useChatsAsks(group: string | undefined) {
 /** Groups whose up tab is changing to a pick from their side panel. */
 const pickingIn = new Set<string>();
 
+/** Groups whose side panel opened a pick across from its tab, which keeps the panel if the pick opens a split. */
+const pickedAcrossIn = new Set<string>();
+
+/** Notes a pick from `group`'s side panel opening across from its tab. */
+export function notePanelPickAcross(group: string) {
+  pickedAcrossIn.add(group);
+}
+
+/** Whether the last pick from `group`'s side panel opened across from its tab, forgetting it. */
+export function takePanelPickAcross(group: string): boolean {
+  return pickedAcrossIn.delete(group);
+}
+
 /**
  * A group's side panel, shown or not, and the way to open or close it there.
  * Beside the group while the window has room for it; opened without room, it

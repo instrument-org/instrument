@@ -156,6 +156,7 @@ import { PlaceMenu } from "./place-menu";
 import { TabRowControl } from "./tab-location-row";
 import { useOwnApps } from "./use-own-apps";
 import {
+  notePanelPickAcross,
   sidePanelChatFiltersAtom,
   sidePanelSearchAskedAtom,
   type SidePanelView,
@@ -220,6 +221,18 @@ export function sidePanelRoomOf(
   const group =
     sides > 1 ? sides * SPLIT_SIDE_BESIDE_PANEL : ONE_SIDE_BESIDE_PANEL;
   return width >= group + panelWidth;
+}
+
+/**
+ * Whether a split opening in a window whose group and panel share `width`
+ * leaves each side the room a group of one side keeps beside the panel at
+ * `panelWidth`. Without it the panel is put away as the split opens.
+ */
+export function splitOpensBesidePanel(
+  width: number,
+  panelWidth: number,
+): boolean {
+  return width >= 2 * ONE_SIDE_BESIDE_PANEL + panelWidth;
 }
 
 /**
@@ -433,9 +446,11 @@ export function SidePanel({
   // says (`panelPickBeside`); undefined for one in its own place.
   const besideOf = (href: string | undefined) => {
     const beside = panelPickBeside(windowTabs.layoutOf(group), href);
-    return beside === undefined
-      ? undefined
-      : { from: { kind: "besideTab" as const, tab: beside } };
+    if (beside === undefined) {
+      return undefined;
+    }
+    notePanelPickAcross(group);
+    return { from: { kind: "besideTab" as const, tab: beside } };
   };
   const openAddress = useOpenAddress({
     loadHere: (url) => {

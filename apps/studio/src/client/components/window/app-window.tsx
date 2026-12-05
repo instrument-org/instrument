@@ -255,12 +255,14 @@ import {
   SidePanelRail,
   sidePanelRoomOf,
   sidesFitBesidePanel,
+  splitOpensBesidePanel,
 } from "./side-panel";
 import { showChatsInPanel } from "./chats-ask";
 import {
   sidePanelRoomChangedAtom,
   sidesFitAtom,
   sidesResizingAtom,
+  takePanelPickAcross,
   useChatsAsks,
   useSidePanel,
   useSidePanelUpkeep,
@@ -789,7 +791,10 @@ function WindowShell({
   // While the gutter between sides is dragged nothing decides, and the
   // drag's end decides as the sidebar does. Under
   // the line, sides too wide to fit beside the panel at all put it away
-  // whatever caused it, even one the person showed. The room is all the
+  // whatever caused it, even one the person showed. A split opening in the
+  // group up puts its panel away for good where each side would get less
+  // than a group of one side keeps beside it, unless the split is a pick
+  // from the panel itself. The room is all the
   // window has past the sidebar, in the app's own px, counted from the
   // sidebar's width rather than measured, so neither its slide nor the
   // panel's moves it, and the panel coming or going never changes the room
@@ -814,6 +819,7 @@ function WindowShell({
     return {
       fits: sidesFitBesidePanel(room, sidePanelWidth, groupUpSides),
       hasRoom: sidePanelRoomOf(room, sidePanelWidth, groupUpSides),
+      opensSplit: splitOpensBesidePanel(room, sidePanelWidth),
     };
   });
   const isSidesResizing = useAtomValue(sidesResizingAtom);
@@ -852,13 +858,30 @@ function WindowShell({
       decideSidePanelRoom(true);
     }
   }, [isSidebarOpen]);
-  const sidesWere = useRef(groupUpSides);
+  const putAwayForSplit = useEffectEvent((group: string) => {
+    const read = readSidePanelRoom();
+    if (
+      read !== undefined &&
+      !read.opensSplit &&
+      windowTabs.groupOwn[group]?.sidePanel === true
+    ) {
+      windowTabs.setGroupOwn(group, { sidePanel: undefined });
+    }
+  });
+  const sidesWere = useRef({ group: groupUp, sides: groupUpSides });
   useEffect(() => {
-    if (sidesWere.current !== groupUpSides) {
-      sidesWere.current = groupUpSides;
+    const before = sidesWere.current;
+    sidesWere.current = { group: groupUp, sides: groupUpSides };
+    if (groupUp !== undefined && before.group === groupUp) {
+      const isPanelPick = takePanelPickAcross(groupUp);
+      if (before.sides === 1 && groupUpSides === 2 && !isPanelPick) {
+        putAwayForSplit(groupUp);
+      }
+    }
+    if (before.sides !== groupUpSides) {
       decideSidePanelRoom(true);
     }
-  }, [groupUpSides]);
+  }, [groupUp, groupUpSides]);
   const wasSidesResizing = useRef(isSidesResizing);
   useEffect(() => {
     if (wasSidesResizing.current && !isSidesResizing) {

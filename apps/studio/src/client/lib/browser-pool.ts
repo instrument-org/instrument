@@ -35,6 +35,7 @@ import {
   type BrowserGuestTarget,
   browserPartition,
 } from "@/shared/browser";
+import { type GuestState, type GuestStateMessage } from "@/shared/guest-state";
 import { ladderZoomAtMost } from "@/shared/zoom";
 import {
   AGENT_PAGE_LAYOUT_WIDTH,
@@ -164,8 +165,6 @@ interface WebviewElement extends HTMLElement {
   canGoForward(): boolean;
   /** The page as it looks now, for a surface that holds a picture of it over a reload. */
   capturePage(): Promise<{ toDataURL: () => string }>;
-  /** Forgets every entry but the one the guest is at. */
-  clearHistory(): void;
   executeJavaScript(code: string): Promise<unknown>;
   findInPage(
     text: string,
@@ -239,6 +238,39 @@ const PAGE_BACKDROP_SCRIPT = `(() => {
   const dark = /\\bdark\\b/.test(scheme) && (!/\\blight\\b/.test(scheme) || matchMedia("(prefers-color-scheme: dark)").matches);
   return dark ? "rgb(18, 18, 18)" : "rgb(255, 255, 255)";
 })()`;
+
+/**
+ * Each guest's state as main last said it (`GuestState`), which its handle
+ * answers from, since asking the element is a call to main that holds the
+ * window until main answers. Kept by the guest's web contents, so a guest
+ * made again for its target never answers with the last one's. A guest main
+ * has said nothing of, or has said is gone, has none.
+ */
+const guestStates = new Map<number, GuestState>();
+
+function noteGuestState({ state, targetId, webContentsId }: GuestStateMessage) {
+  const was = guestStates.get(webContentsId);
+  if (!state) {
+    guestStates.delete(webContentsId);
+    return;
+  }
+  guestStates.set(webContentsId, state);
+  const pooled = pool.get(targetId);
+  if (!was || pooled?.handle?.webContentsId !== webContentsId) {
+    return;
+  }
+  // Electron has no event for either change, and each can come with no
+  // event of the guest's at all.
+  if (was.zoom !== state.zoom) {
+    pooled.webview.dispatchEvent(new Event("zoom-set"));
+  }
+  if (
+    was.canGoBack !== state.canGoBack ||
+    was.canGoForward !== state.canGoForward
+  ) {
+    pooled.webview.dispatchEvent(new Event("steps-set"));
+  }
+}
 
 // The slot currently showing each guest.
 const paintOwners = new Map<BrowserTargetId, symbol>();
@@ -368,10 +400,7 @@ export function goGuest(
   direction: "back" | "forward",
 ): boolean {
   const guest = getGuest(targetId);
-  if (
-    !guest ||
-    !(direction === "back" ? guest.canGoBack() : guest.canGoForward())
-  ) {
+  if (!guest) {
     return false;
   }
   traversals.add(targetId);
@@ -630,10 +659,12 @@ export function initBrowserPool(): () => void {
     },
   });
   const stopPopups = initPopupPool();
+  const stopGuestStates = window.api.onGuestState?.(noteGuestState);
 
   return () => {
     controller.abort();
     stopPopups();
+    stopGuestStates?.();
     stopAskingAfterKeyboard();
     document.removeEventListener("focusin", recordHostFocus);
     document.removeEventListener("fullscreenchange", onFullScreenChange);
@@ -1055,6 +1086,9 @@ function disposeWebview(targetId: BrowserTargetId) {
   }
   pooled.container.remove();
   pool.delete(targetId);
+  if (pooled.handle) {
+    guestStates.delete(pooled.handle.webContentsId);
+  }
   paintOwners.delete(targetId);
   slotClaims.delete(targetId);
   clearTimeout(restoreTimers.get(targetId));
@@ -1169,7 +1203,7 @@ function ensureWebview(
   // paint shows that color, which the next page most often shares, rather
   // than the surface behind the page.
   webview.addEventListener("did-stop-loading", () => {
-    if (!webview.getURL().startsWith("file:")) {
+    if (!pooled.handle?.url().startsWith("file:")) {
       return;
     }
     webview
@@ -1251,9 +1285,12 @@ function ensureWebview(
 }
 
 /**
- * The handle over one element. Every read and act goes through `guard`, so
- * a guest that has gone since it was handed out answers as an empty page
- * rather than throwing at whoever asked.
+ * The handle over one element. What it reads of the page (its address,
+ * title, steps, load and zoom) is what main last said of the guest
+ * (`guestStates`), and the element is asked only for a guest main has said
+ * nothing of. Every such ask and every act goes through `guard`, so a guest
+ * that has gone since it was handed out answers as an empty page rather than
+ * throwing at whoever asked.
  */
 function guestHandle(
   webview: WebviewElement,
@@ -1268,6 +1305,10 @@ function guestHandle(
     }
   };
   let isLeaving = false;
+  const kept = () => guestStates.get(webContentsId);
+  // Main clears it, and says what steps the guest has then.
+  const clearHistory = () =>
+    safe(rpcClient.browser.clearHistory.call({ targetId }));
   const allowSound = () => {
     if (document.hasFocus()) {
       guard(() => {
@@ -1277,9 +1318,12 @@ function guestHandle(
   };
   return {
     allowSound,
-    canGoBack: () => !isLeaving && guard(() => webview.canGoBack(), false),
+    canGoBack: () =>
+      !isLeaving &&
+      (kept()?.canGoBack ?? guard(() => webview.canGoBack(), false)),
     canGoForward: () =>
-      !isLeaving && guard(() => webview.canGoForward(), false),
+      !isLeaving &&
+      (kept()?.canGoForward ?? guard(() => webview.canGoForward(), false)),
     capture: async () => {
       try {
         return (await webview.capturePage()).toDataURL();
@@ -1291,25 +1335,19 @@ function guestHandle(
       isLeaving = true;
       await rpcClient.browser.keepHistory
         .call({ ...left, leaving: true, targetId })
-        .catch(() => {
-          guard(() => {
-            webview.clearHistory();
-          }, undefined);
-        })
+        .catch(clearHistory)
         .finally(() => {
           isLeaving = false;
           webview.dispatchEvent(new Event("history-left"));
         });
     },
     clearHistory: () => {
-      guard(() => {
-        webview.clearHistory();
-      }, undefined);
+      void clearHistory();
     },
     find: (text, options) => {
       guard(() => webview.findInPage(text, options), 0);
     },
-    isLoading: () => guard(() => webview.isLoading(), false),
+    isLoading: () => kept()?.loading ?? guard(() => webview.isLoading(), false),
     loadStage: () => loadStages.get(webview) ?? "idle",
     load: (url) => {
       allowSound();
@@ -1363,7 +1401,10 @@ function guestHandle(
         },
       );
     },
+    // Asks the element, since a step is refused on what it answers: a state
+    // a moment old would drop a press, or step a guest with nowhere to go.
     step: (direction) =>
+      !isLeaving &&
       guard(() => {
         if (direction === "back" && webview.canGoBack()) {
           webview.goBack();
@@ -1386,10 +1427,10 @@ function guestHandle(
       }, undefined);
     },
     targetId,
-    title: () => guard(() => webview.getTitle(), ""),
-    url: () => guard(() => webview.getURL(), ""),
+    title: () => kept()?.title ?? guard(() => webview.getTitle(), ""),
+    url: () => kept()?.url ?? guard(() => webview.getURL(), ""),
     webContentsId,
-    zoom: () => guard(() => webview.getZoomFactor(), 1),
+    zoom: () => kept()?.zoom ?? guard(() => webview.getZoomFactor(), 1),
   };
 }
 

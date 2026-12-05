@@ -465,6 +465,15 @@ const keepHistory = base
     }
   });
 
+// A guest's history forgotten but for the page it is on.
+const clearHistory = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ context, input }) => {
+    if (isForHost(context.webContentsId, input.targetId)) {
+      getBrowserViewManager().clearHistoryOf(input.targetId);
+    }
+  });
+
 const syncHostFocus = base.handler(() => {
   getBrowserViewManager().setHostFocus();
 });
@@ -1176,6 +1185,7 @@ export const browser = {
   rejoinSiteZoom,
   zoomsItself,
   keepHistory,
+  clearHistory,
   syncGuestSurface,
   returnsKeyboard,
   syncHostFocus,

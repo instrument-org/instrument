@@ -1,3 +1,4 @@
+import { type GuestStateMessage } from "@/shared/guest-state";
 import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";
 import {
   afterAll,
@@ -162,8 +163,15 @@ vi.mock("@/client/rpc/client", () => {
 /** The pool's element for the one target, as the page holds it. */
 const element = () => document.querySelector("webview");
 
+// What main says of a guest, which a test sends when it needs to.
+let tellGuestState: (told: GuestStateMessage) => void = () => undefined;
+
 let stop: () => void;
 beforeAll(async () => {
+  window.api.onGuestState = (listener) => {
+    tellGuestState = listener;
+    return () => undefined;
+  };
   stop = initBrowserPool();
   await vi.waitFor(
     () => {
@@ -470,6 +478,95 @@ it("hands out the guest only once it is ready, and never throws for one gone", (
   expect(guest?.url()).toBe("");
   expect(guest?.step("back")).toBe(false);
   expect(() => guest?.reload()).not.toThrow();
+});
+
+it("answers from what main last said of the guest, and asks the element only once main says it is gone", () => {
+  const guest = getGuest(target);
+  if (!guest) {
+    throw new Error("no guest ready");
+  }
+  const asked = vi.fn(() => {
+    throw new Error("The WebView must be attached to the DOM");
+  });
+  Object.assign(element() ?? {}, {
+    canGoBack: asked,
+    canGoForward: asked,
+    getTitle: asked,
+    getURL: asked,
+    getZoomFactor: asked,
+    isLoading: asked,
+  });
+  const read = () => ({
+    canGoBack: guest.canGoBack(),
+    canGoForward: guest.canGoForward(),
+    isLoading: guest.isLoading(),
+    title: guest.title(),
+    url: guest.url(),
+    zoom: guest.zoom(),
+  });
+  const heard: string[] = [];
+  const stops = (["steps-set", "zoom-set"] as const).map((event) =>
+    guest.on(event, () => {
+      heard.push(`${event} ${JSON.stringify(read())}`);
+    }),
+  );
+  const state = {
+    canGoBack: true,
+    canGoForward: false,
+    loading: true,
+    title: "Example",
+    url: "https://example.com/a",
+    zoom: 1,
+  };
+
+  tellGuestState({ state, targetId: target, webContentsId: 7 });
+  // The guest made for the target after this one is another guest.
+  tellGuestState({
+    state: { ...state, title: "Remade", url: "https://example.com/remade" },
+    targetId: target,
+    webContentsId: 8,
+  });
+  expect(read()).toMatchInlineSnapshot(`
+    {
+      "canGoBack": true,
+      "canGoForward": false,
+      "isLoading": true,
+      "title": "Example",
+      "url": "https://example.com/a",
+      "zoom": 1,
+    }
+  `);
+  expect(heard).toEqual([]);
+
+  tellGuestState({
+    state: { ...state, canGoBack: false, zoom: 1.25 },
+    targetId: target,
+    webContentsId: 7,
+  });
+  expect(heard).toMatchInlineSnapshot(`
+    [
+      "zoom-set {"canGoBack":false,"canGoForward":false,"isLoading":true,"title":"Example","url":"https://example.com/a","zoom":1.25}",
+      "steps-set {"canGoBack":false,"canGoForward":false,"isLoading":true,"title":"Example","url":"https://example.com/a","zoom":1.25}",
+    ]
+  `);
+  expect(asked).not.toHaveBeenCalled();
+
+  tellGuestState({ state: null, targetId: target, webContentsId: 7 });
+  expect(read()).toMatchInlineSnapshot(`
+    {
+      "canGoBack": false,
+      "canGoForward": false,
+      "isLoading": false,
+      "title": "",
+      "url": "",
+      "zoom": 1,
+    }
+  `);
+  expect(asked).toHaveBeenCalledTimes(6);
+  tellGuestState({ state: null, targetId: target, webContentsId: 8 });
+  for (const stopListening of stops) {
+    stopListening();
+  }
 });
 
 it("hides a parked page while main has it asleep, and shows it in a slot at once", async () => {

@@ -174,6 +174,7 @@ import {
   siteZoomKey,
   zoomPageForPerson,
 } from "./site-zoom";
+import { followGuestState, publishGuestState } from "./guest-state";
 import { createPutAwaySound } from "./put-away-sound";
 import {
   agentArrives,
@@ -353,6 +354,8 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId;
     url: string;
   }) => Promise<void>;
+  // Forget a guest's history but for the page it is on.
+  clearHistoryOf: (targetId: BrowserTargetId) => void;
   // Zoom a guest for the agent's side, keeping its zoom to its own tab from
   // then on rather than to every page of its site, so it never reaches the
   // person's own tabs on the same site. One call, so the zoom is never set
@@ -742,6 +745,7 @@ function createBrowserViewManager(): BrowserViewManager {
       if (entry.popupView) {
         publishPopupState(entry.targetId, other);
       } else {
+        publishGuestState(other);
         publisher.publish("browser.page-zoomed", { targetId: entry.targetId });
       }
     }
@@ -756,6 +760,9 @@ function createBrowserViewManager(): BrowserViewManager {
     entry.webContents = guest;
     const { targetId } = entry;
     guests.bind(guest.id, entry);
+    // Before every listener below that changes the guest's zoom or history
+    // on an event, which `followGuestState` says how to add.
+    followGuestState(targetId, guest);
     const pageDocument = () => guests.documentOf(guest.id, guest.mainFrame);
 
     // Where a link on the page may take a tab: a file only from a page on
@@ -987,7 +994,14 @@ function createBrowserViewManager(): BrowserViewManager {
         });
       }
     };
-    guest.on("did-navigate", (_event, url, httpResponseCode) => {
+    // Ahead of the guest's state going to its window (`followGuestState`),
+    // since this sets the page's zoom and drops the blank start from its
+    // history.
+    const onNavigated = (
+      _event: unknown,
+      url: string,
+      httpResponseCode: number,
+    ) => {
       httpsFallback.answered();
       pageHangs.forget(guest.id);
       if (!lastLoads.get(entry)?.errorCode) {
@@ -1008,7 +1022,8 @@ function createBrowserViewManager(): BrowserViewManager {
       history.settle(navigationSnapshot(guest));
       tellIfHidden(true);
       saveHistoriesLater();
-    });
+    };
+    guest.prependListener("did-navigate", onNavigated);
     guest.on("did-navigate-in-page", (_event, url, isMainFrame) => {
       if (isMainFrame) {
         history.commitSameDocument({ after: navigationSnapshot(guest), url });
@@ -1758,6 +1773,7 @@ function createBrowserViewManager(): BrowserViewManager {
     saveHistoriesLater();
     if (leaving) {
       guest.navigationHistory.clear();
+      publishGuestState(guest);
     }
   }
 
@@ -2315,6 +2331,13 @@ function createBrowserViewManager(): BrowserViewManager {
 
   return {
     keepHistoryFor,
+    clearHistoryOf: (targetId) => {
+      const guest = liveGuestOf(targetId);
+      if (guest) {
+        guest.navigationHistory.clear();
+        publishGuestState(guest);
+      }
+    },
     bindHost,
     whenNoHost: (open) => {
       openHost = open;
@@ -2494,6 +2517,7 @@ function createBrowserViewManager(): BrowserViewManager {
         guest.setZoomMode("isolated");
       }
       guest.setZoomFactor(factor);
+      publishGuestState(guest);
     },
     setGuestShown: (targetId, shown) => {
       const entry = entries.get(targetId);

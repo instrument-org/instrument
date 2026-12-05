@@ -15,6 +15,10 @@ import {
   type BookmarksSnapshot,
 } from "@/shared/bookmarks";
 import {
+  GUEST_STATE_CHANNEL,
+  type GuestStateMessage,
+} from "@/shared/guest-state";
+import {
   CARD_INSETS_KEY,
   isKeptFile,
   KEPT_STATE_CHANNEL,
@@ -443,6 +447,15 @@ const api: Window["api"] = {
           ipcRenderer.send(LEAVING_CHANNEL.done, token);
         });
     });
+  },
+  onGuestState: (listener) => {
+    const forward = (_event: unknown, told: GuestStateMessage) => {
+      listener(told);
+    };
+    ipcRenderer.on(GUEST_STATE_CHANNEL, forward);
+    return () => {
+      ipcRenderer.off(GUEST_STATE_CHANNEL, forward);
+    };
   },
   onCloseAsked: (ask) => {
     askBeforeClosing = ask;

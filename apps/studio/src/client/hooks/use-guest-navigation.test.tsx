@@ -97,6 +97,20 @@ describe("useGuestNavigation", () => {
     expect(result.current.url).toBe("https://a.test/");
   });
 
+  it("reads the steps again when they change with no navigation", () => {
+    const guest = fakeGuest("https://a.test/");
+    guest.back = true;
+    useGuest.mockReturnValue(guest);
+    const { result } = renderHook(() => useGuestNavigation(FIRST));
+    expect(result.current.canGoBack).toBe(true);
+
+    guest.back = false;
+    act(() => {
+      guest.emit("steps-set");
+    });
+    expect(result.current.canGoBack).toBe(false);
+  });
+
   it("says the page is loading from the start of a load to its end", () => {
     const guest = fakeGuest("https://a.test/");
     useGuest.mockReturnValue(guest);

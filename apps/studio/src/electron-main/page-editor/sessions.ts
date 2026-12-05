@@ -2,6 +2,7 @@ import {
   type GuestRecord,
   guests,
 } from "@/electron-main/browser-view/guest-registry";
+import { publishGuestState } from "@/electron-main/browser-view/guest-state";
 import { utf8Text } from "@/electron-main/lib/utf8-text";
 import { osOf } from "@/shared/os-conventions";
 import { PAGE_EDITOR_BOOT_CHANNEL } from "@/shared/page-editor-channels";
@@ -233,6 +234,7 @@ function forgetStampedCopies(guest: WebContents) {
       history.removeEntryAtIndex(index);
     }
   }
+  publishGuestState(guest);
 }
 
 /**

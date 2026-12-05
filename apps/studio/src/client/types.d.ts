@@ -1,6 +1,7 @@
 import type { WindowAction } from "@/client/lib/actions";
 import type { DraftsBridge } from "@/shared/drafts";
 import type { BookmarksBridge } from "@/shared/bookmarks";
+import type { GuestStateMessage } from "@/shared/guest-state";
 import type { BootMark } from "@/shared/constants";
 import type { KeptFile, KeptSnapshot } from "@/shared/kept-state";
 import type { MenuLinkRow } from "@/shared/link-menu";
@@ -91,6 +92,13 @@ declare global {
       // a quit runs and waits on before the app exits (`shared/leaving.ts`).
       // Absent outside Electron.
       onLeaving?: (finish: () => Promise<void>) => void;
+      // What main says of each guest in the window's `<webview>`s
+      // (`GuestStateMessage`), each heard before the guest's event it was
+      // sent ahead of. Answers a way to stop listening. Absent outside
+      // Electron.
+      onGuestState?: (
+        listener: (told: GuestStateMessage) => void,
+      ) => () => void;
       // Hands main the window's question before a close the person asked
       // for (`shared/window-close.ts`): true to close, false to stay, and a
       // promise while the person is asked. Answers a way to take it back.

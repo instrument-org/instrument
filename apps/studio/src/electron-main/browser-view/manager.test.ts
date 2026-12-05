@@ -128,6 +128,8 @@ describe("getBrowserViewManager", () => {
           id: guestId,
           isDestroyed: () => false,
           navigationHistory: {
+            canGoBack: () => index > 0,
+            canGoForward: () => index < entries.length - 1,
             getActiveIndex: () => index,
             getAllEntries: () => entries,
             length: () => entries.length,

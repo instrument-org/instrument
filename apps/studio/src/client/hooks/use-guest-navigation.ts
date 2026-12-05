@@ -82,6 +82,7 @@ export function useGuestNavigation(
       guest.on("did-start-navigation", syncSteps),
       guest.on("dom-ready", syncSteps),
       guest.on("history-left", syncSteps),
+      guest.on("steps-set", syncSteps),
       // A redirect can move the history once loading stops without a
       // navigation event for it.
       guest.on("did-stop-loading", syncSteps),

@@ -33,7 +33,9 @@ export interface GuestEventMap {
   "update-target-url": { url: string };
   /** The pool's own, fired once `leaveHistory` has cleared the guest's history. */
   "history-left": object;
-  /** The pool's own, fired after `setZoom`: Electron says nothing when a guest's zoom changes. */
+  /** The pool's own, fired when what the guest has to step back or forward to changes with no event of Electron's. */
+  "steps-set": object;
+  /** The pool's own, fired when the guest's zoom changes: Electron says nothing of it. */
   "zoom-set": object;
 }
 

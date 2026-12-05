@@ -305,13 +305,13 @@ async function type(tab, keys = 40) {
     });
   })()`);
   // A click in the box, so the keys go to this page whatever had the keyboard.
-  const at = await tab.evaluate(`(() => {
+  const middle = await tab.evaluate(`(() => {
     const box = document.getElementById("box").getBoundingClientRect();
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   })()`);
   for (const press of ["mousePressed", "mouseReleased"]) {
     await tab.send("Input.dispatchMouseEvent", {
-      ...at,
+      ...middle,
       button: "left",
       clickCount: 1,
       type: press,

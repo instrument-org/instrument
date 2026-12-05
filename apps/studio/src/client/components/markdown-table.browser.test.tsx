@@ -249,3 +249,75 @@ test("offers Open on a table the transcript wraps", async () => {
     .element(page.getByRole("button", { name: "Open table" }))
     .toBeVisible();
 });
+
+/**
+ * An options table in a pane too narrow for it, stacked one record per
+ * option, with the first option picked.
+ */
+async function renderNarrowOptions() {
+  const head = ["Bed", "Price", "Catch"];
+  const rows = [
+    ["Padded crate bed", "$135", "Costs the most"],
+    ["Ripstop elevated", "Less than padded", "Plainer, firmer"],
+    ["Chewproof cot", "Usually cheapest", "Frame eats sleeping space"],
+  ];
+  await renderInBrowser(
+    <div
+      className="[--transcript-room:380px]"
+      data-transcript
+      style={{ padding: 16, width: 380 }}
+    >
+      <MarkdownTable stack="options">
+        <thead>
+          <tr>
+            {head.map((cell) => (
+              <th key={cell}>{cell}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => (
+            <tr data-picked={index === 0 || undefined} key={row[0]}>
+              {row.map((cell, column) => (
+                <td data-label={head[column]} key={cell}>
+                  <span>{cell}</span>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </MarkdownTable>
+    </div>,
+  );
+
+  const frame = document.querySelector<HTMLElement>(".markdown-table-frame");
+  const records = [...document.querySelectorAll<HTMLElement>("tbody tr")];
+  if (!frame || records.length !== rows.length) {
+    throw new Error("the options table did not render");
+  }
+  return { frame, records };
+}
+
+test("a narrow options table keeps its pick's words on the other records' edge", async () => {
+  const { frame, records } = await renderNarrowOptions();
+  const left = (element: Element) =>
+    Math.round(element.getBoundingClientRect().left);
+
+  // Each cell starts with its label (or, in the first, the title), so a
+  // cell's edge is where its words start.
+  const starts = records.map((record) =>
+    [...record.querySelectorAll("td")].map(left),
+  );
+  expect(new Set(starts.flat()).size).toBe(1);
+
+  const values = records.map((record) =>
+    [...record.querySelectorAll("td:not(:first-child) > span")].map(left),
+  );
+  expect(new Set(values.flat()).size).toBe(1);
+
+  // The tint reaches past the words on both sides instead.
+  const [pick, other] = records.map((record) => record.getBoundingClientRect());
+  expect(pick?.left).toBeLessThan(other?.left ?? 0);
+  expect(pick?.right).toBeGreaterThan(other?.right ?? 0);
+  expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
+});

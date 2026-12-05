@@ -285,7 +285,8 @@ function noteGuestState({ state, targetId, webContentsId }: GuestStateMessage) {
 const paintOwners = new Map<BrowserTargetId, symbol>();
 
 setPagePool({
-  count: () => pool.size,
+  // A spare is never shown or focused until a tab takes it.
+  count: () => [...pool.values()].filter((pooled) => !pooled.spare).length,
   guestOf: (targetId) => pool.get(targetId)?.webview,
   guests: () =>
     [...pool].map(([targetId, pooled]) => [targetId, pooled.webview]),

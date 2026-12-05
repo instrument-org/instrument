@@ -13,6 +13,8 @@
 // pressed, Return in a new tab's box), by the event's own timestamp, to:
 //
 //   handler   the window's main thread taking the input
+//   parked    the pool taking the page left off its slot; one taken off
+//             before `placed` leaves the pane bare until then
 //   placed    the pool putting the page's guest over its slot (its container
 //             restyled to take input), which is the app's own work: the
 //             handler, React, the slot measured
@@ -54,7 +56,14 @@
 // Args: `tabs` ([5, 20, 50]), `rounds` (7) of each quick action, `slowRounds`
 // (5) of each that waits on sleep or a load, `counts` (true), `pictures`
 // (true; false leaves the screencast off and `shown` out), `label` ("normal")
-// for the record, `out` (a file for the record), `memoryLevelFile`.
+// for the record, `out` (a file for the record), `memoryLevelFile`, `only`
+// (the actions to run, by the names the table gives them, with no resize),
+// `trace` (a folder).
+//
+// With `trace`, each action is run under the CPU profiler, which slows it,
+// and the folder gets `readings-<tabs>.json`: every reading with a
+// `timeline` of its inputs, each guest's restyles and each picture of the
+// pane, in ms from the input, and the name of its `.cpuprofile` beside it.
 //
 // The window keeps the tab groups of a run until the next run closes them.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -397,6 +406,7 @@ function spread(values) {
 
 const TIMINGS = [
   "handler",
+  "parked",
   "placed",
   "mount",
   "request",
@@ -520,8 +530,16 @@ export default async (app, args = {}) => {
     await feel("take", "take()");
     pictures.frames = [];
     pictures.isKept = true;
+    if (args.trace) {
+      await send("Profiler.enable");
+      await send("Profiler.setSamplingInterval", { interval: 200 });
+      await send("Profiler.start");
+    }
     await act();
     await settle();
+    const profile = args.trace
+      ? (await send("Profiler.stop")).profile
+      : undefined;
     if (counting) {
       await sleep(1000);
     }
@@ -543,12 +561,20 @@ export default async (app, args = {}) => {
       const event = of.find(matches);
       return event ? event.at - acted.at : null;
     };
+    const parked = taken.events.find(
+      (event) =>
+        event.tab === before?.tab &&
+        event.tab !== target() &&
+        event.at >= acted.at &&
+        event.shown === false,
+    );
     const reading = {
       handler: acted.handled - acted.at,
       mount: first((event) => event.kind === "mount"),
       navigate: first(
         (event) => event.kind === "did-navigate" && event.url !== "about:blank",
       ),
+      parked: parked ? parked.at - acted.at : null,
       placed: first((event) => event.shown === true),
       restyles: taken.events.filter((event) => event.kind === "restyle").length,
     };
@@ -591,6 +617,53 @@ export default async (app, args = {}) => {
         }
       }
       reading.shown ??= null;
+    }
+    if (args.trace) {
+      const side = (tab) =>
+        tab === target() ? "asked" : tab === before?.tab ? "left" : "other";
+      const lines = [
+        ...taken.inputs
+          .filter((each) => each.at >= acted.at - 200)
+          .map((each) => ({
+            at: each.at - acted.at,
+            what: `input ${each.type}, handled ${round(each.handled - each.at)} later`,
+          })),
+        ...taken.events
+          .filter((event) => event.at >= acted.at)
+          .map((event) => ({
+            at: event.at - acted.at,
+            what: `${side(event.tab)} ${event.kind} shown=${event.shown} opacity=${event.opacity} visibility=${event.visibility}`,
+          })),
+      ];
+      if (shown) {
+        const middle = {
+          x: (shown.box.x + shown.box.width / 2) / size.width,
+          y: (shown.box.y + shown.box.height / 2) / size.height,
+        };
+        for (const frame of pictures.frames) {
+          const picture = decodePng(frame.data);
+          const color = colorAt(
+            picture.at(
+              Math.round(middle.x * picture.width),
+              Math.round(middle.y * picture.height),
+            ),
+          );
+          lines.push({
+            at: frame.at - epoch(acted.at),
+            what: `picture: ${color === wanted ? "asked" : color === left ? "left" : "neither"}`,
+          });
+        }
+      }
+      reading.timeline = lines
+        .filter((line) => line.at > -50 && line.at < 400)
+        .toSorted((a, b) => a.at - b.at)
+        .map((line) => `${round(line.at)} ${line.what}`);
+      traces += 1;
+      writeFileSync(
+        `${args.trace}/${traces}.cpuprofile`,
+        JSON.stringify(profile),
+      );
+      reading.profile = `${traces}.cpuprofile`;
     }
     pictures.frames = [];
     if (counting) {
@@ -756,6 +829,7 @@ export default async (app, args = {}) => {
       40_000,
     );
   const acts = { row: "click", tab: "pointerdown" };
+  let traces = 0;
   let opens = 0;
 
   const tabReadings = async (kind, reps) => {
@@ -1023,6 +1097,9 @@ export default async (app, args = {}) => {
       await tabPlace(pageTabs(await upGroup()).find((tab) => !tab.isUp).id),
     );
     for (const kind of kinds) {
+      if (args.only && !args.only.includes(`switch tab, page ${kind}`)) {
+        continue;
+      }
       say(`${count} tabs: switch tab, page ${kind}`);
       results[`switch tab, page ${kind}`] = await tabReadings(
         kind,
@@ -1035,20 +1112,34 @@ export default async (app, args = {}) => {
     );
     // A memory level has nothing old enough left to discard by now.
     for (const kind of args.memoryLevelFile ? kinds.slice(0, 2) : kinds) {
+      if (args.only && !args.only.includes(`switch tab group, page ${kind}`)) {
+        continue;
+      }
       say(`${count} tabs: switch tab group, page ${kind}`);
       results[`switch tab group, page ${kind}`] = await groupReadings(
         kind,
         kind === "awake" ? quick : slow,
       );
     }
-    say(`${count} tabs: open a page tab`);
-    results["open a page tab"] = await openReadings(quick);
-    say(`${count} tabs: resize`);
-    const resizes = { "drag the sidebar's edge": await dragSidebar() };
-    try {
-      resizes["resize the window"] = await resizeWindow(size);
-    } finally {
-      await rpc("debug.drive.resize", size).catch(() => {});
+    if (!args.only || args.only.includes("open a page tab")) {
+      say(`${count} tabs: open a page tab`);
+      results["open a page tab"] = await openReadings(quick);
+    }
+    const resizes = {};
+    if (!args.only) {
+      say(`${count} tabs: resize`);
+      resizes["drag the sidebar's edge"] = await dragSidebar();
+      try {
+        resizes["resize the window"] = await resizeWindow(size);
+      } finally {
+        await rpc("debug.drive.resize", size).catch(() => {});
+      }
+    }
+    if (args.trace) {
+      writeFileSync(
+        `${args.trace}/readings-${count}.json`,
+        JSON.stringify(results, null, 2),
+      );
     }
     return { acts: { ...acts }, resizes, results, shape };
   };
@@ -1152,12 +1243,14 @@ function table(record) {
         `| ${action} | ${stats.handler?.n ?? 0} | ${TIMINGS.map((name) => cell(stats[name])).join(" | ")} |`,
       );
     }
-    const resized = Object.keys(Object.values(kept.resizes)[0]);
-    lines.push(
-      "",
-      `| resize | ${resized.join(" | ")} |`,
-      `| --- | ${resized.map(() => "---:").join(" | ")} |`,
-    );
+    const resized = Object.keys(Object.values(kept.resizes)[0] ?? {});
+    if (resized.length > 0) {
+      lines.push(
+        "",
+        `| resize | ${resized.join(" | ")} |`,
+        `| --- | ${resized.map(() => "---:").join(" | ")} |`,
+      );
+    }
     for (const [action, reading] of Object.entries(kept.resizes)) {
       lines.push(
         `| ${action} | ${resized.map((name) => reading[name]).join(" | ")} |`,

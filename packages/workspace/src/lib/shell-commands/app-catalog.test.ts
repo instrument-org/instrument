@@ -238,7 +238,7 @@ describe("app catalog", () => {
         "google-slides",
       ],
     ],
-    ["microsoft", ["microsoft-copilot", "onedrive", "outlook", "teams"]],
+    ["microsoft", ["microsoft-copilot", "onedrive", "onenote", "outlook"]],
   ])("answers %s with its products first", (query, slugs) => {
     expect(
       searchAppCatalog(query)

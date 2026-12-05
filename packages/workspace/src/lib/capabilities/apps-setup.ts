@@ -921,7 +921,7 @@ function summarizeCatalogEntry(entry: AppCatalogEntry): string {
             : way.kind === "extension"
               ? "extension"
               : "web";
-  return `  ${entry.slug.padEnd(17)} ${label.padEnd(9)} ${entry.tagline}`;
+  return `  ${entry.slug} ${label} ${entry.tagline}`;
 }
 
 export const appsCatalog = defineCapability({

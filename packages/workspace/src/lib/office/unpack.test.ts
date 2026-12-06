@@ -155,17 +155,14 @@ describe.skipIf(process.platform !== "darwin")("unpackDmg", () => {
     await fs.symlink("/Applications", path.join(source, "Applications"));
     const dmg = path.join(dir, "fixture.dmg");
     await execa("/usr/bin/hdiutil", [
-      "create",
+      "makehybrid",
       "-quiet",
-      "-fs",
-      "HFS+",
-      "-volname",
+      "-hfs",
+      "-hfs-volume-name",
       "LibreOffice",
-      "-srcfolder",
-      source,
-      "-format",
-      "UDZO",
+      "-o",
       dmg,
+      source,
     ]);
     const dest = path.join(dir, "out");
     await unpackDmg(dmg, dest);

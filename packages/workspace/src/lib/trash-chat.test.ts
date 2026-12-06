@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import { omit } from "radashi";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
@@ -239,11 +239,22 @@ describe("trashChat", () => {
       },
     });
 
-    const result = await trashChat({
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const pending = trashChat({
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef,
     });
+    let settled = false;
+    void pending.finally(() => {
+      settled = true;
+    });
+    while (!settled) {
+      await vi.advanceTimersByTimeAsync(500);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    const result = await pending;
+    vi.useRealTimers();
 
     expect(result.isOk()).toBe(true);
     expect(trashed).toEqual([path.join("chats", chat)]);
@@ -259,11 +270,22 @@ describe("trashChat", () => {
       trashItem: () => Promise.reject(new Error("The Trash is full")),
     });
 
-    const result = await trashChat({
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const pending = trashChat({
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: fakeWorkspaceRef({ sent }) as never,
     });
+    let settled = false;
+    void pending.finally(() => {
+      settled = true;
+    });
+    while (!settled) {
+      await vi.advanceTimersByTimeAsync(500);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    const result = await pending;
+    vi.useRealTimers();
 
     expect(result.isErr()).toBe(true);
     expect(sent).toEqual(["prepareToTrashChat", "removeChatBeingTrashed"]);

@@ -679,7 +679,7 @@ body {
   --muted-foreground: rgb(255 255 255 / 60%);
   --accent: rgb(255 255 255 / 5%);
   --accent-foreground: #ffffff;
-  --destructive: var(--error-500);
+  --destructive: #ef6b82;
   --border: rgb(255 255 255 / 10%);
   /* Composited over the window background rather than the desktop (the window
    * is opaque), so it needs more than `--border`'s 10% to read as an edge when

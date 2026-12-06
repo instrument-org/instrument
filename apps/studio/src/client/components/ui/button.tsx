@@ -28,7 +28,7 @@ export const buttonVariants = tv({
         // it's hovered.
         "bg-card button-sheen text-card-foreground shadow-sm button-press dark:bg-[color-mix(in_oklab,var(--color-gray-700)_65%,var(--color-gray-800))] dark:text-foreground/85 dark:shadow-sm dark:not-disabled:hover:text-foreground",
       destructive:
-        "bg-destructive button-sheen text-white button-press focus-visible:outline-destructive/20 dark:bg-destructive/70 dark:focus-visible:outline-destructive/40",
+        "bg-destructive button-sheen text-white button-press focus-visible:outline-destructive/20 dark:bg-error-500/70 dark:focus-visible:outline-destructive/40",
       ghost:
         // A share of the ink rather than `muted`, which is two levels off the
         // window's main card in light mode, so it shows on any surface.

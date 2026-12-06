@@ -4,8 +4,9 @@ import { type AppManifest } from "./manifest";
 /**
  * Where the service's signed-in web app is: what a sign-in lands on when it
  * finishes in the window's browser, and what the app's page opens. A web
- * app's manifest names it; otherwise the directory does where the front page
- * is not it, and otherwise the site.
+ * app's manifest names it; otherwise the directory does for a service it
+ * lists, and a front page it does not name is no web app. For a server it
+ * does not list, the site.
  */
 export function appHomeFor(
   slug: string,
@@ -15,7 +16,7 @@ export function appHomeFor(
     return manifest.url;
   }
   const entry = catalogEntryForApp(slug, manifest);
-  return entry?.home ?? appSiteFor(slug, manifest);
+  return entry ? entry.home : appSiteFor(slug, manifest);
 }
 
 /**

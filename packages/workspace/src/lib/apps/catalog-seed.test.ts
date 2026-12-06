@@ -166,3 +166,19 @@ describe("the directory's Chrome extensions", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
+
+describe("the directory's web apps", () => {
+  it("names a web app for every service that has one, so a press never opens a front page", () => {
+    // Services with no web app at all: a press opens their page in Instrument.
+    const noWebApp = new Set(["enpass"]);
+    const missing = getAppCatalog()
+      .filter(
+        (entry) =>
+          entry.home === undefined &&
+          !noWebApp.has(entry.slug) &&
+          !entry.interfaces.every(({ format }) => format === "mac-app"),
+      )
+      .map((entry) => entry.slug);
+    expect(missing).toEqual([]);
+  });
+});

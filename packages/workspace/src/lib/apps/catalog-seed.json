@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-05T17:52:49.193Z",
-  "entriesHash": "ecb706cb5a96e834",
+  "revision": "2026-12-06T15:30:44.096Z",
+  "entriesHash": "fa8114d678138dfc",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -148,6 +148,7 @@
       "benefit": "review your campaigns and contacts",
       "description": "Analyze and manage contacts, campaigns, automations and deals.",
       "domain": "activecampaign.com",
+      "home": "https://www.activecampaign.com/login",
       "authMethods": [
         {
           "type": "oauth2",
@@ -495,6 +496,7 @@
       "examples": ["What does each of my bases keep track of?"],
       "description": "You can ask questions, create and update records, and analyze your data—all through conversation.",
       "domain": "airtable.com",
+      "home": "https://airtable.com/workspaces",
       "authMethods": [
         {
           "type": "oauth2",
@@ -2970,6 +2972,7 @@
       "benefit": "check your builds and read their logs",
       "description": "Pipelines, builds, and their logs.",
       "domain": "buildkite.com",
+      "home": "https://buildkite.com/dashboard",
       "authMethods": [
         {
           "type": "oauth2",
@@ -3885,6 +3888,7 @@
       "benefit": "search meeting notes and action items",
       "description": "Search meetings and transcripts, and edit notes and action items.",
       "domain": "circleback.ai",
+      "home": "https://app.circleback.ai",
       "authMethods": [
         {
           "type": "oauth2",
@@ -4456,6 +4460,7 @@
       "benefit": "search peer-reviewed papers for answers",
       "description": "Consensus enables AI assistants to search through 200+ million peer-reviewed research papers from leading academic databases including Semantic Scholar, PubMed, and ArXiv.",
       "domain": "consensus.app",
+      "home": "https://consensus.app/",
       "authMethods": [
         {
           "type": "oauth2",
@@ -4520,6 +4525,7 @@
       "tagline": "Current documentation for any library.",
       "description": "Context7 fetches up-to-date code examples and documentation right into your LLM's context. No tab-switching, no hallucinated APIs that don't exist, no outdated code generation.",
       "domain": "context7.com",
+      "home": "https://context7.com/",
       "authMethods": [],
       "interfaces": [
         {
@@ -5139,6 +5145,7 @@
       "tagline": "Ask questions of any public repository's generated wiki.",
       "description": "DeepWiki's public MCP server lets agents inspect a repository's wiki structure, read generated documentation, and ask questions grounded in a codebase.",
       "domain": "deepwiki.com",
+      "home": "https://deepwiki.com/",
       "authMethods": [],
       "interfaces": [
         {
@@ -9376,6 +9383,7 @@
       "benefit": "find your documents and see who viewed them",
       "description": "Find and read DocSend documents, and see who viewed them and for how long.",
       "domain": "docsend.com",
+      "home": "https://www.docsend.com/login",
       "authMethods": [
         {
           "type": "oauth2",
@@ -9508,6 +9516,7 @@
       "benefit": "search your research notes and insights",
       "description": "Search your Dovetail workspace for relevant projects, notes, docs, and themes, and get results back instantly.",
       "domain": "dovetail.com",
+      "home": "https://app.dovetail.com/",
       "authMethods": [
         {
           "type": "oauth2",
@@ -9976,6 +9985,7 @@
       "benefit": "sketch diagrams on a whiteboard",
       "description": "Whiteboard diagrams drawn from a description.",
       "domain": "excalidraw.com",
+      "home": "https://excalidraw.com/",
       "authMethods": [],
       "interfaces": [
         {
@@ -11009,6 +11019,7 @@
       "benefit": "find merge requests and update issues",
       "description": "GitLab's MCP server is part of the platform's own API and takes a client registered on the spot, which is where it parts company with GitHub's: an agent reaches projects, merge requests, issues, and CI over a browser sign-in with no token pasted anywhere.",
       "domain": "gitlab.com",
+      "home": "https://gitlab.com/dashboard/projects",
       "authMethods": [
         {
           "type": "oauth2",
@@ -11060,6 +11071,7 @@
       "benefit": "run ping, traceroute and DNS checks worldwide",
       "description": "Ping, traceroute, DNS, and HTTP from probes around the world.",
       "domain": "globalping.io",
+      "home": "https://dash.globalping.io/",
       "authMethods": [
         {
           "type": "oauth2",
@@ -11628,6 +11640,7 @@
       "benefit": "search your meeting notes and draft recaps",
       "description": "Ask questions about your work and use your conversation context to get things done.",
       "domain": "granola.ai",
+      "home": "https://notes.granola.ai/",
       "authMethods": [
         {
           "type": "oauth2",
@@ -12249,6 +12262,7 @@
       "benefit": "find models and datasets",
       "description": "Provides access to Hugging Face Hub information and Gradio AI Applications.",
       "domain": "huggingface.co",
+      "home": "https://huggingface.co/",
       "authMethods": [
         {
           "type": "oauth2",
@@ -12592,6 +12606,7 @@
       "benefit": "read your positions and market data",
       "description": "Portfolio, positions, and market data.",
       "domain": "ibkr.com",
+      "home": "https://www.interactivebrokers.com/portal/",
       "authMethods": [
         {
           "type": "oauth2",
@@ -12715,6 +12730,7 @@
       "benefit": "read your bug reports and their console errors",
       "description": "Jam's MCP is the fast lane between Jam recordings and your dev tools.",
       "domain": "jam.dev",
+      "home": "https://jam.dev/login",
       "authMethods": [
         {
           "type": "oauth2",
@@ -13520,6 +13536,7 @@
       "benefit": "find your diagrams and draw new ones",
       "description": "Lucidchart diagrams and Lucidspark boards.",
       "domain": "lucid.app",
+      "home": "https://lucid.app/documents",
       "authMethods": [
         {
           "type": "oauth2",
@@ -13782,6 +13799,7 @@
       "benefit": "search your notes and write new ones",
       "description": "Notes that organize themselves, searched by an agent.",
       "domain": "mem.ai",
+      "home": "https://app.mem.ai/",
       "authMethods": [
         {
           "type": "oauth2",
@@ -14063,6 +14081,7 @@
       "tagline": "Microsoft and Azure documentation, searched and read.",
       "description": "The Microsoft Learn MCP Server enables clients like GitHub Copilot and other AI agents to bring trusted and up-to-date information directly from Microsoft's official documentation. It is a remote MCP server that uses streamable http.",
       "domain": "learn.microsoft.com",
+      "home": "https://learn.microsoft.com/",
       "authMethods": [],
       "interfaces": [
         {
@@ -14196,6 +14215,7 @@
       "benefit": "run funnel and retention reports",
       "description": "Run segmentation, funnel, and retention analyses, explore your event taxonomy, manage Lexicon metadata, analyze session replays, and resolve data quality issues.",
       "domain": "mixpanel.com",
+      "home": "https://mixpanel.com/project/",
       "authMethods": [
         {
           "type": "oauth2",
@@ -14290,6 +14310,7 @@
       ],
       "description": "monday.com's GraphQL API lets agents query and update workspaces, boards, items, columns, and users. Its hosted MCP server wraps the platform API with agent-oriented tools.",
       "domain": "monday.com",
+      "home": "https://auth.monday.com/login",
       "authMethods": [
         {
           "type": "oauth2",
@@ -15104,6 +15125,7 @@
       "benefit": "look up current weather and forecasts",
       "description": "Current weather and forecasts.",
       "domain": "openweathermap.org",
+      "home": "https://home.openweathermap.org/api_keys",
       "authMethods": [],
       "interfaces": [
         {
@@ -15153,6 +15175,7 @@
       "benefit": "find what was said in your meetings",
       "description": "Otter's MCP Server integrates with Otter.ai's meeting intelligence platform, enabling users to search meeting transcripts, retrieve conversation records, and extract insights.",
       "domain": "otter.ai",
+      "home": "https://otter.ai/home",
       "authMethods": [
         {
           "type": "oauth2",
@@ -16744,6 +16767,7 @@
       "benefit": "find a model and run it",
       "description": "Replicate runs open models on demand; its MCP server searches them, starts a prediction, and returns what came back.",
       "domain": "replicate.com",
+      "home": "https://replicate.com/dashboard",
       "authMethods": [
         {
           "type": "oauth2",
@@ -16771,6 +16795,7 @@
       "benefit": "find your apps and check their deployments",
       "description": "Create, find, inspect, update and publish Replit apps.",
       "domain": "replit.com",
+      "home": "https://replit.com/~",
       "authMethods": [
         {
           "type": "oauth2",
@@ -16919,6 +16944,7 @@
       "benefit": "search your graph and write new pages",
       "description": "Search, read and write your graphs, at the access you choose.",
       "domain": "roamresearch.com",
+      "home": "https://roamresearch.com/#/app",
       "authMethods": [
         {
           "type": "oauth2",
@@ -17219,6 +17245,7 @@
       "benefit": "see how a paper has been cited",
       "description": "Scite delivers answers grounded in peer-reviewed research you can verify. Each response is backed by real scientific sources, with citations that show how studies have been supported, disputed, or contextualized by other researchers.",
       "domain": "scite.ai",
+      "home": "https://scite.ai/assistant",
       "authMethods": [
         {
           "type": "oauth2",
@@ -17304,6 +17331,7 @@
       "benefit": "scan your code for bugs and security issues",
       "description": "Scan code for bugs and security issues.",
       "domain": "semgrep.dev",
+      "home": "https://semgrep.dev/orgs/-/",
       "authMethods": [
         {
           "type": "oauth2",
@@ -17897,6 +17925,7 @@
       "benefit": "play music and control your speakers",
       "description": "Control playback, volume and grouping on your Sonos speakers.",
       "domain": "sonos.com",
+      "home": "https://play.sonos.com/",
       "authMethods": [
         {
           "type": "oauth2",
@@ -18146,6 +18175,7 @@
       "tagline": "Questions and answers.",
       "description": "Questions and answers, searched from the agent.",
       "domain": "stackoverflow.com",
+      "home": "https://stackoverflow.com/questions",
       "authMethods": [
         {
           "type": "oauth2",
@@ -19463,6 +19493,7 @@
       "benefit": "look up transactions and fix categories",
       "description": "Query transactions and balances, and edit categories and notes in your sheet.",
       "domain": "tiller.com",
+      "home": "https://my.tiller.com/",
       "authMethods": [
         {
           "type": "oauth2",
@@ -20376,6 +20407,7 @@
       "benefit": "search jobs or talent and draft proposals",
       "description": "Search jobs or talent, draft proposals and offers, and send messages.",
       "domain": "upwork.com",
+      "home": "https://www.upwork.com/ab/account-security/login",
       "authMethods": [
         {
           "type": "oauth2",
@@ -21276,6 +21308,7 @@
       "benefit": "send big files as links",
       "description": "Upload files and send them as WeTransfer links.",
       "domain": "wetransfer.com",
+      "home": "https://wetransfer.com/",
       "authMethods": [
         {
           "type": "oauth2",
@@ -22069,6 +22102,7 @@
       "examples": ["Summarize my last meeting"],
       "description": "Meetings, recordings, and summaries.",
       "domain": "zoom.us",
+      "home": "https://app.zoom.us/wc/home",
       "authMethods": [
         {
           "type": "oauth2",
@@ -22149,6 +22183,7 @@
       "tagline": "Passwords, passkeys and cards, filled on any site.",
       "description": "1Password's password manager: logins, passkeys, cards and notes kept in its vault and filled on sign-in pages. Added as its Chrome extension in Instrument's browser; the 1Password app unlocks it once it takes the browser.",
       "domain": "1password.com",
+      "home": "https://my.1password.com/",
       "interfaces": [
         {
           "format": "extension",
@@ -22167,6 +22202,7 @@
       "tagline": "Open source passwords, filled on any site.",
       "description": "Bitwarden's open source password manager: logins, passkeys, cards and notes, filled on sign-in pages. Added as its Chrome extension in Instrument's browser and signed in to there; its desktop app can unlock it.",
       "domain": "bitwarden.com",
+      "home": "https://vault.bitwarden.com/",
       "interfaces": [
         {
           "format": "extension",
@@ -22185,6 +22221,7 @@
       "tagline": "Passwords and logins, filled on any site.",
       "description": "LastPass's password manager: logins, cards and notes kept in its vault and filled on sign-in pages. Added as its Chrome extension in Instrument's browser and signed in to there.",
       "domain": "lastpass.com",
+      "home": "https://lastpass.com/vault/",
       "interfaces": [
         {
           "format": "extension",
@@ -22202,6 +22239,7 @@
       "tagline": "Passwords and passkeys, filled on any site.",
       "description": "Dashlane's password manager: logins, passkeys and payment details filled on sign-in and checkout pages. Added as its Chrome extension in Instrument's browser and signed in to there.",
       "domain": "dashlane.com",
+      "home": "https://app.dashlane.com/",
       "interfaces": [
         {
           "format": "extension",
@@ -22219,6 +22257,7 @@
       "tagline": "Passwords and passkeys, filled on any site.",
       "description": "NordPass's password manager, from the makers of NordVPN: logins, passkeys and cards filled on sign-in pages. Added as its Chrome extension in Instrument's browser and signed in to there.",
       "domain": "nordpass.com",
+      "home": "https://app.nordpass.com/",
       "interfaces": [
         {
           "format": "extension",
@@ -22236,6 +22275,7 @@
       "tagline": "Passwords and email aliases, filled on any site.",
       "description": "Proton's password manager: logins, passkeys and hide-my-email aliases, end-to-end encrypted and filled on sign-in pages. Added as its Chrome extension in Instrument's browser and signed in to there; its desktop app can unlock it.",
       "domain": "pass.proton.me",
+      "home": "https://pass.proton.me/",
       "interfaces": [
         {
           "format": "extension",

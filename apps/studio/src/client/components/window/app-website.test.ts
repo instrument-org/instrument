@@ -84,9 +84,9 @@ describe("websiteOfService", () => {
       "https://www.figma.com/files",
     ],
     [
-      "its front page where it names no web app",
-      { domain: "costco.com", slug: "costco" },
-      "https://costco.com",
+      "none where it names no web app",
+      { domain: "enpass.io", slug: "enpass" },
+      undefined,
     ],
     [
       "none for one of the Mac's own apps",

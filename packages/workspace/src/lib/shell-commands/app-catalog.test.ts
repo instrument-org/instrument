@@ -160,7 +160,10 @@ describe("app catalog", () => {
   // Every way in to these waits on a sign-in client the vendor has to
   // approve, so the line sets the service up on its own site instead.
   it.each([
-    ["zoom", "instrument app new zoom --name 'Zoom' --web https://zoom.us"],
+    [
+      "zoom",
+      "instrument app new zoom --name 'Zoom' --web https://app.zoom.us/wc/home",
+    ],
     // Figma's desktop server needs a paid seat, so a free account is led
     // to the site rather than to a server it cannot turn on.
     [

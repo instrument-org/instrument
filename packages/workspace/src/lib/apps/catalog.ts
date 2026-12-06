@@ -82,7 +82,7 @@ const AppCatalogEntrySchema = z.object({
   examples: z.array(z.string()).optional(),
   /** The vendor whose products sign in together, when it has several. */
   family: z.literal(APP_FAMILY_IDS).optional(),
-  /** The signed-in web app, when it is not the domain's front page. */
+  /** The signed-in web app, which a press on the service opens; the front page only where that is the product. Without one, the press opens the service's page in Instrument. */
   home: z.string().optional(),
   /**
    * Whether only the web app's path belongs to this service. Builds before

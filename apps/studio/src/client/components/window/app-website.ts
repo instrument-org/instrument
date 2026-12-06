@@ -26,11 +26,12 @@ export function websiteOfApp(
 
 /**
  * The website a press on a service of the directory opens, for one not set
- * up here: its web app, or its front page. None for one of the Mac's own
- * apps or an AI, whose website is not connected when it is not set up.
+ * up here: its web app. None for a service the directory names no web app
+ * for, one of the Mac's own apps, or an AI, whose website is not connected
+ * when it is not set up.
  */
 export function websiteOfService(
-  entry: Pick<CatalogEntry, "domain" | "home" | "slug"> &
+  entry: Pick<CatalogEntry, "home" | "slug"> &
     Partial<Pick<CatalogEntry, "family" | "interfaces">>,
 ): string | undefined {
   const isMacApp =
@@ -39,5 +40,5 @@ export function websiteOfService(
   if (isMacApp || planOfApp(entry) !== undefined) {
     return undefined;
   }
-  return entry.home ?? `https://${entry.domain}`;
+  return entry.home;
 }

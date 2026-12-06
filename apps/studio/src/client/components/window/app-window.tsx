@@ -105,6 +105,7 @@ import { useRestoredTabsWaiting } from "./use-restored-tabs-waiting";
 import {
   keptOf,
   reopeningOf,
+  sidebarPlaceOf,
   withGroupClosed,
   withSideClosed,
   withTabClosed,
@@ -626,6 +627,9 @@ function WindowShell({
       );
     }
   };
+  /** Where a group is listed in this window's sidebar, for a closed entry to list it there again. */
+  const listedPlaceOf = (group: string) =>
+    sidebarPlaceOf(store.get(windowTabGroupsAtom) ?? [], group);
   /**
    * A group onto the window's closed list whole, as it stands now, so
    * Shift+Cmd+T brings it back as it was, where `keeps` says so of its tabs
@@ -642,13 +646,15 @@ function WindowShell({
       return undefined;
     }
     const id = freshTabId();
-    const isPinned = state.groups?.[group]?.pinned === true;
+    const own = state.groups?.[group];
     listClosed((current) =>
       withGroupClosed(current, groupLayoutOf(state, group), kept, {
         id,
+        name: own?.name,
         pathname: groupHref(group),
-        ...(isPinned ? { pinned: true } : {}),
+        ...(own?.pinned === true ? { pinned: true } : {}),
         project: groupList.open.find((entry) => entry.group === group)?.project,
+        sidebarPlace: listedPlaceOf(group),
       }),
     );
     return id;
@@ -1144,6 +1150,7 @@ function WindowShell({
         withTabClosed(current, windowTabs.layoutOf(group), closedAs, {
           id: freshTabId(),
           pathname: groupHref(group),
+          sidebarPlace: listedPlaceOf(group),
         }),
       );
     }
@@ -1170,6 +1177,7 @@ function WindowShell({
       withSideClosed(current, layout, side, kept, {
         id: freshTabId(),
         pathname: groupHref(group),
+        sidebarPlace: listedPlaceOf(group),
       }),
     );
     windowTabs.closeSide(group, side);
@@ -1284,9 +1292,9 @@ function WindowShell({
   /**
    * One entry of the window's closed list back, by its id: a whole tab group
    * as a group again, its tabs on their sides; a tab into its group, up
-   * there, or as a group of its own when its group has closed. Picked in a
-   * group that gives way (`from`, `givesWay`), what comes back takes that
-   * group's place in the list.
+   * there, or as a group of its own when its group has closed, listed where
+   * its group was (`reopeningOf`). Picked in a group that gives way (`from`,
+   * `givesWay`), what comes back takes that group's place in the list.
    */
   const reopenClosed = (id: TabId, { from }: { from?: string } = {}) => {
     const entry = store
@@ -1328,6 +1336,9 @@ function WindowShell({
           reopening.tabs.map((each) => ({ ...each, group })),
           reopening.ups,
         );
+        if (reopening.name !== undefined) {
+          windowTabs.setGroupOwn(group, { name: reopening.name });
+        }
       },
       // A whole group goes back to the project it was in, or the root, and
       // pinned if it was.
@@ -1335,7 +1346,9 @@ function WindowShell({
         ? { pinned: entry.pinned === true, project: entry.project ?? null }
         : {}),
       ...(leaving === undefined
-        ? {}
+        ? reopening.place === undefined
+          ? {}
+          : { place: reopening.place }
         : { place: { after: leaving }, replace: true }),
     });
     if (leaving !== undefined) {

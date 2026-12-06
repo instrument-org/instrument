@@ -3,7 +3,13 @@ import { emptyTabsModel } from "@/client/lib/tabs-model";
 import { TabIdSchema } from "@/shared/tabs";
 import { describe, expect, it } from "vitest";
 
-import { reopeningOf, withTabClosed } from "./closed-tabs";
+import {
+  reopeningOf,
+  sidebarPlaceOf,
+  withGroupClosed,
+  withTabClosed,
+} from "./closed-tabs";
+import { listedWith, listedWithout } from "./tab-group-list-ops";
 import {
   closeTab,
   groupLayoutOf,
@@ -77,5 +83,77 @@ describe("a tab closed and reopened", () => {
       tabs: [page("apple"), page("banana", 1)],
     };
     expect(shape(closeThenReopen(state, id))).toEqual(sides);
+  });
+});
+
+describe("a tab group closed and reopened", () => {
+  /** The sidebar list after `group` closes, `between` happens, and it comes back as `again`. */
+  function listedAfterReopen(
+    listed: string[],
+    group: string,
+    between: (list: string[]) => string[] = (list) => list,
+  ) {
+    const state: WindowTabs = {
+      activeByGroup: { [group]: "apple" },
+      groups: { [group]: { name: "Trip" } },
+      tabs: [{ ...page("apple"), group }],
+    };
+    const closed = withGroupClosed(
+      emptyTabsModel(),
+      groupLayoutOf(state, group),
+      state.tabs,
+      {
+        id: TabIdSchema.parse("closed"),
+        name: state.groups?.[group]?.name,
+        pathname: "/",
+        sidebarPlace: sidebarPlaceOf(listed, group),
+      },
+    );
+    const entry = closed.recentlyClosed[0];
+    const reopening =
+      entry &&
+      reopeningOf(entry, {
+        again: (each) => ({ ...each, id: `${each.id}2` }),
+        isOpen: () => false,
+      });
+    if (reopening?.kind !== "group") {
+      throw new Error("not a group");
+    }
+    return {
+      listed: listedWith(
+        between(listedWithout(listed, group)),
+        "again",
+        reopening.place,
+      ),
+      name: reopening.name,
+    };
+  }
+
+  it("comes back where it was listed, with its name", () => {
+    expect(listedAfterReopen(["a", "b", "c", "d"], "c")).toEqual({
+      listed: ["a", "b", "again", "d"],
+      name: "Trip",
+    });
+  });
+
+  it("goes under the group that was above it when the one below has closed", () => {
+    expect(
+      listedAfterReopen(["a", "b", "c", "d"], "c", (list) =>
+        listedWithout(list, "d"),
+      ).listed,
+    ).toEqual(["a", "b", "again"]);
+  });
+
+  it("goes above the group that was below it, wherever that has moved", () => {
+    expect(
+      listedAfterReopen(["a", "b", "c", "d"], "b", () => ["d", "c", "a"])
+        .listed,
+    ).toEqual(["d", "again", "c", "a"]);
+  });
+
+  it("goes to the top when neither neighbor is listed", () => {
+    expect(
+      listedAfterReopen(["a", "b", "c"], "b", () => ["x", "y"]).listed,
+    ).toEqual(["again", "x", "y"]);
   });
 });

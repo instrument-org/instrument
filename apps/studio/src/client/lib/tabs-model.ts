@@ -90,6 +90,9 @@ export function closeTab(
   return { recentlyClosed, selectedId, tabs };
 }
 
+/** The groups listed just above and below a closed entry's group in the sidebar. */
+type ClosedSidebarPlace = TabsModel["recentlyClosed"][number]["sidebarPlace"];
+
 /**
  * A tab group's tab closed, on the window's closed list beside its own tabs:
  * at its group's address, holding the tab as its group had it and its place
@@ -101,13 +104,27 @@ export function closeGroupTab(
     id,
     index,
     pathname,
+    sidebarPlace,
     tab,
-  }: { id: TabId; index: number; pathname: string; tab: WindowTab },
+  }: {
+    id: TabId;
+    index: number;
+    pathname: string;
+    sidebarPlace?: ClosedSidebarPlace;
+    tab: WindowTab;
+  },
 ): TabsModel {
   return {
     ...model,
     recentlyClosed: [
-      { closedAt: Date.now(), groupTab: tab, id, index, pathname },
+      {
+        closedAt: Date.now(),
+        groupTab: tab,
+        id,
+        index,
+        pathname,
+        ...(sidebarPlace === undefined ? {} : { sidebarPlace }),
+      },
       ...model.recentlyClosed,
     ].slice(0, MAX_RECENTLY_CLOSED),
   };
@@ -116,23 +133,27 @@ export function closeGroupTab(
 /**
  * A whole tab group closed, on the window's closed list beside its own
  * tabs: at the group's address, holding every tab it had, which of them
- * were up (`ups`, by their places among them) and its project and pin, so a
- * reopen brings the group back as it was.
+ * were up (`ups`, by their places among them), its project, pin and name,
+ * and its place in the sidebar, so a reopen brings the group back as it was.
  */
 export function closeTabGroup(
   model: TabsModel,
   {
     id,
+    name,
     pathname,
     pinned,
     project,
+    sidebarPlace,
     tabs,
     ups,
   }: {
     id: TabId;
+    name?: string;
     pathname: string;
     pinned?: boolean;
     project?: string;
+    sidebarPlace?: ClosedSidebarPlace;
     tabs: WindowTab[];
     ups?: { active: number; beside?: number };
   },
@@ -144,9 +165,11 @@ export function closeTabGroup(
         closedAt: Date.now(),
         groupTabs: tabs,
         id,
+        ...(name === undefined ? {} : { name }),
         pathname,
         pinned,
         project,
+        ...(sidebarPlace === undefined ? {} : { sidebarPlace }),
         ups,
       },
       ...model.recentlyClosed,
@@ -167,6 +190,7 @@ export function closeGroupSide(
     id,
     pathname,
     side,
+    sidebarPlace,
     tabs,
     up,
   }: {
@@ -174,6 +198,7 @@ export function closeGroupSide(
     id: TabId;
     pathname: string;
     side: 0 | 1;
+    sidebarPlace?: ClosedSidebarPlace;
     tabs: WindowTab[];
     up: number;
   },
@@ -189,6 +214,7 @@ export function closeGroupSide(
         index: up,
         pathname,
         side,
+        ...(sidebarPlace === undefined ? {} : { sidebarPlace }),
       },
       ...model.recentlyClosed,
     ].slice(0, MAX_RECENTLY_CLOSED),

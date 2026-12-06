@@ -25,10 +25,14 @@ import { type TabOpArgs } from "./tab-ops";
  * of it does. A blank new tab leaves nothing to bring back.
  */
 
-/** Where an entry goes: its id, and the address of the group it closed in. */
+/**
+ * Where an entry goes: its id, the address of the group it closed in, and
+ * the groups listed just above and below that group (`sidebarPlaceOf`).
+ */
 interface EntryPlace {
   id: TabId;
   pathname: string;
+  sidebarPlace?: ClosedEntry["sidebarPlace"];
 }
 
 /** Tabs as a close keeps them, each by `asClosed`, the blank ones left out. */
@@ -103,13 +107,18 @@ export function withGroupClosed(
   closed: TabsModel,
   layout: GroupLayout,
   kept: WindowTab[],
-  place: EntryPlace & { pinned?: boolean; project?: string | undefined },
+  place: EntryPlace & {
+    name?: string | undefined;
+    pinned?: boolean;
+    project?: string | undefined;
+  },
 ): TabsModel {
-  const { project, ...rest } = place;
+  const { name, project, ...rest } = place;
   return kept.length === 0
     ? closed
     : closeTabGroup(closed, {
         ...rest,
+        ...(name === undefined ? {} : { name }),
         ...(project === undefined ? {} : { project }),
         tabs: kept,
         ups: upsAmong(layout, kept),
@@ -119,10 +128,33 @@ export function withGroupClosed(
 type ClosedEntry = TabsModel["recentlyClosed"][number];
 
 /**
+ * The groups listed just above and below a group in a window's sidebar
+ * list, which a closed entry keeps; none for a group the list does not have.
+ */
+export function sidebarPlaceOf(
+  listed: readonly string[],
+  group: string,
+): ClosedEntry["sidebarPlace"] {
+  const at = listed.indexOf(group);
+  if (at === -1) {
+    return undefined;
+  }
+  const after = listed[at - 1];
+  const before = listed[at + 1];
+  return {
+    ...(after === undefined ? {} : { after }),
+    ...(before === undefined ? {} : { before }),
+  };
+}
+
+/**
  * What reopening an entry does: a side or a tab back into its group while it
  * is open (`isOpen`), or else a group of its own, a tab or a side alone
- * standing on the one side it has. Every tab comes back under a new id (`again`),
- * since a tab id is never opened twice. None for an entry with no tabs.
+ * standing on the one side it has, listed where its group was (`place`:
+ * just above the group that was below it, else just below the one that was
+ * above it, else at the top), and a whole group with the name it had. Every
+ * tab comes back under a new id (`again`), since a tab id is never opened
+ * twice. None for an entry with no tabs.
  */
 export function reopeningOf(
   entry: ClosedEntry,
@@ -140,9 +172,12 @@ export function reopeningOf(
   | {
       isWholeGroup: boolean;
       kind: "group";
+      name: string | undefined;
+      place: { after?: string; before?: string } | undefined;
       tabs: WindowTab[];
       ups: Parameters<typeof restoreGroup>[3];
     } {
+  const place = entry.sidebarPlace;
   const side = closedSideOf(entry);
   if (side && isOpen(side.group)) {
     return {
@@ -166,6 +201,8 @@ export function reopeningOf(
     return {
       isWholeGroup: false,
       kind: "group",
+      name: undefined,
+      place,
       tabs: side.tabs.map((each) => ({ ...again(each), side: undefined })),
       ups: { active: side.up },
     };
@@ -175,6 +212,8 @@ export function reopeningOf(
     return {
       isWholeGroup: true,
       kind: "group",
+      name: entry.name,
+      place,
       tabs: whole.map(again),
       ups: entry.ups,
     };
@@ -183,6 +222,8 @@ export function reopeningOf(
     ? {
         isWholeGroup: false,
         kind: "group",
+        name: undefined,
+        place,
         tabs: [{ ...again(tab), side: undefined }],
         ups: entry.ups,
       }

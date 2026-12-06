@@ -51,10 +51,13 @@ export type Tab = z.output<typeof TabSchema>;
  * whole tab group closed holds every tab it had (`groupTabs`), with the
  * places among them of the tab it had up on the side with the keyboard and
  * of the one up on the other side (`ups`), and the project it was in
- * (`project`), none for the root, and whether it was `pinned`; one side of a group closed holds
+ * (`project`), none for the root, whether it was `pinned`, and the `name`
+ * it was given; one side of a group closed holds
  * that side's tabs the same way, with which side it was (`side`), as
  * `index` the place among them of the tab it had up, and whether it had the
- * keyboard (`focused`).
+ * keyboard (`focused`). Each of the three holds the groups listed just above
+ * and below its group in the sidebar (`sidebarPlace`), where a reopen that
+ * makes a group lists it again.
  */
 const ClosedTabSchema = TabSchema.extend({
   closedAt: z.number().optional(),
@@ -62,6 +65,7 @@ const ClosedTabSchema = TabSchema.extend({
   groupTab: z.unknown().optional(),
   groupTabs: z.unknown().optional(),
   index: z.number().optional(),
+  name: z.string().optional(),
   pinned: z.boolean().optional(),
   project: z.string().optional(),
   // Any side past the first reopens on the right, so a later layout's
@@ -71,6 +75,9 @@ const ClosedTabSchema = TabSchema.extend({
     .int()
     .min(0)
     .transform((side): 0 | 1 => (side >= 1 ? 1 : 0))
+    .optional(),
+  sidebarPlace: z
+    .object({ after: z.string().optional(), before: z.string().optional() })
     .optional(),
   ups: z
     .object({ active: z.number(), beside: z.number().optional() })

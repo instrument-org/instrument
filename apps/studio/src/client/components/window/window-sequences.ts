@@ -7,6 +7,7 @@ import fc from "fast-check";
 import {
   keptOf,
   reopeningOf,
+  sidebarPlaceOf,
   withGroupClosed,
   withTabClosed,
 } from "./closed-tabs";
@@ -288,10 +289,11 @@ export class Windows {
     }
   }
 
-  private place(group: string) {
+  private place(group: string, listed: readonly string[]) {
     return {
       id: TabIdSchema.parse(this.id("closed")),
       pathname: `/g/${group}`,
+      sidebarPlace: sidebarPlaceOf(listed, group),
     };
   }
 
@@ -418,7 +420,7 @@ export class Windows {
           win.closed,
           groupLayoutOf(this.state, group),
           tab,
-          this.place(group),
+          this.place(group, win.list),
         );
         this.run(group, "closeTab", tab.id);
         return `${win.id}: close ${tab.id}`;
@@ -434,7 +436,7 @@ export class Windows {
           win.closed,
           groupLayoutOf(this.state, group),
           kept,
-          this.place(group),
+          this.place(group, win.list),
         );
         this.drop(win, group);
         return `${win.id}: close group ${group}`;
@@ -464,7 +466,7 @@ export class Windows {
           this.run(group, "reopenTab", reopening.placing);
         } else {
           group = this.id("G");
-          win.list = listedWith(win.list, group);
+          win.list = listedWith(win.list, group, reopening.place);
           this.run(
             group,
             "restoreGroup",

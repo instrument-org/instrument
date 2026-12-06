@@ -217,8 +217,45 @@ describe("Photos", () => {
         "/tmp/out",
       ],
     ],
-  ])("%s", async (tool, args, expected) => {
-    const { backend, helper } = recording(ok("[]"));
+    [
+      "find_photos",
+      { album: "Trip", words: "Lisbon" },
+      ["photos", "--album", "Trip", "--words", "Lisbon", "--limit", "50"],
+    ],
+    ["make_album", { name: "Trip" }, ["make-album", "--name", "Trip"]],
+    [
+      "add_to_album",
+      { album: "Trip", ids: ["A/L0/001", "B/L0/001"] },
+      ["add-to-album", "--album", "Trip", "--ids", "A/L0/001,B/L0/001"],
+    ],
+    [
+      "remove_from_album",
+      { album: "ALBUM1/L0/040", ids: ["A/L0/001"] },
+      ["remove-from-album", "--album", "ALBUM1/L0/040", "--ids", "A/L0/001"],
+    ],
+    [
+      "import_photos",
+      { album: "Trip", files: ["/tmp/a, b.jpg", "/tmp/c.mov"] },
+      ["import", "--album", "Trip", "--files", "/tmp/a, b.jpg\n/tmp/c.mov"],
+    ],
+    [
+      "set_favorite",
+      { ids: ["A/L0/001"] },
+      ["set-favorite", "--favorite", "true", "--ids", "A/L0/001"],
+    ],
+    [
+      "set_favorite",
+      { favorite: false, ids: ["A/L0/001"] },
+      ["set-favorite", "--favorite", "false", "--ids", "A/L0/001"],
+    ],
+  ])("%s %j", async (tool, args, expected) => {
+    const answers: Record<string, string> = {
+      add_to_album: '{"album":"Trip","count":2,"id":"ALBUM1/L0/040"}',
+      make_album: '{"id":"ALBUM1/L0/040","link":null,"name":"Trip"}',
+      remove_from_album: '{"album":"Trip","count":1,"id":"ALBUM1/L0/040"}',
+      set_favorite: `{"favorite":${String(!("favorite" in args))},"ids":["A/L0/001"]}`,
+    };
+    const { backend, helper } = recording(ok(answers[tool] ?? "[]"));
     const client = await connect("apple-photos", backend);
     const result = await client.callTool({ arguments: args, name: tool });
     expect(result.isError).toBeFalsy();

@@ -1,11 +1,13 @@
 import AppKit
 import Foundation
 import Photos
+import UniformTypeIdentifiers
 
-// The Photos library through PhotoKit, read-only: the albums, the photos
-// and videos in it, and copies of them written into a folder. macOS asks
-// once, for the whole library; PhotoKit has no read-only grant, so reading
-// only is this file's promise.
+// The Photos library through PhotoKit: the albums, the photos and videos in
+// it, copies of them written into a folder, files brought in, albums made
+// and filled, and favorites marked. macOS asks once, for the whole library;
+// PhotoKit has no grant that stops short of deleting, so never deleting is
+// this file's promise.
 
 /// Asks once, the first time; after that answers from what the user chose.
 func requirePhotosAccess() async {
@@ -67,6 +69,9 @@ func albumsAnswer() -> [[String: Any]] {
   collections().map { collection in
     [
       "count": PHAsset.fetchAssets(in: collection, options: nil).count,
+      "id": collection.localIdentifier,
+      // Photos has no address that opens one album.
+      "link": NSNull(),
       "name": collection.localizedTitle ?? "",
       "shared": collection.assetCollectionSubtype == .albumCloudShared,
       "smart": collection.assetCollectionType == .smartAlbum,
@@ -74,17 +79,37 @@ func albumsAnswer() -> [[String: Any]] {
   }
 }
 
-func albumNamed(_ name: String) -> PHAssetCollection {
+/// The album `named` names, by its id or else its name; two albums of that
+/// name are told apart by their ids.
+func albumNamed(_ named: String) -> PHAssetCollection {
   let all = collections()
-  guard
-    let match = all.first(where: {
-      ($0.localizedTitle ?? "").caseInsensitiveCompare(name) == .orderedSame
-    })
-  else {
+  if let match = all.first(where: { $0.localIdentifier == named }) { return match }
+  let matches = all.filter {
+    ($0.localizedTitle ?? "").caseInsensitiveCompare(named) == .orderedSame
+  }
+  if matches.count > 1 {
+    let ids = matches.map(\.localIdentifier).joined(separator: ", ")
+    fail("More than one album is named \(named); name one by its id: \(ids).")
+  }
+  guard let match = matches.first else {
     let names = all.compactMap(\.localizedTitle).joined(separator: ", ")
-    fail("There is no album named \(name). There are: \(names).")
+    fail("There is no album named \(named). There are: \(names).")
   }
   return match
+}
+
+/// The album `named` names, which has to take `operation`: one of the
+/// person's own, not a smart or shared one.
+func editableAlbum(_ named: String, for operation: PHCollectionEditOperation) -> PHAssetCollection {
+  let album = albumNamed(named)
+  guard album.assetCollectionType == .album, album.canPerform(operation) else {
+    let title = album.localizedTitle ?? named
+    if album.assetCollectionSubtype == .smartAlbumFavorites {
+      fail("Favorites fills itself from favorites; mark photos as favorites instead.")
+    }
+    fail("\(title) fills itself or is shared, so its photos can't be changed; use one of the person's own albums.")
+  }
+  return album
 }
 
 /// Ids as `photos --ids` and `export --ids` take them: comma-separated.
@@ -92,10 +117,49 @@ func idList(_ raw: String?) -> [String]? {
   raw.map { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } }
 }
 
-/// The photos and videos the options name, newest first unless --oldest.
-/// `export` takes --to as its folder, so it reads no dates.
+/// The caption, keywords and file name the person gave a photo, which
+/// PhotoKit answers from macOS 27; nil before it, or in a helper built with
+/// an SDK older than 27's.
+func searchableText(_ asset: PHAsset) -> (caption: String?, keywords: [String], file: String?)? {
+  #if compiler(>=6.4)
+    if #available(macOS 27, *) {
+      let extended = asset.extendedMetadata
+      return (extended.caption, extended.keywords, extended.originalFilename)
+    }
+  #endif
+  return nil
+}
+
+/// A resource's file name, by the name PhotoKit gives it on this macOS.
+func fileName(_ resource: PHAssetResource) -> String? {
+  #if compiler(>=6.4)
+    if #available(macOS 27, *) { return resource.filename }
+  #endif
+  return resource.originalFilename
+}
+
+/// The photos and videos the options name, newest first unless --oldest,
+/// at most --limit of them. `export` takes --to as its folder, so it reads
+/// no dates.
 func fetchedAssets(byDate: Bool = true) -> [PHAsset] {
   let options = PHFetchOptions()
+  let words = given["words"]
+  if words != nil {
+    var prefetched = false
+    #if compiler(>=6.4)
+      if #available(macOS 27, *) {
+        options.prefetchAssetExtendedMetadata = true
+        prefetched = true
+      }
+    #endif
+    if !prefetched {
+      fail("Matching captions and keywords takes macOS 27 or later; use search instead.")
+    }
+  }
+  let most: Int? = given["limit"].map { raw in
+    guard let limit = Int(raw), limit > 0 else { fail("--limit takes a positive number.") }
+    return limit
+  }
   var predicates: [NSPredicate] = []
   if byDate, let from = given["from"] {
     predicates.append(NSPredicate(format: "creationDate >= %@", parseDate(from) as NSDate))
@@ -128,7 +192,15 @@ func fetchedAssets(byDate: Bool = true) -> [PHAsset] {
     result = PHAsset.fetchAssets(with: options)
   }
   var found: [PHAsset] = []
-  result.enumerateObjects { asset, _, _ in found.append(asset) }
+  result.enumerateObjects { asset, _, stop in
+    if let words {
+      guard let text = searchableText(asset),
+        matches(words, [text.caption, text.file] + text.keywords)
+      else { return }
+    }
+    found.append(asset)
+    if let most, found.count >= most { stop.pointee = true }
+  }
   return found
 }
 
@@ -145,14 +217,19 @@ func mainResource(_ asset: PHAsset) -> PHAssetResource? {
 }
 
 func assetAnswer(_ asset: PHAsset) -> [String: Any] {
-  [
+  let text = searchableText(asset)
+  return [
+    "caption": text?.caption.flatMap { $0.isEmpty ? nil : $0 } ?? NSNull(),
     "date": iso(asset.creationDate),
     "duration": asset.mediaType == .video ? asset.duration : NSNull(),
     "favorite": asset.isFavorite,
-    "file": PHAssetResource.assetResources(for: asset).first?.originalFilename ?? NSNull(),
+    "file": PHAssetResource.assetResources(for: asset).first.flatMap(fileName) ?? NSNull(),
     "height": asset.pixelHeight,
     "id": asset.localIdentifier,
+    "keywords": text?.keywords ?? [],
     "kind": asset.mediaType == .video ? "video" : "photo",
+    // Photos has no address that opens one photo.
+    "link": NSNull(),
     "location": asset.location.map {
       ["latitude": $0.coordinate.latitude, "longitude": $0.coordinate.longitude]
     } ?? NSNull(),
@@ -209,7 +286,7 @@ func writeOriginal(_ asset: PHAsset, in folder: URL) async throws -> URL {
   guard let resource = mainResource(asset) else {
     throw Failure(message: "\(asset.localIdentifier) has no file to copy.", code: 1)
   }
-  let url = freeName(resource.originalFilename, in: folder)
+  let url = freeName(fileName(resource) ?? "Photo", in: folder)
   let options = PHAssetResourceRequestOptions()
   options.isNetworkAccessAllowed = true
   try await PHAssetResourceManager.default().writeData(for: resource, toFile: url, options: options)
@@ -238,7 +315,7 @@ func exportAnswer() async -> [[String: Any]] {
   for asset in assets {
     do {
       let name =
-        PHAssetResource.assetResources(for: asset).first?.originalFilename ?? "Photo.jpg"
+        PHAssetResource.assetResources(for: asset).first.flatMap(fileName) ?? "Photo.jpg"
       // A video is always its own file; a JPEG of one would be one frame.
       let url =
         size == "large" && asset.mediaType == .image
@@ -252,4 +329,123 @@ func exportAnswer() async -> [[String: Any]] {
     }
   }
   return written
+}
+
+/// What a change to the library made, filled in inside `performChanges`,
+/// whose block may run on another thread.
+final class Made: @unchecked Sendable {
+  var ids: [String] = []
+}
+
+/// Runs `changes` on the library, failing with a sentence that names `what`.
+func changeLibrary(_ what: String, _ changes: @escaping @Sendable () -> Void) async {
+  do {
+    try await PHPhotoLibrary.shared().performChanges(changes)
+  } catch {
+    fail("Could not \(what): \(error.localizedDescription)")
+  }
+}
+
+/// The photos `--ids` names, every one of them found.
+func assetsWithIds() -> PHFetchResult<PHAsset> {
+  guard let ids = idList(given["ids"]), !ids.isEmpty else { fail("This needs --ids <id,id>.") }
+  let found = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+  var have = Set<String>()
+  found.enumerateObjects { asset, _, _ in have.insert(asset.localIdentifier) }
+  let missing = Set(ids).subtracting(have)
+  if !missing.isEmpty {
+    fail("No photo has the id \(missing.sorted().joined(separator: ", ")).")
+  }
+  return found
+}
+
+/// A new album of the person's own, at the top of their albums. A name one
+/// of theirs has already is refused, so a name keeps naming one album.
+func makeAlbumAnswer() async -> [String: Any] {
+  guard let name = given["name"], !name.isEmpty else { fail("make-album needs --name.") }
+  if let same = collections().first(where: {
+    $0.assetCollectionType == .album
+      && ($0.localizedTitle ?? "").caseInsensitiveCompare(name) == .orderedSame
+  }) {
+    fail("There is an album named \(name) already, with the id \(same.localIdentifier).")
+  }
+  let made = Made()
+  await changeLibrary("make the album \(name)") {
+    let request = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: name)
+    made.ids = [request.placeholderForCreatedAssetCollection.localIdentifier]
+  }
+  return ["id": made.ids.first ?? "", "link": NSNull(), "name": name]
+}
+
+/// Puts the photos `--ids` names into `--album`, or takes them out of it.
+/// Taking a photo out of an album leaves it in the library.
+func albumChangeAnswer(adding: Bool) async -> [String: Any] {
+  guard let named = given["album"], !named.isEmpty else { fail("This needs --album.") }
+  let album = editableAlbum(named, for: adding ? .addContent : .removeContent)
+  let assets = assetsWithIds()
+  let title = album.localizedTitle ?? named
+  await changeLibrary(adding ? "add to \(title)" : "take photos out of \(title)") {
+    let request = PHAssetCollectionChangeRequest(for: album)
+    if adding { request?.addAssets(assets) } else { request?.removeAssets(assets) }
+  }
+  return ["album": title, "count": assets.count, "id": album.localIdentifier]
+}
+
+/// Brings files into the library, each a photo or a video, and into
+/// `--album` when one is named. `--files` takes paths one per line, since a
+/// file's name may have a comma.
+func importAnswer() async -> [[String: Any]] {
+  guard let raw = given["files"], !raw.isEmpty else { fail("import needs --files.") }
+  let files = raw.split(separator: "\n").map { URL(fileURLWithPath: String($0)) }
+  let kinds: [(url: URL, type: PHAssetResourceType)] = files.map { url in
+    var isFolder: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder),
+      !isFolder.boolValue
+    else { fail("\(url.path) is not a file.") }
+    let type = UTType(filenameExtension: url.pathExtension)
+    if type?.conforms(to: .movie) == true { return (url, .video) }
+    if type?.conforms(to: .image) == true { return (url, .photo) }
+    fail("\(url.lastPathComponent) is not a photo or a video.")
+  }
+  let album = given["album"].map { editableAlbum($0, for: .addContent) }
+  let made = Made()
+  await changeLibrary("import into Photos") {
+    let options = PHAssetResourceCreationOptions()
+    options.shouldMoveFile = false
+    var placeholders: [PHObjectPlaceholder] = []
+    for (url, type) in kinds {
+      let request = PHAssetCreationRequest.forAsset()
+      request.addResource(with: type, fileURL: url, options: options)
+      if let placeholder = request.placeholderForCreatedAsset {
+        placeholders.append(placeholder)
+      }
+    }
+    if let album {
+      PHAssetCollectionChangeRequest(for: album)?.addAssets(placeholders as NSArray)
+    }
+    made.ids = placeholders.map(\.localIdentifier)
+  }
+  return zip(files, made.ids).map { file, id in
+    ["file": file.path, "id": id, "link": NSNull()] as [String: Any]
+  }
+}
+
+/// Marks the photos `--ids` names as favorites, or with `--favorite false`
+/// takes the mark off.
+func favoriteAnswer() async -> [String: Any] {
+  let favorite: Bool
+  switch given["favorite"] ?? "true" {
+  case "true": favorite = true
+  case "false": favorite = false
+  case let other: fail("--favorite takes true or false, not \(other).")
+  }
+  let assets = assetsWithIds()
+  var ids: [String] = []
+  assets.enumerateObjects { asset, _, _ in ids.append(asset.localIdentifier) }
+  await changeLibrary(favorite ? "mark them as favorites" : "take the favorite mark off") {
+    assets.enumerateObjects { asset, _, _ in
+      PHAssetChangeRequest(for: asset).isFavorite = favorite
+    }
+  }
+  return ["favorite": favorite, "ids": ids]
 }

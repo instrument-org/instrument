@@ -5,8 +5,9 @@
  * leaves nothing behind. Started as `<this file> <state file> <server>`;
  * every call it gets is appended to the state file's `log` as a JSON line, a
  * server the state file's `refuse` names answers as macOS refusing it, and
- * what a call adds (an event, a reminder, a note) is kept in its `store`, so
- * a later call that reads it back finds it, as it would in the real app.
+ * what a call adds or changes (an event, a note, an album) is kept in its
+ * `store`, so a later call that reads it back finds it, as it would in the
+ * real app.
  */
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
@@ -38,8 +39,17 @@ const NoteSchema = z.object({
   text: z.string(),
 });
 
+const AlbumSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  photos: z.array(z.string()),
+});
+
 const StoreSchema = z.object({
+  albums: z.array(AlbumSchema).default([]),
   events: z.array(z.record(z.string(), z.unknown())).default([]),
+  favorites: z.array(z.string()).default([]),
+  imported: z.array(z.object({ file: z.string(), id: z.string() })).default([]),
   notes: z.array(NoteSchema).default([]),
   reminders: z.array(z.record(z.string(), z.unknown())).default([]),
 });
@@ -103,23 +113,30 @@ function sinceLast(weekday: number): number {
 
 /**
  * The Photos library: a few photos from the last weeks, each with the words
- * Photos' search finds it by and the file a copy of it is made from.
+ * Photos' search finds it by, the caption and keywords the person gave it,
+ * and the file a copy of it is made from; then the files imported into it.
  */
 function photosLibrary() {
+  const { favorites, imported } = readStore();
   const photo = (
     id: string,
     taken: Date,
     file: string,
     words: string,
     source: string,
+    caption: string | null = null,
+    keywords: string[] = [],
   ) => ({
+    caption,
     date: taken.toISOString(),
     duration: null,
-    favorite: false,
+    favorite: favorites.includes(`${id}/L0/001`),
     file,
     height: 1100,
     id: `${id}/L0/001`,
+    keywords,
     kind: "photo" as const,
+    link: null,
     location: null,
     source: path.join(ASSETS, source),
     width: 1600,
@@ -153,8 +170,133 @@ function photosLibrary() {
       "IMG_4310.HEIC",
       "sunset beach sky",
       "image.png",
+      "Last night in Lisbon",
+      ["Lisbon", "Portugal trip"],
+    ),
+    ...imported.map((each) =>
+      photo(
+        each.id.replace("/L0/001", ""),
+        daysAgo(0),
+        path.basename(each.file),
+        "",
+        "image.png",
+      ),
     ),
   ];
+}
+
+/** The albums: two smart ones, then the person's own from the store. */
+function photosAlbums() {
+  const { albums, favorites } = readStore();
+  return [
+    {
+      count: photosLibrary().length,
+      id: "RECENTS/L0/040",
+      link: null,
+      name: "Recents",
+      shared: false,
+      smart: true,
+    },
+    {
+      count: favorites.length,
+      id: "FAVORITES/L0/040",
+      link: null,
+      name: "Favorites",
+      shared: false,
+      smart: true,
+    },
+    ...albums.map((album) => ({
+      count: album.photos.length,
+      id: album.id,
+      link: null,
+      name: album.name,
+      shared: false,
+      smart: false,
+    })),
+  ];
+}
+
+/** The person's own album `named` names by its id or name, as the helper finds it. */
+function ownAlbum(store: Store, named: string | undefined) {
+  return store.albums.find(
+    (album) =>
+      album.id === named || album.name.toLowerCase() === named?.toLowerCase(),
+  );
+}
+
+/** What the helper prints for Photos' commands that change the library. */
+function photosChange(args: string[]): RunResult {
+  const failed = (stderr: string): RunResult => ({
+    exitCode: 1,
+    stderr,
+    stdout: "",
+  });
+  const ids = flag(args, "ids")?.split(",") ?? [];
+  const named = flag(args, "album");
+  switch (args[0]) {
+    case "make-album": {
+      const title = flag(args, "name") ?? "";
+      return changeStore((store) => {
+        if (ownAlbum(store, title)) {
+          return failed(`There is an album named ${title} already.`);
+        }
+        const album = {
+          id: `ALBUM${store.albums.length + 1}/L0/040`,
+          name: title,
+          photos: [],
+        };
+        store.albums.push(album);
+        return ok(JSON.stringify({ id: album.id, link: null, name: title }));
+      });
+    }
+    case "add-to-album":
+    case "remove-from-album": {
+      return changeStore((store) => {
+        const album = ownAlbum(store, named);
+        if (album === undefined) {
+          return failed(`There is no album named ${named ?? ""}.`);
+        }
+        album.photos =
+          args[0] === "add-to-album"
+            ? [...new Set([...album.photos, ...ids])]
+            : album.photos.filter((id) => !ids.includes(id));
+        return ok(
+          JSON.stringify({
+            album: album.name,
+            count: ids.length,
+            id: album.id,
+          }),
+        );
+      });
+    }
+    case "import": {
+      const files = (flag(args, "files") ?? "").split("\n");
+      return changeStore((store) => {
+        const album = named === undefined ? undefined : ownAlbum(store, named);
+        if (named !== undefined && album === undefined) {
+          return failed(`There is no album named ${named ?? ""}.`);
+        }
+        const made = files.map((file, index) => ({
+          file,
+          id: `IMPORT${store.imported.length + index + 1}/L0/001`,
+        }));
+        store.imported.push(...made);
+        album?.photos.push(...made.map((each) => each.id));
+        return ok(
+          JSON.stringify(made.map((each) => ({ ...each, link: null }))),
+        );
+      });
+    }
+    default: {
+      const favorite = flag(args, "favorite") !== "false";
+      return changeStore((store) => {
+        store.favorites = favorite
+          ? [...new Set([...store.favorites, ...ids])]
+          : store.favorites.filter((id) => !ids.includes(id));
+        return ok(JSON.stringify({ favorite, ids }));
+      });
+    }
+  }
 }
 
 /** A date as `find_photos` takes one: today, yesterday, a day, or a day and time. */
@@ -173,9 +315,29 @@ function photosAnswer(args: string[]): string {
   const ids = flag(args, "ids")?.split(",");
   const from = flag(args, "from");
   const to = flag(args, "to");
+  const words = flag(args, "words")?.toLowerCase().split(/\s+/);
+  const named = flag(args, "album");
+  const album = photosAlbums().find(
+    (each) =>
+      each.id === named || each.name.toLowerCase() === named?.toLowerCase(),
+  );
+  const inAlbum =
+    named === undefined || album?.smart
+      ? undefined
+      : (ownAlbum(readStore(), named)?.photos ?? []);
   const picked = photosLibrary().filter(
     (each) =>
       (ids === undefined || ids.includes(each.id)) &&
+      (inAlbum === undefined || inAlbum.includes(each.id)) &&
+      (words === undefined ||
+        words.every((word) =>
+          [each.caption ?? "", each.file, ...each.keywords]
+            .join(" ")
+            .toLowerCase()
+            .includes(word),
+        )) &&
+      ((!args.includes("--favorites") && album?.name !== "Favorites") ||
+        each.favorite) &&
       (args[0] === "export" ||
         ((from === undefined ||
           new Date(each.date).getTime() >= parseDate(from)) &&
@@ -206,10 +368,7 @@ function photosAnswer(args: string[]): string {
 function helperAnswer(args: string[]): string {
   switch (args[0]) {
     case "albums": {
-      return JSON.stringify([
-        { count: 4, name: "Recents", shared: false, smart: true },
-        { count: 0, name: "Favorites", shared: false, smart: true },
-      ]);
+      return JSON.stringify(photosAlbums());
     }
     case "photos":
     case "export": {
@@ -352,6 +511,15 @@ function notesAnswer(script: string, values: string[]): RunResult {
   }
 }
 
+/** Photos' helper commands that change the library, which `photosChange` answers. */
+const PHOTOS_CHANGES = new Set([
+  "make-album",
+  "add-to-album",
+  "remove-from-album",
+  "import",
+  "set-favorite",
+]);
+
 const server = createMacAppServer(app, {
   messagesDatabase: "/nonexistent/chat.db",
   messagesHistory,
@@ -364,7 +532,9 @@ const server = createMacAppServer(app, {
             stderr: `Instrument is not allowed to use your ${app.name.toLowerCase()}.`,
             stdout: "",
           }
-        : ok(`${helperAnswer(args)}\n`),
+        : PHOTOS_CHANGES.has(args[0] ?? "")
+          ? photosChange(args)
+          : ok(`${helperAnswer(args)}\n`),
     );
   },
   script: (script, values) => {

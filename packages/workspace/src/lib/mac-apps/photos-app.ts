@@ -6,6 +6,7 @@ import {
   type MacAppDefinition,
   runHelper,
   runScript,
+  ToolRefusal,
 } from "./tool";
 
 const DEFAULT_LIMIT = 50;
@@ -18,19 +19,24 @@ const DATE_WORDS =
 
 const AlbumSchema = z.object({
   count: z.number(),
+  id: z.string(),
+  link: z.string().nullable(),
   name: z.string(),
   shared: z.boolean(),
   smart: z.boolean(),
 });
 
 const PhotoSchema = z.object({
+  caption: z.string().nullable(),
   date: z.string().nullable(),
   duration: z.number().nullable(),
   favorite: z.boolean(),
   file: z.string().nullable(),
   height: z.number(),
   id: z.string(),
+  keywords: z.array(z.string()),
   kind: z.enum(["photo", "video"]),
+  link: z.string().nullable(),
   location: z
     .object({ latitude: z.number(), longitude: z.number() })
     .nullable(),
@@ -43,6 +49,37 @@ const PhotoSchema = z.object({
  * line, in Photos' order. PhotoKit has no search; Photos' scripting does,
  * and its ids are PhotoKit's.
  */
+const Ids = z.array(z.string().min(1)).min(1).meta({
+  description: "The photos' ids, as find_photos printed them.",
+});
+
+const Album = z.string().min(1).meta({
+  description: "The album's id, as list_albums printed it, or its name.",
+});
+
+const AlbumChangeSchema = z.object({
+  album: z.string(),
+  count: z.number(),
+  id: z.string(),
+});
+
+const NewAlbumSchema = z.object({
+  id: z.string(),
+  link: z.string().nullable(),
+  name: z.string(),
+});
+
+const ImportedSchema = z.object({
+  file: z.string(),
+  id: z.string(),
+  link: z.string().nullable(),
+});
+
+const FavoriteSchema = z.object({
+  favorite: z.boolean(),
+  ids: z.array(z.string()),
+});
+
 const SEARCH_SCRIPT = `on run argv
 	set wanted to item 1 of argv
 	set most to (item 2 of argv) as integer
@@ -63,7 +100,7 @@ end run`;
 
 export const PHOTOS_APP: MacAppDefinition = {
   about:
-    "Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It only reads: it copies photos into a folder and never changes the library.",
+    "Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It copies photos into a folder, imports files, makes albums and fills them, and marks favorites; it never deletes a photo.",
   bundleId: "com.apple.Photos",
   name: "Photos",
   server: "apple-photos",
@@ -84,13 +121,13 @@ export const PHOTOS_APP: MacAppDefinition = {
     }),
     defineTool({
       automation: ["search"],
-      description: `Photos and videos, newest first, with each one's id, date, size, place and file name. search runs Photos' own search (people, places, things in the picture, text in it, as Photos' search field does) and the rest narrow it. A date is ${DATE_WORDS}.`,
+      description: `Photos and videos, newest first, with each one's id, date, size, place, file name, caption and keywords. words matches captions, keywords and file names; search runs Photos' own search (people, places, things in the picture, text in it, as Photos' search field does), which the first time asks the person to let Instrument control Photos, so prefer words where it can find what's wanted. The rest narrow either. A date is ${DATE_WORDS}.`,
       input: {
         album: z
           .string()
           .min(1)
           .optional()
-          .meta({ description: "Only this album's, by its name." }),
+          .meta({ description: "Only this album's, by its id or name." }),
         favorites: z
           .boolean()
           .optional()
@@ -114,6 +151,10 @@ export const PHOTOS_APP: MacAppDefinition = {
           .min(1)
           .optional()
           .meta({ description: "The last day, included." }),
+        words: z.string().min(1).optional().meta({
+          description:
+            "Only those whose caption, keywords or file name have every one of these words (macOS 27 and later).",
+        }),
       },
       name: "find_photos",
       output: { photos: z.array(PhotoSchema) },
@@ -159,7 +200,7 @@ export const PHOTOS_APP: MacAppDefinition = {
         "Copy photos and videos into a folder of yours, by the ids find_photos printed. A photo comes as a JPEG at most 2048 pixels on its longest side, to look at or share, unless size is original (the file as Photos keeps it: HEIC, RAW). A video is always the original. Nothing in Photos changes.",
       folders: ["to"],
       input: {
-        ids: z.array(z.string().min(1)).min(1),
+        ids: Ids,
         size: z.enum(["large", "original"]).optional(),
         to: z.string().min(1).meta({
           description:
@@ -182,6 +223,100 @@ export const PHOTOS_APP: MacAppDefinition = {
           text: copied.map((each) => each.path).join("\n"),
         };
       },
+    }),
+    defineTool({
+      description:
+        "Make a new album of the person's own, empty, to add photos to by its id. A name one of their albums has already is refused.",
+      input: { name: z.string().min(1) },
+      name: "make_album",
+      output: NewAlbumSchema.shape,
+      readOnly: false,
+      run: async ({ name }, context) => ({
+        structured: await runHelper(
+          context,
+          ["make-album", ...helperFlags({ name })],
+          NewAlbumSchema,
+        ),
+      }),
+    }),
+    defineTool({
+      description:
+        "Add photos and videos to one of the person's own albums. Smart albums fill themselves; for Favorites, use set_favorite.",
+      input: { album: Album, ids: Ids },
+      name: "add_to_album",
+      output: AlbumChangeSchema.shape,
+      readOnly: false,
+      run: async ({ album, ids }, context) => ({
+        structured: await runHelper(
+          context,
+          ["add-to-album", ...helperFlags({ album, ids: ids.join(",") })],
+          AlbumChangeSchema,
+        ),
+      }),
+    }),
+    defineTool({
+      description:
+        "Take photos and videos out of one of the person's own albums. They stay in the library and in every other album.",
+      input: { album: Album, ids: Ids },
+      name: "remove_from_album",
+      output: AlbumChangeSchema.shape,
+      readOnly: false,
+      run: async ({ album, ids }, context) => ({
+        structured: await runHelper(
+          context,
+          ["remove-from-album", ...helperFlags({ album, ids: ids.join(",") })],
+          AlbumChangeSchema,
+        ),
+      }),
+    }),
+    defineTool({
+      description:
+        "Import image and video files into the library, and into one of the person's own albums when album is given. The files stay where they are.",
+      files: ["files"],
+      input: {
+        album: Album.optional(),
+        files: z.array(z.string().min(1)).min(1).meta({
+          description: "Paths of the files, which you have to be able to read.",
+        }),
+      },
+      name: "import_photos",
+      output: { imported: z.array(ImportedSchema) },
+      readOnly: false,
+      run: async ({ album, files }, context) => {
+        if (files.some((file) => file.includes("\n"))) {
+          throw new ToolRefusal("A file's path can't have a line break.");
+        }
+        return {
+          structured: {
+            imported: await runHelper(
+              context,
+              ["import", ...helperFlags({ album, files: files.join("\n") })],
+              z.array(ImportedSchema),
+            ),
+          },
+        };
+      },
+    }),
+    defineTool({
+      description:
+        "Mark photos and videos as favorites, or take the mark off with favorite false.",
+      input: { favorite: z.boolean().optional(), ids: Ids },
+      name: "set_favorite",
+      output: FavoriteSchema.shape,
+      readOnly: false,
+      run: async ({ favorite, ids }, context) => ({
+        structured: await runHelper(
+          context,
+          [
+            "set-favorite",
+            ...helperFlags({
+              favorite: String(favorite ?? true),
+              ids: ids.join(","),
+            }),
+          ],
+          FavoriteSchema,
+        ),
+      }),
     }),
   ],
 };

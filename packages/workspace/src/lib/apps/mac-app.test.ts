@@ -294,6 +294,51 @@ describe("a call to a Mac app", () => {
     expect(standIn.calls()[0]?.values?.slice(-2)).toEqual(["1", file]);
   }, 30_000);
 
+  // Photos reads an imported file outside every sandbox too, and what the
+  // write tools change is what its reads answer next.
+  it("imports a file of the chat's into a new album, then finds it there", async () => {
+    const asked: unknown[] = [];
+    const chat = await chatWith("mac-app-photos-import", "apple-photos", {
+      macAppAccess: (_app, options) => {
+        asked.push(options);
+        return Promise.resolve("allowed");
+      },
+    });
+    const file = path.join(workDir(chat.chatId), "receipt.jpg");
+    await writeFile(file, "jpeg");
+    const call = async (tool: string, args: object) => {
+      const { result } = await chat.exec(
+        `instrument app call apple-photos ${tool} '${JSON.stringify(args)}'`,
+      );
+      expect(result.stderr).toBe("");
+      return JSON.parse(result.stdout) as Record<string, unknown>;
+    };
+    const album = await call("make_album", { name: "Receipts" });
+    expect(album).toEqual({
+      id: "ALBUM1/L0/040",
+      link: null,
+      name: "Receipts",
+    });
+    const { imported } = await call("import_photos", {
+      album: "Receipts",
+      files: ["receipt.jpg"],
+    });
+    expect(imported).toEqual([{ file, id: "IMPORT1/L0/001", link: null }]);
+    await call("set_favorite", { ids: ["IMPORT1/L0/001"] });
+    const { photos } = await call("find_photos", { album: "ALBUM1/L0/040" });
+    expect(photos).toMatchObject([
+      { favorite: true, file: "receipt.jpg", id: "IMPORT1/L0/001" },
+    ]);
+    // Matching captions and keywords is PhotoKit's, so no Automation.
+    const lisbon = await call("find_photos", { words: "lisbon" });
+    expect(lisbon.photos).toMatchObject([
+      { caption: "Last night in Lisbon", id: "C3A8/L0/001" },
+    ]);
+    expect(asked).not.toContainEqual(
+      expect.objectContaining({ automation: true }),
+    );
+  }, 30_000);
+
   // Mac apps run only on macOS, so the refusal is checked against its rules.
   it.runIf(process.platform === "darwin")(
     "refuses a file outside the chat's folders before anything runs",

@@ -1602,13 +1602,18 @@ The first time a chat uses Music, macOS may ask the person. Exit code 2 means ma
 - append_to_note(id, text): Add lines to the end of a note, each line of text a line of the note.
 
 The first time a chat uses Notes, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Notes: the person now sees a card above the reply box that lets them change it, and their answer wakes you, so stop there and say what you're waiting for.",
-    "Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It only reads: it copies photos into a folder and never changes the library.
+    "Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It copies photos into a folder, imports files, makes albums and fills them, and marks favorites; it never deletes a photo.
 
 \`instrument app call apple-photos <tool> '<json>'\` runs a tool, and \`instrument app tool apple-photos <tool>\` shows the JSON it takes.
 
 - list_albums(): Every album, with how many photos and videos it has: Favorites, Recently Added, Screenshots and the other smart albums first, then the person's own and shared ones.
-- find_photos(album?, favorites?, from?, kind?, limit?, oldest?, search?, to?): Photos and videos, newest first, with each one's id, date, size, place and file name. search runs Photos' own search (people, places, things in the picture, text in it, as Photos' search field does) and the rest narrow it. A date is today, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time.
+- find_photos(album?, favorites?, from?, kind?, limit?, oldest?, search?, to?, words?): Photos and videos, newest first, with each one's id, date, size, place, file name, caption and keywords. words matches captions, keywords and file names; search runs Photos' own search (people, places, things in the picture, text in it, as Photos' search field does), which the first time asks the person to let Instrument control Photos, so prefer words where it can find what's wanted. The rest narrow either. A date is today, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time.
 - export_photos(ids, size?, to): Copy photos and videos into a folder of yours, by the ids find_photos printed. A photo comes as a JPEG at most 2048 pixels on its longest side, to look at or share, unless size is original (the file as Photos keeps it: HEIC, RAW). A video is always the original. Nothing in Photos changes.
+- make_album(name): Make a new album of the person's own, empty, to add photos to by its id. A name one of their albums has already is refused.
+- add_to_album(album, ids): Add photos and videos to one of the person's own albums. Smart albums fill themselves; for Favorites, use set_favorite.
+- remove_from_album(album, ids): Take photos and videos out of one of the person's own albums. They stay in the library and in every other album.
+- import_photos(album?, files): Import image and video files into the library, and into one of the person's own albums when album is given. The files stay where they are.
+- set_favorite(favorite?, ids): Mark photos and videos as favorites, or take the mark off with favorite false.
 
 The first time a chat uses Photos, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Photos: the person now sees a card above the reply box that lets them change it, and their answer wakes you, so stop there and say what you're waiting for.",
     "Reminders on this Mac, with every list synced to it, iCloud's included.

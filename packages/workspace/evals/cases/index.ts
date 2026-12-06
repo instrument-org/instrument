@@ -57,6 +57,7 @@ import { IMAGE_REGION_EVALS } from "./image-region";
 import { IMAGE_TOOL_CHOICE_EVALS } from "./image-tool-choice";
 import { INTERRUPTION_EVALS } from "./interruptions";
 import { INSTRUMENT_GUIDE_EVALS } from "./instrument-guide";
+import { MAC_PHOTOS_EVALS } from "./mac-photos";
 import { MEMORY_EVALS } from "./memory";
 import { MESSAGE_BLOCK_EVALS } from "./message-blocks";
 import { MESSAGE_SEND_EVALS } from "./message-send";
@@ -174,6 +175,7 @@ export const EVALS = [
   ...OUTBOUND_EVALS,
   ...PDF_SKILL_EVALS,
   ...PERMISSIONS_EVALS,
+  ...MAC_PHOTOS_EVALS,
   ...PICK_FILES_EVALS,
   ...QUESTIONS_EVALS,
   ...REACH_EVALS,

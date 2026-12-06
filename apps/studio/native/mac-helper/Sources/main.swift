@@ -16,8 +16,12 @@ import Foundation
 //   instrument-mac add-event --title <t> --start <date> [--end <date>] [--calendar <name>] [--location <l>] [--notes <n>]
 //   instrument-mac add-reminder --title <t> [--list <name>] [--due <date>] [--notes <n>]
 //   instrument-mac albums
-//   instrument-mac photos [--from <date>] [--to <date>] [--album <name>] [--favorites] [--kind photo|video] [--ids <id,id>] [--oldest] [--limit <n>]
+//   instrument-mac photos [--from <date>] [--to <date>] [--album <id or name>] [--favorites] [--kind photo|video] [--ids <id,id>] [--words <words>] [--oldest] [--limit <n>]
 //   instrument-mac export --to <folder> --ids <id,id> [--size large|original]
+//   instrument-mac make-album --name <n>
+//   instrument-mac add-to-album|remove-from-album --album <id or name> --ids <id,id>
+//   instrument-mac import --files <path, one per line> [--album <id or name>]
+//   instrument-mac set-favorite --ids <id,id> [--favorite true|false]
 //   instrument-mac playlists
 //   instrument-mac songs [--search <words>] [--artist <a>] [--album <a>] [--genre <g>] [--kind <k>] [--playlist <name>] [--sort added|played|plays] [--limit <n>]
 //   instrument-mac icloud-folders
@@ -424,6 +428,22 @@ case "photos":
 case "export":
   await requirePhotosAccess()
   emit(await exportAnswer())
+
+case "make-album":
+  await requirePhotosAccess()
+  emit(await makeAlbumAnswer())
+
+case "add-to-album", "remove-from-album":
+  await requirePhotosAccess()
+  emit(await albumChangeAnswer(adding: command == "add-to-album"))
+
+case "import":
+  await requirePhotosAccess()
+  emit(await importAnswer())
+
+case "set-favorite":
+  await requirePhotosAccess()
+  emit(await favoriteAnswer())
 
 case "playlists":
   await requireMusicAccess()

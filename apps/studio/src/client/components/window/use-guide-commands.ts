@@ -62,9 +62,11 @@ export function useGuideCommands({
   windowTabs: ReturnType<typeof useWindowTabs>;
 }) {
   const store = useStore();
-  // Read when a command arrives, after the render that drew a new tab.
+  // Read after a command waits for a new tab, from the render that drew it.
   const latest = useRef({ defaultModelChoice, defaultModelURI, startChat });
-  latest.current = { defaultModelChoice, defaultModelURI, startChat };
+  useEffect(() => {
+    latest.current = { defaultModelChoice, defaultModelURI, startChat };
+  });
   const { data: chats } = useQuery(chatListOptions());
   useEffect(() => {
     if (!chats) {

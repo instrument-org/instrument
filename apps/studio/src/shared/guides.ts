@@ -37,7 +37,7 @@ export type GuideStepStatus =
   | "waiting"
   | "working";
 
-export interface GuideStep {
+interface GuideStep {
   chat?: string;
   status: GuideStepStatus;
 }

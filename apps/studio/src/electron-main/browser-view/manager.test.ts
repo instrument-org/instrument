@@ -28,6 +28,8 @@ vi.mock("./page-dialogs", () => ({
   servePageDialogs: vi.fn(),
   takePageDialogs: vi.fn(),
 }));
+vi.mock("./page-guides", () => ({ serveGuides: vi.fn() }));
+vi.mock("./guide-window", () => ({ guideWindow: {} }));
 vi.mock("@/electron-main/rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
 }));
